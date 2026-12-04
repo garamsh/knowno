@@ -10,8 +10,9 @@ export class EnvError extends Error {
 }
 
 /**
- * Parses the variables the app reads. The key must be a publishable key: a secret or
- * service-role key never belongs in a `NEXT_PUBLIC_` variable, which reaches the browser.
+ * Parses the variables the app reads. The key must be a publishable one, `sb_publishable_` or a
+ * JWT with role `anon`: a secret or service-role key never belongs in a `NEXT_PUBLIC_` variable,
+ * which reaches the browser.
  */
 export function parseEnv(source: {
   NEXT_PUBLIC_SUPABASE_URL: string | undefined;
@@ -22,10 +23,29 @@ export function parseEnv(source: {
     throw new EnvError("NEXT_PUBLIC_SUPABASE_URL is not an http(s) URL");
   }
   const key = source.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!key?.startsWith("sb_publishable_")) {
+  if (!key || !isPublicKey(key)) {
     throw new EnvError("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY is not a Supabase publishable key");
   }
   return { supabaseUrl: url, supabasePublishableKey: key };
+}
+
+/** Whether [key] is one a browser may hold: a hosted publishable key or a self-hosted anon JWT. */
+function isPublicKey(key: string): boolean {
+  return key.startsWith("sb_publishable_") || jwtRole(key) === "anon";
+}
+
+/** The `role` claim of [token] as a JWT; nothing when it is none. The signature is not checked. */
+function jwtRole(token: string): unknown {
+  const [, payload, signature, ...rest] = token.split(".");
+  if (payload === undefined || signature === undefined || rest.length > 0) return undefined;
+  try {
+    const claims: unknown = JSON.parse(atob(payload.replaceAll("-", "+").replaceAll("_", "/")));
+    return typeof claims === "object" && claims !== null && "role" in claims
+      ? claims.role
+      : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** The protocol of [value] as a URL, or "" when it is none; `URL.canParse` is missing in Safari 16. */

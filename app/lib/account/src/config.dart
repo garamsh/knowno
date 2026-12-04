@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 /// The keys the account configuration is read from, as `app/config/*.json`
 /// names them for `--dart-define-from-file`.
 abstract final class AccountConfigKey {
@@ -73,11 +75,13 @@ final class AccountConfig {
         RegExp(r'^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$')
             .hasMatch(value);
 
+    // A hosted publishable key or a self-hosted anon JWT; never a secret or
+    // service-role key, which a build would ship.
+    bool isPublicKey(String value) =>
+        value.startsWith('sb_publishable_') || _jwtRole(value) == 'anon';
+
     final url = read(AccountConfigKey.supabaseUrl, isHttpsUrl);
-    final key = read(
-      AccountConfigKey.supabasePublishableKey,
-      (value) => value.startsWith('sb_publishable_'),
-    );
+    final key = read(AccountConfigKey.supabasePublishableKey, isPublicKey);
     final web = read(AccountConfigKey.googleWebClientId, isClientId);
     final ios = read(AccountConfigKey.googleIosClientId, isClientId);
     if (url == null || key == null || web == null || ios == null) {
@@ -93,13 +97,28 @@ final class AccountConfig {
 
   final Uri supabaseUrl;
 
-  /// The Supabase publishable key, which is public by design.
+  /// The Supabase publishable key or anon JWT, which is public by design.
   final String publishableKey;
 
   /// The web client, which Google names as the ID token's audience and
   /// Supabase checks it against.
   final GoogleClientId googleWebClientId;
   final GoogleClientId googleIosClientId;
+}
+
+/// The `role` claim of [token] as a JWT; null when it is none. The signature
+/// is not checked.
+Object? _jwtRole(String token) {
+  final parts = token.split('.');
+  if (parts.length != 3) return null;
+  try {
+    final claims = jsonDecode(
+      utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+    );
+    return claims is Map<String, Object?> ? claims['role'] : null;
+  } on FormatException {
+    return null;
+  }
 }
 
 /// The account configuration the build received is missing or malformed.
