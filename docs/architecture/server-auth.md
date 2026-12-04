@@ -7,8 +7,15 @@ The server's Auth settings and email sign-in, App Review's sign-in function, and
 ### Auth settings
 
 - **What reaches production.** `config.toml`'s `[auth]` section configures the local stack alone: no deploy reads it, and production's Auth settings are set on the aurora cluster, outside this repository ([ADR 0269](adr/0269-run-knowno-on-the-aurora-cluster-instead-of-hosted-supabase-and-vercel.md)).
-- **Email sign-in** ([ADR 0213](adr/0213-sign-in-by-email-with-a-six-digit-code-sent-in-korean-and-set-the-production-project-s-auth-by-hand-since-its-config-toml-section-is-not-applied.md), [`account.md`](account.md) §Sign-in and session): `[auth.email]` has `otp_length` 6, `otp_expiry` 600 seconds and `max_frequency` 60 seconds, sign-up enabled and email confirmation off locally. `supabase/templates/sign_in_code.html`, Korean, shows `{{ .Token }}` and its 10 minutes with no link, and is the content of both `[auth.email.template.magic_link]`, sent to an address with an account, and `[auth.email.template.confirmation]`, sent to a new address while email confirmation is on, as it is by default on a hosted project; the expiry and the template's "10분" change together.
-- **Production** needs the same values: custom SMTP (host, port, user, password, sender address and name) on a sender domain with SPF, DKIM and DMARC; the email OTP expiration 600 seconds; the two templates; 60 seconds between emails to one address; and the project's emails an hour, 30 while custom SMTP is new. Without custom SMTP the built-in sender reaches only the project's organization's members, 2 messages an hour, so no other user can sign in by email at all. The owner's steps are in the ADR's Decision.
+- **Email sign-in** ([ADR 0213](adr/0213-sign-in-by-email-with-a-six-digit-code-sent-in-korean-and-set-the-production-project-s-auth-by-hand-since-its-config-toml-section-is-not-applied.md), [`account.md`](account.md) §Sign-in and session): `[auth.email]` has `otp_length` 6, `otp_expiry` 600 seconds and `max_frequency` 60 seconds, sign-up enabled and email confirmation off locally. `supabase/templates/sign_in_code.html`, Korean, shows `{{ .Token }}` and its 10 minutes with no link, and is the content of both `[auth.email.template.magic_link]`, sent to an address with an account, and `[auth.email.template.confirmation]`, sent to a new address while email confirmation is on, as it is in production; the expiry and the template's "10분" change together.
+- **Production.** GoTrue on the aurora cluster is configured by garamsh/aurora's manifests (garamsh/aurora#1009), with the values copied from the hosted project on 2026-12-04:
+  - SMTP: `smtp.resend.com:465`, user `resend`, sender `noreply@auth.garam.sh` (알아몰라), at least 60 seconds between emails to one address.
+  - Rate limits an hour: email 30, OTP 30, verify 30, token refresh 150.
+  - OTP: 6 digits, expiring after 600 seconds. JWT expiry 3600 seconds. Refresh token rotation with a 10 second reuse interval.
+  - Confirm email on, secure email change on, sign-up on, anonymous sign-ins off.
+  - OAuth server and dynamic client registration on.
+  - Google: the web client ID alone. Apple: the client IDs `app.knowno.web` and `app.knowno`.
+  - Site URL `https://knowno.app`; the redirect allow list is `knowno.app`, `admin.knowno.app` and `admin.knowno.app/auth/callback`.
 - The local stack's Mailpit holds every email it sends, at `http://127.0.0.1:54324` by default; the code is in the subject and the body.
 
 ### Review sign-in
