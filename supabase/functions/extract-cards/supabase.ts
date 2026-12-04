@@ -456,3 +456,23 @@ export async function saveConfiguration(
 function isCount(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
+
+/** Gives back a counted photo (ADR 0268); false when the record did not keep it. */
+export async function giveBackExtraction(
+  usageId: number,
+  deps: SupabaseDeps,
+): Promise<boolean> {
+  const response = await deps.fetch(
+    `${deps.url}/rest/v1/rpc/give_back_extraction`,
+    {
+      method: "POST",
+      headers: {
+        apikey: deps.serviceRoleKey,
+        Authorization: `Bearer ${deps.serviceRoleKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ usage_id: usageId }),
+    },
+  ).catch(() => null);
+  return response?.ok ?? false;
+}

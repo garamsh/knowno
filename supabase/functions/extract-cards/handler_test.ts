@@ -81,6 +81,9 @@ type Fake = {
   finishes: Record<string, unknown>[];
   /** The status finish_extraction answers with. */
   finishStatus: number;
+  /** The bodies give_back_extraction was called with, and the status it answers with. */
+  giveBacks: Record<string, unknown>[];
+  giveBackStatus: number;
   /**
    * The row resume_extraction answers for `TOKEN`, the cards and continuing calls the photo has had,
    * or none when the cursor is refused.
@@ -140,6 +143,12 @@ function fakeFetch(fake: Fake): typeof fetch {
       fake.finishes.push(JSON.parse(String(init?.body)));
       return Promise.resolve(
         new Response(null, { status: fake.finishStatus }),
+      );
+    }
+    if (url === `${SUPABASE_URL}/rest/v1/rpc/give_back_extraction`) {
+      fake.giveBacks.push(JSON.parse(String(init?.body)));
+      return Promise.resolve(
+        new Response(null, { status: fake.giveBackStatus }),
       );
     }
     if (url === `${SUPABASE_URL}/rest/v1/rpc/resume_extraction`) {
@@ -273,6 +282,7 @@ async function run(
     /** How far the clock moves at each model call; 0 unless a test needs time to pass. */
     modelCallMs?: number;
     finishStatus?: number;
+    giveBackStatus?: number;
     resume?: Fake["resume"];
     vault?: Fake["vault"];
     /** Where the request is sent; the function's own address unless a test names a route. */
@@ -295,6 +305,8 @@ async function run(
     calls: [],
     finishes: [],
     finishStatus: options.finishStatus ?? 204,
+    giveBacks: [],
+    giveBackStatus: options.giveBackStatus ?? 204,
     resume: options.resume ?? null,
     resumes: [],
     resumedRecords: [],
@@ -1503,6 +1515,53 @@ Deno.test("a provider without a key answers 503 unavailable before the photo is 
   }
 });
 
+Deno.test("a counted photo answered more than 100 s after its request is given back, whatever the answer", async () => {
+  const slow = await run({
+    replies: [cardsReply(twoCards)],
+    modelCallMs: 100_001,
+  });
+  assert.equal(slow.status, 200);
+  assert.deepEqual(slow.body, { cards: twoAnswered, partial: false });
+  assert.deepEqual(slow.fake.giveBacks, [{ usage_id: USAGE_ID }]);
+  assert.equal(slow.logs[0].given_back, true);
+  const failed = await run({
+    replies: [{ status: 503 }],
+    modelCallMs: 100_001,
+  });
+  assert.equal(failed.status, 502);
+  assert.deepEqual(failed.fake.giveBacks, [{ usage_id: USAGE_ID }]);
+  // Control: the same answer ready at 100 s stays counted.
+  const inTime = await run({
+    replies: [cardsReply(twoCards)],
+    modelCallMs: 100_000,
+  });
+  assert.deepEqual(inTime.fake.giveBacks, []);
+  assert.equal(inTime.logs[0].given_back, null);
+});
+
+Deno.test("a late photo the record cannot give back is answered all the same, and the log says so", async () => {
+  const r = await run({
+    replies: [cardsReply(twoCards)],
+    modelCallMs: 100_001,
+    giveBackStatus: 500,
+  });
+  assert.equal(r.status, 200);
+  assert.equal(r.fake.giveBacks.length, 1);
+  assert.equal(r.logs[0].given_back, false);
+});
+
+Deno.test("a late request that counted no photo gives none back", async () => {
+  const resumed = await run({
+    body: resuming(["one"]),
+    replies: [cardsReply(twoCards)],
+    resume: { cards_read: 1, continuations: 0 },
+    modelCallMs: 100_001,
+  });
+  assert.equal(resumed.status, 200);
+  assert.equal(resumed.modelCalls.length, 1, "control: the page was read on");
+  assert.deepEqual(resumed.fake.giveBacks, []);
+});
+
 Deno.test("the platform's variables alone configure the function; without them it answers 503 not_configured", async () => {
   const r = await run({ env: { SUPABASE_URL: undefined } });
   assert.equal(r.status, 503);
@@ -1526,6 +1585,7 @@ Deno.test("each request logs one line of the allowed fields and never the image"
     assert.deepEqual(Object.keys(r.logs[0]).sort(), [
       "completion_tokens",
       "dropped_cards",
+      "given_back",
       "latency_ms",
       "model",
       "outcome",
@@ -1567,6 +1627,7 @@ Deno.test("each request logs one line of the allowed fields and never the image"
     completion_tokens: 80,
     dropped_cards: 0,
     outcome_recorded: true,
+    given_back: null,
     outcome: "ok",
   });
   assert.equal(outcomes[1].logs[0].prompt_tokens, 1200, "one call's tokens");
