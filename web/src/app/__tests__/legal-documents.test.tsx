@@ -163,6 +163,19 @@ describe("the privacy policy", () => {
     expect(screen.queryByText(/Paddle/)).not.toBeInTheDocument();
   });
 
+  it("names Resend, OpenRouter and Anthropic as processors, each with its country abroad", async () => {
+    await render(PrivacyPage, {});
+
+    const processors = within(screen.getByRole("region", { name: "개인정보 처리의 위탁" }));
+    const overseas = within(screen.getByRole("region", { name: "개인정보의 국외 이전" }));
+    for (const name of ["Resend", "OpenRouter", "Anthropic"]) {
+      expect(processors.getByText(new RegExp(`^${name}: `))).toBeInTheDocument();
+      expect(
+        overseas.getByText(new RegExp(`^${name}\\(${name.toLowerCase()}\\.(com|ai)\\): 미국`)),
+      ).toBeInTheDocument();
+    }
+  });
+
   it("says a note is checked by rules before it is public, and that the operator may read it", async () => {
     await render(PrivacyPage, {});
 
