@@ -33,6 +33,7 @@ import {
   type AttemptFailure,
   beginExtraction,
   finishExtraction,
+  giveBackExtraction,
   type Period,
   type Plan,
   recordResumed,
@@ -79,6 +80,8 @@ export type LogEntry = {
   readonly dropped_cards: number | null;
   /** Whether the photo's outcome was recorded; null when no photo was counted. */
   readonly outcome_recorded: boolean | null;
+  /** Whether a photo answered too late was given back, or null when none had to be. */
+  readonly given_back: boolean | null;
   readonly outcome: Outcome;
 };
 
@@ -159,7 +162,16 @@ type Result = {
   readonly dropped?: number;
   /** Whether the counted photo's outcome was recorded. */
   readonly recorded?: boolean;
+  /** The usage row of the photo this request counted. */
+  readonly usageId?: number;
 };
+
+/**
+ * Cloudflare answers 524 in the function's place once 100 s pass without a response, so a counted
+ * photo whose answer is ready later than this never reaches the caller and is given back
+ * (ADR 0268). It holds while the answer is one plain response.
+ */
+const PROXY_ANSWER_LIMIT_MS = 100_000;
 
 export function createHandler(
   deps: HandlerDeps,
@@ -179,7 +191,8 @@ export function createHandler(
       log(deps, started, { outcome: "internal", userId: null, attempts: [] });
       throw error;
     }
-    log(deps, started, result);
+    const givenBack = await giveBack(deps, started, result);
+    log(deps, started, result, givenBack);
     const body = result.outcome === "ok"
       ? {
         cards: result.cards,
@@ -197,6 +210,25 @@ export function createHandler(
       : { error: result.outcome };
     return Response.json(body, { status: status(result.outcome) });
   };
+}
+
+/** Whether a photo answered too late was given back, or null when none had to be. */
+async function giveBack(
+  deps: HandlerDeps,
+  started: number,
+  result: Result,
+): Promise<boolean | null> {
+  if (
+    result.usageId === undefined || deps.config.kind === "not_configured" ||
+    deps.now() - started <= PROXY_ANSWER_LIMIT_MS
+  ) {
+    return null;
+  }
+  return await giveBackExtraction(result.usageId, {
+    url: deps.config.supabaseUrl,
+    serviceRoleKey: deps.config.serviceRoleKey,
+    fetch: deps.fetch,
+  });
 }
 
 async function handle(
@@ -259,7 +291,13 @@ async function handle(
   const promptVersion = start.prompt.versionId;
   const apiKey = await deps.keys.get(start.provider);
   // Only a key removed since begin_extraction read it; the photo stays counted with no outcome.
-  if (apiKey === null) return { ...refused("unavailable", userId), plan };
+  if (apiKey === null) {
+    return {
+      ...refused("unavailable", userId),
+      plan,
+      usageId: start.usageId,
+    };
+  }
 
   const extract = caller(parsed.request, start, apiKey, deps);
   const first = await extract();
@@ -311,6 +349,7 @@ async function handle(
   ];
   const served = {
     userId,
+    usageId: start.usageId,
     plan,
     provider: start.provider,
     promptVersion,
@@ -516,7 +555,12 @@ function failureOf(extraction: Extraction): AttemptFailure | null {
   }
 }
 
-function log(deps: HandlerDeps, started: number, result: Result): void {
+function log(
+  deps: HandlerDeps,
+  started: number,
+  result: Result,
+  givenBack: boolean | null = null,
+): void {
   const usages = result.attempts.flatMap((attempt) =>
     attempt.usage === null ? [] : [attempt.usage]
   );
@@ -535,6 +579,7 @@ function log(deps: HandlerDeps, started: number, result: Result): void {
     completion_tokens: sum((usage) => usage.completionTokens),
     dropped_cards: result.dropped ?? null,
     outcome_recorded: result.recorded ?? null,
+    given_back: givenBack,
     outcome: result.outcome,
   });
 }
