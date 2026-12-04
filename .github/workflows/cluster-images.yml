@@ -1,0 +1,107 @@
+name: cluster-images
+
+# A push to main builds the images the aurora cluster runs, knowno/web, knowno/functions and
+# knowno/migrate, and pushes each to ECR tagged with the commit's SHA
+# (docs/architecture/cluster-images.md, ADR 0267). An image is built when one of its inputs
+# differs from the commit of this workflow's last successful run, so a run that failed, or that
+# was cancelled while it waited, leaves its changes to the next one. The run's summary names the
+# digest of each image pushed. The role trusts main alone, so the jobs name no environment.
+on:
+  push:
+    branches: [main]
+
+permissions: read-all
+
+# One run at a time, and none cancelled in progress: a push stopped midway leaves some images
+# behind. GitHub cancels an older run still waiting when a newer one queues.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      images: ${{ steps.filter.outputs.changes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Until a run has succeeded, the base is a commit from before the workflow, which every
+      # filter names, so each image is built.
+      - uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
+        id: last
+        with:
+          set-environment-variables-for-job: false
+          fallback-sha: d09350c3564e717e640579f99bf27b8b1d5d9921
+      # Each filter lists what its image's Dockerfile reads, as its .dockerignore admits it.
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          base: ${{ steps.last.outputs.base }}
+          filters: |
+            web:
+              - '.github/workflows/cluster-images.yml'
+              - 'web/**'
+              - 'app/assets/fonts/**'
+              - 'engine-wasm/pkg/**'
+            functions:
+              - '.github/workflows/cluster-images.yml'
+              - 'supabase/functions.Dockerfile'
+              - 'supabase/functions.Dockerfile.dockerignore'
+              - 'supabase/functions/**'
+              - 'supabase/router/**'
+            migrate:
+              - '.github/workflows/cluster-images.yml'
+              - 'supabase/migrate.Dockerfile'
+              - 'supabase/migrate.Dockerfile.dockerignore'
+              - 'supabase/migrations/**'
+
+  push:
+    name: push knowno/${{ matrix.image }}
+    needs: changes
+    if: needs.changes.outputs.images != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      # Every image is pushed or reports why not, whichever fails first.
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.changes.outputs.images) }}
+    env:
+      # Public values, frozen into the web build; web/src/env.ts fails it while the key is unset.
+      WEB_BUILD_ARGS: |
+        NEXT_PUBLIC_SUPABASE_URL=https://api.knowno.app
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${{ vars.KNOWNO_SUPABASE_ANON_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: arn:aws:iam::486152169996:role/github-actions-knowno
+          aws-region: ap-northeast-2
+          audience: sts.amazonaws.com
+      - uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
+        id: ecr
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        id: build
+        with:
+          context: .
+          file: ${{ matrix.image == 'web' && 'web/Dockerfile' || format('supabase/{0}.Dockerfile', matrix.image) }}
+          platforms: linux/amd64
+          build-args: ${{ matrix.image == 'web' && env.WEB_BUILD_ARGS || '' }}
+          push: true
+          tags: ${{ steps.ecr.outputs.registry }}/knowno/${{ matrix.image }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,scope=${{ matrix.image }},mode=max
+      - env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/knowno/${{ matrix.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: echo "\`$IMAGE:$GITHUB_SHA\` is \`$DIGEST\`" >> "$GITHUB_STEP_SUMMARY"
