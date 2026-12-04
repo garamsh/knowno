@@ -1,7 +1,9 @@
 // Runs deno lint, format or test, as make lint, format and test ask, over the TypeScript of the Edge
-// Functions in supabase/functions/, the eval in tools/eval/ and the programs in scripts/. The first
-// two run as one set; scripts/ reports apart, under a grant of its own. The set's tests run with
-// read access to tools/eval/ and to the prompt files' copies in SQL, the store's seed, v9's
+// Functions in supabase/functions/, their self-hosted router in supabase/router/, the eval in
+// tools/eval/ and the programs in scripts/. All but scripts/ run as one set; scripts/ reports apart,
+// under a grant of its own. The set's tests run with
+// read access to supabase/config.toml, which the router's test compares its table with,
+// to tools/eval/ and to the prompt files' copies in SQL, the store's seed, v9's
 // activation and its pgTAP test, which one test compares with the prompt files, and to the
 // card-form skills' migration and the markup's, which one test compares with their seed, only: no write,
 // network or environment access, so a test that writes fails. A test in tools/fonts/ runs apart,
@@ -20,11 +22,13 @@ import {
 
 const FUNCTIONS_AND_EVAL = [
   "supabase/functions/*.ts",
+  "supabase/router/*.ts",
   "tools/eval/*.ts",
   "tools/fonts/*.ts",
 ];
 const SCRIPTS = ["scripts/*.ts"];
 const READS = [
+  "supabase/config.toml",
   "tools/eval",
   "supabase/migrations/20261019210000_prompts.sql",
   "supabase/migrations/20261019230003_activate_prompt_v9.sql",
