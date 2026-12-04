@@ -37,6 +37,12 @@ export const MAX_REPLY_TEXT = MAX_MODEL_CALLS * MAX_OUTPUT_TOKENS * 4;
 export const MAX_REQUEST_BYTES = MAX_BODY_BYTES +
   MAX_TURNS * MAX_REPLY_TEXT * 3;
 
+/**
+ * How long a stream stays silent before an SSE comment line: well under the 100 s after which
+ * Cloudflare, in front of the API, ends a response that sent nothing. Both clients skip a comment.
+ */
+export const KEEP_ALIVE_MS = 15_000;
+
 /** Answers a message with a stream, which logs its own line when it ends. */
 export async function messageRequest(caller: Caller): Promise<Answer> {
   const { deps, service, entry, userId, started, log } = caller;
@@ -85,14 +91,25 @@ export async function messageRequest(caller: Caller): Promise<Answer> {
   const encoder = new TextEncoder();
   // Aborted when the client goes away and cancels the stream: nothing more is sent to it.
   const client = new AbortController();
+  // The next keep-alive line, put off by each write and dropped when the stream ends.
+  let silence: ReturnType<typeof setTimeout> | undefined;
   const stream = new ReadableStream<Uint8Array>({
     start: async (controller) => {
-      const send = (event: string, data: unknown) => {
-        if (client.signal.aborted) return;
-        controller.enqueue(
-          encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`),
+      const keepAlive = () => {
+        clearTimeout(silence);
+        silence = setTimeout(
+          () => write(": keep-alive\n\n"),
+          deps.keepAliveMs,
         );
       };
+      const write = (lines: string) => {
+        if (client.signal.aborted) return;
+        controller.enqueue(encoder.encode(lines));
+        keepAlive();
+      };
+      const send = (event: string, data: unknown) =>
+        write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+      keepAlive();
       let ended: { outcome: Outcome; usage: Usage };
       try {
         ended = await converse(
@@ -114,6 +131,7 @@ export async function messageRequest(caller: Caller): Promise<Answer> {
         );
       } catch (error) {
         log({ ...counted, outcome: "internal" });
+        clearTimeout(silence);
         if (!client.signal.aborted) controller.error(error);
         throw error;
       }
@@ -129,7 +147,10 @@ export async function messageRequest(caller: Caller): Promise<Answer> {
           service,
         );
       } catch (error) {
-        if (!(error instanceof SupabaseError)) throw error;
+        if (!(error instanceof SupabaseError)) {
+          clearTimeout(silence);
+          throw error;
+        }
         recorded = false;
       }
       send("usage", {
@@ -142,6 +163,7 @@ export async function messageRequest(caller: Caller): Promise<Answer> {
         token_budget: start.tokenBudget,
         tokens_used: start.tokensUsed + charged(ended.usage),
       });
+      clearTimeout(silence);
       if (!client.signal.aborted) controller.close();
       log({
         ...counted,
@@ -154,7 +176,10 @@ export async function messageRequest(caller: Caller): Promise<Answer> {
         outcome: ended.outcome,
       });
     },
-    cancel: () => client.abort(),
+    cancel: () => {
+      clearTimeout(silence);
+      client.abort();
+    },
   });
   return {
     response: new Response(stream, {

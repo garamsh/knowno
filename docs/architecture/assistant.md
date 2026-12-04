@@ -57,6 +57,8 @@ The `assistant` Edge Function, 말랑이 as an assistant that builds notes and c
   - `usage` — always last, sent once the message is charged: `{outcome, model_calls, input_tokens, output_tokens, reasoning_tokens, web_search_requests, token_budget, tokens_used}`, `tokens_used` the day's tokens with this message's charge and `token_budget` null for no budget.
 - `outcome` is `ok`, `choice`, `depth_limit`, `time_limit`, `model_error`, `cut` or `cancelled`. A `cancelled` turn's client has gone, so it is recorded and logged but sent nothing.
 
+- While nothing is written for 15 s the stream writes the comment line `: keep-alive` (`KEEP_ALIVE_MS`), so a silent model call or tool does not reach the 100 s after which Cloudflare, in front of the API, ends a response that sent nothing. Both clients' readers skip a comment line.
+
 ### Tool loop
 
 - Each model call streams; the tools it calls run in order and their answers go back in the next call. The turn ends when the model ends it, when it asks a choice, or at a limit:
