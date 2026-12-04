@@ -34,10 +34,11 @@ For a database restored from a dump of the project (`supabase db dump`: `roles.s
 1. Start Postgres and let Auth and Storage run their own migrations; `storage.buckets` holds no row before the data load.
 2. Load `roles.sql`, `schema.sql`, then `data.sql` with `session_replication_role = replica`, stopping on error. The `GRANT SET ON PARAMETER` line of `roles.sql` is refused to `postgres`: run it as a superuser or leave it out.
 3. Count the dump's rows from a checkout: `scripts/run.sh dump-counts <data.sql>`.
-4. Run `supabase/restore/post-restore.sql` as `postgres` with `psql` 16 or later. It recreates the policies, the queue and the cron jobs, inactive; marks the migrations applied; creates the Vault secrets and points `private.provider_keys` at the new ones; and compares row counts and what it created. A mismatch exits non-zero and commits nothing.
-5. Once the services answer, run `supabase/restore/activate-cron.sql`. Running step 4 again makes the jobs inactive again.
+4. Run `supabase/restore/post-restore.sql` as `postgres` with `psql` 16 or later. It recreates the policies, the queue and the cron jobs, inactive; marks the migrations applied; and compares row counts and what it created. It needs no secret, so migrations can run once it has committed. A mismatch exits non-zero and commits nothing.
+5. Run `supabase/restore/fill-vault.sql` as `postgres`. It creates the Vault secrets and points `private.provider_keys` at the new ones; a key row left without a secret commits nothing.
+6. Once the services answer, run `supabase/restore/activate-cron.sql`. Running step 4 again makes the jobs inactive again.
 
-The variables of step 4, set by `\set` lines in a file only its owner reads, passed as `-f` before the script, so no value is on a command line:
+The variables of steps 4 (`migrations`, `counts`) and 5 (the rest), set by `\set` lines passed as `-f` before the script, so no value is on a command line; a secret is never written to a terminal or a log:
 
 | Variable | Value |
 |---|---|
@@ -48,7 +49,7 @@ The variables of step 4, set by `\set` lines in a file only its owner reads, pas
 | `service_role_key` | field `api_key` of `knowno/supabase/api-key/service_role` |
 | `project_url` | the address the database reaches the gateway at |
 
-The paths are in OpenBao, namespace `garam`, mount `secret`. A provider key row other than these two, or any `private.store_secrets` row, fails the checks: the script has no value for it.
+The paths are in OpenBao, namespace `garam`, mount `secret`. A provider key row other than these two, or any `private.store_secrets` row, fails step 5: it has no value for it.
 
 ### Edge Function deploys
 
