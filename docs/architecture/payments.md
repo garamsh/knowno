@@ -50,10 +50,10 @@ Done once, outside the repository. Labels are RevenueCat's and Apple's and may d
 5. **Default offering.** Create the offering marked as current (`default`) and add each store's product as the package `$rc_monthly` (RevenueCat's Monthly package, so the one package holds the App Store and the Play product).
 6. **Secret API key.** In the project's API keys, create a secret key (read access to customer information suffices). Keep it for step 8.
 7. **Webhook.** In Integrations, add a Webhooks integration:
-   - URL: `https://<project ref>.supabase.co/functions/v1/store-webhook`, or `https://api.knowno.app/functions/v1/store-webhook`;
+   - URL: `https://api.knowno.app/functions/v1/store-webhook`;
    - Authorization header value: a random value of 16 or more printable characters, for example `openssl rand -hex 24`; keep it for step 8;
    - send both environments, since sandbox events grant.
-8. **Vault, through admin.** Set each secret in admin's 스토어 비밀값 form, which checks the role and a sign-in within 10 minutes and never shows a value back. Only if the form is unavailable, call the RPC `admin_set_store_secret(name, value)` as an admin with a fresh session's access token: `curl -s -X POST https://<project ref>.supabase.co/rest/v1/rpc/admin_set_store_secret -H "apikey: <publishable key>" -H "Authorization: Bearer <admin access token>" -H 'Content-Type: application/json' -d '{"name": "knowno_store_webhook_authorization", "value": "<step 7 value>"}'` answers `"saved"`, then the same with `"name": "knowno_store_api_key"` and the step 6 key. `"reauth"` means sign in again. `admin_store_secrets()` lists which are set and when; `admin_clear_store_secret(name)` removes one.
+8. **Vault, through admin.** Set each secret in admin's 스토어 비밀값 form, which checks the role and a sign-in within 10 minutes and never shows a value back. Only if the form is unavailable, call the RPC `admin_set_store_secret(name, value)` as an admin with a fresh session's access token: `curl -s -X POST https://api.knowno.app/rest/v1/rpc/admin_set_store_secret -H "apikey: <publishable key>" -H "Authorization: Bearer <admin access token>" -H 'Content-Type: application/json' -d '{"name": "knowno_store_webhook_authorization", "value": "<step 7 value>"}'` answers `"saved"`, then the same with `"name": "knowno_store_api_key"` and the step 6 key. `"reauth"` means sign in again. `admin_store_secrets()` lists which are set and when; `admin_clear_store_secret(name)` removes one.
 9. **Where each key goes:**
 
    | Key | Goes to |
