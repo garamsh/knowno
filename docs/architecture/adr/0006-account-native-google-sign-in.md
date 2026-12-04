@@ -52,3 +52,8 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 - A second environment is needed before M7, and switching `app/config/` files by hand breaks iOS sign-in through the single URL scheme.
 - Other domains need the session (M5 sync) and the `account` surface grows to export Supabase's client or types.
 - Users report being signed out after offline periods, which would mean the restored session is not kept while a refresh cannot reach the server.
+
+## Errata
+
+
+- 2026-12-05: §Decision's "One environment" points `dev` at "the current project", then `jaxltcczmioxrineznfu`, named in §Context. That hosted project no longer serves knowno: the backend runs on the aurora cluster at `https://api.knowno.app` ([ADR 0269](0269-run-knowno-on-the-aurora-cluster-instead-of-hosted-supabase-and-vercel.md)). The decision stands.

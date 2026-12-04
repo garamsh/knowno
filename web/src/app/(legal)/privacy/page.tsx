@@ -85,10 +85,7 @@ const sections: readonly LegalSection[] = [
             남아요. 노트가 가져가진 횟수도 그대로 남아요.
           </li>
           <li>사진은 카드를 찾은 뒤 바로 버려지고, 서버나 디스크에 저장되지 않아요.</li>
-          <li>
-            사진 추출 요청 기록은 서버 함수의 로그에 남고, 그 보관 기간은 Supabase의 로그 보관
-            정책을 따라요.
-          </li>
+          <li>사진 추출 요청 기록은 운영자의 서버에 있는 서버 함수의 로그에 남아요.</li>
         </ul>
         <p>파기는 데이터베이스에서 해당 정보를 삭제하는 방법으로 해요.</p>
       </>
@@ -125,10 +122,13 @@ const sections: readonly LegalSection[] = [
     heading: "개인정보 처리의 위탁",
     body: (
       <>
-        <p>서비스를 운영하려고 다음 회사에 개인정보 처리를 맡기고 있어요.</p>
+        <p>
+          계정, 데이터베이스, 서버 함수와 웹 앱은 운영자가 한국에 둔 자체 서버에서 운영해요.
+          서비스를 운영하려고 다음 회사에 개인정보 처리를 맡기고 있어요.
+        </p>
         <ul>
-          <li>Supabase: 계정과 로그인, 데이터베이스 저장, 서버 함수 실행</li>
-          <li>Vercel: 웹 앱 운영</li>
+          <li>Cloudflare: 앱과 웹의 요청을 서버로 전달하고 HTTPS 암호화 연결을 처리</li>
+          <li>Amazon Web Services(AWS): 데이터베이스 백업과 비밀 값 보관</li>
           <li>OpenRouter: 사진 추출 요청을 AI 모델 제공자에게 전달</li>
           <li>AI 모델 제공자: OpenRouter를 거쳐 받은 사진에서 카드 내용 읽기</li>
           <li>Google: Google 계정으로 로그인</li>
@@ -147,19 +147,14 @@ const sections: readonly LegalSection[] = [
     body: (
       <>
         <p>
-          위 회사들은 국외에서 개인정보를 처리해요. 정보는 서비스를 이용할 때마다 암호화된
-          네트워크(HTTPS)로 전송돼요.
+          다음 회사들은 국외에서 개인정보를 처리해요. 정보는 서비스를 이용할 때마다 암호화된
+          네트워크(HTTPS)로 전송돼요. AWS에 맡긴 백업과 비밀 값은 한국(서울 리전)에 보관해요.
         </p>
         <ul>
           <li>
-            Supabase(supabase.com): 일본(도쿄 리전)에 저장해요. 계정 정보, 직접 만든 내용, 학습
-            기록, 이용 기록을 계정과 로그인, 저장과 동기화를 위해 옮기고, 계정을 삭제할 때까지
-            보관해요.
-          </li>
-          <li>
-            Vercel(vercel.com): 웹 앱의 서버 기능은 일본(도쿄 리전)에서 실행되고, 요청은 Vercel의
-            네트워크를 거쳐요. 웹을 쓰는 동안 로그인 세션과 화면에 보이는 노트, 카드, 학습 기록이 웹
-            화면을 보여 주기 위해 지나가고, 따로 보관하지 않아요.
+            Cloudflare(cloudflare.com): 미국 회사로, 전 세계에 있는 네트워크를 통해 앱과 웹의 요청을
+            한국의 서버로 전달해요. HTTPS 연결이 Cloudflare에서 풀리므로 로그인 세션과 주고받는
+            내용(계정 정보, 노트, 카드, 학습 기록, 사진)이 서비스를 쓰는 동안 지나가요.
           </li>
           <li>
             OpenRouter(openrouter.ai)와 AI 모델 제공자: 사진으로 카드를 만들 때 그 사진을 카드
@@ -212,9 +207,8 @@ const sections: readonly LegalSection[] = [
         <p>알아몰라는 광고나 분석을 위한 쿠키와 추적 도구를 쓰지 않아요.</p>
         <ul>
           <li>
-            웹: 로그인을 유지하려고 Supabase의 세션 쿠키(이름이 &ldquo;sb-&rdquo;로 시작해요)를
-            저장해요. 고른 화면 테마는 이 브라우저의 저장소에 &ldquo;smartman.theme&rdquo;으로
-            저장해요.
+            웹: 로그인을 유지하려고 세션 쿠키(이름이 &ldquo;sb-&rdquo;로 시작해요)를 저장해요. 고른
+            화면 테마는 이 브라우저의 저장소에 &ldquo;smartman.theme&rdquo;으로 저장해요.
           </li>
           <li>
             앱: 로그인 세션, 노트와 카드, 학습 기록을 기기에 저장해요. 고른 화면 테마와
@@ -258,7 +252,7 @@ const sections: readonly LegalSection[] = [
     heading: "시행일과 변경",
     body: (
       <>
-        <p>이 개인정보 처리방침은 2026년 11월 30일부터 시행해요.</p>
+        <p>이 개인정보 처리방침은 2026년 12월 5일부터 시행해요.</p>
         <p>내용이 바뀌면 시행하기 전에 이 페이지에서 바뀐 내용과 시행일을 알려 드려요.</p>
       </>
     ),
@@ -270,7 +264,7 @@ export default function PrivacyPage() {
   return (
     <LegalDocument
       title="개인정보 처리방침"
-      effectiveDate="2026년 11월 30일"
+      effectiveDate="2026년 12월 5일"
       intro={
         <p>
           알아몰라 운영자(이하 &ldquo;운영자&rdquo;)는 「개인정보 보호법」에 따라 이용자의

@@ -16,8 +16,8 @@ const documents = [
     name: "the privacy policy",
     page: PrivacyPage,
     title: "개인정보 처리방침",
-    effectiveDate: "2026년 11월 30일",
-    effectiveSentence: "이 개인정보 처리방침은 2026년 11월 30일부터 시행해요.",
+    effectiveDate: "2026년 12월 5일",
+    effectiveSentence: "이 개인정보 처리방침은 2026년 12월 5일부터 시행해요.",
     headings: [
       "수집하는 개인정보 항목과 수집 방법",
       "개인정보의 이용 목적",
