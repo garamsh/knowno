@@ -1,11 +1,11 @@
 name: cluster-images
 
 # A push to main builds the images the aurora cluster runs, knowno/web, knowno/functions and
-# knowno/migrate, and pushes each to ECR tagged with the commit's SHA
+# knowno/migrate, and pushes each to ECR tagged 0.1.<run number> and with the commit's SHA
 # (docs/architecture/cluster-images.md, ADR 0267). An image is built when one of its inputs
 # differs from the commit of this workflow's last successful run, so a run that failed, or that
 # was cancelled while it waited, leaves its changes to the next one. The run's summary names the
-# digest of each image pushed. The role trusts main alone, so the jobs name no environment.
+# version tag and digest of each image. The role trusts main alone, so the jobs name no environment.
 on:
   push:
     branches: [main]
@@ -90,18 +90,38 @@ jobs:
       - uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
         id: ecr
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # The repositories refuse a tag pushed twice, and a re-run keeps its run number: an image
+      # whose two tags already name one digest is left as it is. Anything else is built, and
+      # a tag already taken then fails the push.
+      - id: pushed
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/knowno/${{ matrix.image }}
+        run: |
+          digest_of() { docker buildx imagetools inspect "$IMAGE:$1" --format '{{.Manifest.Digest}}' 2>/dev/null || true; }
+          version_digest=$(digest_of "0.1.$GITHUB_RUN_NUMBER")
+          if [ -n "$version_digest" ] && [ "$version_digest" = "$(digest_of "$GITHUB_SHA")" ]; then
+            echo "digest=$version_digest" >> "$GITHUB_OUTPUT"
+          fi
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         id: build
+        if: steps.pushed.outputs.digest == ''
         with:
           context: .
           file: ${{ matrix.image == 'web' && 'web/Dockerfile' || format('supabase/{0}.Dockerfile', matrix.image) }}
           platforms: linux/amd64
           build-args: ${{ matrix.image == 'web' && env.WEB_BUILD_ARGS || '' }}
+          # One manifest per image, as garamsh/garam-landing publishes.
+          provenance: false
+          sbom: false
           push: true
-          tags: ${{ steps.ecr.outputs.registry }}/knowno/${{ matrix.image }}:${{ github.sha }}
+          # The version tag has two dots, so the registry never expires the image
+          # (garamsh/aurora ADR 0034); the SHA tag alone would expire after 90 days.
+          tags: |
+            ${{ steps.ecr.outputs.registry }}/knowno/${{ matrix.image }}:0.1.${{ github.run_number }}
+            ${{ steps.ecr.outputs.registry }}/knowno/${{ matrix.image }}:${{ github.sha }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,scope=${{ matrix.image }},mode=max
       - env:
           IMAGE: ${{ steps.ecr.outputs.registry }}/knowno/${{ matrix.image }}
-          DIGEST: ${{ steps.build.outputs.digest }}
-        run: echo "\`$IMAGE:$GITHUB_SHA\` is \`$DIGEST\`" >> "$GITHUB_STEP_SUMMARY"
+          DIGEST: ${{ steps.build.outputs.digest || steps.pushed.outputs.digest }}
+        run: echo "\`$IMAGE:0.1.$GITHUB_RUN_NUMBER\` is \`$DIGEST\`, also tagged \`$GITHUB_SHA\`" >> "$GITHUB_STEP_SUMMARY"
