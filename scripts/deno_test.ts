@@ -18,7 +18,7 @@ Deno.test("test counts each set beside how it was selected, and fails on a faili
   assert.equal(passing.code, 0, passing.stdout + passing.stderr);
   assert.ok(
     passing.stdout.includes(
-      "ran 1 Deno tests in 1 files, selected as the *_test.ts files among: git ls-files --cached --others --exclude-standard -- 'supabase/functions/*.ts' 'tools/eval/*.ts' 'tools/fonts/*.ts'\n",
+      "ran 1 Deno tests in 1 files, selected as the *_test.ts files among: git ls-files --cached --others --exclude-standard -- 'supabase/functions/*.ts' 'supabase/router/*.ts' 'tools/eval/*.ts' 'tools/fonts/*.ts'\n",
     ),
     passing.stdout,
   );
@@ -77,7 +77,7 @@ Deno.test("test runs a tools/fonts/ test apart, under a grant that lets it run p
   assert.ok(ran.stdout.includes("runs python3 ... ok"), ran.stdout);
   assert.ok(
     ran.stdout.includes(
-      "ran 2 Deno tests in 2 files, selected as the *_test.ts files among: git ls-files --cached --others --exclude-standard -- 'supabase/functions/*.ts' 'tools/eval/*.ts' 'tools/fonts/*.ts'\n",
+      "ran 2 Deno tests in 2 files, selected as the *_test.ts files among: git ls-files --cached --others --exclude-standard -- 'supabase/functions/*.ts' 'supabase/router/*.ts' 'tools/eval/*.ts' 'tools/fonts/*.ts'\n",
     ),
     ran.stdout,
   );

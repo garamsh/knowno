@@ -1,0 +1,5 @@
+# The context is the repository root; admit only the functions and their router, without tests.
+*
+!supabase/functions/
+!supabase/router/
+**/*_test.ts
