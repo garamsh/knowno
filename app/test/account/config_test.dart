@@ -45,14 +45,38 @@ void main() {
     ]);
   });
 
-  test('a secret key in place of the publishable key is refused', () {
-    expect(
-      problemsOf({
-        ...valid,
-        AccountConfigKey.supabasePublishableKey: 'sb_secret_abc',
-      }),
-      ['SUPABASE_PUBLISHABLE_KEY is malformed'],
-    );
+  // An unsigned JWT-shaped key claiming [claims]; only the payload is read.
+  String jwt(Map<String, Object> claims) {
+    String part(Map<String, Object> value) =>
+        base64Url.encode(utf8.encode(jsonEncode(value))).replaceAll('=', '');
+    return '${part({'alg': 'HS256'})}.${part(claims)}.signature';
+  }
+
+  test('a JWT with role anon is accepted as the key', () {
+    final key = jwt({'iss': 'supabase', 'role': 'anon'});
+
+    final config = AccountConfig.parse({
+      ...valid,
+      AccountConfigKey.supabasePublishableKey: key,
+    });
+
+    expect(config.publishableKey, key);
+  });
+
+  test('a key that is not a publishable key or anon JWT is refused', () {
+    for (final key in [
+      'sb_secret_abc',
+      jwt({'role': 'service_role'}),
+      jwt({}),
+      jwt({'role': 'anon'}).split('.').take(2).join('.'),
+      'eyJhbGciOiJIUzI1NiJ9.not-json.x',
+    ]) {
+      expect(
+        problemsOf({...valid, AccountConfigKey.supabasePublishableKey: key}),
+        ['SUPABASE_PUBLISHABLE_KEY is malformed'],
+        reason: key,
+      );
+    }
     expect(problemsOf(valid), isEmpty);
   });
 
