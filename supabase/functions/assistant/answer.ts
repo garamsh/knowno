@@ -78,6 +78,8 @@ export type HandlerDeps = ToolDeps & {
   readonly background: (task: Promise<void>) => void;
   /** A promise that settles after [ms]. */
   readonly wait: (ms: number) => Promise<void>;
+  /** How long a message's stream stays silent before a comment line, `KEEP_ALIVE_MS` when deployed. */
+  readonly keepAliveMs: number;
 };
 
 export type Entry = Omit<LogEntry, "latency_ms">;

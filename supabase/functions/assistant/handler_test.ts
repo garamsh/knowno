@@ -743,6 +743,8 @@ function handlerOf(
     now?: () => number;
     timeout?: (ms: number) => AbortSignal;
     config?: Config;
+    fetch?: typeof fetch;
+    keepAliveMs?: number;
   } = {},
 ) {
   return createHandler({
@@ -753,7 +755,7 @@ function handlerOf(
         SUPABASE_SERVICE_ROLE_KEY: "service-role-key",
       })[name]
     ),
-    fetch: fakeFetch(fake),
+    fetch: clocks.fetch ?? fakeFetch(fake),
     log: (entry) => logs.push(entry),
     keys: {
       get: () => Promise.resolve(fake.keyed ? "sk-test" : null),
@@ -770,6 +772,7 @@ function handlerOf(
       clock += ms;
       return Promise.resolve();
     },
+    keepAliveMs: clocks.keepAliveMs ?? 60_000,
   });
 }
 
@@ -860,6 +863,33 @@ Deno.test("each route answers only its method and logs its name, a path that is 
       "not_found",
     ]]);
   }
+});
+
+Deno.test("a silent stretch of a message's stream is filled with comment lines, which end with it", async () => {
+  const fake = seed();
+  fake.replies.push(says("안녕"));
+  const answered = fakeFetch(fake);
+  // The model answers only after several keep-alive periods.
+  const slow: typeof fetch = async (input, init) => {
+    if (!new Request(input, init).url.startsWith(SUPABASE_URL)) {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    }
+    return await answered(input, init);
+  };
+  const handler = handlerOf(fake, [], { fetch: slow, keepAliveMs: 5 });
+  const response = await handler(
+    new Request("http://localhost/assistant", {
+      method: "POST",
+      headers: { Authorization: "Bearer ada-token" },
+      body: JSON.stringify(ask("안녕")),
+    }),
+  );
+  const blocks = (await response.text()).split("\n\n").filter(Boolean);
+  const comments = blocks.filter((block) => block === ": keep-alive");
+  assert.ok(comments.length >= 2, `${comments.length} comment lines`);
+  assert.equal(blocks[0], ": keep-alive");
+  assert.ok(blocks.at(-1)!.startsWith("event: usage\n"));
+  // A timer left running would fail this test as a leak.
 });
 
 Deno.test("a message streams its text, then one usage event last, and is recorded", async () => {

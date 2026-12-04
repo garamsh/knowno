@@ -4,6 +4,7 @@ import { cardFormSkills } from "../_shared/card_forms.ts";
 import { type Keys, vaultKeys } from "../_shared/keys.ts";
 import { readConfig } from "./config.ts";
 import { createHandler } from "./handler.ts";
+import { KEEP_ALIVE_MS } from "./message.ts";
 
 const config = readConfig((name) => Deno.env.get(name));
 // Without the platform's variables there is no Vault to read; every request answers not configured.
@@ -46,4 +47,5 @@ Deno.serve(createHandler({
     else task.catch((error) => console.error(error));
   },
   wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  keepAliveMs: KEEP_ALIVE_MS,
 }));
