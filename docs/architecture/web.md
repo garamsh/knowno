@@ -51,6 +51,7 @@ The web app in `web/`: its stack, the rules that keep it portable between Vercel
 - The runtime stage runs `node server.js` on port 3000 as the base image's `node` user, uid 1000.
 - Dependabot's `docker` entry for `/web` proposes only a new digest of the same `node:24.22.0-trixie-slim` tag; it ignores every Node.js release change. `make lint` fails while a `FROM` names another release than `web/.nvmrc`, and `scripts/web.ts` fails while the running Node.js differs from that file, so a release change moves `web/.nvmrc`, the `node-version` of `.github/workflows/ci.yml`'s `setup-node` step and the three `FROM` digests together, which Dependabot cannot do. The PM moves them, in one PR, to a new LTS release verified per ci.md.
 - What the image runs is the web app alone; nothing in it may reach a Supabase secret.
+- A push to `main` publishes this image to ECR for the aurora cluster ([`cluster-images.md`](cluster-images.md)).
 
 ### Session and proxy
 
