@@ -27,6 +27,30 @@ The server's own: where the Supabase schema is defined and how migrations and Ed
   - Each required check is a final job of `.github/workflows/ci.yml` that fails when a job it waits on failed or was cancelled (#403). `ci (ubuntu)` waits on `make lint-repo` and on parallel jobs running `make lint-code format`, `test-app`, `test-db`, `test-sync`, `test-web`, `build-apk` and `build-ios build-engine-web`, which together run `make ci`; `ci (macos)` waits on `make build BUILD=ios`. A pull request whose changed files all lie under `docs/` or end in `.md` skips every job but `make lint-repo`, and both checks pass; a push to `main` runs only the jobs that save caches, `make lint-code format`, `test-app`, `test-sync`, `build-apk`, `build-ios build-engine-web` and `make build BUILD=ios`, and only when it changed a file their cache keys are computed from. Neither required check runs on it.
   - `scripts/check-migration-order_test.ts`, run by `make test-db` through `scripts/deno.ts`, runs the check on repositories it builds in a temporary directory. It covers a merge commit cloned two commits deep, as CI checks one out, and a branch beside `origin/main`.
 
+### Restore into another Postgres
+
+For a database restored from a dump of the project (`supabase db dump`: `roles.sql`, `schema.sql`, `data.sql`), as the move of #1039 does. The dump holds no Vault secret, cron job, pgmq queue, migration history or `storage.objects` policy.
+
+1. Start Postgres and let Auth and Storage run their own migrations; `storage.buckets` holds no row before the data load.
+2. Load `roles.sql`, `schema.sql`, then `data.sql` with `session_replication_role = replica`, stopping on error. Before `roles.sql`, create any role it alters that the target lacks, as `supabase_realtime_admin NOLOGIN NOINHERIT` was for #1039; its `GRANT SET ON PARAMETER` line is refused to `postgres`, so run it as a superuser or leave it out. Between `schema.sql` and `data.sql`, run `select pgmq.create('assistant_photo_reads');`: `data.sql` sets the sequence of that queue, which the dump does not create.
+3. Count the dump's rows from a checkout: `scripts/run.sh dump-counts <data.sql>`.
+4. Run `supabase/restore/post-restore.sql` as `postgres` with `psql` 16 or later. It recreates the policies, the queue and the cron jobs, inactive; marks the migrations applied; and compares row counts and what it created. It needs no secret, so migrations can run once it has committed. A mismatch exits non-zero and commits nothing.
+5. Run `supabase/restore/fill-vault.sql` as `postgres`. It creates the Vault secrets and points `private.provider_keys` at the new ones; a key row left without a secret commits nothing.
+6. Once the services answer, run `supabase/restore/activate-cron.sql`. Running step 4 again makes the jobs inactive again.
+
+The variables of steps 4 (`migrations`, `counts`) and 5 (the rest), set by `\set` lines passed as `-f` before the script, so no value is on a command line; a secret is never written to a terminal or a log:
+
+| Variable | Value |
+|---|---|
+| `migrations` | the file names in `supabase/migrations/`, comma-separated, at the commit the dumped schema matches |
+| `counts` | the output of step 3 |
+| `anthropic_api_key`, `openrouter_api_key` | field `api_key` of `knowno/anthropic/api-key/aurora-cluster` and `knowno/openrouter/api-key/aurora-cluster` |
+| `review_sign_in_email`, `review_sign_in_code` | fields `email` and `code` of `knowno/apple/review-sign-in/app-store` |
+| `service_role_key` | field `api_key` of `knowno/supabase/api-key/service_role` |
+| `project_url` | the address the database reaches the gateway at |
+
+The paths are in OpenBao, namespace `garam`, mount `secret`. A provider key row other than these two, or any `private.store_secrets` row, fails step 5: it has no value for it.
+
 ### Edge Function deploys
 
 - **Deploy path.** When a pull request changing a function under `supabase/functions/` merges into `main`, Supabase's GitHub integration deploys it to the production project; no one runs `supabase functions deploy`. It deploys the functions `supabase/config.toml` declares under `[functions.<slug>]`, `extract-cards`, `delete-account`, `mcp`, `assistant`, `review-sign-in`, `store-webhook`, `publish-note` and `triage-reports`, and uploads one only when its bundle or its JWT verification setting changed. A function's bundle includes the files of `supabase/functions/_shared/` it imports, so a change there deploys every function importing the changed file: `auth.ts` all eight, the card tools `mcp` and `assistant`, `keys.ts` `extract-cards`, `assistant` and `triage-reports`.
