@@ -68,6 +68,16 @@ The paths are in OpenBao, namespace `garam`, mount `secret`. A provider key row 
   - A change that alters which model is called or otherwise the cost of a call, or makes a function spend on a model it did not before, as `triage-reports` does once an admin activates a configuration ([`server-sharing.md`](server-sharing.md) §Report triage), is reported to the owner after it lands, in the PM's report.
   A prompt change on the same model ships as merged after the PM's review, with the eval as its evidence where one applies. A response the apps in use cannot read is not merged ([ADR 0051](adr/0051-extract-each-card-with-a-question-a-fullest-and-a-short-answer-and-a-detail-step-and-eval-notes-pages-by-terms.md)). Every function change is deployed as merged, so it must be correct then. Workers make no change to the remote project.
 
+### Images for a self-hosted stack
+
+Two images for running the server outside Supabase's platform, each built from the repository root for linux/amd64 with no build argument. The merge deploys above are unchanged by them.
+
+- **Functions.** `supabase/functions.Dockerfile` puts `supabase/functions/` and the router, `supabase/router/` as `/home/deno/functions/main`, on Supabase's edge-runtime image, started with `--main-service /home/deno/functions/main` on port 9000.
+  - The router takes the path's first segment as the function's name, passes the path unchanged and answers 404 for an undeclared name.
+  - It holds its own `verify_jwt` table, since the image carries no `config.toml`; `supabase/router/router_test.ts` fails when the two differ. Where it is true, a request other than `OPTIONS` needs a bearer JWT in its time, signed with `JWT_SECRET` (HS256) or with a key Auth publishes (ES256, RS256), else 401.
+  - Each function runs in a worker with 256 MB, 300 s of wall clock, 120 s of CPU and every environment variable but `JWT_SECRET`. The container needs `JWT_SECRET`, `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY`, and each function's own optional ones.
+- **Migrations.** `supabase/migrate.Dockerfile` runs `supabase db push` on `DATABASE_URL`, the `postgres` role's, applying what `supabase_migrations.schema_migrations` lacks and recording it there. A database without TLS needs `sslmode=disable` in the URL. It runs after Auth and Storage have run their own migrations. The migrations make the storage buckets, their policies and the cron jobs, which are active once made.
+
 ### Tests
 
 - pgTAP tests in `supabase/tests/`, one file per concern, run by `supabase test db`:
