@@ -180,7 +180,7 @@ async function test(): Promise<void> {
   const ranScripts = await withTemporaryDirectory((dir) =>
     denoTest(
       [
-        `--allow-read=scripts,${dir}`,
+        `--allow-read=scripts,supabase/migrations,supabase/restore,${dir}`,
         `--allow-write=${dir}`,
         "--allow-run=env",
         "--allow-net=127.0.0.1",
