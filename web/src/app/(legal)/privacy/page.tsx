@@ -160,7 +160,14 @@ const sections: readonly LegalSection[] = [
             Anthropic: OpenRouter를 거치지 않고 직접 받은 내용으로 카드 내용 읽기, 말랑이의 답
             만들기와 웹 검색, 신고된 공개 노트 검토
           </li>
-          <li>Google: Google 계정으로 로그인</li>
+          <li>
+            Google: Google 계정으로 로그인. 그리고 고른 AI 모델에 따라 OpenRouter를 거쳐 받은
+            내용으로 카드 내용 읽기와 말랑이의 답 만들기
+          </li>
+          <li>
+            OpenAI: 고른 AI 모델에 따라 OpenRouter를 거쳐 받은 내용으로 카드 내용 읽기와 말랑이의 답
+            만들기
+          </li>
           <li>
             RevenueCat: 앱의 플러스 구매를 확인하고 구독 상태를 관리해요. 계정 식별자(구매자를
             구분하는 번호로 써요), 앱 스토어의 구매 영수증, 구매한 상품, 구독 상태와 갱신, 만료,
@@ -198,9 +205,10 @@ const sections: readonly LegalSection[] = [
           <li>
             AI 모델 제공자: OpenRouter가 전달한 내용으로 답을 만들어요. 제공자와 그 국가는 운영자가
             고른 모델과 OpenRouter의 연결에 따라 정해지고, 보관 기간과 이용 방식은 각 제공자의
-            정책을 따라요. 제공자에 따라 받은 내용을 모델 학습에 쓸 수 있어요. OpenRouter를 거친
-            말랑이의 웹 검색은 검색어가 Exa(exa.ai, 미국 회사)에 전달되고, 보관은 Exa의 정책을
-            따라요.
+            정책을 따라요. OpenRouter에는 받은 내용을 모델 학습에 쓰는 곳으로는 보내지 않고, 내용을
+            저장하지 않거나 악용을 막으려고만 보관하는 곳으로만 보내게 설정했어요. 이 설정은 웹
+            검색에는 적용되지 않아요. OpenRouter를 거친 말랑이의 웹 검색은 검색어가 Exa(exa.ai, 미국
+            회사)에 전달되고, 보관은 Exa의 정책을 따라요.
           </li>
           <li>
             Anthropic(anthropic.com): 미국 회사예요. 아래 &ldquo;AI에 보내는 내용&rdquo;을 답을
@@ -208,8 +216,19 @@ const sections: readonly LegalSection[] = [
             2년(분류 점수는 7년) 보관하며, 법령에 따라 더 보관할 수 있어요.
           </li>
           <li>
-            Google(google.com): Google 로그인을 할 때 이메일 주소와 기본 프로필 정보가 로그인을 위해
-            오가요. 보관은 Google의 정책을 따라요.
+            Google(google.com): 미국 회사예요. Google 로그인을 할 때 이메일 주소와 기본 프로필
+            정보가 로그인을 위해 오가고, 보관은 Google의 정책을 따라요. 또 고른 AI 모델에 따라 아래
+            &ldquo;AI에 보내는 내용&rdquo; 가운데 카드로 만들 사진과 말랑이의 내용을 OpenRouter를
+            거쳐 받아 답을 만들 수 있고, 이 요청은 세계 여러 지역에서 처리될 수 있어요. Google은 그
+            내용을 허락 없이 모델 학습에 쓰지 않는다고 안내해요. 악용을 막으려고 보관할 수 있고,
+            안내하는 보관 기간은 최대 90일이에요.
+          </li>
+          <li>
+            OpenAI(openai.com): 미국 회사예요. 고른 AI 모델에 따라 아래 &ldquo;AI에 보내는
+            내용&rdquo; 가운데 카드로 만들 사진과 말랑이의 내용을 OpenRouter를 거쳐 받아 답을 만들
+            수 있어요. OpenAI는 API로 받은 내용을 동의 없이 모델 학습에 쓰지 않는다고 안내해요.
+            악용을 막으려는 기록은 최대 30일 보관하고, 법령에 따르거나 피해를 막는 데 필요하면 더
+            보관할 수 있다고 안내해요.
           </li>
           <li>
             RevenueCat(revenuecat.com): 미국에 저장해요. 플러스를 구매할 때 위 &ldquo;개인정보
@@ -316,7 +335,7 @@ const sections: readonly LegalSection[] = [
     heading: "시행일과 변경",
     body: (
       <>
-        <p>이 개인정보 처리방침은 2026년 12월 5일부터 시행해요.</p>
+        <p>이 개인정보 처리방침은 2026년 12월 22일부터 시행해요.</p>
         <p>내용이 바뀌면 시행하기 전에 이 페이지에서 바뀐 내용과 시행일을 알려 드려요.</p>
       </>
     ),
@@ -328,7 +347,7 @@ export default function PrivacyPage() {
   return (
     <LegalDocument
       title="개인정보 처리방침"
-      effectiveDate="2026년 12월 5일"
+      effectiveDate="2026년 12월 22일"
       intro={
         <p>
           알아몰라 운영자(이하 &ldquo;운영자&rdquo;)는 「개인정보 보호법」에 따라 이용자의
