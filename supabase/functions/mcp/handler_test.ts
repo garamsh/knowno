@@ -528,7 +528,7 @@ const METADATA = `${SUPABASE_URL}/functions/v1/mcp/oauth-protected-resource`;
 /** A hosted project's `SUPABASE_URL`. */
 const PROJECT = "https://abcdefghijklmnopqrst.supabase.co";
 
-Deno.test("a request without a token is answered 401 with the resource metadata's address, and one with a connector's token is served", async () => {
+Deno.test("a request without a token is answered 401 with the scope to request and the resource metadata's address, and one with a connector's token is served", async () => {
   const missing = await send({
     token: null,
     body: { jsonrpc: "2.0", id: 1, method: "ping" },
@@ -536,7 +536,7 @@ Deno.test("a request without a token is answered 401 with the resource metadata'
   assert.equal(missing.status, 401);
   assert.equal(
     missing.headers.get("WWW-Authenticate"),
-    `Bearer resource_metadata="${METADATA}"`,
+    `Bearer scope="email", resource_metadata="${METADATA}"`,
   );
   const served = await send({
     body: { jsonrpc: "2.0", id: 1, method: "ping" },
@@ -545,7 +545,7 @@ Deno.test("a request without a token is answered 401 with the resource metadata'
   assert.deepEqual(served.json, { jsonrpc: "2.0", id: 1, result: {} });
 });
 
-Deno.test("an expired token is answered 401 with invalid_token and the resource metadata", async () => {
+Deno.test("an expired token is answered 401 with invalid_token, the scope to request and the resource metadata", async () => {
   const run = await send({
     token: EXPIRED,
     body: { jsonrpc: "2.0", id: 1, method: "ping" },
@@ -556,7 +556,10 @@ Deno.test("an expired token is answered 401 with invalid_token and the resource 
     challenge,
     /^Bearer error="invalid_token", error_description="[^"]+"/,
   );
-  assert.match(challenge, new RegExp(`resource_metadata="${METADATA}"$`));
+  assert.match(
+    challenge,
+    new RegExp(`, scope="email", resource_metadata="${METADATA}"$`),
+  );
   assert.equal(run.fake.calls[0]?.url, `${SUPABASE_URL}/auth/v1/user`);
   assert.equal(run.fake.calls[0]?.headers.get("apikey"), ANON_KEY);
 });
@@ -580,6 +583,7 @@ Deno.test("a local stack's metadata names its own SUPABASE_URL as the resource's
   assert.deepEqual(run.json, {
     resource: "http://kong:8000/functions/v1/mcp",
     authorization_servers: ["http://kong:8000/auth/v1"],
+    scopes_supported: ["email"],
     bearer_methods_supported: ["header"],
     resource_name: "knowno",
   });
@@ -597,7 +601,7 @@ Deno.test("with MCP_PUBLIC_URL set the 401 and the metadata name it as the resou
   assert.equal(challenge.status, 401);
   assert.equal(
     challenge.headers.get("WWW-Authenticate"),
-    'Bearer resource_metadata="https://api.knowno.app/functions/v1/mcp/oauth-protected-resource"',
+    'Bearer scope="email", resource_metadata="https://api.knowno.app/functions/v1/mcp/oauth-protected-resource"',
   );
   const metadata = await send({
     token: null,
@@ -609,6 +613,7 @@ Deno.test("with MCP_PUBLIC_URL set the 401 and the metadata name it as the resou
   assert.deepEqual(metadata.json, {
     resource: PUBLIC_URL,
     authorization_servers: [`${PROJECT}/auth/v1`],
+    scopes_supported: ["email"],
     bearer_methods_supported: ["header"],
     resource_name: "knowno",
   });
@@ -637,7 +642,7 @@ Deno.test("without MCP_PUBLIC_URL the resource is SUPABASE_URL's origin whatever
     });
     assert.equal(
       challenge.headers.get("WWW-Authenticate"),
-      `Bearer resource_metadata="${PROJECT}/functions/v1/mcp/oauth-protected-resource"`,
+      `Bearer scope="email", resource_metadata="${PROJECT}/functions/v1/mcp/oauth-protected-resource"`,
       host,
     );
   }

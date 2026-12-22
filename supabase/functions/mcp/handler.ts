@@ -27,6 +27,13 @@ export const PROTOCOL_VERSIONS = [
 
 const METADATA_SUFFIX = "/oauth-protected-resource";
 
+/**
+ * The scope a client is told to request: Auth's own default, and nothing here reads it. A client
+ * told none requests every scope Auth advertises, and with `openid` among them Auth fails the token
+ * exchange with a 500 while it signs with HS256, which it refuses for an ID token.
+ */
+const SCOPE = "email";
+
 /** How a request ended. */
 export type Outcome =
   | "answered"
@@ -145,6 +152,7 @@ async function handle(request: Request, deps: HandlerDeps): Promise<Exchange> {
         resource,
         // Auth's issuer, which RFC 8414 requires this to equal, stays on the project's host.
         authorization_servers: [`${config.projectOrigin}/auth/v1`],
+        scopes_supported: [SCOPE],
         bearer_methods_supported: ["header"],
         resource_name: "knowno",
       }),
@@ -186,8 +194,8 @@ async function handle(request: Request, deps: HandlerDeps): Promise<Exchange> {
   if (caller === null) {
     const metadata = `${resource}${METADATA_SUFFIX}`;
     const challenge = request.headers.has("Authorization")
-      ? `Bearer error="invalid_token", error_description="The access token is missing its connection, expired or was revoked; sign in again", resource_metadata="${metadata}"`
-      : `Bearer resource_metadata="${metadata}"`;
+      ? `Bearer error="invalid_token", error_description="The access token is missing its connection, expired or was revoked; sign in again", scope="${SCOPE}", resource_metadata="${metadata}"`
+      : `Bearer scope="${SCOPE}", resource_metadata="${metadata}"`;
     return {
       response: Response.json({ error: "unauthenticated" }, {
         status: 401,
