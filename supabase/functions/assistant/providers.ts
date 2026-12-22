@@ -101,6 +101,91 @@ export function withInputAtLeast(
   return { ...reported, inputTokens: Math.ceil(bytes / BYTES_PER_TOKEN) };
 }
 
+/**
+ * The error codes a log line may name: OpenRouter's `error_type` values, and the `code` or `type`
+ * OpenAI and Anthropic send. Any other string is not kept, so no text of a provider's reaches a log.
+ */
+const ERROR_CODES: ReadonlySet<string> = new Set([
+  "api_error",
+  "authentication",
+  "authentication_error",
+  "billing_error",
+  "content_policy_violation",
+  "context_length_exceeded",
+  "image_download_failed",
+  "image_not_found",
+  "image_too_large",
+  "image_too_small",
+  "insufficient_quota",
+  "invalid_api_key",
+  "invalid_image",
+  "invalid_prompt",
+  "invalid_request",
+  "invalid_request_error",
+  "max_tokens_exceeded",
+  "model_not_found",
+  "not_found",
+  "not_found_error",
+  "overloaded_error",
+  "payload_too_large",
+  "payment_required",
+  "permission_denied",
+  "permission_error",
+  "precondition_failed",
+  "provider_overloaded",
+  "provider_unavailable",
+  "rate_limit_error",
+  "rate_limit_exceeded",
+  "refusal",
+  "request_too_large",
+  "server",
+  "server_error",
+  "string_too_long",
+  "timeout",
+  "timeout_error",
+  "token_limit_exceeded",
+  "unmapped",
+  "unprocessable",
+  "unsupported_image_format",
+]);
+
+/** How a provider refused or broke off a call: its HTTP status, null when none came, and its code. */
+export type ProviderFailure = {
+  readonly status: number | null;
+  readonly code: string | null;
+};
+
+/** The code of `ERROR_CODES` that [body], an error's body or event, names, or null for none. */
+export function errorCode(body: unknown): string | null {
+  if (!isRecord(body)) return null;
+  const error = isRecord(body.error) ? body.error : {};
+  const metadata = isRecord(error.metadata) ? error.metadata : {};
+  const named = [
+    body.error_type,
+    metadata.error_type,
+    error.error_type,
+    error.code,
+    error.type,
+    body.code,
+  ];
+  for (const code of named) {
+    if (typeof code === "string" && ERROR_CODES.has(code)) return code;
+  }
+  return null;
+}
+
+/** What a [response] that is no stream says of its refusal; its body goes no further than the code. */
+export async function refusalOf(response: Response): Promise<ProviderFailure> {
+  let body: unknown = null;
+  try {
+    body = await response.json();
+  } catch (error) {
+    // A body that is not JSON, or that broke off, names no code.
+    if (!(error instanceof SyntaxError) && !fetchFailed(error)) throw error;
+  }
+  return { status: response.status, code: errorCode(body) };
+}
+
 /** Whether [error] is how `fetch` fails: a network error, or the call's signal aborting it. */
 export function fetchFailed(error: unknown): boolean {
   return error instanceof TypeError ||
@@ -118,9 +203,21 @@ export class StreamError extends Error {
     message: string,
     readonly usage: CallUsage = NO_USAGE,
     options?: ErrorOptions,
+    /** The code the provider's error event named, as `errorCode` reads it. */
+    readonly code: string | null = null,
   ) {
     super(message, options);
   }
+}
+
+/** The error of an [event] by which a provider says its stream failed. */
+function providerError(event: unknown): StreamError {
+  return new StreamError(
+    "the provider reported an error",
+    NO_USAGE,
+    undefined,
+    errorCode(event),
+  );
 }
 
 /** A stream read that tells [seen] each usage the provider reports, as it arrives. */
@@ -138,7 +235,7 @@ function reported(read: Reader): Adapter["read"] {
       return await read(events, emit, (reported) => usage = reported);
     } catch (error) {
       if (!(error instanceof StreamError)) throw error;
-      throw new StreamError(error.message, usage, { cause: error });
+      throw new StreamError(error.message, usage, { cause: error }, error.code);
     }
   };
 }
@@ -260,7 +357,7 @@ async function readChat(
     if (data.trim() === "[DONE]") break;
     const chunk = parsed(data);
     if (chunk.error !== undefined) {
-      throw new StreamError("the provider reported an error");
+      throw providerError(chunk);
     }
     if (isRecord(chunk.usage)) {
       const u = chunk.usage;
@@ -366,7 +463,7 @@ async function readResponses(
       case "error":
       case "response.failed":
         if (isRecord(event.response)) seen(responsesUsage(event.response));
-        throw new StreamError("the provider reported an error");
+        throw providerError(isRecord(event.response) ? event.response : event);
       case "response.output_text.delta":
         if (typeof event.delta === "string" && event.delta !== "") {
           emit({ kind: "text", delta: event.delta });
@@ -533,7 +630,7 @@ async function readAnthropic(
     const event = parsed(data);
     switch (event.type) {
       case "error":
-        throw new StreamError("the provider reported an error");
+        throw providerError(event);
       case "message_start": {
         const usage = isRecord(event.message) && isRecord(event.message.usage)
           ? event.message.usage
