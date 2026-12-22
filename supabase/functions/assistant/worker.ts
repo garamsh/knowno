@@ -7,7 +7,13 @@
 
 import { type SupabaseDeps, SupabaseError } from "../_shared/auth.ts";
 import type { Keys } from "../_shared/keys.ts";
-import { type Answer, type Call, type LogEntry, refusal } from "./answer.ts";
+import {
+  type Answer,
+  type Call,
+  failureFields,
+  type LogEntry,
+  refusal,
+} from "./answer.ts";
 import {
   clearJob,
   deleteObjects,
@@ -26,6 +32,8 @@ import {
   type CallUsage,
   fetchFailed,
   NO_USAGE,
+  type ProviderFailure,
+  refusalOf,
   sseEvents,
   StreamError,
 } from "./providers.ts";
@@ -101,6 +109,8 @@ type Read = {
   readonly reading: string | null;
   /** Seconds the provider asked to wait before the photo is read again, when it refused with 429 or 529. */
   readonly retryAfter?: number;
+  /** How the provider refused or broke off the read, for the log. */
+  readonly failure?: ProviderFailure;
 };
 
 /**
@@ -183,7 +193,7 @@ async function read(step: Step, deps: WorkerDeps): Promise<Read> {
     }]),
     tools: [],
   }));
-  const broke = (reported: CallUsage): Read => ({
+  const broke = (reported: CallUsage, failure: ProviderFailure): Read => ({
     outcome: deps.now() - started >= STEP_LIMIT_MS
       ? "time_limit"
       : "model_error",
@@ -195,6 +205,7 @@ async function read(step: Step, deps: WorkerDeps): Promise<Read> {
       ),
     }),
     reading: null,
+    failure,
   });
   let response;
   try {
@@ -206,10 +217,10 @@ async function read(step: Step, deps: WorkerDeps): Promise<Read> {
     });
   } catch (error) {
     if (!fetchFailed(error)) throw error;
-    return broke(NO_USAGE);
+    return broke(NO_USAGE, { status: null, code: null });
   }
   if (!response.ok || response.body === null) {
-    await response.body?.cancel();
+    const failure = await refusalOf(response);
     const asked = BUSY_STATUSES.includes(response.status)
       ? retryAfterSeconds(response.headers.get("retry-after"), deps.now())
       : undefined;
@@ -217,6 +228,7 @@ async function read(step: Step, deps: WorkerDeps): Promise<Read> {
       outcome: "model_error",
       usage: NOTHING,
       reading: null,
+      failure,
       ...(asked === undefined ? {} : { retryAfter: asked }),
     };
   }
@@ -228,7 +240,7 @@ async function read(step: Step, deps: WorkerDeps): Promise<Read> {
     });
   } catch (error) {
     if (!(error instanceof StreamError)) throw error;
-    return broke(error.usage);
+    return broke(error.usage, { status: response.status, code: error.code });
   }
   return {
     outcome: result.stop === "cut" ? "cut" : "ok",
@@ -344,6 +356,7 @@ async function take(step: Step, deps: WorkerDeps): Promise<void> {
     latency_ms: Math.round(deps.now() - started),
     outcome_recorded: recorded,
     outcome: done.outcome,
+    ...failureFields(done.failure),
   });
 }
 

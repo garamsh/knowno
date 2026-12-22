@@ -13,6 +13,7 @@ import type { Keys } from "../_shared/keys.ts";
 import type { Store } from "../_shared/store.ts";
 import type { ToolDeps } from "../_shared/tools.ts";
 import type { Config } from "./config.ts";
+import type { ProviderFailure } from "./providers.ts";
 import type { SettingsOutcome } from "./settings.ts";
 import { type Outcome, userSuspended } from "./supabase.ts";
 
@@ -63,6 +64,9 @@ export type LogEntry = {
   readonly latency_ms: number;
   readonly outcome_recorded: boolean | null;
   readonly outcome: LogOutcome;
+  /** On a failed model call, the provider's HTTP status and a code of a fixed list, never its text. */
+  readonly provider_status?: number | null;
+  readonly provider_error?: string | null;
   /** A commit's note left behind because its deletion was refused, and why: never a card. */
   readonly left_deck_id?: string;
   readonly left_reason?: string;
@@ -83,6 +87,15 @@ export type HandlerDeps = ToolDeps & {
 };
 
 export type Entry = Omit<LogEntry, "latency_ms">;
+
+/** The log fields of a model call's [failure], none when no call failed. */
+export function failureFields(
+  failure: ProviderFailure | undefined,
+): Pick<LogEntry, "provider_status" | "provider_error"> {
+  return failure === undefined
+    ? {}
+    : { provider_status: failure.status, provider_error: failure.code };
+}
 
 export const blank: Entry = {
   route: null,

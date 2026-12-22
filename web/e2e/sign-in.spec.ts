@@ -59,6 +59,18 @@ test.describe("signed out", () => {
     expect(url.searchParams.get("redirect_to")).toBe(`${origin}/auth/callback`);
   });
 
+  test("a sign-in cancelled at Google returns to /login on the host it started on", async ({
+    page,
+    baseURL,
+  }) => {
+    const { port } = new URL(baseURL ?? "");
+    for (const origin of [`http://localhost:${port}`, `http://admin.localhost:${port}`]) {
+      await page.goto(`${origin}/auth/callback?error=access_denied`);
+
+      await expect(page).toHaveURL(`${origin}/login?error=cancelled`);
+    }
+  });
+
   for (const [path, title, last, anchor] of [
     ["/terms", "이용약관", "시행일", "effective"],
     ["/privacy", "개인정보 처리방침", "시행일과 변경", "changes"],
