@@ -207,6 +207,18 @@ describe("the privacy policy", () => {
     expect(overseas.queryByText(/모델 학습에 쓸 수 있어요/)).not.toBeInTheDocument();
   });
 
+  it("says, as Exa's statement, that 말랑이's search terms may be used to improve Exa's products and train models", async () => {
+    await render(PrivacyPage, {});
+
+    const overseas = within(screen.getByRole("region", { name: "개인정보의 국외 이전" }));
+    // A row of the list holds more than the phrase asserted, so this matches by presence.
+    expect(
+      overseas.getByText(
+        /Exa는 받은 검색어를 제품과 기술을 개선하고 모델을 학습하는 데 쓴다고 안내하고 있어, 말랑이의 검색어도 그렇게 쓰일 수 있어요/,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("says a note is checked by rules before it is public, and that the operator may read it", async () => {
     await render(PrivacyPage, {});
 
