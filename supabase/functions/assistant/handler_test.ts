@@ -1762,6 +1762,84 @@ Deno.test("a failed provider call ends the stream with an error and records it",
   assert.equal(fake.finished[0]!.outcome, "model_error");
 });
 
+Deno.test("a refused model call logs the provider's status and a known code, never its text or an unknown code", async () => {
+  const logged = async (reply: () => Response) => {
+    const fake = seed();
+    fake.replies.push(reply);
+    const run = await send(fake);
+    assert.equal(run.logs.length, 1);
+    assert.equal(
+      JSON.stringify([run.logs, run.events]).includes("영단어"),
+      false,
+    );
+    const { outcome, provider_status, provider_error } = run.logs[0]!;
+    return [outcome, provider_status, provider_error];
+  };
+  const refuse = (status: number, body: unknown) => () =>
+    Response.json(body, { status });
+  const text = "blocked: 영단어 노트 만들어 줘";
+
+  assert.deepEqual(
+    await logged(refuse(403, {
+      error: {
+        code: 403,
+        message: text,
+        metadata: { error_type: "permission_denied", raw: text },
+      },
+    })),
+    ["model_error", 403, "permission_denied"],
+  );
+  assert.deepEqual(
+    await logged(refuse(404, { error: { code: text, message: text } })),
+    ["model_error", 404, null],
+    "a code outside the list is not kept",
+  );
+  assert.deepEqual(
+    await logged(() => new Response(text, { status: 502 })),
+    ["model_error", 502, null],
+    "a body that is not JSON",
+  );
+  assert.deepEqual(
+    await logged(() =>
+      responsesStream([{
+        type: "response.failed",
+        response: {
+          error: { code: "server_error", message: text },
+          error_type: "provider_unavailable",
+        },
+      }])
+    ),
+    ["model_error", 200, "provider_unavailable"],
+    "a stream that fails after it began",
+  );
+  assert.deepEqual(
+    await logged(() => {
+      throw new TypeError("error sending request");
+    }),
+    ["model_error", null, null],
+    "a provider that was not reached",
+  );
+  assert.deepEqual(
+    await logged(says("네")),
+    ["ok", undefined, undefined],
+    "control: an answered call names no failure",
+  );
+});
+
+Deno.test("a refused photo read logs the provider's status and code", async () => {
+  const fake = seed();
+  jobOf(fake, ADA, [photoOf(1)]);
+  const refused = () =>
+    Response.json({ error: { type: "rate_limit_error" } }, { status: 429 });
+  fake.replies.push(refused, refused, refused);
+  const run = await runWorker(fake);
+  const read = run.logs.find((entry) => entry.user_id !== null)!;
+  assert.deepEqual(
+    [read.outcome, read.provider_status, read.provider_error],
+    ["model_error", 429, "rate_limit_error"],
+  );
+});
+
 Deno.test("the open note is named to the model", async () => {
   const fake = seed();
   fake.replies.push(says("네"));

@@ -7,6 +7,7 @@ import { SupabaseError } from "../_shared/auth.ts";
 import {
   type Answer,
   type Caller,
+  failureFields,
   MAX_BODY_BYTES,
   readBody,
   refusal,
@@ -15,7 +16,7 @@ import {
 } from "./answer.ts";
 import { converse, MAX_MODEL_CALLS } from "./converse.ts";
 import { MAX_TURNS, readMessage, shortenReplies } from "./history.ts";
-import { MAX_OUTPUT_TOKENS } from "./providers.ts";
+import { MAX_OUTPUT_TOKENS, type ProviderFailure } from "./providers.ts";
 import {
   beginMessage,
   charged,
@@ -110,7 +111,11 @@ export async function messageRequest(caller: Caller): Promise<Answer> {
       const send = (event: string, data: unknown) =>
         write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
       keepAlive();
-      let ended: { outcome: Outcome; usage: Usage };
+      let ended: {
+        outcome: Outcome;
+        usage: Usage;
+        failure?: ProviderFailure;
+      };
       try {
         ended = await converse(
           incoming,
@@ -174,6 +179,7 @@ export async function messageRequest(caller: Caller): Promise<Answer> {
         web_search_requests: ended.usage.webSearchRequests,
         outcome_recorded: recorded,
         outcome: ended.outcome,
+        ...failureFields(ended.failure),
       });
     },
     cancel: () => {

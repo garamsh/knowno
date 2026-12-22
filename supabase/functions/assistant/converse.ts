@@ -14,6 +14,8 @@ import {
   type CallUsage,
   fetchFailed,
   NO_USAGE,
+  type ProviderFailure,
+  refusalOf,
   sseEvents,
   StreamError,
   type ToolResult,
@@ -73,25 +75,31 @@ export async function converse(
   send: (event: string, data: unknown) => void,
   started: number,
   client: AbortSignal,
-): Promise<{ outcome: Outcome; usage: Usage }> {
+): Promise<
+  { outcome: Outcome; usage: Usage; failure?: ProviderFailure }
+> {
   const configuration = start.configuration;
   const adapter = ADAPTERS[configuration.provider];
   let usage = ZERO;
   // Fetches share the turn's searches but are not recorded: Anthropic charges none (ADR 0190).
   let fetches = 0;
-  const failed = () => {
+  const failed = (failure?: ProviderFailure) => {
     send("error", { error: "model_error" });
-    return { outcome: "model_error" as const, usage };
+    return { outcome: "model_error" as const, usage, failure };
   };
   // A call that broke off: the client went away, the turn's time ran out, or the call failed. It
   // is charged what the provider had reported of it.
-  const interrupted = (reported: CallUsage, request: string) => {
+  const interrupted = (
+    reported: CallUsage,
+    request: string,
+    failure: ProviderFailure,
+  ) => {
     usage = plus(usage, withInputAtLeast(reported, request));
     if (client.aborted) return { outcome: "cancelled" as const, usage };
     if (deps.now() - started >= TURN_LIMIT_MS) {
       return { outcome: "time_limit" as const, usage };
     }
-    return failed();
+    return failed(failure);
   };
   let apiKey;
   try {
@@ -156,12 +164,12 @@ export async function converse(
       response = await deps.fetch(adapter.url, request);
     } catch (error) {
       if (!fetchFailed(error)) throw error;
-      return interrupted(NO_USAGE, request.body);
+      return interrupted(NO_USAGE, request.body, { status: null, code: null });
     }
     if (!response.ok || response.body === null) {
-      await response.body?.cancel();
+      const failure = await refusalOf(response);
       usage = plus(usage, NO_USAGE);
-      return failed();
+      return failed(failure);
     }
     let result;
     let streamed = false;
@@ -181,7 +189,10 @@ export async function converse(
       });
     } catch (error) {
       if (!(error instanceof StreamError)) throw error;
-      return interrupted(error.usage, request.body);
+      return interrupted(error.usage, request.body, {
+        status: response.status,
+        code: error.code,
+      });
     }
     usage = plus(usage, result.usage);
     fetches += result.usage.webFetchRequests;
