@@ -16,8 +16,8 @@ const documents = [
     name: "the privacy policy",
     page: PrivacyPage,
     title: "개인정보 처리방침",
-    effectiveDate: "2026년 12월 5일",
-    effectiveSentence: "이 개인정보 처리방침은 2026년 12월 5일부터 시행해요.",
+    effectiveDate: "2026년 12월 22일",
+    effectiveSentence: "이 개인정보 처리방침은 2026년 12월 22일부터 시행해요.",
     headings: [
       "수집하는 개인정보 항목과 수집 방법",
       "개인정보의 이용 목적",
@@ -174,6 +174,37 @@ describe("the privacy policy", () => {
         overseas.getByText(new RegExp(`^${name}\\(${name.toLowerCase()}\\.(com|ai)\\): 미국`)),
       ).toBeInTheDocument();
     }
+  });
+
+  it("names Google and OpenAI as possible AI providers for photo cards and 말랑이 through OpenRouter", async () => {
+    await render(PrivacyPage, {});
+
+    const processors = within(screen.getByRole("region", { name: "개인정보 처리의 위탁" }));
+    const overseas = within(screen.getByRole("region", { name: "개인정보의 국외 이전" }));
+    // A row of the list holds more than the phrase asserted, so these match by presence.
+    for (const name of ["Google", "OpenAI"]) {
+      expect(
+        processors.getByText(
+          new RegExp(`^${name}: .*고른 AI 모델에 따라 OpenRouter를 거쳐 .*카드 내용 읽기와 말랑이`),
+        ),
+      ).toBeInTheDocument();
+      expect(
+        overseas.getByText(
+          new RegExp(`^${name}\\(${name.toLowerCase()}\\.com\\): 미국 .*OpenRouter를 거쳐`),
+        ),
+      ).toBeInTheDocument();
+    }
+  });
+
+  it("says the OpenRouter setting keeps content from training, and does not cover web search", async () => {
+    await render(PrivacyPage, {});
+
+    const overseas = within(screen.getByRole("region", { name: "개인정보의 국외 이전" }));
+    // A row of the list holds more than the phrase asserted, so these match by presence.
+    expect(overseas.getByText(/모델 학습에 쓰는 곳으로는 보내지 않고/)).toBeInTheDocument();
+    expect(overseas.getByText(/악용을 막으려고만 보관하는 곳으로만/)).toBeInTheDocument();
+    expect(overseas.getByText(/이 설정은 웹 검색에는 적용되지 않아요/)).toBeInTheDocument();
+    expect(overseas.queryByText(/모델 학습에 쓸 수 있어요/)).not.toBeInTheDocument();
   });
 
   it("says a note is checked by rules before it is public, and that the operator may read it", async () => {
