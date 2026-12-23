@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 import { createClient } from "@/supabase/server";
 import { readUserId } from "@/supabase/session";
 import { requestTimeoutMs } from "@/supabase/failure";
@@ -56,6 +56,6 @@ export async function createDeck(
     !read.data.some((row: unknown) => field(row, "name") === name.trim())
   )
     return { saved: false, message: "노트를 만들지 못했어요. 다시 시도해 주세요." };
-  revalidatePath("/", "layout");
+  refresh();
   return { saved: true, deckId: id };
 }

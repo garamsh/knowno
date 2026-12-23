@@ -45,12 +45,8 @@ vi.mock("next/navigation", async (importOriginal) => ({
   usePathname: () => pathname.current,
   useRouter: () => testRouter,
 }));
-const revalidated = vi.hoisted(() => [] as string[]);
-vi.mock("next/cache", () => ({
-  revalidatePath: (path: string) => {
-    revalidated.push(path);
-  },
-}));
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("next/cache", () => ({ refresh }));
 
 const notFound = { digest: "NEXT_HTTP_ERROR_FALLBACK;404" };
 const french = "d0000000-0000-4000-8000-0000000000f1";
@@ -67,7 +63,7 @@ async function signIn(user: typeof testUser | typeof otherUser = testUser) {
 
 let admin: FakeAdmin;
 beforeEach(async () => {
-  revalidated.length = 0;
+  refresh.mockClear();
   pathname.current = "/decks";
   admin = new FakeAdmin();
   server.use(...admin.handlers);
@@ -468,7 +464,7 @@ describe("노트", () => {
     expect(await screen.findByText("노트를 숨겼어요.")).toHaveAttribute("role", "status");
     expect(admin.decks[0]?.hidden).toBe(true);
     expect(admin.audit).toMatchObject([{ action: "hide_deck", target_id: french }]);
-    expect(revalidated).toEqual(["/admin"]);
+    expect(refresh).toHaveBeenCalledOnce();
 
     // The hidden note leaves the reported view for the hidden one.
     cleanup();
@@ -564,7 +560,7 @@ describe("the moderation actions", () => {
     expect(admin.decks[0]).toMatchObject({ hidden: false, visibility: "public" });
     expect(admin.decks[0]?.reports).toHaveLength(2);
     expect(admin.audit).toEqual([]);
-    expect(revalidated).toEqual([]);
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it("each change the deck for an admin, and say when there was nothing to change", async () => {
@@ -1362,7 +1358,7 @@ describe("the plans page", () => {
     expect(admin.audit).toMatchObject([
       { action: "create_plan_version", target_kind: "plan", target_id: "pro" },
     ]);
-    expect(revalidated).toEqual(["/admin"]);
+    expect(refresh).toHaveBeenCalledOnce();
     expect(await create()).toEqual({ message: "지금 버전과 같아요." });
   });
 

@@ -12,7 +12,7 @@ import { signedInCookies } from "@/testing/session";
 import { PlansContent } from "../_components/content";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
-vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+vi.mock("next/cache", () => ({ refresh: () => undefined }));
 
 const WEBHOOK = "knowno_store_webhook_authorization";
 const API_KEY = "knowno_store_api_key";

@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { type ActionResult, call, refused } from "./action-call";
 import { parseTriageMode } from "./triage-input";
@@ -14,7 +14,7 @@ export async function setTriageMode(mode: string): Promise<ActionResult> {
   const result = await call("admin_set_triage_settings", { mode: chosen });
   if ("failure" in result) return refused(result.failure);
   if (result.data !== true) return refused("unreadable");
-  revalidatePath("/admin", "layout");
+  refresh();
   return {
     changed: true,
     message:

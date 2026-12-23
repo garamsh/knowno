@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { env } from "@/env";
 import { requestTimeoutMs } from "@/supabase/failure";
@@ -73,7 +73,7 @@ export async function publishDeck(
   const answer: unknown = response.ok ? await response.json().catch(() => null) : null;
   const state = field(answer, "state");
   if (typeof state !== "string") return { saved: false, message: failed };
-  revalidatePath("/", "layout");
+  refresh();
   if (state === "public") return { saved: true };
   if (state === "checking" || state === "held")
     return { saved: false, message: waiting, waiting: true };
@@ -116,6 +116,6 @@ async function writeVisibility(
     .abortSignal(AbortSignal.timeout(requestTimeoutMs));
   if (write.error) return { saved: false, message: failed };
   if (write.data.length === 0) return { saved: false, message: gone };
-  revalidatePath("/", "layout");
+  refresh();
   return { saved: true };
 }

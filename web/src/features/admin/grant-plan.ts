@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { studyDayEnd, studyDayStart } from "@/features/study";
 
@@ -46,7 +46,7 @@ export async function grantPlan(
   if ("failure" in result) return { message: failureMessages[result.failure] };
   switch (result.data) {
     case "granted":
-      revalidatePath("/admin", "layout");
+      refresh();
       return { message: granted[plan] };
     case "bad_plan":
       return { message: "끝나는 날은 오늘 이후로 정해 주세요." };

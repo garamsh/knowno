@@ -18,7 +18,7 @@ import { NotesMenu } from "../components/notes-menu";
 import { prepareImage } from "../prepare-image";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 vi.mock("../prepare-image", () => ({ prepareImage: vi.fn() }));
 // jsdom fetches no wasm file: the SQLite module is read from the package, as the browser loads it.
 vi.mock("../anki-sqlite", () => {

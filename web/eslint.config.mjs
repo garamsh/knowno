@@ -5,6 +5,13 @@ import tseslint from "typescript-eslint";
 
 import { sharedRules, tokenRules } from "./src/design/class-rules.ts";
 
+// Every page reads its data on each request, so a save has nothing stored to revalidate.
+const refreshAfterSave = {
+  name: "next/cache",
+  importNames: ["revalidatePath", "revalidateTag", "updateTag"],
+  message: "Refresh the screen after a save with refresh() (docs/convention/stack-nextjs.md).",
+};
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -26,6 +33,7 @@ const eslintConfig = defineConfig([
       "no-restricted-imports": [
         "error",
         {
+          paths: [refreshAfterSave],
           patterns: [
             {
               regex: "^@/features/[^/]+/(?!index$|actions$)",
@@ -43,6 +51,7 @@ const eslintConfig = defineConfig([
       "no-restricted-imports": [
         "error",
         {
+          paths: [refreshAfterSave],
           patterns: [
             {
               regex: "^@/(features|app)/",

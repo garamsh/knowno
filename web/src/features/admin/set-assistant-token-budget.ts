@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { call, failureMessages } from "./action-call";
 import { parsePlanId } from "./read-admin";
@@ -34,7 +34,7 @@ export async function setAssistantTokenBudget(
   if ("failure" in result) return { message: failureMessages[result.failure] };
   switch (result.data) {
     case "set":
-      revalidatePath("/admin", "layout");
+      refresh();
       return { message: "하루 토큰 예산을 바꿨어요. 다음 메시지부터 적용돼요." };
     case "unchanged":
       return { message: "지금 예산과 같아요." };

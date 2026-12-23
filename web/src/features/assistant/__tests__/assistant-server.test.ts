@@ -12,12 +12,8 @@ import { forwardMessage } from "../forward-message";
 import { commitProposal } from "../commit-proposal";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
-const revalidated = vi.hoisted(() => [] as string[]);
-vi.mock("next/cache", () => ({
-  revalidatePath: (path: string) => {
-    revalidated.push(path);
-  },
-}));
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("next/cache", () => ({ refresh }));
 
 /** What the function received: each request's path, token and body. */
 let received: { path: string; authorization: string | null; body: unknown }[];
@@ -47,7 +43,7 @@ const send = () =>
 
 beforeEach(async () => {
   received = [];
-  revalidated.length = 0;
+  refresh.mockClear();
   setRequestCookies(await signedInCookies());
 });
 
@@ -162,7 +158,7 @@ describe("adding a proposal", () => {
         body: { proposal, checked: { g1: ["c1"] } },
       },
     ]);
-    expect(revalidated).toEqual(["/"]);
+    expect(refresh).toHaveBeenCalledOnce();
   });
 
   it("counts the cards a commit skipped or refused beside those it wrote", async () => {
@@ -207,7 +203,7 @@ describe("adding a proposal", () => {
     expect(await commitProposal({ id: "p1" }, { g1: ["c1"] })).toMatchObject({ kind: "failed" });
     expect(await commitProposal(proposal, { g1: "c1" })).toMatchObject({ kind: "failed" });
     expect(received).toHaveLength(1);
-    expect(revalidated).toEqual([]);
+    expect(refresh).not.toHaveBeenCalled();
   });
 });
 

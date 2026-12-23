@@ -11,7 +11,7 @@ import { NoteSettings } from "../components/note-settings";
 import { parseDeckId } from "../library";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
 const deckId = parseDeckId(uuidOf("deck"));
 if (!deckId) throw new Error("fixture ids");

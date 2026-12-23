@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { type ActionResult, call, refused } from "./action-call";
 import { parseActionId } from "./triage-input";
@@ -16,7 +16,7 @@ export async function undoTriageAction(actionId: number): Promise<ActionResult> 
   if ("failure" in result) return refused(result.failure);
   switch (result.data) {
     case "undone":
-      revalidatePath("/admin", "layout");
+      refresh();
       return { changed: true, message: "되돌렸어요." };
     case "already":
       return { changed: false, message: "이미 되돌렸어요." };

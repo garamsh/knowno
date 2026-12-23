@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { type ActionResult, call, refused } from "./action-call";
 import { parseActionId } from "./triage-input";
@@ -16,7 +16,7 @@ export async function recheckTriageAction(
   if ("failure" in result) return refused(result.failure);
   switch (result.data) {
     case "rechecked":
-      revalidatePath("/admin", "layout");
+      refresh();
       return { changed: true, message: "확인한 결과를 남겼어요." };
     case "already":
       return { changed: false, message: "이미 확인한 기록이에요." };

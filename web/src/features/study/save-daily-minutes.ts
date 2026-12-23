@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { classifyFailure, requestTimeoutMs, type ServerFailure } from "@/supabase/failure";
 import { createClient } from "@/supabase/server";
@@ -20,8 +20,8 @@ const failureMessages: Record<ServerFailure | "malformed", string> = {
 
 /**
  * Saves [minutes] as the signed-in user's daily study minutes through `save_study_settings`, set
- * now, so the later edit wins against the phone's (ADR 0085), and revalidates the pages that
- * count today's cards. Minutes outside 5 to 180, or not a whole number, are refused unsent.
+ * now, so the later edit wins against the phone's (ADR 0085), and refreshes the screen. Minutes
+ * outside 5 to 180, or not a whole number, are refused unsent.
  */
 export async function saveDailyMinutes(minutes: number): Promise<SaveMinutesResult> {
   // The argument crossed the network, whatever its declared type.
@@ -45,6 +45,6 @@ export async function saveDailyMinutes(minutes: number): Promise<SaveMinutesResu
   if (write.error) {
     return { saved: false, message: failureMessages[classifyFailure(write.error, write.status)] };
   }
-  revalidatePath("/", "layout");
+  refresh();
   return { saved: true };
 }

@@ -23,7 +23,7 @@ import { prepareImage } from "../prepare-image";
 import { prepareSound } from "../prepare-sound";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 // jsdom decodes no image and plays no sound: the browser's preparation is substituted, and
 // prepare-image.test.ts and prepare-sound.test.ts hold it to the phone's.
 vi.mock("../prepare-image", () => ({ prepareImage: vi.fn() }));

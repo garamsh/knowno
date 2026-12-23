@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { parseDeckId } from "@/features/decks";
 
@@ -17,13 +17,13 @@ export async function resolveTriageAppeal(deckId: string, restore: boolean): Pro
   if ("failure" in result) return refused(result.failure);
   switch (result.data) {
     case "restored":
-      revalidatePath("/admin", "layout");
+      refresh();
       return { changed: true, message: "노트를 되돌려 놓았어요." };
     case "upheld":
-      revalidatePath("/admin", "layout");
+      refresh();
       return { changed: true, message: "AI가 한 처리를 그대로 두었어요." };
     case "not_restored":
-      revalidatePath("/admin", "layout");
+      refresh();
       return {
         changed: true,
         message: "이의 신청은 처리했지만 노트는 되돌리지 못했어요. AI가 숨긴 상태는 이미 아니에요.",

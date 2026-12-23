@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { type ActionResult, call, refused } from "./action-call";
 import { readScreeningTerms } from "./read-screening";
@@ -19,7 +19,7 @@ export async function addScreeningTerm(term: string): Promise<ActionResult> {
   const result = await call("admin_add_screening_term", { term: trimmed });
   if ("failure" in result) return refused(result.failure);
   if (typeof result.data !== "number") return refused("unreadable");
-  revalidatePath("/admin", "layout");
+  refresh();
   return { changed: true, message: "금칙어를 추가했어요." };
 }
 
@@ -30,7 +30,7 @@ export async function removeScreeningTerm(id: number): Promise<ActionResult> {
   if ("failure" in result) return refused(result.failure);
   if (typeof result.data !== "boolean") return refused("unreadable");
   if (!result.data) return { changed: false, message: "이미 지워진 금칙어예요." };
-  revalidatePath("/admin", "layout");
+  refresh();
   return { changed: true, message: "금칙어를 지웠어요." };
 }
 
@@ -48,7 +48,7 @@ export async function importScreeningWords(): Promise<ActionResult> {
   for (const word of missing) {
     const result = await call("admin_add_screening_term", { term: word });
     if ("failure" in result || typeof result.data !== "number") {
-      if (added > 0) revalidatePath("/admin", "layout");
+      if (added > 0) refresh();
       const why = "failure" in result ? result.failure : "unreadable";
       return {
         changed: added > 0,
@@ -58,6 +58,6 @@ export async function importScreeningWords(): Promise<ActionResult> {
     added += 1;
   }
   if (added === 0) return { changed: false, message: "목록의 금칙어가 이미 모두 들어 있어요." };
-  revalidatePath("/admin", "layout");
+  refresh();
   return { changed: true, message: `금칙어 ${String(added)}개를 추가했어요.` };
 }

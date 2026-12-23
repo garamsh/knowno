@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { call, failureMessages } from "./action-call";
 import type { AiFormState } from "./ai-settings";
@@ -25,7 +25,7 @@ export async function saveStoreSecret(
   if ("failure" in result) return { message: failureMessages[result.failure], reauth: false };
   switch (result.data) {
     case "saved":
-      revalidatePath("/admin", "layout");
+      refresh();
       return { message: "저장했어요.", reauth: false };
     case "reauth":
       return { message: "보안을 위해 다시 로그인한 뒤 저장해 주세요.", reauth: true };

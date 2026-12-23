@@ -20,7 +20,7 @@ import { prepareImage } from "../prepare-image";
 import { readDeckList } from "../read-library";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 vi.mock("../prepare-image", () => ({ prepareImage: vi.fn() }));
 
 const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);

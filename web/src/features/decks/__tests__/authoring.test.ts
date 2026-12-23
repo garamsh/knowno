@@ -17,7 +17,7 @@ import { textContent } from "@/testing/content";
 import { textCell } from "../card-content";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 let db: FakePostgrest;
 beforeEach(async () => {
   db = new FakePostgrest();

@@ -22,7 +22,7 @@ import { type Card, parseCardId, parseDeckId } from "../library";
 import { prepareImage } from "../prepare-image";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 // jsdom decodes no image: the browser's preparation is substituted, held to the phone's by
 // prepare-image.test.ts.
 vi.mock("../prepare-image", () => ({ prepareImage: vi.fn() }));

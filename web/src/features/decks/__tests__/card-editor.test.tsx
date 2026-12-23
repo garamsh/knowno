@@ -17,7 +17,7 @@ import { CardEditor } from "../components/card-editor";
 import { parseDeckId, parseCardId, type Card } from "../library";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
 const deckId = parseDeckId(uuidOf("deck"));
 const cardId = parseCardId(uuidOf("card"));

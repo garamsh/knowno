@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { type ActionResult, call, parseUserId, refused } from "./action-call";
 
@@ -12,7 +12,7 @@ export async function revokeAdmin(userId: string): Promise<ActionResult> {
   if ("failure" in result) return refused(result.failure);
   switch (result.data) {
     case "revoked":
-      revalidatePath("/admin", "layout");
+      refresh();
       return { changed: true, message: "관리자에서 해제했어요." };
     case "self":
       return { changed: false, message: "내 관리자 권한은 해제할 수 없어요." };

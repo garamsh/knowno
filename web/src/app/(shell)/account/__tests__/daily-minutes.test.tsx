@@ -16,7 +16,7 @@ import { Today } from "../../_components/today";
 import { Profile } from "../_components/profile";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
 let postgrest: FakePostgrest;
 beforeEach(async () => {
