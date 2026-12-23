@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { type ActionResult, call, refused } from "./action-call";
 import { parseProvider } from "./read-admin";
@@ -16,7 +16,7 @@ export async function removeProviderKey(provider: string): Promise<ActionResult>
   if ("failure" in result) return refused(result.failure);
   switch (result.data) {
     case "removed":
-      revalidatePath("/admin", "layout");
+      refresh();
       return { changed: true, message: "키를 삭제했어요." };
     case "in_use":
       return {

@@ -18,7 +18,7 @@ vi.mock("next/navigation", async (importOriginal) => ({
   usePathname: () => "/decks",
   useRouter: () => testRouter,
 }));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
 const memo = "d0000000-0000-4000-8000-0000000000a1";
 const plain = "d0000000-0000-4000-8000-0000000000a2";

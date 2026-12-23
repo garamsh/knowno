@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { env } from "@/env";
 import { createClient } from "@/supabase/server";
@@ -34,8 +34,8 @@ const commitTimeoutMs = 60_000;
 
 /**
  * Writes the cards of [proposal] that [checked] names under their group, as the verified user,
- * through the function's commit (`assistant.md` §Commit), and revalidates the pages that show
- * notes. Both arguments crossed the network, so each is read before anything is sent.
+ * through the function's commit (`assistant.md` §Commit), and refreshes the screen. Both
+ * arguments crossed the network, so each is read before anything is sent.
  */
 export async function commitProposal(proposal: unknown, checked: unknown): Promise<CommitResult> {
   const parsed = parseProposal(proposal);
@@ -84,7 +84,7 @@ export async function commitProposal(proposal: unknown, checked: unknown): Promi
   if (status === 400 || status === 422) return { kind: "failed", message: messages.refused };
   const written = writtenOf(body);
   if (status !== 200 || !written) return { kind: "failed", message: messages.failed };
-  revalidatePath("/", "layout");
+  refresh();
   return { kind: "added", ...written };
 }
 

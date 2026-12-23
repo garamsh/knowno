@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { type ActionResult, call, parseUserId, refused } from "./action-call";
 
@@ -11,7 +11,7 @@ export async function unsuspendUser(userId: string): Promise<ActionResult> {
   const result = await call("admin_unsuspend_user", { user_id: id });
   if ("failure" in result) return refused(result.failure);
   if (typeof result.data !== "boolean") return refused("unreadable");
-  if (result.data) revalidatePath("/admin", "layout");
+  if (result.data) refresh();
   return {
     changed: result.data,
     message: result.data ? "정지를 풀었어요." : "정지된 사용자가 아니에요.",

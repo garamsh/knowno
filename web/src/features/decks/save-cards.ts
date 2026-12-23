@@ -2,7 +2,7 @@
 
 // Importing this lets the server read card text through the engine (ADR 0209).
 import "@/design/markup-engine-server";
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 import { createClient } from "@/supabase/server";
 import { readUserId } from "@/supabase/session";
 import { selectAll } from "@/supabase/select-all";
@@ -238,7 +238,7 @@ async function writeEdit(
   const time = parseTime(field(saved, "updated_at"));
   if (time !== Date.parse(now)) return time !== null && time > Date.parse(now) ? later : failed;
   if (JSON.stringify(parseCells(field(saved, "front"))) !== JSON.stringify(cells)) return failed;
-  revalidatePath("/", "layout");
+  refresh();
   return {
     saved: true,
     dropped: held.filter((media) => !given.some((kept) => kept.media === media)),
@@ -413,7 +413,7 @@ async function writeRows(
     )
   )
     return failed;
-  revalidatePath("/", "layout");
+  refresh();
   return { saved: true };
 }
 

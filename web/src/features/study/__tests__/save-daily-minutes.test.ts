@@ -9,28 +9,24 @@ import { signedInCookies } from "@/testing/session";
 import { saveDailyMinutes } from "../save-daily-minutes";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
-const revalidated = vi.hoisted(() => [] as string[]);
-vi.mock("next/cache", () => ({
-  revalidatePath: (path: string) => {
-    revalidated.push(path);
-  },
-}));
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("next/cache", () => ({ refresh }));
 
 let postgrest: FakePostgrest;
 beforeEach(async () => {
-  revalidated.length = 0;
+  refresh.mockClear();
   postgrest = new FakePostgrest();
   server.use(...postgrest.handlers);
   setRequestCookies(await signedInCookies(testUser));
 });
 
 describe("saving the daily study minutes", () => {
-  it("stores the signed-in user's minutes, alone, and revalidates the pages that count today", async () => {
+  it("stores the signed-in user's minutes, alone, and refreshes the screen", async () => {
     expect(await saveDailyMinutes(45)).toEqual({ saved: true });
 
     expect(postgrest.studySettings.get(testUser.id)?.daily_minutes).toBe(45);
     expect(postgrest.studySettings.has(otherUser.id)).toBe(false);
-    expect(revalidated).toEqual(["/"]);
+    expect(refresh).toHaveBeenCalledOnce();
   });
 
   it("keeps the later edit: a save now replaces an earlier one, not a later one from the phone", async () => {

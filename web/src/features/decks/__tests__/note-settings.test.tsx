@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { cardRow, deckRow, uuidOf } from "@/testing/library";
@@ -22,7 +22,7 @@ import type { Card, CardId, Deck, DeckId } from "../library";
 import { prepareImage } from "../prepare-image";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 // jsdom decodes no image: the crop is prepare-image.test.ts's, and here gives a fixed JPEG.
 vi.mock("../prepare-image", () => ({ prepareImage: vi.fn() }));
 
@@ -93,8 +93,8 @@ describe("노트 설정", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
     expect(db.rows.decks[0]).toMatchObject({ name: "Français" });
-    // The rename's revalidation re-renders the note in its response, and nothing renders it again.
-    expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+    // The rename's refresh re-renders the note in its response, and nothing renders it again.
+    expect(refresh).toHaveBeenCalledOnce();
     expect(testRouter.refresh).not.toHaveBeenCalled();
   });
 

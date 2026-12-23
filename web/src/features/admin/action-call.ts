@@ -1,6 +1,6 @@
 import "server-only";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { parseDeckId } from "@/features/decks";
 import { classifyFailure, requestTimeoutMs, type ServerFailure } from "@/supabase/failure";
@@ -36,7 +36,7 @@ export async function deckAction(
   const result = await call(name, { deck_id: id, ...args });
   if ("failure" in result) return refused(result.failure);
   if (typeof result.data !== "boolean") return refused("unreadable");
-  if (result.data) revalidatePath("/admin", "layout");
+  if (result.data) refresh();
   return { changed: result.data, message: message(result.data) };
 }
 
@@ -56,7 +56,7 @@ export async function deckOutcomeAction(
   if ("failure" in result) return refused(result.failure);
   const outcome = typeof result.data === "string" ? outcomes[result.data] : undefined;
   if (!outcome) return refused("unreadable");
-  if (outcome.changed) revalidatePath("/admin", "layout");
+  if (outcome.changed) refresh();
   return outcome;
 }
 

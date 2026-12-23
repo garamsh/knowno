@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { parseDeckId } from "@/features/decks";
 
@@ -14,6 +14,6 @@ export async function dismissReports(deckId: string): Promise<ActionResult> {
   if ("failure" in result) return refused(result.failure);
   if (typeof result.data !== "number") return refused("unreadable");
   if (result.data === 0) return { changed: false, message: "정리할 신고가 없어요." };
-  revalidatePath("/admin", "layout");
+  refresh();
   return { changed: true, message: `신고 ${String(result.data)}건을 정리했어요.` };
 }

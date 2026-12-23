@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { call, failureMessages } from "./action-call";
 
@@ -17,7 +17,7 @@ export async function grantAdmin(_previous: GrantState, form: FormData): Promise
   if ("failure" in result) return { message: failureMessages[result.failure] };
   switch (result.data) {
     case "granted":
-      revalidatePath("/admin", "layout");
+      refresh();
       return { message: `${email.trim()}님을 관리자로 지정했어요.` };
     case "already":
       return { message: "이미 관리자예요." };

@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { call, failureMessages } from "./action-call";
@@ -33,6 +33,6 @@ export async function saveAssistantPrompt(
   if (typeof result.data !== "number" || !Number.isSafeInteger(result.data)) {
     return { message: failureMessages.unreadable };
   }
-  revalidatePath("/admin", "layout");
+  refresh();
   redirect("/assistant");
 }

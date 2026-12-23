@@ -39,7 +39,7 @@ vi.mock("next/navigation", async (importOriginal) => ({
   usePathname: () => "/decks",
   useRouter: () => testRouter,
 }));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
 const spam = "d0000000-0000-4000-8000-0000000000b1";
 const adult = "d0000000-0000-4000-8000-0000000000b2";

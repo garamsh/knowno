@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { type ActionResult, call, refused } from "./action-call";
 import { parsePlanId } from "./read-admin";
@@ -16,7 +16,7 @@ export async function activateAssistantConfiguration(plan: string): Promise<Acti
   if ("failure" in result) return refused(result.failure);
   switch (result.data) {
     case "activated":
-      revalidatePath("/admin", "layout");
+      refresh();
       return { changed: true, message: "모든 사용자에게 적용했어요." };
     case "no_test":
       return { changed: false, message: "테스트 중인 설정이 없어요." };

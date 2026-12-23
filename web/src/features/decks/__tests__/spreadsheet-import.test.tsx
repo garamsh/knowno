@@ -15,7 +15,7 @@ import { parseCardContent, parseCells } from "../card-content";
 import { parseDeckId } from "../library";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 let db: FakePostgrest;
 beforeEach(async () => {
   db = new FakePostgrest();

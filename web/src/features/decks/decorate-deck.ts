@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 import { v7 } from "uuid";
 
 import { requestTimeoutMs } from "@/supabase/failure";
@@ -81,6 +81,6 @@ export async function decorateDeck(
     const kept = await releaseUnheld(client, userId, [previous]);
     if (kept.length > 0) console.error(`decorateDeck: media not released: ${kept.join(",")}`);
   }
-  revalidatePath("/", "layout");
+  refresh();
   return { saved: true };
 }

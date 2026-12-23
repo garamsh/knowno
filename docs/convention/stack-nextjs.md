@@ -140,8 +140,11 @@ using multiple root layouts.
 3. **`onClick` mutation with optimistic UI** → Server Action via
    `useTransition` / `useActionState`
 4. **Read data for a page** → Server Component (async, fetch inline)
-5. **React to a mutation** → Server Action calls `revalidatePath` /
-   `revalidateTag`, `redirect()`, or `refresh()` from `next/cache`
+5. **React to a mutation** → Server Action calls `refresh()` from
+   `next/cache`, then `redirect()` where it moves on. `revalidatePath`,
+   `revalidateTag` and `updateTag` are for data the app stores with
+   `use cache`; a page that reads its data on each request has none,
+   and ESLint refuses their import
 
 ### `'use client'` placement
 
@@ -219,8 +222,8 @@ inside the Server Action.**
   one segment up, and the root layout only by `global-error.tsx`.
 - **`redirect()` throws to do its job.** Call it outside `try`, or
   the `catch` takes the navigation for a failure. Nothing after it
-  runs, so `revalidatePath` / `updateTag` come first when the
-  destination reads what the action just wrote.
+  runs, so `refresh()` comes first when the destination reads what
+  the action just wrote.
 - **An error boundary catches renders, not handlers.** A throw inside
   an `onClick` reaches no boundary and the interaction stops with
   nothing shown. Run it through `startTransition`, whose throws do

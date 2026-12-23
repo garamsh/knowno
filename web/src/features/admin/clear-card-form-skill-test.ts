@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { type ActionResult, call, refused } from "./action-call";
 import { parseCardForm } from "./labels";
@@ -12,7 +12,7 @@ export async function clearCardFormSkillTest(form: string): Promise<ActionResult
   const result = await call("admin_clear_card_form_skill_test", { form: known });
   if ("failure" in result) return refused(result.failure);
   if (typeof result.data !== "boolean") return refused("unreadable");
-  if (result.data) revalidatePath("/admin", "layout");
+  if (result.data) refresh();
   return {
     changed: result.data,
     message: result.data

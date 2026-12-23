@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { type ActionResult, call, refused } from "./action-call";
 
@@ -13,7 +13,7 @@ export async function activateTriageConfiguration(): Promise<ActionResult> {
   if ("failure" in result) return refused(result.failure);
   switch (result.data) {
     case "activated":
-      revalidatePath("/admin", "layout");
+      refresh();
       return { changed: true, message: "신고 AI에 적용했어요." };
     case "no_test":
       return { changed: false, message: "테스트 중인 구성이 없어요." };

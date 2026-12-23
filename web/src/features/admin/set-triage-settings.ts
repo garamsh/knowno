@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { call, failureMessages } from "./action-call";
 
@@ -46,6 +46,6 @@ export async function setTriageSettings(
   });
   if ("failure" in result) return { message: failureMessages[result.failure] };
   if (result.data !== true) return { message: failureMessages.unreadable };
-  revalidatePath("/admin", "layout");
+  refresh();
   return { message: "설정을 바꿨어요." };
 }

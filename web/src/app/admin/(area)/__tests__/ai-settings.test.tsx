@@ -25,7 +25,7 @@ vi.mock("next/navigation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/navigation")>()),
   usePathname: () => "/ai",
 }));
-vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+vi.mock("next/cache", () => ({ refresh: () => undefined }));
 // The browser's canvas, which jsdom lacks, downscales the photo; here it passes through.
 vi.mock("@/features/admin/encode-photo", () => ({
   encodePhoto: (file: File) => Promise.resolve(file),

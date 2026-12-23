@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { failureMessages } from "./action-call";
 import { type AiFormState, postSettings } from "./ai-settings";
@@ -77,6 +77,6 @@ export async function saveTriageConfiguration(
     sample_cards: Number(cards.trim()),
   });
   if (!result.saved) return result.state;
-  revalidatePath("/admin", "layout");
+  refresh();
   return { message: "확인하고 초안으로 저장했어요. 적용하기 전에는 쓰이지 않아요.", reauth: false };
 }

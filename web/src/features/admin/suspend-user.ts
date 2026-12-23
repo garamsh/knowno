@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { type ActionResult, call, parseUserId, refused } from "./action-call";
 
@@ -18,7 +18,7 @@ export async function suspendUser(userId: string, reason: string): Promise<Actio
   if ("failure" in result) return refused(result.failure);
   switch (result.data) {
     case "suspended":
-      revalidatePath("/admin", "layout");
+      refresh();
       return { changed: true, message: "이용을 정지했어요." };
     case "already":
       return { changed: false, message: "이미 정지된 사용자예요." };

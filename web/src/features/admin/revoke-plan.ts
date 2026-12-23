@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { type ActionResult, call, parseUserId, refused } from "./action-call";
 
@@ -11,7 +11,7 @@ export async function revokePlan(userId: string): Promise<ActionResult> {
   const result = await call("admin_revoke_plan", { user_id: id });
   if ("failure" in result) return refused(result.failure);
   if (typeof result.data !== "boolean") return refused("unreadable");
-  if (result.data) revalidatePath("/admin", "layout");
+  if (result.data) refresh();
   return {
     changed: result.data,
     message: result.data ? "무료로 되돌렸어요." : "이미 무료예요.",

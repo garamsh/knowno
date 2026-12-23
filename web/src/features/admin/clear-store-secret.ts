@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { type ActionResult, call, refused } from "./action-call";
 import { parseStoreSecretName } from "./read-admin";
@@ -16,7 +16,7 @@ export async function clearStoreSecret(name: string): Promise<ActionResult> {
   if ("failure" in result) return refused(result.failure);
   switch (result.data) {
     case "cleared":
-      revalidatePath("/admin", "layout");
+      refresh();
       return { changed: true, message: "삭제했어요." };
     case "reauth":
       return { changed: false, message: "보안을 위해 다시 로그인한 뒤 삭제해 주세요." };

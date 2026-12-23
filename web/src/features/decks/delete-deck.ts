@@ -2,7 +2,7 @@
 
 // Importing this lets the server read card text through the engine (ADR 0209).
 import "@/design/markup-engine-server";
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { requestTimeoutMs } from "@/supabase/failure";
 import { field } from "@/supabase/row";
@@ -51,7 +51,7 @@ export async function deleteDeck(
     .abortSignal(AbortSignal.timeout(requestTimeoutMs));
   if (deck.error)
     return { deleted: false, message: "노트를 삭제하지 못했어요. 다시 시도해 주세요." };
-  revalidatePath("/", "layout");
+  refresh();
   if (deck.data.length === 0)
     return { deleted: false, message: "이 노트는 삭제됐어요. 다른 노트를 골라 주세요." };
 

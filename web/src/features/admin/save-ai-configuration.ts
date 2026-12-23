@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { failureMessages } from "./action-call";
 import { type AiFormState, postSettings } from "./ai-settings";
@@ -36,6 +36,6 @@ export async function saveAiConfiguration(
     ...(prompt === "" ? {} : { prompt_version_id: Number(prompt) }),
   });
   if (!result.saved) return result.state;
-  revalidatePath("/admin", "layout");
+  refresh();
   return { message: "확인하고 초안으로 저장했어요. 관리자만 이 구성을 써요.", reauth: false };
 }

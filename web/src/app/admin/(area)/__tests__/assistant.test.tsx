@@ -25,7 +25,7 @@ vi.mock("next/navigation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/navigation")>()),
   usePathname: () => "/assistant",
 }));
-vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+vi.mock("next/cache", () => ({ refresh: () => undefined }));
 
 async function signIn(user: typeof testUser | typeof otherUser = testUser) {
   setRequestCookies([...(await signedInCookies(user)), { name: "smartman-tz", value: "UTC" }]);

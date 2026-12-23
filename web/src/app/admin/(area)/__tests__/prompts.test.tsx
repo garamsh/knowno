@@ -13,7 +13,7 @@ import { field } from "@/supabase/row";
 import { AdminsContent } from "../_components/content";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
-vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+vi.mock("next/cache", () => ({ refresh: () => undefined }));
 
 async function signIn(user: typeof testUser | typeof otherUser = testUser) {
   setRequestCookies([...(await signedInCookies(user)), { name: "smartman-tz", value: "UTC" }]);

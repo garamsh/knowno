@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { call, failureMessages } from "./action-call";
 
@@ -50,7 +50,7 @@ export async function createPlanVersion(
   if ("failure" in result) return { message: failureMessages[result.failure] };
   switch (result.data) {
     case "created":
-      revalidatePath("/admin", "layout");
+      refresh();
       return { message: "새 버전을 만들었어요." };
     case "unchanged":
       return { message: "지금 버전과 같아요." };

@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { parseDeckId } from "@/features/decks";
 
@@ -19,7 +19,7 @@ export async function removeDeck(deckId: string, reason: string): Promise<Action
   const result = await call("admin_remove_deck", { deck_id: id, reason: reason.trim() });
   if ("failure" in result) return refused(result.failure);
   if (typeof result.data !== "boolean") return refused("unreadable");
-  if (result.data) revalidatePath("/admin", "layout");
+  if (result.data) refresh();
   return {
     changed: result.data,
     message: result.data ? "공유에서 영구 삭제했어요." : "이미 공유에서 삭제된 노트예요.",

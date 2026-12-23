@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { failureMessages } from "./action-call";
 import { type AiFormState, postSettings } from "./ai-settings";
@@ -32,6 +32,6 @@ export async function saveProviderKey(
     model: model.trim(),
   });
   if (!result.saved) return result.state;
-  revalidatePath("/admin", "layout");
+  refresh();
   return { message: "키를 확인하고 저장했어요.", reauth: false };
 }

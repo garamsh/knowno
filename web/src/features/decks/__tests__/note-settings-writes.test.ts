@@ -20,7 +20,7 @@ import { readDeckList, readLibrary } from "../read-library";
 import { renameDeck } from "../rename-deck";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 vi.spyOn(console, "error").mockImplementation(() => undefined);
 
 let db: FakePostgrest;
