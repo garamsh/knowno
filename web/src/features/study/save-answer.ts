@@ -21,6 +21,8 @@ export async function saveAnswer(write: AnswerWrite): Promise<SaveResult> {
     review,
     change: write.change.kind,
     state: scheduled.state,
+    before: write.before,
+    history: write.history.map((answer) => answer.id),
     editedAt: write.editedAt,
   });
   if (!recorded.saved) return recorded;

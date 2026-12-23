@@ -30,6 +30,7 @@ const card = (front: string): StudyCard => ({
 /** A session over two new cards, opened at [start]. */
 const plan: SessionPlan = {
   startedAt: start,
+  version: "v1",
   day: { start: start - day / 2, end: start + day / 2 },
   queue: { cards: [card("a"), card("b")], backlog: false },
   relearn: [],

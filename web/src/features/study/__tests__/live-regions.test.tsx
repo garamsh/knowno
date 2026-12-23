@@ -24,6 +24,7 @@ const card = (front: string): StudyCard => ({
 function plan(resumed: boolean): SessionPlan {
   return {
     startedAt: start,
+    version: "v1",
     day: { start: start - 43_200_000, end: start + 43_200_000 },
     queue: { cards: [card("a"), card("b")], backlog: false },
     relearn: [],

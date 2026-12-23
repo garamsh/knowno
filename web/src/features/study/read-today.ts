@@ -38,7 +38,8 @@ export type TodayAnswer = {
 /**
  * Today's study day for the signed-in user: the day, with the new cards it has left, every
  * answer stored in it, across every deck, oldest first, the user's pace, and the stored state of
- * every reviewed card with the time it was read. With [streak], also how many study days in a
+ * every reviewed card. `readAt` is the time before the reads, so an answer stored by then is in
+ * them. With [streak], also how many study days in a
  * row before today hold an answer; with [week], the cards of each of the last seven study days,
  * counted as 기록 counts them. The day is read in the zone the browser names in its cookie, or
  * `fallbackTimeZone` without one.
@@ -167,7 +168,7 @@ export async function readToday(
       dueAtStart: due,
       startedToday: firstAnswers.length,
       states: states.states,
-      readAt: states.readAt,
+      readAt: now,
       streakBefore: before.streak,
       week: week.week,
       timeZone,

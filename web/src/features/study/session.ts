@@ -52,7 +52,10 @@ export type WholeFaces = { spokenFront: string; empty: ReactNode; filled: ReactN
  * already holds. Times are milliseconds since the epoch.
  */
 export type SessionPlan = {
+  /** The server's time before it read the plan's data: an answer stored by then is in it. */
   startedAt: number;
+  /** Names the decks' cards and the daily minutes the plan was made from; no answer changes it. */
+  version: string;
   /** The study day the session opened in, which today's list reads. */
   day: { start: number; end: number };
   queue: SelectedQueue<StudyCard>;
@@ -212,6 +215,22 @@ export class StudySession {
   /** What the screen shows now; the same object until the session changes. */
   view(): SessionView {
     return this.snapshot;
+  }
+
+  /**
+   * Whether [latest], the same decks' plan read later, was made from other cards or minutes, or
+   * holds an answer given elsewhere since. The session's own answers do not outdate it.
+   */
+  outdatedBy(latest: SessionPlan): boolean {
+    const key = (cardId: CardId, reviewedAt: number) => `${cardId} ${String(reviewedAt)}`;
+    const known = new Set([
+      ...this.plan.today.answers.map(({ cardId, reviewedAt }) => key(cardId, reviewedAt)),
+      ...this.answers.map(({ card, review }) => key(card.id, review.reviewedAt)),
+    ]);
+    return (
+      latest.version !== this.plan.version ||
+      latest.today.answers.some(({ cardId, reviewedAt }) => !known.has(key(cardId, reviewedAt)))
+    );
   }
 
   /** Answers the card on screen, shows the next, and returns the write that records it. */

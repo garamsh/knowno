@@ -222,7 +222,7 @@ function past(count: number): string[] {
  * Stores the first [count] cards of `seedDeck`'s "d1" as answered "안다" an hour before [start],
  * each with its review and its state, as a session earlier today leaves them. A test whose subject
  * is the day's end builds the day this way rather than answering each card on screen, which
- * costs a render and three requests a card (#641).
+ * costs a render and four requests a card (#641).
  */
 function answeredThisMorning(postgrest: FakePostgrest, count: number) {
   for (let index = 0; index < count; index++) {
@@ -294,6 +294,10 @@ describe("the study page", () => {
     async function openFresh(at = start, deck = fronts) {
       // A body that outlived its test stops here, before clearing the next test's page.
       assertTestRunning();
+      // An answer still being sent would reach the fresh copy: unloading asks first while one is.
+      await waitFor(() => {
+        expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(true);
+      });
       cleanup();
       postgrest = new FakePostgrest();
       postgrest.studySettings.set(testUser.id, fiveMinutes);
@@ -304,7 +308,7 @@ describe("the study page", () => {
 
     it("orders the cards by the session's seeded random source", async () => {
       // Three cards, six orders, the fewest whose order is more than a swap: each card shown is a
-      // render and three requests, and each session a page opened (#641).
+      // render and four requests, and each session a page opened (#641).
       const three = fronts.slice(0, 3);
       await openFresh(start, three);
       const first = await answerAll("{ArrowRight}", three.length);

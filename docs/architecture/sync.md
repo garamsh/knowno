@@ -160,4 +160,4 @@ The `sync` domain: keeping the local database and the signed-in account's rows o
 
 ## Open questions
 
-- A study session writes a card's state from the state it opened with, on the phone and on the web. A review of that card pulled or written elsewhere during the session is left out of that write; the card's state is right again once another review of it, or another device's state recomputed with both, is pulled. Whether the session should reread the state before writing is open.
+- A study session on the phone writes a card's state from the state it opened with. A review of that card pulled during the session is left out of that write; the card's state is right again once another review of it, or another device's state recomputed with both, is pulled. The web's `recordAnswer` reads the card's stored reviews before it writes the state ([`web-study.md`](web-study.md)), which leaves only a review stored between that read and that write. Whether the phone's session should reread too is open.

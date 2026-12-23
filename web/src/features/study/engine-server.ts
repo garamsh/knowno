@@ -49,16 +49,17 @@ export async function readyServerEngine(): Promise<{ ready: true } | { failure: 
 }
 
 /**
- * The states a new card passes through over [answers], in the order given, one after each, or
- * the engine's typed `EngineError` for an answer it refuses.
+ * The states a card in [before], or a new card, passes through over [answers], in the order given,
+ * one after each, or the engine's typed `EngineError` for an answer it refuses.
  */
 export async function foldStates(
   answers: readonly FoldedAnswer[],
+  before: CardState | null = null,
 ): Promise<{ states: CardState[] } | { error: EngineError }> {
   await loadServerEngine();
   const states: CardState[] = [];
   for (const answer of answers) {
-    const previous = states[states.length - 1];
+    const previous = states.at(-1) ?? before;
     const at = toSeconds(answer.reviewedAt);
     const kind = answer.know ? "know" : "dontKnow";
     const outcome: Outcome<Scheduled> = previous

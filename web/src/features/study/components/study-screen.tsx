@@ -1,12 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
+import {
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { v7 } from "uuid";
 
 import { Mascot } from "@/design/brand";
 import { buttonClass } from "@/design/button";
 
+import { answerSavedAt } from "../answer-saved";
 import type { Answer, AnswerWrite } from "../answer-write";
 import { engineLoaded, loadEngine } from "../engine";
 import { useCoach } from "../hooks/use-coach";
@@ -47,7 +56,8 @@ function touchFirst(): boolean {
  * shows at once; its write runs behind it, and a write that fails is shown with a retry while
  * its answer stays. Each action has a keyboard shortcut, listed by "단축키", and a visible
  * control. Every way out, the close, Esc and the completion sheet's stopping, leaves for [back],
- * where the session was opened from.
+ * where the session was opened from. The router keeps the screen while the user is elsewhere and
+ * hands it the page's later [plan] on return: the session goes on, unless that plan outdates it.
  */
 export function StudyScreen({
   plan,
@@ -100,11 +110,28 @@ export function StudyScreen({
     );
   }
   if (engine === "loading") return loading;
-  return <Session plan={plan} back={back} />;
+  return <CurrentSession latest={plan} back={back} />;
+}
+
+/** The session on screen, started again from [latest] once that outdates the plan it opened with. */
+function CurrentSession({ latest, back }: { latest: SessionPlan; back: string }) {
+  const [plan, setPlan] = useState(latest);
+  return <Session key={plan.startedAt} plan={plan} latest={latest} adopt={setPlan} back={back} />;
 }
 
 /** The study screen over a session that has started, the engine loaded. */
-function Session({ plan, back }: { plan: SessionPlan; back: string }) {
+function Session({
+  plan,
+  latest,
+  adopt,
+  back,
+}: {
+  plan: SessionPlan;
+  latest: SessionPlan;
+  adopt: (plan: SessionPlan) => void;
+  back: string;
+}) {
+  const router = useRouter();
   const [session] = useState(() => new StudySession(plan, Date.now, () => v7()));
   const [writes] = useState(() => new WriteQueue(saveAnswer));
   const [view, setView] = useState(() => session.view());
@@ -119,6 +146,15 @@ function Session({ plan, back }: { plan: SessionPlan; back: string }) {
   const status = useSyncExternalStore(writes.subscribe, writes.getStatus, writes.getStatus);
   const { leaving, exit, exitDialog, stay, go } = useLeave(writes, status.pending > 0);
   const [coach, setCoach] = useCoach(view.kind);
+  // A new session drops this one's answers, so it waits until they are saved and starts from a
+  // plan read after that; and until a dialog the user reads is closed.
+  const waiting = status.pending > 0 || helpOpen || detailOpen;
+  useLayoutEffect(() => {
+    if (waiting || !session.outdatedBy(latest)) return;
+    const saved = answerSavedAt();
+    if (saved !== null && saved > latest.startedAt) router.refresh();
+    else adopt(latest);
+  }, [waiting, session, latest, adopt, router]);
   /** Applies an action and queues its write. */
   function apply(write: AnswerWrite | null) {
     setView(session.view());
