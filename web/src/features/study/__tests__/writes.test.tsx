@@ -109,6 +109,8 @@ describe("recordAnswer", () => {
         },
         change: "answer",
         state: { stability: 3, difficulty: 5, lastReview: start, due: start + 3 * day },
+        before: null,
+        history: ["0192a6f0-0000-7000-8000-000000000001"],
         editedAt: start,
       });
 
@@ -161,6 +163,76 @@ describe("saveAnswer", () => {
     expect(answerSavedAt()).toBe(start);
     stop();
   });
+
+  // The session read the card before an answer given to it in another tab or on the phone.
+  it.each([
+    [
+      "a card reviewed before",
+      { stability: 40, difficulty: 5, lastReview: start - 40 * day, due: start },
+    ],
+    ["a new card", null],
+  ])(
+    "schedules %s from every answer stored since the session read it, and again on a toggle",
+    async (_, before) => {
+      const postgrest = new FakePostgrest();
+      server.use(...postgrest.handlers);
+      const elsewhere = {
+        id: "0192a6f0-0000-7000-8000-000000000004",
+        at: start - 60_000,
+        fuzz: 0.25,
+      };
+      const review = {
+        id: "0192a6f0-0000-7000-8000-000000000005",
+        answer: "dontKnow" as const,
+        reviewedAt: start,
+        durationMs: 1000,
+        fuzzFactor: 0.75,
+      };
+      const write = (answer: "know" | "dontKnow", kind: "answer" | "toggle", editedAt: number) =>
+        saveAnswer({
+          cardId: card.id,
+          before,
+          history: [{ ...review, answer }],
+          change: { kind, reviewId: review.id },
+          editedAt,
+        });
+      // Control: with no other answer stored, only the session's own counts.
+      expect(await write("dontKnow", "answer", start)).toMatchObject({ saved: true });
+      const alone = await expected(before, "dontKnow", start, review.fuzzFactor);
+      expect(postgrest.rows.card_states[0]).toMatchObject({
+        stability: alone.stability,
+        due: iso(alone.due),
+      });
+
+      postgrest.seed("reviews", {
+        id: elsewhere.id,
+        card_id: card.id,
+        rating: "good",
+        reviewed_at: iso(elsewhere.at),
+        duration_ms: 1000,
+        fuzz_factor: elsewhere.fuzz,
+        updated_at: iso(elsewhere.at),
+      });
+      const first = await expected(before, "know", elsewhere.at, elsewhere.fuzz);
+      // The first send is retried, as after a lost reply; then the answer is toggled.
+      for (const [answer, kind, at] of [
+        ["dontKnow", "answer", start],
+        ["know", "toggle", start + 1000],
+      ] as const) {
+        expect(await write(answer, kind, at)).toMatchObject({ saved: true });
+        const both = await expected(first, answer, start, review.fuzzFactor);
+        expect(both.stability).not.toBe(alone.stability);
+        expect(postgrest.rows.card_states).toHaveLength(1);
+        expect(postgrest.rows.card_states[0]).toMatchObject({
+          stability: both.stability,
+          difficulty: both.difficulty,
+          last_review: iso(both.lastReview),
+          due: iso(both.due),
+        });
+      }
+      expect(postgrest.rows.reviews).toHaveLength(2);
+    },
+  );
 });
 
 describe("a study session's writes", () => {
@@ -189,6 +261,7 @@ describe("a study session's writes", () => {
         loading={null}
         plan={{
           startedAt: start,
+          version: "v1",
           day: { start: start - day / 2, end: start + day / 2 },
           queue: { cards: [card], backlog: false },
           relearn: [],
@@ -244,6 +317,7 @@ describe("a study session's writes", () => {
         loading={null}
         plan={{
           startedAt: start,
+          version: "v1",
           day: { start: start - day / 2, end: start + day / 2 },
           queue: { cards: [card], backlog: false },
           relearn: [],
@@ -277,6 +351,7 @@ describe("a study session's writes", () => {
         loading={null}
         plan={{
           startedAt: start,
+          version: "v1",
           day: { start: start - day / 2, end: start + day / 2 },
           queue: { cards: [card], backlog: false },
           relearn: [],
@@ -319,6 +394,7 @@ describe("a study session's writes", () => {
         loading={null}
         plan={{
           startedAt: start,
+          version: "v1",
           day: { start: start - day / 2, end: start + day / 2 },
           queue: { cards: [card], backlog: false },
           relearn: [],

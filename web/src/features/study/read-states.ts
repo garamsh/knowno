@@ -12,11 +12,10 @@ import type { CardState, CardStates } from "./queue";
 /**
  * The stored state of every card the signed-in user has reviewed, filtered on the user as
  * the deck reads are, leaving out tombstoned
- * states, and the time they were read, which the queue rules count due cards at; or a server
- * failure, or `unreadable` for a row this version cannot read.
+ * states; or a server failure, or `unreadable` for a row this version cannot read.
  */
 export async function readCardStates(): Promise<
-  { states: CardStates; readAt: number } | { failure: ServerFailure | "unreadable" }
+  { states: CardStates } | { failure: ServerFailure | "unreadable" }
 > {
   const supabase = await createClient();
   const session = await readUserId(supabase);
@@ -38,7 +37,7 @@ export async function readCardStates(): Promise<
     if (typeof cardId !== "string" || !state) return { failure: "unreadable" };
     states[cardId as CardId] = state;
   }
-  return { states, readAt: Date.now() };
+  return { states };
 }
 
 function parseState(row: unknown): CardState | null {

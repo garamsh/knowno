@@ -33,6 +33,7 @@ function session(
 ): StudySession {
   const plan: SessionPlan = {
     startedAt: start,
+    version: "v1",
     day: { start: start - 43_200_000, end: start + 43_200_000 },
     queue: { cards: today.map(card), backlog: false },
     relearn: [],
@@ -150,6 +151,7 @@ describe("today's list in the session", () => {
   function plan(queue: string[], relearn: string[], backlog: boolean): SessionPlan {
     return {
       startedAt: start,
+      version: "v1",
       day: { start: start - 43_200_000, end: start + 43_200_000 },
       queue: { cards: queue.map(card), backlog },
       relearn: relearn.map(card),

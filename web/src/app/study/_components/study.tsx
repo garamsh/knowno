@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -88,7 +90,15 @@ export async function Study({
       sounds: { front: sounds(card.front), back: sounds(card.back) },
     }),
   }));
-  const { day, answers, states, readAt, pace, streakBefore } = today.today;
+  const { day, answers, states, readAt, pace, streakBefore, dailyMinutes } = today.today;
+  // A signed address differs on every read of the same card.
+  const version = createHash("sha256")
+    .update(
+      JSON.stringify([dailyMinutes, read.library.cards], (key, value: unknown) =>
+        key === "url" ? undefined : value,
+      ),
+    )
+    .digest("base64");
   const ids = new Set(cards.map((card) => card.id));
   const own = answers.filter((answer) => ids.has(answer.cardId));
   // Today's list keeps a card answered "모른다" last today, which its state no longer makes due.
@@ -116,6 +126,7 @@ export async function Study({
       loading={<StudySkeleton />}
       plan={{
         startedAt: readAt,
+        version,
         day: { start: day.start, end: day.end },
         queue: plan.selected,
         relearn: plan.relearn,

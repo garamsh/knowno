@@ -230,3 +230,63 @@ test("shows a rename on the note, the 노트 page and a back to the note, and a 
   await tab(page, "홈", noCard);
   await expect(start).toHaveCount(0);
 });
+
+test("shows a card edited and one added on a study screen opened before the save, by 시작 and by a back", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error("skipped without local stack");
+  await page.addInitScript(() => {
+    window.localStorage.setItem("studyCoachShown", "true");
+  });
+  const { notes, row, start } = await seeded(page, context, baseURL, { cards: 1 });
+  const fresh = page.getByRole("heading", { level: 1, name: "Fresh", exact: true });
+  const front = page.getByRole("group", { name: "앞면", exact: true });
+  const progress = page.getByRole("progressbar");
+  await tab(page, "홈", start);
+  await untilReacted(
+    () => start.click(),
+    () => front.isVisible(),
+  );
+  await expect(front).toHaveText("word 0");
+  await page.goBack();
+
+  // Edited on the note, the card shows its new front on 홈's 시작.
+  await tab(page, "노트", notes);
+  await row(/^Fresh, /).click();
+  await expect(fresh).toBeVisible();
+  await untilReacted(
+    () => page.getByRole("button", { name: /^word 0/ }).click(),
+    () => page.getByRole("dialog", { name: "카드 편집" }).isVisible(),
+  );
+  const edit = page.getByRole("dialog", { name: "카드 편집" });
+  await edit.getByRole("textbox", { name: "앞면", exact: true }).fill("banana");
+  await edit.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(edit).toBeHidden();
+  await tab(page, "홈", start);
+  await start.click();
+  await expect(front).toHaveText("banana");
+  await expect(progress).toHaveAttribute("aria-valuemax", "1");
+
+  // Left by its close, the study screen stays behind in the history; a card added meanwhile
+  // counts when a back returns to it.
+  await page.getByRole("link", { name: "그만하기" }).click();
+  await tab(page, "노트", notes);
+  await row(/^Fresh, /).click();
+  await expect(fresh).toBeVisible();
+  await addByHand(page);
+  await page.getByRole("button", { name: "직접 입력", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "새 카드" });
+  await editor.getByRole("textbox", { name: "앞면", exact: true }).fill("cherry");
+  await editor.getByRole("textbox", { name: "뒷면", exact: true }).fill("체리");
+  await editor.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(editor).toBeHidden();
+  await page.goBack();
+  await expect(notes).toBeVisible();
+  await page.goBack();
+  await expect(start).toBeVisible();
+  await page.goBack();
+  await expect(front).toBeVisible();
+  await expect(progress).toHaveAttribute("aria-valuemax", "2");
+});

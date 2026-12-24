@@ -30,12 +30,18 @@ export type AnswerWrite = {
   editedAt: number;
 };
 
-/** What the server is asked to store for one answer or toggle: its review, and the card's state. */
+/**
+ * What the server is asked to store for one answer or toggle: its review, and the card's state;
+ * and what that state was computed from, [before] and the reviews [history] names, so the server
+ * can tell whether the card has a review the browser did not know.
+ */
 export type RecordedAnswer = {
   cardId: CardId;
   review: SessionReview;
   change: "answer" | "toggle";
   state: CardState;
+  before: CardState | null;
+  history: string[];
   editedAt: number;
 };
 
