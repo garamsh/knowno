@@ -81,9 +81,9 @@ describe("the daily study minutes", () => {
     expect(number(20)).toHaveTextContent("20분");
     expect(tiles).toHaveAttribute("aria-live", "polite");
     // The region holds both tiles, so each tile's title and value is matched as part of its text.
-    expect(tiles).toHaveTextContent("하루 새 카드약 120장");
-    // 120 today, the other 30 the day after.
-    expect(tiles).toHaveTextContent("새 카드 모두 시작1일 뒤");
+    expect(tiles).toHaveTextContent("하루 새 카드약 18장");
+    // 18 today, the other 132 at 18 a day.
+    expect(tiles).toHaveTextContent("새 카드 모두 시작8일 뒤");
     // No presets and no custom mode.
     expect(dialog.queryByRole("button", { name: "10분" })).not.toBeInTheDocument();
     expect(dialog.queryByRole("button", { name: "직접 정하기" })).not.toBeInTheDocument();
@@ -93,9 +93,9 @@ describe("the daily study minutes", () => {
     expect(input()).toHaveAttribute("inputmode", "numeric");
     await user.clear(input());
     await user.type(input(), "10");
-    // The tiles follow the number before it is committed: 60 today, 60 the next day and 30 after.
-    expect(tiles).toHaveTextContent("약 60장");
-    expect(tiles).toHaveTextContent("2일 뒤");
+    // The tiles follow the number before it is committed: 9 today, the other 141 at 9 a day.
+    expect(tiles).toHaveTextContent("약 9장");
+    expect(tiles).toHaveTextContent("16일 뒤");
 
     await user.clear(input());
     await user.type(input(), "200");
@@ -106,7 +106,7 @@ describe("the daily study minutes", () => {
     await user.keyboard("{Enter}");
     expect(input()).toHaveFocus();
     // Control: the tiles keep the minutes chosen while the number is out of the bounds.
-    expect(tiles).toHaveTextContent("약 120장");
+    expect(tiles).toHaveTextContent("약 18장");
 
     // An empty field keeps the minutes before.
     await user.clear(input());
@@ -120,7 +120,7 @@ describe("the daily study minutes", () => {
     await user.clear(input());
     await user.type(input(), "5{Enter}");
     expect(number(5)).toHaveFocus();
-    expect(tiles).toHaveTextContent("약 30장");
+    expect(tiles).toHaveTextContent("약 4장");
     // Five is the floor.
     expect(dialog.getByRole("button", { name: "5분 줄이기" })).toBeDisabled();
 
@@ -138,8 +138,8 @@ describe("the daily study minutes", () => {
     expect(control(5)).toHaveTextContent("5분");
     cleanup();
     await render(Today, {});
-    expect(document.getElementById("hero-title")).toHaveTextContent("오늘 30장");
-    expect(document.getElementById("hero-time")).toHaveTextContent("약 5분");
+    expect(document.getElementById("hero-title")).toHaveTextContent("오늘 4장");
+    expect(document.getElementById("hero-time")).toHaveTextContent("약 2분");
   });
 
   it("keep the number and its unit on one line, shrunk between the steps only where wider", async () => {
@@ -162,7 +162,7 @@ describe("the daily study minutes", () => {
   });
 
   it("commit a typed number when the field is left, as Enter does", async () => {
-    seedNew(150);
+    seedNew(30);
     await render(Profile, {});
     const user = userEvent.setup();
     const { dialog, tiles, number, input } = await openDialog(user);
@@ -173,8 +173,8 @@ describe("the daily study minutes", () => {
     await user.tab();
     expect(number(37)).toBeInTheDocument();
     expect(dialog.queryByRole("textbox")).not.toBeInTheDocument();
-    // 37 minutes at 10 s: 222 a day, more than the 150 left.
-    expect(tiles).toHaveTextContent("약 150장");
+    // 37 minutes take 34 a day, more than the 30 left.
+    expect(tiles).toHaveTextContent("약 30장");
     expect(tiles).toHaveTextContent("오늘");
   });
 

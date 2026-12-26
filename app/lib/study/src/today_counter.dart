@@ -35,18 +35,14 @@ final class TodayCounted extends TodayCount {
     required this.review,
     required this.fresh,
     this.pace = Pace.unknown,
-  }) : backlog = false;
-
-  /// So many reviews are due that new cards pause until they are done.
-  const TodayCounted.backlog({required this.review, this.pace = Pace.unknown})
-    : fresh = 0,
-      backlog = true;
+    this.backlog = false,
+  });
 
   final int review;
   final int fresh;
   final Pace pace;
 
-  /// Whether new cards pause for a backlog of reviews.
+  /// Whether the reviews are a backlog.
   final bool backlog;
 
   /// The size of the session: every due card and every new one.
@@ -66,8 +62,8 @@ final class TodayUnavailable extends TodayCount {
 /// What [decks] hold for today, read through [ref]: their cards and the
 /// stored states of those reviewed, the study day, its [DayPlan] from today's
 /// list, the count of the cards left at the user's pace, and, across every
-/// deck, the reviews [due] as the day stood when it started and the cards
-/// [started] in it ([readStudyDay]).
+/// deck, the day's [load] as it stood when it started and the cards [started]
+/// in it ([readStudyDay]).
 ///
 /// A failed read throws the [DeckFailure] or `StudyFailure` that reports it.
 Future<
@@ -77,7 +73,7 @@ Future<
     StudyDay day,
     DayPlan plan,
     TodayCounted count,
-    int due,
+    DayLoad load,
     int started,
   })
 >
@@ -88,7 +84,7 @@ readToday(DeckSelection decks, WidgetRef ref) async {
     ref.read(deckRepositoryProvider),
     repository,
   );
-  final (:day, :pace, :due, :started, dailyMinutes: _) = await readStudyDay(
+  final (:day, :load, :started, dailyMinutes: _) = await readStudyDay(
     repository,
     ref.read(studyClockProvider)(),
     ref.read(studyZoneProvider),
@@ -103,16 +99,19 @@ readToday(DeckSelection decks, WidgetRef ref) async {
   final fresh = plan.selected.cards
       .where((card) => !states.containsKey(card.id))
       .length;
-  final count = plan.selected.backlog
-      ? TodayCounted.backlog(review: plan.left, pace: pace)
-      : TodayCounted(review: plan.left - fresh, fresh: fresh, pace: pace);
+  final count = TodayCounted(
+    review: plan.left - fresh,
+    fresh: fresh,
+    pace: load.pace,
+    backlog: plan.selected.backlog,
+  );
   return (
     cards: cards,
     states: states,
     day: day,
     plan: plan,
     count: count,
-    due: due,
+    load: load,
     started: started,
   );
 }
@@ -121,8 +120,8 @@ readToday(DeckSelection decks, WidgetRef ref) async {
 typedef TodayBuilder = Widget Function(BuildContext context, TodayCount count);
 
 /// Counts the due and new cards left today for a session over [decks], by
-/// the rules that build its queue, whether new cards pause for a backlog, and
-/// the user's pace, and shows the count through [builder].
+/// the rules that build its queue, whether the reviews are a backlog, and the
+/// user's pace, and shows the count through [builder].
 ///
 /// The count is read again when [decks] changes, whenever the route that
 /// shows it comes back on top, and, while it is on top, after the cards, their

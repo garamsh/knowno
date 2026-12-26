@@ -69,7 +69,7 @@ latestFirst.forEach((each, index) => {
 const earliestFirst = ids(latestFirst).reverse();
 
 describe("the study queue", () => {
-  it("pauses new cards once more than three days of reviews are due, and takes them at three", () => {
+  it("is in backlog once more than three days of reviews are due, and takes the new cards either way", () => {
     expect(backlogDays).toBe(3);
     // Twelve cards due every four days are three reviews a day.
     const [atThreshold, atStates] = reviewed(12, 9);
@@ -77,17 +77,17 @@ describe("the study queue", () => {
     expect(dailyLoad(Object.values(atStates).filter((state) => state !== undefined))).toBe(3);
 
     const current = selectQueue([...atThreshold, ...fresh], atStates, today);
-    const paused = selectQueue([...over, ...fresh], overStates, today);
+    const behind = selectQueue([...over, ...fresh], overStates, today);
 
     expect(current.backlog).toBe(false);
     expect(ids(current.cards).sort()).toEqual(
       [...ids(atThreshold.slice(0, 9)), "new0", "new1"].sort(),
     );
-    expect(paused.backlog).toBe(true);
-    expect(ids(paused.cards).sort()).toEqual(ids(over.slice(0, 10)).sort());
+    expect(behind.backlog).toBe(true);
+    expect(ids(behind.cards)).toEqual([...ids(over.slice(0, 10)), "new0", "new1"]);
   });
 
-  it("in a backlog, puts the due cards earliest due first, equal due times in the order given", () => {
+  it("in a backlog, puts the due cards earliest due first, equal due times in the order given, and the new cards after them", () => {
     const tied = card("tied");
     const last = latestFirst.at(-1);
     if (!last) throw new Error("no overdue card");
@@ -96,7 +96,13 @@ describe("the study queue", () => {
     const selected = selectQueue([...latestFirst, tied, ...fresh], states, today);
 
     expect(selected.backlog).toBe(true);
-    expect(ids(selected.cards)).toEqual([earliestFirst[0], "tied", ...earliestFirst.slice(1)]);
+    expect(ids(selected.cards)).toEqual([
+      earliestFirst[0],
+      "tied",
+      ...earliestFirst.slice(1),
+      "new0",
+      "new1",
+    ]);
     // An all-zero source keeps that order.
     expect(ids(orderQueue(selected, firstDraw))).toEqual(ids(selected.cards));
   });
@@ -236,18 +242,6 @@ describe("the study day", () => {
     expect(ids(selectQueue([card("late"), card("tomorrow")], states, today).cards)).toEqual([
       "late",
     ]);
-  });
-
-  it("still pauses new cards in a backlog while the day has some left", () => {
-    const [over, overStates] = reviewed(12, 10);
-
-    expect(today.newCardsLeft).toBe(20);
-    const newOf = (cards: readonly TestCard[]) =>
-      ids(cards).filter((each) => each.startsWith("new"));
-    expect(newOf(selectQueue([...over, ...fresh], overStates, today).cards)).toEqual([]);
-    // Control: below the threshold the day takes both new cards.
-    const [at, atStates] = reviewed(12, 9);
-    expect(newOf(selectQueue([...at, ...fresh], atStates, today).cards)).toEqual(["new0", "new1"]);
   });
 
   it("counts study days in a row back from today, or from yesterday while today has no answer", () => {

@@ -452,10 +452,6 @@
     "description": "Chip on a deck row: how many of its cards a session would study now.",
     "placeholders": {"count": {"type": "int"}}
   },
-  "backlogPaused": "밀린 복습을 마칠 때까지 새 카드는 쉬어요.",
-  "@backlogPaused": {
-    "description": "Sentence under the today count while so many reviews are due that a session takes no new card."
-  },
   "searchCards": "카드 검색",
   "@searchCards": {"description": "Hint of the card list search field."},
   "noMatches": "찾는 카드가 없어요. 다른 단어로 검색해 보세요.",

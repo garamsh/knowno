@@ -525,8 +525,8 @@ class _Step extends StatelessWidget {
 }
 
 /// What [minutes] a day means, in two tiles on the brand tint: today's new
-/// cards, and in how many days the last unstarted card starts; in a backlog,
-/// that new cards wait. The two sit side by side while each word of theirs
+/// cards, and in how many days the last unstarted card starts. The two sit
+/// side by side while each word of theirs
 /// fits its tile's line at the text size shown; otherwise they stack full
 /// width. A screen reader hears them again whenever they change.
 class _Tiles extends StatelessWidget {
@@ -557,48 +557,42 @@ class _Tiles extends StatelessWidget {
     return Semantics(
       container: true,
       liveRegion: true,
-      child: plan.backlog
-          ? _Tile(title: null, value: l10n.backlogPaused)
-          : LayoutBuilder(
-              builder: (context, constraints) {
-                final line =
-                    (constraints.maxWidth - AppSpace.s8) / 2 -
-                    2 * _Tile.padding;
-                final scaler = MediaQuery.textScalerOf(context);
-                return tiles.every((tile) => tile.longestWord(scaler) <= line)
-                    ? IntrinsicHeight(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          spacing: AppSpace.s8,
-                          children: [
-                            for (final tile in tiles) Expanded(child: tile),
-                          ],
-                        ),
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: AppSpace.s8,
-                        children: tiles,
-                      );
-              },
-            ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final line =
+              (constraints.maxWidth - AppSpace.s8) / 2 - 2 * _Tile.padding;
+          final scaler = MediaQuery.textScalerOf(context);
+          return tiles.every((tile) => tile.longestWord(scaler) <= line)
+              ? IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: AppSpace.s8,
+                    children: [for (final tile in tiles) Expanded(child: tile)],
+                  ),
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: AppSpace.s8,
+                  children: tiles,
+                );
+        },
+      ),
     );
   }
 }
 
-/// A tile on the brand tint: an optional [title] over its [value].
+/// A tile on the brand tint: a [title] over its [value].
 class _Tile extends StatelessWidget {
   const _Tile({required this.title, required this.value});
 
   static const padding = AppSpace.s16;
 
-  final String? title;
+  final String title;
   final String value;
 
   /// The width of the widest word of [title] or [value], scaled by [scaler].
   double longestWord(TextScaler scaler) {
-    double widest(String? text, TextStyle style) {
-      if (text == null) return 0;
+    double widest(String text, TextStyle style) {
       final painter = TextPainter(
         text: TextSpan(text: keepWords(text), style: style),
         textDirection: TextDirection.ltr,
@@ -618,7 +612,6 @@ class _Tile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final title = this.title;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.brandTint,
@@ -630,8 +623,7 @@ class _Tile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: AppSpace.s4,
           children: [
-            if (title != null)
-              Text(title, style: AppType.caption.copyWith(color: colors.ink2)),
+            Text(title, style: AppType.caption.copyWith(color: colors.ink2)),
             Text(
               keepWords(value),
               semanticsLabel: value,

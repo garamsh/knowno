@@ -128,11 +128,20 @@ class StudyRepository {
   // The reads by time below are written in SQL: drift compares text times
   // through julianday(), which no index on reviewed_at serves.
 
-  /// The stored state of every reviewed card, across every deck.
+  /// The stored state of every reviewed card, across every deck, deleted cards
+  /// left out: their states stay stored until they are purged.
   Future<Map<CardId, CardState>> allStates() => _read(() async {
-    final query = _db.select(_db.cardStates);
+    final query = _db.select(_db.cardStates).join([
+      innerJoin(
+        _db.cards,
+        _db.cards.id.equalsExp(_db.cardStates.cardId),
+        useColumns: false,
+      ),
+    ])..where(_db.cards.deletedAt.isNull());
     return {
-      for (final row in await query.get()) CardId(row.cardId): _toState(row),
+      for (final row in await query.get())
+        if (row.readTable(_db.cardStates) case final state)
+          CardId(state.cardId): _toState(state),
     };
   });
 
@@ -163,15 +172,15 @@ class StudyRepository {
   });
 
   /// Every answer given at or after [from] and before [to],
-  /// oldest first, each with whether it is its card's first answer.
+  /// oldest first, each with the time of its card's first answer.
   Future<List<TimedAnswer>> answersBetween(DateTime from, DateTime to) =>
       _read(() async {
         final rows = await _db
             .customSelect(
-              'SELECT r.reviewed_at, r.duration_ms, NOT EXISTS ('
-              'SELECT 1 FROM reviews AS e WHERE e.card_id = r.card_id '
-              'AND e.reviewed_at < r.reviewed_at'
-              ') AS first FROM reviews AS r '
+              'SELECT r.card_id, r.reviewed_at, r.duration_ms, ('
+              'SELECT min(e.reviewed_at) FROM reviews AS e '
+              'WHERE e.card_id = r.card_id'
+              ') AS first_at FROM reviews AS r '
               'WHERE r.reviewed_at >= ? '
               'AND r.reviewed_at < ? ORDER BY r.reviewed_at',
               variables: [
@@ -184,9 +193,10 @@ class StudyRepository {
         return [
           for (final row in rows)
             (
+              card: CardId(row.read<String>('card_id')),
               at: row.read<DateTime>('reviewed_at'),
               duration: Duration(milliseconds: row.read<int>('duration_ms')),
-              first: row.read<bool>('first'),
+              firstAt: row.read<DateTime>('first_at'),
             ),
         ];
       });

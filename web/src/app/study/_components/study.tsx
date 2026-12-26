@@ -90,7 +90,7 @@ export async function Study({
       sounds: { front: sounds(card.front), back: sounds(card.back) },
     }),
   }));
-  const { day, answers, states, readAt, pace, streakBefore, dailyMinutes } = today.today;
+  const { day, answers, states, readAt, load, streakBefore, dailyMinutes } = today.today;
   // A signed address differs on every read of the same card.
   const version = createHash("sha256")
     .update(
@@ -135,7 +135,7 @@ export async function Study({
         more,
         extra: [...plan.extra],
         before,
-        pace,
+        pace: load.pace,
         today: {
           answers: own.map(({ cardId, answer, reviewedAt, durationMs }) => ({
             cardId,
