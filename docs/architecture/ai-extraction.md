@@ -345,8 +345,8 @@ The `extract-cards` Edge Function that turns a photo of clear study material, su
 
 #### Permissions
 
-- `app/ios/Runner/Info.plist` holds `NSCameraUsageDescription` and `NSPhotoLibraryUsageDescription` in English, and `app/ios/Runner/ko.lproj/InfoPlist.strings` and `en.lproj/InfoPlist.strings` hold them in Korean and English. It holds no microphone description: the system camera takes photos without sound.
-- `app/android/app/src/main/AndroidManifest.xml` declares neither `CAMERA` nor `RECORD_AUDIO`. `image_picker` asks for the camera permission only when the manifest declares it, so its camera intent and photo picker ask for none, and Android never reports a refusal.
+- `app/ios/Runner/Info.plist` holds `NSCameraUsageDescription` and `NSPhotoLibraryUsageDescription` in English, and `app/ios/Runner/ko.lproj/InfoPlist.strings` and `en.lproj/InfoPlist.strings` hold them in Korean and English. Each names every use of a photo in the app, not photo import's alone: making cards from it, adding it to a card or a note ([`media.md`](media.md)) and showing it to 말랑이 ([`assistant-app.md`](assistant-app.md)). A change that adds a use changes all of them. The system camera takes photos without sound; the microphone's description is a sound block's ([`media.md`](media.md)).
+- `app/android/app/src/main/AndroidManifest.xml` declares no `CAMERA`, and `RECORD_AUDIO` for a sound block's recording alone. `image_picker` asks for the camera permission only when the manifest declares it, so its camera intent and photo picker ask for none, and Android never reports a refusal.
 
 #### App tests
 
@@ -358,7 +358,7 @@ The `extract-cards` Edge Function that turns a photo of clear study material, su
 - In `photo_import_screen_test.dart`, the bar says how many photos failed once only failed ones are left, against one still reading, and an import started while one reads opens the one reading and takes no photo.
 - `app/test/photo_import/job_store_test.dart` runs `FileImportJobStore` over a temporary directory: a photo that cannot be written and one whose file is gone are `PhotoNotKept`, against one written and read back.
 - `app/test/photo_import/photo_test.dart` checks the downscaling: aspect ratio, long side, size limit and orientation.
-- `app/test/photo_import/permissions_test.dart` reads `Info.plist`, both `InfoPlist.strings`, the Xcode project and the Android manifest: the camera and library descriptions present, the microphone's absent, and no camera or microphone permission on Android.
+- `app/test/photo_import/permissions_test.dart` reads `Info.plist`, both `InfoPlist.strings`, the Xcode project and the Android manifest: the camera, library and microphone descriptions present, and no camera permission on Android.
 - No test or CI job calls the deployed function.
 
 ## Rationale

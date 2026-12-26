@@ -168,6 +168,8 @@ build-ios:
 		cd app && flutter build ios --simulator --debug --no-codesign $(APP_CONFIG) && \
 		test -f $(IOS_APP)/Frameworks/$(BRIDGE_LIB).framework/$(BRIDGE_LIB) && \
 		echo "built the unsigned iOS simulator app app/$(IOS_APP), holding $(BRIDGE_LIB).framework" && \
+		[ "$$(plutil -convert xml1 -o - ios/Runner/PrivacyInfo.xcprivacy)" = "$$(plutil -convert xml1 -o - $(IOS_APP)/PrivacyInfo.xcprivacy)" ] && \
+		echo "the app holds ios/Runner/PrivacyInfo.xcprivacy at its root" && \
 		{ git --no-pager diff --exit-code -- $(IOS_PACKAGE_RESOLVED) || { \
 			echo "the build changed the Package.resolved pins above; re-resolve both files as docs/architecture/account.md §Configuration states (\"The mover is the PM\") and commit them" >&2; exit 1; }; } && \
 		echo "the build left both Package.resolved files under app/ios/ unchanged"; \
