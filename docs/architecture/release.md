@@ -1,12 +1,21 @@
 # Release
 
-The app's release: the `release` workflow that builds the app from a version tag and uploads it to TestFlight and to Google Play's internal track, the environment that holds its keys, the iOS signing it does through Codemagic CLI tools and the Android signing and upload through Gradle, the Google Cloud and Play access the upload uses, how to cut a release, and what the owner does in App Store Connect and Play Console afterwards. The checks every change runs are `ci.yml`'s.
+The app's release, and the version numbers of the app and the cluster images: the `release` workflow that builds the app from a version tag and uploads it to TestFlight and to Google Play's internal track, the environment that holds its keys, the iOS signing it does through Codemagic CLI tools and the Android signing and upload through Gradle, the Google Cloud and Play access the upload uses, how to cut a release, and what the owner does in App Store Connect and Play Console afterwards. The checks every change runs are `ci.yml`'s.
 
 ## Current decisions
 
+### Version numbers of the app and the cluster images
+
+- A version is `v<HIGH>.<MID>.<LOW>`, for the app's tags and the cluster images alike; an image's tag carries no `v`. The app and the images are numbered separately ([ADR 0272](adr/0272-number-a-version-high-mid-low-raising-low-unless-the-product-s-direction-or-structure-changes.md)).
+- **LOW** rises for most versions: fixes, polish and features. A change to one part that breaks compatibility, so that its users must adapt, is LOW too. When in doubt, it is LOW.
+- **MID** rises only for a decisive, broad change to the product's direction or structure.
+- **HIGH** rises only when everything that exists is replaced.
+- A version passes `-dev.N`, then `-rc.N`, before its final number: `v0.1.6-dev.1`, `v0.1.6-rc.1`, `v0.1.6`. Neither suffix works today: the `release` workflow's tag filter does not match such a tag, `make release-check` refuses it, and [`cluster-images.yml`](cluster-images.md) pushes no suffixed tag.
+- Tags already pushed stay as they are.
+
 ### What a tag does
 
-- A pushed tag `v<major>.<minor>.<patch>`, or the workflow run by hand from such a tag (Actions → release → Run workflow, "Use workflow from" the tag), starts the job `release` in `.github/workflows/release.yml` on `macos-26` with Xcode 26.6 ([ADR 0192](adr/0192-build-and-upload-the-ios-app-to-testflight-from-a-version-tag-signed-through-codemagic-cli-tools.md)).
+- A pushed tag `v<HIGH>.<MID>.<LOW>`, or the workflow run by hand from such a tag (Actions → release → Run workflow, "Use workflow from" the tag), starts the job `release` in `.github/workflows/release.yml` on `macos-26` with Xcode 26.6 ([ADR 0192](adr/0192-build-and-upload-the-ios-app-to-testflight-from-a-version-tag-signed-through-codemagic-cli-tools.md)).
 - `make release-check` refuses every name of another form. It also refuses a tag unless:
   - `main` holds its commit;
   - that commit's `(#N)` subject names a pull request that merged as it;
@@ -117,7 +126,7 @@ The app's release: the `release` workflow that builds the app from a version tag
 ### Cutting a release
 
 1. Land the release's changes on `main` through pull requests.
-2. Tag a commit of `main` and push the tag: `git tag v1.0.1 <commit>` and `git push origin v1.0.1`. Or run the `release` workflow by hand from that tag.
+2. Choose the number (§Version numbers of the app and the cluster images), tag a commit of `main` and push the tag: `git tag v<HIGH>.<MID>.<LOW> <commit>` and `git push origin v<HIGH>.<MID>.<LOW>`. Or run the `release` workflow by hand from that tag.
 3. Watch the run. A refused tag uploads nothing. Delete it, fix what the refusal names, and tag again.
 4. A rerun of a failed job keeps its run number. A version whose upload succeeded needs a new run, since App Store Connect refuses a build number twice and Play refuses a version code twice. Rerun only the failed job: a rerun of all jobs uploads the platform that succeeded again, and that store refuses it.
 
@@ -216,6 +225,7 @@ After these, the PM's next tag is the first upload through the API.
 
 ## Rationale
 
+- [ADR 0272](adr/0272-number-a-version-high-mid-low-raising-low-unless-the-product-s-direction-or-structure-changes.md) records why LOW is the default and what MID and HIGH are kept for.
 - [ADR 0192](adr/0192-build-and-upload-the-ios-app-to-testflight-from-a-version-tag-signed-through-codemagic-cli-tools.md) records:
   - the documentation read, and why signing follows Flutter's Codemagic CLI tools section rather than cloud signing, fastlane match or Xcode Cloud;
   - why the keys live in an environment only `v*` tags reach, and why the dry run builds unsigned;
