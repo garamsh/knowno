@@ -157,8 +157,8 @@ const sections: readonly LegalSection[] = [
             신고된 공개 노트 검토
           </li>
           <li>
-            Anthropic: OpenRouter를 거치지 않고 직접 받은 내용으로 카드 내용 읽기, 말랑이의 답
-            만들기와 웹 검색, 신고된 공개 노트 검토
+            Anthropic: 고른 AI 모델에 따라 OpenRouter를 거쳐 받은 내용으로 카드 내용 읽기와 말랑이의
+            답 만들기
           </li>
           <li>
             Google: Google 계정으로 로그인. 그리고 고른 AI 모델에 따라 OpenRouter를 거쳐 받은
@@ -212,17 +212,20 @@ const sections: readonly LegalSection[] = [
             모델을 학습하는 데 쓴다고 안내하고 있어, 말랑이의 검색어도 그렇게 쓰일 수 있어요.
           </li>
           <li>
-            Anthropic(anthropic.com): 미국 회사예요. 아래 &ldquo;AI에 보내는 내용&rdquo;을 답을
-            만들려고 보내요. Anthropic은 30일 안에 삭제하고, 이용 정책 위반으로 분류되면 최대
-            2년(분류 점수는 7년) 보관하며, 법령에 따라 더 보관할 수 있어요.
+            Anthropic(anthropic.com): 미국 회사예요. 고른 AI 모델에 따라 아래 &ldquo;AI에 보내는
+            내용&rdquo; 가운데 카드로 만들 사진과 말랑이의 내용을 OpenRouter를 거쳐 받아 답을 만들
+            수 있어요. Anthropic은 30일 안에 삭제하고, 이용 정책 위반으로 분류되면 최대 2년(분류
+            점수는 7년) 보관하며, 법령에 따라 더 보관할 수 있어요.
           </li>
           <li>
             Google(google.com): 미국 회사예요. Google 로그인을 할 때 이메일 주소와 기본 프로필
             정보가 로그인을 위해 오가고, 보관은 Google의 정책을 따라요. 또 고른 AI 모델에 따라 아래
             &ldquo;AI에 보내는 내용&rdquo; 가운데 카드로 만들 사진과 말랑이의 내용을 OpenRouter를
             거쳐 받아 답을 만들 수 있고, 이 요청은 세계 여러 지역에서 처리될 수 있어요. Google은 그
-            내용을 허락 없이 모델 학습에 쓰지 않는다고 안내해요. 악용을 막으려고 보관할 수 있고,
-            안내하는 보관 기간은 최대 90일이에요.
+            내용을 허락 없이 모델 학습에 쓰지 않는다고 안내해요. Google의 AI 모델로 받은 내용은
+            악용을 막으려고 보관할 수 있고, 안내하는 보관 기간은 최대 90일이에요. Anthropic의 AI
+            모델(Claude)을 고른 때에도 Google이 받아 처리할 수 있어요. 이때 Google은 지금 쓰는
+            Claude 모델로 받은 내용을 기본적으로 보관하지 않는다고 안내해요.
           </li>
           <li>
             OpenAI(openai.com): 미국 회사예요. 고른 AI 모델에 따라 아래 &ldquo;AI에 보내는
@@ -238,9 +241,8 @@ const sections: readonly LegalSection[] = [
           </li>
         </ul>
         <p>
-          AI에 보내는 내용은 다음과 같아요. 기능과 요금제마다 운영자가 고른 AI 설정에 따라
-          OpenRouter 또는 Anthropic 중 한 곳으로 보내요. 이메일 주소와 계정 식별자는 따로 붙이지
-          않아요.
+          AI에 보내는 내용은 모두 OpenRouter로 보내고, OpenRouter가 운영자가 고른 AI 모델의
+          제공자에게 전달해요. 이메일 주소와 계정 식별자는 따로 붙이지 않아요.
         </p>
         <ul>
           <li>사진으로 카드 만들기: 고른 사진</li>
@@ -253,8 +255,8 @@ const sections: readonly LegalSection[] = [
         </ul>
         <p>
           국외 이전을 원하지 않으면 서비스 이용을 멈추고 계정을 삭제할 수 있어요. 사진으로 카드를
-          만들거나 말랑이를 쓰지 않으면 그 사진과 대화는 OpenRouter, AI 모델 제공자와 Anthropic에
-          가지 않고, 이메일 로그인을 쓰지 않으면 Resend에 보내지 않아요.
+          만들거나 말랑이를 쓰지 않으면 그 사진과 대화는 OpenRouter와 AI 모델 제공자에게 가지 않고,
+          이메일 로그인을 쓰지 않으면 Resend에 보내지 않아요.
         </p>
       </>
     ),
@@ -336,7 +338,19 @@ const sections: readonly LegalSection[] = [
     heading: "시행일과 변경",
     body: (
       <>
-        <p>이 개인정보 처리방침은 2026년 12월 22일부터 시행해요.</p>
+        <p>이 개인정보 처리방침은 2027년 1월 4일부터 시행해요.</p>
+        <p>
+          2027년 1월 4일 전까지는 2026년 12월 22일부터 시행한 글이 적용돼요. 그 글에서 바뀌는 점은
+          다음과 같아요.
+        </p>
+        <ul>
+          <li>
+            AI에 보내는 내용을 OpenRouter 또는 Anthropic 중 한 곳으로 보낸다고 적었던 것을, 모두
+            OpenRouter를 거쳐 보낸다고 바꿨어요.
+          </li>
+          <li>Anthropic은 직접 받는 것이 아니라 OpenRouter를 거쳐 받는다고 바꿨어요.</li>
+          <li>Anthropic의 AI 모델(Claude)은 Google도 받아 처리할 수 있다고 더했어요.</li>
+        </ul>
         <p>내용이 바뀌면 시행하기 전에 이 페이지에서 바뀐 내용과 시행일을 알려 드려요.</p>
       </>
     ),
@@ -348,7 +362,7 @@ export default function PrivacyPage() {
   return (
     <LegalDocument
       title="개인정보 처리방침"
-      effectiveDate="2026년 12월 22일"
+      effectiveDate="2027년 1월 4일"
       intro={
         <p>
           알아몰라 운영자(이하 &ldquo;운영자&rdquo;)는 「개인정보 보호법」에 따라 이용자의
