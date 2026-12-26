@@ -367,12 +367,16 @@ void main() {
       PublicDeck(bea.device.now),
       description: 'about',
     );
-    // Control: the server refuses this very row written as a visibility.
+    // Control: the server refuses this very deck written as published.
+    final now = bea.device.now.toIso8601String();
     await expectLater(
       bea.client.from('decks').upsert({
         'id': deck.id.value,
         'name': 'Spanish',
         'visibility': 'public',
+        'published_at': now,
+        'created_at': now,
+        'updated_at': now,
       }),
       throwsA(isA<PostgrestException>().having((e) => e.code, 'code', '42501')),
     );
