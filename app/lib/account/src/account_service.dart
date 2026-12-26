@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:http/http.dart' as http;
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -73,9 +74,13 @@ abstract interface class AccountService {
 typedef AccountConnection = ({AccountService service, SupabaseClient? client});
 
 /// Connects to Supabase and Google with the configuration [defines] holds,
-/// restoring the session a previous run stored. With a missing or malformed
+/// restoring the session a previous run stored, and sends every request to
+/// Supabase through [httpClient]. With a missing or malformed
 /// configuration, the service is [AccountUnavailable] and there is no client.
-Future<AccountConnection> connectAccount(Map<String, String> defines) async {
+Future<AccountConnection> connectAccount(
+  Map<String, String> defines, {
+  http.Client? httpClient,
+}) async {
   final AccountConfig config;
   try {
     config = AccountConfig.parse(defines);
@@ -88,6 +93,7 @@ Future<AccountConnection> connectAccount(Map<String, String> defines) async {
   final supabase = await Supabase.initialize(
     url: config.supabaseUrl.toString(),
     publishableKey: config.publishableKey,
+    httpClient: httpClient,
     // The browser OAuth flow is not used, so no deep link carries a session.
     authOptions: const FlutterAuthClientOptions(detectSessionInUri: false),
   );

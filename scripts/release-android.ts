@@ -67,7 +67,7 @@ async function withKeystore(
   step: (path: string) => Promise<void>,
 ): Promise<void> {
   await Deno.mkdir(work(), { recursive: true, mode: 0o700 });
-  const path = `${work()}/upload.jks`;
+  const path = `${work()}/upload.p12`;
   let outcome: { error: unknown } | undefined;
   try {
     await removeIfPresent(path);

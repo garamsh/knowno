@@ -7,16 +7,6 @@ import 'failure.dart';
 import 'merge.dart';
 import 'server.dart';
 
-/// What applying one pulled page did.
-typedef PageApplied = ({
-  /// False when a row's parent is not yet on the device, so the page stopped
-  /// before it and the cursor stayed below it.
-  bool complete,
-
-  /// The cards a pulled review was added to or changed the rating of.
-  Set<String> reviewedCards,
-});
-
 /// One of the four synced tables.
 enum SyncedTable {
   decks('decks', 'id', 'decks_revision'),
@@ -126,8 +116,12 @@ class SyncStore {
     return false;
   });
 
-  Future<PageApplied> applyDecks(List<Pulled<DeckRow>> page) => _apply(
+  Future<bool> applyDecks(
+    List<Pulled<DeckRow>> page, {
+    required bool moveCursor,
+  }) => _apply(
     page,
+    moveCursor: moveCursor,
     local: (row) => (_db.select(
       _db.decks,
     )..where((deck) => deck.id.equals(row.id))).getSingleOrNull(),
@@ -142,8 +136,12 @@ class SyncStore {
     cursor: (revision) => SyncStateCompanion(decksRevision: Value(revision)),
   );
 
-  Future<PageApplied> applyCards(List<Pulled<CardRow>> page) => _apply(
+  Future<bool> applyCards(
+    List<Pulled<CardRow>> page, {
+    required bool moveCursor,
+  }) => _apply(
     page,
+    moveCursor: moveCursor,
     local: (row) => (_db.select(
       _db.cards,
     )..where((card) => card.id.equals(row.id))).getSingleOrNull(),
@@ -155,8 +153,12 @@ class SyncStore {
     cursor: (revision) => SyncStateCompanion(cardsRevision: Value(revision)),
   );
 
-  Future<PageApplied> applyReviews(List<Pulled<ReviewRow>> page) => _apply(
+  Future<bool> applyReviews(
+    List<Pulled<ReviewRow>> page, {
+    required bool moveCursor,
+  }) => _apply(
     page,
+    moveCursor: moveCursor,
     local: (row) => (_db.select(
       _db.reviews,
     )..where((review) => review.id.equals(row.id))).getSingleOrNull(),
@@ -170,27 +172,36 @@ class SyncStore {
         local == null || local.rating != remote.rating ? remote.cardId : null,
   );
 
-  Future<PageApplied> applyCardStates(List<Pulled<CardStateRow>> page) =>
-      _apply(
-        page,
-        local: (row) => (_db.select(
-          _db.cardStates,
-        )..where((state) => state.cardId.equals(row.cardId))).getSingleOrNull(),
-        hasParent: (row) => _exists(_db.cards, row.cardId),
-        merge: mergeCardState,
-        take: (row) => _db.into(_db.cardStates).insertOnConflictUpdate(row),
-        keep: (row) => _db
-            .into(_db.cardStates)
-            .insertOnConflictUpdate(row.copyWith(dirty: true)),
-        cursor: (revision) =>
-            SyncStateCompanion(cardStatesRevision: Value(revision)),
-      );
+  Future<bool> applyCardStates(
+    List<Pulled<CardStateRow>> page, {
+    required bool moveCursor,
+  }) => _apply(
+    page,
+    moveCursor: moveCursor,
+    local: (row) => (_db.select(
+      _db.cardStates,
+    )..where((state) => state.cardId.equals(row.cardId))).getSingleOrNull(),
+    hasParent: (row) => _exists(_db.cards, row.cardId),
+    merge: mergeCardState,
+    take: (row) => _db.into(_db.cardStates).insertOnConflictUpdate(row),
+    keep: (row) => _db
+        .into(_db.cardStates)
+        .insertOnConflictUpdate(row.copyWith(dirty: true)),
+    cursor: (revision) =>
+        SyncStateCompanion(cardStatesRevision: Value(revision)),
+  );
 
   /// Applies [page] in one transaction, in revision order, and moves the
-  /// table's cursor to the last row applied. A row whose parent is not on the
-  /// device ends the page before it.
-  Future<PageApplied> _apply<R>(
+  /// table's cursor to the last row applied where [moveCursor] says so. False
+  /// when a row's parent is not yet on the device: the page then ends before
+  /// it.
+  ///
+  /// The state of each card [changesCard] names is refolded in the same
+  /// transaction, so no run ends with a review on the device, its cursor past
+  /// it, and the state without it (ADR 0278).
+  Future<bool> _apply<R>(
     List<Pulled<R>> page, {
+    required bool moveCursor,
     required Future<R?> Function(R row) local,
     required Future<bool> Function(R row) hasParent,
     required Kept Function(R? local, R remote) merge,
@@ -211,7 +222,9 @@ class SyncStore {
         final mine = await local(row);
         switch (merge(mine, row)) {
           case Kept.remote:
-            await take(row);
+            // A row pulled again is not written again: each write counts as a
+            // local edit, which starts another run while a row is unsynced.
+            if (mine != row) await take(row);
             if (changesCard?.call(mine, row) case final card?) {
               reviewed.add(card);
             }
@@ -221,8 +234,13 @@ class SyncStore {
         }
         last = revision;
       }
-      if (last != null) await _db.update(_db.syncState).write(cursor(last));
-      return (complete: complete, reviewedCards: reviewed);
+      for (final card in reviewed) {
+        await _refold(card);
+      }
+      if (last != null && moveCursor) {
+        await _db.update(_db.syncState).write(cursor(last));
+      }
+      return complete;
     }),
   );
 
@@ -310,43 +328,87 @@ class SyncStore {
     SyncedTable.cardStates => _db.cardStates,
   };
 
-  /// Folds each of [cards]' reviews through the engine from a new card and
-  /// stores the state it reaches, unsynced, where it differs from the stored
-  /// one.
-  Future<void> recompute(Set<String> cards) => _guard(() async {
-    for (final card in cards) {
-      final reviews = await (_db.select(
-        _db.reviews,
-      )..where((review) => review.cardId.equals(card))).get();
-      final state = await _scheduler.fold(reviews);
-      if (state == null) continue;
+  /// Stores the state [card]'s reviews lead to, unsynced, where it differs
+  /// from the stored one.
+  Future<void> _refold(String card) async {
+    final folded = await _fold(card);
+    if (folded == null) return;
+    final stored = await _stateOf(card);
+    if (stored != null && sameState(stored, folded)) return;
+    await _db.into(_db.cardStates).insertOnConflictUpdate(folded);
+  }
+
+  /// Refolds each live card that has reviews; false when one was left alone
+  /// for a review not yet pushed. A state later than every review of its card
+  /// is kept, since it was computed from one this device does not hold.
+  ///
+  /// Each card is its own transaction, so the app reads and writes between
+  /// them, and a run cut short is taken up by the next.
+  Future<bool> refoldAll() => _guard(() async {
+    final cards = await _db
+        .customSelect(
+          'SELECT id FROM cards WHERE deleted_at IS NULL '
+          'AND EXISTS (SELECT 1 FROM reviews WHERE card_id = cards.id)',
+          readsFrom: {_db.cards, _db.reviews},
+        )
+        .get();
+    var all = true;
+    for (final row in cards) {
+      final card = row.read<String>('id');
       await _db.transaction(() async {
-        final stored = await (_db.select(
-          _db.cardStates,
-        )..where((row) => row.cardId.equals(card))).getSingleOrNull();
-        if (stored != null &&
-            stored.stability == state.stability &&
-            stored.difficulty == state.difficulty &&
-            stored.lastReview.isAtSameMomentAs(state.lastReview) &&
-            stored.due.isAtSameMomentAs(state.due)) {
+        final unsynced =
+            await (_db.select(_db.reviews)
+                  ..where((review) => review.cardId.equals(card) & review.dirty)
+                  ..limit(1))
+                .getSingleOrNull();
+        if (unsynced != null) {
+          all = false;
           return;
         }
-        await _db
-            .into(_db.cardStates)
-            .insertOnConflictUpdate(
-              CardStateRow(
-                cardId: card,
-                stability: state.stability,
-                difficulty: state.difficulty,
-                lastReview: state.lastReview,
-                due: state.due,
-                updatedAt: _clock(),
-                dirty: true,
-              ),
-            );
+        final folded = await _fold(card);
+        final stored = await _stateOf(card);
+        if (folded == null ||
+            stored != null &&
+                (stored.lastReview.isAfter(folded.lastReview) ||
+                    sameState(stored, folded))) {
+          return;
+        }
+        await _db.into(_db.cardStates).insertOnConflictUpdate(folded);
       });
     }
+    return all;
   });
+
+  Future<CardStateRow?> _stateOf(String card) => (_db.select(
+    _db.cardStates,
+  )..where((row) => row.cardId.equals(card))).getSingleOrNull();
+
+  /// The state [card]'s reviews lead to through the engine from a new card,
+  /// as an unsynced row; null without a review.
+  ///
+  /// Null as well for reviews the engine refuses: it refuses them on every
+  /// run, so failing here would hold the pull at their page for good.
+  Future<CardStateRow?> _fold(String card) async {
+    final reviews = await (_db.select(
+      _db.reviews,
+    )..where((review) => review.cardId.equals(card))).get();
+    final CardState? state;
+    try {
+      state = await _scheduler.fold(reviews);
+    } on SchedulingFailure {
+      return null;
+    }
+    if (state == null) return null;
+    return CardStateRow(
+      cardId: card,
+      stability: state.stability,
+      difficulty: state.difficulty,
+      lastReview: state.lastReview,
+      due: state.due,
+      updatedAt: _clock(),
+      dirty: true,
+    );
+  }
 
   Future<List<DeckRow>> unsyncedDecks() =>
       _guard(() => (_db.select(_db.decks)..where((row) => row.dirty)).get());

@@ -108,6 +108,7 @@ void main() {
             ...photoImportStorageKeys,
             ...studyStorageKeys,
             ...deckStorageKeys,
+            ...syncStorageKeys,
           },
         ),
       ),

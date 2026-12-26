@@ -15,7 +15,7 @@ import '../media/fakes.dart';
 /// One device: its own in-memory database and media directory, the
 /// repositories that write them, and the synchronizer that syncs it through
 /// [server], its media through [mediaServer]. [db] is a database already on the
-/// device.
+/// device; [refolded] has the states refolded once.
 class Device {
   Device(
     this.name,
@@ -24,6 +24,7 @@ class Device {
     int pageSize = 500,
     MediaServer? mediaServer,
     AppDatabase? db,
+    RefoldedAccounts? refolded,
   }) : db = db ?? AppDatabase(NativeDatabase.memory()),
        mediaDirectory = newMediaDirectory() {
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -42,7 +43,12 @@ class Device {
     );
     study = StudyRepository(this.db, newId: _newId);
     store = SyncStore(this.db, scheduler, clock: () => now);
-    synchronizer = Synchronizer(store, server, pageSize: pageSize);
+    synchronizer = Synchronizer(
+      store,
+      server,
+      refolded: refolded,
+      pageSize: pageSize,
+    );
   }
 
   final String name;
