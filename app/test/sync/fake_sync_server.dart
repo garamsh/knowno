@@ -1,8 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:drift/drift.dart' show DataClass;
 import 'package:knowno/account/account.dart';
 import 'package:knowno/database/database.dart';
+import 'package:knowno/sync/src/supabase_sync_server.dart'
+    show classifyPostgrestError;
 import 'package:knowno/sync/sync.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 /// A stored row, the account it belongs to, and its revision.
 typedef _Stored<R> = ({R row, UserId owner, int revision});
@@ -16,7 +21,7 @@ typedef _Stored<R> = ({R row, UserId owner, int revision});
 ///
 /// [account] is the session's account, whose rows a pull returns. Set
 /// [failure] to fail every request with it, or [stall] to leave every request
-/// unanswered.
+/// unanswered. Set [maxRequestBytes] or [refuses] to refuse pushes for good.
 class FakeSyncServer implements SyncServer {
   FakeSyncServer(this.account);
 
@@ -42,8 +47,35 @@ class FakeSyncServer implements SyncServer {
   /// Each account's study settings, as `study_settings` holds them.
   final studySettings = <UserId, StudySettingsRow>{};
 
+  /// The largest push request the server takes, in bytes of the rows' JSON;
+  /// a larger one is refused with 413, as a gateway refuses it.
+  int? maxRequestBytes;
+
+  /// The code each row the server's rules refuse is refused with, or null for
+  /// one they take; a request holding a refused row changes nothing.
+  String? Function(DataClass row)? refuses;
+
   /// Every request the server answered, by method name.
   final requests = <String>[];
+
+  /// Every push request refused for its size or one of its rows, by table.
+  final refused = <String>[];
+
+  /// Refuses a request of [rows] as PostgREST or the gateway before it does.
+  void _check(String table, List<DataClass> rows) {
+    final bytes = utf8.encode(
+      jsonEncode([for (final row in rows) row.toJson()]),
+    );
+    final code = switch (maxRequestBytes) {
+      final max? when bytes.length > max => '413',
+      _ => rows.map((row) => refuses?.call(row)).nonNulls.firstOrNull,
+    };
+    if (code == null) return;
+    refused.add(table);
+    throw classifyPostgrestError(
+      PostgrestException(message: 'refused', code: code),
+    );
+  }
 
   Future<void> _answer(String request) async {
     if (stall) await Completer<void>().future;
@@ -151,8 +183,8 @@ class FakeSyncServer implements SyncServer {
 
   void _parent<R>(Map<String, _Stored<R>> table, String id, UserId owner) {
     if (table[id]?.owner != owner) {
-      throw SyncFailed(
-        MissingServerParent(FormatException('no parent $id for $owner')),
+      throw classifyPostgrestError(
+        PostgrestException(message: 'no parent $id for $owner', code: '23503'),
       );
     }
   }
@@ -165,6 +197,7 @@ class FakeSyncServer implements SyncServer {
     await beforePush?.call('decks');
     await _answer('pushDecks');
     _own(owner);
+    _check('decks', rows);
     for (final row in rows) {
       decks[row.id] = _stamp(row.copyWith(dirty: false), owner);
     }
@@ -175,6 +208,7 @@ class FakeSyncServer implements SyncServer {
     await beforePush?.call('cards');
     await _answer('pushCards');
     _own(owner);
+    _check('cards', rows);
     for (final row in rows) {
       _parent(decks, row.deckId, owner);
     }
@@ -188,6 +222,7 @@ class FakeSyncServer implements SyncServer {
     await beforePush?.call('reviews');
     await _answer('pushReviews');
     _own(owner);
+    _check('reviews', rows);
     for (final row in rows) {
       _parent(cards, row.cardId, owner);
     }
@@ -209,6 +244,7 @@ class FakeSyncServer implements SyncServer {
     await beforePush?.call('card_states');
     await _answer('pushCardStates');
     _own(owner);
+    _check('card_states', rows);
     for (final row in rows) {
       _parent(cards, row.cardId, owner);
     }
@@ -228,6 +264,7 @@ class FakeSyncServer implements SyncServer {
     await beforePush?.call('study_settings');
     await _answer('pushStudySettings');
     _own(owner);
+    _check('study_settings', [row]);
     final stored = studySettings[owner];
     if (stored == null || row.updatedAt.isAfter(stored.updatedAt)) {
       studySettings[owner] = row.copyWith(dirty: false);

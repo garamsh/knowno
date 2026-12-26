@@ -15,6 +15,10 @@ class FakeMediaServer implements MediaServer {
   /// While true, every request fails as an unreachable server's does.
   bool offline = false;
 
+  /// The largest file the server takes; a larger one is refused once its row
+  /// is stored, as the bucket's gateway refuses it.
+  int? maxFileBytes;
+
   /// How many requests reached the server, failed ones included.
   int requests = 0;
 
@@ -27,6 +31,9 @@ class FakeMediaServer implements MediaServer {
   Future<void> upload(MediaUpload upload, Uint8List bytes) async {
     _reach();
     rows.putIfAbsent(upload.id, () => upload);
+    if (maxFileBytes case final max? when bytes.length > max) {
+      throw const MediaTransferFailed('413');
+    }
     files.putIfAbsent(upload.id, () => bytes);
   }
 

@@ -14,7 +14,8 @@ import '../media/fakes.dart';
 
 /// One device: its own in-memory database and media directory, the
 /// repositories that write them, and the synchronizer that syncs it through
-/// [server], its media through [mediaServer].
+/// [server], its media through [mediaServer]. [db] is a database already on the
+/// device.
 class Device {
   Device(
     this.name,
@@ -22,19 +23,25 @@ class Device {
     this.scheduler, {
     int pageSize = 500,
     MediaServer? mediaServer,
-  }) : db = AppDatabase(NativeDatabase.memory()),
+    AppDatabase? db,
+  }) : db = db ?? AppDatabase(NativeDatabase.memory()),
        mediaDirectory = newMediaDirectory() {
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
     media = MediaStore(
-      db,
+      this.db,
       mediaServer ?? FakeMediaServer(),
       directory: mediaDirectory,
       clock: () => now,
       newId: _newId,
     );
-    deck = DeckRepository(db, clock: () => now, newId: _newId, media: media);
-    study = StudyRepository(db, newId: _newId);
-    store = SyncStore(db, scheduler, clock: () => now);
+    deck = DeckRepository(
+      this.db,
+      clock: () => now,
+      newId: _newId,
+      media: media,
+    );
+    study = StudyRepository(this.db, newId: _newId);
+    store = SyncStore(this.db, scheduler, clock: () => now);
     synchronizer = Synchronizer(store, server, pageSize: pageSize);
   }
 
