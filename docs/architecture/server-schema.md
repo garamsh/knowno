@@ -59,7 +59,7 @@ The synced tables of the Supabase schema: their columns, row-level security, ser
 - A tombstone may have an empty name or card key, since the purge strips them.
 - Migration `20261016200000_checks_and_policies.sql` added them. It first counts each check's failing rows and raises, changing nothing, unless every count is zero. It then adds each `not valid` and validates it, in the same transaction, so the lock the addition takes lasts to commit. A table large enough for that lock to matter is validated in a later migration.
 - **Constraint names.** Constraints keep Postgres's default names (`_pkey`, `_key`, `_fkey`, `_check`), and a constraint added later is given its name explicitly in that form.
-- A row a check refuses fails a sync run as `SyncFailed` ([`sync.md`](sync.md)).
+- A row a check refuses stays unsynced on the device that wrote it, and the rest of its sync run goes on ([`sync.md`](sync.md) §What the server refuses).
 
 ### Indexes
 
