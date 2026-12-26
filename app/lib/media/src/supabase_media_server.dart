@@ -104,14 +104,31 @@ final class SupabaseMediaServer implements MediaServer {
     return error.statusCode;
   }
 
+  /// Whether [code], an HTTP status or an SQLSTATE, refuses what was sent: its
+  /// size, its content or type, a policy, or a constraint of the `media`
+  /// table.
+  static bool _isRefusal(String? code) => switch (code) {
+    '400' || '403' || '409' || '413' || '415' || '422' || '42501' => true,
+    final code? =>
+      code.length == 5 && (code.startsWith('22') || code.startsWith('23')),
+    null => false,
+  };
+
   Future<T> _request<T>(Future<T> Function() request) async {
     try {
       return await request().timeout(timeout);
     } on MediaFailure {
       rethrow;
+    } on StorageException catch (cause) {
+      throw _isRefusal(_status(cause))
+          ? MediaRefused(cause)
+          : MediaTransferFailed(cause);
+    } on PostgrestException catch (cause) {
+      throw _isRefusal(cause.code)
+          ? MediaRefused(cause)
+          : MediaTransferFailed(cause);
     } on Exception catch (cause) {
-      // A timeout, a refused or failed PostgREST or Storage request, or the
-      // HTTP client's own failure: each is retried on the next run.
+      // A timeout, or the HTTP client's own failure.
       throw MediaTransferFailed(cause);
     }
   }

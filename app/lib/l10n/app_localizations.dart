@@ -1489,6 +1489,12 @@ abstract class AppLocalizations {
   /// **'동기화하지 못했어요'**
   String get syncFailed;
 
+  /// Account screen sync status when a sync finished but the server refused a change or a file, which stays on the device.
+  ///
+  /// In ko, this message translates to:
+  /// **'일부 변경을 동기화하지 못했어요'**
+  String get syncIncomplete;
+
   /// Button that runs sync again after a failure.
   ///
   /// In ko, this message translates to:

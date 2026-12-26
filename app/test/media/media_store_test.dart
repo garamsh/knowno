@@ -54,7 +54,7 @@ void main() {
     final image = preparedImage(1);
     final id = await store.addImage(image);
 
-    expect(await store.drain(), isTrue);
+    expect(await store.drain(), isNull);
     expect(server.files[id], image.bytes);
     final row = server.rows[id]!;
     expect(
@@ -67,7 +67,7 @@ void main() {
   test('an added sound is uploaded as audio of its own type, and another device keeps the file it plays from after the first read (ADR 0112)', () async {
     final sound = preparedAudio(2500);
     final id = await store.addAudio(sound);
-    expect(await store.drain(), isTrue);
+    expect(await store.drain(), isNull);
     final row = server.rows[id]!;
     expect(
       (row.kind.key, row.mimeType, row.byteSize, row.sha256),
@@ -116,12 +116,30 @@ void main() {
     final id = await store.addImage(image);
     server.offline = true;
 
-    expect(await store.drain(), isFalse);
+    expect(await store.drain(), isA<MediaTransferFailed>());
     expect(await db.select(db.mediaUploads).get(), hasLength(1));
 
     server.offline = false;
-    expect(await store.drain(), isTrue);
+    expect(await store.drain(), isNull);
     expect(server.files[id], image.bytes);
+  });
+
+  test('a refused image stays queued and is not sent again until asked, while the others are uploaded', () async {
+    final large = await store.addImage(preparedWholeImage(400, 400));
+    final small = await store.addImage(preparedImage(1));
+    server.maxFileBytes = 1000;
+
+    expect(await store.drain(), isA<MediaRefused>());
+    expect(server.files.keys, [small]);
+
+    final requests = server.requests;
+    expect(await store.drain(), isA<MediaRefused>());
+    expect(server.requests, requests, reason: 'nothing is sent again');
+
+    server.maxFileBytes = null;
+    store.retryRefused();
+    expect(await store.drain(), isNull);
+    expect(server.files.keys, containsAll([small, large]));
   });
 
   test('a released image is never uploaded, and a drain deletes it from the server and the device', () async {
@@ -131,7 +149,7 @@ void main() {
 
     await store.release(stored);
     await store.release(unsent);
-    expect(await store.drain(), isTrue);
+    expect(await store.drain(), isNull);
 
     expect(server.files, isEmpty);
     expect(server.rows, isEmpty);
@@ -148,11 +166,11 @@ void main() {
       await store.release(id);
       server.offline = true;
 
-      expect(await store.drain(), isFalse);
+      expect(await store.drain(), isA<MediaTransferFailed>());
       expect(await db.select(db.mediaDeletions).get(), hasLength(1));
 
       server.offline = false;
-      expect(await store.drain(), isTrue);
+      expect(await store.drain(), isNull);
       expect(server.files, isEmpty);
     },
   );
@@ -293,7 +311,7 @@ void main() {
 
       expect(filesOnDevice(), [ownPhoto.id.value]);
       expect(await store.read(ownPhoto.id), image.bytes);
-      expect(await store.drain(), isTrue);
+      expect(await store.drain(), isNull);
       expect(
         (server.rows[ownPhoto.id]!.kind.key, server.rows[ownPhoto.id]!.sha256),
         ('image', image.sha256),

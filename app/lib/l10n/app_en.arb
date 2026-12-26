@@ -231,6 +231,7 @@
   "syncSynced": "Synced",
   "syncOffline": "Offline · syncs when connected",
   "syncFailed": "Couldn't sync",
+  "syncIncomplete": "Couldn't sync some changes",
   "syncRetry": "Try again",
   "photoTargetTitle": "Add to",
   "photoCamera": "Take photo",

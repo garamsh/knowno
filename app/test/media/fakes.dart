@@ -32,7 +32,7 @@ class FakeMediaServer implements MediaServer {
     _reach();
     rows.putIfAbsent(upload.id, () => upload);
     if (maxFileBytes case final max? when bytes.length > max) {
-      throw const MediaTransferFailed('413');
+      throw const MediaRefused('413');
     }
     files.putIfAbsent(upload.id, () => bytes);
   }

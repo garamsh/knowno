@@ -5,13 +5,22 @@ sealed class MediaFailure implements Exception {
   final Object cause;
 }
 
-/// The server could not be reached, did not answer in time, or refused the
-/// request. A transfer that fails so is retried on the next run.
+/// The server could not be reached, did not answer in time, or failed. A
+/// transfer that fails so is retried on the next run.
 final class MediaTransferFailed extends MediaFailure {
   const MediaTransferFailed(super.cause);
 
   @override
   String toString() => 'MediaTransferFailed: $cause';
+}
+
+/// The server refused a file, too large for it or against its rules, and would
+/// refuse it again however often it is sent.
+final class MediaRefused extends MediaFailure {
+  const MediaRefused(super.cause);
+
+  @override
+  String toString() => 'MediaRefused: $cause';
 }
 
 /// The picked image or audio could not be read, or the camera, the photo
