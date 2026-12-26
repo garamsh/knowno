@@ -423,6 +423,25 @@ void main() {
     expect(await device.store.unsyncedCards(), hasLength(200));
   });
 
+  test('rows set aside unsplit after many refusals go up in the same run once the server takes one', () async {
+    compose();
+    final deck = await device.deck.createDeck('French');
+    for (var i = 0; i < 400; i++) {
+      await addCard(deck, 'card $i');
+    }
+    final first = {
+      for (final row in (await device.store.unsyncedCards()).take(60)) row.id,
+    };
+    server.refuses = _check((row) => row is CardRow && first.contains(row.id));
+
+    await controller.sync();
+
+    expect({
+      for (final row in await device.store.unsyncedCards()) row.id,
+    }, first);
+    expect(server.cards, hasLength(340));
+  });
+
   test(
     'a pull leaves a refused change as it is on the device, a rebuild included',
     () async {
