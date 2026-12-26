@@ -36,6 +36,10 @@ class MediaStore {
   /// The downloads under way, so a file shown twice is fetched once.
   final _reads = <MediaId, Future<Uint8List?>>{};
 
+  /// The failure of each queued transfer the server refused, by media id, in
+  /// memory, so a restart of the app tries each again.
+  final _refused = <String, MediaRefused>{};
+
   /// Keeps [image] on the device and queues it for upload; returns its id.
   Future<MediaId> addImage(PreparedImage image) =>
       _add(MediaKind.image, 'image/jpeg', image.bytes, image.sha256);
@@ -153,6 +157,8 @@ class MediaStore {
   /// the server and the device. Only database rows are written, so a caller's
   /// transaction holds it.
   Future<void> release(MediaId id) async {
+    // A refused upload says nothing of the deletion.
+    _refused.remove(id.value);
     await (_db.delete(
       _db.mediaUploads,
     )..where((row) => row.id.equals(id.value))).go();
@@ -188,14 +194,29 @@ class MediaStore {
     return bytes;
   }
 
-  /// Uploads each queued file, then deletes each released one; true when
-  /// both queues are empty. A transfer that fails stays queued for the next
-  /// run, and the others still run.
-  Future<bool> drain() async {
-    var settled = true;
-    for (final row in await _db.select(_db.mediaUploads).get()) {
-      final file = _file(MediaId(row.id));
+  /// Tries every transfer the server refused again on the next [drain].
+  void retryRefused() => _refused.clear();
+
+  /// Uploads each queued file, then deletes each released one; null when both
+  /// queues are empty. A transfer that fails stays queued, and the others
+  /// still run; one the server refused is passed over until [retryRefused].
+  /// Of the failures that left a transfer queued, one a later run may not
+  /// meet is returned before a [MediaRefused].
+  Future<MediaFailure?> drain() async {
+    MediaFailure? left;
+    Future<void> transfer(String id, Future<void> Function() send) async {
       try {
+        if (_refused[id] case final refused?) throw refused;
+        await send();
+      } on MediaFailure catch (failure) {
+        if (failure is MediaRefused) _refused[id] = failure;
+        if (left == null || left is MediaRefused) left = failure;
+      }
+    }
+
+    for (final row in await _db.select(_db.mediaUploads).get()) {
+      await transfer(row.id, () async {
+        final file = _file(MediaId(row.id));
         // A file gone from the device has nothing to upload.
         if (await file.exists()) {
           await _server.upload(_toUpload(row), await file.readAsBytes());
@@ -203,24 +224,20 @@ class MediaStore {
         await (_db.delete(
           _db.mediaUploads,
         )..where((queued) => queued.id.equals(row.id))).go();
-      } on MediaFailure {
-        settled = false;
-      }
+      });
     }
     for (final row in await _db.select(_db.mediaDeletions).get()) {
-      final id = MediaId(row.id);
-      try {
+      await transfer(row.id, () async {
+        final id = MediaId(row.id);
         await _server.delete(id);
         final file = _file(id);
         if (await file.exists()) await file.delete();
         await (_db.delete(
           _db.mediaDeletions,
         )..where((queued) => queued.id.equals(row.id))).go();
-      } on MediaFailure {
-        settled = false;
-      }
+      });
     }
-    return settled;
+    return left;
   }
 
   File _file(MediaId id) => File('${directory.path}/${id.value}');

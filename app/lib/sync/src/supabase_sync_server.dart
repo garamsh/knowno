@@ -253,13 +253,8 @@ final class SupabaseSyncServer implements SyncServer {
 /// own (`PGRST…`), or the HTTP status when the body carried neither.
 SyncFailure classifyPostgrestError(PostgrestException error) =>
     switch (error.code) {
-      // A refused privilege or row-level security policy, or a session
-      // PostgREST no longer accepts.
-      '42501' ||
-      'PGRST301' ||
-      'PGRST302' ||
-      '401' ||
-      '403' => SyncRejected(error),
+      // A session PostgREST no longer accepts.
+      'PGRST301' || 'PGRST302' || '401' => SyncRejected(error),
       // PostgREST could not reach the database, or the gateway the server.
       'PGRST000' ||
       'PGRST001' ||
@@ -269,9 +264,30 @@ SyncFailure classifyPostgrestError(PostgrestException error) =>
       '503' ||
       '504' => SyncOffline(error),
       // A foreign key refused the row: the server no longer holds its parent.
-      '23503' => SyncFailed(MissingServerParent(error)),
+      '23503' => SyncRefused(Refusal.missingParent, error),
+      '413' => SyncRefused(Refusal.tooLarge, error),
+      // A refused privilege or row-level security policy, an exception a
+      // trigger raised, or the gateway's refusal of a request's content.
+      '42501' ||
+      'P0001' ||
+      '400' ||
+      '403' ||
+      '409' ||
+      '422' => SyncRefused(Refusal.row, error),
+      // Postgres's classes of a statement past a program limit, a value it
+      // cannot store and a broken constraint.
+      final code? when _isOfClass(code, '54') => SyncRefused(
+        Refusal.tooLarge,
+        error,
+      ),
+      final code? when _isOfClass(code, '22') || _isOfClass(code, '23') =>
+        SyncRefused(Refusal.row, error),
       _ => SyncFailed(error),
     };
+
+/// Whether [code] is an SQLSTATE of [sqlClass], its first two characters.
+bool _isOfClass(String code, String sqlClass) =>
+    code.length == 5 && code.startsWith(sqlClass);
 
 String _time(DateTime time) => time.toUtc().toIso8601String();
 

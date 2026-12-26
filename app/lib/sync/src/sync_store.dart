@@ -368,16 +368,14 @@ class SyncStore {
     () => _db.transaction(() async {
       if (pulled == null) return;
       final local = await _db.select(_db.studySettings).getSingleOrNull();
-      switch (mergeStudySettings(local, pulled)) {
-        case Kept.remote:
-          await _db
-              .into(_db.studySettings)
-              .insertOnConflictUpdate(pulled.copyWith(dirty: false));
-        case Kept.local:
-          await _db
-              .into(_db.studySettings)
-              .insertOnConflictUpdate(local!.copyWith(dirty: true));
-      }
+      final kept = switch (mergeStudySettings(local, pulled)) {
+        Kept.remote => pulled.copyWith(dirty: false),
+        Kept.local => local!.copyWith(dirty: true),
+      };
+      // The row is pulled whole on every run, and each write starts another
+      // run while a row is unsynced, so an unchanged one is not written.
+      if (kept == local) return;
+      await _db.into(_db.studySettings).insertOnConflictUpdate(kept);
     }),
   );
 

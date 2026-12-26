@@ -42,9 +42,8 @@ abstract interface class SyncServer {
     int limit,
   );
 
-  /// Inserts or replaces [rows] as [owner]'s. A row whose parent the server
-  /// does not hold is refused as [SyncFailed] with [MissingServerParent], and
-  /// the request changes nothing.
+  /// Inserts or replaces [rows] as [owner]'s. A request the server does not
+  /// take for what it holds is refused as [SyncRefused].
   Future<void> pushDecks(UserId owner, List<DeckRow> rows);
   Future<void> pushCards(UserId owner, List<CardRow> rows);
   Future<void> pushCardStates(UserId owner, List<CardStateRow> rows);

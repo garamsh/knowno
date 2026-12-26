@@ -1,5 +1,7 @@
 import '../../account/account.dart';
+import '../../database/database.dart';
 import 'failure.dart';
+import 'push_queue.dart';
 import 'server.dart';
 import 'sync_store.dart';
 
@@ -8,10 +10,68 @@ import 'sync_store.dart';
 /// recompute the states of cards whose reviews changed, and pull the study
 /// settings, then push what is unsynced and purge the local tombstones.
 class Synchronizer {
-  Synchronizer(this._store, this._server, {this.pageSize = 500});
+  Synchronizer(this._store, this._server, {this.pageSize = 500}) {
+    final decks = PushQueue<DeckRow>(
+      unsynced: _store.unsyncedDecks,
+      send: _server.pushDecks,
+      acknowledge: _store.acknowledgeDecks,
+      keyOf: (row) => row.id,
+      pageSize: pageSize,
+    );
+    final cards = PushQueue<CardRow>(
+      unsynced: _store.unsyncedCards,
+      send: _server.pushCards,
+      acknowledge: _store.acknowledgeCards,
+      keyOf: (row) => row.id,
+      pageSize: pageSize,
+      parent: (
+        queue: decks,
+        keyOf: (row) => row.deckId,
+        drop: (keys) => _store.drop(SyncedTable.cards, keys),
+      ),
+    );
+    _queues = [
+      decks,
+      cards,
+      PushQueue<ReviewRow>(
+        unsynced: _store.unsyncedReviews,
+        send: _server.pushReviews,
+        acknowledge: _store.acknowledgeReviews,
+        keyOf: (row) => row.id,
+        pageSize: pageSize,
+        parent: (
+          queue: cards,
+          keyOf: (row) => row.cardId,
+          drop: (keys) => _store.drop(SyncedTable.reviews, keys),
+        ),
+      ),
+      PushQueue<CardStateRow>(
+        unsynced: _store.unsyncedCardStates,
+        send: _server.pushCardStates,
+        acknowledge: _store.acknowledgeCardStates,
+        keyOf: (row) => row.cardId,
+        pageSize: pageSize,
+        parent: (
+          queue: cards,
+          keyOf: (row) => row.cardId,
+          drop: (keys) => _store.drop(SyncedTable.cardStates, keys),
+        ),
+      ),
+      PushQueue<StudySettingsRow>(
+        unsynced: () async => [?await _store.unsyncedStudySettings()],
+        send: (owner, rows) => _server.pushStudySettings(owner, rows.single),
+        acknowledge: (rows) => _store.acknowledgeStudySettings(rows.single),
+        keyOf: (row) => '${row.id}',
+        pageSize: 1,
+      ),
+    ];
+  }
 
   final SyncStore _store;
   final SyncServer _server;
+
+  /// What a run pushes, each table after the one its rows reference.
+  late final List<PushQueue<Object>> _queues;
 
   /// The most rows one pull request asks for, and one push request sends.
   final int pageSize;
@@ -19,16 +79,28 @@ class Synchronizer {
   /// How many times a pull starts over when a row arrived before its parent.
   static const maxPullPasses = 3;
 
-  /// Syncs [account]'s rows. Throws a [SyncFailure] when the run stops.
-  Future<void> run(UserId account) async {
+  /// Syncs [account]'s rows; false when the server refused one, which stays
+  /// unsynced. Throws a [SyncFailure] when the run stops.
+  Future<bool> run(UserId account) async {
     await _store.claim(account);
     // Read before the pull starts, so the watermark covers what it returns.
     final horizon = await _server.horizon();
     await _pull(account, horizon);
     // The study settings are one row a user, pulled whole each run.
     await _store.applyStudySettings(await _server.pullStudySettings(account));
-    await _push(account);
+    var complete = true;
+    for (final queue in _queues) {
+      complete = await queue.push(account) && complete;
+    }
     await _store.purge();
+    return complete;
+  }
+
+  /// Sends every row the server refused again on the next run.
+  void retryRefused() {
+    for (final queue in _queues) {
+      queue.retryRefused();
+    }
   }
 
   Future<void> _pull(UserId account, Horizon horizon) async {
@@ -114,92 +186,6 @@ class Synchronizer {
     if (rebuild) await _store.forgetUnpulled(table, pulled);
     await _store.raiseCursor(table, horizon.watermark);
     return true;
-  }
-
-  Future<void> _push(UserId account) async {
-    await _pushTable(
-      SyncedTable.decks,
-      account,
-      _store.unsyncedDecks,
-      _server.pushDecks,
-      _store.acknowledgeDecks,
-      (row) => row.id,
-    );
-    await _pushTable(
-      SyncedTable.cards,
-      account,
-      _store.unsyncedCards,
-      _server.pushCards,
-      _store.acknowledgeCards,
-      (row) => row.id,
-    );
-    await _pushTable(
-      SyncedTable.reviews,
-      account,
-      _store.unsyncedReviews,
-      _server.pushReviews,
-      _store.acknowledgeReviews,
-      (row) => row.id,
-    );
-    await _pushTable(
-      SyncedTable.cardStates,
-      account,
-      _store.unsyncedCardStates,
-      _server.pushCardStates,
-      _store.acknowledgeCardStates,
-      (row) => row.cardId,
-    );
-    if (await _store.unsyncedStudySettings() case final settings?) {
-      await _server.pushStudySettings(account, settings);
-      await _store.acknowledgeStudySettings(settings);
-    }
-  }
-
-  Future<void> _pushTable<R>(
-    SyncedTable table,
-    UserId account,
-    Future<List<R>> Function() unsynced,
-    Future<void> Function(UserId owner, List<R> rows) push,
-    Future<void> Function(List<R> pushed) acknowledge,
-    String Function(R row) keyOf,
-  ) async {
-    final rows = await unsynced();
-    for (var start = 0; start < rows.length; start += pageSize) {
-      final chunk = rows.sublist(
-        start,
-        start + pageSize < rows.length ? start + pageSize : rows.length,
-      );
-      try {
-        await push(account, chunk);
-      } on SyncFailed catch (failure) {
-        if (failure.cause is! MissingServerParent) rethrow;
-        await _store.drop(table, [
-          for (final row in await _refusedForParent(account, chunk, push))
-            keyOf(row),
-        ]);
-      }
-      await acknowledge(chunk);
-    }
-  }
-
-  /// Pushes [chunk] one row at a time and returns the rows the server refused
-  /// for a parent it does not hold. A delete made elsewhere and purged since
-  /// wins over them, so the caller deletes them.
-  Future<List<R>> _refusedForParent<R>(
-    UserId account,
-    List<R> chunk,
-    Future<void> Function(UserId owner, List<R> rows) push,
-  ) async {
-    final refused = <R>[];
-    for (final row in chunk) {
-      try {
-        await push(account, [row]);
-      } on SyncFailed catch (failure) {
-        if (failure.cause is! MissingServerParent) rethrow;
-        refused.add(row);
-      }
-    }
-    return refused;
   }
 }
 

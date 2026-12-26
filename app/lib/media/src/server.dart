@@ -4,7 +4,8 @@ import 'failure.dart';
 import 'model.dart';
 
 /// Where the signed-in user's media is stored. Each method throws
-/// [MediaTransferFailed] when the server cannot be reached or refuses.
+/// [MediaRefused] when the server refuses what is asked, and
+/// [MediaTransferFailed] when it cannot be reached or fails.
 abstract interface class MediaServer {
   /// Stores [upload]'s row, then [bytes] as its file; the user's own row or
   /// file already stored under the id, by an earlier attempt that lost its

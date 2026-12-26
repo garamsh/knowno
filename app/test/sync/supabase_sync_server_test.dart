@@ -5,7 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:knowno/account/account.dart';
 import 'package:knowno/database/database.dart';
-import 'package:knowno/sync/src/supabase_sync_server.dart';
+import 'package:knowno/sync/sync.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 final _t0 = DateTime.utc(2026, 10, 15, 9);
@@ -117,5 +117,64 @@ void main() {
         'open': 'public',
       },
     );
+  });
+
+  group('a push the server answers with', () {
+    Future<Object?> failureOf(int status, String body) async {
+      final client = SupabaseClient(
+        'https://example.test',
+        'anon-key',
+        httpClient: MockClient(
+          (request) async => http.Response(body, status, request: request),
+        ),
+      );
+      addTearDown(client.dispose);
+      try {
+        await SupabaseSyncServer(client)
+            .pushDecks(const UserId('owner'), [_deck('mine', 'private')]);
+        return null;
+      } on SyncFailure catch (failure) {
+        return failure;
+      }
+    }
+
+    String error(String code) => '{"code":"$code","message":"no"}';
+
+    for (final (status, body, refusal) in [
+      (413, '<html>Request Entity Too Large</html>', Refusal.tooLarge),
+      (413, '{"message":"Request size limit exceeded"}', Refusal.tooLarge),
+      (413, '', Refusal.tooLarge),
+      (500, error('54000'), Refusal.tooLarge),
+      (409, error('23503'), Refusal.missingParent),
+      (400, error('23514'), Refusal.row),
+      (400, error('22P05'), Refusal.row),
+      (403, error('42501'), Refusal.row),
+      (403, '<html>blocked</html>', Refusal.row),
+      (422, '', Refusal.row),
+    ]) {
+      test('$status $body is refused for $refusal', () async {
+        expect(
+          await failureOf(status, body),
+          isA<SyncRefused>().having((it) => it.refusal, 'refusal', refusal),
+        );
+      });
+    }
+
+    for (final (status, body) in [
+      (401, error('PGRST301')),
+      (401, ''),
+      (429, ''),
+      (500, error('57014')),
+      (502, '<html>bad gateway</html>'),
+      (503, error('53300')),
+      (504, ''),
+      (400, error('PGRST204')),
+    ]) {
+      test('$status $body fails the run, refusing no row', () async {
+        final failure = await failureOf(status, body);
+        expect(failure, isA<SyncFailure>());
+        expect(failure, isNot(isA<SyncRefused>()));
+      });
+    }
   });
 }

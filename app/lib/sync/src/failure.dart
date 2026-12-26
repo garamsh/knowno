@@ -14,8 +14,7 @@ final class SyncOffline extends SyncFailure {
   String toString() => 'SyncOffline: $cause';
 }
 
-/// The server refused the request: the session is no longer valid, or a row
-/// is not the signed-in account's.
+/// The server refused the session, which is no longer valid.
 final class SyncRejected extends SyncFailure {
   const SyncRejected(this.cause);
 
@@ -36,13 +35,27 @@ final class SyncFailed extends SyncFailure {
   String toString() => 'SyncFailed: $cause';
 }
 
-/// The server refused a pushed row because it does not hold the row's parent,
-/// which a delete made elsewhere and purged since removed.
-final class MissingServerParent implements Exception {
-  const MissingServerParent(this.cause);
+/// The server refused what a request holds, and would refuse it again however
+/// often it is sent, where another request may still be taken.
+final class SyncRefused extends SyncFailure {
+  const SyncRefused(this.refusal, this.cause);
 
+  final Refusal refusal;
   final Exception cause;
 
   @override
-  String toString() => 'MissingServerParent: $cause';
+  String toString() => 'SyncRefused: ${refusal.name}: $cause';
+}
+
+/// Why the server refused a request.
+enum Refusal {
+  /// The request is too large, so fewer rows may be taken.
+  tooLarge,
+
+  /// The server does not hold the parent of a row.
+  missingParent,
+
+  /// A row breaks a constraint or a policy of the server, or a rule of the
+  /// gateway before it.
+  row,
 }

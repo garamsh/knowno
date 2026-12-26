@@ -153,6 +153,14 @@ void main() {
 
     expect(await controller.push(), isFalse);
     expect(
+      controller.status.value,
+      isA<SyncInterrupted>().having(
+        (status) => status.failure,
+        'failure',
+        isA<SyncOffline>(),
+      ),
+    );
+    expect(
       server.decks.values.single.row.imageMediaId,
       image.value,
       reason: 'the rows still sync',

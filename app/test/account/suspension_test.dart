@@ -113,7 +113,7 @@ void main() {
 
     // Its access token is still unexpired, so sync's write reaches the
     // server, whose policy refuses it.
-    await expectLater(pushDeck(suspended), throwsA(isA<SyncRejected>()));
+    await expectLater(pushDeck(suspended), throwsA(isA<SyncRefused>()));
     await expectLater(
       suspended.auth.refreshSession(),
       throwsA(

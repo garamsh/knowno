@@ -8,6 +8,7 @@ export 'src/audio.dart'
 export 'src/failure.dart'
     show
         MediaFailure,
+        MediaRefused,
         MediaTooLarge,
         MediaTransferFailed,
         MediaUnreadable,

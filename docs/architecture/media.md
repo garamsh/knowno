@@ -14,7 +14,7 @@ The `media` domain: the user's images and sounds, kept on the device and in the 
   - `ImagePick`, the seam through which the user picks an image, `ImageOrigin`, the camera or the album, and `imagePickProvider`, the device's camera and photo library unless a test replaces it;
   - the sound seams, each with a provider of the device's implementation that a test replaces: `AudioRecording` and `audioRecordingProvider`, the microphone; `AudioPick` and `audioPickProvider`, the file picker; `AudioPlayback` and `audioPlaybackProvider`, the player over the store; and `prepareAudio`, which holds a sound to its limits ([ADR 0112](adr/0112-store-an-audio-block-by-media-id-and-length-up-to-60-seconds-and-play-the-front-s-sound-once-as-a-study-card-appears.md));
   - `MediaServer`, the seam to the server, `SupabaseMediaServer`, its implementation, and `UnavailableMediaServer`, the server of a build that cannot sign in;
-  - the failures: `MediaFailure`, `MediaTransferFailed`, `MediaUnreadable`, `MediaTooLarge`, a sound past its limits, and `MicrophoneDenied`.
+  - the failures: `MediaFailure`, `MediaTransferFailed`, `MediaRefused`, `MediaUnreadable`, `MediaTooLarge`, a sound past its limits, and `MicrophoneDenied`.
 - It imports no other domain. `deck` imports it for a deck's image and a card's photos and sounds, `study` to stop a sound as its screen closes, and `sync` to drain its queues ([`deck.md`](deck.md), [`study.md`](study.md), [`sync.md`](sync.md)). It imports `supabase_flutter` for PostgREST and Storage, beside `account`, `sync` and `sharing`, and `image_picker`, `image` and `crypto`, as `app/pubspec.yaml` already declares them, and `record`, `just_audio` and `file_picker`, each pinned exactly in `app/pubspec.yaml` and moved by Dependabot.
 - `main.dart` builds `SupabaseMediaServer` over `connectAccount`'s client, or `UnavailableMediaServer` without one, and keeps files in `media/` under the app's support directory.
 
@@ -43,18 +43,19 @@ The `media` domain: the user's images and sounds, kept on the device and in the 
   - it writes each file to the device under a new id as it arrives, queues none, and returns only ids and metadata, so only the files in flight are held in memory;
   - it leaves out a file the server does not let the user read, one of no such type, and one the network failed on every try.
 - `addFetched` queues a fetched file for upload, its row joining its caller's transaction, and `discardFetched` deletes fetched files from the device. `deck`'s copy calls both ([`deck.md`](deck.md)).
-- `drain` uploads each queued file, then deletes each released one from the server and then the device, and says whether both queues are empty. A transfer that fails stays queued while the others run. A queued file no longer on the device is dropped from the queue, as there is nothing to upload.
-- `sync`'s controller runs `drain` after each successful run, and retries with its backoff while a queue is left ([`sync.md`](sync.md)). Sign-out clears both queues with the device's other rows.
+- `drain` uploads each queued file, then deletes each released one from the server and then the device, and returns the failure that left a transfer queued, or null when both queues are empty. A transfer that fails stays queued while the others run; one the server refused is passed over until `retryRefused`, or the next start of the app ([ADR 0271](adr/0271-keep-a-change-the-server-refuses-on-the-device-and-sync-everything-else.md)). A queued file no longer on the device is dropped from the queue, as there is nothing to upload.
+- `sync`'s controller runs `drain` after each successful run, retries with its backoff while a transfer failed for the connection or the server, and shows a refused one as not synced ([`sync.md`](sync.md) §What the server refuses). Sign-out clears both queues with the device's other rows.
 - `media_uploads` and `media_deletions` are this domain's tables, in the shared database `app/lib/database/database.dart`, since schema v12.
 
 ### Server
 
 - `SupabaseMediaServer` acts as the signed-in user, whose id is the folder of each file, `{owner}/{media id}` ([`server-schema.md`](server-schema.md) §Media storage):
   - an upload inserts the `media` row, keeping the user's own row already there under the id, the table's key being `(user_id, id)`, then uploads the file without overwriting; a file Storage already holds counts as uploaded, so a retry after a lost answer succeeds;
+  - the row goes first, since the bucket's insert policy takes a file only at the path of a row its owner holds; where the file is then refused the row stays, and nothing reads it to find a file;
   - a suspended user's upload is refused, and stays queued like any refusal;
   - a download reads the signed-in user's own folder, or the folder of the owner it is given, which the server lets the user read for a public deck's live cards ([`server-schema.md`](server-schema.md) §Media storage); one of a file Storage does not hold, or does not let the user read, returns null;
   - a delete removes the file, then the user's row under the id.
-- Each request is bounded by 20 seconds. A timeout, a refusal, an unreachable server or no signed-in user is `MediaTransferFailed`, which the store keeps queued.
+- Each request is bounded by 20 seconds. A timeout, an unreachable or failing server, an ended session or no signed-in user is `MediaTransferFailed`; a file refused for its size, its type, a policy or a constraint is `MediaRefused`. The store keeps both queued.
 
 ### Drawing
 
@@ -62,11 +63,11 @@ The `media` domain: the user's images and sounds, kept on the device and in the 
 
 ### Tests
 
-- `app/test/media/media_store_test.dart` — an added image read from the device before any upload, a drain uploading with its row and emptying the queue, a failed upload and deletion kept queued until a later drain, a released image never uploaded and deleted from the server and the device, a download kept on a second device, and a missing file read as null and tried again.
+- `app/test/media/media_store_test.dart` — an added image read from the device before any upload, a drain uploading with its row and emptying the queue, a failed upload and deletion kept queued until a later drain, a refused upload not sent again until asked, a released image never uploaded and deleted from the server and the device, a download kept on a second device, and a missing file read as null and tried again.
 - `app/test/media/media_store_test.dart` also holds a sound added and uploaded as `audio` of its own type, kept on a second device by its first `fileOf` and played from there offline, and a sound past 60 s or 5 MiB refused against one at both limits.
 - `app/test/media/media_store_test.dart` also holds another user's files: read from the owner's folder with the kind and type their bytes show, an ADTS stream as `audio/mp4` apart from an MP3 frame, and bytes of no accepted type left out; a fetched file kept on the device under a new id and unqueued, against the owner's id absent from the user's own folder, then one queued and uploaded and the other discarded from the device and never uploaded; a file failing twice read on its third try, against one failing three times left out; and a removed file left out without a retry.
 - `app/test/media/image_test.dart` — a wide image cropped to its centred square, a large one scaled to the bound, the digest, unreadable bytes refused against a readable image, a whole image keeping its aspect ratio and size against a square from the same source, and a box in fractions covering the same pixels of an image at its full and its stored size.
-- `app/test/media/supabase_media_server_test.dart` — `SupabaseMediaServer` over a substituted HTTP client: the row then the file at `{owner}/{media id}` without overwriting, a duplicate file counted as uploaded against another refusal failing, a missing download as null, a download with an owner reading that owner's folder against one without reading the user's own, a delete's two requests, and an unreachable server as `MediaTransferFailed`.
+- `app/test/media/supabase_media_server_test.dart` — `SupabaseMediaServer` over a substituted HTTP client: the row then the file at `{owner}/{media id}` without overwriting, a duplicate file counted as uploaded against another refusal failing, which answers are a refusal and which are not, a missing download as null, a download with an owner reading that owner's folder against one without reading the user's own, a delete's two requests, and an unreachable server as `MediaTransferFailed`.
 - `app/test/media/fakes.dart` holds `FakeMediaServer`, the server in memory, with other users' files and downloads set to fail, `FakeImagePick`, a picker that records the origin and shape asked for, `FakeAudioRecording`, `FakeAudioPick` and `FakeAudioPlayback`, which record what they were asked, and the test images and sounds, `mp4Bytes` and `mp3Bytes` among them; the deck, study, sync and sharing tests use them.
 
 ## Rationale

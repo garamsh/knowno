@@ -125,7 +125,7 @@ void main() {
       if (uploaded) {
         await expectLater(upload, completes);
       } else {
-        await expectLater(upload, throwsA(isA<MediaTransferFailed>()));
+        await expectLater(upload, throwsA(isA<MediaRefused>()));
       }
     }
   });
@@ -210,4 +210,43 @@ void main() {
       throwsA(isA<MediaTransferFailed>()),
     );
   });
+
+  for (final (name, onRow, onFile, refused) in [
+    ('a file too large for the gateway', null, (413, '<html></html>'), true),
+    (
+      'a file of a type the bucket does not take',
+      null,
+      (400, '{"statusCode":"415","error":"invalid_mime_type","message":"no"}'),
+      true,
+    ),
+    (
+      'a row a policy refuses',
+      (403, '{"code":"42501","message":"no"}'),
+      null,
+      true,
+    ),
+    ('a failing Storage', null, (503, ''), false),
+    ('a busy gateway', null, (429, ''), false),
+    (
+      'an ended session',
+      (401, '{"code":"PGRST301","message":"no"}'),
+      null,
+      false,
+    ),
+  ]) {
+    test('$name ${refused ? 'is a refusal' : 'is no refusal'}', () async {
+      final client = await _client([], (request) {
+        final (status, body) = request.url.path.startsWith('/storage/')
+            ? onFile ?? (200, '{"Key":"media/x"}')
+            : onRow ?? (201, '');
+        return http.Response(body, status, request: request);
+      });
+      addTearDown(client.dispose);
+
+      await expectLater(
+        SupabaseMediaServer(client).upload(_upload, Uint8List.fromList([1])),
+        throwsA(refused ? isA<MediaRefused>() : isA<MediaTransferFailed>()),
+      );
+    });
+  }
 }

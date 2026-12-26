@@ -15,7 +15,13 @@ final class Syncing extends SyncStatus {
   const Syncing();
 }
 
-/// The last run finished.
+/// The last run finished, but the server refused a change or a file, which
+/// stays on the device and is sent again later.
+final class SyncIncomplete extends SyncStatus {
+  const SyncIncomplete();
+}
+
+/// The last run finished, and the server holds what was unsynced.
 final class Synced extends SyncStatus {
   const Synced();
 }

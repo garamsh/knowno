@@ -410,7 +410,7 @@ void main() {
         ownSound.media.value: 'audio/mp4',
       });
       expect(await store.read(ownPhoto.media), image.bytes);
-      expect(await store.drain(), isTrue);
+      expect(await store.drain(), isNull);
       expect(media.files, {
         ownPhoto.media: image.bytes,
         ownSound.media: recording,

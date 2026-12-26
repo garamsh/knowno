@@ -16,8 +16,9 @@ import 'synchronizer.dart';
 ///
 /// A run starts when an account signs in, at [start] and on each resume while
 /// signed in, and [editDelay] after the last of a burst of local edits that
-/// left a row unsynced; a study session's answers are such edits. Nothing
-/// awaits a run but [push] and [clear].
+/// left a row unsynced; a study session's answers are such edits. What the
+/// server refused is sent again [refusedRetry] later. Nothing awaits a run but
+/// [push] and [clear].
 class SyncController implements AccountData {
   SyncController({
     required this._account,
@@ -28,6 +29,7 @@ class SyncController implements AccountData {
     this.editDelay = const Duration(seconds: 3),
     this.firstRetry = const Duration(seconds: 5),
     this.maxRetry = const Duration(minutes: 5),
+    this.refusedRetry = const Duration(hours: 6),
   });
 
   final AccountService _account;
@@ -44,11 +46,15 @@ class SyncController implements AccountData {
   final Duration firstRetry;
   final Duration maxRetry;
 
+  /// How long what the server refused is left before it is sent once more.
+  final Duration refusedRetry;
+
   final _status = ValueNotifier<SyncStatus>(const SyncIdle());
   final _subscriptions = <StreamSubscription<void>>[];
   AppLifecycleListener? _lifecycle;
   Timer? _editTimer;
   Timer? _retryTimer;
+  Timer? _refusedTimer;
   var _failures = 0;
   Future<void>? _current;
   var _again = false;
@@ -77,6 +83,7 @@ class SyncController implements AccountData {
     _lifecycle?.dispose();
     _editTimer?.cancel();
     _retryTimer?.cancel();
+    _refusedTimer?.cancel();
     _status.dispose();
   }
 
@@ -86,8 +93,11 @@ class SyncController implements AccountData {
     } else {
       _editTimer?.cancel();
       _retryTimer?.cancel();
+      _refusedTimer?.cancel();
       _failures = 0;
       _status.value = const SyncIdle();
+      // The next sign-in may be one the server refuses nothing of.
+      _retryRefused();
     }
   }
 
@@ -138,16 +148,19 @@ class SyncController implements AccountData {
     _retryTimer?.cancel();
     _set(const Syncing());
     try {
-      await _synchronizer.run(state.userId);
+      final complete = await _synchronizer.run(state.userId);
       // After the rows, so a deck's image is named on the server before its
-      // file lands. A transfer left queued retries with the run's backoff,
-      // and the rows stay synced.
-      if (await _media.drain()) {
-        _failures = 0;
+      // file lands. The rows sent stay synced whatever becomes of a file.
+      final left = await _media.drain();
+      if (left != null && left is! MediaRefused) throw SyncOffline(left);
+      _failures = 0;
+      if (complete && left == null) {
+        _refusedTimer?.cancel();
+        _set(const Synced());
       } else {
-        _scheduleRetry();
+        _set(const SyncIncomplete());
+        _scheduleRefused();
       }
-      _set(const Synced());
     } on SyncFailure catch (failure) {
       _set(SyncInterrupted(failure));
       _scheduleRetry();
@@ -164,14 +177,30 @@ class SyncController implements AccountData {
     );
   }
 
+  /// Sends what the server refused once more, [refusedRetry] after it was
+  /// first refused, however many runs came between.
+  void _scheduleRefused() {
+    if (_disposed || (_refusedTimer?.isActive ?? false)) return;
+    _refusedTimer = Timer(refusedRetry, () {
+      _retryRefused();
+      unawaited(sync());
+    });
+  }
+
+  void _retryRefused() {
+    _synchronizer.retryRefused();
+    _media.retryRefused();
+  }
+
   void _set(SyncStatus status) {
     if (!_disposed) _status.value = status;
   }
 
   /// Runs sync at once, as the account screen's retry does, restarting the
-  /// backoff.
+  /// backoff and sending again what the server refused.
   Future<void> retry() {
     _failures = 0;
+    _retryRefused();
     return sync();
   }
 
@@ -191,6 +220,7 @@ class SyncController implements AccountData {
   Future<void> clear() async {
     _editTimer?.cancel();
     _retryTimer?.cancel();
+    _refusedTimer?.cancel();
     await _current;
     try {
       await _store.clear();

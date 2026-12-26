@@ -8,8 +8,8 @@ import 'failure.dart';
 import 'providers.dart';
 import 'status.dart';
 
-/// One line on where sync stands: syncing, synced, offline, or failed with a
-/// retry. Shows nothing while no account is signed in.
+/// One line on where sync stands: syncing, synced, offline, or, with a retry,
+/// left incomplete or failed. Shows nothing while no account is signed in.
 class SyncStatusView extends ConsumerWidget {
   const SyncStatusView({super.key});
 
@@ -35,8 +35,10 @@ class SyncStatusView extends ConsumerWidget {
           text: l10n.syncOffline,
           color: colors.muted,
         ),
-        SyncInterrupted(failure: SyncRejected() || SyncFailed()) => _StatusLine(
-          text: l10n.syncFailed,
+        SyncIncomplete() || SyncInterrupted() => _StatusLine(
+          text: status is SyncIncomplete
+              ? l10n.syncIncomplete
+              : l10n.syncFailed,
           color: colors.dontKnowText,
           action: AppButton(
             label: l10n.syncRetry,

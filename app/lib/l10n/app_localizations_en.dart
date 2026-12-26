@@ -843,6 +843,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncFailed => 'Couldn\'t sync';
 
   @override
+  String get syncIncomplete => 'Couldn\'t sync some changes';
+
+  @override
   String get syncRetry => 'Try again';
 
   @override

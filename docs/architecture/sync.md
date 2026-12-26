@@ -10,8 +10,8 @@ The `sync` domain: keeping the local database and the signed-in account's rows o
 - The surface exports what the composition site constructs and overrides with:
   - `SyncServer`, the seam to the server, with `Pulled` and `Horizon`; `SupabaseSyncServer`, its PostgREST implementation; and `connectSyncServer`, which picks the server for the account's connection;
   - `SyncStore`, `Synchronizer` and `SyncController`, and `syncControllerProvider`;
-  - the status: `SyncStatus`, `SyncIdle`, `Syncing`, `Synced`, `SyncInterrupted`;
-  - the failures: `SyncFailure`, `SyncOffline`, `SyncRejected`, `SyncFailed`, and `MissingServerParent`, the cause of a `SyncFailed` refusing a row whose parent the server does not hold;
+  - the status: `SyncStatus`, `SyncIdle`, `Syncing`, `Synced`, `SyncIncomplete`, `SyncInterrupted`;
+  - the failures: `SyncFailure`, `SyncOffline`, `SyncRejected`, `SyncRefused` with its `Refusal`, and `SyncFailed`;
   - `SyncStatusView`.
 - The domain reads and writes the shared database directly. It uses `account`'s surface for the session (`AccountService`, `SignedIn`'s `UserId`, and the `SupabaseClient` of `AccountConnection`), `study`'s for the fold (`Scheduler.fold`), and `media`'s for the media queues (`MediaStore.drain`, [`media.md`](media.md)).
 - `deck`, `study` and `media` do not import `sync`. `account` reaches it through `accountDataProvider`, which the composition site overrides with the `SyncController` ([`account.md`](account.md)). `home/` passes `SyncStatusView` to the settings screen as the status it shows ([`home.md`](home.md)).
@@ -48,7 +48,7 @@ The `sync` domain: keeping the local database and the signed-in account's rows o
   - one `{table}_unsynced` index per synced table, partial on `dirty`.
   - Each partial index is declared with `TableIndex.sql`. A query reaches it only by repeating its term, so the check for unsynced rows reads `WHERE "dirty"`, not `dirty = 1`.
   - drift's own comparison of two times is written through `julianday()`, which no index serves, so the reads by time are written in SQL comparing the text ([`study.md`](study.md)).
-- **No new local checks.** A check added on the device would have to hold for every stored row, or the table rebuild aborts and the database no longer opens. The server's checks are the authority, and a row they refuse fails the run as `SyncFailed`, as any constraint does.
+- **No new local checks.** A check added on the device would have to hold for every stored row, or the table rebuild aborts and the database no longer opens. The server's checks are the authority, and a row they refuse stays on the device, unsynced (§What the server refuses).
 - Screens never show a tombstoned deck or card ([`deck.md`](deck.md), [`study.md`](study.md)).
 - Ids are `TEXT` on the device, in canonical lowercase uuid form. The server keeps them as `uuid` and returns them in that same form ([`server-schema.md`](server-schema.md)), so a pulled id equals the one the device stored. The app creates new ids with `uuid`'s `v7()`, which the composition site passes to `DeckRepository` and `StudyRepository`. The web creates its new ids, each answer's review, with the `uuid` npm package's `v7()`, pinned exactly in `web/package.json` ([`web-study.md`](web-study.md)).
 
@@ -62,10 +62,20 @@ The `sync` domain: keeping the local database and the signed-in account's rows o
   5. pulls the account's `study_settings` row whole, one row a user with no revision, and merges it as §Conflicts says;
   6. pushes the unsynced rows of each table in the same order, 500 per request, then the study settings, through `save_study_settings`, and clears `dirty` on each row still as it was pushed; a row edited during the push stays unsynced;
   7. purges the local tombstones, when nothing is left unsynced.
-- After a run that succeeds, `SyncController` drains the media queues: each queued file is uploaded, then each released one deleted, so a deck reaches the server before its image's file does. A transfer that fails stays queued and schedules a retry with the backoff below; the run itself still counts as synced ([ADR 0107](adr/0107-store-media-in-a-private-supabase-storage-bucket-named-by-media-id-and-give-each-deck-an-image.md)).
+- After a run that succeeds, `SyncController` drains the media queues: each queued file is uploaded, then each released one deleted, so a deck reaches the server before its image's file does. A transfer that fails stays queued, and the run then does not count as synced: one that failed for the connection or the server is `SyncOffline` and retries with the backoff below, and one the server refused is left as §What the server refuses says ([ADR 0107](adr/0107-store-media-in-a-private-supabase-storage-bucket-named-by-media-id-and-give-each-deck-an-image.md), [ADR 0271](adr/0271-keep-a-change-the-server-refuses-on-the-device-and-sync-everything-else.md)).
 - Pull comes before push, so a local row that loses its merge is never sent.
 - A pulled row whose parent is not yet on the device ends its page there, below the cursor; the pull starts over, up to three passes, and a parent still missing then fails the run as `SyncFailed`.
 - Each pushed row carries `user_id`, the run's account; a session belonging to another account is refused by row-level security.
+
+### What the server refuses
+
+A refusal is an answer to what a request holds, which sending it again does not change; `PushQueue` keeps one from holding back anything else ([ADR 0271](adr/0271-keep-a-change-the-server-refuses-on-the-device-and-sync-everything-else.md)).
+
+- A refused request is split in halves and sent again, down to one row. The rows it is refused for stay on the device, unsynced; the rest of the table, the later tables, the study settings and the media go on.
+- A refused row is sent again when it is edited, 6 hours after the first refusal, on "다시 시도", at the next sign-in and at the next start of the app. No other run sends it, and no table or column records it.
+- A row whose parent is unsynced on the device and missing on the server waits with it, unsent, and is sent once the parent is taken; its own children wait too.
+- After 20 rows refused for a reason other than size, with nothing taken yet in that push, a refused request is no longer split until the server takes one, so a server that refuses a whole table, as it does a suspended user's, is asked a bounded number of times.
+- A pull merges over a refused row as over any unsynced one (§Conflicts), so an older server copy does not replace it, and a rebuild keeps it.
 
 ### Horizon and watermark
 
@@ -75,11 +85,11 @@ The `sync` domain: keeping the local database and the signed-in account's rows o
   - once that pull completes, it deletes each synced local row the pull did not return, with what cascades from it; an unsynced row stays and is pushed.
   - With the watermark stored, only a device that has not completed a pull since the horizon's mark was taken, about 90 days earlier, rebuilds.
 - The server's purge job raises the horizon daily, 90 days behind its marks ([`server-schema.md`](server-schema.md)). It was built before any store release, by the owner's decision of 2026-10-18 in issue #108, which supersedes [ADR 0034](adr/0034-key-synced-rows-by-client-made-uuids-purge-tombstones-past-a-revision-horizon-and-index-each-query.md) §9's order of building it after the app's store release ([ADR 0053](adr/0053-purge-tombstones-before-any-store-release-enable-pg-cron-in-the-purge-s-migration-and-lock-cards-and-reviews-while-it-purges.md)). Every client device then ran `main`'s build, which reads the watermark, so no device syncs against a rising horizon without it.
-- A push refused for a parent the server no longer holds (`23503`) is sent again one row at a time. Each row refused so is deleted locally, with what cascades from it, since a delete elsewhere wins, and the rest are pushed.
+- A row refused for a parent the server no longer holds (`23503`), where the device holds that parent synced, is deleted locally with the parent's other unsynced rows and what cascades from them, since a delete elsewhere wins, and the rest are pushed. Where the parent is itself unsynced, the row waits (§What the server refuses).
 
 ### Local purge
 
-- After a run that leaves no row unsynced, the device purges its tombstones ([ADR 0041](adr/0041-raise-each-pull-cursor-to-a-watermark-read-under-the-user-s-lock-and-strip-local-tombstones-in-place.md)):
+- After a run that leaves no row unsynced, a refused one included, the device purges its tombstones ([ADR 0041](adr/0041-raise-each-pull-cursor-to-a-watermark-read-under-the-user-s-lock-and-strip-local-tombstones-in-place.md)):
   - every card tombstone is stripped in place, its `front` and `back` made `[]` and its `card_key` `''`;
   - every deck tombstone is stripped in place, its `name` made `''` and its `description` null, and made private.
 - A card or deck tombstone is never deleted on the device, so a review pulled later still finds its card, and no foreign key cascades to a review. The strip is not marked unsynced; the server strips its own copy ([`server-schema.md`](server-schema.md)).
@@ -88,7 +98,7 @@ The `sync` domain: keeping the local database and the signed-in account's rows o
 ### No client write makes a deck public
 
 - The server refuses a client write that makes a deck public, with SQLSTATE 42501 and `publication_requires_screening`; only `publish-note` does ([`sharing.md`](sharing.md) §Publishing, [ADR 0238](adr/0238-screen-a-note-by-rules-in-the-publish-note-function-keyed-by-a-hash-of-its-text-and-let-no-client-write-make-a-deck-public.md)). A push therefore sends no `visibility` and no `published_at` for a deck row that says public: it sends the rest of the row, in a request of its own, since a bulk upsert takes one set of keys. The server keeps the visibility it has, and a pull brings it back.
-- The narrow wedge ADR 0238 records, a pending insert of a never-synced deck that is already public, would be refused on every push and retried for good. The phone never sends it: without a visibility the server creates the row private, the pull returns it private and the device shows it private. The owner publishes it again through the sheet. A private row is pushed with `visibility = private` and no `published_at`, which the server allows, so an unpublish by a push stays.
+- The narrow wedge ADR 0238 records, a pending insert of a never-synced deck that is already public, would be refused at every try and wait on the device (§What the server refuses). The phone never sends it: without a visibility the server creates the row private, the pull returns it private and the device shows it private. The owner publishes it again through the sheet. A private row is pushed with `visibility = private` and no `published_at`, which the server allows, so an unpublish by a push stays.
 - A deck the server holds as `checking` or `held` is public and hidden. The device keeps where the server has the deck as `decks.publication` (schema 15; an upgrade makes a public deck `public`), and a pull stores the server's `publication` with the row, so a deck held or checking is not shown public on the device. The device reads the two columns as one `DeckVisibility` ([`deck.md`](deck.md)). The phone's own record of a held or checking publish keeps `visibility = public` in its row, so a later push of the row sends no `visibility` (as above) and cannot lift the hold; a refused one stays private. The device writes `publication` only from the answer of `publish-note` and from a pull, and a push never sends it.
 
 ### Conflicts
@@ -116,10 +126,12 @@ The `sync` domain: keeping the local database and the signed-in account's rows o
 
 - Every expected failure of a run is a `SyncFailure`:
   - `SyncOffline` — no connection, no answer within 20 seconds, or a server or gateway error;
-  - `SyncRejected` — the session or a row-level security policy refused the request;
-  - `SyncFailed` — the server answered with a row sync cannot read or a constraint it refused, or the local database failed.
+  - `SyncRejected` — the server no longer accepts the session;
+  - `SyncRefused` — the server refused what the request holds: its size, a row whose parent it lacks, or a row its constraints, its policies or the gateway do not take. A push handles it (§What the server refuses), so it ends no run but one it meets in a pull;
+  - `SyncFailed` — the server answered with something sync cannot read, or with an error of no other kind, or the local database failed.
+- A run that ends with a row or a file refused is `SyncIncomplete`, shown as "일부 변경을 동기화하지 못했어요" with "다시 시도", never as synced.
 - A failure is never shown as a blocking error. It becomes the status `SyncInterrupted`, which the settings screen shows while signed in, one line read out as it changes, its words alone after a spinner while syncing ([ADR 0116](adr/0116-draw-an-icon-only-where-it-says-what-the-words-beside-it-do-not-or-follows-the-platform.md)): "동기화 중", "동기화됨", "오프라인 · 연결되면 동기화해요", or "동기화하지 못했어요" with "다시 시도".
-- `SupabaseSyncServer` maps PostgREST's error codes: `42501`, `PGRST301`, `PGRST302`, 401 and 403 to `SyncRejected`; `PGRST000` to `PGRST002` and 500, 502, 503 and 504 to `SyncOffline`; `23503` to `SyncFailed` with `MissingServerParent`; any other to `SyncFailed`.
+- `SupabaseSyncServer` maps PostgREST's error codes: `PGRST301`, `PGRST302` and 401 to `SyncRejected`; `PGRST000` to `PGRST002` and 500, 502, 503 and 504 to `SyncOffline`; 413, `23503`, `42501`, `P0001`, the SQLSTATE classes 22, 23 and 54, and 400, 403, 409 and 422 to `SyncRefused`; any other, 429 among them, to `SyncFailed`.
 
 ### The web app as a writer
 
@@ -137,16 +149,18 @@ The `sync` domain: keeping the local database and the signed-in account's rows o
 - `app/test/sync/synchronizer_test.dart` — push, pull, the conflict rules end to end, the state fold and ownership; a table no one writes kept at the watermark against one below the horizon rebuilt, a rebuild keeping unsynced rows, a push refused for a missing parent, and the local purge, with a review that reaches a device after it purged its card's tombstone. It runs over in-memory databases and a substituted server (`app/test/sync/fake_sync_server.dart`) with the server's revision, ownership, foreign key and review rules and a horizon a test sets.
 - `app/test/sync/synchronizer_test.dart` also carries a deck's image to the other device, and its removal.
 - `app/test/sync/synchronizer_test.dart` also covers the study settings: set on one device and read on the other against a fresh device's default, the later edit winning both ways, a setting changed during its push left unsynced, and the setting cleared by another account's claim and by sign-out.
+- `app/test/sync/refused_rows_test.dart` — a server with a size limit and rules of its own: a batch split until it is taken; one card, one deck or one photo refused while the rest arrive; the rows of a refused deck kept and sent once it is taken; when a refused row is sent again, and that it starts no run after run; a 503, a 429 and a 401 refusing no row; the bound on a server refusing every row; a pull and a rebuild leaving a refused change alone; and a queue of v1.0.3, at schema v14, drained whole.
 - `app/test/sync/sync_controller_test.dart` — when runs start, retry, `push` and `clear`, and a deck's image uploaded after its deck, deleted with it, and retried while the media server does not take it.
 - `app/test/sync/answer_path_test.dart` — the composed app answers and advances while a run never finishes, and pushes a change of the daily study minutes after the edit delay.
 - `app/test/sync/sync_status_test.dart` — each status on the settings screen, the retry, and the tap target and contrast guidelines in both themes.
-- `app/test/sync/supabase_sync_server_test.dart` — a deck push over a substituted HTTP client: a row that says public goes without `visibility` and `published_at`, a private row with both, in two requests.
+- `app/test/sync/supabase_sync_server_test.dart` — a deck push over a substituted HTTP client: a row that says public goes without `visibility` and `published_at`, a private row with both, in two requests; and which answers refuse a row and which fail the run.
 - `app/test/sharing/sharing_server_test.dart`, run by the same script, checks that a run never pulls another account's public deck, that a publish reaches the owner's other device, and that a deck public on the device and never synced is created private on the server, stays synced, and shows private on another device.
 - `app/test/sync/two_devices_test.dart` — two in-memory databases syncing through `SupabaseSyncServer` as one new account against a local stack, and an answer and its toggle written as the web app writes them, which both devices merge with an offline answer into the fold of the union. A device left below the horizon by the server's purge, which the test runs in the stack's database container, rebuilds: a card deleted elsewhere and purged leaves it, and a studied one stays, stripped, with its review. `make test` runs it through `scripts/test-sync.ts`, which starts a throwaway stack with Postgres, Auth, PostgREST and the gateway, under its own project id and reserved database and API ports, as [ADR 0014](adr/0014-database-tests-on-a-stack-of-their-own.md) does for the database tests, and stops it on every exit. Without Docker the script prints the skip and why; the plain `flutter test` run skips the file with its reason. Each step the file takes on the stack is bounded by `SupabaseSyncServer`'s 20-second request timeout, the bound past which the app counts the server as offline: every sync request, and the sign-up and the sign-in, which retry within that bound while Auth answers that the request may be retried. The file sets no bound over a whole test, whose duration is the sum of its steps and grows with the host's load (issue #47). The same file sets the daily study minutes on both devices and finds the later edit on both, against an older one that changes neither. It also carries a deck's image id from one device to the other, and its removal. It also writes a cloze of version 1 and a 글 of version 2 on the server, runs `private.migrate_card_markup()` in the stack's database container, and finds the second device holding them as cloze version 2 and text version 3 under the same ids, showing the same text, after its next run.
 
 ## Rationale
 
 - [ADR 0015](adr/0015-sync-protocol-and-conflict-policy.md) records the protocol, the conflict policy, ownership, when sync runs, and why `sync` imports `supabase_flutter`.
+- [ADR 0271](adr/0271-keep-a-change-the-server-refuses-on-the-device-and-sync-everything-else.md) records why a refused row waits on the device while everything else syncs; issues #1077 and #1078 record the defects.
 - [ADR 0010](adr/0010-server-schema-and-row-level-security.md) records the server schema sync runs against.
 - [ADR 0020](adr/0020-public-decks-in-a-sharing-domain.md) records why pulls filter by owner and how deck visibility syncs.
 - [ADR 0034](adr/0034-key-synced-rows-by-client-made-uuids-purge-tombstones-past-a-revision-horizon-and-index-each-query.md) records schema v6, its indexes, the horizon and the local purge; issue #93 records the owner's direction.

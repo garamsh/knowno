@@ -812,6 +812,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get syncFailed => '동기화하지 못했어요';
 
   @override
+  String get syncIncomplete => '일부 변경을 동기화하지 못했어요';
+
+  @override
   String get syncRetry => '다시 시도';
 
   @override

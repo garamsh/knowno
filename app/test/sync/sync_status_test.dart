@@ -26,11 +26,12 @@ void main() {
   setUpAll(() async => scheduler = await Scheduler.load());
 
   /// The account screen, signed in, over a sync controller that runs only
-  /// when the test asks it to.
+  /// when the test asks it to. A deck named [deckName] waits to be pushed.
   Future<(SyncController, FakeSyncServer)> pumpScreen(
     WidgetTester tester, {
     Locale locale = const Locale('en'),
     ThemeMode themeMode = ThemeMode.light,
+    String? deckName,
   }) async {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
@@ -43,6 +44,9 @@ void main() {
     ))!;
     final server = FakeSyncServer(_ada);
     final device = Device('device', server, scheduler);
+    if (deckName != null) {
+      await tester.runAsync(() => device.deck.createDeck(deckName));
+    }
     final account = FakeAccountService(
       const SignedIn(userId: _ada, email: 'ada@example.com'),
     );
@@ -144,6 +148,28 @@ void main() {
       findsNothing,
     );
   });
+
+  testWidgets(
+    'a run the server refused a change of says so, with a retry that sends it, in Korean',
+    (tester) async {
+      final (controller, server) = await pumpScreen(
+        tester,
+        locale: const Locale('ko'),
+        deckName: 'French',
+      );
+      server.refuses = (row) => '23514';
+      await runSync(tester, controller);
+      expect(shownText('일부 변경을 동기화하지 못했어요'), findsOneWidget);
+      expect(find.text('동기화됨'), findsNothing);
+
+      server.refuses = null;
+      await tester.tap(shownText('다시 시도'));
+      await tester.runAsync(controller.sync);
+      await tester.pump();
+
+      expect(find.text('동기화됨'), findsOneWidget);
+    },
+  );
 
   for (final failure in [
     const SyncRejected(FormatException('expired')),

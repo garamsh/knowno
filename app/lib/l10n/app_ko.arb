@@ -494,6 +494,8 @@
   "@syncOffline": {"description": "Account screen sync status when the server could not be reached; sync retries by itself."},
   "syncFailed": "동기화하지 못했어요",
   "@syncFailed": {"description": "Account screen sync status when a sync failed."},
+  "syncIncomplete": "일부 변경을 동기화하지 못했어요",
+  "@syncIncomplete": {"description": "Account screen sync status when a sync finished but the server refused a change or a file, which stays on the device."},
   "syncRetry": "다시 시도",
   "@syncRetry": {"description": "Button that runs sync again after a failure."},
   "photoTargetTitle": "추가할 노트",
