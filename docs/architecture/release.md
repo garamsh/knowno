@@ -36,8 +36,9 @@ The app's release, and the version numbers of the app and the cluster images: th
 
 ### The Android release
 
-- A tag with no suffix, in the same run, starts the job `release-android` on `ubuntu-24.04` in the environment `release` ([ADR 0266](adr/0266-sign-the-android-bundle-with-the-upload-key-and-upload-it-to-google-play-s-internal-track-from-the-version-tag-through-gradle-play-publisher-and-workload-identity-federation.md)). It runs beside the iOS job, and either fails alone.
-- A `-dev.N` or `-rc.N` tag skips the whole job, so it builds no bundle, asks Google Cloud for no token and uploads nothing to Play. The job's `if` alone decides this (§Opening Google Play to release candidates).
+- A tag with no suffix or with `-rc.N`, in the same run, starts the job `release-android` on `ubuntu-24.04` in the environment `release` ([ADR 0266](adr/0266-sign-the-android-bundle-with-the-upload-key-and-upload-it-to-google-play-s-internal-track-from-the-version-tag-through-gradle-play-publisher-and-workload-identity-federation.md)). It runs beside the iOS job, and either fails alone.
+- A `-dev.N` tag skips the whole job, so it builds no bundle, asks Google Cloud for no token and uploads nothing to Play ([ADR 0280](adr/0280-take-rc-tags-to-google-play-s-internal-track-as-well-as-testflight.md)). The job's `if` decides this, and the provider's condition refuses such a tag a token too (§Google Cloud and Play access).
+- A final tag uploads the version name its `-rc.N` tags did, under a higher version code. Play tells builds apart by the version code alone.
 - `make release-check` refuses a tag as it does for iOS.
 - `make release-android` builds and checks the bundle, through `scripts/release-android.ts` under its grant in `scripts/grants.txt`, whose tests are `scripts/release-android_test.ts`:
   1. It writes the decoded `ANDROID_UPLOAD_KEYSTORE_BASE64` under the runner's temporary directory, mode 600, and drops the secret from the environment before any tool starts.
@@ -50,20 +51,6 @@ The app's release, and the version numbers of the app and the cluster images: th
   - it commits a completed release to the `internal` track;
   - it authenticates through Application Default Credentials, which read that file.
 - Nothing in the repository promotes a release, or names a track but `internal`. No tag submits a build for review or publishes it on either store.
-
-### Opening Google Play to release candidates
-
-`-rc.N` tags do not reach Google Play, and the provider's condition has not been changed for them. `-dev.N` tags are never to reach it. To open it to `-rc.N`:
-
-1. In `.github/workflows/release.yml`, change the `release-android` job's `!contains(github.ref_name, '-')` to `!contains(github.ref_name, '-dev.')`.
-2. As an owner of `knowno-515411`, widen the provider's condition, which otherwise refuses the job a token:
-
-   ```sh
-   gcloud iam workload-identity-pools providers update-oidc knowno-github-release \
-     --project=knowno-515411 --location=global \
-     --workload-identity-pool=knowno-github-release \
-     --attribute-condition="assertion.repository == 'garamsh/knowno' && assertion.ref.matches('^refs/tags/v[0-9]+[.][0-9]+[.][0-9]+(-rc[.][1-9][0-9]*)?$')"
-   ```
 
 ### Android signing
 
@@ -78,7 +65,7 @@ The app's release, and the version numbers of the app and the cluster images: th
 - **The workload identity pool** is `knowno-github-release`, and so is its OIDC provider: the form `<system>-<consumer>`, the consumer being this repository's release workflow.
   - The provider's issuer is `https://token.actions.githubusercontent.com`.
   - It maps `google.subject=assertion.sub`, `attribute.repository=assertion.repository` and `attribute.ref=assertion.ref`.
-  - Its condition is `assertion.repository == 'garamsh/knowno' && assertion.ref.matches('^refs/tags/v[0-9]+[.][0-9]+[.][0-9]+$')`, so no other repository and no branch, pull request or other tag gets a token.
+  - Its condition is `assertion.repository == 'garamsh/knowno' && assertion.ref.matches('^refs/tags/v[0-9]+[.][0-9]+[.][0-9]+(-rc[.][1-9][0-9]*)?$')`, so no other repository and no branch, pull request, `-dev.N` tag or other tag gets a token.
 - `roles/iam.workloadIdentityUser` on the service account is bound to `principalSet://iam.googleapis.com/projects/<number>/locations/global/workloadIdentityPools/knowno-github-release/attribute.repository/garamsh/knowno`.
 - In Play Console (Garam Apps), the service account holds one app permission on `app.knowno`, "Release apps to testing tracks". It holds no account permission and not "Release to production, exclude devices, and use Play App Signing".
 - No Google key exists, so nothing rotates. Revoking the binding or the Play Console user stops the upload.
@@ -143,7 +130,7 @@ The app's release, and the version numbers of the app and the cluster images: th
 
 1. Land the release's changes on `main` through pull requests.
 2. Choose the number (§Version numbers of the app and the cluster images).
-3. Tag a commit of `main` and push the tag, first with `-dev.N`, then with `-rc.N`: `git tag v<HIGH>.<MID>.<LOW>-rc.1 <commit>` and `git push origin v<HIGH>.<MID>.<LOW>-rc.1`. Or run the `release` workflow by hand from that tag. Each uploads to TestFlight alone.
+3. Tag a commit of `main` and push the tag, first with `-dev.N`, then with `-rc.N`: `git tag v<HIGH>.<MID>.<LOW>-rc.1 <commit>` and `git push origin v<HIGH>.<MID>.<LOW>-rc.1`. Or run the `release` workflow by hand from that tag. A `-dev.N` tag uploads to TestFlight alone, an `-rc.N` tag to TestFlight and Play's internal track.
 4. When a release candidate passes, tag its commit `v<HIGH>.<MID>.<LOW>` and push that. It builds again, under a new build number, and reaches TestFlight and Play's internal track.
 5. Watch each run. A refused tag uploads nothing. Delete it, fix what the refusal names, and tag again.
 6. A rerun of a failed job keeps its run number. A version whose upload succeeded needs a new run, since App Store Connect refuses a build number twice and Play refuses a version code twice. Rerun only the failed job: a rerun of all jobs uploads the platform that succeeded again, and that store refuses it.
@@ -160,33 +147,34 @@ The app's release, and the version numbers of the app and the cluster images: th
 - The build appears under Testing, Internal testing, as a completed release that internal testers can install.
 - Promotion to closed or open testing, or to production, stays the owner's, by hand in Play Console. The service account cannot release to production.
 
-### The owner's steps for Android
+### The one-time Android setup
 
-They are done once, before the first tag that should reach Play. Until then a tag's `release-android` fails and its iOS job is unaffected. Run the `gcloud` commands as an owner of `knowno-515411`.
+The upload key, the Google Cloud side, the service account's Play Console access, and the environment's secrets and variables were set up on 2026-12-27. The first bundle, uploaded by hand, is what the first upload through the API waits for: until it is rolled out, a tag's `release-android` fails and its iOS job is unaffected. The commands below are how each part is made again. Run the `gcloud` commands as an owner of `knowno-515411`.
 
-1. **Create the upload key**, as Flutter's "Build and release an Android app" shows. Keep the keystore and its passwords outside the repository:
+1. **The upload key** is an RSA 2048 key in a PKCS12 keystore under the alias `upload`, kept outside the repository. A PKCS12 keystore has one password, so `ANDROID_UPLOAD_KEYSTORE_PASSWORD` and `ANDROID_UPLOAD_KEY_PASSWORD` hold the same value. A lost key is replaced by a new one, whose certificate Play Console takes in an upload key reset:
 
    ```sh
-   keytool -genkey -v -keystore ~/upload-keystore.jks -keyalg RSA \
-     -storetype JKS -keysize 2048 -validity 10000 -alias upload
+   keytool -genkeypair -v -keystore upload-keystore.p12 -storetype PKCS12 -keyalg RSA \
+     -keysize 2048 -validity 10000 -alias upload
    ```
 
-2. **Create the app in Play Console** (Garam Apps) as `app.knowno`, if it does not exist yet.
-3. **Upload the first bundle by hand and enrol in Play App Signing.** gradle-play-publisher's README requires this, since the API cannot register an app.
-   1. Build the bundle signed with the upload key. The `read` prompts keep the passwords out of the shell's history:
+2. **The app in Play Console** (Garam Apps) is `app.knowno`.
+3. **The first bundle is uploaded by hand, which enrols the app in Play App Signing.** gradle-play-publisher's README requires this, since the API cannot register an app.
+   1. Build the bundle signed with the upload key. The `read` prompt keeps the password out of the shell's history, and `GRADLE_OPTS` starts no Gradle daemon that would outlive the build holding it:
 
       ```sh
-      read -rs ANDROID_UPLOAD_KEYSTORE_PASSWORD; read -rs ANDROID_UPLOAD_KEY_PASSWORD
-      export ANDROID_UPLOAD_KEYSTORE_PASSWORD ANDROID_UPLOAD_KEY_PASSWORD
-      export ANDROID_UPLOAD_KEYSTORE=~/upload-keystore.jks ANDROID_UPLOAD_KEY_ALIAS=upload
+      read -rs ANDROID_UPLOAD_KEYSTORE_PASSWORD
+      export ANDROID_UPLOAD_KEYSTORE_PASSWORD ANDROID_UPLOAD_KEY_PASSWORD="$ANDROID_UPLOAD_KEYSTORE_PASSWORD"
+      export ANDROID_UPLOAD_KEYSTORE="$PWD/upload-keystore.p12" ANDROID_UPLOAD_KEY_ALIAS=upload
+      export GRADLE_OPTS=-Dorg.gradle.daemon=false
       cd app && flutter build appbundle --release --dart-define-from-file=config/dev.json \
         --build-name=1.0.0 --build-number=1
       ```
 
-   2. In Play Console, under Testing, Internal testing, create a release.
-   3. Accept Play App Signing with a key Google generates.
-   4. Upload the `.aab` from `app/build/app/outputs/bundle/release/`, and roll it out to internal testers.
-   - Version code 1 stays below every tag's, which is the run number plus 1.
+   2. In Play Console, under Testing, Internal testing, create a release and accept Play App Signing with a key Google generates.
+   3. Upload the `.aab` from `app/build/app/outputs/bundle/release/`, and roll it out to internal testers.
+   - Version code 1 stays below every tag's, which is the run number plus 1. No tag is `v1.0.0`, so the version name is no other build's.
+   - While Play Console shows the app itself as Draft, developers report that Play refuses a completed release through the API with "Only releases with status draft may be created on draft app" ([report](https://learn.microsoft.com/en-in/answers/questions/822890/only-releases-with-status-draft-may-be-created-on)). `release-android` uploads completed releases, so the app leaves Draft before the first tag.
 4. **Enable the APIs** the federation and the upload use, where they are not enabled already:
 
    ```sh
@@ -207,7 +195,7 @@ They are done once, before the first tag that should reach Play. Until then a ta
      --display-name="knowno GitHub release workflow" \
      --issuer-uri="https://token.actions.githubusercontent.com" \
      --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref" \
-     --attribute-condition="assertion.repository == 'garamsh/knowno' && assertion.ref.matches('^refs/tags/v[0-9]+[.][0-9]+[.][0-9]+$')"
+     --attribute-condition="assertion.repository == 'garamsh/knowno' && assertion.ref.matches('^refs/tags/v[0-9]+[.][0-9]+[.][0-9]+(-rc[.][1-9][0-9]*)?$')"
    ```
 
 6. **Let the repository's release tags impersonate the service account:**
@@ -227,7 +215,7 @@ They are done once, before the first tag that should reach Play. Until then a ta
 8. **Set the four secrets and the three variables in the environment `release`:**
 
    ```sh
-   base64 < ~/upload-keystore.jks | gh secret set ANDROID_UPLOAD_KEYSTORE_BASE64 --env release --repo garamsh/knowno
+   base64 < upload-keystore.p12 | gh secret set ANDROID_UPLOAD_KEYSTORE_BASE64 --env release --repo garamsh/knowno
    gh secret set ANDROID_UPLOAD_KEYSTORE_PASSWORD --env release --repo garamsh/knowno
    gh secret set ANDROID_UPLOAD_KEY_ALIAS --env release --repo garamsh/knowno --body upload
    gh secret set ANDROID_UPLOAD_KEY_PASSWORD --env release --repo garamsh/knowno
@@ -239,12 +227,13 @@ They are done once, before the first tag that should reach Play. Until then a ta
    - `gh secret set` with no `--body` prompts for the value.
    - The program strips the line breaks `base64` wraps with.
 
-After these, the PM's next tag is the first upload through the API.
+After the first bundle, the PM's next `-rc.N` or final tag is the first upload through the API.
 
 ## Rationale
 
 - [ADR 0272](adr/0272-number-a-version-high-mid-low-raising-low-unless-the-product-s-direction-or-structure-changes.md) records why LOW is the default and what MID and HIGH are kept for.
-- [ADR 0276](adr/0276-take-dev-and-rc-tags-to-testflight-alone-and-require-an-rc-tag-on-the-commit-of-a-final-tag.md) records why the stores show no suffix, why only a final tag needs an earlier tag, and why suffixed tags stop at TestFlight.
+- [ADR 0276](adr/0276-take-dev-and-rc-tags-to-testflight-alone-and-require-an-rc-tag-on-the-commit-of-a-final-tag.md) records why the stores show no suffix, why only a final tag needs an earlier tag, and why `-dev.N` tags stop at TestFlight.
+- [ADR 0280](adr/0280-take-rc-tags-to-google-play-s-internal-track-as-well-as-testflight.md) records why `-rc.N` tags reach Play's internal track too, and why a version name may be uploaded there more than once.
 - [ADR 0192](adr/0192-build-and-upload-the-ios-app-to-testflight-from-a-version-tag-signed-through-codemagic-cli-tools.md) records:
   - the documentation read, and why signing follows Flutter's Codemagic CLI tools section rather than cloud signing, fastlane match or Xcode Cloud;
   - why the keys live in an environment only `v*` tags reach, and why the dry run builds unsigned;
