@@ -54,6 +54,25 @@ export interface SubList {
 }
 
 /**
+ * A reviewed card's memory, and when it is next due.
+ */
+export interface Schedule {
+    /**
+     * The memory's parts.
+     */
+    memory: MemoryParts;
+    /**
+     * When the card is next due.
+     */
+    due: bigint;
+}
+
+/**
+ * A version of the FSRS memory model.
+ */
+export type Model = "fsrs6" | "fsrs7";
+
+/**
  * An item of a list, with the lists nested under it.
  */
 export interface ListItem {
@@ -65,6 +84,24 @@ export interface ListItem {
      * The indented lists under the item.
      */
     sublists: SubList[];
+}
+
+/**
+ * One review in a card's history, with the draw its interval was fuzzed by.
+ */
+export interface FuzzedReviewRecord {
+    /**
+     * The answer given.
+     */
+    answer: Answer;
+    /**
+     * When it was given.
+     */
+    at: bigint;
+    /**
+     * The draw, in `[0, 1)`; `null` when the interval was not fuzzed.
+     */
+    fuzzFactor: number | null;
 }
 
 /**
@@ -92,6 +129,20 @@ export type Inline = { type: "text"; text: string } | { type: "lineBreak" } | { 
 export type Answer = "know" | "dontKnow";
 
 /**
+ * The model an account runs from a time on, until its next change.
+ */
+export interface ModelChange {
+    /**
+     * When the model came into force.
+     */
+    since: bigint;
+    /**
+     * The model.
+     */
+    model: Model;
+}
+
+/**
  * The parts of a card's memory state that a caller persists.
  */
 export interface MemoryStateParts {
@@ -108,6 +159,12 @@ export interface MemoryStateParts {
      */
     lastReview: bigint;
 }
+
+/**
+ * The parts of a card's memory that a caller persists, by the model that computed it, told
+ * apart by `model`.
+ */
+export type MemoryParts = { model: "fsrs6"; stability: number; difficulty: number; lastReview: bigint } | { model: "fsrs7"; stability: number; stabilityFast: number; difficulty: number; lastReview: bigint };
 
 /**
  * What an operation returns: its value under `ok`, or the engine's refusal under `error`.
@@ -148,6 +205,11 @@ export function fillCloze(text: string): Block[];
 export function hideCloze(text: string, number: number): Block[];
 
 /**
+ * Probability of recall at `at` of a card whose memory the caller persisted as `memory`.
+ */
+export function memoryRetrievability(memory: MemoryParts, at: bigint): Outcome<number>;
+
+/**
  * Parses a card text into its blocks. Every text parses: markup that is not closed, or not in
  * the subset, is literal text.
  */
@@ -181,6 +243,12 @@ export function reviewCard(state: MemoryStateParts, answer: Answer, at: bigint, 
 export function reviewNewCard(answer: Answer, at: bigint, fuzzFactor?: number | null): Outcome<Scheduled>;
 
 /**
+ * Schedules a card from all its reviews, in the order they happened, under the models its account
+ * has run; `null` when it has none. Without a change the account runs FSRS-7.
+ */
+export function schedule(history: FuzzedReviewRecord[], changes: ModelChange[]): Outcome<Schedule | null>;
+
+/**
  * Where each card stands in the list of the study day from `dayStart`, inclusive, to `dayEnd`,
  * exclusive, in the order given.
  */
@@ -194,12 +262,14 @@ export interface InitOutput {
     readonly escapeLiteral: (a: number, b: number, c: number) => void;
     readonly fillCloze: (a: number, b: number, c: number) => void;
     readonly hideCloze: (a: number, b: number, c: number, d: number) => void;
+    readonly memoryRetrievability: (a: number, b: number, c: bigint) => void;
     readonly parseMarkup: (a: number, b: number, c: number) => void;
     readonly plainText: (a: number, b: number, c: number) => void;
     readonly replay: (a: number, b: number, c: number) => void;
     readonly retrievability: (a: number, b: number, c: bigint) => void;
     readonly reviewCard: (a: number, b: number, c: number, d: bigint, e: number, f: number) => void;
     readonly reviewNewCard: (a: number, b: number, c: bigint, d: number, e: number) => void;
+    readonly schedule: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly todaysList: (a: number, b: number, c: number, d: bigint, e: bigint) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
