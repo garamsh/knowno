@@ -236,6 +236,48 @@ describe("the privacy policy", () => {
     ).toBeInTheDocument();
   });
 
+  it("says access records stay in the session and logs, and how long deleted data stays in copies", async () => {
+    await render(PrivacyPage, {});
+
+    const items = within(
+      screen.getByRole("region", { name: "수집하는 개인정보 항목과 수집 방법" }),
+    );
+    expect(
+      items.getByText(
+        "접속 기록: 로그인하고 서비스를 쓰는 동안 인터넷 주소(IP 주소)와 기기, 브라우저나 앱의 종류를 알려 주는 정보(user agent)가 로그인 세션과 서버 로그에 남아요.",
+      ),
+    ).toBeInTheDocument();
+    const purposes = within(screen.getByRole("region", { name: "개인정보의 이용 목적" }));
+    expect(
+      purposes.getByText(
+        "IP 주소로 지나치게 많은 로그인 시도를 막고, 접속 기록으로 로그인과 서비스가 제대로 동작하는지 확인해요.",
+      ),
+    ).toBeInTheDocument();
+    const retention = within(screen.getByRole("region", { name: "보유 기간과 파기" }));
+    // A paragraph or row holds more than the sentence asserted, so these match by presence.
+    expect(
+      retention.getByText(
+        /다만 데이터베이스 백업에는 지운 정보가 길게는 60일쯤, 서버에 두었던 사진은 지운 뒤에도 복구용 사본으로 30일쯤 더 남았다가 자동으로 지워져요./,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      retention.getByText(
+        /말랑이에게 보낸 사진은 .*지운 사진의 복구용 사본은 30일쯤 뒤에 자동으로 지워져요.$/,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      retention.getByText(
+        "로그인 세션에 남은 접속 기록은 로그아웃하거나 계정을 삭제할 때까지 남아요. 서버 로그에 남은 접속 기록은 최대 7일 동안 남은 뒤 삭제돼요.",
+      ),
+    ).toBeInTheDocument();
+    const changes = within(screen.getByRole("region", { name: "시행일과 변경" }));
+    expect(
+      changes.getByText(
+        "IP 주소와 기기 정보가 남는다는 것과, 지운 정보가 백업과 복구용 사본에 얼마 동안 더 남는지를 더했어요. 새로 모으는 것이 아니라 글에 빠져 있던 내용이에요.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("says until when the earlier policy applies and what changes from it", async () => {
     await render(PrivacyPage, {});
 
