@@ -233,7 +233,7 @@ wheels = [
 
 [[package]]
 name = "codemagic-cli-tools"
-version = "0.70.2"
+version = "0.73.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cryptography" },
@@ -247,7 +247,7 @@ dependencies = [
     { name = "requests" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/e9/36/18e2784bf4713bd04bed4b798d0be9c9c9bf68be11702fe7b23efea7c116/codemagic_cli_tools-0.70.2-py3-none-any.whl", hash = "sha256:bbaf9eb5c561477fed5b34297831895bcf20164e4b2ff3c425b807a748e61d70", size = 31007514, upload-time = "2026-10-29T11:55:56.193Z" },
+    { url = "https://files.pythonhosted.org/packages/8c/1f/97e022e0a317743b61aa8572e880bf36e711b19ed708da1085d5fbc057dd/codemagic_cli_tools-0.73.3-py3-none-any.whl", hash = "sha256:fb36ba6d030fcb3117438ce7a2ca204a7a831ab2b88c0ea25ce366afaaaf284c", size = 31010713, upload-time = "2026-12-18T10:23:21.999Z" },
 ]
 
 [[package]]
@@ -414,7 +414,7 @@ dependencies = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "codemagic-cli-tools", specifier = "==0.70.2" }]
+requires-dist = [{ name = "codemagic-cli-tools", specifier = "==0.73.3" }]
 
 [[package]]
 name = "oauth2client"
