@@ -1,6 +1,6 @@
 # ADR 0276: Take `-dev.N` and `-rc.N` tags to TestFlight alone, and require an `-rc.N` tag on the commit of a final tag
 
-> Status: accepted
+> Status: accepted; its `-rc.N` tags kept from Google Play superseded by ADR-0280
 > Date: 2026-12-26
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.
