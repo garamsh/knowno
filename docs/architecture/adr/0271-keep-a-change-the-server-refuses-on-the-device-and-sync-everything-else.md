@@ -18,7 +18,7 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 - **A refused request is split** in halves, down to the rows it is refused for. The rest of the table, the tables after it and the media go on.
 - **A refused row stays unsynced on the device.** It is sent again once edited, 6 hours after the first refusal, on the retry button, at the next sign-in, and at the next start of the app, since what was refused is kept in memory. No other run sends it.
 - **A row whose parent waits on the device waits with it**, unsent, and goes once the parent has. Only a row whose parent is synced here and missing there is deleted.
-- **Splitting stops after 20 refusals in a row** that are not of size: the server then refuses the account or the table, such as a suspended user's, not a row. Parts refused after that are left whole, and split only once the server takes another part.
+- **Splitting stops after 20 rows refused** for a reason other than size while the server has taken nothing in that push: it then refuses the account or the table, such as a suspended user's, not a row. Parts refused after that are left whole, and split once the server takes one.
 - **The status says so.** A run that leaves a refused row or file is `SyncIncomplete`, shown as "일부 변경을 동기화하지 못했어요" with "다시 시도". A file waiting for any other reason shows as offline, and never as "동기화됨".
 - **The `media` row still goes before its file.** Storage's insert policy takes a file only at the path of a row its owner holds, so the file cannot go first. No client reads the row to find a file, so a row without one shows nothing on another device that the card's own block does not.
 
@@ -26,6 +26,7 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 
 - A device stuck before this change drains its queue on the first run of a build that holds it, with no migration: every row was still marked unsynced.
 - One refused row in a batch of 500 costs about 18 requests, once per start of the app and then every 6 hours.
+- Where the first 20 rows sent and one in every later part are refused, the rows beside them wait for the next run, which sends the untried ones first.
 - A refused row can wait for good, until the user edits it or the server takes it. The sign-out warning counts it, and the device's tombstones are not stripped while it waits.
 - The rest of a card's study history waits with a card the server never took.
 

@@ -74,7 +74,7 @@ A refusal is an answer to what a request holds, which sending it again does not 
 - A refused request is split in halves and sent again, down to one row. The rows it is refused for stay on the device, unsynced; the rest of the table, the later tables, the study settings and the media go on.
 - A refused row is sent again when it is edited, 6 hours after the first refusal, on "다시 시도", at the next sign-in and at the next start of the app. No other run sends it, and no table or column records it.
 - A row whose parent is unsynced on the device and missing on the server waits with it, unsent, and is sent once the parent is taken; its own children wait too.
-- After 20 refusals in a row that are not of size, a refused request is no longer split until the server takes one, so a server that refuses a whole table, as it does a suspended user's, is asked a bounded number of times.
+- After 20 rows refused for a reason other than size, with nothing taken yet in that push, a refused request is no longer split until the server takes one, so a server that refuses a whole table, as it does a suspended user's, is asked a bounded number of times.
 - A pull merges over a refused row as over any unsynced one (§Conflicts), so an older server copy does not replace it, and a rebuild keeps it.
 
 ### Horizon and watermark

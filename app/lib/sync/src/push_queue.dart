@@ -32,10 +32,10 @@ class PushQueue<R extends Object> {
     this._parent,
   });
 
-  /// How many rows in a row are refused on their own before the refusal is
-  /// taken to be of the account or the table: parts refused from then on are
-  /// not split until the server takes one.
-  static const maxRefusedInARow = 20;
+  /// How many rows are refused on their own, before the server takes any, until
+  /// the refusal is taken to be of the account or the table: parts refused from
+  /// then on are split only once the server takes one.
+  static const maxRefusedAtFirst = 20;
 
   final Future<List<R>> Function() _unsynced;
   final Future<void> Function(UserId owner, List<R> rows) _send;
@@ -84,7 +84,8 @@ class PushQueue<R extends Object> {
       ]),
     );
     final unsplit = <List<R>>[];
-    var refusedInARow = 0;
+    var refusedAlone = 0;
+    var tookAny = false;
     while (parts.isNotEmpty) {
       final part = [
         for (final row in parts.removeFirst())
@@ -96,7 +97,8 @@ class PushQueue<R extends Object> {
       } on SyncRefused catch (failure) {
         if (part.length > 1) {
           if (failure.refusal != Refusal.tooLarge &&
-              refusedInARow >= maxRefusedInARow) {
+              !tookAny &&
+              refusedAlone >= maxRefusedAtFirst) {
             unsplit.add(part);
           } else {
             final middle = part.length ~/ 2;
@@ -108,7 +110,7 @@ class PushQueue<R extends Object> {
           final key = parent.keyOf(part.single);
           if (await parent.queue._holds(key)) {
             absent.add(key);
-            refusedInARow++;
+            refusedAlone++;
           } else {
             // A delete made elsewhere, and purged since, wins over the rows.
             gone.add(key);
@@ -123,7 +125,7 @@ class PushQueue<R extends Object> {
           final key = _keyOf(part.single);
           _refused[key] = part.single;
           _due.remove(key);
-          refusedInARow++;
+          refusedAlone++;
         }
         continue;
       }
@@ -131,7 +133,7 @@ class PushQueue<R extends Object> {
       final taken = part.map(_keyOf).toSet();
       left.removeAll(taken);
       _absent.removeAll(taken);
-      refusedInARow = 0;
+      tookAny = true;
       parts.addAll(unsplit);
       unsplit.clear();
     }
