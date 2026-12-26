@@ -2,7 +2,7 @@ name: cluster-images
 
 # A push to main builds the images the aurora cluster runs, knowno/web, knowno/functions and
 # knowno/migrate, and pushes each to the registry the environment `cluster-images` names, tagged
-# 0.1.<run number>-rc.1 and with the commit's SHA (docs/architecture/cluster-images.md, ADR 0274).
+# 0.1.<run number>-rc.1 and with the commit's SHA (docs/architecture/cluster-images.md, ADR 0275).
 # The final number is promote-cluster-images.yml's to give.
 # An image is built when one of its inputs differs from the commit of this workflow's last
 # successful run, so a run that failed, or that was cancelled while it waited, leaves its changes

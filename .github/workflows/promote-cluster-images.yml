@@ -2,7 +2,7 @@ name: promote-cluster-images
 
 # Gives the images of one cluster-images run their final number, without building: `gh workflow run
 # promote-cluster-images.yml -f version=0.1.<run number>` tags the digest each image's
-# 0.1.<run number>-rc.1 names with 0.1.<run number> (docs/architecture/cluster-images.md, ADR 0274).
+# 0.1.<run number>-rc.1 names with 0.1.<run number> (docs/architecture/cluster-images.md, ADR 0275).
 # Only the job that tags names the environment `cluster-images`, which admits main alone.
 on:
   workflow_dispatch:
