@@ -16,8 +16,8 @@ const documents = [
     name: "the privacy policy",
     page: PrivacyPage,
     title: "개인정보 처리방침",
-    effectiveDate: "2026년 12월 22일",
-    effectiveSentence: "이 개인정보 처리방침은 2026년 12월 22일부터 시행해요.",
+    effectiveDate: "2027년 1월 4일",
+    effectiveSentence: "이 개인정보 처리방침은 2027년 1월 4일부터 시행해요.",
     headings: [
       "수집하는 개인정보 항목과 수집 방법",
       "개인정보의 이용 목적",
@@ -194,6 +194,35 @@ describe("the privacy policy", () => {
         ),
       ).toBeInTheDocument();
     }
+  });
+
+  it("sends all AI content through OpenRouter, and Claude's to Anthropic or Google", async () => {
+    await render(PrivacyPage, {});
+
+    const processors = within(screen.getByRole("region", { name: "개인정보 처리의 위탁" }));
+    const overseas = within(screen.getByRole("region", { name: "개인정보의 국외 이전" }));
+    // A row or paragraph holds more than the phrase asserted, so these match by presence.
+    expect(processors.getByText(/^Anthropic: .*OpenRouter를 거쳐/)).toBeInTheDocument();
+    expect(
+      overseas.getByText(/^Anthropic\(anthropic\.com\): .*OpenRouter를 거쳐/),
+    ).toBeInTheDocument();
+    expect(
+      overseas.getByText(/^Google\(google\.com\): .*Claude.*Google이 받아 처리할 수 있어요/),
+    ).toBeInTheDocument();
+    expect(overseas.getByText(/^AI에 보내는 내용은 모두 OpenRouter로 보내고/)).toBeInTheDocument();
+    expect(overseas.getByText(/OpenRouter와 AI 모델 제공자에게 가지 않고/)).toBeInTheDocument();
+  });
+
+  it("says until when the earlier policy applies and what changes from it", async () => {
+    await render(PrivacyPage, {});
+
+    const changes = within(screen.getByRole("region", { name: "시행일과 변경" }));
+    expect(
+      changes.getByText(/^2027년 1월 4일 전까지는 2026년 12월 22일부터 시행한 글이 적용돼요/),
+    ).toBeInTheDocument();
+    expect(changes.getByText(/모두 OpenRouter를 거쳐 보낸다고 바꿨어요/)).toBeInTheDocument();
+    expect(changes.getByText(/OpenRouter를 거쳐 받는다고 바꿨어요/)).toBeInTheDocument();
+    expect(changes.getByText(/Google도 받아 처리할 수 있다고 더했어요/)).toBeInTheDocument();
   });
 
   it("says the OpenRouter setting keeps content from training, and does not cover web search", async () => {
