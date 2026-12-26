@@ -1,11 +1,13 @@
 name: cluster-images
 
 # A push to main builds the images the aurora cluster runs, knowno/web, knowno/functions and
-# knowno/migrate, and pushes each to ECR tagged 0.1.<run number> and with the commit's SHA
-# (docs/architecture/cluster-images.md, ADR 0267). An image is built when one of its inputs
-# differs from the commit of this workflow's last successful run, so a run that failed, or that
-# was cancelled while it waited, leaves its changes to the next one. The run's summary names the
-# version tag and digest of each image. The role trusts main alone, so the jobs name no environment.
+# knowno/migrate, and pushes each to the registry the environment `cluster-images` names, tagged
+# 0.1.<run number> and with the commit's SHA (docs/architecture/cluster-images.md, ADR 0270).
+# An image is built when one of its inputs differs from the commit of this workflow's last
+# successful run, so a run that failed, or that was cancelled while it waited, leaves its changes
+# to the next one. The run's summary names the version tag and digest of each image. That
+# environment admits main alone and only the push job names it, so no other job and no pull
+# request gets the registry's password.
 on:
   push:
     branches: [main]
@@ -67,7 +69,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-      id-token: write
+    environment: cluster-images
     strategy:
       # Every image is pushed or reports why not, whichever fails first.
       fail-fast: false
@@ -82,29 +84,31 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
         with:
-          role-to-assume: arn:aws:iam::486152169996:role/github-actions-knowno
-          aws-region: ap-northeast-2
-          audience: sts.amazonaws.com
-      - uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
-        id: ecr
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      # The repositories refuse a tag pushed twice, and a re-run keeps its run number: an image
-      # whose two tags already name one digest is left as it is. Anything else is built, and
-      # a tag already taken then fails the push.
-      - id: pushed
-        env:
-          IMAGE: ${{ steps.ecr.outputs.registry }}/knowno/${{ matrix.image }}
+          deno-version-file: scripts/.deno-version
+      # regctl copies the image from the stage to the registry. The checksum is that release's
+      # regctl-linux-amd64; the PM moves the two together.
+      - env:
+          REGCTL_VERSION: v0.12.0
+          REGCTL_SHA256: 5d29de7d03b04b50e03d7504bf57430d0d0cb434ffa126989b09960f1b0180e4
         run: |
-          digest_of() { docker buildx imagetools inspect "$IMAGE:$1" --format '{{.Manifest.Digest}}' 2>/dev/null || true; }
-          version_digest=$(digest_of "0.1.$GITHUB_RUN_NUMBER")
-          if [ -n "$version_digest" ] && [ "$version_digest" = "$(digest_of "$GITHUB_SHA")" ]; then
-            echo "digest=$version_digest" >> "$GITHUB_OUTPUT"
-          fi
+          mkdir -p "$RUNNER_TEMP/regctl-bin"
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/regctl-bin/regctl" \
+            "https://github.com/regclient/regclient/releases/download/$REGCTL_VERSION/regctl-linux-amd64"
+          echo "$REGCTL_SHA256  $RUNNER_TEMP/regctl-bin/regctl" | sha256sum --check --strict
+          chmod +x "$RUNNER_TEMP/regctl-bin/regctl"
+          echo "$RUNNER_TEMP/regctl-bin" >> "$GITHUB_PATH"
+      # The stage: a registry on the runner that the build pushes to, so the build holds no
+      # credential. The builder shares the runner's network to reach it.
+      - run: >-
+          docker run --detach --rm --name stage --publish 127.0.0.1:5000:5000
+          mirror.gcr.io/library/registry:3@sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: network=host
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         id: build
-        if: steps.pushed.outputs.digest == ''
         with:
           context: .
           file: ${{ matrix.image == 'web' && 'web/Dockerfile' || format('supabase/{0}.Dockerfile', matrix.image) }}
@@ -114,14 +118,25 @@ jobs:
           provenance: false
           sbom: false
           push: true
-          # The version tag has two dots, so the registry never expires the image
-          # (garamsh/aurora ADR 0034); the SHA tag alone would expire after 90 days.
-          tags: |
-            ${{ steps.ecr.outputs.registry }}/knowno/${{ matrix.image }}:0.1.${{ github.run_number }}
-            ${{ steps.ecr.outputs.registry }}/knowno/${{ matrix.image }}:${{ github.sha }}
+          tags: localhost:5000/knowno/${{ matrix.image }}:build
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,scope=${{ matrix.image }},mode=max
+      # The login comes after the build, so no build step runs while the runner holds the
+      # credential. An unset registry would send the password to Docker Hub, so it fails first.
       - env:
-          IMAGE: ${{ steps.ecr.outputs.registry }}/knowno/${{ matrix.image }}
-          DIGEST: ${{ steps.build.outputs.digest || steps.pushed.outputs.digest }}
-        run: echo "\`$IMAGE:0.1.$GITHUB_RUN_NUMBER\` is \`$DIGEST\`, also tagged \`$GITHUB_SHA\`" >> "$GITHUB_STEP_SUMMARY"
+          OCI_REGISTRY: ${{ vars.OCI_REGISTRY }}
+        run: test -n "$OCI_REGISTRY" || { echo 'the variable OCI_REGISTRY is unset' >&2; exit 1; }
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ vars.OCI_REGISTRY }}
+          username: ${{ vars.OCI_REGISTRY_USERNAME }}
+          password: ${{ secrets.OCI_REGISTRY_PASSWORD }}
+      # The version tag has two dots, so the registry never deletes the image; an image under the
+      # SHA tag alone is deleted after 90 days. A tag is never overwritten, and a re-run keeps its
+      # run number (scripts/push-image.ts).
+      - env:
+          SOURCE: localhost:5000/knowno/${{ matrix.image }}@${{ steps.build.outputs.digest }}
+          IMAGE: ${{ vars.OCI_REGISTRY }}/knowno/${{ matrix.image }}
+        run: |
+          digest=$(scripts/run.sh push-image "$SOURCE" "$IMAGE" "0.1.$GITHUB_RUN_NUMBER" "$GITHUB_SHA")
+          echo "\`$IMAGE:0.1.$GITHUB_RUN_NUMBER\` is \`$digest\`, also tagged \`$GITHUB_SHA\`" >> "$GITHUB_STEP_SUMMARY"
