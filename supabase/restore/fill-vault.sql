@@ -2,11 +2,6 @@
 -- docs/architecture/server.md, "Restore into another Postgres". It is one transaction and safe
 -- to run again. Secret values reach the server as bind parameters, so no statement text holds one.
 \set ON_ERROR_STOP on
-\if :{?anthropic_api_key}
-\else
-  \warn missing psql variable anthropic_api_key
-  select 1 / 0;
-\endif
 \if :{?openrouter_api_key}
 \else
   \warn missing psql variable openrouter_api_key
@@ -65,12 +60,15 @@ begin
   end if;
 end;
 $$;
-select pg_temp.put_provider_key($1, $2) \bind anthropic :anthropic_api_key \g
 select pg_temp.put_provider_key($1, $2) \bind openrouter :openrouter_api_key \g
 select pg_temp.put_secret($1, $2) \bind review_sign_in_email :review_sign_in_email \g
 select pg_temp.put_secret($1, $2) \bind review_sign_in_code :review_sign_in_code \g
 select pg_temp.put_secret($1, $2) \bind assistant_service_role_key :service_role_key \g
 select pg_temp.put_secret($1, $2) \bind project_url :project_url \g
+
+-- No Anthropic key is filled: an anthropic row whose secret Vault does not hold is deleted.
+delete from private.provider_keys as k
+  where k.provider = 'anthropic' and k.secret_id not in (select id from vault.secrets);
 
 do $$
 declare
