@@ -69,10 +69,25 @@ Kept mergeReview(ReviewRow? local, ReviewRow remote) =>
     : Kept.remote;
 
 /// Card states are never merged. An unsynced local state is kept, to be
-/// pushed; otherwise the server's is taken. Either is recomputed after a pull
-/// brings a review of its card.
+/// pushed, unless the server's is the same one; otherwise the server's is
+/// taken. Pulling a card's review refolds the state before the states are
+/// pulled, so a state another device already pushed is not pushed again.
 Kept mergeCardState(CardStateRow? local, CardStateRow remote) =>
-    local != null && local.dirty ? Kept.local : Kept.remote;
+    local != null && local.dirty && !sameState(local, remote)
+    ? Kept.local
+    : Kept.remote;
+
+/// Whether [a] and [b] schedule a card alike. The server answers with 15
+/// digits of a number, and the engine's powers and exponentials may differ in
+/// their last digits between platforms, which is no difference between two
+/// states.
+bool sameState(CardStateRow a, CardStateRow b) =>
+    _isClose(a.stability, b.stability) &&
+    _isClose(a.difficulty, b.difficulty) &&
+    a.lastReview.isAtSameMomentAs(b.lastReview) &&
+    a.due.isAtSameMomentAs(b.due);
+
+bool _isClose(double a, double b) => (a - b).abs() <= 1e-9 * a.abs();
 
 /// Study settings: the later edit wins, with the same tie rule.
 Kept mergeStudySettings(StudySettingsRow? local, StudySettingsRow remote) =>

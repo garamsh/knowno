@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show TableUpdate, TableUpdateQuery, Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/account/account.dart';
 import 'package:knowno/database/database.dart';
@@ -15,6 +15,27 @@ const _ada = UserId('00000000-0000-4000-8000-00000000000a');
 const _grace = UserId('00000000-0000-4000-8000-00000000000b');
 
 List<Content> _text(String text) => [TextContent(text)];
+
+/// An engine that refuses every history.
+class _RefusingScheduler implements Scheduler {
+  const _RefusingScheduler(this._engine);
+
+  final Scheduler _engine;
+
+  @override
+  Future<CardState?> fold(List<ReviewRow> reviews) async {
+    final at = DateTime.utc(2026);
+    // No card has a negative stability, so the engine throws its refusal.
+    await _engine.retrievability(
+      CardState(stability: -1, difficulty: 5, lastReview: at, due: at),
+      at,
+    );
+    return null;
+  }
+
+  @override
+  Never noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
 
 void main() {
   late Scheduler scheduler;
@@ -137,20 +158,53 @@ void main() {
 
       final stopped = await b.store.applyCards([
         (row: card.row, revision: card.revision),
-      ]);
+      ], moveCursor: true);
 
-      expect(stopped.complete, isFalse);
+      expect(stopped, isFalse);
       expect(await b.db.select(b.db.cards).get(), isEmpty);
       expect((await b.store.cursors()).cardsRevision, 0);
       // Control: once the deck is on the device, the same page applies.
       final stored = server.decks.values.single;
-      await b.store.applyDecks([(row: stored.row, revision: stored.revision)]);
+      await b.store.applyDecks([
+        (row: stored.row, revision: stored.revision),
+      ], moveCursor: true);
       final applied = await b.store.applyCards([
         (row: card.row, revision: card.revision),
-      ]);
-      expect(applied.complete, isTrue);
+      ], moveCursor: true);
+      expect(applied, isTrue);
       expect(await b.db.select(b.db.cards).get(), hasLength(1));
       expect((await b.store.cursors()).cardsRevision, card.revision);
+    });
+
+    test('a row pulled again as the device holds it is not written, so it '
+        'counts as no edit', () async {
+      final deck = await a.deck.createDeck('French');
+      await a.sync(_ada);
+      final (:row, owner: _, :revision) = server.decks[deck.id.value]!;
+      final written = <Set<TableUpdate>>[];
+      final subscription = a.db
+          .tableUpdates(TableUpdateQuery.onTable(a.db.decks))
+          .listen(written.add);
+      addTearDown(subscription.cancel);
+      await pumpEventQueue();
+      written.clear();
+
+      await a.store.applyDecks([
+        (row: row, revision: revision),
+      ], moveCursor: true);
+      await pumpEventQueue();
+      expect(written, isEmpty);
+
+      // Control: the same row, changed, is written.
+      final renamed = row.copyWith(
+        name: 'Français',
+        updatedAt: row.updatedAt.add(const Duration(minutes: 1)),
+      );
+      await a.store.applyDecks([
+        (row: renamed, revision: revision + 1),
+      ], moveCursor: true);
+      await pumpEventQueue();
+      expect(written, hasLength(1));
     });
 
     test('a pulled row that loses its merge is pushed back', () async {
@@ -405,6 +459,48 @@ void main() {
         [pushed.id.value],
       );
       expect(await a.store.hasUnsynced(), isFalse);
+    });
+  });
+
+  group('a pulled review', () {
+    test('leaves nothing to push where the server already holds the state it '
+        'leads to', () async {
+      final deck = await a.deck.createDeck('French');
+      final card = await addCard(a, deck, 'chat');
+      await a.answer(card.id, 'good');
+      await a.sync(_ada);
+      server.requests.clear();
+
+      await b.sync(_ada);
+
+      expect(server.requests.where((r) => r.startsWith('push')), isEmpty);
+      expect((await b.stateOf(card.id))!.dirty, isFalse);
+      expect(
+        (await b.stateOf(card.id))!.stability,
+        (await b.foldOf(card.id))!.stability,
+      );
+    });
+
+    test('the engine refuses keeps the server\'s state and does not hold the '
+        'pull', () async {
+      final deck = await a.deck.createDeck('French');
+      final card = await addCard(a, deck, 'chat');
+      await a.answer(card.id, 'good');
+      await a.sync(_ada);
+      final refusing = Device(
+        'refusing',
+        server,
+        _RefusingScheduler(scheduler),
+      );
+      addTearDown(refusing.close);
+
+      await refusing.sync(_ada);
+
+      expect(await refusing.db.select(refusing.db.reviews).get(), hasLength(1));
+      expect(
+        (await refusing.stateOf(card.id))!.stability,
+        (await a.stateOf(card.id))!.stability,
+      );
     });
   });
 

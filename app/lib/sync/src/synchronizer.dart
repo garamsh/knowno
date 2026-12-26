@@ -1,18 +1,25 @@
+import 'dart:math';
+
 import 'package:drift/drift.dart' show DataClass;
 
 import '../../account/account.dart';
 import '../../database/database.dart';
 import 'failure.dart';
 import 'push_queue.dart';
+import 'refolded_accounts.dart';
 import 'server.dart';
 import 'sync_store.dart';
 
 /// One sync run for the signed-in account: claim the database, read the
-/// horizon, pull every table, rebuilding one the horizon has passed, and
-/// recompute the states of cards whose reviews changed, and pull the study
-/// settings, then push what is unsynced and purge the local tombstones.
+/// horizon, pull every table, rebuilding one the horizon has passed, and the
+/// study settings, then push what is unsynced and purge the local tombstones.
 class Synchronizer {
-  Synchronizer(this._store, this._server, {this.pageSize = 500}) {
+  Synchronizer(
+    this._store,
+    this._server, {
+    this._refolded,
+    this.pageSize = 500,
+  }) {
     final decks = PushQueue<DeckRow>(
       unsynced: _store.unsyncedDecks,
       send: _server.pushDecks,
@@ -32,6 +39,18 @@ class Synchronizer {
         drop: (keys) => _store.drop(SyncedTable.cards, keys),
       ),
     );
+    _cardStates = PushQueue<CardStateRow>(
+      unsynced: _store.unsyncedCardStates,
+      send: _server.pushCardStates,
+      acknowledge: _store.acknowledgeCardStates,
+      keyOf: (row) => row.cardId,
+      pageSize: pageSize,
+      parent: (
+        queue: cards,
+        keyOf: (row) => row.cardId,
+        drop: (keys) => _store.drop(SyncedTable.cardStates, keys),
+      ),
+    );
     _queues = [
       decks,
       cards,
@@ -47,18 +66,7 @@ class Synchronizer {
           drop: (keys) => _store.drop(SyncedTable.reviews, keys),
         ),
       ),
-      PushQueue<CardStateRow>(
-        unsynced: _store.unsyncedCardStates,
-        send: _server.pushCardStates,
-        acknowledge: _store.acknowledgeCardStates,
-        keyOf: (row) => row.cardId,
-        pageSize: pageSize,
-        parent: (
-          queue: cards,
-          keyOf: (row) => row.cardId,
-          drop: (keys) => _store.drop(SyncedTable.cardStates, keys),
-        ),
-      ),
+      _cardStates,
       PushQueue<StudySettingsRow>(
         unsynced: () async => [?await _store.unsyncedStudySettings()],
         send: (owner, rows) => _server.pushStudySettings(owner, rows.single),
@@ -72,8 +80,12 @@ class Synchronizer {
   final SyncStore _store;
   final SyncServer _server;
 
+  /// The accounts already refolded; without it no run refolds one.
+  final RefoldedAccounts? _refolded;
+
   /// What a run pushes, each table after the one its rows reference.
   late final List<PushQueue<DataClass>> _queues;
+  late final PushQueue<CardStateRow> _cardStates;
 
   /// The most rows one pull request asks for, and one push request sends; a
   /// push request is bounded in bytes too, by [PushQueue.maxRequestBytes].
@@ -95,9 +107,47 @@ class Synchronizer {
     for (final queue in _queues) {
       complete = await queue.push(account) && complete;
     }
+    if (_refolded case final refolded? when !refolded.contains(account)) {
+      complete = await _refoldOnce(account, horizon, refolded) && complete;
+    }
     await _store.purge();
     return complete;
   }
+
+  /// Refolds every card's state, for those an earlier build left without a
+  /// review, and records it once each was looked at; false when the server
+  /// refused a state it changed.
+  ///
+  /// Only a device holding every review may: none of its own waits to be
+  /// pushed, and the reviews are pulled again after the states, since a review
+  /// reaches the server before the state it leads to. Otherwise a later run
+  /// does it.
+  Future<bool> _refoldOnce(
+    UserId account,
+    Horizon horizon,
+    RefoldedAccounts refolded,
+  ) async {
+    if ((await _store.unsyncedReviews()).isNotEmpty) return true;
+    final cursors = await _store.cursors();
+    if (!await _pullReviews(account, cursors, horizon)) return true;
+    final all = await _store.refoldAll();
+    final taken = await _cardStates.push(account);
+    if (all) await refolded.add(account);
+    return taken;
+  }
+
+  Future<bool> _pullReviews(
+    UserId account,
+    SyncStateRow cursors,
+    Horizon horizon,
+  ) => _pullTable(
+    SyncedTable.reviews,
+    cursors.reviewsRevision,
+    horizon,
+    (after, limit) => _server.pullReviews(account, after, limit),
+    _store.applyReviews,
+    (row) => row.id,
+  );
 
   /// Sends every row the server refused again on the next run.
   void retryRefused() {
@@ -109,7 +159,6 @@ class Synchronizer {
   Future<void> _pull(UserId account, Horizon horizon) async {
     for (var pass = 1; ; pass++) {
       final cursors = await _store.cursors();
-      final reviewed = <String>{};
       final complete = [
         await _pullTable(
           SyncedTable.decks,
@@ -118,7 +167,6 @@ class Synchronizer {
           (after, limit) => _server.pullDecks(account, after, limit),
           _store.applyDecks,
           (row) => row.id,
-          reviewed,
         ),
         await _pullTable(
           SyncedTable.cards,
@@ -127,17 +175,8 @@ class Synchronizer {
           (after, limit) => _server.pullCards(account, after, limit),
           _store.applyCards,
           (row) => row.id,
-          reviewed,
         ),
-        await _pullTable(
-          SyncedTable.reviews,
-          cursors.reviewsRevision,
-          horizon,
-          (after, limit) => _server.pullReviews(account, after, limit),
-          _store.applyReviews,
-          (row) => row.id,
-          reviewed,
-        ),
+        await _pullReviews(account, cursors, horizon),
         await _pullTable(
           SyncedTable.cardStates,
           cursors.cardStatesRevision,
@@ -145,11 +184,8 @@ class Synchronizer {
           (after, limit) => _server.pullCardStates(account, after, limit),
           _store.applyCardStates,
           (row) => row.cardId,
-          reviewed,
         ),
       ].every((table) => table);
-      // After the states are pulled, so a recomputed state replaces a pulled one.
-      await _store.recompute(reviewed);
       if (complete) return;
       if (pass == maxPullPasses) throw const SyncFailed(MissingParent());
     }
@@ -160,34 +196,35 @@ class Synchronizer {
   ///
   /// A cursor above zero but below the horizon may have passed a purged
   /// tombstone, so the table is rebuilt: pulled from revision 0, then each
-  /// synced local row the pull did not return is deleted. A completed pull
-  /// raises the cursor to the watermark, so a table no one writes keeps up
-  /// with the horizon.
+  /// synced local row the pull did not return is deleted. The cursor moves
+  /// only after that, so a rebuild cut short starts over on the next run
+  /// (ADR 0278).
+  ///
+  /// A completed pull raises the cursor to the watermark, so a table no one
+  /// writes keeps up with the horizon.
   Future<bool> _pullTable<R>(
     SyncedTable table,
     int after,
     Horizon horizon,
     Future<List<Pulled<R>>> Function(int after, int limit) pull,
-    Future<PageApplied> Function(List<Pulled<R>> page) apply,
+    Future<bool> Function(List<Pulled<R>> page, {required bool moveCursor})
+    apply,
     String Function(R row) keyOf,
-    Set<String> reviewed,
   ) async {
     final rebuild = after > 0 && after < horizon.horizon;
     final pulled = <String>{};
     var cursor = rebuild ? 0 : after;
     while (true) {
       final page = await pull(cursor, pageSize);
-      final applied = await apply(page);
-      reviewed.addAll(applied.reviewedCards);
-      if (!applied.complete) return false;
+      if (!await apply(page, moveCursor: !rebuild)) return false;
       if (rebuild) {
         pulled.addAll([for (final (:row, revision: _) in page) keyOf(row)]);
       }
+      if (page.isNotEmpty) cursor = page.last.revision;
       if (page.length < pageSize) break;
-      cursor = page.last.revision;
     }
     if (rebuild) await _store.forgetUnpulled(table, pulled);
-    await _store.raiseCursor(table, horizon.watermark);
+    await _store.raiseCursor(table, max(cursor, horizon.watermark));
     return true;
   }
 }

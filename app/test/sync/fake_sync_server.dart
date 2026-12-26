@@ -32,6 +32,10 @@ class FakeSyncServer implements SyncServer {
   /// Runs before each push request is answered, with its table's name.
   Future<void> Function(String table)? beforePush;
 
+  /// Runs as each request arrives, and again once it is answered ([done]); it
+  /// throws to lose the request or its answer, and is waited for.
+  FutureOr<void> Function(String request, {required bool done})? onRequest;
+
   /// The horizon [horizon] returns.
   int purgedBelow = 0;
 
@@ -87,8 +91,20 @@ class FakeSyncServer implements SyncServer {
   Future<void> _answer(String request) async {
     if (stall) await Completer<void>().future;
     if (failure case final failure?) throw failure;
+    await onRequest?.call(request, done: false);
     requests.add(request);
   }
+
+  /// Another server for the same account, holding the same rows, horizon and
+  /// revision.
+  FakeSyncServer copy() => FakeSyncServer(account)
+    ..purgedBelow = purgedBelow
+    .._revision = _revision
+    ..decks.addAll(decks)
+    ..cards.addAll(cards)
+    ..reviews.addAll(reviews)
+    ..cardStates.addAll(cardStates)
+    ..studySettings.addAll(studySettings);
 
   @override
   Future<Horizon> horizon() async {
@@ -208,6 +224,7 @@ class FakeSyncServer implements SyncServer {
     for (final row in rows) {
       decks[row.id] = _stamp(row.copyWith(dirty: false), owner);
     }
+    await onRequest?.call('pushDecks', done: true);
   }
 
   @override
@@ -222,6 +239,7 @@ class FakeSyncServer implements SyncServer {
     for (final row in rows) {
       cards[row.id] = _stamp(row.copyWith(dirty: false), owner);
     }
+    await onRequest?.call('pushCards', done: true);
   }
 
   @override
@@ -244,6 +262,7 @@ class FakeSyncServer implements SyncServer {
         );
       }
     }
+    await onRequest?.call('pushReviews', done: true);
   }
 
   @override
@@ -258,6 +277,7 @@ class FakeSyncServer implements SyncServer {
     for (final row in rows) {
       cardStates[row.cardId] = _stamp(row.copyWith(dirty: false), owner);
     }
+    await onRequest?.call('pushCardStates', done: true);
   }
 
   @override
@@ -276,5 +296,6 @@ class FakeSyncServer implements SyncServer {
     if (stored == null || row.updatedAt.isAfter(stored.updatedAt)) {
       studySettings[owner] = row.copyWith(dirty: false);
     }
+    await onRequest?.call('pushStudySettings', done: true);
   }
 }
