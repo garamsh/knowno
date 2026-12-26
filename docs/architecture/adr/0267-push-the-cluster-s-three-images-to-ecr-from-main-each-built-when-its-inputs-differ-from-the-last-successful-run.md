@@ -1,6 +1,6 @@
 # ADR 0267: Push the cluster's three images to ECR from main, each built when its inputs differ from the last successful run
 
-> Status: accepted
+> Status: accepted; its push to ECR, the role it pushes with and its handling of a re-run superseded by ADR-0270
 > Date: 2026-12-05
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.
