@@ -1,0 +1,91 @@
+name: promote-cluster-images
+
+# Gives the images of one cluster-images run their final number, without building: `gh workflow run
+# promote-cluster-images.yml -f version=0.1.<run number>` tags the digest each image's
+# 0.1.<run number>-rc.1 names with 0.1.<run number> (docs/architecture/cluster-images.md, ADR 0274).
+# Only the job that tags names the environment `cluster-images`, which admits main alone.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The final number, 0.1.<run number of cluster-images>
+        required: true
+        type: string
+
+permissions: read-all
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  find:
+    name: find the run's images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      images: ${{ steps.find.outputs.images }}
+    steps:
+      # The environment refuses another branch too; this says why.
+      - run: test "$GITHUB_REF" = refs/heads/main || { echo 'run this on main' >&2; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version-file: scripts/.deno-version
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          images=$(scripts/run.sh promote-images find "$VERSION")
+          echo "images=$images" >> "$GITHUB_OUTPUT"
+
+  promote:
+    name: tag the final number
+    needs: find
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    environment: cluster-images
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version-file: scripts/.deno-version
+      # The release and checksum cluster-images.yml pins; the PM moves them together.
+      - env:
+          REGCTL_VERSION: v0.12.0
+          REGCTL_SHA256: 5d29de7d03b04b50e03d7504bf57430d0d0cb434ffa126989b09960f1b0180e4
+        run: |
+          mkdir -p "$RUNNER_TEMP/regctl-bin"
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/regctl-bin/regctl" \
+            "https://github.com/regclient/regclient/releases/download/$REGCTL_VERSION/regctl-linux-amd64"
+          echo "$REGCTL_SHA256  $RUNNER_TEMP/regctl-bin/regctl" | sha256sum --check --strict
+          chmod +x "$RUNNER_TEMP/regctl-bin/regctl"
+          echo "$RUNNER_TEMP/regctl-bin" >> "$GITHUB_PATH"
+      - env:
+          OCI_REGISTRY: ${{ vars.OCI_REGISTRY }}
+        run: test -n "$OCI_REGISTRY" || { echo 'the variable OCI_REGISTRY is unset' >&2; exit 1; }
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ vars.OCI_REGISTRY }}
+          username: ${{ vars.OCI_REGISTRY_USERNAME }}
+          password: ${{ secrets.OCI_REGISTRY_PASSWORD }}
+      - env:
+          OCI_REGISTRY: ${{ vars.OCI_REGISTRY }}
+          VERSION: ${{ inputs.version }}
+          IMAGES: ${{ needs.find.outputs.images }}
+        run: |
+          readarray -t images < <(jq --raw-output '.[]' <<<"$IMAGES")
+          tagged=$(scripts/run.sh promote-images attach "$VERSION" "$OCI_REGISTRY" "${images[@]}")
+          while read -r tag digest; do
+            echo "\`$tag\` is \`$digest\`" >> "$GITHUB_STEP_SUMMARY"
+          done <<<"$tagged"
