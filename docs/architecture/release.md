@@ -1,6 +1,6 @@
 # Release
 
-The app's release, and the version numbers of the app and the cluster images: the `release` workflow that builds the app from a version tag and uploads it to TestFlight and to Google Play's internal track, the environment that holds its keys, the iOS signing it does through Codemagic CLI tools and the Android signing and upload through Gradle, the Google Cloud and Play access the upload uses, how to cut a release, and what the owner does in App Store Connect and Play Console afterwards. The checks every change runs are `ci.yml`'s.
+The app's release, and the version numbers of the app and the cluster images: the `release` workflow that builds the app from a version tag and uploads it to TestFlight and to Google Play's internal track, the environment that holds its keys, the iOS signing it does through Codemagic CLI tools and the Android signing and upload through Gradle, the Google Cloud and Play access the upload uses, how to cut a release, what the owner does in App Store Connect and Play Console afterwards, and the app's iOS privacy manifest. The checks every change runs are `ci.yml`'s.
 
 ## Current decisions
 
@@ -82,6 +82,23 @@ The app's release, and the version numbers of the app and the cluster images: th
 - `roles/iam.workloadIdentityUser` on the service account is bound to `principalSet://iam.googleapis.com/projects/<number>/locations/global/workloadIdentityPools/knowno-github-release/attribute.repository/garamsh/knowno`.
 - In Play Console (Garam Apps), the service account holds one app permission on `app.knowno`, "Release apps to testing tracks". It holds no account permission and not "Release to production, exclude devices, and use Play App Signing".
 - No Google key exists, so nothing rotates. Revoking the binding or the Play Console user stops the upload.
+
+### The privacy manifest
+
+`app/ios/Runner/PrivacyInfo.xcprivacy` is the app's own privacy manifest, a resource of the `Runner` target at the root of the bundle. `make build-ios` fails when the built app does not hold it.
+
+- **Scope.** It states what the app and its server collect, by the privacy policy (`web/src/app/(legal)/privacy/page.tsx`) and the code, as Apple defines collect: kept longer than the request needs, by the operator or a company it sends to. A change to what is collected, why, or whether it is linked to the account changes the manifest, and the owner's App Privacy answers in App Store Connect and Data safety answers in Play Console with it.
+- **Tracking.** None, and no tracking domain.
+- **Linked to the account**: name, email address, user ID, photos, audio, other user content (notes, cards, public profile text, reports, blocks and the messages to 말랑이), product interaction (study and usage records), purchase history (RevenueCat's app user ID is the account's ID) and other diagnostic data (IP address and user agent in sessions and server logs, and the request records).
+- **Not linked**: search history, the web searches 말랑이 makes. They reach the search provider with no account identifier, and it uses them beyond the request, hence the purpose "other".
+- **Purposes.** App functionality for every type. Product interaction also personalises (the next review of each card) and is analytics (the admin area's counts of sign-ups and of users who studied).
+- **Not declared**:
+  - device ID, location, contacts, payment information, advertising data, crash and performance data: the app's own code and server take none;
+  - the public note search and the time zone: used for the request alone;
+  - the profile picture's address from Google: under photos;
+  - what an SDK collects for itself, which its own manifest states.
+- **Required reason APIs.** File timestamp, `C617.1`: the Rust library and SQLite read the metadata of files in the app's container. The app's Swift code uses none.
+- **SQLite's `statfs`.** The bundled SQLite (`app/third_party/sqlite/`), built for Apple, also calls `statfs` and `fstatfs`, to choose how to lock a file. That is in the disk space category, none of whose reasons covers it, so none is declared (open question below).
 
 ### Concurrency
 
@@ -259,4 +276,4 @@ After these, the PM's next tag is the first upload through the API.
 
 ## Open questions
 
-- None.
+- SQLite's `statfs` and `fstatfs` have no listed reason, and `sqlite3.framework` and `rust_lib_knowno.framework`, built as Dart native assets, carry no manifest of their own ([simolus3/sqlite3.dart#410](https://github.com/simolus3/sqlite3.dart/issues/410), [dart-lang/native#878](https://github.com/dart-lang/native/issues/878)). Apple asks for one in the bundle holding the library ([forum answer by DTS](https://developer.apple.com/forums/thread/861564)). Whether App Store Connect refuses or warns is not known.
