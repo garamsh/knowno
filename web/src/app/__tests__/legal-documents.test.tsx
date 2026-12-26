@@ -257,7 +257,7 @@ describe("the privacy policy", () => {
     // A paragraph or row holds more than the sentence asserted, so these match by presence.
     expect(
       retention.getByText(
-        /다만 데이터베이스 백업에는 지운 정보가 길게는 60일쯤, 서버에 두었던 사진은 지운 뒤에도 복구용 사본으로 30일쯤 더 남았다가 자동으로 지워져요./,
+        /다만 데이터베이스 백업에는 지운 정보가 길게는 60일쯤, 서버에 두었던 사진과 음성은 지운 뒤에도 복구용 사본으로 30일쯤 더 남았다가 자동으로 지워져요./,
       ),
     ).toBeInTheDocument();
     expect(
@@ -267,13 +267,51 @@ describe("the privacy policy", () => {
     ).toBeInTheDocument();
     expect(
       retention.getByText(
-        "로그인 세션에 남은 접속 기록은 로그아웃하거나 계정을 삭제할 때까지 남아요. 서버 로그에 남은 접속 기록은 최대 7일 동안 남은 뒤 삭제돼요.",
+        "로그인 세션에 남은 접속 기록은 그 기기에서 로그아웃하거나 계정을 삭제할 때까지 남아요. 인터넷이 끊긴 채 로그아웃했거나, 앱만 지웠거나, 외부 앱을 연결했으면 계정을 삭제할 때까지 남을 수 있어요. 서버 로그에 남은 접속 기록은 최대 7일 동안 남은 뒤 삭제돼요.",
       ),
     ).toBeInTheDocument();
     const changes = within(screen.getByRole("region", { name: "시행일과 변경" }));
     expect(
       changes.getByText(
         "IP 주소와 기기 정보가 남는다는 것과, 지운 정보가 백업과 복구용 사본에 얼마 동안 더 남는지를 더했어요. 새로 모으는 것이 아니라 글에 빠져 있던 내용이에요.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("says card photos and sounds are stored on the server, at AWS in Seoul, and how long they stay", async () => {
+    await render(PrivacyPage, {});
+
+    const items = within(
+      screen.getByRole("region", { name: "수집하는 개인정보 항목과 수집 방법" }),
+    );
+    // A row or paragraph holds more than the sentence asserted, so these two match by presence.
+    expect(
+      items.getByText(
+        /^사진과 음성: .*카드나 노트에 붙인 사진과 음성은 거기서 보고 들을 수 있게 서버에 저장해요[.] 사진과 음성은 카드를 만들고, 말랑이가 읽고, 카드와 노트에 보여 주는 데만 써요[.]$/,
+      ),
+    ).toBeInTheDocument();
+    const retention = within(screen.getByRole("region", { name: "보유 기간과 파기" }));
+    expect(
+      retention.getByText(
+        "카드나 노트에 붙인 사진과 음성은 거기서 빼거나 계정을 삭제하면 지워요. 지운 뒤에도 복구용 사본은 30일쯤 더 남았다가 자동으로 지워져요.",
+      ),
+    ).toBeInTheDocument();
+    const processors = within(screen.getByRole("region", { name: "개인정보 처리의 위탁" }));
+    expect(
+      processors.getByText(
+        "Amazon Web Services(AWS): 서버에 저장하는 사진과 음성, 데이터베이스 백업과 비밀 값 보관",
+      ),
+    ).toBeInTheDocument();
+    const overseas = within(screen.getByRole("region", { name: "개인정보의 국외 이전" }));
+    expect(
+      overseas.getByText(
+        "다음 회사들은 국외에서 개인정보를 처리하거나, 아래에 적은 때에 처리할 수 있어요. 정보는 암호화된 네트워크(HTTPS)로 전송돼요. AWS에 맡긴 사진과 음성, 백업과 비밀 값은 한국(서울 리전)에 보관해요.",
+      ),
+    ).toBeInTheDocument();
+    const changes = within(screen.getByRole("region", { name: "시행일과 변경" }));
+    expect(
+      changes.getByText(
+        "카드와 노트에 붙인 사진과 음성을 서버(AWS)에 저장한다는 것을 더했어요. 새로 모으는 것이 아니라 글에 빠져 있던 내용이에요.",
       ),
     ).toBeInTheDocument();
   });
