@@ -168,6 +168,9 @@ build-ios:
 		cd app && flutter build ios --simulator --debug --no-codesign $(APP_CONFIG) && \
 		test -f $(IOS_APP)/Frameworks/$(BRIDGE_LIB).framework/$(BRIDGE_LIB) && \
 		echo "built the unsigned iOS simulator app app/$(IOS_APP), holding $(BRIDGE_LIB).framework" && \
+		{ find $(IOS_APP) -type f \( -name Runner -o -name "Runner*.dylib" -o -path "*.framework/*" \) | while read -r f; do file "$$f" | grep -q Mach-O || continue; echo "SYMBOLS $$f: $$(nm -u "$$f" 2>/dev/null | grep -E "^ *_(f|l|fs|fstatf?|)stat(at|fs|vfs)?(\$$INODE64)?$$|statfs|statvfs|getattrlist|_mach_absolute_time|NSUserDefaults|NSFileCreationDate|NSFileModificationDate|NSURLCreationDateKey|NSURLContentModificationDateKey|NSFileSystem(Free)?Size|NSURLVolume|systemUptime|activeInputModes" | tr -d " " | tr "\n" " ")"; done; } && \
+		cmp ios/Runner/PrivacyInfo.xcprivacy $(IOS_APP)/PrivacyInfo.xcprivacy && \
+		echo "the app holds ios/Runner/PrivacyInfo.xcprivacy at its root, byte for byte" && \
 		{ git --no-pager diff --exit-code -- $(IOS_PACKAGE_RESOLVED) || { \
 			echo "the build changed the Package.resolved pins above; re-resolve both files as docs/architecture/account.md §Configuration states (\"The mover is the PM\") and commit them" >&2; exit 1; }; } && \
 		echo "the build left both Package.resolved files under app/ios/ unchanged"; \
