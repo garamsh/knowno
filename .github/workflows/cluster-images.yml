@@ -2,12 +2,13 @@ name: cluster-images
 
 # A push to main builds the images the aurora cluster runs, knowno/web, knowno/functions and
 # knowno/migrate, and pushes each to the registry the environment `cluster-images` names, tagged
-# 0.1.<run number> and with the commit's SHA (docs/architecture/cluster-images.md, ADR 0270).
+# 0.1.<run number>-rc.1 and with the commit's SHA (docs/architecture/cluster-images.md, ADR 0275).
+# The final number is promote-cluster-images.yml's to give.
 # An image is built when one of its inputs differs from the commit of this workflow's last
 # successful run, so a run that failed, or that was cancelled while it waited, leaves its changes
-# to the next one. The run's summary names the version tag and digest of each image. That
-# environment admits main alone and only the push job names it, so no other job and no pull
-# request gets the registry's password.
+# to the next one. The run's summary names the candidate tag and digest of each image. That
+# environment admits main alone and only the push job here names it, so no other job here and no
+# pull request gets the registry's password.
 on:
   push:
     branches: [main]
@@ -131,12 +132,10 @@ jobs:
           registry: ${{ vars.OCI_REGISTRY }}
           username: ${{ vars.OCI_REGISTRY_USERNAME }}
           password: ${{ secrets.OCI_REGISTRY_PASSWORD }}
-      # The version tag has two dots, so the registry never deletes the image; an image under the
-      # SHA tag alone is deleted after 90 days. A tag is never overwritten, and a re-run keeps its
-      # run number (scripts/push-image.ts).
+      # A tag is never overwritten, and a re-run keeps its run number (scripts/push-image.ts).
       - env:
           SOURCE: localhost:5000/knowno/${{ matrix.image }}@${{ steps.build.outputs.digest }}
           IMAGE: ${{ vars.OCI_REGISTRY }}/knowno/${{ matrix.image }}
         run: |
-          digest=$(scripts/run.sh push-image "$SOURCE" "$IMAGE" "0.1.$GITHUB_RUN_NUMBER" "$GITHUB_SHA")
-          echo "\`$IMAGE:0.1.$GITHUB_RUN_NUMBER\` is \`$digest\`, also tagged \`$GITHUB_SHA\`" >> "$GITHUB_STEP_SUMMARY"
+          digest=$(scripts/run.sh push-image "$SOURCE" "$IMAGE" "0.1.$GITHUB_RUN_NUMBER-rc.1" "$GITHUB_SHA")
+          echo "\`$IMAGE:0.1.$GITHUB_RUN_NUMBER-rc.1\` is \`$digest\`, also tagged \`$GITHUB_SHA\`" >> "$GITHUB_STEP_SUMMARY"

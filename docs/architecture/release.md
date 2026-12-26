@@ -10,7 +10,7 @@ The app's release, and the version numbers of the app and the cluster images: th
 - **LOW** rises for most versions: fixes, polish and features. A change to one part that breaks compatibility, so that its users must adapt, is LOW too. When in doubt, it is LOW.
 - **MID** rises only for a decisive, broad change to the product's direction or structure.
 - **HIGH** rises only when everything that exists is replaced.
-- A version passes `-dev.N`, then `-rc.N`, before its final number: `v0.1.6-dev.1`, `v0.1.6-rc.1`, `v0.1.6`. The app's tags take both suffixes (§What a tag does); [`cluster-images.yml`](cluster-images.md) pushes no suffixed tag.
+- A version passes `-dev.N`, then `-rc.N`, before its final number: `v0.1.6-dev.1`, `v0.1.6-rc.1`, `v0.1.6`. The app's tags take both suffixes (§What a tag does); a cluster image is pushed as `-rc.1`, with no `-dev.N`, and [promoted](cluster-images.md) to the final number.
 - Tags already pushed stay as they are.
 
 ### What a tag does
