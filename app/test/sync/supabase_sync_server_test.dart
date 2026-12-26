@@ -1,12 +1,17 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:knowno/account/account.dart';
 import 'package:knowno/database/database.dart';
+import 'package:knowno/deck/deck.dart' hide DeckRow;
+import 'package:knowno/study/study.dart';
 import 'package:knowno/sync/sync.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'device.dart';
 
 final _t0 = DateTime.utc(2026, 10, 15, 9);
 
@@ -61,6 +66,96 @@ void main() {
       expect(row, containsPair('description', 'about'));
       expect(row, containsPair('user_id', 'owner'));
     }
+  });
+
+  test(
+    'a run sends no request over 500 kB of a queue that holds more',
+    () async {
+      final sizes = <String, List<int>>{};
+      final client = SupabaseClient(
+        'https://example.test',
+        'anon-key',
+        httpClient: MockClient((request) async {
+          final table = request.url.pathSegments.last;
+          if (table == 'sync_horizon') {
+            return http.Response(
+              '[{"horizon":0,"watermark":0}]',
+              200,
+              request: request,
+            );
+          }
+          if (request.method == 'GET') {
+            return http.Response('[]', 200, request: request);
+          }
+          sizes.putIfAbsent(table, () => []).add(request.bodyBytes.length);
+          return http.Response('[]', 201, request: request);
+        }),
+      );
+      addTearDown(client.dispose);
+      final device = Device(
+        'device',
+        SupabaseSyncServer(client),
+        await Scheduler.load(),
+      );
+      addTearDown(device.close);
+      final deck = await device.deck.createDeck('French');
+      for (var i = 0; i < 490; i++) {
+        final saved = await device.deck.addCard(
+          deck.id,
+          front: [TextContent('$i ${'가' * 400}')],
+          back: [TextContent('"\\' * 200)],
+          allowDuplicate: true,
+        );
+        await device.answer((saved as CardSaved).card.id, 'good');
+      }
+
+      await device.sync(const UserId('00000000-0000-4000-8000-00000000000a'));
+
+      expect(await device.store.hasUnsynced(), isFalse);
+      // Control: the queue is more than one request may hold.
+      expect(sizes['cards']!.fold(0, (a, b) => a + b), greaterThan(500000));
+      expect(sizes.keys, containsAll(['decks', 'reviews', 'card_states']));
+      for (final MapEntry(key: table, value: bytes) in sizes.entries) {
+        expect(bytes.reduce(max), lessThan(250000), reason: table);
+      }
+    },
+  );
+
+  test('reviews the server already holds are pushed, however many requests '
+      'they take together', () async {
+    var updates = 0;
+    final client = SupabaseClient(
+      'https://example.test',
+      'anon-key',
+      httpClient: MockClient((request) async {
+        if (request.method == 'PATCH') {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          updates++;
+        }
+        return http.Response('[]', 200, request: request);
+      }),
+    );
+    addTearDown(client.dispose);
+    // Thirty updates take longer than one request may, and none does alone.
+    final server = SupabaseSyncServer(
+      client,
+      timeout: const Duration(seconds: 1),
+    );
+
+    await server.pushReviews(const UserId('owner'), [
+      for (var i = 0; i < 30; i++)
+        ReviewRow(
+          id: '$i',
+          cardId: 'card',
+          rating: 'good',
+          reviewedAt: _t0,
+          durationMs: 1000,
+          updatedAt: _t0,
+          dirty: true,
+        ),
+    ]);
+
+    expect(updates, 30);
   });
 
   test('a pulled deck keeps the publication the server holds, so a held '

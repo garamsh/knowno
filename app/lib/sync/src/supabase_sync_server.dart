@@ -196,38 +196,40 @@ final class SupabaseSyncServer implements SyncServer {
 
   /// Inserts the reviews the server lacks, then moves each other review's
   /// rating to the pushed one where the server's edit is older. A client may
-  /// update no other column of a review.
+  /// update no other column of a review. Each request has the [timeout] to
+  /// itself, since a push sent again may find every review on the server.
   @override
-  Future<void> pushReviews(
-    UserId owner,
-    List<ReviewRow> rows,
-  ) => _request(() async {
-    final inserted = await _client
-        .from('reviews')
-        .upsert([
-          for (final row in rows)
-            {
-              'id': row.id,
-              'user_id': owner.value,
-              'card_id': row.cardId,
-              'rating': row.rating,
-              'reviewed_at': _time(row.reviewedAt),
-              'duration_ms': row.durationMs,
-              'fuzz_factor': row.fuzzFactor,
-              'updated_at': _time(row.updatedAt),
-            },
-        ], ignoreDuplicates: true)
-        .select('id');
-    final insertedIds = {for (final row in inserted) _Fields(row).string('id')};
+  Future<void> pushReviews(UserId owner, List<ReviewRow> rows) async {
+    final insertedIds = await _request(() async {
+      final inserted = await _client
+          .from('reviews')
+          .upsert([
+            for (final row in rows)
+              {
+                'id': row.id,
+                'user_id': owner.value,
+                'card_id': row.cardId,
+                'rating': row.rating,
+                'reviewed_at': _time(row.reviewedAt),
+                'duration_ms': row.durationMs,
+                'fuzz_factor': row.fuzzFactor,
+                'updated_at': _time(row.updatedAt),
+              },
+          ], ignoreDuplicates: true)
+          .select('id');
+      return {for (final row in inserted) _Fields(row).string('id')};
+    });
     for (final row in rows) {
       if (insertedIds.contains(row.id)) continue;
-      await _client
-          .from('reviews')
-          .update({'rating': row.rating, 'updated_at': _time(row.updatedAt)})
-          .eq('id', row.id)
-          .lt('updated_at', _time(row.updatedAt));
+      await _request(
+        () => _client
+            .from('reviews')
+            .update({'rating': row.rating, 'updated_at': _time(row.updatedAt)})
+            .eq('id', row.id)
+            .lt('updated_at', _time(row.updatedAt)),
+      );
     }
-  });
+  }
 
   /// Runs [request] within [timeout], mapping each expected failure to its
   /// [SyncFailure].

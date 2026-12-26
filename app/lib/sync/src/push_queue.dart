@@ -1,12 +1,14 @@
 import 'dart:collection';
-import 'dart:math';
+import 'dart:convert';
+
+import 'package:drift/drift.dart' show DataClass;
 
 import '../../account/account.dart';
 import 'failure.dart';
 
 /// How the rows of a [PushQueue] reference the rows of another.
 typedef Parent<R> = ({
-  PushQueue<Object> queue,
+  PushQueue<DataClass> queue,
 
   /// The key of a row's parent.
   String Function(R row) keyOf,
@@ -22,7 +24,7 @@ typedef Parent<R> = ({
 /// device, unsynced. It is sent again once it is edited, or after
 /// [retryRefused]. What was refused is kept in memory, so a restart of the
 /// app sends it again too.
-class PushQueue<R extends Object> {
+class PushQueue<R extends DataClass> {
   PushQueue({
     required this._unsynced,
     required this._send,
@@ -36,6 +38,11 @@ class PushQueue<R extends Object> {
   /// the refusal is taken to be of the account or the table: parts refused from
   /// then on are split only once the server takes one.
   static const maxRefusedAtFirst = 20;
+
+  /// The most bytes of rows one request holds, each row counted as its JSON on
+  /// the device: a slow connection sends that many within the request timeout.
+  /// A larger row goes alone.
+  static const maxRequestBytes = 128 * 1024;
 
   final Future<List<R>> Function() _unsynced;
   final Future<void> Function(UserId owner, List<R> rows) _send;
@@ -74,21 +81,21 @@ class PushQueue<R extends Object> {
             gone.contains(parent.keyOf(row)));
 
     bool isRefused(R row) => _refused[_keyOf(row)] == row;
-    final parts = Queue.of(
-      _pages([
-        ...rows.values.where((row) => !isRefused(row)),
-        // Last, so rows not tried yet are never kept waiting by them.
-        ...rows.values.where(
-          (row) => isRefused(row) && _due.contains(_keyOf(row)),
-        ),
-      ]),
-    );
+    // Paged as they are sent, so a long queue is never measured in one go.
+    final pages = _pages([
+      ...rows.values.where((row) => !isRefused(row)),
+      // Last, so rows not tried yet are never kept waiting by them.
+      ...rows.values.where(
+        (row) => isRefused(row) && _due.contains(_keyOf(row)),
+      ),
+    ]).iterator;
+    final parts = Queue<List<R>>();
     final unsplit = <List<R>>[];
     var refusedAlone = 0;
     var tookAny = false;
-    while (parts.isNotEmpty) {
+    while (parts.isNotEmpty || pages.moveNext()) {
       final part = [
-        for (final row in parts.removeFirst())
+        for (final row in parts.isEmpty ? pages.current : parts.removeFirst())
           if (!lacksParent(row)) row,
       ];
       if (part.isEmpty) continue;
@@ -146,10 +153,23 @@ class PushQueue<R extends Object> {
     return left.isEmpty;
   }
 
-  Iterable<List<R>> _pages(List<R> rows) => [
-    for (var start = 0; start < rows.length; start += _pageSize)
-      rows.sublist(start, min(start + _pageSize, rows.length)),
-  ];
+  /// [rows] in requests of at most [_pageSize] rows and [maxRequestBytes].
+  Iterable<List<R>> _pages(Iterable<R> rows) sync* {
+    var page = <R>[];
+    var bytes = 0;
+    for (final row in rows) {
+      final size = utf8.encode(row.toJsonString()).length;
+      if (page.isNotEmpty &&
+          (page.length == _pageSize || bytes + size > maxRequestBytes)) {
+        yield page;
+        page = [];
+        bytes = 0;
+      }
+      page.add(row);
+      bytes += size;
+    }
+    if (page.isNotEmpty) yield page;
+  }
 
   /// Whether the row of [key] is unsynced on the device.
   Future<bool> _holds(String key) async =>
