@@ -213,6 +213,29 @@ describe("the privacy policy", () => {
     expect(overseas.getByText(/OpenRouter와 AI 모델 제공자에게 가지 않고/)).toBeInTheDocument();
   });
 
+  it("says requests go straight to the server, and through Cloudflare only to stop an attack", async () => {
+    await render(PrivacyPage, {});
+
+    const processors = within(screen.getByRole("region", { name: "개인정보 처리의 위탁" }));
+    const overseas = within(screen.getByRole("region", { name: "개인정보의 국외 이전" }));
+    expect(
+      processors.getByText(
+        "Cloudflare: 알아몰라의 인터넷 주소를 서버로 연결하는 안내(DNS). 그리고 공격을 막아야 할 때 앱과 웹의 요청을 대신 받아 서버로 전달하고 HTTPS 암호화 연결을 처리",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      overseas.getByText(
+        "Cloudflare(cloudflare.com): 미국 회사예요. 평소에는 앱과 웹의 요청이 Cloudflare를 거치지 않고 한국의 서버로 바로 가요. 공격으로부터 서비스를 지켜야 할 때는 그동안만 요청이 전 세계에 있는 Cloudflare의 네트워크를 거쳐 서버로 가요. 그때는 HTTPS 연결이 Cloudflare에서 풀리므로 로그인 세션과 주고받는 내용(계정 정보, 노트, 카드, 학습 기록, 사진)이 지나가요.",
+      ),
+    ).toBeInTheDocument();
+    const changes = within(screen.getByRole("region", { name: "시행일과 변경" }));
+    expect(
+      changes.getByText(
+        "앱과 웹의 요청이 늘 Cloudflare를 거친다고 적었던 것을, 평소에는 서버로 바로 가고 공격을 막아야 할 때만 거친다고 바꿨어요. 이 연결은 시행일보다 먼저 바뀔 수 있어요.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("says until when the earlier policy applies and what changes from it", async () => {
     await render(PrivacyPage, {});
 

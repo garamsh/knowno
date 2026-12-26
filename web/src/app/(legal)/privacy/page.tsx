@@ -145,7 +145,10 @@ const sections: readonly LegalSection[] = [
           서비스를 운영하려고 다음 회사에 개인정보 처리를 맡기고 있어요.
         </p>
         <ul>
-          <li>Cloudflare: 앱과 웹의 요청을 서버로 전달하고 HTTPS 암호화 연결을 처리</li>
+          <li>
+            Cloudflare: 알아몰라의 인터넷 주소를 서버로 연결하는 안내(DNS). 그리고 공격을 막아야 할
+            때 앱과 웹의 요청을 대신 받아 서버로 전달하고 HTTPS 암호화 연결을 처리
+          </li>
           <li>Amazon Web Services(AWS): 데이터베이스 백업과 비밀 값 보관</li>
           <li>Resend: 로그인 코드 이메일 보내기</li>
           <li>
@@ -188,9 +191,10 @@ const sections: readonly LegalSection[] = [
         </p>
         <ul>
           <li>
-            Cloudflare(cloudflare.com): 미국 회사로, 전 세계에 있는 네트워크를 통해 앱과 웹의 요청을
-            한국의 서버로 전달해요. HTTPS 연결이 Cloudflare에서 풀리므로 로그인 세션과 주고받는
-            내용(계정 정보, 노트, 카드, 학습 기록, 사진)이 서비스를 쓰는 동안 지나가요.
+            Cloudflare(cloudflare.com): 미국 회사예요. 평소에는 앱과 웹의 요청이 Cloudflare를 거치지
+            않고 한국의 서버로 바로 가요. 공격으로부터 서비스를 지켜야 할 때는 그동안만 요청이 전
+            세계에 있는 Cloudflare의 네트워크를 거쳐 서버로 가요. 그때는 HTTPS 연결이 Cloudflare에서
+            풀리므로 로그인 세션과 주고받는 내용(계정 정보, 노트, 카드, 학습 기록, 사진)이 지나가요.
           </li>
           <li>
             Resend(resend.com): 미국 회사로, 미국에서 처리해요. 이메일 로그인을 할 때 이메일 주소와
@@ -350,6 +354,10 @@ const sections: readonly LegalSection[] = [
           </li>
           <li>Anthropic은 직접 받는 것이 아니라 OpenRouter를 거쳐 받는다고 바꿨어요.</li>
           <li>Anthropic의 AI 모델(Claude)은 Google도 받아 처리할 수 있다고 더했어요.</li>
+          <li>
+            앱과 웹의 요청이 늘 Cloudflare를 거친다고 적었던 것을, 평소에는 서버로 바로 가고 공격을
+            막아야 할 때만 거친다고 바꿨어요. 이 연결은 시행일보다 먼저 바뀔 수 있어요.
+          </li>
         </ul>
         <p>내용이 바뀌면 시행하기 전에 이 페이지에서 바뀐 내용과 시행일을 알려 드려요.</p>
       </>
