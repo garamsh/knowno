@@ -122,6 +122,17 @@ Deno.test("build signs a tag with the decoded keystore, owner-only and out of th
   );
 });
 
+Deno.test("build builds an -rc.N tag as the version without its suffix", async () => {
+  const { repo, tmp } = await appRepo();
+  const { path, log } = await host(tools());
+  const ran = await built(repo, path, tmp, "v1.2.3-rc.1");
+  assert.equal(ran.code, 0, ran.stderr);
+  assert.ok(
+    (await log()).startsWith(`${BUILD} --build-name=1.2.3 --build-number=8\n`),
+    await log(),
+  );
+});
+
 Deno.test("build fails on a bundle another key signed, and passes one the upload key signed", async () => {
   const { repo, tmp } = await appRepo();
   const other = await host(tools({ signer: OTHER }));

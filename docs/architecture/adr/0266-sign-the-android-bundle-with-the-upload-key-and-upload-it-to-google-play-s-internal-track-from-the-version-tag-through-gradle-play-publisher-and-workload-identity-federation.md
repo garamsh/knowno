@@ -1,6 +1,6 @@
 # ADR 0266: Sign the Android bundle with the upload key and upload it to Google Play's internal track from the version tag, through gradle-play-publisher and Workload Identity Federation
 
-> Status: accepted
+> Status: accepted; its Android release from every release tag superseded by ADR-0276
 > Date: 2026-11-22
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.
