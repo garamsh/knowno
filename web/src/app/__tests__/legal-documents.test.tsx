@@ -293,7 +293,7 @@ describe("the privacy policy", () => {
     const retention = within(screen.getByRole("region", { name: "보유 기간과 파기" }));
     expect(
       retention.getByText(
-        "카드나 노트에 붙인 사진과 음성은 거기서 빼거나 계정을 삭제하면 지워요. 지운 뒤에도 복구용 사본은 30일쯤 더 남았다가 자동으로 지워져요.",
+        "카드나 노트에 붙인 사진과 음성은 거기서 빼거나 그 카드나 노트를 지우면 지우고, 계정을 삭제하면 모두 지워요. 지우기 전에 로그아웃했거나 지우는 데 실패하면 계정을 삭제할 때까지 남을 수 있어요. 지운 뒤에도 복구용 사본은 30일쯤 더 남았다가 자동으로 지워져요.",
       ),
     ).toBeInTheDocument();
     const processors = within(screen.getByRole("region", { name: "개인정보 처리의 위탁" }));
