@@ -46,11 +46,11 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>The camera takes a photo of a vocabulary page to make cards from it.</string>
+	<string>The camera takes photos to make cards from, to add to a card or a note, or to show Malangi.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>The microphone records a sound you add to a card.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>A photo you choose from your library is used to make cards from it.</string>
+	<string>Photos you choose from your library are used to make cards, are added to a card or a note, or are shown to Malangi.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
