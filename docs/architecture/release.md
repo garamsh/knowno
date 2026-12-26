@@ -48,7 +48,7 @@ The app's release, and the version numbers of the app and the cluster images: th
 - `google-github-actions/auth` exchanges the job's OIDC token for the service account and writes an external-account credentials file, which `GOOGLE_APPLICATION_CREDENTIALS` names. The job alone has `id-token: write`.
 - `make release-android-upload` runs `./gradlew :app:publishReleaseBundle` from `app/android/`. That task is gradle-play-publisher's, at the release `app/android/settings.gradle.kts` pins, configured in `app/android/app/build.gradle.kts`:
   - it uploads the bundle in `app/build/app/outputs/bundle/release/` without building it (`artifactDir`);
-  - it commits a completed release to the `internal` track;
+  - it commits a draft release to the `internal` track, since Play Console shows the app itself as Draft (§In Play Console afterwards);
   - it authenticates through Application Default Credentials, which read that file.
 - Nothing in the repository promotes a release, or names a track but `internal`. No tag submits a build for review or publishes it on either store.
 
@@ -131,7 +131,7 @@ The app's release, and the version numbers of the app and the cluster images: th
 1. Land the release's changes on `main` through pull requests.
 2. Choose the number (§Version numbers of the app and the cluster images).
 3. Tag a commit of `main` and push the tag, first with `-dev.N`, then with `-rc.N`: `git tag v<HIGH>.<MID>.<LOW>-rc.1 <commit>` and `git push origin v<HIGH>.<MID>.<LOW>-rc.1`. Or run the `release` workflow by hand from that tag. A `-dev.N` tag uploads to TestFlight alone, an `-rc.N` tag to TestFlight and Play's internal track.
-4. When a release candidate passes, tag its commit `v<HIGH>.<MID>.<LOW>` and push that. It builds again, under a new build number, and reaches TestFlight and Play's internal track.
+4. When a release candidate passes, tag its commit `v<HIGH>.<MID>.<LOW>` and push that. It builds again, under a new build number, and reaches TestFlight and Play's internal track. On Play, roll each upload out by hand (§In Play Console afterwards).
 5. Watch each run. A refused tag uploads nothing. Delete it, fix what the refusal names, and tag again.
 6. A rerun of a failed job keeps its run number. A version whose upload succeeded needs a new run, since App Store Connect refuses a build number twice and Play refuses a version code twice. Rerun only the failed job: a rerun of all jobs uploads the platform that succeeded again, and that store refuses it.
 
@@ -144,12 +144,13 @@ The app's release, and the version numbers of the app and the cluster images: th
 
 ### In Play Console afterwards
 
-- The build appears under Testing, Internal testing, as a completed release that internal testers can install.
+- The build appears under Testing, Internal testing, as a draft release. Internal testers get it once someone opens the release there and rolls it out. An internal test needs no finished app setup and no review.
+- This holds while Play Console shows the app itself as Draft, when the API is reported to refuse a completed release ([ADR 0280](adr/0280-take-rc-tags-to-google-play-s-internal-track-as-well-as-testflight.md)). Once the app leaves Draft, deleting the `releaseStatus` line in `app/android/app/build.gradle.kts` makes each upload a completed release, which testers get with no step by hand.
 - Promotion to closed or open testing, or to production, stays the owner's, by hand in Play Console. The service account cannot release to production.
 
 ### The one-time Android setup
 
-The upload key, the Google Cloud side, the service account's Play Console access, and the environment's secrets and variables were set up on 2026-12-27. The first bundle, uploaded by hand, is what the first upload through the API waits for: until it is rolled out, a tag's `release-android` fails and its iOS job is unaffected. The commands below are how each part is made again. Run the `gcloud` commands as an owner of `knowno-515411`.
+All of it was done on 2026-12-27: the upload key, the Google Cloud side, the service account's Play Console access, the environment's secrets and variables, and the first bundle, rolled out to internal testers. The steps below are how each part is made again. Run the `gcloud` commands as an owner of `knowno-515411`.
 
 1. **The upload key** is an RSA 2048 key in a PKCS12 keystore under the alias `upload`, kept outside the repository. A PKCS12 keystore has one password, so `ANDROID_UPLOAD_KEYSTORE_PASSWORD` and `ANDROID_UPLOAD_KEY_PASSWORD` hold the same value. A lost key is replaced by a new one, whose certificate Play Console takes in an upload key reset:
 
@@ -159,7 +160,7 @@ The upload key, the Google Cloud side, the service account's Play Console access
    ```
 
 2. **The app in Play Console** (Garam Apps) is `app.knowno`.
-3. **The first bundle is uploaded by hand, which enrols the app in Play App Signing.** gradle-play-publisher's README requires this, since the API cannot register an app.
+3. **The first bundle was uploaded by hand, which enrolled the app in Play App Signing.** gradle-play-publisher's README requires this, since the API cannot register an app.
    1. Build the bundle signed with the upload key. The `read` prompt keeps the password out of the shell's history, and `GRADLE_OPTS` starts no Gradle daemon that would outlive the build holding it:
 
       ```sh
@@ -174,7 +175,6 @@ The upload key, the Google Cloud side, the service account's Play Console access
    2. In Play Console, under Testing, Internal testing, create a release and accept Play App Signing with a key Google generates.
    3. Upload the `.aab` from `app/build/app/outputs/bundle/release/`, and roll it out to internal testers.
    - Version code 1 stays below every tag's, which is the run number plus 1. No tag is `v1.0.0`, so the version name is no other build's.
-   - While Play Console shows the app itself as Draft, developers report that Play refuses a completed release through the API with "Only releases with status draft may be created on draft app" ([report](https://learn.microsoft.com/en-in/answers/questions/822890/only-releases-with-status-draft-may-be-created-on)). `release-android` uploads completed releases, so the app leaves Draft before the first tag.
 4. **Enable the APIs** the federation and the upload use, where they are not enabled already:
 
    ```sh
@@ -227,13 +227,11 @@ The upload key, the Google Cloud side, the service account's Play Console access
    - `gh secret set` with no `--body` prompts for the value.
    - The program strips the line breaks `base64` wraps with.
 
-After the first bundle, the PM's next `-rc.N` or final tag is the first upload through the API.
-
 ## Rationale
 
 - [ADR 0272](adr/0272-number-a-version-high-mid-low-raising-low-unless-the-product-s-direction-or-structure-changes.md) records why LOW is the default and what MID and HIGH are kept for.
 - [ADR 0276](adr/0276-take-dev-and-rc-tags-to-testflight-alone-and-require-an-rc-tag-on-the-commit-of-a-final-tag.md) records why the stores show no suffix, why only a final tag needs an earlier tag, and why `-dev.N` tags stop at TestFlight.
-- [ADR 0280](adr/0280-take-rc-tags-to-google-play-s-internal-track-as-well-as-testflight.md) records why `-rc.N` tags reach Play's internal track too, and why a version name may be uploaded there more than once.
+- [ADR 0280](adr/0280-take-rc-tags-to-google-play-s-internal-track-as-well-as-testflight.md) records why `-rc.N` tags reach Play's internal track too, why a version name may be uploaded there more than once, and why an upload is a draft release while the app is Draft.
 - [ADR 0192](adr/0192-build-and-upload-the-ios-app-to-testflight-from-a-version-tag-signed-through-codemagic-cli-tools.md) records:
   - the documentation read, and why signing follows Flutter's Codemagic CLI tools section rather than cloud signing, fastlane match or Xcode Cloud;
   - why the keys live in an environment only `v*` tags reach, and why the dry run builds unsigned;
