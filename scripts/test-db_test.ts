@@ -9,6 +9,7 @@ async function fixture(): Promise<{ repo: string; tmp: string }> {
   const repo = await repository();
   await write(repo, "supabase/card-frame-dry-run.sql", "select 1;\n\n");
   await write(repo, "supabase/fixtures/card-frame/conversion.json", "[1]\n");
+  await write(repo, "supabase/restore/privileges.sql", "select 2;\n");
   return { repo, tmp: await Deno.makeTempDir() };
 }
 
@@ -33,7 +34,12 @@ Deno.test("runs the pgTAP tests on a stack of its own, counts them, then stops i
       "supabase start --exclude gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor\n",
     ),
   );
-  assert.ok(calls.includes(`-v query=select 1; -v fixtures=[1]\n`), calls);
+  assert.ok(
+    calls.includes(
+      `-v query=select 1; -v fixtures=[1] -v privileges=select 2;\n`,
+    ),
+    calls,
+  );
   assert.ok(
     calls.includes(
       "alter database postgres set knowno.card_frame_dry_run = :'query';\n",

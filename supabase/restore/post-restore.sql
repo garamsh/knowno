@@ -109,6 +109,14 @@ insert into supabase_migrations.schema_migrations (version, name)
   select r.version, r.name from restored_migrations as r
   on conflict (version) do nothing;
 
+-- The postgres role's default privileges in public, as the migrations leave them.
+alter default privileges in schema public revoke all on tables from anon, authenticated;
+alter default privileges in schema public revoke all on sequences from anon, authenticated;
+alter default privileges in schema public revoke all on functions from anon, authenticated;
+
+-- What the roles hold, against what the migrations leave them.
+\ir privileges.sql
+
 -- The checks. Every public and private table is compared, one the dump has no row of with 0.
 create temporary table expected_counts on commit drop as
   select split_part(c, '=', 1) as name, split_part(c, '=', 2)::bigint as rows
@@ -141,6 +149,13 @@ begin
   end loop;
 
   for target in
+    select * from privilege_differences order by 2, 3
+  loop
+    raise info 'privilege %: % % %', target.difference, target.object, target.role,
+      target.privileges;
+  end loop;
+
+  for target in
     select 'storage.objects policies' as name, 9 as rows, count(*) as found from pg_policies
       where schemaname = 'storage' and tablename = 'objects'
     union all select 'inactive cron jobs', 6, count(*) from cron.job where not active
@@ -149,6 +164,11 @@ begin
       where queue_name = 'assistant_photo_reads'
     union all select 'migrations not marked', 0, count(*) from restored_migrations as r
       where r.version not in (select version from supabase_migrations.schema_migrations)
+    union all select 'privilege differences', 0, count(*) from privilege_differences
+    union all select 'default grants to anon or authenticated', 0, count(*)
+      from pg_default_acl as d, aclexplode(d.defaclacl) as a
+      where d.defaclnamespace = 'public'::regnamespace
+        and a.grantee in ('anon'::regrole, 'authenticated'::regrole)
   loop
     raise info '% expected % found %', target.name, target.rows, target.found;
     if target.found <> target.rows then
