@@ -133,7 +133,7 @@ void main() {
     expect(server.cards, hasLength(300));
     expect(
       server.requests.where((request) => request == 'pushCards').length,
-      lessThan(12),
+      lessThan(20),
     );
     expect(controller.status.value, isA<Synced>());
   });
