@@ -44,7 +44,7 @@ The `media` domain: the user's images and sounds, kept on the device and in the 
   - it leaves out a file the server does not let the user read, one of no such type, and one the network failed on every try.
 - `addFetched` queues a fetched file for upload, its row joining its caller's transaction, and `discardFetched` deletes fetched files from the device. `deck`'s copy calls both ([`deck.md`](deck.md)).
 - `drain` uploads each queued file, then deletes each released one from the server and then the device, and returns the failure that left a transfer queued, or null when both queues are empty. A transfer that fails stays queued while the others run; one the server refused is passed over until `retryRefused`, or the next start of the app ([ADR 0271](adr/0271-keep-a-change-the-server-refuses-on-the-device-and-sync-everything-else.md)). A queued file no longer on the device is dropped from the queue, as there is nothing to upload.
-- `sync`'s controller runs `drain` after each successful run, retries with its backoff while a transfer failed for the connection or the server, and shows a refused one as not synced ([`sync.md`](sync.md) §What the server refuses). Sign-out clears both queues with the device's other rows.
+- `sync`'s controller runs `drain` after each successful run, sends nothing while the server asks to be left alone, retries with its backoff while a transfer failed for the connection or the server, and shows a refused one as not synced ([`sync.md`](sync.md) §What the server refuses). Sign-out clears both queues with the device's other rows.
 - `media_uploads` and `media_deletions` are this domain's tables, in the shared database `app/lib/database/database.dart`, since schema v12.
 
 ### Server

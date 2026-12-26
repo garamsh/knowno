@@ -9,7 +9,6 @@ import 'package:knowno/deck/deck.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 import 'package:knowno/l10n/app_localizations_en.dart';
-import 'package:knowno/study/src/failure.dart';
 import 'package:knowno/study/src/rust/api/engine.dart'
     show EngineError, Quantity;
 import 'package:knowno/study/src/stats_style.dart';

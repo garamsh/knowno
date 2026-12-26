@@ -16,9 +16,10 @@ import 'synchronizer.dart';
 ///
 /// A run starts when an account signs in, at [start] and on each resume while
 /// signed in, and [editDelay] after the last of a burst of local edits that
-/// left a row unsynced; a study session's answers are such edits. What the
-/// server refused is sent again [refusedRetry] later. Nothing awaits a run but
-/// [push] and [clear].
+/// left a row unsynced; a study session's answers are such edits. None of these
+/// starts one while the server asked to be left alone. What the server refused
+/// is sent again [refusedRetry] later. Nothing awaits a run but [push] and
+/// [clear].
 class SyncController implements AccountData {
   SyncController({
     required this._account,
@@ -26,11 +27,14 @@ class SyncController implements AccountData {
     required this._store,
     required this._edits,
     required this._media,
+    Duration Function()? serverWait,
+    Random? random,
     this.editDelay = const Duration(seconds: 3),
     this.firstRetry = const Duration(seconds: 5),
     this.maxRetry = const Duration(minutes: 5),
     this.refusedRetry = const Duration(hours: 6),
-  });
+  }) : _serverWait = serverWait ?? (() => Duration.zero),
+       _random = random ?? Random();
 
   final AccountService _account;
   final Synchronizer _synchronizer;
@@ -41,6 +45,11 @@ class SyncController implements AccountData {
 
   /// Uploads and deletes the user's media after each run of the rows.
   final MediaStore _media;
+
+  /// How much longer the server asked to be left alone; zero when it did not.
+  final Duration Function() _serverWait;
+
+  final Random _random;
 
   final Duration editDelay;
   final Duration firstRetry;
@@ -69,7 +78,7 @@ class SyncController implements AccountData {
     _subscriptions
       ..add(_account.stateChanges.listen(_onAccount))
       ..add(_edits.listen((_) => _onEdit()));
-    _lifecycle = AppLifecycleListener(onResume: () => unawaited(sync()));
+    _lifecycle = AppLifecycleListener(onResume: _syncUnlessAsked);
     _onAccount(_account.state);
   }
 
@@ -89,7 +98,7 @@ class SyncController implements AccountData {
 
   void _onAccount(AccountState state) {
     if (state is SignedIn) {
-      unawaited(sync());
+      _syncUnlessAsked();
     } else {
       _editTimer?.cancel();
       _retryTimer?.cancel();
@@ -117,11 +126,26 @@ class SyncController implements AccountData {
       _set(SyncInterrupted(failure));
       return;
     }
-    await sync();
+    _syncUnlessAsked();
   }
 
-  /// Runs sync now, or once more after the run under way; completes when no
-  /// run is left. A failure sets [status] and schedules a retry.
+  /// Runs sync as an event the user did not ask it by starts it: not while the
+  /// server asked to be left alone, but once that time has passed.
+  void _syncUnlessAsked() {
+    if (_serverWait() == Duration.zero) {
+      unawaited(sync());
+    } else {
+      _retryUnlessScheduled();
+    }
+  }
+
+  void _retryUnlessScheduled() {
+    if (!(_retryTimer?.isActive ?? false)) _scheduleRetry();
+  }
+
+  /// Runs sync now, whatever the server asked, or once more after the run under
+  /// way; completes when no run is left. A failure sets [status] and schedules a
+  /// retry.
   Future<void> sync() {
     if (_current case final current?) {
       _again = true;
@@ -136,7 +160,8 @@ class SyncController implements AccountData {
     do {
       _again = false;
       await _runOnce();
-    } while (_again);
+    } while (_again && _serverWait() == Duration.zero);
+    if (_again && _account.state is SignedIn) _retryUnlessScheduled();
   }
 
   Future<void> _runOnce() async {
@@ -151,7 +176,9 @@ class SyncController implements AccountData {
       final complete = await _synchronizer.run(state.userId);
       // After the rows, so a deck's image is named on the server before its
       // file lands. The rows sent stay synced whatever becomes of a file.
-      final left = await _media.drain();
+      final left = await _media.drain(
+        paused: () => _serverWait() > Duration.zero,
+      );
       if (left != null && left is! MediaRefused) throw SyncOffline(left);
       _failures = 0;
       if (complete && left == null) {
@@ -167,13 +194,17 @@ class SyncController implements AccountData {
     }
   }
 
+  /// Retries after the backoff, counted from the end of the time the server
+  /// asked for and spread over half to one and a half times its length, so
+  /// devices that failed together do not return together (ADR 0278).
   void _scheduleRetry() {
     if (_disposed) return;
-    final delay = firstRetry * pow(2, min(_failures, 16)).toInt();
+    final doubled = firstRetry * pow(2, min(_failures, 16)).toInt();
     _failures++;
+    final backoff = doubled < maxRetry ? doubled : maxRetry;
     _retryTimer = Timer(
-      delay < maxRetry ? delay : maxRetry,
-      () => unawaited(sync()),
+      _serverWait() + backoff * (0.5 + _random.nextDouble()),
+      _syncUnlessAsked,
     );
   }
 
@@ -183,7 +214,7 @@ class SyncController implements AccountData {
     if (_disposed || (_refusedTimer?.isActive ?? false)) return;
     _refusedTimer = Timer(refusedRetry, () {
       _retryRefused();
-      unawaited(sync());
+      _syncUnlessAsked();
     });
   }
 

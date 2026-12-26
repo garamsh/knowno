@@ -103,7 +103,7 @@ Deno.test("build signs a tag with the decoded keystore, owner-only and out of th
   const { path, log } = await host(tools());
   const ran = await built(repo, path, tmp, "v1.2.3");
   assert.equal(ran.code, 0, ran.stderr);
-  const keystore = `${tmp}/release-android/upload.jks`;
+  const keystore = `${tmp}/release-android/upload.p12`;
   assert.equal(
     await log(),
     [
@@ -142,7 +142,7 @@ Deno.test("build fails on a bundle another key signed, and passes one the upload
     refused.stderr,
     `${BUNDLE} is signed by ${OTHER}, not the upload key ${UPLOAD}\n`,
   );
-  assert.equal(await exists(`${tmp}/release-android/upload.jks`), false);
+  assert.equal(await exists(`${tmp}/release-android/upload.p12`), false);
 
   const same = await host(tools());
   const control = await built(repo, same.path, tmp, "v1.2.3");
@@ -171,7 +171,7 @@ Deno.test("build removes the keystore when the build fails, and keeps the build'
   const { path } = await host(tools({ exit: 3 }));
   const ran = await built(repo, path, tmp, "v1.2.3");
   assert.equal(ran.code, 3);
-  assert.equal(await exists(`${tmp}/release-android/upload.jks`), false);
+  assert.equal(await exists(`${tmp}/release-android/upload.p12`), false);
 });
 
 Deno.test("build with no tag shows a build with no key failing, then signs 0.0.0 with a key made for the run and removes it", async () => {
@@ -179,7 +179,7 @@ Deno.test("build with no tag shows a build with no key failing, then signs 0.0.0
   const { path, log } = await host(tools());
   const ran = await built(repo, path, tmp, undefined, SECRETS);
   assert.equal(ran.code, 0, ran.stderr);
-  const keystore = `${tmp}/release-android/upload.jks`;
+  const keystore = `${tmp}/release-android/upload.p12`;
   assert.equal(
     await log(),
     [
