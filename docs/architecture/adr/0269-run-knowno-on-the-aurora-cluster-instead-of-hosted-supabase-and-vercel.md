@@ -1,6 +1,6 @@
 # ADR 0269: Run knowno on the aurora cluster instead of hosted Supabase and Vercel
 
-> Status: accepted
+> Status: accepted; its Cloudflare proxying every request and ending its TLS superseded by ADR-0277
 > Date: 2026-12-05
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.
