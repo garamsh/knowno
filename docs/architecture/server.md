@@ -36,7 +36,7 @@ For a database restored from a dump of the project (`supabase db dump`: `roles.s
 3. Load `roles.sql`, `schema.sql`, then `data.sql` with `session_replication_role = replica`, stopping on error. Before `roles.sql`, create any role it alters that the target lacks, as `supabase_realtime_admin NOLOGIN NOINHERIT` was for #1039; its `GRANT SET ON PARAMETER` line is refused to `postgres`, so run it as a superuser or leave it out. Between `schema.sql` and `data.sql`, run `select pgmq.create('assistant_photo_reads');`: `data.sql` sets the sequence of that queue, which the dump does not create.
 4. Count the dump's rows from a checkout: `scripts/run.sh dump-counts <data.sql>`.
 5. Run `supabase/restore/post-restore.sql` as `postgres` with `psql` 16 or later. It recreates the policies, the queue and the cron jobs, inactive; marks the migrations applied; revokes the default privileges of `anon` and `authenticated` in `public`; and compares row counts, what it created, and the privileges on `public` with `supabase/restore/privileges.sql`, printing each difference. It needs no secret, so migrations can run once it has committed. A mismatch exits non-zero and commits nothing.
-6. Run `supabase/restore/fill-vault.sql` as `postgres`. It creates the Vault secrets and points `private.provider_keys` at the new ones; a key row left without a secret commits nothing.
+6. Run `supabase/restore/fill-vault.sql` as `postgres`. It creates the Vault secrets, points the `openrouter` row of `private.provider_keys` at the new one, and deletes an `anthropic` row whose secret Vault does not hold; a key row left without a secret commits nothing.
 7. Once the services answer, run `supabase/restore/activate-cron.sql`. Running step 5 again makes the jobs inactive again.
 
 The variables of steps 5 (`migrations`, `counts`) and 6 (the rest), set by `\set` lines passed as `-f` before the script, so no value is on a command line; a secret is never written to a terminal or a log:
@@ -45,12 +45,12 @@ The variables of steps 5 (`migrations`, `counts`) and 6 (the rest), set by `\set
 |---|---|
 | `migrations` | the file names in `supabase/migrations/`, comma-separated, at the commit the dumped schema matches |
 | `counts` | the output of step 4 |
-| `anthropic_api_key`, `openrouter_api_key` | field `api_key` of `knowno/anthropic/api-key/aurora-cluster` and `knowno/openrouter/api-key/aurora-cluster` |
+| `openrouter_api_key` | field `api_key` of `knowno/openrouter/api-key/aurora-cluster` |
 | `review_sign_in_email`, `review_sign_in_code` | fields `email` and `code` of `knowno/apple/review-sign-in/app-store` |
 | `service_role_key` | field `api_key` of `knowno/supabase/api-key/service_role` |
 | `project_url` | the address the database reaches the gateway at |
 
-The paths are in OpenBao, namespace `garam`, mount `secret`. A provider key row other than these two, or any `private.store_secrets` row, fails step 6: it has no value for it.
+The paths are in OpenBao, namespace `garam`, mount `secret`. An `openai` provider key row, or any `private.store_secrets` row, fails step 6: it has no value for it.
 
 ### Edge Function deploys
 
