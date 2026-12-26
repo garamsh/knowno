@@ -119,6 +119,41 @@ void main() {
     },
   );
 
+  test('a queue too large to send in time as one request goes up in smaller ones, a card over the bound alone', () async {
+    compose();
+    final deck = await device.deck.createDeck('French');
+    for (var i = 0; i < 300; i++) {
+      await addCard(deck, i == 150 ? '큰' * 20000 : '$i ${'가' * 500}');
+    }
+    // Room for the one large card, and for no request of every card.
+    server.maxBytesInTime = 200000;
+
+    await controller.sync();
+
+    expect(server.cards, hasLength(300));
+    expect(
+      server.requests.where((request) => request == 'pushCards').length,
+      lessThan(12),
+    );
+    expect(controller.status.value, isA<Synced>());
+  });
+
+  test('small rows go up in requests of the page size', () async {
+    compose(pageSize: 4);
+    final deck = await device.deck.createDeck('French');
+    for (var i = 0; i < 10; i++) {
+      await addCard(deck, 'card $i');
+    }
+
+    await controller.sync();
+
+    expect(server.cards, hasLength(10));
+    expect(
+      server.requests.where((request) => request == 'pushCards'),
+      hasLength(3),
+    );
+  });
+
   test('a card too large on its own stays on the device, and everything else reaches the server', () async {
     compose(pageSize: 4);
     final deck = await device.deck.createDeck('French');

@@ -1,3 +1,5 @@
+import 'package:drift/drift.dart' show DataClass;
+
 import '../../account/account.dart';
 import '../../database/database.dart';
 import 'failure.dart';
@@ -71,9 +73,10 @@ class Synchronizer {
   final SyncServer _server;
 
   /// What a run pushes, each table after the one its rows reference.
-  late final List<PushQueue<Object>> _queues;
+  late final List<PushQueue<DataClass>> _queues;
 
-  /// The most rows one pull request asks for, and one push request sends.
+  /// The most rows one pull request asks for, and one push request sends; a
+  /// push request is bounded in bytes too, by [PushQueue.maxRequestBytes].
   final int pageSize;
 
   /// How many times a pull starts over when a row arrived before its parent.

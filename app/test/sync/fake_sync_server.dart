@@ -51,6 +51,10 @@ class FakeSyncServer implements SyncServer {
   /// a larger one is refused with 413, as a gateway refuses it.
   int? maxRequestBytes;
 
+  /// The largest push request that reaches the server within the request
+  /// timeout, in bytes of the rows' JSON, as over a slow connection.
+  int? maxBytesInTime;
+
   /// The code each row the server's rules refuse is refused with, or null for
   /// one they take; a request holding a refused row changes nothing.
   String? Function(DataClass row)? refuses;
@@ -66,6 +70,9 @@ class FakeSyncServer implements SyncServer {
     final bytes = utf8.encode(
       jsonEncode([for (final row in rows) row.toJson()]),
     );
+    if (maxBytesInTime case final max? when bytes.length > max) {
+      throw SyncOffline(TimeoutException('$table: ${bytes.length} bytes'));
+    }
     final code = switch (maxRequestBytes) {
       final max? when bytes.length > max => '413',
       _ => rows.map((row) => refuses?.call(row)).nonNulls.firstOrNull,
