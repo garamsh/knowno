@@ -8,7 +8,7 @@ The `account` domain: signing in with Google, and with Apple on iOS, through Sup
 
 - The domain lives in `app/lib/account/`; its public surface is `app/lib/account/account.dart`, with internals under `app/lib/account/src/` ([ADR 0002](adr/0002-domain-public-surface-and-shared-database.md)).
 - The surface exports:
-  - `connectAccount`, which returns an `AccountConnection`: the service, and the `SupabaseClient` it signs in through, null when the configuration cannot sign anyone in; and `accountDefines`;
+  - `connectAccount`, which returns an `AccountConnection`: the service, and the `SupabaseClient` it signs in through, null when the configuration cannot sign anyone in, and which sends through the HTTP client the composition site gives it; and `accountDefines`;
   - `AccountService`, which signs in with Google, Apple or an email code, signs out and deletes the account, and `accountServiceProvider`, which the composition site overrides;
   - the state: `AccountState`, `SignedOut`, `SignedIn` with the account's `UserId`, `AccountUnavailable`;
   - `AccountData`, `AccountDataNotCleared` and `accountDataProvider`, the device's data that sign-out pushes and clears, which the composition site overrides with the `sync` domain's, so this domain does not depend on it, a seam that breaks a behavioural cycle ([`sync.md`](sync.md));

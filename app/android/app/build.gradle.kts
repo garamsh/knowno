@@ -1,3 +1,5 @@
+import com.github.triplet.gradle.androidpublisher.ReleaseStatus
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -73,6 +75,8 @@ gradle.taskGraph.whenReady {
 // workflow's credentials file impersonates. Nothing here promotes a release to another track.
 play {
     track.set("internal")
+    // Delete this line once Play Console no longer shows the app as Draft (ADR 0280).
+    releaseStatus.set(ReleaseStatus.DRAFT)
     defaultToAppBundles.set(true)
     useApplicationDefaultCredentials.set(true)
     artifactDir.set(layout.buildDirectory.dir("outputs/bundle/release"))

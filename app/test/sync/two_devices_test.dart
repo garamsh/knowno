@@ -253,7 +253,12 @@ void main() {
       final state = (await device.stateOf(card.id))!;
       expect(
         [state.stability, state.difficulty, state.due.millisecondsSinceEpoch],
-        [union.stability, union.difficulty, union.due.millisecondsSinceEpoch],
+        // The server answers with 15 digits of a number.
+        [
+          closeTo(union.stability, 1e-12),
+          closeTo(union.difficulty, 1e-12),
+          union.due.millisecondsSinceEpoch,
+        ],
         reason: device.name,
       );
     }
@@ -346,7 +351,12 @@ void main() {
       final state = (await device.stateOf(card.id))!;
       expect(
         [state.stability, state.difficulty, state.due.millisecondsSinceEpoch],
-        [union.stability, union.difficulty, union.due.millisecondsSinceEpoch],
+        // The server answers with 15 digits of a number.
+        [
+          closeTo(union.stability, 1e-12),
+          closeTo(union.difficulty, 1e-12),
+          union.due.millisecondsSinceEpoch,
+        ],
         reason: device.name,
       );
     }
