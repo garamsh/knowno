@@ -1,8 +1,9 @@
 // The release workflow's steps for the iOS app (docs/architecture/release.md, ADR 0192), through
 // Codemagic CLI tools as Flutter's "Build and release an iOS app" shows them:
-//   check <tag>               refuses unless the tag is v<major>.<minor>.<patch> on a commit of main
-//                             that a pull request landed with ci (ubuntu) and ci (macos) passed on
-//                             its tree
+//   check <tag>               refuses unless the tag is v<major>.<minor>.<patch>, or that with -dev.N
+//                             or -rc.N, on a commit of main that a pull request landed with
+//                             ci (ubuntu) and ci (macos) passed on its tree; a tag with no suffix
+//                             also needs an -rc.N tag of its version on that commit
 //   build <run> <config> [tag]  fetches the App Store signing files into a signing keychain, creating
 //                             the certificate from IOS_DISTRIBUTION_CERT_PRIVATE_KEY where none
 //                             matches it, and builds the ipa; with no tag, an unsigned dry run as
@@ -43,10 +44,18 @@ const ARCHIVE = "app/build/ios/archive/Runner.xcarchive";
  */
 const TOOLS = `${Deno.cwd()}/tools/release`;
 
-/** The version a release tag names, or nothing where the tag is not v<major>.<minor>.<patch>. */
+/** A release tag: the version the stores show, then -dev.N, -rc.N or nothing. */
+const RELEASE_TAG =
+  /^v((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))(?:-(?:dev|rc)\.[1-9]\d*)?$/;
+
+/** The version a release tag names, without its suffix, or nothing where the tag is not a release tag. */
 export function versionOf(tag: string): string | undefined {
-  return /^v((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$/.exec(tag)?.[1];
+  return RELEASE_TAG.exec(tag)?.[1];
 }
+
+/** What a refusal of a tag that is not a release tag says. */
+export const notReleaseTag = (tag: string) =>
+  `the tag "${tag}" is not v<major>.<minor>.<patch>, or that with -dev.N or -rc.N`;
 
 /** The build number of a workflow run, or nothing where the run number is not a positive integer. */
 export function buildNumberOf(run: string): number | undefined {
@@ -87,9 +96,7 @@ async function gh(path: string): Promise<unknown> {
 async function check(tag: string): Promise<void> {
   const version = versionOf(tag);
   if (version === undefined) {
-    fail(
-      `the tag "${tag}" is not v<major>.<minor>.<patch>; nothing is released`,
-    );
+    fail(`${notReleaseTag(tag)}; nothing is released`);
   }
   const repo = required("GITHUB_REPOSITORY");
   const sha =
@@ -103,6 +110,17 @@ async function check(tag: string): Promise<void> {
   ]);
   if (onMain !== 0) {
     fail(`${tag} is ${sha}, which is not on main; nothing is released`);
+  }
+  if (tag === `v${version}`) {
+    const here = (await read("git", ["tag", "--points-at", sha])).split("\n");
+    const candidate = here.some((name) =>
+      name.startsWith(`${tag}-rc.`) && versionOf(name) === version
+    );
+    if (!candidate) {
+      fail(
+        `${tag} is ${sha}, which carries no ${tag}-rc.N tag; nothing is released`,
+      );
+    }
   }
 
   const subject = (await read("git", ["log", "-1", "--format=%s", sha])).trim();
@@ -259,7 +277,7 @@ async function build(run: string, config: string, tag?: string): Promise<void> {
   if (tag === undefined) return await dryRun(config, number);
   const version = versionOf(tag);
   if (version === undefined) {
-    fail(`the tag "${tag}" is not v<major>.<minor>.<patch>`);
+    fail(notReleaseTag(tag));
   }
   required("APP_STORE_CONNECT_KEY_ID");
   required("APP_STORE_CONNECT_ISSUER_ID");

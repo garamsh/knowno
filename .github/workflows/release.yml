@@ -1,10 +1,12 @@
 name: release
 
-# A pushed tag v<major>.<minor>.<patch>, or this workflow run by hand from such a tag, builds the iOS
-# app as that version and uploads it to TestFlight (release.md, ADR 0192). The job `release` runs in
-# the environment `release`, whose deployment rule admits only tags matching v*, and reads the
-# signing and upload keys from that environment alone. make release-check refuses a tag unless it is
-# on main, landed by a pull request whose ci (ubuntu) and ci (macos) passed on the same tree.
+# A pushed tag v<major>.<minor>.<patch>, that with -dev.N or -rc.N, or this workflow run by hand from
+# such a tag, builds the iOS app as the version without the suffix and uploads it to TestFlight
+# (release.md, ADR 0192, ADR 0276). The job `release` runs in the environment `release`, whose
+# deployment rule admits only tags matching v*, and reads the signing and upload keys from that
+# environment alone. make release-check refuses a tag unless it is
+# on main, landed by a pull request whose ci (ubuntu) and ci (macos) passed on the same tree, and, for
+# a tag with no suffix, unless an -rc.N tag of its version is on that commit.
 # make release-ios signs and builds the app through Codemagic CLI tools, as Flutter's "Build and
 # release an iOS app" shows; make release-upload publishes the ipa; make release-cleanup restores
 # the login keychain and deletes the signing keychain. App Review stays the owner's, by hand.
@@ -13,8 +15,8 @@ name: release
 # environment and reads no secret: it installs the locked tools and builds the app unsigned as 0.0.0.
 # So it runs on pull requests from forks and Dependabot too.
 #
-# The same tag builds the Android App Bundle and uploads it to Google Play's internal track (ADR
-# 0266). The job `release-android` runs in the same environment and gates the tag with the same
+# A tag with no suffix also builds the Android App Bundle and uploads it to Google Play's internal
+# track (ADR 0266, ADR 0276). The job `release-android` runs in the same environment and gates the tag with the same
 # make release-check. make release-android builds the bundle signed with the upload key, read from
 # the environment's secrets, and make release-android-upload runs gradle-play-publisher as the
 # service account below, through the credentials file google-github-actions/auth writes from this
@@ -28,7 +30,11 @@ name: release
 # ci.yml's labels; "Set up job" logs the image each run resolved to.
 on:
   push:
-    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+    # make release-check refuses an N of 0 or with a leading zero, which a filter cannot.
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-dev.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-rc.[0-9]+'
   workflow_dispatch:
   pull_request:
     paths:
@@ -170,7 +176,8 @@ jobs:
 
   release-android:
     name: release Android
-    if: github.event_name != 'pull_request'
+    # A tag with a suffix, and so with a `-`, does not reach Google Play or Google Cloud.
+    if: github.event_name != 'pull_request' && !contains(github.ref_name, '-')
     runs-on: ubuntu-24.04
     environment: release
     timeout-minutes: 60

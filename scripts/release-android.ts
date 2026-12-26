@@ -8,7 +8,7 @@
 // before any tool starts, and removed when the step ends. Gradle uploads the bundle
 // (make release-android-upload).
 import { attached, entry, fail, merged, read } from "./process.ts";
-import { buildNumberOf, versionOf } from "./release-ios.ts";
+import { buildNumberOf, notReleaseTag, versionOf } from "./release-ios.ts";
 
 /** The variables app/android/app/build.gradle.kts signs the release with. */
 export const UPLOAD_KEY = [
@@ -162,7 +162,7 @@ async function build(run: string, config: string, tag?: string): Promise<void> {
   if (tag === undefined) return await dryRun(config, number);
   const version = versionOf(tag);
   if (version === undefined) {
-    fail(`the tag "${tag}" is not v<major>.<minor>.<patch>`);
+    fail(notReleaseTag(tag));
   }
   for (const name of UPLOAD_KEY.slice(1)) required(name);
   const bytes = decoded(required(KEYSTORE_BASE64));

@@ -10,13 +10,14 @@ The app's release, and the version numbers of the app and the cluster images: th
 - **LOW** rises for most versions: fixes, polish and features. A change to one part that breaks compatibility, so that its users must adapt, is LOW too. When in doubt, it is LOW.
 - **MID** rises only for a decisive, broad change to the product's direction or structure.
 - **HIGH** rises only when everything that exists is replaced.
-- A version passes `-dev.N`, then `-rc.N`, before its final number: `v0.1.6-dev.1`, `v0.1.6-rc.1`, `v0.1.6`. Neither suffix works today: the `release` workflow's tag filter does not match such a tag, `make release-check` refuses it, and [`cluster-images.yml`](cluster-images.md) pushes no suffixed tag.
+- A version passes `-dev.N`, then `-rc.N`, before its final number: `v0.1.6-dev.1`, `v0.1.6-rc.1`, `v0.1.6`. The app's tags take both suffixes (§What a tag does); [`cluster-images.yml`](cluster-images.md) pushes no suffixed tag.
 - Tags already pushed stay as they are.
 
 ### What a tag does
 
-- A pushed tag `v<HIGH>.<MID>.<LOW>`, or the workflow run by hand from such a tag (Actions → release → Run workflow, "Use workflow from" the tag), starts the job `release` in `.github/workflows/release.yml` on `macos-26` with Xcode 26.6 ([ADR 0192](adr/0192-build-and-upload-the-ios-app-to-testflight-from-a-version-tag-signed-through-codemagic-cli-tools.md)).
-- `make release-check` refuses every name of another form. It also refuses a tag unless:
+- A release tag is `v<HIGH>.<MID>.<LOW>`, alone or with `-dev.N` or `-rc.N`, N counting from 1 with no leading zero ([ADR 0276](adr/0276-take-dev-and-rc-tags-to-testflight-alone-and-require-an-rc-tag-on-the-commit-of-a-final-tag.md)). The stores show `<HIGH>.<MID>.<LOW>` for all three.
+- A pushed release tag, or the workflow run by hand from such a tag (Actions → release → Run workflow, "Use workflow from" the tag), starts the job `release` in `.github/workflows/release.yml` on `macos-26` with Xcode 26.6 ([ADR 0192](adr/0192-build-and-upload-the-ios-app-to-testflight-from-a-version-tag-signed-through-codemagic-cli-tools.md)).
+- `make release-check` refuses every name of another form. It refuses a tag with no suffix unless an `-rc.N` tag of its version is on the same commit. An `-rc.N` tag needs no `-dev.N` tag. It also refuses any tag unless:
   - `main` holds its commit;
   - that commit's `(#N)` subject names a pull request that merged as it;
   - that pull request's head held the same tree;
@@ -26,7 +27,7 @@ The app's release, and the version numbers of the app and the cluster images: th
   2. `app-store-connect fetch-signing-files app.knowno --type IOS_APP_STORE --create` fetches the App Store profile and the distribution certificate made from `IOS_DISTRIBUTION_CERT_PRIVATE_KEY`, creating either where none exists.
   3. `keychain add-certificates` adds the certificate to the signing keychain.
   4. `xcode-project use-profiles` applies the profile, on the runner only.
-  5. `flutter build ipa --release --dart-define-from-file=config/dev.json` builds the ipa. That is the configuration every build is given, which reaches `api.knowno.app`. The version is the tag's, and the build number is the run number plus 1.
+  5. `flutter build ipa --release --dart-define-from-file=config/dev.json` builds the ipa. That is the configuration every build is given, which reaches `api.knowno.app`. The version is the tag's without its suffix, and the build number is the run number plus 1.
 - The ipa must hold that version and build number, pass `codesign --verify --strict` and carry every entitlement of `app/ios/Runner/Runner.entitlements`.
 - `make release-upload` runs `app-store-connect publish` on the ipa.
 - `make release-cleanup` runs in an `if: always()` step. It runs `keychain use-login`, deletes the signing keychain with `keychain delete`, and removes the steps' files.
@@ -35,11 +36,12 @@ The app's release, and the version numbers of the app and the cluster images: th
 
 ### The Android release
 
-- The same tag, in the same run, starts the job `release-android` on `ubuntu-24.04` in the environment `release` ([ADR 0266](adr/0266-sign-the-android-bundle-with-the-upload-key-and-upload-it-to-google-play-s-internal-track-from-the-version-tag-through-gradle-play-publisher-and-workload-identity-federation.md)). It runs beside the iOS job, and either fails alone.
+- A tag with no suffix, in the same run, starts the job `release-android` on `ubuntu-24.04` in the environment `release` ([ADR 0266](adr/0266-sign-the-android-bundle-with-the-upload-key-and-upload-it-to-google-play-s-internal-track-from-the-version-tag-through-gradle-play-publisher-and-workload-identity-federation.md)). It runs beside the iOS job, and either fails alone.
+- A `-dev.N` or `-rc.N` tag skips the whole job, so it builds no bundle, asks Google Cloud for no token and uploads nothing to Play. The job's `if` alone decides this (§Opening Google Play to release candidates).
 - `make release-check` refuses a tag as it does for iOS.
 - `make release-android` builds and checks the bundle, through `scripts/release-android.ts` under its grant in `scripts/grants.txt`, whose tests are `scripts/release-android_test.ts`:
   1. It writes the decoded `ANDROID_UPLOAD_KEYSTORE_BASE64` under the runner's temporary directory, mode 600, and drops the secret from the environment before any tool starts.
-  2. `flutter build appbundle --release --dart-define-from-file=config/dev.json` builds the bundle. The version is the tag's, and the version code is the run number plus 1, the iOS build number.
+  2. `flutter build appbundle --release --dart-define-from-file=config/dev.json` builds the bundle. The version is the tag's without its suffix, and the version code is the run number plus 1, the iOS build number.
   3. The bundle must have exactly one signer, `keytool -printcert -jarfile`'s, and its SHA-256 fingerprint must be the upload key's.
   4. The keystore is removed when the step ends. A removal that fails fails the step.
 - `google-github-actions/auth` exchanges the job's OIDC token for the service account and writes an external-account credentials file, which `GOOGLE_APPLICATION_CREDENTIALS` names. The job alone has `id-token: write`.
@@ -47,7 +49,21 @@ The app's release, and the version numbers of the app and the cluster images: th
   - it uploads the bundle in `app/build/app/outputs/bundle/release/` without building it (`artifactDir`);
   - it commits a completed release to the `internal` track;
   - it authenticates through Application Default Credentials, which read that file.
-- Nothing in the repository promotes a release, or names a track but `internal`.
+- Nothing in the repository promotes a release, or names a track but `internal`. No tag submits a build for review or publishes it on either store.
+
+### Opening Google Play to release candidates
+
+`-rc.N` tags do not reach Google Play, and the provider's condition has not been changed for them. `-dev.N` tags are never to reach it. To open it to `-rc.N`:
+
+1. In `.github/workflows/release.yml`, change the `release-android` job's `!contains(github.ref_name, '-')` to `!contains(github.ref_name, '-dev.')`.
+2. As an owner of `knowno-515411`, widen the provider's condition, which otherwise refuses the job a token:
+
+   ```sh
+   gcloud iam workload-identity-pools providers update-oidc knowno-github-release \
+     --project=knowno-515411 --location=global \
+     --workload-identity-pool=knowno-github-release \
+     --attribute-condition="assertion.repository == 'garamsh/knowno' && assertion.ref.matches('^refs/tags/v[0-9]+[.][0-9]+[.][0-9]+(-rc[.][1-9][0-9]*)?$')"
+   ```
 
 ### Android signing
 
@@ -126,9 +142,11 @@ The app's release, and the version numbers of the app and the cluster images: th
 ### Cutting a release
 
 1. Land the release's changes on `main` through pull requests.
-2. Choose the number (§Version numbers of the app and the cluster images), tag a commit of `main` and push the tag: `git tag v<HIGH>.<MID>.<LOW> <commit>` and `git push origin v<HIGH>.<MID>.<LOW>`. Or run the `release` workflow by hand from that tag.
-3. Watch the run. A refused tag uploads nothing. Delete it, fix what the refusal names, and tag again.
-4. A rerun of a failed job keeps its run number. A version whose upload succeeded needs a new run, since App Store Connect refuses a build number twice and Play refuses a version code twice. Rerun only the failed job: a rerun of all jobs uploads the platform that succeeded again, and that store refuses it.
+2. Choose the number (§Version numbers of the app and the cluster images).
+3. Tag a commit of `main` and push the tag, first with `-dev.N`, then with `-rc.N`: `git tag v<HIGH>.<MID>.<LOW>-rc.1 <commit>` and `git push origin v<HIGH>.<MID>.<LOW>-rc.1`. Or run the `release` workflow by hand from that tag. Each uploads to TestFlight alone.
+4. When a release candidate passes, tag its commit `v<HIGH>.<MID>.<LOW>` and push that. It builds again, under a new build number, and reaches TestFlight and Play's internal track.
+5. Watch each run. A refused tag uploads nothing. Delete it, fix what the refusal names, and tag again.
+6. A rerun of a failed job keeps its run number. A version whose upload succeeded needs a new run, since App Store Connect refuses a build number twice and Play refuses a version code twice. Rerun only the failed job: a rerun of all jobs uploads the platform that succeeded again, and that store refuses it.
 
 ### In App Store Connect afterwards
 
@@ -226,6 +244,7 @@ After these, the PM's next tag is the first upload through the API.
 ## Rationale
 
 - [ADR 0272](adr/0272-number-a-version-high-mid-low-raising-low-unless-the-product-s-direction-or-structure-changes.md) records why LOW is the default and what MID and HIGH are kept for.
+- [ADR 0276](adr/0276-take-dev-and-rc-tags-to-testflight-alone-and-require-an-rc-tag-on-the-commit-of-a-final-tag.md) records why the stores show no suffix, why only a final tag needs an earlier tag, and why suffixed tags stop at TestFlight.
 - [ADR 0192](adr/0192-build-and-upload-the-ios-app-to-testflight-from-a-version-tag-signed-through-codemagic-cli-tools.md) records:
   - the documentation read, and why signing follows Flutter's Codemagic CLI tools section rather than cloud signing, fastlane match or Xcode Cloud;
   - why the keys live in an environment only `v*` tags reach, and why the dry run builds unsigned;

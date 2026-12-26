@@ -32,14 +32,25 @@ const success = (name: string) => ({
   conclusion: "success",
 });
 
-Deno.test("versionOf takes only v<major>.<minor>.<patch>", () => {
+Deno.test("versionOf takes v<major>.<minor>.<patch> alone or with -dev.N or -rc.N, and gives it without the suffix", () => {
   assert.equal(versionOf("v1.0.1"), "1.0.1");
   assert.equal(versionOf("v10.0.20"), "10.0.20");
+  assert.equal(versionOf("v1.0.1-dev.1"), "1.0.1");
+  assert.equal(versionOf("v1.0.1-rc.12"), "1.0.1");
   for (
     const tag of [
       "1.0.1",
       "v1.0",
       "v1.0.1-rc1",
+      "v1.0.1-rc",
+      "v1.0.1-rc.0",
+      "v1.0.1-rc.01",
+      "v1.0.1-dev.0",
+      "v1.0.1-beta.1",
+      "v1.0.1-RC.1",
+      "v1.0.1-rc.1.2",
+      "v1.0.1-dev.1-rc.1",
+      "v1.0.1+1",
       "v01.0.1",
       "v1.0.1.2",
       "x/v1.0.1",
@@ -92,11 +103,18 @@ Deno.test("entitlementKeys lists the keys of an entitlements plist", () => {
   ]);
 });
 
-/** A repository whose main holds one commit landed by pull request #7, origin/main at it. */
-async function landed(subject = "feat: add the thing (#7)") {
+/**
+ * A repository whose main holds one commit landed by pull request #7, origin/main at it, tagged as
+ * v1.2.3's release candidate unless `candidate` is false.
+ */
+async function landed(
+  subject = "feat: add the thing (#7)",
+  { candidate = true } = {},
+) {
   const repo = await repository();
   await write(repo, "README.md", "x\n");
   await commit(repo, subject);
+  if (candidate) await git(repo, "tag", "v1.2.3-rc.1");
   await git(repo, "update-ref", "refs/remotes/origin/main", "HEAD");
   return {
     repo,
@@ -162,10 +180,50 @@ Deno.test("check refuses a tag not of the form before asking GitHub, and passes 
   assert.equal(refused.code, 1);
   assert.equal(
     refused.stderr,
-    `the tag "v1.2.3-rc1" is not v<major>.<minor>.<patch>; nothing is released\n`,
+    `the tag "v1.2.3-rc1" is not v<major>.<minor>.<patch>, or that with -dev.N or -rc.N; nothing is released\n`,
   );
   assert.equal(await log(), "");
 
+  const control = await checked(repo, path);
+  assert.equal(control.code, 0, control.stderr);
+  assert.match(control.stdout, PASSED);
+});
+
+Deno.test("check passes a -dev.N and an -rc.N tag with no other tag on the commit", async () => {
+  const { repo, sha, tree } = await landed(undefined, { candidate: false });
+  const { path } = await host({ gh: gh({ merge: sha, head: "abc" }, tree) });
+  for (const tag of ["v1.2.3-dev.1", "v1.2.3-rc.2"]) {
+    await git(repo, "tag", tag);
+    const ran = await checked(repo, path, tag);
+    assert.equal(ran.code, 0, ran.stderr);
+    assert.match(ran.stdout, PASSED);
+    await git(repo, "tag", "-d", tag);
+  }
+});
+
+Deno.test("check refuses a tag with no suffix where no -rc.N tag of its version is on the commit, and passes it where one is", async () => {
+  const { repo, sha, tree } = await landed(undefined, { candidate: false });
+  await write(repo, "README.md", "y\n");
+  await commit(repo, "feat: the next thing (#7)");
+  await git(repo, "tag", "v1.2.3-rc.1");
+  await git(repo, "update-ref", "refs/remotes/origin/main", "HEAD");
+  await git(repo, "tag", "v1.2.3", sha);
+  // None is v1.2.3's candidate on this commit: rc.1 is on the next one.
+  for (const tag of ["v1.2.3-dev.1", "v1.2.4-rc.1", "v1.2.3-rc.0"]) {
+    await git(repo, "tag", tag, sha);
+  }
+  const { path, log } = await host({
+    gh: gh({ merge: sha, head: "abc" }, tree),
+  });
+  const refused = await checked(repo, path);
+  assert.equal(refused.code, 1);
+  assert.equal(
+    refused.stderr,
+    `v1.2.3 is ${sha}, which carries no v1.2.3-rc.N tag; nothing is released\n`,
+  );
+  assert.equal(await log(), "");
+
+  await git(repo, "tag", "-a", "-m", "rc", "v1.2.3-rc.2", sha);
   const control = await checked(repo, path);
   assert.equal(control.code, 0, control.stderr);
   assert.match(control.stdout, PASSED);
@@ -397,6 +455,22 @@ Deno.test("build signs a tag through the locked tools with both keys, owner-only
     ran.stdout,
     `exported ${IPA}: 1.2.3 (8), signed for App Store Connect with the 1 entitlement keys of ${ENTITLEMENTS}\n`,
   );
+});
+
+Deno.test("build builds a -dev.N or -rc.N tag as the version without its suffix", async () => {
+  const { repo, tmp } = await appRepo();
+  const { path, log } = await host(
+    buildTools("1.2.3", "8", "com.apple.developer.applesignin"),
+  );
+  for (const tag of ["v1.2.3-dev.4", "v1.2.3-rc.1"]) {
+    const ran = await built(repo, path, tmp, tag);
+    assert.equal(ran.code, 0, ran.stderr);
+  }
+  const builds = linesOf(await log(), "flutter build ipa");
+  assert.equal(builds.length, 2);
+  for (const line of builds) {
+    assert.match(line, / --build-name=1\.2\.3 --build-number=8 /);
+  }
 });
 
 Deno.test("build with no tag runs a locked tool from app/, then builds unsigned as 0.0.0 with no key", async () => {
