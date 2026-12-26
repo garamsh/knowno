@@ -19,6 +19,8 @@ The server's own: where the Supabase schema is defined and how migrations and Ed
 - **Deploy path.** Deploys go through cluster images ([ADR 0269](adr/0269-run-knowno-on-the-aurora-cluster-instead-of-hosted-supabase-and-vercel.md)). A push to `main` that changes a migration builds the `migrate` image ([`cluster-images.md`](cluster-images.md)), and Argo CD runs it as a Job once garamsh/aurora pins it. A merge alone changes nothing in production.
   - A migration reached production when `supabase_migrations.schema_migrations` there lists its version.
 - **Gate.** The PM merges a pull request with a migration after review; no owner approval is asked ([ADR 0246](adr/0246-merge-without-the-owner-s-approval-wait-only-for-a-missing-secret-and-report-a-data-model-or-cost-change-after-it-lands.md)). The migration is deployed as merged, so it must be correct then. A merge whose deploy needs a secret production lacks waits until the owner or the PM sets it, a precondition of the deploy and not an approval. A merge that changes or deletes production data is reported to the owner after it lands, in the PM's report. Workers make no change to production.
+- **Privileges.** An object a migration creates in `public` grants `anon` and `authenticated` nothing by default: the migration grants what its callers need, and revokes `execute` on a new function from `PUBLIC`, which Postgres grants by itself.
+  - `supabase/restore/privileges.sql` lists what `anon`, `authenticated`, `service_role` and `PUBLIC` hold on `public`. A migration that grants or revokes, or creates an object there, edits it in the same pull request; `supabase/tests/privileges_test.sql` fails on a difference, and on a function `anon` or `PUBLIC` may execute.
 - **Naming.** A new migration's version, the 14 digits its name starts with, is later than every migration on `main`. A contributor names it from the current UTC time, as `supabase migration new` does, when that is later. Otherwise the contributor uses the latest version on `main` plus one second ([ADR 0048](adr/0048-name-each-new-migration-after-every-migration-on-main-and-check-it-in-make-lint.md)).
   - `scripts/check-migration-order.ts`, run by `make lint`, fails when a migration file that `main` lacks has a version not later than the latest on `main`, or a name not starting with 14 digits. It reads `main` as the first parent of a pull request's merge commit in CI, where the checkout of the ubuntu job running `make lint-code` fetches two commits deep, and as where `HEAD` left `origin/main` locally. It prints the number of new files and the base it compared with.
   - Branch protection on `main` requires branches to be up to date: `gh api repos/garamsh/knowno/branches/main/protection`, read 2026-10-18, returned `required_status_checks.strict: true` with the contexts `ci (ubuntu-latest)` and `ci (macos-latest)`, the CI jobs' names until #101 renamed them `ci (ubuntu)` and `ci (macos)`, which the PM sets as the required contexts when #101 merges. Of two pull requests that each pass the check against the same `main`, the second cannot merge until its branch is updated and the check runs again against the first.
@@ -30,24 +32,25 @@ The server's own: where the Supabase schema is defined and how migrations and Ed
 For a database restored from a dump of the project (`supabase db dump`: `roles.sql`, `schema.sql`, `data.sql`), as the move of #1039 does. The dump holds no Vault secret, cron job, pgmq queue, migration history or `storage.objects` policy.
 
 1. Start Postgres and let Auth and Storage run their own migrations; `storage.buckets` holds no row before the data load.
-2. Load `roles.sql`, `schema.sql`, then `data.sql` with `session_replication_role = replica`, stopping on error. Before `roles.sql`, create any role it alters that the target lacks, as `supabase_realtime_admin NOLOGIN NOINHERIT` was for #1039; its `GRANT SET ON PARAMETER` line is refused to `postgres`, so run it as a superuser or leave it out. Between `schema.sql` and `data.sql`, run `select pgmq.create('assistant_photo_reads');`: `data.sql` sets the sequence of that queue, which the dump does not create.
-3. Count the dump's rows from a checkout: `scripts/run.sh dump-counts <data.sql>`.
-4. Run `supabase/restore/post-restore.sql` as `postgres` with `psql` 16 or later. It recreates the policies, the queue and the cron jobs, inactive; marks the migrations applied; and compares row counts and what it created. It needs no secret, so migrations can run once it has committed. A mismatch exits non-zero and commits nothing.
-5. Run `supabase/restore/fill-vault.sql` as `postgres`. It creates the Vault secrets and points `private.provider_keys` at the new ones; a key row left without a secret commits nothing.
-6. Once the services answer, run `supabase/restore/activate-cron.sql`. Running step 4 again makes the jobs inactive again.
+2. Run `supabase/restore/pre-restore.sql` as `supabase_admin`. It revokes the default privileges of `anon`, `authenticated` and `service_role` in `public` for `postgres` and `supabase_admin`.
+3. Load `roles.sql`, `schema.sql`, then `data.sql` with `session_replication_role = replica`, stopping on error. Before `roles.sql`, create any role it alters that the target lacks, as `supabase_realtime_admin NOLOGIN NOINHERIT` was for #1039; its `GRANT SET ON PARAMETER` line is refused to `postgres`, so run it as a superuser or leave it out. Between `schema.sql` and `data.sql`, run `select pgmq.create('assistant_photo_reads');`: `data.sql` sets the sequence of that queue, which the dump does not create.
+4. Count the dump's rows from a checkout: `scripts/run.sh dump-counts <data.sql>`.
+5. Run `supabase/restore/post-restore.sql` as `postgres` with `psql` 16 or later. It recreates the policies, the queue and the cron jobs, inactive; marks the migrations applied; revokes the default privileges of `anon` and `authenticated` in `public`; and compares row counts, what it created, and the privileges on `public` with `supabase/restore/privileges.sql`, printing each difference. It needs no secret, so migrations can run once it has committed. A mismatch exits non-zero and commits nothing.
+6. Run `supabase/restore/fill-vault.sql` as `postgres`. It creates the Vault secrets and points `private.provider_keys` at the new ones; a key row left without a secret commits nothing.
+7. Once the services answer, run `supabase/restore/activate-cron.sql`. Running step 5 again makes the jobs inactive again.
 
-The variables of steps 4 (`migrations`, `counts`) and 5 (the rest), set by `\set` lines passed as `-f` before the script, so no value is on a command line; a secret is never written to a terminal or a log:
+The variables of steps 5 (`migrations`, `counts`) and 6 (the rest), set by `\set` lines passed as `-f` before the script, so no value is on a command line; a secret is never written to a terminal or a log:
 
 | Variable | Value |
 |---|---|
 | `migrations` | the file names in `supabase/migrations/`, comma-separated, at the commit the dumped schema matches |
-| `counts` | the output of step 3 |
+| `counts` | the output of step 4 |
 | `anthropic_api_key`, `openrouter_api_key` | field `api_key` of `knowno/anthropic/api-key/aurora-cluster` and `knowno/openrouter/api-key/aurora-cluster` |
 | `review_sign_in_email`, `review_sign_in_code` | fields `email` and `code` of `knowno/apple/review-sign-in/app-store` |
 | `service_role_key` | field `api_key` of `knowno/supabase/api-key/service_role` |
 | `project_url` | the address the database reaches the gateway at |
 
-The paths are in OpenBao, namespace `garam`, mount `secret`. A provider key row other than these two, or any `private.store_secrets` row, fails step 5: it has no value for it.
+The paths are in OpenBao, namespace `garam`, mount `secret`. A provider key row other than these two, or any `private.store_secrets` row, fails step 6: it has no value for it.
 
 ### Edge Function deploys
 
@@ -77,6 +80,7 @@ The two images production's server runs from, each built from the repository roo
 ### Tests
 
 - pgTAP tests in `supabase/tests/`, one file per concern, run by `supabase test db`:
+  - `privileges_test.sql` — `public` holding exactly the privileges `supabase/restore/privileges.sql` lists, no function of it executable by `anon` or `PUBLIC`, and a new table granting `anon` and `authenticated` nothing.
   - `rls_test.sql` — user A selects, inserts, updates and deletes its own rows and none of user B's, in each table;
   - `reviews_test.sql` — a client changes a review's rating and nothing else, and deletes no review;
   - `anon_test.sql` — `anon` is refused on every table, with an authenticated read as control;
