@@ -11,6 +11,7 @@ import 'package:knowno/design/theme.dart';
 import 'package:knowno/design/word_break.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 import 'package:knowno/study/src/model.dart';
+import 'package:knowno/study/src/analysis_read.dart';
 import 'package:knowno/study/src/providers.dart';
 import 'package:knowno/study/src/scheduler.dart';
 import 'package:knowno/study/src/study_repository.dart';
@@ -161,6 +162,32 @@ Map<String, List<(String, DateTime)>> _thirty(int missing) => {
 Finder _words(String value) => find.text(keepWords(value));
 
 void main() {
+  // Past the size of one read and of what is computed beside the screen.
+  test('every answer of a long history is read and counted', () async {
+    final (db, cards) = await _seed({
+      for (var card = 0; card < 3; card++)
+        'card $card': [
+          for (var n = 0; n < 700; n++)
+            ('good', _now.subtract(Duration(days: n % 50, seconds: n))),
+        ],
+    });
+
+    final read = await readAnalysis(
+      await cards.watchDecks().first,
+      cards: cards,
+      repository: StudyRepository(db, newId: () => 'none'),
+      scheduler: _Scheduler(),
+      now: _now,
+      offsetAt: (_) => Duration.zero,
+    );
+
+    final time = read.analysis.studied.values
+        .map((day) => day.time)
+        .reduce((a, b) => a + b);
+    expect(time, const Duration(seconds: 2100 * 30));
+    expect(read.analysis.reviewed, 3);
+  });
+
   setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
 
   testWidgets('a note under 90% is named with its share rounded down, and its '

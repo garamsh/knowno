@@ -22,7 +22,13 @@ class AnalysisPanel extends StatelessWidget {
       borderRadius: BorderRadius.circular(AnalysisStyle.panelRadius),
     ),
     child: Padding(
-      padding: const EdgeInsets.all(AnalysisStyle.panelPadding),
+      // A heading is as tall as a touch target, which holds room over its
+      // title already.
+      padding: const EdgeInsets.all(AnalysisStyle.panelPadding).copyWith(
+        top: children.firstOrNull is PanelTitle
+            ? AnalysisStyle.panelPadding - AnalysisStyle.titleRoom
+            : null,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: children,
@@ -52,7 +58,9 @@ class PanelTitle extends StatelessWidget {
     final colors = AppColors.of(context);
     final link = this.link;
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.s16),
+      padding: const EdgeInsets.only(
+        bottom: AppSpace.s16 - AnalysisStyle.titleRoom,
+      ),
       // The link goes under the heading where both do not fit.
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
@@ -61,19 +69,25 @@ class PanelTitle extends StatelessWidget {
         children: [
           Semantics(
             header: true,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: AnalysisStyle.titleIconGap,
-              children: [
-                AppIcon(glyph, size: AnalysisStyle.titleIcon),
-                Flexible(
-                  child: Text(
-                    keepWords(title),
-                    semanticsLabel: title,
-                    style: AnalysisStyle.title.copyWith(color: colors.ink),
+            // As tall as the link, so a title stands as high without one.
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: AnalysisStyle.headingHeight,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: AnalysisStyle.titleIconGap,
+                children: [
+                  AppIcon(glyph, size: AnalysisStyle.titleIcon),
+                  Flexible(
+                    child: Text(
+                      keepWords(title),
+                      semanticsLabel: title,
+                      style: AnalysisStyle.title.copyWith(color: colors.ink),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           if (link != null)

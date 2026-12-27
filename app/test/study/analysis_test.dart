@@ -11,6 +11,18 @@ import 'package:knowno/study/src/rust/api/engine.dart' show Answer;
 /// Asia/Seoul, which the fixture's times and dates are in.
 Duration _seoul(DateTime _) => const Duration(hours: 9);
 
+/// The case's time zone: the hours from UTC its 'offsets' give from each
+/// instant on, or Seoul's where it names none.
+Duration Function(DateTime) _zoneOf(_Json spec) {
+  if (spec['offsets'] == null) return _seoul;
+  final from = [
+    for (final [at as String, hours as int]
+        in (spec['offsets']! as List<Object?>).cast<List<Object?>>())
+      (DateTime.parse(at), Duration(hours: hours)),
+  ];
+  return (instant) => from.lastWhere((step) => !instant.isBefore(step.$1)).$2;
+}
+
 typedef _Json = Map<String, Object?>;
 
 List<_Json> _list(Object? value) => (value! as List<Object?>).cast<_Json>();
@@ -64,7 +76,7 @@ void main() {
         _cards(spec),
         _answers(spec),
         DateTime.parse('${spec['now']}'),
-        offsetAt: _seoul,
+        offsetAt: _zoneOf(spec),
       );
       final expected = spec['expect']! as _Json;
       final suggestion = analysis.suggestion;

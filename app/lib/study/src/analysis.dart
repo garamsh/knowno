@@ -146,11 +146,7 @@ final class Analysis {
     DateTime now, {
     UtcOffsetAt offsetAt = localOffsetAt,
   }) {
-    DateTime dateOf(DateTime instant) {
-      final start = studyDayStart(instant, offsetAt);
-      final wall = start.toUtc().add(offsetAt(start));
-      return DateTime.utc(wall.year, wall.month, wall.day);
-    }
+    final dateOf = studyDates(offsetAt);
 
     final live = {for (final card in cards) card.id: card};
     final today = dateOf(now);

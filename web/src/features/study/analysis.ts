@@ -1,8 +1,8 @@
 import type { CardId } from "@/features/decks";
 
 import type { CardProgress } from "./overview";
-import { studyDayStart } from "./queue";
-import { calendarDate, fadingRecall } from "./stats";
+import { studyDates } from "./queue";
+import { fadingRecall } from "./stats";
 
 // What the 분석 page shows, as app/lib/study/src/analysis.dart computes it on the phone; both are
 // tested on supabase/fixtures/study-day/analysis.json.
@@ -91,7 +91,7 @@ export function analyse(
   now: number,
   timeZone: string,
 ): Analysis {
-  const dateOf = (instant: number) => calendarDate(studyDayStart(instant, timeZone), timeZone);
+  const dateOf = studyDates(timeZone);
   const live = new Map(cards.map((card) => [card.id, card]));
   const today = dateOf(now);
   const windowStart = today - (stuckDays - 1) * day;

@@ -1,5 +1,5 @@
 {
-  "note": "What the 분석 screen computes, for the app and the web. Times are Asia/Seoul. A series answers its card at noon on the day of each letter from 'from': k know, d don't know, . none; each takes 5 seconds. A card with 'count' stands for that many like it.",
+  "note": "What the 분석 screen computes, for the app and the web. Times are Asia/Seoul, or in the case's 'timeZone', whose 'offsets' give the hours from UTC from each instant on. A series answers its card at noon on the day of each letter from 'from': k know, d don't know, . none; each takes 5 seconds. A card with 'count' stands for that many like it.",
   "cases": [
     {
       "name": "a month of study",
@@ -251,6 +251,92 @@
         "lastWeekSeconds": null,
         "firstAnswer": null,
         "firstWeek": false,
+        "suggestion": null
+      }
+    },
+    {
+      "name": "the night the clocks change in New York",
+      "timeZone": "America/New_York",
+      "offsets": [
+        ["2027-01-01T00:00:00Z", -5],
+        ["2027-03-14T07:00:00Z", -4]
+      ],
+      "now": "2027-03-16T12:00:00-04:00",
+      "cards": [
+        {
+          "id": "a1",
+          "deck": "history",
+          "progress": "learning",
+          "recall": 0.9,
+          "due": "2027-03-17T03:59:00-04:00"
+        },
+        {
+          "id": "a2",
+          "deck": "history",
+          "progress": "learning",
+          "recall": 0.9,
+          "due": "2027-03-17T04:00:00-04:00"
+        }
+      ],
+      "series": [],
+      "answers": [
+        {
+          "card": "a1",
+          "at": "2027-03-13T12:00:00-05:00",
+          "know": true,
+          "seconds": 5
+        },
+        {
+          "card": "a1",
+          "at": "2027-03-14T03:59:00-04:00",
+          "know": false,
+          "seconds": 5
+        },
+        {
+          "card": "a1",
+          "at": "2027-03-14T04:00:00-04:00",
+          "know": true,
+          "seconds": 5
+        },
+        {
+          "card": "a2",
+          "at": "2027-03-13T04:00:00-05:00",
+          "know": true,
+          "seconds": 5
+        },
+        {
+          "card": "a2",
+          "at": "2027-03-15T03:59:00-04:00",
+          "know": false,
+          "seconds": 5
+        },
+        {
+          "card": "a2",
+          "at": "2027-03-15T04:00:00-04:00",
+          "know": true,
+          "seconds": 5
+        }
+      ],
+      "expect": {
+        "stuck": [],
+        "judged": false,
+        "wrong": [],
+        "remembered": 2,
+        "reviewed": 2,
+        "mastered": 0,
+        "learning": 2,
+        "fresh": 0,
+        "fading": 0,
+        "upcoming": [1, 0, 0, 0, 0, 0, 0],
+        "studied": {
+          "2027-03-13": { "cards": 2, "seconds": 15 },
+          "2027-03-14": { "cards": 2, "seconds": 10 },
+          "2027-03-15": { "cards": 1, "seconds": 5 }
+        },
+        "weekSeconds": 5,
+        "lastWeekSeconds": 25,
+        "firstAnswer": "2027-03-13",
+        "firstWeek": true,
         "suggestion": null
       }
     }

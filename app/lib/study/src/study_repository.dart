@@ -377,13 +377,34 @@ class StudyRepository {
     },
   );
 
-  /// Every review, oldest first, whether or not its card is
-  /// live.
-  Future<List<ReviewRow>> reviews() => _read(
-    () => (_db.select(
-      _db.reviews,
-    )..orderBy([(row) => OrderingTerm.asc(row.reviewedAt)])).get(),
-  );
+  /// Every stored answer, in no given order. It is read [_answerPage] rows at a
+  /// time, so a long history holds up no frame.
+  Future<List<StoredAnswer>> allAnswers() => _read(() async {
+    final answers = <StoredAnswer>[];
+    var after = 0;
+    while (true) {
+      final rows = await _db
+          .customSelect(
+            'SELECT rowid AS place, card_id, rating, reviewed_at, duration_ms '
+            'FROM reviews WHERE rowid > ? ORDER BY rowid LIMIT $_answerPage',
+            variables: [Variable<int>(after)],
+            readsFrom: {_db.reviews},
+          )
+          .get();
+      for (final row in rows) {
+        after = row.read<int>('place');
+        answers.add((
+          card: CardId(row.read<String>('card_id')),
+          answer: answerOf(row.read<String>('rating')),
+          at: row.read<DateTime>('reviewed_at'),
+          duration: Duration(milliseconds: row.read<int>('duration_ms')),
+        ));
+      }
+      if (rows.length < _answerPage) return answers;
+    }
+  });
+
+  static const _answerPage = 1000;
 
   /// The models the account has run, each since a time.
   Future<List<ScheduleModelRow>> scheduleModels() =>

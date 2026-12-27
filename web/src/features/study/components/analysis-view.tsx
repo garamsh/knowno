@@ -65,7 +65,8 @@ function mondayOf(date: number): number {
 /**
  * The 분석 page's content (ADR 0319): a suggestion, or that it is still learning; the notes often
  * missed, the cards often missed, what is remembered now, the cards ahead and the study days. From
- * 1024 px they stand in two columns of one height. Every chart states its values in words.
+ * 1024 px they stand in two columns, each panel at its own height. Every chart states its values
+ * in words.
  */
 export function AnalysisView(props: AnalysisViewProps) {
   const { analysis, notes } = props;
@@ -77,13 +78,13 @@ export function AnalysisView(props: AnalysisViewProps) {
   return (
     <div className="flex flex-col gap-3.5">
       {analysis.judged ? <SuggestionPanel {...props} /> : <Learning />}
-      <div className="flex flex-col gap-3.5 lg:flex-row lg:items-stretch">
-        <div className="flex min-w-0 flex-1 flex-col gap-3.5 [&>:last-child]:grow">
+      <div className="flex flex-col gap-3.5 lg:flex-row lg:items-start">
+        <div className="flex min-w-0 flex-1 flex-col gap-3.5">
           {stuck.length > 0 && <Stuck notes={stuck} covers={props.covers} href={props.stuckHref} />}
           {props.wrong.length > 0 && <Wrong missed={props.wrong} />}
           <Remembered analysis={analysis} studyHref={props.studyHref} />
         </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-3.5 [&>:last-child]:grow">
+        <div className="flex min-w-0 flex-1 flex-col gap-3.5">
           <Upcoming days={analysis.upcoming} />
           <Studied {...props} />
         </div>
@@ -112,7 +113,8 @@ function Panel({
           <AppIcon name={glyph} />
           {title}
         </h2>
-        {action}
+        {/* The action's touch target reaches past its heading, so every title stands as high. */}
+        {action ? <div className="-my-3">{action}</div> : null}
       </div>
       {children}
     </section>

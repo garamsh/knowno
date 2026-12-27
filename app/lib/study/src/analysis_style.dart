@@ -20,6 +20,11 @@ abstract final class AnalysisStyle {
   /// How many cards are remembered now.
   static const remembered = AppType.figure;
 
+  /// A panel's heading, as tall as its link's touch target, and the room that
+  /// leaves over and under a one-line title.
+  static const headingHeight = kMinInteractiveDimension;
+  static const titleRoom = (headingHeight - 24) / 2;
+
   static const titleIcon = 24.0;
   static const titleIconGap = 9.0;
   static const mascot = 92.0;

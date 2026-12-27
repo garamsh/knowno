@@ -23,7 +23,6 @@ import { parseAnswers, readModels, stateOf } from "./card-memories";
 import { type ModelChange, readyServerEngine, recallAt, scheduleOf } from "./engine-server";
 import { type DeckProgress, deckProgress, progressOf } from "./overview";
 import { type CardStates, studyDateOf, studyDayStart } from "./queue";
-import { calendarDate } from "./stats";
 import { bestStreakOf, dayStates, parseGoal, streakOf } from "./study-days";
 import type { DayGoal } from "./study-goals";
 import { parseTimeZone, timeZoneCookie } from "./time-zone";
@@ -112,7 +111,7 @@ export async function readAnalysis(): Promise<
 
   const today = studyDateOf(studyDayStart(now, timeZone), timeZone);
   const studied = new Set(
-    answers.map(({ reviewedAt }) => studyDateOf(studyDayStart(reviewedAt, timeZone), timeZone)),
+    [...analysis.studied.keys()].map((date) => new Date(date).toISOString().slice(0, 10)),
   );
   const first = [today, ...studied, ...goals.goals.keys()].sort()[0] ?? today;
   const days = dayStates(goals.goals, studied, first, today);
@@ -128,7 +127,7 @@ export async function readAnalysis(): Promise<
       ),
       wrong: wrong.wrong,
       hasCards: cards.length > 0,
-      today: calendarDate(studyDayStart(now, timeZone), timeZone),
+      today: Date.parse(today),
       streak: streakOf(days),
       bestStreak: bestStreakOf(days),
     },

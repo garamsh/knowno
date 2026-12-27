@@ -29,7 +29,7 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 - **The web's read.** `public.study_analysis_answers()` returns, for every card of the caller's with an answer, live or deleted, its ratings, times, fuzz factors and durations, oldest first. The web computes the figures on the server from it.
 - **One fixture.** Both clients' calculations are tested on `supabase/fixtures/study-day/analysis.json`.
 - **Heat tokens.** `heat0`–`heat3` are `#E9EEFB`, `#C3D1FB`, `#7F9BEF`, `#2547D0` in light and `#2C3859`, `#3E5490`, `#5F82CF`, `#8AB4FF` in dark, the drawing the owner settled. Adjacent steps differ in lightness by at least 1.3:1.
-- **Layout.** One column on the phone and the narrow web. From 1024 px the web puts the suggestion across both columns, the stuck notes, missed cards and remembered cards on the left, the days ahead and study days on the right, the two columns one height.
+- **Layout.** One column on the phone and the narrow web. From 1024 px the web puts the suggestion across both columns, the stuck notes, missed cards and remembered cards on the left, the days ahead and study days on the right, each panel at its own height.
 - **Supersedes** ADR 0037's retention, recall bands, mastered weeks and 84-day study days, and ADR 0151's redraw of 기록 and its heat values and 1.5:1 between them.
 
 ## Consequences

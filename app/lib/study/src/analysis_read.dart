@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../../deck/deck.dart';
 import 'analysis.dart';
 import 'model.dart';
@@ -40,6 +42,14 @@ final class AnalysisRead {
   final int bestStreak;
 }
 
+/// Past this many answers the figures are computed on another isolate, so they
+/// hold up no frame.
+const _answersHere = 2000;
+
+Analysis _analyse(
+  (List<AnalysisCard>, List<StoredAnswer>, DateTime, UtcOffsetAt) of,
+) => Analysis.of(of.$1, of.$2, of.$3, offsetAt: of.$4);
+
 /// Reads the [AnalysisRead] of [decks] at [now] in the time zone [offsetAt]
 /// gives.
 ///
@@ -61,15 +71,7 @@ Future<AnalysisRead> readAnalysis(
   final (live, states) = selection == null
       ? (const <Card>[], const <CardId, CardState>{})
       : await readCards(selection, cards, repository);
-  final answers = [
-    for (final row in await repository.reviews())
-      (
-        card: CardId(row.cardId),
-        answer: answerOf(row.rating),
-        at: row.reviewedAt,
-        duration: Duration(milliseconds: row.durationMs),
-      ),
-  ];
+  final answers = await repository.allAnswers();
   final read = <AnalysisCard>[];
   for (final card in live) {
     final state = states[card.id];
@@ -87,10 +89,10 @@ Future<AnalysisRead> readAnalysis(
   }
   final today = studyDayStart(now, offsetAt);
   final date = studyDateOf(today, offsetAt);
-  final answered = {
-    for (final answer in answers)
-      studyDateOf(studyDayStart(answer.at, offsetAt), offsetAt),
-  };
+  final analysis = answers.length > _answersHere
+      ? await compute(_analyse, (read, answers, now, offsetAt))
+      : _analyse((read, answers, now, offsetAt));
+  final answered = analysis.studied.keys.toSet();
   final goals = await repository.goals();
   final days = dayStates(
     goals: goals,
@@ -103,7 +105,7 @@ Future<AnalysisRead> readAnalysis(
     today: date,
   );
   return AnalysisRead(
-    analysis: Analysis.of(read, answers, now, offsetAt: offsetAt),
+    analysis: analysis,
     notes: {
       for (final deck in decks)
         deck.id: (

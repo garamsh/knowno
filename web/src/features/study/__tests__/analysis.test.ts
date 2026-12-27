@@ -11,6 +11,8 @@ import type { CardProgress } from "../overview";
 type Case = {
   name: string;
   now: string;
+  /** Asia/Seoul where absent. */
+  timeZone?: string;
   cards: {
     id: string;
     count?: number;
@@ -74,7 +76,12 @@ function answersOf(spec: Case): AnalysisAnswer[] {
 
 describe("the 분석 page's numbers, from the fixture the app is tested on", () => {
   it.each(cases)("$name", (spec) => {
-    const analysis = analyse(cardsOf(spec), answersOf(spec), Date.parse(spec.now), "Asia/Seoul");
+    const analysis = analyse(
+      cardsOf(spec),
+      answersOf(spec),
+      Date.parse(spec.now),
+      spec.timeZone ?? "Asia/Seoul",
+    );
     const { suggestion } = analysis;
 
     expect({
