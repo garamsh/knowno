@@ -10,7 +10,6 @@ const AUTHORIZATION = "Bearer webhook-value-from-vault";
 const API_KEY = "sk_revenuecat_secret";
 const USER = "00000000-0000-4000-8000-00000000000b";
 const OTHER = "00000000-0000-4000-8000-00000000000c";
-const NOW = Date.parse("2026-11-10T12:00:00Z");
 const FUTURE = "2026-12-10T12:00:00Z";
 const PAST = "2026-11-01T12:00:00Z";
 
@@ -27,6 +26,8 @@ type Fake = {
     | "offline";
   /** RevenueCat's answer: the subscriber's JSON, a status, or "offline". */
   revenuecat: unknown | number | "offline";
+  /** RevenueCat's answers to the reads after the first, in order, the last kept. */
+  later?: unknown[];
   /** What `apply_store_entitlement` answers, or a status. */
   apply: string | number | "offline";
   /** RevenueCat's answer for another user id, by id; a user with none is not served. */
@@ -46,7 +47,7 @@ const subscriber = (
     unsubscribe_detected_at: null,
   },
 ) => ({
-  request_date_ms: NOW,
+  request_date_ms: Date.parse("2026-11-10T12:00:00Z"),
   subscriber: {
     entitlements: entitlement === null ? {} : {
       plus: { product_identifier: "plus_monthly", ...entitlement },
@@ -99,6 +100,12 @@ function respond(
     return Response.json(state.apply);
   }
   if (url === `https://api.revenuecat.com/v1/subscribers/${USER}`) {
+    const read = reads(state).filter((c) => c.url === url).length;
+    if (read > 1 && state.later !== undefined) {
+      return Response.json(
+        state.later[Math.min(read - 2, state.later.length - 1)],
+      );
+    }
     if (state.revenuecat === "offline") throw new TypeError("error sending");
     if (typeof state.revenuecat === "number") {
       return Response.json({}, { status: state.revenuecat });
@@ -139,7 +146,6 @@ async function call(
   const handler = createHandler({
     config: readConfig((name) => (options.env ?? ENV)[name]),
     fetch: fakeFetch(state),
-    now: () => NOW,
     log: (entry) => logs.push(entry),
   });
   const authorization = options.authorization === undefined
@@ -166,6 +172,9 @@ const applies = (state: Fake) =>
   state.calls.filter((c) => c.url.endsWith("/apply_store_entitlement"));
 const reads = (state: Fake) =>
   state.calls.filter((c) => c.url.startsWith("https://api.revenuecat.com/"));
+const readIds = (state: Fake) => [
+  ...new Set(reads(state).map((c) => c.url.split("/").pop())),
+];
 
 Deno.test("a purchase reads the user's entitlements and grants Pro until their end, renewing", async () => {
   const state = fake();
@@ -223,35 +232,61 @@ Deno.test("no entitlement ends the grant, whatever the event", async () => {
   }
 });
 
-Deno.test("an entitlement whose end has passed ends the grant", async () => {
-  const state = fake({
-    revenuecat: subscriber({ expires_date: PAST }),
-    apply: "ended",
+const applied = (state: Fake) =>
+  applies(state).map((c) => {
+    const { plan, ends_at, renews } = c.body as Record<string, unknown>;
+    return { plan, ends_at, renews };
   });
-  await call(state);
-  assert.equal((applies(state)[0]?.body as { plan: unknown }).plan, null);
+const iso = (time: string) => time.replace("Z", ".000Z");
+
+Deno.test("an entitlement past its end is applied with that end, renewing until the store says it will not", async () => {
+  const late = fake({ revenuecat: subscriber({ expires_date: PAST }) });
+  await call(late);
+  assert.deepEqual(applied(late), [
+    { plan: "pro", ends_at: iso(PAST), renews: true },
+  ]);
+  for (
+    const key of [
+      "unsubscribe_detected_at",
+      "billing_issues_detected_at",
+      "refunded_at",
+      "auto_resume_date",
+    ]
+  ) {
+    const state = fake({
+      revenuecat: subscriber({ expires_date: PAST }, { [key]: PAST }),
+      apply: "ended",
+    });
+    await call(state);
+    assert.deepEqual(applied(state), [
+      { plan: "pro", ends_at: iso(PAST), renews: false },
+    ], key);
+  }
 });
 
-Deno.test("a grace period keeps an expired entitlement until the grace ends", async () => {
-  const state = fake({
-    revenuecat: subscriber({
-      expires_date: PAST,
-      grace_period_expires_date: FUTURE,
-    }),
-  });
-  await call(state);
-  const body = applies(state)[0]?.body as { plan: string; ends_at: string };
-  assert.equal(body.plan, "pro");
-  assert.equal(body.ends_at, FUTURE.replace("Z", ".000Z"));
+Deno.test("a grace period moves the end to its own, not renewing there", async () => {
+  for (const grace of [FUTURE, "2026-11-08T12:00:00Z"]) {
+    const state = fake({
+      revenuecat: subscriber({
+        expires_date: PAST,
+        grace_period_expires_date: grace,
+      }),
+    });
+    await call(state);
+    assert.deepEqual(applied(state), [
+      { plan: "pro", ends_at: iso(grace), renews: false },
+    ]);
+  }
   const over = fake({
     revenuecat: subscriber({
-      expires_date: PAST,
+      expires_date: FUTURE,
       grace_period_expires_date: PAST,
     }),
-    apply: "ended",
   });
   await call(over);
-  assert.equal((applies(over)[0]?.body as { plan: unknown }).plan, null);
+  assert.deepEqual(applied(over), [
+    { plan: "pro", ends_at: iso(FUTURE), renews: true },
+  ], "control: one from before the renewal changes nothing");
 });
 
 Deno.test("an entitlement with no end is Pro with no end and no renewal; an unsubscribe stops the renewal", async () => {
@@ -430,7 +465,7 @@ Deno.test("a transfer reads and applies every id it names: the loser ends and th
   assert.equal(response.status, 200);
   assert.deepEqual(
     reads(state).map((c) => c.url.split("/").pop()),
-    [USER, OTHER],
+    [USER, OTHER, USER, OTHER],
   );
   const bodies = applies(state).map((c) => c.body as Record<string, unknown>);
   assert.equal(bodies.length, 2);
@@ -448,7 +483,7 @@ Deno.test("a transfer ignores an id that is not a user id and reads nothing for 
     transfer(["$RCAnonymousID:abc", USER, USER.toUpperCase()], [7, null]),
   );
   assert.equal(response.status, 200);
-  assert.deepEqual(reads(state).map((c) => c.url.split("/").pop()), [USER]);
+  assert.deepEqual(readIds(state), [USER]);
   assert.equal(applies(state).length, 1);
   for (const body of [transfer(["$RCAnonymousID:abc"], []), transfer(1, "x")]) {
     const none = fake();
@@ -467,7 +502,6 @@ Deno.test("a transfer whose read fails for one id answers non-200 and changes no
       String(input).endsWith(OTHER)
         ? Promise.resolve(Response.json({}, { status: 500 }))
         : failing(input, init),
-    now: () => NOW,
     log: () => {},
   });
   const response = await handler(
@@ -479,6 +513,75 @@ Deno.test("a transfer whose read fails for one id answers non-200 and changes no
   );
   assert.equal(response.status, 502);
   assert.equal(applies(state).length, 0);
+});
+
+Deno.test("a purchase made under an anonymous id moves to the user it is transferred to", async () => {
+  const state = fake();
+  const { response } = await call(
+    state,
+    transfer(["$RCAnonymousID:abc"], [USER]),
+  );
+  assert.deepEqual(await response.json(), {
+    outcome: "applied",
+    result: "granted",
+  });
+  assert.deepEqual(readIds(state), [USER]);
+  assert.deepEqual(applied(state), [
+    { plan: "pro", ends_at: iso(FUTURE), renews: true },
+  ]);
+});
+
+Deno.test("an event of an anonymous id is applied to the user among its aliases", async () => {
+  const anonymous = "$RCAnonymousID:abc";
+  const state = fake();
+  await call(
+    state,
+    event({ app_user_id: anonymous, aliases: [anonymous, USER, 7] }),
+  );
+  assert.deepEqual(readIds(state), [USER]);
+  assert.equal(applies(state).length, 1);
+  const original = fake();
+  await call(
+    original,
+    event({ app_user_id: anonymous, original_app_user_id: USER }),
+  );
+  assert.deepEqual(readIds(original), [USER], "or its original id");
+  const none = fake();
+  const { response } = await call(
+    none,
+    event({ app_user_id: anonymous, aliases: [anonymous] }),
+  );
+  assert.deepEqual(await response.json(), { outcome: "ignored" });
+  assert.equal(reads(none).length, 0);
+});
+
+Deno.test("two events at once leave what RevenueCat says last: the one that applied an older read reads again", async () => {
+  const state = fake({ later: [subscriber(null)] });
+  const { response } = await call(state);
+  assert.equal(response.status, 200);
+  assert.deepEqual(applied(state), [
+    { plan: "pro", ends_at: iso(FUTURE), renews: true },
+    { plan: null, ends_at: null, renews: false },
+  ]);
+  assert.equal(reads(state).length, 3);
+  const settled = fake();
+  await call(settled);
+  assert.equal(applies(settled).length, 1, "control: a read that agrees ends");
+  assert.equal(reads(settled).length, 2);
+});
+
+Deno.test("an answer that keeps changing, or fails after the first apply, answers non-200, so RevenueCat retries", async () => {
+  const changing = fake({
+    later: [
+      subscriber(null),
+      subscriber({ expires_date: FUTURE }),
+      subscriber(null),
+    ],
+  });
+  assert.equal((await call(changing)).response.status, 502);
+  assert.equal(applies(changing).length, 3);
+  const failing = fake({ later: [{}] });
+  assert.equal((await call(failing)).response.status, 502);
 });
 
 const sync = (
@@ -496,7 +599,7 @@ Deno.test("the sync route reads and applies the caller's own entitlements, as a 
     result: "granted",
   });
   assert.deepEqual(logs, [{ outcome: "applied", result: "granted" }]);
-  assert.deepEqual(reads(state).map((c) => c.url.split("/").pop()), [USER]);
+  assert.deepEqual(readIds(state), [USER]);
   const body = applies(state)[0].body as Record<string, unknown>;
   assert.equal(body.user_id, USER);
   assert.equal(body.plan, "pro");
@@ -514,7 +617,7 @@ Deno.test("the sync route acts on the caller alone: an id or event in the body c
     event: { type: "TRANSFER", transferred_to: [OTHER], app_user_id: OTHER },
   });
   assert.equal(response.status, 200);
-  assert.deepEqual(reads(state).map((c) => c.url.split("/").pop()), [USER]);
+  assert.deepEqual(readIds(state), [USER]);
   assert.deepEqual(
     applies(state).map((c) => (c.body as Record<string, unknown>).user_id),
     [USER],
@@ -578,7 +681,7 @@ Deno.test("control: the webhook route is unchanged, taking the Vault value and n
     state.calls.some((c) => c.url.endsWith("/store_sync_begin")),
     false,
   );
-  assert.deepEqual(reads(state).map((c) => c.url.split("/").pop()), [USER]);
+  assert.deepEqual(readIds(state), [USER]);
   const refused = await call(fake({ session: { id: USER } }), event(), {
     authorization: "Bearer session-token",
   });

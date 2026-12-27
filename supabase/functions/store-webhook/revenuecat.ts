@@ -14,7 +14,10 @@ export class RevenueCatError extends Error {
   override name = "RevenueCatError";
 }
 
-/** Plan `pro` until [endsAt] (null for no end) and renewing there, or `null` for no active entitlement. */
+/**
+ * Plan `pro` until [endsAt] (null for no end), which may be past, and renewing there, or `null` for
+ * no entitlement. The database decides whether an end is past (`private.store_grant_until`).
+ */
 export type Entitlement =
   | { readonly plan: null }
   | {
@@ -22,6 +25,12 @@ export type Entitlement =
     readonly endsAt: string | null;
     readonly renews: boolean;
   };
+
+/** Whether two reads say the same. */
+export function sameEntitlement(a: Entitlement, b: Entitlement): boolean {
+  if (a.plan === null || b.plan === null) return a.plan === b.plan;
+  return a.endsAt === b.endsAt && a.renews === b.renews;
+}
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -37,16 +46,23 @@ function date(source: Record<string, unknown>, key: string): number | null {
   return time;
 }
 
+/** The dates of a subscription each of which says its next renewal is not to be expected. */
+const NOT_RENEWING = [
+  "unsubscribe_detected_at",
+  "billing_issues_detected_at",
+  "refunded_at",
+  "auto_resume_date",
+] as const;
+
 /**
- * The entitlement `plus` of [appUserId], active when it exists and its end, the later of
- * `expires_date` and `grace_period_expires_date`, is absent or after [now]. It renews while its
- * subscription has an end and no unsubscribe was detected. Throws [RevenueCatError] when RevenueCat
+ * The entitlement `plus` of [appUserId] with its end, the later of `expires_date` and
+ * `grace_period_expires_date`. It renews while it has an end, is not in a grace period and its
+ * subscription has none of [NOT_RENEWING]. Throws [RevenueCatError] when RevenueCat
  * cannot be reached or does not answer 200 with the shape; the key is in no message.
  */
 export async function read(
   appUserId: string,
   apiKey: string,
-  now: number,
   fetchImpl: typeof fetch,
 ): Promise<Entitlement> {
   const response = await fetchImpl(API + encodeURIComponent(appUserId), {
@@ -78,17 +94,16 @@ export async function read(
   const grace = date(entitlement, "grace_period_expires_date");
   // No expires_date is a purchase with no end; a grace period only lengthens one that has.
   const end = expires === null ? null : Math.max(expires, grace ?? expires);
-  if (end !== null && end <= now) return { plan: null };
   const subscriptions = body.subscriber.subscriptions;
   const product = entitlement.product_identifier;
   const subscription = isRecord(subscriptions) && typeof product === "string"
     ? subscriptions[product]
     : undefined;
-  const unsubscribed = isRecord(subscription) &&
-    date(subscription, "unsubscribe_detected_at") !== null;
+  const stopped = isRecord(subscription) &&
+    NOT_RENEWING.some((key) => date(subscription, key) !== null);
   return {
     plan: "pro",
     endsAt: end === null ? null : new Date(end).toISOString(),
-    renews: end !== null && !unsubscribed,
+    renews: end !== null && end === expires && !stopped,
   };
 }
