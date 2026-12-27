@@ -36,13 +36,13 @@ type Answer = { status: number; body: unknown; retryAfter?: string };
 
 /**
  * Reads the photo [request] holds in its body with the extraction function, as the verified user,
- * once that is the one the import is of (`import-owner.ts`), and without a browser CORS request, and streams each of the function's answers as an `answer`
- * event as it comes: where one left the page unread past its cards, the next reads on from there
- * with the same photo (ADR 0138). The browser going away stops it: the function is not asked for
- * the rest of the page, and nothing of what it read is kept here. With `reread` in its address, the
- * set of the cards made of the photo, the photo is read again from its start for new ones. With
- * `Photo-Length` among its headers the photo ends there, and the body's rest is the cursor of an
- * answer before, which it is read on from.
+ * once that is the one the import is of (`import-owner.ts`), and without a browser CORS request,
+ * and streams each of the function's answers as an `answer` event as it comes: where one left the
+ * page unread past its cards, the next reads on from there with the same photo (ADR 0138). The
+ * browser going away stops it: the function is not asked for the rest of the page, and nothing of
+ * what it read is kept here. With `reread` in its address, the set of the cards made of the photo,
+ * the photo is read again from its start for new ones. With `Photo-Length` among its headers the
+ * photo ends there, and the body's rest is the cursor of an earlier answer, to read on from.
  */
 export async function streamPhoto(request: Request): Promise<Response> {
   if (isFromElsewhere(request)) return refusal(403, "forbidden");
@@ -183,7 +183,7 @@ async function* readOn(
   }
 }
 
-/** What a `fetch` fails with where the address refused it, was not found, or did not take it in time. */
+/** What a `fetch` fails with where the address refused it, was not found, or answered too late. */
 const connectFailures = new Set<unknown>([
   "ECONNREFUSED",
   "ENOTFOUND",

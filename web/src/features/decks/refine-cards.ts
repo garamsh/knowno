@@ -6,7 +6,8 @@ import { parseRefinement, type RefineAsk, type RefineFailure, type Refinement } 
 
 /**
  * Asks for [ask] of [cards], made of the photos of [sets] in [owner]'s import, and answers what
- * came back or why nothing did, `otherUser` once the browser is signed in as another; null once it was stopped through [signal].
+ * came back or why nothing did, `otherUser` once the browser is signed in as another; null once it
+ * was stopped through [signal].
  */
 export async function refineCards(
   cards: CellsDraft[],

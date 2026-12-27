@@ -36,9 +36,9 @@ export type PhotoAnswer =
   { status: unknown; body: unknown; retryAfter: unknown } | { lost: "offline" | "service" };
 
 /**
- * Sends the prepared [upload] of [owner]'s import to [address] and yields each answer to it as it comes, until the
- * caller has the last; `lost` where the connection ended before. Aborted through [signal], it ends
- * without a word. A [cursor] reads the page on from there.
+ * Sends the prepared [upload] of [owner]'s import to [address] and yields each answer to it as it
+ * comes, until the caller has the last; `lost` where the connection ended before. Aborted through
+ * [signal], it ends without a word. A [cursor] reads the page on from there.
  */
 export async function* answersTo(
   address: string,
@@ -88,17 +88,17 @@ export async function* answersTo(
   if (!signal.aborted) yield { lost: "offline" };
 }
 
-/** How long a function too busy to take a photo asks to be left alone, in ms: 10 s unless [said]. */
+/** How long a function too busy to take a photo asks to rest, in ms: 10 s unless [said]. */
 export function restOf(said: unknown): number {
   const seconds = typeof said === "string" && /^\d{1,9}$/u.test(said) ? Number(said) : 0;
   return 1000 * Math.min(30, seconds || 10);
 }
 
 /**
- * Sends one prepared photo of [owner]'s import and yields each part of its page as it is read, from [cursor] on where
- * it was read in part, ending with the page, with why it was read no further, or with how long the
- * function, too [busy] to take it, asks to rest, in ms, or `otherUser` once the browser is signed
- * in as another. Aborted through [signal], it ends without a word.
+ * Sends one prepared photo of [owner]'s import and yields each part of its page as it is read, from
+ * [cursor] on where it was read in part, ending with the page, with why it was read no further, or
+ * with how long the function, too [busy] to take it, asks to rest, in ms, or `otherUser` once the
+ * browser is signed in as another. Aborted through [signal], it ends without a word.
  */
 export async function* readPhoto(
   upload: File,
