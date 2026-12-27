@@ -18,7 +18,7 @@ const FAST_SHARE: f64 = 0.8;
 
 const INTERVAL_MIN_DAYS: f64 = 1.0 / 86_400.0;
 const NEWTON_STEPS: usize = 7;
-/// How far from the desired retention Newton's result may lie before bisection replaces it.
+/// How far from the recall sought Newton's result may lie before bisection replaces it.
 const NEWTON_TOLERANCE: f64 = 1e-3;
 const BISECTION_STEPS: usize = 50;
 
@@ -176,33 +176,38 @@ impl Memory {
 
     /// Days, whole or not, until retrievability falls to the desired retention.
     pub(crate) fn interval(&self) -> f64 {
+        self.days_to(DESIRED_RETENTION)
+    }
+
+    /// Days, whole or not, until retrievability falls to `recall`.
+    pub(crate) fn days_to(&self, recall: f64) -> f64 {
         let longest = f64::from(MAXIMUM_INTERVAL_DAYS);
         let (fast, slow) = (self.fast_curve(), self.slow_curve());
         let mut log_days = self.stability.max(self.stability_fast).ln();
         for _ in 0..NEWTON_STEPS {
             log_days = log_days.clamp(INTERVAL_MIN_DAYS.ln(), longest.ln());
             let days = log_days.exp();
-            let excess = self.retrievability(days) - DESIRED_RETENTION;
+            let excess = self.retrievability(days) - recall;
             let slope = (self.mix(fast.slope(days), slow.slope(days)) * days).min(-1e-12);
             log_days -= (excess / slope).clamp(-4.0, 4.0);
         }
         let days = log_days.exp().min(longest);
-        if (self.retrievability(days) - DESIRED_RETENTION).abs() <= NEWTON_TOLERANCE {
+        if (self.retrievability(days) - recall).abs() <= NEWTON_TOLERANCE {
             days
         } else {
-            self.bisected_interval(longest)
+            self.bisected_days_to(recall, longest)
         }
     }
 
-    fn bisected_interval(&self, longest: f64) -> f64 {
+    fn bisected_days_to(&self, recall: f64, longest: f64) -> f64 {
         let mut low = 0.0;
         let mut high = self.stability.max(self.stability_fast).max(1.0);
-        while self.retrievability(high) > DESIRED_RETENTION && high < longest {
+        while self.retrievability(high) > recall && high < longest {
             high = (high * 2.0).min(longest);
         }
         for _ in 0..BISECTION_STEPS {
             let middle = (low + high) * 0.5;
-            if self.retrievability(middle) > DESIRED_RETENTION {
+            if self.retrievability(middle) > recall {
                 low = middle;
             } else {
                 high = middle;

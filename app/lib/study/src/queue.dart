@@ -282,21 +282,16 @@ List<Card> newCards(List<Card> cards, Map<CardId, CardState> states) {
 }
 
 /// The cards a session opens with, in an order drawn from [random]: [queue]'s
-/// due cards, then its new ones, oldest first; and the [relearn] cards, still
-/// on "Don't know" from earlier in the day, each put back as a re-show is
-/// ([reinsert]). A card due therefore comes before every new one, and a card
-/// missed comes back among whichever is being shown (ADR 0290).
+/// due cards, then its new ones, oldest first, so a card due comes before every
+/// new one (ADR 0290). The session puts the cards still on "Don't know" back
+/// itself.
 ///
 /// Every order of the due cards is equally likely, but in backlog, where each
 /// run of [backlogBucketSize] consecutive ones is shuffled in its place, so
 /// earlier due cards still come first. Each draw picks the card for the next
 /// place from those of its run not yet placed, the first of them on a draw of
 /// 0, so an all-zero [random] keeps [queue]'s order.
-List<Card> orderQueue(
-  SelectedQueue queue,
-  Random random, {
-  List<Card> relearn = const [],
-}) {
+List<Card> orderQueue(SelectedQueue queue, Random random) {
   final ordered = List.of(queue.cards);
   final due = ordered.length - queue.fresh;
   final run = queue.backlog ? backlogBucketSize : max(due, 1);
@@ -308,9 +303,6 @@ List<Card> orderQueue(
       ordered[pick] = ordered[place];
       ordered[place] = card;
     }
-  }
-  for (final card in relearn) {
-    reinsert(ordered, card, random);
   }
   return ordered;
 }

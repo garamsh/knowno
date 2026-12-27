@@ -18,6 +18,13 @@ import 'fixtures.dart';
 /// throws an error that is not a `StudyFailure`.
 class _FirstCallBreaks implements Scheduler {
   @override
+  DateTime? reshowAt(
+    CardState? before,
+    List<({Answer answer, DateTime at})> answers,
+    List<ScheduleModelRow> models,
+  ) => null;
+
+  @override
   Future<List<CardState>> history(
     List<ReviewRow> reviews,
     List<ScheduleModelRow> models,
@@ -49,6 +56,13 @@ class _FirstCallBreaks implements Scheduler {
 /// Schedules every review one day out; while [hold] has a write held, each
 /// review waits for it to be let go.
 class _HeldScheduler implements Scheduler {
+  @override
+  DateTime? reshowAt(
+    CardState? before,
+    List<({Answer answer, DateTime at})> answers,
+    List<ScheduleModelRow> models,
+  ) => null;
+
   @override
   Future<List<CardState>> history(
     List<ReviewRow> reviews,

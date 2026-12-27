@@ -303,9 +303,9 @@ describe("the study page", () => {
     /**
      * Opens a session over a fresh copy of a deck of [deck] at [at], so no write of an earlier
      * session changes what it studies, at the default minutes, which take every card of [fronts]:
-     * new ones, or, with [due], reviews due.
+     * new ones, or, with [due], reviews due. The account runs FSRS-6 with [six].
      */
-    async function openFresh(at = start, deck = fronts, due = false) {
+    async function openFresh(at = start, deck = fronts, { due = false, six = false } = {}) {
       // A body that outlived its test stops here, before clearing the next test's page.
       assertTestRunning();
       // An answer still being sent would reach the fresh copy.
@@ -314,6 +314,12 @@ describe("the study page", () => {
       postgrest = new FakePostgrest();
       server.use(...postgrest.handlers);
       seedDeck(postgrest, "d1", deck);
+      if (six) {
+        postgrest.seed("schedule_models", {
+          since: new Date(start - 100 * day).toISOString(),
+          model: 6,
+        });
+      }
       if (due) {
         const state = {
           stability: 1,
@@ -333,12 +339,12 @@ describe("the study page", () => {
       // Three cards, six orders, the fewest whose order is more than a swap: each card shown is a
       // render and four requests, and each session a page opened (#641).
       const three = fronts.slice(0, 3);
-      await openFresh(start, three, true);
+      await openFresh(start, three, { due: true });
       const first = await answerAll("{ArrowRight}", three.length);
-      await openFresh(start, three, true);
+      await openFresh(start, three, { due: true });
       const again = await answerAll("{ArrowRight}", three.length);
       // Control: a session started at another time draws another order.
-      await openFresh(start + 1, three, true);
+      await openFresh(start + 1, three, { due: true });
       const other = await answerAll("{ArrowRight}", three.length);
 
       // The setup's state: the seed did not leave the cards in the deck's order.
@@ -348,10 +354,10 @@ describe("the study page", () => {
       expect(other).not.toEqual(first);
     });
 
-    it("shows a card answered 모른다 again after 3 to 5 other cards, as the seed draws", async () => {
+    it("shows a card answered 모른다 again after 3 to 5 other cards under FSRS-6, as the seed draws", async () => {
       const gaps: number[] = [];
       for (const at of [start, start]) {
-        await openFresh(at);
+        await openFresh(at, fronts, { six: true });
         const [missed] = await answerAll("{ArrowLeft}", 1);
         // Up to 5 other cards, then the missed card: a gap past 5 reads as -1 and fails.
         const shown = await answerAll("{ArrowRight}", 6);
@@ -361,6 +367,26 @@ describe("the study page", () => {
       expect(gaps[0]).toBeGreaterThanOrEqual(3);
       expect(gaps[0]).toBeLessThanOrEqual(5);
       expect(gaps[1]).toBe(gaps[0]);
+    });
+
+    it("shows a card answered 모른다 again under FSRS-7 once its time has come and three others have passed, and after a reload from its stored memory", async () => {
+      await openFresh();
+      const [missed] = await answerAll("{ArrowLeft}", 1);
+      // No time passes, so its recall has not fallen.
+      expect(await answerAll("{ArrowRight}", 3)).not.toContain(missed);
+      expect(currentFront()).not.toBe(missed);
+      vi.setSystemTime(start + 60_000);
+      await answerAll("{ArrowRight}", 1);
+      expect(currentFront()).toBe(missed);
+      await waitFor(() => {
+        expect(postgrest.rows.reviews).toHaveLength(5);
+      });
+      cleanup();
+
+      // Its time stands; the three others are counted from the reload.
+      await open("d1", start + 60_000);
+      expect(await answerAll("{ArrowRight}", 3)).not.toContain(missed);
+      expect(currentFront()).toBe(missed);
     });
 
     it("studies the due cards and the oldest new cards the daily minutes leave room for, and no card not yet due", async () => {

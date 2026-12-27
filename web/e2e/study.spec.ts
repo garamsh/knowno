@@ -1420,6 +1420,15 @@ test("creates a deck and a card on mobile, warns on a duplicate and keeps saved 
   await page.goBack();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page).not.toHaveURL(/card=/);
+  // A back from a card with an edit not yet saved asks first, the card still named in the address.
+  await page.getByRole("link", { name: "apple, 뒷면 사과", exact: true }).click();
+  await page.getByRole("textbox", { name: "뒷면", exact: true }).fill("능금");
+  await page.goBack();
+  await expect(page.getByText("작성 중인 카드를 버릴까요?", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\?card=[0-9a-f-]+$/);
+  await page.getByRole("button", { name: "버리기", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page).not.toHaveURL(/card=/);
   const client = createClient(url, key, { auth: { persistSession: false } });
   expect((await client.auth.signInWithPassword({ email, password })).error).toBeNull();
   const read = await client

@@ -165,6 +165,21 @@ pub fn retrievability(memory: MemoryParts, at: i64) -> Result<f64, EngineError> 
     Ok(engine::Memory::try_from(memory)?.retrievability(engine::Timestamp(at))?)
 }
 
+/// When a card is shown again the same day after its last answer, a miss: the first second its
+/// recall is down to 0.85. `before` is its memory before `answers`, `None` for a new card, and
+/// `answers` those given since, in the order they happened. `None` under FSRS-6, `model` being the
+/// account's latest, and for a card with no review. Dart calls it synchronously.
+#[flutter_rust_bridge::frb(sync)]
+pub fn reshow_at(
+    before: Option<MemoryParts>,
+    answers: Vec<ReviewRecord>,
+    model: Model,
+) -> Result<Option<i64>, EngineError> {
+    let before = before.map(engine::Memory::try_from).transpose()?;
+    let answers: Vec<engine::Review> = answers.into_iter().map(engine::Review::from).collect();
+    Ok(engine::reshow_at(before.as_ref(), &answers, model.into())?.map(|at| at.0))
+}
+
 /// Where each card stands in the list of the study day from `day_start`, inclusive, to
 /// `day_end`, exclusive, in the order given. Dart calls it synchronously.
 #[flutter_rust_bridge::frb(sync)]

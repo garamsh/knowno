@@ -34,6 +34,7 @@ const plan: SessionPlan = {
   day: { start: start - day / 2, end: start + day / 2 },
   queue: { cards: [card("a"), card("b")], fresh: 0, backlog: false },
   relearn: [],
+  model: "fsrs6",
   resumed: false,
   earlier: null,
   more: [],

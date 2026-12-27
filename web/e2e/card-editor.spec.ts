@@ -305,7 +305,7 @@ test("writes every 칸 type as free v2, and opens and saves a stored card over i
   expect(stored[2]?.payload).toEqual({ text: "The capital of France is {{c1::Paris}}" });
 
   // A stored card opens from its row, its photo and sound kept, and its side changed.
-  await page.getByRole("button", { name: /^A photo card/ }).click();
+  await page.getByRole("link", { name: /^A photo card/ }).click();
   const editor = page.getByRole("dialog", { name: "카드 편집" });
   await expect(editor.getByRole("heading", { name: "소리" })).toBeVisible();
   await capture(page, "stored");
@@ -337,7 +337,7 @@ test("writes every 칸 type as free v2, and opens and saves a stored card over i
   expect(reviews.data).toEqual([{ id: reviewId }]);
 
   // A card of a later template opens read-only.
-  await page.getByRole("button", { name: /^From a later build/ }).click();
+  await page.getByRole("link", { name: /^From a later build/ }).click();
   const readOnly = page.getByRole("dialog", { name: "카드 편집" });
   await expect(
     readOnly.getByText("이 버전에서는 편집할 수 없어요", { exact: false }),
@@ -559,7 +559,7 @@ test("adds a 사진 칸 with its boxes and a 소리 칸, which study draws and p
 
   // Removing the 소리 칸 from the card releases its file, and the photo the card keeps stays.
   await page.goto(`/decks/${deckId}`);
-  await page.getByRole("button", { name: /^Name the city/ }).click();
+  await page.getByRole("link", { name: /^Name the city/ }).click();
   const editor = page.getByRole("dialog", { name: "카드 편집" });
   await expect(editor.locator("[data-photo]")).toHaveAttribute(
     "style",
