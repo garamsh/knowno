@@ -7,6 +7,8 @@ import { timeZoneScript } from "@/features/study";
 
 import "@/styles/globals.css";
 
+import { siteOrigin } from "./site";
+
 // src/styles/fonts links to app/assets/fonts, so the app and the web share one copy.
 const pretendard = localFont({
   src: [
@@ -40,6 +42,9 @@ const googleSans = localFont({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteOrigin),
+  // No search engine lists a page unless the page says so (`site.ts`).
+  robots: { index: false },
   title: "알아몰라",
   description: "카드로 외우는 암기 앱",
   icons: {
