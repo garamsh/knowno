@@ -346,7 +346,7 @@ test.describe("signed in", () => {
     await expect(pager.getByText("1–20 / 425", { exact: true })).toBeVisible();
     await capture(page, "admin-users");
     // From 1024 px 노트 and 카드 end at one x, under their headers.
-    await expectAligned(page, "사용자 목록", { end: [4, 5] });
+    await expectAligned(page, "사용자 목록", { end: [5, 6, 7] });
 
     // The 10th of 22 pages, reached by the pager so the search stays: its page of how many opens
     // the first, the last and the pages beside it.
@@ -509,6 +509,8 @@ test.describe("signed in", () => {
       ["/decks?view=hidden", "공개 노트", "admin-notes-hidden"],
       ["/decks?view=terms", "공개 노트", "admin-notes-terms"],
       ["/ai?view=prompts", "사진 읽기", "admin-ai-prompts"],
+      ["/ai?view=failures", "사진 읽기", "admin-ai-failures"],
+      ["/assistant", "말랑이", "admin-assistant"],
       ["/plans", "요금제", "admin-plans"],
       ["/keys", "키와 비밀값", "admin-keys"],
       ["/admins", "관리자", "admin-admins"],

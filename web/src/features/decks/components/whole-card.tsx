@@ -165,7 +165,7 @@ function WholeParts({
         parts.map(({ block }) => block),
         revealed,
       )}
-      className={`flex w-full flex-col ${listed ? "gap-2" : "gap-3"} break-words whitespace-pre-wrap ${inRow ? "text-left text-body-strong" : "text-center"}`}
+      className={`flex w-full flex-col ${listed ? "gap-2" : "gap-3"} break-words whitespace-pre-wrap ${inRow ? "text-left text-body-strong" : ""}`}
     >
       {parts.map(({ block, added }, index) => {
         if (listed && block.kind === "text") {

@@ -17,7 +17,7 @@ export 'src/add_cards.dart'
         mergeBack;
 export 'src/audio_block.dart' show playAudio;
 export 'src/card_editor_screen.dart' show CardEditorScreen;
-export 'src/new_deck_screen.dart' show NewDeck, NewDeckScreen;
+export 'src/new_deck_sheet.dart' show NewDeckSheet, showNewDeckSheet;
 export 'src/card_frame.dart'
     show
         BlankCell,
@@ -82,7 +82,8 @@ export 'src/content.dart'
         encodeContent,
         decodeSense,
         plainText;
-export 'src/card_text.dart' show CardScroll, cardSteps, steppedStyle;
+export 'src/card_text.dart'
+    show CardScroll, cardAlign, cardLines, cardSteps, steppedStyle;
 export 'src/content_view.dart'
     show CardFit, ContentView, ShrinkFit, StepFit, contentSpan, sensesSpan;
 export 'src/cover.dart'

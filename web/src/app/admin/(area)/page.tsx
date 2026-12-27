@@ -15,11 +15,11 @@ const fallback = (
   </>
 );
 
-/** 개요: the week's figures against the week before, what waits on an operator and the newest log entries (ADR 0155, ADR 0281). */
-export default function Page() {
+/** 개요: a span's figures against the span before, what waits on an operator and the newest log entries (ADR 0155, ADR 0281). */
+export default function Page({ searchParams }: PageProps<"/admin">) {
   return (
     <Suspense fallback={fallback}>
-      <OverviewContent />
+      <OverviewContent searchParams={searchParams} />
     </Suspense>
   );
 }

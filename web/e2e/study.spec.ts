@@ -919,8 +919,8 @@ function longKorean(length: number) {
 
 /**
  * The study screen's layout at [width] (#656): at 390 px the top bar's close, bar and count at the
- * phone's x (`study_screen.dart`'s `_TopBar`: 8 in, a 48 tap target, 12 before the bar, the count
- * 12 from its end); with [answered], the previous card whole inside its place, its face fitted or
+ * phone's x (`study_screen.dart`'s `_TopBar`: a 24 icon 18 in, 14 before the bar, the count 20 from
+ * the screen's end); with [answered], the previous card whole inside its place, its face fitted or
  * scrolling inside its border, and from 1024 px "마지막 응답 바꾸기" centred under the cards'
  * column and "이번 학습"'s rows on the panel's heading and counts.
  */
@@ -934,8 +934,8 @@ async function expectStudyLayout(page: Page, width: number, answered: boolean) {
     const close = await box(page.getByRole("link", { name: "그만하기", exact: true }));
     const bar = await box(page.getByRole("progressbar", { name: "진행" }));
     const count = await box(page.locator("header").getByText(/^\d+\/\d+$/));
-    expect(Math.abs(close.x + close.width / 2 - 32), "the close's centre").toBeLessThanOrEqual(2);
-    expect(Math.abs(bar.x - 68), "the bar's start").toBeLessThanOrEqual(2);
+    expect(Math.abs(close.x + close.width / 2 - 30), "the close's centre").toBeLessThanOrEqual(2);
+    expect(Math.abs(bar.x - 56), "the bar's start").toBeLessThanOrEqual(2);
     expect(Math.abs(count.x + count.width - 370), "the count's end").toBeLessThanOrEqual(2);
   }
   if (!answered) return;
@@ -1502,7 +1502,7 @@ test("creates a deck and a card on mobile, warns on a duplicate and keeps saved 
   await page.goto("/decks");
   await addByHand(page, "노트 메뉴");
   await page.getByRole("textbox", { name: "노트 이름", exact: true }).fill("영어 단어");
-  await page.getByRole("button", { name: "저장", exact: true }).click();
+  await page.getByRole("button", { name: "만들기", exact: true }).click();
   await expect(page.getByRole("heading", { name: "영어 단어", exact: true })).toBeVisible();
   await capture(page, "authoring-deck");
   await addByHand(page);

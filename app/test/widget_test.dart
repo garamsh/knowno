@@ -202,8 +202,9 @@ void main() {
     }
     await tester.pumpAndSettle();
     await enterText(tester, 'Note name', name);
+    await tester.pump();
     // Saving makes the deck and opens it.
-    await tester.tap(shownText('Save'));
+    await tester.tap(shownText('Create'));
     await tester.pumpAndSettle();
     expect(find.byType(DeckScreen), findsOneWidget);
     expect(shownText(name), findsOneWidget);
@@ -1020,11 +1021,12 @@ void main() {
         await meetsGuidelines();
         await tester.tap(shownText('Create a note'));
         await tester.pumpAndSettle();
-        // 새 노트, its name field and the covers.
+        // 새 노트, its name field and its cover.
         expect(shownText('New note'), findsOneWidget);
         await meetsGuidelines();
         await enterText(tester, 'Note name', 'French');
-        await tester.tap(shownText('Save'));
+        await tester.pump();
+        await tester.tap(shownText('Create'));
         await tester.pumpAndSettle();
         // The new deck, empty, then the 노트 tab, 홈 showing how to start,
         // and the 기록 tab.
