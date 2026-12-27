@@ -109,7 +109,6 @@ describe("a card shown again in its day", () => {
         pace: paceOf([], "fsrs7"),
         dailyMinutes: rest.minutes ?? defaultDailyMinutes,
         goal: null,
-        dailyMinutes: rest.minutes ?? defaultDailyMinutes,
         today: {
           answers: today,
           studiedMs: today.reduce((sum, { durationMs }) => sum + cappedMs(durationMs), 0),

@@ -45,7 +45,6 @@ const plan: SessionPlan = {
   pace: paceOf([], "fsrs7"),
   dailyMinutes: 20,
   goal: null,
-  dailyMinutes: 20,
   today: {
     answers: [],
     studiedMs: 0,

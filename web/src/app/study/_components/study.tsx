@@ -35,7 +35,6 @@ import {
   repeatAt,
   sessionMinutes,
   studyDateOf,
-  repeatAt,
   studyDecks,
   studyHref,
   StudyScreen,
@@ -195,7 +194,6 @@ export async function Study({
                 done: every.done.size - plan.done.size,
                 total: every.done.size + leftOf(every),
               },
-        dailyMinutes,
         today: {
           answers: own.map(({ cardId, answer, reviewedAt, durationMs }) => ({
             cardId,
