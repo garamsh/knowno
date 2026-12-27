@@ -31,6 +31,7 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 - A device that signs in pushes every memory it computes, though the server may hold the same one. No device pulls them, so it costs requests and no loop.
 - An earlier build's answer reaches the server as a review alone. Its memory is computed by the next device or web page that syncs or reads.
 - A build with this decision leaves the server's `card_states` as they are. An earlier build recomputes the state of each card whose review it pulls, so an account may use both.
+- A build up to v1.1.2 whose pull stops partway does not recompute the cards of the reviews it had stored. The state a later pull brings corrects them, and a build with this decision pushes none, so such a card can stay due on the earlier build until its next pulled review or an update of the app.
 - Turning an account to another model computes and pushes every reviewed card on each of its devices once.
 
 ## Alternatives rejected
