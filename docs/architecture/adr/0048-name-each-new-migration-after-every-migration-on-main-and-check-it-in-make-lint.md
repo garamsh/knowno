@@ -1,6 +1,6 @@
 # ADR 0048: Name each new migration after every migration on main, and check it in make lint
 
-> Status: accepted
+> Status: accepted; its `main` as what a new migration is named after superseded by ADR-0338, which makes it `dev`
 > Date: 2026-10-18
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.
