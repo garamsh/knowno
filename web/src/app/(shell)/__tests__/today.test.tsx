@@ -575,6 +575,8 @@ describe("홈 and the 노트 page", () => {
     await render(Today, {});
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent("서버에 연결할 수 없어요.");
+    // The notice is white, where a white button does not show.
+    expect(within(alert).getByRole("button", { name: "다시 시도" })).toHaveClass("bg-brand-tint");
     const hero = screen.getByRole("region", { name: "오늘 할 카드" });
     expect(hero.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole("region", { name: /일 연속$/ })).not.toBeInTheDocument();

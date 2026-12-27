@@ -18,9 +18,12 @@ import {
   RETRY_START_LIMIT_MS,
   type SettingsLogEntry,
 } from "./handler.ts";
+import type { UserId } from "../_shared/auth.ts";
 import { vaultKeys } from "../_shared/keys.ts";
+import { photoMark } from "../_shared/photo_mark.ts";
 import { ANTHROPIC_URL, OPENAI_URL, OPENROUTER_URL } from "./providers.ts";
 import { SYSTEM_PROMPT } from "./prompt_v8.ts";
+import { REREAD_MAX_OUTPUT_TOKENS } from "./model.ts";
 import { MAX_IMAGE_BYTES } from "./request.ts";
 import { UNREAD_CONTRACT } from "./unread.ts";
 
@@ -97,6 +100,15 @@ type Fake = {
   /** The bodies resume_extraction and record_resumed_extraction were called with. */
   resumes: Record<string, unknown>[];
   resumedRecords: Record<string, unknown>[];
+  /** The bodies mark_photo was called with, and the status it answers with. */
+  marks: Record<string, unknown>[];
+  markStatus: number;
+  /** The row begin_reread answers beside a started one, or none; and the bodies it was called with. */
+  reread: Record<string, unknown> | null;
+  rereads: Record<string, unknown>[];
+  /** The bodies finish_reread was called with, and what it answers, a status when it fails. */
+  rereadFinishes: Record<string, unknown>[];
+  rereadsLeft: number | null | { status: number };
   /** The clock the handler reads, advanced by `modelCallMs` at each model call. */
   clock: number;
   modelCallMs: number;
@@ -182,6 +194,37 @@ function fakeFetch(fake: Fake): typeof fetch {
       fake.resumedRecords.push(JSON.parse(String(init?.body)));
       return Promise.resolve(new Response(null, { status: 204 }));
     }
+    if (url === `${SUPABASE_URL}/rest/v1/rpc/mark_photo`) {
+      // A photo is marked before the model reads it.
+      assert.ok(!fake.calls.some((call) => call.url === OPENROUTER_URL));
+      fake.marks.push(JSON.parse(String(init?.body)));
+      return Promise.resolve(new Response(null, { status: fake.markStatus }));
+    }
+    if (url === `${SUPABASE_URL}/rest/v1/rpc/begin_reread`) {
+      fake.rereads.push(JSON.parse(String(init?.body)));
+      return Promise.resolve(Response.json(
+        fake.reread === null ? [] : [{
+          verdict: "started",
+          plan: "free",
+          reread_limit: null,
+          period: null,
+          reread_id: 7,
+          provider: "openrouter",
+          model: "vendor/stronger-model",
+          ...fake.prompt,
+          ...fake.reread,
+        }],
+      ));
+    }
+    if (url === `${SUPABASE_URL}/rest/v1/rpc/finish_reread`) {
+      fake.rereadFinishes.push(JSON.parse(String(init?.body)));
+      const left = fake.rereadsLeft;
+      return Promise.resolve(
+        typeof left === "object" && left !== null
+          ? Response.json({}, left)
+          : Response.json(left),
+      );
+    }
     if (url === OPENROUTER_URL || url === OPENAI_URL || url === ANTHROPIC_URL) {
       fake.clock += fake.modelCallMs;
       const reply = fake.replies.shift();
@@ -260,6 +303,7 @@ const GIF = [...new TextEncoder().encode("GIF89a")];
 /** The parts of an OpenRouter request body the tests read. */
 type ModelCall = {
   model: string;
+  max_tokens?: number;
   messages: [
     { content: string },
     {
@@ -313,6 +357,9 @@ async function run(
     setId?: string | null;
     setStatus?: number;
     vault?: Fake["vault"];
+    markStatus?: number;
+    reread?: Fake["reread"];
+    rereadsLeft?: Fake["rereadsLeft"];
     /** Where the request is sent; the function's own address unless a test names a route. */
     url?: string;
   } = {},
@@ -341,6 +388,12 @@ async function run(
     resume: options.resume ?? null,
     resumes: [],
     resumedRecords: [],
+    marks: [],
+    markStatus: options.markStatus ?? 204,
+    reread: options.reread === undefined ? {} : options.reread,
+    rereads: [],
+    rereadFinishes: [],
+    rereadsLeft: options.rereadsLeft === undefined ? 9 : options.rereadsLeft,
     clock: 0,
     modelCallMs: options.modelCallMs ?? 0,
     vault: options.vault ?? { openrouter: "sk-or-vault-0001" },
@@ -1650,6 +1703,7 @@ Deno.test("each request logs one line of the allowed fields and never the image"
       "prompt_tokens",
       "prompt_version",
       "provider",
+      "reread",
       "user_id",
     ]);
     assert.ok(!JSON.stringify(r.logs).includes(photo.slice(0, 64)));
@@ -1684,6 +1738,7 @@ Deno.test("each request logs one line of the allowed fields and never the image"
     dropped_cards: 0,
     outcome_recorded: true,
     given_back: null,
+    reread: false,
     outcome: "ok",
   });
   assert.equal(outcomes[1].logs[0].prompt_tokens, 1200, "one call's tokens");
@@ -1970,4 +2025,208 @@ Deno.test("cards that name their set are answered with the places not read too",
     set_id: setId,
     unread: unreadAnswered,
   });
+});
+
+const SET_ID = "00000000-0000-4000-8000-0000000000e1";
+const rereading = (more: Record<string, unknown> = {}) => ({
+  image: png(),
+  reread: SET_ID,
+  ...more,
+});
+/** What `mark_photo` and `begin_reread` are given for `png()`. */
+async function pngMark(): Promise<string> {
+  const photo = Uint8Array.from(atob(png()), (c) => c.charCodeAt(0));
+  const mark = await photoMark("service-role-key", USER_ID as UserId, photo);
+  return `\\x${mark.toHex()}`;
+}
+
+Deno.test("a photo is marked before it is read, and read all the same when it cannot be", async () => {
+  const r = await run({ replies: [cardsReply(twoCards)] });
+  assert.deepEqual(r.fake.marks, [{
+    usage_id: USAGE_ID,
+    mark: await pngMark(),
+  }]);
+  const unmarked = await run({
+    replies: [cardsReply(twoCards)],
+    markStatus: 500,
+  });
+  assert.equal(unmarked.status, 200);
+  assert.equal(unmarked.fake.marks.length, 1);
+});
+
+Deno.test("a photo read again is answered with new cards of its set, by the reread model and uncounted", async () => {
+  const r = await run({
+    body: rereading({ unread: true }),
+    replies: [{
+      content: JSON.stringify({ unread: [unreadPlace], cards: twoCards }),
+    }],
+  });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body, {
+    cards: twoAnswered,
+    partial: false,
+    set_id: SET_ID,
+    unread: unreadAnswered,
+    rereads: { left_month: 9 },
+  });
+  assert.deepEqual(r.fake.rereads, [{
+    user_id: USER_ID,
+    set_id: SET_ID,
+    mark: await pngMark(),
+  }]);
+  assert.equal(usageCalls(r).length, 0);
+  assert.equal(r.fake.marks.length, 0);
+  assert.equal(r.modelCalls[0].model, "vendor/stronger-model");
+  assert.equal(r.modelCalls[0].max_tokens, REREAD_MAX_OUTPUT_TOKENS);
+  assert.equal(
+    r.modelCalls[0].messages[0].content.startsWith(SYSTEM_PROMPT),
+    true,
+  );
+  assert.deepEqual(r.fake.rereadFinishes, [{
+    reread_id: 7,
+    outcome: "ok",
+    cards_returned: twoCards.length,
+    input_tokens: 1200,
+    output_tokens: 80,
+    latency_ms: 0,
+  }]);
+  assert.equal(r.logs[0].reread, true);
+  assert.equal(r.logs[0].model, "vendor/stronger-model");
+});
+
+Deno.test("a photo read again leaves for the provider, and is marked, as its pixels alone, as it was at first", async () => {
+  const scan = [0xff, 0xda, 0, 2, 0x41, 0xff, 0xd9];
+  const comment = [0xff, 0xfe, 0, 9, ...ascii("Halcyon")];
+  const pixels = new Uint8Array([0xff, 0xd8, ...scan]);
+  const sent = encodeBase64(new Uint8Array([0xff, 0xd8, ...comment, ...scan]));
+  const mark = `\\x${
+    (await photoMark("service-role-key", USER_ID as UserId, pixels)).toHex()
+  }`;
+  const first = await run({
+    body: { image: sent },
+    replies: [cardsReply(twoCards)],
+  });
+  const again = await run({
+    body: rereading({ image: sent }),
+    replies: [cardsReply(twoCards)],
+  });
+  assert.deepEqual([first.status, again.status], [200, 200]);
+  for (const r of [first, again]) {
+    assert.equal(r.modelCalls.length, 1);
+    assert.equal(
+      r.modelCalls[0].messages[1].content[1].image_url.url,
+      `data:image/jpeg;base64,${encodeBase64(pixels)}`,
+    );
+  }
+  assert.equal(first.fake.marks[0].mark, mark);
+  assert.equal(again.fake.rereads[0].mark, mark);
+});
+
+Deno.test("a plan with no month's limit is answered null, and a read not recorded answers its cards alone", async () => {
+  const unlimited = await run({
+    body: rereading(),
+    replies: [cardsReply(twoCards)],
+    rereadsLeft: null,
+  });
+  assert.deepEqual(unlimited.body.rereads, { left_month: null });
+  const unrecorded = await run({
+    body: rereading(),
+    replies: [cardsReply(twoCards)],
+    rereadsLeft: { status: 500 },
+  });
+  assert.equal(unrecorded.status, 200);
+  assert.deepEqual(unrecorded.body.cards, twoAnswered);
+  assert.equal("rereads" in unrecorded.body, false);
+  assert.equal(unrecorded.logs[0].outcome_recorded, false);
+});
+
+Deno.test("a reply of a photo read again that is cut at the cap is answered in part, with no call after it", async () => {
+  const whole = JSON.stringify({ cards: twoCards });
+  const r = await run({
+    body: rereading(),
+    replies: [{ content: whole.slice(0, -20), finish: "length" }],
+  });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.cards, twoAnswered.slice(0, 2));
+  assert.equal(r.body.partial, true);
+  assert.equal("cursor" in r.body, false);
+  assert.equal(r.modelCalls.length, 1);
+});
+
+Deno.test("a failed read is recorded with its tokens, called once and answered by its error", async () => {
+  const cases: [Reply, number, string, string, number | null][] = [
+    [{ status: 500 }, 502, "model_error", "model_error", null],
+    [{ hang: true }, 502, "model_error", "model_error", null],
+    [{ content: "no JSON" }, 502, "model_error", "invalid_output", 80],
+    [cardsReply([]), 422, "no_cards", "no_cards", 80],
+  ];
+  for (const [reply, status, error, outcome, tokens] of cases) {
+    const r = await run({ body: rereading(), replies: [reply] });
+    assert.equal(r.status, status);
+    assert.deepEqual(r.body, { error });
+    assert.equal(r.modelCalls.length, 1);
+    assert.equal(r.fake.rereadFinishes.length, 1);
+    assert.equal(r.fake.rereadFinishes[0].outcome, outcome);
+    assert.equal(r.fake.rereadFinishes[0].cards_returned, 0);
+    assert.equal(r.fake.rereadFinishes[0].output_tokens, tokens);
+  }
+});
+
+Deno.test("a photo that may not be read again is refused by its reason, with no call", async () => {
+  const cases: [string, number][] = [
+    ["not_open", 403],
+    ["set_not_found", 404],
+    ["other_photo", 409],
+    ["reread_done", 409],
+    ["reread_expired", 410],
+    ["month_limit", 429],
+    ["busy", 429],
+    ["unavailable", 503],
+  ];
+  for (const [verdict, status] of cases) {
+    const r = await run({ body: rereading(), reread: { verdict } });
+    assert.equal(r.status, status);
+    assert.deepEqual(r.body, { error: verdict });
+    assert.equal(r.modelCalls.length + r.fake.rereadFinishes.length, 0);
+  }
+  const limited = await run({
+    body: rereading(),
+    reread: { verdict: "reread_limit", reread_limit: 10, period: "month" },
+  });
+  assert.equal(limited.status, 429);
+  assert.deepEqual(limited.body, {
+    error: "reread_limit",
+    limit: 10,
+    period: "month",
+  });
+  const missing = await run({ body: rereading(), reread: null });
+  assert.equal(missing.status, 503);
+  assert.deepEqual(missing.body, { error: "not_configured" });
+});
+
+Deno.test("a set to read again that is no id, or that comes with a cursor or a trial, is refused 400", async () => {
+  const cursor = encodeCursor({ token: token(TOKEN), fronts: [] });
+  for (
+    const more of [
+      { reread: "one" },
+      { reread: 1 },
+      { cursor },
+      { configuration_id: 3 },
+    ]
+  ) {
+    const r = await run({ body: rereading(more) });
+    assert.equal(r.status, 400);
+    assert.equal(r.fake.rereads.length + usageCalls(r).length, 0);
+  }
+  const control = await run({
+    body: rereading(),
+    replies: [cardsReply(twoCards)],
+  });
+  assert.equal(control.status, 200);
+});
+
+Deno.test("a suspended user reads no photo again", async () => {
+  const r = await run({ body: rereading(), suspended: true });
+  assert.equal(r.status, 403);
+  assert.equal(r.fake.rereads.length, 0);
 });

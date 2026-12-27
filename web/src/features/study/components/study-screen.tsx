@@ -104,7 +104,7 @@ export function StudyScreen({
             >
               다시 시도
             </button>
-            <Link href={back} className={buttonClass("secondary")}>
+            <Link href={back} className={buttonClass("tonal")}>
               그만하기
             </Link>
           </div>

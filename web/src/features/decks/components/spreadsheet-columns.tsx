@@ -97,7 +97,7 @@ export function SpreadsheetColumns({
           >
             <span
               aria-hidden
-              className={`absolute top-0.5 left-0.5 size-6 rounded-full bg-surface shadow-card transition-transform ${header ? "translate-x-5" : ""}`}
+              className={`absolute top-0.5 left-0.5 size-6 rounded-full bg-surface transition-transform ${header ? "translate-x-5" : ""}`}
             />
           </button>
         </div>
