@@ -1,6 +1,6 @@
 # ADR 0268: Give a photo back when its answer is ready more than 100 s after its request
 
-> Status: accepted
+> Status: accepted; what counts against a plan's limit amended by ADR-0309
 > Date: 2026-12-05
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

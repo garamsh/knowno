@@ -19,6 +19,7 @@ export { readToday } from "./read-today";
 export { keepGoals } from "./keep-goals";
 export { firstGoalDay } from "./study-goals";
 export { countDay, dayPlanOf, leftOf } from "./today-list";
+export { repeatAt } from "./waiting-cards";
 export { recordDays } from "./stats";
 export { type MinutesPlan, sessionMinutes } from "./study-time";
 export { studyDecks, studyHref, studyReturn } from "./study-address";

@@ -267,6 +267,30 @@ class StudyRepository {
     ];
   });
 
+  /// Every answer to each of [cards], in the order `Scheduler.fold` takes them;
+  /// a card without one is absent.
+  Future<Map<CardId, List<GivenAnswer>>> answersTo(List<CardId> cards) =>
+      _read(() async {
+        final rows =
+            await (_db.select(_db.reviews)..where(
+                  (row) =>
+                      row.cardId.isIn([for (final card in cards) card.value]),
+                ))
+                .get();
+        rows.sort((a, b) {
+          final byTime = a.reviewedAt.compareTo(b.reviewedAt);
+          return byTime != 0 ? byTime : a.id.compareTo(b.id);
+        });
+        final answers = <CardId, List<GivenAnswer>>{};
+        for (final row in rows) {
+          (answers[CardId(row.cardId)] ??= []).add((
+            answer: answerOf(row.rating),
+            at: row.reviewedAt,
+          ));
+        }
+        return answers;
+      });
+
   /// The time of the latest answer given before [end], or null
   /// when there is none: one probe of the index on `reviewed_at`.
   Future<DateTime?> latestAnswerBefore(DateTime end) => _read(() async {
