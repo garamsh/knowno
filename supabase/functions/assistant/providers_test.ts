@@ -40,6 +40,7 @@ function body(
     system: "You are 말랑이.",
     messages: [{ role: "user", content: "hi" }],
     tools: TOOLS,
+    resent: true,
   }) as Record<string, unknown>;
 }
 
@@ -82,6 +83,18 @@ Deno.test("OpenRouter asks Anthropic's models for automatic prompt caching, and 
     false,
   );
   assert.equal("cache_control" in body("openai"), false);
+});
+
+Deno.test("a call sent once asks for no prompt caching, against one sent again", () => {
+  const once = ADAPTERS.openrouter.body({
+    configuration: configuration({}),
+    system: "Read the photo.",
+    messages: [],
+    tools: [],
+    resent: false,
+  }) as Record<string, unknown>;
+  assert.equal("cache_control" in once, false);
+  assert.equal("cache_control" in body("openrouter"), true);
 });
 
 Deno.test("OpenAI has no native search, so search on sends no search tool", () => {
@@ -655,6 +668,7 @@ Deno.test("OpenAI is sent no tools field for a call of no tools, against one wit
     system: "Read the photo.",
     messages: [],
     tools: [],
+    resent: false,
   }) as Record<string, unknown>;
   assert.ok(!("tools" in none));
   assert.equal((body("openai").tools as unknown[]).length, 1);

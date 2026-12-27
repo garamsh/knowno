@@ -194,6 +194,7 @@ async function read(step: Step, deps: WorkerDeps): Promise<Read> {
       photo: url,
     }]),
     tools: [],
+    resent: false,
   }));
   const broke = (reported: CallUsage, failure: ProviderFailure): Read => ({
     outcome: deps.now() - started >= STEP_LIMIT_MS

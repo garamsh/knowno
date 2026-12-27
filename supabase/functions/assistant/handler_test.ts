@@ -3049,6 +3049,18 @@ Deno.test("a photo read records the cache tokens its call read and wrote", async
   );
 });
 
+Deno.test("a photo's read, sent once, asks for no prompt caching, against a message's call to the same model", async () => {
+  const fake = seed();
+  jobOf(fake, ADA, [photoOf(1)]);
+  fake.replies.push(reads);
+  await runWorker(fake);
+  assert.equal("cache_control" in fake.requests[0]!, false);
+
+  fake.replies.push(says("네."));
+  await send(fake);
+  assert.deepEqual(fake.requests[1]!.cache_control, { type: "ephemeral" });
+});
+
 Deno.test("a read that fails after its request was sent is charged the photo estimate and retried, the photo failed on its third, and a photo Storage lacks fails unread", async () => {
   const fake = seed();
   const id = jobOf(fake, ADA, [photoOf(1)]);

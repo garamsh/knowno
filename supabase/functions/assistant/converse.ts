@@ -161,6 +161,7 @@ export async function converse(
         system,
         messages,
         tools: ASSISTANT_TOOLS,
+        resent: true,
       })),
     };
     let response;

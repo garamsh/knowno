@@ -125,6 +125,7 @@ export async function checkCall(
         system: CHECK_PROMPT,
         messages: adapter.history([{ role: "user", text: "안녕" }]),
         tools: ASSISTANT_TOOLS,
+        resent: false,
       })),
     });
   } catch (error) {

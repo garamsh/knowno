@@ -260,6 +260,8 @@ export type Adapter = {
     readonly system: string;
     readonly messages: readonly unknown[];
     readonly tools: readonly ToolSpec[];
+    /** Whether a later call sends this one's input again, so that caching it pays for its write. */
+    readonly resent: boolean;
   }) => unknown;
   /** The messages answering [results], appended after the call's own message. */
   readonly toolResults: (results: readonly ToolResult[]) => unknown[];
@@ -551,7 +553,7 @@ const openrouter: Adapter = {
         ],
       }
     ),
-  body: ({ configuration, system, messages, tools }) => ({
+  body: ({ configuration, system, messages, tools, resent }) => ({
     model: configuration.model,
     instructions: system,
     input: messages,
@@ -574,9 +576,10 @@ const openrouter: Adapter = {
     max_output_tokens: MAX_OUTPUT_TOKENS,
     // Automatic prompt caching, which Anthropic's models take as a top-level `cache_control`: the
     // breakpoint sits on the last cacheable block, so tools, instructions and the turns so far are
-    // the prefix a later call of the conversation reads at a tenth of the input price. A model of
-    // another provider caches by itself.
-    ...(configuration.model.startsWith("anthropic/")
+    // the prefix a later call of the conversation reads at a tenth of the input price. A write
+    // costs more than plain input, so a call sent once asks for none. A model of another
+    // provider caches by itself.
+    ...(resent && configuration.model.startsWith("anthropic/")
       ? { cache_control: { type: "ephemeral" } }
       : {}),
     stream: true,
