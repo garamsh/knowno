@@ -15,17 +15,17 @@ import {
 
 // The shared cases of supabase/fixtures/cover/, which app/test/deck/cover_test.dart reads too, so
 // that a note holds the same cover on the phone and the web.
-const read = <T>(name: string) =>
+const read = (name: string): unknown =>
   JSON.parse(
     readFileSync(
       path.join(import.meta.dirname, "../../../../../supabase/fixtures/cover", name),
       "utf8",
     ),
-  ) as T;
+  );
 
 /** A name, the cover its subject has, or null for none, and the cover the words choose. */
 type Named = [name: string, subject: string | null, cover: string | null];
-const names = read<{ ours: Named[]; invented: Named[] }>("names.json");
+const names = read("names.json") as { ours: Named[]; invented: Named[] };
 
 describe("the cover a name says", () => {
   it("is another subject's for fewer than 2 names in 100, of the notes we publish and invented ones", () => {
@@ -50,9 +50,14 @@ describe("the cover a name says", () => {
 
 describe("the cover of a note", () => {
   it.each(
-    read<
-      { case: string; id: string; name: string; icon?: string; subject?: string; cover: string }[]
-    >("choice.json"),
+    read("choice.json") as {
+      case: string;
+      id: string;
+      name: string;
+      icon?: string;
+      subject?: string;
+      cover: string;
+    }[],
   )("$case: $cover", ({ cover, ...note }) => {
     expect(coverOf(note)).toBe(cover);
   });
@@ -65,9 +70,11 @@ describe("the cover of a note", () => {
   });
 
   it.each(
-    read<{ name: string; cards: { front: string; back: string }[]; cover: string | null }[]>(
-      "cards.json",
-    ),
+    read("cards.json") as {
+      name: string;
+      cards: { front: string; back: string }[];
+      cover: string | null;
+    }[],
   )("by its cards: $name", ({ cards, cover }) => {
     expect(coverOfCards(cards)).toBe(cover);
   });
