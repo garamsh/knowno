@@ -5,15 +5,18 @@ name: release
 # (release.md, ADR 0192, ADR 0276). The job `release` runs in the environment `release`, whose
 # deployment rule admits only tags matching v*, and reads the signing and upload keys from that
 # environment alone. make release-check refuses a tag unless it is
-# on main, on a commit ci.yml's `ci (full)` passed on (ADR 0306), and, for a tag with no suffix, unless
-# an -rc.N tag of its version is on that commit. It also refuses a tag
+# on main, or for a -dev.N tag on dev, on a commit ci-full.yml's `ci (full)` passed on (ADR 0306,
+# ADR 0338), and, for a tag with no suffix, unless an -rc.N tag of its version is on that commit. A
+# -dev.N tag is checked and no more: the job `dev-tag` runs in no environment, and nothing of it
+# reaches a store. It also refuses a tag
 # with no message, since the message is the release notes both stores' testers read (ADR 0288).
 # make release-ios signs and builds the app through Codemagic CLI tools, as Flutter's "Build and
 # release an iOS app" shows; make release-upload publishes the ipa; make release-cleanup restores
 # the login keychain and deletes the signing keychain. The job `testflight` then waits for Apple to
 # process the build and sets its release notes (ADR 0293). App Review stays the owner's, by hand.
 #
-# A pull request that changes what the release runs gets the job `dry-run`. It runs in no
+# A pull request that changes what the release runs gets the job `dry-run`, a draft once it is ready
+# for review. It runs in no
 # environment and reads no secret: it installs the locked tools and builds the app unsigned as 0.0.0.
 # So it runs on pull requests from forks and Dependabot too.
 #
@@ -39,6 +42,7 @@ on:
       - 'v[0-9]+.[0-9]+.[0-9]+-rc.[0-9]+'
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - '.github/workflows/release.yml'
       - 'Makefile'
@@ -64,7 +68,7 @@ concurrency:
 jobs:
   dry-run:
     name: release dry run
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
     runs-on: macos-26
     timeout-minutes: 60
     env:
@@ -107,7 +111,7 @@ jobs:
 
   release:
     name: release iOS
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && !contains(github.ref_name, '-dev.')
     runs-on: macos-26
     environment: release
     timeout-minutes: 90
@@ -178,9 +182,27 @@ jobs:
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
 
+  dev-tag:
+    name: release check of a dev tag
+    if: github.event_name != 'pull_request' && contains(github.ref_name, '-dev.')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      # make release-check reads dev and the tag from the clone.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - *deno
+      - run: make release-check
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   dry-run-android:
     name: release dry run android
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -206,7 +228,7 @@ jobs:
 
   release-android:
     name: release Android
-    # A -dev.N tag does not reach Google Play or Google Cloud.
+    # A -dev.N tag reaches no store, nor Google Cloud.
     if: github.event_name != 'pull_request' && !contains(github.ref_name, '-dev.')
     runs-on: ubuntu-24.04
     environment: release
