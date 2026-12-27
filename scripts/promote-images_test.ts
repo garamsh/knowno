@@ -13,12 +13,28 @@ const CANDIDATES = {
   [`${image("migrate")}:0.1.7-rc.1`]: MIGRATE,
 };
 
-/** `run` is the id the run listing prints, `jobs` the lines of that run's jobs. */
-async function found(run: string, jobs: string[], version = "0.1.7") {
+/**
+ * `run` is the id and commit the run listing prints, `jobs` the lines of that run's jobs, `full` what
+ * ci (full) concluded on the commit.
+ */
+async function found(
+  run: string,
+  jobs: string[],
+  version = "0.1.7",
+  full = "success",
+) {
+  const checks = JSON.stringify({
+    check_runs: [{
+      status: "completed",
+      conclusion: full,
+      started_at: "2026-12-27T00:00:00Z",
+    }],
+  });
   const stubs = await host({
     gh: `${RECORD}
 case "$*" in
   *workflows/cluster-images.yml/runs*) printf '%s' '${run}' ;;
+  *commits/abc/check-runs?check_name=ci%20\\(full\\)*app_id=15368*) echo '${checks}' ;;
   *runs/99/jobs*) printf '%b' '${jobs.join("\\n")}' ;;
   *) exit 1 ;;
 esac`,
@@ -32,10 +48,12 @@ esac`,
   return { ...ran, log: await stubs.log() };
 }
 
+/** The id and commit of the run, as the listing prints them. */
+const RUN = "99\tabc";
 const job = (name: string, conclusion = "success") => `${name}\\t${conclusion}`;
 
 Deno.test("find names the images the run of the version's last number pushed", async () => {
-  const ran = await found("99", [
+  const ran = await found(RUN, [
     job("changes"),
     job("push knowno/web"),
     job("push knowno/migrate"),
@@ -51,13 +69,13 @@ for (
     ["there is no run of that number", "", [], /no run 7/],
     [
       "one of its pushes failed",
-      "99",
+      RUN,
       [job("push knowno/web"), job("push knowno/migrate", "failure")],
       /did not push knowno\/migrate \(failure\)/,
     ],
     [
       "it built no image",
-      "99",
+      RUN,
       [job("changes"), job("push knowno/${{ matrix.image }}", "skipped")],
       /pushed no image/,
     ],
@@ -71,6 +89,21 @@ for (
     assert.match(ran.stderr, message);
   });
 }
+
+Deno.test("find fails where the whole check set did not pass on the run's commit, and passes where it did", async () => {
+  const pushed = [job("push knowno/web")];
+  const refused = await found(RUN, pushed, "0.1.7", "failure");
+  assert.equal(refused.code, 1);
+  assert.equal(refused.stdout, "");
+  assert.match(
+    refused.stderr,
+    /^ci \(full\) did not pass on abc: failure\..*; nothing is tagged\n$/,
+  );
+
+  const control = await found(RUN, pushed);
+  assert.equal(control.code, 0, control.stderr);
+  assert.equal(control.stdout, `["web"]\n`);
+});
 
 Deno.test("find refuses a version that is not three numbers", async () => {
   const ran = await found("99", [], "0.1.7-rc.1");

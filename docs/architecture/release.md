@@ -1,6 +1,6 @@
 # Release
 
-The app's release, and the version numbers of the app and the cluster images: the `release` workflow that builds the app from a version tag and uploads it to TestFlight and to Google Play's internal track, the environment that holds its keys, the iOS signing it does through Codemagic CLI tools and the Android signing and upload through Gradle, the Google Cloud and Play access the upload uses, how to cut a release, what the owner does in App Store Connect and Play Console afterwards, and the app's iOS privacy manifest. The checks every change runs are `ci.yml`'s.
+The app's release, and the version numbers of the app and the cluster images: the `release` workflow that builds the app from a version tag and uploads it to TestFlight and to Google Play's internal track, the environment that holds its keys, the iOS signing it does through Codemagic CLI tools and the Android signing and upload through Gradle, the Google Cloud and Play access the upload uses, how to cut a release, what the owner does in App Store Connect and Play Console afterwards, and the app's iOS privacy manifest. The checks a change runs are [`ci.md`](ci.md)'s.
 
 ## Current decisions
 
@@ -19,9 +19,7 @@ The app's release, and the version numbers of the app and the cluster images: th
 - A pushed release tag, or the workflow run by hand from such a tag (Actions → release → Run workflow, "Use workflow from" the tag), starts the job `release` in `.github/workflows/release.yml` on `macos-26` with Xcode 26.6 ([ADR 0192](adr/0192-build-and-upload-the-ios-app-to-testflight-from-a-version-tag-signed-through-codemagic-cli-tools.md)).
 - `make release-check` refuses every name of another form. It refuses a tag with no suffix unless an `-rc.N` tag of its version is on the same commit. An `-rc.N` tag needs no `-dev.N` tag. It refuses a tag with no release notes (§Release notes). It also refuses any tag unless:
   - `main` holds its commit;
-  - that commit's `(#N)` subject names a pull request that merged as it;
-  - that pull request's head held the same tree;
-  - and that head's latest `ci (ubuntu)` and `ci (macos)` runs from GitHub Actions (app 15368, as branch protection requires) succeeded.
+  - and the whole check set passed on that commit, on `main` or in a run by hand ([`ci.md`](ci.md) §What a release needs, [ADR 0306](adr/0306-run-what-a-change-reaches-before-its-merge-the-whole-set-on-main-after-it-and-release-only-a-commit-it-passed-on.md)).
 - `make release-ios` signs and builds the tagged commit, following Flutter's "Create a build archive with Codemagic CLI tools":
   1. `keychain initialize` creates a signing keychain under the runner's temporary directory.
   2. `app-store-connect fetch-signing-files app.knowno --type IOS_APP_STORE --create` fetches the App Store profile and the distribution certificate made from `IOS_DISTRIBUTION_CERT_PRIVATE_KEY`, creating either where none exists.
@@ -259,6 +257,7 @@ All of it was done on 2026-12-27: the upload key, the Google Cloud side, the ser
 
 ## Rationale
 
+- [ADR 0306](adr/0306-run-what-a-change-reaches-before-its-merge-the-whole-set-on-main-after-it-and-release-only-a-commit-it-passed-on.md) records why a tag needs the whole check set on its own commit.
 - [ADR 0272](adr/0272-number-a-version-high-mid-low-raising-low-unless-the-product-s-direction-or-structure-changes.md) records why LOW is the default and what MID and HIGH are kept for.
 - [ADR 0276](adr/0276-take-dev-and-rc-tags-to-testflight-alone-and-require-an-rc-tag-on-the-commit-of-a-final-tag.md) records why the stores show no suffix, why only a final tag needs an earlier tag, and why `-dev.N` tags stop at TestFlight.
 - [ADR 0280](adr/0280-take-rc-tags-to-google-play-s-internal-track-as-well-as-testflight.md) records why `-rc.N` tags reach Play's internal track too, why a version name may be uploaded there more than once, and why an upload is a draft release while the app is Draft.
@@ -267,7 +266,6 @@ All of it was done on 2026-12-27: the upload key, the Google Cloud side, the ser
 - [ADR 0192](adr/0192-build-and-upload-the-ios-app-to-testflight-from-a-version-tag-signed-through-codemagic-cli-tools.md) records:
   - the documentation read, and why signing follows Flutter's Codemagic CLI tools section rather than cloud signing, fastlane match or Xcode Cloud;
   - why the keys live in an environment only `v*` tags reach, and why the dry run builds unsigned;
-  - why a tag must come from a pull request that passed CI on the same tree;
   - why the build number is the run number plus 1, and why App Review stays manual.
 
 - [ADR 0266](adr/0266-sign-the-android-bundle-with-the-upload-key-and-upload-it-to-google-play-s-internal-track-from-the-version-tag-through-gradle-play-publisher-and-workload-identity-federation.md) records:
