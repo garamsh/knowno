@@ -646,6 +646,11 @@ Matrix4 _matrix(String transform) {
   return matrix;
 }
 
+/// The pose a moving mascot's [painter] draws now.
+@visibleForTesting
+MascotPose mascotPoseOf(CustomPainter painter) =>
+    (painter as _MascotPainter).pose.value;
+
 /// Paints [shapes] on a 1024 square scaled to its size, posed as [pose] says.
 class _MascotPainter extends CustomPainter {
   _MascotPainter(this.shapes, this.pose) : super(repaint: pose);
