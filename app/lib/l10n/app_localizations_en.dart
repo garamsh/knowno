@@ -1037,9 +1037,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get duplicateAddNew => 'Add as new';
 
   @override
-  String get retake => 'Retake';
-
-  @override
   String get pickAnother => 'Choose another photo';
 
   @override
@@ -2767,4 +2764,110 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aiNote =>
       'A connected AI can read, add, change and delete notes and cards. How many AIs you can connect and what they do depends on each service\'s plan.';
+
+  @override
+  String get photosFrom => 'Photos';
+
+  @override
+  String gatherTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos',
+      one: '1 photo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String photosAtOnce(int count) {
+    return 'Up to $count at a time';
+  }
+
+  @override
+  String photoTurnsLeftMonth(int count) {
+    return '$count left this month';
+  }
+
+  @override
+  String photoTurnsLeftToday(int count) {
+    return '$count left today';
+  }
+
+  @override
+  String photosLeftMonth(int count) {
+    return '$count left this month';
+  }
+
+  @override
+  String photosLeftDay(int count) {
+    return '$count left today';
+  }
+
+  @override
+  String get photoTurn => 'Rotate';
+
+  @override
+  String get photoOrder => 'Drag to reorder';
+
+  @override
+  String photoMoveBefore(int number, String particle) {
+    return 'Move photo $number earlier';
+  }
+
+  @override
+  String photoMoveAfter(int number, String particle) {
+    return 'Move photo $number later';
+  }
+
+  @override
+  String photoMoved(int place, int total) {
+    return 'Moved to $place of $total';
+  }
+
+  @override
+  String get gatherAdd => 'Add photos';
+
+  @override
+  String get gatherPlus => 'Plus makes cards from several photos';
+
+  @override
+  String get makeCards => 'Make cards';
+
+  @override
+  String makeCardsOf(int count) {
+    return 'Make cards from $count photos';
+  }
+
+  @override
+  String get discardPhotosTitle => 'Discard these photos?';
+
+  @override
+  String discardPhotosBody(int count) {
+    return 'You\'ll have to choose $count photos again.';
+  }
+
+  @override
+  String get photosUsedUpSingle => 'You\'ve used this month\'s free photo';
+
+  @override
+  String photosUsedUpMonth(int limit) {
+    return 'You\'ve used this month\'s $limit photos';
+  }
+
+  @override
+  String photosUsedUpDay(int limit) {
+    return 'You\'ve used today\'s $limit photos';
+  }
+
+  @override
+  String photosBackOn(DateTime day) {
+    final intl.DateFormat dayDateFormat = intl.DateFormat.MMMMd(localeName);
+    final String dayString = dayDateFormat.format(day);
+
+    return 'Available again on $dayString';
+  }
+
+  @override
+  String get photosBackTomorrow => 'Available again tomorrow';
 }

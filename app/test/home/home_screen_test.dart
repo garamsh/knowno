@@ -151,7 +151,7 @@ Future<_List> _open(
   Map<int, int> answeredBefore = const {},
   Map<String, int> mastered = const {},
   Set<String> unreadable = const {},
-  Widget Function(DeckId? deck, PhotoOrigin origin)? photoImport,
+  Widget Function(DeckId? deck)? photoImport,
   SpreadsheetPick? spreadsheet,
   List<String> decks = const ['Alpha', 'Beta', 'Gamma'],
   bool minutesAsked = true,
@@ -162,15 +162,12 @@ Future<_List> _open(
   PreparedImage? photo,
   bool importing = false,
 }) async {
-  Future<PhotoImportOutcome?> pushed(
-    BuildContext context,
-    DeckId? deck,
-    PhotoOrigin origin,
-  ) => Navigator.of(context).push(
-    MaterialPageRoute<PhotoImportOutcome>(
-      builder: (_) => photoImport!(deck, origin),
-    ),
-  );
+  Future<PhotoImportOutcome?> pushed(BuildContext context, DeckId? deck) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<PhotoImportOutcome>(
+          builder: (_) => photoImport!(deck),
+        ),
+      );
   // A phone's screen, so the 오늘 tab's decks are on it.
   tester.view.physicalSize = screen;
   tester.view.devicePixelRatio = 1;
@@ -438,11 +435,7 @@ void main() {
         (tester) async {
           final list = await _open(tester, importing: true);
           final imports = list.imports!;
-          final job = imports.create(
-            testUser,
-            list.ids['Beta'],
-            PhotoOrigin.camera,
-          );
+          final job = imports.create(testUser, list.ids['Beta']);
           imports.attach(job);
           await job.add([() async => testPhoto]);
           await tester.pump();

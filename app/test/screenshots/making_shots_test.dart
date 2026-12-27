@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
@@ -6,9 +7,12 @@ import 'package:flutter/material.dart' hide Card;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
+import 'package:knowno/design/app_button.dart';
 import 'package:knowno/design/theme.dart';
+import 'package:knowno/home/src/add_card_sheet.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 import 'package:knowno/photo_import/photo_import.dart';
 import 'package:knowno/refinement/refinement.dart';
@@ -85,8 +89,41 @@ void main() {
   }
 }
 
+/// The photo numbered [number] in a strip.
+Finder _numbered(int number) => find.text('$number');
+
+ExtractionAllowance _free(int used) => ExtractionAllowance(
+  limit: 1,
+  period: LimitPeriod.month,
+  used: used,
+  photosAtOnce: 1,
+);
+
+ExtractionAllowance _plus(int used) =>
+    ExtractionAllowance(limit: 100, period: LimitPeriod.month, used: used);
+
 /// How each state is reached, by its image's name.
 final _states = <String, Future<void> Function(_Stage)>{
+  'add': (stage) => stage.addSheet(_free(0), sold: true),
+  'add-free-used-up': (stage) => stage.addSheet(_free(1), sold: true),
+  'add-plus-used-up': (stage) => stage.addSheet(_plus(100), sold: false),
+  'gather-4': (stage) async {
+    await stage.gather(4, allowance: _plus(4));
+    await stage.press(_numbered(2));
+  },
+  'gather-4-turned': (stage) async {
+    await stage.gather(4, allowance: _plus(4));
+    await stage.tap(stage.l10n.photoTurn);
+  },
+  'gather-10': (stage) async {
+    await stage.gather(10, allowance: _plus(4));
+    await stage.press(_numbered(5));
+  },
+  'gather-more': (stage) async {
+    await stage.gather(2, allowance: _plus(4));
+    await stage.press(find.byIcon(LucideIcons.plus));
+  },
+  'gather-free': (stage) => stage.gather(1, allowance: _free(0)),
   'making': (stage) => stage.pick(1),
   'making-4': (stage) async {
     await stage.pick(4);
@@ -311,6 +348,7 @@ final class _Stage {
   final client = FakeExtractionClient();
   final refiner = FakeRefineClient();
   final FakePhotoSource _photos;
+  late final PhotoImports _imports;
   final l10n = lookupAppLocalizations(const Locale('ko'));
 
   static Future<_Stage> open(
@@ -329,7 +367,7 @@ final class _Stage {
     final deck = (await tester.runAsync(() => decks.createDeck('생명과학')))!;
     final preferences = await openPreferences(tester);
     final stage = _Stage._(tester, pages, FakePhotoSource());
-    final imports = PhotoImports(
+    final imports = stage._imports = PhotoImports(
       client: stage.client,
       photos: stage._photos,
       preferences: preferences,
@@ -343,7 +381,10 @@ final class _Stage {
     addTearDown(() => WidgetsApp.debugAllowBannerOverride = true);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [deckRepositoryProvider.overrideWithValue(decks)],
+        overrides: [
+          deckRepositoryProvider.overrideWithValue(decks),
+          photoLimitOfferProvider.overrideWithValue((_) async {}),
+        ],
         child: MaterialApp(
           theme: lightTheme,
           darkTheme: darkTheme,
@@ -353,12 +394,8 @@ final class _Stage {
           supportedLocales: AppLocalizations.supportedLocales,
           home: Builder(
             builder: (context) => TextButton(
-              onPressed: () => importFromPhoto(
-                context,
-                imports: imports,
-                deck: deck.id,
-                origin: PhotoOrigin.album,
-              ),
+              onPressed: () =>
+                  importFromPhoto(context, imports: imports, deck: deck.id),
               child: const Text('open'),
             ),
           ),
@@ -370,11 +407,45 @@ final class _Stage {
 
   /// Picks [count] photos and starts reading them.
   Future<void> pick(int count) async {
+    await gather(count);
+    await tester.tap(
+      find.byWidgetPredicate(
+        (widget) => widget is AppButton && widget.size == AppButtonSize.cta,
+      ),
+    );
+    await _frames();
+  }
+
+  /// Opens the sheet of ways to add a card, under [allowance].
+  Future<void> addSheet(
+    ExtractionAllowance allowance, {
+    required bool sold,
+  }) async {
+    client.todayAllowance = allowance;
+    await _imports.readAllowance();
+    unawaited(
+      showAddCardSheet(
+        tester.element(find.text('open')),
+        photos: true,
+        imports: _imports,
+        offersPlus: sold,
+        clock: () => DateTime.utc(2026, 12, 27),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  /// Picks [count] photos, and makes no cards of them yet.
+  Future<void> gather(int count, {ExtractionAllowance? allowance}) async {
+    client.todayAllowance = allowance;
+    await _imports.readAllowance();
     _photos.libraryPhotos = [
       for (var i = 0; i < count; i++) Future.value(pages[i % pages.length]),
     ];
     await tester.tap(find.text('open'));
-    await _frames();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.photoAlbum));
+    await tester.pumpAndSettle();
   }
 
   /// The oldest photo being read gives [cards].
@@ -420,6 +491,13 @@ final class _Stage {
     }
     await tester.ensureVisible(finder);
     await tester.pump();
+  }
+
+  Future<void> press(Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pump();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
   }
 
   Future<void> tap(String label) async {

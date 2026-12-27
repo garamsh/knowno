@@ -1,0 +1,49 @@
+import '../../l10n/app_localizations.dart';
+import 'extraction_client.dart';
+import 'failure.dart';
+
+/// How much of [allowance] is left; null where no limit applies.
+String? describeLeft(AppLocalizations l10n, ExtractionAllowance allowance) =>
+    switch ((allowance.left, allowance.period)) {
+      (null, _) => null,
+      (final left?, LimitPeriod.month) when allowance.single =>
+        l10n.photoTurnsLeftMonth(left),
+      (final left?, LimitPeriod.day) when allowance.single =>
+        l10n.photoTurnsLeftToday(left),
+      (final left?, LimitPeriod.month) => l10n.photosLeftMonth(left),
+      (final left?, LimitPeriod.day) => l10n.photosLeftDay(left),
+    };
+
+/// How many photos may be gathered under [allowance], and how much of it is
+/// left.
+String describePick(AppLocalizations l10n, ExtractionAllowance? allowance) {
+  final atOnce = l10n.photosAtOnce(
+    allowance?.photosAtOnce ?? ExtractionAllowance.defaultPhotosAtOnce,
+  );
+  final left = allowance == null ? null : describeLeft(l10n, allowance);
+  return switch (left) {
+    null => atOnce,
+    final left when allowance!.single => left,
+    final left => '$atOnce, $left',
+  };
+}
+
+/// That [allowance] is used up, and when it can be used again after [now]: the
+/// periods turn at midnight in Korea.
+({String title, String again}) describeUsedUp(
+  AppLocalizations l10n,
+  ExtractionAllowance allowance,
+  DateTime now,
+) {
+  final limit = allowance.limit ?? 0;
+  if (allowance.period == LimitPeriod.day) {
+    return (title: l10n.photosUsedUpDay(limit), again: l10n.photosBackTomorrow);
+  }
+  final korea = now.toUtc().add(const Duration(hours: 9));
+  return (
+    title: allowance.single
+        ? l10n.photosUsedUpSingle
+        : l10n.photosUsedUpMonth(limit),
+    again: l10n.photosBackOn(DateTime(korea.year, korea.month + 1)),
+  );
+}

@@ -1717,12 +1717,6 @@ abstract class AppLocalizations {
   /// **'새 카드로 추가'**
   String get duplicateAddNew;
 
-  /// Button that offers the camera and the album again for a new photo.
-  ///
-  /// In ko, this message translates to:
-  /// **'다시 찍기'**
-  String get retake;
-
   /// Takes another photo from the album, on photo import's list and failure screens, when the photo came from the album.
   ///
   /// In ko, this message translates to:
@@ -4199,6 +4193,144 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'연결한 AI는 노트와 카드를 읽고, 추가하고, 고치고, 지울 수 있어요. 연결할 수 있는 AI의 수와 기능은 각 서비스의 요금제에 따라 달라요.'**
   String get aiNote;
+
+  /// Title of the sheet that asks whether to take a photo or choose from the album.
+  ///
+  /// In ko, this message translates to:
+  /// **'사진'**
+  String get photosFrom;
+
+  /// Title of the screen that gathers photos before cards are made of them.
+  ///
+  /// In ko, this message translates to:
+  /// **'사진 {count}장'**
+  String gatherTitle(int count);
+
+  /// Under gatherTitle: the most photos one import takes in one pick.
+  ///
+  /// In ko, this message translates to:
+  /// **'한 번에 {count}장까지'**
+  String photosAtOnce(int count);
+
+  /// Under the add sheet's and gatherTitle's title, on a plan that makes cards of one photo at a time.
+  ///
+  /// In ko, this message translates to:
+  /// **'이번 달 {count}번 남았어요'**
+  String photoTurnsLeftMonth(int count);
+
+  /// photoTurnsLeftMonth on a plan counted by the day.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘 {count}번 남았어요'**
+  String photoTurnsLeftToday(int count);
+
+  /// Under the add sheet's title, and after photosAtOnce: the photos the plan still lets through.
+  ///
+  /// In ko, this message translates to:
+  /// **'이번 달 {count}장 남았어요'**
+  String photosLeftMonth(int count);
+
+  /// photosLeftMonth on a plan counted by the day.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘 {count}장 남았어요'**
+  String photosLeftDay(int count);
+
+  /// Turns the photo shown a quarter clockwise.
+  ///
+  /// In ko, this message translates to:
+  /// **'돌리기'**
+  String get photoTurn;
+
+  /// Over the strip of gathered photos.
+  ///
+  /// In ko, this message translates to:
+  /// **'끌어서 순서를 바꿀 수 있어요'**
+  String get photoOrder;
+
+  /// Button that moves the photo shown one place towards the first. The particle, reul or eul, follows the number as it is read.
+  ///
+  /// In ko, this message translates to:
+  /// **'사진 {number}{particle, select, reul{를} other{을}} 앞으로 옮기기'**
+  String photoMoveBefore(int number, String particle);
+
+  /// Button that moves the photo shown one place towards the last.
+  ///
+  /// In ko, this message translates to:
+  /// **'사진 {number}{particle, select, reul{를} other{을}} 뒤로 옮기기'**
+  String photoMoveAfter(int number, String particle);
+
+  /// Read aloud after a photo is moved in the order.
+  ///
+  /// In ko, this message translates to:
+  /// **'{total}장 중 {place}번째로 옮겼어요'**
+  String photoMoved(int place, int total);
+
+  /// The + after the gathered photos, and the title of the sheet it opens.
+  ///
+  /// In ko, this message translates to:
+  /// **'사진 더하기'**
+  String get gatherAdd;
+
+  /// Beside the one photo of a plan that takes one at a time, over planLearnPlus.
+  ///
+  /// In ko, this message translates to:
+  /// **'여러 장은 플러스에서 만들 수 있어요'**
+  String get gatherPlus;
+
+  /// Button that starts making cards of the gathered photo.
+  ///
+  /// In ko, this message translates to:
+  /// **'카드 만들기'**
+  String get makeCards;
+
+  /// Button that starts making cards of the gathered photos.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}장으로 카드 만들기'**
+  String makeCardsOf(int count);
+
+  /// Asked before leaving the screen of several gathered photos.
+  ///
+  /// In ko, this message translates to:
+  /// **'고른 사진을 버릴까요?'**
+  String get discardPhotosTitle;
+
+  /// Under discardPhotosTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'사진 {count}장을 다시 골라야 해요'**
+  String discardPhotosBody(int count);
+
+  /// In the add sheet, in the photo button's place, on the free plan.
+  ///
+  /// In ko, this message translates to:
+  /// **'이번 달 무료를 다 썼어요'**
+  String get photosUsedUpSingle;
+
+  /// In the add sheet, in the photo button's place.
+  ///
+  /// In ko, this message translates to:
+  /// **'이번 달 {limit}장을 다 썼어요'**
+  String photosUsedUpMonth(int limit);
+
+  /// photosUsedUpMonth on a plan counted by the day.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘 {limit}장을 다 썼어요'**
+  String photosUsedUpDay(int limit);
+
+  /// Under photosUsedUpMonth: the first of the next month.
+  ///
+  /// In ko, this message translates to:
+  /// **'{day}에 다시 쓸 수 있어요'**
+  String photosBackOn(DateTime day);
+
+  /// Under photosUsedUpDay.
+  ///
+  /// In ko, this message translates to:
+  /// **'내일 다시 쓸 수 있어요'**
+  String get photosBackTomorrow;
 }
 
 class _AppLocalizationsDelegate

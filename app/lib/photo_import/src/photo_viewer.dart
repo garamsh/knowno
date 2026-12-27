@@ -71,15 +71,17 @@ class PhotoThumbnail extends StatelessWidget {
 }
 
 /// Opens [photos] full screen on [index], over whatever is on screen, which
-/// goes on underneath.
+/// goes on underneath, each as many quarters round as [turns] says, if given.
 Future<void> showPhotoViewer(
   BuildContext context,
   List<ImageProvider?> photos,
-  int index,
-) => Navigator.of(context).push(
+  int index, {
+  List<int>? turns,
+}) => Navigator.of(context).push(
   PageRouteBuilder<void>(
     opaque: false,
-    pageBuilder: (_, _, _) => PhotoViewer(photos: photos, initial: index),
+    pageBuilder: (_, _, _) =>
+        PhotoViewer(photos: photos, initial: index, turns: turns),
     transitionsBuilder: (context, animation, _, child) =>
         FadeTransition(opacity: animation, child: child),
   ),
@@ -90,10 +92,18 @@ Future<void> showPhotoViewer(
 /// down closes, as the close button and Android's back do. "사진 i/n" heads
 /// it.
 class PhotoViewer extends StatefulWidget {
-  const PhotoViewer({super.key, required this.photos, required this.initial});
+  const PhotoViewer({
+    super.key,
+    required this.photos,
+    required this.initial,
+    this.turns,
+  });
 
   final List<ImageProvider?> photos;
   final int initial;
+
+  /// The quarter turns clockwise each of [photos] is drawn round; null for none.
+  final List<int>? turns;
 
   @override
   State<PhotoViewer> createState() => _PhotoViewerState();
@@ -160,6 +170,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
           itemBuilder: (context, page) => _ZoomablePhoto(
             key: ValueKey(page),
             photo: widget.photos[page],
+            turns: widget.turns?[page] ?? 0,
             onZoomed: (zoomed) {
               if (zoomed != _zoomed) setState(() => _zoomed = zoomed);
             },
@@ -176,10 +187,12 @@ class _ZoomablePhoto extends StatefulWidget {
   const _ZoomablePhoto({
     super.key,
     required this.photo,
+    required this.turns,
     required this.onZoomed,
   });
 
   final ImageProvider? photo;
+  final int turns;
   final ValueChanged<bool> onZoomed;
 
   @override
@@ -237,10 +250,13 @@ class _ZoomablePhotoState extends State<_ZoomablePhoto> {
           child: Center(
             child: ClipRRect(
               borderRadius: BorderRadius.circular(AppRadius.button),
-              child: Image(
-                image: photo,
-                fit: BoxFit.contain,
-                excludeFromSemantics: true,
+              child: RotatedBox(
+                quarterTurns: widget.turns,
+                child: Image(
+                  image: photo,
+                  fit: BoxFit.contain,
+                  excludeFromSemantics: true,
+                ),
               ),
             ),
           ),

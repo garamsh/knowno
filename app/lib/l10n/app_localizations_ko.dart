@@ -954,9 +954,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get duplicateAddNew => '새 카드로 추가';
 
   @override
-  String get retake => '다시 찍기';
-
-  @override
   String get pickAnother => '다른 사진 고르기';
 
   @override
@@ -2458,4 +2455,112 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get aiNote =>
       '연결한 AI는 노트와 카드를 읽고, 추가하고, 고치고, 지울 수 있어요. 연결할 수 있는 AI의 수와 기능은 각 서비스의 요금제에 따라 달라요.';
+
+  @override
+  String get photosFrom => '사진';
+
+  @override
+  String gatherTitle(int count) {
+    return '사진 $count장';
+  }
+
+  @override
+  String photosAtOnce(int count) {
+    return '한 번에 $count장까지';
+  }
+
+  @override
+  String photoTurnsLeftMonth(int count) {
+    return '이번 달 $count번 남았어요';
+  }
+
+  @override
+  String photoTurnsLeftToday(int count) {
+    return '오늘 $count번 남았어요';
+  }
+
+  @override
+  String photosLeftMonth(int count) {
+    return '이번 달 $count장 남았어요';
+  }
+
+  @override
+  String photosLeftDay(int count) {
+    return '오늘 $count장 남았어요';
+  }
+
+  @override
+  String get photoTurn => '돌리기';
+
+  @override
+  String get photoOrder => '끌어서 순서를 바꿀 수 있어요';
+
+  @override
+  String photoMoveBefore(int number, String particle) {
+    String _temp0 = intl.Intl.selectLogic(particle, {
+      'reul': '를',
+      'other': '을',
+    });
+    return '사진 $number$_temp0 앞으로 옮기기';
+  }
+
+  @override
+  String photoMoveAfter(int number, String particle) {
+    String _temp0 = intl.Intl.selectLogic(particle, {
+      'reul': '를',
+      'other': '을',
+    });
+    return '사진 $number$_temp0 뒤로 옮기기';
+  }
+
+  @override
+  String photoMoved(int place, int total) {
+    return '$total장 중 $place번째로 옮겼어요';
+  }
+
+  @override
+  String get gatherAdd => '사진 더하기';
+
+  @override
+  String get gatherPlus => '여러 장은 플러스에서 만들 수 있어요';
+
+  @override
+  String get makeCards => '카드 만들기';
+
+  @override
+  String makeCardsOf(int count) {
+    return '$count장으로 카드 만들기';
+  }
+
+  @override
+  String get discardPhotosTitle => '고른 사진을 버릴까요?';
+
+  @override
+  String discardPhotosBody(int count) {
+    return '사진 $count장을 다시 골라야 해요';
+  }
+
+  @override
+  String get photosUsedUpSingle => '이번 달 무료를 다 썼어요';
+
+  @override
+  String photosUsedUpMonth(int limit) {
+    return '이번 달 $limit장을 다 썼어요';
+  }
+
+  @override
+  String photosUsedUpDay(int limit) {
+    return '오늘 $limit장을 다 썼어요';
+  }
+
+  @override
+  String photosBackOn(DateTime day) {
+    final intl.DateFormat dayDateFormat = intl.DateFormat.MMMMd(localeName);
+    final String dayString = dayDateFormat.format(day);
+
+    return '$dayString에 다시 쓸 수 있어요';
+  }
+
+  @override
+  String get photosBackTomorrow => '내일 다시 쓸 수 있어요';
 }

@@ -226,12 +226,8 @@ Widget composeApp(
       photoImportProvider.overrideWithValue(
         imports == null
             ? null
-            : (context, deck, origin) => importFromPhoto(
-                context,
-                imports: imports,
-                deck: deck,
-                origin: origin,
-              ),
+            : (context, deck) =>
+                  importFromPhoto(context, imports: imports, deck: deck),
       ),
       photoImportsProvider.overrideWithValue(imports),
       studyRepositoryProvider.overrideWithValue(studyRepository),

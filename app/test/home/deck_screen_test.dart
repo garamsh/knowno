@@ -1,10 +1,12 @@
 import 'dart:convert';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart' hide Card;
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/design/app_button.dart';
 import 'package:knowno/design/app_list_row.dart';
@@ -18,6 +20,7 @@ import 'package:knowno/study/study.dart' show StudyScreen;
 
 import '../deck/two_sides.dart';
 import '../deck/whole_cards.dart';
+import '../photo_import/fakes.dart';
 import '../study/minutes_sheet.dart';
 import '../word_breaks.dart';
 import '../contrast.dart';
@@ -812,7 +815,7 @@ void main() {
   );
 
   testWidgets(
-    'the Add card sheet, titled Add card, offers by hand, the camera, the album and a file, each row its title alone with no line under it',
+    'the Add card sheet, titled Add card, offers photos as its one primary, then a file and by hand, each row its title alone with no line under it',
     (tester) async {
       final screens = await DeckScreens.open(tester, photoImport: true);
       await screens.push((deck) => DeckScreen(deck: deck));
@@ -820,43 +823,129 @@ void main() {
       await screens.tap(shownText('Add card'));
 
       final sheet = find.byType(BottomSheet);
+      Finder within(Finder finder) =>
+          find.descendant(of: sheet, matching: finder);
+      expect(within(shownText('Add card')), findsOneWidget);
+      final button = tester.widget<AppButton>(within(find.byType(AppButton)));
       expect(
-        find.descendant(of: sheet, matching: shownText('Add card')),
-        findsOneWidget,
+        (button.label, button.variant),
+        ('Photos', AppButtonVariant.primary),
       );
-      final rows = find.descendant(
-        of: sheet,
-        matching: find.byType(AppListRow),
+      final rows = within(find.byType(AppListRow));
+      expect(
+        [
+          for (final row in tester.widgetList<AppListRow>(rows))
+            (row.title, row.subtitle),
+        ],
+        [('Excel or CSV file', null), ('Enter by hand', null)],
       );
-      const titles = [
-        'Enter by hand',
-        'Take photo',
-        'Choose from album',
-        'Excel or CSV file',
-      ];
-      expect([
-        for (final row in tester.widgetList<AppListRow>(rows)) row.title,
-      ], titles);
-      for (final (i, title) in titles.indexed) {
-        final row = rows.at(i);
-        // One line of text is drawn, and read, on the row: its title.
-        expect(
-          [
-            for (final text in tester.widgetList<Text>(
-              find.descendant(of: row, matching: find.byType(Text)),
-            ))
-              text.data,
-          ],
-          [title],
-          reason: title,
-        );
-        expect(
-          tester.getSemantics(row),
-          isSemantics(label: title, hasTapAction: true),
-          reason: title,
-        );
-      }
       await screens.close();
+    },
+  );
+
+  testWidgets(
+    'the Add card sheet says how many photos are left, and in their place, once used up, when they are back, with Plus where it is sold',
+    (tester) async {
+      Future<void> check(
+        ExtractionAllowance allowance, {
+        required bool sold,
+        required List<String> says,
+        required bool photos,
+      }) async {
+        final db = AppDatabase(NativeDatabase.memory());
+        addTearDown(db.close);
+        var offers = 0;
+        final imports = PhotoImports(
+          client: FakeExtractionClient()..todayAllowance = allowance,
+          photos: FakePhotoSource(),
+          preferences: await openPreferences(tester),
+          store: MemoryImportJobStore(),
+          decks: DeckRepository(
+            db,
+            clock: DateTime.now,
+            newId: () => throw UnimplementedError('not called'),
+          ),
+          refiner: null,
+          newId: () => throw UnimplementedError('not called'),
+        );
+        final screens = await DeckScreens.open(
+          tester,
+          photoImport: true,
+          overrides: [
+            photoImportsProvider.overrideWithValue(imports),
+            photoLimitOfferProvider.overrideWithValue(
+              sold ? (_) async => offers++ : null,
+            ),
+          ],
+          // Already January in Korea.
+          clock: () => DateTime.utc(2026, 12, 31, 15),
+        );
+        await screens.push((deck) => DeckScreen(deck: deck));
+        await screens.tap(shownText('Add card'));
+        for (final line in says) {
+          expect(shownText(line), findsOneWidget, reason: line);
+        }
+        expect(shownText('Photos'), photos ? findsOneWidget : findsNothing);
+        expect(shownText('Excel or CSV file'), findsOneWidget);
+        expect(shownText('Enter by hand'), findsOneWidget);
+        if (!photos && sold) {
+          await screens.tap(shownText('Learn about Plus'));
+          expect(offers, 1);
+          expect(find.byType(BottomSheet), findsNothing);
+        } else {
+          expect(shownText('Learn about Plus'), findsNothing);
+        }
+        await screens.close();
+      }
+
+      ExtractionAllowance free(int used) => ExtractionAllowance(
+        limit: 1,
+        period: LimitPeriod.month,
+        used: used,
+        photosAtOnce: 1,
+      );
+      ExtractionAllowance plus(int used, [LimitPeriod? period]) =>
+          ExtractionAllowance(
+            limit: 100,
+            period: period ?? LimitPeriod.month,
+            used: used,
+          );
+      await check(
+        free(0),
+        sold: true,
+        says: ['1 left this month'],
+        photos: true,
+      );
+      await check(
+        plus(4),
+        sold: false,
+        says: ['96 left this month'],
+        photos: true,
+      );
+      await check(
+        free(1),
+        sold: true,
+        says: [
+          "You've used this month's free photo",
+          'Available again on February 1',
+        ],
+        photos: false,
+      );
+      await check(
+        plus(100),
+        sold: false,
+        says: [
+          "You've used this month's 100 photos",
+          'Available again on February 1',
+        ],
+        photos: false,
+      );
+      await check(
+        plus(100, LimitPeriod.day),
+        sold: false,
+        says: ["You've used today's 100 photos", 'Available again tomorrow'],
+        photos: false,
+      );
     },
   );
 
@@ -868,8 +957,7 @@ void main() {
 
       await screens.tap(shownText('Add card'));
 
-      expect(find.text('Take photo'), findsNothing);
-      expect(shownText('Choose from album'), findsNothing);
+      expect(shownText('Photos'), findsNothing);
       expect(shownText('Excel or CSV file'), findsOneWidget);
       await screens.tap(shownText('Enter by hand'));
       expect(find.widgetWithText(AppBar, 'New card'), findsOneWidget);
@@ -915,26 +1003,17 @@ void main() {
   );
 
   testWidgets(
-    'with photo import, Add card offers by hand, the camera and the album in one sheet, each photo row opening photo import for this deck from its source',
+    "Add card's photos open photo import for this deck, and by hand the editor",
     (tester) async {
       final screens = await DeckScreens.open(tester, photoImport: true);
       await screens.push((deck) => DeckScreen(deck: deck));
 
-      for (final (row, origin) in [
-        ('Take photo', PhotoOrigin.camera),
-        ('Choose from album', PhotoOrigin.album),
-      ]) {
-        await screens.tap(shownText('Add card'));
-        expect(shownText('Enter by hand'), findsOneWidget);
-        expect(find.text('Take photo'), findsOneWidget);
-        expect(shownText('Choose from album'), findsOneWidget);
-        await screens.tap(find.text(row));
-        expect(find.text('photo import'), findsOneWidget);
-        expect(screens.photoImports.last, (screens.deck.id, origin));
-        screens.navigator.currentState!.pop();
-        await tester.pumpAndSettle();
-      }
-      // By hand opens the editor.
+      await screens.tap(shownText('Add card'));
+      await screens.tap(shownText('Photos'));
+      expect(find.text('photo import'), findsOneWidget);
+      expect(screens.photoImports, [screens.deck.id]);
+      screens.navigator.currentState!.pop();
+      await tester.pumpAndSettle();
       await screens.tap(shownText('Add card'));
       await screens.tap(shownText('Enter by hand'));
       expect(find.widgetWithText(AppBar, 'New card'), findsOneWidget);
@@ -953,7 +1032,7 @@ void main() {
 
       Future<void> saveInto(Deck deck) async {
         await screens.tap(shownText('Add card'));
-        await screens.tap(find.text('Take photo'));
+        await screens.tap(shownText('Photos'));
         screens.navigator.currentState!.pop(PhotoImportSaved(deck));
         await tester.pumpAndSettle();
       }
@@ -984,7 +1063,7 @@ void main() {
 
       Future<void> leaveFor(PhotoImportOutcome outcome) async {
         await screens.tap(shownText('Add card'));
-        await screens.tap(find.text('Take photo'));
+        await screens.tap(shownText('Photos'));
         screens.navigator.currentState!.pop(outcome);
         await tester.pumpAndSettle();
       }

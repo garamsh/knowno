@@ -158,7 +158,6 @@ final class ImportJob extends ChangeNotifier {
   ImportJob({
     required this.owner,
     required this.target,
-    required this.origin,
     required this._client,
     required this._store,
     required this._decks,
@@ -186,9 +185,6 @@ final class ImportJob extends ChangeNotifier {
 
   /// The deck the cards go into; null for a new deck.
   DeckId? target;
-
-  /// Where the photos came from, which a retake goes back to.
-  PhotoOrigin origin;
 
   /// Every photo, in pick order.
   final photos = <JobPhoto>[];
@@ -266,13 +262,12 @@ final class ImportJob extends ChangeNotifier {
     var take = picked;
     limitLeft = null;
     if (picked.length > 1 || list != null) {
-      if (await _client.allowance() case (
-        limit: final int limit,
+      if (await _client.allowance() case ExtractionAllowance(
+        limit: final limit?,
         :final period,
-        :final used,
+        left: final left?,
       )) {
-        final left = limit - used;
-        if (left <= 0) return PhotoLimitReached(limit: limit, period: period);
+        if (left == 0) return PhotoLimitReached(limit: limit, period: period);
         if (left < picked.length) {
           take = picked.take(left).toList();
           limitLeft = (count: left, period: period);
@@ -339,21 +334,6 @@ final class ImportJob extends ChangeNotifier {
   void dropFailed() {
     photos.removeWhere((photo) => photo.state is PhotoFailed);
     _changed();
-  }
-
-  /// Replaces every photo and the list with [picked], from [from]. Listeners
-  /// hear the job only once it holds [picked], never empty in between.
-  Future<PhotoLimitReached?> replace(
-    List<PickedPhoto> picked,
-    PhotoOrigin from,
-  ) {
-    _stopReading(photos);
-    photos.clear();
-    list = null;
-    _forgetRefining();
-    limitLeft = null;
-    origin = from;
-    return add(picked);
   }
 
   /// Saves into [deck] from now on, with the rows checked against its keys
@@ -629,17 +609,6 @@ final class ImportJob extends ChangeNotifier {
     if (_ended) return;
     refineAllowance = allowance;
     notifyListeners();
-  }
-
-  /// Forgets every refinement with the list it was of.
-  void _forgetRefining() {
-    stopRefining();
-    refineAllowance = null;
-    refined = null;
-    lastRefinement = null;
-    refineFailure = null;
-    _askAgain = null;
-    _written = null;
   }
 
   /// Stops every read and starts no other, and changes nothing from then on,
@@ -924,7 +893,7 @@ final class ImportJob extends ChangeNotifier {
     }();
   }
 
-  /// Writes the job's owner, target and origin, and each kept photo with its
+  /// Writes the job's owner and target, and each kept photo with its
   /// cards once read, or, before then, those read so far and its
   /// cursor; and the list with every change the user made to it. A photo not
   /// yet prepared is not kept.
@@ -933,7 +902,6 @@ final class ImportJob extends ChangeNotifier {
       'version': 1,
       'owner': owner.value,
       'target': target?.value,
-      'origin': origin.name,
       'photos': [
         for (final photo in photos)
           if (photo._kept case (:final key, :final width, :final height))
@@ -1008,21 +976,14 @@ final class ImportJob extends ChangeNotifier {
       }
       return null;
     }
-    if (json case {
-      'version': 1,
-      'origin': final String origin,
-      'photos': final List<Object?> kept,
-    }) {
-      final from = PhotoOrigin.values.asNameMap()[origin];
+    if (json case {'version': 1, 'photos': final List<Object?> kept}) {
       final target = switch (json['target']) {
         final String id => DeckId(id),
         _ => null,
       };
-      if (from == null) return null;
       final job = ImportJob(
         owner: owner,
         target: target,
-        origin: from,
         client: client,
         store: store,
         decks: decks,

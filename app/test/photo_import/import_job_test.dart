@@ -67,7 +67,6 @@ class _Jobs {
   late final job = ImportJob(
     owner: testUser,
     target: null,
-    origin: PhotoOrigin.album,
     client: client,
     store: store,
     decks: decks,
@@ -384,31 +383,23 @@ void main() {
       await first;
     });
 
-    test(
-      'stopped, or its photo replaced, its late answer changes nothing',
-      () async {
-        final jobs = _Jobs();
-        await jobs.read([
-          {'가': '1'},
-        ]);
-        for (final stop in [
-          jobs.job.stopRefining,
-          () => jobs.job.replace([() async => testPhoto], PhotoOrigin.album),
-        ]) {
-          final list = jobs.list;
-          final done = jobs.job.refine(const MakeEasier());
-          await _settle();
-          stop();
-          expect(jobs.job.refining, isNull);
-          await _settle();
-          expect(jobs.refiner.calls.last.cancelled, isTrue);
-          await jobs.answer(Refinement(changed: {0: _cells('가', '하나')}));
-          await done;
-          expect(_saved(list), ['가=1']);
-          expect(jobs.job.refined, isNull);
-        }
-      },
-    );
+    test('stopped, its late answer changes nothing', () async {
+      final jobs = _Jobs();
+      await jobs.read([
+        {'가': '1'},
+      ]);
+      final list = jobs.list;
+      final done = jobs.job.refine(const MakeEasier());
+      await _settle();
+      jobs.job.stopRefining();
+      expect(jobs.job.refining, isNull);
+      await _settle();
+      expect(jobs.refiner.calls.last.cancelled, isTrue);
+      await jobs.answer(Refinement(changed: {0: _cells('가', '하나')}));
+      await done;
+      expect(_saved(list), ['가=1']);
+      expect(jobs.job.refined, isNull);
+    });
 
     test('an undo while the rest is under way takes back what came and stops '
         'it', () async {
@@ -809,7 +800,7 @@ void main() {
       final jobs = _Jobs();
       final app = await imports(jobs);
       await app.openFor(testUser);
-      final job = app.create(testUser, null, PhotoOrigin.album);
+      final job = app.create(testUser, null);
       app.attach(job);
       await job.add([for (var i = 0; i < 2; i++) () async => testPhoto]);
       await _settle();
@@ -842,7 +833,7 @@ void main() {
       expect(jobs.store.state, isNull);
       expect(jobs.store.photos, isEmpty);
 
-      final job = app.create(other, null, PhotoOrigin.album);
+      final job = app.create(other, null);
       app.attach(job);
       await job.add([() async => testPhoto]);
       await _settle();

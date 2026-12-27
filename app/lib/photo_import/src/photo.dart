@@ -33,6 +33,20 @@ final class JpegPhoto {
 Future<JpegPhoto> preparePhoto(Uint8List encoded) =>
     Isolate.run(() => downscalePhoto(encoded));
 
+/// [photo] turned [quarters] quarter turns clockwise, on a background isolate.
+Future<JpegPhoto> turnPhoto(JpegPhoto photo, int quarters) =>
+    Isolate.run(() => turnedPhoto(photo, quarters));
+
+/// [photo] turned [quarters] quarter turns clockwise, encoded as
+/// [downscalePhoto] encodes.
+JpegPhoto turnedPhoto(JpegPhoto photo, int quarters) {
+  final decoded = img.decodeJpg(photo.bytes);
+  if (decoded == null) {
+    throw const PhotoUnreadable('no decoder reads the image');
+  }
+  return _encoded(img.copyRotate(decoded, angle: 90 * quarters));
+}
+
 /// Decodes [encoded], applies its EXIF orientation, scales it so its long side
 /// is at most [maxLongSide] keeping its aspect ratio, and encodes it as JPEG
 /// under [maxPhotoBytes]. Throws [PhotoUnreadable] for bytes no decoder reads,
@@ -59,10 +73,15 @@ JpegPhoto downscalePhoto(Uint8List encoded) {
           height: upright.width < upright.height ? maxLongSide : null,
           interpolation: img.Interpolation.average,
         );
+  return _encoded(scaled);
+}
+
+/// [image] as JPEG at the best of [_qualities] that fits [maxPhotoBytes].
+JpegPhoto _encoded(img.Image image) {
   for (final quality in _qualities) {
-    final bytes = img.encodeJpg(scaled, quality: quality);
+    final bytes = img.encodeJpg(image, quality: quality);
     if (bytes.length <= maxPhotoBytes) {
-      return JpegPhoto._(bytes, scaled.width, scaled.height);
+      return JpegPhoto._(bytes, image.width, image.height);
     }
   }
   throw const PhotoRefused(413);

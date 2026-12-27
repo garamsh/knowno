@@ -1,6 +1,7 @@
 import 'dart:convert';
-import 'dart:math' show min;
+import 'dart:math' show max, min;
 
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:http/http.dart' as http;
 
 import '../../deck/deck.dart';
@@ -71,10 +72,56 @@ final class CandidateCard {
   final List<Content>? wholeFront;
 }
 
-/// The photos the user's plan lets through a [period], null when no limit
-/// applies to the user (스페셜, which every admin is on; ADR 0177), and those
-/// counted in the current one.
-typedef ExtractionAllowance = ({int? limit, LimitPeriod period, int used});
+/// What the user's plan lets through.
+@immutable
+final class ExtractionAllowance {
+  const ExtractionAllowance({
+    required this.limit,
+    required this.period,
+    required this.used,
+    this.photosAtOnce = defaultPhotosAtOnce,
+  });
+
+  /// How many photos are picked at once where the server does not say.
+  static const defaultPhotosAtOnce = 10;
+
+  /// The photos let through a [period]; null when no limit applies to the user
+  /// (스페셜, which every admin is on; ADR 0177).
+  final int? limit;
+  final LimitPeriod period;
+
+  /// The photos counted in the current [period].
+  final int used;
+
+  /// The most photos the plan takes in one pick.
+  final int photosAtOnce;
+
+  /// The photos left in the [period]; null when no limit applies.
+  int? get left => switch (limit) {
+    final limit? => max(0, limit - used),
+    null => null,
+  };
+
+  /// Whether the [period] has no photo left.
+  bool get usedUp => left == 0;
+
+  /// Whether the plan makes cards of one photo at a time, as the free one does.
+  bool get single => photosAtOnce == 1 || limit == 1;
+
+  /// How many photos may be picked now.
+  int get pickable => min(photosAtOnce, left ?? photosAtOnce);
+
+  @override
+  bool operator ==(Object other) =>
+      other is ExtractionAllowance &&
+      other.limit == limit &&
+      other.period == period &&
+      other.used == used &&
+      other.photosAtOnce == photosAtOnce;
+
+  @override
+  int get hashCode => Object.hash(limit, period, used, photosAtOnce);
+}
 
 /// The cards one request read off a page, and the [cursor] to send back with
 /// the same photo to read on; null once the page is read to its end, or
@@ -421,18 +468,28 @@ Uri extractCardsUrl(String restUrl) {
 
 /// The allowance `extraction_allowance()`'s [rows] hold: one row of a
 /// `photo_limit`, null for no limit, its `period` and a `used`, neither number
-/// below 0; null for anything else.
+/// below 0, and a `pick_photos` where the server gives one; null for anything
+/// else.
 ExtractionAllowance? parseAllowance(Object? rows) => switch (rows) {
   [
     {
-      'photo_limit': final int? limit,
-      'period': final String period,
-      'used': final int used,
-    },
+          'photo_limit': final int? limit,
+          'period': final String period,
+          'used': final int used,
+        } &&
+        final row,
   ]
       when (limit == null || limit >= 0) && used >= 0 =>
     switch (_period(period)) {
-      final period? => (limit: limit, period: period, used: used),
+      final period? => ExtractionAllowance(
+        limit: limit,
+        period: period,
+        used: used,
+        photosAtOnce: switch (row['pick_photos']) {
+          final int photos when photos > 0 => photos,
+          _ => ExtractionAllowance.defaultPhotosAtOnce,
+        },
+      ),
       null => null,
     },
   _ => null,

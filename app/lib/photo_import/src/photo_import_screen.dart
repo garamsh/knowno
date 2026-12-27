@@ -1,20 +1,23 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart' hide Card;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../deck/deck.dart';
-import '../../design/app_list_row.dart';
 import '../../design/app_sheet.dart';
 import '../../l10n/app_localizations.dart';
 import 'failure.dart';
 import 'failure_message.dart';
 import 'failure_view.dart';
+import 'gather_view.dart';
+import 'gathered_photos.dart';
 import 'import_job.dart';
 import 'import_list.dart';
 import 'import_list_view.dart';
 import 'making_view.dart';
 import 'photo_imports.dart';
+import 'photo_origins.dart';
 import 'photo_source.dart';
 import 'photo_viewer.dart';
 import 'providers.dart';
@@ -27,68 +30,48 @@ final _decksProvider = StreamProvider.autoDispose<List<Deck>>(
   (ref) => ref.watch(deckRepositoryProvider).watchDecks(),
 );
 
-/// Takes a photo with the camera, or picks up to [maxPhotosPerImport] from
-/// the library, as [origin] names, over [context], and opens the screen that
-/// reads candidate cards from them as [imports]'s job and saves the ones the
-/// user keeps into [deck], or into a new deck when it is null. While a job is
-/// under way, it opens that job instead, as [openPhotoImport] does, and takes
-/// no photo. A cancel opens nothing. Nothing is written before the user
-/// confirms; resolves to how the import ended, or to null, also when the user
+/// Asks over [context] where photos come from, takes them, and opens the
+/// screen that gathers them, reads candidate cards from them as [imports]'s job
+/// and saves the ones the user keeps into [deck], or into a new deck when it is
+/// null. While a job is under way, it opens that job instead, as
+/// [openPhotoImport] does, and takes no photo. A cancel opens nothing. Nothing
+/// is sent before the user asks for cards, nor written before they confirm
+/// them; resolves to how the import ended, or to null, also when the user
 /// leaves the screen with the job still reading.
 Future<PhotoImportOutcome?> importFromPhoto(
   BuildContext context, {
   required PhotoImports imports,
   required DeckId? deck,
-  required PhotoOrigin origin,
 }) async {
   if (imports.job != null) return openPhotoImport(context, imports);
   final user = imports.user;
   if (user == null) return null;
   final navigator = Navigator.of(context);
-  final PhotoImportScreen screen;
-  final take = await _takePhotos(imports.photos, origin, maxPhotosPerImport);
+  final origin = await showPhotoOrigins(
+    context,
+    title: AppLocalizations.of(context).photosFrom,
+  );
+  if (origin == null) return null;
+  final take = await _takePhotos(imports.photos, origin, imports.pickable);
   // The photos are of the account that asked for them, which may have gone.
-  if (imports.user != user) return null;
-  switch (take) {
-    case null:
-      return null;
-    case _Taken(:final failure):
-      screen = PhotoImportScreen(
+  if (take == null || imports.user != user) return null;
+  return imports.showScreen(
+    navigator,
+    MaterialPageRoute<PhotoImportOutcome>(
+      builder: (_) => PhotoImportScreen(
         imports: imports,
         job: null,
         deck: deck,
-        origin: origin,
-        failure: failure,
-      );
-    case _Picked(:final picked):
-      final job = imports.create(user, deck, origin);
-      final failure = await job.add(picked);
-      if (imports.user != user) {
-        await job.end();
-        return null;
-      }
-      if (failure != null) {
-        await job.end();
-        screen = PhotoImportScreen(
-          imports: imports,
-          job: null,
-          deck: deck,
-          origin: origin,
-          failure: failure,
-        );
-      } else {
-        imports.attach(job);
-        screen = PhotoImportScreen(
-          imports: imports,
-          job: job,
-          deck: deck,
-          origin: origin,
-        );
-      }
-  }
-  return imports.showScreen(
-    navigator,
-    MaterialPageRoute<PhotoImportOutcome>(builder: (_) => screen),
+        picked: switch (take) {
+          _Picked(:final picked) => picked,
+          _Taken() => const [],
+        },
+        failure: switch (take) {
+          _Picked() => null,
+          _Taken(:final failure) => failure,
+        },
+      ),
+    ),
   );
 }
 
@@ -107,12 +90,8 @@ Future<PhotoImportOutcome?> openPhotoImport(
   return imports.showScreen(
     navigator,
     MaterialPageRoute<PhotoImportOutcome>(
-      builder: (_) => PhotoImportScreen(
-        imports: imports,
-        job: job,
-        deck: job.target,
-        origin: job.origin,
-      ),
+      builder: (_) =>
+          PhotoImportScreen(imports: imports, job: job, deck: job.target),
     ),
   );
 }
@@ -148,7 +127,10 @@ Future<_Take?> _takePhotos(
         final photo? => [() async => photo],
         null => null,
       },
-      PhotoOrigin.album => await photos.pickFromLibrary(limit: limit),
+      // Some of the pickers let more be picked than asked for.
+      PhotoOrigin.album => (await photos.pickFromLibrary(
+        limit: limit,
+      ))?.take(limit).toList(),
     };
     return switch (picked) {
       null || [] => null,
@@ -159,8 +141,8 @@ Future<_Take?> _takePhotos(
   }
 }
 
-/// A photo import's screen over [job]: its one photo being read, a failure,
-/// the photos being read, or the list. Leaving it leaves [job] reading, or
+/// A photo import's screen: the photos gathered, then, over [job], those being
+/// read, a failure, or the list. Leaving it leaves [job] reading, or
 /// ends it once every photo failed; "취소" ends it.
 class PhotoImportScreen extends ConsumerStatefulWidget {
   const PhotoImportScreen({
@@ -168,19 +150,20 @@ class PhotoImportScreen extends ConsumerStatefulWidget {
     required this.imports,
     required this.job,
     required this.deck,
-    required this.origin,
+    this.picked = const [],
     this.failure,
   });
 
   final PhotoImports imports;
 
-  /// The job shown; null while [failure] came instead of a photo.
+  /// The job shown; null while the photos are gathered, or [failure] came
+  /// instead of one.
   final ImportJob? job;
 
   final DeckId? deck;
 
-  /// Where the photo came from, which a retake goes back to.
-  final PhotoOrigin origin;
+  /// The photos it opens on, to gather more of before cards are made.
+  final List<PickedPhoto> picked;
 
   /// The failure that came instead of a photo, before any job.
   final PhotoImportFailure? failure;
@@ -193,8 +176,11 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
   late ImportJob? _job = widget.job;
   late PhotoImportFailure? _failure = widget.failure;
 
-  /// Where the first photo came from; a retake with no job goes back there.
-  late PhotoOrigin _origin = widget.origin;
+  /// The photos gathered, until cards are made of them; null before and after.
+  GatheredPhotos? _gathered;
+
+  /// Whether the job of the photos gathered is about to begin.
+  bool _starting = false;
 
   bool _saving = false;
 
@@ -205,11 +191,14 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
   void initState() {
     super.initState();
     _job?.addListener(_jobChanged);
+    if (widget.picked.isNotEmpty) _gather(widget.picked);
+    unawaited(widget.imports.readAllowance());
   }
 
   @override
   void dispose() {
     _job?.removeListener(_jobChanged);
+    _gathered?.dispose();
     super.dispose();
   }
 
@@ -230,6 +219,82 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
     setState(() {});
   }
 
+  /// Gathers [picked], from which cards are made once the user asks.
+  void _gather(List<PickedPhoto> picked) {
+    _gathered = GatheredPhotos()
+      ..addListener(_gatheredChanged)
+      ..add(picked);
+  }
+
+  void _gatheredChanged() {
+    final gathered = _gathered;
+    if (!mounted || gathered == null) return;
+    final failure = gathered.failure;
+    gathered.failure = null;
+    if (gathered.photos.isEmpty) {
+      // The last could not be read.
+      _letGo();
+      setState(() => _failure = failure);
+      return;
+    }
+    if (failure != null) _showImportFailure(failure);
+    setState(() {});
+  }
+
+  /// Gathers no more: its photos are the job's, or left.
+  void _letGo() {
+    // It may be telling its listeners now, which it cannot be disposed in.
+    final gathered = _gathered?..removeListener(_gatheredChanged);
+    _gathered = null;
+    if (gathered != null) scheduleMicrotask(gathered.dispose);
+  }
+
+  /// Makes cards of the photos gathered.
+  Future<void> _make() async {
+    final gathered = _gathered;
+    final imports = widget.imports;
+    final user = imports.user;
+    if (gathered == null || user == null || _starting) return;
+    setState(() => _starting = true);
+    final job = imports.create(user, widget.deck);
+    final failure = await job.add([
+      for (final photo in gathered.photos.take(imports.pickable)) photo.taken,
+    ]);
+    if (!mounted || failure != null || imports.user != user) {
+      await job.end();
+      if (!mounted) return;
+      setState(() {
+        _starting = false;
+        _letGo();
+        _failure = failure;
+      });
+      return;
+    }
+    imports.attach(job);
+    setState(() {
+      _starting = false;
+      _letGo();
+      _watch(job);
+    });
+  }
+
+  /// Leaves the photos gathered, once the user confirms it where there are
+  /// several to gather again.
+  Future<void> _leaveGathered() async {
+    final count = _gathered?.photos.length ?? 0;
+    if (count > 1) {
+      final l10n = AppLocalizations.of(context);
+      final discard = await showAppConfirm(
+        context,
+        title: l10n.discardPhotosTitle,
+        consequence: l10n.discardPhotosBody(count),
+        confirmLabel: l10n.discardImport,
+      );
+      if (!discard || !mounted) return;
+    }
+    Navigator.of(context).pop();
+  }
+
   void _watch(ImportJob? job) {
     _job?.removeListener(_jobChanged);
     _job = job;
@@ -245,20 +310,38 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
 
   /// Ends the job once the screen is left with it failed, by the close, the
   /// system back or the edge swipe; a job still reading goes on.
-  void _popped(bool didPop) {
+  void _popped() {
     final job = _job;
-    if (!didPop || job == null || !_failed(job)) return;
+    if (job == null || !_failed(job)) return;
     _watch(null);
     unawaited(widget.imports.end(job));
   }
 
   @override
   Widget build(BuildContext context) => PopScope(
-    onPopInvokedWithResult: (didPop, _) => _popped(didPop),
+    canPop: (_gathered?.photos.length ?? 0) < 2,
+    onPopInvokedWithResult: (didPop, _) =>
+        didPop ? _popped() : unawaited(_leaveGathered()),
     child: _view(context),
   );
 
   Widget _view(BuildContext context) {
+    final offer = ref.watch(photoLimitOfferProvider);
+    if (_gathered case final gathered?) {
+      return ListenableBuilder(
+        listenable: widget.imports,
+        builder: (context, _) => GatherView(
+          gathered: gathered,
+          allowance: widget.imports.allowance,
+          most: widget.imports.pickable,
+          starting: _starting,
+          onClose: () => unawaited(_leaveGathered()),
+          onAdd: _addGathered,
+          onMake: _make,
+          onLearnPlus: offer == null ? null : () => offer(context),
+        ),
+      );
+    }
     final decks = ref.watch(_decksProvider);
     final job = _job;
     final target = switch (decks) {
@@ -268,16 +351,6 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
       _ => const <Deck>[],
     }.firstOrNull;
     final l10n = AppLocalizations.of(context);
-    final origin = job?.origin ?? _origin;
-    // A retake goes back to where the photo came from, or to the album
-    // where the camera cannot open, which it then names.
-    String retakeLabel(PhotoImportFailure? failure) =>
-        switch (failure is CameraUnavailable ? PhotoOrigin.album : origin) {
-          PhotoOrigin.camera => l10n.retake,
-          PhotoOrigin.album when origin == PhotoOrigin.camera =>
-            l10n.photoAlbum,
-          PhotoOrigin.album => l10n.pickAnother,
-        };
     final failure = job == null
         ? _failure
         : _failed(job)
@@ -292,7 +365,7 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
         failure: failure,
         image: images.firstOrNull,
         onOpenPhoto: () => showPhotoViewer(context, images, 0),
-        actions: _ways(l10n, failure, retakeLabel(failure)),
+        actions: _ways(l10n, failure),
       );
     }
     if (job == null) return const Scaffold();
@@ -319,7 +392,6 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
       onRetake: job.photos.length == 1 && !job.reading
           ? () => _retakeList(job)
           : null,
-      retakeLabel: retakeLabel(null),
       onAddPhotos: job.photos.length < maxPhotosPerImport && !job.reading
           ? () => _addPhotos(job)
           : null,
@@ -329,11 +401,7 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
   }
 
   /// What can be done about [failure], the best way first, two at most.
-  List<FailureAction> _ways(
-    AppLocalizations l10n,
-    PhotoImportFailure failure,
-    String retakeLabel,
-  ) {
+  List<FailureAction> _ways(AppLocalizations l10n, PhotoImportFailure failure) {
     final job = _job;
     // The note's cards are added another way, leaving this screen.
     final deck = job?.target ?? widget.deck;
@@ -344,7 +412,13 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
             onTap: () => _addInstead(AddByHandInstead(deck)),
           );
     final retake = isRetakeable(failure)
-        ? (label: retakeLabel, onTap: () => _retake(failure))
+        ? (
+            // Only the album is left where the camera cannot open.
+            label: failure is CameraUnavailable
+                ? l10n.photoAlbum
+                : l10n.pickAnother,
+            onTap: () => _retake(failure),
+          )
         : null;
     final learnPlus = _learnPlus(failure);
     return switch (failure) {
@@ -434,41 +508,56 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
     );
   }
 
-  /// Takes another photo in place of the one there is, from where it came,
-  /// or from the album where the camera cannot open; a cancel leaves the
+  /// Gathers other photos in place of those there are; a cancel leaves the
   /// screen as it was.
   Future<void> _retake(PhotoImportFailure? failure) async {
+    final take = await _askForPhotos(
+      AppLocalizations.of(context).photosFrom,
+      widget.imports.pickable,
+      from: failure is CameraUnavailable ? PhotoOrigin.album : null,
+    );
+    if (take == null || !mounted) return;
     final job = _job;
-    final from = failure is CameraUnavailable
-        ? PhotoOrigin.album
-        : job?.origin ?? _origin;
-    switch (await _takePhotos(widget.imports.photos, from, 1)) {
-      case null:
-        return;
-      case _Taken(:final failure):
-        _watch(null);
-        if (job != null) await widget.imports.end(job);
-        if (!mounted) return;
-        setState(() {
-          _origin = from;
+    _watch(null);
+    if (job != null) await widget.imports.end(job);
+    if (!mounted) return;
+    setState(() {
+      switch (take) {
+        case _Taken(:final failure):
           _failure = failure;
-        });
-      case _Picked(:final picked):
-        final user = widget.imports.user;
-        if (!mounted || user == null) return;
-        if (job != null) {
-          await job.replace(picked, from);
-          return;
-        }
-        final next = widget.imports.create(user, widget.deck, from);
-        await next.add(picked);
-        if (!mounted) return;
-        widget.imports.attach(next);
-        setState(() {
-          _origin = from;
+        case _Picked(:final picked):
           _failure = null;
-          _watch(next);
-        });
+          _gather(picked);
+      }
+    });
+  }
+
+  /// Takes photos, up to [limit], [from] the camera or the album, or, where it
+  /// is null, from what a sheet under [title] is answered; null once cancelled.
+  Future<_Take?> _askForPhotos(
+    String title,
+    int limit, {
+    PhotoOrigin? from,
+  }) async {
+    final origin = from ?? await showPhotoOrigins(context, title: title);
+    if (origin == null || !mounted) return null;
+    return _takePhotos(widget.imports.photos, origin, limit);
+  }
+
+  /// Adds photos to those gathered.
+  Future<void> _addGathered() async {
+    final gathered = _gathered;
+    if (gathered == null) return;
+    switch (await _askForPhotos(
+      AppLocalizations.of(context).gatherAdd,
+      widget.imports.pickable - gathered.photos.length,
+    )) {
+      case _Taken(:final failure):
+        _showImportFailure(failure);
+      case _Picked(:final picked) when identical(gathered, _gathered):
+        gathered.add(picked);
+      case _:
+        return;
     }
   }
 
@@ -488,49 +577,34 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
     }
   }
 
-  /// Takes more photos into [job]'s list, from the camera or the album, up
-  /// to [maxPhotosPerImport] in all; a cancel leaves the list as it was.
+  /// Takes more photos into [job]'s list, up to [maxPhotosPerImport] in all; a
+  /// cancel leaves the list as it was.
   Future<void> _addPhotos(ImportJob job) async {
-    final l10n = AppLocalizations.of(context);
-    final origin = await showAppSheet<PhotoOrigin>(
-      context,
-      builder: (context) => AppSheet(
-        title: l10n.addPhotos,
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final (origin, label) in [
-              (PhotoOrigin.camera, l10n.photoCamera),
-              (PhotoOrigin.album, l10n.photoAlbum),
-            ])
-              AppListRow(
-                title: label,
-                onTap: () => Navigator.of(context).pop(origin),
-              ),
-          ],
-        ),
-      ),
+    final take = await _askForPhotos(
+      AppLocalizations.of(context).addPhotos,
+      min(widget.imports.pickable, maxPhotosPerImport - job.photos.length),
     );
-    if (origin == null || !mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    switch (await _takePhotos(
-      widget.imports.photos,
-      origin,
-      maxPhotosPerImport - job.photos.length,
-    )) {
+    switch (take) {
       case null:
         return;
       case _Taken(:final failure):
-        messenger.showSnackBar(
-          SnackBar(content: Text(describePhotoImportFailure(l10n, failure))),
-        );
+        _showImportFailure(failure);
       case _Picked(:final picked):
         if (await job.add(picked) case final failure?) {
-          messenger.showSnackBar(
-            SnackBar(content: Text(describePhotoImportFailure(l10n, failure))),
-          );
+          _showImportFailure(failure);
         }
     }
+  }
+
+  void _showImportFailure(PhotoImportFailure failure) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          describePhotoImportFailure(AppLocalizations.of(context), failure),
+        ),
+      ),
+    );
   }
 
   Future<void> _save(ImportJob job, ImportList list) async {

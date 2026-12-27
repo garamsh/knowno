@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -60,20 +61,40 @@ final class PhotoImports extends ChangeNotifier {
   /// The account signed in, whose [job] alone is shown; null while none is.
   UserId? get user => _user;
 
-  /// A new job of [owner]'s into [target], from [origin], with the forms the
-  /// device remembers; not yet the app's [job].
-  ImportJob create(UserId owner, DeckId? target, PhotoOrigin origin) =>
-      ImportJob(
-        owner: owner,
-        target: target,
-        origin: origin,
-        client: client,
-        store: store,
-        decks: decks,
-        forms: SectionForms.parse(preferences.getString(photoImportFormsKey)),
-        refiner: refiner,
-        newId: newId,
-      );
+  /// What the account's plan lets through, as [readAllowance] last read it; null
+  /// until it is read.
+  ExtractionAllowance? get allowance => _allowance;
+  ExtractionAllowance? _allowance;
+
+  /// How many photos the account may pick now. Where none is left, or that is
+  /// not known, the function still refuses what is past the limit.
+  int get pickable =>
+      max(1, _allowance?.pickable ?? ExtractionAllowance.defaultPhotosAtOnce);
+
+  Future<void>? _reading;
+
+  /// Reads [allowance] again; it stays as it was where it cannot be read.
+  Future<void> readAllowance() => _reading ??= () async {
+    final user = _user;
+    final read = await client.allowance();
+    _reading = null;
+    if (read == null || user != _user || read == _allowance) return;
+    _allowance = read;
+    notifyListeners();
+  }();
+
+  /// A new job of [owner]'s into [target], with the forms the device
+  /// remembers; not yet the app's [job].
+  ImportJob create(UserId owner, DeckId? target) => ImportJob(
+    owner: owner,
+    target: target,
+    client: client,
+    store: store,
+    decks: decks,
+    forms: SectionForms.parse(preferences.getString(photoImportFormsKey)),
+    refiner: refiner,
+    newId: newId,
+  );
 
   /// Makes [job] the app's job.
   void attach(ImportJob job) => _set(job);
@@ -85,6 +106,8 @@ final class PhotoImports extends ChangeNotifier {
   Future<void> openFor(UserId? user) {
     if (user == _user) return restored;
     _user = user;
+    _allowance = null;
+    _reading = null;
     final left = _job?.leave();
     _set(null);
     return _restored = _restored.then((_) async {

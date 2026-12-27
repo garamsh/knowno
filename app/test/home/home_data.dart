@@ -27,6 +27,7 @@ List<Override> homeOverrides(
   required SharedPreferencesWithCache storage,
   bool stalled = false,
   FakeAccountService? account,
+  DateTime Function()? clock,
 }) => [
   accountServiceProvider.overrideWithValue(
     account ??
@@ -43,7 +44,7 @@ List<Override> homeOverrides(
         : StudyRepository(db, newId: () => 'review${_reviews++}'),
   ),
   schedulerProvider.overrideWithValue(_UnusedScheduler()),
-  studyClockProvider.overrideWithValue(() => homeNow),
+  studyClockProvider.overrideWithValue(clock ?? () => homeNow),
   studyZoneProvider.overrideWithValue((_) => Duration.zero),
   studyRandomProvider.overrideWithValue((_) => Random(0)),
   studyStorageProvider.overrideWithValue(storage),

@@ -808,7 +808,7 @@ void main() {
             {'photo_limit': 30, 'period': 'day', 'used': 28},
           ],
         ),
-        (limit: 30, period: LimitPeriod.day, used: 28),
+        const ExtractionAllowance(limit: 30, period: LimitPeriod.day, used: 28),
       );
       expect(
         await read(
@@ -816,7 +816,11 @@ void main() {
             {'photo_limit': 10, 'period': 'month', 'used': 4},
           ],
         ),
-        (limit: 10, period: LimitPeriod.month, used: 4),
+        const ExtractionAllowance(
+          limit: 10,
+          period: LimitPeriod.month,
+          used: 4,
+        ),
       );
       expect(
         await read(
@@ -824,7 +828,11 @@ void main() {
             {'photo_limit': null, 'period': 'month', 'used': 40},
           ],
         ),
-        (limit: null, period: LimitPeriod.month, used: 40),
+        const ExtractionAllowance(
+          limit: null,
+          period: LimitPeriod.month,
+          used: 40,
+        ),
         reason: 'no limit applies, which is an allowance, not one unread',
       );
       for (final rows in <Object?>[

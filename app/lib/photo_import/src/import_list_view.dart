@@ -49,7 +49,6 @@ class ImportListView extends StatefulWidget {
     required this.saving,
     required this.onCancel,
     required this.onRetake,
-    required this.retakeLabel,
     required this.onAddPhotos,
     required this.onEditCells,
     required this.onSave,
@@ -71,11 +70,8 @@ class ImportListView extends StatefulWidget {
 
   final VoidCallback onCancel;
 
-  /// Takes another photo in place of the one there is; null with several.
+  /// Chooses other photos in place of the one there is; null with several.
   final VoidCallback? onRetake;
-
-  /// What the retake is called.
-  final String retakeLabel;
 
   /// Adds more photos to the import; null once it holds as many as it can.
   final VoidCallback? onAddPhotos;
@@ -333,7 +329,7 @@ class _ImportListViewState extends State<ImportListView> {
         MenuItemButton(
           onPressed: onRetake,
           leadingIcon: const SizedBox(width: AppSize.smallIcon),
-          child: Text(widget.retakeLabel),
+          child: Text(l10n.pickAnother),
         ),
       ],
     ];

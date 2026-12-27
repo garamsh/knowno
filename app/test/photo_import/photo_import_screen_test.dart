@@ -2,6 +2,7 @@ import 'dart:ui' show CheckedState;
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' hide Card;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +11,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
+import 'package:knowno/design/app_button.dart';
 import 'package:knowno/design/app_list_row.dart';
 import 'package:knowno/design/app_sheet.dart';
 import 'package:knowno/design/mascot.dart';
@@ -18,6 +20,7 @@ import 'package:knowno/design/theme.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 import 'package:knowno/photo_import/photo_import.dart';
 import 'package:knowno/photo_import/src/card_tile.dart' show CardTile;
+import 'package:knowno/photo_import/src/gather_view.dart' show GatherView;
 import 'package:knowno/photo_import/src/import_job.dart' show PhotoRead;
 import 'package:knowno/photo_import/src/photo_viewer.dart' show PhotoViewer;
 import 'package:knowno/refinement/refinement.dart';
@@ -78,7 +81,7 @@ class _Import {
   /// screen reader hears.
   late final SemanticsHandle _semantics = tester.ensureSemantics();
 
-  /// Where the import's photo is taken from, which the source sheets choose.
+  /// Where the last photos were taken from, which a retake takes them from too.
   PhotoOrigin origin = PhotoOrigin.camera;
 
   /// What photo import resolved to, once it has.
@@ -135,6 +138,8 @@ class _Import {
     import._semantics;
     await import.imports.openFor(testUser);
     before?.call(import);
+    // As the note's page reads it before the add sheet opens.
+    await import.imports.readAllowance();
     final target = deck == null ? frenchDeck.id : deck(import);
     await tester.pumpWidget(
       ProviderScope(
@@ -162,7 +167,6 @@ class _Import {
                     context,
                     imports: import.imports,
                     deck: target,
-                    origin: import.origin,
                   );
                 },
                 child: const Text('open'),
@@ -238,17 +242,48 @@ class _Import {
   Future<void> start(PhotoOrigin origin) async {
     this.origin = origin;
     await tap(_shown('open'));
+    await tap(_shown(_sourceLabel));
   }
 
+  /// What the sheet of sources calls [origin].
+  String get _sourceLabel {
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(Scaffold).last),
+    );
+    return switch (origin) {
+      PhotoOrigin.camera => l10n.photoCamera,
+      PhotoOrigin.album => l10n.photoAlbum,
+    };
+  }
+
+  /// Gathers [count] photos picked from the album, and makes no cards yet.
+  Future<void> gather(int count) async {
+    photos.libraryPhotos = [
+      for (var i = 0; i < count; i++) Future.value(photoOfWidth(8 + i)),
+    ];
+    await start(PhotoOrigin.album);
+  }
+
+  /// Asks for the cards of the photos gathered, and pumps frames, as [shoot]
+  /// does.
+  Future<void> make() => _pumpPast(
+    find.descendant(
+      of: find.byType(GatherView),
+      matching: find.byWidgetPredicate(
+        (widget) => widget is AppButton && widget.size == AppButtonSize.cta,
+      ),
+    ),
+  );
+
   Future<void> _from(PhotoOrigin origin) async {
-    this.origin = origin;
-    await _pumpPast(_shown('open'));
+    await start(origin);
+    await make();
   }
 
   /// Taps the retake, named [label], from the list's ⋯ where it waits there,
-  /// confirms discarding the list's cards where it asks, and takes the next
-  /// photo at once, as [shoot] does.
-  Future<void> retake([String label = 'Retake']) async {
+  /// confirms discarding the list's cards where it asks, takes the next photo
+  /// from [origin] and asks for its cards, as [shoot] does.
+  Future<void> retake([String label = 'Choose another photo']) async {
     if (find.byTooltip('Photo actions').evaluate().isNotEmpty) {
       await openActions();
     }
@@ -256,6 +291,8 @@ class _Import {
     if (_shown('Discard').evaluate().isNotEmpty) {
       await _pumpPast(_shown('Discard'));
     }
+    if (label != _sourceLabel) await _pumpPast(_shown(_sourceLabel));
+    if (find.byType(GatherView).evaluate().isNotEmpty) await make();
   }
 
   /// Opens the ⋯ menu in the list's top bar, which holds the retake.
@@ -494,7 +531,9 @@ void main() {
         await import.back();
         expect(import.photos.libraryCalls, 1);
 
-        await import.pickSeveral(4);
+        await import.tester.tap(_shown('open'));
+        await import.frames();
+        expect(_shown('Choose from album'), findsNothing);
         expect(find.bySemanticsLabel('Read 0 of 2 photos'), findsOneWidget);
         expect(import.photos.libraryCalls, 1);
         expect(import.client.calls, hasLength(2));
@@ -794,7 +833,16 @@ void main() {
     testWidgets(
       'more photos are added to a list until it holds 50, and then none',
       (tester) async {
-        final import = await _Import.open(tester);
+        final import = await _Import.open(
+          tester,
+          before: (import) =>
+              import.client.todayAllowance = const ExtractionAllowance(
+                limit: null,
+                period: LimitPeriod.day,
+                used: 0,
+                photosAtOnce: 50,
+              ),
+        );
 
         /// Scrolls the list to its end, where "Add more photos" is drawn
         /// when it is offered.
@@ -824,15 +872,7 @@ void main() {
 
         import.photos.libraryPhotos = [Future.value(testPhoto)];
         await import.tap(_shown('Add more photos'));
-        // The sources are their words alone.
         expect(find.byType(AppListRow), findsNWidgets(2));
-        expect(
-          find.descendant(
-            of: find.byType(AppListRow),
-            matching: find.byType(Icon),
-          ),
-          findsNothing,
-        );
         await tester.tap(_shown('Choose from album'));
         await import.frames();
         expect(import.photos.libraryLimits, [50, 1]);
@@ -850,12 +890,12 @@ void main() {
 
   group('several photos', () {
     testWidgets(
-      'up to 50 photos are picked from the album and read at most 3 at a time, in the order picked',
+      'up to 10 photos are picked from the album and read at most 3 at a time, in the order picked',
       (tester) async {
         final import = await _Import.open(tester);
         await import.pickSeveral(4);
 
-        expect(import.photos.libraryLimits, [50]);
+        expect(import.photos.libraryLimits, [10]);
         expect(import.client.calls, hasLength(3), reason: 'three read at once');
         await import.answerCall(0, {'chat': 'cat'});
         expect(import.client.calls, hasLength(4), reason: 'the fourth starts');
@@ -1303,38 +1343,46 @@ void main() {
     );
 
     testWidgets(
-      "past today's limit only the photos it leaves are read, as a note says first, and with none left the limit shows",
+      'where less is left by the time cards are made, only the photos it leaves are read, as a note says first, and with none left the limit shows',
       (tester) async {
-        final import = await _Import.open(
-          tester,
-          before: (import) => import.client.todayAllowance = (
-            limit: 30,
-            period: LimitPeriod.day,
-            used: 28,
-          ),
-        );
-        await import.pickSeveral(3);
-        expect(
-          _shown(
+        for (final (allowance, note) in [
+          (
+            const ExtractionAllowance(
+              limit: 30,
+              period: LimitPeriod.day,
+              used: 28,
+            ),
             'You can read 2 more today, so only the first 2 will be read.',
           ),
-          findsOneWidget,
-        );
-        expect(find.bySemanticsLabel('Read 0 of 2 photos'), findsOneWidget);
-        await import.answerCall(0, {'chat': 'cat'});
-        await import.answerCall(1, {'chien': 'dog'});
-        expect(import.client.calls, hasLength(2));
-        await import.close();
-
-        final full = await _Import.open(
-          tester,
-          before: (import) => import.client.todayAllowance = (
-            limit: 30,
-            period: LimitPeriod.day,
-            used: 30,
+          (
+            const ExtractionAllowance(
+              limit: 10,
+              period: LimitPeriod.month,
+              used: 8,
+            ),
+            'You can read 2 more this month, so only the first 2 will be read.',
           ),
+        ]) {
+          final import = await _Import.open(tester);
+          await import.gather(3);
+          import.client.todayAllowance = allowance;
+          await import.make();
+          expect(_shown(note), findsOneWidget);
+          expect(find.bySemanticsLabel('Read 0 of 2 photos'), findsOneWidget);
+          await import.answerCall(0, {'chat': 'cat'});
+          await import.answerCall(1, {'chien': 'dog'});
+          expect(import.client.calls, hasLength(2));
+          await import.close();
+        }
+
+        final full = await _Import.open(tester);
+        await full.gather(3);
+        full.client.todayAllowance = const ExtractionAllowance(
+          limit: 30,
+          period: LimitPeriod.day,
+          used: 30,
         );
-        await full.pickSeveral(3);
+        await full.make();
         await tester.pumpAndSettle();
         expect(full.client.calls, isEmpty);
         expect(
@@ -1342,25 +1390,6 @@ void main() {
           findsOneWidget,
         );
         await full.close();
-
-        final monthly = await _Import.open(
-          tester,
-          before: (import) => import.client.todayAllowance = (
-            limit: 10,
-            period: LimitPeriod.month,
-            used: 8,
-          ),
-        );
-        await monthly.pickSeveral(3);
-        expect(
-          _shown(
-            'You can read 2 more this month, so only the first 2 will be read.',
-          ),
-          findsOneWidget,
-          reason: 'a plan counted by the month says so',
-        );
-        expect(monthly.client.calls, hasLength(2));
-        await monthly.close();
       },
     );
 
@@ -1369,11 +1398,12 @@ void main() {
       (tester) async {
         final import = await _Import.open(
           tester,
-          before: (import) => import.client.todayAllowance = (
-            limit: null,
-            period: LimitPeriod.month,
-            used: 40,
-          ),
+          before: (import) =>
+              import.client.todayAllowance = const ExtractionAllowance(
+                limit: null,
+                period: LimitPeriod.month,
+                used: 40,
+              ),
         );
         await import.pickSeveral(3);
         expect(find.textContaining('more this month'), findsNothing);
@@ -1384,15 +1414,14 @@ void main() {
         expect(import.client.calls, hasLength(3));
         await import.close();
 
-        final control = await _Import.open(
-          tester,
-          before: (import) => import.client.todayAllowance = (
-            limit: 40,
-            period: LimitPeriod.month,
-            used: 40,
-          ),
+        final control = await _Import.open(tester);
+        await control.gather(3);
+        control.client.todayAllowance = const ExtractionAllowance(
+          limit: 40,
+          period: LimitPeriod.month,
+          used: 40,
         );
-        await control.pickSeveral(3);
+        await control.make();
         await tester.pumpAndSettle();
         expect(
           control.client.calls,
@@ -1480,10 +1509,10 @@ void main() {
         expect(_shown('Photo 1'), findsNothing);
         // The top bar holds × and ⋯, no words; the retake is in ⋯.
         expect(_shown('Cancel'), findsNothing);
-        expect(_shown('Retake'), findsNothing);
+        expect(_shown('Choose another photo'), findsNothing);
         expect(find.byTooltip('Close'), findsOneWidget);
         await import.openActions();
-        expect(_shown('Retake'), findsOneWidget);
+        expect(_shown('Choose another photo'), findsOneWidget);
         await tester.tapAt(Offset.zero);
         await tester.pumpAndSettle();
         expect(_shown('Add more photos'), findsOneWidget);
@@ -1503,7 +1532,7 @@ void main() {
         await import.tap(_shown('Add more photos'));
         await tester.tap(_shown('Choose from album'));
         await import.frames();
-        expect(import.photos.libraryLimits, [49], reason: 'up to 50 in all');
+        expect(import.photos.libraryLimits, [10]);
         await import.answerCall(1, {'oiseau': 'bird'});
         await tester.pumpAndSettle();
 
@@ -1511,12 +1540,247 @@ void main() {
         expect(_shown('oiseau'), findsOneWidget);
         expect(import.included('chien'), isFalse);
         await import.openActions();
-        expect(_shown('Retake'), findsNothing);
+        expect(_shown('Choose another photo'), findsNothing);
         // Control: the menu is open, with the photos' forms.
         expect(find.widgetWithText(MenuItemButton, 'Photo 2'), findsOneWidget);
         await import.close();
       },
     );
+  });
+
+  group('photos gathered', () {
+    /// The width of each photo read or being read, in the order asked.
+    List<int> sent(_Import import) => [
+      for (final call in import.client.calls) call.photo.width,
+    ];
+
+    testWidgets(
+      'nothing is read until the cards are asked for, and then the photos in the order they stand',
+      (tester) async {
+        final import = await _Import.open(
+          tester,
+          before: (import) =>
+              import.client.todayAllowance = const ExtractionAllowance(
+                limit: 100,
+                period: LimitPeriod.month,
+                used: 4,
+              ),
+        );
+        await import.gather(3);
+        expect(_shown('3 photos'), findsOneWidget);
+        expect(
+          _shown('Up to 10 at a time, 96 left this month'),
+          findsOneWidget,
+        );
+        expect(import.client.calls, isEmpty);
+
+        // The first is shown, which cannot go before itself.
+        IconButton arrow(String label) => tester.widget(
+          find.ancestor(
+            of: find.byTooltip(label),
+            matching: find.byType(IconButton),
+          ),
+        );
+        expect(arrow('Move photo 1 earlier').onPressed, isNull);
+        await import.tap(find.byTooltip('Move photo 1 later'));
+        await import.tap(find.byTooltip('Move photo 2 later'));
+        expect(arrow('Move photo 3 later').onPressed, isNull);
+
+        await import.make();
+        expect(sent(import), [9, 10, 8]);
+        await import.close();
+      },
+    );
+
+    testWidgets('holding a photo and dragging it past the next moves it', (
+      tester,
+    ) async {
+      final import = await _Import.open(tester);
+      await import.gather(3);
+      final drag = await tester.startGesture(
+        tester.getCenter(find.bySemanticsLabel('Photo 1')),
+      );
+      await tester.pump(kLongPressTimeout + kPressTimeout);
+      for (var step = 0; step < 10; step++) {
+        await drag.moveBy(const Offset(9, 0));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await drag.up();
+      await tester.pumpAndSettle();
+      await import.make();
+      expect(sent(import), [9, 8, 10]);
+      await import.close();
+    });
+
+    testWidgets(
+      'the photo shown is turned as it is sent, and one left out is not sent',
+      (tester) async {
+        final import = await _Import.open(tester);
+        await import.gather(3);
+        await import.tap(find.bySemanticsLabel('Photo 2'));
+        await import.tap(_shown('Remove'));
+        expect(_shown('2 photos'), findsOneWidget);
+        // The one after it is shown in its place.
+        await import.tap(_shown('Rotate'));
+        await tester.tap(_shown('Make cards from 2 photos'));
+        // The turn is made on another isolate, outside the test's clock.
+        for (var i = 0; i < 100 && import.client.calls.length < 2; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await tester.pump();
+        }
+        expect(
+          [
+            for (final call in import.client.calls)
+              (call.photo.width, call.photo.height),
+          ],
+          [(8, 6), (6, 10)],
+        );
+        await import.frames();
+        await import.close();
+      },
+    );
+
+    testWidgets(
+      'photos from the camera and the album are added after the others, up to what may be picked, and then no more',
+      (tester) async {
+        final import = await _Import.open(
+          tester,
+          before: (import) =>
+              import.client.todayAllowance = const ExtractionAllowance(
+                limit: 100,
+                period: LimitPeriod.month,
+                used: 96,
+              ),
+        );
+        await import.gather(2);
+        expect(import.photos.libraryLimits, [4]);
+        import.photos.cameraPhoto = photoOfWidth(20);
+        await import.tap(find.bySemanticsLabel('Add photos'));
+        await import.tap(_shown('Take photo'));
+        expect(_shown('3 photos'), findsOneWidget);
+        await import.tap(find.bySemanticsLabel('Add photos'));
+        await import.tap(_shown('Choose from album'));
+        expect(import.photos.libraryLimits, [4, 1]);
+        expect(_shown('4 photos'), findsOneWidget);
+        expect(find.bySemanticsLabel('Add photos'), findsNothing);
+        await import.make();
+        expect(sent(import), [8, 9, 20]);
+        await import.close();
+      },
+    );
+
+    testWidgets(
+      'on a plan of one photo at a time, one is picked and the plan with more is offered where one is sold',
+      (tester) async {
+        var offers = 0;
+        final import = await _Import.open(
+          tester,
+          before: (import) =>
+              import.client.todayAllowance = const ExtractionAllowance(
+                limit: 1,
+                period: LimitPeriod.month,
+                used: 0,
+                photosAtOnce: 1,
+              ),
+          limitOffer: (_) async => offers++,
+        );
+        await import.gather(3);
+        expect(import.photos.libraryLimits, [1]);
+        expect(_shown('1 photo'), findsOneWidget);
+        expect(_shown('1 left this month'), findsOneWidget);
+        expect(find.bySemanticsLabel('Add photos'), findsNothing);
+        await import.tap(_shown('Learn about Plus'));
+        expect(offers, 1);
+        expect(_shown('Make cards'), findsOneWidget);
+        await import.close();
+
+        final unsold = await _Import.open(
+          tester,
+          before: (import) =>
+              import.client.todayAllowance = const ExtractionAllowance(
+                limit: 1,
+                period: LimitPeriod.month,
+                used: 0,
+              ),
+        );
+        await unsold.gather(1);
+        expect(_shown('Make cards'), findsOneWidget);
+        expect(_shown('Learn about Plus'), findsNothing);
+        await unsold.close();
+      },
+    );
+
+    testWidgets(
+      'leaving several photos asks first; one alone, or the last one removed, leaves at once',
+      (tester) async {
+        final import = await _Import.open(tester);
+        await import.gather(2);
+        await import.back();
+        expect(_shown('Discard these photos?'), findsOneWidget);
+        await import.tap(_shown('Cancel'));
+        expect(_shown('2 photos'), findsOneWidget);
+        await import.tap(_shown('Remove'));
+        await import.back();
+        expect(import.popped, isNull);
+        expect(_shown('open'), findsOneWidget);
+
+        await import.gather(1);
+        await import.tap(_shown('Remove'));
+        expect(_shown('open'), findsOneWidget);
+        expect(import.client.calls, isEmpty);
+        expect(import.imports.job, isNull);
+        await import.close();
+      },
+    );
+
+    testWidgets(
+      'a photo that cannot be read is left out and said so; alone, it is the failure shown',
+      (tester) async {
+        final import = await _Import.open(tester);
+        import.photos.libraryPhotos = [
+          Future.value(testPhoto),
+          Future<JpegPhoto>.error(const PhotoUnreadable('heic'))..ignore(),
+        ];
+        await import.start(PhotoOrigin.album);
+        expect(_shown('1 photo'), findsOneWidget);
+        expect(
+          _shown("Couldn't read this photo. Choose another one."),
+          findsOneWidget,
+        );
+        await import.back();
+        import.photos.libraryPhotos = [
+          Future<JpegPhoto>.error(const PhotoUnreadable('heic'))..ignore(),
+        ];
+        await import.start(PhotoOrigin.album);
+        expect(find.byType(GatherView), findsNothing);
+        expect(_shown('Choose another photo'), findsOneWidget);
+        await import.close();
+      },
+    );
+
+    for (final (scale, mode) in [
+      (1.0, ThemeMode.light),
+      (1.0, ThemeMode.dark),
+      (3.12, ThemeMode.light),
+    ]) {
+      testWidgets(
+        'the gathered photos meet the guidelines in ${mode.name} at $scale',
+        (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final import = await _Import.open(tester, themeMode: mode);
+          tester.view.physicalSize = const Size(390, 844);
+          await import.gather(4);
+          await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+          await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+          await expectLater(tester, meetsGuideline(textContrastGuideline));
+          expectScreenTextReadable(tester);
+          await import.close();
+        },
+      );
+    }
   });
 
   group('photo viewer', () {
@@ -1605,35 +1869,33 @@ void main() {
 
   group('photo source', () {
     testWidgets(
-      'nothing is taken before the import starts, and its retake goes back to where the photo came from, named for it',
+      'nothing is taken before the import starts, and its retake asks again where the photo comes from',
       (tester) async {
         final import = await _Import.open(tester);
         expect((import.photos.cameraCalls, import.photos.libraryCalls), (0, 0));
 
-        // From the camera, "Retake" takes another with it.
         await import.extract({'a': '1'});
         expect(_shown('Choose another photo'), findsNothing);
-        await import.retake('Retake');
+        await import.retake();
         expect((import.photos.cameraCalls, import.photos.libraryCalls), (2, 0));
         await import.close();
       },
     );
 
-    testWidgets(
-      'from the album, the retake reads "Choose another photo" and picks from it again',
-      (tester) async {
-        final import = await _Import.open(tester);
-        await import.pick();
-        import.client.answer({'a': '1'});
-        await tester.pumpAndSettle();
+    testWidgets('from the album, the retake picks from it again', (
+      tester,
+    ) async {
+      final import = await _Import.open(tester);
+      await import.pick();
+      import.client.answer({'a': '1'});
+      await tester.pumpAndSettle();
 
-        expect(_shown('Retake'), findsNothing);
-        await import.retake('Choose another photo');
-        expect((import.photos.cameraCalls, import.photos.libraryCalls), (0, 2));
-        expect(_shown('Making your cards'), findsOneWidget);
-        await import.close();
-      },
-    );
+      expect(_shown('Choose another photo'), findsNothing);
+      await import.retake();
+      expect((import.photos.cameraCalls, import.photos.libraryCalls), (0, 2));
+      expect(_shown('Making your cards'), findsOneWidget);
+      await import.close();
+    });
 
     testWidgets(
       'in Korean, an album photo\'s retake reads "다른 사진 고르기" on its failure and under the list\'s ⋯ (#638)',
@@ -1652,7 +1914,7 @@ void main() {
         expect(_shown('다시 선택'), findsNothing);
 
         import.photos.libraryFailure = null;
-        await import._pumpPast(_shown('다른 사진 고르기'));
+        await import.retake('다른 사진 고르기');
         import.client.answer({'a': '1'});
         await tester.pumpAndSettle();
         await import.tap(find.byTooltip(ko.importActions));
@@ -1713,9 +1975,9 @@ void main() {
       );
     }
 
-    for (final (source, origin, retake) in [
-      ('the camera', PhotoOrigin.camera, 'Retake'),
-      ('the album', PhotoOrigin.album, 'Choose another photo'),
+    for (final (source, origin) in [
+      ('the camera', PhotoOrigin.camera),
+      ('the album', PhotoOrigin.album),
     ]) {
       testWidgets(
         'a refused permission behind $source says so with a way to Settings, where an unreadable photo has none',
@@ -1747,13 +2009,14 @@ void main() {
           import.photos
             ..cameraFailure = const PhotoUnreadable('heic')
             ..libraryFailure = const PhotoUnreadable('heic');
-          await import.tap(_shown(retake));
+          await import.tap(_shown('Choose another photo'));
+          await import.tap(_shown(import._sourceLabel));
           expect(
             _shown("Couldn't read this photo. Choose another one."),
             findsOneWidget,
           );
           expect(_shown('Open Settings'), findsNothing);
-          expect(_shown(retake), findsOneWidget);
+          expect(_shown('Choose another photo'), findsOneWidget);
           expect(import.client.calls, isEmpty);
           await import.close();
         },
@@ -1795,7 +2058,8 @@ void main() {
           findsOneWidget,
         );
         expect(_shown('Open Settings'), findsNothing);
-        expect(_shown('Retake'), findsNothing);
+        expect(_shown('Choose another photo'), findsNothing);
+        import.origin = PhotoOrigin.album;
         await import.retake('Choose from album');
 
         expect(import.photos.libraryCalls, 1);
@@ -2381,7 +2645,8 @@ void main() {
 
         import.photos.cameraPhoto = null;
         await import.openActions();
-        await import.tap(_shown('Retake'));
+        await import.tap(_shown('Choose another photo'));
+        await import.tap(_shown('Take photo'));
         expect(_made, findsOneWidget);
         expect(import.included('a'), isFalse, reason: 'kept as it was');
         expect(import.client.calls, hasLength(1));
@@ -2471,7 +2736,7 @@ void main() {
           final import = await edited(tester);
 
           await import.openActions();
-          await import.tap(_shown('Retake'));
+          await import.tap(_shown('Choose another photo'));
           expect(_shown(prompt), findsOneWidget);
           await import.tap(_shown('Cancel').last);
           await expectKept(import);
@@ -2911,7 +3176,10 @@ void main() {
 
           expect(_shown(message), findsOneWidget);
           expect(_shown('Try again'), retry ? findsOneWidget : findsNothing);
-          expect(_shown('Retake'), retake ? findsOneWidget : findsNothing);
+          expect(
+            _shown('Choose another photo'),
+            retake ? findsOneWidget : findsNothing,
+          );
           if (retry) {
             await tester.tap(_shown('Try again'));
             await tester.pump();
@@ -3097,6 +3365,7 @@ void main() {
       );
       expect(_shown('Try again'), findsNothing);
       await import.tap(_shown('Choose another photo'));
+      await import.tap(_shown('Choose from album'));
       expect(import.photos.libraryCalls, 2);
       expect(import.client.calls, isEmpty);
       await import.close();
@@ -3255,11 +3524,12 @@ void main() {
           final import = await _Import.open(
             tester,
             themeMode: mode,
-            before: (import) => import.client.todayAllowance = (
-              limit: 30,
-              period: LimitPeriod.day,
-              used: 28,
-            ),
+            before: (import) =>
+                import.client.todayAllowance = const ExtractionAllowance(
+                  limit: 30,
+                  period: LimitPeriod.day,
+                  used: 28,
+                ),
           );
           Future<void> check() async {
             await expectLater(
@@ -3347,7 +3617,8 @@ void main() {
           expect(_shown('Try again'), findsOneWidget);
           await check();
           import.photos.cameraFailure = const PhotoAccessDenied('denied');
-          await import.tap(_shown('Retake'));
+          await import.tap(_shown('Choose another photo'));
+          await import.tap(_shown('Take photo'));
           expect(_shown('Open Settings'), findsOneWidget);
           await check();
           await import.close();

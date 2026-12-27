@@ -48,8 +48,7 @@ final class _NoExtraction implements ExtractionClient {
   }) => throw UnimplementedError('not called');
 
   @override
-  Future<ExtractionAllowance?> allowance() =>
-      throw UnimplementedError('not called');
+  Future<ExtractionAllowance?> allowance() async => null;
 }
 
 /// The labels a device stored, as the label presets are kept: enough to
@@ -231,13 +230,14 @@ void main() {
     await tester.tap(shownText('Add card'));
     await tester.pumpAndSettle();
     expect(shownText('Enter by hand'), findsOneWidget);
-    expect(shownText('Take photo'), findsNothing);
-    expect(shownText('Choose from album'), findsNothing);
+    expect(shownText('Photos'), findsNothing);
     await unmountApp(tester);
 
     await pumpApp(tester, extraction: _NoExtraction());
     await createDeckAndOpen(tester, 'French');
     await tester.tap(shownText('Add card'));
+    await tester.pumpAndSettle();
+    await tester.tap(shownText('Photos'));
     await tester.pumpAndSettle();
     expect(shownText('Take photo'), findsOneWidget);
     expect(shownText('Choose from album'), findsOneWidget);
@@ -296,7 +296,7 @@ void main() {
       final deck = (await tester.runAsync(
         () => container.read(deckRepositoryProvider).watchDecks().first,
       ))!.single;
-      final job = imports.create(imports.user!, deck.id, PhotoOrigin.album);
+      final job = imports.create(imports.user!, deck.id);
       imports.attach(job);
       await job.add([for (var i = 0; i < count; i++) () async => testPhoto]);
       await frames(tester);

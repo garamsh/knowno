@@ -32,7 +32,7 @@ class PhotoStrip extends StatelessWidget {
       spacing: AppSpace.s8,
       children: [
         for (final (i, photo) in photos.indexed)
-          _StripPhoto(
+          StripPhoto(
             number: i + 1,
             image: photo.image,
             state: photo.state,
@@ -44,18 +44,25 @@ class PhotoStrip extends StatelessWidget {
   );
 }
 
-class _StripPhoto extends StatelessWidget {
-  const _StripPhoto({
+/// One photo of a strip, by its [number]. A null [state] is a photo not sent
+/// yet, which nothing is said of but its number.
+class StripPhoto extends StatelessWidget {
+  const StripPhoto({
+    super.key,
     required this.number,
     required this.image,
     required this.state,
     required this.shown,
     required this.onTap,
+    this.turns = 0,
   });
 
   final int number;
   final ImageProvider? image;
-  final PhotoState state;
+  final PhotoState? state;
+
+  /// The quarter turns clockwise it is drawn round.
+  final int turns;
   final bool shown;
   final VoidCallback onTap;
 
@@ -65,7 +72,7 @@ class _StripPhoto extends StatelessWidget {
     final colors = AppColors.of(context);
     final image = this.image;
     final radius = BorderRadius.circular(AppRadius.chip);
-    final (IconData? mark, String status) = switch (state) {
+    final (IconData? mark, String? status) = switch (state) {
       PhotoRead(:final cards) => (
         LucideIcons.check,
         l10n.cardCount(cards.length),
@@ -73,12 +80,13 @@ class _StripPhoto extends StatelessWidget {
       PhotoFailed() => (LucideIcons.circleAlert, l10n.photoFailed),
       PhotoReading() => (null, l10n.photoReading),
       PhotoWaiting() => (null, l10n.photoWaiting),
+      null => (null, null),
     };
     return Semantics(
       container: true,
       button: true,
       selected: shown,
-      label: '${l10n.photoNumber(number)}, $status',
+      label: [l10n.photoNumber(number), ?status].join(', '),
       excludeSemantics: true,
       onTap: onTap,
       child: GestureDetector(
@@ -103,13 +111,16 @@ class _StripPhoto extends StatelessWidget {
                   if (image == null)
                     ColoredBox(color: colors.hairline)
                   else
-                    Image(
-                      image: ResizeImage.resizeIfNeeded(
-                        thumbnailDecodeWidth,
-                        null,
-                        image,
+                    RotatedBox(
+                      quarterTurns: turns,
+                      child: Image(
+                        image: ResizeImage.resizeIfNeeded(
+                          thumbnailDecodeWidth,
+                          null,
+                          image,
+                        ),
+                        fit: BoxFit.cover,
                       ),
-                      fit: BoxFit.cover,
                     ),
                   if (mark != null)
                     ColoredBox(
@@ -170,12 +181,27 @@ class _Number extends StatelessWidget {
   }
 }
 
-/// A photo filling its place, which a tap opens whole; plain until it is
-/// prepared.
+/// A photo filling its place from its top, [turns] quarters round, which a tap
+/// opens whole; plain until it is prepared.
 class LargePhoto extends StatelessWidget {
-  const LargePhoto({super.key, required this.image, required this.onTap});
+  const LargePhoto({
+    super.key,
+    required this.image,
+    required this.onTap,
+    this.turns = 0,
+  });
+
+  /// Where the top of the photo as it is drawn lies on it before it is turned,
+  /// by [turns].
+  static const _tops = [
+    Alignment.topCenter,
+    Alignment.centerLeft,
+    Alignment.bottomCenter,
+    Alignment.centerRight,
+  ];
 
   final ImageProvider? image;
+  final int turns;
   final VoidCallback onTap;
 
   @override
@@ -202,11 +228,14 @@ class LargePhoto extends StatelessWidget {
                   onTap: onTap,
                   child: GestureDetector(
                     onTap: onTap,
-                    child: Image(
-                      image: image,
-                      fit: BoxFit.cover,
-                      alignment: Alignment.topCenter,
-                      gaplessPlayback: true,
+                    child: RotatedBox(
+                      quarterTurns: turns,
+                      child: Image(
+                        image: image,
+                        fit: BoxFit.cover,
+                        alignment: _tops[turns],
+                        gaplessPlayback: true,
+                      ),
                     ),
                   ),
                 ),

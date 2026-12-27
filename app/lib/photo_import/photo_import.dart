@@ -4,6 +4,7 @@ library;
 
 export 'src/account_data_with_photo_import.dart'
     show AccountDataWithPhotoImport;
+export 'src/allowance_words.dart' show describeLeft, describeUsedUp;
 export 'src/extraction_client.dart'
     show
         CandidateCard,
