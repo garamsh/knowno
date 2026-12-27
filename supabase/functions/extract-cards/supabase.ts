@@ -503,8 +503,9 @@ export async function openCardSet(
 }
 
 /**
- * Keeps [mark] as the photo's of [usageId] through `public.mark_photo` (ADR 0315), answering whether
- * it was kept. A photo without one cannot be read again, which never decides the photo's answer.
+ * Keeps [mark] as the photo's of [usageId] through `public.mark_photo` (ADR 0315), which keeps
+ * none for a plan not open, answering whether the call succeeded. A photo without one cannot be read
+ * again, which never decides the photo's answer.
  */
 export async function markPhoto(
   usageId: number,

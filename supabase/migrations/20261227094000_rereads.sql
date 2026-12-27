@@ -9,7 +9,8 @@
 -- plan until an admin opens them, and `private.reread_model` the model.
 --
 -- Changes no row, and adds the price of the model rereading starts with unless it has one. Replaces
--- `private.ai_cost_month`. Needs 20261227070000_admin_costs.sql, 20261227090000_refinements.sql and
+-- `private.ai_cost_month` and `public.admin_assistant_cost`, each with the photos read again added.
+-- Needs 20261227070000_admin_costs.sql, 20261227090000_refinements.sql and
 -- 20261227093000_ai_cost_limits.sql.
 --
 -- Revert, run once against production before `private.revert_ai_cost_limits()` if that is run too,
@@ -93,14 +94,19 @@ alter table private.rereads enable row level security;
 revoke all on private.photo_marks, private.reread_terms, private.reread_model, private.rereads
   from public, anon, authenticated, service_role;
 
--- Keeps [mark], the value `_shared/photo_mark.ts` computes, of the photo of [usage_id].
+-- Keeps [mark], the value `_shared/photo_mark.ts` computes, of the photo of [usage_id], when its
+-- user's plan is open for reading again; for any other it keeps nothing.
 create function public.mark_photo(usage_id bigint, mark bytea) returns void
 language sql
 security definer
 set search_path = ''
 as $$
   insert into private.photo_marks (usage_id, mark)
-    values (mark_photo.usage_id, mark_photo.mark);
+    select u.id, mark_photo.mark
+    from public.extraction_usage as u
+    cross join lateral private.entitlement_of(u.user_id) as e
+    join private.reread_terms as t on t.plan = e.plan
+    where u.id = mark_photo.usage_id and t.open;
 $$;
 
 -- Deletes the marks no longer held against.
@@ -163,6 +169,107 @@ as $$
       abs(extract(epoch from y.starts_at - u.created_at)), y.id desc
     limit 1
   ) as p on true;
+$$;
+
+-- `public.admin_assistant_cost` as 20261227070000_admin_costs.sql made it, with the photos read again.
+create or replace function public.admin_assistant_cost(days integer default null)
+returns table (
+  provider text,
+  model text,
+  calls bigint,
+  input_tokens bigint,
+  output_tokens bigint,
+  web_searches bigint,
+  cost_usd numeric,
+  input_usd numeric,
+  output_usd numeric,
+  search_usd numeric,
+  priced_at timestamptz,
+  cache_read_tokens bigint,
+  cache_read_usd numeric
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  since timestamptz;
+begin
+  perform private.require_admin();
+  since := private.cost_since(admin_assistant_cost.days);
+  return query
+  with prices as (
+    select p.provider, p.model, p.input_usd, p.output_usd, p.search_usd, p.cache_read_usd,
+      p.starts_at,
+      case when lag(p.id) over w is null then '-infinity' else p.starts_at end as covers_from,
+      coalesce(lead(p.starts_at) over w, 'infinity') as covers_to
+    from private.model_prices as p
+    window w as (partition by p.provider, p.model order by p.starts_at, p.id)
+  ), used as (
+    select m.configuration_id, m.created_at, coalesce(m.model_calls, 0) as calls,
+      m.input_tokens, m.output_tokens, m.web_search_requests as searches,
+      m.cache_read_tokens as cache_read, false as reading
+    from private.assistant_messages as m
+    where m.created_at >= since
+    union all
+    select s.configuration_id, s.created_at, 1, s.input_tokens, s.output_tokens, 0,
+      s.cache_read_tokens, true
+    from private.assistant_job_steps as s
+    where s.created_at >= since
+  ), named as (
+    select case when u.reading then coalesce(c.reading_provider, c.provider)
+        else c.provider end as provider,
+      case when u.reading then coalesce(c.reading_model, c.model) else c.model end as model,
+      u.created_at, u.calls,
+      coalesce(u.input_tokens, 0) as input_tokens, coalesce(u.output_tokens, 0) as output_tokens,
+      coalesce(u.searches, 0) as searches,
+      least(u.cache_read, coalesce(u.input_tokens, 0)) as cache_read
+    from used as u
+    join private.assistant_configurations as c on c.id = u.configuration_id
+    union all
+    select r.provider, r.model, r.created_at, 1, coalesce(r.input_tokens, 0),
+      coalesce(r.output_tokens, 0), 0, 0
+    from private.rereads as r
+    where r.created_at >= since
+  ), summed as (
+    select n.provider, n.model, sum(n.calls) as calls, sum(n.input_tokens) as input_tokens,
+      sum(n.output_tokens) as output_tokens, sum(n.searches) as searches,
+      sum(n.cache_read) as cache_read,
+      sum((n.input_tokens - n.cache_read) * p.input_usd / 1000000
+        + n.cache_read * p.cache_read_usd / 1000000
+        + n.output_tokens * p.output_usd / 1000000
+        + n.searches * p.search_usd / 1000) as cost
+    from named as n
+    left join prices as p on p.provider = n.provider and p.model = n.model
+      and n.created_at >= p.covers_from and n.created_at < p.covers_to
+    group by n.provider, n.model
+  ), answering as (
+    select distinct c.provider, c.model
+    from private.assistant_configuration_labels as l
+    join private.assistant_configurations as c on c.id = l.configuration_id
+    where l.label = 'active'
+    union
+    select c.reading_provider, c.reading_model
+    from private.assistant_configuration_labels as l
+    join private.assistant_configurations as c on c.id = l.configuration_id
+    where l.label = 'active' and c.reading_model is not null
+  ), models as (
+    select s.provider, s.model from summed as s
+    union
+    select a.provider, a.model from answering as a
+  )
+  select m.provider, m.model, coalesce(s.calls, 0)::bigint, coalesce(s.input_tokens, 0)::bigint,
+    coalesce(s.output_tokens, 0)::bigint, coalesce(s.searches, 0)::bigint,
+    case when p.starts_at is not null then round(coalesce(s.cost, 0), 6) end,
+    p.input_usd, p.output_usd, p.search_usd, p.starts_at, coalesce(s.cache_read, 0)::bigint,
+    p.cache_read_usd
+  from models as m
+  left join summed as s on s.provider = m.provider and s.model = m.model
+  left join prices as p on p.provider = m.provider and p.model = m.model
+    and p.covers_to = 'infinity'
+  order by m.provider, m.model;
+end;
 $$;
 
 -- What [user_id]'s plan lets it read again, with what it has: the photos read again since the 1st of
@@ -501,8 +608,8 @@ grant execute on function public.reread_allowance(uuid[]), public.admin_reread_t
   public.admin_set_reread_model(text, text)
   to authenticated;
 
--- The revert the header names: `private.ai_cost_month` as the migration before made it, and what
--- this one made dropped, but the price.
+-- The revert the header names: the two functions as the migrations before made them, and what this
+-- one made dropped, but the price.
 create function private.revert_rereads() returns void
 language plpgsql
 set search_path = ''
@@ -561,6 +668,102 @@ begin
           abs(extract(epoch from y.starts_at - u.created_at)), y.id desc
         limit 1
       ) as p on true;
+    $$
+  $sql$;
+  execute $sql$
+    create or replace function public.admin_assistant_cost(days integer default null)
+    returns table (
+      provider text,
+      model text,
+      calls bigint,
+      input_tokens bigint,
+      output_tokens bigint,
+      web_searches bigint,
+      cost_usd numeric,
+      input_usd numeric,
+      output_usd numeric,
+      search_usd numeric,
+      priced_at timestamptz,
+      cache_read_tokens bigint,
+      cache_read_usd numeric
+    )
+    language plpgsql
+    stable
+    security definer
+    set search_path = ''
+    as $$
+    declare
+      since timestamptz;
+    begin
+      perform private.require_admin();
+      since := private.cost_since(admin_assistant_cost.days);
+      return query
+      with prices as (
+        select p.provider, p.model, p.input_usd, p.output_usd, p.search_usd, p.cache_read_usd,
+          p.starts_at,
+          case when lag(p.id) over w is null then '-infinity' else p.starts_at end as covers_from,
+          coalesce(lead(p.starts_at) over w, 'infinity') as covers_to
+        from private.model_prices as p
+        window w as (partition by p.provider, p.model order by p.starts_at, p.id)
+      ), used as (
+        select m.configuration_id, m.created_at, coalesce(m.model_calls, 0) as calls,
+          m.input_tokens, m.output_tokens, m.web_search_requests as searches,
+          m.cache_read_tokens as cache_read, false as reading
+        from private.assistant_messages as m
+        where m.created_at >= since
+        union all
+        select s.configuration_id, s.created_at, 1, s.input_tokens, s.output_tokens, 0,
+          s.cache_read_tokens, true
+        from private.assistant_job_steps as s
+        where s.created_at >= since
+      ), named as (
+        select case when u.reading then coalesce(c.reading_provider, c.provider)
+            else c.provider end as provider,
+          case when u.reading then coalesce(c.reading_model, c.model) else c.model end as model,
+          u.created_at, u.calls,
+          coalesce(u.input_tokens, 0) as input_tokens, coalesce(u.output_tokens, 0) as output_tokens,
+          coalesce(u.searches, 0) as searches,
+          least(u.cache_read, coalesce(u.input_tokens, 0)) as cache_read
+        from used as u
+        join private.assistant_configurations as c on c.id = u.configuration_id
+      ), summed as (
+        select n.provider, n.model, sum(n.calls) as calls, sum(n.input_tokens) as input_tokens,
+          sum(n.output_tokens) as output_tokens, sum(n.searches) as searches,
+          sum(n.cache_read) as cache_read,
+          sum((n.input_tokens - n.cache_read) * p.input_usd / 1000000
+            + n.cache_read * p.cache_read_usd / 1000000
+            + n.output_tokens * p.output_usd / 1000000
+            + n.searches * p.search_usd / 1000) as cost
+        from named as n
+        left join prices as p on p.provider = n.provider and p.model = n.model
+          and n.created_at >= p.covers_from and n.created_at < p.covers_to
+        group by n.provider, n.model
+      ), answering as (
+        select distinct c.provider, c.model
+        from private.assistant_configuration_labels as l
+        join private.assistant_configurations as c on c.id = l.configuration_id
+        where l.label = 'active'
+        union
+        select c.reading_provider, c.reading_model
+        from private.assistant_configuration_labels as l
+        join private.assistant_configurations as c on c.id = l.configuration_id
+        where l.label = 'active' and c.reading_model is not null
+      ), models as (
+        select s.provider, s.model from summed as s
+        union
+        select a.provider, a.model from answering as a
+      )
+      select m.provider, m.model, coalesce(s.calls, 0)::bigint, coalesce(s.input_tokens, 0)::bigint,
+        coalesce(s.output_tokens, 0)::bigint, coalesce(s.searches, 0)::bigint,
+        case when p.starts_at is not null then round(coalesce(s.cost, 0), 6) end,
+        p.input_usd, p.output_usd, p.search_usd, p.starts_at, coalesce(s.cache_read, 0)::bigint,
+        p.cache_read_usd
+      from models as m
+      left join summed as s on s.provider = m.provider and s.model = m.model
+      left join prices as p on p.provider = m.provider and p.model = m.model
+        and p.covers_to = 'infinity'
+      order by m.provider, m.model;
+    end;
     $$
   $sql$;
   drop table private.rereads;

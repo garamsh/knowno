@@ -3,7 +3,7 @@
 -- month's and the day's limits; its cost in the month's; the marks deleted after a day; the admin
 -- functions, the privileges and the revert.
 begin;
-select plan(65);
+select plan(70);
 
 -- A is an admin, so on 스페셜; B is on Free, C on Pro.
 insert into auth.users (id, email, created_at) values
@@ -122,20 +122,13 @@ select results_eq(
     join private.model_prices as p on p.provider = m.provider and p.model = m.model$$,
   $$values (2::numeric, 10::numeric)$$, 'the model it starts with has a price');
 
-select pg_temp.photo('one', 'b');
-select pg_temp.photo('two', 'b');
-select pg_temp.photo('hours23', 'b', '23 hours');
-select pg_temp.photo('hours24', 'b', '24 hours');
-select pg_temp.photo('unmarked', 'b', '0', false);
-select pg_temp.photo('week', 'b', '7 days 1 minute');
-select pg_temp.photo('returned', 'b');
-select public.give_back_extraction((select usage_id from photos where name = 'returned'));
-select pg_temp.photo('other', 'c');
-create temp table counted as select count(*) as photos from public.extraction_usage;
+-- Closed, and no photo marked.
 
--- Closed.
+select pg_temp.photo('early', 'b');
+select is((select count(*) from private.photo_marks), 0::bigint,
+  'a photo of a closed plan leaves no mark');
 
-select is((select verdict from pg_temp.start('b', 'one')), 'not_open',
+select is((select verdict from pg_temp.start('b', 'early')), 'not_open',
   'no photo is read again while it is closed');
 select is(pg_temp.answered('b', false), '', 'and none is offered');
 select pg_temp.sign_in('b');
@@ -172,6 +165,21 @@ select results_eq(
 
 -- Which photos.
 
+select pg_temp.photo('one', 'b');
+select pg_temp.photo('two', 'b');
+select pg_temp.photo('hours23', 'b', '23 hours');
+select pg_temp.photo('hours24', 'b', '24 hours');
+select pg_temp.photo('unmarked', 'b', '0', false);
+select pg_temp.photo('week', 'b', '7 days 1 minute');
+select pg_temp.photo('returned', 'b');
+select public.give_back_extraction((select usage_id from photos where name = 'returned'));
+select pg_temp.photo('other', 'c');
+create temp table counted as select count(*) as photos from public.extraction_usage;
+
+select is((select count(*) from private.photo_marks as m join photos as p
+    on p.usage_id = m.usage_id where p.name = 'one'), 1::bigint, 'one of an open plan leaves one');
+select is((select verdict from pg_temp.start('b', 'early')), 'reread_expired',
+  'and one made before its plan was opened cannot be read again');
 select is(pg_temp.answered('b', false), 'hours23 one two',
   'offered are the caller''s own photos of the last 24 hours that have a mark');
 select is(pg_temp.answered('b', true), '', 'none of them read again yet');
@@ -280,6 +288,16 @@ select is(pg_temp.answered('b', false), 'hours23 one two', 'under the limit it i
 select verdict from pg_temp.start('b', 'one');
 select pg_temp.finish('b', 'model_error', 8000);
 select is(private.ai_cost_month(pg_temp.id_of('b')), 203::numeric, 'and the next is added');
+create temp table today as select count(*) as calls from private.rereads
+  where model = 'anthropic/claude-sonnet-5.6' and created_at >= date_trunc('day', now(), 'UTC');
+grant select on today to public;
+select pg_temp.sign_in('a');
+select results_eq(
+  $$select calls, output_tokens, cost_usd from public.admin_assistant_cost(1)
+    where model = 'anthropic/claude-sonnet-5.6'$$,
+  $$select calls, 14000::bigint, 0.14 from today$$,
+  'an admin''s cost of the models has the reads too');
+reset role;
 select is((select verdict from pg_temp.start('b', 'two')), 'month_limit',
   'past the month''s cost none starts');
 select is(pg_temp.answered('b', false), '', 'nor is offered');
@@ -354,7 +372,10 @@ select is((select count(*) from pg_proc as p join pg_namespace as n on n.oid = p
   + (select count(*) from pg_class where relname ~ '^(reread|photo_marks)')
   + (select count(*) from cron.job where jobname = 'purge-photo-marks'), 0::bigint,
   'the revert leaves no function, table or job');
-select is(private.ai_cost_month(pg_temp.id_of('a')), 0::numeric, 'and the month''s sum still runs');
+select is(private.ai_cost_month(pg_temp.id_of('a')), 0::numeric, 'the month''s sum still runs');
+select pg_temp.sign_in('a');
+select lives_ok($$select * from public.admin_assistant_cost()$$, 'and so does the admin''s');
+reset role;
 
 select * from finish();
 rollback;
