@@ -5,7 +5,12 @@ const SHA = "1".repeat(40);
 
 /** A gh answering how the commit stands to dev and main, and what ci (full) concluded on it. */
 function gh(
-  { dev = "ahead", main = "ahead", conclusion = "success" } = {},
+  {
+    dev = "ahead",
+    main = "ahead",
+    conclusion = "success",
+    status = "success",
+  } = {},
 ): string {
   const runs = JSON.stringify({
     check_runs: [{
@@ -19,6 +24,7 @@ case "$*" in
   *"/commits/abc --jq"*) echo ${SHA} ;;
   *"/compare/${SHA}...dev "*) echo ${dev} ;;
   *"/compare/main...${SHA} "*) echo ${main} ;;
+  *"/commits/${SHA}/status?"*) echo ${status} ;;
   *"/commits/${SHA}/check-runs?"*) echo '${runs}' ;;
   *"--method PATCH"*) echo '{}' ;;
   *) exit 1 ;;
@@ -56,6 +62,11 @@ for (
       "a commit whose run was skipped",
       { conclusion: "skipped" },
       /did not pass on .*no run/,
+    ],
+    [
+      "a commit without the status main's protection reads",
+      { status: "none" },
+      /commit status ci \(full\) on .* is none/,
     ],
   ] as const
 ) {
