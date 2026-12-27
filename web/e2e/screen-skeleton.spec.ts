@@ -19,6 +19,9 @@ type Box = { left: number; right: number; top: number; bottom: number; height: n
 /** The shell's side menu is 240 px wide from 1024 px, and the page's gutter 20 px, 32 px from there. */
 const gutterLeft = { 390: 20, 1280: 240 + 32 };
 
+/** 설정 is a column 560 px wide in the middle of what the menu leaves. */
+const columnLeft = { 390: 20, 1280: (240 + 1280 - 560) / 2 };
+
 async function box(page: Page, selector: string, last = false): Promise<Box | null> {
   const slot = last ? page.locator(selector).last() : page.locator(selector).first();
   if ((await slot.count()) === 0) return null;
@@ -121,14 +124,17 @@ test("draws 기록, 노트, a note and 설정 in one screen skeleton: the header
       expect.soft(actions !== null, `${at}: actions`).toBe(screen.actions);
       if (!header || !body || !title) continue;
 
-      // Every slot starts on the gutter and the header and body end together.
+      // Every slot starts on the gutter, or on its column's side, and the header and body end together.
+      const left = screen.name === "account" ? columnLeft : gutterLeft;
+      if (screen.name === "account" && width === 1280)
+        expect.soft(body.right - body.left, `${at}: the column's width`).toBe(560);
       for (const [slot, slotBox] of [
         ["header", header],
         ["title", title],
         ["search", search],
         ["body", body],
       ] as const) {
-        if (slotBox) expect.soft(slotBox.left, `${at}: ${slot} left`).toBe(gutterLeft[width]);
+        if (slotBox) expect.soft(slotBox.left, `${at}: ${slot} left`).toBe(left[width]);
       }
       expect.soft(header.right, `${at}: header right`).toBe(body.right);
       if (search) {

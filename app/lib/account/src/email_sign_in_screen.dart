@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_button.dart';
 import '../../design/app_text_field.dart';
+import '../../design/screen_skeleton.dart';
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
@@ -157,20 +158,17 @@ class _EmailSignInScreenState extends ConsumerState<EmailSignInScreen> {
         if (!didPop) _changeAddress();
       },
       child: Scaffold(
-        appBar: AppBar(
-          title: Semantics(
-            header: true,
-            child: Text(l10n.signInWithEmail, style: AppType.title),
-          ),
-        ),
+        appBar: AppBar(),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(
             AppSpace.gutter,
-            AppSpace.s8,
+            0,
             AppSpace.gutter,
             AppSpace.s24,
           ),
           children: [
+            ScreenTitle(l10n.signInWithEmail),
+            const SizedBox(height: AppSpace.s16),
             Text(
               keepWords(
                 sentTo == null

@@ -107,6 +107,18 @@ describe("the controls' pointer, hover and pressed states", () => {
     }
   });
 
+  it("gives no edge to a card or a group, and to a row only where it is pressed", () => {
+    /** The selectors of every rule that declares an edge. */
+    const raised = [...globalsCss.matchAll(/([^{}]*)\{\s*--edge: var\(/g)].flatMap((match) =>
+      (match[1] ?? "").split(",").map((selector) => selector.trim()),
+    );
+    expect(raised).toContain(".rounded-button.bg-surface");
+    expect(raised).toContain(".pressable.rounded-row.bg-surface");
+    expect(
+      raised.filter((selector) => /^\.rounded-(card|group|previous|row)/.test(selector)),
+    ).toEqual([]);
+  });
+
   it("sits the tonal button on the edge a quiet button sits on, and the primary on its own, which a disabled one has none of", () => {
     /** The edge declared by the rule whose selector list holds [selector]. */
     const edgeOf = (selector: string) =>

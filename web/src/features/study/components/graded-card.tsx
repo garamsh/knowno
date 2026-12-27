@@ -62,7 +62,8 @@ function previousLabel(answer: Graded): string {
  * sizes at which the face fits whole, as the current card's does (#635), and the back is never
  * larger. Both are centred, or both start-aligned once either is past three lines. Past the body
  * size it scrolls inside from its top, so a long answer is never cut, its bottom edge fading while
- * more is below; its sides are inset clear of the mark.
+ * more is below; its sides are inset clear of the mark, or its top is in a window as narrow as a phone's at
+ * 200%, where the sides' insets would leave no room for a word.
  */
 export function GradedFace({
   answer,
@@ -91,7 +92,7 @@ export function GradedFace({
         ref={box}
         data-card-step={step}
         onScroll={onScroll}
-        className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto px-11 py-4 lg:py-6 ${long ? "text-start" : "text-center"}`}
+        className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto px-11 py-4 max-[15rem]:px-4 max-[15rem]:pt-10 lg:py-6 ${long ? "text-start" : "text-center"}`}
       >
         <span data-card-text className={`mt-auto ${step} break-keep wrap-break-word text-ink`}>
           {front}

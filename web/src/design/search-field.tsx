@@ -15,7 +15,7 @@ export function SearchField({
   "type" | "aria-label" | "placeholder" | "className"
 >) {
   return (
-    <label className="flex h-search items-center gap-2 rounded-field border border-outline bg-surface px-4 focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-ink">
+    <label className="flex h-search items-center gap-2 rounded-field border border-outline bg-surface px-4 focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-accent">
       <AppIcon name="search" className="size-5 text-ink-2" />
       <input
         {...input}

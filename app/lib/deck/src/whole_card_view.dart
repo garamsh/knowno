@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart' hide Card;
 
 import '../../design/theme.dart';
@@ -14,6 +16,7 @@ import 'image_block.dart';
 import 'markup.dart';
 import 'markup_span.dart';
 import 'model.dart';
+import 'near_blank.dart';
 
 /// Whether a card of [cells] is drawn whole, each 칸 in place, rather than
 /// split: whether it holds a self-revealing 칸 (ADR 0137).
@@ -72,14 +75,15 @@ List<CardPart> partsOf(List<Cell> cells, {required bool revealed}) => [
 /// [WholeCardView.studied] draws them as study's cards and the card editor's
 /// preview do: as [WholeCardView.cells], but each empty blank, a table's
 /// hidden cell included, a box on [AppHatch] [blankEms] wide at its line's
-/// height, whatever its answer, a filled one its answer on [AppHatch], and
+/// height, whatever its answer, and as much larger as its hint needs, a
+/// filled one its answer on [AppHatch], and
 /// each photo's box on [AppHatch], its answer on it once revealed (#635).
 ///
 /// [WholeCardView.listed] draws them as a note's card list does: every 칸
 /// revealed, and what study hides until the reveal on [AppHatch], each blank
 /// and each photo's box, each added part in a hatched box, a shown part cut
-/// at two lines and an added one at three, and a table at its first three
-/// rows (#629).
+/// at two lines, a cloze's near its first blank, and an added one at three,
+/// and a table at its first three rows (#629).
 class WholeCardView extends StatelessWidget {
   const WholeCardView(
     this.blocks, {
@@ -262,7 +266,7 @@ class WholeCardView extends StatelessWidget {
         )
       : Text.rich(
           span,
-          maxLines: 2,
+          maxLines: listedLines,
           overflow: TextOverflow.ellipsis,
           style: _titleStyle,
         );
@@ -333,22 +337,36 @@ class WholeCardView extends StatelessWidget {
   bool get _boxed => _look == _Look.studied && !revealed;
 
   Widget _cloze(BuildContext context, ClozeContent cloze) {
+    InlineSpan? firstBlank;
     final span = markupSpan(
       markupEngine.parse(cloze.text),
       wrap: keepWords,
       // A box keeps to the word or punctuation it touches (#635).
       joined: _boxed,
-      cloze: (run) => _blank(context, answerText(run), style, hint: run.hint),
+      cloze: (run) {
+        final blank = _blank(context, answerText(run), style, hint: run.hint);
+        firstBlank ??= blank;
+        return blank;
+      },
     );
     final width = this.width;
     final minFontSize = this.minFontSize;
     if (listed) {
-      return Text.rich(
-        span,
-        style: style,
-        textAlign: textAlign,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
+      return LayoutBuilder(
+        builder: (context, constraints) => Text.rich(
+          nearBlank(
+            span,
+            firstBlank,
+            style: DefaultTextStyle.of(context).style.merge(style),
+            width: constraints.maxWidth,
+            textScaler: MediaQuery.textScalerOf(context),
+            textDirection: Directionality.of(context),
+          ),
+          style: style,
+          textAlign: textAlign,
+          maxLines: listedLines,
+          overflow: TextOverflow.ellipsis,
+        ),
       );
     }
     if (width == null || minFontSize == null) {
@@ -439,7 +457,8 @@ class WholeCardView extends StatelessWidget {
   /// a muted underline, so hidden content shows as nothing (#454), or filled
   /// on the brand tint; in a card list's row, filled on [AppHatch]; on
   /// study's cards, a box on [AppHatch] [blankEms] wide at the line's
-  /// height, or filled on [AppHatch] (#635).
+  /// height, larger where its hint, never under the caption size, needs it,
+  /// or filled on [AppHatch] (#635).
   InlineSpan _blank(
     BuildContext context,
     String answer,
@@ -448,30 +467,40 @@ class WholeCardView extends StatelessWidget {
   }) {
     final colors = AppColors.of(context);
     if (_boxed) {
-      final textScaler = MediaQuery.textScalerOf(context);
-      final em = textScaler.scale(style.fontSize ?? AppType.body.fontSize!);
+      // A widget in a text is scaled with the text around it, so its sizes
+      // are given unscaled.
+      final em = style.fontSize ?? AppType.body.fontSize!;
       return WidgetSpan(
         alignment: PlaceholderAlignment.middle,
-        child: SizedBox(
-          key: const Key('hatchedBlank'),
-          width: em * blankEms,
-          height: em * (style.height ?? 1) - AppSpace.s4,
-          child: DecoratedBox(
-            decoration: HatchDecoration(
-              colors,
-              borderRadius: BorderRadius.circular(AppSpace.s4),
+        child: MediaQuery.withNoTextScaling(
+          child: ConstrainedBox(
+            key: const Key('hatchedBlank'),
+            constraints: BoxConstraints(
+              minWidth: em * blankEms,
+              minHeight: em * (style.height ?? 1) - AppSpace.s4,
             ),
-            child: hint == null
-                ? null
-                : Center(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        hint,
-                        style: AppType.caption.copyWith(color: colors.ink2),
+            child: DecoratedBox(
+              decoration: HatchDecoration(
+                colors,
+                borderRadius: BorderRadius.circular(AppSpace.s4),
+              ),
+              child: hint == null
+                  ? null
+                  : Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpace.s4,
+                      ),
+                      child: Center(
+                        widthFactor: 1,
+                        heightFactor: 1,
+                        child: Text(
+                          keepWords(hint),
+                          textAlign: TextAlign.center,
+                          style: AppType.caption.copyWith(color: colors.ink2),
+                        ),
                       ),
                     ),
-                  ),
+            ),
           ),
         ),
       );
@@ -572,9 +601,22 @@ enum _Look { card, studied, listed }
 /// whatever its answer's length (#635).
 const blankEms = 2;
 
-/// An empty blank's box as measured: [blankEms] ideographic spaces, each an
-/// em wide, joined so no line breaks inside it.
-final _boxMeasure = List.filled(blankEms, '\u3000').join('\u2060');
+/// An empty blank's box as measured: ideographic spaces, each an em wide,
+/// joined so no line breaks inside it, [blankEms] of them, or as many as hold
+/// its [hint] at the smallest size a card's text takes.
+String _boxMeasure(String? hint) =>
+    List.filled(max(blankEms, _hintEms(hint)), '\u3000').join('\u2060');
+
+int _hintEms(String? hint) {
+  if (hint == null) return 0;
+  final painter = TextPainter(
+    text: TextSpan(text: hint, style: AppType.caption),
+    textDirection: TextDirection.ltr,
+  )..layout();
+  final width = painter.width + AppSpace.s4 * 2;
+  painter.dispose();
+  return (width / AppType.cardBody.fontSize!).ceil();
+}
 
 /// How long a card of [cells] reads before the reveal, in characters: what
 /// each 칸 shows, each empty blank counted as [blankEms], its box's width
@@ -603,7 +645,7 @@ int faceLength(List<Cell> cells) => [
 String boxedText(ClozeContent cloze) => markupPlain(
   markupEngine.parse(cloze.text),
   joined: true,
-  cloze: (_) => _boxMeasure,
+  cloze: (run) => _boxMeasure(run.hint),
 );
 
 /// A whole card's 칸 as the current card and the card preview draw them: in

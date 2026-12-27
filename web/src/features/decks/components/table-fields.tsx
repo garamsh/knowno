@@ -145,7 +145,7 @@ export function TableGroup({
                 <th
                   key={column}
                   scope="col"
-                  className={`min-w-36 border border-hairline bg-ground p-0 text-left font-bold ${cell?.row === -1 && cell.column === column ? "outline-2 -outline-offset-2 outline-ink" : ""}`}
+                  className={`min-w-36 border border-hairline bg-ground p-0 text-left font-bold ${cell?.row === -1 && cell.column === column ? "outline-2 -outline-offset-2 outline-accent" : ""}`}
                 >
                   <Field
                     shape="cell"
@@ -172,7 +172,7 @@ export function TableGroup({
                 {cells.map((text, column) => (
                   <td
                     key={column}
-                    className={`min-w-36 border border-hairline p-0 ${isBlank(row, column) ? "bg-brand-tint" : ""} ${column === 0 ? "font-bold" : ""} ${cell?.row === row && cell.column === column ? "outline-2 -outline-offset-2 outline-ink" : ""} ${showErrors && isBlank(row, column) && text.trim() === "" ? "outline-2 -outline-offset-2 outline-dont-know-text" : ""}`}
+                    className={`min-w-36 border border-hairline p-0 ${isBlank(row, column) ? "bg-brand-tint" : ""} ${column === 0 ? "font-bold" : ""} ${cell?.row === row && cell.column === column ? "outline-2 -outline-offset-2 outline-accent" : ""} ${showErrors && isBlank(row, column) && text.trim() === "" ? "outline-2 -outline-offset-2 outline-dont-know-text" : ""}`}
                   >
                     <Field
                       shape="cell"
