@@ -25,6 +25,18 @@ enum AppButtonVariant {
   /// label on its [AppColors.edge].
   tonal,
 
+  /// A quiet action on the ground with no edge, where the screen's one
+  /// raised button is another: ink on the surface.
+  flat,
+
+  /// A small action inside a panel or over a list, with no edge: accent on the
+  /// brand tint.
+  flatTonal,
+
+  /// An action beside the [flatTonal] ones and quieter: accent words alone, as
+  /// wide as they are.
+  accentText,
+
   /// A destructive action that is not yet the final step: red text.
   destructive,
 
@@ -77,6 +89,8 @@ class AppButton extends StatelessWidget {
     this.size = AppButtonSize.regular,
     this.loading = false,
     this.loadingLabel,
+    this.working = false,
+    this.dense = false,
     this.icon,
     this.glyph,
   }) : assert(icon == null || glyph == null, 'one icon before the label');
@@ -99,6 +113,14 @@ class AppButton extends StatelessWidget {
   /// What the progress is read as while [loading]; the [label] when null.
   final String? loadingLabel;
 
+  /// Whether what a [AppButtonVariant.flatTonal] button started is under way:
+  /// it turns beside the label, and the button cannot be pressed again.
+  final bool working;
+
+  /// Whether a [AppButtonVariant.flatTonal] button's sides are drawn in, for a
+  /// row that has no room for them.
+  final bool dense;
+
   /// The height of a top bar holding a header or quiet button: the bar's
   /// own, or, at a text size whose label is taller, that label's line with a
   /// filled button's inset around it and the bar's around that, so the label
@@ -114,10 +136,13 @@ class AppButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final height = switch ((variant, size)) {
+      (AppButtonVariant.flat, _) => AppSize.flatButton,
+      (AppButtonVariant.flatTonal, _) => AppSize.tapTarget,
       (_, AppButtonSize.cta) => AppSize.cta,
       (_, AppButtonSize.header) => AppSize.tapTarget,
       (
         AppButtonVariant.text ||
+            AppButtonVariant.accentText ||
             AppButtonVariant.faint ||
             AppButtonVariant.link ||
             AppButtonVariant.onward ||
@@ -128,11 +153,30 @@ class AppButton extends StatelessWidget {
       (_, AppButtonSize.regular) => AppSize.button,
     };
     final minimumSize = Size(AppSize.tapTarget, height);
+    // Even leading, as text outside a button has, so a label stands on one line
+    // with the text and the icon beside it.
+    final small = AppType.note.copyWith(
+      fontWeight: FontWeight.w600,
+      leadingDistribution: TextLeadingDistribution.even,
+    );
     final (textStyle, padding) = switch ((variant, size)) {
       (_, AppButtonSize.header) => (
         AppType.label,
         const EdgeInsets.symmetric(horizontal: AppSpace.s16),
       ),
+      (AppButtonVariant.flat, _) => (
+        AppType.body.copyWith(fontWeight: FontWeight.w600),
+        null,
+      ),
+      (AppButtonVariant.flatTonal, _) => (
+        small,
+        EdgeInsets.symmetric(
+          horizontal:
+              (dense ? AppSpace.s8 : AppSpace.s12) -
+              (working ? AppSpace.s4 : 0),
+        ),
+      ),
+      (AppButtonVariant.accentText, _) => (small, EdgeInsets.zero),
       (AppButtonVariant.faint, _) => (AppType.offer, null),
       (AppButtonVariant.onward, _) => (AppType.label, EdgeInsets.zero),
       (AppButtonVariant.link, _) => (
@@ -144,30 +188,58 @@ class AppButton extends StatelessWidget {
       ),
       _ => (null, null),
     };
-    final pressed = loading ? null : onPressed;
+    final pressed = loading || working ? null : onPressed;
     final (fill, onFill) = switch (variant) {
       AppButtonVariant.primary => (colors.primary, colors.onPrimary),
       AppButtonVariant.onHero => (colors.heroButton, colors.onHeroButton),
-      AppButtonVariant.tonal => (colors.brandTint, colors.accent),
+      AppButtonVariant.tonal ||
+      AppButtonVariant.flatTonal => (colors.brandTint, colors.accent),
       AppButtonVariant.destructiveFinal => (
         colors.dontKnowText,
         colors.onDontKnowText,
       ),
       AppButtonVariant.secondary ||
+      AppButtonVariant.flat ||
       AppButtonVariant.text => (colors.surface, colors.ink),
+      AppButtonVariant.accentText => (colors.surface, colors.accent),
       AppButtonVariant.destructive => (colors.surface, colors.dontKnowText),
       AppButtonVariant.faint => (colors.surface, colors.muted),
       AppButtonVariant.link => (colors.surface, colors.ink2),
       AppButtonVariant.onward => (colors.surface, colors.accent),
     };
+    // An accent button that cannot be pressed keeps its colours, faint unless
+    // what it started is under way.
+    final waiting = switch (variant) {
+      AppButtonVariant.flatTonal || AppButtonVariant.accentText =>
+        working
+            ? (fill, onFill)
+            : (
+                fill.withValues(alpha: AppFade.held),
+                onFill.withValues(alpha: AppFade.heldLabel),
+              ),
+      _ => null,
+    };
     final quiet = switch (variant) {
       AppButtonVariant.text ||
+      AppButtonVariant.accentText ||
       AppButtonVariant.faint ||
       AppButtonVariant.link ||
       AppButtonVariant.onward ||
       AppButtonVariant.destructive => true,
       _ => false,
     };
+    final mark = working
+        ? ExcludeSemantics(
+            child: SizedBox.square(
+              dimension: AppSize.checkIcon,
+              child: CircularProgressIndicator(strokeWidth: 2, color: onFill),
+            ),
+          )
+        : switch ((icon, glyph)) {
+            (null, null) => null,
+            (_, final glyph?) => AppIcon(glyph, size: AppSize.smallIcon),
+            (final icon, null) => Icon(icon, size: AppSize.smallIcon),
+          };
     // A faint button's row keeps one tap target's height.
     final oneLine = variant == AppButtonVariant.faint;
     final text = Text(
@@ -191,22 +263,20 @@ class AppButton extends StatelessWidget {
         // makes taller than the button grows it and is never cut.
         : Padding(
             padding: EdgeInsets.symmetric(vertical: quiet ? 0 : AppSpace.s8),
-            child: switch ((icon, glyph)) {
-              (null, null) when variant == AppButtonVariant.onward => Row(
+            child: switch (mark) {
+              null when variant == AppButtonVariant.onward => Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Flexible(child: text),
                   AppIcon(AppGlyph.chevronRight, size: 16, color: onFill),
                 ],
               ),
-              (null, null) => text,
-              (final icon, final glyph) => Row(
+              null => text,
+              final mark => Row(
                 mainAxisSize: MainAxisSize.min,
-                spacing: AppSpace.s8,
+                spacing: working ? AppSpace.s4 : AppSpace.s8,
                 children: [
-                  glyph == null
-                      ? Icon(icon, size: AppSize.smallIcon)
-                      : AppIcon(glyph, size: AppSize.smallIcon),
+                  mark,
                   Flexible(child: text),
                 ],
               ),
@@ -232,16 +302,23 @@ class AppButton extends StatelessWidget {
         AppButtonVariant.primary ||
         AppButtonVariant.onHero ||
         AppButtonVariant.tonal ||
+        AppButtonVariant.flat ||
+        AppButtonVariant.flatTonal ||
         AppButtonVariant.destructiveFinal => FilledButton(
           statesController: states,
           style: FilledButton.styleFrom(
             minimumSize: minimumSize,
             textStyle: textStyle,
             padding: padding,
+            shape: variant == AppButtonVariant.flatTonal
+                ? RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
+                  )
+                : null,
             backgroundColor: fill,
             foregroundColor: onFill,
-            disabledBackgroundColor: colors.brandTint,
-            disabledForegroundColor: colors.muted,
+            disabledBackgroundColor: waiting?.$1 ?? colors.brandTint,
+            disabledForegroundColor: waiting?.$2 ?? colors.muted,
           ),
           onPressed: pressed,
           child: child,
@@ -258,6 +335,7 @@ class AppButton extends StatelessWidget {
         ),
         AppButtonVariant.destructive ||
         AppButtonVariant.text ||
+        AppButtonVariant.accentText ||
         AppButtonVariant.faint ||
         AppButtonVariant.link ||
         AppButtonVariant.onward => TextButton(
@@ -266,6 +344,7 @@ class AppButton extends StatelessWidget {
             textStyle: textStyle,
             padding: padding,
             foregroundColor: onFill,
+            disabledForegroundColor: waiting?.$2,
           ),
           onPressed: pressed,
           child: child,

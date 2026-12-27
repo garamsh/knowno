@@ -23,10 +23,11 @@ The colours are cobalt ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-
 | `bar` | `#FFFFFF` | `#2C3A60` | the tab bar |
 | `scrim` | black at 40%, `#00000066` | black at 60%, `#00000099` | what a sheet or a dialog dims the screen behind it with; never a brand tint |
 | `edge` | `#C9D6FB` | `#0A1020` | a solid object's hard edge; decoration, carries nothing |
-| `ink` | `#13224A` | `#EEF2FF` | text; the quiet fill of a selection, the segmented control and a snack bar, under `onInk` |
+| `ink` | `#13224A` | `#EEF2FF` | text; the quiet fill of a selection and the segmented control, under `onInk` |
 | `ink2`, `muted` | `#44527A` | `#B3BEDC` | quieter text |
-| `line`, `brandTint` | `#DCE5FD` | `#34405F` | `brandTint`: a tonal fill, a blank, a selected chip |
+| `hairline`, `brandTint` | `#DCE5FD` | `#34405F` | `brandTint`: a tonal fill, a blank, a selected chip |
 | `outline` | `#C9D6FB` | `#34405F` | a table's lines, a field's border, the empty previous card's dashed place |
+| `line`, `lineOnTint` | `#C9D6FB`, `#A9BCF3` | `#4A587D`, `#6377A6` | the light line between a made card's front and its answer, and between a bar's actions: `line` on the surface, `lineOnTint` on `brandTint`; decoration, the two sides being two texts |
 | `know` | `#14683F` | `#8CE6BC` | "Know" |
 | `dontKnowText` | `#A3202F` | `#FFA8BA` | "Don't know", red text |
 | `knowLine` | `#1D8A54` | `#55B784` | the line and the mark of the card answered "Know" just before, 3:1 on the surface and the ground, never text ([ADR 0339](../adr/0339-draw-the-answered-card-flat-with-a-mark-of-its-grade-show-the-next-card-s-edge-and-align-a-card-s-text-by-its-lines.md)) |
@@ -46,7 +47,8 @@ The colours are cobalt ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-
 
 - Every modal's barrier is `scrim` alone: the phone's `bottomSheetTheme.modalBarrierColor`, the web's `backdrop:bg-scrim` on `Sheet` and `AuthoringScreen`. `theme_test.dart` and the web's `class-rules.ts` refuse any other barrier or `backdrop:` colour (issue #717).
 - `accent` is the current tab's label, a count, a progress bar's fill, a chart's today bar, a selected ring, a quiet button's label on a coloured ground and the on switch.
-- A deck's progress bar is `accent` for the mastered cards, `progressLearning` (`#A9BDF7`, dark `#5571B8`) for the learning and `progressNew` (`#DCE5FD`, dark `#46557F`) for the new, the last two under 3:1 on the surface, the counts told in words ([ADR 0318](../adr/0318-draw-a-card-progress-bar-in-three-shades-with-the-learning-and-new-parts-light.md)).
+- A notice, a snack bar, is `ink` on `notice` (white, dark `#34405F`) inside a 1 px `noticeLine` (`#C9D6FB`, `#5A6A95`) and a soft shadow; its action is a tonal button, `onNoticeButton` (`#2547D0`, `#DCE8FF`) on `noticeButton` (`#DCE5FD`, `#4B5A85`), and goes under the words across the bar where both do not fit on a line.
+- 분석's bars draw the mastered cards in `accent`, the learning in `progressLearning` (`#A9BDF7`, dark `#5571B8`) and the new in `progressNew` (`#DCE5FD`, dark `#46557F`), the last two under 3:1 on the surface, the counts told in words ([ADR 0318](../adr/0318-draw-the-analysis-screen-s-bars-in-three-shades-with-the-learning-and-new-parts-light.md)).
 - `primary` is the one fill; [`principles.md`](principles.md) §One primary action per screen says how many.
 - Green and red mean "안다" and "모른다" alone: answers and grades. No grade has a fill of its own: a previous card's grade is a 2.5 px line on the surface and a mark at its corner, `knowLine` or `dontKnowLine` ([ADR 0339](../adr/0339-draw-the-answered-card-flat-with-a-mark-of-its-grade-show-the-next-card-s-edge-and-align-a-card-s-text-by-its-lines.md)). Words on the green and red tints, the coach's demonstration's, are `onKnowTint` (`#14683F` light, `#8CE6BC` dark) and `onDontKnowTint` (`#A3202F` light, `#FFA8BA` dark). No screen draws a streak flame, so no token holds one.
 - The hatch ([ADR 0175](../adr/0175-show-every-card-whole-in-a-note-s-card-list-and-mark-what-study-hides-with-one-hatch.md), [ADR 0176](../adr/0176-start-study-s-front-at-a-size-its-length-gives-and-draw-what-study-hides-on-the-hatch.md)): a note's card list, study's cards and the card editor's preview mark everything study hides until the reveal, and nothing else, with one light diagonal hatch, stripes 6 wide every 12 across them, running up to the right, `hatchStripe` over `hatch`: light `#DCE5FD` over `#EEF3FF`, the hairline over the ground, dark `#354262` over `#2B3757`. The phone draws it with `AppHatch` and `HatchDecoration`, the web with the `hatch` utility in `globals.css`. Text on it is `ink` or `ink2`, 4.5:1 on either colour in both themes.
@@ -60,7 +62,7 @@ The colours are cobalt ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-
 
 ### Type
 
-`AppType`, Jua for what we write and Pretendard for what a user wrote, and the theme's `TextTheme` built from it ([ADR 0027](../adr/0027-draw-both-clients-in-the-smartman-brand-and-the-v2-screens.md)). Below the titles the roles take two sizes, the body's 16 and the caption's 13 ([ADR 0119](../adr/0119-draw-every-screen-from-one-radius-scale-one-chip-three-type-sizes-a-press-dim-and-three-haptics-and-a-hidden-blank-as-an-empty-underlined-gap.md)); the web's classes are `text-` and the role in kebab case.
+`AppType`, Jua for what we write and Pretendard for what a user wrote, and the theme's `TextTheme` built from it ([ADR 0027](../adr/0027-draw-both-clients-in-the-smartman-brand-and-the-v2-screens.md)). Below the titles the roles take two sizes, the body's 16 and the caption's 13, but in the making of cards from photos, whose lines and bars take `note`'s 15 ([ADR 0119](../adr/0119-draw-every-screen-from-one-radius-scale-one-chip-three-type-sizes-a-press-dim-and-three-haptics-and-a-hidden-blank-as-an-empty-underlined-gap.md)); the web's classes are `text-` and the role in kebab case.
 
 | Role | Size / line / weight | Use |
 |---|---|---|
@@ -76,6 +78,7 @@ The colours are cobalt ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-
 | bodyStrong | 16 / 24 / 700 | a row's title, a photo group's header, the record tab's target, a card row's front |
 | label | 16 / 24, Jua | a tab, a chart's heading, a text button |
 | button | 23 / 28, Jua | a primary or quiet button's label |
+| note | 15 / 22 / 500 | a line under a making screen's title, and a bar's words and actions |
 | secondary | 13 / 18 / 400 | a sheet's body, a line under a title, a card row's back |
 | caption | 13 / 18 / 400 | a row's second line, a note, an error |
 | section | 13 / 18 / 600 | a section label, a field's label, a chip |

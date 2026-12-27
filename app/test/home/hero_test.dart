@@ -25,6 +25,18 @@ void main() {
       },
     );
 
+    test('$name: a notice\'s words and its action\'s meet WCAG AA', () {
+      expect(contrast(colors.ink, colors.notice), greaterThanOrEqualTo(4.5));
+      expect(
+        contrast(colors.onNoticeButton, colors.noticeButton),
+        greaterThanOrEqualTo(4.5),
+      );
+      final theme = name == 'light' ? lightTheme : darkTheme;
+      expect(theme.snackBarTheme.backgroundColor, colors.notice);
+      expect(theme.snackBarTheme.actionBackgroundColor, colors.noticeButton);
+      expect(theme.snackBarTheme.actionTextColor, colors.onNoticeButton);
+    });
+
     test(
       '$name: the labels of 홈\'s days meet WCAG AA on the ground, and what tells the days apart 3:1',
       () {
