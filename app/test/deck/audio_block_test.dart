@@ -86,7 +86,7 @@ void main() {
       await tester.tap(find.byTooltip('Play sound'));
       await tester.pump();
 
-      expect(find.text("Couldn't play the sound"), findsOneWidget);
+      expect(shownText("Couldn't play the sound"), findsOneWidget);
     });
 
     for (final mode in [ThemeMode.light, ThemeMode.dark]) {

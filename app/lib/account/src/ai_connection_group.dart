@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../design/app_list_row.dart';
+import '../../design/app_notice.dart';
 import '../../design/app_section_label.dart';
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
@@ -76,6 +77,6 @@ class AiConnectionGroup extends ConsumerWidget {
   Future<void> _copy(BuildContext context, AppLocalizations l10n) async {
     final messenger = ScaffoldMessenger.of(context);
     await Clipboard.setData(ClipboardData(text: mcpServerUrl));
-    messenger.showSnackBar(SnackBar(content: Text(l10n.aiServerCopied)));
+    messenger.showSnackBar(AppNotice(l10n.aiServerCopied));
   }
 }

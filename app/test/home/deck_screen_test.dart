@@ -265,15 +265,15 @@ void main() {
       final items = ['Rename', 'Customize note', 'Delete note'];
       for (final item in items) {
         expect(
-          find.widgetWithText(MenuItemButton, item),
+          widgetWithShownText(MenuItemButton, item),
           findsOneWidget,
           reason: item,
         );
       }
       // Without sharing, the menu offers no publish.
-      expect(find.widgetWithText(MenuItemButton, 'Publish'), findsNothing);
+      expect(widgetWithShownText(MenuItemButton, 'Publish'), findsNothing);
       final tops = [
-        for (final item in items) tester.getTopLeft(find.text(item)).dy,
+        for (final item in items) tester.getTopLeft(shownText(item)).dy,
       ];
       expect(tops, orderedEquals([...tops]..sort()));
       await tester.tapAt(const Offset(20, 400));
@@ -297,7 +297,7 @@ void main() {
       expect(find.byType(NoteCover), findsNothing);
 
       await screens.tap(find.byTooltip('Note settings'));
-      await screens.tap(find.text('Customize note'));
+      await screens.tap(shownText('Customize note'));
       expect(tester.getSemantics(lighthouse), selected(false));
       await screens.tap(lighthouse);
 
@@ -307,7 +307,7 @@ void main() {
       ))!;
       expect(stored.icon, chosenCoverKey(Cover.lighthouse));
       await screens.tap(find.byTooltip('Note settings'));
-      await screens.tap(find.text('Customize note'));
+      await screens.tap(shownText('Customize note'));
       expect(tester.getSemantics(lighthouse), selected(true));
       await screens.close();
     },
@@ -742,13 +742,13 @@ void main() {
       await screens.push((deck) => DeckScreen(deck: deck));
       await screens.tap(find.byTooltip('Note settings'));
 
-      final colors = AppColors.of(tester.element(find.text('Delete note')));
+      final colors = AppColors.of(tester.element(shownText('Delete note')));
       expect(
-        tester.widget<Text>(find.text('Delete note')).style?.color,
+        tester.widget<Text>(shownText('Delete note')).style?.color,
         colors.dontKnowText,
       );
       expect(
-        tester.widget<Text>(find.text('Rename')).style?.color,
+        tester.widget<Text>(shownText('Rename')).style?.color,
         isNot(colors.dontKnowText),
       );
       await screens.close();
@@ -1059,7 +1059,7 @@ void main() {
     await screens.push((deck) => DeckScreen(deck: deck));
 
     await screens.tap(find.byTooltip('Note settings'));
-    await screens.tap(find.text('Rename'));
+    await screens.tap(shownText('Rename'));
     await screens.enter('Note name', 'Français');
     await screens.tap(shownText('Save'));
 
@@ -1086,7 +1086,7 @@ void main() {
       expect(shownText('French'), findsNothing);
 
       await screens.tap(find.byTooltip('Note settings'));
-      await screens.tap(find.text('Rename'));
+      await screens.tap(shownText('Rename'));
       expect(
         tester
             .widget<EditableText>(
@@ -1103,7 +1103,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await screens.tap(find.byTooltip('Note settings'));
-      await screens.tap(find.text('Delete note'));
+      await screens.tap(shownText('Delete note'));
       expect(shownText('Delete "Français"?'), findsOneWidget);
       await screens.tap(shownText('Cancel'));
 
@@ -1121,7 +1121,7 @@ void main() {
       final screens = await DeckScreens.open(tester);
       await screens.push((deck) => DeckScreen(deck: deck));
       await screens.tap(find.byTooltip('Note settings'));
-      await screens.tap(find.text('Rename'));
+      await screens.tap(shownText('Rename'));
       EditableText field() => tester.widget<EditableText>(
         find.descendant(
           of: widgetWithShownText(AppTextField, 'Note name'),
@@ -1156,7 +1156,7 @@ void main() {
       await screens.push((deck) => DeckScreen(deck: deck));
 
       await screens.tap(find.byTooltip('Note settings'));
-      await screens.tap(find.text('Delete note'));
+      await screens.tap(shownText('Delete note'));
       expect(shownText('Its 3 cards will be deleted too.'), findsOneWidget);
       await screens.tap(shownText('Delete'));
 

@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/design/app_menu.dart';
 import 'package:knowno/design/theme.dart';
 
+import '../word_breaks.dart';
+
 const _phone = Size(390, 844);
 
 /// A ⋯ anchor at the top right, its edge on the gutter as a screen's header
@@ -13,6 +15,7 @@ Future<void> _open(
   required Widget Function(List<Widget> items, MenuAnchorChildBuilder builder)
   menu,
   double textScale = 1,
+  Widget last = const Text('Rename'),
 }) async {
   tester.view.physicalSize = _phone * 3;
   tester.view.devicePixelRatio = 3;
@@ -30,7 +33,7 @@ Future<void> _open(
             child: menu(
               [
                 MenuItemButton(onPressed: () {}, child: const Text('Hide')),
-                MenuItemButton(onPressed: () {}, child: const Text('Rename')),
+                MenuItemButton(onPressed: () {}, child: last),
               ],
               (context, controller, _) => SizedBox.square(
                 key: const Key('anchor'),
@@ -96,4 +99,37 @@ void main() {
       expect(_menu(tester).right, greaterThan(_phone.width - AppSpace.gutter));
     });
   }
+
+  testWidgets('an item longer than the screen at text scale 3.12 wraps between '
+      'its words and leaves none of them out of sight', (tester) async {
+    const label = '새 사진 고르기';
+    await _open(
+      tester,
+      textScale: 3.12,
+      last: const AppMenuLabel(label),
+      menu: (items, builder) => AppMenu(items: items, builder: builder),
+    );
+    final words = tester.getRect(shownText(label));
+    expect(words.left, greaterThanOrEqualTo(AppSpace.gutter));
+    expect(words.right, lessThanOrEqualTo(_phone.width - AppSpace.gutter));
+    expectBreaksBetweenWords(tester, label);
+    // Two lines, each kept from the item's edge.
+    final item = tester.getRect(find.byType(MenuItemButton).last);
+    expect(words.height, greaterThan(AppSize.tapTarget * 2));
+    expect(words.top - item.top, greaterThanOrEqualTo(AppSpace.s8));
+    expect(item.bottom - words.bottom, greaterThanOrEqualTo(AppSpace.s8));
+
+    // Control: the same item in a plain MenuAnchor is cut at the screen.
+    await _open(
+      tester,
+      textScale: 3.12,
+      last: const AppMenuLabel(label),
+      menu: (items, builder) =>
+          MenuAnchor(menuChildren: items, builder: builder),
+    );
+    expect(
+      tester.getSize(find.byType(MenuItemButton).last).width,
+      greaterThan(_phone.width),
+    );
+  });
 }
