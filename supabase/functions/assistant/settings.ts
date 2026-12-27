@@ -11,13 +11,19 @@ import {
   type UserId,
 } from "../_shared/auth.ts";
 import { type Keys, PROVIDERS } from "../_shared/keys.ts";
-import { type Answer, type Call, refusal } from "./answer.ts";
-import { ADAPTERS, sseEvents, StreamError } from "./providers.ts";
+import { type Answer, type Call, isRecord, refusal } from "./answer.ts";
+import {
+  ADAPTERS,
+  sseEvents,
+  StreamError,
+  type ToolSpec,
+} from "./providers.ts";
 import {
   type Draft,
   effortFits,
   EFFORTS,
   isAdmin,
+  type Model,
   saveConfiguration,
 } from "./supabase.ts";
 import { ASSISTANT_TOOLS } from "./tools.ts";
@@ -60,21 +66,33 @@ function fits(provider: Draft["provider"], model: string): boolean {
   return form.test(model) && model.length <= 200;
 }
 
-/** The draft a request body names, or null when it names none. */
-function readDraft(value: unknown): Draft | null {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return null;
-  }
-  const body = value as Record<string, unknown>;
-  const plan = PLANS.find((known) => known === body.plan);
+/** The model [body] names with its provider and effort, or null when it names none. */
+function readModel(body: Record<string, unknown>): Model | null {
   const provider = PROVIDERS.find((known) => known === body.provider);
   const effort = EFFORTS.find((known) => known === body.reasoning_effort);
   const model = typeof body.model === "string" ? body.model.trim() : "";
+  return provider === undefined || effort === undefined ||
+      !fits(provider, model)
+    ? null
+    : { provider, model, effort };
+}
+
+/** The draft a request body names, or null when it names none. */
+function readDraft(value: unknown): Draft | null {
+  if (!isRecord(value)) return null;
+  const body = value;
+  const plan = PLANS.find((known) => known === body.plan);
+  const talking = readModel(body);
+  const reading = body.reading === undefined
+    ? undefined
+    : isRecord(body.reading)
+    ? readModel(body.reading)
+    : null;
   const prompt = body.prompt_version_id;
   const searches = body.max_searches;
   if (
-    plan === undefined || provider === undefined || effort === undefined ||
-    !fits(provider, model) || typeof body.web_search !== "boolean" ||
+    plan === undefined || talking === null || reading === null ||
+    typeof body.web_search !== "boolean" ||
     typeof searches !== "number" || !Number.isInteger(searches) ||
     searches < 1 || searches > 10 ||
     (prompt !== undefined &&
@@ -84,27 +102,37 @@ function readDraft(value: unknown): Draft | null {
     return null;
   }
   return {
+    ...talking,
     plan,
-    provider,
-    model,
     promptVersionId: prompt as number | undefined,
     webSearch: body.web_search,
     maxSearches: searches,
-    effort,
+    reading,
   };
 }
 
+/** What a check call sends beside its model: the tools and searches the model's own calls will. */
+type Offered = {
+  readonly tools: readonly ToolSpec[];
+  readonly webSearch: boolean;
+  readonly maxSearches: number;
+};
+
+/** What a photo's read offers its model. */
+const NO_TOOLS: Offered = { tools: [], webSearch: false, maxSearches: 0 };
+
 /**
- * One call with [draft]'s provider, model, tools, web search and effort through its adapter,
- * read to its end: null when it answered, the failure otherwise. A refusal's body is read only
- * to name the failure.
+ * One call of [model] with what [offered] holds, through its provider's adapter and read to its
+ * end: null when it answered, the failure otherwise. A refusal's body is read only to name the
+ * failure.
  */
 export async function checkCall(
-  draft: Draft,
+  model: Model,
+  offered: Offered,
   apiKey: string,
   deps: SettingsDeps,
 ): Promise<CheckFailure | null> {
-  const adapter = ADAPTERS[draft.provider];
+  const adapter = ADAPTERS[model.provider];
   let response;
   try {
     response = await deps.fetch(adapter.url, {
@@ -114,17 +142,18 @@ export async function checkCall(
       body: JSON.stringify(adapter.body({
         configuration: {
           id: 0,
-          provider: draft.provider,
-          model: draft.model,
+          provider: model.provider,
+          model: model.model,
           promptVersionId: 0,
           prompt: CHECK_PROMPT,
-          webSearch: draft.webSearch,
-          maxSearches: draft.maxSearches,
-          effort: draft.effort,
+          webSearch: offered.webSearch,
+          maxSearches: offered.maxSearches,
+          effort: model.effort,
         },
         system: CHECK_PROMPT,
         messages: adapter.history([{ role: "user", text: "안녕" }]),
-        tools: ASSISTANT_TOOLS,
+        tools: offered.tools,
+        resent: false,
       })),
     });
   } catch (error) {
@@ -157,10 +186,11 @@ export async function checkCall(
 
 /**
  * `POST /assistant/settings/configuration` with `{plan, provider, model, prompt_version_id?,
- * web_search, max_searches, reasoning_effort}`: an admin saves them as the plan's one draft, served
- * to admins, after the check call with the provider's key in use answered. A model that cannot
- * run at the effort is refused before the call. Without a prompt version the draft keeps the one
- * it had, or else the active one's.
+ * web_search, max_searches, reasoning_effort, reading?: {provider, model, reasoning_effort}}`: an
+ * admin saves them as the plan's one draft, served to admins, after a check call of each model
+ * named, with its provider's key in use, answered. A model that cannot run at its effort is
+ * refused before any call. Without a prompt version or a reading model the draft keeps the one it
+ * had, or else the active one's.
  */
 export async function saveDraft(
   request: Request,
@@ -175,13 +205,30 @@ export async function saveDraft(
   if (!await isAdmin(token, deps.supabase)) return { kind: "forbidden" };
   const draft = readDraft(await request.json().catch(() => null));
   if (draft === null) return { kind: "bad_request" };
-  if (!await effortFits(draft, deps.supabase)) {
-    return { kind: "effort_unsupported" };
+  const checked: { model: Model; offered: Offered; key: string }[] = [];
+  for (
+    const [model, offered] of [
+      [draft, {
+        tools: ASSISTANT_TOOLS,
+        webSearch: draft.webSearch,
+        maxSearches: draft.maxSearches,
+      }],
+      ...(draft.reading === undefined
+        ? []
+        : [[draft.reading, NO_TOOLS] as const]),
+    ] as const
+  ) {
+    if (!await effortFits(model, deps.supabase)) {
+      return { kind: "effort_unsupported" };
+    }
+    const key = await deps.keys.get(model.provider);
+    if (key === null) return { kind: "no_key" };
+    checked.push({ model, offered, key });
   }
-  const key = await deps.keys.get(draft.provider);
-  if (key === null) return { kind: "no_key" };
-  const failure = await checkCall(draft, key, deps);
-  if (failure !== null) return { kind: failure };
+  for (const { model, offered, key } of checked) {
+    const failure = await checkCall(model, offered, key, deps);
+    if (failure !== null) return { kind: failure };
+  }
   const configurationId = await saveConfiguration(id, draft, deps.supabase);
   if (configurationId === null) return { kind: "bad_request" };
   return { kind: "saved", configurationId };
