@@ -47,7 +47,9 @@ JpegPhoto downscalePhoto(Uint8List encoded) {
   if (decoded == null) {
     throw const PhotoUnreadable('no decoder reads the image');
   }
-  final upright = img.bakeOrientation(decoded);
+  // The encoder would write the rest of the EXIF again. The colour profile
+  // stays: the pixels are read by it.
+  final upright = img.bakeOrientation(decoded)..exif = img.ExifData();
   final longSide = max(upright.width, upright.height);
   final scaled = longSide <= maxLongSide
       ? upright

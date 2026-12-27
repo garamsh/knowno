@@ -6,6 +6,8 @@ import 'package:image/image.dart' as img;
 import 'package:knowno/photo_import/photo_import.dart';
 import 'package:knowno/photo_import/src/photo.dart';
 
+import '../media/taken_photo.dart';
+
 /// A [width] × [height] image of seeded noise, the hardest case for JPEG, so
 /// the size limit is tested on the largest output a photo can make.
 img.Image _noise(int width, int height) {
@@ -59,6 +61,35 @@ void main() {
 
       // Orientation 6 rotates a quarter turn: the wide source stands upright.
       expect((photo.width, photo.height), (683, 2048), reason: '$encode');
+    }
+  });
+
+  test('a photo is sent as its pixels and their colour profile alone, at its own size and scaled', () {
+    for (final scale in [1, 40]) {
+      for (final encode in [img.encodeJpg, img.encodeWebP]) {
+        final taken = encode(takenPhoto(scale: scale));
+        expectTaken(taken);
+
+        final photo = downscalePhoto(taken);
+
+        expectPixelsOnly(photo.bytes);
+        expect(holdsText(photo.bytes, 'a colour profile'), isTrue);
+      }
+    }
+  });
+
+  test('a photo is sent upright from each of the eight orientations', () {
+    for (var orientation = 1; orientation <= 8; orientation++) {
+      final photo = downscalePhoto(
+        img.encodeJpg(takenPhoto(orientation: orientation)),
+      );
+
+      expectPixelsOnly(photo.bytes);
+      expect((photo.width, photo.height), (64, 32));
+      expectUpright(
+        img.decodeJpg(photo.bytes)!,
+        reason: 'orientation $orientation',
+      );
     }
   });
 
