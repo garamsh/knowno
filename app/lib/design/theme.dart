@@ -89,6 +89,30 @@ abstract final class AppSize {
   /// Every other button.
   static const button = 64.0;
 
+  /// A flat button's height, and a bar's of the import list.
+  static const flatButton = 56.0;
+  static const bar = 48.0;
+
+  /// The least a made card takes in a list of them.
+  static const cardRow = 52.0;
+
+  /// A bar beside a state, and the least a photo shown large takes.
+  static const stateBar = 6.0;
+  static const largePhotoMin = 240.0;
+
+  /// A photo in a pile of those that failed.
+  static const pilePhoto = Size(46, 58);
+
+  /// The mascot beside a state.
+  static const mascotState = 52.0;
+
+  /// A photo in a strip of several, its number, and an unread place's
+  /// picture in the list and in its sheet.
+  static const stripPhoto = Size(60, 78);
+  static const stripNumber = 22.0;
+  static const placePhoto = Size(72, 52);
+  static const placePhotoHeight = 150.0;
+
   /// A one-line field.
   static const field = 50.0;
 
@@ -220,6 +244,16 @@ abstract final class AppType {
     fontWeight: FontWeight.w400,
   );
 
+  /// Words in a figure's place on 홈's hero, "다 했어요": 44/68, Jua, on the
+  /// count's line, narrow enough for the clouds beside them.
+  static const heroWords = TextStyle(
+    fontFamily: appDisplayFontFamily,
+    fontFamilyFallback: _displayFallback,
+    fontSize: 44,
+    height: 68 / 44,
+    fontWeight: FontWeight.w400,
+  );
+
   /// A section's title and a figure's unit: 20/28, Jua.
   static const headline = TextStyle(
     fontFamily: appDisplayFontFamily,
@@ -262,6 +296,14 @@ abstract final class AppType {
     fontSize: 23,
     height: 28 / 23,
     fontWeight: FontWeight.w400,
+  );
+
+  /// A line under a screen's title, a bar's words and actions, a state: 15.
+  static const note = TextStyle(
+    fontFamily: appFontFamily,
+    fontSize: 15,
+    height: 22 / 15,
+    fontWeight: FontWeight.w500,
   );
 
   /// Secondary text, such as a sheet's body or a line under a title: the
@@ -533,6 +575,9 @@ final class AppColors extends ThemeExtension<AppColors> {
     required this.muted,
     required this.hairline,
     required this.outline,
+    required this.line,
+    required this.lineOnTint,
+    required this.accentOnInk,
     required this.brandTint,
     required this.hatch,
     required this.hatchStripe,
@@ -593,6 +638,9 @@ final class AppColors extends ThemeExtension<AppColors> {
     muted: Color(0xFF44527A),
     hairline: Color(0xFFDCE5FD),
     outline: Color(0xFFC9D6FB),
+    line: Color(0xFFC9D6FB),
+    lineOnTint: Color(0xFFA9BCF3),
+    accentOnInk: Color(0xFFC9D6FB),
     brandTint: Color(0xFFDCE5FD),
     hatch: Color(0xFFEEF3FF),
     hatchStripe: Color(0xFFDCE5FD),
@@ -653,14 +701,17 @@ final class AppColors extends ThemeExtension<AppColors> {
     muted: Color(0xFFB3BEDC),
     hairline: Color(0xFF34405F),
     outline: Color(0xFF34405F),
+    line: Color(0xFF4A587D),
+    lineOnTint: Color(0xFF6377A6),
+    accentOnInk: Color(0xFF172E94),
     brandTint: Color(0xFF34405F),
     hatch: Color(0xFF2B3757),
     hatchStripe: Color(0xFF354262),
     hero: Color(0xFF1A2F78),
     onHero: Color(0xFFFFFFFF),
-    onHeroEdge: Color(0xFF4A78D6),
-    heroButton: Color(0xFF8AB4FF),
-    onHeroButton: Color(0xFF0D1424),
+    onHeroEdge: Color(0xFFC9D6FB),
+    heroButton: Color(0xFFFFFFFF),
+    onHeroButton: Color(0xFF2547D0),
     bar: Color(0xFF2C3A60),
     scrim: Color(0x99000000),
     brand: Color(0xFF1A2F78),
@@ -740,6 +791,16 @@ final class AppColors extends ThemeExtension<AppColors> {
 
   /// The outline of a field, and the track of a progress bar.
   final Color outline;
+
+  /// The line between a made card's front and its answer, on [surface], and
+  /// between two actions of one bar.
+  final Color line;
+
+  /// [line] on [brandTint], the fill of a card just changed.
+  final Color lineOnTint;
+
+  /// An action's words on [ink], the fill of a bar that says what was done.
+  final Color accentOnInk;
 
   /// A quiet tint of the ground: a chip, an avatar's circle, a filled blank.
   final Color brandTint;
@@ -877,6 +938,9 @@ final class AppColors extends ThemeExtension<AppColors> {
     Color? muted,
     Color? hairline,
     Color? outline,
+    Color? line,
+    Color? lineOnTint,
+    Color? accentOnInk,
     Color? brandTint,
     Color? hatch,
     Color? hatchStripe,
@@ -933,6 +997,9 @@ final class AppColors extends ThemeExtension<AppColors> {
     muted: muted ?? this.muted,
     hairline: hairline ?? this.hairline,
     outline: outline ?? this.outline,
+    line: line ?? this.line,
+    lineOnTint: lineOnTint ?? this.lineOnTint,
+    accentOnInk: accentOnInk ?? this.accentOnInk,
     brandTint: brandTint ?? this.brandTint,
     hatch: hatch ?? this.hatch,
     hatchStripe: hatchStripe ?? this.hatchStripe,
@@ -995,6 +1062,9 @@ final class AppColors extends ThemeExtension<AppColors> {
       muted: mix(muted, other.muted),
       hairline: mix(hairline, other.hairline),
       outline: mix(outline, other.outline),
+      line: mix(line, other.line),
+      lineOnTint: mix(lineOnTint, other.lineOnTint),
+      accentOnInk: mix(accentOnInk, other.accentOnInk),
       brandTint: mix(brandTint, other.brandTint),
       hatch: mix(hatch, other.hatch),
       hatchStripe: mix(hatchStripe, other.hatchStripe),

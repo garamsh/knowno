@@ -1,6 +1,6 @@
 # ADR 0249: Say only praise in 홈's chat bubble once the day's cards are done
 
-> Status: accepted
+> Status: accepted; its ways into the chat superseded by ADR-0313
 > Date: 2026-11-11
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

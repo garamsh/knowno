@@ -310,6 +310,16 @@ final class Conversation {
         : null;
   }
 
+  /// Whether [turn] is the last to show the proposal [id]: one shown again,
+  /// a group remade, stands in place of the one before it.
+  bool showsLast(AssistantTurn turn, String id) => identical(
+    turn,
+    turns
+        .whereType<AssistantTurn>()
+        .where((one) => one.proposals.any((shown) => shown.proposal.id == id))
+        .lastOrNull,
+  );
+
   /// The id of every note the turns name.
   Set<String> get deckIds => {
     for (final turn in turns)

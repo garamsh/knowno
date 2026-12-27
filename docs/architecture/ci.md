@@ -36,9 +36,29 @@ A pull request that is ready is one of three:
 - **The label `full-ci`** is for a change of that kind its paths do not show. Adding it starts a new run.
 - **The required checks on `dev`**, `ci (ubuntu)` and `ci (macos)`, pass where every selected target passed or none was selected, and their summary lists the targets left to the whole set.
 
+### Runner lanes
+
+The checks use at most 14 runners at once. Each of their jobs is in one of 14 job-level concurrency groups, the lanes, with `queue: max`: a lane runs one job at a time across every run, and holds up to 100 waiting, past which GitHub cancels the newly queued. A job added to the checks takes one of these lanes. The whole set on `dev` waits in the same ones. The jobs that deploy or release are in none.
+
+| Lane | Jobs |
+|---|---|
+| `lane-gate` | `changes`, `moved` |
+| `lane-verdict` | `lint-repo`, `ci (ubuntu)`, `ci (macos)`, `ci (full)` |
+| `lane-lint-even`, `lane-lint-odd` | `lint-code` |
+| `lane-app-even`, `lane-app-odd` | `test-app` |
+| `lane-db-even`, `lane-db-odd` | `test-db` |
+| `lane-sync` | `test-sync` |
+| `lane-web-unit` | `test-web-unit`, `test-web-e2e-changed` |
+| `lane-web-e2e` | `test-web-e2e`, `migration-preview` |
+| `lane-engine-web` | `build-engine-web` |
+| `lane-android` | `build-apk`, the release dry run for Android |
+| `lane-ios` | `build-ios`, the release dry run for iOS |
+
+A pull request whose number is even takes the `-even` lane, any other the `-odd` one, as does a run of the whole set.
+
 ### The whole set, on `dev`
 
-- `.github/workflows/ci-full.yml` calls `ci.yml` to run every target, and `ci (full)` reports the run. It runs every four hours on `dev`, and only where `dev` has moved past the last commit the set passed on. One scheduled run goes at a time and is never cancelled. A push to `dev` or to `main` starts none.
+- `.github/workflows/ci-full.yml` calls `ci.yml` to run every target, and `ci (full)` reports the run; where the set passed, that job also writes a commit status of the same name on the commit. It runs every four hours on `dev`, and only where `dev` has moved past the last commit the set passed on. One scheduled run goes at a time and is never cancelled. A push to `dev` or to `main` starts none.
 - `ci (full)` is a job of `ci-full.yml` alone: a job of that name skipped on a pull request would report it as passed on the pull request's head, which is what `main`'s protection asks for.
 - A run of the whole set on `dev` saves the caches every pull request restores.
 - GitHub runs a schedule from the default branch alone, and disables it in a public repository after 60 days without activity.
@@ -48,8 +68,8 @@ A pull request that is ready is one of three:
 
 ### Moving `main`
 
-- `make promote-main COMMIT=<commit>` (`scripts/promote-main.ts`) moves `main` to a commit that is on `dev`, is ahead of `main` and has a passed `ci (full)`. It runs on the `gh` of the person running it: a push by a workflow's `GITHUB_TOKEN` starts no workflow, so `cluster-images` would not run.
-- `main`'s protection asks for `ci (full)` alone and no pull request, and refuses a force push. The commit that passed is the one that lands, so nothing runs on `main` again.
+- `make promote-main COMMIT=<commit>` (`scripts/promote-main.ts`) moves `main` to a commit that is on `dev`, is ahead of `main` and has a passed `ci (full)`, check and commit status both. It runs on the `gh` of the person running it: a push by a workflow's `GITHUB_TOKEN` starts no workflow, so `cluster-images` would not run.
+- `main`'s protection asks for `ci (full)` alone and no pull request, and refuses a force push. It reads the commit status: GitHub does not count the check of a job in a run that `schedule` or `workflow_dispatch` started toward a required status check ([ADR 0338's errata](adr/0338-develop-on-dev-fast-forward-main-to-a-passed-commit-and-run-the-whole-set-every-four-hours.md#errata)). The commit that passed is the one that lands, so nothing runs on `main` again.
 
 ### What a release needs
 
@@ -57,7 +77,7 @@ A pull request that is ready is one of three:
 - A commit no run reached has none, since one run covers every merge since the last. Run the whole set on it from a branch at that commit, then delete the branch; a tag already on the commit serves as well:
   - `git push origin <commit>:refs/heads/full-run`
   - `gh workflow run ci-full.yml --ref full-run`
-- A commit from before ADR 0338 has no `ci-full.yml`, so it cannot be given a `ci (full)` this way.
+- A commit from before ADR 0338 has no `ci-full.yml`, so it cannot be given a `ci (full)` this way. A commit whose `ci-full.yml` writes no commit status cannot be given the status, so `main` cannot move to it.
 
 ## Rationale
 

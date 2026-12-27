@@ -134,8 +134,8 @@ describe("the study page returned to", () => {
       ...Array.from({ length: 40 }, (_, index) => cardRow(`new${String(index)}`, "d1", "new", 0)),
     );
     await show();
-    // The default 20 minutes take 18 of the 41 new cards.
-    expect(progress()).toBe("18장 중 0장 끝냄");
+    // The default 20 minutes take 19 of the 41 new cards.
+    expect(progress()).toBe("19장 중 0장 끝냄");
 
     leave();
     // Five minutes take four new cards at the pace while too few answers are stored.

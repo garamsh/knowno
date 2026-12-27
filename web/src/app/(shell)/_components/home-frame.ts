@@ -10,9 +10,9 @@
 export const homeFrame =
   "-mt-6 flex min-h-[calc(100dvh-6rem-var(--photo-import-bar,0px)-env(safe-area-inset-bottom))] flex-col lg:mt-0 lg:min-h-[calc(100dvh-5rem-var(--photo-import-bar,0px))]";
 
-/** The sky: the hero's colour, edge to edge below 1024 px, its words clear of the insets. */
+/** The sky: the hero's colour, edge to edge below 1024 px, its words clear of the insets, over the scene behind them. */
 export const homeSky =
-  "relative -mx-gutter flex grow flex-col bg-hero pt-[calc(max(0px,env(safe-area-inset-top)-var(--photo-import-bar,0px))+0.5rem)] pr-[max(var(--spacing-gutter),env(safe-area-inset-right))] pl-[max(var(--spacing-gutter),env(safe-area-inset-left))] text-on-hero lg:mx-0 lg:rounded-t-card lg:px-8 lg:pt-6";
+  "relative isolate -mx-gutter flex grow flex-col bg-hero pt-[calc(max(0px,env(safe-area-inset-top)-var(--photo-import-bar,0px))+0.5rem)] pr-[max(var(--spacing-gutter),env(safe-area-inset-right))] pl-[max(var(--spacing-gutter),env(safe-area-inset-left))] text-on-hero lg:mx-0 lg:rounded-t-card lg:px-8 lg:pt-6";
 
 /** The sky's words, centred in what the top bar and the mascot leave. */
 export const homeWords = "flex flex-1 flex-col items-center justify-center gap-1 text-center";

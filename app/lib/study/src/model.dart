@@ -78,11 +78,12 @@ typedef StoredAnswer = ({
   Duration duration,
 });
 
-/// An answer as the study time and the pace read it: its card, when it was
-/// given, how long the card was on screen, and when the card was first
+/// An answer as the study time and the pace read it: its card, what it was, when
+/// it was given, how long the card was on screen, and when the card was first
 /// answered.
 typedef TimedAnswer = ({
   CardId card,
+  Answer answer,
   DateTime at,
   Duration duration,
   DateTime firstAt,

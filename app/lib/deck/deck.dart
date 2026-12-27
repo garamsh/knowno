@@ -104,7 +104,13 @@ export 'src/failure.dart'
 export 'src/failure_message.dart'
     show describeFailure, describeProviderError, reportingFailure;
 export 'src/name_sheet.dart' show showNameSheet;
-export 'src/label_presets.dart' show deckStorageKeys, deckStorageProvider;
+export 'src/label_presets.dart'
+    show
+        deckStorageKeys,
+        deckStorageProvider,
+        deleteLabelPresets,
+        labelOwnerProvider,
+        nameLabelPresets;
 export 'src/label_presets_screen.dart' show PartOfSpeechPresetsRow;
 export 'src/model.dart'
     show

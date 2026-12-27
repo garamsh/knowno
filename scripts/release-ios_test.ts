@@ -17,6 +17,7 @@ import {
   program,
   RECORD,
   repository,
+  tempDir,
   write,
 } from "./testing.ts";
 
@@ -363,7 +364,7 @@ async function appRepo(): Promise<{ repo: string; tmp: string }> {
   await write(repo, ENTITLEMENTS, GRANTED);
   await Deno.mkdir(`${repo}/app/ios`, { recursive: true });
   await Deno.mkdir(`${repo}/tools/release`, { recursive: true });
-  return { repo, tmp: await Deno.realPath(await Deno.makeTempDir()) };
+  return { repo, tmp: await Deno.realPath(await tempDir()) };
 }
 
 const built = (

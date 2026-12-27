@@ -1,0 +1,52 @@
+"use client";
+
+import type { ReactNode } from "react";
+
+import type { Photo } from "../hooks/use-photo-reading";
+import { describeNoCards, type PhotoFailure } from "../photo-failure";
+import { MakingScreen } from "./making-screen";
+import { LargePhoto } from "./photo-strip";
+
+/**
+ * No card came of the photos, as the phone's `FailureView`: why, the [photo] where there is one,
+ * and what can be done, the best way first.
+ */
+export function NoCardsView({
+  failure,
+  photo,
+  openPhoto,
+  actions,
+  close,
+}: {
+  failure: PhotoFailure;
+  photo: Photo | undefined;
+  openPhoto: (photo: string) => void;
+  actions: ReactNode;
+  close: () => void;
+}) {
+  const { title, body } = describeNoCards(failure);
+  return (
+    <MakingScreen
+      title={title}
+      lines={
+        <p role="alert" className="mt-1 text-note break-keep whitespace-pre-line text-muted">
+          {body}
+        </p>
+      }
+      close={close}
+      actions={actions && <div className="flex flex-col gap-4 px-gutter lg:px-0">{actions}</div>}
+    >
+      {photo && (
+        <div className="flex flex-1 flex-col pt-5">
+          <LargePhoto
+            url={photo.url}
+            label="사진 1 크게 보기"
+            open={() => {
+              openPhoto(photo.id);
+            }}
+          />
+        </div>
+      )}
+    </MakingScreen>
+  );
+}

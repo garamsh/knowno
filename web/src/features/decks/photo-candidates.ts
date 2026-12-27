@@ -20,6 +20,15 @@ export type Candidate = CardDraft & {
   selected: boolean | null;
   /** Whether each meaning of the back's senses, in order, is kept; absent while all are. */
   keptSenses?: boolean[];
+  /**
+   * The 칸 of the one card it makes, whatever its section's form, once it was refined or edited as
+   * a card; absent while it makes its cards from its fields in that form.
+   */
+  cells?: Block[];
+  /** Its front and answer as the photo gave them, by which another photo's same card is known. */
+  printed: string;
+  /** The other photos the same card was found on: it stands in the list once, and is theirs too. */
+  alsoOn?: string[];
 };
 /** A note the page prints for a whole entry, such as a synonym, as the phone's `Extra`. */
 export type Extra = { label: string; text: string };
@@ -89,6 +98,7 @@ export function parseCandidates(body: unknown, resumed = false): Candidate[] | n
       front: frontBlocks,
       back,
       selected: null,
+      printed: "",
     });
   }
   return mergeCandidates(result);
@@ -162,5 +172,10 @@ function mergeCandidates(cards: Candidate[]): Candidate[] {
         first.back = textBlocks(`${describeContent(held)}\n${back}`);
     }
   }
-  return [...merged.values()];
+  return [...merged.values()].map((card) => ({ ...card, printed: printedOf(card) }));
+}
+
+/** What [card] says on both its sides, compared as cards are, with its kind. */
+export function printedOf({ kind, front, back }: Pick<Candidate, "kind" | "front" | "back">) {
+  return JSON.stringify([kind, keyOf(front), keyOf(back)]);
 }
