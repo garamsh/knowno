@@ -100,9 +100,7 @@ describe("the terms of service", () => {
 
     const ai = within(screen.getByRole("region", { name: "AI로 만든 카드" }));
     expect(
-      ai.getByText(
-        "AI로 카드를 만들거나 말랑이와 대화할 수 있는 횟수와 양은 요금제마다 다르고, 앱에서 알려 드려요.",
-      ),
+      ai.getByText("AI 기능을 쓸 수 있는 횟수와 양은 요금제마다 다르고, 앱에서 알려 드려요."),
     ).toBeInTheDocument();
   });
 });
