@@ -1,4 +1,4 @@
-.PHONY: lint format test build ci lint-repo lint-code bridge test-app design-shots test-db test-sync test-web build-ios build-apk build-engine-web preview-migrations brand release-check release-ios release-upload release-cleanup release-android release-android-upload
+.PHONY: lint format test build ci lint-repo lint-code bridge test-app design-shots test-db test-sync test-web build-ios build-apk build-engine-web preview-migrations brand release-check release-ios release-upload release-processed release-cleanup release-android release-android-upload
 
 # lint and test are each the sum of their parts, run in this order. CI runs the parts as parallel
 # jobs; lint-repo reads only the repository's files and needs no toolchain, so CI runs it on every
@@ -128,6 +128,10 @@ release-ios:
 release-upload:
 	scripts/run.sh release-ios upload
 
+# Reads TAG, RUN and the App Store Connect key, and waits 40 minutes at most.
+release-processed:
+	scripts/run.sh release-ios processed "$$RUN" "$$TAG" 40
+
 release-cleanup:
 	scripts/run.sh release-ios cleanup
 
@@ -140,11 +144,12 @@ release-android:
 	scripts/run.sh release-android build "$$RUN" $(APP_CONFIG) "$${TAG:-}"
 
 release-android-upload:
-	cd app/android && if [ -n "$${TAG:-}" ]; then \
-		./gradlew :app:publishReleaseBundle && \
-		echo "uploaded the bundle in app/build/app/outputs/bundle/release/ to Google Play's internal track"; \
+	if [ -n "$${TAG:-}" ]; then \
+		scripts/run.sh release-android listing "$$RUN" "$$TAG" && \
+		cd app/android && ./gradlew :app:publishReleaseBundle && \
+		echo "uploaded the bundle in app/build/app/outputs/bundle/release/ to Google Play's internal track, under the tag's name and notes"; \
 	else \
-		./gradlew --dry-run :app:publishReleaseBundle && \
+		cd app/android && ./gradlew --dry-run :app:publishReleaseBundle && \
 		echo "listed the tasks :app:publishReleaseBundle runs, none of them signing; no tag was given, so nothing was uploaded"; \
 	fi
 

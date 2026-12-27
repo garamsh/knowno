@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -115,6 +115,45 @@ void main() {
     expect(latest, {const CardId('a'): day.subtract(const Duration(days: 1))});
     expect(await study.latestAnswersBefore(const [], day), isEmpty);
   });
+
+  test(
+    'the states leave out a deleted card and one left live in a deleted deck',
+    () async {
+      await db
+          .into(db.decks)
+          .insert(
+            DecksCompanion.insert(
+              id: 'gone',
+              name: 'Greek',
+              createdAt: day,
+              updatedAt: day,
+              deletedAt: Value(day),
+            ),
+          );
+      for (final card in ['live', 'deleted', 'left']) {
+        await answer(card, day);
+        await db
+            .into(db.cardMemories)
+            .insert(
+              CardMemoriesCompanion.insert(
+                cardId: card,
+                model: 6,
+                stability: 1,
+                difficulty: 5,
+                lastReview: day,
+                due: day.add(const Duration(days: 1)),
+                reviewCount: 1,
+                updatedAt: day,
+              ),
+            );
+      }
+      await (db.update(db.cards)..where((card) => card.id.equals('deleted')))
+          .write(CardsCompanion(deletedAt: Value(day)));
+      await (db.update(db.cards)..where((card) => card.id.equals('left')))
+          .write(const CardsCompanion(deckId: Value('gone')));
+      expect((await study.allStates()).keys, [const CardId('live')]);
+    },
+  );
 
   test('answers since a time come oldest first to the millisecond, from a time given in any zone', () async {
     final at = day.add(const Duration(minutes: 5));

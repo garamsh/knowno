@@ -27,7 +27,8 @@ export const cardsPerRequest = 500;
 
 /**
  * When each card of [userId] with an answer was last reviewed and is next due, leaving out deleted
- * cards, whose memories stay stored until they are purged. It first computes again each memory that
+ * cards, whose memories stay stored until they are purged, and the live cards of a deleted deck,
+ * which no screen shows. It first computes again each memory that
  * does not cover its card's answers under the account's model. A card whose
  * answers the engine refuses keeps what is stored, or none. A memory the server does not store, as
  * a suspended account's, is computed again by the next read. Returns a server failure, or
@@ -44,7 +45,7 @@ export async function readCardStates(
     supabase
       .from("card_memories")
       .select(
-        "card_id, last_review, due, cards!inner(deleted_at)",
+        "card_id, last_review, due, cards!inner(deleted_at, decks!inner(deleted_at))",
         counted ? { count: "exact" } : {},
       )
       .eq("user_id", userId)
@@ -54,7 +55,7 @@ export async function readCardStates(
       .abortSignal(AbortSignal.timeout(requestTimeoutMs)),
   );
   if ("failure" in read) return read;
-  const states: CardStates = {};
+  const states: CardStates = { ...refreshed.states };
   for (const row of read.rows) {
     const cardId = field(row, "card_id");
     const lastReview = parseTime(field(row, "last_review"));
@@ -62,9 +63,13 @@ export async function readCardStates(
     if (typeof cardId !== "string" || lastReview === null || due === null) {
       return { failure: "unreadable" };
     }
-    states[cardId as CardId] = { lastReview, due };
+    if (field(field(field(row, "cards"), "decks"), "deleted_at") !== null) {
+      delete states[cardId as CardId];
+    } else {
+      states[cardId as CardId] ??= { lastReview, due };
+    }
   }
-  return { states: { ...states, ...refreshed.states } };
+  return { states };
 }
 
 /**

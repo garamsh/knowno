@@ -116,17 +116,18 @@ function unknownColumn(table: Table, names: Iterable<string>): Response | null {
 /** The columns a request's query string filters on or selects. */
 function namedColumns(params: URLSearchParams): string[] {
   const selected = (params.get("select") ?? "*")
+    .replace(embeddedCard, "*")
     .split(",")
     .map((name) => name.trim())
-    .filter((name) => name !== "*" && name !== embeddedCard);
+    .filter((name) => name !== "*");
   const filtered = [...params.keys()].filter(
     (name) => !reserved.has(name) && !name.startsWith("cards."),
   );
   return [...filtered, ...selected];
 }
 
-/** The one embedding the app selects: a state's card, whose absence leaves the state out. */
-const embeddedCard = "cards!inner(deleted_at)";
+/** The one embedding the app selects: a state's card and deck, whose absence leaves the state out. */
+const embeddedCard = "cards!inner(deleted_at,decks!inner(deleted_at))";
 
 function isTable(name: string | readonly string[] | undefined): name is Table {
   return typeof name === "string" && (tables as readonly string[]).includes(name);
@@ -356,12 +357,15 @@ export class FakePostgrest {
     return HttpResponse.json({ code: "", message: "failing" }, { status });
   }
 
-  /** The rows of [table], each with its card where [params] selects [embeddedCard]. */
+  /** The rows of [table], each with its card and deck where [params] selects [embeddedCard]. */
   private embedded(table: Table, params: URLSearchParams): Row[] {
     if (!params.get("select")?.includes(embeddedCard)) return this.rows[table];
     return this.rows[table].flatMap((row) => {
       const card = this.rows.cards.find(({ id }) => id === row.card_id);
-      return card ? [{ ...row, cards: { deleted_at: card.deleted_at } }] : [];
+      const deck = card && this.rows.decks.find(({ id }) => id === card.deck_id);
+      if (!deck) return [];
+      const decks = { deleted_at: deck.deleted_at };
+      return [{ ...row, cards: { deleted_at: card.deleted_at, decks } }];
     });
   }
 

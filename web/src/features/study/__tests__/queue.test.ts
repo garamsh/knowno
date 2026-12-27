@@ -122,7 +122,7 @@ describe("the study queue", () => {
     expect(orders.size).toBe(50);
   });
 
-  it("shuffles an up-to-date collection as a whole, not in runs, with its new cards", () => {
+  it("shuffles an up-to-date collection's due cards as a whole, not in runs, and puts the new cards after them, oldest first", () => {
     // Thirty cards due daily: thirty due against a load of thirty.
     const states: CardStates = {};
     for (const each of latestFirst) states[each.id] = dueAfter(now, 1);
@@ -132,13 +132,26 @@ describe("the study queue", () => {
     expect(selected.cards).toHaveLength(32);
     const firsts = new Set<string>();
     for (let seed = 0; seed < 200; seed++) {
-      const [first] = ids(orderQueue(selected, seededRandom(seed)));
-      if (first) firsts.add(first);
+      const ordered = ids(orderQueue(selected, seededRandom(seed)));
+      if (ordered[0]) firsts.add(ordered[0]);
+      expect(ordered.slice(30)).toEqual(["new0", "new1"]);
     }
     const firstRun = new Set(ids(selected.cards.slice(0, 10)));
-    // Cards from past the first run of ten, new ones included, come first.
+    // Cards from past the first run of ten come first.
     expect([...firsts].some((id) => !firstRun.has(id))).toBe(true);
-    expect([...firsts]).toEqual(expect.arrayContaining(["new0", "new1"]));
+  });
+
+  it("puts a card still missed from earlier in the day back within its gap, before the due cards and the new ones left", () => {
+    const cards = Array.from({ length: 10 }, (_, index) => card(`c${String(index)}`));
+    const again = card("again");
+    for (const count of [0, cards.length]) {
+      for (let seed = 0; seed < 100; seed++) {
+        const queue = { cards, fresh: count, backlog: false };
+        const at = orderQueue(queue, seededRandom(seed), [again]).indexOf(again);
+        expect(at).toBeGreaterThanOrEqual(3);
+        expect(at).toBeLessThanOrEqual(5);
+      }
+    }
   });
 });
 

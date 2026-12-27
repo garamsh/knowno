@@ -32,7 +32,7 @@ const plan: SessionPlan = {
   startedAt: start,
   version: "v1",
   day: { start: start - day / 2, end: start + day / 2 },
-  queue: { cards: [card("a"), card("b")], backlog: false },
+  queue: { cards: [card("a"), card("b")], fresh: 0, backlog: false },
   relearn: [],
   resumed: false,
   earlier: null,

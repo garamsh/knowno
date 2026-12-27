@@ -116,8 +116,8 @@ final class SessionComplete extends SessionState {
   /// earlier session; otherwise null.
   final EarlierAnswer? earlier;
 
-  /// Whether new cards are left past today's, which [StudySession.studyOn]
-  /// goes on with; otherwise no card is left to take.
+  /// Whether due or new cards are left past today's, which
+  /// [StudySession.studyOn] goes on with; otherwise no card is left to take.
   final bool more;
 
   /// Oldest first.
@@ -207,9 +207,9 @@ final class _Answered {
 /// One study session over one or more decks.
 ///
 /// It shows the cards left today, then the completion sheet; from there,
-/// [studyOn] goes on with the new cards past today's, oldest first, each
-/// answer recorded as any other. A session that opens with no card left today
-/// starts on those at once.
+/// [studyOn] goes on with the cards past today's: the due ones, earliest due
+/// first, then the new ones, oldest first, each answer recorded as any other.
+/// A session that opens with no card left today starts on those at once.
 ///
 /// Every random choice, the queue's order, each re-show gap and each answer's
 /// fuzz factor, is drawn from the one [Random] the session receives.
@@ -253,7 +253,8 @@ class StudySession extends ChangeNotifier {
   /// the session opened past it, and those taken past today's since.
   final _extraCards = <CardId>{};
 
-  /// The new cards past today's, oldest first, not yet taken.
+  /// The cards past today's not yet taken: the due ones, earliest due first,
+  /// then the new ones, oldest first.
   var _more = const <Card>[];
 
   /// Each card's stored state when the session opened; a new card is absent.
@@ -438,8 +439,8 @@ class StudySession extends ChangeNotifier {
     return shown.isNegative ? Duration.zero : shown;
   }
 
-  /// Goes on from the completion sheet with the new cards past today's,
-  /// oldest first; with none left, does nothing.
+  /// Goes on from the completion sheet with the cards past today's; with none
+  /// left, does nothing.
   void studyOn() {
     if (state is! SessionComplete || _more.isEmpty) return;
     _takeMore();
@@ -447,8 +448,8 @@ class StudySession extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Moves the new cards past today's into the queue, as cards past the
-  /// day's plan.
+  /// Moves the cards past today's into the queue, as cards past the day's
+  /// plan.
   void _takeMore() {
     _queue.addAll(_more);
     _extraCards.addAll([for (final card in _more) card.id]);
@@ -531,13 +532,7 @@ class StudySession extends ChangeNotifier {
         for (final stored in _storedToday)
           (card: stored.card, answer: stored.answer, at: stored.at),
       ]);
-      _queue.addAll(orderQueue(plan.selected, _random));
-      // The cards still on "Don't know" come back as a re-show does: after a
-      // gap drawn from the session's random source, or at the end, in a
-      // backlog as out of one.
-      for (final card in plan.relearn) {
-        reinsert(_queue, card, _random);
-      }
+      _queue.addAll(orderQueue(plan.selected, _random, relearn: plan.relearn));
       _dayCards.addAll([
         for (final card in _answeredToday)
           if (!plan.extra.contains(card.id)) card.id,
@@ -546,6 +541,7 @@ class StudySession extends ChangeNotifier {
       _extraCards.addAll(plan.extra);
       final taken = {for (final card in _queue) card.id};
       _more = [
+        ...plan.selected.waiting,
         for (final card in newCards(read, states))
           if (!taken.contains(card.id)) card,
       ];

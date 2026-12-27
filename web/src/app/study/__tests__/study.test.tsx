@@ -302,9 +302,10 @@ describe("the study page", () => {
 
     /**
      * Opens a session over a fresh copy of a deck of [deck] at [at], so no write of an earlier
-     * session changes what it studies, at the default minutes, which take every card of [fronts].
+     * session changes what it studies, at the default minutes, which take every card of [fronts]:
+     * new ones, or, with [due], reviews due.
      */
-    async function openFresh(at = start, deck = fronts) {
+    async function openFresh(at = start, deck = fronts, due = false) {
       // A body that outlived its test stops here, before clearing the next test's page.
       assertTestRunning();
       // An answer still being sent would reach the fresh copy.
@@ -313,19 +314,31 @@ describe("the study page", () => {
       postgrest = new FakePostgrest();
       server.use(...postgrest.handlers);
       seedDeck(postgrest, "d1", deck);
+      if (due) {
+        const state = {
+          stability: 1,
+          difficulty: 5,
+          lastReview: start - 2 * day,
+          due: start - day,
+        };
+        postgrest.seed(
+          "card_memories",
+          ...deck.map((_, index) => memoryRow(`d1-${String(index)}`, state)),
+        );
+      }
       await open("d1", at);
     }
 
-    it("orders the cards by the session's seeded random source", async () => {
+    it("orders the due cards by the session's seeded random source", async () => {
       // Three cards, six orders, the fewest whose order is more than a swap: each card shown is a
       // render and four requests, and each session a page opened (#641).
       const three = fronts.slice(0, 3);
-      await openFresh(start, three);
+      await openFresh(start, three, true);
       const first = await answerAll("{ArrowRight}", three.length);
-      await openFresh(start, three);
+      await openFresh(start, three, true);
       const again = await answerAll("{ArrowRight}", three.length);
       // Control: a session started at another time draws another order.
-      await openFresh(start + 1, three);
+      await openFresh(start + 1, three, true);
       const other = await answerAll("{ArrowRight}", three.length);
 
       // The setup's state: the seed did not leave the cards in the deck's order.
