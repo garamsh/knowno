@@ -28,6 +28,20 @@ Future<double> retrievability({
   required PlatformInt64 at,
 }) => RustLib.instance.api.crateApiEngineRetrievability(memory: memory, at: at);
 
+/// When a card is shown again the same day after its last answer, a miss: the first second its
+/// recall is down to 0.85. `before` is its memory before `answers`, `None` for a new card, and
+/// `answers` those given since, in the order they happened. `None` under FSRS-6, `model` being the
+/// account's latest, and for a card with no review. Dart calls it synchronously.
+PlatformInt64? reshowAt({
+  MemoryParts? before,
+  required List<ReviewRecord> answers,
+  required Model model,
+}) => RustLib.instance.api.crateApiEngineReshowAt(
+  before: before,
+  answers: answers,
+  model: model,
+);
+
 /// Where each card stands in the list of the study day from `day_start`, inclusive, to
 /// `day_end`, exclusive, in the order given. Dart calls it synchronously.
 List<Today> todaysList({

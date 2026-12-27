@@ -48,7 +48,10 @@ export async function Study({
   const named = studyDecks(decks);
   if (named.length === 0) notFound();
   const back = studyReturn(from, named);
-  const [read, today] = await Promise.all([readLibrary(named), readToday({ streak: true })]);
+  const [read, today] = await Promise.all([
+    readLibrary(named),
+    readToday({ streak: true, model: true }),
+  ]);
   if ("failure" in read) return <Failure failure={read.failure} back={back} />;
   if ("failure" in today) return <Failure failure={today.failure} back={back} />;
   if (!read.library.decks.some((deck) => named.includes(deck.id))) notFound();
@@ -90,7 +93,7 @@ export async function Study({
       sounds: { front: sounds(card.front), back: sounds(card.back) },
     }),
   }));
-  const { day, answers, states, readAt, load, streakBefore, dailyMinutes } = today.today;
+  const { day, answers, states, readAt, load, streakBefore, dailyMinutes, model } = today.today;
   // A signed address differs on every read of the same card.
   const version = createHash("sha256")
     .update(
@@ -106,7 +109,10 @@ export async function Study({
   if ("failure" in engine) return <Failure failure={engine.failure} back={back} />;
   const plan = dayPlanOf(cards, states, day, own);
   const taken = new Set([...plan.selected.cards, ...plan.relearn].map((card) => card.id));
-  const more = newCards(cards, states).filter((card) => !taken.has(card.id));
+  const more = [
+    ...plan.selected.waiting,
+    ...newCards(cards, states).filter((card) => !taken.has(card.id)),
+  ];
   // The day's last answer, shown in the previous card's place until the session's first.
   const last = own.reduce<(typeof own)[number] | undefined>(
     (latest, answer) => (latest && latest.reviewedAt > answer.reviewedAt ? latest : answer),
@@ -116,7 +122,8 @@ export async function Study({
   // The state of every card the session may write, and of every card answered today, which the
   // session's count reads.
   const before: CardStates = {};
-  for (const id of [...taken, ...own.map((answer) => answer.cardId)]) {
+  const written = [...taken, ...more.map(({ id }) => id), ...own.map(({ cardId }) => cardId)];
+  for (const id of written) {
     const state = states[id];
     if (state) before[id] = state;
   }
@@ -128,13 +135,18 @@ export async function Study({
         startedAt: readAt,
         version,
         day: { start: day.start, end: day.end },
-        queue: plan.selected,
+        queue: {
+          cards: plan.selected.cards,
+          fresh: plan.selected.fresh,
+          backlog: plan.selected.backlog,
+        },
         relearn: plan.relearn,
         resumed: plan.done.size > 0,
         earlier: last && lastCard ? { card: lastCard, answer: last.answer } : null,
         more,
         extra: [...plan.extra],
         before,
+        model,
         pace: load.pace,
         today: {
           answers: own.map(({ cardId, answer, reviewedAt, durationMs }) => ({

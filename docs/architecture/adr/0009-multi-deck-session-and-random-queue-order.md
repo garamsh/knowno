@@ -1,6 +1,6 @@
 # ADR 0009: Study a non-empty selection of decks in one session, and draw the queue's order and re-show gap from one seeded random source
 
-> Status: accepted; its header provider, `todayCardProvider`, superseded by ADR-0011; its order and its new cards during a backlog superseded by ADR-0025; its up to 20 new cards per session and its due cards at or before now superseded by ADR-0033; its today card over the app's deck list superseded by ADR-0036; its selection mode on the deck list superseded by ADR-0050
+> Status: accepted; its header provider, `todayCardProvider`, superseded by ADR-0011; its order and its new cards during a backlog superseded by ADR-0025; its up to 20 new cards per session and its due cards at or before now superseded by ADR-0033; its today card over the app's deck list superseded by ADR-0036; its selection mode on the deck list superseded by ADR-0050; its new cards at random places among the due ones superseded by ADR-0290; its gap of 3 to 5 cards superseded under FSRS-7 by ADR-0292
 > Date: 2026-10-15
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

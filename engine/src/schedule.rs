@@ -14,6 +14,9 @@ pub enum Model {
     Fsrs7,
 }
 
+/// The recall at which a card missed today is shown again the same day.
+const RESHOW_RECALL: f64 = 0.85;
+
 /// The model an account runs from a time on, until its next change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ModelChange {
@@ -95,16 +98,20 @@ impl Fsrs7State {
         history
             .iter()
             .try_fold(None, |state: Option<Fsrs7State>, step| {
-                let Review { rating, at } = step.review;
-                let memory = match state {
-                    None => fsrs7::Memory::first(rating),
-                    Some(state) => state.memory.next(state.days_until(at)?, rating),
-                };
-                Ok(Some(Fsrs7State {
-                    memory,
-                    last_review: at,
-                }))
+                Fsrs7State::after(state.as_ref(), step.review).map(Some)
             })
+    }
+
+    fn after(state: Option<&Fsrs7State>, review: Review) -> Result<Fsrs7State, Error> {
+        let Review { rating, at } = review;
+        let memory = match state {
+            None => fsrs7::Memory::first(rating),
+            Some(state) => state.memory.next(state.days_until(at)?, rating),
+        };
+        Ok(Fsrs7State {
+            memory,
+            last_review: at,
+        })
     }
 
     fn days_until(&self, at: Timestamp) -> Result<f64, Error> {
@@ -193,5 +200,30 @@ pub fn schedule(
     Ok(dated.map(|dated| Schedule {
         memory,
         due: dated.due(last.fuzz),
+    }))
+}
+
+/// When a card is shown again the same day after its last answer, a miss: the first second its
+/// recall is down to 0.85, not rounded to a day.
+///
+/// `before` is the card's memory before `answers`, `None` for a new card, and `answers` those given
+/// since, in the order they happened. `None` when `model`, the account's latest, or `before` is
+/// FSRS-6's, which counts whole days, and when the card has no review.
+pub fn reshow_at(
+    before: Option<&Memory>,
+    answers: &[Review],
+    model: Model,
+) -> Result<Option<Timestamp>, Error> {
+    let before = match (model, before) {
+        (Model::Fsrs6, _) | (Model::Fsrs7, Some(Memory::Fsrs6(_))) => return Ok(None),
+        (Model::Fsrs7, Some(Memory::Fsrs7(state))) => Some(*state),
+        (Model::Fsrs7, None) => None,
+    };
+    let state = answers.iter().try_fold(before, |state, &answer| {
+        Fsrs7State::after(state.as_ref(), answer).map(Some)
+    })?;
+    Ok(state.map(|state| {
+        let seconds = state.memory.days_to(RESHOW_RECALL) * SECONDS_PER_DAY as f64;
+        Timestamp(state.last_review.0.saturating_add(seconds.ceil() as i64))
     }))
 }

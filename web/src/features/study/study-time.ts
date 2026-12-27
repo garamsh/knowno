@@ -38,8 +38,8 @@ export const unknownPace: Pace = { reviewMs: defaultReviewCardMs, firstMs: defau
 
 /**
  * The time of one of a kind over [days], the study days of the window, oldest first: the sum of
- * [ms] over the sum of [n], each day weighted 0.5^(age / `paceHalfLife`), in whole milliseconds; or
- * [unknown] with fewer than `paceMinimum` of the kind.
+ * [ms] over the sum of [n], each day weighted 0.5^(age / `paceHalfLife`), in whole milliseconds, at
+ * least one; or [unknown] with fewer than `paceMinimum` of the kind.
  */
 function weightedMs(
   days: readonly StudyDayTotal[],
@@ -56,7 +56,7 @@ function weightedMs(
     number += weight * n(day);
     count += n(day);
   });
-  return count < paceMinimum ? unknown : Math.round(time / number);
+  return count < paceMinimum ? unknown : Math.max(1, Math.round(time / number));
 }
 
 /**
@@ -81,8 +81,8 @@ export function paceOf(days: readonly StudyDayTotal[]): Pace {
 }
 
 /**
- * What a study day's new cards are counted from, as the day stood when it started, across every deck
- * (ADR 0283).
+ * What a study day's new cards and reviews are counted from, as the day stood when it started,
+ * across every deck (ADR 0283, ADR 0289).
  */
 export type DayLoad = {
   /** The reviews due in the day. */
@@ -152,6 +152,14 @@ export function dailyNewCards(load: DayLoad, minutes: number): number {
       Math.trunc((day - due * answerMs.review) / answerMs.first),
     ),
   );
+}
+
+/**
+ * How many review cards a day of [load] takes at [minutes] a day, at least one: as many as keep it
+ * within `dayCeilingPercent` of the minutes.
+ */
+export function dailyReviews(load: DayLoad, minutes: number): number {
+  return Math.max(1, Math.trunc(ceilingMs(minutes) / load.pace.reviewMs));
 }
 
 /**

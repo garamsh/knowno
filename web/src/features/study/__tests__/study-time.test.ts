@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { dailyMinuteStep, defaultDailyMinutes, maxDailyMinutes, minDailyMinutes } from "../queue";
 import {
   dailyNewCards,
+  dailyReviews,
   dayLoad,
   daysToStartAll,
   type MinutesPlan,
@@ -90,6 +91,17 @@ describe("the figure", () => {
       reviewMs: unknownPace.reviewMs,
       firstMs: 8000,
     });
+  });
+
+  it("takes one review a day at least, however long a card takes", () => {
+    expect(dailyReviews(dayLoad([studyDay({ reviewMs: 100_000 })], 9), 5)).toBe(3);
+    expect(dailyReviews(dayLoad([studyDay({ reviewMs: 400_000 })], 9), 5)).toBe(1);
+  });
+
+  it("takes at least a millisecond a card, so answers of no time still give a day its cards", () => {
+    const load = dayLoad([studyDay({ reviews: 20, firsts: 20, reviewMs: 0, firstMs: 0 })], 0);
+    expect(load.pace).toEqual({ reviewMs: 1, firstMs: 1 });
+    expect(dailyNewCards(load, 5)).toBe(60_000);
   });
 
   it("counts a session's minutes from its reviews and its new cards at their paces, rounded up", () => {

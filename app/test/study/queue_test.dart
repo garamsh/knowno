@@ -280,19 +280,19 @@ void main() {
       expect(second, isNot(first));
     });
 
-    test('new cards are placed among the due cards, not after them, under every seed', () {
-      expect(selected.backlog, isFalse);
-      expect(_names(selected.cards), [..._names(due), ..._names(fresh)]);
-      for (var seed = 0; seed < 100; seed++) {
-        final ordered = _names(orderQueue(selected, Random(seed)));
-        final firstNew = ordered.indexWhere((name) => name.startsWith('new'));
-        final lastDue = ordered.lastIndexWhere(
-          (name) => name.startsWith('due'),
-        );
+    test(
+      'new cards come after every due card, oldest first, under every seed',
+      () {
+        expect(selected.backlog, isFalse);
+        expect(_names(selected.cards), [..._names(due), ..._names(fresh)]);
+        for (var seed = 0; seed < 100; seed++) {
+          final ordered = _names(orderQueue(selected, Random(seed)));
 
-        expect(firstNew, lessThan(lastDue), reason: 'seed $seed: $ordered');
-      }
-    });
+          expect(ordered.take(10), unorderedEquals(_names(due)));
+          expect(ordered.skip(10), _names(fresh), reason: 'seed $seed');
+        }
+      },
+    );
 
     test('a card put back comes after 3 to 5 other cards, each gap drawn, or after all that remain', () {
       expect((reshowGapMin, reshowGapMax), (3, 5));
@@ -446,12 +446,12 @@ void main() {
         for (var seed = 0; seed < 200; seed++)
           _names(orderQueue(selected, Random(seed))).first,
       };
-      // Cards from past the first run of ten, new ones included, come first.
+      // Cards from past the first run of ten come first, but never a new one.
       expect(
         firsts.difference(_names(selected.cards.take(10).toList()).toSet()),
         isNotEmpty,
       );
-      expect(firsts, containsAll(['new0', 'new1']));
+      expect(firsts, isNot(anyOf(contains('new0'), contains('new1'))));
     });
   });
 

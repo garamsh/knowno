@@ -32,7 +32,7 @@ import { CompletionSheet } from "./completion-sheet";
 import { CurrentCard } from "./current-card";
 import { GradedCard } from "./graded-card";
 import { Hint } from "./key-hint";
-import { LeaveConfirm } from "./leave-confirm";
+import { HoldBack, LeaveConfirm } from "./leave-confirm";
 import { PreviousPlaceholder } from "./previous-placeholder";
 import { ShortcutHelp } from "./shortcut-help";
 import { CoachCaption, CoachDemo, CoachSample, coachHighlight, coachSteps } from "./study-coach";
@@ -144,7 +144,10 @@ function Session({
   const helpButton = useRef<HTMLButtonElement>(null);
   const closeLink = useRef<HTMLAnchorElement>(null);
   const status = useSyncExternalStore(writes.subscribe, writes.getStatus, writes.getStatus);
-  const { leaving, exit, exitDialog, stay, go } = useLeave(writes, status.pending > 0);
+  const { leaving, holdsBack, exit, exitDialog, exitBack, stay, go } = useLeave(
+    writes,
+    status.pending > 0,
+  );
   const [coach, setCoach] = useCoach(view.kind);
   // A new session drops this one's answers, so it waits until they are saved and starts from a
   // plan read after that; and until a dialog the user reads is closed.
@@ -415,9 +418,12 @@ function Session({
         {view.previous.length > 0 && <AnswerList answers={view.previous} onToggle={toggle} />}
       </div>
 
+      {/* Before the dialogs, so that its entry lies under theirs. */}
+      {holdsBack && <HoldBack onBack={exitBack} />}
       {view.kind === "complete" && (
         <CompletionSheet
           completion={view.completion}
+          back={back}
           onStudyOn={view.more ? studyOn : null}
           onStop={() => {
             exitDialog(back);
