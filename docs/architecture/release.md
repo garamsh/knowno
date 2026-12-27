@@ -13,6 +13,10 @@ The app's release, and the version numbers of the app and the cluster images: th
 - A version passes `-dev.N`, then `-rc.N`, before its final number: `v0.1.6-dev.1`, `v0.1.6-rc.1`, `v0.1.6`. The app's tags take both suffixes (§What a tag does); a cluster image is pushed as `-rc.1`, with no `-dev.N`, and [promoted](cluster-images.md) to the final number.
 - Tags already pushed stay as they are.
 
+### Devices
+
+- The iOS app is built for the iPhone alone: `TARGETED_DEVICE_FAMILY` is `1` in every configuration ([ADR 0328](adr/0328-build-the-first-release-of-the-ios-app-for-the-iphone-alone.md)). An iPad installs it and runs it in compatibility mode, and App Review may test it there.
+
 ### What a tag does
 
 - A release tag is `v<HIGH>.<MID>.<LOW>`, alone or with `-dev.N` or `-rc.N`, N counting from 1 with no leading zero ([ADR 0276](adr/0276-take-dev-and-rc-tags-to-testflight-alone-and-require-an-rc-tag-on-the-commit-of-a-final-tag.md)). The stores show `<HIGH>.<MID>.<LOW>` for all three.

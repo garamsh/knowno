@@ -1,6 +1,6 @@
 # ADR 0159: Give the web's note page the phone's 노트 설정, and the web one media path acting as the user
 
-> Status: accepted
+> Status: accepted; its photo chosen in 노트 꾸미기 superseded by ADR-0330
 > Date: 2026-11-03
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

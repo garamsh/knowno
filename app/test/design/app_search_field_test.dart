@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/app_search_field.dart';
 import 'package:knowno/design/app_text_field.dart';
 import 'package:knowno/design/theme.dart';
@@ -45,7 +46,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(AppSearchField),
-        matching: find.byType(Icon),
+        matching: find.byType(AppIcon),
       ),
       findsOneWidget,
     );
@@ -78,7 +79,7 @@ void main() {
     final icon = tester.getRect(
       find.descendant(
         of: find.byType(AppSearchField),
-        matching: find.byType(Icon),
+        matching: find.byType(AppIcon),
       ),
     );
     expect(icon.left - left, closeTo(17, 0.5));

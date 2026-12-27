@@ -74,7 +74,10 @@ abstract final class AppRadius {
   /// A note's cover, inside a row.
   static const cover = 14.0;
 
-  /// A field.
+  /// The tab bar.
+  static const bar = 28.0;
+
+  /// A field, and a button that is its icon alone in a screen's header.
   static const field = 18.0;
 
   /// A pull-down menu, such as a photo import section's form menu.
@@ -125,8 +128,11 @@ abstract final class AppSize {
   /// A sheet's drag handle.
   static const handle = Size(44, 5);
 
-  /// A deck row's initial tile.
-  static const deckTile = 46.0;
+  /// A note's cover on its row.
+  static const cover = 56.0;
+
+  /// A button of a list screen's header that is its icon alone.
+  static const headerButton = 48.0;
 
   /// The height a photo is drawn at in a note's card list, its width
   /// following from its aspect ratio (#629).
@@ -587,6 +593,7 @@ final class AppColors extends ThemeExtension<AppColors> {
     required this.heroButton,
     required this.onHeroButton,
     required this.bar,
+    required this.quietIcon,
     required this.scrim,
     required this.brand,
     required this.know,
@@ -613,12 +620,7 @@ final class AppColors extends ThemeExtension<AppColors> {
     required this.onDontKnowTint,
     required this.todayMark,
     required this.todayText,
-    required this.deckBlue,
-    required this.deckSky,
     required this.deckPeach,
-    required this.deckAmber,
-    required this.deckSlate,
-    required this.deckSand,
   });
 
   /// Light tokens: navy ink on white surfaces over a pale blue ground, each
@@ -650,6 +652,7 @@ final class AppColors extends ThemeExtension<AppColors> {
     heroButton: Color(0xFFFFFFFF),
     onHeroButton: Color(0xFF2547D0),
     bar: Color(0xFFFFFFFF),
+    quietIcon: Color(0xFF8492BE),
     scrim: Color(0x66000000),
     brand: Color(0xFF2547D0),
     know: Color(0xFF14683F),
@@ -676,12 +679,7 @@ final class AppColors extends ThemeExtension<AppColors> {
     onDontKnowTint: Color(0xFFA3202F),
     todayMark: Color(0xFFFB7262),
     todayText: Color(0xFFC2412F),
-    deckBlue: Color(0xFFDCE6FF),
-    deckSky: Color(0xFFE0F0FA),
     deckPeach: Color(0xFFFFE3DC),
-    deckAmber: Color(0xFFFFE9A8),
-    deckSlate: Color(0xFFE3E8F2),
-    deckSand: Color(0xFFF2EAD8),
   );
 
   /// Dark tokens: pale ink on deep navy surfaces, the primary lightened, and
@@ -713,6 +711,7 @@ final class AppColors extends ThemeExtension<AppColors> {
     heroButton: Color(0xFFFFFFFF),
     onHeroButton: Color(0xFF2547D0),
     bar: Color(0xFF2C3A60),
+    quietIcon: Color(0xFF7F8DBA),
     scrim: Color(0x99000000),
     brand: Color(0xFF1A2F78),
     know: Color(0xFF8CE6BC),
@@ -739,12 +738,7 @@ final class AppColors extends ThemeExtension<AppColors> {
     onDontKnowTint: Color(0xFFFFA8BA),
     todayMark: Color(0xFFFB7262),
     todayText: Color(0xFFFF9C8C),
-    deckBlue: Color(0xFF2C3A66),
-    deckSky: Color(0xFF1D3A50),
     deckPeach: Color(0xFF4A3330),
-    deckAmber: Color(0xFF4A3B1E),
-    deckSlate: Color(0xFF323B52),
-    deckSand: Color(0xFF433C30),
   );
 
   /// The screen's background, under every surface.
@@ -829,6 +823,9 @@ final class AppColors extends ThemeExtension<AppColors> {
   /// the dark.
   final Color bar;
 
+  /// The icon of a tab that is not the current one.
+  final Color quietIcon;
+
   /// What a sheet or a dialog dims the screen behind it with: black at 40% in
   /// the light theme and 60% in the dark, never a brand tint (issue #717).
   final Color scrim;
@@ -907,15 +904,8 @@ final class AppColors extends ThemeExtension<AppColors> {
   /// Derived, so the web's token set needs no colour of its own.
   Color get pressed => ink.withValues(alpha: 0.1);
 
-  /// The deck palette, the colours a deck's tile takes: blue, sky, peach,
-  /// amber, slate and sand, none green or red, which mean "Know" and "Don't
-  /// know".
-  final Color deckBlue;
-  final Color deckSky;
+  /// The peach behind 말랑이's face beside the chat.
   final Color deckPeach;
-  final Color deckAmber;
-  final Color deckSlate;
-  final Color deckSand;
 
   /// The tokens of [context]'s theme.
   static AppColors of(BuildContext context) =>
@@ -950,6 +940,7 @@ final class AppColors extends ThemeExtension<AppColors> {
     Color? heroButton,
     Color? onHeroButton,
     Color? bar,
+    Color? quietIcon,
     Color? scrim,
     Color? brand,
     Color? know,
@@ -976,12 +967,7 @@ final class AppColors extends ThemeExtension<AppColors> {
     Color? onDontKnowTint,
     Color? todayMark,
     Color? todayText,
-    Color? deckBlue,
-    Color? deckSky,
     Color? deckPeach,
-    Color? deckAmber,
-    Color? deckSlate,
-    Color? deckSand,
   }) => AppColors(
     ground: ground ?? this.ground,
     surface: surface ?? this.surface,
@@ -1009,6 +995,7 @@ final class AppColors extends ThemeExtension<AppColors> {
     heroButton: heroButton ?? this.heroButton,
     onHeroButton: onHeroButton ?? this.onHeroButton,
     bar: bar ?? this.bar,
+    quietIcon: quietIcon ?? this.quietIcon,
     scrim: scrim ?? this.scrim,
     brand: brand ?? this.brand,
     know: know ?? this.know,
@@ -1035,12 +1022,7 @@ final class AppColors extends ThemeExtension<AppColors> {
     onDontKnowTint: onDontKnowTint ?? this.onDontKnowTint,
     todayMark: todayMark ?? this.todayMark,
     todayText: todayText ?? this.todayText,
-    deckBlue: deckBlue ?? this.deckBlue,
-    deckSky: deckSky ?? this.deckSky,
     deckPeach: deckPeach ?? this.deckPeach,
-    deckAmber: deckAmber ?? this.deckAmber,
-    deckSlate: deckSlate ?? this.deckSlate,
-    deckSand: deckSand ?? this.deckSand,
   );
 
   @override
@@ -1074,6 +1056,7 @@ final class AppColors extends ThemeExtension<AppColors> {
       heroButton: mix(heroButton, other.heroButton),
       onHeroButton: mix(onHeroButton, other.onHeroButton),
       bar: mix(bar, other.bar),
+      quietIcon: mix(quietIcon, other.quietIcon),
       scrim: mix(scrim, other.scrim),
       brand: mix(brand, other.brand),
       know: mix(know, other.know),
@@ -1100,12 +1083,7 @@ final class AppColors extends ThemeExtension<AppColors> {
       onDontKnowTint: mix(onDontKnowTint, other.onDontKnowTint),
       todayMark: mix(todayMark, other.todayMark),
       todayText: mix(todayText, other.todayText),
-      deckBlue: mix(deckBlue, other.deckBlue),
-      deckSky: mix(deckSky, other.deckSky),
       deckPeach: mix(deckPeach, other.deckPeach),
-      deckAmber: mix(deckAmber, other.deckAmber),
-      deckSlate: mix(deckSlate, other.deckSlate),
-      deckSand: mix(deckSand, other.deckSand),
     );
   }
 }

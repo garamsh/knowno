@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../design/app_icon.dart';
 import '../../design/theme.dart';
 
 /// The width of a focused field's ink outline inside a group (#454).
@@ -194,7 +194,7 @@ class RowMenu extends StatelessWidget {
     return PopupMenuButton<RowAction>(
       tooltip: label,
       enabled: enabled,
-      icon: Icon(LucideIcons.ellipsis, color: colors.muted),
+      icon: AppIcon(AppGlyph.more, color: colors.muted),
       onSelected: onAction,
       itemBuilder: (_) => [
         PopupMenuItem(
