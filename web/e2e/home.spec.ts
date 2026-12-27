@@ -547,9 +547,7 @@ test("draws 홈 as one screen with the owner's 481 cards over four notes on a 19
   );
   expect(states.error).toBeNull();
   // At three seconds a card, 20 minutes would take 460 of them and let the rest wait (ADR 0289).
-  const settings = await db
-    .from("study_settings")
-    .insert({ user_id: userId, daily_minutes: 30, updated_at: time });
+  const settings = await db.rpc("save_study_settings", { daily_minutes: 30, updated_at: time });
   expect(settings.error).toBeNull();
 
   await page.goto("/");
