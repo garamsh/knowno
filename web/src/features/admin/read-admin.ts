@@ -12,6 +12,7 @@ import { createClient } from "@/supabase/server";
 import { readUserId } from "@/supabase/session";
 
 import { type CardForm, parseCardForm } from "./labels";
+import type { UserListAddress } from "./user-list";
 import { type OutcomeDay } from "./outcomes";
 import type { BreakdownRow } from "./usage";
 
@@ -366,6 +367,23 @@ export async function readDeck(id: string): Promise<AdminRead<AdminDeck | null>>
   return {
     data: { id, name, description, owner, state, copies, reports, reasons, removal, cards },
   };
+}
+
+/**
+ * The page of the users' list [named] asks for among the users [query] finds, or the last page,
+ * with the address naming it, where the one asked for is past the end: a page past the end holds
+ * no row to carry the total.
+ */
+export async function readUserPage(named: UserListAddress, query: string) {
+  const filter = { query, plan: named.plan, status: named.status };
+  const list = await listUsers(filter, named.page - 1, named.size);
+  if (named.page === 1 || "failure" in list || list.data.users.length > 0) {
+    return { list, address: named };
+  }
+  const total = await listUsers(filter, 0, 1);
+  if ("failure" in total || total.data.total === 0) return { list: total, address: named };
+  const page = Math.ceil(total.data.total / named.size);
+  return { list: await listUsers(filter, page - 1, named.size), address: { ...named, page } };
 }
 
 /**
