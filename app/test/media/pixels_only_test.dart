@@ -1,5 +1,8 @@
+import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:knowno/media/media.dart';
@@ -55,6 +58,31 @@ void main() {
       },
     );
   }
+
+  test('the shared pictures are kept as the server functions keep them', () {
+    // supabase/functions/_shared/pixels_test.ts reads them too.
+    Uint8List picture(String name) =>
+        File('../supabase/fixtures/picture/$name').readAsBytesSync();
+    final file = jsonDecode(
+      utf8.decode(picture('pictures.json')),
+    ) as Map<String, Object?>;
+
+    for (final MapEntry(key: name, value: digest)
+        in (file['stored']! as Map<String, Object?>).entries) {
+      final kept = pixelsOnly(picture(name));
+
+      expect(sha256.convert(kept).toString(), digest, reason: name);
+      // Their colours are Display P3 values, which the decoder does not
+      // convert, so each is compared with its own source.
+      final decoded = img.decodeImage(kept)!;
+      final source = img.decodeImage(picture(name))!;
+      expect(decoded.getBytes(), source.getBytes(), reason: name);
+      // The decoder reads no orientation from a PNG.
+      if (name.endsWith('.png')) continue;
+      final upright = img.bakeOrientation(decoded);
+      expect((upright.width, upright.height), (64, 32), reason: name);
+    }
+  });
 
   test('a JPEG and a WebP name their orientation and nothing else', () {
     for (final encode in [encoders['JPEG']!, encoders['WebP']!]) {

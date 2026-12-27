@@ -23,7 +23,7 @@ The `extract-cards` Edge Function that turns a photo of clear study material, su
 ### Contract
 
 - `POST` with the user's access token as `Authorization: Bearer`, and a JSON body:
-  - `image` — one JPEG, PNG or WebP image, base64-encoded, at most 6 MiB decoded. The type is read from the image's leading bytes; a declared type is ignored.
+  - `image` — one JPEG, PNG or WebP image, base64-encoded, at most 6 MiB decoded. The type is read from the image's leading bytes; a declared type is ignored. The provider is sent its pixels, their colours and its orientation alone, by `supabase/functions/_shared/pixels.ts` ([ADR 0298](adr/0298-let-a-picture-leave-as-its-pixels-their-colours-and-its-orientation-alone.md)).
   - `languages` — optional `front` and `back` BCP 47 tags, the deck's languages, passed to the model as hints.
   - `cursor` — optional, the `cursor` of an earlier answer for the same photo, sent back with the same image to go on reading it ([ADR 0138](adr/0138-read-a-photo-to-the-end-of-its-page-by-reading-a-cut-reply-on-in-the-request-and-going-on-with-a-cursor-the-photo-counted-once.md)). Such a request is not counted, is read by the model and prompt version of the photo's first read, and answers only the cards after those read, none of them at the page's end.
 - Success is `200` with `{ "cards": [...] }`, 1 to 500 cards over a photo's requests, each text field plain trimmed text ([ADR 0051](adr/0051-extract-each-card-with-a-question-a-fullest-and-a-short-answer-and-a-detail-step-and-eval-notes-pages-by-terms.md)):
@@ -53,7 +53,7 @@ The `extract-cards` Edge Function that turns a photo of clear study material, su
 | 403 | `suspended` | an admin suspended the user ([ADR 0072](adr/0072-suspend-a-user-through-supabase-auth-s-ban-and-restrictive-write-policies-remove-a-public-deck-from-sharing-for-good-and-read-any-deck-in-the-admin-area.md)) |
 | 405 | `method_not_allowed` | a method other than `POST` |
 | 413 | `too_large` | the image is over 6 MiB decoded, or the body is larger than such an image could make it |
-| 415 | `unsupported_type` | the image is not JPEG, PNG or WebP |
+| 415 | `unsupported_type` | the image is not JPEG, PNG or WebP, or its file is damaged |
 | 422 | `no_cards` | the model found no card on the page |
 | 410 | `cursor_expired` | the `cursor` is unknown, already taken, past its 10 minutes, or another user's ([ADR 0138](adr/0138-read-a-photo-to-the-end-of-its-page-by-reading-a-cut-reply-on-in-the-request-and-going-on-with-a-cursor-the-photo-counted-once.md)) |
 | 429 | `rate_limited` | the user has made the extractions its plan version allows in its period; the body also holds `photo_limit`, that limit, and `period`, `month` or `day` in Asia/Seoul ([ADR 0097](adr/0097-give-each-plan-versions-of-its-terms-with-a-start-free-10-a-month-pro-100-a-day-and-max-unlimited-to-1000-a-day-each-grant-taking-the-latest-at-its-monthly-renewal.md)) |

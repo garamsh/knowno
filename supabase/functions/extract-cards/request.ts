@@ -3,6 +3,7 @@
  * cursor of a request that goes on reading the photo (ADR 0138).
  */
 
+import { type ImageType, imageTypeOf, pixelsOnly } from "../_shared/pixels.ts";
 import {
   type Cursor,
   decodeCursor,
@@ -14,9 +15,10 @@ export const MAX_IMAGE_BYTES = 6 * 1024 * 1024;
 const MAX_BODY_BYTES = Math.ceil(MAX_IMAGE_BYTES / 3) * 4 + MAX_CURSOR_LENGTH +
   64 * 1024;
 
-export type ImageType = "image/jpeg" | "image/png" | "image/webp";
-
-/** An image whose decoded size and type have been checked; `base64` is never logged or stored. */
+/**
+ * An image whose decoded size and type have been checked, holding its pixels, their colours and its
+ * orientation alone (ADR 0298); `base64` is never logged or stored.
+ */
 export type Image = { readonly type: ImageType; readonly base64: string };
 
 /** A BCP 47 language tag, such as `en` or `ko`, for one side of the deck. */
@@ -75,8 +77,8 @@ export async function parseRequest(
   if ((base64.length / 4) * 3 - padding > MAX_IMAGE_BYTES) {
     return refuse("too_large");
   }
-  const type = sniffType(base64);
-  if (type === null) return refuse("unsupported_type");
+  const image = readImage(base64);
+  if (image === null) return refuse("unsupported_type");
 
   const languages = parseLanguages(value.languages);
   if (languages === null) return refuse("bad_request");
@@ -96,24 +98,24 @@ export async function parseRequest(
   ) return refuse("bad_request");
   return {
     ok: true,
-    request: { image: { type, base64 }, languages, cursor, configuration },
+    request: { image, languages, cursor, configuration },
   };
 }
 
-/** The type the image's leading bytes declare; a declared MIME type is not trusted. */
-function sniffType(base64: string): ImageType | null {
-  const head = Uint8Array.from(
-    atob(base64.slice(0, 16)),
-    (c) => c.charCodeAt(0),
-  );
-  const ascii = (from: number, to: number) =>
-    String.fromCharCode(...head.slice(from, to));
-  if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) {
-    return "image/jpeg";
+/** The image [base64] holds, null for one that is not a whole JPEG, PNG or WebP file. */
+function readImage(base64: string): Image | null {
+  const binary = atob(base64);
+  const file = new Uint8Array(binary.length);
+  for (let at = 0; at < file.length; at++) file[at] = binary.charCodeAt(at);
+  const type = imageTypeOf(file);
+  const bytes = type && pixelsOnly(file, type);
+  if (!bytes) return null;
+  let pixels = "";
+  // `String.fromCharCode` takes its bytes as arguments, which a whole photo is too many of.
+  for (let at = 0; at < bytes.length; at += 0x8000) {
+    pixels += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
   }
-  if (ascii(0, 8) === "\x89PNG\r\n\x1a\n") return "image/png";
-  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return "image/webp";
-  return null;
+  return { type, base64: btoa(pixels) };
 }
 
 function parseLanguages(value: unknown): LanguageHints | null {
