@@ -17,6 +17,7 @@ A screen draws each job through the component named here, not from Material widg
 | Job | Phone | Web |
 |---|---|---|
 | A button, every one in content and in bars | `AppButton`; `AppButtonVariant` and `AppButtonSize` say which variant and size a use takes | `buttonClass` (`button.ts`), a closed `ButtonVariant` of the roles the web draws at a `ButtonSize`, on a button, a link or a file input's label (#642) |
+| An icon of the brand's | `AppIcon`, an `AppGlyph` at a size, in one colour with `color` | `AppIcon`, a name at a `size-*` class, in the text's colour with `oneColour` |
 | A solid object on its edge, moved down by a press | `AppRaised` | `shadow-card`, `shadow-row` |
 | A text field | `AppTextField`, `AppSize.field` high | none yet |
 | A list's search field | `AppSearchField`, `AppSize.search` high, 48, since the whole field is its tap target (#645) | `SearchField` |

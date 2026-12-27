@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "./admin.css";
+@import "./covers.css";
+@import "./icons.css";
 
 /* The tokens of app/lib/design/theme.dart (docs/architecture/design/theme.md), light first. */
 @theme {
@@ -74,6 +76,7 @@
   --radius-button: 24px;
   --radius-chip: 16px;
   --radius-field: 18px;
+  --radius-cover: 14px;
   --radius-panel: 40px;
 
   /* The type scale of AppType in theme.dart: size, line height, weight and tracking. */
