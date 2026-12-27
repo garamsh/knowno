@@ -23,7 +23,7 @@ The colours are cobalt ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-
 | `bar` | `#FFFFFF` | `#2C3A60` | the tab bar |
 | `scrim` | black at 40%, `#00000066` | black at 60%, `#00000099` | what a sheet or a dialog dims the screen behind it with; never a brand tint |
 | `edge` | `#C9D6FB` | `#0A1020` | a solid object's hard edge; decoration, carries nothing |
-| `ink` | `#13224A` | `#EEF2FF` | text; the quiet fill of a selection, the segmented control and a snack bar, under `onInk` |
+| `ink` | `#13224A` | `#EEF2FF` | text; the quiet fill of a selection and the segmented control, under `onInk` |
 | `ink2`, `muted` | `#44527A` | `#B3BEDC` | quieter text |
 | `hairline`, `brandTint` | `#DCE5FD` | `#34405F` | `brandTint`: a tonal fill, a blank, a selected chip |
 | `outline` | `#C9D6FB` | `#34405F` | a table's lines, a field's border, the empty previous card's dashed place |
@@ -47,6 +47,7 @@ The colours are cobalt ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-
 
 - Every modal's barrier is `scrim` alone: the phone's `bottomSheetTheme.modalBarrierColor`, the web's `backdrop:bg-scrim` on `Sheet` and `AuthoringScreen`. `theme_test.dart` and the web's `class-rules.ts` refuse any other barrier or `backdrop:` colour (issue #717).
 - `accent` is the current tab's label, a count, a progress bar's fill, a chart's today bar, a selected ring, a quiet button's label on a coloured ground and the on switch.
+- A notice, a snack bar, is `ink` on `notice` (white, dark `#34405F`) inside a 1 px `noticeLine` (`#C9D6FB`, `#5A6A95`) and a soft shadow; its action is a tonal button, `onNoticeButton` (`#2547D0`, `#DCE8FF`) on `noticeButton` (`#DCE5FD`, `#4B5A85`), and goes under the words across the bar where both do not fit on a line.
 - `primary` is the one fill; [`principles.md`](principles.md) §One primary action per screen says how many.
 - Green and red mean "안다" and "모른다" alone: answers and grades. No grade has a fill of its own: a previous card's grade is a 2.5 px line on the surface and a mark at its corner, `knowLine` or `dontKnowLine` ([ADR 0339](../adr/0339-draw-the-answered-card-flat-with-a-mark-of-its-grade-show-the-next-card-s-edge-and-align-a-card-s-text-by-its-lines.md)). Words on the green and red tints, the coach's demonstration's, are `onKnowTint` (`#14683F` light, `#8CE6BC` dark) and `onDontKnowTint` (`#A3202F` light, `#FFA8BA` dark). No screen draws a streak flame, so no token holds one.
 - The hatch ([ADR 0175](../adr/0175-show-every-card-whole-in-a-note-s-card-list-and-mark-what-study-hides-with-one-hatch.md), [ADR 0176](../adr/0176-start-study-s-front-at-a-size-its-length-gives-and-draw-what-study-hides-on-the-hatch.md)): a note's card list, study's cards and the card editor's preview mark everything study hides until the reveal, and nothing else, with one light diagonal hatch, stripes 6 wide every 12 across them, running up to the right, `hatchStripe` over `hatch`: light `#DCE5FD` over `#EEF3FF`, the hairline over the ground, dark `#354262` over `#2B3757`. The phone draws it with `AppHatch` and `HatchDecoration`, the web with the `hatch` utility in `globals.css`. Text on it is `ink` or `ink2`, 4.5:1 on either colour in both themes.
