@@ -1089,6 +1089,129 @@ function rewritten([first]: Sent[], back: string) {
   };
 }
 
+describe("photos the function is too busy to take", () => {
+  /** What the function is sent, and when: each photo's number, and the cursor beside it. */
+  type Sent = { photo: number | undefined; cursor: unknown; at: number };
+  /** The function answering each request as [answerTo] says; for null it is too busy for 1 s. */
+  function busyWhere(answerTo: (sent: Sent, count: number) => Answer | null | Promise<Answer>) {
+    const requests: Sent[] = [];
+    server.use(
+      http.post(extraction, async ({ request }) => {
+        const body: unknown = await request.json();
+        const sent = {
+          photo: photoNumber(field(body, "image")),
+          cursor: field(body, "cursor"),
+          at: Date.now(),
+        };
+        requests.push(sent);
+        const answered = await answerTo(sent, requests.length);
+        return answered
+          ? HttpResponse.json(answered.body, { status: answered.status ?? 200 })
+          : HttpResponse.json({ error: "busy" }, { status: 503, headers: { "Retry-After": "1" } });
+      }),
+    );
+    return requests;
+  }
+  /** [answer], after those refused at once have been. */
+  const later = async (answer: Answer) => {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    return answer;
+  };
+  const sentPhotos = (requests: Sent[]) => requests.map(({ photo }) => photo);
+  const rested = (from: Sent | undefined, to: Sent | undefined) => (to?.at ?? 0) - (from?.at ?? 0);
+  const soon = { timeout: 4000 };
+  beforeEach(() => {
+    vi.spyOn(Math, "random").mockReturnValue(0.1);
+  });
+
+  it("rest, the photos after them too, and are sent again first, with nothing said", async () => {
+    const { promise: held, resolve: release } = Promise.withResolvers<Answer>();
+    let refused = false;
+    const requests = busyWhere(({ photo }) => {
+      if (photo === 1 && !refused) {
+        refused = true;
+        return null;
+      }
+      return photo === 3 ? held : later(cardOf(String(photo)));
+    });
+    await choose(5);
+    await waitFor(() => {
+      expect(requests).toHaveLength(3);
+    });
+    // The second is read meanwhile, and the fourth does not take its place yet.
+    expect(await screen.findByText("사진 5장 중 1장 읽음")).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(sentPhotos(requests).sort()).toEqual([1, 2, 3]);
+    expect(screen.getByRole("heading", { name: "카드를 만들고 있어요" })).toBeInTheDocument();
+    release(cardOf("3"));
+    await screen.findByRole("heading", { name: "카드 5장을 만들었어요" }, soon);
+    const [first, again] = requests.filter(({ photo }) => photo === 1);
+    expect(requests[3], "before the fourth and fifth").toBe(again);
+    expect(rested(first, again), "a second and a tenth of three more").toBeGreaterThan(1250);
+    expect(requests).toHaveLength(6);
+  });
+  it("are sent twice more and then failed, to be tried again", async () => {
+    const requests = busyWhere(() => null);
+    await choose(1);
+    await screen.findByRole("heading", { name: "카드를 만들지 못했어요" }, soon);
+    expect(requests).toHaveLength(3);
+    // The function rests still, whoever asks.
+    await userEvent.click(button("다시 시도"));
+    await waitFor(() => {
+      expect(requests).toHaveLength(4);
+    }, soon);
+    expect(rested(requests[2], requests[3])).toBeGreaterThan(950);
+  });
+  it("are read on from where their page was left, so none is counted twice", async () => {
+    const requests = busyWhere((_, count) =>
+      count === 1
+        ? { body: { cards: [card], partial: true, cursor: "next" } }
+        : count === 2
+          ? null
+          : { body: { cards: [river], partial: false } },
+    );
+    await choose(1);
+    await screen.findByRole("heading", { name: "카드 2장을 만들었어요" }, soon);
+    expect(requests.map(({ cursor }) => cursor)).toEqual([undefined, "next", "next"]);
+  });
+  it("are left out by 그만하기 while they rest, never sent again", async () => {
+    const requests = busyWhere(({ photo }) => (photo === 2 ? later(cardOf("둘")) : null));
+    await choose(4);
+    await userEvent.click(await screen.findByRole("button", { name: "카드 1장 먼저 보기" }));
+    await userEvent.click(button("그만하기"));
+    await heading("카드 1장을 만들었어요");
+    await new Promise((resolve) => setTimeout(resolve, 1600));
+    expect(sentPhotos(requests).sort()).toEqual([1, 2, 3]);
+  });
+  it("keep the cards of a page read in part that 그만하기 stops", async () => {
+    const requests = busyWhere(({ photo, cursor }) =>
+      photo === 2
+        ? later(cardOf("둘"))
+        : cursor === undefined
+          ? { body: { cards: [card], partial: true, cursor: "next" } }
+          : null,
+    );
+    await choose(2);
+    await userEvent.click(await screen.findByRole("button", { name: "카드 1장 먼저 보기" }));
+    await waitFor(() => {
+      expect(requests).toHaveLength(3);
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "그만하기" }));
+    await heading("카드 2장을 만들었어요");
+    expect(cardButton("수도")).toBeInTheDocument();
+  });
+  it("are not sent again once their screen is closed for good", async () => {
+    const requests = busyWhere(() => null);
+    const view = await choose(1);
+    await waitFor(() => {
+      expect(requests).toHaveLength(1);
+    });
+    view.unmount();
+    await new Promise((resolve) => setTimeout(resolve, 1600));
+    expect(requests).toHaveLength(1);
+  });
+});
+
 describe("the refining of cards made", () => {
   const set = "6c1f7e0a-0000-4000-8000-000000000001";
   const unread = [{ line: "2줄", kind: "handwriting", box: { x: 0.5, y: 0.1, w: 0.2, h: 0.1 } }];

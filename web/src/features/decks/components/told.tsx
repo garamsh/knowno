@@ -14,18 +14,22 @@ export type Told = {
   action: { label: string; press: () => void } | null;
 };
 
-/** [told]'s action, in text beside the note the cards go into; an undo has its arrow. */
+/**
+ * [told]'s action, in text beside the note the cards go into; an undo has its arrow. Where it wraps
+ * under the note, its padding hangs out, so that what it draws starts on the note's line.
+ */
 export function ToldAction({ told }: { told: Told }) {
   const { action } = told;
+  const undoes = action?.label === "되돌리기";
   return (
     action && (
       <button
         key={action.label}
         type="button"
         onClick={action.press}
-        className={buttonClass("accentText", "row")}
+        className={`${undoes ? "-ml-1.5" : "-ml-1"} ${buttonClass("accentText", "row")}`}
       >
-        {action.label === "되돌리기" && <Undo2 aria-hidden className="size-small-icon shrink-0" />}
+        {undoes && <Undo2 aria-hidden className="size-small-icon shrink-0" />}
         {action.label}
       </button>
     )

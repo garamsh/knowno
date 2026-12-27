@@ -1,4 +1,6 @@
-import { http, HttpResponse } from "msw";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import { http, HttpResponse, passthrough } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as readPhotoRoute } from "@/app/api/photo-cards/route";
 import { POST as refineRoute } from "@/app/api/photo-cards/refine/route";
@@ -138,6 +140,34 @@ describe("the reading of a photo", () => {
       { image, unread: true, cursor: "next" },
     ]);
   });
+  it("passes on that the function is too busy with how long it asks to rest, sending the photo once", async () => {
+    let count = 0;
+    server.use(
+      http.post(read, () => {
+        count += 1;
+        return HttpResponse.json(
+          { error: "busy" },
+          { status: 503, headers: { "Retry-After": "7" } },
+        );
+      }),
+    );
+    expect(await answersOf(await readPhotoRoute(request(photo)))).toEqual([
+      { status: 503, body: { error: "busy" }, retryAfter: "7" },
+    ]);
+    expect(count).toBe(1);
+  });
+  it("reads a page on from the cursor the browser names", async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      http.post(read, async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json({ cards: [], partial: false });
+      }),
+    );
+    const headers = { "Sec-Fetch-Site": "same-origin", "Photo-Cursor": "next" };
+    await answersOf(await readPhotoRoute(request(photo, { headers })));
+    expect(bodies).toEqual([{ image, unread: true, cursor: "next" }]);
+  });
   it("reads on only from a cursor beside partial true", async () => {
     for (const body of [
       { cards: [card], partial: "yes", cursor: "next" },
@@ -186,38 +216,104 @@ describe("the reading of a photo", () => {
     ]);
     expect(count).toBe(1);
   });
-  it("sends a photo once more after no response, and logs one line without the photo or the token", async () => {
-    let count = 0;
-    server.use(
-      http.post(read, () => {
-        count += 1;
-        return count === 1 ? HttpResponse.error() : HttpResponse.json({ cards: [card] });
-      }),
-    );
-    expect(await answersOf(await readPhotoRoute(request(photo)))).toMatchObject([{ status: 200 }]);
-    expect(count).toBe(2);
-    expect(log).toHaveBeenCalledTimes(1);
-    const line = String(log.mock.calls[0]?.[0]);
-    expect(JSON.parse(line)).toMatchObject({
-      event: "read_photo",
-      status: 200,
-      attempts: 2,
-      cards: 1,
-      ms: expect.any(Number) as unknown,
+  describe("over a real connection", () => {
+    /** The function's stand-in: the requests it read whole, and whether it drops them then. */
+    const upstream = { got: 0, drops: false };
+    const local = createServer((incoming, outgoing) => {
+      incoming.resume().on("end", () => {
+        upstream.got += 1;
+        if (upstream.drops) incoming.socket.destroy();
+        else
+          outgoing
+            .setHeader("Content-Type", "application/json")
+            .end(JSON.stringify({ cards: [card] }));
+      });
     });
-    expect(line).not.toContain(testAccessToken);
-    expect(line).not.toContain(image);
-  });
-  it("gives up after a second request with no response", async () => {
-    let count = 0;
-    server.use(
-      http.post(read, () => {
-        count += 1;
-        return HttpResponse.error();
-      }),
-    );
-    expect(await answersOf(await readPhotoRoute(request(photo)))).toMatchObject([{ status: 503 }]);
-    expect(count).toBe(2);
+    let address = "";
+    beforeEach(async () => {
+      Object.assign(upstream, { got: 0, drops: false });
+      local.listen(0, "127.0.0.1");
+      await once(local, "listening");
+      const at = local.address();
+      if (at === null || typeof at === "string") throw new Error("no port");
+      address = `http://127.0.0.1:${String(at.port)}/`;
+    });
+    afterEach(async () => {
+      vi.unstubAllGlobals();
+      local.closeAllConnections();
+      local.close();
+      await once(local, "close");
+    });
+    /** Sends the requests for the function to [addresses] in turn, the last for the rest. */
+    function sendTo(...addresses: (string | Error)[]) {
+      const sent = { count: 0 };
+      const onward = globalThis.fetch;
+      server.use(http.post(/^http:\/\/(127\.0\.0\.1|nowhere\.invalid)/u, () => passthrough()));
+      vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+        if (input !== read) return onward(input, init);
+        const to = addresses[Math.min(sent.count, addresses.length - 1)];
+        sent.count += 1;
+        return typeof to === "string" ? onward(to, init) : Promise.reject(to ?? new Error("none"));
+      });
+      return sent;
+    }
+    /** An address nothing listens at. */
+    async function closedAddress() {
+      const closed = createServer().listen(0, "127.0.0.1");
+      await once(closed, "listening");
+      const at = closed.address();
+      closed.close();
+      await once(closed, "close");
+      if (at === null || typeof at === "string") throw new Error("no port");
+      return `http://127.0.0.1:${String(at.port)}/`;
+    }
+
+    it("sends a photo once more after a refused connection, and logs one line without the photo or the token", async () => {
+      sendTo(await closedAddress(), address);
+      expect(await answersOf(await readPhotoRoute(request(photo)))).toMatchObject([
+        { status: 200 },
+      ]);
+      expect(upstream.got).toBe(1);
+      expect(log).toHaveBeenCalledTimes(1);
+      const line = String(log.mock.calls[0]?.[0]);
+      expect(JSON.parse(line)).toMatchObject({
+        event: "read_photo",
+        status: 200,
+        attempts: 2,
+        cards: 1,
+        ms: expect.any(Number) as unknown,
+      });
+      expect(line).not.toContain(testAccessToken);
+      expect(line).not.toContain(image);
+    });
+    it("sends it once more after an address not found and a connection not taken in time", async () => {
+      const slow = new TypeError("fetch failed", {
+        cause: Object.assign(new Error("slow"), { code: "UND_ERR_CONNECT_TIMEOUT" }),
+      });
+      for (const first of ["http://nowhere.invalid/", slow]) {
+        const sent = sendTo(first, address);
+        expect(await answersOf(await readPhotoRoute(request(photo)))).toMatchObject([
+          { status: 200 },
+        ]);
+        expect(sent.count).toBe(2);
+        vi.unstubAllGlobals();
+      }
+    });
+    it("gives up after a second refused connection", async () => {
+      const sent = sendTo(await closedAddress());
+      expect(await answersOf(await readPhotoRoute(request(photo)))).toMatchObject([
+        { status: 503 },
+      ]);
+      expect(sent.count).toBe(2);
+    });
+    it("sends it once where the connection drops after the photo was sent", async () => {
+      upstream.drops = true;
+      const sent = sendTo(address);
+      expect(await answersOf(await readPhotoRoute(request(photo)))).toMatchObject([
+        { status: 503 },
+      ]);
+      expect([sent.count, upstream.got]).toEqual([1, 1]);
+    });
   });
   it("waits out the function's worst case, about 135 s, and stops before its 150 s wall clock, sending once", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });

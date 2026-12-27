@@ -5,7 +5,7 @@ import { server } from "@/testing/mocks/server";
 import { setRequestCookies } from "@/testing/next-headers";
 import { jpegBytes, servePhotoCards } from "@/testing/photos";
 import { signedInCookies } from "@/testing/session";
-import { readPhoto } from "../extract-photo";
+import { readPhoto, restOf } from "../extract-photo";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
 
@@ -33,6 +33,19 @@ async function readWith(...answers: { status?: number; body: unknown }[]) {
   for await (const part of readPhoto(file, new AbortController().signal)) parts.push(part);
   return parts;
 }
+
+it.each([
+  ["7", 7],
+  ["30", 30],
+  ["31", 30],
+  ["0", 10],
+  ["-5", 10],
+  ["1.5", 10],
+  ["Sun, 27 Dec 2026 10:00:00 GMT", 10],
+  [undefined, 10],
+])("a function too busy that says %j is left alone for %i s", (said, seconds) => {
+  expect(restOf(said)).toBe(seconds * 1000);
+});
 
 describe("the parts of a photo", () => {
   it.each([
@@ -74,8 +87,8 @@ describe("the parts of a photo", () => {
         { body: { cards: [], partial: false } },
       ),
     ).toMatchObject([
-      { setId: "set", unread, cut: false, more: true },
-      { cards: [], setId: null, unread: null, cut: false, more: false },
+      { setId: "set", unread, cut: false, cursor: "next" },
+      { cards: [], setId: null, unread: null, cut: false, cursor: null },
     ]);
   });
   it.each([
@@ -85,7 +98,7 @@ describe("the parts of a photo", () => {
     [{}, false],
   ])("says of %j that the page held more cards than were made: %s", async (body, cut) => {
     expect(await readWith({ body: { cards: [card], ...body } })).toMatchObject([
-      { cut, more: false },
+      { cut, cursor: null },
     ]);
   });
   it("reads a connection that ends before the page as offline", async () => {

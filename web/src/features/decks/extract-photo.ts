@@ -7,7 +7,7 @@ import { type Candidate, parseCandidates } from "./photo-candidates";
 import type { PhotoFailure } from "./photo-failure";
 import { parseUnread, type UnreadPlace } from "./unread-place";
 
-/** What one part of a photo's page gave, and whether the page goes on after it. */
+/** What one part of a photo's page gave, and the cursor the page goes on from after it. */
 export type PhotoPart = {
   cards: Candidate[];
   /** The set the function made of the photo's cards, which refining them names; null for none. */
@@ -16,7 +16,8 @@ export type PhotoPart = {
   unread: UnreadPlace[] | null;
   /** Whether the page held more cards than were made, which reading it again does not change. */
   cut: boolean;
-  more: boolean;
+  /** Null at the page's end. */
+  cursor: string | null;
 };
 
 /**
@@ -30,35 +31,48 @@ export async function preparePhoto(file: Blob): Promise<File | PhotoFailure> {
 }
 
 /** What the function said of a photo sent, or why that is not known. */
-export type PhotoAnswer = { status: unknown; body: unknown } | { lost: "offline" | "service" };
+export type PhotoAnswer =
+  { status: unknown; body: unknown; retryAfter: unknown } | { lost: "offline" | "service" };
 
 /**
  * Sends the prepared [upload] to [address] and yields each answer to it as it comes, until the
  * caller has the last; `lost` where the connection ended before. Aborted through [signal], it ends
- * without a word.
+ * without a word. A [cursor] reads the page on from there.
  */
 export async function* answersTo(
   address: string,
   upload: File,
   signal: AbortSignal,
+  cursor: string | null = null,
 ): AsyncGenerator<PhotoAnswer> {
   try {
     // The cards' text is read by the engine, which the browser loads as the page opens.
     await loadMarkupEngine();
     const response = await fetch(address, {
       method: "POST",
-      headers: { "Content-Type": upload.type },
+      headers: {
+        "Content-Type": upload.type,
+        ...(cursor !== null && { "Photo-Cursor": cursor }),
+      },
       body: upload,
       signal,
     });
     if (response.status !== 200 || !response.body) {
-      yield { status: response.status, body: await response.json().catch(() => null) };
+      yield {
+        status: response.status,
+        body: await response.json().catch(() => null),
+        retryAfter: null,
+      };
       return;
     }
     for await (const event of readEvents(response.body)) {
       if (event.name !== "answer") continue;
       const answer: unknown = JSON.parse(event.data);
-      yield { status: field(answer, "status"), body: field(answer, "body") };
+      yield {
+        status: field(answer, "status"),
+        body: field(answer, "body"),
+        retryAfter: field(answer, "retryAfter"),
+      };
     }
   } catch (cause) {
     if (signal.aborted) return;
@@ -71,18 +85,32 @@ export async function* answersTo(
   if (!signal.aborted) yield { lost: "offline" };
 }
 
+/** How long a function too busy to take a photo asks to be left alone, in ms: 10 s unless [said]. */
+export function restOf(said: unknown): number {
+  const seconds = typeof said === "string" && /^\d{1,9}$/u.test(said) ? Number(said) : 0;
+  return 1000 * Math.min(30, seconds || 10);
+}
+
 /**
- * Sends one prepared photo and yields each part of its page as it is read, ending with the page or
- * with why it was read no further. Aborted through [signal], it ends without a word.
+ * Sends one prepared photo and yields each part of its page as it is read, from [cursor] on where
+ * it was read in part, ending with the page, with why it was read no further, or with how long the
+ * function, too [busy] to take it, asks to rest, in ms. Aborted through [signal], it ends without a
+ * word.
  */
 export async function* readPhoto(
   upload: File,
   signal: AbortSignal,
-): AsyncGenerator<PhotoPart | { failure: PhotoFailure }> {
-  let resumed = false;
-  for await (const answer of answersTo("/api/photo-cards", upload, signal)) {
+  cursor: string | null = null,
+): AsyncGenerator<PhotoPart | { failure: PhotoFailure } | { busy: number }> {
+  let resumed = cursor !== null;
+  for await (const answer of answersTo("/api/photo-cards", upload, signal, cursor)) {
     if ("lost" in answer) {
       yield { failure: { kind: answer.lost } };
+      return;
+    }
+    // Refused before it was looked at, so it is not counted.
+    if (answer.status === 503 && field(answer.body, "error") === "busy") {
+      yield { busy: restOf(answer.retryAfter) };
       return;
     }
     const part =
@@ -90,7 +118,7 @@ export async function* readPhoto(
         ? (parsePart(answer.body, resumed) ?? { failure: { kind: "service" as const } })
         : { failure: failureOf(answer.status, answer.body) };
     yield part;
-    if ("failure" in part || !part.more) return;
+    if ("failure" in part || part.cursor === null) return;
     resumed = true;
   }
 }
@@ -103,15 +131,15 @@ export function parsePart(body: unknown, resumed: boolean): PhotoPart | null {
   const cards = parseCandidates(body, resumed);
   if (!cards) return null;
   const set = field(body, "set_id");
-  const cursor = field(body, "cursor");
+  const next = field(body, "cursor");
   const partial = field(body, "partial") === true;
-  const more = partial && typeof cursor === "string" && cursor !== "";
+  const cursor = partial && typeof next === "string" && next !== "" ? next : null;
   return {
     cards,
     setId: typeof set === "string" && set ? set : null,
     unread: resumed ? null : parseUnread(field(body, "unread")),
-    cut: field(body, "stopped") === true || (partial && !more),
-    more,
+    cut: field(body, "stopped") === true || (partial && cursor === null),
+    cursor,
   };
 }
 

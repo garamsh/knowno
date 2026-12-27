@@ -23,8 +23,11 @@ const extractionTimeoutMs = 145_000;
 /** How long a photo read again waits: the function answers one within 90 s. */
 const rereadTimeoutMs = 100_000;
 
-/** What the function answered one request of a photo: its status and body, as they came. */
-type Answer = { status: number; body: unknown };
+/**
+ * What the function answered one request of a photo: its status and body, as they came, and the
+ * `Retry-After` beside them where it sent one.
+ */
+type Answer = { status: number; body: unknown; retryAfter?: string };
 
 /**
  * Reads the photo [request] holds as its body with the extraction function, as the verified user
@@ -32,7 +35,8 @@ type Answer = { status: number; body: unknown };
  * event as it comes: where one left the page unread past its cards, the next reads on from there
  * with the same photo (ADR 0138). The browser going away stops it: the function is not asked for
  * the rest of the page, and nothing of what it read is kept here. With `reread` in its address, the
- * set of the cards made of the photo, the photo is read again from its start for new ones.
+ * set of the cards made of the photo, the photo is read again from its start for new ones. With
+ * `Photo-Cursor` among its headers, the cursor of an answer before, it is read on from there.
  */
 export async function streamPhoto(request: Request): Promise<Response> {
   if (isFromElsewhere(request)) return refusal(403, "forbidden");
@@ -46,6 +50,7 @@ export async function streamPhoto(request: Request): Promise<Response> {
   const left = new AbortController();
   const answers = readOn(
     bytes,
+    request.headers.get("Photo-Cursor"),
     reread,
     session.token,
     AbortSignal.any([request.signal, left.signal]),
@@ -76,15 +81,19 @@ function isPhoto(bytes: Uint8Array): boolean {
   return starts("\xff\xd8\xff") || starts("\x89PNG") || (starts("RIFF") && starts("WEBP", 8));
 }
 
-/** The function's answers to the photo of [bytes], the last the one that names no more to read. */
+/**
+ * The function's answers to the photo of [bytes], read on [from] a cursor or from its start, the
+ * last the one that names no more to read.
+ */
 async function* readOn(
   bytes: Uint8Array,
+  from: string | null,
   reread: string | null,
   token: string,
   signal: AbortSignal,
 ): AsyncGenerator<Answer> {
   const image = Buffer.from(bytes).toString("base64");
-  let cursor: string | null = null;
+  let cursor = from;
   do {
     const answer = await ask({
       image,
@@ -110,12 +119,15 @@ async function* readOn(
     let attempts = 0;
     let status: number | "timeout" | "unreachable" | "left" = "unreachable";
     let answer: Answer = { status: 503, body: { error: "unreachable" } };
-    // A request that got no response may never have reached the function, so it is sent once more;
-    // a timeout or any answer is not, since the function counts a photo before calling the model.
+    // A request whose connection was never made cannot have reached the function, so it is sent
+    // once more; one that broke later, a timeout or any answer is not, since the function counts a
+    // photo before calling the model.
     // A photo may be read again only so often, so that is sent once whatever comes.
     const most = reread === null ? 2 : 1;
-    while (attempts < most && status === "unreachable") {
+    let unsent = true;
+    while (attempts < most && unsent) {
       attempts += 1;
+      unsent = false;
       try {
         const response = await fetch(functionUrl("extract-cards"), {
           method: "POST",
@@ -126,11 +138,17 @@ async function* readOn(
             AbortSignal.timeout(reread === null ? extractionTimeoutMs : rereadTimeoutMs),
           ]),
         });
-        answer = { status: response.status, body: await response.json().catch(() => null) };
+        const retryAfter = response.headers.get("Retry-After");
+        answer = {
+          status: response.status,
+          body: await response.json().catch(() => null),
+          ...(retryAfter !== null && { retryAfter }),
+        };
         status = response.status;
       } catch (cause) {
         if (signal.aborted) status = "left";
         else if (cause instanceof DOMException && cause.name === "TimeoutError") status = "timeout";
+        else unsent = neverConnected(cause);
       }
     }
     const cards = field(answer.body, "cards");
@@ -148,4 +166,19 @@ async function* readOn(
     );
     return status === "left" ? null : answer;
   }
+}
+
+/** What a `fetch` fails with where the address refused it, was not found, or did not take it in time. */
+const connectFailures = new Set<unknown>([
+  "ECONNREFUSED",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "UND_ERR_CONNECT_TIMEOUT",
+]);
+
+/** Whether the `fetch` that failed with [error] surely never had a connection to send on. */
+function neverConnected(error: unknown): boolean {
+  const cause = field(error, "cause");
+  // Node gathers the failures of several addresses only where it could connect to none.
+  return cause instanceof AggregateError || connectFailures.has(field(cause, "code"));
 }

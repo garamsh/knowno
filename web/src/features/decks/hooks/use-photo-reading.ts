@@ -12,7 +12,8 @@ import type { UnreadPlace } from "../unread-place";
 /** A photo's place in the job, as the phone's `PhotoState`. */
 export type PhotoState =
   | { kind: "waiting" }
-  | { kind: "reading" }
+  /** [resting] while it waits to be sent again, the function having been too busy to take it. */
+  | { kind: "reading"; resting?: boolean }
   | { kind: "read"; cards: Candidate[] }
   | { kind: "failed"; failure: PhotoFailure };
 /** A photo, with what was read off its page so far when a failure stopped it before the end. */
@@ -35,6 +36,9 @@ export type Photo = {
 export const maxPhotos = 50;
 /** The most photos read at once, as the phone's `photosReadAtOnce`; the rest wait their turn. */
 const photosReadAtOnce = 3;
+/** How often a photo the function was too busy to take is sent again, and over how long, in ms, those are spread. */
+const maxResends = 2;
+const resendSpread = 3000;
 
 /** [photo]'s cards; none until it is read. */
 export function cardsRead({ state }: Photo): Candidate[] {
@@ -57,6 +61,9 @@ export function usePhotoReading(files: File[], say: (message: string) => void) {
   const [showing, setShowing] = useState(false);
   const reads = useRef(new Map<string, AbortController>());
   const closed = useRef(false);
+  // Until when no photo is sent, and what sends the next one then.
+  const restUntil = useRef(0);
+  const wake = useRef<ReturnType<typeof setTimeout>>(undefined);
   const started = useRef(false);
 
   function change(next: (current: Photo[]) => Photo[]) {
@@ -93,24 +100,53 @@ export function usePhotoReading(files: File[], say: (message: string) => void) {
     // A failure keeps the cards read so far: reading the photo again starts over and adds to them.
     let { sets } = photo;
     let cards = photo.readSoFar ?? [];
-    for await (const part of readPhoto(upload, signal)) {
+    let cursor: string | null = null;
+    for (let resends = 0; ; resends += 1) {
+      let busy = false;
+      for await (const part of readPhoto(upload, signal, cursor)) {
+        if (signal.aborted) return null;
+        if ("busy" in part) {
+          busy = true;
+          restUntil.current = Math.max(restUntil.current, Date.now() + part.busy);
+          break;
+        }
+        if ("failure" in part) return part;
+        if (part.setId && !sets.includes(part.setId)) sets = [...sets, part.setId];
+        cards = appendCandidates(cards, part.cards);
+        update(photo.id, {
+          readSoFar: cards,
+          sets,
+          cut: part.cut,
+          ...(part.unread && { unread: part.unread }),
+        });
+        ({ cursor } = part);
+        if (cursor === null) return cards;
+      }
+      if (!busy) return null;
+      if (resends === maxResends) return { failure: { kind: "service" } };
+      update(photo.id, { state: { kind: "reading", resting: true } });
+      while (Date.now() < restUntil.current && !signal.aborted) {
+        await pause(restUntil.current - Date.now());
+        await pause(Math.random() * resendSpread);
+      }
       if (signal.aborted) return null;
-      if ("failure" in part) return part;
-      if (part.setId && !sets.includes(part.setId)) sets = [...sets, part.setId];
-      cards = appendCandidates(cards, part.cards);
-      update(photo.id, {
-        readSoFar: cards,
-        sets,
-        cut: part.cut,
-        ...(part.unread && { unread: part.unread }),
-      });
-      if (!part.more) return cards;
+      update(photo.id, { state: { kind: "reading" } });
+      pump();
     }
-    return null;
   }
-  /** Reads the waiting photos in order, [photosReadAtOnce] of them at a time. */
+  /**
+   * Reads the waiting photos in order, [photosReadAtOnce] of them at a time; none while the
+   * function rests, nor before those it was too busy to take are sent again.
+   */
   function pump() {
-    while (!closed.current && reads.current.size < photosReadAtOnce) {
+    clearTimeout(wake.current);
+    if (closed.current || photosRef.current.some(isResting)) return;
+    const rest = restUntil.current - Date.now();
+    if (rest > 0) {
+      wake.current = setTimeout(pump, rest);
+      return;
+    }
+    while (reads.current.size < photosReadAtOnce) {
       const next = photosRef.current.find((photo) => photo.state.kind === "waiting");
       if (!next) return;
       const read = new AbortController();
@@ -207,6 +243,7 @@ export function usePhotoReading(files: File[], say: (message: string) => void) {
     const under = reads.current;
     return () => {
       closed.current = true;
+      clearTimeout(wake.current);
       for (const read of under.values()) read.abort();
     };
   }, []);
@@ -228,11 +265,18 @@ export function usePhotoReading(files: File[], say: (message: string) => void) {
     pump();
   }
   /**
-   * Leaves out the photos not sent yet, which then count for nothing. Those sent are counted
-   * already, so they are read on and their cards join the others.
+   * Leaves out the photos not sent yet, which then count for nothing, those waiting to be sent
+   * again among them. Those sent are counted already, so they are read on and their cards join the
+   * others; one whose page waits to be read on keeps the cards it has.
    */
   function stopSending() {
-    remove((photo) => photo.state.kind !== "waiting");
+    for (const { id, readSoFar } of photosRef.current.filter(isResting)) {
+      if (!readSoFar?.length) continue;
+      reads.current.get(id)?.abort();
+      update(id, { state: { kind: "read", cards: [] }, readSoFar: undefined, cut: true });
+      changeCards((lists) => withPhoto(lists, id, readSoFar));
+    }
+    remove((photo) => photo.state.kind !== "waiting" && !isResting(photo));
   }
   function changeCandidate(card: Candidate) {
     changeCards((lists) =>
@@ -259,7 +303,9 @@ export function usePhotoReading(files: File[], say: (message: string) => void) {
     replace,
     retryFailed,
     /** Null while no photo waits to be sent. */
-    stopSending: photos.some((photo) => photo.state.kind === "waiting") ? stopSending : null,
+    stopSending: photos.some((photo) => photo.state.kind === "waiting" || isResting(photo))
+      ? stopSending
+      : null,
     update,
     readCards,
     changeCards,
@@ -270,6 +316,15 @@ export function usePhotoReading(files: File[], say: (message: string) => void) {
 /** Whether [photo] is being read or waits to be. */
 function isUnderWay({ state }: Photo): boolean {
   return state.kind === "waiting" || state.kind === "reading";
+}
+
+/** Whether [photo] waits to be sent again. */
+function isResting({ state }: Photo): boolean {
+  return state.kind === "reading" && state.resting === true;
+}
+
+function pause(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /** Up to [room] chosen files as photos waiting to be read, each with a URL for its thumbnail. */
