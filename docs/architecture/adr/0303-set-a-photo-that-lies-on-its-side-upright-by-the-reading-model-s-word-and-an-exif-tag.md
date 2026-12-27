@@ -1,4 +1,4 @@
-# ADR 0301: Set a photo that lies on its side upright by the reading model's word and an Exif tag
+# ADR 0303: Set a photo that lies on its side upright by the reading model's word and an Exif tag
 
 > Status: accepted
 > Date: 2026-12-27

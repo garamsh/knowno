@@ -1,4 +1,4 @@
-# ADR 0302: Keep a draft's card ids when it is added, so a later message finds what became of it
+# ADR 0304: Keep a draft's card ids when it is added, so a later message finds what became of it
 
 > Status: accepted
 > Date: 2026-12-27

@@ -1,4 +1,4 @@
--- The reading model of an assistant configuration (#1028, ADR 0298): no configuration that exists
+-- The reading model of an assistant configuration (#1028, ADR 0300): no configuration that exists
 -- names one, so a photo's step answers the conversation's model as before; a draft saved with one
 -- keeps the conversation's, and a later save without it keeps it; a step then answers it; a setting
 -- named in part, or a model that cannot run at its effort, saves nothing; no job starts and no draft

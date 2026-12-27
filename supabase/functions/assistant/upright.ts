@@ -1,5 +1,5 @@
 /**
- * A photo that lies on its side set upright (ADR 0301): the reading model says which edge the top of
+ * A photo that lies on its side set upright (ADR 0303): the reading model says which edge the top of
  * the page points to, and the photo is sent again with the Exif orientation that shows it upright,
  * its pixels untouched.
  */

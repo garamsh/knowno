@@ -1,5 +1,5 @@
 /**
- * What the user has added of a conversation's drafts (ADR 0302). No client says so with a message: a
+ * What the user has added of a conversation's drafts (ADR 0304). No client says so with a message: a
  * card added keeps the id its draft gave it, so the user's own cards are asked for those ids.
  */
 
