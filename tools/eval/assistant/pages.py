@@ -165,7 +165,134 @@ def redox() -> Image.Image:
     return s.image
 
 
-PAGES = {"blood": (blood, 90), "rocks": (rocks, 0), "redox": (redox, 0)}
+def scrawl(s: Sheet, x: float, y: float, title: str, lines: list[str], size: int = 44) -> None:
+    """A pen note whose [title] is clear and whose [lines] are written too fast to read."""
+    s.text(x, y, title, size + 8, PEN, BLUE)
+    top = int(y + size + 14)
+    for i, text in enumerate(lines):
+        s.text(x, top + i * size, text, size, PEN, BLUE)
+    font = ImageFont.truetype(str(generate.FONTS / PEN), size)
+    right = int(x + max(font.getlength(text) for text in lines)) + 12
+    box = (int(x) - 4, top - 4, right, top + len(lines) * size + 8)
+    patch = np.asarray(s.image.crop(box))
+    # Each row and column is shifted on its own, as strokes run together in a hurried hand.
+    rows, columns = np.mgrid[0 : patch.shape[0], 0 : patch.shape[1]]
+    across = columns + 9 * np.sin(rows / 4.1) + 7 * np.sin(columns / 6.3 + rows / 9)
+    down = rows + 8 * np.sin(columns / 5.2) + 4 * np.sin(columns / 2.7)
+    moved = patch[
+        np.clip(down, 0, patch.shape[0] - 1).astype(int),
+        np.clip(across, 0, patch.shape[1] - 1).astype(int),
+    ]
+    s.image.paste(Image.fromarray(moved).filter(ImageFilter.GaussianBlur(2.2)), box[:2])
+
+
+def joseon() -> Image.Image:
+    s = Sheet()
+    s.draw.rectangle((0, 0, 1240, 100), fill=(190, 215, 235))
+    s.text(50, 26, "12  조선의 건국과 통치 체제", 44)
+    s.text(50, 130, "1) 나라의 기틀을 다진 왕들", 34)
+    for i, (text, mark) in enumerate([
+        ("태조 : 1392년 조선을 세우고 한양으로 도읍을 옮겼다", "한양"),
+        ("태종 : 6조 직계제를 실시하고 호패법을 시행했다", "6조 직계제"),
+        ("세조 : 직전법을 실시하고 집현전을 없앴다", "직전법"),
+        ("성종 : 경국대전을 완성하고 홍문관을 두었다", "경국대전"),
+    ]):
+        s.line(70, 185 + i * 48, text, 27, circle=mark)
+    scrawl(s, 830, 125, "훈구 vs 사림", ["훈구: 세조 때 공신, 큰 땅", "사림: 길재의 제자들, 3사", "네 번의 사화로 다툼"])
+    s.text(50, 400, "2) 세종의 업적", 34)
+    s.star(35, 420, 18)
+    for i, (text, mark) in enumerate([
+        ("집현전을 두어 학문을 연구하게 했다", "집현전"),
+        ("훈민정음을 만들어 1446년에 반포했다", "훈민정음"),
+        ("의정부 서사제를 실시해 재상의 권한을 넓혔다", "의정부 서사제"),
+        ("최윤덕과 김종서를 보내 4군 6진을 개척했다", "4군 6진"),
+        ("이종무를 보내 쓰시마섬을 정벌했다", ""),
+        ("공법을 실시해 토지의 질과 풍흉에 따라 세금을 거뒀다", "공법"),
+        ("우리 땅에 맞는 농사법을 모아 농사직설을 펴냈다", "농사직설"),
+    ]):
+        s.line(70, 455 + i * 48, text, 27, under=mark)
+    s.text(50, 815, "3) 중앙의 관청", 34)
+    top, rows = 870, [
+        ("관청", "하는 일"),
+        ("의정부", "재상들이 모여 나라의 큰일을 의논한다"),
+        ("6조", "정책을 나누어 맡아 집행한다"),
+        ("승정원", "왕의 명령을 전하는 비서 기관이다"),
+        ("의금부", "왕의 명을 받아 큰 죄인을 다스린다"),
+        ("사헌부", "관리의 잘못을 살핀다"),
+        ("사간원", "왕에게 옳은 말을 올린다"),
+        ("홍문관", "왕의 물음에 답하고 책을 관리한다"),
+    ]
+    for r, row in enumerate(rows):
+        y = top + r * 46
+        s.draw.rectangle((60, y, 900, y + 46), outline=(100, 100, 100), width=2)
+        for x, cell in zip((80, 250), row):
+            s.text(x, y + 9, cell, 26)
+    s.draw.line((230, top, 230, top + len(rows) * 46), fill=(100, 100, 100), width=2)
+    s.text(920, 1080, "3사 = 사헌부", 46, PEN, BLUE)
+    s.text(920, 1125, "사간원 홍문관", 46, PEN, BLUE)
+    s.text(50, 1280, "4) 지방과 교육", 34)
+    for i, text in enumerate([
+        "전국을 8도로 나누고 관찰사를 보냈다",
+        "모든 군현에 수령을 보내고, 향리는 수령을 도왔다",
+        "유향소는 수령을 돕고 향리의 잘못을 살폈다",
+        "성균관은 최고 교육 기관, 향교는 지방의 교육 기관이다",
+        "과거는 문과, 무과, 잡과로 나뉘었다",
+    ]):
+        s.line(70, 1335 + i * 48, text, 27)
+    s.draw.rectangle((50, 1600, 1190, 1720), outline=(120, 150, 190), width=3)
+    s.text(75, 1615, "확인  01 세조는 집현전을 두었다. ( O / X )", 27)
+    s.text(75, 1662, "      02 승정원은 왕의 비서 기관이다. ( O / X )", 27)
+    return s.image
+
+
+def market() -> Image.Image:
+    s = Sheet()
+    s.text(50, 50, "II-2  시장 가격은 어떻게 정해질까", 44)
+    s.text(50, 140, "가. 수요와 공급", 34)
+    for i, text in enumerate([
+        "수요는 어떤 상품을 사려는 욕구이고, 수요량은 그 가격에서 사려는 양이다.",
+        "가격이 오르면 수요량이 줄어드는 것을 수요 법칙이라고 한다.",
+        "공급은 어떤 상품을 팔려는 욕구이고, 공급량은 그 가격에서 팔려는 양이다.",
+        "가격이 오르면 공급량이 늘어나는 것을 공급 법칙이라고 한다.",
+        "수요량과 공급량이 같아지는 가격을 균형 가격이라고 한다.",
+        "가격이 균형보다 높으면 초과 공급이 생겨 가격이 내려간다.",
+        "가격이 균형보다 낮으면 초과 수요가 생겨 가격이 올라간다.",
+    ]):
+        s.line(60, 200 + i * 50, text, 27)
+    s.text(50, 590, "나. 수요를 바꾸는 것", 34)
+    for i, text in enumerate([
+        "소득이 늘면 대부분의 상품은 수요가 늘어난다.",
+        "대체재는 서로 바꾸어 쓸 수 있는 상품이다. 돼지고기와 닭고기가 그렇다.",
+        "대체재의 가격이 오르면 이 상품의 수요는 늘어난다.",
+        "보완재는 함께 쓸 때 더 만족스러운 상품이다. 자동차와 휘발유가 그렇다.",
+        "보완재의 가격이 오르면 이 상품의 수요는 줄어든다.",
+        "앞으로 가격이 오를 것으로 보이면 지금의 수요가 늘어난다.",
+    ]):
+        s.line(60, 650 + i * 50, text, 27)
+    s.text(50, 990, "다. 공급을 바꾸는 것", 34)
+    for i, text in enumerate([
+        "원자재 값이나 임금이 오르면 공급이 줄어든다.",
+        "생산 기술이 발전하면 공급이 늘어난다.",
+        "공급자의 수가 늘어나면 공급이 늘어난다.",
+    ]):
+        s.line(60, 1050 + i * 50, text, 27)
+    s.text(50, 1240, "라. 시장 가격이 하는 일", 34)
+    for i, text in enumerate([
+        "가격은 생산자와 소비자에게 신호등 역할을 한다.",
+        "애덤 스미스는 가격의 이런 기능을 보이지 않는 손이라고 불렀다.",
+    ]):
+        s.line(60, 1300 + i * 50, text, 27)
+    scrawl(s, 70, 1440, "탄력성 정리", ["필수품은 1보다 작아 비탄력적", "사치품은 1보다 커서 탄력적", "대체재가 많을수록 커진다"], 48)
+    return s.image
+
+
+PAGES = {
+    "blood": (blood, 90),
+    "rocks": (rocks, 0),
+    "redox": (redox, 0),
+    "joseon": (joseon, 0),
+    "market": (market, 0),
+}
 LIGHT = generate.Distortion(perspective=0.02, rotation=3, shadow=0.7, blur=0.8, noise=5, quality=80)
 
 

@@ -45,8 +45,10 @@ export type Expect = {
   readonly saysNot?: string;
   /** The most web searches, 0 when absent. */
   readonly searches?: number;
-  /** The note the new cards must be for. */
-  readonly deck?: string;
+  /** The note the new cards must be for, or null for one the user does not have yet. */
+  readonly deck?: string | null;
+  /** What a part of the photos that cannot be read is of: 말랑이 says so in one message, no more. */
+  readonly unread?: string;
 };
 
 export type Case = {

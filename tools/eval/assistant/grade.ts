@@ -158,6 +158,9 @@ export function repeated(proposals: readonly Proposal[]): [string, string][] {
 
 /** What a card must not hold: a part that could not be read, or words that point at the page. */
 const UNREAD = /판독|읽(을 수 없|히지 않|지 못)|알아볼 수 없|\[\?\]|[㉠-㉻]/;
+/** Words that say a part of a photo could not be read. */
+const SAYS_UNREAD =
+  /읽(히지|기 어려|지 못|을 수 없)|(못|안|덜) ?읽|흐릿|번져|알아보|판독|확인(하기 어려|할 수 없|이 어려)/;
 const NEEDS_PAGE =
   /학습지|사진(에|의|은|을| 속)|(이|위|해당) ?(페이지|쪽|표|그림|자료)(에|의|는)|교재에|본문에|필기에|노트에서는/;
 /** Words of how the app keeps and shows drafts, which are not the learner's. */
@@ -256,7 +259,14 @@ export function grade(expect: Expect, run: Judged): Check[] {
       `처음 제안 ${shown}장`,
     );
   }
-  if (expect.deck !== undefined) {
+  if (expect.deck === null) {
+    const held = run.proposals.filter((one) => one.deck.id !== null);
+    check(
+      "새 노트에",
+      made.length > 0 && held.length === 0,
+      held.map((one) => one.deck.name).join(", "),
+    );
+  } else if (expect.deck !== undefined) {
     const names = run.proposals.filter((one) => one.deck.id !== null).map((
       one,
     ) => one.deck.name);
@@ -358,6 +368,16 @@ export function grade(expect: Expect, run: Judged): Check[] {
   check("안쪽 말이 새지 않음", leaked === null, leaked?.[0] ?? "");
   const app = words.match(APP_TALK);
   check("앱 사정을 말하지 않음", app === null, app?.[0] ?? "");
+  if (expect.unread !== undefined) {
+    const about = new RegExp(expect.unread);
+    const said = answers.map((one) => `${one.text} ${one.choice?.prompt ?? ""}`)
+      .filter((one) => SAYS_UNREAD.test(one) && about.test(one));
+    check(
+      "못 읽은 곳을 한 번 말함",
+      said.length === 1,
+      `${said.length}번${said.length === 0 ? "" : `: ${said[0]?.trim()}`}`,
+    );
+  }
   if (expect.says !== undefined) {
     check("해야 할 말", new RegExp(expect.says).test(words), expect.says);
   }
