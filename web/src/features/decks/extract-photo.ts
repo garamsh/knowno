@@ -23,11 +23,11 @@ export type PhotoPart = {
 
 /**
  * Prepares any chosen photo as the phone's `downscalePhoto` does (`@/design/prepare-photo`); a
- * file the browser cannot decode is `unreadable`, one too large even at the lowest quality
- * `refused`.
+ * file the browser cannot decode or draw is `unreadable`, one too large even at the lowest quality
+ * `refused`. It is turned by [turns] quarters to the right.
  */
-export async function preparePhoto(file: Blob): Promise<File | PhotoFailure> {
-  const prepared = await downscalePhoto(file);
+export async function preparePhoto(file: Blob, turns = 0): Promise<File | PhotoFailure> {
+  const prepared = await downscalePhoto(file, turns).catch(() => "unreadable" as const);
   return typeof prepared === "string" ? { kind: prepared } : prepared;
 }
 

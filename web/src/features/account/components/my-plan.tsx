@@ -17,7 +17,7 @@ function dateOf(time: number, timeZone: string): string {
 /**
  * "내 플랜", the app's card read-only: the plan, the photos used and the limit, and a store plan's
  * end or renewal. The web sells nothing, so it only says where a plan is bought: 플러스 in the
- * knowno app on 무료, a store plan in the store it was bought in. An admin or a
+ * app on 무료, a store plan in the store it was bought in. An admin or a
  * 무제한 user, or a plan an admin gave, is told nothing to buy.
  */
 export function MyPlan({ plan, timeZone }: { plan: Plan; timeZone: string }) {
@@ -45,7 +45,7 @@ export function MyPlan({ plan, timeZone }: { plan: Plan; timeZone: string }) {
       </div>
       {plan.source === "none" && plan.plan === "free" && (
         <p className="px-1 text-caption break-keep text-muted">
-          플러스는 knowno 앱의 내 플랜에서 시작할 수 있어요.
+          플러스는 알아몰라 앱의 내 플랜에서 시작할 수 있어요.
         </p>
       )}
       {store && (

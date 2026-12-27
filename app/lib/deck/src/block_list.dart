@@ -631,7 +631,9 @@ class _ClozeFields extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
               child: Text(
-                l10n.clozeBlankRequired,
+                draft.hasEmptyBlank
+                    ? l10n.clozeBlankEmpty
+                    : l10n.clozeBlankRequired,
                 style: AppType.caption.copyWith(color: colors.dontKnowText),
               ),
             ),

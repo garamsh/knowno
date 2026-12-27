@@ -58,6 +58,23 @@ export function removeCloze(text: string, at: ClozeAt): Edit {
   };
 }
 
+/** A cloze as [hideSelection] opens one, with no answer typed into it, a hint after it or not. */
+const emptyCloze = /\{\{c[1-9]\d{0,8}::\s*(?:::(?:(?!\}\}).)*)?\}\}/gu;
+
+/** The largest number a cloze takes, which no text's own clozes reach. */
+const unused = 999_999_999;
+
+/**
+ * [text] without its clozes that hold no answer. The engine reads one as text, so it decides which
+ * are clozes: those in whose place it reads one that holds an answer.
+ */
+export function withoutEmptyClozes(text: string): string {
+  return text.replace(emptyCloze, (found, at: number) => {
+    const filled = `${text.slice(0, at)}{{c${String(unused)}::x}}${text.slice(at + found.length)}`;
+    return clozeNumbers(filled).includes(unused) ? "" : found;
+  });
+}
+
 const item = /^(\s*)(-|\d+\.) (.*)$/u;
 
 /**

@@ -66,11 +66,15 @@ export function SheetConfirm({
           consequence={consequence}
           confirmLabel={confirmLabel}
           destructive={false}
-          pending={pending || (reasonLabel !== undefined && reason.trim() === "")}
+          pending={pending}
+          incomplete={reasonLabel !== undefined && reason.trim() === ""}
           onConfirm={() => {
             startTransition(async () => {
-              const result = await action(reason);
-              setMessage(result.message);
+              try {
+                setMessage((await action(reason)).message);
+              } catch {
+                setMessage("서버에 연결할 수 없어요. 연결을 확인하고 다시 시도해 주세요.");
+              }
               setOpen(false);
             });
           }}

@@ -214,7 +214,7 @@ void main() {
   final studyThisDeck = shownTextContaining('Study this note');
 
   Future<void> addCard(WidgetTester tester, String front, String back) async {
-    await tester.tap(shownText('Add card'));
+    await tester.tap(shownText('Add card').first);
     await tester.pumpAndSettle();
     await tester.tap(shownText('Enter by hand'));
     await tester.pumpAndSettle();
@@ -229,7 +229,7 @@ void main() {
   ) async {
     await pumpApp(tester);
     await createDeckAndOpen(tester, 'French');
-    await tester.tap(shownText('Add card'));
+    await tester.tap(shownText('Add card').first);
     await tester.pumpAndSettle();
     expect(shownText('Enter by hand'), findsOneWidget);
     expect(shownText('Take photo'), findsNothing);
@@ -238,7 +238,7 @@ void main() {
 
     await pumpApp(tester, extraction: _NoExtraction());
     await createDeckAndOpen(tester, 'French');
-    await tester.tap(shownText('Add card'));
+    await tester.tap(shownText('Add card').first);
     await tester.pumpAndSettle();
     expect(shownText('Take photo'), findsOneWidget);
     expect(shownText('Choose from album'), findsOneWidget);
@@ -579,7 +579,7 @@ void main() {
       addTearDown(tester.view.reset);
       await pumpApp(tester, labelsStored: true);
       await createDeckAndOpen(tester, 'French');
-      await tester.tap(shownText('Add card'));
+      await tester.tap(shownText('Add card').first);
       await tester.pumpAndSettle();
       await tester.tap(shownText('Enter by hand'));
       await tester.pumpAndSettle();
@@ -774,9 +774,9 @@ void main() {
 
       // Its one primary opens the deck with its add sheet up; with a card
       // added, 홈 shows the day.
-      await tester.ensureVisible(shownText('Add card'));
+      await tester.ensureVisible(shownText('Add card').first);
       await tester.pumpAndSettle();
-      await tester.tap(shownText('Add card'));
+      await tester.tap(shownText('Add card').first);
       await tester.pumpAndSettle();
       await tester.tap(shownText('Enter by hand'));
       await tester.pumpAndSettle();
@@ -1075,7 +1075,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // The add sheet, then by hand.
-        await tester.tap(shownText('Add card'));
+        await tester.tap(shownText('Add card').first);
         await tester.pumpAndSettle();
         await meetsGuidelines();
         await tester.tap(shownText('Enter by hand'));
