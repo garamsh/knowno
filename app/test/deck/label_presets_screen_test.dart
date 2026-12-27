@@ -392,6 +392,12 @@ void main() {
           // Control: at the default size the field is as wide as before.
           expect(tester.getSize(field).width, 64);
         }
+        // Clear of the group's rounded corner, where the group's rows start.
+        final group = find.ancestor(of: field, matching: find.byType(Material));
+        expect(
+          tester.getTopLeft(field).dx - tester.getTopLeft(group.first).dx,
+          16,
+        );
       },
     );
   }

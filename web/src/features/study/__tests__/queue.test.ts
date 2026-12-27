@@ -10,7 +10,6 @@ import {
   dailyLoad,
   orderQueue,
   selectQueue,
-  streak,
   studyDay,
   studyDayStart,
   studyDayStartHour,
@@ -240,18 +239,5 @@ describe("the study day", () => {
     expect(ids(selectQueue([card("late"), card("tomorrow")], states, today).cards)).toEqual([
       "late",
     ]);
-  });
-
-  it("counts study days in a row back from today, or from yesterday while today has no answer", () => {
-    const at = (date: number, hours = 12) => Date.UTC(2026, 9, date, hours);
-    const answers = [at(14), at(13), at(12, 5), at(10)];
-
-    expect(streak(answers, at(14, 20), "UTC")).toBe(3);
-    // Today not yet studied: the run up to yesterday still stands.
-    expect(streak(answers.slice(1), at(14, 20), "UTC")).toBe(2);
-    // An answer at 03:00 belongs to the day before.
-    expect(streak([at(14), at(14, 3), at(12)], at(14, 20), "UTC")).toBe(3);
-    // Control: a day with no answer ends the run.
-    expect(streak(answers, at(16), "UTC")).toBe(0);
   });
 });

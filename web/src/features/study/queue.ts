@@ -174,6 +174,11 @@ export function studyDayEnd(start: number, timeZone: string): number {
   return startOn(wall.getUTCFullYear(), wall.getUTCMonth(), wall.getUTCDate() + 1, timeZone);
 }
 
+/** The date of the study day starting at [start] where the user was, as `YYYY-MM-DD`. */
+export function studyDateOf(start: number, timeZone: string): string {
+  return new Date(wallClock(start, timeZone)).toISOString().slice(0, 10);
+}
+
 /**
  * The study day holding [now] in [timeZone], which takes [newCards] new cards, and in which the
  * user first answered each card of [firstAnswers] at its time, across every deck, in the order
@@ -204,25 +209,6 @@ export function studyDay(
     extra: new Set([...taken.slice(newCards).map(({ cardId }) => cardId), ...extraReviews]),
     waiting: new Set(waiting),
   };
-}
-
-/**
- * How many study days in a row in [timeZone] hold one of [answers]: counted back from the day
- * holding [now] when it holds one, otherwise from the day before, so a day not yet studied
- * breaks nothing until it ends.
- */
-export function streak(answers: Iterable<number>, now: number, timeZone: string): number {
-  const days = new Set<number>();
-  for (const answer of answers) days.add(studyDayStart(answer, timeZone));
-  const before = (day: number) => studyDayStart(day - 1000, timeZone);
-  let day = studyDayStart(now, timeZone);
-  if (!days.has(day)) day = before(day);
-  let count = 0;
-  while (days.has(day)) {
-    count += 1;
-    day = before(day);
-  }
-  return count;
 }
 
 /** What a session over some cards would study today, and whether its reviews are a backlog. */

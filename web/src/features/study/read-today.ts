@@ -49,7 +49,7 @@ export type TodayAnswer = {
  * answer stored in it, across every deck, oldest first, its load, and the stored state of
  * every reviewed card. `readAt` is the time before the reads, so an answer stored by then is in
  * them. With [streak], also how many study days in a
- * row before today hold an answer; with [week], the cards of each of the last seven study days,
+ * row before today were met; with [week], the cards of each of the last seven study days,
  * counted as 기록 counts them. The day is read in the zone the browser names in its cookie, or
  * `fallbackTimeZone` without one.
  */
@@ -94,6 +94,13 @@ export const weekDays = 7;
 /** How many card ids one request filters on, so its URL stays short. */
 const idsPerRequest = 100;
 
+/** The time zone the browser names in its cookie, or `fallbackTimeZone`. */
+export async function readTimeZone(): Promise<string> {
+  return parseTimeZone(
+    (await cookies()).getAll().find((cookie) => cookie.name === timeZoneCookie)?.value,
+  );
+}
+
 /** Reads [Today], or a server failure, or `unreadable` for a row this version cannot read. */
 export async function readToday(
   options: { streak?: boolean; week?: boolean } = {},
@@ -101,9 +108,7 @@ export async function readToday(
   const supabase = await createClient();
   const session = await readUserId(supabase);
   if ("failure" in session) return session;
-  const timeZone = parseTimeZone(
-    (await cookies()).getAll().find((cookie) => cookie.name === timeZoneCookie)?.value,
-  );
+  const timeZone = await readTimeZone();
   const now = Date.now();
   const start = studyDayStart(now, timeZone);
   const reviews = (columns: string, counted: boolean) =>
@@ -318,6 +323,22 @@ async function readStudyDays(
   return { days };
 }
 
+/**
+ * How many new cards the study day starting at [start] has room for with no review due in it, at
+ * the user's [dailyMinutes] and, under [model], the pace of the study days before it.
+ */
+export async function newCardsOn(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  start: number,
+  timeZone: string,
+  dailyMinutes: number,
+  model: Model,
+): Promise<{ cards: number } | { failure: ServerFailure | "unreadable" }> {
+  const window = await readStudyDays(supabase, start, timeZone);
+  if ("failure" in window) return window;
+  return { cards: dailyNewCards(dayLoad(window.days, 0, model), dailyMinutes) };
+}
+
 /** [value] when it is a whole number at least zero, or null. */
 function count(value: unknown): number | null {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
@@ -349,10 +370,10 @@ async function readWeek(
 }
 
 /**
- * How many study days in a row end the day before [start] with an answer, which the server's
+ * How many study days in a row were met up to the day before [start], which the server's
  * `study_streak_before` counts in one request.
  */
-async function readStreakBefore(
+export async function readStreakBefore(
   supabase: Awaited<ReturnType<typeof createClient>>,
   start: number,
   timeZone: string,

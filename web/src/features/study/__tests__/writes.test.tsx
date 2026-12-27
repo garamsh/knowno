@@ -26,7 +26,7 @@ import { textContent } from "@/testing/content";
 const noAnswerToday = {
   answers: [],
   studiedMs: 0,
-  answeredAnyDeck: false,
+  met: false,
   streakBefore: 0,
 };
 
@@ -400,6 +400,7 @@ describe("a study session's writes", () => {
           extra: [],
           before: { [card.id]: before },
           pace: paceOf([], "fsrs7"),
+          goal: null,
           dailyMinutes: 20,
           today: noAnswerToday,
         }}
@@ -461,6 +462,7 @@ describe("a study session's writes", () => {
           extra: [],
           before: {},
           pace: paceOf([], "fsrs7"),
+          goal: null,
           dailyMinutes: 20,
           today: noAnswerToday,
         }}
@@ -499,6 +501,7 @@ describe("a study session's writes", () => {
           extra: [],
           before: {},
           pace: paceOf([], "fsrs7"),
+          goal: null,
           dailyMinutes: 20,
           today: noAnswerToday,
         }}
@@ -541,6 +544,7 @@ describe("a study session's writes", () => {
           extra: [],
           before: { [card.id]: before },
           pace: paceOf([], "fsrs7"),
+          goal: null,
           dailyMinutes: 20,
           today: noAnswerToday,
         }}

@@ -254,6 +254,12 @@ abstract class AppLocalizations {
   /// **'카드'**
   String get wholeCard;
 
+  /// Error under the cloze line on save when one of its blanks holds no text.
+  ///
+  /// In ko, this message translates to:
+  /// **'빈칸에 내용을 넣어 주세요'**
+  String get clozeBlankEmpty;
+
   /// Error under the cloze line on save when it has no blank holding text.
   ///
   /// In ko, this message translates to:
@@ -2323,7 +2329,7 @@ abstract class AppLocalizations {
   /// **'외 {count}행'**
   String moreRows(int count);
 
-  /// A streak chip: study days in a row with an answer.
+  /// 홈's streak: study days in a row whose goal was met.
   ///
   /// In ko, this message translates to:
   /// **'{days}일 연속'**
@@ -3222,11 +3228,29 @@ abstract class AppLocalizations {
   /// **'노트'**
   String get tabNotes;
 
-  /// What a screen reader reads for one of the week card's bars: the day and its cards.
+  /// What a screen reader reads for a day of 홈's streak whose goal was met.
   ///
   /// In ko, this message translates to:
-  /// **'{day} {count}장'**
-  String weekDayCards(String day, int count);
+  /// **'{day}, 채움'**
+  String weekDayMet(String day);
+
+  /// What a screen reader reads for a day of 홈's streak partly done: the cards finished of the day's goal.
+  ///
+  /// In ko, this message translates to:
+  /// **'{day}, {goal}장 중 {finished}장'**
+  String weekDayPartly(String day, int goal, int finished);
+
+  /// What a screen reader reads for a day of 홈's streak that held no card.
+  ///
+  /// In ko, this message translates to:
+  /// **'{day}, 볼 카드 없음'**
+  String weekDayRest(String day);
+
+  /// What a screen reader reads for a day of 홈's streak whose cards were not studied.
+  ///
+  /// In ko, this message translates to:
+  /// **'{day}, 안 함'**
+  String weekDayMissed(String day);
 
   /// 홈's mascot and the chat's name for a screen reader: opens the chat.
   ///

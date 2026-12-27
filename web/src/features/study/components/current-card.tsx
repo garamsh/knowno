@@ -3,7 +3,6 @@
 import type { Answer } from "../answer-write";
 import { useSwipe } from "../hooks/use-swipe";
 import type { PreviousAnswer } from "../session";
-import { currentHeight } from "./card-height";
 import { CardScroll } from "./card-scroll";
 import { CardSide } from "./card-side";
 import { answerTints, grades, tiltPerPixel } from "./graded-card";
@@ -24,7 +23,8 @@ export function NextCard() {
 }
 
 /**
- * The card under study, [currentHeight] high, over the [NextCard] where [next] says one is left: its front alone, or a whole card's front with its
+ * The card under study, as high as [height] says, over the [NextCard] where [next] says one is
+ * left: its front alone, or a whole card's front with its
  * blanks as hatched boxes, and the front's sounds' controls under it (ADR 0112), in the largest of
  * the front's sizes, from the one its length starts at, at which it fits, scrolling inside past
  * the last ([CardScroll], ADR 0123, #635); its back shows once answered, above. A horizontal
@@ -35,20 +35,19 @@ export function NextCard() {
  */
 export function CurrentCard({
   card,
+  height,
   onAnswer,
   next = false,
 }: {
   card: PreviousAnswer["card"];
+  /** The class of its height. */
+  height: string;
   onAnswer: (answer: Answer) => void;
   next?: boolean;
 }) {
   const { offset, dragging, toward, handlers } = useSwipe({ onCommit: onAnswer });
   return (
-    <section
-      aria-label="현재 카드"
-      {...handlers}
-      className={`relative flex touch-pan-y ${currentHeight}`}
-    >
+    <section aria-label="현재 카드" {...handlers} className={`relative flex touch-pan-y ${height}`}>
       {next && <NextCard />}
       {toward && (
         <div

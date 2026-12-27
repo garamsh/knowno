@@ -160,6 +160,14 @@ export function useFragmentArrival(name: string, open: () => void): void {
   });
 }
 
+/** Does on this screen what arriving with `#name` does ([useFragmentArrival]). */
+export function arriveAt(name: string): void {
+  const address = new URL(window.location.href);
+  address.hash = name;
+  window.history.replaceState(null, "", address);
+  for (const listener of listeners) listener();
+}
+
 /**
  * The item of [items] open over the screen, its opener and its closer, with its id under [name] in
  * the address. The dialog that draws it holds the history entry (`useBackEntry`), and the id is

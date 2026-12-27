@@ -27,7 +27,7 @@ import { WriteQueue } from "../write-queue";
 import { AnswerButtons } from "./answer-buttons";
 import { AnswerList } from "./answer-list";
 import { CardDetail } from "./card-detail";
-import { previousHeight } from "./card-height";
+import { coachedHeight, currentHeight, previousHeight } from "./card-height";
 import { CompletionSheet } from "./completion-sheet";
 import { CurrentCard } from "./current-card";
 import { GradedCard } from "./graded-card";
@@ -133,8 +133,18 @@ function Session({
 }) {
   const router = useRouter();
   const [session] = useState(() => new StudySession(plan, Date.now, () => v7()));
-  const [writes] = useState(() => new WriteQueue(saveAnswer));
   const [view, setView] = useState(() => session.view());
+  const [writes] = useState(
+    () =>
+      new WriteQueue(async (write) => {
+        const result = await saveAnswer(write);
+        if (result.saved && result.streak !== undefined) {
+          session.counted(result.streak);
+          setView(session.view());
+        }
+        return result;
+      }),
+  );
   /** Whether the page is used by touch, read once as the session starts. */
   const [touch] = useState(touchFirst);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -254,12 +264,15 @@ function Session({
   /** The card the previous card's place shows, which a click opens whole. */
   const shown = newest ?? view.earlier;
   const demo = coach === "know" || coach === "dontKnow" ? coach : null;
+  // By touch the caption takes the answers' row, so the cards keep their height.
+  const coached = coach !== null && !touch;
   // Keyed by the answers given, so each answer shows the next card as a new one, at rest,
   // rather than easing it in from where a swipe let go.
   const currentCard = view.kind === "studying" && (
     <CurrentCard
       key={view.previous.length}
       card={view.current}
+      height={coached ? coachedHeight : currentHeight}
       onAnswer={answer}
       next={view.more && !demo}
     />
@@ -338,7 +351,7 @@ function Session({
                 {/* One row the place's height, so a long card fits its face to it, stepping and
                     scrolling inside its border, rather than growing an auto row the place cuts. */}
                 <div
-                  className={`grid grid-rows-1 overflow-hidden ${previousHeight} motion-safe:transition-opacity ${demo ? "opacity-45" : ""}`}
+                  className={`grid grid-rows-1 overflow-hidden ${coached ? coachedHeight : previousHeight} motion-safe:transition-opacity ${demo ? "opacity-45" : ""}`}
                 >
                   {view.kind === "studying" && coach === "redecide" ? (
                     <CoachSample touch={touch} />
