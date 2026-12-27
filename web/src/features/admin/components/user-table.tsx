@@ -26,14 +26,17 @@ const head = [
 export function UserTable({
   page,
   address,
+  searched = false,
   timeZone,
 }: {
   page: UserPage;
   address: UserListAddress;
+  /** Whether a search narrowed the list, which the address does not say. */
+  searched?: boolean;
   timeZone: string;
 }) {
   if (page.users.length === 0) {
-    const filtered = address.query !== "" || address.plan !== null || address.status !== null;
+    const filtered = searched || address.plan !== null || address.status !== null;
     return (
       <Empty>
         {filtered

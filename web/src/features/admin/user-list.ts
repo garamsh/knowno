@@ -5,9 +5,11 @@ export const userPageSizes = [20, 50, 100] as const;
 
 export type UserPageSize = (typeof userPageSizes)[number];
 
-/** What the users' address holds: the search, the filters, the page, its size and the user shown beside the list. */
+/**
+ * What the users' address holds: the filters, the page, its size and the user shown beside the
+ * list. The search is held by the page and never by the address, as it may be an email.
+ */
 export type UserListAddress = {
-  query: string;
   plan: PlanId | null;
   status: UserStatus | null;
   /** The page shown, from 1. */
@@ -20,7 +22,6 @@ export type UserListAddress = {
 /** The users page's address for [address], leaving out every part that is its default. */
 export function usersHref(address: UserListAddress): string {
   const params = new URLSearchParams();
-  if (address.query.trim() !== "") params.set("q", address.query.trim());
   if (address.plan !== null) params.set("plan", address.plan);
   if (address.status !== null) params.set("status", address.status);
   if (address.size !== userPageSizes[0]) params.set("size", String(address.size));
