@@ -18,7 +18,6 @@ export 'src/media_store.dart' show MediaStore;
 export 'src/model.dart'
     show
         FetchedMedia,
-        ImageShape,
         MediaId,
         MediaUpload,
         PreparedAudio,

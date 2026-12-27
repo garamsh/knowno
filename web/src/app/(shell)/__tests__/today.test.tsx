@@ -68,8 +68,7 @@ describe("홈 and the 노트 page", () => {
 
   /** The row of the deck named [name]: a link named for the deck, its count and its chip. */
   const deckList = () => within(screen.getByRole("region", { name: "노트 목록" }));
-  const row = (name: string) =>
-    deckList().getByRole("link", { name: new RegExp(`^${name}, 카드`) });
+  const row = (name: string) => deckList().getByRole("link", { name: new RegExp(`^${name}, `) });
   /** The hero's cards left today and their minutes, as drawn: "오늘 n장 · 약 m분이면 끝나요". */
   const todayLine = () =>
     `${document.getElementById("hero-title")?.textContent ?? ""} · ${
@@ -77,13 +76,13 @@ describe("홈 and the 노트 page", () => {
     }`;
   /** The cards left today, as the hero counts them. */
   const cardsLeft = () => Number(/^오늘 (\d+)장/.exec(todayLine())?.[1]);
-  /** The deck rows' names, without the progress each ends with. */
+  /** The deck rows' names. */
   const rowNames = () =>
     deckList()
       .getAllByRole("link")
-      .map((link) => link.getAttribute("aria-label")?.replace(/, \d+장 중 \d+장 익힘, .*$/, ""));
+      .map((link) => link.getAttribute("aria-label"));
 
-  it("shows the server's decks by name, with their card counts and today's chips", async () => {
+  it("shows the server's decks by name, with their progress and today's counts", async () => {
     postgrest.seed("decks", deckRow("d-es", "Spanish"), deckRow("d-fr", "French"));
     postgrest.seed(
       "cards",
@@ -112,7 +111,10 @@ describe("홈 and the 노트 page", () => {
       `/study?decks=${uuidOf("d-fr")},${uuidOf("d-es")}`,
     );
     expect(screen.getByRole("heading", { level: 1, name: "노트" })).toBeInTheDocument();
-    expect(rowNames()).toEqual(["French, 카드 3장, 오늘 2", "Spanish, 카드 1장"]);
+    expect(rowNames()).toEqual([
+      "French, 오늘 2, 3장 중 2장 외우는 중",
+      "Spanish, 1장 중 1장 외우는 중",
+    ]);
     expect(row("French")).toHaveAttribute("href", `/decks/${uuidOf("d-fr")}`);
   });
 
@@ -147,7 +149,7 @@ describe("홈 and the 노트 page", () => {
     ]);
     await renderBoth();
     expect(cardsLeft()).toBe(3);
-    expect(rowNames()).toEqual(["Alpha, 카드 35장, 오늘 3", "Beta, 카드 1장"]);
+    expect(rowNames()).toEqual(["Alpha, 오늘 3, 35장 중 0장 익힘", "Beta, 1장 중 1장 외우는 중"]);
   });
 
   it("in a backlog that fills the day draws the phone's backlog card, and not otherwise", async () => {
@@ -216,7 +218,7 @@ describe("홈 and the 노트 page", () => {
     await renderBoth();
 
     expect(screen.queryByText("Old")).not.toBeInTheDocument();
-    expect(rowNames()).toEqual(["French, 카드 1장, 오늘 1"]);
+    expect(rowNames()).toEqual(["French, 오늘 1, 1장 중 0장 익힘"]);
     expect(cardsLeft()).toBe(1);
     // Control: the live deck and its live card are read and shown.
     expect(screen.getByRole("heading", { level: 1, name: "노트" })).toBeInTheDocument();
@@ -237,7 +239,7 @@ describe("홈 and the 노트 page", () => {
     await renderBoth();
 
     // Control: the user's own deck is read and counted.
-    expect(rowNames()).toEqual(["French, 카드 1장, 오늘 1"]);
+    expect(rowNames()).toEqual(["French, 오늘 1, 1장 중 0장 익힘"]);
     expect(cardsLeft()).toBe(1);
   });
 
@@ -372,10 +374,12 @@ describe("홈 and the 노트 page", () => {
 
     await renderBoth();
 
-    expect(rowNames()).toEqual(["French, 카드 1장, 공개, 오늘 1", "Spanish, 카드 1장, 오늘 1"]);
-    // 공개 in the one chip's neutral tone (ADR 0119), and today's count in a brand-tint "오늘 n" chip beside it (#845).
+    expect(rowNames()).toEqual([
+      "French, 공개, 오늘 1, 1장 중 0장 익힘",
+      "Spanish, 오늘 1, 1장 중 0장 익힘",
+    ]);
+    // 공개 in the one chip's neutral tone (ADR 0119).
     expect(chipTone(within(row("French")).getByText("공개"))).toBe("surface");
-    expect(chipTone(within(row("French")).getByText("오늘 1"))).toBe("brand-tint");
     // Control: the private deck's row carries no chip.
     expect(within(row("Spanish")).queryByText("공개")).not.toBeInTheDocument();
   });
@@ -419,14 +423,14 @@ describe("홈 and the 노트 page", () => {
 
     // Five reviews at the default pace, 11.2 s each.
     await renderBoth();
-    expect(rowNames()).toEqual(["French, 카드 5장, 오늘 5"]);
+    expect(rowNames()).toEqual(["French, 오늘 5, 5장 중 5장 외우는 중"]);
     expect(todayLine()).toBe("오늘 5장 · 약 1분이면 끝나요");
     cleanup();
 
     // The other user's next request reads theirs, and nothing of the first user's: 5 at 18.5 s.
     setRequestCookies(await signedInCookies(otherUser));
     await renderBoth();
-    expect(rowNames()).toEqual(["Other, 카드 5장, 오늘 5"]);
+    expect(rowNames()).toEqual(["Other, 오늘 5, 5장 중 5장 외우는 중"]);
     expect(todayLine()).toBe("오늘 5장 · 약 2분이면 끝나요");
   });
 
@@ -453,7 +457,7 @@ describe("홈 and the 노트 page", () => {
     await renderNotes();
 
     // New cards are capped at the day's: 19 at 20 minutes, with no answer stored.
-    expect(rowNames()).toEqual(["Big, 카드 1001장, 오늘 19"]);
+    expect(rowNames()).toEqual(["Big, 오늘 19, 1001장 중 0장 익힘"]);
     expect(postgrest.requests.filter((request) => request === "GET cards")).toHaveLength(2);
   });
 
@@ -469,7 +473,7 @@ describe("홈 and the 노트 page", () => {
     await renderNotes();
 
     // Control: every card is read.
-    expect(rowNames()).toEqual(["Big, 카드 2000장, 오늘 19"]);
+    expect(rowNames()).toEqual(["Big, 오늘 19, 2000장 중 0장 익힘"]);
     expect(postgrest.requests.filter((request) => request === "GET cards")).toHaveLength(2);
   });
 
@@ -479,9 +483,9 @@ describe("홈 and the 노트 page", () => {
     const user = userEvent.setup();
 
     const search = screen.getByRole("searchbox", { name: "노트 검색" });
-    expect(rowNames()).toEqual(["French, 카드 0장", "Spanish, 카드 0장"]);
+    expect(rowNames()).toEqual(["French, 0장", "Spanish, 0장"]);
     await user.type(search, "fre");
-    expect(rowNames()).toEqual(["French, 카드 0장"]);
+    expect(rowNames()).toEqual(["French, 0장"]);
 
     await user.clear(search);
     await user.type(search, "zèbre");
@@ -505,12 +509,13 @@ describe("홈 and the 노트 page", () => {
     const header = screen.getByRole("heading", { level: 1, name: "노트" }).closest("header");
     const menu = screen.getByRole("button", { name: "노트 메뉴" });
     expect(menu.closest("header")).toBe(header);
-    expect(menu).toHaveClass("rounded-chip", "bg-surface", "size-tap-target");
+    expect(menu).toHaveClass("rounded-field", "bg-surface", "size-header-button");
     expect(menu.querySelector("svg")).not.toBeNull();
-    // 새 노트 is a button beside it, on the tonal fill (#925), not a primary one.
+    // 새 노트 is a button beside it, its icon alone on the same surface.
     const add = screen.getByRole("button", { name: "새 노트" });
     expect(add.closest("header")).toBe(header);
-    expect(add).toHaveClass("bg-brand-tint");
+    expect(add).toHaveClass("bg-surface", "size-header-button");
+    expect(add).toHaveTextContent("");
     expect(document.querySelector(".bg-primary")).toBeNull();
     // Control: the selector finds a primary fill where the page draws one, 홈's first run.
     cleanup();
@@ -527,7 +532,7 @@ describe("홈 and the 노트 page", () => {
     await renderNotes();
 
     // Control: the card is read and counted.
-    expect(rowNames()).toEqual(["French, 카드 1장, 오늘 1"]);
+    expect(rowNames()).toEqual(["French, 오늘 1, 1장 중 0장 익힘"]);
     expect(postgrest.selected.filter((read) => read.startsWith("cards: "))).toEqual([
       "cards: id,deck_id,created_at",
     ]);
@@ -578,7 +583,7 @@ describe("홈 and the 노트 page", () => {
     // Above the rows, which keep the note's card count without the progress the day would give.
     const french = row("French");
     expect(notice.compareDocumentPosition(french) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(french).toHaveAccessibleName("French, 카드 1장");
+    expect(french).toHaveAccessibleName("French, 1장");
   });
 
   it("with no card left today says the cards are done and links 학습하기 to the study page over every deck, which opens on nothing to study or on the completion sheet", async () => {
@@ -923,7 +928,7 @@ describe("홈 and the 노트 page", () => {
     // Its one action, the primary on the ground, opens the one note with its 카드 추가 sheet up.
     const add = screen.getByRole("link", { name: "카드 추가" });
     expect(add).toHaveClass("bg-primary");
-    expect(add).toHaveAttribute("href", `/decks/${uuidOf("d-fr")}?adding=1`);
+    expect(add).toHaveAttribute("href", `/decks/${uuidOf("d-fr")}#adding`);
     cleanup();
 
     // With several notes, it leads to the 노트 page instead.
@@ -1003,7 +1008,7 @@ describe("홈 and the 노트 page", () => {
       await renderNotes();
       expect({ state, notes: typeSizesOf(document.body) }).toEqual({
         state,
-        // With no note, the title and the "새 노트" button: ⋯ draws no words.
+        // With no note, the title and the one sentence.
         notes: state === "첫 노트를 만들어 볼까요?" ? [16, 28] : [13, 16, 28],
       });
       cleanup();
