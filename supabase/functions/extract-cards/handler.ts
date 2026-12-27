@@ -15,6 +15,7 @@ import {
 } from "./continuation.ts";
 import {
   type Attempt,
+  CARD_LIST_AND_UNREAD,
   extractCards,
   type Extraction,
   type ModelId,
@@ -40,6 +41,7 @@ import {
   resumeExtraction,
   userSuspended,
 } from "./supabase.ts";
+import type { Unread } from "./unread.ts";
 
 /** How a request ended; the error body carries the same code, for the app to show. */
 export type Outcome =
@@ -154,6 +156,8 @@ type Result = {
   readonly limit?: { readonly photos: number; readonly period: Period };
   readonly attempts: readonly Attempt[];
   readonly cards?: readonly Card[];
+  /** The places of the photo not read, when the request asked for them. */
+  readonly unread?: readonly Unread[];
   /** Whether the page was left unread past the answered cards, so the photo was read in part. */
   readonly partial?: boolean;
   /** Where a later request goes on reading the photo, when it may. */
@@ -193,23 +197,33 @@ export function createHandler(
     }
     const givenBack = await giveBack(deps, started, result);
     log(deps, started, result, givenBack);
-    const body = result.outcome === "ok"
-      ? {
+    return Response.json(bodyOf(result), { status: status(result.outcome) });
+  };
+}
+
+function bodyOf(result: Result): unknown {
+  const unread = result.unread === undefined ? {} : { unread: result.unread };
+  switch (result.outcome) {
+    case "ok":
+      return {
         cards: result.cards,
         partial: result.partial ?? false,
         ...(result.cursor === undefined
           ? {}
           : { cursor: encodeCursor(result.cursor) }),
-      }
-      : result.outcome === "rate_limited"
-      ? {
+        ...unread,
+      };
+    case "no_cards":
+      return { error: result.outcome, ...unread };
+    case "rate_limited":
+      return {
         error: result.outcome,
         photo_limit: result.limit?.photos,
         period: result.limit?.period,
-      }
-      : { error: result.outcome };
-    return Response.json(body, { status: status(result.outcome) });
-  };
+      };
+    default:
+      return { error: result.outcome };
+  }
 }
 
 /** Whether a photo answered too late was given back, or null when none had to be. */
@@ -290,7 +304,8 @@ async function handle(
   const plan = start.plan;
   const promptVersion = start.prompt.versionId;
   const apiKey = await deps.keys.get(start.provider);
-  // Only a key removed since begin_extraction read it; the photo stays counted with no outcome.
+  // Only a key removed since begin_extraction read it; with no outcome, the photo stops counting
+  // after 5 minutes (ADR 0309).
   if (apiKey === null) {
     return {
       ...refused("unavailable", userId),
@@ -362,12 +377,18 @@ async function handle(
         outcome: "ok",
         ...served,
         cards,
+        unread: extraction.unread,
         partial,
         ...offered(token, recorded, cards.map((card) => card.front)),
         dropped,
       };
     case "no_cards":
-      return { outcome: "no_cards", ...served, dropped: 0 };
+      return {
+        outcome: "no_cards",
+        ...served,
+        unread: extraction.unread,
+        dropped: 0,
+      };
     case "invalid_output":
       return {
         outcome: "model_error",
@@ -461,7 +482,8 @@ function offered(
 
 /**
  * One model call reading [request]'s photo with [serving]'s provider, model and prompt, asking
- * after the photo for [followUp] when given.
+ * after it for [followUp] when given. A first read also asks for the places not read, when
+ * [request] does.
  */
 function caller(
   request: ExtractRequest,
@@ -486,7 +508,11 @@ function caller(
         now: deps.now,
         timeoutMs: deps.modelTimeoutMs,
       },
-      followUp === undefined ? {} : { followUp },
+      followUp !== undefined
+        ? { followUp }
+        : request.unread
+        ? { form: CARD_LIST_AND_UNREAD }
+        : {},
     );
 }
 
