@@ -42,7 +42,7 @@ The web's `study` feature: 홈, the study page and its session, the 기록 page,
   - The screen starts the session once the engine's module has loaded in the browser, showing the page's skeleton until then. If the module fails to load, it says "학습 화면을 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요." with "다시 시도", which loads it again, and "그만하기", a link to where the session was opened from.
   - When the decks cannot be read, the page says why, as the other pages do, with "그만하기", a link to where the session was opened from: the study page stands outside the shell, so no menu leads back.
 - The day plan (`dayPlanOf`, `today-list.ts`) leaves out the cards studied past it, `studyDay`'s `extra`, as the phone's does: neither selected, left nor done ([ADR 0087](adr/0087-count-the-cards-studied-past-the-day-s-plan-apart-so-they-never-reopen-the-day-or-grow-its-goal.md)).
-- `web/src/features/study/overview.ts` copies `overview.dart`'s definitions: progress at 21 days, a deck's counts and the next review, with `chartDays` and `masteredInterval` equal to `overview.dart`'s.
+- `web/src/features/study/overview.ts` copies `overview.dart`'s definitions: progress at 21 days, a deck's counts, the painted share of its cover and the next review, with `chartDays` and `masteredInterval` equal to `overview.dart`'s.
 - Each queue constant in `queue.ts` equals `app/lib/study/src/queue.dart`'s of the same name, and `studyDayStartHour` equals the hour `public.study_day_start_hour()` returns in the latest migration defining it ([`server-study.md`](server-study.md)).
 - `web/src/features/study/stats.ts` and `study-time.ts` give the figures of the phone's `app/test/study/stats_test.dart` and `study_time_test.dart` on the same fixed histories, but for the mastered gain, which the web counts from four weeks back and the phone, since [ADR 0120](adr/0120-state-today-s-progress-once-put-every-study-button-in-its-card-name-the-record-plainly-and-draw-photo-import-s-bar-checks-and-moves-as-the-other-screens-do.md), from the chart's first week, until a web follow-up.
 
@@ -160,6 +160,7 @@ Each line names a file and what it covers; the file holds the cases.
 - [ADR 0075](adr/0075-store-a-vocabulary-card-s-senses-as-a-typed-block-and-show-each-label-in-brackets-before-its-meaning.md) records the senses block and how the study page draws a sense's labels, as the phone does.
 - [ADR 0047](adr/0047-read-the-web-record-through-two-server-functions-and-fold-it-through-the-engine-on-the-server.md) records why `/record` reads through two server functions and folds the cards through the engine on the server.
 - [ADR 0066](adr/0066-open-a-deck-made-by-hand-and-lead-an-empty-deck-and-a-cardless-today-tab-to-adding-cards.md) records the invitation to add cards in place of a finished day on 오늘 when the decks hold no card.
+- [ADR 0325](adr/0325-draw-a-note-s-cover-as-one-of-our-own-pictures-chosen-by-its-name-and-painted-as-far-as-its-cards-are-learned.md) records the painted share of a note's cover.
 - Issue #45 records the decisions for studying on the web.
 
 ## Open questions
