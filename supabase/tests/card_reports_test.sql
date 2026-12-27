@@ -1,10 +1,11 @@
 -- Card reports: insert-only by their reporter, one card's two sides, capped by the day, read by admins.
 begin;
-select plan(10);
+select plan(11);
 
-insert into auth.users (id, email) values
-  ('00000000-0000-4000-8000-00000000000a', 'a@example.com'),
-  ('00000000-0000-4000-8000-00000000000b', 'b@example.com');
+insert into auth.users (id, email, banned_until) values
+  ('00000000-0000-4000-8000-00000000000a', 'a@example.com', null),
+  ('00000000-0000-4000-8000-00000000000b', 'b@example.com', null),
+  ('00000000-0000-4000-8000-00000000000c', 'c@example.com', 'infinity');
 insert into private.admins (user_id) values ('00000000-0000-4000-8000-00000000000a');
 update private.triage_settings set reporter_daily_cap = 2;
 
@@ -40,6 +41,11 @@ select throws_ok(
 select throws_ok(
   $$select * from public.admin_card_reports()$$,
   '42501', null, 'a user who is no admin cannot list reports');
+
+set local request.jwt.claims to '{"sub":"00000000-0000-4000-8000-00000000000c","role":"authenticated"}';
+select throws_ok(
+  $$insert into public.card_reports (reason, front, back) values ('other', '[]', '[]')$$,
+  '42501', null, 'a suspended user reports nothing');
 
 set local request.jwt.claims to '{"sub":"00000000-0000-4000-8000-00000000000a","role":"authenticated"}';
 select results_eq(

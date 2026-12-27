@@ -111,6 +111,11 @@ update public.decks set copy_count = 1 where id = '5eed0000-0000-4000-8000-00000
 insert into public.deck_reports (deck_id, reporter_id, reason) values
   ('5eed0000-0000-4000-8000-0000000000d4', '5eed0000-0000-4000-8000-0000000000a1', 'spam');
 
+insert into public.card_reports (reporter_id, reason, front, back) values
+  ('5eed0000-0000-4000-8000-0000000000a1', 'other',
+   '[{"type":"text","v":1,"payload":{"text":"run"}}]',
+   '[{"type":"text","v":1,"payload":{"text":"달리다"}}]');
+
 insert into public.user_blocks (blocker_id, blocked_id) values
   ('5eed0000-0000-4000-8000-0000000000a1', '5eed0000-0000-4000-8000-0000000000a4');
 

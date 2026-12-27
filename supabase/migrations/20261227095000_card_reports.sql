@@ -44,7 +44,7 @@ security definer
 set search_path = ''
 as $$
 begin
-  perform pg_advisory_xact_lock(hashtextextended(new.reporter_id::text, 10));
+  perform pg_advisory_xact_lock(hashtextextended(new.reporter_id::text, 11));
   if (select count(*) from public.card_reports as r
       where r.reporter_id = new.reporter_id and r.created_at >= private.triage_day_start())
     >= (select s.reporter_daily_cap from private.triage_settings as s)

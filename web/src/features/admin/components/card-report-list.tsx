@@ -27,10 +27,14 @@ export function CardReportList({
       {reports.map((report) => (
         <tr key={report.id} className={rowClass()}>
           <td className={`${cellClass({ lead: true })} lg:min-w-60`}>
-            <span className="flex flex-col gap-1 break-words whitespace-pre-line">
-              <span className="text-body-strong">{report.front}</span>
-              <span className="text-ink-2">{report.back}</span>
-            </span>
+            {report.sides ? (
+              <span className="flex flex-col gap-1 break-words whitespace-pre-line">
+                <span className="text-body-strong">{report.sides.front}</span>
+                <span className="text-ink-2">{report.sides.back}</span>
+              </span>
+            ) : (
+              <span className="text-ink-2">내용을 읽을 수 없음</span>
+            )}
           </td>
           <td className={`${cellClass()} break-words`}>
             <CellLabel>신고한 사람</CellLabel>

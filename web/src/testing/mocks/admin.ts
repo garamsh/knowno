@@ -301,7 +301,6 @@ export class FakeAdmin {
   readonly triageConfigurations: Row[] = [];
   readonly calls: string[] = [];
 
-  /** Adds [deck] to the server. */
   /** The rows `admin_card_reports` answers, newest first. */
   cardReports: {
     report_id: string;
@@ -313,6 +312,7 @@ export class FakeAdmin {
     created_at: string;
   }[] = [];
 
+  /** Adds [deck] to the server. */
   seedDeck(deck: Partial<FakeDeck> & Pick<FakeDeck, "id" | "name">) {
     this.decks.push({
       ownerId: otherUser.id,

@@ -336,8 +336,8 @@ export type CardReport = {
   id: string;
   reporter: { id: string; email: string };
   reason: string;
-  front: string;
-  back: string;
+  /** The card's two sides, or null when this version cannot read them. */
+  sides: { front: string; back: string } | null;
   createdAt: number;
 };
 
@@ -351,8 +351,8 @@ export async function readCardReports(): Promise<AdminRead<CardReport[]>> {
     const sides = readSides(row);
     const createdAt = parseTime(field(row, "created_at"));
     if (id === null || reporterId === null || email === null) return null;
-    if (reason === null || !sides || createdAt === null) return null;
-    return { id, reporter: { id: reporterId, email }, reason, ...sides, createdAt };
+    if (reason === null || createdAt === null) return null;
+    return { id, reporter: { id: reporterId, email }, reason, sides, createdAt };
   });
 }
 
