@@ -191,7 +191,9 @@ void main() {
     expect(_words('Cards you often miss'), findsOneWidget);
   });
 
-  testWidgets('the streak ends at a day whose goal was not met', (tester) async {
+  testWidgets('the streak ends at a day whose goal was not met', (
+    tester,
+  ) async {
     final seed = (await tester.runAsync(
       () => _seed({
         'a': [
