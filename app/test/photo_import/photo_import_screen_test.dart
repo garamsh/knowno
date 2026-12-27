@@ -3389,6 +3389,45 @@ void main() {
   group('over the cards, in the app\'s fonts,', () {
     setUpAll(loadAppFonts);
 
+    testWidgets("the way back's arrow and words stand on the note's line", (
+      tester,
+    ) async {
+      final import = await _Import.open(tester, locale: const Locale('ko'));
+      await import.refinable({'chien': 'dog'});
+      await import._pumpPast(_shown('더 쉽게'));
+
+      /// The middle of the letters [text] draws.
+      double middle(String text) {
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.descendant(of: _shown(text), matching: find.byType(RichText)),
+        );
+        final box = paragraph
+            .getBoxesForSelection(
+              const TextSelection(baseOffset: 0, extentOffset: 1),
+            )
+            .single
+            .toRect();
+        return paragraph.localToGlobal(box.center).dy;
+      }
+
+      final note = middle('French 노트에 추가돼요');
+      expect(middle('그만하기'), moreOrLessEquals(note, epsilon: 0.5));
+      import.refiner.calls.single.answer.complete(
+        Refinement(
+          changed: {
+            0: [TextCell.literal(front: 'chien', back: 'a dog')],
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(middle('되돌리기'), moreOrLessEquals(note, epsilon: 0.5));
+      expect(
+        tester.getCenter(find.byIcon(LucideIcons.undo2)).dy,
+        moreOrLessEquals(note, epsilon: 1),
+      );
+      await import.close();
+    });
+
     testWidgets('a short last word goes to the next line with the one before', (
       tester,
     ) async {

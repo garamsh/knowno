@@ -551,6 +551,15 @@ class DeckRepository {
     return result;
   });
 
+  /// Whether the device holds a row of every deck of [ids], a deleted one's
+  /// included.
+  Future<bool> knowsDecks(Set<DeckId> ids) => _guard(() async {
+    final query = _db.selectOnly(_db.decks)
+      ..addColumns([_db.decks.id])
+      ..where(_db.decks.id.isIn([for (final id in ids) id.value]));
+    return (await query.get()).length == ids.length;
+  });
+
   /// The deck, unless it was deleted; then [DeckDeleted].
   Future<Deck> getDeck(DeckId id) => _guard(() async {
     final row =

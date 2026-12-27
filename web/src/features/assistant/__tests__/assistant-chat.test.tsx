@@ -6,7 +6,7 @@ import type { AssistantClient, SendResult } from "../assistant-client";
 import { AssistantChat } from "../components/assistant-chat";
 import { busyRetryMs } from "../use-assistant-chat";
 import type { AssistantEvent, Proposal } from "../protocol";
-import { fakeClient, proposal, stream, usage } from "./fake-client";
+import { fakeClient, owner, proposal, stream, usage } from "./fake-client";
 
 import { testRouter } from "@/testing/router";
 
@@ -52,7 +52,7 @@ describe("말랑이's chat", () => {
   ])("its 뒤로 %s", (_, canGoBack, times) => {
     vi.stubGlobal("navigation", { canGoBack });
     const { client } = fakeClient([]);
-    render(<AssistantChat allowance={null} client={client} />);
+    render(<AssistantChat owner={owner} allowance={null} client={client} />);
     const link = screen.getByRole("link", { name: "뒤로" });
     expect(link).toHaveAttribute("href", "/");
     // A click that opens another tab is the link's own.
@@ -64,7 +64,7 @@ describe("말랑이's chat", () => {
 
   it("draws 말랑이's reply as Markdown and the user's own turn as typed", async () => {
     const { client } = fakeClient([[{ type: "text", delta: "**굵게** 말해요\n\n- 하나" }]]);
-    render(<AssistantChat allowance={null} client={client} />);
+    render(<AssistantChat owner={owner} allowance={null} client={client} />);
     await say("**내 말** 그대로");
     expect(await screen.findByText("굵게")).toBeInTheDocument();
     expect(screen.getByText("굵게").tagName).toBe("STRONG");
@@ -82,7 +82,7 @@ describe("말랑이's chat", () => {
       ],
       [{ type: "text", delta: "단어로 만들게요" }],
     ]);
-    render(<AssistantChat allowance={null} client={client} />);
+    render(<AssistantChat owner={owner} allowance={null} client={client} />);
     await say("이 단원 카드로");
     const options = await screen.findByRole("group", { name: "형식" });
     await userEvent.click(within(options).getByRole("button", { name: "단어" }));
@@ -94,7 +94,7 @@ describe("말랑이's chat", () => {
 
   it("adds the cards checked, by card and by group, and then shows the note it wrote, which opens it", async () => {
     const { client } = fakeClient([[{ type: "proposal", proposal }]]);
-    render(<AssistantChat allowance={null} client={client} />);
+    render(<AssistantChat owner={owner} allowance={null} client={client} />);
     await say("카드 만들어 줘");
 
     const add = await screen.findByRole("button", { name: "3장 추가" });
@@ -138,7 +138,7 @@ describe("말랑이's chat", () => {
       ],
     };
     const { client } = fakeClient([[{ type: "proposal", proposal: markup }]]);
-    render(<AssistantChat allowance={null} client={client} />);
+    render(<AssistantChat owner={owner} allowance={null} client={client} />);
     await say("카드 만들어 줘");
 
     expect(await screen.findByRole("checkbox", { name: /apple/ })).toHaveAccessibleName(
@@ -156,7 +156,7 @@ describe("말랑이's chat", () => {
       kind: "failed",
       message: "카드를 추가하지 못했어요. 잠시 후 다시 시도해 주세요.",
     });
-    render(<AssistantChat allowance={null} client={client} />);
+    render(<AssistantChat owner={owner} allowance={null} client={client} />);
     await say("카드 만들어 줘");
     await userEvent.click(await screen.findByRole("button", { name: "3장 추가" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -170,7 +170,7 @@ describe("말랑이's chat", () => {
       [{ type: "proposal", proposal }],
       [{ type: "text", delta: "바꿨어요" }],
     ]);
-    render(<AssistantChat allowance={null} client={client} />);
+    render(<AssistantChat owner={owner} allowance={null} client={client} />);
     await say("카드 만들어 줘");
     const group = await screen.findByRole("region", { name: "1단원" });
     await userEvent.click(within(group).getByRole("button", { name: "다른 형식으로" }));
@@ -205,7 +205,7 @@ describe("말랑이's chat", () => {
       ],
     };
     const { client } = fakeClient([[{ type: "proposal", proposal: big }]]);
-    render(<AssistantChat allowance={null} client={client} />);
+    render(<AssistantChat owner={owner} allowance={null} client={client} />);
     await say("카드 만들어 줘");
     await userEvent.click(await screen.findByRole("button", { name: "카드 6장 · 단어" }));
     expect(screen.getAllByRole("checkbox", { name: /word/ })).toHaveLength(6);
@@ -215,7 +215,9 @@ describe("말랑이's chat", () => {
     const { client } = fakeClient([
       { kind: "rate_limited", allowance: { tokenBudget: 200000, tokensUsed: 200400 } },
     ]);
-    const { container } = render(<AssistantChat allowance={allowance} client={client} />);
+    const { container } = render(
+      <AssistantChat owner={owner} allowance={allowance} client={client} />,
+    );
     await say("하나 더");
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "오늘 말랑이와 이야기할 수 있는 만큼 다 썼어요. 내일 다시 이야기해요.",
@@ -228,7 +230,7 @@ describe("말랑이's chat", () => {
   it("says a message refused as busy waits, until it goes again", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { client } = fakeClient([{ kind: "busy" }, [{ type: "text", delta: "왔어요" }]]);
-    render(<AssistantChat allowance={null} client={client} />);
+    render(<AssistantChat owner={owner} allowance={null} client={client} />);
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime.bind(vi) });
     await user.type(screen.getByRole("textbox", { name: "말랑이에게 보낼 메시지" }), "안녕");
     await user.click(screen.getByRole("button", { name: "보내기" }));
@@ -249,7 +251,7 @@ describe("말랑이's chat", () => {
       [{ type: "error", error: "model_error" }],
       [{ type: "text", delta: "이번엔 됐어요" }],
     ]);
-    const { container } = render(<AssistantChat allowance={null} client={client} />);
+    const { container } = render(<AssistantChat owner={owner} allowance={null} client={client} />);
     await say("안녕");
     expect(
       await screen.findByText("말랑이가 답하지 못했어요. 다시 시도해 주세요."),
@@ -269,7 +271,7 @@ describe("말랑이's chat", () => {
       [{ type: "text", delta: "이번엔 됐어요" }],
       [{ type: "text", delta: "여기까지 찾았어요" }, usage(2000, true)],
     ]);
-    render(<AssistantChat allowance={null} client={client} />);
+    render(<AssistantChat owner={owner} allowance={null} client={client} />);
     await say("안녕");
     expect(await screen.findByText(limitNotice)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "다시 시도" }));
@@ -290,7 +292,9 @@ describe("말랑이's chat", () => {
       refused: 3,
     } as const;
     const first = fakeClient([[{ type: "proposal", proposal }]], left);
-    const { unmount } = render(<AssistantChat allowance={null} client={first.client} />);
+    const { unmount } = render(
+      <AssistantChat owner={owner} allowance={null} client={first.client} />,
+    );
     await say("만들어 줘");
     await userEvent.click(await screen.findByRole("button", { name: "3장 추가" }));
     const shortcut = await screen.findByRole("link", { name: /영단어/ });
@@ -301,7 +305,7 @@ describe("말랑이's chat", () => {
     window.localStorage.clear();
     // Control: a commit that wrote every card says only the count.
     const whole = fakeClient([[{ type: "proposal", proposal }]]);
-    render(<AssistantChat allowance={null} client={whole.client} />);
+    render(<AssistantChat owner={owner} allowance={null} client={whole.client} />);
     await say("만들어 줘");
     await userEvent.click(await screen.findByRole("button", { name: "3장 추가" }));
     const plain = await screen.findByRole("link", { name: /영단어/ });
@@ -312,7 +316,7 @@ describe("말랑이's chat", () => {
     const { client } = fakeClient([
       (signal) => stream([{ type: "text", delta: "길게 쓰는 중" }], signal, Promise.resolve()),
     ]);
-    render(<AssistantChat allowance={null} client={client} />);
+    render(<AssistantChat owner={owner} allowance={null} client={client} />);
     await say("길게");
     expect(await screen.findByText("길게 쓰는 중")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "멈추기" }));
@@ -370,7 +374,7 @@ describe("말랑이's chat", () => {
     it("shows one line a call in a polite region, then only the reply", async () => {
       const turn = held();
       const { client } = fakeClient([turn.events]);
-      render(<AssistantChat allowance={null} client={client} />);
+      render(<AssistantChat owner={owner} allowance={null} client={client} />);
       await say("카드 만들어 줘");
       expect(await screen.findByText("말랑이가 생각하는 중이에요")).toBeInTheDocument();
 
@@ -416,7 +420,7 @@ describe("말랑이's chat", () => {
     it("leaves a turn of one call as it was: no line, the reply as it streams", async () => {
       const turn = held();
       const { client } = fakeClient([turn.events]);
-      render(<AssistantChat allowance={null} client={client} />);
+      render(<AssistantChat owner={owner} allowance={null} client={client} />);
       await say("안녕");
       expect(await screen.findByRole("status")).toHaveTextContent("말랑이가 생각하는 중이에요");
       turn.text("안녕");
@@ -434,7 +438,7 @@ describe("말랑이's chat", () => {
 
   it("clears the conversation only through its confirmation, from ⋯", async () => {
     const { client } = fakeClient([[{ type: "text", delta: "네" }]]);
-    render(<AssistantChat allowance={null} client={client} />);
+    render(<AssistantChat owner={owner} allowance={null} client={client} />);
     await say("안녕");
     await screen.findByText("네");
     await userEvent.click(screen.getByRole("button", { name: "대화 메뉴" }));
@@ -467,6 +471,7 @@ describe("photos in the chat", () => {
       "knowno.assistant",
       JSON.stringify({
         version: 1,
+        owner,
         draft: "",
         turns: [
           { role: "user", id: "u", text: "읽어 줘", photos: ["a"], auto: false },
@@ -487,7 +492,7 @@ describe("photos in the chat", () => {
   };
 
   it("draws the photos staged as thumbnails to take away, and a photo alone as enough to send", async () => {
-    render(<AssistantChat allowance={null} client={fakeClient([]).client} />);
+    render(<AssistantChat owner={owner} allowance={null} client={fakeClient([]).client} />);
     await attach("a.png", "b.png");
     expect(await screen.findByRole("list", { name: "사진 2장" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "보내기" })).toBeEnabled();
@@ -499,7 +504,7 @@ describe("photos in the chat", () => {
 
   it("shows the message's photos as a count, and the staged ones gone, once sent", async () => {
     const { client } = fakeClient([[{ type: "text", delta: "받았어요" }]]);
-    render(<AssistantChat allowance={null} client={client} />);
+    render(<AssistantChat owner={owner} allowance={null} client={client} />);
     await attach("c.png", "d.png");
     await screen.findByRole("list", { name: "사진 2장" });
     await userEvent.type(
@@ -514,7 +519,7 @@ describe("photos in the chat", () => {
 
   it("says a photo that does not upload did not, keeping the photos and the words", async () => {
     const { client } = fakeClient([], undefined, { stored: false });
-    render(<AssistantChat allowance={null} client={client} />);
+    render(<AssistantChat owner={owner} allowance={null} client={client} />);
     await attach("a.png");
     await userEvent.type(
       screen.getByRole("textbox", { name: "말랑이에게 보낼 메시지" }),
@@ -531,7 +536,7 @@ describe("photos in the chat", () => {
   it("draws a running job's progress with its cancel, and a job done or cancelled as said", async () => {
     storedJob("running", 1);
     const { client, cancels } = fakeClient([]);
-    const { unmount } = render(<AssistantChat allowance={null} client={client} />);
+    const { unmount } = render(<AssistantChat owner={owner} allowance={null} client={client} />);
     expect(await screen.findByText("1/3장 읽는 중")).toBeInTheDocument();
     expect(screen.getByRole("progressbar", { name: "사진 읽기" })).toHaveAttribute("value", "1");
     await userEvent.click(screen.getByRole("button", { name: "읽기 취소" }));
@@ -541,7 +546,7 @@ describe("photos in the chat", () => {
     unmount();
 
     storedJob("done", 3);
-    render(<AssistantChat allowance={null} client={fakeClient([]).client} />);
+    render(<AssistantChat owner={owner} allowance={null} client={fakeClient([]).client} />);
     expect(await screen.findByText("사진 3장을 다 읽었어요")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "읽기 취소" })).not.toBeInTheDocument();
   });
@@ -551,7 +556,7 @@ describe("the chat drawn as a messenger (ADR 0250)", () => {
   const stored = (...turns: object[]) => {
     window.localStorage.setItem(
       "knowno.assistant",
-      JSON.stringify({ version: 1, draft: "", turns }),
+      JSON.stringify({ version: 1, owner, draft: "", turns }),
     );
   };
   const user = (id: string) => ({ role: "user", id, text: `질문 ${id}`, photos: [], auto: false });
@@ -610,7 +615,9 @@ describe("the chat drawn as a messenger (ADR 0250)", () => {
 
   it("draws the profile and the name on the first bubble of a run alone, the user's bubble unchanged", () => {
     stored(user("a"), reply("r1", "하나"), reply("r2", "둘"), user("b"), reply("r3", "셋"));
-    const { container } = render(<AssistantChat allowance={null} client={fakeClient([]).client} />);
+    const { container } = render(
+      <AssistantChat owner={owner} allowance={null} client={fakeClient([]).client} />,
+    );
     expect(screen.getByText("둘")).toBeInTheDocument();
     // Two runs, two names and two profiles: the third bubble of three starts none.
     expect(names()).toHaveLength(2);
@@ -621,21 +628,25 @@ describe("the chat drawn as a messenger (ADR 0250)", () => {
 
   it("gives the last run's profile the state's face and an earlier run's thinking", () => {
     stored(user("a"), reply("r1", "하나"), user("b"), reply("r2", "", "model_error"));
-    const { container } = render(<AssistantChat allowance={null} client={fakeClient([]).client} />);
+    const { container } = render(
+      <AssistantChat owner={owner} allowance={null} client={fakeClient([]).client} />,
+    );
     expect(profiles(container, "sad")).toHaveLength(1);
     expect(profiles(container, "thinking")).toHaveLength(1);
   });
 
   it("draws a mascot in no part of the bar", () => {
     stored(user("a"), reply("r1", "하나"));
-    render(<AssistantChat allowance={allowance} client={fakeClient([]).client} />);
+    render(<AssistantChat owner={owner} allowance={allowance} client={fakeClient([]).client} />);
     const bar = screen.getByRole("banner");
     expect(within(bar).getByRole("heading", { name: "말랑이" })).toBeInTheDocument();
     expect(bar.querySelector("img")).toBeNull();
   });
 
   it("draws the empty chat as a large profile with the name and what to memorise", async () => {
-    const { container } = render(<AssistantChat allowance={null} client={fakeClient([]).client} />);
+    const { container } = render(
+      <AssistantChat owner={owner} allowance={null} client={fakeClient([]).client} />,
+    );
     expect(await screen.findByText("무엇을 외워 볼까요?")).toBeInTheDocument();
     expect(names()).toHaveLength(1);
     expect(profiles(container, "thinking")).toHaveLength(1);
@@ -646,7 +657,7 @@ describe("the chat drawn as a messenger (ADR 0250)", () => {
 
   it("shows the dots and a profile from the send, while the route's headers are pending, and not the old line", async () => {
     const { client, release } = held();
-    const { container } = render(<AssistantChat allowance={null} client={client} />);
+    const { container } = render(<AssistantChat owner={owner} allowance={null} client={client} />);
     await say("안녕");
     // No reply turn exists yet; the sign is drawn from the status and the user's turn.
     expect(dots()).toHaveLength(3);
@@ -665,7 +676,7 @@ describe("the chat drawn as a messenger (ADR 0250)", () => {
 
   it("takes the dots away on a refusal, beside a profile with the sad face, against the dots while waiting", async () => {
     const { client, release } = held();
-    const { container } = render(<AssistantChat allowance={null} client={client} />);
+    const { container } = render(<AssistantChat owner={owner} allowance={null} client={client} />);
     await say("안녕");
     expect(dots()).toHaveLength(3);
     release({ kind: "refused", refusal: { kind: "unavailable" } });
@@ -682,7 +693,7 @@ describe("the chat drawn as a messenger (ADR 0250)", () => {
       reduceMotion(reduce);
       window.localStorage.clear();
       const { client } = held();
-      const { unmount } = render(<AssistantChat allowance={null} client={client} />);
+      const { unmount } = render(<AssistantChat owner={owner} allowance={null} client={client} />);
       await say("안녕");
       expect(dots()).toHaveLength(3);
       for (const dot of dots()) expect(dot.classList.contains("animate-typing-dot")).toBe(!reduce);

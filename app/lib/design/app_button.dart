@@ -142,6 +142,12 @@ class AppButton extends StatelessWidget {
       (_, AppButtonSize.regular) => AppSize.button,
     };
     final minimumSize = Size(AppSize.tapTarget, height);
+    // Even leading, as text outside a button has, so a label stands on one line
+    // with the text and the icon beside it.
+    final small = AppType.note.copyWith(
+      fontWeight: FontWeight.w600,
+      leadingDistribution: TextLeadingDistribution.even,
+    );
     final (textStyle, padding) = switch ((variant, size)) {
       (_, AppButtonSize.header) => (
         AppType.label,
@@ -152,17 +158,14 @@ class AppButton extends StatelessWidget {
         null,
       ),
       (AppButtonVariant.flatTonal, _) => (
-        AppType.note.copyWith(fontWeight: FontWeight.w600),
+        small,
         EdgeInsets.symmetric(
           horizontal:
               (dense ? AppSpace.s8 : AppSpace.s12) -
               (working ? AppSpace.s4 : 0),
         ),
       ),
-      (AppButtonVariant.accentText, _) => (
-        AppType.note.copyWith(fontWeight: FontWeight.w600),
-        EdgeInsets.zero,
-      ),
+      (AppButtonVariant.accentText, _) => (small, EdgeInsets.zero),
       (AppButtonVariant.faint, _) => (AppType.micro, null),
       (AppButtonVariant.link, _) => (
         AppType.caption.copyWith(

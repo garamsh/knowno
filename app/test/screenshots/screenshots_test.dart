@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:knowno/account/account.dart';
+import 'package:knowno/assistant/assistant.dart' show assistantStorageKeys;
 import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/design/app_chip.dart';
@@ -535,6 +536,7 @@ void main() {
               ...photoImportStorageKeys,
               ...studyStorageKeys,
               ...deckStorageKeys,
+              ...assistantStorageKeys,
             },
           ),
         ),
@@ -1006,6 +1008,7 @@ void main() {
               ...photoImportStorageKeys,
               ...studyStorageKeys,
               ...deckStorageKeys,
+              ...assistantStorageKeys,
             },
           ),
         ),
@@ -2711,6 +2714,7 @@ void main() {
               ...photoImportStorageKeys,
               ...studyStorageKeys,
               ...deckStorageKeys,
+              ...assistantStorageKeys,
             },
           ),
         ),
@@ -2923,6 +2927,7 @@ void main() {
               ...photoImportStorageKeys,
               ...studyStorageKeys,
               ...deckStorageKeys,
+              ...assistantStorageKeys,
             },
           ),
         ),

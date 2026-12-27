@@ -8,7 +8,7 @@ import { httpAssistantClient } from "../assistant-client";
 import { cancelPhotoJob } from "../cancel-job";
 import { commitProposal } from "../commit-proposal";
 import { AssistantChat } from "../components/assistant-chat";
-import { fakeClient, proposal } from "./fake-client";
+import { fakeClient, owner, proposal } from "./fake-client";
 
 vi.mock("../commit-proposal", () => ({ commitProposal: vi.fn() }));
 vi.mock("../cancel-job", () => ({ cancelPhotoJob: vi.fn() }));
@@ -60,7 +60,11 @@ describe("the chat's commit through the Server Action", () => {
       });
     const { client } = fakeClient([[{ type: "proposal", proposal }]]);
     render(
-      <AssistantChat allowance={null} client={{ ...client, commit: httpAssistantClient.commit }} />,
+      <AssistantChat
+        owner={owner}
+        allowance={null}
+        client={{ ...client, commit: httpAssistantClient.commit }}
+      />,
     );
     await userEvent.type(
       screen.getByRole("textbox", { name: "말랑이에게 보낼 메시지" }),
@@ -102,6 +106,7 @@ describe("the chat's photo job cancel through the Server Action", () => {
     const { client } = fakeClient([[{ type: "job", id: "j1", photos: 3 }]]);
     render(
       <AssistantChat
+        owner={owner}
         allowance={null}
         client={{ ...client, cancelJob: httpAssistantClient.cancelJob }}
       />,

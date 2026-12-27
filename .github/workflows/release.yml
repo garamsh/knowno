@@ -5,8 +5,8 @@ name: release
 # (release.md, ADR 0192, ADR 0276). The job `release` runs in the environment `release`, whose
 # deployment rule admits only tags matching v*, and reads the signing and upload keys from that
 # environment alone. make release-check refuses a tag unless it is
-# on main, landed by a pull request whose ci (ubuntu) and ci (macos) passed on the same tree, and, for
-# a tag with no suffix, unless an -rc.N tag of its version is on that commit. It also refuses a tag
+# on main, on a commit ci.yml's `ci (full)` passed on (ADR 0306), and, for a tag with no suffix, unless
+# an -rc.N tag of its version is on that commit. It also refuses a tag
 # with no message, since the message is the release notes both stores' testers read (ADR 0288).
 # make release-ios signs and builds the app through Codemagic CLI tools, as Flutter's "Build and
 # release an iOS app" shows; make release-upload publishes the ipa; make release-cleanup restores
@@ -215,7 +215,6 @@ jobs:
     # make release-check reads through the GitHub API.
     permissions:
       contents: read
-      pull-requests: read
       checks: read
       id-token: write
     env:

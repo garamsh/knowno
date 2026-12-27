@@ -305,7 +305,7 @@ describe("a reply's passing status line", () => {
     expect(requestTurns(turns)[1]).toEqual({ role: "assistant", text: "답이에요" });
 
     const withLine: Turn[] = [said("u1", "안녕"), midStream];
-    expect(storeConversation({ turns: withLine, draft: "" })).toBe(true);
+    expect(storeConversation({ turns: withLine, draft: "" }, "user-ada")).toBe(true);
     const kept = window.localStorage.getItem("knowno.assistant") ?? "";
     expect(kept).not.toContain("찾아볼게요");
     window.localStorage.clear();

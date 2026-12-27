@@ -18,7 +18,13 @@ import { buttonClass } from "@/design/button";
 import { Confirm } from "@/design/confirm";
 import { RowMenu } from "@/design/row-menu";
 import { type AssistantClient, httpAssistantClient } from "../assistant-client";
-import { type AssistantTurn, lastMessage, maxMessageLength, type Turn } from "../conversation";
+import {
+  type AssistantTurn,
+  lastMessage,
+  maxMessageLength,
+  scrollKey,
+  type Turn,
+} from "../conversation";
 import { type Allowance, leftShare, type JobProgress, type SendRefusal } from "../protocol";
 import { maxPhotos, type Status, useAssistantChat } from "../use-assistant-chat";
 import { Beside, EmptyChat, Typing } from "./malangi-profile";
@@ -30,9 +36,6 @@ const ReplyMarkdown = lazy(() => import("./reply-markdown"));
 const ReplyLine = lazy(() =>
   import("./reply-markdown").then((chunk) => ({ default: chunk.ReplyLine })),
 );
-
-/** Where the message list's scroll is kept while the chat is left for a note (#711). */
-const scrollKey = "knowno.assistant.scroll";
 
 /** What each refusal says, and whether "다시 시도" sends the message again. */
 const refusalNotices: Record<SendRefusal["kind"], { text: string; retry: boolean }> = {
@@ -85,18 +88,21 @@ function faceOf(status: Status, last: Turn | undefined): MascotExpression {
  * 말랑이's chat (#711, #722): one conversation kept in this browser, its turns, 말랑이's reply
  * streaming in, its sources, a question's choices, its proposals with their checks, and at the
  * foot the open proposal's "n장 추가" over the message field. Below 1024 px it covers the screen
- * as the phone's chat does; from 1024 px it sits beside the side menu (ADR 0200). [allowance] is
- * the day's tokens as the page read them; [client] stands in for the assistant in tests.
+ * as the phone's chat does; from 1024 px it sits beside the side menu (ADR 0200). [owner] is the
+ * account signed in; [allowance] is the day's tokens as the page read them; [client] stands in for
+ * the assistant in tests.
  */
 export function AssistantChat({
+  owner,
   allowance: readAllowance,
   client = httpAssistantClient,
 }: {
+  owner: string;
   allowance: Allowance | null;
   client?: AssistantClient;
 }) {
   const router = useRouter();
-  const chat = useAssistantChat(client, readAllowance);
+  const chat = useAssistantChat(client, owner, readAllowance);
   const {
     hydrated,
     turns,
