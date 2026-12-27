@@ -54,7 +54,7 @@ export type MascotExpression = "thinking" | "happy" | "sad" | "sleepy";
 
 /**
  * How much a mascot moves at its size (ADR 0152, ADR 0193): it blinks from 41 to 127 px across, and
- * from 128 it also breathes, wobbles or dozes.
+ * from 128 it also breathes or dozes.
  */
 type Motion = "blink" | "full";
 
