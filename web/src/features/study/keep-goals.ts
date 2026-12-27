@@ -1,8 +1,11 @@
 import "server-only";
 
+import { after } from "next/server";
+
 import { type CardId, type LibraryFailure, readDeckList } from "@/features/decks";
 import { classifyFailure, requestTimeoutMs, type ServerFailure } from "@/supabase/failure";
 import { field, parseTime } from "@/supabase/row";
+import { selectAll } from "@/supabase/select-all";
 import { createClient } from "@/supabase/server";
 import { readUserId } from "@/supabase/session";
 
@@ -36,6 +39,9 @@ export type KeptDays = {
   days: CountedDays;
 };
 
+/** How many study days back a day finished apart from its goal is looked for, as the phone's. */
+const settledDays = 14;
+
 /**
  * Keeps the study days' goals a page's read shows to have changed apart from an answer, as the
  * phone keeps them (ADR 0331). [cards] are those of every deck, and [plan] the day's over them.
@@ -45,6 +51,8 @@ export type KeptDays = {
  * - Before today's first answer, each day since the last with an answer or a goal, as one that held
  *   no card, up to the first that did, which was missed. No memory changes without an answer, so
  *   each such day is counted from the memories as they stand.
+ * - Once the response is sent, a past day not met that was finished where no goal is kept
+ *   (`meetFinishedDays`), so the next read counts it.
  *
  * Returns what the goals then say, or why it could not.
  */
@@ -86,6 +94,13 @@ export async function keepGoals(
     const goal = parseGoal(row);
     if (!goal) return { failure: "unreadable" };
     goals.set(goal.day, goal);
+  }
+  const from = dateAfter(date, -settledDays);
+  const open = [...goals.values()].filter(
+    (goal) => !goal.met && goal.goal > 0 && goal.day >= from && goal.day < date,
+  );
+  if (open.length > 0) {
+    after(() => meetFinishedDays(supabase, session.userId, open, day.start, timeZone));
   }
   // Newest first, as read.
   const latest = goals.values().next().value;
@@ -147,6 +162,57 @@ export async function keepGoals(
   // The days kept now held no card, so the streak before them goes on over them.
   const before = await readStreakBefore(supabase, day.start, timeZone);
   return "failure" in before ? before : kept(before.streak);
+}
+
+/**
+ * Keeps as met each of the [open] days, not met and before the one starting at [today], whose goal
+ * the distinct cards answered "Know" in it reach: an older build finished it and kept no goal. It
+ * only ever makes a day met. A failure is logged, and the next page that reads the day tries again.
+ */
+async function meetFinishedDays(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  open: readonly DayGoal[],
+  today: number,
+  timeZone: string,
+): Promise<void> {
+  const oldest = open.reduce((first, { day }) => (day < first ? day : first), "9999");
+  let start = today;
+  while (studyDateOf(start, timeZone) > oldest) start = studyDayStart(start - 1, timeZone);
+  const read = await selectAll((from, to, counted) =>
+    supabase
+      .from("reviews")
+      .select("card_id, reviewed_at", counted ? { count: "exact" } : {})
+      .eq("user_id", userId)
+      .eq("rating", "good")
+      .gte("reviewed_at", new Date(start).toISOString())
+      .lt("reviewed_at", new Date(today).toISOString())
+      .order("id")
+      .range(from, to)
+      .abortSignal(AbortSignal.timeout(requestTimeoutMs)),
+  );
+  if ("failure" in read) {
+    console.error(`keepGoals: the days not met were not read: ${read.failure}`);
+    return;
+  }
+  const known = new Map(open.map(({ day }) => [day, new Set<unknown>()]));
+  for (const row of read.rows) {
+    const at = parseTime(field(row, "reviewed_at"));
+    if (at === null) continue;
+    known.get(studyDateOf(studyDayStart(at, timeZone), timeZone))?.add(field(row, "card_id"));
+  }
+  const now = Date.now();
+  const met = open
+    .filter(({ day, goal }) => (known.get(day)?.size ?? 0) >= goal)
+    .map(({ day, goal }) => goalRow(goalOf(day, goal, 0), now));
+  if (met.length === 0) return;
+  const write = await supabase
+    .rpc("save_study_goals", { goals: met })
+    .abortSignal(AbortSignal.timeout(requestTimeoutMs));
+  if (write.error) {
+    const failure = classifyFailure(write.error, write.status);
+    console.error(`keepGoals: the days finished were not kept: ${failure}`);
+  }
 }
 
 /**
