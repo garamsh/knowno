@@ -20,16 +20,19 @@ String spreadsheetRefusalMessage(
 
 /// A sentence in red, read out as it appears: what stops the import.
 class SpreadsheetAlert extends StatelessWidget {
-  const SpreadsheetAlert(this.text, {super.key});
+  const SpreadsheetAlert(this.text, {super.key, this.semanticsLabel});
 
   final String text;
+
+  /// What is read out in place of [text], where its place on the screen says more.
+  final String? semanticsLabel;
 
   @override
   Widget build(BuildContext context) => Semantics(
     liveRegion: true,
     child: Text(
       keepWords(text),
-      semanticsLabel: text,
+      semanticsLabel: semanticsLabel ?? text,
       style: AppType.secondary.copyWith(
         color: AppColors.of(context).dontKnowText,
       ),

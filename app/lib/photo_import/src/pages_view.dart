@@ -3,13 +3,13 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../design/app_button.dart';
 import '../../design/bottom_actions.dart';
+import '../../design/faded_end.dart';
 import '../../design/round_check.dart';
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
 import 'allowance_words.dart';
 import 'extraction_client.dart';
-import 'faded_end.dart';
 import 'open_pdf.dart';
 import 'page_pictures.dart';
 

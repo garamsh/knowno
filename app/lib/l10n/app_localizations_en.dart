@@ -2200,19 +2200,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String spreadsheetDuplicateStored(int row) {
-    return 'Row $row is already in this note';
+  String get spreadsheetDuplicateStored => 'Already in this note';
+
+  @override
+  String spreadsheetDuplicateRow(int earlier) {
+    return 'Same front as row $earlier';
   }
 
   @override
-  String spreadsheetDuplicateRow(int row, int earlier) {
-    return 'Row $row has the same front as row $earlier';
-  }
-
-  @override
-  String spreadsheetLeaveOut(int row) {
-    return 'Leave out row $row';
-  }
+  String get spreadsheetLeaveOut => 'Leave out';
 
   @override
   String get spreadsheetAddAnyway => 'Add anyway';

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../design/theme.dart';
+import 'theme.dart';
 
 /// [child], a list, fading out at its end into the ground.
 class FadedEnd extends StatelessWidget {

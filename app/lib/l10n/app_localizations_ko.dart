@@ -1982,19 +1982,15 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String spreadsheetDuplicateStored(int row) {
-    return '$row행은 이 노트에 이미 있는 카드예요';
+  String get spreadsheetDuplicateStored => '이 노트에 이미 있는 카드예요';
+
+  @override
+  String spreadsheetDuplicateRow(int earlier) {
+    return '$earlier행과 같아요';
   }
 
   @override
-  String spreadsheetDuplicateRow(int row, int earlier) {
-    return '$row행의 앞면이 $earlier행과 같아요';
-  }
-
-  @override
-  String spreadsheetLeaveOut(int row) {
-    return '$row행 빼기';
-  }
+  String get spreadsheetLeaveOut => '빼기';
 
   @override
   String get spreadsheetAddAnyway => '그래도 추가';

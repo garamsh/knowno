@@ -3403,23 +3403,23 @@ abstract class AppLocalizations {
   /// **'{rows} 외 {count}개 행'**
   String spreadsheetRowsMore(String rows, int count);
 
-  /// A row repeating a stored card.
+  /// In the row of a card that repeats a stored card.
   ///
   /// In ko, this message translates to:
-  /// **'{row}행은 이 노트에 이미 있는 카드예요'**
-  String spreadsheetDuplicateStored(int row);
+  /// **'이 노트에 이미 있는 카드예요'**
+  String get spreadsheetDuplicateStored;
 
-  /// A row repeating an earlier row.
+  /// In the row of a card whose front repeats an earlier row's.
   ///
   /// In ko, this message translates to:
-  /// **'{row}행의 앞면이 {earlier}행과 같아요'**
-  String spreadsheetDuplicateRow(int row, int earlier);
+  /// **'{earlier}행과 같아요'**
+  String spreadsheetDuplicateRow(int earlier);
 
   /// Leaves the repeating row out.
   ///
   /// In ko, this message translates to:
-  /// **'{row}행 빼기'**
-  String spreadsheetLeaveOut(int row);
+  /// **'빼기'**
+  String get spreadsheetLeaveOut;
 
   /// Saves with the repeating row.
   ///

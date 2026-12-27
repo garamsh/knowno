@@ -113,7 +113,7 @@ Cards from an `.xlsx` or a UTF-8 `.csv`, read on the device with no AI call ([AD
 - `spreadsheet.dart` reads a file on an isolate through `archive` and `xml`, every visible sheet at once and each sheet a row at a time, and holds the limits: 5 MB refused before a byte is read, 1,000 rows holding text, 50 MB unpacked.
 - `spreadsheet_format.dart` draws a number through its format as SSF 0.11.2 reads one, and General where SSF refuses the format.
 - `spreadsheet_cards.dart` holds the header default, the first duplicate, and `cardsOfRows`, the one mapping from a row to a card: a 글 of its front and back, or, with a label or example column, a 단어 of one meaning.
-- `SpreadsheetImportScreen` (`spreadsheet_import_screen.dart`), "카드 확인", chooses the sheet, the columns and the header row, lists each card with its sheet row and a round check, and says which rows it skips or refuses. Closing with a card selected asks "읽은 카드를 버릴까요?".
+- `SpreadsheetImportScreen` (`spreadsheet_import_screen.dart`), "카드 확인", chooses the sheet, the columns and the header row, lists each card with its sheet row and a round check, and says which rows it skips or refuses. A save that meets a repeated card scrolls to that card's row, which says what it repeats over "빼기" and "그래도 추가". Closing with a card selected asks "읽은 카드를 버릴까요?".
 - "카드 n장 추가" checks the selected cards against `DeckRepository.listKeys` and each other: the first repeat stops the save, naming its row, with "n행 빼기" and "그래도 추가". Otherwise `addCards` writes them from `FromFile` in one transaction, stored as `CardSource.import`, so nothing is saved part-way and sync carries them as any card. No card is overwritten.
 
 ### Failures
