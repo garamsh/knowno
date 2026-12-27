@@ -13,8 +13,9 @@ import 'fakes.dart';
 /// A button that reports one of [cards], as the photo import's ⋯ does.
 Future<FakeSharingServer> _report(
   WidgetTester tester,
-  List<({String front, String back})> cards,
-) async {
+  List<({String front, String back})> cards, {
+  Locale? locale,
+}) async {
   final db = AppDatabase(NativeDatabase.memory());
   addTearDown(db.close);
   final server = FakeSharingServer();
@@ -27,6 +28,7 @@ Future<FakeSharingServer> _report(
   await tester.pumpWidget(
     MaterialApp(
       theme: lightTheme,
+      locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
@@ -78,7 +80,7 @@ void main() {
     await _tap(tester, 'Report');
 
     expect(server.cardReports, [(ReportReason.wrong, 'gato', 'cat')]);
-    expect(find.text("Reported. We'll review it."), findsOneWidget);
+    expect(shownText("Reported. We'll review it."), findsOneWidget);
   });
 
   testWidgets('a single card is not asked for, and leaving sends nothing', (
@@ -91,5 +93,23 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(server.cardReports, isEmpty);
+  });
+
+  testWidgets('the notice of a report breaks only between words at text scale '
+      '3.12', (tester) async {
+    tester.view.physicalSize = const Size(390, 844) * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _report(tester, [
+      (front: 'perro', back: 'dog'),
+    ], locale: const Locale('ko'));
+    await _tap(tester, '틀린 내용');
+    await _tap(tester, '신고');
+
+    tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+    await tester.pumpAndSettle();
+
+    expectBreaksBetweenWords(tester, '신고했어요. 검토할게요.');
   });
 }

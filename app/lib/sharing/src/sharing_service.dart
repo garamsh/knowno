@@ -3,6 +3,7 @@ import 'package:flutter/material.dart' hide Card;
 import '../../account/account.dart';
 import '../../deck/deck.dart';
 import '../../design/app_sheet.dart';
+import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
 import 'browse_screen.dart';
 import 'failure.dart';
@@ -101,7 +102,9 @@ class SharingService {
       await server.reportCard(reason, front: card.front, back: card.back);
       return l10n.reported;
     });
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    messenger.showSnackBar(
+      SnackBar(content: Text(keepWords(message), semanticsLabel: message)),
+    );
   }
 
   /// The cards of [deck], which a finding names by id.
