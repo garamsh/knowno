@@ -1,9 +1,9 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { AppIcon } from "@/design/app-icon";
 import { buttonClass } from "@/design/button";
 import { Chip } from "@/design/chip";
 import { useMarkupReady } from "@/design/use-markup-ready";
@@ -61,22 +61,21 @@ function GroupCheck({
 /**
  * One group of a proposal: its check over its cards, its title and form chip, "다른 형식으로",
  * which offers the other forms, and its cards, each with its own check, collapsed to "카드 n장 ·
- * form" past five cards until opened. Once [added], the checks are gone.
+ * form" past five cards until opened. Without [onCheck] it draws no check, and without [onRemake] no
+ * "다른 형식으로", as once its proposal is added.
  */
 function GroupView({
   group,
   checked,
-  added,
   disabled,
   onCheck,
   onRemake,
 }: {
   group: ProposalGroup;
   checked: readonly string[];
-  added: boolean;
   disabled: boolean;
-  onCheck: (ids: string[]) => void;
-  onRemake: (format: Format) => void;
+  onCheck?: (ids: string[]) => void;
+  onRemake?: (format: Format) => void;
 }) {
   // A card's lines are read by the engine, so they are drawn once its module has loaded.
   const ready = useMarkupReady();
@@ -87,7 +86,7 @@ function GroupView({
   return (
     <section aria-label={group.title} className="flex flex-col">
       <div className="flex min-h-tap-target items-center gap-3 px-4 pt-3">
-        {!added && (
+        {onCheck && (
           <GroupCheck
             label={`${group.title} 모두 선택`}
             checked={checked.length === all.length}
@@ -100,7 +99,7 @@ function GroupView({
         <h3 className="min-w-0 flex-1 text-body-strong break-keep">{group.title}</h3>
         <Chip tone="brand">{formatNames[group.format]}</Chip>
       </div>
-      {!added && (
+      {onRemake && (
         <div className="flex flex-wrap items-center gap-2 px-4">
           <button
             type="button"
@@ -125,7 +124,7 @@ function GroupView({
                     setRemaking(false);
                     onRemake(format);
                   }}
-                  className={buttonClass("secondary", "header")}
+                  className={buttonClass("tonal", "header")}
                 >
                   {formatNames[format]}
                 </button>
@@ -145,7 +144,7 @@ function GroupView({
             );
             return (
               <li key={card.id}>
-                {added ? (
+                {!onCheck ? (
                   <div className="flex px-4 py-3">{lines}</div>
                 ) : (
                   <label className="pressable flex min-h-tap-target cursor-pointer items-start gap-3 px-4 py-3">
@@ -176,7 +175,7 @@ function GroupView({
           className="pressable flex min-h-tap-target items-center justify-between gap-3 px-4 py-3 text-left text-body"
         >
           {count}
-          <ChevronRight aria-hidden className="size-5 text-muted" />
+          <AppIcon name="chevron-right" className="size-5 text-muted" />
         </button>
       )}
     </section>
@@ -186,6 +185,7 @@ function GroupView({
 /**
  * A proposal in the chat (#711): its note, then its groups in one surface, hairlines between them;
  * once added, the shortcut to the note it wrote, its name and the cards written, which opens it.
+ * Without [onCheck] nothing of it can be added, and without [onRemake] no group can be remade.
  */
 export function ProposalView({
   shown,
@@ -195,8 +195,8 @@ export function ProposalView({
 }: {
   shown: ShownProposal;
   disabled: boolean;
-  onCheck: (groupId: string, ids: string[]) => void;
-  onRemake: (group: ProposalGroup, format: Format) => void;
+  onCheck?: (groupId: string, ids: string[]) => void;
+  onRemake?: (group: ProposalGroup, format: Format) => void;
 }) {
   const { proposal, checked, added } = shown;
   return (
@@ -210,14 +210,21 @@ export function ProposalView({
             key={group.id}
             group={group}
             checked={checked[group.id] ?? []}
-            added={added !== null}
             disabled={disabled}
-            onCheck={(ids) => {
-              onCheck(group.id, ids);
-            }}
-            onRemake={(format) => {
-              onRemake(group, format);
-            }}
+            onCheck={
+              added || !onCheck
+                ? undefined
+                : (ids) => {
+                    onCheck(group.id, ids);
+                  }
+            }
+            onRemake={
+              added || !onRemake
+                ? undefined
+                : (format) => {
+                    onRemake(group, format);
+                  }
+            }
           />
         ))}
       </div>
@@ -238,7 +245,7 @@ export function ProposalView({
                 .join(" · ")}
             </span>
           </span>
-          <ChevronRight aria-hidden className="size-5 shrink-0 text-muted" />
+          <AppIcon name="chevron-right" className="size-5 shrink-0 text-muted" />
         </Link>
       )}
     </div>

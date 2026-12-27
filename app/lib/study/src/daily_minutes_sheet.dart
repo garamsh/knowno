@@ -4,13 +4,15 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:intl/intl.dart' show DateFormat;
 
 import '../../deck/deck.dart' show DeckFailure, describeFailure;
 import '../../design/app_button.dart';
 import '../../design/app_choice.dart';
+import '../../design/app_icon.dart';
 import '../../design/bottom_actions.dart';
 import '../../design/app_sheet.dart';
+import '../../design/screen_skeleton.dart' show ScreenTitle;
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
@@ -272,7 +274,7 @@ class _DailyMinutesPickerState extends ConsumerState<DailyMinutesPicker> {
           children: [
             _Step(
               focusNode: _less,
-              icon: LucideIcons.minus,
+              icon: AppGlyph.minus,
               tooltip: l10n.dailyMinutesLess,
               onPressed: minutes > minDailyMinutes
                   ? () => _step(minutes, -dailyMinuteStep)
@@ -291,7 +293,7 @@ class _DailyMinutesPickerState extends ConsumerState<DailyMinutesPicker> {
             ),
             _Step(
               focusNode: _more,
-              icon: LucideIcons.plus,
+              icon: AppGlyph.plus,
               tooltip: l10n.dailyMinutesMore,
               onPressed: minutes < maxDailyMinutes
                   ? () => _step(minutes, dailyMinuteStep)
@@ -334,25 +336,37 @@ class _DailyMinutesPickerState extends ConsumerState<DailyMinutesPicker> {
               : () => _save(minutes),
         );
         if (!widget.first) {
+          // Over the picker, a title and a sentence this large leave − and +
+          // under the button at the foot.
+          final large = MediaQuery.textScalerOf(context).scale(1) >= 2;
+          final body = Text(
+            l10n.dailyMinutesBody,
+            style: AppType.secondary.copyWith(
+              color: AppColors.of(context).muted,
+            ),
+          );
           return Scaffold(
-            appBar: AppBar(title: Text(l10n.dailyMinutesTitle)),
+            appBar: AppBar(),
             // A list, so the tiles scroll above the keypad.
             body: ListView(
               padding: const EdgeInsets.fromLTRB(
                 AppSpace.gutter,
-                AppSpace.s8,
+                0,
                 AppSpace.gutter,
                 AppSpace.s24,
               ),
               children: [
-                Text(
-                  l10n.dailyMinutesBody,
-                  style: AppType.secondary.copyWith(
-                    color: AppColors.of(context).muted,
-                  ),
-                ),
-                const SizedBox(height: AppSpace.s24),
-                content,
+                ScreenTitle(l10n.dailyMinutesTitle),
+                const SizedBox(height: AppSpace.s16),
+                if (large) ...[
+                  content,
+                  const SizedBox(height: AppSpace.s24),
+                  body,
+                ] else ...[
+                  body,
+                  const SizedBox(height: AppSpace.s24),
+                  content,
+                ],
               ],
             ),
             bottomNavigationBar: BottomActions(secondary: save),
@@ -507,7 +521,7 @@ class _Step extends StatelessWidget {
   });
 
   final FocusNode focusNode;
-  final IconData icon;
+  final AppGlyph icon;
   final String tooltip;
   final VoidCallback? onPressed;
 
@@ -516,7 +530,7 @@ class _Step extends StatelessWidget {
     focusNode: focusNode,
     tooltip: tooltip,
     onPressed: onPressed,
-    icon: Icon(icon),
+    icon: AppIcon(icon),
     style: IconButton.styleFrom(
       minimumSize: const Size.square(AppSize.button),
       side: BorderSide(color: AppColors.of(context).outline),
@@ -525,20 +539,46 @@ class _Step extends StatelessWidget {
 }
 
 /// What [minutes] a day means, in two tiles on the brand tint: today's new
-/// cards, and in how many days the last unstarted card starts. The two sit
-/// side by side while each word of theirs
-/// fits its tile's line at the text size shown; otherwise they stack full
-/// width. A screen reader hears them again whenever they change.
+/// cards, and the date the last unstarted card starts on. The two sit side by
+/// side while each word of theirs fits its tile's line at the text size shown;
+/// otherwise they stack full width. Where there is no such date, one line in
+/// their place says why: no card is left unstarted, or the reviews fill the
+/// minutes. A screen reader hears either again whenever it changes.
 class _Tiles extends StatelessWidget {
   const _Tiles({required this.plan, required this.minutes});
 
   final MinutesPlan plan;
   final int minutes;
 
+  /// The date [days] after today's, with its year from a year away, where the
+  /// month and the day alone would name a nearer one.
+  String _date(BuildContext context, int days) {
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final format = days < 365
+        ? DateFormat.MMMd(locale)
+        : DateFormat.yMMMd(locale);
+    return format.format(plan.today.add(Duration(days: days)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final (:fresh, :after) = plan.at(minutes);
+    if (after == null) {
+      final line = plan.unstarted == 0
+          ? l10n.dailyMinutesAllStarted
+          : l10n.dailyMinutesNoTime;
+      return Semantics(
+        container: true,
+        liveRegion: true,
+        child: Text(
+          keepWords(line),
+          semanticsLabel: line,
+          textAlign: TextAlign.center,
+          style: AppType.body.copyWith(color: AppColors.of(context).ink2),
+        ),
+      );
+    }
     final tiles = [
       _Tile(
         title: l10n.dailyMinutesFreshTitle,
@@ -546,12 +586,7 @@ class _Tiles extends StatelessWidget {
       ),
       _Tile(
         title: l10n.dailyMinutesAllTitle,
-        value: switch (after) {
-          _ when plan.unstarted == 0 => l10n.dailyMinutesAllStarted,
-          null => l10n.dailyMinutesNoTime,
-          0 => l10n.dailyMinutesAfterToday,
-          final days => l10n.dailyMinutesAfterDays(days),
-        },
+        value: after == 0 ? l10n.dailyMinutesAfterToday : _date(context, after),
       ),
     ];
     return Semantics(

@@ -54,7 +54,8 @@ Never write such notes, and never speak of them, of ids or of how the app keeps 
 /** How long one message may take, under the platform's 150 s wall clock on every plan. */
 export const TURN_LIMIT_MS = 120_000;
 
-const ZERO: Usage = {
+/** What a turn that called no model used. */
+export const ZERO: Usage = {
   modelCalls: 0,
   inputTokens: 0,
   outputTokens: 0,
@@ -64,7 +65,8 @@ const ZERO: Usage = {
   webSearchRequests: 0,
 };
 
-function plus(usage: Usage, call: CallUsage): Usage {
+/** [usage] with one more model call's. */
+export function plus(usage: Usage, call: CallUsage): Usage {
   return {
     modelCalls: usage.modelCalls + 1,
     inputTokens: usage.inputTokens + call.inputTokens,

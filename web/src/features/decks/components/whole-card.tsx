@@ -11,7 +11,8 @@ import {
   spokenContent,
 } from "../card-content";
 import { documentText } from "@/design/markup-engine";
-import { MarkupRuns, MarkupText } from "@/design/markup-text";
+import { type ClozeSpan, MarkupRuns, MarkupText } from "@/design/markup-text";
+import { ListedCloze } from "./listed-cloze";
 import { PhotoFrame } from "./photo-frame";
 import { SensesText } from "./side-text";
 
@@ -71,7 +72,7 @@ export function WholeCells({
 /**
  * A card of [cells] as a note's card list draws it (#629): in a row's style, every 칸 revealed,
  * and what study hides until the reveal on the hatch: each blank, each photo's box, and each
- * added part in a hatched box. A shown part is cut at two lines and an added one at three, and a
+ * added part in a hatched box. A shown part is cut at two lines, a cloze's near its first blank ([ListedCloze]), and an added one at three, and a
  * table shows its first [listedRows] rows and how many it leaves.
  */
 export function ListedCells({ cells }: { cells: Cell[] }) {
@@ -165,7 +166,7 @@ function WholeParts({
         parts.map(({ block }) => block),
         revealed,
       )}
-      className={`flex w-full flex-col ${listed ? "gap-2" : "gap-3"} break-words whitespace-pre-wrap ${inRow ? "text-left text-body-strong" : "text-center"}`}
+      className={`flex w-full flex-col ${listed ? "gap-2" : "gap-3"} break-words whitespace-pre-wrap ${inRow ? "text-left text-body-strong" : ""}`}
     >
       {parts.map(({ block, added }, index) => {
         if (listed && block.kind === "text") {
@@ -200,23 +201,30 @@ function WholeParts({
                 <MarkupText document={block.markup.document} />
               </span>
             );
-          case "cloze":
+          case "cloze": {
+            const blank = (span: ClozeSpan) => (
+              <Blank
+                answer={<MarkupRuns content={span.answer} />}
+                hint={span.hint}
+                revealed={revealed}
+                look={look}
+              />
+            );
+            if (listed) {
+              // Keyed by its text, so an edited one is fitted again from its start.
+              const key = `${String(index)} ${documentText(block.markup.document)}`;
+              return <ListedCloze key={key} document={block.markup.document} cloze={blank} />;
+            }
             return (
-              <span key={index} aria-hidden className={listed ? "line-clamp-2 break-keep" : ""}>
+              <span key={index} aria-hidden>
                 <MarkupText
                   document={block.markup.document}
                   joined={look === "studied" && !revealed}
-                  cloze={(span) => (
-                    <Blank
-                      answer={<MarkupRuns content={span.answer} />}
-                      hint={span.hint}
-                      revealed={revealed}
-                      look={look}
-                    />
-                  )}
+                  cloze={blank}
                 />
               </span>
             );
+          }
           case "table": {
             // A card list's row shows a table's first rows and how many it leaves.
             const rows = listed ? block.rows.slice(0, listedRows) : block.rows;
@@ -226,7 +234,7 @@ function WholeParts({
                 key={index}
                 aria-hidden
                 data-table
-                className="grid border-t border-l border-outline text-body"
+                className="grid border-t border-l border-outline text-body max-[15rem]:wrap-anywhere"
                 style={{ gridTemplateColumns: `repeat(${String(block.columns.length)}, auto)` }}
               >
                 {block.columns.map((cell, column) => (
@@ -325,7 +333,7 @@ function Blank({
     return (
       <span
         data-blank="boxed"
-        className="hatch inline-block h-[calc(1lh-var(--spacing))] rounded-sm px-1 align-middle text-secondary text-muted"
+        className="hatch inline-block min-h-[calc(1lh-var(--spacing))] max-w-full rounded-sm px-1 align-middle text-secondary text-muted"
         style={
           hint === null ? { width: `${String(blankEms)}em` } : { minWidth: `${String(blankEms)}em` }
         }

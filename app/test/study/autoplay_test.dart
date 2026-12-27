@@ -7,6 +7,7 @@ import 'package:knowno/l10n/app_localizations.dart';
 import 'package:knowno/study/study.dart';
 
 import '../contrast.dart';
+import '../word_breaks.dart';
 import 'study_storage.dart';
 
 void main() {
@@ -38,7 +39,7 @@ void main() {
       final storage = await openStudyStorage(tester);
       expect(storage.getBool(autoplayAudioKey), isNull, reason: 'setup');
       await drawRow(tester, storage);
-      expect(find.text('Play front sound automatically'), findsOneWidget);
+      expect(shownText('Play front sound automatically'), findsOneWidget);
       expect(switchOn(tester), isTrue, reason: 'on while unset');
 
       await tester.tap(find.byType(AutoplayAudioRow));

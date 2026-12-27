@@ -1,9 +1,9 @@
 "use client";
 
-import { X } from "lucide-react";
 import Link from "next/link";
 import { type MouseEvent, type Ref, useEffect, useState } from "react";
 
+import { AppIcon } from "@/design/app-icon";
 import { buttonClass } from "@/design/button";
 import { Chip } from "@/design/chip";
 import { FittedLine } from "@/design/fitted-line";
@@ -62,9 +62,9 @@ export function StudyHeader({
     };
   }, [size]);
   return (
-    // The phone's top bar (study_screen.dart's _TopBar): the close 8 from the screen's edge, a 48
-    // tap target as its IconButton's, 12 before the bar; the gutter less 12 is the 8.
-    <header className="-ml-3 flex items-center gap-3">
+    // The phone's top bar (study_screen.dart's _TopBar), 64 high: the close's 24 icon 18 from the
+    // screen's edge and 14 before the bar, in a 48 tap target that reaches 12 past it.
+    <header className="-ml-3.5 flex min-h-16 items-center gap-3.5">
       <Link
         ref={closeLink}
         href={back}
@@ -74,11 +74,11 @@ export function StudyHeader({
         aria-label="그만하기"
         aria-keyshortcuts="Escape"
         title="그만하기 (Esc)"
-        className="pressable flex size-12 shrink-0 items-center justify-center rounded-full text-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        className="pressable -mr-3 flex size-12 shrink-0 items-center justify-center rounded-full text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
       >
-        <X aria-hidden className="size-5" strokeWidth={2.2} />
+        <AppIcon name="close" />
       </Link>
-      <div className="relative flex flex-1 items-center gap-3">
+      <div className="relative flex flex-1 items-center gap-3.5">
         {/* In the progress bar's place while it shows, as on the phone (ADR 0093). */}
         <div
           role="status"
@@ -101,7 +101,7 @@ export function StudyHeader({
               aria-valuemax={view.total}
               aria-valuenow={view.done}
               aria-valuetext={`${String(view.total)}장 중 ${String(view.done)}장 끝냄`}
-              className={`h-progress flex-1 overflow-hidden rounded-full bg-edge ${notice ? "invisible" : ""}`}
+              className={`h-3 flex-1 overflow-hidden rounded-full bg-hairline ${notice ? "invisible" : ""}`}
             >
               <div
                 className="h-full rounded-full bg-accent motion-safe:transition-[width]"
@@ -110,8 +110,8 @@ export function StudyHeader({
                 }}
               />
             </div>
-            <span aria-hidden className="text-secondary font-bold text-ink tabular-nums">
-              {view.done}/{view.total}
+            <span aria-hidden className="text-count text-ink tabular-nums">
+              <b className="font-extrabold">{view.done}</b>/{view.total}
             </span>
             {/* Cards past the day's plan are counted apart, so the day's bar never shrinks. */}
             {view.extra > 0 && (
@@ -130,7 +130,7 @@ export function StudyHeader({
         type="button"
         onClick={openHelp}
         aria-keyshortcuts="?"
-        className={`${buttonClass("secondary")} hidden lg:flex`}
+        className={`${buttonClass("text", "header")} hidden lg:flex`}
       >
         단축키 <Hint>?</Hint>
       </button>

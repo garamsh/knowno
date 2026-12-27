@@ -35,6 +35,8 @@ const pairs: [string, string, string][] = [
   ["a note row's progress on the surface", "muted", "surface"],
   ["the date and the breadcrumb on the ground", "muted", "ground"],
   ["the admin's red final button's label on its fill", "on-dont-know-text", "dont-know-text"],
+  ["what a notice says on its bar", "ink", "notice"],
+  ["a notice's action on its fill", "on-notice-button", "notice-button"],
   ["a card list's blank on the hatch's ground", "ink", "hatch"],
   ["a card list's blank on the hatch's stripes", "ink", "hatch-stripe"],
   ["a card list's revealed part on the hatch's ground", "ink-2", "hatch"],
@@ -73,13 +75,16 @@ const studyPairs: [string, string, string][] = [
 
 /** The marks the study screen draws, at 3:1 against what is around them. */
 const studyMarks: [string, string, string][] = [
+  ["the 안다 line and mark on the surface", "know-line", "surface"],
+  ["the 안다 line on the ground", "know-line", "ground"],
+  ["the 모른다 line and mark on the surface", "dont-know-line", "surface"],
+  ["the 모른다 line on the ground", "dont-know-line", "ground"],
   ["the 안다 chip on the ground", "know", "ground"],
   ["the 모른다 chip on the ground", "dont-know-text", "ground"],
   ["a progress bar on its track", "accent", "edge"],
+  ["study's progress bar on its track", "accent", "hairline"],
+  ["a progress bar's mastered part against its new part", "accent", "progress-new"],
   ["a chart's stressed bar on the surface", "accent", "surface"],
-  ["a chart's quiet bar on the surface", "chart-quiet", "surface"],
-  ["the 좋음 recall band on the surface", "recall-strong", "surface"],
-  ["the 곧 잊음 recall band on the surface", "recall-fading", "surface"],
 ];
 
 describe("the study screen's grades and answer buttons", () => {
@@ -114,6 +119,7 @@ const statePairs: [string, string, string, string][] = [
   ["the side menu's other pages", "ink-2", "surface", "ink-2"],
   ["the menus' current page on its tint", "ink", "brand-tint", "ink"],
   ["the tab bar's other pages", "muted", "surface", "muted"],
+  ["a notice's action", "on-notice-button", "notice-button", "on-notice-button"],
   ["a row's title", "ink", "surface", "ink"],
   ["a row's second line under its title's layer", "muted", "surface", "ink"],
   ["a deck page card's back under its front's layer", "ink-2", "surface", "ink"],

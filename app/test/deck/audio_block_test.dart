@@ -86,7 +86,7 @@ void main() {
       await tester.tap(find.byTooltip('Play sound'));
       await tester.pump();
 
-      expect(find.text("Couldn't play the sound"), findsOneWidget);
+      expect(shownText("Couldn't play the sound"), findsOneWidget);
     });
 
     for (final mode in [ThemeMode.light, ThemeMode.dark]) {
@@ -206,7 +206,7 @@ void main() {
       }
       await tester.pump();
       await tapVisible(tester, find.bySemanticsLabel('Add block'));
-      await tapVisible(tester, find.text('Sound').last);
+      await tapVisible(tester, shownText('Sound').last);
       return screens;
     }
 
@@ -416,7 +416,7 @@ void main() {
       (tester) async {
         await openWithSoundBlock(tester);
         await tapVisible(tester, find.bySemanticsLabel('Add block'));
-        await tapVisible(tester, find.text('Sound').last);
+        await tapVisible(tester, shownText('Sound').last);
         final record = widgetWithShownText(AppButton, 'Record');
         bool enabled(int at) =>
             tester.widget<AppButton>(record.at(at)).onPressed != null;
@@ -466,8 +466,11 @@ void main() {
           await openWithSoundBlock(tester, themeMode: mode);
           await tapPick(tester, shownText('Choose a file'));
           await stored(tester);
-          // The form from its top, where the whole side fits, so no control
-          // is left half under the edge of the scroll view.
+          // The form from its top on a screen its whole side fits, so no
+          // control is left half under the edge of the scroll view.
+          tester.view.physicalSize *= 1.25;
+          addTearDown(tester.view.reset);
+          await tester.pumpAndSettle();
           tester
               .state<ScrollableState>(find.byType(Scrollable).first)
               .position

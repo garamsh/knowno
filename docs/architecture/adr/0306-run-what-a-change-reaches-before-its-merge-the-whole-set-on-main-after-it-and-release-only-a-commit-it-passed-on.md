@@ -1,6 +1,6 @@
 # ADR 0306: Run what a change reaches before its merge, the whole set on main after it, and release only a commit it passed on
 
-> Status: accepted
+> Status: accepted; its run of the whole set on the default branch after each push, and the build and browser tests a part ran, superseded by ADR-0338
 > Date: 2026-12-27
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

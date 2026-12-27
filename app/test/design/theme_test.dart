@@ -90,11 +90,15 @@ void main() {
     };
     // Controls: the scan reads the theme file, where every colour is written,
     // Google's button, whose colours are Google's, and the drawings of the
-    // mascot and of the covers, whose colours tools/brand/ writes.
+    // mascot, the covers, the icons, 홈's scene and its grass, whose colours tools/brand/
+    // writes.
     expect(colour.hasMatch(sources['lib/design/theme.dart'] ?? ''), isTrue);
     expect(colour.hasMatch(sources[_googleButton] ?? ''), isTrue);
     expect(colour.hasMatch(sources[_mascotDrawing] ?? ''), isTrue);
     expect(colour.hasMatch(sources[_coverDrawings] ?? ''), isTrue);
+    expect(colour.hasMatch(sources[_iconDrawings] ?? ''), isTrue);
+    expect(colour.hasMatch(sources[_sceneDrawings] ?? ''), isTrue);
+    expect(colour.hasMatch(sources[_grassDrawings] ?? ''), isTrue);
 
     expect([
       for (final MapEntry(key: path, value: source) in sources.entries)
@@ -102,6 +106,9 @@ void main() {
             path != _googleButton &&
             path != _mascotDrawing &&
             path != _coverDrawings &&
+            path != _iconDrawings &&
+            path != _sceneDrawings &&
+            path != _grassDrawings &&
             colour.hasMatch(source))
           path,
     ], isEmpty);
@@ -263,25 +270,31 @@ void main() {
         if (!path.startsWith('lib/design/')) path: count,
     };
     expect(shapes, {
-      // RaisedIconButton, a round icon button (home.md).
-      'lib/home/src/above_menu.dart': 1,
-      // 기록's period choice, the PM's call in #645.
-      'lib/study/src/stats_view.dart': 2,
+      // One segment of the control in the copy and the report sheet.
+      'lib/sharing/src/choices.dart': 1,
       // Study's notice in the bar's place, a pill on the hero.
       'lib/study/src/study_screen.dart': 1,
-      // Photo import's skeleton line while a photo is read.
-      'lib/photo_import/src/extracting_view.dart': 1,
       // A meaning's label field, a text field drawn as its chip.
       'lib/deck/src/editor_group.dart': 1,
       // What study hides, in a card list's row.
       'lib/deck/src/hatched_box.dart': 1,
       // The 라벨 screen's labels, which become AppChips after #706.
       'lib/deck/src/label_presets_screen.dart': 1,
+      // + among small photos, with their corners.
+      'lib/photo_import/src/gather_view.dart': 1,
+      // The corners of a PDF's page.
+      'lib/photo_import/src/pages_view.dart': 1,
+      // A small photo's corners, and the number on one.
+      'lib/photo_import/src/photo_strip.dart': 2,
+      // The corners of the pictures a panel stands beside.
+      'lib/photo_import/src/photo_panel.dart': 2,
+      // The press of "원본 사진" in a top bar.
+      'lib/photo_import/src/source_photos_link.dart': 1,
     });
   });
 
   test('no screen draws a button with Material\'s TextButton, so every '
-      'button is AppButton, but the two photo import names', () {
+      'button is AppButton', () {
     final textButton = RegExp(r'(?<![\w.])TextButton(?:\.icon)?\(');
     // Controls: the expression finds a TextButton, with an icon or not,
     // AppButton's own among them, and not its style or theme.
@@ -298,23 +311,35 @@ void main() {
       isFalse,
     );
 
-    expect(
-      {
-        for (final MapEntry(key: path, value: source) in _appSources().entries)
-          if (!path.startsWith('lib/design/') && textButton.hasMatch(source))
-            path: textButton.allMatches(source).length,
-      },
-      {
-        // The note's name inside its sentence, and a section's form menu
-        // anchor (components.md).
-        'lib/photo_import/src/import_list_view.dart': 2,
-      },
+    expect({
+      for (final MapEntry(key: path, value: source) in _appSources().entries)
+        if (!path.startsWith('lib/design/') && textButton.hasMatch(source))
+          path: textButton.allMatches(source).length,
+    }, isEmpty);
+  });
+
+  test("the app takes no icon package of Lucide's, so every icon a user sees "
+      'is our own', () {
+    final lucide = RegExp(
+      r'''^\s*(?:import\s+['"]package:)?lucide\w*[:/]''',
+      multiLine: true,
     );
+    // Controls: the expression finds the dependency and the import.
+    expect(lucide.hasMatch('  lucide_icons_flutter: 4.0.3'), isTrue);
+    expect(
+      lucide.hasMatch("import 'package:lucide_icons_flutter/a.dart';"),
+      isTrue,
+    );
+    expect(lucide.hasMatch(File('pubspec.yaml').readAsStringSync()), isFalse);
+    expect([
+      for (final MapEntry(key: path, value: source) in _appSources().entries)
+        if (lucide.hasMatch(source)) path,
+    ], isEmpty);
   });
 
   test('no screen builds a search field of its own, so every search is '
       'AppSearchField', () {
-    final search = RegExp(r'\b(?:LucideIcons|Icons)\.search\w*');
+    final search = RegExp(r'\b(?:Icons|AppGlyph)\.search\w*');
     final sources = _appSources();
     // Controls: the expression finds Material's magnifiers and
     // AppSearchField's own, and not the search's height.
@@ -329,6 +354,7 @@ void main() {
     expect([
       for (final MapEntry(key: path, value: source) in sources.entries)
         if (path != 'lib/design/app_search_field.dart' &&
+            path != _iconDrawings &&
             search.hasMatch(source))
           path,
     ], isEmpty);
@@ -473,16 +499,6 @@ void main() {
         (colors.onDontKnowText, colors.dontKnowText),
         (colors.dontKnowText, colors.surface),
         (colors.dontKnowText, colors.ground),
-        // A deck tile's icon on each colour of the deck palette.
-        for (final fill in [
-          colors.deckBlue,
-          colors.deckSky,
-          colors.deckPeach,
-          colors.deckAmber,
-          colors.deckSlate,
-          colors.deckSand,
-        ])
-          (colors.ink, fill),
         // The answers' words on the green and red tints behind a dragged
         // card.
         (colors.onKnowTint, colors.tintGreen),
@@ -499,6 +515,13 @@ void main() {
       for (final (mark, ground) in [
         (colors.know, colors.ground),
         (colors.dontKnowText, colors.ground),
+        // A previous card's line, and its mark on the surface inside it.
+        for (final under in [colors.surface, colors.ground]) ...[
+          (colors.knowLine, under),
+          (colors.dontKnowLine, under),
+        ],
+        // Study's progress on its track.
+        (colors.accent, colors.hairline),
       ]) {
         expect(
           contrast(mark, ground),
@@ -553,6 +576,15 @@ const _mascotDrawing = 'lib/design/mascot_drawings.dart';
 
 /// The covers' drawings, which `make brand` writes from `tools/brand/covers/`.
 const _coverDrawings = 'lib/deck/src/cover_drawings.dart';
+
+/// The icons' drawings, which `make brand` writes from `tools/brand/icons/`.
+const _iconDrawings = 'lib/design/app_icon_drawings.dart';
+
+/// 홈's scene, which `make brand` writes from `tools/brand/home-scene/`.
+const _sceneDrawings = 'lib/design/home_scene_drawings.dart';
+
+/// 홈's grass, which `make brand` writes from `tools/brand/home-grass/`.
+const _grassDrawings = 'lib/design/home_grass_drawings.dart';
 
 /// `CardText`, which fits a card side's text by scaling the `AppType` style
 /// it is given; it is `deck`'s, since `deck` alone draws cards.

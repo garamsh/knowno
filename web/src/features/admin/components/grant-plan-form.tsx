@@ -8,8 +8,8 @@ import { grantPlan, type GrantPlanState } from "../grant-plan";
 import { field, formInput, formLine, group } from "./admin-section";
 
 /**
- * Puts a user on Pro, or on Max or 스페셜 with an optional last day: the content of the sheet
- * 요금제 바꾸기 opens, ending on its one primary, 지정.
+ * Puts a user on Pro, or on 스페셜 with an optional last day: the content of the sheet 요금제 바꾸기
+ * opens, ending on its one primary, 지정. Max is not offered; a grant of it made before reads on.
  */
 export function GrantPlanForm({ userId }: { userId: string }) {
   const [state, action, pending] = useActionState<GrantPlanState, FormData>(grantPlan, {
@@ -23,7 +23,6 @@ export function GrantPlanForm({ userId }: { userId: string }) {
           <span className="text-body">바꿀 요금제</span>
           <select name="plan" defaultValue="pro" className={`${field} ${formInput}`}>
             <option value="pro">플러스</option>
-            <option value="max">프로</option>
             <option value="special">스페셜</option>
           </select>
         </label>
@@ -38,7 +37,7 @@ export function GrantPlanForm({ userId }: { userId: string }) {
             />
           </label>
           <span id={`${userId}-ends`} className="text-caption text-muted">
-            프로와 스페셜만 정할 수 있고, 비우면 끝없이 이어져요
+            스페셜만 정할 수 있고, 비우면 끝없이 이어져요
           </span>
         </div>
       </div>

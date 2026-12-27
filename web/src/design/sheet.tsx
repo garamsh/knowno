@@ -1,6 +1,5 @@
 "use client";
 
-import { X } from "lucide-react";
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -11,6 +10,7 @@ import {
   useRef,
 } from "react";
 
+import { AppIcon } from "@/design/app-icon";
 import { keepFocusInside } from "./focus-trap";
 import { useBackEntry } from "./use-back-entry";
 
@@ -19,9 +19,9 @@ import { useBackEntry } from "./use-back-entry";
  * stays inside, and Escape and the browser's back call [close], as the phone's back pops its top
  * route. It follows the part of the page the browser shows, `--visible-top` and
  * `--visible-height`, so an on-screen keyboard, which shrinks that part, does not cover its foot,
- * as the phone's screen and sheet sit above the keyboard.
+ * as the phone's screen and sheet sit above the keyboard. While [busy], neither closes it.
  */
-export function useModalDialog(close: () => void) {
+export function useModalDialog(close: () => void, busy = false) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -48,14 +48,21 @@ export function useModalDialog(close: () => void) {
       view.removeEventListener("scroll", follow);
     };
   }, []);
-  useBackEntry(close);
+  const leave = () => {
+    if (!busy) close();
+  };
+  useBackEntry(leave);
   return {
     ref,
     "aria-modal": true,
     onCancel: (event: SyntheticEvent) => {
       event.preventDefault();
       event.stopPropagation();
-      close();
+      leave();
+    },
+    // A browser closes a dialog whose cancel was prevented once already, whatever its state here.
+    onClose: () => {
+      if (busy) ref.current?.showModal();
     },
     onKeyDown: (event: KeyboardEvent<HTMLDialogElement>) => {
       event.stopPropagation();
@@ -67,20 +74,22 @@ export function useModalDialog(close: () => void) {
 /**
  * The one modal sheet, as the phone's `AppSheet`: at the foot below 1024 px and centred from it,
  * its [title] beside "닫기", over its scrolling [description], which the dialog is described by,
- * and [children]; a click on the scrim closes it.
+ * and [children]; a click on the scrim closes it. While [busy], nothing closes it but the caller.
  */
 export function Sheet({
   title,
   description,
   children,
+  busy = false,
   close,
 }: {
   title: string;
   description?: string;
   children: ReactNode;
+  busy?: boolean;
   close: () => void;
 }) {
-  const dialog = useModalDialog(close);
+  const dialog = useModalDialog(close, busy);
   const heading = useId();
   const described = useId();
   return (
@@ -89,7 +98,7 @@ export function Sheet({
       aria-labelledby={heading}
       aria-describedby={description === undefined ? undefined : described}
       onClick={(event) => {
-        if (event.target === event.currentTarget) close();
+        if (event.target === event.currentTarget && !busy) close();
       }}
       className="fixed inset-x-0 top-[calc(var(--visible-top,0px)+var(--visible-height,100dvh))] bottom-auto m-0 max-h-[var(--visible-height,100dvh)] w-full max-w-none -translate-y-full overflow-hidden rounded-t-sheet bg-ground break-keep p-0 text-ink backdrop:bg-scrim lg:inset-0 lg:m-auto lg:max-h-[90dvh] lg:max-w-list lg:translate-y-0 lg:rounded-sheet"
     >
@@ -101,10 +110,11 @@ export function Sheet({
           <button
             type="button"
             aria-label="닫기"
+            disabled={busy}
             onClick={close}
             className="pressable flex size-tap-target shrink-0 items-center justify-center rounded-button"
           >
-            <X aria-hidden className="size-5" />
+            <AppIcon name="close" className="size-5" />
           </button>
         </header>
         <div className="min-h-0 overflow-y-auto overscroll-contain px-gutter pb-4">

@@ -12,7 +12,8 @@ import {
   parseReply,
 } from "./cards.ts";
 import { ADAPTERS, type ModelRequest, type Provider } from "./providers.ts";
-import type { Image, LanguageHints } from "./request.ts";
+import type { Image } from "../_shared/pixels.ts";
+import type { LanguageHints } from "./request.ts";
 import {
   parseUnread,
   type Unread,
@@ -22,6 +23,11 @@ import {
 
 // Bounds one call's cost; a reply cut off at it keeps the cards it completed (ADR 0135).
 export const MAX_OUTPUT_TOKENS = 16384;
+/**
+ * Bounds what reading a photo again costs (ADR 0315); it is not read on, so a reply cut off at it
+ * is the whole answer.
+ */
+export const REREAD_MAX_OUTPUT_TOKENS = 6000;
 /**
  * How long one model call may take, its reply's body included, before it is abandoned as a model
  * error: four times the p90 of 15.6 s measured on 2026-10-28, under the Edge Function's 150 s
@@ -47,6 +53,8 @@ export function modelId(provider: Provider, value: string): ModelId | null {
 export type Usage = {
   readonly promptTokens: number;
   readonly completionTokens: number;
+  /** Those of `promptTokens` read from the provider's prompt cache; 0 when it named none. */
+  readonly cachedTokens: number;
   readonly costUsd: number | null;
 };
 

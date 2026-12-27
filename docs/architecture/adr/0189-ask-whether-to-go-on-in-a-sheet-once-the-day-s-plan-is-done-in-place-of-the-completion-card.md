@@ -1,6 +1,6 @@
 # ADR 0189: Ask whether to go on in a sheet once the day's plan is done, in place of the completion card
 
-> Status: accepted
+> Status: superseded by ADR-0343
 > Date: 2026-11-04
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

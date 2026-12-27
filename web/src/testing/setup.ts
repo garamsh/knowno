@@ -17,10 +17,12 @@ import {
   takeLateWrites,
 } from "./running-test";
 
-// A test renders outside any request, where `connection()` throws; it is always request time here.
+// A test renders outside any request, where `connection()` and `after()` throw: it is always request
+// time here, and what follows the response runs once the caller has gone on.
 vi.mock("next/server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/server")>()),
   connection: () => Promise.resolve(),
+  after: (task: () => unknown) => void Promise.resolve().then(task),
 }));
 
 // A test renders outside the App Router, whose context `useRouter` reads (`./router`).

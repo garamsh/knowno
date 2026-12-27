@@ -18,7 +18,9 @@ export 'src/providers.dart'
         assistantClientProvider,
         assistantClockProvider,
         assistantInviteProvider,
+        assistantOfferedProvider,
         assistantPhotoSourceProvider,
         assistantProvider,
         assistantReadyCardsProvider,
-        assistantStorageProvider;
+        assistantStorageProvider,
+        pastConversationProvider;

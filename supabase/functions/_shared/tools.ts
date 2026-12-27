@@ -264,6 +264,25 @@ function cardIn(
   };
 }
 
+/** A card of words alone, as blocks: what `add_cards` takes, without a photo. */
+export const WORDS_CARD = {
+  type: "object",
+  properties: {
+    blocks: {
+      type: "array",
+      minItems: 1,
+      maxItems: MAX_BLOCKS,
+      items: {
+        anyOf: blockIn.anyOf.filter((block) =>
+          block.properties.type.const !== "image"
+        ),
+      },
+    },
+  },
+  required: ["blocks"],
+  additionalProperties: false,
+};
+
 const blockId = {
   type: "string",
   description:

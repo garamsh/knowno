@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../account/account.dart';
 import '../../deck/deck.dart';
+import '../../design/app_icon.dart';
 import '../../design/theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../photo_import/photo_import.dart';
@@ -13,6 +14,7 @@ import '../../sync/sync.dart';
 import 'deck_screen.dart';
 import 'home_tab.dart';
 import 'notes_tab.dart';
+import 'past_conversation.dart';
 import 'record_tab.dart';
 import 'unnamed_conversation.dart';
 
@@ -141,6 +143,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             AutoplayAudioRow(),
             PartOfSpeechPresetsRow(),
           ],
+          pastConversation: PastConversationGroup(),
         ),
       ),
     ),
@@ -174,11 +177,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           }
         },
         child: Scaffold(
+          // So 홈's grass goes on behind the bar; the other tabs end above it.
+          extendBody: true,
           body: IndexedStack(
             index: _tab.index,
             children: [
               if (_shown.contains(_Tab.record))
-                RecordTab(decks: decks)
+                _AboveBar(child: RecordTab(decks: decks))
               else
                 const SizedBox.shrink(),
               HomeTab(
@@ -188,12 +193,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
               // Built from the first, so a deck 홈 or an import opens has
               // its navigator to open on.
-              HeroControllerScope.none(
-                child: Navigator(
-                  key: _notesNavigator,
-                  observers: [_notesObserver],
-                  onGenerateRoute: (_) =>
-                      MaterialPageRoute<void>(builder: (_) => const NotesTab()),
+              _AboveBar(
+                child: HeroControllerScope.none(
+                  child: Navigator(
+                    key: _notesNavigator,
+                    observers: [_notesObserver],
+                    onGenerateRoute: (_) => MaterialPageRoute<void>(
+                      builder: (_) => const NotesTab(),
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -215,6 +223,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _ => const Scaffold(body: Center(child: CircularProgressIndicator())),
     };
   }
+}
+
+/// A tab that ends above the tab bar.
+class _AboveBar extends StatelessWidget {
+  const _AboveBar({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      SafeArea(left: false, top: false, right: false, child: child);
 }
 
 /// Calls [onChange] whenever its navigator's stack changes.
@@ -241,7 +260,8 @@ final class _DepthObserver extends NavigatorObserver {
 }
 
 /// The three tabs at the foot of the screen, on one surface floating on its
-/// edge: each its name alone, the current one in the accent.
+/// edge: each its icon over its name, the current one's in its own colours
+/// over its name in the accent.
 class _TabBar extends StatelessWidget {
   const _TabBar({required this.selected, required this.onSelect});
 
@@ -256,6 +276,11 @@ class _TabBar extends StatelessWidget {
       _Tab.record => l10n.tabRecord,
       _Tab.home => l10n.tabHome,
       _Tab.notes => l10n.tabNotes,
+    };
+    AppGlyph icon(_Tab tab) => switch (tab) {
+      _Tab.record => AppGlyph.analysis,
+      _Tab.home => AppGlyph.home,
+      _Tab.notes => AppGlyph.notes,
     };
     return Semantics(
       container: true,
@@ -272,7 +297,7 @@ class _TabBar extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: colors.bar,
-              borderRadius: BorderRadius.circular(AppRadius.button),
+              borderRadius: BorderRadius.circular(AppRadius.bar),
               boxShadow: AppShadow.edge(colors.edge, AppSize.edgeRow),
             ),
             child: Row(
@@ -283,7 +308,7 @@ class _TabBar extends StatelessWidget {
                       selected: tab == selected,
                       button: true,
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(AppRadius.button),
+                        borderRadius: BorderRadius.circular(AppRadius.bar),
                         onTap: () => onSelect(tab),
                         // At least its height; taller where a larger text
                         // size needs it, so the label is never cut.
@@ -291,22 +316,37 @@ class _TabBar extends StatelessWidget {
                           constraints: const BoxConstraints(
                             minHeight: AppSize.tabBar,
                           ),
-                          // As tall as its label, so the bar keeps to its
+                          // As tall as what it holds, so the bar keeps to its
                           // height at the foot of the scaffold.
-                          child: Center(
-                            heightFactor: 1,
-                            // One line, shrunk to the tab only where a large
-                            // text size is wider than it.
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                name(tab),
-                                style: AppType.label.copyWith(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: AppSpace.s8,
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              spacing: AppSpace.s4,
+                              children: [
+                                AppIcon(
+                                  icon(tab),
                                   color: tab == selected
-                                      ? colors.accent
-                                      : colors.ink2,
+                                      ? null
+                                      : colors.quietIcon,
                                 ),
-                              ),
+                                // One line, shrunk to the tab only where a
+                                // large text size is wider than it.
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    name(tab),
+                                    style: AppType.caption.copyWith(
+                                      color: tab == selected
+                                          ? colors.accent
+                                          : colors.ink2,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),

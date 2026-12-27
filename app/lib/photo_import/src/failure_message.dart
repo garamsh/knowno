@@ -1,11 +1,20 @@
 import '../../l10n/app_localizations.dart';
 import 'failure.dart';
 
-/// The message a user reads for [failure].
+/// The message a user reads for [failure], of a page of a PDF where [pdf].
 String describePhotoImportFailure(
   AppLocalizations l10n,
-  PhotoImportFailure failure,
-) => switch (failure) {
+  PhotoImportFailure failure, {
+  bool pdf = false,
+}) => switch (failure) {
+  PhotoRefused() when pdf => l10n.pageRefused,
+  NoCardsFound() when pdf => l10n.nothingToLearnPdf,
+  ExtractionUnavailable() when pdf => l10n.pdfUnavailable,
+  ExtractionBusy() ||
+  ServiceFailed() ||
+  NoAnswerInTime() when pdf => l10n.pdfServiceFailed,
+  PhotoNotKept() when pdf => l10n.pageNotKept,
+  RereadRefused() when pdf => l10n.rereadRefusedPdf,
   ExtractionOffline() => l10n.extractionOffline,
   PhotoRefused() => l10n.photoRefused,
   NoCardsFound() => l10n.noCardsFound,
@@ -15,39 +24,64 @@ String describePhotoImportFailure(
     l10n.dailyLimitReachedOf(limit),
   PhotoLimitReached(:final limit, period: LimitPeriod.month) =>
     l10n.monthlyLimitReachedOf(limit),
+  RereadRefused() => l10n.rereadRefused,
+  RereadLimitReached(period: LimitPeriod.day) => l10n.rereadUsedUpDay,
+  RereadLimitReached(period: LimitPeriod.month) => l10n.rereadUsedUpMonth,
   ModelFailed() => l10n.modelFailed,
   SignInRequired() => l10n.signInRequired,
-  ServiceFailed() => l10n.serviceFailed,
+  ExtractionBusy() || ServiceFailed() || NoAnswerInTime() => l10n.serviceFailed,
   PhotoUnreadable() => l10n.photoUnreadable,
   PhotoNotKept() => l10n.photoNotKept,
   PhotoAccessDenied() => l10n.photoAccessDenied,
   CameraUnavailable() => l10n.cameraUnavailable,
 };
 
-/// Whether sending the same photo again can succeed.
+/// Whether sending the same photo again can succeed. A session out of date is
+/// renewed soon after the app is back in front; one that ends closes the import.
 bool isRetryable(PhotoImportFailure failure) => switch (failure) {
-  ExtractionOffline() || ModelFailed() || ServiceFailed() => true,
+  ExtractionOffline() ||
+  ExtractionBusy() ||
+  ModelFailed() ||
+  SignInRequired() ||
+  ServiceFailed() ||
+  NoAnswerInTime() => true,
   PhotoRefused() ||
   NoCardsFound() ||
   PhotoLimitReached() ||
   AccountSuspendedFailure() ||
   ExtractionUnavailable() ||
-  SignInRequired() ||
+  RereadRefused() ||
+  RereadLimitReached() ||
   PhotoUnreadable() ||
   PhotoNotKept() ||
   PhotoAccessDenied() ||
   CameraUnavailable() => false,
 };
 
+/// Why a photo was not read again, its cards staying as they were.
+String describeRereadFailure(
+  AppLocalizations l10n,
+  PhotoImportFailure failure, {
+  bool pdf = false,
+}) => switch (failure) {
+  _ when isRetryable(failure) => l10n.rereadFailed,
+  NoCardsFound() => l10n.rereadNothing,
+  _ => describePhotoImportFailure(l10n, failure, pdf: pdf),
+};
+
 /// Whether a new photo can succeed where this one failed.
 bool isRetakeable(PhotoImportFailure failure) => switch (failure) {
   PhotoLimitReached() ||
-  SignInRequired() ||
   AccountSuspendedFailure() ||
+  RereadRefused() ||
+  RereadLimitReached() ||
   ExtractionUnavailable() => false,
   ExtractionOffline() ||
+  ExtractionBusy() ||
   ModelFailed() ||
+  SignInRequired() ||
   ServiceFailed() ||
+  NoAnswerInTime() ||
   PhotoRefused() ||
   NoCardsFound() ||
   PhotoUnreadable() ||
@@ -55,3 +89,48 @@ bool isRetakeable(PhotoImportFailure failure) => switch (failure) {
   PhotoAccessDenied() ||
   CameraUnavailable() => true,
 };
+
+/// Why no card was made, as a title and what to do: that a try cost nothing
+/// goes with it where the user could think it did. [unread], that the photo was
+/// not read, is the title where that is the reason.
+(String, String) describeNoCards(
+  AppLocalizations l10n,
+  PhotoImportFailure failure, {
+  bool pdf = false,
+  String? unread,
+}) => switch (failure) {
+  NoCardsFound() => (
+    l10n.nothingToLearnTitle,
+    '${pdf ? l10n.nothingToLearnPdf : l10n.nothingToLearnBody}\n${l10n.photoNotCounted}',
+  ),
+  ExtractionBusy() || ModelFailed() || ServiceFailed() => (
+    unread ?? l10n.makingFailedTitle,
+    '${l10n.makingFailedBody}\n${l10n.photoNotCounted}',
+  ),
+  NoAnswerInTime() => (unread ?? l10n.makingFailedTitle, l10n.makingFailedBody),
+  ExtractionOffline() ||
+  PhotoRefused() ||
+  PhotoNotKept() ||
+  SignInRequired() => (
+    unread ?? l10n.makingFailedTitle,
+    describePhotoImportFailure(l10n, failure, pdf: pdf),
+  ),
+  CameraUnavailable() || PhotoAccessDenied() || PhotoUnreadable() => (
+    l10n.photoTakeFailedTitle,
+    describePhotoImportFailure(l10n, failure),
+  ),
+  _ => (
+    l10n.makingFailedTitle,
+    describePhotoImportFailure(l10n, failure, pdf: pdf),
+  ),
+};
+
+/// The one reason [failures] share, in the order the photos have; one that says
+/// only that the reading failed where they differ, and that it cost nothing only
+/// where that is known of each.
+PhotoImportFailure sharedFailure(List<PhotoImportFailure> failures) =>
+    failures.map((failure) => failure.runtimeType).toSet().length == 1
+    ? failures.first
+    : failures.any((failure) => failure is NoAnswerInTime)
+    ? const NoAnswerInTime()
+    : const ModelFailed();

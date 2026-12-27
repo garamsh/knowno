@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' hide Card;
 
 import '../../account/account.dart';
 import '../../deck/deck.dart';
+import '../../design/app_notice.dart';
 import '../../l10n/app_localizations.dart';
 import 'browse_screen.dart';
 import 'failure.dart';
@@ -81,7 +82,7 @@ class SharingService {
       await makePrivate(deck.id);
       return l10n.unpublished;
     });
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    messenger.showSnackBar(AppNotice(message));
   }
 
   Future<List<PublicDeckSummary>> listDecks(String search, BrowseSort sort) =>

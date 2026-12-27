@@ -14,11 +14,18 @@ const messages: Record<LibraryFailure, string> = {
  * What a page shows in place of the decks or cards it could not read, with the next step:
  * "로그인" when the session ended, and "다시 시도", which reads the page again, otherwise.
  */
-export function ReadFailure({ failure }: { failure: LibraryFailure }) {
+export function ReadFailure({
+  failure,
+  onSurface,
+}: {
+  failure: LibraryFailure;
+  onSurface?: boolean;
+}) {
   return (
     <ReadFailureMessage
       message={messages[failure]}
       next={failure === "rejected" ? "login" : "retry"}
+      onSurface={onSurface}
     />
   );
 }

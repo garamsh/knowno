@@ -79,8 +79,9 @@ export async function messageRequest(caller: Caller): Promise<Answer> {
         token_budget: start.tokenBudget,
         tokens_used: start.tokensUsed,
       });
+    case "month_limit":
     case "busy":
-      return refusal(429, "busy", { ...entry, plan: start.plan });
+      return refusal(429, start.kind, { ...entry, plan: start.plan });
   }
   const configuration = start.configuration;
   const counted = {

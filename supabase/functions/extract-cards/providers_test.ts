@@ -10,7 +10,7 @@ import {
   type Provider,
   schemaFor,
 } from "./providers.ts";
-import type { Image } from "./request.ts";
+import type { Image } from "../_shared/pixels.ts";
 
 const PHOTO: Image = { type: "image/png", base64: "iVBORw0KGgo=" };
 const KEY = "sk-provider-key-1234";

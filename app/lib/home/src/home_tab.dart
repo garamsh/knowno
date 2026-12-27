@@ -1,18 +1,19 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../account/account.dart';
 import '../../assistant/assistant.dart';
 import '../../deck/deck.dart';
 import '../../design/app_button.dart';
+import '../../design/app_icon.dart';
+import '../../design/home_grass.dart';
+import '../../design/home_scene.dart';
 import '../../design/mascot.dart';
+import '../../design/sky_over_ground.dart';
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
@@ -21,7 +22,6 @@ import '../../study/study.dart';
 import 'above_menu.dart';
 import 'new_deck.dart';
 import 'open_assistant.dart';
-import 'streak_days.dart';
 
 /// 홈, one screen: the sky, with the app's name, the profile button and the
 /// day's words, over a hill on the ground, with the mascot on its crest; on
@@ -43,7 +43,9 @@ class HomeTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final assistant = ref.watch(assistantClientProvider) == null
+    final assistant =
+        !ref.watch(assistantOfferedProvider) ||
+            ref.watch(assistantClientProvider) == null
         ? null
         : _Assistant(
             onOpen: () => unawaited(openAssistant(context)),
@@ -70,16 +72,18 @@ class HomeTab extends ConsumerWidget {
                 assistant: assistant,
                 ground: switch (overview) {
                   _ when cardless => null,
-                  TodayOverview(:final streak, :final week, :final count) =>
-                    StreakDays(
-                      streak: streak,
-                      week: week,
-                      done: count.total == 0,
-                    ),
+                  TodayOverview(:final streak, :final week) => StreakDays(
+                    streak: streak,
+                    week: week,
+                  ),
                   OverviewUnavailable(:final message) => _ProblemRow(
                     message: message,
                   ),
                   OverviewPending() => null,
+                },
+                grass: switch (overview) {
+                  TodayOverview(:final grass) when !cardless => grass,
+                  _ => 0,
                 },
                 onSettings: onSettings,
               );
@@ -91,7 +95,7 @@ class HomeTab extends ConsumerWidget {
   }
 
   /// Before the first deck: "첫 노트를 만들어 볼까요?", "말랑이와 첫 노트
-  /// 만들기", or "새 노트 만들기" where the app has no assistant, and, with
+  /// 만들기", or "새 노트 만들기" where the app offers no chat, and, with
   /// sharing, the public decks.
   _Face _firstRun(BuildContext context, WidgetRef ref, _Assistant? assistant) {
     final l10n = AppLocalizations.of(context);
@@ -142,14 +146,14 @@ class HomeTab extends ConsumerWidget {
       onPressed: study,
     );
     return switch (overview) {
-      TodayOverview(count: TodayCounted(total: 0), :final week) => _Face(
+      TodayOverview(count: TodayCounted(total: 0), :final studied) => _Face(
         mascot: MascotExpression.sleepy,
         eyebrow: l10n.dayToday,
         title: l10n.todayDone,
         invite: l10n.assistantInviteDone,
-        figure: true,
+        titleStyle: AppType.heroWords,
         // The cards done today, or, where none was due, the next review.
-        line: switch (week.last.cards) {
+        line: switch (studied) {
           0 => _nextReview(context, overview),
           final cards => l10n.homeCards(cards),
         },
@@ -171,7 +175,7 @@ class HomeTab extends ConsumerWidget {
         eyebrow: l10n.dayToday,
         title: l10n.homeCards(count.total),
         invite: l10n.assistantInviteCards,
-        figure: true,
+        titleStyle: AppType.heroFigure,
         line: l10n.homeMinutes(count.minutes),
         actions: [start()],
       ),
@@ -226,8 +230,8 @@ final class _Assistant {
   final int ready;
 }
 
-/// What 홈 says: the [mascot], and in the sky [eyebrow] over [title], large
-/// as a figure while [figure], over [line]; on the ground the [actions]. The
+/// What 홈 says: the [mascot], and in the sky [eyebrow] over [title] in
+/// [titleStyle], over [line]; on the ground the [actions]. The
 /// chat bubble says [invite], or its plain line where that is null.
 final class _Face {
   const _Face({
@@ -235,7 +239,7 @@ final class _Face {
     this.eyebrow,
     this.title,
     this.invite,
-    this.figure = false,
+    this.titleStyle = AppType.title,
     this.line,
     required this.actions,
   });
@@ -244,7 +248,7 @@ final class _Face {
   final String? eyebrow;
   final String? title;
   final String? invite;
-  final bool figure;
+  final TextStyle titleStyle;
   final String? line;
   final List<Widget> actions;
 }
@@ -265,7 +269,7 @@ class _AppName extends StatelessWidget {
   );
 }
 
-/// 홈's one screen: the sky, up behind the status bar, about [_skyShare] of
+/// 홈's one screen: the sky, up behind the status bar, about [SkyOverGround.skyShare] of
 /// the screen, its foot a hill on the ground with the mascot on its crest;
 /// on the ground [ground], the streak or why the day cannot be read, over
 /// the [face]'s actions. Where the words need more than the screen, at a
@@ -276,21 +280,22 @@ class _Home extends StatelessWidget {
     required this.cards,
     required this.assistant,
     this.ground,
+    this.grass = 0,
     required this.onSettings,
   });
 
   final _Face? face;
 
-  /// 말랑이's way in, or null where the app has no assistant.
+  /// 말랑이's way in, or null where the app offers no chat.
   final _Assistant? assistant;
 
   /// Whether any deck holds a card, before which the first-run step waits.
   final bool cards;
   final Widget? ground;
-  final VoidCallback onSettings;
 
-  /// How much of the screen the sky takes where the ground leaves it room.
-  static const _skyShare = 0.58;
+  /// How many days have grown the grass on the ground.
+  final int grass;
+  final VoidCallback onSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -299,33 +304,31 @@ class _Home extends StatelessWidget {
     final sky = _Sky(
       face: face,
       assistant: assistant,
-      top: [
-        // The first-run step asks for the minutes once a day with cards
-        // shows.
-        if (face != null && cards) const FirstDailyMinutes(),
-        Row(
-          spacing: AppSpace.s8,
+      // The first-run step asks for the minutes once a day with cards shows.
+      step: face != null && cards ? const FirstDailyMinutes() : null,
+      grass: grass,
+      onSettings: onSettings,
+    );
+    // The tab bar's height, which the ground goes on behind.
+    final bar = MediaQuery.paddingOf(context).bottom;
+    final below = HomeGrass(
+      days: grass,
+      below: bar,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.gutter,
+          AppSpace.s4,
+          AppSpace.gutter,
+          AppSpace.s16,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpace.s16,
           children: [
-            Expanded(child: _AppName(color: colors.onHero)),
-            ProfileButton(onPressed: onSettings, onHero: true),
+            Expanded(child: Center(child: ground)),
+            ...?face?.actions,
           ],
         ),
-      ],
-    );
-    final below = Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpace.gutter,
-        AppSpace.s4,
-        AppSpace.gutter,
-        AppSpace.s16,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpace.s16,
-        children: [
-          Expanded(child: Center(child: ground)),
-          ...?face?.actions,
-        ],
       ),
     );
     // The sky is drawn under the status bar, whose glyphs are light on it.
@@ -333,12 +336,16 @@ class _Home extends StatelessWidget {
       value: AppStatusBar.over(Brightness.dark),
       child: Scaffold(
         backgroundColor: colors.ground,
-        body: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            child: _SkyOverGround(
-              viewport: constraints.maxHeight,
-              sky: MediaQuery.sizeOf(context).height * _skyShare,
-              children: [sky, below],
+        body: Padding(
+          padding: EdgeInsets.only(bottom: bar),
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              clipBehavior: Clip.none,
+              child: SkyOverGround(
+                viewport: constraints.maxHeight,
+                sky: MediaQuery.sizeOf(context).height * SkyOverGround.skyShare,
+                children: [sky, below],
+              ),
             ),
           ),
         ),
@@ -347,61 +354,94 @@ class _Home extends StatelessWidget {
   }
 }
 
-/// The sky: [top] under the status bar, then the [face]'s words centred in
-/// what the mascot leaves, the mascot on the crest of the hill at its foot.
-class _Sky extends StatelessWidget {
-  const _Sky({required this.face, required this.assistant, required this.top});
+/// The sky, over 홈's scene ([HomeScene]): the app's name and the profile
+/// button under the status bar, below [step], then the [face]'s words centred
+/// in what the mascot leaves, the mascot on the crest of the hill at its foot.
+class _Sky extends StatefulWidget {
+  const _Sky({
+    required this.face,
+    required this.assistant,
+    this.step,
+    required this.grass,
+    required this.onSettings,
+  });
 
   final _Face? face;
   final _Assistant? assistant;
-  final List<Widget> top;
+  final Widget? step;
+  final int grass;
+  final VoidCallback onSettings;
 
-  /// How high the hill's crest rises above the sky's foot at its sides.
-  static const _hill = AppSpace.s32;
+  @override
+  State<_Sky> createState() => _SkyState();
+}
 
-  /// How far the mascot's box reaches below the crest, where its feet stand.
-  static const _sink = AppSpace.s8;
+class _SkyState extends State<_Sky> {
+  final _clearance = SceneClearance();
+
+  @override
+  void dispose() {
+    _clearance.dispose();
+    super.dispose();
+  }
+
+  Widget _clear(Widget child) => KeepClear(clearance: _clearance, child: child);
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final face = this.face;
+    final _Sky(:face, :assistant, :step, :onSettings) = widget;
     final eyebrow = face?.eyebrow;
     final title = face?.title;
     final line = face?.line;
-    final assistant = this.assistant;
-    final mascot = Mascot(
-      expression: face?.mascot ?? MascotExpression.thinking,
-      size: AppSize.mascotHero,
-    );
-    Widget words(String text, TextStyle style, {bool header = false}) =>
-        Semantics(
-          header: header,
-          child: Text(
-            keepWords(text),
-            semanticsLabel: text,
-            textAlign: TextAlign.center,
-            style: style.copyWith(color: colors.onHero),
-          ),
-        );
-    return DecoratedBox(
-      decoration: ShapeDecoration(
-        color: colors.hero,
-        shape: const _SkyShape(hill: _hill),
+    final mascot = _clear(
+      Mascot(
+        plays: true,
+        expression: face?.mascot ?? MascotExpression.thinking,
+        size: AppSize.mascotHero,
       ),
+    );
+    Widget words(String text, TextStyle style, {bool header = false}) => _clear(
+      Semantics(
+        header: header,
+        child: Text(
+          keepWords(text),
+          semanticsLabel: text,
+          textAlign: TextAlign.center,
+          style: style.copyWith(color: colors.onHero),
+        ),
+      ),
+    );
+    return ColoredBox(
+      color: colors.hero,
       child: Stack(
         children: [
+          Positioned.fill(
+            child: HomeScene(clearance: _clearance, grass: widget.grass),
+          ),
           Padding(
             padding: EdgeInsets.fromLTRB(
               AppSpace.gutter,
               MediaQuery.paddingOf(context).top + AppSpace.s12,
               AppSpace.gutter,
-              AppSize.mascotHero + _hill - _sink,
+              AppSize.mascotHero + homeMascotFoot,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ...top,
+                ?step,
+                Row(
+                  spacing: AppSpace.s8,
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: _clear(_AppName(color: colors.onHero)),
+                      ),
+                    ),
+                    _clear(ProfileButton(onPressed: onSettings, onHero: true)),
+                  ],
+                ),
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: AppSpace.s4),
@@ -411,11 +451,7 @@ class _Sky extends StatelessWidget {
                       children: [
                         if (eyebrow != null) words(eyebrow, AppType.label),
                         if (title != null)
-                          words(
-                            title,
-                            face!.figure ? AppType.heroFigure : AppType.title,
-                            header: true,
-                          ),
+                          words(title, face!.titleStyle, header: true),
                         if (line != null) words(line, AppType.bodyStrong),
                       ],
                     ),
@@ -433,7 +469,7 @@ class _Sky extends StatelessWidget {
           Positioned(
             left: 0,
             right: 0,
-            bottom: _hill - _sink,
+            bottom: homeMascotFoot,
             child: Center(
               child: assistant == null
                   ? mascot
@@ -450,7 +486,7 @@ class _Sky extends StatelessWidget {
             Positioned(
               left: 0,
               right: 0,
-              bottom: _hill - _sink + AppSize.mascotHero,
+              bottom: homeMascotFoot + AppSize.mascotHero,
               child: Center(
                 heightFactor: 1,
                 child: _ChatInvite(
@@ -661,123 +697,6 @@ class _BubbleTail extends CustomPainter {
   bool shouldRepaint(_BubbleTail oldDelegate) => oldDelegate.color != color;
 }
 
-/// The sky's shape: a box whose foot is a hill [hill] high at its centre, a
-/// quadratic curve from either side, the ground under it.
-class _SkyShape extends ShapeBorder {
-  const _SkyShape({required this.hill});
-
-  final double hill;
-
-  @override
-  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
-
-  @override
-  Path getOuterPath(Rect rect, {TextDirection? textDirection}) => Path()
-    ..moveTo(rect.left, rect.top)
-    ..lineTo(rect.right, rect.top)
-    ..lineTo(rect.right, rect.bottom)
-    // A quadratic's peak is half its control point's height.
-    ..quadraticBezierTo(
-      rect.center.dx,
-      rect.bottom - 2 * hill,
-      rect.left,
-      rect.bottom,
-    )
-    ..close();
-
-  @override
-  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
-      getOuterPath(rect, textDirection: textDirection);
-
-  @override
-  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
-
-  @override
-  ShapeBorder scale(double t) => _SkyShape(hill: hill * t);
-}
-
-/// The sky over the ground in a [viewport] high: the sky [sky] high where the
-/// ground's content leaves it room, shorter down to its own content where
-/// not, and the ground the rest; both grow past the viewport, which then
-/// scrolls, rather than cut their content.
-class _SkyOverGround extends MultiChildRenderObjectWidget {
-  const _SkyOverGround({
-    required this.viewport,
-    required this.sky,
-    required super.children,
-  });
-
-  final double viewport;
-  final double sky;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderSkyOverGround(viewport, sky);
-
-  @override
-  void updateRenderObject(
-    BuildContext context,
-    _RenderSkyOverGround renderObject,
-  ) => renderObject
-    ..viewport = viewport
-    ..sky = sky;
-}
-
-class _SkyOverGroundData extends ContainerBoxParentData<RenderBox> {}
-
-class _RenderSkyOverGround extends RenderBox
-    with
-        ContainerRenderObjectMixin<RenderBox, _SkyOverGroundData>,
-        RenderBoxContainerDefaultsMixin<RenderBox, _SkyOverGroundData> {
-  _RenderSkyOverGround(this._viewport, this._sky);
-
-  double _viewport;
-  set viewport(double value) {
-    if (value == _viewport) return;
-    _viewport = value;
-    markNeedsLayout();
-  }
-
-  double _sky;
-  set sky(double value) {
-    if (value == _sky) return;
-    _sky = value;
-    markNeedsLayout();
-  }
-
-  @override
-  void setupParentData(RenderBox child) {
-    if (child.parentData is! _SkyOverGroundData) {
-      child.parentData = _SkyOverGroundData();
-    }
-  }
-
-  @override
-  void performLayout() {
-    final width = constraints.maxWidth;
-    final sky = firstChild!;
-    final ground = childAfter(sky)!;
-    final groundNeeds = ground.getMinIntrinsicHeight(width);
-    final skyHeight = max(
-      sky.getMinIntrinsicHeight(width),
-      min(_sky, _viewport - groundNeeds),
-    );
-    final groundHeight = max(groundNeeds, _viewport - skyHeight);
-    sky.layout(BoxConstraints.tightFor(width: width, height: skyHeight));
-    ground.layout(BoxConstraints.tightFor(width: width, height: groundHeight));
-    (ground.parentData! as _SkyOverGroundData).offset = Offset(0, skyHeight);
-    size = constraints.constrain(Size(width, skyHeight + groundHeight));
-  }
-
-  @override
-  void paint(PaintingContext context, Offset offset) =>
-      defaultPaint(context, offset);
-
-  @override
-  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
-      defaultHitTestChildren(result, position: position);
-}
-
 /// Why today's count cannot be read, in the streak's place.
 class _ProblemRow extends StatelessWidget {
   const _ProblemRow({required this.message});
@@ -797,7 +716,7 @@ class _ProblemRow extends StatelessWidget {
         child: Row(
           spacing: AppSpace.s12,
           children: [
-            Icon(LucideIcons.circleAlert, color: colors.ink2),
+            AppIcon(AppGlyph.alert, color: colors.ink2),
             Expanded(
               child: Text(
                 message,

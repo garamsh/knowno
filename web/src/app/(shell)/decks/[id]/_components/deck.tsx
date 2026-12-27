@@ -49,13 +49,14 @@ export async function Deck({ params }: { params: Promise<{ id: string }> }) {
   const engine = await readyServerEngine();
   if ("failure" in engine) return <Failure failure={engine.failure} />;
   const today = countDay(dayPlanOf(cards, states, day, answers), states);
-  const { mastered } = deckProgress(cards, states);
+  const { mastered, learning } = deckProgress(cards, states);
   return (
     <>
       <CardGrid
         deck={deck}
         cards={cards}
         mastered={mastered}
+        learning={learning}
         add={<AuthoringButton deck={deck} />}
         settings={
           <NoteSettings

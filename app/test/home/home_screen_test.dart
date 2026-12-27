@@ -6,26 +6,25 @@ import 'package:flutter/material.dart' hide Card;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:knowno/account/account.dart';
 import 'package:knowno/database/database.dart' hide DeckRow;
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/design/app_button.dart';
+import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/mascot.dart';
+import 'package:knowno/design/app_text_field.dart';
+import 'package:knowno/design/raised_icon_button.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/home/src/deck_screen.dart';
 import 'package:knowno/home/src/home_screen.dart';
-import 'package:knowno/home/src/progress_bar.dart';
 import 'package:knowno/home/src/home_tab.dart';
 import 'package:knowno/l10n/app_localizations.dart';
-import 'package:knowno/media/media.dart';
 import 'package:knowno/photo_import/photo_import.dart';
 import 'package:knowno/study/study.dart';
 
 import '../contrast.dart';
-import '../media/fakes.dart';
+import '../find_glyph.dart';
 import '../photo_import/fakes.dart';
-import '../settle_until.dart';
 import 'home_data.dart';
 import '../study/minutes_sheet.dart';
 import '../study/study_storage.dart';
@@ -49,11 +48,12 @@ Future<void> _openMinutes(WidgetTester tester) async {
 }
 
 class _List {
-  _List(this.tester, this.repository, this.ids)
+  _List(this.tester, this.db, this.repository, this.ids)
     : _semantics = tester.ensureSemantics();
 
   final WidgetTester tester;
   final SemanticsHandle _semantics;
+  final AppDatabase db;
   final DeckRepository repository;
 
   /// Each deck's id by name.
@@ -101,7 +101,8 @@ class _List {
   /// Shows the 노트 tab and taps its "새 노트", which opens 새 노트.
   Future<void> newDeck() async {
     await decks();
-    await tap('New note');
+    await tester.tap(find.byTooltip('New note'));
+    await tester.pumpAndSettle();
   }
 
   /// Unmounts the list. Unmounting cancels drift's stream query, whose
@@ -128,19 +129,6 @@ class _List {
 /// [dailyMinutes] stored when given. [photoImport] stands in for the photo import
 /// when given: a screen it pushes, which pops with what photo import resolves
 /// to. With [importing], the app's photo import jobs are [_List.imports].
-/// Hands out [photo] on each pick.
-final class _OnePhoto implements ImagePick {
-  const _OnePhoto(this.photo);
-
-  final PreparedImage photo;
-
-  @override
-  Future<PreparedImage?> pick(
-    ImageOrigin origin, {
-    ImageShape shape = ImageShape.square,
-  }) async => photo;
-}
-
 Future<_List> _open(
   WidgetTester tester, {
   Map<String, int> fresh = const {},
@@ -151,7 +139,7 @@ Future<_List> _open(
   Map<int, int> answeredBefore = const {},
   Map<String, int> mastered = const {},
   Set<String> unreadable = const {},
-  Widget Function(DeckId? deck, PhotoOrigin origin)? photoImport,
+  Widget Function(DeckId? deck)? photoImport,
   SpreadsheetPick? spreadsheet,
   List<String> decks = const ['Alpha', 'Beta', 'Gamma'],
   bool minutesAsked = true,
@@ -159,18 +147,14 @@ Future<_List> _open(
   Size screen = const Size(390, 844),
   ThemeData? theme,
   int? dailyMinutes,
-  PreparedImage? photo,
   bool importing = false,
 }) async {
-  Future<PhotoImportOutcome?> pushed(
-    BuildContext context,
-    DeckId? deck,
-    PhotoOrigin origin,
-  ) => Navigator.of(context).push(
-    MaterialPageRoute<PhotoImportOutcome>(
-      builder: (_) => photoImport!(deck, origin),
-    ),
-  );
+  Future<PhotoImportOutcome?> pushed(BuildContext context, DeckId? deck) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<PhotoImportOutcome>(
+          builder: (_) => photoImport!(deck),
+        ),
+      );
   // A phone's screen, so the 오늘 tab's decks are on it.
   tester.view.physicalSize = screen;
   tester.view.devicePixelRatio = 1;
@@ -259,31 +243,22 @@ Future<_List> _open(
     return created;
   }))!;
   repository.unreadable.addAll([for (final name in unreadable) created[name]!]);
-  final list = _List(tester, repository, created);
+  final list = _List(tester, db, repository, created);
   final imports = importing
       ? PhotoImports(
+          pdfs: FakePdfSource(),
           client: list.extraction,
           photos: FakePhotoSource(),
           preferences: await openPreferences(tester),
           store: MemoryImportJobStore(),
           decks: repository,
+          refiner: null,
+          newId: () => throw UnimplementedError('not called'),
         )
       : null;
-  await tester.runAsync(() async => imports?.restore());
+  await tester.runAsync(() async => imports?.openFor(testUser));
   list.imports = imports;
   final storage = await openStudyStorage(tester, minutesAsked: minutesAsked);
-  // With a [photo], the device's media store and a pick that hands it out.
-  final directory = photo == null ? null : newMediaDirectory();
-  if (directory != null) addTearDown(() => deleteMediaDirectory(directory));
-  final media = directory == null
-      ? null
-      : MediaStore(
-          db,
-          FakeMediaServer(),
-          directory: directory,
-          clock: () => homeNow,
-          newId: () => 'media${ids++}',
-        );
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -293,9 +268,6 @@ Future<_List> _open(
         if (imports != null) photoImportsProvider.overrideWithValue(imports),
         if (spreadsheet != null)
           spreadsheetPickProvider.overrideWithValue(spreadsheet),
-        if (media != null) mediaStoreProvider.overrideWithValue(media),
-        if (photo != null)
-          imagePickProvider.overrideWithValue(_OnePhoto(photo)),
       ],
       child: MaterialApp(
         theme: theme ?? lightTheme,
@@ -328,16 +300,21 @@ Future<void> _scrollThrough(WidgetTester tester) async {
   }
 }
 
+/// A day drawn in [state], today's or not.
+Matcher _isDay(Matcher state, Object today) => isA<(DayState, bool)>()
+    .having((day) => day.$1, 'state', state)
+    .having((day) => day.$2, 'today', today);
+
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
   group('tabs', () {
     testWidgets(
-      'opens on 홈 between 기록 and 노트, the bar switches tabs, back from another tab returns to 홈, and 홈\'s profile button at the top right holds the account\'s initial',
+      'opens on 홈 between 분석 and 노트, the bar switches tabs, back from another tab returns to 홈, and 홈\'s profile button at the top right holds the account\'s initial',
       (tester) async {
         final list = await _open(tester, fresh: {'Alpha': 1});
         expect(shownText('1 card'), findsOneWidget);
-        final record = list.tab('Record');
+        final record = list.tab('Analysis');
         final home = list.tab('Home');
         final notes = list.tab('Notes');
         expect(
@@ -355,7 +332,7 @@ void main() {
 
         await tester.tap(record);
         await tester.pumpAndSettle();
-        expect(shownText('Correct in reviews'), findsOneWidget);
+        expect(shownText('Nothing studied yet'), findsOneWidget);
         expect(await tester.binding.handlePopRoute(), isTrue);
         await tester.pumpAndSettle();
         expect(shownText('1 card'), findsOneWidget);
@@ -436,7 +413,7 @@ void main() {
         (tester) async {
           final list = await _open(tester, importing: true);
           final imports = list.imports!;
-          final job = imports.create(list.ids['Beta'], PhotoOrigin.camera);
+          final job = imports.create(testUser, list.ids['Beta']);
           imports.attach(job);
           await job.add([() async => testPhoto]);
           await tester.pump();
@@ -474,19 +451,15 @@ void main() {
           due: {'Alpha': 1, 'Beta': 3},
         );
         final colors = AppColors.of(tester.element(find.byType(HomeTab)));
-        final sky = tester.widget<DecoratedBox>(
+        final sky = tester.widget<ColoredBox>(
           find
               .ancestor(
                 of: shownText('7 cards'),
-                matching: find.byWidgetPredicate(
-                  (widget) =>
-                      widget is DecoratedBox &&
-                      widget.decoration is ShapeDecoration,
-                ),
+                matching: find.byType(ColoredBox),
               )
               .first,
         );
-        expect((sky.decoration as ShapeDecoration).color, colors.hero);
+        expect(sky.color, colors.hero);
         expect(shownText('Today'), findsWidgets);
         expect(
           tester.getRect(shownText('Today').first).bottom,
@@ -511,7 +484,7 @@ void main() {
           tester.getRect(shownText('Start')).top,
           greaterThan(tester.getRect(find.byType(Mascot).first).bottom),
         );
-        // No week chart and no other chart: they are 기록's.
+        // No week chart and no other chart: they are 분석's.
         expect(find.textContaining('Last 7 days'), findsNothing);
         expect(find.textContaining('Retention'), findsNothing);
 
@@ -522,7 +495,7 @@ void main() {
     );
 
     testWidgets(
-      'on the ground, the streak in the accent over a dot a day for the last seven days, a studied day filled in the accent and today outlined in the today mark over its label',
+      'on the ground, the streak over a circle a day for the last seven days, a day with an answer and no goal met and today partly done',
       (tester) async {
         // Studied today and four days before: a streak of one day, with
         // cards still left today.
@@ -551,47 +524,49 @@ void main() {
           }
           return true;
         });
-        expect(spans.firstWhere((span) => span.$1 == '1').$2, colors.accent);
+        expect(
+          spans.firstWhere((span) => span.$1 == '1').$2,
+          colors.streakNumber,
+        );
         expect(
           spans.firstWhere((span) => span.$1 != '1').$2,
-          isNot(colors.accent),
+          isNot(colors.streakNumber),
         );
-        // Each day is read with its cards, today's last.
+        // Each day is read as it stands to its goal, today's last.
         final week = find.bySemanticsLabel(
           RegExp(
-            r'^\w+: 0 cards, \w+: 0 cards, \w+: 3 cards, \w+: 0 cards, \w+: 0 cards, \w+: 0 cards, Today: 2 cards$',
+            r'^\w+: not studied\. \w+: not studied\. \w+: goal met\. \w+: not studied\. \w+: not studied\. \w+: not studied\. Today: 2 of 5 cards$',
           ),
         );
         expect(week, findsOneWidget);
-        List<BoxDecoration> dots(Finder week) => [
-          for (final box in tester.widgetList<DecoratedBox>(
-            find.descendant(of: week, matching: find.byType(DecoratedBox)),
+        List<(DayState, bool)> days(Finder week) => [
+          for (final paint in tester.widgetList<CustomPaint>(
+            find.descendant(of: week, matching: find.byType(CustomPaint)),
           ))
-            box.decoration as BoxDecoration,
+            if (paint.painter case DayPainter(:final state, :final today))
+              (state, today),
         ];
-        final days = dots(week);
-        expect(days, hasLength(7));
-        // The day studied four days ago filled in the accent; the days with
-        // no study outlined; today, not yet done, outlined in the today mark.
         expect(
-          [for (final day in days) day.color],
-          [null, null, colors.accent, null, null, null, null],
+          days(week),
+          [
+            for (var day = 0; day < 6; day++)
+              (day == 2 ? isA<DayMet>() : isA<DayMissed>(), false),
+            (isA<DayPartly>(), true),
+          ].map((day) => _isDay(day.$1, day.$2)),
         );
-        expect(days.first.border?.top.color, colors.outline);
-        expect(days.last.border?.top.color, colors.todayMark);
         final today = tester.widget<Text>(
           find.descendant(of: week, matching: shownText('Today')),
         );
         expect(today.style?.color, colors.todayText);
         await list.close();
 
-        // Control: a week with no study fills no day, on no streak.
+        // Control: a week with no study is met on no day, on no streak.
         final fresh = await _open(tester, fresh: {'Alpha': 1});
         expect(find.text('0-day streak', findRichText: true), findsOneWidget);
-        final none = find.bySemanticsLabel(RegExp(r'Today: 0 cards$'));
-        expect([
-          for (final day in dots(none)) day.color,
-        ], List<Color?>.filled(7, null));
+        expect(
+          days(find.bySemanticsLabel(RegExp(r'Today: 0 of 1 card$'))),
+          everyElement(isNot(_isDay(isA<DayMet>(), anything))),
+        );
         await fresh.close();
       },
     );
@@ -599,17 +574,17 @@ void main() {
     testWidgets(
       'in a backlog that fills the day the hero says so and Start studies every deck',
       (tester) async {
-        // Of 120 reviews at 12 s, 115% of the 20 minutes take 115.
+        // Of 130 reviews at 11.2 s, 115% of the 20 minutes take 123.
         final list = await _open(
           tester,
           fresh: {'Gamma': 1},
-          due: {'Alpha': 70, 'Beta': 50},
+          due: {'Alpha': 80, 'Beta': 50},
           dueDays: 30,
         );
         expect(shownText('Pick up where you left off'), findsOneWidget);
         expect(
           shownText(
-            '115 overdue reviews, most urgent first. New cards wait for now.',
+            '123 overdue reviews, most urgent first. New cards wait for now.',
           ),
           findsOneWidget,
         );
@@ -639,7 +614,7 @@ void main() {
     );
 
     testWidgets(
-      'once today\'s cards are done the sky says so with the cards done over the sleepy mascot, today\'s dot is filled and Study is secondary',
+      'once today\'s cards are done the sky says so with the cards done over the sleepy mascot, today is met and Study is secondary',
       (tester) async {
         final list = await _open(tester, answeredToday: {'Alpha': 2});
         final colors = AppColors.of(tester.element(find.byType(HomeTab)));
@@ -650,13 +625,11 @@ void main() {
           tester.widget<Mascot>(find.byType(Mascot).first).expression,
           MascotExpression.sleepy,
         );
-        final week = find.bySemanticsLabel(RegExp(r'Today: 2 cards$'));
-        final today = tester
-            .widgetList<DecoratedBox>(
-              find.descendant(of: week, matching: find.byType(DecoratedBox)),
-            )
-            .last;
-        expect((today.decoration as BoxDecoration).color, colors.todayMark);
+        final week = find.bySemanticsLabel(RegExp(r'Today: goal met$'));
+        final today = tester.widget<Text>(
+          find.descendant(of: week, matching: shownText('Today')),
+        );
+        expect(today.style?.color, colors.dayText);
         final study = tester.widget<AppButton>(
           widgetWithShownText(AppButton, 'Study'),
         );
@@ -753,7 +726,27 @@ void main() {
     );
 
     testWidgets(
-      'the 노트 tab holds its title, + New note in the tonal fill and no primary, the search field, every deck and no public decks without sharing',
+      'with no deck the 노트 tab says so over the primary that opens 새 노트, '
+      'and with one it says nothing',
+      (tester) async {
+        final list = await _open(tester, decks: const []);
+        await list.decks();
+        expect(shownText('Shall we make your first note?'), findsOneWidget);
+        expect(find.byType(EditableText), findsNothing);
+        await list.tap('Create a note');
+        expect(find.byType(NewDeckSheet), findsOneWidget);
+        await list.close();
+
+        final one = await _open(tester, decks: const ['Alpha']);
+        await one.decks();
+        expect(shownText('Shall we make your first note?'), findsNothing);
+        expect(shownText('Create a note'), findsNothing);
+        await one.close();
+      },
+    );
+
+    testWidgets(
+      'the 노트 tab holds its title, the new-note picture alone and no primary, the search field, every deck and no public decks without sharing',
       (tester) async {
         final list = await _open(tester, fresh: {'Alpha': 1});
         await list.decks();
@@ -761,11 +754,14 @@ void main() {
           tester.getSemantics(shownText('Notes').first),
           isSemantics(label: 'Notes', isHeader: true),
         );
-        final add = tester.widget<AppButton>(
-          widgetWithShownText(AppButton, 'New note'),
+        // The picture alone, 48 square, named for a screen reader.
+        expect(shownText('New note'), findsNothing);
+        final add = find.ancestor(
+          of: find.byTooltip('New note'),
+          matching: find.byType(RaisedIconButton),
         );
-        expect(add.variant, AppButtonVariant.tonal);
-        expect(add.icon, LucideIcons.plus);
+        expect(tester.widget<RaisedIconButton>(add).icon, AppGlyph.noteAdd);
+        expect(tester.getSize(add), const Size.square(48));
         expect(
           tester
               .widgetList<AppButton>(find.byType(AppButton))
@@ -773,8 +769,13 @@ void main() {
           isEmpty,
         );
         expect(find.byType(DeckRow), findsNWidgets(3));
+        // Alpha alone has a card for today; the others say nothing of it.
         expect(
-          tester.getTopLeft(shownText('New note')).dy,
+          find.textContaining('Today', findRichText: true),
+          findsOneWidget,
+        );
+        expect(
+          tester.getTopLeft(find.byTooltip('New note')).dy,
           lessThan(tester.getTopLeft(find.byType(EditableText)).dy),
         );
         expect(shownText('Browse public notes'), findsNothing);
@@ -784,44 +785,103 @@ void main() {
         expect(shownText('Beta'), findsNothing);
         await tester.enterText(find.byType(EditableText), 'zebra');
         await tester.pumpAndSettle();
-        expect(shownText('No note matches. Try other words.'), findsOneWidget);
-        // Control: an empty search keeps every deck.
-        await tester.enterText(find.byType(EditableText), '');
+        expect(shownText('No note matches ‘zebra’'), findsOneWidget);
+        expect(shownText('Try other words'), findsOneWidget);
+        expect(find.byType(Mascot), findsNothing);
+        // Its one action empties the field, which keeps every deck.
+        await tester.tap(shownText('Clear search'));
         await tester.pumpAndSettle();
         expect(find.byType(DeckRow), findsNWidgets(3));
+        expect(
+          tester
+              .widget<EditableText>(find.byType(EditableText))
+              .controller
+              .text,
+          isEmpty,
+        );
+        expect(shownText('Clear search'), findsNothing);
         await list.close();
       },
     );
 
     testWidgets(
-      'a deck row shows its mastered of all cards under its name over a bar whose screen reader label breaks them down, and a deck with no card shows 0 cards and no bar',
+      "a deck row's cover is painted by its cards, beside its mastered of all cards, or those being learned while none is, and today's count but for none",
       (tester) async {
         // Alpha: one mastered, one learning after a day's interval, two new.
         final list = await _open(
           tester,
-          fresh: {'Alpha': 2},
+          fresh: {'Alpha': 2, 'Delta': 3},
           due: {'Alpha': 1},
+          later: {'Gamma': 2},
           mastered: {'Alpha': 1},
-          decks: ['Alpha', 'Beta'],
+          decks: ['Alpha', 'Beta', 'Gamma', 'Delta'],
         );
         await list.decks();
         Finder row(String deck) =>
             find.ancestor(of: shownText(deck), matching: find.byType(DeckRow));
         Finder inRow(String deck, Finder finder) =>
             find.descendant(of: row(deck), matching: finder);
+        double painted(String deck) => tester
+            .widget<CoverTile>(inRow(deck, find.byType(CoverTile)))
+            .painted;
 
-        final line = inRow('Alpha', shownText('1 of 4 mastered'));
-        final bar = inRow('Alpha', find.byType(ProgressBar));
-        expect(line, findsOneWidget);
-        expect(tester.getTopLeft(line).dy, lessThan(tester.getTopLeft(bar).dy));
-        expect(
-          tester.getSemantics(row('Alpha')).getSemanticsData().label,
-          contains('1 mastered, 1 learning, 2 new'),
-        );
-        // Each row carries its count for today.
+        expect(inRow('Alpha', shownText('1 of 4 mastered')), findsOneWidget);
+        expect(painted('Alpha'), closeTo((1 + 1 / 21) / 4, 0.001));
         expect(inRow('Alpha', shownText('Today 3')), findsOneWidget);
         expect(inRow('Beta', shownText('0 cards')), findsOneWidget);
-        expect(inRow('Beta', find.byType(ProgressBar)), findsNothing);
+        expect(painted('Beta'), 0);
+        expect(inRow('Gamma', shownText('2 of 2 in progress')), findsOneWidget);
+        expect(painted('Gamma'), closeTo(3 / 21, 0.001));
+        expect(inRow('Delta', shownText('0 of 3 mastered')), findsOneWidget);
+        expect(painted('Delta'), 0);
+        // A deck with nothing for today says nothing of it.
+        expect(inRow('Beta', shownTextContaining('Today')), findsNothing);
+        await list.close();
+      },
+    );
+
+    testWidgets(
+      'the cover of the deck opened last spreads from what it was once its cards have come further, and no other',
+      (tester) async {
+        final list = await _open(
+          tester,
+          due: {'Alpha': 2, 'Beta': 2},
+          dueDays: 7,
+          decks: ['Alpha', 'Beta'],
+        );
+        await list.decks();
+        CoverTile cover(String deck) => tester.widget(
+          find.descendant(
+            of: find.ancestor(
+              of: shownText(deck),
+              matching: find.byType(DeckRow),
+            ),
+            matching: find.byType(CoverTile),
+          ),
+        );
+        final before = cover('Alpha').painted;
+        expect((cover('Alpha').from, cover('Beta').from), (null, null));
+
+        await list.tap('Alpha');
+        await tester.runAsync(() async {
+          for (final id in list.ids.values) {
+            for (final card in await list.repository.listCards(id)) {
+              await storeState(
+                list.db,
+                card.id,
+                due: homeNow.add(const Duration(days: 14)),
+                days: 14,
+              );
+            }
+          }
+        });
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+
+        expect(cover('Alpha').painted, greaterThan(before));
+        expect(cover('Alpha').from, before);
+        expect(cover('Beta').painted, greaterThan(before));
+        expect(cover('Beta').from, isNull);
         await list.close();
       },
     );
@@ -839,7 +899,7 @@ void main() {
         );
         expect(create.variant, AppButtonVariant.primary);
         await list.tap('Create a note');
-        expect(find.byType(NewDeckScreen), findsOneWidget);
+        expect(find.byType(NewDeckSheet), findsOneWidget);
         await list.close();
       },
     );
@@ -847,29 +907,25 @@ void main() {
 
   group('새 노트', () {
     testWidgets(
-      '새 노트 is a screen of the name and four cover colours; Save makes the deck in the colour chosen and opens it above the menu',
+      '새 노트 rises over the menu; Create makes the note with the cover chosen and opens it, empty',
       (tester) async {
         final list = await _open(tester, fresh: {'Alpha': 1});
         await list.newDeck();
-        expect(find.byType(NewDeckScreen), findsOneWidget);
-        expect(find.byType(BottomSheet), findsNothing);
-        expect(list.tab('Home'), findsNothing);
-        for (final colour in ['Blue', 'Peach', 'Sand', 'Slate']) {
-          expect(find.bySemanticsLabel(colour), findsOneWidget, reason: colour);
-        }
-        for (final gone in ['Sky', 'Amber']) {
-          expect(find.bySemanticsLabel(gone), findsNothing, reason: gone);
-        }
+        expect(find.byType(NewDeckSheet), findsOneWidget);
+        // Over the menu's bar, which the barrier covers.
+        expect(list.tab('Home').hitTestable(), findsNothing);
 
-        await list.tap('Save');
-        expect(shownText('Enter a name'), findsOneWidget);
-        await tester.enterText(find.byType(EditableText), 'Delta');
-        await tester.ensureVisible(find.bySemanticsLabel('Sand'));
+        await tester.enterText(
+          widgetWithShownText(AppTextField, 'Note name'),
+          'Delta',
+        );
         await tester.pumpAndSettle();
-        await tester.tap(find.bySemanticsLabel('Sand'));
+        await list.tap('Change cover');
+        await tester.tap(find.bySemanticsLabel('Snail'));
         await tester.pumpAndSettle();
-        await list.tap('Save');
+        await list.tap('Create');
 
+        expect(find.byType(NewDeckSheet), findsNothing);
         expect(find.byType(DeckScreen), findsOneWidget);
         expect(shownText('Delta'), findsOneWidget);
         expect(list.tab('Home'), findsOneWidget);
@@ -877,76 +933,7 @@ void main() {
         final stored = ProviderScope.containerOf(
           tester.element(find.byType(DeckScreen)),
         ).read(decksProvider).value!.firstWhere((deck) => deck.name == 'Delta');
-        expect(stored.color, DeckColor.sand);
-        await list.close();
-      },
-    );
-
-    testWidgets(
-      'a note made with a photo shows the photo on its tile in the 노트 tab',
-      (tester) async {
-        final photo = preparedImage(5);
-        final list = await _open(tester, fresh: {'Alpha': 1}, photo: photo);
-        await list.newDeck();
-        await tester.enterText(find.byType(EditableText), 'Delta');
-        await list.tap('Choose from album');
-        // The setup picked the photo: 새 노트's preview shows it.
-        await settleUntil(
-          tester,
-          'the preview to show the chosen photo',
-          () => shownText('Remove photo').evaluate().isNotEmpty,
-        );
-        expect(shownText('Remove photo'), findsOneWidget);
-
-        await list.tap('Save');
-        // The deck and its photo are stored on the device, which takes real
-        // time, before the new deck opens.
-        await settleUntil(
-          tester,
-          'the new deck to open',
-          () => find.byType(DeckScreen).evaluate().isNotEmpty,
-        );
-        expect(find.byType(DeckScreen), findsOneWidget);
-        await tester.pageBack();
-        await tester.pumpAndSettle();
-
-        Finder onTile(String deck, Finder finder) => find.descendant(
-          of: find.ancestor(
-            of: shownText(deck),
-            matching: find.byType(DeckRow),
-          ),
-          matching: find.descendant(
-            of: find.byType(DeckTile),
-            matching: finder,
-          ),
-        );
-        // The tile reads the photo from the device, which takes real time.
-        await settleUntil(
-          tester,
-          'the tile to show the photo',
-          () => onTile('Delta', find.byType(Image)).evaluate().isNotEmpty,
-        );
-        final image = tester.widget<Image>(onTile('Delta', find.byType(Image)));
-        expect((image.image as MemoryImage).bytes, photo.bytes);
-        // Control: a deck made without a photo draws its icon.
-        expect(onTile('Alpha', find.byType(Image)), findsNothing);
-        expect(
-          onTile('Alpha', find.byIcon(LucideIcons.layers)),
-          findsOneWidget,
-        );
-        await list.close();
-      },
-    );
-
-    testWidgets(
-      'Save and add cards opens the new deck with the add-card sheet up',
-      (tester) async {
-        final list = await _open(tester, fresh: {'Alpha': 1});
-        await list.newDeck();
-        await tester.enterText(find.byType(EditableText), 'Delta');
-        await list.tap('Save and add cards');
-        expect(find.byType(DeckScreen), findsOneWidget);
-        expect(shownText('Enter by hand'), findsOneWidget);
+        expect(stored.icon, chosenCoverKey(Cover.snail));
         await list.close();
       },
     );
@@ -993,12 +980,15 @@ void main() {
 
           // Back up to the title row the scroll left behind.
           await tester.scrollUntilVisible(
-            shownText('새 노트'),
+            find.byTooltip('새 노트'),
             -300,
             scrollable: find.byType(Scrollable).hitTestable().first,
           );
-          await list.tap('새 노트');
-          expect(find.byType(NewDeckScreen), findsOneWidget);
+          await tester.ensureVisible(find.byTooltip('새 노트'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byTooltip('새 노트'));
+          await tester.pumpAndSettle();
+          expect(find.byType(NewDeckSheet), findsOneWidget);
           await _scrollThrough(tester);
           expect(tester.takeException(), isNull);
           await list.close();
@@ -1051,8 +1041,8 @@ void main() {
           // Wide enough for the sheet's tiles in the test font.
           screen: const Size(800, 844),
         );
-        // 20 minutes at the unknown pace: 18 new cards.
-        expect(shownText('18 cards'), findsOneWidget);
+        // 20 minutes at the default pace: 19 new cards.
+        expect(shownText('19 cards'), findsOneWidget);
         await _openMinutes(tester);
         AppButton save() =>
             tester.widget<AppButton>(widgetWithShownText(AppButton, 'Save'));
@@ -1070,10 +1060,10 @@ void main() {
         final number = find.bySemanticsLabel('20 minutes a day, tap to type');
         expect(number, findsOneWidget);
         expect(tile('New cards a day'), findsOneWidget);
-        expect(tile('About 18'), findsOneWidget);
-        // 18 today, the other 4 tomorrow.
-        expect(tile('All new cards started'), findsOneWidget);
-        expect(tile('In 1 day'), findsOneWidget);
+        expect(tile('About 19'), findsOneWidget);
+        // 19 today, the other 3 tomorrow.
+        expect(tile('Day every new card is started'), findsOneWidget);
+        expect(tile('Oct 16'), findsOneWidget);
 
         // The number opens the keypad in its place; the tiles follow what is
         // typed before it is committed.
@@ -1084,7 +1074,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(tile('About 9'), findsOneWidget);
         // 9 today, then 9 and 4.
-        expect(tile('In 2 days'), findsOneWidget);
+        expect(tile('Oct 17'), findsOneWidget);
 
         // Outside 5 to 180: a line says so and saving waits for a fix.
         await tester.enterText(find.byType(TextField), '200');
@@ -1117,7 +1107,10 @@ void main() {
         expect(
           tester
               .widget<IconButton>(
-                find.widgetWithIcon(IconButton, LucideIcons.minus),
+                find.ancestor(
+                  of: findGlyph(AppGlyph.minus),
+                  matching: find.byType(IconButton),
+                ),
               )
               .onPressed,
           isNull,
@@ -1181,7 +1174,7 @@ void main() {
         expect(shownText('3 cards'), findsOneWidget);
 
         // Shown once: back on the tab, it does not show again.
-        await list.tap('Record');
+        await list.tap('Analysis');
         await list.tap('Home');
         expect(find.byType(BottomSheet), findsNothing);
         await list.close();

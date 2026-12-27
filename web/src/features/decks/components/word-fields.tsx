@@ -48,7 +48,7 @@ function SenseRow({
             onChange={(event) => {
               update({ label: event.target.value });
             }}
-            className="block h-8 w-14 rounded-chip bg-brand-tint px-2 text-center text-secondary placeholder:text-muted focus:outline-2 focus:outline-ink"
+            className="block h-8 w-14 rounded-chip bg-brand-tint px-2 text-center text-secondary placeholder:text-muted focus:outline-none"
           />
         </label>
         <Field

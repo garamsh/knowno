@@ -173,6 +173,42 @@ final class SupabaseSyncServer implements SyncServer {
         ], onConflict: 'user_id,card_id'),
       );
 
+  @override
+  Future<List<Pulled<StudyGoalRow>>> pullStudyGoals(
+    UserId owner,
+    int after,
+    int limit,
+  ) => _pull('study_goals', owner, after, limit, _decodeStudyGoal);
+
+  /// Calls `save_study_goals`, which merges each day; a session's account is
+  /// the owner, so [owner] is not sent.
+  @override
+  Future<Set<String>> pushStudyGoals(UserId owner, List<StudyGoalRow> rows) =>
+      _request(() async {
+        final taken = await _client.rpc<List<dynamic>>(
+          'save_study_goals',
+          params: {
+            'goals': [
+              for (final row in rows)
+                {
+                  'day': row.day,
+                  'goal': row.goal,
+                  'finished': row.finished,
+                  'met': row.met,
+                  'updated_at': _time(row.updatedAt),
+                },
+            ],
+          },
+        );
+        return {
+          for (final day in taken)
+            if (day is String)
+              day
+            else
+              throw FormatException('expected a day, found $day'),
+        };
+      });
+
   /// Reads [owner]'s row of `study_settings`, which row-level security limits
   /// to the session's own.
   @override
@@ -352,6 +388,15 @@ ReviewRow _decodeReview(_Fields row) => ReviewRow(
   dirty: false,
 );
 
+StudyGoalRow _decodeStudyGoal(_Fields row) => StudyGoalRow(
+  day: row.string('day'),
+  goal: row.integer('goal'),
+  finished: row.integer('finished'),
+  met: row.flag('met'),
+  updatedAt: row.time('updated_at'),
+  dirty: false,
+);
+
 ScheduleModelRow _decodeScheduleModel(_Fields row) =>
     ScheduleModelRow(since: row.time('since'), model: row.integer('model'));
 
@@ -368,6 +413,8 @@ extension type _Fields(Map<String, dynamic> row) {
   String string(String key) => _read<String>(key);
 
   String? stringOrNull(String key) => _read<String?>(key);
+
+  bool flag(String key) => _read<bool>(key);
 
   int integer(String key) => _read<int>(key);
 

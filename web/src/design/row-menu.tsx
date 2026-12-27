@@ -1,15 +1,16 @@
 "use client";
 
-import { Ellipsis } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+
+import { AppIcon } from "./app-icon";
 
 /** A 칸's ⋯: muted, on no surface of its own. */
 const quiet =
   "pressable flex size-tap-target items-center justify-center rounded-button text-muted focus-visible:outline-2 focus-visible:outline-ink";
 
-/** A page header's ⋯: on a raised surface of its own, as the phone's header action. */
+/** A page header's button of an icon alone, on a raised surface of its own, as the phone's. */
 export const raised =
-  "pressable flex size-tap-target shrink-0 items-center justify-center rounded-chip bg-surface text-ink shadow-row focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
+  "pressable flex size-header-button shrink-0 items-center justify-center rounded-field bg-surface text-ink shadow-row focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
 /**
  * A pull-down menu behind ⋯, named [label], as the deck's section menu: Escape closes it alone.
@@ -58,7 +59,7 @@ export function RowMenu({
         }}
         className={trigger}
       >
-        {face ?? <Ellipsis aria-hidden className="size-5" />}
+        {face ?? <AppIcon name="more" />}
       </button>
       {open && (
         <div
@@ -81,7 +82,7 @@ export function RowMenu({
             const step = event.key === "ArrowDown" ? 1 : -1;
             enabled[(at + step + enabled.length) % enabled.length]?.focus();
           }}
-          className="absolute top-full right-0 z-10 flex min-w-32 flex-col divide-y divide-hairline overflow-hidden rounded-group bg-raised shadow-raised"
+          className="absolute top-full right-0 z-10 flex min-w-32 flex-col divide-y divide-hairline overflow-hidden rounded-chip bg-raised shadow-raised"
         >
           {items.map((item) => (
             <button
