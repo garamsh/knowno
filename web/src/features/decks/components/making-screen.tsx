@@ -20,6 +20,7 @@ export function MakingScreen({
   children,
   actions,
   close,
+  held = false,
 }: {
   title: string;
   /** What is said under the title of the same thing. */
@@ -30,6 +31,8 @@ export function MakingScreen({
   children: ReactNode;
   actions?: ReactNode;
   close: () => void;
+  /** Whether "닫기" can do nothing now. */
+  held?: boolean;
 }) {
   const dialog = useModalDialog(close);
   const heading = useId();
@@ -44,8 +47,9 @@ export function MakingScreen({
           <button
             type="button"
             aria-label="닫기"
+            disabled={held}
             onClick={close}
-            className="pressable flex size-tap-target shrink-0 items-center justify-center rounded-chip"
+            className="pressable flex size-tap-target shrink-0 items-center justify-center rounded-chip disabled:opacity-40"
           >
             <X aria-hidden className="size-6" />
           </button>

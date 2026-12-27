@@ -46,6 +46,8 @@ export function stubBrowserImages({
     const context: unknown = {
       fillStyle: "",
       fillRect: vi.fn(),
+      translate: vi.fn(),
+      rotate: vi.fn(),
       drawImage: () => {
         drawn.push({ width: this.width, height: this.height });
       },

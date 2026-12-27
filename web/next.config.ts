@@ -1,6 +1,8 @@
+import { cpSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 
 import type { NextConfig } from "next";
+import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD } from "next/constants";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -26,4 +28,26 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+/**
+ * Puts the files PDF.js reads by address while it draws a page (src/design/open-pdf.ts) under
+ * public/pdfjs/<version>, from the installed package: its worker, the tables of East Asian text, the
+ * standard fonts and the decoders of scanned images. A tab opened before a new version was deployed
+ * so never takes that version's files.
+ */
+function servePdfjs() {
+  const from = path.join(import.meta.dirname, "node_modules/pdfjs-dist");
+  const { version } = JSON.parse(readFileSync(path.join(from, "package.json"), "utf8")) as {
+    version: string;
+  };
+  const served = path.join(import.meta.dirname, "public/pdfjs");
+  const to = path.join(served, version);
+  rmSync(served, { recursive: true, force: true });
+  for (const folder of ["cmaps", "standard_fonts", "wasm", "iccs"])
+    cpSync(path.join(from, folder), path.join(to, folder), { recursive: true });
+  cpSync(path.join(from, "legacy/build/pdf.worker.min.mjs"), path.join(to, "pdf.worker.min.mjs"));
+}
+
+export default function config(phase: string): NextConfig {
+  if (phase === PHASE_PRODUCTION_BUILD || phase === PHASE_DEVELOPMENT_SERVER) servePdfjs();
+  return nextConfig;
+}
