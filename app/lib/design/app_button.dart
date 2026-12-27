@@ -56,6 +56,11 @@ enum AppButtonVariant {
   /// underlined [AppType.caption] at w600 in [AppColors.ink2], inset
   /// [AppSpace.s4] at its sides so it sits in a line of text.
   link,
+
+  /// A link at the end of a panel's heading or line, such as "공부하기" on
+  /// 분석: an [AppColors.accent] label in [AppType.label] with a chevron
+  /// after it, touched over a tap target.
+  onward,
 }
 
 /// How tall a button is.
@@ -140,6 +145,7 @@ class AppButton extends StatelessWidget {
             AppButtonVariant.accentText ||
             AppButtonVariant.faint ||
             AppButtonVariant.link ||
+            AppButtonVariant.onward ||
             AppButtonVariant.destructive,
         _,
       ) =>
@@ -172,6 +178,7 @@ class AppButton extends StatelessWidget {
       ),
       (AppButtonVariant.accentText, _) => (small, EdgeInsets.zero),
       (AppButtonVariant.faint, _) => (AppType.offer, null),
+      (AppButtonVariant.onward, _) => (AppType.label, EdgeInsets.zero),
       (AppButtonVariant.link, _) => (
         AppType.caption.copyWith(
           fontWeight: FontWeight.w600,
@@ -198,6 +205,7 @@ class AppButton extends StatelessWidget {
       AppButtonVariant.destructive => (colors.surface, colors.dontKnowText),
       AppButtonVariant.faint => (colors.surface, colors.muted),
       AppButtonVariant.link => (colors.surface, colors.ink2),
+      AppButtonVariant.onward => (colors.surface, colors.accent),
     };
     // An accent button that cannot be pressed keeps its colours, faint unless
     // what it started is under way.
@@ -216,6 +224,7 @@ class AppButton extends StatelessWidget {
       AppButtonVariant.accentText ||
       AppButtonVariant.faint ||
       AppButtonVariant.link ||
+      AppButtonVariant.onward ||
       AppButtonVariant.destructive => true,
       _ => false,
     };
@@ -255,6 +264,13 @@ class AppButton extends StatelessWidget {
         : Padding(
             padding: EdgeInsets.symmetric(vertical: quiet ? 0 : AppSpace.s8),
             child: switch (mark) {
+              null when variant == AppButtonVariant.onward => Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(child: text),
+                  AppIcon(AppGlyph.chevronRight, size: 16, color: onFill),
+                ],
+              ),
               null => text,
               final mark => Row(
                 mainAxisSize: MainAxisSize.min,
@@ -321,7 +337,8 @@ class AppButton extends StatelessWidget {
         AppButtonVariant.text ||
         AppButtonVariant.accentText ||
         AppButtonVariant.faint ||
-        AppButtonVariant.link => TextButton(
+        AppButtonVariant.link ||
+        AppButtonVariant.onward => TextButton(
           style: TextButton.styleFrom(
             minimumSize: minimumSize,
             textStyle: textStyle,

@@ -395,7 +395,7 @@ describe("the deck page", () => {
   it("marks a deck its owner published with 공개 beside its mastered count", async () => {
     // Control: the private deck says no 공개.
     await open("d-fr");
-    expect(screen.getByText("0장 익힘")).toBeInTheDocument();
+    expect(screen.getByText("2장 외우는 중")).toBeInTheDocument();
     cleanup();
 
     postgrest.seed("decks", deckRow("d-pub", "Shared", false, "public"));
@@ -433,7 +433,7 @@ describe("the deck page", () => {
     expect(rows()).toEqual(["Chat, 뒷면 Chat back", "chien, 뒷면 chien back"]);
     // The count is of the cards found, and nothing beside it tells of the whole note.
     expect(screen.getByRole("heading", { level: 2, name: "카드 2" })).toBeInTheDocument();
-    expect(screen.queryByText(/장 익힘/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/장 (익힘|외우는 중)/)).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /^이 노트 학습/ })).not.toBeInTheDocument();
 
     await user.clear(searchBox());
@@ -452,7 +452,7 @@ describe("the deck page", () => {
     expect(rows()).toHaveLength(3);
     // Controls: with no search, all three come back.
     expect(screen.getByRole("heading", { level: 2, name: "카드 3" })).toBeInTheDocument();
-    expect(screen.getByText(/장 익힘/)).toBeInTheDocument();
+    expect(screen.getByText(/장 (익힘|외우는 중)/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /^이 노트 학습/ })).toBeInTheDocument();
   });
 

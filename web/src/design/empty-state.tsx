@@ -7,7 +7,8 @@ import { buttonClass } from "./button";
 /**
  * A screen's body with nothing to list, as the phone's `SliverEmptyState` draws it (ADR 0348):
  * [title], one sentence of what is missing, [line] under it where one more helps, and the one
- * [action] to take next, in the middle of what the screen has left.
+ * [action] to take next where
+ * there is one, in the middle of what the screen has left.
  *
  * Where the user has made nothing yet, [first], the thinking mascot stands over it and the action
  * is the screen's primary. A search that finds nothing draws no mascot, its action is a secondary
@@ -21,9 +22,9 @@ export function EmptyState({
 }: {
   title: string;
   line?: string;
-  action:
+  action?:
     | { label: string; press: () => void }
-    | { label: string; href: string; onClick: (event: MouseEvent<HTMLAnchorElement>) => void };
+    | { label: string; href: string; onClick?: (event: MouseEvent<HTMLAnchorElement>) => void };
   first?: boolean;
 }) {
   const id = useId();
@@ -40,15 +41,16 @@ export function EmptyState({
         </h2>
         {line && <p className="mt-1.5 text-body break-keep text-muted">{line}</p>}
       </div>
-      {"href" in action ? (
-        <Link href={action.href} onClick={action.onClick} className={button}>
-          {action.label}
-        </Link>
-      ) : (
-        <button type="button" onClick={action.press} className={button}>
-          {action.label}
-        </button>
-      )}
+      {action &&
+        ("href" in action ? (
+          <Link href={action.href} onClick={action.onClick} className={button}>
+            {action.label}
+          </Link>
+        ) : (
+          <button type="button" onClick={action.press} className={button}>
+            {action.label}
+          </button>
+        ))}
     </section>
   );
 }

@@ -25,10 +25,10 @@ describe("the shell's menus", () => {
     ["/", "홈"],
     ["/decks", "노트"],
     ["/decks/d-fr", "노트"],
-    ["/record", "기록"],
+    ["/record", "분석"],
     ["/account", "none"],
   ])(
-    "on %s hold 기록, 홈 and 노트 in that order, %s current, in the side menu and the tab bar, and no 설정",
+    "on %s hold 분석, 홈 and 노트 in that order, %s current, in the side menu and the tab bar, and no 설정",
     (at, current) => {
       path = at;
       render(
@@ -38,7 +38,7 @@ describe("the shell's menus", () => {
         </>,
       );
       const [side, tabs] = screen.getAllByRole("navigation", { name: "주 메뉴" });
-      const pages = ["기록 → /record", "홈 → /", "노트 → /decks"].map((link) =>
+      const pages = ["분석 → /record", "홈 → /", "노트 → /decks"].map((link) =>
         link.startsWith(current) ? `${link} (current)` : link,
       );
 
@@ -62,7 +62,7 @@ describe("the shell's menus", () => {
       expect(current).toHaveClass("text-accent");
       expect(current.querySelector("[fill*='--icon-'], [stroke*='--icon-']")).not.toBeNull();
       // Control: another page takes neither.
-      const other = within(menu).getByRole("link", { name: "기록" });
+      const other = within(menu).getByRole("link", { name: "분석" });
       expect(other).toHaveClass("text-ink-2");
       expect(other.querySelector("svg")).toHaveClass("text-quiet-icon");
       expect(other.querySelector("[fill*='--icon-'], [stroke*='--icon-']")).toBeNull();
@@ -73,7 +73,7 @@ describe("the shell's menus", () => {
     const pill = (menu: HTMLElement, name: string) =>
       within(menu).getByRole("link", { name }).querySelector("svg")?.parentElement;
     expect(pill(side, "노트")).toHaveClass("bg-brand-tint");
-    expect(pill(side, "기록")).not.toHaveClass("bg-brand-tint");
+    expect(pill(side, "분석")).not.toHaveClass("bg-brand-tint");
     expect(tabs.querySelectorAll("svg")).toHaveLength(3);
   });
 
@@ -90,7 +90,7 @@ describe("the shell's menus", () => {
 
     expect(links(side)).toEqual([
       "알아몰라, 홈 → /",
-      "기록 → /record",
+      "분석 → /record",
       "홈 → / (current)",
       "노트 → /decks",
       "설정 → /account",
@@ -124,7 +124,7 @@ describe("the shell's menus", () => {
       const restore = layOutLines(tab);
       render(<TabBar />);
       const tabs = screen.getByRole("navigation", { name: "주 메뉴" });
-      for (const name of ["기록", "노트"]) {
+      for (const name of ["분석", "노트"]) {
         expect(zoomOf(within(tabs).getByText(name)), `${name} in a ${String(tab)} px tab`).toBe(
           zoom,
         );

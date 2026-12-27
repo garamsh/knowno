@@ -7,14 +7,15 @@ import { StudyStateRead } from "@/features/study";
 import { RecordContent } from "./_components/record";
 import { RecordSkeleton } from "./_components/record-skeleton";
 
-export const metadata: Metadata = { title: "기록 · 알아몰라" };
+export const metadata: Metadata = { title: "분석 · 알아몰라" };
 
 /**
- * 기록: the retention against its target, the recall bands, the mastered weeks and the study days.
+ * 분석: what is often missed, what is remembered, what is ahead and the study days. The address
+ * stays `/record`, so old links hold.
  */
 export default function RecordPage() {
   return (
-    <ScreenSkeleton title="기록" topLevel>
+    <ScreenSkeleton title="분석" topLevel>
       <Suspense fallback={<RecordSkeleton />}>
         <StudyStateRead>
           <RecordContent />

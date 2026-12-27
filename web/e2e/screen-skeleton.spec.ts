@@ -43,7 +43,7 @@ const screens = [
   { name: "account", path: "/account", topLevel: true, actions: false, search: false },
 ];
 
-test("draws 기록, 노트, a note and 설정 in one screen skeleton: the header's title and actions, the search at its height and the body, each on the gutters and a 16 px apart", async ({
+test("draws 분석, 노트, a note and 설정 in one screen skeleton: the header's title and actions, the search at its height and the body, each on the gutters and a 16 px apart", async ({
   page,
   context,
   baseURL,
