@@ -732,7 +732,10 @@ export const TOOLS = [
 ] as const;
 
 /** The dependencies a call needs beyond the caller's store. */
-export type ToolDeps = IdSource & Omit<PhotoDeps, "fetch">;
+export type ToolDeps = IdSource & Omit<PhotoDeps, "fetch"> & {
+  /** The ids `add_cards` gives its cards, by their index, null or absent for one of its own. */
+  readonly cardIds?: readonly (string | null)[];
+};
 
 type Args = Record<string, unknown>;
 
@@ -1042,7 +1045,7 @@ async function addCards(
       continue;
     }
     photos.push(...card.photos.map((photo) => photo.media));
-    const cardId = uuidV7(deps);
+    const cardId = deps.cardIds?.[index] ?? uuidV7(deps);
     keys.set(card.key, cardId);
     // A deck lists its cards by creation time: one millisecond apart keeps the request's order.
     const now = new Date(start + rows.length).toISOString();
