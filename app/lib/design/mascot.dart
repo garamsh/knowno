@@ -19,7 +19,7 @@ enum MascotExpression {
   /// Looking up, a hand at its chin: the mark itself, and a photo being read.
   thinking,
 
-  /// Eyes shut in a smile, arms up: study done, and the first deck made.
+  /// Standing with a light smile, eyes open: cards added in the chat.
   happy,
 
   /// Eyes wet, hands together: a failed photo, or a photo with no cards.
@@ -37,7 +37,7 @@ enum _Motion {
   /// Blinks, and a thinking one glances about: from 41 to 127 across.
   blink,
 
-  /// Blinks and breathes, or wobbles, or dozes: 128 across and more.
+  /// Blinks and breathes, or dozes: 128 across and more.
   full;
 
   /// What a mascot of [expression] [size] across does, or null if it holds
@@ -53,8 +53,8 @@ enum _Motion {
 /// from screen readers.
 ///
 /// It moves inside its own layer, drawn from the parts `make brand` writes
-/// (ADR 0152): at 128 and more it blinks and breathes, the happy one wobbles
-/// (ADR 0185) and the sleepy one dozes; from 41 to 127 it only blinks. At 40
+/// (ADR 0152): at 128 and more it blinks and breathes, and the sleepy one
+/// dozes; from 41 to 127 it only blinks. At 40
 /// or less, under reduce motion, and where its expression has nothing to move
 /// at its size, it is the still image.
 class Mascot extends StatelessWidget {
@@ -157,8 +157,6 @@ final class MascotPose {
   const MascotPose({
     this.width = 1,
     this.height = 1,
-    this.feet = _feet,
-    this.armsTurn = 0,
     this.zz = Offset.zero,
     this.zzOpacity = 1,
     this.eyeHeight = 1,
@@ -170,15 +168,8 @@ final class MascotPose {
   /// The drawing as it stands still.
   static const still = MascotPose();
 
-  /// The drawing's scale about [feet], all but its ground.
+  /// The drawing's scale about its feet.
   final double width, height;
-
-  /// The point, in units of the 1024 drawing, the drawing scales about.
-  final Offset feet;
-
-  /// The happy mascot's left arm's turn in radians about its shoulder; the
-  /// right arm turns the other way.
-  final double armsTurn;
 
   /// The sleepy mascot's Z's: how far they have drifted, and how opaque they
   /// are.
@@ -205,9 +196,9 @@ final class MascotPose {
     Duration since = Duration.zero,
   }) {
     final seconds = time.inMicroseconds / Duration.microsecondsPerSecond;
-    final (width, height, feet, armsTurn, zz, zzOpacity) = full
+    final (width, height, zz, zzOpacity) = full
         ? _loop(expression, seconds)
-        : (1.0, 1.0, _feet, 0.0, Offset.zero, 1.0);
+        : (1.0, 1.0, Offset.zero, 1.0);
     final ms = since.inMicroseconds / Duration.microsecondsPerMillisecond;
     final (eyeHeight, eyesOpen, lid) = switch (gesture) {
       MascotBlink(:final hold, :final twice) => _blink(
@@ -225,8 +216,6 @@ final class MascotPose {
     return MascotPose(
       width: width,
       height: height,
-      feet: feet,
-      armsTurn: armsTurn,
       zz: zz,
       zzOpacity: zzOpacity,
       eyeHeight: eyeHeight,
@@ -287,20 +276,6 @@ double _keyed(double at, List<(double, double)> keys, Curve curve) {
   return keys.last.$2;
 }
 
-/// The value at [at], a share of a loop, between [keys] of (share, value,
-/// curve), each eased by its own curve to the next, as CSS eases between
-/// keyframes.
-double _keyedEach(double at, List<(double, double, Curve)> keys) {
-  for (var i = 1; i < keys.length; i++) {
-    final (end, to, _) = keys[i];
-    if (at <= end) {
-      final (start, from, curve) = keys[i - 1];
-      return from + (to - from) * curve.transform((at - start) / (end - start));
-    }
-  }
-  return keys.last.$2;
-}
-
 /// A breath to [width] by [height] and back over [period] seconds.
 (double, double) _breath(
   double seconds,
@@ -318,27 +293,18 @@ double _keyedEach(double at, List<(double, double, Curve)> keys) {
 /// Where a breath scales the drawing about: under its feet.
 const _feet = Offset(512, 960);
 
-/// Where the happy drawing's wobble scales it about: under its feet, the foot
-/// of its tilted body's box in the 1024 drawing.
-const _happyFeet = Offset(502.8, 860.8);
-
-/// The happy wobble's curves, the reference's cubic-bezier()s: a settle in
-/// and out, and the spring out of the squash.
-const _settle = Cubic(0.45, 0, 0.55, 1);
-const _spring = Cubic(0.2, 0.9, 0.3, 1.25);
-const _armSpring = Cubic(0.2, 0.9, 0.3, 1.3);
-
-/// Each expression's loop [seconds] in: a breath, the happy one's wobble with
-/// its arms swinging, and the sleepy one's deeper breath with its Z's drifting
-/// up.
-(double, double, Offset, double, Offset, double) _loop(
+/// Each expression's loop [seconds] in: a breath, and the sleepy one's deeper
+/// breath with its Z's drifting up.
+(double, double, Offset, double) _loop(
   MascotExpression expression,
   double seconds,
 ) {
   switch (expression) {
-    case MascotExpression.thinking || MascotExpression.sad:
+    case MascotExpression.thinking ||
+        MascotExpression.happy ||
+        MascotExpression.sad:
       final (width, height) = _breath(seconds, 3, 1.012, 0.982);
-      return (width, height, _feet, 0, Offset.zero, 1);
+      return (width, height, Offset.zero, 1);
     case MascotExpression.sleepy:
       final (width, height) = _breath(seconds, 4.2, 1.02, 0.97);
       final at = seconds % 4.2 / 4.2;
@@ -346,39 +312,8 @@ const _armSpring = Cubic(0.2, 0.9, 0.3, 1.3);
       return (
         width,
         height,
-        _feet,
-        0,
         Offset.lerp(const Offset(-20, 30), const Offset(10, -40), drift)!,
         _keyed(at, [(0, 0), (0.3, 1), (0.7, 1), (1, 0)], Curves.easeInOut),
-      );
-    case MascotExpression.happy:
-      final at = seconds % 1.8 / 1.8;
-      double wobble(List<double> values) => _keyedEach(at, [
-        (0, values[0], _settle),
-        (0.11, values[1], _spring),
-        (0.26, values[2], _settle),
-        (0.37, values[3], _settle),
-        (0.46, values[4], _settle),
-        (0.54, values[5], _settle),
-        (0.61, 1, Curves.ease),
-        (1, 1, Curves.ease),
-      ]);
-      final degrees = _keyedEach(at, [
-        (0, 0, _settle),
-        (0.12, -10, _armSpring),
-        (0.28, 14, _settle),
-        (0.4, -4, _settle),
-        (0.52, 2, Curves.ease),
-        (0.62, 0, Curves.ease),
-        (1, 0, Curves.ease),
-      ]);
-      return (
-        wobble([1, 1.12, 0.91, 1.06, 0.97, 1.015]),
-        wobble([1, 0.85, 1.11, 0.95, 1.03, 0.99]),
-        _happyFeet,
-        degrees * math.pi / 180,
-        Offset.zero,
-        1,
       );
   }
 }
@@ -511,7 +446,7 @@ class _MovingMascotState extends State<_MovingMascot>
 
 /// What moves a shape of the drawing, as its class names it in
 /// `tools/brand/`.
-enum _Move { ground, eye, pupil, lid, arms, zz }
+enum _Move { eye, pupil, lid, zz }
 
 /// One shape of the drawing, as `make brand` writes it: an oval or a path of
 /// absolute M, L, H, V, C, Q and Z commands, filled, stroked or both, under
@@ -632,18 +567,9 @@ class _MascotPainter extends CustomPainter {
   final List<_Shape> shapes;
   final ValueListenable<MascotPose> pose;
 
-  /// Where the happy one's left and right arm turn: 92% and 8% across each
-  /// arm's own box and 79% down it, as the web's `transform-origin`s.
-  static const _shoulders = [
-    Offset(151.258, 703.374),
-    Offset(872.742, 703.374),
-  ];
-
   @override
   void paint(Canvas canvas, Size size) {
     final now = pose.value;
-    final feet = now.feet;
-    var arm = 0;
     canvas
       ..save()
       ..scale(size.width / 1024);
@@ -651,13 +577,10 @@ class _MascotPainter extends CustomPainter {
       final (path, matrix) = _build(shape);
       var opacity = 1.0;
       canvas.save();
-      // The ground stays put while the drawing above it moves.
-      if (shape.move != _Move.ground) {
-        canvas
-          ..translate(feet.dx, feet.dy)
-          ..scale(now.width, now.height)
-          ..translate(-feet.dx, -feet.dy);
-      }
+      canvas
+        ..translate(_feet.dx, _feet.dy)
+        ..scale(now.width, now.height)
+        ..translate(-_feet.dx, -_feet.dy);
       if (matrix != null) canvas.transform(matrix.storage);
       switch (shape.move) {
         case _Move.eye || _Move.pupil:
@@ -675,17 +598,10 @@ class _MascotPainter extends CustomPainter {
           }
         case _Move.lid:
           opacity = now.lid;
-        case _Move.arms:
-          final shoulder = _shoulders[arm];
-          canvas
-            ..translate(shoulder.dx, shoulder.dy)
-            ..rotate(arm == 0 ? now.armsTurn : -now.armsTurn)
-            ..translate(-shoulder.dx, -shoulder.dy);
-          arm++;
         case _Move.zz:
           canvas.translate(now.zz.dx, now.zz.dy);
           opacity = now.zzOpacity;
-        case _Move.ground || null:
+        case null:
       }
       if (opacity > 0) {
         if (shape.fill case final fill?) {

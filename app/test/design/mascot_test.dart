@@ -185,25 +185,28 @@ void main() {
     expect(tester.hasRunningAnimations, isFalse);
   });
 
-  for (final expression in [MascotExpression.happy, MascotExpression.sleepy]) {
-    testWidgets('below 128, ${expression.name}, with no open eyes, is still', (
+  testWidgets('below 128 the sleepy one, with no open eyes, is still', (
+    tester,
+  ) async {
+    await pumpComponent(
       tester,
-    ) async {
+      const Mascot(expression: MascotExpression.sleepy, size: 127),
+      settle: false,
+    );
+    expect(_asset(tester), 'assets/brand/knowno-sleepy.png');
+    // Control: at 128 it moves, and the happy one, its eyes open, blinks.
+    for (final (expression, size) in [
+      (MascotExpression.sleepy, 128.0),
+      (MascotExpression.happy, 127.0),
+    ]) {
       await pumpComponent(
         tester,
-        Mascot(expression: expression, size: 127),
+        Mascot(expression: expression, size: size),
         settle: false,
       );
-      expect(_asset(tester), 'assets/brand/knowno-${expression.name}.png');
-      // Control: at 128 it moves.
-      await pumpComponent(
-        tester,
-        Mascot(expression: expression, size: 128),
-        settle: false,
-      );
-      expect(_asset(tester), isNull);
-    });
-  }
+      expect(_asset(tester), isNull, reason: '$expression at $size');
+    }
+  });
 
   for (final expression in [
     MascotExpression.thinking,
@@ -410,6 +413,7 @@ void main() {
     );
     for (final (expression, period, width, height) in [
       (MascotExpression.thinking, 3.0, 1.012, 0.982),
+      (MascotExpression.happy, 3.0, 1.012, 0.982),
       (MascotExpression.sad, 3.0, 1.012, 0.982),
       (MascotExpression.sleepy, 4.2, 1.02, 0.97),
     ]) {
@@ -422,97 +426,5 @@ void main() {
     final sleepy = at(MascotExpression.sleepy, 0);
     expect(sleepy.zzOpacity, 0);
     expect(at(MascotExpression.sleepy, 2.1).zzOpacity, 1);
-  });
-
-  test('the happy one wobbles on 1.8 s: squashed, stretched, settling by '
-      '0.61 and still to the loop\'s end, its arms swinging after', () {
-    MascotPose at(double share) => MascotPose.at(
-      MascotExpression.happy,
-      full: true,
-      time: Duration(microseconds: (share * 1.8 * 1e6).round()),
-    );
-    for (final (share, width, height) in [
-      (0.0, 1.0, 1.0),
-      (0.11, 1.12, 0.85),
-      (0.26, 0.91, 1.11),
-      (0.37, 1.06, 0.95),
-      (0.46, 0.97, 1.03),
-      (0.54, 1.015, 0.99),
-      (0.61, 1.0, 1.0),
-      (0.8, 1.0, 1.0),
-      (1.0, 1.0, 1.0),
-    ]) {
-      final pose = at(share);
-      expect(pose.width, closeTo(width, 1e-6), reason: 'width at $share');
-      expect(pose.height, closeTo(height, 1e-6), reason: 'height at $share');
-    }
-    for (final (share, degrees) in [
-      (0.0, 0.0),
-      (0.12, -10.0),
-      (0.28, 14.0),
-      (0.4, -4.0),
-      (0.52, 2.0),
-      (0.62, 0.0),
-      (0.9, 0.0),
-    ]) {
-      expect(
-        at(share).armsTurn,
-        closeTo(degrees * pi / 180, 1e-3),
-        reason: 'arms at $share',
-      );
-    }
-    // Between keys it follows the reference's curves: the stretch out of
-    // the squash overshoots on cubic-bezier(.2, .9, .3, 1.25).
-    expect(
-      at(0.11 + 0.15 * 0.8).height,
-      greaterThan(1.11),
-      reason: 'the stretch overshoots before it settles at 0.26',
-    );
-  });
-
-  testWidgets('the happy one\'s ground ticks stay still while it squashes, '
-      'against its body, which moves', (tester) async {
-    const key = Key('happy');
-    await pumpComponent(
-      tester,
-      const RepaintBoundary(
-        key: key,
-        child: Mascot(expression: MascotExpression.happy, size: 400),
-      ),
-      settle: false,
-    );
-    expect(_asset(tester), isNull, reason: 'setup: it moves');
-    final rest = await _painted(tester, key);
-    // The deepest squash, 0.11 into the 1.8 s loop.
-    await tester.pump(const Duration(milliseconds: 198));
-    final squashed = await _painted(tester, key);
-
-    img.Image crop(img.Image image, Rect units) {
-      final scale = image.width / 1024;
-      return img.copyCrop(
-        image,
-        x: (units.left * scale).round(),
-        y: (units.top * scale).round(),
-        width: (units.width * scale).round(),
-        height: (units.height * scale).round(),
-      );
-    }
-
-    for (final ticks in [
-      const Rect.fromLTRB(190, 896, 274, 978),
-      const Rect.fromLTRB(758, 900, 842, 982),
-    ]) {
-      expect(
-        _difference(crop(rest, ticks), crop(squashed, ticks)),
-        0,
-        reason: 'the ticks at $ticks stay still',
-      );
-    }
-    const body = Rect.fromLTRB(300, 120, 720, 300);
-    expect(
-      _difference(crop(rest, body), crop(squashed, body)),
-      greaterThan(1),
-      reason: 'control: the body squashes',
-    );
   });
 }
