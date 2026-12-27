@@ -65,6 +65,7 @@ void main() {
     PlanStanding? standing = _free,
     Locale locale = const Locale('en'),
     String? themeMode,
+    bool sells = true,
   }) async {
     tester.view.physicalSize = const Size(800, 3200);
     tester.view.devicePixelRatio = 1;
@@ -82,7 +83,7 @@ void main() {
       const SignedIn(userId: _ada, email: 'ada@example.com'),
     );
     plans = FakePlanServer(standing);
-    store = FakePurchaseStore();
+    store = FakePurchaseStore(ready: sells);
     opened = [];
     await tester.pumpWidget(
       ProviderScope(
@@ -522,6 +523,48 @@ void main() {
       expect(store.offers, 0);
     },
   );
+
+  testWidgets(
+    'with no store key a free account keeps its plan and photos used, and is shown no 플러스 알아보기, no AI 연결 and no offer at the limit',
+    (tester) async {
+      await pumpScreen(tester, sells: false);
+
+      expect(shownText('2/5 photos used'), findsOneWidget);
+      expect(shownText('Learn about Plus'), findsNothing);
+      expect(shownText('AI connection'), findsNothing);
+      expect(shownText('Claude'), findsNothing);
+      expect(shownText(_mcpServer), findsNothing);
+      expect(lock(), findsNothing);
+      expect(
+        ProviderScope.containerOf(tester.element(find.byType(AccountScreen)))
+            .read(purchaseOfferProvider),
+        isNull,
+      );
+    },
+  );
+
+  testWidgets('with no store key a paid plan\'s screen is unchanged', (
+    tester,
+  ) async {
+    await pumpScreen(tester, standing: _plus, sells: false);
+
+    expect(shownText('Manage subscription'), findsOneWidget);
+    expect(shownText('Restore purchases'), findsOneWidget);
+    expect(shownText(_mcpServer), findsOneWidget);
+  });
+
+  testWidgets('with no store key a plan held without buying keeps AI 연결', (
+    tester,
+  ) async {
+    for (final standing in [_admin, _unlimited]) {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pumpScreen(tester, standing: standing, sells: false);
+
+      expect(shownText(_mcpServer), findsOneWidget, reason: '$standing');
+      expect(find.byIcon(LucideIcons.lock), findsNothing, reason: '$standing');
+      expect(shownText('Learn about Plus'), findsNothing, reason: '$standing');
+    }
+  });
 
   testWidgets('a store with no package to sell says it cannot be bought now', (
     tester,
