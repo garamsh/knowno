@@ -15,7 +15,7 @@ type Item = { href: string; label: string; Icon: LucideIcon; current: (path: str
 const items: readonly Item[] = [
   {
     href: "/record",
-    label: "기록",
+    label: "분석",
     Icon: ChartColumn,
     current: (path) => path.startsWith("/record"),
   },

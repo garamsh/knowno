@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'app_icon.dart';
 import 'app_raised.dart';
 import 'theme.dart';
 import 'word_break.dart';
@@ -43,6 +44,11 @@ enum AppButtonVariant {
   /// underlined [AppType.caption] at w600 in [AppColors.ink2], inset
   /// [AppSpace.s4] at its sides so it sits in a line of text.
   link,
+
+  /// A link at the end of a panel's heading or line, such as "공부하기" on
+  /// 분석: an [AppColors.accent] label in [AppType.label] with a chevron
+  /// after it, touched over a tap target.
+  onward,
 }
 
 /// How tall a button is.
@@ -110,6 +116,7 @@ class AppButton extends StatelessWidget {
         AppButtonVariant.text ||
             AppButtonVariant.faint ||
             AppButtonVariant.link ||
+            AppButtonVariant.onward ||
             AppButtonVariant.destructive,
         _,
       ) =>
@@ -123,6 +130,7 @@ class AppButton extends StatelessWidget {
         const EdgeInsets.symmetric(horizontal: AppSpace.s16),
       ),
       (AppButtonVariant.faint, _) => (AppType.micro, null),
+      (AppButtonVariant.onward, _) => (AppType.label, EdgeInsets.zero),
       (AppButtonVariant.link, _) => (
         AppType.caption.copyWith(
           fontWeight: FontWeight.w600,
@@ -146,11 +154,13 @@ class AppButton extends StatelessWidget {
       AppButtonVariant.destructive => (colors.surface, colors.dontKnowText),
       AppButtonVariant.faint => (colors.surface, colors.muted),
       AppButtonVariant.link => (colors.surface, colors.ink2),
+      AppButtonVariant.onward => (colors.surface, colors.accent),
     };
     final quiet = switch (variant) {
       AppButtonVariant.text ||
       AppButtonVariant.faint ||
       AppButtonVariant.link ||
+      AppButtonVariant.onward ||
       AppButtonVariant.destructive => true,
       _ => false,
     };
@@ -169,6 +179,15 @@ class AppButton extends StatelessWidget {
         : Padding(
             padding: EdgeInsets.symmetric(vertical: quiet ? 0 : AppSpace.s8),
             child: switch (icon) {
+              null when variant == AppButtonVariant.onward => Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(keepWords(label), semanticsLabel: label),
+                  ),
+                  AppIcon(AppGlyph.chevronRight, size: 16, color: onFill),
+                ],
+              ),
               final icon? => Row(
                 mainAxisSize: MainAxisSize.min,
                 spacing: AppSpace.s8,
@@ -240,7 +259,8 @@ class AppButton extends StatelessWidget {
         AppButtonVariant.destructive ||
         AppButtonVariant.text ||
         AppButtonVariant.faint ||
-        AppButtonVariant.link => TextButton(
+        AppButtonVariant.link ||
+        AppButtonVariant.onward => TextButton(
           style: TextButton.styleFrom(
             minimumSize: minimumSize,
             textStyle: textStyle,

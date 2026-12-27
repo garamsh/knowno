@@ -1408,7 +1408,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get todayStudy => 'Study';
 
   @override
-  String get tabRecord => 'Record';
+  String get tabRecord => 'Analysis';
 
   @override
   String get tabsLabel => 'Tabs';
@@ -1495,156 +1495,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get statsPeriod => 'Period';
-
-  @override
-  String get statsPeriodWeek => '7 days';
-
-  @override
-  String get statsPeriodMonth => '30 days';
-
-  @override
-  String get statsPeriodAll => 'All';
-
-  @override
-  String get retentionTitle => 'Correct in reviews';
-
-  @override
-  String retentionPercent(int percent) {
-    return '$percent%';
-  }
-
-  @override
-  String retentionBelow(int points) {
-    return '$points% below target';
-  }
-
-  @override
-  String retentionAbove(int points) {
-    return '$points% above target';
-  }
-
-  @override
-  String get retentionOnTarget => 'On target';
-
-  @override
-  String retentionTargetLine(int percent) {
-    return 'Target $percent%';
-  }
-
-  @override
-  String retentionDaysAgo(int days) {
-    return '$days days ago';
-  }
-
-  @override
-  String get statsToday => 'Today';
-
-  @override
-  String get retentionEmpty => 'No reviews in this period.';
-
-  @override
-  String retentionSemantics(int target, String days) {
-    return 'Correct in reviews, target $target%: $days';
-  }
-
-  @override
-  String retentionDay(String date, int percent) {
-    return '$date $percent%';
-  }
-
-  @override
-  String get recallTitle => 'Memory';
-
-  @override
-  String recallMean(int percent) {
-    return 'Average $percent%';
-  }
-
-  @override
-  String get recallStrong => 'Good';
-
-  @override
-  String get recallFair => 'Fair';
-
-  @override
-  String get recallFading => 'Fading soon';
-
-  @override
-  String statsCards(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count cards',
-      one: '1 card',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String recallSemantics(
-    int total,
-    int strong,
-    int fair,
-    int fading,
-    int mean,
-  ) {
-    return 'Of $total cards: good $strong, fair $fair, fading soon $fading, average $mean%';
-  }
-
-  @override
-  String get recallEmpty => 'No card reviewed yet.';
-
-  @override
-  String get masteredTitle => 'Mastered cards';
-
-  @override
-  String masteredGain(int weeks, int count) {
-    return '+$count since $weeks weeks ago';
-  }
-
-  @override
-  String masteredSemantics(String counts) {
-    return 'Mastered cards by week, from 7 weeks ago to this week: $counts';
-  }
-
-  @override
-  String get studyDaysTitle => 'Study days';
-
-  @override
-  String studyDaysStreak(int current, int best) {
-    return '$current-day streak · best $best';
-  }
-
-  @override
-  String masteredWeeksAgo(int weeks) {
-    return '$weeks weeks ago';
-  }
-
-  @override
-  String get masteredThisWeek => 'This week';
-
-  @override
-  String get studyDaysFewer => 'Fewer';
-
-  @override
-  String get studyDaysMore => 'More';
-
-  @override
-  String studyDaysSemantics(int count, String days) {
-    return 'Studied on $count days in the last 12 weeks: $days';
-  }
-
-  @override
-  String get studyDaysNone => 'No study days in the last 12 weeks';
-
-  @override
   String studyDay(String date, int count) {
     return '$date $count';
   }
-
-  @override
-  String get masteredEmpty => 'No card mastered yet.';
 
   @override
   String get importTitleWords => 'Words found';
@@ -2540,4 +2393,167 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aiNote =>
       'A connected AI can read, add, change and delete notes and cards. How many AIs you can connect and what they do depends on each service\'s plan.';
+
+  @override
+  String analysisSuggestStuck(String name) {
+    return 'You miss $name most often';
+  }
+
+  @override
+  String analysisSuggestBusy(String day) {
+    return 'Most cards are due on $day';
+  }
+
+  @override
+  String get analysisLearningTitle => 'Still getting to know you';
+
+  @override
+  String get analysisLearningBody =>
+      'Study more to see the notes you get stuck on';
+
+  @override
+  String get analysisStuckTitle => 'Notes you get stuck on';
+
+  @override
+  String get analysisStudy => 'Study';
+
+  @override
+  String get analysisKnownShare => 'Correct';
+
+  @override
+  String analysisPercent(int percent) {
+    return '$percent%';
+  }
+
+  @override
+  String get analysisWrongTitle => 'Cards you often miss';
+
+  @override
+  String analysisSeeAll(int count) {
+    return 'See all $count';
+  }
+
+  @override
+  String get analysisWrongSuffix => '× missed';
+
+  @override
+  String get analysisRememberedTitle => 'Cards you remember now';
+
+  @override
+  String analysisCards(int count) {
+    return '$count';
+  }
+
+  @override
+  String analysisOfReviewed(int count) {
+    return 'of $count learned';
+  }
+
+  @override
+  String get analysisMasteredLabel => 'Mastered';
+
+  @override
+  String get analysisLearningLabel => 'Learning';
+
+  @override
+  String get analysisFreshLabel => 'New';
+
+  @override
+  String get analysisFading => 'About to be forgotten';
+
+  @override
+  String get analysisUpcomingTitle => 'Coming up';
+
+  @override
+  String get analysisTomorrow => 'Tmrw';
+
+  @override
+  String get analysisUpcomingNone => 'No cards due in the next 7 days';
+
+  @override
+  String get analysisStudiedTitle => 'Study days';
+
+  @override
+  String get analysisCalendar => 'Calendar';
+
+  @override
+  String get analysisLess => 'Less';
+
+  @override
+  String get analysisMore => 'More';
+
+  @override
+  String get analysisStreakTitle => 'In a row';
+
+  @override
+  String analysisDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String analysisBest(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return 'Longest $_temp0';
+  }
+
+  @override
+  String get analysisWeekTitle => 'This week';
+
+  @override
+  String analysisMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String analysisHours(int hours, int minutes) {
+    return '$hours h $minutes min';
+  }
+
+  @override
+  String analysisMoreThanLast(String time) {
+    return '$time more than last week';
+  }
+
+  @override
+  String analysisLessThanLast(String time) {
+    return '$time less than last week';
+  }
+
+  @override
+  String get analysisSameAsLast => 'Same as last week';
+
+  @override
+  String get analysisEmpty => 'Nothing studied yet';
+
+  @override
+  String analysisDayCards(String date, int cards) {
+    return '$date: $cards';
+  }
+
+  @override
+  String analysisStudiedSemantics(int weeks, int count) {
+    return 'Studied on $count days in the last $weeks weeks';
+  }
+
+  @override
+  String analysisDayDetail(int cards, String time) {
+    return '$cards cards · $time';
+  }
+
+  @override
+  String get analysisPreviousMonth => 'Previous month';
+
+  @override
+  String get analysisNextMonth => 'Next month';
 }

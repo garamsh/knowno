@@ -23,7 +23,7 @@ The images show the own action alone: the ⋯ is `ListHeaderActions`, which belo
 3. Body: groups and rows (§Group and section), `AppSpace.sectionGap` between groups.
 4. The primary, where the screen has one: in `BottomActions` at the foot, or inside the card it acts on.
 
-The phone draws it as `ScreenSkeleton` (`app/lib/design/screen_skeleton.dart`), with a slot for each part above: `title` (with `userTitle` for a name the user wrote), `actions`, `search`, `body` as slivers and `bottom`. A tab's first screen (`topLevel`) has no back bar and shares one line between the title and the actions; any other screen has a bar `AppButton.barHeight` high with the back arrow and the actions, and the title under it. The 기록 tab, the 노트 tab, the deck screen, 설정, the 라벨 screen, 둘러보기, a public deck and 새 노트 use it. These keep their own layout, each for a reason the slots cannot hold:
+The phone draws it as `ScreenSkeleton` (`app/lib/design/screen_skeleton.dart`), with a slot for each part above: `title` (with `userTitle` for a name the user wrote), `actions`, `search`, `body` as slivers and `bottom`. A tab's first screen (`topLevel`) has no back bar and shares one line between the title and the actions; any other screen has a bar `AppButton.barHeight` high with the back arrow and the actions, and the title under it. The 분석 tab, the 노트 tab, the deck screen, 설정, the 라벨 screen, 둘러보기, a public deck and 새 노트 use it. These keep their own layout, each for a reason the slots cannot hold:
 
 - 홈 (`home_tab.dart`): the day's hero on its sky with the profile button, no title, list or primary of the frame.
 - Chat with 말랑이 (`chat_screen.dart`): a header with the character's face, a reversed list that grows from its foot and a composer, not a title over a body.

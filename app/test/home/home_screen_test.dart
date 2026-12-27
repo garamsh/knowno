@@ -333,11 +333,11 @@ void main() {
 
   group('tabs', () {
     testWidgets(
-      'opens on 홈 between 기록 and 노트, the bar switches tabs, back from another tab returns to 홈, and 홈\'s profile button at the top right holds the account\'s initial',
+      'opens on 홈 between 분석 and 노트, the bar switches tabs, back from another tab returns to 홈, and 홈\'s profile button at the top right holds the account\'s initial',
       (tester) async {
         final list = await _open(tester, fresh: {'Alpha': 1});
         expect(shownText('1 card'), findsOneWidget);
-        final record = list.tab('Record');
+        final record = list.tab('Analysis');
         final home = list.tab('Home');
         final notes = list.tab('Notes');
         expect(
@@ -355,7 +355,7 @@ void main() {
 
         await tester.tap(record);
         await tester.pumpAndSettle();
-        expect(shownText('Correct in reviews'), findsOneWidget);
+        expect(shownText('Nothing studied yet'), findsOneWidget);
         expect(await tester.binding.handlePopRoute(), isTrue);
         await tester.pumpAndSettle();
         expect(shownText('1 card'), findsOneWidget);
@@ -511,7 +511,7 @@ void main() {
           tester.getRect(shownText('Start')).top,
           greaterThan(tester.getRect(find.byType(Mascot).first).bottom),
         );
-        // No week chart and no other chart: they are 기록's.
+        // No week chart and no other chart: they are 분석's.
         expect(find.textContaining('Last 7 days'), findsNothing);
         expect(find.textContaining('Retention'), findsNothing);
 
@@ -1206,7 +1206,7 @@ void main() {
         expect(shownText('3 cards'), findsOneWidget);
 
         // Shown once: back on the tab, it does not show again.
-        await list.tap('Record');
+        await list.tap('Analysis');
         await list.tap('Home');
         expect(find.byType(BottomSheet), findsNothing);
         await list.close();

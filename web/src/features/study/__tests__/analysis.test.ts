@@ -37,7 +37,7 @@ const seoulDate = (at: number) => date(at + 9 * 3_600_000);
 function cardsOf(spec: Case): AnalysisCard[] {
   return spec.cards.flatMap((card) =>
     Array.from({ length: card.count ?? 1 }, (_, index) => ({
-      id: (card.count === undefined ? card.id : `${card.id}-${index + 1}`) as CardId,
+      id: (card.count === undefined ? card.id : `${card.id}-${String(index + 1)}`) as CardId,
       deckId: card.deck,
       progress: card.progress,
       ...(card.recall === undefined ? {} : { recall: card.recall }),
@@ -48,7 +48,7 @@ function cardsOf(spec: Case): AnalysisCard[] {
 
 function answersOf(spec: Case): AnalysisAnswer[] {
   const series = spec.series.flatMap(({ card, from, answers }) =>
-    [...answers].flatMap((letter, index) =>
+    Array.from(answers).flatMap((letter, index) =>
       letter === "."
         ? []
         : [

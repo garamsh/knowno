@@ -4,8 +4,9 @@ import '../../deck/deck.dart';
 import '../../design/screen_skeleton.dart';
 import '../../l10n/app_localizations.dart';
 import '../../study/study.dart';
+import 'deck_screen.dart';
 
-/// The 기록 tab: `study`'s [StatsView] over every deck, in the tab's
+/// The 분석 tab: `study`'s [AnalysisView] over every deck, in the tab's
 /// `ScreenSkeleton`.
 class RecordTab extends StatelessWidget {
   const RecordTab({super.key, required this.decks});
@@ -13,12 +14,19 @@ class RecordTab extends StatelessWidget {
   final List<Deck> decks;
 
   @override
-  Widget build(BuildContext context) {
-    final all = DeckSelection.of([for (final deck in decks) deck.id]);
-    return ScreenSkeleton(
-      topLevel: true,
-      title: AppLocalizations.of(context).tabRecord,
-      body: [if (all != null) StatsView(decks: all)],
-    );
-  }
+  Widget build(BuildContext context) => ScreenSkeleton(
+    topLevel: true,
+    title: AppLocalizations.of(context).tabRecord,
+    body: [
+      if (decks.isEmpty)
+        const SliverToBoxAdapter(child: AnalysisEmpty())
+      else
+        AnalysisView(
+          all: decks,
+          onOpenDeck: (deck) => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => DeckScreen(deck: deck)),
+          ),
+        ),
+    ],
+  );
 }

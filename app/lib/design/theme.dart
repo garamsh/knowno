@@ -519,9 +519,6 @@ final class AppColors extends ThemeExtension<AppColors> {
     required this.shadow,
     required this.progressLearning,
     required this.progressNew,
-    required this.recallStrong,
-    required this.recallFair,
-    required this.recallFading,
     required this.heat0,
     required this.heat1,
     required this.heat2,
@@ -578,12 +575,9 @@ final class AppColors extends ThemeExtension<AppColors> {
     shadow: Color(0xFF13224A),
     progressLearning: Color(0xFFA9BDF7),
     progressNew: Color(0xFFDCE5FD),
-    recallStrong: Color(0xFF1E9E6A),
-    recallFair: Color(0xFFF5B731),
-    recallFading: Color(0xFFE8516A),
-    heat0: Color(0xFFE3E9F8),
-    heat1: Color(0xFFAABEF3),
-    heat2: Color(0xFF7D98EA),
+    heat0: Color(0xFFE9EEFB),
+    heat1: Color(0xFFC3D1FB),
+    heat2: Color(0xFF7F9BEF),
     heat3: Color(0xFF2547D0),
     tintAmber: Color(0xFFFFE9A8),
     tintGreen: Color(0xFFBFF0DC),
@@ -637,12 +631,9 @@ final class AppColors extends ThemeExtension<AppColors> {
     shadow: Color(0xFF000000),
     progressLearning: Color(0xFF5571B8),
     progressNew: Color(0xFF46557F),
-    recallStrong: Color(0xFF4FD69C),
-    recallFair: Color(0xFFF7C64F),
-    recallFading: Color(0xFFFF7F96),
-    heat0: Color(0xFF2C3858),
-    heat1: Color(0xFF365292),
-    heat2: Color(0xFF5578C9),
+    heat0: Color(0xFF2C3859),
+    heat1: Color(0xFF3E5490),
+    heat2: Color(0xFF5F82CF),
     heat3: Color(0xFF8AB4FF),
     tintAmber: Color(0xFF4A3B1E),
     tintGreen: Color(0xFF1F5A44),
@@ -760,12 +751,6 @@ final class AppColors extends ThemeExtension<AppColors> {
   final Color progressLearning;
   final Color progressNew;
 
-  /// The recall bands, 좋음, 보통 and 곧 잊음, told apart by hue, each
-  /// beside its count in ink, which carries a band under 3:1 (ADR 0147).
-  final Color recallStrong;
-  final Color recallFair;
-  final Color recallFading;
-
   /// The study days' four cobalt steps, from a day without a card to the
   /// busiest third, each 1.5:1 from the next; [heat1] is also a past week's
   /// mastered bar (ADR 0151).
@@ -854,9 +839,6 @@ final class AppColors extends ThemeExtension<AppColors> {
     Color? shadow,
     Color? progressLearning,
     Color? progressNew,
-    Color? recallStrong,
-    Color? recallFair,
-    Color? recallFading,
     Color? heat0,
     Color? heat1,
     Color? heat2,
@@ -909,9 +891,6 @@ final class AppColors extends ThemeExtension<AppColors> {
     shadow: shadow ?? this.shadow,
     progressLearning: progressLearning ?? this.progressLearning,
     progressNew: progressNew ?? this.progressNew,
-    recallStrong: recallStrong ?? this.recallStrong,
-    recallFair: recallFair ?? this.recallFair,
-    recallFading: recallFading ?? this.recallFading,
     heat0: heat0 ?? this.heat0,
     heat1: heat1 ?? this.heat1,
     heat2: heat2 ?? this.heat2,
@@ -970,9 +949,6 @@ final class AppColors extends ThemeExtension<AppColors> {
       shadow: mix(shadow, other.shadow),
       progressLearning: mix(progressLearning, other.progressLearning),
       progressNew: mix(progressNew, other.progressNew),
-      recallStrong: mix(recallStrong, other.recallStrong),
-      recallFair: mix(recallFair, other.recallFair),
-      recallFading: mix(recallFading, other.recallFading),
       heat0: mix(heat0, other.heat0),
       heat1: mix(heat1, other.heat1),
       heat2: mix(heat2, other.heat2),

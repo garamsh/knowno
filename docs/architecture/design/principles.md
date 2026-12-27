@@ -148,7 +148,7 @@ Applied today:
 - The deck screen: [`frames.md`](frames.md) §Empty and failure state, with the mascot ([ADR 0145](../adr/0145-redraw-the-screens-for-the-coral-mascot-rounder-with-one-current-tab-two-chart-colours-and-one-way-out-of-an-empty-state.md)); a search with no match, on the 노트 tab or the deck screen, says to try other words. Before the first deck and while no deck holds a card, 홈 is its one screen with the one sentence in the sky ([ADR 0193](../adr/0193-make-home-one-screen-of-sky-over-ground-with-the-mascot-on-a-hill-the-streak-s-days-and-one-action.md)); before the first deck it keeps the secondary "공개 노트 둘러보기", which the 노트 tab's ⋯ holds once there is a deck. A cardless 홈 draws no streak: its one action is its way out.
 - 홈: in a backlog with no new card to take, the hero's one sentence says new cards wait until the reviews are caught up ([`study.md`](../study.md)).
 - Study: with no card left and none answered today, one sentence says there is nothing to study today, over "닫기", its way back as a button beside the ✕ ([ADR 0145](../adr/0145-redraw-the-screens-for-the-coral-mascot-rounder-with-one-current-tab-two-chart-colours-and-one-way-out-of-an-empty-state.md)).
-- 기록: a chart with nothing to show says so in one sentence: no review in the period, no card reviewed, no card mastered.
+- 분석: a panel with nothing to show is left out or says so in one sentence.
 - Every screen: a storage failure says what failed and to try again.
 - Browse: offline, it says the public decks appear once connected; the deck menu says why publishing is disabled.
 
@@ -162,7 +162,7 @@ Applied today:
 Applied today:
 
 - Study: by touch a swipe answers with no answer button drawn and the phone's touch coach ([ADR 0084](../adr/0084-answer-the-web-s-current-study-card-by-a-touch-swipe-as-the-phone-does.md)); by a pointer "모른다" and "안다" with their keys, "마지막 응답 바꾸기" with Z and a coach that marks each; at every width the phone's cards, gaps, notice in the progress bar's place, coach caption and completion sheet.
-- 기록: the phone's tokens, tiles and edges; from 1024 px the recall and mastered cards side by side.
+- 분석: the phone's tokens and panels; from 1024 px in two columns of one height.
 - 홈: one screen with no scroll at every width, the phone's composition and mascot size, below 1024 px edge to edge behind the browser's bar, from 1024 px in the content column, and the profile button at the foot of the side menu ([ADR 0193](../adr/0193-make-home-one-screen-of-sky-over-ground-with-the-mascot-on-a-hill-the-streak-s-days-and-one-action.md), [ADR 0165](../adr/0165-open-on-today-over-the-last-seven-days-move-the-notes-to-a-tab-and-open-settings-from-the-profile-button.md)).
 - Authoring: below 1024 px 새 노트, 새 카드, photo import and spreadsheet import's 카드 확인 are the phone's full screens, the browser's back their back; from 1024 px each is a dialog ([ADR 0158](../adr/0158-open-the-web-s-authoring-flows-as-full-screens-below-1024-px-with-the-browser-s-back-as-the-phone-s-back.md)).
 

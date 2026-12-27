@@ -2,6 +2,7 @@
 /// them with the Rust engine.
 library;
 
+export 'src/analysis_view.dart' show AnalysisEmpty, AnalysisView;
 export 'src/autoplay.dart' show AutoplayAudioRow;
 export 'src/card_preview_screen.dart' show CardPreviewScreen;
 export 'src/card_memory.dart' show storeMemory;
@@ -26,7 +27,6 @@ export 'src/progress_counter.dart' show ProgressBuilder, ProgressCounter;
 export 'src/rust/api/engine.dart' show Answer;
 export 'src/queue.dart' show localOffsetAt;
 export 'src/scheduler.dart' show Scheduler;
-export 'src/stats_view.dart' show StatsView;
 export 'src/study_repository.dart' show StudyRepository;
 export 'src/study_screen.dart' show StudyScreen, openStudy;
 export 'src/today_overview.dart'

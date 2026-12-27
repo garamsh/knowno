@@ -321,7 +321,7 @@ void main() {
       await tester.tap(shownText(ko.tabRecord));
       for (
         var tries = 0;
-        tries < 20000 && shownText(ko.retentionTitle).evaluate().isEmpty;
+        tries < 20000 && shownText(ko.analysisStudiedTitle).evaluate().isEmpty;
         tries++
       ) {
         await tester.runAsync(
@@ -329,7 +329,7 @@ void main() {
         );
         await tester.pump();
       }
-      expect(shownText(ko.retentionTitle), findsOneWidget);
+      expect(shownText(ko.analysisStudiedTitle), findsOneWidget);
       await tester.pumpAndSettle();
     }
 
@@ -2253,14 +2253,6 @@ void main() {
       await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
       await tester.pumpAndSettle();
       await shot(tester, '16f-record-history-scrolled');
-      // The recall bands' tiles at the largest text size.
-      tester.platformDispatcher.textScaleFactorTestValue = 3.12;
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(shownText(ko.recallTitle));
-      await tester.pumpAndSettle();
-      await shot(tester, '16g-record-recall-largest-text');
-      tester.platformDispatcher.clearTextScaleFactorTestValue();
-      await tester.pumpAndSettle();
       await unmount(tester);
     });
 

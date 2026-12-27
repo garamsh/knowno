@@ -12,12 +12,14 @@ export {
 } from "./card-content";
 export { AuthoringButton } from "./components/authoring-button";
 export { CardGrid } from "./components/card-grid";
+export { CoverTile } from "./components/cover-tile";
+export { coverOf } from "./cover";
 export { DeckList } from "./components/deck-list";
 export { DeckTile } from "./components/deck-tile";
 export { ReadFailure } from "./components/read-failure";
 export { SideText } from "./components/side-text";
 export { faceLength, WholeCells } from "./components/whole-card";
-export type { Card, CardId, Deck, DeckId, Publication } from "./library";
+export type { Card, CardEntry, CardId, Deck, DeckId, Publication } from "./library";
 export { parseCardId, parseDeckId } from "./library";
 export { type LibraryFailure, readDeckList, readLibrary } from "./read-library";
 export { NotesMenu } from "./components/notes-menu";

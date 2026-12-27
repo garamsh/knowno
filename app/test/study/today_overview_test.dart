@@ -11,7 +11,6 @@ import 'package:knowno/l10n/app_localizations.dart';
 import 'package:knowno/study/src/model.dart';
 import 'package:knowno/study/src/providers.dart';
 import 'package:knowno/study/src/scheduler.dart';
-import 'package:knowno/study/src/stats.dart';
 import 'package:knowno/study/src/study_repository.dart';
 import 'package:knowno/study/src/today_overview.dart';
 
@@ -119,24 +118,11 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 200)),
       );
       await tester.pumpAndSettle();
-      final stats = (await tester.runAsync(
-        () => readStats(
-          DeckSelection(deck),
-          cards: cards,
-          repository: study,
-          scheduler: _Scheduler(),
-          now: _now,
-          offsetAt: (_) => Duration.zero,
-        ),
-      ))!;
-
       expect(read, isNotNull, reason: 'the overview was read');
       final week = read!.week;
       expect([for (final day in week) day.cards], [1, 0, 0, 0, 0, 2, 2]);
       expect(week.first.date, DateTime.utc(2026, 10, 9));
       expect(week.last.date, DateTime.utc(2026, 10, 15));
-      // The same answers read by 기록 give the same seven days.
-      expect(week, stats.days.sublist(stats.days.length - week.length));
 
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 1));

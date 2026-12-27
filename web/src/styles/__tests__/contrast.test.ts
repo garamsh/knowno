@@ -77,8 +77,6 @@ const studyMarks: [string, string, string][] = [
   ["the 모른다 chip on the ground", "dont-know-text", "ground"],
   ["a progress bar's mastered part against its new part", "accent", "progress-new"],
   ["a chart's stressed bar on the surface", "accent", "surface"],
-  ["the 좋음 recall band on the surface", "recall-strong", "surface"],
-  ["the 곧 잊음 recall band on the surface", "recall-fading", "surface"],
 ];
 
 describe("the study screen's grades and answer buttons", () => {

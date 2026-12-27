@@ -267,8 +267,6 @@ void main() {
     expect(shapes, {
       // RaisedIconButton, a round icon button (home.md).
       'lib/home/src/above_menu.dart': 1,
-      // 기록's period choice, the PM's call in #645.
-      'lib/study/src/stats_view.dart': 2,
       // Study's notice in the bar's place, a pill on the hero.
       'lib/study/src/study_screen.dart': 1,
       // Photo import's skeleton line while a photo is read.
