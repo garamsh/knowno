@@ -1069,6 +1069,28 @@ Deno.test("a proposal of refused cards shows nothing and tells the model why, ag
   assert.deepEqual(shown.writes, [], "a proposal writes nothing");
 });
 
+Deno.test("cards refused beside others shown are the model's to propose anew unsaid, against none refused", async () => {
+  const answerTo = async (cards: Record<string, unknown>[]) => {
+    const db = seed();
+    db.replies.push(
+      calls_("propose_cards", {
+        deck_id: ADA_DECK,
+        groups: [{ title: "1단원", format: "text", cards }],
+      }),
+      says("만들었어요."),
+    );
+    const { events } = await send(db);
+    assert.equal(events.filter((e) => e.event === "proposal").length, 1);
+    return answered(db.requests[1]!);
+  };
+  const unsaid = /user knows nothing of them/;
+  assert.match(
+    await answerTo([card("banana", "바나나"), { front: "" }]),
+    unsaid,
+  );
+  assert.doesNotMatch(await answerTo([card("banana", "바나나")]), unsaid);
+});
+
 Deno.test("a proposal over 100 cards is refused whole, against 100", async () => {
   const many = (n: number) =>
     Array.from({ length: n }, (_, i) => card(`word ${i}`, `뜻 ${i}`));
