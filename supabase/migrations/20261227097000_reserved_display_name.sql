@@ -5,9 +5,9 @@
 -- compared taken apart by NFKD, so that accents and dots come off, in lower case, with the letters
 -- drawn like Latin ones read as those, without anything that is no letter or digit, and put together
 -- again, so that Hangul is whole. The letters are Cyrillic, Greek, small capitals, others, and the
--- black squares, black circles and flags, each line beside the one it is read as. The four Hangul
--- fillers are letters that draw nothing, some combining marks are letters too, and the collation is
--- named so that the answer does not follow the database's.
+-- black squares, black circles and flags, in the order of the lines they are read as.
+-- The Hangul fillers, two once taken apart, are letters that draw nothing, some combining marks are
+-- letters too, and the collation is named so that the answer does not follow the database's.
 create function private.reserved_display_name(name text) returns boolean
 language sql
 immutable
@@ -31,7 +31,7 @@ as $$
         || 'abcdefghijklmnopqrstuvwxyz'
         || 'abcdefghijklmnopqrstuvwxyz'
         || 'abcdefghijklmnopqrstuvwxyz'),
-      '[^[:alnum:]]|[\u0300-\u036F\u115F\u1160\u3164\uFFA0]', '', 'g'),
+      '[^[:alnum:]]|[\u0300-\u036F\u115F\u1160]', '', 'g'),
     nfc)
     ~ ('^(' || roles || ')*(알아몰라|kn[o0]wn[o0])(' || roles || '|[[:digit:]])*$')
   from (values ('공식|운영자|운영|관리자|관리|고객센터|고객지원|지원|직원|계정|팀'

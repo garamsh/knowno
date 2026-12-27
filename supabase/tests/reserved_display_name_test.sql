@@ -20,7 +20,7 @@ select is_empty(
       '공식 knowno 고객센터', '알아몰라 팀', '알아몰라 운영', '알아몰라 계정', '알아몰라 공식계정', '알아몰라 고객지원',
       '알아몰라 지원팀', '알아몰라 직원', '관리 알아몰라', '알아몰라1', '알아몰라 2026', '알아몰라 공식2', '알아몰라 10팀',
       'knowno support', 'support knowno', 'Knowno Staff 3', 'knowno help', 'team knowno 01',
-      'kn0wn0', 'knowno 0fficial', 'knowno supp0rt', 'ḱńöẅñô', 'k̇n̈o̊ẇn̄ǫ', E'k\u0363n\u036Fowno',
+      'kn0wn0', 'knowno 0fficial', 'knowno supp0rt', 'ḱńöẅñô', 'k̇n̈o̊ẇn̄ǫ', E'k\u0345nowno',
       'кноԝпо', 'КИОШНО', 'ҡnөѡnо', 'ӄnоwnо', 'knowno аԁміп', 'knowno һеӏр', 'knowno ѕtаff',
       'knowno тeаm', 'knowno оffісіаl', 'κηοωησ', 'ΚΝΟΩΝΟ', 'knowno τεαμ', 'knowno offiςial',
       'knowno ѕυρροrτ', 'knowno officιαl', 'ᴋɴᴏᴡɴᴏ', 'ᴋɴᴏᴡɴᴏ ᴏꜰꜰɪᴄɪᴀʟ', 'knowno ꜱᴜᴘᴘᴏʀᴛ', 'knowno ᴛᴇᴀᴍ',
