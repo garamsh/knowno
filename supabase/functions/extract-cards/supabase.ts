@@ -165,6 +165,13 @@ export async function beginExtraction(
   };
 }
 
+/** What a request's model calls used, as the provider counted them; a call that reported none is 0. */
+export type Tokens = {
+  readonly input: number;
+  readonly output: number;
+  readonly cacheRead: number;
+};
+
 /** How a counted photo's model calls failed, each attempt's kind in `Finish.failures`. */
 export type AttemptFailure = "invalid_output" | "model_error" | "timeout";
 
@@ -185,6 +192,7 @@ export type Finish = {
   readonly truncated: boolean;
   readonly continuations: number;
   readonly cursor: CursorToken | null;
+  readonly tokens: Tokens;
 };
 
 /**
@@ -216,6 +224,9 @@ export async function finishExtraction(
         truncated: finish.truncated,
         continuations: finish.continuations,
         cursor: finish.cursor,
+        input_tokens: finish.tokens.input,
+        output_tokens: finish.tokens.output,
+        cache_read_tokens: finish.tokens.cacheRead,
       }),
     },
   ).catch(() => null);
@@ -313,6 +324,7 @@ export type Resumed = {
   readonly cardsReturned: number;
   readonly truncated: boolean;
   readonly cursor: CursorToken | null;
+  readonly tokens: Tokens;
 };
 
 /**
@@ -339,6 +351,9 @@ export async function recordResumed(
         cards_returned: resumed.cardsReturned,
         truncated: resumed.truncated,
         cursor: resumed.cursor,
+        input_tokens: resumed.tokens.input,
+        output_tokens: resumed.tokens.output,
+        cache_read_tokens: resumed.tokens.cacheRead,
       }),
     },
   ).catch(() => null);
@@ -455,6 +470,19 @@ export async function saveConfiguration(
 
 function isCount(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+/**
+ * Whether the user's photos are read on past their first read (ADR 0316): not once the month's cost
+ * of them has reached the plan's. An answer that is none reads on, so a fault cuts no page short.
+ */
+export async function photoReadsOn(
+  userId: UserId,
+  deps: SupabaseDeps,
+): Promise<boolean> {
+  const answer = await serviceCall("photo_read_on", { user_id: userId }, deps)
+    .catch(() => null);
+  return answer !== false;
 }
 
 /** Gives back a counted photo (ADR 0268); false when the record did not keep it. */

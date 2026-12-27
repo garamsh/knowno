@@ -120,7 +120,13 @@ function chatReply(body: unknown): ReplyText | null {
 /** A chat completion's usage; OpenAI reports no cost, so its cost is null. */
 function chatUsage(body: unknown): Usage | null {
   if (!isRecord(body) || !isRecord(body.usage)) return null;
-  const { prompt_tokens, completion_tokens, cost, cost_details } = body.usage;
+  const {
+    prompt_tokens,
+    completion_tokens,
+    prompt_tokens_details: details,
+    cost,
+    cost_details,
+  } = body.usage;
   if (
     typeof prompt_tokens !== "number" || typeof completion_tokens !== "number"
   ) return null;
@@ -133,6 +139,9 @@ function chatUsage(body: unknown): Usage | null {
   return {
     promptTokens: prompt_tokens,
     completionTokens: completion_tokens,
+    cachedTokens: isRecord(details) && typeof details.cached_tokens === "number"
+      ? details.cached_tokens
+      : 0,
     costUsd: parts.length === 0
       ? null
       : parts.reduce((total, part) => total + part, 0),
@@ -225,6 +234,8 @@ const anthropic: Adapter = {
       ? {
         promptTokens: input_tokens,
         completionTokens: output_tokens,
+        // No call asks Anthropic to keep its prompt, so none reads one.
+        cachedTokens: 0,
         costUsd: null,
       }
       : null;

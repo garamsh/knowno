@@ -19,6 +19,7 @@ import {
   extractCards,
   type Extraction,
   type ModelId,
+  type Usage,
 } from "./model.ts";
 import type { Keys } from "../_shared/keys.ts";
 import type { Provider } from "./providers.ts";
@@ -37,9 +38,11 @@ import {
   giveBackExtraction,
   openCardSet,
   type Period,
+  photoReadsOn,
   type Plan,
   recordResumed,
   resumeExtraction,
+  type Tokens,
   userSuspended,
 } from "./supabase.ts";
 import type { Unread } from "./unread.ts";
@@ -163,6 +166,8 @@ type Result = {
   readonly unread?: readonly Unread[];
   /** Whether the page was left unread past the answered cards, so the photo was read in part. */
   readonly partial?: boolean;
+  /** Whether the page is known to go on and is read no further this month (ADR 0316). */
+  readonly stopped?: boolean;
   /** Where a later request goes on reading the photo, when it may. */
   readonly cursor?: Cursor;
   /** How many of the reply's cards were dropped, when a reply was read as the schema's. */
@@ -211,6 +216,7 @@ function bodyOf(result: Result): unknown {
       return {
         cards: result.cards,
         partial: result.partial ?? false,
+        ...(result.stopped === true ? { stopped: true } : {}),
         ...(typeof result.setId === "string" ? { set_id: result.setId } : {}),
         ...(result.cursor === undefined
           ? {}
@@ -330,9 +336,11 @@ async function handle(
     ? extraction
     : null;
   // A cut reply, or a whole one of many cards, is read on after its last card, in this request
-  // while time allows (ADR 0138).
-  const on: ReadOn | null = extraction.kind === "cards" &&
-      readsOn(extraction.cut, extraction.cards.length)
+  // while time allows (ADR 0138) and the month's cost of the user's photos does (ADR 0316).
+  const goesOn = extraction.kind === "cards" &&
+    readsOn(extraction.cut, extraction.cards.length);
+  const held = goesOn && !await photoReadsOn(userId, supabase);
+  const on: ReadOn | null = goesOn && !held
     ? await readOn(extract, {
       read: firstRead.length,
       fronts: lastFronts(firstRead.map((card) => card.front)),
@@ -340,12 +348,19 @@ async function handle(
     }, () => mayStart(deps, started))
     : null;
   const cards = [...firstRead, ...(on?.cards ?? [])];
-  const partial = on !== null && !on.done;
+  // A whole reply of many cards is read on only to make sure, so held there it is not known cut.
+  const stopped = held && read?.cut === true;
+  const partial = stopped || (on !== null && !on.done);
   const token = on !== null && !on.done && cards.length < MAX_PHOTO_CARDS &&
       on.calls < MAX_CONTINUATIONS
     ? deps.newToken()
     : null;
   const dropped = (read?.dropped.length ?? 0) + (on?.dropped.length ?? 0);
+  const attempts = [
+    ...(retry ? first.attempts : []),
+    ...extraction.attempts,
+    ...(on?.attempts ?? []),
+  ];
   const recorded = await finishExtraction(start.usageId, {
     outcome: extraction.kind === "cards" ? "ok" : extraction.kind,
     attempts: retry ? 2 : 1,
@@ -359,12 +374,8 @@ async function handle(
     truncated: extraction.kind === "cards" ? partial : read?.cut ?? false,
     continuations: on?.calls ?? 0,
     cursor: token,
+    tokens: tokensOf(attempts),
   }, supabase);
-  const attempts = [
-    ...(retry ? first.attempts : []),
-    ...extraction.attempts,
-    ...(on?.attempts ?? []),
-  ];
   const served = {
     userId,
     usageId: start.usageId,
@@ -383,6 +394,7 @@ async function handle(
         setId: await openCardSet(start.usageId, supabase),
         unread: extraction.unread,
         partial,
+        stopped,
         ...offered(token, recorded, cards.map((card) => card.front)),
         dropped,
       };
@@ -428,6 +440,18 @@ async function resume(
       attempts: [],
     };
   }
+  if (!await photoReadsOn(userId, supabase)) {
+    return {
+      outcome: "ok",
+      userId,
+      plan: resumed.plan,
+      attempts: [],
+      cards: [],
+      setId: await openCardSet(resumed.usageId, supabase),
+      partial: true,
+      stopped: true,
+    };
+  }
   const apiKey = await deps.keys.get(resumed.provider);
   if (apiKey === null) {
     return { outcome: "unavailable", userId, plan: resumed.plan, attempts: [] };
@@ -448,6 +472,7 @@ async function resume(
     cardsReturned: on.cards.length,
     truncated: !on.done,
     cursor: token,
+    tokens: tokensOf(on.attempts),
   }, supabase);
   const served = {
     userId,
@@ -564,6 +589,20 @@ async function settings(
     }
     : { error: outcome.kind };
   return Response.json(body, { status: settingsStatus(outcome) });
+}
+
+/** What [attempts] used together. */
+function tokensOf(attempts: readonly Attempt[]): Tokens {
+  const sum = (pick: (usage: Usage) => number) =>
+    attempts.reduce(
+      (total, { usage }) => total + (usage === null ? 0 : pick(usage)),
+      0,
+    );
+  return {
+    input: sum((usage) => usage.promptTokens),
+    output: sum((usage) => usage.completionTokens),
+    cacheRead: sum((usage) => usage.cachedTokens),
+  };
 }
 
 /** Whether a model call may still start, early enough to end inside the Edge Function's limit. */

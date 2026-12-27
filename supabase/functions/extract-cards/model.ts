@@ -47,6 +47,8 @@ export function modelId(provider: Provider, value: string): ModelId | null {
 export type Usage = {
   readonly promptTokens: number;
   readonly completionTokens: number;
+  /** Those of `promptTokens` read from the provider's prompt cache; 0 when it named none. */
+  readonly cachedTokens: number;
   readonly costUsd: number | null;
 };
 
