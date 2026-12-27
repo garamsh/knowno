@@ -53,7 +53,10 @@ final class _MemoryFile implements File {
   final String path;
 
   @override
-  Future<bool> exists() async => _files.contents.containsKey(path);
+  Future<bool> exists() async => existsSync();
+
+  @override
+  bool existsSync() => _files.contents.containsKey(path);
 
   @override
   Future<Uint8List> readAsBytes() async =>
@@ -75,7 +78,10 @@ final class _MemoryFile implements File {
   }
 
   @override
-  Future<File> rename(String newPath) async {
+  Future<File> rename(String newPath) async => renameSync(newPath);
+
+  @override
+  File renameSync(String newPath) {
     final bytes = _files.contents.remove(path);
     if (bytes == null) {
       throw PathNotFoundException(path, const OSError('No such file', 2));
@@ -86,9 +92,12 @@ final class _MemoryFile implements File {
 
   @override
   Future<FileSystemEntity> delete({bool recursive = false}) async {
-    _files.contents.remove(path);
+    deleteSync();
     return this;
   }
+
+  @override
+  void deleteSync({bool recursive = false}) => _files.contents.remove(path);
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>
