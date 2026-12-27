@@ -148,7 +148,6 @@ export function useAddressItem<Item extends { id: string }>(
   items: readonly Item[],
 ): [Item | null, (item: Item) => void, () => void] {
   const [open, setOpen] = useState<Item | null>(null);
-  const value = useRead(name);
   useArrival(
     name,
     (id) => {
