@@ -25,6 +25,7 @@ export 'src/failure.dart'
         ExtractionUnavailable,
         LimitPeriod,
         ModelFailed,
+        NoAnswerInTime,
         NoCardsFound,
         PhotoAccessDenied,
         PhotoImportFailure,

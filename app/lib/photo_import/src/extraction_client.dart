@@ -155,12 +155,9 @@ const maxRereadSets = 50;
 /// How long an allowance is waited for before it is taken as not known.
 const _allowanceWait = Duration(seconds: 5);
 
-/// How long the answer of a photo is waited for: past the 100 seconds after
-/// which the function gives a photo back (ADR 0268).
-const _readWait = Duration(seconds: 120);
-
-/// How long the answer of a photo read again is waited for.
-const _rereadWait = Duration(seconds: 100);
+/// How long the answer of a photo is waited for, its sending included: past the
+/// 100 seconds after which the function gives a photo back (ADR 0268).
+const _answerWait = Duration(seconds: 120);
 
 /// The cards one request read off a page, and the [cursor] to send back with
 /// the same photo to read on; null once the page is read to its end, or
@@ -266,11 +263,11 @@ final class HttpExtractionClient implements ExtractionClient {
     JpegPhoto photo, {
     String? cursor,
     required Future<void> cancel,
-  }) async => switch (await _post(
-    {'image': base64Encode(photo.bytes), 'unread': true, 'cursor': ?cursor},
-    wait: _readWait,
-    cancel: cancel,
-  )) {
+  }) async => switch (await _post({
+    'image': base64Encode(photo.bytes),
+    'unread': true,
+    'cursor': ?cursor,
+  }, cancel: cancel)) {
     final response? => parseExtraction(
       response.statusCode,
       response.body,
@@ -285,26 +282,25 @@ final class HttpExtractionClient implements ExtractionClient {
     JpegPhoto photo, {
     required String set,
     required Future<void> cancel,
-  }) async => switch (await _post(
-    {'image': base64Encode(photo.bytes), 'reread': set, 'unread': true},
-    wait: _rereadWait,
-    cancel: cancel,
-  )) {
+  }) async => switch (await _post({
+    'image': base64Encode(photo.bytes),
+    'reread': set,
+    'unread': true,
+  }, cancel: cancel)) {
     final response? => parseReread(response.statusCode, response.body),
     null => null,
   };
 
   /// The answer to [body], or null once [cancel] completes before it. With none
-  /// after [wait] it is a [ServiceFailed].
+  /// after [_answerWait] it is a [NoAnswerInTime].
   Future<http.Response?> _post(
     Map<String, Object> body, {
-    required Duration wait,
     required Future<void> cancel,
   }) async {
     final token = await accessToken();
     if (token == null) throw const SignInRequired();
     final expired = Completer<void>();
-    final timer = Timer(wait, expired.complete);
+    final timer = Timer(_answerWait, expired.complete);
     final request = http.AbortableRequest(
       'POST',
       functionUrl,
@@ -316,7 +312,7 @@ final class HttpExtractionClient implements ExtractionClient {
     try {
       return await http.Response.fromStream(await _http.send(request));
     } on http.RequestAbortedException {
-      if (expired.isCompleted) throw const ServiceFailed('no answer in time');
+      if (expired.isCompleted) throw const NoAnswerInTime();
       return null;
     } on http.ClientException catch (cause) {
       throw ExtractionOffline(cause);

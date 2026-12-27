@@ -59,11 +59,12 @@ void main() {
     });
   }
 
-  test('a try that did cost, or was never made, says nothing of the cost', () {
+  test('a try that did cost, or may have, or was never made, says nothing of the cost', () {
     final l10n = lookupAppLocalizations(const Locale('en'));
     for (final failure in const [
       PhotoLimitReached(limit: 10, period: LimitPeriod.month),
       PhotoAccessDenied('denied'),
+      NoAnswerInTime(),
     ]) {
       final (_, body) = describeNoCards(l10n, failure);
       expect(body, isNot(contains(l10n.photoNotCounted)));

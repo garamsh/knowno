@@ -995,6 +995,22 @@ void main() {
     );
 
     testWidgets(
+      'photos not answered in time do not say that they cost nothing',
+      (tester) async {
+        final import = await _Import.open(tester);
+        await import.pickSeveral(3);
+        import.calls(0).answer.completeError(const NoAnswerInTime());
+        await import.frames();
+        import.calls(1).answer.completeError(const ModelFailed());
+        await import.answerCall(2, {'oiseau': 'bird'});
+        expect(_shown("Couldn't read 2 photos"), findsOneWidget);
+        expect(_shown('Try again'), findsOneWidget);
+        expect(_shownContaining("It didn't use up a photo"), findsNothing);
+        await import.close();
+      },
+    );
+
+    testWidgets(
       'one photo that fails waits for a retry while the others go on, and a retry reads it again',
       (tester) async {
         final import = await _Import.open(tester);
@@ -3846,6 +3862,7 @@ void main() {
         true,
       ),
       (const ServiceFailed('HTTP 503'), _tryAgainLater, true, true),
+      (const NoAnswerInTime(), 'Please try again in a moment', true, true),
     ];
     for (final (failure, message, retry, retake) in cases) {
       testWidgets(

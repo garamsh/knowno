@@ -10,7 +10,9 @@ String describePhotoImportFailure(
   PhotoRefused() when pdf => l10n.pageRefused,
   NoCardsFound() when pdf => l10n.nothingToLearnPdf,
   ExtractionUnavailable() when pdf => l10n.pdfUnavailable,
-  ExtractionBusy() || ServiceFailed() when pdf => l10n.pdfServiceFailed,
+  ExtractionBusy() ||
+  ServiceFailed() ||
+  NoAnswerInTime() when pdf => l10n.pdfServiceFailed,
   PhotoNotKept() when pdf => l10n.pageNotKept,
   RereadRefused() when pdf => l10n.rereadRefusedPdf,
   ExtractionOffline() => l10n.extractionOffline,
@@ -27,7 +29,7 @@ String describePhotoImportFailure(
   RereadLimitReached(period: LimitPeriod.month) => l10n.rereadUsedUpMonth,
   ModelFailed() => l10n.modelFailed,
   SignInRequired() => l10n.signInRequired,
-  ExtractionBusy() || ServiceFailed() => l10n.serviceFailed,
+  ExtractionBusy() || ServiceFailed() || NoAnswerInTime() => l10n.serviceFailed,
   PhotoUnreadable() => l10n.photoUnreadable,
   PhotoNotKept() => l10n.photoNotKept,
   PhotoAccessDenied() => l10n.photoAccessDenied,
@@ -41,7 +43,8 @@ bool isRetryable(PhotoImportFailure failure) => switch (failure) {
   ExtractionBusy() ||
   ModelFailed() ||
   SignInRequired() ||
-  ServiceFailed() => true,
+  ServiceFailed() ||
+  NoAnswerInTime() => true,
   PhotoRefused() ||
   NoCardsFound() ||
   PhotoLimitReached() ||
@@ -78,6 +81,7 @@ bool isRetakeable(PhotoImportFailure failure) => switch (failure) {
   ModelFailed() ||
   SignInRequired() ||
   ServiceFailed() ||
+  NoAnswerInTime() ||
   PhotoRefused() ||
   NoCardsFound() ||
   PhotoUnreadable() ||
@@ -103,6 +107,7 @@ bool isRetakeable(PhotoImportFailure failure) => switch (failure) {
     unread ?? l10n.makingFailedTitle,
     '${l10n.makingFailedBody}\n${l10n.photoNotCounted}',
   ),
+  NoAnswerInTime() => (unread ?? l10n.makingFailedTitle, l10n.makingFailedBody),
   ExtractionOffline() ||
   PhotoRefused() ||
   PhotoNotKept() ||
@@ -121,8 +126,11 @@ bool isRetakeable(PhotoImportFailure failure) => switch (failure) {
 };
 
 /// The one reason [failures] share, in the order the photos have; one that says
-/// only that the reading failed where they differ.
+/// only that the reading failed where they differ, and that it cost nothing only
+/// where that is known of each.
 PhotoImportFailure sharedFailure(List<PhotoImportFailure> failures) =>
     failures.map((failure) => failure.runtimeType).toSet().length == 1
     ? failures.first
+    : failures.any((failure) => failure is NoAnswerInTime)
+    ? const NoAnswerInTime()
     : const ModelFailed();

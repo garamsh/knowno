@@ -110,6 +110,15 @@ final class ServiceFailed extends PhotoImportFailure {
   String toString() => 'ServiceFailed: $reason';
 }
 
+/// The service did not answer in time. Whether the photo was counted is not
+/// known.
+final class NoAnswerInTime extends PhotoImportFailure {
+  const NoAnswerInTime();
+
+  @override
+  String toString() => 'NoAnswerInTime';
+}
+
 /// The service reads this photo no more after its first time: it was read again
 /// already, too long has passed, or reading again is closed (`403`, `404`,
 /// `409`, `410`).

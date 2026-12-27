@@ -11,6 +11,7 @@ import '../../l10n/app_localizations.dart';
 import '../../refinement/refinement.dart';
 import 'card_edit_sheet.dart';
 import 'card_tile.dart';
+import 'failure.dart';
 import 'failure_message.dart';
 import 'import_job.dart';
 import 'import_list.dart';
@@ -275,7 +276,9 @@ class _ImportListViewState extends State<ImportListView> {
         message: SourceWords.of(l10n, _job.failed).notRead(failures.length),
         note: switch (describeNoCards(l10n, shared, pdf: _job.pdf)) {
           (final title, _)
-              when title == l10n.makingFailedTitle && isRetryable(shared) =>
+              when title == l10n.makingFailedTitle &&
+                  isRetryable(shared) &&
+                  shared is! NoAnswerInTime =>
             l10n.photoNotCounted,
           _ => describePhotoImportFailure(l10n, shared, pdf: _job.pdf),
         },
