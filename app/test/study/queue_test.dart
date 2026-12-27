@@ -118,7 +118,7 @@ class _Decks {
           cardId: card.id,
           answer: Answer.know,
           reviewedAt: at,
-          duration: Duration.zero,
+          duration: const Duration(seconds: 20),
           fuzzFactor: FuzzFactor.draw(FirstDraw()),
         ),
       ],

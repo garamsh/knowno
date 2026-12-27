@@ -9,7 +9,7 @@ import { textContent } from "@/testing/content";
 import { loadEngine } from "../engine";
 import { type CardStates, defaultDailyMinutes } from "../queue";
 import { type StudyCard, StudySession } from "../session";
-import { paceOf } from "../study-time";
+import { cappedMs, paceOf } from "../study-time";
 import { type GivenAnswer, type Model, repeatAt } from "../waiting-cards";
 
 // When a card answered today is shown again, on the shared fixture
@@ -26,8 +26,11 @@ type Case = {
   minutes?: number;
   /** The model the account runs, FSRS-7 without one. */
   model?: Model;
-  /** The cards answered before the session opened, last in its day: every answer, and whether "안다". */
-  answered: { card: string; answers: [string, boolean][] }[];
+  /**
+   * The cards answered before the session opened, last in its day: every answer, whether "안다", and
+   * the seconds it took, 0 without them.
+   */
+  answered: { card: string; answers: [string, boolean, number?][] }[];
   /**
    * Each step: the seconds the clock moved before it, and whether the answer was "안다", or the
    * position of an answer changed.
@@ -69,15 +72,15 @@ describe("a card shown again in its day", () => {
         at: Date.parse(at),
       }));
     }
-    const today = answered.flatMap(({ card: name }) =>
-      (history[name as CardId] ?? [])
-        .filter(({ at }) => at >= day.start)
-        .map(({ answer, at }) => ({
+    const today = answered.flatMap(({ card: name, answers }) =>
+      answers
+        .map(([at, known, seconds = 0]) => ({
           cardId: name as CardId,
-          answer,
-          reviewedAt: at,
-          durationMs: 0,
-        })),
+          answer: known ? ("know" as const) : ("dontKnow" as const),
+          reviewedAt: Date.parse(at),
+          durationMs: seconds * 1000,
+        }))
+        .filter(({ reviewedAt }) => reviewedAt >= day.start),
     );
     const knownToday = ({ card: name }: { card: string }) =>
       today.some(({ cardId, answer }) => cardId === name && answer === "know");
@@ -108,8 +111,13 @@ describe("a card shown again in its day", () => {
         goal: null,
         today: {
           answers: today,
+<<<<<<< HEAD
           studiedMs: 0,
           met: false,
+=======
+          studiedMs: today.reduce((sum, { durationMs }) => sum + cappedMs(durationMs), 0),
+          answeredAnyDeck: today.length > 0,
+>>>>>>> origin/feat/expected-study-time
           streakBefore: 0,
           weekBefore: [],
           date: 0,

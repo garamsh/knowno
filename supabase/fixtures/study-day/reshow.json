@@ -304,5 +304,29 @@
     "steps": [[5, false], [5, true]],
     "shows": ["n1", "n1", null],
     "done": 1
+  },
+  {
+    "name": "opened again with the minutes used up by the answers before, a known card is not shown",
+    "now": "2026-10-14T09:00:00Z",
+    "minutes": 5,
+    "new": [],
+    "answered": [
+      {"card": "m1", "answers": [["2026-10-14T08:00:00Z", false, 30], ["2026-10-14T08:01:00Z", false, 30], ["2026-10-14T08:02:00Z", false, 30], ["2026-10-14T08:03:00Z", false, 30], ["2026-10-14T08:04:00Z", false, 30], ["2026-10-14T08:05:00Z", false, 30], ["2026-10-14T08:06:00Z", false, 30], ["2026-10-14T08:07:00Z", false, 30], ["2026-10-14T08:08:00Z", false, 30], ["2026-10-14T08:09:00Z", true, 30]]}
+    ],
+    "steps": [],
+    "shows": [null],
+    "done": 1
+  },
+  {
+    "name": "each answer given before counts up to 30 seconds, so minutes are left and a known card is shown",
+    "now": "2026-10-14T09:00:00Z",
+    "minutes": 5,
+    "new": [],
+    "answered": [
+      {"card": "m1", "answers": [["2026-10-14T08:00:00Z", false, 60], ["2026-10-14T08:01:00Z", false, 60], ["2026-10-14T08:02:00Z", false, 60], ["2026-10-14T08:03:00Z", false, 60], ["2026-10-14T08:04:00Z", true, 60]]}
+    ],
+    "steps": [[5, true]],
+    "shows": ["m1", "m1"],
+    "done": 1
   }
 ]
