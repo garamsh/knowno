@@ -1,8 +1,8 @@
 "use client";
 
-import { Check } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
+import { AppIcon } from "@/design/app-icon";
 import { buttonClass } from "@/design/button";
 import { Sheet } from "@/design/sheet";
 import type { CellsDraft } from "../authoring";
@@ -121,7 +121,7 @@ function Choice({
       className="pressable flex min-h-button w-full items-center gap-3 px-4 py-3 text-left text-body break-keep"
     >
       <span className="flex min-w-0 flex-1 flex-col wrap-anywhere">{children}</span>
-      {checked && <Check aria-hidden className="size-small-icon shrink-0 text-ink" />}
+      {checked && <AppIcon name="check" className="size-small-icon text-ink" />}
     </button>
   );
 }
