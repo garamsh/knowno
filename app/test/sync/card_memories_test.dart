@@ -103,6 +103,7 @@ void main() {
       final reviews = await reviewsOf(phone.db);
       final pushedReviews = {...server.reviews};
       expect(before, hasLength(_answers.length));
+      expect({for (final row in before) row.model}, {6});
 
       final on = phone.now.add(const Duration(minutes: 1));
       server.scheduleModels[_ada] = [
