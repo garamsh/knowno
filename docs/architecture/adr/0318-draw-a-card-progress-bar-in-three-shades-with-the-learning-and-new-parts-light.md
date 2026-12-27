@@ -15,7 +15,7 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 
 ## Decision
 
-- One bar, `ProgressBar` in the design foundation of each client, draws the mastered cards in `accent`, the learning in `progressLearning`, `#A9BDF7` light and `#5571B8` dark, and the new in `progressNew`, `#DCE5FD` light and `#46557F` dark, with a 2 gap between the parts, 10 high. `progressNew` is also the empty bar's colour. A part with a card is at least 4 wide, out of the widest.
+- One bar, `ProgressBar`, in `home` on the phone and the design foundation on the web, draws the mastered cards in `accent`, the learning in `progressLearning`, `#A9BDF7` light and `#5571B8` dark, and the new in `progressNew`, `#DCE5FD` light and `#46557F` dark, with a 2 gap between the parts, 10 high. `progressNew` is also the empty bar's colour. A part with a card is at least 4 wide, out of the widest.
 - While no card is mastered and some are learning, the words over or beside the bar count those, "n장 중 m장 외우는 중", in place of ADR 0096's "n장 중 0장 익힘", which read against a filled bar.
 - `chartQuiet` goes.
 - In the light theme `accent` against `progressLearning` is 3.91:1; in the dark theme it is 2.26:1, where the gap, in the surface, parts them. `progressLearning` against `progressNew` is 1.47:1 light and 1.55:1 dark.

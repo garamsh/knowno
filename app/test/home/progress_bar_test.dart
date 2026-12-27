@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:knowno/design/progress_bar.dart';
+import 'package:knowno/home/src/progress_bar.dart';
 import 'package:knowno/design/theme.dart';
 
 /// The parts of a bar 300 wide, each its colour and width, left to right.

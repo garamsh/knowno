@@ -8,7 +8,7 @@ The shared components of the phone and the web: which one draws each UI job, whe
 
 - `app/lib/design/` is the app's foundation of shared, domain-free components, one file per component, tested under `app/test/design/` ([ADR 0021](../adr/0021-type-and-spacing-scales-and-a-shared-component-layer.md), [ADR 0039](../adr/0039-name-every-top-level-folder-by-its-responsibility-compose-across-domains-in-a-home-shell-and-keep-seams-off-screens.md), [`structure.md`](../structure.md)). It imports no domain and holds nothing one domain alone uses. It holds `app_button.dart`, `app_chip.dart`, `app_choice.dart`, `app_list_row.dart`, `app_menu.dart`, `app_raised.dart`, `app_search_field.dart`, `app_section_label.dart`, `app_sheet.dart`, `app_text_field.dart`, `bottom_actions.dart`, `dashed_outline.dart`, `keyboard_dismissal.dart`, `mascot.dart`, `mascot_drawings.dart`, `round_check.dart`, `theme.dart`, `theme_choice.dart` and `word_break.dart`.
 - `web/src/design/` is the web's foundation ([`web.md`](../web.md)), one file per component or helper that two or more features or routes draw through; [`structure.md`](../structure.md) §Top-level folders is the one list of its files.
-- A piece one domain or feature alone uses stays in it: `CardText` and `HatchedBox` in `deck` ([`deck.md`](../deck.md)); `ListMessage` in `sharing`; `GoogleButtonStyle` in `account` ([`theme.md`](theme.md)); `ListHeaderActions` in `app/lib/home/src/list_header.dart`, which `home` alone draws today.
+- A piece one domain or feature alone uses stays in it: `CardText` and `HatchedBox` in `deck` ([`deck.md`](../deck.md)); `ListMessage` in `sharing`; `GoogleButtonStyle` in `account` ([`theme.md`](theme.md)); `ListHeaderActions` in `app/lib/home/src/list_header.dart`, which `home` alone draws today; `ProgressBar` in `app/lib/home/src/progress_bar.dart`, likewise.
 
 ### One component per job
 
@@ -39,7 +39,7 @@ A screen draws each job through the component named here, not from Material widg
 | A card text the engine read, its marks, lists and clozes | `markupSpan` | `MarkupText` |
 | The keyboard's dismissal | `KeyboardDismissal`, wrapping every route from `KnownoApp` | the browser's |
 | The mascot | `Mascot` | `Mascot` |
-| Cards by how far they are learned | `ProgressBar` | `ProgressBar` (`progress-bar.tsx`) |
+| Cards by how far they are learned | `ProgressBar` (`home`) | `ProgressBar` (`progress-bar.tsx`) |
 | A card side's text | `CardText` (`deck`) | `decks`' card blocks |
 
 ### When each is used

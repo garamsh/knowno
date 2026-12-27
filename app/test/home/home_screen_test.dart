@@ -15,7 +15,7 @@ import 'package:knowno/design/mascot.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/home/src/deck_screen.dart';
 import 'package:knowno/home/src/home_screen.dart';
-import 'package:knowno/design/progress_bar.dart';
+import 'package:knowno/home/src/progress_bar.dart';
 import 'package:knowno/home/src/home_tab.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 import 'package:knowno/media/media.dart';

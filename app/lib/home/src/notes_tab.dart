@@ -5,7 +5,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../deck/deck.dart';
 import '../../design/app_chip.dart';
 import '../../design/app_search_field.dart';
-import '../../design/progress_bar.dart';
 import '../../design/screen_skeleton.dart';
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
@@ -16,6 +15,7 @@ import 'above_menu.dart';
 import 'deck_screen.dart';
 import 'list_header.dart';
 import 'new_deck.dart';
+import 'progress_bar.dart';
 
 /// The 노트 tab, the first screen of its own navigator: "노트" with "새 노트"
 /// and, with sharing, a ⋯ that opens the public decks; the 노트 검색 field,
