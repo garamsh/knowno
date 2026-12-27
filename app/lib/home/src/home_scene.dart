@@ -25,6 +25,11 @@ const _sink = 2.0;
 const _drift = 10.0;
 const _lean = 1.5 * pi / 180;
 
+/// How often a second the moving scene is drawn. Its fastest part moves about
+/// 2 a second, so a step stays below a pixel of a phone's screen, and the
+/// frames between, drawn for the mascot, leave the sky as it is.
+const _redraws = 10;
+
 /// Where a part of the scene is drawn: a point p of the frame at
 /// [origin] + p * [scale].
 typedef PlacedPart = ({ScenePart part, Offset origin, double scale});
@@ -280,8 +285,9 @@ class HomeScene extends StatefulWidget {
 class _HomeSceneState extends State<HomeScene>
     with SingleTickerProviderStateMixin {
   late final Ticker _ticker = createTicker((elapsed) {
-    _seconds.value =
+    final seconds =
         _before + elapsed.inMicroseconds / Duration.microsecondsPerSecond;
+    _seconds.value = (seconds * _redraws).floor() / _redraws;
   });
   late final AppLifecycleListener _lifecycle;
 

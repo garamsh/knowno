@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/home/src/home_scene.dart';
@@ -106,6 +107,27 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pump();
       expect(tester.hasRunningAnimations, isTrue);
+    });
+
+    testWidgets('is drawn at most ten times a second as it moves', (
+      tester,
+    ) async {
+      await pump(tester);
+      final scene = tester.renderObject(
+        find.descendant(
+          of: find.byType(HomeScene),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is LeafRenderObjectWidget,
+          ),
+        ),
+      );
+      final drawn = <Object?>{};
+      for (var frame = 0; frame < 60; frame++) {
+        await tester.pump(const Duration(microseconds: 16667));
+        final layer = scene.debugLayer!.firstChild! as PictureLayer;
+        drawn.add(layer.picture);
+      }
+      expect(drawn.length, inInclusiveRange(9, 11));
     });
 
     testWidgets('leaves out a cloud words grow over, and draws it again once '
