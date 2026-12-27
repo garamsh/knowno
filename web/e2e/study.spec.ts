@@ -353,9 +353,9 @@ test("a signed-in user studies two cards, and the server holds their reviews and
   await shot(page, "06-study-complete");
   await atDoubleZoom(page, "06-study-complete");
 
-  // The writes ran after the screen changed; each state is written after its review.
+  // The writes ran after the screen changed; each memory is written after its review.
   await expect
-    .poll(async () => (await phone.from("card_states").select("card_id")).data?.length)
+    .poll(async () => (await phone.from("card_memories").select("card_id")).data?.length)
     .toBe(2);
   const reviews = await phone.from("reviews").select("card_id, rating, fuzz_factor, revision");
   expect(reviews.error).toBeNull();
@@ -371,7 +371,7 @@ test("a signed-in user studies two cards, and the server holds their reviews and
     ),
   );
   expect(reviews.data).toHaveLength(2);
-  const states = await phone.from("card_states").select("card_id, stability, due, revision");
+  const states = await phone.from("card_memories").select("card_id, stability, due, revision");
   expect(states.data).toHaveLength(2);
   for (const state of states.data ?? []) {
     expect(state).toEqual(expect.objectContaining({ stability: expect.any(Number) }));
@@ -420,13 +420,16 @@ test("a signed-in user studies two cards, and the server holds their reviews and
   ).toBeNull();
   expect(
     (
-      await phone.from("card_states").insert({
+      await phone.from("card_memories").insert({
         user_id: userId,
         card_id: laterCard,
+        model: 7,
         stability: 7,
+        stability_fast: 7,
         difficulty: 5,
         last_review: now,
         due: nextWeek,
+        review_count: 1,
         updated_at: now,
       })
     ).error,
@@ -475,14 +478,17 @@ test("a signed-in user studies two cards, and the server holds their reviews and
   ).toBeNull();
   expect(
     (
-      await phone.from("card_states").insert(
+      await phone.from("card_memories").insert(
         behind.map(({ id }) => ({
           user_id: userId,
           card_id: id,
+          model: 7,
           stability: 30,
+          stability_fast: 30,
           difficulty: 5,
           last_review: new Date(Date.now() - 31 * 86_400_000).toISOString(),
           due: new Date(Date.now() - 86_400_000).toISOString(),
+          review_count: 1,
           updated_at: now,
         })),
       )
@@ -1082,20 +1088,20 @@ test.describe("in UTC, where a study day runs from 04:00 to 04:00 UTC", () => {
     expect((await phone.from("reviews").insert(reviews)).error).toBeNull();
     expect(
       (
-        await phone.from("card_states").insert(
+        await phone.from("card_memories").insert(
           cards.map((card) => {
-            const last = Math.max(
-              ...reviews
-                .filter((review) => review.card_id === card.id)
-                .map((r) => Date.parse(r.reviewed_at)),
-            );
+            const answers = reviews.filter((review) => review.card_id === card.id);
+            const last = Math.max(...answers.map((answer) => Date.parse(answer.reviewed_at)));
             return {
               user_id: userId,
               card_id: card.id,
+              model: 7,
               stability: 12,
+              stability_fast: 12,
               difficulty: 5,
               last_review: iso(last),
               due: iso(last + 25 * day),
+              review_count: answers.length,
               updated_at: iso(last),
             };
           }),
@@ -1193,8 +1199,8 @@ test.describe("in UTC, where a study day runs from 04:00 to 04:00 UTC", () => {
     await page.goto("/login");
     const userId = await signUpInBrowser(context, baseURL, email, password);
 
-    // The phone has synced one card, answered 24 and 48 hours ago: once on each of the two study
-    // days before today.
+    // The phone has synced two cards. One was answered 24 and 48 hours ago, once on each of the two
+    // study days before today, and is due on a later day; the other is new, today's one card.
     const phone = createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false } });
     expect((await phone.auth.signInWithPassword({ email, password })).error).toBeNull();
     const deckId = randomUUID();
@@ -1215,17 +1221,22 @@ test.describe("in UTC, where a study day runs from 04:00 to 04:00 UTC", () => {
     ).toBeNull();
     expect(
       (
-        await phone.from("cards").insert({
-          id: cardId,
-          user_id: userId,
-          deck_id: deckId,
-          front: side("lundi"),
-          back: side("Monday"),
-          card_key: "lundi",
-          source: "manual",
-          created_at: iso(now - 3 * 86_400_000),
-          updated_at: iso(now),
-        })
+        await phone.from("cards").insert(
+          [
+            { id: cardId, front: "lundi", back: "Monday" },
+            { id: randomUUID(), front: "mardi", back: "Tuesday" },
+          ].map(({ id, front, back }) => ({
+            id,
+            user_id: userId,
+            deck_id: deckId,
+            front: side(front),
+            back: side(back),
+            card_key: front,
+            source: "manual",
+            created_at: iso(now - 3 * 86_400_000),
+            updated_at: iso(now),
+          })),
+        )
       ).error,
     ).toBeNull();
     expect(
@@ -1245,7 +1256,7 @@ test.describe("in UTC, where a study day runs from 04:00 to 04:00 UTC", () => {
     ).toBeNull();
 
     await page.goto(`/study?decks=${deckId}`);
-    await expect(page.getByRole("group", { name: "앞면", exact: true })).toHaveText("lundi");
+    await expect(page.getByRole("group", { name: "앞면", exact: true })).toHaveText("mardi");
     const completion = page.getByRole("dialog", { name: "오늘 학습을 다 했어요", exact: true });
     await untilReacted(
       () => page.keyboard.press("ArrowRight"),

@@ -47,16 +47,6 @@ ReviewRow _review(String rating, DateTime updatedAt, {bool dirty = false}) =>
       dirty: dirty,
     );
 
-CardStateRow _state({required bool dirty}) => CardStateRow(
-  cardId: 'card',
-  stability: 1,
-  difficulty: 5,
-  lastReview: _t0,
-  due: _t1,
-  updatedAt: _t0,
-  dirty: dirty,
-);
-
 void main() {
   group('decks and cards', () {
     test('a row only the server holds is taken', () {
@@ -130,36 +120,6 @@ void main() {
         Kept.remote,
       );
     });
-  });
-
-  group('card states', () {
-    test('an unsynced local state is kept, never merged', () {
-      expect(
-        mergeCardState(
-          _state(dirty: true),
-          _state(dirty: false).copyWith(stability: 9),
-        ),
-        Kept.local,
-      );
-      // Control: a synced local state gives way to the server's.
-      expect(
-        mergeCardState(
-          _state(dirty: false),
-          _state(dirty: false).copyWith(stability: 9),
-        ),
-        Kept.remote,
-      );
-    });
-
-    test(
-      'an unsynced local state the server already holds counts as synced',
-      () {
-        expect(
-          mergeCardState(_state(dirty: true), _state(dirty: false)),
-          Kept.remote,
-        );
-      },
-    );
   });
 
   group('study settings', () {

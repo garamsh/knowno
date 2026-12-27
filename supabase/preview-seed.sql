@@ -90,6 +90,20 @@ insert into public.card_states (user_id, card_id, stability, difficulty, last_re
   ('5eed0000-0000-4000-8000-0000000000a1', '5eed0000-0000-4000-8000-0000000000c7', 2.3, 4.9,
    now() - interval '1 day', now() + interval '1 day', now() - interval '1 day');
 
+-- The learner is on FSRS-6 for all its reviews, the sharer was moved to FSRS-6 and back, and one
+-- memory of each model is stored.
+insert into public.schedule_models (user_id, since, model) values
+  ('5eed0000-0000-4000-8000-0000000000a1', 'epoch', 6),
+  ('5eed0000-0000-4000-8000-0000000000a2', now() - interval '20 days', 6),
+  ('5eed0000-0000-4000-8000-0000000000a2', now() - interval '10 days', 7);
+
+insert into public.card_memories (user_id, card_id, model, stability, stability_fast, difficulty, last_review, due,
+                                  review_count, updated_at) values
+  ('5eed0000-0000-4000-8000-0000000000a1', '5eed0000-0000-4000-8000-0000000000c1', 6, 3.2, null, 5.1,
+   now() - interval '9 days', now() - interval '6 days', 2, now() - interval '9 days'),
+  ('5eed0000-0000-4000-8000-0000000000a1', '5eed0000-0000-4000-8000-0000000000c7', 7, 4.8, 0.3, 4.9,
+   now() - interval '1 day', now() + interval '4 days', 1, now() - interval '1 day');
+
 insert into public.deck_copies (deck_id, user_id, created_at) values
   ('5eed0000-0000-4000-8000-0000000000d3', '5eed0000-0000-4000-8000-0000000000a1', now() - interval '12 days');
 update public.decks set copy_count = 1 where id = '5eed0000-0000-4000-8000-0000000000d3';

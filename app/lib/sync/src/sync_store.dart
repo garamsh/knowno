@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show mapEquals;
 
 import '../../account/account.dart';
 import '../../database/database.dart';
@@ -7,12 +8,11 @@ import 'failure.dart';
 import 'merge.dart';
 import 'server.dart';
 
-/// One of the four synced tables.
+/// One of the tables pulled row by row.
 enum SyncedTable {
   decks('decks', 'id', 'decks_revision'),
   cards('cards', 'id', 'cards_revision'),
-  reviews('reviews', 'id', 'reviews_revision'),
-  cardStates('card_states', 'card_id', 'card_states_revision');
+  reviews('reviews', 'id', 'reviews_revision');
 
   const SyncedTable(this._name, this._key, this._cursor);
 
@@ -27,6 +27,9 @@ enum SyncedTable {
 
 /// The most ids one statement binds.
 const _idsPerStatement = 500;
+
+/// How many cards [SyncStore.refoldStale] computes in one transaction.
+const _cardsPerTransaction = 50;
 
 /// Reads and writes what sync keeps in the local database: the owner, the
 /// pull cursors, the dirty flags, and the rows pulls bring.
@@ -66,7 +69,6 @@ class SyncStore {
               decksRevision: 0,
               cardsRevision: 0,
               reviewsRevision: 0,
-              cardStatesRevision: 0,
             ),
           );
     }),
@@ -76,7 +78,8 @@ class SyncStore {
   Future<void> clear() => _guard(() => _db.transaction(_deleteAll));
 
   Future<void> _deleteAll() async {
-    await _db.delete(_db.cardStates).go();
+    await _db.delete(_db.cardMemories).go();
+    await _db.delete(_db.scheduleModels).go();
     await _db.delete(_db.reviews).go();
     await _db.delete(_db.cards).go();
     await _db.delete(_db.decks).go();
@@ -103,7 +106,7 @@ class SyncStore {
       _db.decks,
       _db.cards,
       _db.reviews,
-      _db.cardStates,
+      _db.cardMemories,
       _db.studySettings,
     ]) {
       final query = _db.customSelect(
@@ -172,23 +175,34 @@ class SyncStore {
         local == null || local.rating != remote.rating ? remote.cardId : null,
   );
 
-  Future<bool> applyCardStates(
-    List<Pulled<CardStateRow>> page, {
-    required bool moveCursor,
-  }) => _apply(
-    page,
-    moveCursor: moveCursor,
-    local: (row) => (_db.select(
-      _db.cardStates,
-    )..where((state) => state.cardId.equals(row.cardId))).getSingleOrNull(),
-    hasParent: (row) => _exists(_db.cards, row.cardId),
-    merge: mergeCardState,
-    take: (row) => _db.into(_db.cardStates).insertOnConflictUpdate(row),
-    keep: (row) => _db
-        .into(_db.cardStates)
-        .insertOnConflictUpdate(row.copyWith(dirty: true)),
-    cursor: (revision) =>
-        SyncStateCompanion(cardStatesRevision: Value(revision)),
+  /// Stores [pulled], every model the account has run. Where they are not the
+  /// ones on the device, each memory was computed under others, and is left
+  /// for [refoldStale] in the same transaction.
+  Future<void> applyScheduleModels(List<ScheduleModelRow> pulled) => _guard(
+    () => _db.transaction(() async {
+      final models = {
+        for (final row in pulled) storedTime(row.since): row.model,
+      };
+      final stored = {
+        for (final row in await _db.select(_db.scheduleModels).get())
+          row.since: row.model,
+      };
+      if (mapEquals(models, stored)) return;
+      await _db.delete(_db.scheduleModels).go();
+      for (final MapEntry(key: since, value: model) in models.entries) {
+        await _db
+            .into(_db.scheduleModels)
+            .insert(ScheduleModelRow(since: since, model: model));
+      }
+      await _db
+          .update(_db.cardMemories)
+          .write(
+            const CardMemoriesCompanion(
+              reviewCount: Value(0),
+              dirty: Value(false),
+            ),
+          );
+    }),
   );
 
   /// Applies [page] in one transaction, in revision order, and moves the
@@ -196,9 +210,9 @@ class SyncStore {
   /// when a row's parent is not yet on the device: the page then ends before
   /// it.
   ///
-  /// The state of each card [changesCard] names is refolded in the same
+  /// The memory of each card [changesCard] names is computed again in the same
   /// transaction, so no run ends with a review on the device, its cursor past
-  /// it, and the state without it (ADR 0278).
+  /// it, and the memory without it (ADR 0278).
   Future<bool> _apply<R>(
     List<Pulled<R>> page, {
     required bool moveCursor,
@@ -325,90 +339,48 @@ class SyncStore {
     SyncedTable.decks => _db.decks,
     SyncedTable.cards => _db.cards,
     SyncedTable.reviews => _db.reviews,
-    SyncedTable.cardStates => _db.cardStates,
   };
 
-  /// Stores the state [card]'s reviews lead to, unsynced, where it differs
+  /// Stores the memory [card]'s reviews lead to, unsynced, where it differs
   /// from the stored one.
+  ///
+  /// Reviews the engine refuses leave it as it is: the engine refuses them on
+  /// every run, so failing here would hold the pull at their page for good.
   Future<void> _refold(String card) async {
-    final folded = await _fold(card);
-    if (folded == null) return;
-    final stored = await _stateOf(card);
-    if (stored != null && sameState(stored, folded)) return;
-    await _db.into(_db.cardStates).insertOnConflictUpdate(folded);
+    try {
+      await storeMemory(_db, card, _scheduler.fold, at: _clock());
+    } on SchedulingFailure {
+      return;
+    }
   }
 
-  /// Refolds each live card that has reviews; false when one was left alone
-  /// for a review not yet pushed. A state later than every review of its card
-  /// is kept, since it was computed from one this device does not hold.
+  /// Computes again each memory that is not of all its card's reviews: one an
+  /// earlier version or another model computed, one missing, and one whose
+  /// reviews are gone. Run after a pull, when the device holds every review.
   ///
-  /// Each card is its own transaction, so the app reads and writes between
-  /// them, and a run cut short is taken up by the next.
-  Future<bool> refoldAll() => _guard(() async {
-    final cards = await _db
+  /// The cards are taken a few to a transaction, so the app reads and writes
+  /// between them, and what a run cut short leaves the next run finds.
+  Future<void> refoldStale() => _guard(() async {
+    final rows = await _db
         .customSelect(
-          'SELECT id FROM cards WHERE deleted_at IS NULL '
-          'AND EXISTS (SELECT 1 FROM reviews WHERE card_id = cards.id)',
-          readsFrom: {_db.cards, _db.reviews},
+          'SELECT r.card_id AS card FROM '
+          '(SELECT card_id, count(*) AS reviews FROM reviews GROUP BY card_id) '
+          'AS r LEFT JOIN card_memories AS m ON m.card_id = r.card_id '
+          'WHERE m.review_count IS NOT r.reviews '
+          'UNION ALL SELECT card_id FROM card_memories AS m WHERE NOT EXISTS '
+          '(SELECT 1 FROM reviews WHERE reviews.card_id = m.card_id)',
+          readsFrom: {_db.reviews, _db.cardMemories},
         )
         .get();
-    var all = true;
-    for (final row in cards) {
-      final card = row.read<String>('id');
+    final cards = [for (final row in rows) row.read<String>('card')];
+    for (var start = 0; start < cards.length; start += _cardsPerTransaction) {
       await _db.transaction(() async {
-        final unsynced =
-            await (_db.select(_db.reviews)
-                  ..where((review) => review.cardId.equals(card) & review.dirty)
-                  ..limit(1))
-                .getSingleOrNull();
-        if (unsynced != null) {
-          all = false;
-          return;
+        for (final card in cards.skip(start).take(_cardsPerTransaction)) {
+          await _refold(card);
         }
-        final folded = await _fold(card);
-        final stored = await _stateOf(card);
-        if (folded == null ||
-            stored != null &&
-                (stored.lastReview.isAfter(folded.lastReview) ||
-                    sameState(stored, folded))) {
-          return;
-        }
-        await _db.into(_db.cardStates).insertOnConflictUpdate(folded);
       });
     }
-    return all;
   });
-
-  Future<CardStateRow?> _stateOf(String card) => (_db.select(
-    _db.cardStates,
-  )..where((row) => row.cardId.equals(card))).getSingleOrNull();
-
-  /// The state [card]'s reviews lead to through the engine from a new card,
-  /// as an unsynced row; null without a review.
-  ///
-  /// Null as well for reviews the engine refuses: it refuses them on every
-  /// run, so failing here would hold the pull at their page for good.
-  Future<CardStateRow?> _fold(String card) async {
-    final reviews = await (_db.select(
-      _db.reviews,
-    )..where((review) => review.cardId.equals(card))).get();
-    final CardState? state;
-    try {
-      state = await _scheduler.fold(reviews);
-    } on SchedulingFailure {
-      return null;
-    }
-    if (state == null) return null;
-    return CardStateRow(
-      cardId: card,
-      stability: state.stability,
-      difficulty: state.difficulty,
-      lastReview: state.lastReview,
-      due: state.due,
-      updatedAt: _clock(),
-      dirty: true,
-    );
-  }
 
   Future<List<DeckRow>> unsyncedDecks() =>
       _guard(() => (_db.select(_db.decks)..where((row) => row.dirty)).get());
@@ -419,8 +391,15 @@ class SyncStore {
   Future<List<ReviewRow>> unsyncedReviews() =>
       _guard(() => (_db.select(_db.reviews)..where((row) => row.dirty)).get());
 
-  Future<List<CardStateRow>> unsyncedCardStates() => _guard(
-    () => (_db.select(_db.cardStates)..where((row) => row.dirty)).get(),
+  Future<List<CardMemoryRow>> unsyncedCardMemories() => _guard(
+    () => (_db.select(_db.cardMemories)..where((row) => row.dirty)).get(),
+  );
+
+  /// Deletes the memories of [cards].
+  Future<void> dropCardMemories(List<String> cards) => _guard(
+    () => (_db.delete(
+      _db.cardMemories,
+    )..where((row) => row.cardId.isIn(cards))).go(),
   );
 
   /// Merges the server's study settings, [pulled], into the device's: the
@@ -489,15 +468,17 @@ class SyncStore {
         .insertOnConflictUpdate(row.copyWith(dirty: false)),
   );
 
-  Future<void> acknowledgeCardStates(List<CardStateRow> pushed) => _acknowledge(
-    pushed,
-    current: (row) => (_db.select(
-      _db.cardStates,
-    )..where((state) => state.cardId.equals(row.cardId))).getSingleOrNull(),
-    clean: (row) => _db
-        .into(_db.cardStates)
-        .insertOnConflictUpdate(row.copyWith(dirty: false)),
-  );
+  Future<void> acknowledgeCardMemories(List<CardMemoryRow> pushed) =>
+      _acknowledge(
+        pushed,
+        current: (row) =>
+            (_db.select(_db.cardMemories)
+                  ..where((memory) => memory.cardId.equals(row.cardId)))
+                .getSingleOrNull(),
+        clean: (row) => _db
+            .into(_db.cardMemories)
+            .insertOnConflictUpdate(row.copyWith(dirty: false)),
+      );
 
   Future<void> _acknowledge<R>(
     List<R> pushed, {

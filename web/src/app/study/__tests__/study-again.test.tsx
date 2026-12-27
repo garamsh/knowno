@@ -13,7 +13,7 @@ import {
   seedDeck,
   side,
   start,
-  stateRow,
+  memoryRow,
   uuidOf,
 } from "@/testing/library";
 import { supabaseUrl, testUser } from "@/testing/mocks/handlers";
@@ -301,8 +301,8 @@ describe("the study page returned to", () => {
       JSON.stringify(row.front).includes(`"${asked ?? ""}"`),
     );
     postgrest.seed("reviews", { ...reviewRow("r", "x", now, 1000), card_id: card?.id });
-    postgrest.seed("card_states", {
-      ...stateRow("x", { stability: 3, difficulty: 5, lastReview: now, due: now + 3 * day }),
+    postgrest.seed("card_memories", {
+      ...memoryRow("x", { stability: 3, difficulty: 5, lastReview: now, due: now + 3 * day }),
       card_id: card?.id,
     });
     await show();

@@ -1,6 +1,6 @@
 # ADR 0047: Read the web's 기록 through two server functions, and fold it through the engine on the server
 
-> Status: accepted
+> Status: accepted; its `study_record_cards` on the web and its card the engine refuses read as `unreadable` superseded by ADR-0287
 > Date: 2026-10-18
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.
