@@ -1,6 +1,6 @@
 # Server assistant
 
-The server's side of the assistant: its prompts, configurations, daily token budget and message record, the card-form skills, the card markup as the one format, the refining of cards with its terms, and the photo jobs with their bucket and queue.
+The server's side of the assistant: its prompts, configurations, daily token budget and message record, the card-form skills, the card markup as the one format, the refining of cards with its terms, the month's cost with its limits, and the photo jobs with their bucket and queue.
 
 ## Current decisions
 
@@ -37,6 +37,19 @@ The server's side of the assistant: its prompts, configurations, daily token bud
 - The admin functions, each checking the role and recording itself as [`server-admin.md`](server-admin.md) §Admin area states: `admin_refinement_terms()`, and `admin_set_refinement_terms(plan, open, set_limit, notes)`, recorded as `set_refinement_terms` with the terms before, which answers `unchanged`, `bad_plan` or `bad_terms` recording nothing, and `reauth` to an admin who signed in over 10 minutes ago. Every admin function that changes a cost or a limit asks for that sign-in, and the pull request that adds a page for one has it sign the admin in again on `reauth`.
 - Migration `20261227090000_refinements.sql` changes no existing row: it adds the column, the tables and the functions, and seeds every plan closed, Free with 10 refinements a set and the others with no limit.
 - **Revert.** `select private.revert_refinements();` and then `drop function private.revert_refinements();`, run once by the PM against production, drop them all. It runs before `revert_assistant_reading_model()`, whose columns `begin_refinement` reads, and before `revert_card_form_skills()` and `revert_assistant()`, since `private.refinements` references a table the last drops, and the `assistant` and `extract-cards` bundles go back first.
+
+### Month's cost
+
+- What a user's AI may cost in a month ([`assistant.md`](assistant.md) §Configuration and budget, [ADR 0314](adr/0314-hold-each-plan-s-ai-to-a-month-s-cost-in-won-summed-in-one-function-at-the-stored-prices.md)) is two tables in `private`, on which no client role holds a privilege:
+  - `private.ai_cost_limits` — each plan's `monthly_krw`, `monthly_searches` and `message_searches`, null for no limit, who set them and when;
+  - `private.ai_cost_settings` — one row: `krw_per_usd`, the price a model without one is charged at, in the units of `private.model_prices`, and `counts_from`, when the migration ran.
+- `private.ai_month_start()` is when the month's calls begin to count: the 1st in Asia/Seoul, or `counts_from` where that is later.
+- `private.ai_cost_month(user_id)` is the one sum, in won: the user's recorded messages, refinements among them, and photo steps since `private.ai_month_start()`, whatever their outcome, each at its model's price as `admin_assistant_cost` finds it ([`server-admin.md`](server-admin.md)), so the admin's figure of the same calls is the same cost. A photo step, and a refinement that reads a photo, is the reading model's. A call not yet recorded adds nothing. Anything else that is to count goes here.
+- `private.ai_cost_spent(user_id, plan)` holds it to the plan's limit for its two callers, and answers a plan with a limit as spent while the settings have no row. `begin_assistant_message` answers `month_spent` and records no message then, and `begin_refinement`, which begins one through it, answers the verdict `month_limit`. `next_assistant_job_step` skips the photo.
+- `private.web_searches_month(user_id)` sums the searches since then. `begin_assistant_message` answers `max_searches` as the least of the configuration's, the plan's a message and what is left of its month, and `web_search` false with none left.
+- The admin functions, each checking the role and a change recording itself with what was before: `admin_ai_cost_limits()`; `admin_set_ai_cost_limits(plan, monthly_krw, monthly_searches, message_searches)`, which answers `unchanged`, `bad_plan` or `bad_limits` recording nothing, and `reauth` to an admin who signed in over 10 minutes ago; `admin_ai_cost_settings()`, with `counts_from`, which no function sets; `admin_set_ai_cost_settings(krw_per_usd, input_usd, output_usd, search_usd, cache_read_usd)`, `unchanged`, `bad_settings` or `reauth`; and `admin_unpriced_models()`, the models of the plans' active and draft configurations, reading models among them, that have no price, with the plans.
+- Migration `20261227093000_ai_cost_limits.sql` changes no existing row, and replaces the three functions, and `admin_assistant_cost`, which counts a refinement that read a photo under the reading model. It needs `20261227070000_admin_costs.sql`, `20261227080000_gifts.sql` and `20261227090000_refinements.sql`.
+- **Revert.** `select private.revert_ai_cost_limits();` and then `drop function private.revert_ai_cost_limits();`, run once by the PM against production, drop the tables and functions, and put the four functions back. The `assistant` bundle goes back first, and the reverts of the refinements, the assistant and the admin's costs come after.
 
 ### Card-form skills
 

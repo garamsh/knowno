@@ -27,7 +27,8 @@ export type Configuration = {
  * What one message of the user may do (ADR 0195): be answered by its plan's configuration, its
  * tokens charged when it ends; be refused with the day's token budget spent, or while another of
  * the user's messages is still running; be refused because the provider has no key (ADR 0162); or
- * nothing, when the plan has no configuration or budget.
+ * nothing, when the plan has no configuration or budget. `month_limit` is the month's cost spent
+ * (ADR 0314).
  */
 export type Start =
   | {
@@ -46,7 +47,7 @@ export type Start =
     readonly tokenBudget: number;
     readonly tokensUsed: number;
   }
-  | { readonly kind: "busy"; readonly plan: string }
+  | { readonly kind: "month_limit" | "busy"; readonly plan: string }
   | { readonly kind: "not_configured" };
 
 /** How a turn ended, as `finish_assistant_message` records it. */
@@ -156,6 +157,8 @@ export async function beginMessage(
   }
   if (!r.available) return { kind: "unavailable", plan: r.plan };
   if (!r.allowed) {
+    // Absent from a database the bundle reached before its migration.
+    if (r.month_spent === true) return { kind: "month_limit", plan: r.plan };
     if (isCount(r.token_budget) && r.tokens_used >= r.token_budget) {
       return {
         kind: "rate_limited",
@@ -344,6 +347,7 @@ export type RefinementStart =
       | "plan_required"
       | "set_not_found"
       | "unavailable"
+      | "month_limit"
       | "busy";
     readonly plan: string;
   }
@@ -392,6 +396,7 @@ export async function beginRefinement(
     case "plan_required":
     case "set_not_found":
     case "unavailable":
+    case "month_limit":
     case "busy":
       return { kind: verdict, plan };
     case "refine_limit":

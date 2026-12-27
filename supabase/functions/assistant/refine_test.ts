@@ -954,6 +954,7 @@ Deno.test("each refusal of the database is answered by its name, with no model c
     [{ verdict: "set_not_found" }, 404, { error: "set_not_found" }],
     [{ verdict: "unavailable" }, 503, { error: "unavailable" }],
     [{ verdict: "busy" }, 429, { error: "busy" }],
+    [{ verdict: "month_limit" }, 429, { error: "month_limit" }],
     [{ verdict: "refine_limit", used: 10 }, 429, {
       error: "refine_limit",
       limit: 10,

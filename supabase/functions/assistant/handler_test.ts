@@ -60,6 +60,8 @@ type Fake = {
   budget: number | null;
   charged: number;
   running: boolean;
+  /** Whether the month's cost is spent. */
+  monthSpent: boolean;
   begun: number;
   keyed: boolean;
   configuration: Row;
@@ -258,6 +260,7 @@ function seed(): Fake {
     copyDown: null,
     waited: [],
     unconfigured: false,
+    monthSpent: false,
     kicks: 0,
     tasks: [],
   };
@@ -683,7 +686,7 @@ function fakeFetch(fake: Fake): typeof fetch {
         case "begin_assistant_message": {
           if (fake.unconfigured) return Response.json([]);
           const busy = fake.running;
-          const allowed = fake.keyed && !busy &&
+          const allowed = fake.keyed && !busy && !fake.monthSpent &&
             (fake.budget === null || fake.charged < fake.budget);
           if (allowed) {
             fake.running = true;
@@ -696,6 +699,7 @@ function fakeFetch(fake: Fake): typeof fetch {
             token_budget: fake.budget,
             tokens_used: fake.charged,
             busy,
+            month_spent: fake.monthSpent,
             allowed,
             message_id: allowed ? 41 : null,
           }]);
@@ -2043,6 +2047,19 @@ Deno.test("a commit refuses a card its group lacks and another user's note, agai
     },
   });
   assert.equal(own.status, 200);
+});
+
+Deno.test("a message with the month's cost spent is refused by a name of its own before any model call", async () => {
+  const spent = seed();
+  spent.monthSpent = true;
+  // Whatever else holds it back, the month is what to say: a day later it is spent all the same.
+  spent.charged = 200_000;
+  spent.running = true;
+  const run = await send(spent);
+  assert.equal(run.status, 429);
+  assert.deepEqual(run.json, { error: "month_limit" });
+  assert.equal(spent.requests.length, 0);
+  assert.equal(run.logs[0]!.outcome, "month_limit");
 });
 
 Deno.test("a message with the day's token budget spent is refused before any model call, against one token left", async () => {

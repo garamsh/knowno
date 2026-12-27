@@ -422,6 +422,7 @@ async function answerRefinement(
       return refusal(404, start.kind, planned);
     case "unavailable":
       return refusal(503, start.kind, planned);
+    case "month_limit":
     case "busy":
       return refusal(429, start.kind, planned);
     case "refine_limit":
