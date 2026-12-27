@@ -158,10 +158,24 @@ export function useAddressItem<Item extends { id: string }>(
     open !== null,
   );
   // After the dialog's effects, which push its entry; and again after a back it stayed through,
-  // asking first, on the entry it pushed anew.
+  // asking first, on the entry it pushed anew. That write waits for every popstate listener: a
+  // browser draws between two of them, and one made then would name the item on the entry the back
+  // arrived at, which closing the dialog returns to.
   useEffect(() => {
-    if (open) write(name, open.id);
-  }, [name, open, value]);
+    if (!open) return;
+    write(name, open.id);
+    let timer: number | undefined;
+    const again = () => {
+      timer = window.setTimeout(() => {
+        write(name, open.id);
+      });
+    };
+    window.addEventListener("popstate", again);
+    return () => {
+      window.removeEventListener("popstate", again);
+      window.clearTimeout(timer);
+    };
+  }, [name, open]);
   const close = useCallback(() => {
     write(name, "");
     setOpen(null);

@@ -188,7 +188,9 @@ describe("a screen's state in its address", () => {
 
     await back();
     expect(dialog()).toBe("a");
-    expect(address()).toBe("/screen?item=a");
+    await waitFor(() => {
+      expect(address()).toBe("/screen?item=a");
+    });
   });
 
   it("opens nothing for an address naming no item", () => {
