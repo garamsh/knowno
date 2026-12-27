@@ -246,6 +246,7 @@ void main() {
         matchRoot: true,
       );
       expect(tester.widget<EditableText>(text).focusNode.hasFocus, isTrue);
+      expect(said.left, tester.getRect(text).left, reason: 'under its text');
     }
 
     testWidgets(

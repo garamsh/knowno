@@ -560,7 +560,12 @@ class _NamedField extends StatelessWidget {
               if (markup) MarkupPreview(controller),
               if (error case final error?)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpace.s8),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.s20,
+                    0,
+                    AppSpace.s20,
+                    AppSpace.s8,
+                  ),
                   child: error,
                 ),
             ],
