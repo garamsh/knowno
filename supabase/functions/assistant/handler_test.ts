@@ -3838,6 +3838,8 @@ Deno.test("a job the database ended, by the budget or a third failed read, has i
 
   fake.storageDown = false;
   await runWorker(fake);
+  const last = await readOf(["# 조선\n\nTop edge: top"]);
+  assert.equal(last.reading, "# 조선", "Korean letters are no marks");
   assert.deepEqual(
     [...fake.deleted].sort(),
     photos.map((p) => `${ADA}/${p}`).sort(),

@@ -12,7 +12,9 @@ export const LYING_RULE =
   `Begin with one line saying how the photo lies, which the app takes off: "Top edge: top", "Top edge: right", "Top edge: bottom", "Top edge: left" or "Top edge: unsure". Name the edge of the photo, as you see it, that the top of the page points to: "top" when the printed lines read from left to right as they are.
 After "right", "bottom" or "left" write nothing more: the photo is turned and sent to you again. After "top" or "unsure" go on with the page.`;
 
-const LINE = /^\W*top edge\W+(top|right|bottom|left|unsure)\b[^\n]*/im;
+// `\W` would take Korean letters for marks.
+const LINE =
+  /^[ \t#*_`"'-]*top edge[ \t:*_`"'-]+(top|right|bottom|left|unsure)\b[^\n]*/im;
 
 /**
  * How [text] says the photo lies, null when it does not, and the reading without that line and what
