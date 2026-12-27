@@ -136,9 +136,9 @@ class StudyRepository {
   /// which is how a toggled answer is rewritten; one a sync pulled meanwhile
   /// is counted too.
   ///
-  /// The day's goal, which the answer changed, is stored with them
-  /// ([storeGoal]), so no answer is stored without it: what [goal] reads, once
-  /// they are stored, through the repository it is given.
+  /// The days' goals the answer changed are stored with them ([storeGoal]), so
+  /// no answer is stored without them: what [goals] reads, once they are
+  /// stored, through the repository it is given.
   ///
   /// Throws the [SchedulingFailure] of reviews the engine refuses, and then
   /// stores nothing.
@@ -147,7 +147,7 @@ class StudyRepository {
     List<Review> reviews,
     Fold fold, {
     required DateTime at,
-    Future<DayGoal?> Function(StudyRepository repository)? goal,
+    Future<List<DayGoal>> Function(StudyRepository repository)? goals,
   }) async {
     try {
       await _db.transaction(() async {
@@ -168,7 +168,7 @@ class StudyRepository {
               );
         }
         await storeMemory(_db, card.value, fold, at: at);
-        if (await goal?.call(_inWrite) case final goal?) {
+        for (final goal in await goals?.call(_inWrite) ?? const <DayGoal>[]) {
           await storeGoal(_db, goal, at: at);
         }
       });

@@ -187,7 +187,9 @@ final class Completion {
   /// The time the cards were on screen before their answers.
   final Duration timeSpent;
 
-  /// Study days in a row with an answer, across every deck ([streak]).
+  /// Study days in a row whose goal was met, as 홈 counts them. After an answer
+  /// given once the day the session opened in was over, that is what is stored,
+  /// so it is right once the answer is ([StudySession.settled]).
   final int streak;
 }
 
@@ -313,6 +315,14 @@ class StudySession extends ChangeNotifier {
   /// to the day that ends the streak, oldest first.
   var _daysBefore = const <DayState>[];
 
+  /// The states of the study days up to the one holding now, today's last, as
+  /// 홈 counts the streak from them, once an answer given after the day the
+  /// session opened in is stored; null until then.
+  List<DayState>? _daysNow;
+
+  /// Whether the day the session opened in is over.
+  bool get dayOver => !_clock().isBefore(_day.end);
+
   /// Whether the day the session opened in was met, which it stays once it is
   /// ([DayMet]).
   var _met = false;
@@ -390,12 +400,15 @@ class StudySession extends ChangeNotifier {
         for (final stored in _storedToday) stored.duration,
         for (final answered in written) answered.review.duration,
       ].fold(Duration.zero, (sum, duration) => sum + duration),
-      streak: streakOf([
-        ..._daysBefore,
-        _met ? const DayMet() : const DayMissed(),
-        // Past the day's end it can no longer be met.
-        if (!_clock().isBefore(_day.end)) const DayMissed(),
-      ]),
+      streak: streakOf(
+        _daysNow ??
+            [
+              ..._daysBefore,
+              _met ? const DayMet() : const DayMissed(),
+              // Past the day's end it can no longer be met.
+              if (dayOver) const DayMissed(),
+            ],
+      ),
     );
   }
 
@@ -434,8 +447,9 @@ class StudySession extends ChangeNotifier {
     _bringWaiting(now);
     _show(now);
     _meet();
-    notifyListeners();
+    // Before the listeners, which may wait for it ([settled]).
     _write(card.id);
+    notifyListeners();
   }
 
   /// Stops the clock of the card on screen while the app is out of the
@@ -564,8 +578,8 @@ class StudySession extends ChangeNotifier {
         .any((later) => later.card.id == card.id);
     _toggleQueued(card, answered.answer, isLast);
     _meet();
-    notifyListeners();
     _write(card.id);
+    notifyListeners();
   }
 
   /// Changes the answer at [position] to [answer], as [toggle] does; an
@@ -746,8 +760,9 @@ class StudySession extends ChangeNotifier {
   /// repository, this session's and any closed one's: its written answers in
   /// this session, as they stand now, stored with the state all its answers
   /// lead to and the day's goal as they leave it: of the day the session opened
-  /// in, or once an answer finishes that one no more ([stillFinishes]), of the
-  /// day it is given in.
+  /// in, while the answer still finishes it ([stillFinishes]), and once that
+  /// day is over, of the day it is given in. The streak is then read from what
+  /// is stored.
   void _write(CardId card) {
     final history = [
       for (final answered in _answers)
@@ -755,6 +770,7 @@ class StudySession extends ChangeNotifier {
     ];
     final now = _clock();
     final opened = stillFinishes(_day.end, now) ? _goal.at(_doneToday) : null;
+    final over = dayOver;
     _writes = _repository.queueWrite(() async {
       try {
         await _repository.record(
@@ -762,11 +778,26 @@ class StudySession extends ChangeNotifier {
           history,
           _scheduler.fold,
           at: _clock(),
-          goal: (repository) async => opened ?? await _goalOn(repository, now),
+          goals: (repository) async => [
+            ?opened,
+            if (over) ?await _goalOn(repository, now),
+          ],
         );
       } on StudyFailure catch (failure) {
         _onFailure(failure);
       }
     });
+    if (over) _writes = _writes.then((_) => _readDaysNow(now));
+  }
+
+  /// Reads the study days as they are stored at [now]. Where they cannot be
+  /// read, the streak stays as the session counts it.
+  Future<void> _readDaysNow(DateTime now) async {
+    try {
+      _daysNow = await readRecentDays(_repository, now, offsetAt: _offsetAt);
+    } on StudyFailure {
+      return;
+    }
+    if (!_disposed) notifyListeners();
   }
 }

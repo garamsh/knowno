@@ -94,7 +94,7 @@ class _UnreadableStates implements StudyRepository {
     List<Review> reviews,
     Fold fold, {
     required DateTime at,
-    Future<DayGoal?> Function(StudyRepository repository)? goal,
+    Future<List<DayGoal>> Function(StudyRepository repository)? goals,
   }) => throw UnimplementedError();
 
   @override

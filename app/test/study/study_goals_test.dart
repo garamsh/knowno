@@ -12,6 +12,7 @@ import 'package:knowno/study/src/model.dart';
 import 'package:knowno/study/src/rust/api/engine.dart';
 import 'package:knowno/study/src/scheduler.dart';
 import 'package:knowno/study/src/session.dart';
+import 'package:knowno/study/src/study_days.dart';
 import 'package:knowno/study/src/study_goals.dart';
 import 'package:knowno/study/src/study_repository.dart';
 
@@ -27,6 +28,9 @@ Duration _utc(DateTime _) => Duration.zero;
 /// Schedules a card one day out, or refuses every one where [refuses].
 class _Scheduler extends Fake implements Scheduler {
   bool refuses = false;
+
+  /// How many days out a card is due.
+  int days = 1;
 
   @override
   DayRepeat? repeatAt(
@@ -48,7 +52,7 @@ class _Scheduler extends Fake implements Scheduler {
       stability: 1,
       difficulty: 5,
       lastReview: last.reviewedAt,
-      due: last.reviewedAt.add(const Duration(days: 1)),
+      due: last.reviewedAt.add(Duration(days: days)),
     );
   }
 }
@@ -227,14 +231,21 @@ void main() {
       session.answer(Answer.know);
       await session.settled;
 
-      expect(await device.days(), {'2026-10-14': (2, 2, true)});
+      expect(await device.days(), {
+        '2026-10-14': (2, 2, true),
+        '2026-10-15': (2, 1, false),
+      });
     });
 
     group('open since the evening before', () {
       /// The days once a session of two cards has one answered at 22:00 and
       /// the other at [last].
-      Future<(_Device, StudySession)> finish(DateTime last) async {
+      Future<(_Device, StudySession)> finish(
+        DateTime last, {
+        int days = 1,
+      }) async {
         final device = _Device()..now = DateTime.utc(2026, 10, 14, 22);
+        device.scheduler.days = days;
         final session = await device.session(await device.deck('French', 2));
         session.answer(Answer.know);
         await session.settled;
@@ -247,8 +258,31 @@ void main() {
 
       test('finishes that day up to 06:59', () async {
         final (device, _) = await finish(DateTime.utc(2026, 10, 15, 6, 59, 59));
-        expect(await device.days(), {'2026-10-14': (2, 2, true)});
+        // The card answered on the 14th is due again on the 15th.
+        expect(await device.days(), {
+          '2026-10-14': (2, 2, true),
+          '2026-10-15': (2, 1, false),
+        });
       });
+
+      for (final (name, last, streak) in [
+        ('06:59', DateTime.utc(2026, 10, 15, 6, 59), 2),
+        ('the next evening', DateTime.utc(2026, 10, 15, 20), 1),
+      ]) {
+        test('counts the streak as 홈 does once the answer at $name finishes '
+            'its own day', () async {
+          final (device, session) = await finish(last, days: 3);
+          expect((await device.days())['2026-10-15'], (1, 1, true));
+          expect((session.state as SessionComplete).completion.streak, streak);
+          // What 홈 reads.
+          final days = await readRecentDays(
+            device.study,
+            device.now,
+            offsetAt: _utc,
+          );
+          expect(streakOf(days), streak);
+        });
+      }
 
       for (final (name, last) in [
         ('at 07:00', DateTime.utc(2026, 10, 15, 7)),

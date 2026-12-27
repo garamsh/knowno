@@ -120,7 +120,7 @@ class _StalledRepository implements StudyRepository {
     List<Review> reviews,
     Fold fold, {
     required DateTime at,
-    Future<DayGoal?> Function(StudyRepository repository)? goal,
+    Future<List<DayGoal>> Function(StudyRepository repository)? goals,
   }) {
     records.add(card);
     return Completer<void>().future;
@@ -1747,6 +1747,19 @@ void main() {
       expect(stalled.records, [const CardId('sides-0')]);
       await study.know();
       expect(study.current, 'c front');
+    },
+  );
+
+  testWidgets(
+    'an answer given once the day is over is stored before the completion '
+    'sheet opens, which counts the streak with it',
+    (tester) async {
+      final study = await _open(tester, ['a', 'b']);
+      await study.know();
+      // In the study day after the one the session opened in.
+      await study.know(elapsed: const Duration(hours: 24));
+
+      expect(shownTextContaining('2-day streak'), findsOneWidget);
     },
   );
 

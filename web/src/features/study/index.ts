@@ -9,7 +9,7 @@ export { readRecentRetention, readRecord } from "./read-record";
 export { loadEngine } from "./engine";
 export { readyServerEngine } from "./engine-server";
 export { readToday } from "./read-today";
-export { keepGoals } from "./keep-goals";
+export { keepGoals, streakNow } from "./keep-goals";
 export {
   dateAfter,
   type DayState,

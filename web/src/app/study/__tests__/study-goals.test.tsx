@@ -133,7 +133,14 @@ describe("the days' goals", () => {
 
   it("are finished up to 06:59 by a session open since the day before", async () => {
     await finish(3 * hour - minute);
-    expect(days()).toEqual({ "2026-01-15": [2, 2, true] });
+    // The same answer finishes the 16th too.
+    await waitFor(() => {
+      expect(days()).toEqual({ "2026-01-15": [2, 2, true], "2026-01-16": [1, 1, true] });
+      expect(screen.getByRole("dialog")).toHaveAccessibleDescription(/ · 2일 연속$/);
+    });
+    cleanup();
+    await render(Today, {});
+    expect(screen.getByRole("heading", { name: "2일 연속" })).toBeVisible();
   });
 
   it.each([
@@ -144,7 +151,13 @@ describe("the days' goals", () => {
     await waitFor(() => {
       expect(days()).toEqual({ "2026-01-15": [2, 1, false], "2026-01-16": [1, 1, true] });
     });
-    expect(await screen.findByRole("dialog")).toHaveAccessibleDescription(/ · 0일 연속$/);
+    // The answer finished its own day, over every deck: the sheet counts it as 홈 does.
+    await waitFor(() => {
+      expect(screen.getByRole("dialog")).toHaveAccessibleDescription(/ · 1일 연속$/);
+    });
+    cleanup();
+    await render(Today, {});
+    expect(screen.getByRole("heading", { name: "1일 연속" })).toBeVisible();
   });
 
   it("count an answer given too late over every deck of its own day", async () => {
@@ -152,6 +165,7 @@ describe("the days' goals", () => {
     await finish(16 * hour);
     await waitFor(() => {
       expect(days()).toEqual({ "2026-01-15": [3, 1, false], "2026-01-16": [2, 1, false] });
+      expect(screen.getByRole("dialog")).toHaveAccessibleDescription(/ · 0일 연속$/);
     });
   });
 

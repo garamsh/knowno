@@ -26,6 +26,7 @@ import {
   readToday,
   readyServerEngine,
   sessionMinutes,
+  streakNow,
   studyDateOf,
   studyHref,
   todayState,
@@ -141,19 +142,23 @@ export async function Today() {
   const answered = answers.length > 0;
   const reads = await keepGoals(today.today, cards, plan);
   // A goal not kept now is kept by the next page that reads the day.
+  const { streakBefore } = today.today;
   const kept =
     "failure" in reads
-      ? { goals: new Map<string, never>(), streakBefore: today.today.streakBefore, met: false }
+      ? {
+          goals: new Map<string, never>(),
+          met: false,
+          streak: streakNow(streakBefore, plan, answered, false),
+        }
       : reads.kept;
   const count = countDay(plan, states);
   const total = count.review + count.fresh;
   const date = studyDateOf(day.start, timeZone);
   const now = todayState(plan, answered, date >= firstGoalDay && kept.met);
-  const streak = kept.streakBefore + (kept.met || now === "met" ? 1 : 0);
   const stored = Object.values(states).flatMap((state) => (state ? [state] : []));
   const streakDays = (
     <StreakDays
-      streak={streak}
+      streak={kept.streak}
       week={week.map(({ date: at, cards: studied }, index) => ({
         date: at,
         state:
