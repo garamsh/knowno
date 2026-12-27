@@ -287,6 +287,25 @@ with photo as (
 insert into private.refinements (message_id, set_ids, reads_photo, changed)
 select message.id, array[photo.set_id], false, true from message, photo;
 
+-- The Free user's latest photo, marked, and read again twice: once with no end recorded and once
+-- to its cards.
+insert into private.photo_marks (usage_id, mark, created_at)
+select u.id, decode(repeat('5e', 32), 'hex'), u.created_at
+from public.extraction_usage as u
+where u.user_id = '5eed0000-0000-4000-8000-0000000000a1'
+order by u.id desc limit 1;
+insert into private.rereads (usage_id, user_id, plan, provider, model, prompt_version_id, created_at,
+  outcome, cards_returned, input_tokens, output_tokens, latency_ms)
+select k.usage_id, '5eed0000-0000-4000-8000-0000000000a1', 'free', m.provider, m.model,
+  (select max(v.id) from private.prompt_versions as v), now() - r.ago, r.outcome, r.cards, r.input,
+  r.output, r.latency
+from private.photo_marks as k
+cross join private.reread_model as m
+cross join (values
+  (interval '40 minutes', null, null::integer, null::integer, null::integer, null::integer),
+  (interval '30 minutes', 'ok', 12, 2400, 1800, 21000)
+) as r (ago, outcome, cards, input, output, latency);
+
 -- Two photo jobs of the Free user: one done, a photo read and one failed, and one running, a photo
 -- queued on the queue; a step recorded for each read and one in flight.
 insert into private.assistant_jobs (id, user_id, plan, configuration_id, instructions, status,

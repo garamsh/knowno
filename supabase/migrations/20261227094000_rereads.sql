@@ -39,7 +39,7 @@ create table private.reread_terms (
 create index reread_terms_set_by on private.reread_terms (set_by);
 
 insert into private.reread_terms (plan, open, month_limit, day_limit) values
-  ('free', false, null, null), ('pro', false, 10, null),
+  ('free', false, 1, null), ('pro', false, 10, null),
   ('max', false, 10, null), ('special', false, null, 30);
 
 -- The model that reads photos again, one row.

@@ -3,7 +3,7 @@
 -- month's and the day's limits; its cost in the month's; the marks deleted after a day; the admin
 -- functions, the privileges and the revert.
 begin;
-select plan(72);
+select plan(74);
 
 -- A is an admin, so on 스페셜; B is on Free, C on Pro.
 insert into auth.users (id, email, created_at) values
@@ -111,10 +111,12 @@ $$;
 
 -- The seed: closed for everyone, with a model that has a price.
 
+create temp table seeded as select * from private.reread_terms;
+
 select results_eq(
   $$select plan, open, month_limit, day_limit from private.reread_terms
     order by array_position(array['free', 'pro', 'max', 'special'], plan)$$,
-  $$values ('free', false, null::integer, null::integer), ('pro', false, 10, null),
+  $$values ('free', false, 1, null::integer), ('pro', false, 10, null),
     ('max', false, 10, null), ('special', false, null, 30)$$,
   'reading again is closed for every plan');
 select results_eq(
@@ -133,7 +135,7 @@ select is((select verdict from pg_temp.start('b', 'early')), 'not_open',
 select is(pg_temp.answered('b', false), '', 'and none is offered');
 select pg_temp.sign_in('b');
 select results_eq($$select open, left_month from public.reread_allowance(null)$$,
-  $$values (false, null::integer)$$, 'the allowance says it is closed');
+  $$values (false, 1)$$, 'the allowance says it is closed');
 reset role;
 
 -- The terms, set by an admin alone.
@@ -146,7 +148,7 @@ select pg_temp.sign_in('a');
 select results_eq(
   $$select public.admin_set_reread_terms(plan, open, month, day) from (values
     ('gold', true, 1, 1), ('free', null, 1, 1), ('free', true, 1001, 1), ('free', true, 1, -1),
-    ('free', false, null, null), ('free', true, null, null), ('pro', true, 10, null),
+    ('free', false, 1, null), ('free', true, null, null), ('pro', true, 10, null),
     ('special', true, null, 2)) as asked (plan, open, month, day)$$,
   $$values ('bad_plan'), ('bad_terms'), ('bad_terms'), ('bad_terms'), ('unchanged'), ('set'),
     ('set'), ('set')$$, 'an admin opens a plan within the bounds');
@@ -263,6 +265,14 @@ select pg_temp.photo('more', 'c');
 select results_eq($$select verdict, reread_limit, period, reread_id from pg_temp.start('c', 'more')$$,
   $$values ('reread_limit', 10, 'month', null::bigint)$$, 'past the limit it is refused');
 select is(pg_temp.answered('c', false), '', 'and nothing is offered');
+
+update private.reread_terms as t set month_limit = s.month_limit from seeded as s
+  where t.plan = 'free' and s.plan = t.plan;
+select results_eq($$select verdict, reread_limit, period from pg_temp.start('b', 'hours23')$$,
+  $$values ('reread_limit', 1, 'month')$$,
+  'Free as it starts reads one photo a month again, and a second is refused');
+select is(pg_temp.answered('b', false), '', 'nor is a second offered');
+update private.reread_terms set month_limit = null where plan = 'free';
 
 select pg_temp.photo('a1', 'a');
 select pg_temp.photo('a2', 'a');
