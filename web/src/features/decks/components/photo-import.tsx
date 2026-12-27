@@ -464,7 +464,7 @@ export function PhotoImport({
               </span>
               <ChevronDown aria-hidden className="size-4 shrink-0" />
             </button>
-            {told && <ToldAction told={told} />}
+            {told && <ToldAction told={told} disabled={pending} />}
           </div>
           {!reading && refinablePhotos.length > 0 && (
             <RefineRow

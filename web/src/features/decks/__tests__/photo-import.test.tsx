@@ -293,6 +293,36 @@ describe("the photos before cards are made of them", () => {
     expect(await screen.findByText(unreadable)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "사진 1장" })).toBeInTheDocument();
   });
+  it.each([
+    ["before", 0, 100],
+    ["after", 100, 0],
+  ])(
+    "give the place of one the browser cannot show to the next picked, told %s how many can be",
+    async (_, showing, telling) => {
+      vi.stubGlobal(
+        "Image",
+        class {
+          onload?: () => void;
+          onerror?: () => void;
+          set src(url: string) {
+            setTimeout(() => (url === "blob:1" ? this.onerror?.() : this.onload?.()), showing);
+          }
+        },
+      );
+      server.use(
+        http.post(`${supabaseUrl}/rest/v1/rpc/extraction_allowance`, async () => {
+          await new Promise((resolve) => setTimeout(resolve, telling));
+          return HttpResponse.json([{ photo_limit: 1, used: 0, period: "month", pick_photos: 1 }]);
+        }),
+      );
+      await gather(2);
+      await screen.findByText("이번 달 1번 남았어요");
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      expect(screen.getByRole("heading", { name: "사진 1장" })).toBeInTheDocument();
+      expect(screen.getByText(describeFailure({ kind: "unreadable" }))).toBeInTheDocument();
+      expect(large()?.outerHTML).toContain("blob:2");
+    },
+  );
   it("close as 플러스 알아보기 opens 내 플랜", async () => {
     server.use(myPlan(planRow("free")));
     allow(1, 0, "month", { pick_photos: 1 });
@@ -1631,6 +1661,29 @@ describe("the refining of cards made", () => {
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(bar()).not.toBeInTheDocument();
   });
+  it("takes nothing back while the cards are saved", async () => {
+    allowRefining({});
+    answer(found());
+    refineWith((cards) => ({ body: { changed: [rewritten(cards, "대한민국의 서울")] } }));
+    await choose(1);
+    await userEvent.click(await screen.findByRole("button", { name: "더 쉽게" }));
+    await heading("1장을 쉽게 바꿨어요");
+    expect(button("되돌리기")).toBeEnabled();
+    const { promise, resolve } = Promise.withResolvers<null>();
+    server.use(
+      http.all(`${supabaseUrl}/rest/v1/*`, async () => {
+        await promise;
+      }),
+    );
+    await userEvent.click(button("카드 2장 추가"));
+    await screen.findByRole("button", { name: "저장 중" });
+    expect(button("되돌리기")).toBeDisabled();
+    resolve(null);
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(JSON.stringify(db.rows.cards)).toContain("대한민국의 서울");
+  });
   it("refines the cards to be added, marks what changed, and takes it back", async () => {
     allowRefining({});
     answer(found());
@@ -2050,6 +2103,27 @@ describe("a photo read again", () => {
     expect(again() !== null, "whether it is still offered").toBe(left);
     expect(cardButton("수도")).toBeInTheDocument();
     expect(button("카드 2장 추가")).toBeEnabled();
+  });
+  it("is not tried again while the cards are saved", async () => {
+    allowRereading({});
+    rereadWith({ unread }, { status: 502, body: { error: "model_error" } });
+    await choose(1);
+    await userEvent.click(await screen.findByRole("button", { name: "다시 읽기" }));
+    await heading("지금은 다시 읽지 못했어요");
+    expect(button("다시 시도")).toBeEnabled();
+    const { promise, resolve } = Promise.withResolvers<null>();
+    server.use(
+      http.all(`${supabaseUrl}/rest/v1/*`, async () => {
+        await promise;
+      }),
+    );
+    await userEvent.click(button("카드 2장 추가"));
+    await screen.findByRole("button", { name: "저장 중" });
+    expect(button("다시 시도")).toBeDisabled();
+    resolve(null);
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
   });
   it("tells why it could not over what a refinement did before it, which stands again after", async () => {
     allowRereading({});

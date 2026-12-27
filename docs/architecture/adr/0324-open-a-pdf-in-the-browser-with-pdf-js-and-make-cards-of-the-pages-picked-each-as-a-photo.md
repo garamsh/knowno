@@ -30,7 +30,7 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 - The image of the web grows by about 5 MB. A user who opens no PDF loads none of it.
 - Text whose font the file does not hold is drawn in a font of the device, and can look unlike the original.
 - The pages picked are all drawn before the first is sent, and the button counts them. Where some cannot be drawn, none is sent, and they are named together.
-- A tab opened before a deployment that moved PDF.js finds none of its version's files, and says so of the file until it is loaded again.
+- A tab opened before a deployment that moved PDF.js finds none of its version's files, and asks to be loaded again.
 
 ## Signs the decision was wrong
 

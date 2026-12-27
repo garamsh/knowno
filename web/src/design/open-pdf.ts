@@ -13,8 +13,11 @@ export type OpenPdf = {
   close: () => void;
 };
 
-/** Why a PDF did not open: it asks for a password, is damaged, or its reader could not be loaded. */
-export type PdfRefusal = "locked" | "broken" | "unavailable";
+/**
+ * Why a PDF did not open: it asks for a password, is damaged, its reader could not be loaded, or the
+ * reader this page would load is no longer served, as once a new version of the web is deployed.
+ */
+export type PdfRefusal = "locked" | "broken" | "unavailable" | "outdated";
 
 /**
  * Opens [file] in the browser with PDF.js, loaded as the first is opened; nothing of it is sent.
@@ -26,6 +29,10 @@ export async function openPdf(file: Blob): Promise<OpenPdf | PdfRefusal> {
   let data: Uint8Array;
   try {
     pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  } catch {
+    return navigator.onLine ? "outdated" : "unavailable";
+  }
+  try {
     data = new Uint8Array(await file.arrayBuffer());
   } catch {
     return "unavailable";
@@ -79,6 +86,16 @@ export async function openPdf(file: Blob): Promise<OpenPdf | PdfRefusal> {
   } catch (cause) {
     void opening.destroy();
     if (cause instanceof pdfjs.PasswordException) return "locked";
-    return cause instanceof pdfjs.InvalidPDFException ? "broken" : "unavailable";
+    if (cause instanceof pdfjs.InvalidPDFException) return "broken";
+    return (await isGone(pdfjs.GlobalWorkerOptions.workerSrc)) ? "outdated" : "unavailable";
+  }
+}
+
+/** Whether the server says it has nothing at [address]. */
+async function isGone(address: string): Promise<boolean> {
+  try {
+    return (await fetch(address, { method: "HEAD" })).status === 404;
+  } catch {
+    return false;
   }
 }

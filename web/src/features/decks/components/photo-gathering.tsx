@@ -23,26 +23,28 @@ import { PhotoViewer } from "./photo-viewer";
 /** A photo gathered: turned by [turns] quarters from its [file], as [upload] then holds it. */
 type Gathered = ChosenPhoto & { id: string; url: string; turns: number };
 
-/** The first [room] of [files] to gather beside [held], a file picked twice taken once. */
+/**
+ * The first [room] of [files] to gather beside [held], a file picked twice taken once, and those
+ * there is no room for, [spare].
+ */
 function gathered(
   files: File[],
   held: Gathered[],
   room: number,
-): { more: Gathered[]; cut: boolean } {
+): { more: Gathered[]; spare: Gathered[] } {
   const known = new Set(held.map(({ file }) => sameness(file)));
   const fresh = files.filter((file) => {
     const key = sameness(file);
     return !known.has(key) && known.add(key);
   });
-  return {
-    more: fresh.slice(0, Math.max(0, room)).map((file) => ({
-      id: v7(),
-      file,
-      url: URL.createObjectURL(file),
-      turns: 0,
-    })),
-    cut: fresh.length > room,
-  };
+  const photos = fresh.map((file) => ({
+    id: v7(),
+    file,
+    url: URL.createObjectURL(file),
+    turns: 0,
+  }));
+  const most = Math.max(0, room);
+  return { more: photos.slice(0, most), spare: photos.slice(most) };
 }
 
 /** What two picks of one file share. */
@@ -71,10 +73,12 @@ export function PhotoGathering({
   const [first] = useState(() => gathered(files, [], defaultPick));
   const [photos, setPhotos] = useState(first.more);
   const latest = useRef(photos);
+  // Picked past the room there is: they take the places of those the browser cannot show.
+  const spare = useRef(first.spare);
   const [shown, setShown] = useState(photos[0]?.id);
   // Undefined until the service has answered, or could not.
   const [allowance, setAllowance] = useState<Allowance | null>();
-  const [message, setMessage] = useState(first.cut ? keptOnly(defaultPick) : "");
+  const [message, setMessage] = useState(first.spare.length ? keptOnly(defaultPick) : "");
   // Where the photo last moved stands, for a screen reader.
   const [place, setPlace] = useState("");
   const [turning, setTurning] = useState(false);
@@ -85,8 +89,8 @@ export function PhotoGathering({
   const room = roomIn(allowance ?? null);
 
   function change(next: Gathered[]) {
-    for (const { url } of latest.current)
-      if (!next.some((photo) => photo.url === url)) URL.revokeObjectURL(url);
+    const kept = new Set([...next, ...spare.current].map(({ url }) => url));
+    for (const { url } of latest.current) if (!kept.has(url)) URL.revokeObjectURL(url);
     latest.current = next;
     setPhotos(next);
   }
@@ -102,6 +106,7 @@ export function PhotoGathering({
     // With none left the making says so, sending nothing.
     if (most === 0) done(latest.current);
     else if (latest.current.length > most) {
+      spare.current = [...latest.current.slice(most), ...spare.current];
       change(latest.current.slice(0, most));
       setMessage(keptOnly(most));
     }
@@ -111,14 +116,20 @@ export function PhotoGathering({
     if (latest.current.length > 1) setDiscarding(true);
     else close();
   }
-  /** Leaves out those of [added] the browser cannot show, or, with no other, says so of the one. */
+  /**
+   * Leaves out those of [added] the browser cannot show, the next picked taking their places, or,
+   * with no other, says so of the one.
+   */
   async function check(added: Gathered[]) {
     const shows = await Promise.all(added.map(({ url }) => canShow(url)));
     const bad = new Set(added.filter((_, at) => !shows[at]).map(({ id }) => id));
     const kept = latest.current.filter(({ id }) => !bad.has(id));
-    if (kept.length === latest.current.length) return;
+    const lost = latest.current.length - kept.length;
+    if (!lost) return;
     setMessage(describeFailure({ kind: "unreadable" }));
-    if (kept.length) change(kept);
+    const next = spare.current.splice(0, lost);
+    if (kept.length + next.length) change([...kept, ...next]);
+    if (next.length) await check(next);
   }
   const checkFirst = useEffectEvent(() => {
     void check(latest.current);
@@ -146,7 +157,7 @@ export function PhotoGathering({
   }, []);
   useEffect(
     () => () => {
-      for (const { url } of latest.current) URL.revokeObjectURL(url);
+      for (const { url } of [...latest.current, ...spare.current]) URL.revokeObjectURL(url);
     },
     [],
   );
@@ -194,8 +205,10 @@ export function PhotoGathering({
   }
   function add(chosen: File[]) {
     setAdding(false);
-    const { more, cut } = gathered(chosen, latest.current, room - latest.current.length);
-    setMessage(cut ? keptOnly(room) : "");
+    const { more, spare: rest } = gathered(chosen, latest.current, room - latest.current.length);
+    for (const { url } of spare.current) URL.revokeObjectURL(url);
+    spare.current = rest;
+    setMessage(rest.length ? keptOnly(room) : "");
     if (!more.length) return;
     change([...latest.current, ...more]);
     setShown(more[0]?.id);

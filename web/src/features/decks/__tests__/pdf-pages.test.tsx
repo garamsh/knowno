@@ -426,8 +426,9 @@ describe("쪽 고르기", () => {
     document.dispatchEvent(new Event("visibilitychange"));
     await waitFor(() => {
       expect(screen.queryByRole("checkbox", { name: "1쪽" })).not.toBeInTheDocument();
+      expect(closed, "the file let go").toBe(1);
     });
-    expect([sent, closed]).toEqual([[], 1]);
+    expect(sent).toEqual([]);
   });
   it("lets go of the file as it closes", async () => {
     allow(plus);
@@ -442,6 +443,16 @@ describe("쪽 고르기", () => {
 });
 
 describe("a PDF that is not opened", () => {
+  it("asks for the page to be loaded again once its reader is served no more", async () => {
+    allow(plus);
+    opens("outdated");
+    await openSheet();
+    await pick(pdfFile());
+    await heading("파일을 열 수 없어요");
+    expect(screen.getByText("페이지를 새로 고친 뒤 다시 골라 주세요")).toBeInTheDocument();
+    expect(button("새로 고침")).toBeEnabled();
+    expect(screen.queryByLabelText("다른 파일 고르기")).not.toBeInTheDocument();
+  });
   it.each([
     ["무료", free, "free", 18, "18MB예요. 무료는 10MB까지 열 수 있어요", true],
     ["플러스", plus, "plus-store", 32, "32MB예요. 20MB까지 열 수 있어요", false],

@@ -86,16 +86,28 @@ export function PdfPages({
     return (
       <Sheet title={title} description={body} close={close}>
         <div className="flex flex-col gap-3 pt-5 pb-2">
-          <PdfSource
-            className={`${buttonClass("primary", "cta")} w-full focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink`}
-            pick={(next) => {
-              setRefusal(null);
-              setPdf(null);
-              setFile(next);
-            }}
-          >
-            다른 파일 고르기
-          </PdfSource>
+          {refusal === "outdated" ? (
+            <button
+              type="button"
+              onClick={() => {
+                window.location.reload();
+              }}
+              className={`${buttonClass("primary", "cta")} w-full`}
+            >
+              새로 고침
+            </button>
+          ) : (
+            <PdfSource
+              className={`${buttonClass("primary", "cta")} w-full focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink`}
+              pick={(next) => {
+                setRefusal(null);
+                setPdf(null);
+                setFile(next);
+              }}
+            >
+              다른 파일 고르기
+            </PdfSource>
+          )}
           {refusal === "tooLarge" && free && (
             <PlusLink close={close} className={buttonClass("flat", "flat")} />
           )}
@@ -357,5 +369,10 @@ function describeRefusal(
       return { title: "파일을 열 수 없어요", body: "파일이 손상됐을 수 있어요" };
     case "unavailable":
       return { title: "파일을 열 수 없어요", body: "잠시 뒤에 다시 시도해 주세요" };
+    case "outdated":
+      return {
+        title: "파일을 열 수 없어요",
+        body: "페이지를 새로 고친 뒤 다시 골라 주세요",
+      };
   }
 }
