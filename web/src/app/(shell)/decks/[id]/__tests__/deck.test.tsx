@@ -385,7 +385,7 @@ describe("the deck page", () => {
     expect(screen.getByText("0장 익힘 · 공개")).toBeInTheDocument();
   });
 
-  it("counts a backlog's reviews in its study link", async () => {
+  it("counts a backlog's reviews and the new cards in its study link", async () => {
     // Four more due after 30 days: five due against a load of about 1.4 a day.
     const overdue = ["un", "deux", "trois", "quatre"];
     postgrest.seed("cards", ...overdue.map((front) => cardRow(`c-${front}`, "d-fr", front)));
@@ -402,7 +402,7 @@ describe("the deck page", () => {
     );
     await open("d-fr");
 
-    expect(summary()).toEqual({ cards: "7", today: "5" });
+    expect(summary()).toEqual({ cards: "7", today: "6" });
   });
 
   it("keeps the cards whose front or back holds the search, ignoring case", async () => {

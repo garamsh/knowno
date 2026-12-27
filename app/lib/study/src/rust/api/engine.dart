@@ -10,7 +10,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'engine.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `fuzz`, `scheduled`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`, `try_from`, `try_from`
 
 /// Reviews a new card for the first time, its interval fuzzed by `fuzz_factor`, a value in
 /// `[0, 1)`, or not fuzzed when it is `None`.
@@ -47,6 +47,25 @@ Future<double> retrievability({
   required MemoryStateParts state,
   required PlatformInt64 at,
 }) => RustLib.instance.api.crateApiEngineRetrievability(state: state, at: at);
+
+/// Schedules a card from all its reviews, in the order they happened, under the models its account
+/// has run; `None` when it has none. Without a change the account runs FSRS-7.
+Future<Schedule?> schedule({
+  required List<FuzzedReviewRecord> history,
+  required List<ModelChange> changes,
+}) => RustLib.instance.api.crateApiEngineSchedule(
+  history: history,
+  changes: changes,
+);
+
+/// Probability of recall at `at` of a card whose memory the app persisted as `memory`.
+Future<double> memoryRetrievability({
+  required MemoryParts memory,
+  required PlatformInt64 at,
+}) => RustLib.instance.api.crateApiEngineMemoryRetrievability(
+  memory: memory,
+  at: at,
+);
 
 /// Where each card stands in the list of the study day from `day_start`, inclusive, to
 /// `day_end`, exclusive, in the order given. Dart calls it synchronously.
@@ -104,6 +123,68 @@ sealed class EngineError with _$EngineError implements FrbException {
   }) = EngineError_OutOfRange;
 }
 
+/// One review in a card's history, with the draw its interval was fuzzed by.
+class FuzzedReviewRecord {
+  /// The answer given.
+  final Answer answer;
+
+  /// When it was given.
+  final PlatformInt64 at;
+
+  /// The draw, in `[0, 1)`; `None` when the interval was not fuzzed.
+  final double? fuzzFactor;
+
+  const FuzzedReviewRecord({
+    required this.answer,
+    required this.at,
+    this.fuzzFactor,
+  });
+
+  @override
+  int get hashCode => answer.hashCode ^ at.hashCode ^ fuzzFactor.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FuzzedReviewRecord &&
+          runtimeType == other.runtimeType &&
+          answer == other.answer &&
+          at == other.at &&
+          fuzzFactor == other.fuzzFactor;
+}
+
+@freezed
+sealed class MemoryParts with _$MemoryParts {
+  const MemoryParts._();
+
+  /// Computed by FSRS-6.
+  const factory MemoryParts.fsrs6({
+    /// Days until retrievability falls to 0.9.
+    required double stability,
+
+    /// Difficulty, from 1 to 10.
+    required double difficulty,
+
+    /// Time of the card's last review.
+    required PlatformInt64 lastReview,
+  }) = MemoryParts_Fsrs6;
+
+  /// Computed by FSRS-7.
+  const factory MemoryParts.fsrs7({
+    /// The slow stability, in days.
+    required double stability,
+
+    /// The fast stability, in days.
+    required double stabilityFast,
+
+    /// Difficulty, from 1 to 10.
+    required double difficulty,
+
+    /// Time of the card's last review.
+    required PlatformInt64 lastReview,
+  }) = MemoryParts_Fsrs7;
+}
+
 /// The parts of a card's memory state that the app persists.
 class MemoryStateParts {
   /// Days until retrievability falls to 0.9.
@@ -135,9 +216,40 @@ class MemoryStateParts {
           lastReview == other.lastReview;
 }
 
+/// A version of the FSRS memory model.
+enum Model {
+  /// FSRS-6.
+  fsrs6,
+
+  /// FSRS-7.
+  fsrs7,
+}
+
+/// The model an account runs from a time on, until its next change.
+class ModelChange {
+  /// When the model came into force.
+  final PlatformInt64 since;
+
+  /// The model.
+  final Model model;
+
+  const ModelChange({required this.since, required this.model});
+
+  @override
+  int get hashCode => since.hashCode ^ model.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ModelChange &&
+          runtimeType == other.runtimeType &&
+          since == other.since &&
+          model == other.model;
+}
+
 /// A floating-point quantity the engine takes.
 enum Quantity {
-  /// Stability: at least 0.001 days.
+  /// Stability: at least 0.001 days in FSRS-6; from 0.0001 to 36500 in FSRS-7.
   stability,
 
   /// Difficulty: from 1 to 10.
@@ -167,6 +279,28 @@ class ReviewRecord {
           runtimeType == other.runtimeType &&
           answer == other.answer &&
           at == other.at;
+}
+
+/// A reviewed card's memory, and when it is next due.
+class Schedule {
+  /// The memory's parts.
+  final MemoryParts memory;
+
+  /// When the card is next due.
+  final PlatformInt64 due;
+
+  const Schedule({required this.memory, required this.due});
+
+  @override
+  int get hashCode => memory.hashCode ^ due.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Schedule &&
+          runtimeType == other.runtimeType &&
+          memory == other.memory &&
+          due == other.due;
 }
 
 /// A card's state after a review, and when it is next due.

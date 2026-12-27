@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1008841349;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 2095027434;
 
 // Section: executor
 
@@ -196,6 +196,40 @@ fn wire__crate__api__engine__init_app_impl(
                     let output_ok = Ok::<_, ()>({
                         crate::api::engine::init_app();
                     })?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__engine__memory_retrievability_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "memory_retrievability",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_memory = <crate::api::engine::MemoryParts>::sse_decode(&mut deserializer);
+            let api_at = <i64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::engine::EngineError>((move || {
+                    let output_ok = crate::api::engine::memory_retrievability(api_memory, api_at)?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -407,6 +441,41 @@ fn wire__crate__api__engine__review_new_card_impl(
         },
     )
 }
+fn wire__crate__api__engine__schedule_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "schedule",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_history =
+                <Vec<crate::api::engine::FuzzedReviewRecord>>::sse_decode(&mut deserializer);
+            let api_changes = <Vec<crate::api::engine::ModelChange>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::engine::EngineError>((move || {
+                    let output_ok = crate::api::engine::schedule(api_history, api_changes)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__engine__todays_list_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -518,6 +587,20 @@ impl SseDecode for f64 {
     }
 }
 
+impl SseDecode for crate::api::engine::FuzzedReviewRecord {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_answer = <crate::api::engine::Answer>::sse_decode(deserializer);
+        let mut var_at = <i64>::sse_decode(deserializer);
+        let mut var_fuzzFactor = <Option<f64>>::sse_decode(deserializer);
+        return crate::api::engine::FuzzedReviewRecord {
+            answer: var_answer,
+            at: var_at,
+            fuzz_factor: var_fuzzFactor,
+        };
+    }
+}
+
 impl SseDecode for i32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -529,6 +612,20 @@ impl SseDecode for i64 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         deserializer.cursor.read_i64::<NativeEndian>().unwrap()
+    }
+}
+
+impl SseDecode for Vec<crate::api::engine::FuzzedReviewRecord> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::engine::FuzzedReviewRecord>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
     }
 }
 
@@ -593,6 +690,18 @@ impl SseDecode for Vec<crate::api::markup::MarkupSubList> {
             ans_.push(<crate::api::markup::MarkupSubList>::sse_decode(
                 deserializer,
             ));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::engine::ModelChange> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::engine::ModelChange>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -762,6 +871,40 @@ impl SseDecode for crate::api::markup::MarkupSubList {
     }
 }
 
+impl SseDecode for crate::api::engine::MemoryParts {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut tag_ = <i32>::sse_decode(deserializer);
+        match tag_ {
+            0 => {
+                let mut var_stability = <f64>::sse_decode(deserializer);
+                let mut var_difficulty = <f64>::sse_decode(deserializer);
+                let mut var_lastReview = <i64>::sse_decode(deserializer);
+                return crate::api::engine::MemoryParts::Fsrs6 {
+                    stability: var_stability,
+                    difficulty: var_difficulty,
+                    last_review: var_lastReview,
+                };
+            }
+            1 => {
+                let mut var_stability = <f64>::sse_decode(deserializer);
+                let mut var_stabilityFast = <f64>::sse_decode(deserializer);
+                let mut var_difficulty = <f64>::sse_decode(deserializer);
+                let mut var_lastReview = <i64>::sse_decode(deserializer);
+                return crate::api::engine::MemoryParts::Fsrs7 {
+                    stability: var_stability,
+                    stability_fast: var_stabilityFast,
+                    difficulty: var_difficulty,
+                    last_review: var_lastReview,
+                };
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
 impl SseDecode for crate::api::engine::MemoryStateParts {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -772,6 +915,30 @@ impl SseDecode for crate::api::engine::MemoryStateParts {
             stability: var_stability,
             difficulty: var_difficulty,
             last_review: var_lastReview,
+        };
+    }
+}
+
+impl SseDecode for crate::api::engine::Model {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::engine::Model::Fsrs6,
+            1 => crate::api::engine::Model::Fsrs7,
+            _ => unreachable!("Invalid variant for Model: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::engine::ModelChange {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_since = <i64>::sse_decode(deserializer);
+        let mut var_model = <crate::api::engine::Model>::sse_decode(deserializer);
+        return crate::api::engine::ModelChange {
+            since: var_since,
+            model: var_model,
         };
     }
 }
@@ -822,6 +989,17 @@ impl SseDecode for Option<crate::api::engine::MemoryStateParts> {
     }
 }
 
+impl SseDecode for Option<crate::api::engine::Schedule> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::engine::Schedule>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for crate::api::engine::Quantity {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -843,6 +1021,18 @@ impl SseDecode for crate::api::engine::ReviewRecord {
         return crate::api::engine::ReviewRecord {
             answer: var_answer,
             at: var_at,
+        };
+    }
+}
+
+impl SseDecode for crate::api::engine::Schedule {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_memory = <crate::api::engine::MemoryParts>::sse_decode(deserializer);
+        let mut var_due = <i64>::sse_decode(deserializer);
+        return crate::api::engine::Schedule {
+            memory: var_memory,
+            due: var_due,
         };
     }
 }
@@ -913,10 +1103,14 @@ fn pde_ffi_dispatcher_primary_impl(
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
         5 => wire__crate__api__engine__init_app_impl(port, ptr, rust_vec_len, data_len),
-        8 => wire__crate__api__engine__replay_impl(port, ptr, rust_vec_len, data_len),
-        9 => wire__crate__api__engine__retrievability_impl(port, ptr, rust_vec_len, data_len),
-        10 => wire__crate__api__engine__review_card_impl(port, ptr, rust_vec_len, data_len),
-        11 => wire__crate__api__engine__review_new_card_impl(port, ptr, rust_vec_len, data_len),
+        6 => {
+            wire__crate__api__engine__memory_retrievability_impl(port, ptr, rust_vec_len, data_len)
+        }
+        9 => wire__crate__api__engine__replay_impl(port, ptr, rust_vec_len, data_len),
+        10 => wire__crate__api__engine__retrievability_impl(port, ptr, rust_vec_len, data_len),
+        11 => wire__crate__api__engine__review_card_impl(port, ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__engine__review_new_card_impl(port, ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__engine__schedule_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -933,9 +1127,9 @@ fn pde_ffi_dispatcher_sync_impl(
         2 => wire__crate__api__markup__escape_literal_impl(ptr, rust_vec_len, data_len),
         3 => wire__crate__api__markup__fill_cloze_impl(ptr, rust_vec_len, data_len),
         4 => wire__crate__api__markup__hide_cloze_impl(ptr, rust_vec_len, data_len),
-        6 => wire__crate__api__markup__parse_markup_impl(ptr, rust_vec_len, data_len),
-        7 => wire__crate__api__markup__plain_text_impl(ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__engine__todays_list_impl(ptr, rust_vec_len, data_len),
+        7 => wire__crate__api__markup__parse_markup_impl(ptr, rust_vec_len, data_len),
+        8 => wire__crate__api__markup__plain_text_impl(ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__engine__todays_list_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -997,6 +1191,28 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::engine::EngineError>
     for crate::api::engine::EngineError
 {
     fn into_into_dart(self) -> crate::api::engine::EngineError {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::engine::FuzzedReviewRecord {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.answer.into_into_dart().into_dart(),
+            self.at.into_into_dart().into_dart(),
+            self.fuzz_factor.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::engine::FuzzedReviewRecord
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::engine::FuzzedReviewRecord>
+    for crate::api::engine::FuzzedReviewRecord
+{
+    fn into_into_dart(self) -> crate::api::engine::FuzzedReviewRecord {
         self
     }
 }
@@ -1121,6 +1337,51 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::markup::MarkupSubList>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::engine::MemoryParts {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            crate::api::engine::MemoryParts::Fsrs6 {
+                stability,
+                difficulty,
+                last_review,
+            } => [
+                0.into_dart(),
+                stability.into_into_dart().into_dart(),
+                difficulty.into_into_dart().into_dart(),
+                last_review.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            crate::api::engine::MemoryParts::Fsrs7 {
+                stability,
+                stability_fast,
+                difficulty,
+                last_review,
+            } => [
+                1.into_dart(),
+                stability.into_into_dart().into_dart(),
+                stability_fast.into_into_dart().into_dart(),
+                difficulty.into_into_dart().into_dart(),
+                last_review.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::engine::MemoryParts
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::engine::MemoryParts>
+    for crate::api::engine::MemoryParts
+{
+    fn into_into_dart(self) -> crate::api::engine::MemoryParts {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::engine::MemoryStateParts {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -1139,6 +1400,43 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::engine::MemoryStateParts>
     for crate::api::engine::MemoryStateParts
 {
     fn into_into_dart(self) -> crate::api::engine::MemoryStateParts {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::engine::Model {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Fsrs6 => 0.into_dart(),
+            Self::Fsrs7 => 1.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::engine::Model {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::engine::Model> for crate::api::engine::Model {
+    fn into_into_dart(self) -> crate::api::engine::Model {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::engine::ModelChange {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.since.into_into_dart().into_dart(),
+            self.model.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::engine::ModelChange
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::engine::ModelChange>
+    for crate::api::engine::ModelChange
+{
+    fn into_into_dart(self) -> crate::api::engine::ModelChange {
         self
     }
 }
@@ -1179,6 +1477,24 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::engine::ReviewRecord>
     for crate::api::engine::ReviewRecord
 {
     fn into_into_dart(self) -> crate::api::engine::ReviewRecord {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::engine::Schedule {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.memory.into_into_dart().into_dart(),
+            self.due.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::engine::Schedule {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::engine::Schedule>
+    for crate::api::engine::Schedule
+{
+    fn into_into_dart(self) -> crate::api::engine::Schedule {
         self
     }
 }
@@ -1305,6 +1621,15 @@ impl SseEncode for f64 {
     }
 }
 
+impl SseEncode for crate::api::engine::FuzzedReviewRecord {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <crate::api::engine::Answer>::sse_encode(self.answer, serializer);
+        <i64>::sse_encode(self.at, serializer);
+        <Option<f64>>::sse_encode(self.fuzz_factor, serializer);
+    }
+}
+
 impl SseEncode for i32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -1316,6 +1641,16 @@ impl SseEncode for i64 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         serializer.cursor.write_i64::<NativeEndian>(self).unwrap();
+    }
+}
+
+impl SseEncode for Vec<crate::api::engine::FuzzedReviewRecord> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::engine::FuzzedReviewRecord>::sse_encode(item, serializer);
+        }
     }
 }
 
@@ -1365,6 +1700,16 @@ impl SseEncode for Vec<crate::api::markup::MarkupSubList> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::markup::MarkupSubList>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::engine::ModelChange> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::engine::ModelChange>::sse_encode(item, serializer);
         }
     }
 }
@@ -1499,12 +1844,69 @@ impl SseEncode for crate::api::markup::MarkupSubList {
     }
 }
 
+impl SseEncode for crate::api::engine::MemoryParts {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        match self {
+            crate::api::engine::MemoryParts::Fsrs6 {
+                stability,
+                difficulty,
+                last_review,
+            } => {
+                <i32>::sse_encode(0, serializer);
+                <f64>::sse_encode(stability, serializer);
+                <f64>::sse_encode(difficulty, serializer);
+                <i64>::sse_encode(last_review, serializer);
+            }
+            crate::api::engine::MemoryParts::Fsrs7 {
+                stability,
+                stability_fast,
+                difficulty,
+                last_review,
+            } => {
+                <i32>::sse_encode(1, serializer);
+                <f64>::sse_encode(stability, serializer);
+                <f64>::sse_encode(stability_fast, serializer);
+                <f64>::sse_encode(difficulty, serializer);
+                <i64>::sse_encode(last_review, serializer);
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
 impl SseEncode for crate::api::engine::MemoryStateParts {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <f64>::sse_encode(self.stability, serializer);
         <f64>::sse_encode(self.difficulty, serializer);
         <i64>::sse_encode(self.last_review, serializer);
+    }
+}
+
+impl SseEncode for crate::api::engine::Model {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::engine::Model::Fsrs6 => 0,
+                crate::api::engine::Model::Fsrs7 => 1,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::engine::ModelChange {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i64>::sse_encode(self.since, serializer);
+        <crate::api::engine::Model>::sse_encode(self.model, serializer);
     }
 }
 
@@ -1548,6 +1950,16 @@ impl SseEncode for Option<crate::api::engine::MemoryStateParts> {
     }
 }
 
+impl SseEncode for Option<crate::api::engine::Schedule> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::engine::Schedule>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for crate::api::engine::Quantity {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -1570,6 +1982,14 @@ impl SseEncode for crate::api::engine::ReviewRecord {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <crate::api::engine::Answer>::sse_encode(self.answer, serializer);
         <i64>::sse_encode(self.at, serializer);
+    }
+}
+
+impl SseEncode for crate::api::engine::Schedule {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <crate::api::engine::MemoryParts>::sse_encode(self.memory, serializer);
+        <i64>::sse_encode(self.due, serializer);
     }
 }
 

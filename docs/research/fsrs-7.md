@@ -2,6 +2,8 @@
 
 Whether to move the engine from FSRS-6 (py-fsrs 6.3.2, [ADR 0003](../architecture/adr/0003-fsrs-engine.md)) to FSRS-7, answered for issue #54 from the sources listed under §Sources, read on 2026-10-15; every external claim names the source and revision it holds for.
 
+Its recommendation to wait is answered by [ADR 0282](../architecture/adr/0282-schedule-with-fsrs-7-beside-fsrs-6-and-date-a-card-by-the-model-in-force-at-its-last-review.md), which adds FSRS-7 as released in fsrs-rs 7.0.0.
+
 ## 1. Reference implementation
 
 - **py-fsrs has none.** The latest release is still v6.3.2 (PyPI `fsrs` 6.3.2; [py-fsrs] `main` is that tag's commit). Its `fsrs/scheduler.py` has the 21 FSRS-6 parameters and no FSRS-7 code. `engine/tests/fixtures/generate.py` cannot be pointed at a newer py-fsrs.

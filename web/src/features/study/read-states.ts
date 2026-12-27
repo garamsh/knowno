@@ -11,8 +11,8 @@ import type { CardState, CardStates } from "./queue";
 
 /**
  * The stored state of every card the signed-in user has reviewed, filtered on the user as
- * the deck reads are, leaving out tombstoned
- * states; or a server failure, or `unreadable` for a row this version cannot read.
+ * the deck reads are, leaving out deleted cards, whose states stay stored until they are purged;
+ * or a server failure, or `unreadable` for a row this version cannot read.
  */
 export async function readCardStates(): Promise<
   { states: CardStates } | { failure: ServerFailure | "unreadable" }
@@ -23,8 +23,12 @@ export async function readCardStates(): Promise<
   const read = await selectAll((from, to, counted) =>
     supabase
       .from("card_states")
-      .select("card_id, stability, difficulty, last_review, due", counted ? { count: "exact" } : {})
+      .select(
+        "card_id, stability, difficulty, last_review, due, cards!inner(deleted_at)",
+        counted ? { count: "exact" } : {},
+      )
       .eq("user_id", session.userId)
+      .is("cards.deleted_at", null)
       .order("card_id")
       .range(from, to)
       .abortSignal(AbortSignal.timeout(requestTimeoutMs)),

@@ -18,7 +18,7 @@ import 'fixtures.dart';
 const _quota = 20;
 
 /// The new cards a day takes over [_Decks], whose stored daily minutes are 5.
-const _storedQuota = 30;
+const _storedQuota = 4;
 
 final _now = DateTime.utc(2026, 10, 14, 9);
 
@@ -58,7 +58,7 @@ class _Decks {
       newId: _counter('id'),
     );
     final study = StudyRepository(db, newId: _counter('review'));
-    // 5 minutes at 10 s a card, the pace while too few answers are stored:
+    // At the pace while too few answers are stored, 5 minutes take
     // [_storedQuota] new cards a day.
     await study.setDailyMinutes(5, at: created);
     return _Decks._(cards, study, {
@@ -345,7 +345,7 @@ void main() {
         textCard('new$index', createdAt: _now),
     ];
 
-    test('new cards pause once more than three days of reviews are due, and are taken at three', () {
+    test('the cards are in backlog once more than three days of reviews are due, and the new cards are taken either way', () {
       expect(backlogDays, 3);
       // Twelve cards due every four days are three reviews a day.
       final (atThreshold, atStates) = reviewed(12, due: 9);
@@ -353,7 +353,7 @@ void main() {
 
       expect(dailyLoad(atStates.values), 3);
       final current = selectQueue([...atThreshold, ...fresh], atStates, _today);
-      final paused = selectQueue([...over, ...fresh], overStates, _today);
+      final behind = selectQueue([...over, ...fresh], overStates, _today);
 
       expect(current.backlog, isFalse);
       expect(
@@ -364,11 +364,12 @@ void main() {
           'new1',
         ]),
       );
-      expect(paused.backlog, isTrue);
-      expect(
-        _names(paused.cards),
-        unorderedEquals(_names(over.take(10).toList())),
-      );
+      expect(behind.backlog, isTrue);
+      expect(_names(behind.cards), [
+        ..._names(over.take(10).toList()),
+        'new0',
+        'new1',
+      ]);
     });
 
     // Thirty cards due at distinct times, each after a 30-day interval:
@@ -385,7 +386,7 @@ void main() {
     final latestFirst = overdue;
     final earliestFirst = _names(overdue.reversed.toList());
 
-    test('in backlog the due cards come earliest due first, equal due times in the order read', () {
+    test('in backlog the due cards come earliest due first, equal due times in the order read, and the new cards after them', () {
       final tied = textCard('tied', createdAt: _now);
       final states = {
         ...overdueStates,
@@ -402,6 +403,8 @@ void main() {
         earliestFirst.first,
         'tied',
         ...earliestFirst.skip(1),
+        'new0',
+        'new1',
       ]);
       // An all-zero source keeps that order.
       expect(_names(orderQueue(selected, FirstDraw())), _names(selected.cards));
@@ -583,36 +586,6 @@ void main() {
       );
       expect(fewer.newCardsLeft, 1);
       expect(await decks.queueIn(['a'], fewer), ['a new']);
-    });
-
-    test('a backlog still pauses new cards while the day has some left', () {
-      // Ten cards due every four days, all due: ten against a load of 2.5.
-      final cards = [
-        for (var index = 0; index < 10; index++)
-          textCard('due$index', createdAt: _now),
-      ];
-      final fresh = textCard('new', createdAt: _now);
-      final states = {
-        for (final card in cards) card.id: _dueAfter(_now, days: 4),
-      };
-
-      expect(_today.newCardsLeft, 20);
-      final paused = selectQueue([...cards, fresh], states, _today);
-      expect(paused.backlog, isTrue);
-      expect(_names(paused.cards), isNot(contains('new')));
-      // Control: with two of them due the day takes the new card.
-      final current = selectQueue(
-        [...cards, fresh],
-        {
-          for (final (index, card) in cards.indexed)
-            card.id: _dueAfter(
-              index < 2 ? _now : _now.add(const Duration(days: 2)),
-              days: 4,
-            ),
-        },
-        _today,
-      );
-      expect(_names(current.cards), contains('new'));
     });
 
     test('the streak walks the stored answers back one study day at a time from the day before, then counts the session\'s days', () async {
