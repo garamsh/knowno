@@ -1,4 +1,5 @@
--- An admin gives one user Plus for some days, or photos until a month's end (ADR 0308). A gift is a
+-- An admin gives one user Plus (plan `pro`; `max` is 프로) for some days, or photos until a month's
+-- end (ADR 0308). A gift is a
 -- row of `private.gifts`, apart from the admin's grant and the store's, and stops at its end by
 -- itself: `private.live_grant` reads a live Plus gift below both grants. A photo read while a gift
 -- gives Plus counts against no other plan's limit, and a photo past the plan's limit is drawn from a
@@ -23,6 +24,8 @@ create table private.gifts (
   -- The Plus terms in force when the gift was given.
   version_id bigint references private.plan_versions,
   reason text not null check (char_length(btrim(reason)) between 1 and 500),
+  -- The caller's number for the request, so one sent twice gives once.
+  request_id uuid not null unique,
   given_by uuid references auth.users on delete set null,
   created_at timestamptz not null default now(),
   revoked_at timestamptz,
@@ -107,7 +110,7 @@ as $$
     where s.user_id = live_grant.user_id
       and (s.ends_at is null or private.store_grant_until(s.ends_at, s.renews) > now())
     union all
-    select 'gift', -1, 'max', f.starts_at, f.version_id, f.ends_at, false
+    select 'gift', -1, 'pro', f.starts_at, f.version_id, f.ends_at, false
     from private.gifts as f
     where f.id = private.live_plus_gift(live_grant.user_id)
   ) as g
@@ -216,8 +219,10 @@ as $$
   group by g.id;
 $$;
 
--- The limit [user_id]'s counted photos are held against: the plan's [amount] and what the live photo
--- gifts hold, less what was drawn from them and is not among the photos counted since [since].
+-- The limit [user_id]'s counted photos are held against: the plan's [amount] with no live photo gift.
+-- With one, the larger of [amount] and the photos counted against the plan since [since], so that a
+-- gift to a user already past the plan's amount is theirs to use, and what the live photo gifts hold,
+-- less what was drawn from them and is not among the photos counted since [since].
 create function private.photo_limit(user_id uuid, plan text, amount integer, since timestamptz)
 returns integer
 language sql
@@ -225,7 +230,12 @@ stable
 security definer
 set search_path = ''
 as $$
-  select photo_limit.amount + coalesce(sum(greatest(g.amount - (g.drawn - g.counted), 0)), 0)::integer
+  select case when count(*) = 0 then photo_limit.amount
+    else greatest(photo_limit.amount,
+        private.photos_counted(photo_limit.user_id, photo_limit.plan, photo_limit.since)
+          - sum(g.counted)::integer)
+      + sum(greatest(g.amount - (g.drawn - g.counted), 0))::integer
+    end
   from private.live_photo_gifts(photo_limit.user_id, photo_limit.plan, photo_limit.since) as g;
 $$;
 
@@ -327,19 +337,19 @@ begin
     else
       quota_limit := private.photo_limit(
         begin_extraction.user_id, entitled.plan, entitled.amount, entitled.period_start);
-      permitted := used < quota_limit;
-      -- The plan's own photos are used first.
-      if permitted and used - (select coalesce(sum(g.counted), 0)
+      -- The plan's own photos are used first, then the gift's ending first.
+      permitted := used - (select coalesce(sum(g.counted), 0)
           from private.live_photo_gifts(
             begin_extraction.user_id, entitled.plan, entitled.period_start) as g)
-          >= entitled.amount
-      then
+        < entitled.amount;
+      if not permitted then
         select g.id into drawn_from
         from private.live_photo_gifts(
           begin_extraction.user_id, entitled.plan, entitled.period_start) as g
         where g.drawn < g.amount
         order by g.ends_at, g.id
         limit 1;
+        permitted := found;
       end if;
     end if;
   end if;
@@ -575,17 +585,129 @@ begin
   end if;
   return query select entitled, config.id, config.provider, config.model,
     config.prompt_version_id, instructions, config.web_search, config.max_searches,
-    config.reasoning_effort, usable, budget, charged, running, permitted, message;
+    config.reasoning_effort, usable,
+    -- 스페셜 is shown no budget until it has reached the cap.
+    case when entitled = 'special' and charged < budget then null else budget end,
+    charged, running, permitted, message;
+end;
+$$;
+
+-- As 20261227061000_assistant_reading_model.sql, recording 스페셜's cap when a photo job meets it.
+create or replace function public.start_assistant_job(
+  user_id uuid, job_id uuid, photo_ids uuid[], instructions text
+)
+returns table (outcome text, plan text, token_budget bigint, tokens_used bigint)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  entitled text;
+  admin boolean;
+  config private.assistant_configurations;
+  budget bigint;
+  charged bigint;
+  verdict text;
+  photo uuid;
+  place integer := 0;
+begin
+  perform pg_advisory_xact_lock(hashtextextended(start_assistant_job.user_id::text, 7));
+  select e.plan into entitled from private.entitlement_of(start_assistant_job.user_id) as e;
+  if not found then
+    return;
+  end if;
+  admin := exists (
+    select from private.admins as a where a.user_id = start_assistant_job.user_id);
+  select c.* into config
+  from private.assistant_configuration_labels as l
+  join private.assistant_configurations as c on c.id = l.configuration_id
+  where l.plan = entitled and (l.label = 'active' or (l.label = 'test' and admin))
+  order by l.label = 'test' desc
+  limit 1;
+  if not found then
+    return;
+  end if;
+  select b.daily_tokens into budget from private.assistant_token_budgets as b
+    where b.plan = entitled;
+  if not found then
+    return;
+  end if;
+  charged := private.assistant_tokens_today(start_assistant_job.user_id);
+  if entitled = 'special' and charged >= budget then
+    perform private.note_safety_cap(start_assistant_job.user_id, 'assistant_tokens', budget);
+  end if;
+  if not exists (select from private.provider_keys as k
+    where k.provider = coalesce(config.reading_provider, config.provider)) then
+    verdict := 'unavailable';
+  elsif budget is not null and charged >= budget then
+    verdict := 'rate_limited';
+  elsif exists (select from private.assistant_jobs as j
+      where j.user_id = start_assistant_job.user_id and j.status = 'running') then
+    verdict := 'busy';
+  elsif coalesce(cardinality(photo_ids), 0) not between 1 and 50
+      or (select count(distinct p) from unnest(photo_ids) as p) <> cardinality(photo_ids)
+      or array_position(photo_ids, null) is not null then
+    verdict := 'bad_photos';
+  elsif exists (select from unnest(photo_ids) as p
+      where not exists (select from storage.objects as o
+        where o.bucket_id = 'assistant-photos'
+          and o.name = start_assistant_job.user_id::text || '/' || p::text)) then
+    verdict := 'missing_photos';
+  else
+    verdict := 'started';
+    insert into private.assistant_jobs (id, user_id, plan, configuration_id, instructions)
+      values (start_assistant_job.job_id, start_assistant_job.user_id, entitled, config.id,
+        start_assistant_job.instructions);
+    foreach photo in array photo_ids loop
+      place := place + 1;
+      insert into private.assistant_job_photos (job_id, position, photo_id, message_id)
+        values (start_assistant_job.job_id, place, photo,
+          (select pgmq.send('assistant_photo_reads',
+            jsonb_build_object('job_id', start_assistant_job.job_id, 'position', place))));
+    end loop;
+  end if;
+  return query select verdict, entitled,
+    case when entitled = 'special' and charged < budget then null else budget end, charged;
+end;
+$$;
+
+-- As 20261105090000_assistant_tokens.sql, 스페셜 reading no budget: its safety cap is not an allowance.
+create or replace function public.assistant_allowance()
+returns table (token_budget bigint, tokens_used bigint, tokens_left bigint)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  entitled text;
+  charged bigint;
+begin
+  select e.plan into entitled from private.entitlement_of((select auth.uid())) as e;
+  if not found then
+    return;
+  end if;
+  charged := private.assistant_tokens_today((select auth.uid()));
+  return query
+  select s.shown, charged, s.shown - least(charged, s.shown)
+  from private.assistant_token_budgets as b
+  cross join lateral (
+    select case when b.plan = 'special' then null else b.daily_tokens end as shown) as s
+  where b.plan = entitled;
 end;
 $$;
 
 -- Gives [user_id] a gift: [amount] days of Plus, after any Plus gift it already has, or [amount]
 -- photos until this month's end, or the next one's when [next_month] is asked from the 25th on.
 -- 'given'; 'reauth' without a sign-in within the last 10 minutes; 'no_user'; 'bad_gift' for a kind,
--- an amount or a reason out of bounds; 'not_eligible' for an admin or a user on 스페셜 or 프로;
--- 'paid' for Plus days on a user paying for Plus and 'has_plan' on one an admin gave it.
+-- an amount, a reason or a missing request number; 'not_eligible' for an admin or a user on 스페셜
+-- or 프로;
+-- 'paid' for Plus days on a user paying for Plus and 'has_plan' on one an admin gave it. A
+-- [request_id] already given with is answered 'given' again and gives nothing, or 'request_reused'
+-- when the rest of the request differs.
 create function public.admin_give_gift(
-  user_id uuid, kind text, amount integer, reason text, next_month boolean default false
+  user_id uuid, kind text, amount integer, reason text, request_id uuid,
+  next_month boolean default false
 ) returns text
 language plpgsql
 security definer
@@ -600,6 +722,7 @@ declare
   starts timestamptz := now();
   ends timestamptz;
   given bigint;
+  earlier private.gifts;
 begin
   if not private.signed_in_recently() then
     return 'reauth';
@@ -609,7 +732,22 @@ begin
   if not found then
     return 'no_user';
   end if;
-  if admin_give_gift.kind is null or admin_give_gift.kind not in ('plus', 'photos')
+  perform pg_advisory_xact_lock(hashtextextended(admin_give_gift.user_id::text, 1));
+  select g.* into earlier from private.gifts as g where g.request_id = admin_give_gift.request_id;
+  if found then
+    if earlier.user_id = admin_give_gift.user_id
+      and earlier.kind is not distinct from admin_give_gift.kind
+      and earlier.amount is not distinct from admin_give_gift.amount
+      and earlier.reason = why
+      and coalesce(admin_give_gift.next_month, false) = (earlier.kind = 'photos'
+        and earlier.ends_at > (date_trunc('month', earlier.created_at at time zone 'Asia/Seoul')
+          + interval '1 month') at time zone 'Asia/Seoul')
+    then
+      return 'given';
+    end if;
+    return 'request_reused';
+  end if;
+  if admin_give_gift.request_id is null or admin_give_gift.kind is null or admin_give_gift.kind not in ('plus', 'photos')
     or admin_give_gift.amount is null or admin_give_gift.amount < 1
     or admin_give_gift.amount > (case admin_give_gift.kind when 'plus' then 31 else 200 end)
     or char_length(why) not between 1 and 500
@@ -619,10 +757,9 @@ begin
   then
     return 'bad_gift';
   end if;
-  perform pg_advisory_xact_lock(hashtextextended(admin_give_gift.user_id::text, 1));
   select g.* into held from private.live_grant(admin_give_gift.user_id) as g;
   if exists (select from private.admins as a where a.user_id = admin_give_gift.user_id)
-    or held.plan in ('pro', 'special')
+    or held.plan in ('max', 'special')
   then
     return 'not_eligible';
   end if;
@@ -633,7 +770,7 @@ begin
     if held.source = 'admin' then
       return 'has_plan';
     end if;
-    version := (private.plan_version_at('max', now())).id;
+    version := (private.plan_version_at('pro', now())).id;
     select greatest(now(), max(g.ends_at)) into starts from private.gifts as g
       where g.user_id = admin_give_gift.user_id and g.kind = 'plus' and g.revoked_at is null;
     ends := private.gift_end(starts, admin_give_gift.amount);
@@ -643,9 +780,9 @@ begin
       at time zone 'Asia/Seoul';
   end if;
   insert into private.gifts
-    (user_id, kind, amount, starts_at, ends_at, version_id, reason, given_by)
+    (user_id, kind, amount, starts_at, ends_at, version_id, reason, request_id, given_by)
     values (admin_give_gift.user_id, admin_give_gift.kind, admin_give_gift.amount, starts, ends,
-      version, why, caller)
+      version, why, admin_give_gift.request_id, caller)
     returning id into given;
   perform private.audit('give_gift', 'user', admin_give_gift.user_id::text,
     jsonb_build_object('email', email, 'gift_id', given, 'kind', admin_give_gift.kind,
@@ -760,14 +897,14 @@ as $$
 $$;
 
 revoke all on function
-  public.admin_give_gift(uuid, text, integer, text, boolean),
+  public.admin_give_gift(uuid, text, integer, text, uuid, boolean),
   public.admin_revoke_gift(bigint),
   public.admin_user_gifts(uuid),
   public.my_gifts(),
   public.mark_my_gifts_seen()
   from public, anon;
 grant execute on function
-  public.admin_give_gift(uuid, text, integer, text, boolean),
+  public.admin_give_gift(uuid, text, integer, text, uuid, boolean),
   public.admin_revoke_gift(bigint),
   public.admin_user_gifts(uuid),
   public.my_gifts(),
@@ -784,7 +921,7 @@ begin
   delete from private.safety_caps;
   update private.assistant_token_budgets set daily_tokens = null
     where plan = 'special' and daily_tokens = 3000000;
-  revoke execute on function public.admin_give_gift(uuid, text, integer, text, boolean)
+  revoke execute on function public.admin_give_gift(uuid, text, integer, text, uuid, boolean)
     from authenticated;
 end;
 $revert$;

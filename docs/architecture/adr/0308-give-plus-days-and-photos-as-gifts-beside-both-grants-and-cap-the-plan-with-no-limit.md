@@ -19,10 +19,11 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 
 ## Decision
 
-- A gift is a row of `private.gifts`: Plus for 1 to 31 days, or 1 to 200 photos, with a reason, who gave it and when it was taken back.
+- A gift is a row of `private.gifts`: Plus (plan `pro`; `max` is 프로) for 1 to 31 days, or 1 to 200 photos, with a reason, who gave it and when it was taken back.
+- Giving takes a request number. The same number gives once.
 - A live Plus gift is read below the admin's and the store's grant, and its source is answered as `admin`. Days given while one runs wait behind it. Its last day ends at midnight in Seoul.
 - A photo read while a gift gives Plus counts against no other plan's limit.
-- A photo past the plan's limit is drawn from a live photo gift, the one ending first; one that made no cards comes back to it. Photo gifts end with the month, or with the next one when given from the 25th and asked for.
+- A photo past the plan's limit is drawn from a live photo gift, the one ending first, also when the user is already past the plan's limit; one that made no cards comes back to it. Photo gifts end with the month, or with the next one when given from the 25th and asked for.
 - Plus days are refused on a user paying for Plus or holding it from an admin, and every gift on an admin, 프로 or 스페셜.
 - 스페셜, admins included, gets at most 300 photos and 3,000,000 말랑이 tokens a day, and reaching either is recorded once a day.
 

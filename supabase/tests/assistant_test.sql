@@ -231,7 +231,7 @@ select is(pg_temp.messages('b'), 7::bigint, 'and nothing is recorded for it');
 
 select results_eq(
   $$select token_budget, allowed from pg_temp.start('a') limit 1$$,
-  $$values (3000000::bigint, true)$$, 'an admin, on 스페셜, has its safety cap as a budget');
+  $$values (null::bigint, true)$$, 'an admin, on 스페셜, is told no budget');
 select lives_ok(format($$select pg_temp.finish(%s, 'ok')$$, pg_temp.last_message('a')),
   'the admin''s message is recorded');
 insert into private.assistant_messages (user_id, plan, configuration_id, created_at, outcome,
@@ -296,7 +296,7 @@ select results_eq($$select token_budget, tokens_used, tokens_left from public.as
   $$values (200000::bigint, 3400::bigint, 196600::bigint)$$, 'C reads what is left');
 select pg_temp.sign_in('a');
 select results_eq($$select token_budget, tokens_left from public.assistant_allowance()$$,
-  $$values (3000000::bigint, 2996600::bigint)$$, 'an admin reads the cap and what is left of it');
+  $$values (null::bigint, null::bigint)$$, 'an admin reads no budget');
 select pg_temp.sign_in(null);
 select throws_ok($$select * from public.assistant_allowance()$$, '42501', null,
   'anon reads no allowance');
