@@ -1,20 +1,16 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { buttonClass } from "@/design/button";
 
 import { recentDay, shortTime } from "../format";
 import { actionLabels, labelOf, planLabels } from "../labels";
 import { failureAlarm, failureRate, type OutcomeCounts, percent } from "../outcomes";
-import type {
-  AuditEntry,
-  NoteRow,
-  OpenReports,
-  PlanId,
-  WeekActivity,
-  WeekPair,
-} from "../read-admin";
+import type { SpanActivity, SpanPair } from "../activity";
+import type { AssistantTotal } from "../costs";
+import type { AuditEntry, NoteRow, OpenReports, PlanId } from "../read-admin";
 import type { TriageAppeal } from "../read-triage";
-import type { WeekUsage } from "../usage";
+import type { Amount, SpanUsage } from "../usage";
 import { Card, cardLink, DayBars, type DayValue, Meter, Tag, type TagTone } from "./admin-ui";
 import { Target } from "./audit-log";
 
@@ -22,7 +18,7 @@ import { Target } from "./audit-log";
 const listed = 4;
 
 /** [current] against [previous] as a signed whole percent, or null when there is no base. */
-function change({ current, previous }: WeekPair): string | null {
+function change({ current, previous }: SpanPair): string | null {
   if (previous === 0) return null;
   const value = Math.round(((current - previous) / previous) * 100);
   return value > 0 ? `+${String(value)}%` : value < 0 ? `−${String(-value)}%` : "0%";
@@ -35,7 +31,7 @@ function figure(value: number): string {
 
 const dollars = (value: number) => `$${value.toFixed(2)}`;
 
-/** One figure of the last 7 days, with a line under it. */
+/** One figure of the span, with a line under it. */
 function Kpi({
   label,
   value,
@@ -76,9 +72,18 @@ type Waiting = {
   action: string;
 };
 
+/** What the models cost over a span or a month: the photos' estimate, 말랑이's and the triage's. */
+export type CostSum = { photos: Amount; assistant: AssistantTotal; triageUsd: number };
+
+const total = (cost: CostSum) => cost.photos.usd + cost.assistant.usd + cost.triageUsd;
+
+const parts = (cost: CostSum) =>
+  `사진 ${dollars(cost.photos.usd)}, 말랑이 ${dollars(cost.assistant.usd)}, 신고 AI ${dollars(cost.triageUsd)}`;
+
 /**
- * 개요: the last 7 days' figures against the 7 before, the photos read each day, what waits on an
- * operator, the newest log entries and what reading the photos cost.
+ * 개요: the figures of the last [span] days against as many before, the users who studied and the
+ * photos read each day, what waits on an operator, how the service stands, the newest log entries
+ * and what the models cost.
  */
 export function OverviewView({
   asOf,
@@ -88,9 +93,14 @@ export function OverviewView({
   held,
   drafts,
   assistantDrafts,
-  week,
+  span,
+  activity,
+  studied,
   usage,
   photos,
+  cost,
+  month,
+  status,
   failures,
   entries,
   timeZone,
@@ -107,11 +117,20 @@ export function OverviewView({
   drafts: readonly PlanId[];
   /** The plans with a 말랑이 draft under test. */
   assistantDrafts: readonly PlanId[];
-  week: WeekActivity;
-  usage: WeekUsage;
+  /** How many days the figures cover. */
+  span: number;
+  activity: SpanActivity;
+  /** The users who studied each study day, oldest first. */
+  studied: readonly DayValue[];
+  usage: SpanUsage;
   /** The photos read each day, oldest first. */
   photos: readonly DayValue[];
-  /** The last 7 UTC days' recorded extractions. */
+  cost: CostSum;
+  /** This UTC month so far. */
+  month: CostSum;
+  /** The service status card's lines. */
+  status: ReactNode;
+  /** The span's UTC days' recorded extractions. */
   failures: OutcomeCounts;
   entries: readonly AuditEntry[];
   timeZone: string;
@@ -181,35 +200,46 @@ export function OverviewView({
   const others = waiting.filter((item) => item.kind !== "신고");
   const shown = [...waiting.filter((item) => item.kind === "신고").slice(0, listed), ...others];
   const count = reports.notes + waiting.length - notes.length;
-  const most = Math.max(usage.current.usd, usage.previous.usd);
+  const last = `지난 ${String(span)}일`;
+  const before = `그 전 ${String(span)}일`;
+  const most = Math.max(cost.photos.usd, cost.assistant.usd, cost.triageUsd);
+  const { unpriced } = cost.assistant;
   return (
     <>
       <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-hairline bg-hairline md:grid-cols-5">
         <Kpi
           label="학습한 사용자, 하루 평균"
-          value={figure(week.studiedDaily.current)}
-          delta={change(week.studiedDaily)}
-          line={`지난주 ${figure(week.studiedDaily.previous)}`}
+          value={figure(activity.studiedDaily.current)}
+          delta={change(activity.studiedDaily)}
+          line={`${before} ${figure(activity.studiedDaily.previous)}`}
         />
         <Kpi
-          label="새 사용자, 7일"
-          value={figure(week.newUsers.current)}
-          delta={change(week.newUsers)}
-          line={`지난주 ${figure(week.newUsers.previous)}`}
+          label={`새 사용자, ${String(span)}일`}
+          value={figure(activity.newUsers.current)}
+          delta={change(activity.newUsers)}
+          line={`${before} ${figure(activity.newUsers.previous)}`}
         />
         <Kpi
-          label="읽은 사진, 7일"
+          label={`읽은 사진, ${String(span)}일`}
           value={figure(usage.current.photos)}
-          delta={change({ current: usage.current.photos, previous: usage.previous.photos })}
-          line={`지난주 ${figure(usage.previous.photos)}`}
+          delta={
+            usage.previous === null
+              ? null
+              : change({ current: usage.current.photos, previous: usage.previous.photos })
+          }
+          line={
+            usage.previous === null
+              ? "비교할 기록이 없어요"
+              : `${before} ${figure(usage.previous.photos)}`
+          }
         />
         <Kpi
-          label="사진 읽기 비용, 7일"
-          value={dollars(usage.current.usd)}
-          line={`지난주 ${dollars(usage.previous.usd)}`}
+          label={`AI 예상 비용, ${String(span)}일`}
+          value={dollars(total(cost))}
+          line={parts(cost)}
         />
         <Kpi
-          label="사진 읽기 실패율, 7일"
+          label={`사진 읽기 실패율, ${String(span)}일`}
           value={rate === null ? "–" : percent(rate)}
           alarm={rate !== null && rate > failureAlarm}
           line={
@@ -220,6 +250,18 @@ export function OverviewView({
         />
       </dl>
       <div className="grid gap-4.5 xl:grid-cols-2">
+        <Card
+          title="하루에 학습한 사용자"
+          action={
+            <Link href="/users?sort=studied" className={cardLink}>
+              사용자 보기
+            </Link>
+          }
+        >
+          <div className="px-4 py-3">
+            <DayBars label="하루에 학습한 사용자" days={studied} width={768} height={210} />
+          </div>
+        </Card>
         <Card
           title="하루에 읽은 사진"
           action={
@@ -259,6 +301,16 @@ export function OverviewView({
           )}
         </Card>
         <Card
+          title="서비스 상태"
+          action={
+            <Link href="/ai?view=failures" className={cardLink}>
+              실패 기록 보기
+            </Link>
+          }
+        >
+          {status}
+        </Card>
+        <Card
           title="최근 작업 기록"
           action={
             <Link href="/log" className={cardLink}>
@@ -286,40 +338,48 @@ export function OverviewView({
             </ul>
           )}
         </Card>
-        <Card
-          title="사진 읽기 비용"
-          action={
-            <Link href="/ai" className={cardLink}>
-              사진 읽기 보기
-            </Link>
-          }
-        >
+        <Card title={`AI 예상 비용, ${String(span)}일`}>
           <dl className="flex flex-col gap-3 px-4 py-3">
             {(
               [
-                ["최근 7일", usage.current],
-                ["그 전 7일", usage.previous],
+                ["사진 읽기", `${figure(cost.photos.photos)}장`, cost.photos.usd, "/ai"],
+                ["말랑이", `${figure(cost.assistant.calls)}번`, cost.assistant.usd, "/assistant"],
+                ["신고 AI", "", cost.triageUsd, "/reports?view=triage-settings"],
               ] as const
-            ).map(([term, amount]) => (
+            ).map(([term, used, amount, href]) => (
               <div key={term} className="flex flex-col gap-1.75">
                 <div className="flex gap-2">
                   <dt>
-                    {term}{" "}
-                    <span className="text-caption text-muted">{figure(amount.photos)}장</span>
+                    <Link href={href} className={cardLink}>
+                      {term}
+                    </Link>{" "}
+                    <span className="text-caption text-muted">{used}</span>
                   </dt>
-                  <dd className="ml-auto text-body-strong">{dollars(amount.usd)}</dd>
+                  <dd className="ml-auto text-body-strong">{dollars(amount)}</dd>
                 </div>
-                <Meter share={most === 0 ? 0 : amount.usd / most} />
+                <Meter share={most === 0 ? 0 : amount / most} />
               </div>
             ))}
+            <div className="flex flex-col gap-1 border-t border-hairline pt-3">
+              <div className="flex gap-2">
+                <dt>이번 달, 지금까지</dt>
+                <dd className="ml-auto text-body-strong">{dollars(total(month))}</dd>
+              </div>
+              <dd className="text-caption text-muted">{parts(month)}</dd>
+              <dd className="text-caption text-muted">
+                UTC 달력 기준이고, 캐시 할인은 넣지 않은 값이에요.
+              </dd>
+            </div>
           </dl>
         </Card>
       </div>
       <p className="text-caption text-muted">
-        최근 7일을 그 전 7일과 비교해요. 사진은 UTC 날짜로 세고, 예상 비용은 모델마다 eval로 잰
-        비용이에요.
+        {last}을 {before}과 비교해요. 학습한 사용자와 새 사용자는 새벽 4시에 바뀌는 학습일로, 사진과
+        비용은 UTC 날짜로 세요. 사진 비용은 모델마다 eval로 잰 비용이에요.
         {usage.unpricedModels.length > 0 &&
           ` 측정하지 않은 모델(${usage.unpricedModels.join(", ")})의 사진은 비용에서 빠졌어요.`}
+        {unpriced.length > 0 &&
+          ` 단가가 없는 말랑이 모델(${unpriced.join(", ")})은 합계에서 빠졌어요.`}
       </p>
     </>
   );

@@ -27,6 +27,9 @@ export const actionLabels: Record<string, string> = {
   revoke_unlimited: "무제한 해제",
   suspend_user: "이용 정지",
   unsuspend_user: "정지 해제",
+  mark_test_account: "시험 계정 표시",
+  unmark_test_account: "시험 계정 표시 해제",
+  set_model_price: "말랑이 단가 저장",
   remove_deck: "공유에서 영구 삭제",
   save_prompt: "프롬프트 저장",
   activate_prompt: "프롬프트 적용",
@@ -89,6 +92,31 @@ export const providerLabels: Record<string, string> = {
   openrouter: "OpenRouter",
   openai: "OpenAI",
   anthropic: "Anthropic",
+};
+
+/** Each way of signing in, as a user's account names it; another shows its name. */
+export const signInLabels: Record<string, string> = {
+  google: "Google",
+  apple: "Apple",
+  kakao: "카카오",
+  email: "이메일",
+};
+
+/** What each kind of failed model call reads as. */
+export const failureKinds: Record<string, string> = {
+  photo_invalid_output: "사진 읽기: 답 형식이 맞지 않음",
+  photo_model_error: "사진 읽기: 모델 오류",
+  photo_unrecorded: "사진 읽기: 결과 기록 없음",
+  assistant_depth_limit: "말랑이: 도구 호출 한도 초과",
+  assistant_time_limit: "말랑이: 시간 초과",
+  assistant_model_error: "말랑이: 모델 오류",
+  assistant_cut: "말랑이: 답이 끊김",
+  assistant_unrecorded: "말랑이: 결과 기록 없음",
+  photo_read_cut: "말랑이 사진 읽기: 답이 끊김",
+  photo_read_model_error: "말랑이 사진 읽기: 모델 오류",
+  photo_read_time_limit: "말랑이 사진 읽기: 시간 초과",
+  photo_read_unreadable: "말랑이 사진 읽기: 읽을 수 없는 답",
+  photo_read_unrecorded: "말랑이 사진 읽기: 결과 기록 없음",
 };
 
 /** Each reasoning effort of the assistant's model (ADR 0190). */

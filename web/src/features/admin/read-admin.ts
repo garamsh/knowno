@@ -50,10 +50,8 @@ export type NoteRow = {
 export type OpenReports = { notes: number; oldestDays: number | null };
 
 /** One figure of the last 7 days and of the 7 before. */
-export type WeekPair = { current: number; previous: number };
-
-/** The last 7 study days against the 7 before: new users, and the daily average who studied. */
-export type WeekActivity = { newUsers: WeekPair; studiedDaily: WeekPair };
+/** One study day's new users and users who studied, test accounts left out. */
+export type ActivityDay = { day: string; newUsers: number; studied: number };
 
 export type PublicDeck = {
   id: string;
@@ -93,16 +91,62 @@ export type UserRow = {
   plan: PlanId | null;
   admin: boolean;
   suspended: boolean;
+  /** The photos counted this calendar month in Seoul. */
+  monthPhotos: number;
+  /** Whether the photos of its plan's period reached the plan's amount. */
+  limitReached: boolean;
+  /** Whether an admin marked it as made for testing. */
+  test: boolean;
 };
 
 /** A page of the users' list, and how many users matched in all. */
 export type UserPage = { users: UserRow[]; total: number };
 
-/** What the users' list is narrowed by: the email search, the plan and the status. */
-export type UserFilter = { query: string; plan: PlanId | null; status: UserStatus | null };
+/**
+ * What the users' list is narrowed by, the email search, the plan, the status and whether test
+ * accounts are listed, and the order it is listed in.
+ */
+export type UserFilter = {
+  query: string;
+  plan: PlanId | null;
+  status: UserStatus | null;
+  sort: UserSort;
+  tests: boolean;
+};
 
-/** A user's status as the list filters it. */
-export type UserStatus = "active" | "suspended";
+/** A user's status as the list filters it; `limit` is a user whose photos reached the plan's. */
+export type UserStatus = "active" | "suspended" | "limit";
+
+/** The users' list's order: newest sign-up first, or latest study first. */
+export type UserSort = "joined" | "studied";
+
+/** One failed model call: when, the plan it ran under and what failed, with nothing of the user. */
+export type Failure = {
+  at: number;
+  /** [at] as the server wrote it, which the next page is read before. */
+  cursor: string;
+  plan: PlanId;
+  kind: string;
+};
+
+/** How many failures a page lists. */
+export const failurePageSize = 50;
+
+/** A price of one assistant model, in dollars: per million tokens and per thousand web searches. */
+export type ModelPrice = { inputUsd: number; outputUsd: number; searchUsd: number; setAt: number };
+
+/** What one assistant model used over a span, and its estimated cost. */
+export type ModelCost = {
+  provider: string;
+  model: string;
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+  webSearches: number;
+  /** Null while no price is set for the model. */
+  usd: number | null;
+  price: ModelPrice | null;
+};
 
 /** A user's deck as the user's page lists it. */
 export type UserDeck = {
@@ -183,6 +227,11 @@ export type AdminUser = {
   admin: boolean;
   plan: UserPlan;
   suspension: Suspension | null;
+  /** The sign-in providers linked to the account, earliest first. */
+  providers: string[];
+  test: boolean;
+  /** The admin writes about this user, newest first. */
+  entries: AuditEntry[];
   /** Every live deck of the user, public or private, newest first. */
   allDecks: UserDeck[];
   /** The next renewal, when the user takes the plan's version then in effect, as "2026-12-01". */
@@ -244,27 +293,19 @@ export async function readIsAdmin(): Promise<boolean | { failure: AdminFailure }
   return typeof read.data === "boolean" ? read.data : { failure: "unreadable" };
 }
 
-/** The last 7 study days, from 04:00 in the zone the browser names, against the 7 before. */
-export async function readWeekActivity(): Promise<AdminRead<WeekActivity>> {
-  const read = await call("admin_week_activity", { time_zone: await adminTimeZone() });
-  if ("failure" in read) return read;
-  const row = only(read.data);
-  const [newThis, newLast, studiedThis, studiedLast] = [
-    "new_users_this",
-    "new_users_last",
-    "studied_this",
-    "studied_last",
-  ].map((key) => count(field(row, key)));
-  if (newThis == null || newLast == null || studiedThis == null || studiedLast == null) {
-    return { failure: "unreadable" };
-  }
-  // The server counts each user once a study day over the 7; the page shows a day's average.
-  return {
-    data: {
-      newUsers: { current: newThis, previous: newLast },
-      studiedDaily: { current: studiedThis / 7, previous: studiedLast / 7 },
-    },
-  };
+/**
+ * Each study day's new and studying users, the last [days] study days in the zone the browser
+ * names and as many before them, oldest first.
+ */
+export async function readDailyActivity(days: number): Promise<AdminRead<ActivityDay[]>> {
+  const args = { time_zone: await adminTimeZone(), days };
+  return parsed(await call("admin_daily_activity", args), (row) => {
+    const day = field(row, "day");
+    const newUsers = count(field(row, "new_users"));
+    const studied = count(field(row, "studied_users"));
+    if (typeof day !== "string" || newUsers === null || studied === null) return null;
+    return { day, newUsers, studied };
+  });
 }
 
 /** The public notes of [view] whose name or owner's email holds [search] (ADR 0155). */
@@ -375,7 +416,8 @@ export async function readDeck(id: string): Promise<AdminRead<AdminDeck | null>>
  * no row to carry the total.
  */
 export async function readUserPage(named: UserListAddress, query: string) {
-  const filter = { query, plan: named.plan, status: named.status };
+  const { plan, status, sort, tests } = named;
+  const filter = { query, plan, status, sort, tests };
   const list = await listUsers(filter, named.page - 1, named.size);
   if (named.page === 1 || "failure" in list || list.data.users.length > 0) {
     return { list, address: named };
@@ -387,8 +429,8 @@ export async function readUserPage(named: UserListAddress, query: string) {
 }
 
 /**
- * The [page]th page, from 0, of [size] users matching [filter], newest sign-up first, with the
- * matches in all (ADR 0181).
+ * The [page]th page, from 0, of [size] users matching [filter], in its order, with the matches in
+ * all (ADR 0181).
  */
 export async function listUsers(
   filter: UserFilter,
@@ -398,7 +440,10 @@ export async function listUsers(
   const read = await call("admin_users", {
     query: filter.query,
     plan: filter.plan,
-    status: filter.status,
+    status: filter.status === "limit" ? null : filter.status,
+    at_limit: filter.status === "limit",
+    sort: filter.sort,
+    test_accounts: filter.tests,
     page_size: size,
     page_offset: page * size,
   });
@@ -423,26 +468,47 @@ export async function listUsers(
     }
     if ((planValue !== null && plan === null) || typeof admin !== "boolean") return null;
     if (typeof suspended !== "boolean") return null;
+    const monthPhotos = count(field(row, "month_photos"));
+    const limitReached = field(row, "limit_reached");
+    const test = field(row, "test");
+    if (monthPhotos === null || typeof limitReached !== "boolean" || typeof test !== "boolean") {
+      return null;
+    }
     total = matches;
-    return { id, email, createdAt, lastAnswerAt, decks, cards, plan, admin, suspended };
+    return {
+      id,
+      email,
+      createdAt,
+      lastAnswerAt,
+      decks,
+      cards,
+      plan,
+      admin,
+      suspended,
+      monthPhotos,
+      limitReached,
+      test,
+    };
   });
   return users ? { data: { users, total } } : { failure: "unreadable" };
 }
 
 /** One user with their public decks, or null when no user has [id]. */
 export async function readUser(id: string): Promise<AdminRead<AdminUser | null>> {
-  const [userRead, decksRead, planRead, suspensionRead, allDecksRead] = await Promise.all([
+  const [userRead, decksRead, planRead, suspensionRead, allDecksRead, audit] = await Promise.all([
     call("admin_user", { user_id: id }),
     readPublicDecks(id),
     call("admin_user_plan", { user_id: id }),
     call("admin_user_suspension", { user_id: id }),
     call("admin_user_decks", { user_id: id }),
+    readAuditLog(id),
   ]);
   if ("failure" in userRead) return userRead;
   if ("failure" in decksRead) return decksRead;
   if ("failure" in planRead) return planRead;
   if ("failure" in suspensionRead) return suspensionRead;
   if ("failure" in allDecksRead) return allDecksRead;
+  if ("failure" in audit) return audit;
   const suspensions = rows(suspensionRead.data, parseSuspension);
   const allDecks = rows(allDecksRead.data, parseUserDeck);
   if (!suspensions || !allDecks) return { failure: "unreadable" };
@@ -458,6 +524,9 @@ export async function readUser(id: string): Promise<AdminRead<AdminUser | null>>
   const decks = count(field(row, "decks"));
   const cards = count(field(row, "cards"));
   const admin = field(row, "admin");
+  const providers = strings(field(row, "providers"));
+  const test = field(row, "test");
+  if (providers === null || typeof test !== "boolean") return { failure: "unreadable" };
   if (email === null || createdAt === null || (lastAnswer !== null && lastAnswerAt === null)) {
     return { failure: "unreadable" };
   }
@@ -474,6 +543,9 @@ export async function readUser(id: string): Promise<AdminRead<AdminUser | null>>
       cards,
       admin,
       plan,
+      providers,
+      test,
+      entries: audit.data,
       suspension: suspensions[0] ?? null,
       allDecks: allDecks.map((deck) => ({ ...deck, reports: reports.get(deck.id) ?? 0 })),
       renewal: nextRenewal(Date.now()),
@@ -864,9 +936,10 @@ export async function readAdmins(): Promise<AdminRead<AdminMember[]>> {
   });
 }
 
-/** The latest 100 entries of the audit log, newest first. */
-export async function readAuditLog(): Promise<AdminRead<AuditEntry[]>> {
-  return parsed(await call("admin_audit_log"), (row) => {
+/** The latest 100 entries of the audit log, or of those about [targetUser], newest first. */
+export async function readAuditLog(targetUser?: string): Promise<AdminRead<AuditEntry[]>> {
+  const args = targetUser === undefined ? undefined : { target_user: targetUser };
+  return parsed(await call("admin_audit_log", args), (row) => {
     const id = count(field(row, "id"));
     const at = parseTime(field(row, "created_at"));
     const adminEmail = field(row, "admin_email");
@@ -900,6 +973,78 @@ export async function readExtractionBreakdown(days: number): Promise<AdminRead<B
     const versionId = count(version);
     if (id === null || typeof model !== "string" || versionId === null) return null;
     return { day: date, plan: id, model, promptVersion: versionId, photos };
+  });
+}
+
+/**
+ * A page of the failed model calls of the last 90 days, newest first, those before [before] when
+ * it names a time.
+ */
+export async function readFailures(before: string | null): Promise<AdminRead<Failure[]>> {
+  const args = { before, page_size: failurePageSize };
+  return parsed(await call("admin_failures", args), (row) => {
+    const cursor = text(field(row, "occurred_at"));
+    const at = parseTime(cursor);
+    const plan = parsePlanId(field(row, "plan"));
+    const kind = text(field(row, "kind"));
+    if (cursor === null || at === null || plan === null || kind === null) return null;
+    return { at, cursor, plan, kind };
+  });
+}
+
+/**
+ * What each assistant model used over the last [days] UTC days, or this UTC month for null, with
+ * the estimated cost of those that have a price.
+ */
+export async function readAssistantCost(days: number | null): Promise<AdminRead<ModelCost[]>> {
+  return parsed(await call("admin_assistant_cost", { days }), (row) => {
+    const provider = text(field(row, "provider"));
+    const model = text(field(row, "model"));
+    const calls = count(field(row, "calls"));
+    const inputTokens = count(field(row, "input_tokens"));
+    const outputTokens = count(field(row, "output_tokens"));
+    const webSearches = count(field(row, "web_searches"));
+    if (provider === null || model === null || calls === null) return null;
+    if (inputTokens === null || outputTokens === null || webSearches === null) return null;
+    const used = { provider, model, calls, inputTokens, outputTokens, webSearches };
+    const pricedAt = field(row, "priced_at");
+    if (pricedAt === null) return { ...used, usd: null, price: null };
+    const setAt = parseTime(pricedAt);
+    const usd = dollars(field(row, "cost_usd"));
+    const inputUsd = dollars(field(row, "input_usd"));
+    const outputUsd = dollars(field(row, "output_usd"));
+    const searchUsd = dollars(field(row, "search_usd"));
+    if (setAt === null || usd === null) return null;
+    if (inputUsd === null || outputUsd === null || searchUsd === null) return null;
+    return { ...used, usd, price: { inputUsd, outputUsd, searchUsd, setAt } };
+  });
+}
+
+/** What the report triage spent over the last [days] UTC days, or this UTC month for null. */
+export async function readTriageCost(days: number | null): Promise<AdminRead<number>> {
+  const read = await call("admin_triage_cost", { days });
+  if ("failure" in read) return read;
+  const usd = dollars(read.data);
+  return usd === null ? { failure: "unreadable" } : { data: usd };
+}
+
+/** A scheduled job's last run; [lastRunAt] and [succeeded] are null before it has finished one. */
+export type Job = {
+  name: string;
+  lastRunAt: number | null;
+  succeeded: boolean | null;
+};
+
+/** The database's scheduled jobs and how each last ran. */
+export async function readJobStatus(): Promise<AdminRead<Job[]>> {
+  return parsed(await call("admin_job_status"), (row) => {
+    const name = text(field(row, "job"));
+    const run = field(row, "last_run_at");
+    const lastRunAt = run === null ? null : parseTime(run);
+    const succeeded = field(row, "succeeded");
+    if (name === null || (run !== null && lastRunAt === null)) return null;
+    if (succeeded !== null && typeof succeeded !== "boolean") return null;
+    return { name, lastRunAt, succeeded };
   });
 }
 
@@ -1105,6 +1250,11 @@ function strings(value: unknown): string[] | null {
     list.push(item);
   }
   return list;
+}
+
+/** [value] when it is an amount of money at least zero, or null. */
+function dollars(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
 }
 
 /** [value] when it is a whole number at least zero, or null. */

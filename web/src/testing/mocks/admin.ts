@@ -28,6 +28,11 @@ export type FakeUser = {
   decks: number;
   cards: number;
   extractionsToday: number;
+  /** The sign-in providers linked to the account; Google where unset. */
+  providers?: string[];
+  /** The photos counted this month, 0 where unset, and whether they reached the plan's amount. */
+  monthPhotos?: number;
+  limitReached?: boolean;
 };
 
 const text = (value: string | unknown[]) =>
@@ -112,8 +117,20 @@ export class FakeAdmin {
   /** The banned words, as `private.screening_terms` keeps the live ones. */
   readonly terms: { id: number; term: string; created_at: string }[] = [];
   private nextTerm = 1;
-  /** What `admin_week_activity` answers: the last 7 study days and the 7 before. */
-  weekActivity: Row = { new_users_this: 1, new_users_last: 0, studied_this: 7, studied_last: 14 };
+  /** The rows `admin_daily_activity` answers, oldest first. */
+  activity: Row[] = [];
+  /** The accounts marked as made for testing. */
+  readonly testAccounts = new Set<string>();
+  /** The rows `admin_failures` answers, newest first. */
+  failures: Row[] = [];
+  /** The rows `admin_assistant_cost` answers for each number of days, null for this month. */
+  readonly assistantCosts = new Map<number | null, Row[]>();
+  /** What `admin_triage_cost` answers for each number of days, null for this month. */
+  readonly triageCosts = new Map<number | null, number>();
+  /** The rows `admin_job_status` answers. */
+  jobs: Row[] = [];
+  /** What the `admin-status` function says of OpenRouter. */
+  openRouter: Row = { state: "no_key" };
   /** The rows `admin_extraction_breakdown` answers: each UTC day's photos by plan, model and version. */
   breakdown: Row[] = [];
   /**
@@ -390,8 +407,28 @@ export class FakeAdmin {
   private answer(name: string, args: Row, admin: string): unknown {
     const deckOf = (id: unknown) => this.decks.find((deck) => deck.id === id);
     switch (name) {
-      case "admin_week_activity":
-        return [this.weekActivity];
+      case "admin_daily_activity":
+        return this.activity;
+      case "admin_failures":
+        return this.failures;
+      case "admin_assistant_cost":
+        return this.assistantCosts.get(args.days == null ? null : Number(args.days)) ?? [];
+      case "admin_triage_cost":
+        return this.triageCosts.get(args.days == null ? null : Number(args.days)) ?? 0;
+      case "admin_job_status":
+        return this.jobs;
+      case "admin_set_model_price":
+        return "saved";
+      case "admin_set_test_account": {
+        const id = String(args.user_id);
+        const user = this.users.find((candidate) => candidate.id === id);
+        if (!user || this.testAccounts.has(id) === args.test) return false;
+        if (args.test) this.testAccounts.add(id);
+        else this.testAccounts.delete(id);
+        const action = args.test ? "mark_test_account" : "unmark_test_account";
+        this.record(admin, action, "user", id, { email: user.email });
+        return true;
+      }
       case "admin_extraction_breakdown":
         return this.breakdown;
       case "admin_extraction_failures":
@@ -469,6 +506,8 @@ export class FakeAdmin {
             cards: user.cards,
             extractions_today: user.extractionsToday,
             admin: this.admins.has(user.id),
+            providers: user.providers ?? ["google"],
+            test: this.testAccounts.has(user.id),
           },
         ];
       }
@@ -480,19 +519,32 @@ export class FakeAdmin {
           granted_by_email: this.users.find((user) => user.id === grant.grantedBy)?.email ?? null,
         }));
       case "admin_audit_log":
-        return this.audit;
+        return args.target_user === undefined
+          ? this.audit
+          : this.audit.filter(
+              (entry) => entry.target_kind === "user" && entry.target_id === args.target_user,
+            );
       case "admin_users": {
         // Every user that matches, newest sign-up first, as the server pages them (ADR 0181).
         const query = typeof args.query === "string" ? args.query.trim().toLowerCase() : "";
         const matches = this.users
           .filter((user) => query === "" || user.email.toLowerCase().includes(query))
           .filter((user) => args.plan == null || this.planOf(user.id) === args.plan)
+          .filter((user) => args.test_accounts === true || !this.testAccounts.has(user.id))
+          .filter((user) => args.at_limit !== true || user.limitReached === true)
           .filter(
             (user) =>
               args.status == null ||
               (args.status === "suspended") === this.suspensions.has(user.id),
           )
-          .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
+          .toSorted(
+            (a, b) =>
+              (args.sort === "studied"
+                ? (b.lastAnswerAt ?? "").localeCompare(a.lastAnswerAt ?? "")
+                : 0) ||
+              b.createdAt.localeCompare(a.createdAt) ||
+              a.id.localeCompare(b.id),
+          );
         const offset = Number(args.page_offset ?? 0);
         const size = Math.min(Math.max(Number(args.page_size ?? 20), 1), 100);
         return matches.slice(offset, offset + size).map((user) => ({
@@ -506,6 +558,9 @@ export class FakeAdmin {
           admin: this.admins.has(user.id),
           suspended: this.suspensions.has(user.id),
           total: matches.length,
+          month_photos: user.monthPhotos ?? 0,
+          limit_reached: user.limitReached ?? false,
+          test: this.testAccounts.has(user.id),
         }));
       }
       case "admin_user_suspension": {
@@ -1272,6 +1327,16 @@ export class FakeAdmin {
   }
 
   readonly handlers = [
+    http.post(`${supabaseUrl}/functions/v1/admin-status`, ({ request }) => {
+      const user = bearerUser(request.headers.get("authorization"));
+      if (!user || !this.admins.has(user.id)) {
+        return HttpResponse.json({ error: "forbidden" }, { status: 403 });
+      }
+      return HttpResponse.json({
+        checked_at: new Date().toISOString(),
+        openrouter: this.openRouter,
+      });
+    }),
     http.post(`${supabaseUrl}/rest/v1/rpc/:name`, async ({ request, params }) => {
       const name = String(params.name);
       if (name !== "is_admin" && !name.startsWith("admin_")) return undefined;

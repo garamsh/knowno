@@ -63,9 +63,21 @@ import {
   readPromptVersion,
   readPromptVersions,
   readUser,
-  readWeekActivity,
   summarizeOutcomes,
-  summarizeWeeks,
+  summarizeSpan,
+  summarizeActivity,
+  totalAssistant,
+  ServiceStatus,
+  FailureList,
+  failuresHref,
+  AssistantCost,
+  readAssistantCost,
+  readDailyActivity,
+  readFailures,
+  readJobStatus,
+  readProviderStatus,
+  readTriageCost,
+  breakdownDays,
   UserTable,
   UserView,
   OverviewView,
@@ -79,20 +91,30 @@ import {
   failureRate,
   photosByDay,
   usersHref,
-  weekUsageDays,
 } from "@/features/admin";
 
 import { firstViews, type NoteSection, noteViews, type Tab } from "./note-views";
 import { searchNotes, searchUsers } from "./search-actions";
 
-/** How many UTC days the daily charts draw. */
+/** The fewest days the daily charts draw. */
 const chartDays = 14;
+
+/** The spans 개요 compares, in days, the first the default. */
+const overviewSpans = [7, 30, 90] as const;
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 /** A prompt version's id in an address: digits only, as the server numbers them. */
 function versionId(value: string | string[] | undefined): number | null {
   return typeof value === "string" && /^[1-9]\d{0,15}$/.test(value) ? Number(value) : null;
+}
+
+/** A time in an address, as the server writes one, or null. */
+function instant(value: string | string[] | undefined): string | null {
+  return typeof value === "string" &&
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/.test(value)
+    ? value
+    : null;
 }
 
 /** The time of a read. */
@@ -105,37 +127,65 @@ function utcToday(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-/** 개요: the week's figures, what waits, the newest log entries and the reading's cost. */
-export async function OverviewContent() {
+/**
+ * 개요: the figures of the span the address names, what waits, how the service stands, the newest
+ * log entries and the models' cost.
+ */
+export async function OverviewContent({ searchParams }: { searchParams: SearchParams }) {
+  // The cookie's read comes first: it leaves the prerender, which may not read today's day.
+  const [params, timeZone] = await Promise.all([searchParams, adminTimeZone()]);
+  const span = overviewSpans.find((known) => String(known) === params.days) ?? overviewSpans[0];
+  const today = utcToday();
+  // This UTC month's days so far, which the month's estimate covers.
+  const monthDays = Number(today.slice(8, 10));
+  const charted = Math.max(span, chartDays);
   const [
     reports,
     notes,
     appeals,
     failures,
-    week,
+    activity,
     breakdown,
+    spanCost,
+    monthCost,
+    spanTriage,
+    monthTriage,
+    jobs,
+    provider,
     configurations,
     assistant,
     held,
     audit,
-    timeZone,
   ] = await Promise.all([
     readOpenReports(),
     readNotes("reported", ""),
     readTriageAppeals(),
-    readExtractionOutcomes(7),
-    readWeekActivity(),
-    readExtractionBreakdown(weekUsageDays),
+    readExtractionOutcomes(span),
+    readDailyActivity(span),
+    readExtractionBreakdown(Math.max(Math.min(2 * span, breakdownDays), monthDays, chartDays)),
+    readAssistantCost(span),
+    readAssistantCost(null),
+    readTriageCost(span),
+    readTriageCost(null),
+    readJobStatus(),
+    readProviderStatus(),
     readAiConfigurations(),
     readAssistantConfigurations(),
     readScreeningReview(),
     readAuditLog(),
-    adminTimeZone(),
   ]);
   const page = (note: string | undefined, children: ReactNode) => (
     <>
       <PageHeader title="개요">
         {note !== undefined && <p className="text-caption text-muted">{note}</p>}
+        <Segmented
+          label="기간"
+          choices={overviewSpans.map((days) => ({
+            href: days === overviewSpans[0] ? "/" : `/?days=${String(days)}`,
+            label: `${String(days)}일`,
+            current: days === span,
+          }))}
+        />
       </PageHeader>
       <PageBody>{children}</PageBody>
     </>
@@ -147,15 +197,19 @@ export async function OverviewContent() {
   if ("failure" in appeals) return failed(appeals.failure);
   if ("failure" in held) return failed(held.failure);
   if ("failure" in failures) return failed(failures.failure);
-  if ("failure" in week) return failed(week.failure);
+  if ("failure" in activity) return failed(activity.failure);
   if ("failure" in breakdown) return failed(breakdown.failure);
+  if ("failure" in spanCost) return failed(spanCost.failure);
+  if ("failure" in monthCost) return failed(monthCost.failure);
+  if ("failure" in spanTriage) return failed(spanTriage.failure);
+  if ("failure" in monthTriage) return failed(monthTriage.failure);
   if ("failure" in configurations) return failed(configurations.failure);
   if ("failure" in assistant) return failed(assistant.failure);
   if ("failure" in audit) return failed(audit.failure);
   // A photo counted before calls were recorded is costed at the model serving Free now.
   const free =
     configurations.data.find((c) => c.plan === "free" && c.label === "active")?.model ?? null;
-  const today = utcToday();
+  const usage = summarizeSpan(breakdown.data, today, span, free);
   const asOf = now();
   // The notes a `sexual` report names come first, as 신고 lists them.
   const severe = (note: (typeof notes.data)[number]) => (note.reasons.includes("sexual") ? 0 : 1);
@@ -169,10 +223,29 @@ export async function OverviewContent() {
       held={held.data.length}
       drafts={configurations.data.filter((c) => c.label === "test").map((c) => c.plan)}
       assistantDrafts={assistant.data.filter((c) => c.label === "test").map((c) => c.plan)}
-      week={week.data}
-      usage={summarizeWeeks(breakdown.data, today, free)}
-      photos={photosByDay(breakdown.data, today, chartDays)}
-      failures={summarizeOutcomes(failures.data, today, 7).total}
+      span={span}
+      activity={summarizeActivity(activity.data, span)}
+      studied={activity.data.slice(-charted).map(({ day, studied }) => ({ day, value: studied }))}
+      usage={usage}
+      photos={photosByDay(breakdown.data, today, charted)}
+      cost={{
+        photos: usage.current,
+        assistant: totalAssistant(spanCost.data),
+        triageUsd: spanTriage.data,
+      }}
+      month={{
+        photos: summarizeSpan(breakdown.data, today, monthDays, free).current,
+        assistant: totalAssistant(monthCost.data),
+        triageUsd: monthTriage.data,
+      }}
+      status={
+        <ServiceStatus
+          provider={provider}
+          jobs={"failure" in jobs ? null : jobs.data}
+          timeZone={timeZone}
+        />
+      }
+      failures={summarizeOutcomes(failures.data, today, span).total}
       entries={audit.data}
       timeZone={timeZone}
     />,
@@ -416,7 +489,46 @@ export async function AiContent({ searchParams }: { searchParams: SearchParams }
   if (key !== null) redirect(`/keys?key=${key}`);
   const span: AiSpan = aiSpans.find((known) => String(known) === params.span) ?? aiSpans[0];
   const view =
-    params.view === "prompts" || typeof params.write === "string" ? "prompts" : "results";
+    params.view === "failures"
+      ? "failures"
+      : params.view === "prompts" || typeof params.write === "string"
+        ? "prompts"
+        : "results";
+  const tabs = (
+    <Tabs
+      label="사진 읽기 보기"
+      choices={(
+        [
+          ["results", "구성과 결과"],
+          ["prompts", "프롬프트"],
+          ["failures", "실패 기록"],
+        ] as const
+      ).map(([tab, label]) => ({
+        href: tab === "failures" ? failuresHref() : aiHref({ view: tab, span }),
+        label,
+        current: tab === view,
+      }))}
+    />
+  );
+  if (view === "failures") {
+    const [failures, timeZone] = await Promise.all([
+      readFailures(instant(params.before)),
+      adminTimeZone(),
+    ]);
+    return (
+      <>
+        <PageHeader title="사진 읽기" />
+        {tabs}
+        <PageBody>
+          {"failure" in failures ? (
+            <AdminFailureMessage failure={failures.failure} />
+          ) : (
+            <FailureList failures={failures.data} timeZone={timeZone} />
+          )}
+        </PageBody>
+      </>
+    );
+  }
   const address = { view, span } as const;
   const [configurations, versions, results, breakdown, outcomes, timeZone] = await Promise.all([
     readAiConfigurations(),
@@ -441,19 +553,7 @@ export async function AiContent({ searchParams }: { searchParams: SearchParams }
           />
         )}
       </PageHeader>
-      <Tabs
-        label="사진 읽기 보기"
-        choices={(
-          [
-            ["results", "구성과 결과"],
-            ["prompts", "프롬프트"],
-          ] as const
-        ).map(([tab, label]) => ({
-          href: aiHref({ view: tab, span }),
-          label,
-          current: tab === view,
-        }))}
-      />
+      {tabs}
     </>
   );
   const failed = (failure: AdminFailure) => (
@@ -535,11 +635,12 @@ export async function AiContent({ searchParams }: { searchParams: SearchParams }
  */
 export async function AssistantContent({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
-  const [configurations, prompts, budgets, skills, timeZone] = await Promise.all([
+  const [configurations, prompts, budgets, skills, costs, timeZone] = await Promise.all([
     readAssistantConfigurations(),
     readAssistantPrompts(),
     readAssistantBudgets(),
     readCardFormSkills(),
+    readAssistantCost(null),
     adminTimeZone(),
   ]);
   const failed = (failure: AdminFailure) => <AdminFailureMessage failure={failure} />;
@@ -547,6 +648,7 @@ export async function AssistantContent({ searchParams }: { searchParams: SearchP
   if ("failure" in prompts) return failed(prompts.failure);
   if ("failure" in budgets) return failed(budgets.failure);
   if ("failure" in skills) return failed(skills.failure);
+  if ("failure" in costs) return failed(costs.failure);
   const form = parseCardForm(params.skill);
   const skillFrom = versionId(params.from);
   // The server lists the configurations in the plans' order, so the first draft is the first plan's.
@@ -575,6 +677,7 @@ export async function AssistantContent({ searchParams }: { searchParams: SearchP
               from: skills.data.find((s) => s.id === skillFrom && s.form === form) ?? null,
             }
       }
+      cost={<AssistantCost costs={costs.data} timeZone={timeZone} />}
       timeZone={timeZone}
     />
   );
@@ -584,7 +687,9 @@ export async function AssistantContent({ searchParams }: { searchParams: SearchP
 async function readPlanMembers(): Promise<Record<PlanId, number | null>> {
   const plans = ["free", "pro", "max", "special"] as const;
   const counts = await Promise.all(
-    plans.map((plan) => listUsers({ query: "", plan, status: null }, 0, 1)),
+    plans.map((plan) =>
+      listUsers({ query: "", plan, status: null, sort: "joined", tests: false }, 0, 1),
+    ),
   );
   const members: Record<PlanId, number | null> = {
     free: null,

@@ -8,6 +8,7 @@ import { SearchField } from "@/design/search-field";
 import {
   parsePlanFilter,
   parseStatusFilter,
+  parseUserSort,
   type UserListAddress,
   userPageSizes,
   usersHref,
@@ -29,6 +30,12 @@ const statusOptions = [
   ["", "상태 전체"],
   ["active", "이용 중"],
   ["suspended", "정지됨"],
+  ["limit", "한도 도달"],
+] as const;
+
+const sortOptions = [
+  ["joined", "최근 가입순"],
+  ["studied", "최근 학습순"],
 ] as const;
 
 /**
@@ -136,6 +143,20 @@ export function UserFilters({
         ))}
       </select>
       <select
+        aria-label="정렬"
+        value={shown.sort}
+        onChange={(event) => {
+          go({ sort: parseUserSort(event.target.value) });
+        }}
+        className={filter}
+      >
+        {sortOptions.map(([value, label]) => (
+          <option key={value} value={value}>
+            {label}
+          </option>
+        ))}
+      </select>
+      <select
         aria-label="몇 명씩 보기"
         value={shown.size}
         onChange={(event) => {
@@ -150,6 +171,17 @@ export function UserFilters({
           </option>
         ))}
       </select>
+      <label className="flex h-8.5 items-center gap-2 text-body text-ink-2 sm:ml-auto">
+        <input
+          type="checkbox"
+          checked={shown.tests}
+          onChange={(event) => {
+            go({ tests: event.target.checked });
+          }}
+          className="size-4 accent-accent"
+        />
+        시험 계정 보기
+      </label>
     </div>
   );
 }
