@@ -56,7 +56,7 @@ export async function messageRequest(caller: Caller): Promise<Answer> {
   const suspended = await refuseSuspended(caller);
   if (suspended !== null) return suspended;
   const store = storeOf(caller);
-  const incoming = readMessage(body, deps);
+  const incoming = readMessage(body);
   if (incoming === null) return refusal(400, "bad_request", entry);
   let skills;
   let start;
@@ -125,7 +125,6 @@ export async function messageRequest(caller: Caller): Promise<Answer> {
           start,
           {
             userId,
-            attached: incoming.attached,
             supabase: service,
             ids: deps,
             kick: () => kick(service),
@@ -176,6 +175,8 @@ export async function messageRequest(caller: Caller): Promise<Answer> {
         input_tokens: ended.usage.inputTokens,
         output_tokens: ended.usage.outputTokens,
         reasoning_tokens: ended.usage.reasoningTokens,
+        cache_read_tokens: ended.usage.cacheReadTokens,
+        cache_write_tokens: ended.usage.cacheWriteTokens,
         web_search_requests: ended.usage.webSearchRequests,
         outcome_recorded: recorded,
         outcome: ended.outcome,

@@ -16,10 +16,10 @@ import { type Effort, EFFORTS, rpc } from "./supabase.ts";
 export const PHOTO_BUCKET = "assistant-photos";
 /** The most photos one job reads, as `start_assistant_job` holds it. */
 export const MAX_JOB_PHOTOS = 50;
-/** The longest a job's instructions may be. */
-export const MAX_INSTRUCTIONS = 4000;
 /** The longest reading a photo keeps, as the table holds it. */
 export const MAX_READING = 50_000;
+/** The heading a reading ends with over the places of the photo that could not be read for sure. */
+export const UNSURE_HEADING = "Not read for sure";
 /** How long a photo's signed address lets the provider fetch it. */
 export const PHOTO_URL_SECONDS = 600;
 
@@ -210,6 +210,8 @@ export type StepUsage = {
   readonly inputTokens: number;
   readonly outputTokens: number;
   readonly reasoningTokens: number;
+  readonly cacheReadTokens: number;
+  readonly cacheWriteTokens: number;
 };
 
 /**
@@ -234,6 +236,8 @@ export async function finishStep(
       input_tokens: usage.inputTokens,
       output_tokens: usage.outputTokens,
       reasoning_tokens: usage.reasoningTokens,
+      cache_read_tokens: usage.cacheReadTokens,
+      cache_write_tokens: usage.cacheWriteTokens,
       latency_ms: Math.round(latencyMs),
       reading,
       retry_after_seconds: retryAfterSeconds,
