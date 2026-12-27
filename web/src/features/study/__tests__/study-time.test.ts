@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import type { CardId } from "@/features/decks";
+
 import { dailyMinuteStep, defaultDailyMinutes, maxDailyMinutes, minDailyMinutes } from "../queue";
 import {
   dailyNewCards,
@@ -11,6 +13,7 @@ import {
   paceOf,
   sessionMinutes,
   type StudyDayTotal,
+  totalOf,
 } from "../study-time";
 
 // The figures themselves are held to the shared fixture, in study-plan-fixture.test.ts.
@@ -155,5 +158,36 @@ describe("what a choice of minutes means", () => {
   it("takes no more than the cards left, and with none left counts no day", () => {
     expect(minutesPreview(plan({ unstarted: 7 }), 20)).toEqual({ fresh: 7, after: 0 });
     expect(minutesPreview(plan({ unstarted: 0 }), 20)).toEqual({ fresh: 0, after: null });
+  });
+});
+
+describe("totalOf", () => {
+  it("counts a card missed by its first answer of the day alone, a new card's and a review card's apart", () => {
+    const answer = (cardId: string, known: boolean, seconds: number) => ({
+      cardId: cardId as CardId,
+      answer: known ? ("know" as const) : ("dontKnow" as const),
+      durationMs: seconds * 1000,
+    });
+    expect(
+      totalOf(
+        [
+          answer("new", false, 40),
+          answer("review", true, 5),
+          answer("new", false, 4),
+          answer("review", false, 3),
+          answer("missed", false, 2),
+          answer("missed", false, 1),
+        ],
+        new Set(["review", "missed"] as CardId[]),
+      ),
+    ).toEqual({
+      firstMs: 30_000,
+      firstAnswers: 1,
+      firstMisses: 1,
+      reviewMs: 15_000,
+      reviews: 5,
+      reviewCards: 2,
+      reviewMisses: 1,
+    });
   });
 });
