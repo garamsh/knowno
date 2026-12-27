@@ -345,6 +345,17 @@ const notes = (params: Record<string, string> = {}) =>
     searchParams: Promise.resolve(params),
   });
 
+/** Types [word] into 사용자's search. */
+async function searchUsersFor(word: string) {
+  await userEvent.type(screen.getByRole("searchbox", { name: "이메일로 찾기" }), word);
+}
+
+/** Opens the view [params] name and submits [word] to its search. */
+async function searchNotesFor(params: Record<string, string>, word: string) {
+  await notes(params);
+  await userEvent.type(screen.getByRole("searchbox"), `${word}{Enter}`);
+}
+
 /** The rows of 노트's table, under its header row. */
 const noteRows = () =>
   within(screen.getByRole("table", { name: "노트 목록" }))
@@ -477,11 +488,17 @@ describe("노트", () => {
     expect(admin.decks[0]?.reports).toEqual([]);
 
     cleanup();
-    await notes({ view: "public", q: "german" });
+    await searchNotesFor({ view: "public" }, "german");
+    await vi.waitFor(() => {
+      expect(noteRows()).toHaveLength(1);
+    });
     expect(screen.getByRole("button", { name: "문제없음" })).toBeDisabled();
     // Control: a reported note's 문제없음 can be pressed.
     cleanup();
-    await notes({ view: "public", q: "latin" });
+    await searchNotesFor({ view: "public" }, "latin");
+    await vi.waitFor(() => {
+      expect(noteRows()).toHaveLength(1);
+    });
     expect(screen.getByRole("button", { name: "문제없음" })).toBeEnabled();
   });
 
@@ -511,20 +528,24 @@ describe("노트", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("searches by the note's name or its owner's email, keeping the view, and says when nothing matches", async () => {
-    await notes({ view: "public", q: "OTHER@" });
+  it("searches by the note's name or its owner's email, naming neither in an address, and says when nothing matches", async () => {
+    await searchNotesFor({ view: "public" }, "OTHER@");
+    await vi.waitFor(() => {
+      expect(admin.calls).toContain('admin_note_list {"view":"public","search":"OTHER@"}');
+    });
     expect(noteRows()).toHaveLength(3);
-    expect(admin.calls).toContain('admin_note_list {"view":"public","search":"OTHER@"}');
-    // The switch keeps the search, and the form the view.
     expect(screen.getByRole("link", { name: "숨긴 노트" })).toHaveAttribute(
       "href",
-      "/decks?view=hidden&q=OTHER%40",
+      "/decks?view=hidden",
     );
-    expect(screen.getByRole("search")).toHaveFormValues({ q: "OTHER@" });
+    expect(testRouter.push).not.toHaveBeenCalled();
+    expect(testRouter.replace).not.toHaveBeenCalled();
 
     cleanup();
-    await notes({ q: "spanish" });
-    expect(screen.getByText("찾는 노트가 없어요. 다른 단어로 검색해 보세요.")).toBeInTheDocument();
+    await searchNotesFor({}, "spanish");
+    expect(
+      await screen.findByText("찾는 노트가 없어요. 다른 단어로 검색해 보세요."),
+    ).toBeInTheDocument();
   });
 
   it("says when there is no report to handle", async () => {
@@ -865,28 +886,32 @@ describe("the users pages", () => {
 
     cleanup();
     // Control: with no user matching, there is no last page, and the list says so.
-    await render(UsersContent, { searchParams: Promise.resolve({ q: "nobody", page: "99" }) });
-    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    await render(UsersContent, { searchParams: Promise.resolve({ page: "99" }) });
+    await searchUsersFor("nobody");
     expect(
-      screen.getByText("찾는 사용자가 없어요. 다른 단어나 조건으로 찾아보세요."),
+      await screen.findByText("찾는 사용자가 없어요. 다른 단어나 조건으로 찾아보세요."),
     ).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
-  it("searches by email as the admin types, once the typing pauses, on the list's first page", async () => {
-    const user = userEvent.setup();
-    await render(UsersContent, { searchParams: Promise.resolve({ q: "OTHER" }) });
-    // The server reads the address's search, ignoring case.
-    expect(listedEmails()).toEqual([otherUser.email]);
-
-    const field = screen.getByRole("searchbox", { name: "이메일로 찾기" });
-    expect(field).toHaveValue("OTHER");
-    await user.clear(field);
-    await user.type(field, "learner");
-    await vi.waitFor(() => {
-      expect(testRouter.replace).toHaveBeenCalledWith("/users?q=learner");
+  it("searches by email as the admin types, once the typing pauses, keeping it out of the address", async () => {
+    await render(UsersContent, {
+      searchParams: Promise.resolve({ q: "nobody", user: otherUser.id }),
     });
-    // One change of the address for the whole typed word, none for each keystroke.
-    expect(testRouter.replace).toHaveBeenCalledTimes(1);
+    // An address holding a search is read as holding none.
+    expect(listedEmails()).toEqual([otherUser.email, testUser.email]);
+    const field = screen.getByRole("searchbox", { name: "이메일로 찾기" });
+    expect(field).toHaveValue("");
+
+    admin.calls.length = 0;
+    await searchUsersFor("OTHER");
+    await vi.waitFor(() => {
+      expect(listedEmails()).toEqual([otherUser.email]);
+    });
+    // One read for the whole typed word, none for each keystroke, and back to the list alone.
+    expect(admin.calls.filter((call) => call.includes('"query":"OTH'))).toHaveLength(1);
+    expect(admin.calls.some((call) => call.includes('"query":"O"'))).toBe(false);
+    expect(testRouter.replace.mock.calls).toEqual([["/users"]]);
   });
 
   it("filters by plan and by status, each on the first page and keeping the search", async () => {
@@ -903,20 +928,20 @@ describe("the users pages", () => {
     expect(listedEmails()).toEqual([otherUser.email, testUser.email]);
 
     cleanup();
-    await render(UsersContent, {
-      searchParams: Promise.resolve({ q: "example", status: "active", page: "2" }),
-    });
+    await render(UsersContent, { searchParams: Promise.resolve({ status: "active" }) });
+    await searchUsersFor("example");
     await user.selectOptions(screen.getByRole("combobox", { name: "요금제" }), "pro");
-    expect(testRouter.replace).toHaveBeenLastCalledWith("/users?q=example&plan=pro&status=active");
+    expect(testRouter.replace).toHaveBeenLastCalledWith("/users?plan=pro&status=active");
     // A second change before the server draws the first builds on the first.
     await user.selectOptions(screen.getByRole("combobox", { name: "상태" }), "");
-    expect(testRouter.replace).toHaveBeenLastCalledWith("/users?q=example&plan=pro");
+    expect(testRouter.replace).toHaveBeenLastCalledWith("/users?plan=pro");
   });
 
   it("says when nothing matches the search and the filters", async () => {
-    await render(UsersContent, { searchParams: Promise.resolve({ q: "nobody" }) });
+    await render(UsersContent, { searchParams: Promise.resolve({}) });
+    await searchUsersFor("nobody");
     expect(
-      screen.getByText("찾는 사용자가 없어요. 다른 단어나 조건으로 찾아보세요."),
+      await screen.findByText("찾는 사용자가 없어요. 다른 단어나 조건으로 찾아보세요."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
@@ -1048,7 +1073,7 @@ describe("a user's suspension", () => {
 
     await render(UserContent, { params: Promise.resolve({ id: otherUser.id }) });
     expect(screen.getByText("정지됨 · spam decks")).toBeInTheDocument();
-    await render(UsersContent, { searchParams: Promise.resolve({ q: "other" }) });
+    await render(UsersContent, { searchParams: Promise.resolve({}) });
     // The row carries every cell, so a substring is right.
     expect(screen.getByRole("row", { name: /other@example.com/ })).toHaveTextContent("정지됨");
 

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef } from "react";
 
 import type { Completion } from "../session";
@@ -11,21 +12,25 @@ import { Sheet } from "@/design/sheet";
  * Asks, once the day's cards are done, whether to go on, as the phone's sheet does: today's
  * cards, minutes and streak in one line, which the dialog is described by; then, while cards
  * are left past today's, "이어서 더 할까요?" over "이어서 하기", which calls [onStudyOn], and
- * "그만하기", the one primary; with none left, a line saying so over "완료" alone. Stopping,
- * "닫기", a click on the scrim, Escape and the browser's back all call [onStop]. The primary
- * takes the focus.
+ * "그만하기", the one primary; with none left, a line saying so over "완료" alone. The primary
+ * is a link to [back], and a click on it, "닫기", a click on the scrim, Escape and the browser's
+ * back all call [onStop] in place of following it, while a click that opens another tab follows
+ * the link. The primary takes the focus.
  */
 export function CompletionSheet({
   completion,
+  back,
   onStudyOn,
   onStop,
 }: {
   completion: Completion;
+  /** Where the session was opened from. */
+  back: string;
   /** Goes on with the cards past today's; null when none is left. */
   onStudyOn: (() => void) | null;
   onStop: () => void;
 }) {
-  const primary = useRef<HTMLButtonElement>(null);
+  const primary = useRef<HTMLAnchorElement>(null);
   // After the sheet's own effect has opened it, which focuses its first control.
   useEffect(() => {
     primary.current?.focus();
@@ -46,14 +51,19 @@ export function CompletionSheet({
             이어서 하기
           </button>
         )}
-        <button
+        <Link
           ref={primary}
-          type="button"
-          onClick={onStop}
+          href={back}
+          prefetch={false}
+          onClick={(event) => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            onStop();
+          }}
           className={buttonClass("primary", "cta")}
         >
           {onStudyOn ? "그만하기" : "완료"}
-        </button>
+        </Link>
       </div>
     </Sheet>
   );

@@ -331,6 +331,13 @@ test("a signed-in user studies two cards, and the server holds their reviews and
   await leave.getByRole("button", { name: "취소", exact: true }).click();
   await expect(leave).toHaveCount(0);
   await expect(page).toHaveURL(studyPath);
+  // The browser's back asks the same, and stays on the session.
+  await page.goBack();
+  await expect(leave).toContainText("지금 나가면 저장하지 못한 응답 1개가 사라져요.");
+  await leave.getByRole("button", { name: "취소", exact: true }).click();
+  await expect(leave).toHaveCount(0);
+  await expect(page).toHaveURL(studyPath);
+  await expect(writeFailure).toBeVisible();
   await page.unroute(refuse);
   await page.getByRole("button", { name: "다시 시도", exact: true }).click();
   await expect(writeFailure).toHaveCount(0);
@@ -382,10 +389,10 @@ test("a signed-in user studies two cards, and the server holds their reviews and
   // No new card is left past today's: the completion sheet says so, and offers 완료 alone.
   await expect(completion.getByText("더 학습할 카드가 없어요", { exact: true })).toBeVisible();
   await expect(completion.getByRole("button", { name: "이어서 하기" })).toHaveCount(0);
-  await expect(completion.getByRole("button", { name: "완료", exact: true })).toBeFocused();
+  await expect(completion.getByRole("link", { name: "완료", exact: true })).toBeFocused();
 
   // 완료 returns to the deck page the session was opened from.
-  await completion.getByRole("button", { name: "완료", exact: true }).click();
+  await completion.getByRole("link", { name: "완료", exact: true }).click();
   await expect(page).toHaveURL(`${baseURL}/decks/${deckId}`);
 
   // A deck whose one card is due next week, and was not answered today, has nothing to study.
@@ -572,7 +579,7 @@ test("an answer given just before the browser's back counts on 홈 once back the
   await expect(front).toHaveText(/^(chat|chien)$/);
   const first = (await front.textContent()) ?? "";
 
-  // The answer's write is held at the network until the browser has gone back.
+  // The answer's write is held at the network while the browser goes back.
   let release = () => {};
   const held = new Promise<void>((resolve) => {
     release = resolve;
@@ -594,8 +601,10 @@ test("an answer given just before the browser's back counts on 홈 once back the
   );
   await expect.poll(() => writes, { message: "the setup: the answer's write is held" }).toBe(1);
   await page.goBack();
-  await expect(page).toHaveURL(new URL("/", baseURL).href);
+  // The study page holds the back until the answer is saved, then goes.
+  await expect(page).toHaveURL(/\/study\?/);
   release();
+  await expect(page).toHaveURL(new URL("/", baseURL).href);
 
   // 홈 counts the answer once its write lands, without a reload.
   await expect(today(1)).toBeVisible({ timeout: 15_000 });

@@ -316,16 +316,36 @@ test.describe("signed in", () => {
     const emails = table.getByRole("link");
     const pager = page.getByRole("navigation", { name: "사용자 페이지", exact: true });
 
-    await page.goto(`${admin}/users?q=${tag}`);
-    await expect(emails).toHaveCount(20);
+    const search = page.getByRole("searchbox", { name: "이메일로 찾기", exact: true });
+    // Types [word] into the search, which no address holds, and waits until [shown] rows answer,
+    // the first of them holding it: the list not yet searched may hold as many rows.
+    const find = async (word: string, shown: number) => {
+      await untilReacted(
+        async () => {
+          await search.fill("");
+          await search.fill(word);
+        },
+        async () =>
+          (await emails.count()) === shown &&
+          ((await emails.first().textContent()) ?? "").includes(word),
+      );
+    };
+    await page.goto(`${admin}/users`);
+    await find(tag, 20);
+    await expect(page).toHaveURL(`${admin}/users`);
     await expect(emails.first()).toHaveText(email(1));
     await expect(pager.getByText("1–20 / 425", { exact: true })).toBeVisible();
     await capture(page, "admin-users");
     // From 1024 px 노트 and 카드 end at one x, under their headers.
     await expectAligned(page, "사용자 목록", { end: [4, 5] });
 
-    // The 10th of 22 pages: its page of how many opens the first, the last and the pages beside it.
-    await page.goto(`${admin}/users?q=${tag}&page=10`);
+    // The 10th of 22 pages, reached by the pager so the search stays: its page of how many opens
+    // the first, the last and the pages beside it.
+    for (let shown = 2; shown <= 10; shown++) {
+      await pager.getByText(`${String(shown - 1)} / 22`, { exact: true }).click();
+      await pager.getByRole("link", { name: `${String(shown)}페이지`, exact: true }).click();
+      await expect(page).toHaveURL(`${admin}/users?page=${String(shown)}`);
+    }
     await expect(pager.getByText("181–200 / 425", { exact: true })).toBeVisible();
     await capture(page, "admin-users-pages");
     // On a phone too, the page of how many and the arrows alone (design/frames.md §Table).
@@ -339,36 +359,33 @@ test.describe("signed in", () => {
     );
     await page.setViewportSize({ width: 1280, height: 900 });
 
-    // A page past the end shows the last one.
-    await page.goto(`${admin}/users?q=${tag}&page=99`);
-    await expect(emails).toHaveCount(5);
-    await expect(pager.getByText("421–425 / 425", { exact: true })).toBeVisible();
-    await page.goto(`${admin}/users?q=${tag}`);
+    await page.goto(`${admin}/users`);
+    await find(tag, 20);
 
     await pager.getByText("1 / 22", { exact: true }).click();
     await pager.getByRole("link", { name: "2페이지", exact: true }).click();
-    await expect(page).toHaveURL(`${admin}/users?q=${tag}&page=2`);
+    await expect(page).toHaveURL(`${admin}/users?page=2`);
     await expect(emails).toHaveCount(20);
     await expect(pager.getByText("21–40 / 425", { exact: true })).toBeVisible();
     await expect(pager.getByRole("link", { name: "1페이지", exact: true })).toBeHidden();
 
     await page.getByRole("combobox", { name: "몇 명씩 보기", exact: true }).selectOption("50");
-    await expect(page).toHaveURL(`${admin}/users?q=${tag}&size=50`);
+    await expect(page).toHaveURL(`${admin}/users?size=50`);
     await expect(emails).toHaveCount(50);
     await expect(pager.getByText("1–50 / 425", { exact: true })).toBeVisible();
 
     await page.getByRole("combobox", { name: "상태", exact: true }).selectOption("suspended");
-    await expect(page).toHaveURL(`${admin}/users?q=${tag}&status=suspended&size=50`);
+    await expect(page).toHaveURL(`${admin}/users?status=suspended&size=50`);
     await expect(emails).toHaveText([email(3)]);
     await page.getByRole("combobox", { name: "상태", exact: true }).selectOption("");
     await page.getByRole("combobox", { name: "요금제", exact: true }).selectOption("pro");
-    await expect(page).toHaveURL(`${admin}/users?q=${tag}&plan=pro&size=50`);
+    await expect(page).toHaveURL(`${admin}/users?plan=pro&size=50`);
     await expect(emails).toHaveText([email(2)]);
 
     // The search applies once the typing pauses, on the first page, keeping the filters.
-    const search = page.getByRole("searchbox", { name: "이메일로 찾기", exact: true });
     await search.fill(`${tag}-00`);
-    await expect(page).toHaveURL(`${admin}/users?q=${tag}-00&plan=pro&size=50`);
+    await expect(emails).toHaveText([email(2)]);
+    await expect(page).toHaveURL(`${admin}/users?plan=pro&size=50`);
     await page.getByRole("combobox", { name: "요금제", exact: true }).selectOption("");
     await expect(emails).toHaveCount(9);
 
@@ -378,7 +395,7 @@ test.describe("signed in", () => {
     await page.getByRole("row", { name: chosen }).click({ position: { x: 600, y: 10 } });
     const panel = page.getByRole("complementary", { name: chosen, exact: true });
     await expect(panel.getByRole("heading", { level: 2, name: chosen, exact: true })).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`/users\\?q=${tag}-00&size=50&user=`));
+    await expect(page).toHaveURL(/\/users\?size=50&user=/);
     await expect(table).toBeVisible();
     const [listBox, panelBox] = [await table.boundingBox(), await panel.boundingBox()];
     // Beside the list: to its right, and starting above its end rather than below it.
@@ -402,13 +419,14 @@ test.describe("signed in", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(panel).toHaveJSProperty("offsetWidth", 390);
     await panel.getByRole("link", { name: "닫기", exact: true }).click();
-    await expect(page).toHaveURL(`${admin}/users?q=${tag}-00&size=50`);
+    await expect(page).toHaveURL(`${admin}/users?size=50`);
     await expect(table).toBeVisible();
     await page.setViewportSize({ width: 1280, height: 900 });
 
     // A suspended user's panel ends on its suspension and 정지 해제.
     const suspended = email(3);
-    await page.goto(`${admin}/users?q=${suspended}`);
+    await page.goto(`${admin}/users`);
+    await find(suspended, 1);
     await emails.first().click();
     const suspendedPanel = page.getByRole("complementary", { name: suspended, exact: true });
     await expect(
@@ -417,7 +435,8 @@ test.describe("signed in", () => {
     await capture(page, "admin-user-panel-suspended");
 
     // The panel's header holds 닫기 alone: the user's page has no link from it.
-    await page.goto(`${admin}/users?q=${chosen}`);
+    await page.goto(`${admin}/users`);
+    await find(chosen, 1);
     await emails.first().click();
     await expect(panel.getByRole("link", { name: "닫기", exact: true })).toBeVisible();
     await expect(panel.getByRole("link", { name: "크게 보기" })).toHaveCount(0);
@@ -442,7 +461,7 @@ test.describe("signed in", () => {
       ["/reports?view=held", "신고", "admin-reports-held"],
       ["/reports?view=triage", "신고", "admin-reports-triage"],
       ["/reports?view=triage-settings", "신고", "admin-reports-triage-settings"],
-      [`/decks?q=${tag}`, "공개 노트", "admin-notes"],
+      ["/decks", "공개 노트", "admin-notes"],
       ["/decks?view=hidden", "공개 노트", "admin-notes-hidden"],
       ["/decks?view=terms", "공개 노트", "admin-notes-terms"],
       ["/ai?view=prompts", "사진 읽기", "admin-ai-prompts"],
@@ -458,7 +477,20 @@ test.describe("signed in", () => {
       await capture(page, name);
     }
     // From 1024 px a count ends at its header's x (공개 노트's 카드 and 가져오기, 요금제's 가입자) and 노트's 신고 chips are centred.
-    await page.goto(`${admin}/decks?q=${tag}`);
+    // Searched, so the run's own note is the one listed; the word goes into no address.
+    const findNote = async () => {
+      await page.goto(`${admin}/decks`);
+      const field = page.getByRole("searchbox");
+      await untilReacted(
+        async () => {
+          await field.fill(tag);
+          await field.press("Enter");
+        },
+        async () => (await page.getByRole("row", { name: /w651/ }).count()) === 1,
+      );
+      await expect(page).toHaveURL(`${admin}/decks`);
+    };
+    await findNote();
     await expectAligned(page, "노트 목록", { centre: [5], end: [2, 3] });
     await page.goto(`${admin}/plans`);
     await expectAligned(page, "요금제 목록", { end: [3] });
@@ -478,8 +510,8 @@ test.describe("signed in", () => {
     await capture(page, "admin-plan-sheet");
 
     // A note's ⋯ sheet opens its owner's page, which the entry the sheet held does not undo.
-    const notes = `${admin}/decks?q=${tag}`;
-    await page.goto(notes);
+    const notes = `${admin}/decks`;
+    await findNote();
     const more = page.getByRole("dialog", { name: `w651 ${tag}`, exact: true });
     await untilReacted(
       () => page.getByRole("button", { name: `'w651 ${tag}' 더 보기`, exact: true }).click(),
