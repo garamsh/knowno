@@ -1,0 +1,11 @@
+{
+  "colours": {
+    "leaf": ["#3F9A6B", "#55B784"],
+    "coral": ["#FB7262", "#FB7262"],
+    "paper": ["#FFFFFF", "#FFFFFF"],
+    "eye": ["#3B2118", "#3B2118"],
+    "yellow": ["#F2B84B", "#F2B84B"],
+    "blue": ["#2547D0", "#7C9BFF"],
+    "clay": ["#D98C52", "#DB9660"]
+  }
+}

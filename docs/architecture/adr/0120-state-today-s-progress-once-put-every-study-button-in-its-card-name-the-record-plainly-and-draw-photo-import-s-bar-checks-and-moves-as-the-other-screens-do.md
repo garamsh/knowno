@@ -1,6 +1,6 @@
 # ADR 0120: State today's progress once, put every study button in its card, name the record plainly, and draw photo import's bar, checks and moves as the other screens do
 
-> Status: accepted
+> Status: accepted; on 기록, its target named in a row above the plot superseded by ADR-0151
 > Date: 2026-10-27
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

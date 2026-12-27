@@ -90,11 +90,12 @@ void main() {
     };
     // Controls: the scan reads the theme file, where every colour is written,
     // Google's button, whose colours are Google's, and the drawings of the
-    // mascot and of the covers, whose colours tools/brand/ writes.
+    // mascot, the covers and the icons, whose colours tools/brand/ writes.
     expect(colour.hasMatch(sources['lib/design/theme.dart'] ?? ''), isTrue);
     expect(colour.hasMatch(sources[_googleButton] ?? ''), isTrue);
     expect(colour.hasMatch(sources[_mascotDrawing] ?? ''), isTrue);
     expect(colour.hasMatch(sources[_coverDrawings] ?? ''), isTrue);
+    expect(colour.hasMatch(sources[_iconDrawings] ?? ''), isTrue);
 
     expect([
       for (final MapEntry(key: path, value: source) in sources.entries)
@@ -102,6 +103,7 @@ void main() {
             path != _googleButton &&
             path != _mascotDrawing &&
             path != _coverDrawings &&
+            path != _iconDrawings &&
             colour.hasMatch(source))
           path,
     ], isEmpty);
@@ -554,6 +556,9 @@ const _mascotDrawing = 'lib/design/mascot_drawings.dart';
 
 /// The covers' drawings, which `make brand` writes from `tools/brand/covers/`.
 const _coverDrawings = 'lib/deck/src/cover_drawings.dart';
+
+/// The icons' drawings, which `make brand` writes from `tools/brand/icons/`.
+const _iconDrawings = 'lib/design/app_icon_drawings.dart';
 
 /// `CardText`, which fits a card side's text by scaling the `AppType` style
 /// it is given; it is `deck`'s, since `deck` alone draws cards.
