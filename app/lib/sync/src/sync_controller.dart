@@ -248,13 +248,13 @@ class SyncController implements AccountData {
 
   /// Waits for the run under way, then clears the local database.
   @override
-  Future<void> clear() async {
+  Future<void> clear({UserId? deleted}) async {
     _editTimer?.cancel();
     _retryTimer?.cancel();
     _refusedTimer?.cancel();
     await _current;
     try {
-      await _store.clear();
+      await _store.clear(deleted: deleted);
     } on SyncFailed catch (failure) {
       throw AccountDataNotCleared(failure);
     }
