@@ -130,6 +130,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get wholeCard => '카드';
 
   @override
+  String get clozeBlankEmpty => '빈칸에 내용을 넣어 주세요';
+
+  @override
   String get clozeBlankRequired => '빈칸을 하나 이상 넣어 주세요';
 
   @override

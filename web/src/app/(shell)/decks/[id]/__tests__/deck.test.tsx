@@ -315,23 +315,38 @@ describe("the deck page", () => {
     expect(screen.queryByRole("link", { name: /^이 노트 학습/ })).not.toBeInTheDocument();
   });
 
-  it("shows an empty deck as the first run does, with the phone's words, 카드 추가 and 노트 설정 in the header and no search", async () => {
+  it("shows an empty deck as the first run does, with the phone's words, 카드 추가 and 노트 설정 in the header, 카드 추가 again as the primary under the words, and no search", async () => {
     postgrest.seed("decks", deckRow("d-empty", "Empty"));
     await open("d-empty");
 
     const empty = screen.getByRole("region", { name: "아직 카드가 없어요" });
-    // Its way to add is the header's 카드 추가, as on a note with cards.
     expect(screen.getByRole("button", { name: "노트 설정" }).closest("header")).not.toBeNull();
-    expect(screen.getByRole("button", { name: "카드 추가" }).closest("header")).not.toBeNull();
+    const [header, primary] = screen.getAllByRole("button", { name: "카드 추가" });
+    expect(header?.closest("header")).not.toBeNull();
+    expect(empty).toContainElement(primary ?? null);
+    expect(primary).toHaveClass("bg-primary");
     expect(screen.queryByRole("searchbox", { name: "카드 검색" })).not.toBeInTheDocument();
     // The sleepy mascot over the words (ADR 0141).
     expect(empty.querySelector('img[src*="knowno-sleepy"]')).not.toBeNull();
     // Control: a deck with cards lists them instead, with no mascot, under the search.
     cleanup();
     await open("d-fr");
+    expect(screen.getAllByRole("button", { name: "카드 추가" })).toHaveLength(1);
     expect(screen.getByRole("searchbox", { name: "카드 검색" })).toBeInTheDocument();
     expect(document.querySelector('img[src*="knowno-sleepy"]')).toBeNull();
     expect(screen.queryByRole("region", { name: "아직 카드가 없어요" })).not.toBeInTheDocument();
+  });
+
+  it("opens one 카드 추가 sheet from an empty note's primary, leaving the address as it was", async () => {
+    postgrest.seed("decks", deckRow("d-empty", "Empty"));
+    window.history.replaceState(null, "", `/decks/${uuidOf("d-empty")}`);
+    await open("d-empty");
+    const empty = within(screen.getByRole("region", { name: "아직 카드가 없어요" }));
+
+    await userEvent.click(empty.getByRole("button", { name: "카드 추가" }));
+
+    expect(screen.getAllByRole("dialog", { name: "카드 추가" })).toHaveLength(1);
+    expect(window.location.search + window.location.hash).toBe("");
   });
 
   it("draws in three sizes, the title, the body and the caption, with its backs shown and with no card", async () => {

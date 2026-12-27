@@ -167,6 +167,14 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
                       textAlign: TextAlign.center,
                       style: AppType.body.copyWith(color: colors.muted),
                     ),
+                    SizedBox(
+                      width: double.infinity,
+                      child: AppButton(
+                        label: l10n.newCard,
+                        size: AppButtonSize.cta,
+                        onPressed: _addCard,
+                      ),
+                    ),
                   ],
                 ),
               ),

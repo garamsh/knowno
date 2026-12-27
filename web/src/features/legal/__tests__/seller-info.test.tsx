@@ -51,9 +51,12 @@ describe("the seller's details", () => {
     expect(screen.getByRole("contentinfo", { name: "사업자 정보" })).toBeInTheDocument();
   });
 
-  it("appear on the sign-in page", async () => {
+  it("end the sign-in page, centred as its words are, after the terms", async () => {
     await render(LoginPage, { params: Promise.resolve({}), searchParams: Promise.resolve({}) });
 
-    expect(screen.getByRole("contentinfo", { name: "사업자 정보" })).toBeInTheDocument();
+    const footer = screen.getByRole("contentinfo", { name: "사업자 정보" });
+    expect(footer).toHaveClass("text-center");
+    expect(screen.getByRole("main").lastElementChild).toBe(footer.parentElement);
+    expect(footer.parentElement?.children).toHaveLength(1);
   });
 });

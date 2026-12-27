@@ -131,6 +131,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wholeCard => 'Card';
 
   @override
+  String get clozeBlankEmpty => 'Fill in the blank';
+
+  @override
   String get clozeBlankRequired => 'Insert at least one blank';
 
   @override
