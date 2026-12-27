@@ -298,7 +298,7 @@ describe("the deck page", () => {
         `/decks/${uuidOf("d-done")}`,
       );
       if (answered === "today") {
-        await userEvent.setup().click(screen.getByRole("button", { name: "완료" }));
+        await userEvent.setup().click(screen.getByRole("link", { name: "완료" }));
         await waitFor(() => {
           expect(testRouter.push).toHaveBeenCalledExactlyOnceWith(`/decks/${uuidOf("d-done")}`);
         });
