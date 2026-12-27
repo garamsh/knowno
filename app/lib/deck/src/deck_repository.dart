@@ -258,6 +258,16 @@ class DeckRepository {
     return (await query.get()).map(_toCard).toList();
   });
 
+  /// The selection of every deck, or null while there is none.
+  Future<DeckSelection?> everyDeck() => _guard(() async {
+    final query = _db.selectOnly(_db.decks)
+      ..addColumns([_db.decks.id])
+      ..where(_db.decks.deletedAt.isNull());
+    return DeckSelection.of([
+      for (final row in await query.get()) DeckId(row.read(_db.decks.id)!),
+    ]);
+  });
+
   /// The cards of [decks] without their content, in no set order. Counting a
   /// deck reads these, since decoding every card's content takes far longer
   /// than counting does.

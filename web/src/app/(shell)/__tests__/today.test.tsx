@@ -663,12 +663,11 @@ describe("홈 and the 노트 page", () => {
     // The streak on the ground, yesterday and today, today's dot filled once the day is done.
     const week = screen.getByRole("region", { name: "2일 연속" });
     expect(hero().compareDocumentPosition(week) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const today = week.querySelectorAll("[data-day]")[6];
-    expect(today).toHaveAttribute("data-day", "today-done");
-    expect(today).toHaveClass("bg-today-mark");
+    expect(week.querySelectorAll("[data-day]")[6]).toHaveAttribute("data-day", "met");
+    expect(within(week).getByText("오늘").closest(".text-day-text")).not.toBeNull();
   });
 
-  it("draws on the ground the streak: its count in the accent over a dot a day for the last seven days, a studied day filled in the accent, a day without one outlined, and today outlined in the today mark over its label; and the streak leaves the sky", async () => {
+  it("draws on the ground the streak: its count over a circle a day for the last seven days, a day with an answer met, a day without one missed, and today filled as far as it is done; and the streak leaves the sky", async () => {
     postgrest.seed("decks", deckRow("d-fr", "French"));
     postgrest.seed(
       "cards",
@@ -692,34 +691,31 @@ describe("홈 and the 노트 page", () => {
     expect(hero.compareDocumentPosition(week) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(
       within(within(week).getByRole("heading", { name: "2일 연속" })).getByText("2"),
-    ).toHaveClass("text-accent");
+    ).toHaveClass("text-streak-number");
     // The bar chart and its total have left 홈.
     expect(within(week).queryByText(/지난 7일/)).not.toBeInTheDocument();
     const dots = within(week).getByRole("img");
-    expect(dots).toHaveAccessibleName(
-      /^\S+ 0장, \S+ 0장, \S+ 0장, \S+ 0장, \S+ 0장, \S+ 2장, 오늘 1장$/,
-    );
+    expect(dots).toHaveAccessibleName(/^(?:\S+요일, 안 함\. ){5}\S+요일, 채움\. 오늘, 3장 중 1장$/);
     const days = [...dots.querySelectorAll("[data-day]")];
     expect(days.map((dot) => dot.getAttribute("data-day"))).toEqual([
-      ...Array<string>(5).fill("none"),
-      "studied",
-      "today",
+      ...Array<string>(5).fill("missed"),
+      "met",
+      "partly",
     ]);
-    expect(days.at(0)).toHaveClass("border-outline");
-    expect(days.at(-2)).toHaveClass("bg-accent");
-    expect(days.at(-1)).toHaveClass("border-today-mark");
-    expect(days.at(-1)).not.toHaveClass("bg-today-mark");
+    // Today a third done, filled in the coral; the day before is not.
+    expect(days.at(-1)?.querySelector("path")).toHaveClass("fill-today-mark");
+    expect(days.at(-2)?.querySelector(".fill-today-mark")).toBeNull();
     expect(within(week).getByText("오늘").closest(".text-today-text")).not.toBeNull();
     expect(todayLine()).toBe("오늘 2장 · 약 1분이면 끝나요");
     cleanup();
 
-    // Control: with no study day, no day is filled, on no streak.
+    // Control: with no study day, no day is met, on no streak.
     postgrest.rows.reviews = [];
     await render(Today, {});
     const empty = screen.getByRole("region", { name: "0일 연속" });
     expect(
       [...empty.querySelectorAll("[data-day]")].map((dot) => dot.getAttribute("data-day")),
-    ).toEqual([...Array<string>(6).fill("none"), "today"]);
+    ).toEqual([...Array<string>(6).fill("missed"), "partly"]);
   });
 
   it("agrees with the study page on the day's cards: a card answered 모른다 today is left, one answered 안다 done", async () => {

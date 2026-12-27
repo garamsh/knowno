@@ -35,6 +35,7 @@ import 'package:knowno/study/src/study_repository.dart';
 import 'package:knowno/study/src/study_screen.dart';
 import 'package:knowno/study/src/study_style.dart';
 import 'package:knowno/study/src/today_overview.dart';
+import 'package:knowno/study/src/study_goals.dart';
 
 import '../contrast.dart';
 import '../deck/two_sides.dart';
@@ -119,10 +120,21 @@ class _StalledRepository implements StudyRepository {
     List<Review> reviews,
     Fold fold, {
     required DateTime at,
+    Future<List<DayGoal>> Function(StudyRepository repository)? goals,
   }) {
     records.add(card);
     return Completer<void>().future;
   }
+
+  @override
+  Future<void> settleGoals(DateTime now, UtcOffsetAt offsetAt) async {}
+
+  @override
+  Future<void> saveGoal(
+    DayGoal goal, {
+    required DateTime at,
+    UtcOffsetAt offsetAt = localOffsetAt,
+  }) async {}
 
   @override
   Future<int?> dailyMinutes() async => defaultDailyMinutes;
@@ -148,6 +160,9 @@ class _StalledRepository implements StudyRepository {
 
   @override
   Future<DateTime?> latestAnswerBefore(DateTime end) async => null;
+
+  @override
+  Future<Map<String, StudyGoalRow>> goals() async => {};
 
   @override
   Future<List<ScheduleModelRow>> scheduleModels() async => [];
@@ -1807,6 +1822,19 @@ void main() {
       expect(stalled.records, [const CardId('sides-0')]);
       await study.know();
       expect(study.current, 'c front');
+    },
+  );
+
+  testWidgets(
+    'an answer given once the day is over is stored before the completion '
+    'sheet opens, which counts the streak with it',
+    (tester) async {
+      final study = await _open(tester, ['a', 'b']);
+      await study.know();
+      // In the study day after the one the session opened in.
+      await study.know(elapsed: const Duration(hours: 24));
+
+      expect(shownTextContaining('2-day streak'), findsOneWidget);
     },
   );
 

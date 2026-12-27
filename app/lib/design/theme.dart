@@ -624,6 +624,14 @@ final class AppColors extends ThemeExtension<AppColors> {
     required this.onDontKnowTint,
     required this.todayMark,
     required this.todayText,
+    required this.dayFull,
+    required this.dayCheck,
+    required this.dayEmpty,
+    required this.dayPart,
+    required this.dayRing,
+    required this.dayText,
+    required this.todayRing,
+    required this.streakNumber,
     required this.deckPeach,
   });
 
@@ -682,7 +690,15 @@ final class AppColors extends ThemeExtension<AppColors> {
     onKnowTint: Color(0xFF14683F),
     onDontKnowTint: Color(0xFFA3202F),
     todayMark: Color(0xFFFB7262),
-    todayText: Color(0xFFC2412F),
+    todayText: Color(0xFF8A2114),
+    dayFull: Color(0xFF2547D0),
+    dayCheck: Color(0xFFFFFFFF),
+    dayEmpty: Color(0xFFF4FAF3),
+    dayPart: Color(0xFF8FA9F2),
+    dayRing: Color(0xFF4A69DC),
+    dayText: Color(0xFF26325C),
+    todayRing: Color(0xFFCF4434),
+    streakNumber: Color(0xFF2140C0),
     deckPeach: Color(0xFFFFE3DC),
   );
 
@@ -741,7 +757,15 @@ final class AppColors extends ThemeExtension<AppColors> {
     onKnowTint: Color(0xFF8CE6BC),
     onDontKnowTint: Color(0xFFFFA8BA),
     todayMark: Color(0xFFFB7262),
-    todayText: Color(0xFFFF9C8C),
+    todayText: Color(0xFFFFB3A6),
+    dayFull: Color(0xFF8AB4FF),
+    dayCheck: Color(0xFF10204A),
+    dayEmpty: Color(0xFF101C2E),
+    dayPart: Color(0xFF4C6BBE),
+    dayRing: Color(0xFF7D9FEE),
+    dayText: Color(0xFFD5DEF5),
+    todayRing: Color(0xFFFF9C8C),
+    streakNumber: Color(0xFF9CC0FF),
     deckPeach: Color(0xFF4A3330),
   );
 
@@ -895,13 +919,29 @@ final class AppColors extends ThemeExtension<AppColors> {
   /// it.
   final Color onDontKnowTint;
 
-  /// Today's day dot on 홈, in the mascot's coral: decoration beside its
-  /// label, which says it is today, so it is not held to 3:1.
+  /// How far today's day on 홈 is filled, in the mascot's coral, within
+  /// [todayRing].
   final Color todayMark;
 
-  /// Today's label under its day dot on 홈, in the mascot's coral darkened
-  /// to 4.5:1 on the ground.
+  /// Today's label under its day on 홈 until the day's goal is met.
   final Color todayText;
+
+  /// A day of 홈's streak whose goal was met, and the check on it.
+  final Color dayFull;
+  final Color dayCheck;
+
+  /// A day of 홈's streak not met: its ground, how far it is filled, its ring
+  /// and the label under it, which a day met has too.
+  final Color dayEmpty;
+  final Color dayPart;
+  final Color dayRing;
+  final Color dayText;
+
+  /// Today's ring on 홈 until the day's goal is met.
+  final Color todayRing;
+
+  /// The count in 홈's "n일 연속".
+  final Color streakNumber;
 
   /// What a pressed row draws over itself: [ink] at the 10% a pressed
   /// button's label colour is drawn at, so a press dims either alike.
@@ -971,6 +1011,14 @@ final class AppColors extends ThemeExtension<AppColors> {
     Color? onDontKnowTint,
     Color? todayMark,
     Color? todayText,
+    Color? dayFull,
+    Color? dayCheck,
+    Color? dayEmpty,
+    Color? dayPart,
+    Color? dayRing,
+    Color? dayText,
+    Color? todayRing,
+    Color? streakNumber,
     Color? deckPeach,
   }) => AppColors(
     ground: ground ?? this.ground,
@@ -1026,6 +1074,14 @@ final class AppColors extends ThemeExtension<AppColors> {
     onDontKnowTint: onDontKnowTint ?? this.onDontKnowTint,
     todayMark: todayMark ?? this.todayMark,
     todayText: todayText ?? this.todayText,
+    dayFull: dayFull ?? this.dayFull,
+    dayCheck: dayCheck ?? this.dayCheck,
+    dayEmpty: dayEmpty ?? this.dayEmpty,
+    dayPart: dayPart ?? this.dayPart,
+    dayRing: dayRing ?? this.dayRing,
+    dayText: dayText ?? this.dayText,
+    todayRing: todayRing ?? this.todayRing,
+    streakNumber: streakNumber ?? this.streakNumber,
     deckPeach: deckPeach ?? this.deckPeach,
   );
 
@@ -1087,6 +1143,14 @@ final class AppColors extends ThemeExtension<AppColors> {
       onDontKnowTint: mix(onDontKnowTint, other.onDontKnowTint),
       todayMark: mix(todayMark, other.todayMark),
       todayText: mix(todayText, other.todayText),
+      dayFull: mix(dayFull, other.dayFull),
+      dayCheck: mix(dayCheck, other.dayCheck),
+      dayEmpty: mix(dayEmpty, other.dayEmpty),
+      dayPart: mix(dayPart, other.dayPart),
+      dayRing: mix(dayRing, other.dayRing),
+      dayText: mix(dayText, other.dayText),
+      todayRing: mix(todayRing, other.todayRing),
+      streakNumber: mix(streakNumber, other.streakNumber),
       deckPeach: mix(deckPeach, other.deckPeach),
     );
   }
