@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 
 /**
  * What [search] finds for [query] among what [params] narrow to, or null while nothing is searched
  * and until the first answer; `"failed"` when the call did not come back. It is asked again when
  * [query] or [params] change, and when [version] does, which the server changes each time it draws
- * the page, so that a write under a search shows. The last answer stands while the next is read.
+ * the page, so that a write under a search shows. The last answer stands while the next is read,
+ * and while it streams in.
  */
 export function useSearched<Found>(
   query: string,
@@ -22,7 +23,12 @@ export function useSearched<Found>(
     let stale = false;
     search(query, JSON.parse(asked) as Record<string, string>).then(
       (answer) => {
-        if (!stale) setFound(() => answer);
+        // The answer arrives before all of it has: set in a transition, what is drawn stands until
+        // the rest is in, where an urgent update would put the page's loading fallback over it.
+        if (stale) return;
+        startTransition(() => {
+          setFound(() => answer);
+        });
       },
       () => {
         if (!stale) setFound("failed");

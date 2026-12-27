@@ -202,8 +202,9 @@ void main() {
     }
     await tester.pumpAndSettle();
     await enterText(tester, 'Note name', name);
+    await tester.pump();
     // Saving makes the deck and opens it.
-    await tester.tap(shownText('Save'));
+    await tester.tap(shownText('Create'));
     await tester.pumpAndSettle();
     expect(find.byType(DeckScreen), findsOneWidget);
     expect(shownText(name), findsOneWidget);
@@ -213,7 +214,7 @@ void main() {
   final studyThisDeck = shownTextContaining('Study this note');
 
   Future<void> addCard(WidgetTester tester, String front, String back) async {
-    await tester.tap(shownText('Add card'));
+    await tester.tap(shownText('Add card').first);
     await tester.pumpAndSettle();
     await tester.tap(shownText('Enter by hand'));
     await tester.pumpAndSettle();
@@ -228,7 +229,7 @@ void main() {
   ) async {
     await pumpApp(tester);
     await createDeckAndOpen(tester, 'French');
-    await tester.tap(shownText('Add card'));
+    await tester.tap(shownText('Add card').first);
     await tester.pumpAndSettle();
     expect(shownText('Enter by hand'), findsOneWidget);
     expect(shownText('Take photo'), findsNothing);
@@ -237,7 +238,7 @@ void main() {
 
     await pumpApp(tester, extraction: _NoExtraction());
     await createDeckAndOpen(tester, 'French');
-    await tester.tap(shownText('Add card'));
+    await tester.tap(shownText('Add card').first);
     await tester.pumpAndSettle();
     expect(shownText('Take photo'), findsOneWidget);
     expect(shownText('Choose from album'), findsOneWidget);
@@ -578,7 +579,7 @@ void main() {
       addTearDown(tester.view.reset);
       await pumpApp(tester, labelsStored: true);
       await createDeckAndOpen(tester, 'French');
-      await tester.tap(shownText('Add card'));
+      await tester.tap(shownText('Add card').first);
       await tester.pumpAndSettle();
       await tester.tap(shownText('Enter by hand'));
       await tester.pumpAndSettle();
@@ -773,9 +774,9 @@ void main() {
 
       // Its one primary opens the deck with its add sheet up; with a card
       // added, 홈 shows the day.
-      await tester.ensureVisible(shownText('Add card'));
+      await tester.ensureVisible(shownText('Add card').first);
       await tester.pumpAndSettle();
-      await tester.tap(shownText('Add card'));
+      await tester.tap(shownText('Add card').first);
       await tester.pumpAndSettle();
       await tester.tap(shownText('Enter by hand'));
       await tester.pumpAndSettle();
@@ -1020,11 +1021,12 @@ void main() {
         await meetsGuidelines();
         await tester.tap(shownText('Create a note'));
         await tester.pumpAndSettle();
-        // 새 노트, its name field and the covers.
+        // 새 노트, its name field and its cover.
         expect(shownText('New note'), findsOneWidget);
         await meetsGuidelines();
         await enterText(tester, 'Note name', 'French');
-        await tester.tap(shownText('Save'));
+        await tester.pump();
+        await tester.tap(shownText('Create'));
         await tester.pumpAndSettle();
         // The new deck, empty, then the 노트 tab, 홈 showing how to start,
         // and the 기록 tab.
@@ -1073,7 +1075,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // The add sheet, then by hand.
-        await tester.tap(shownText('Add card'));
+        await tester.tap(shownText('Add card').first);
         await tester.pumpAndSettle();
         await meetsGuidelines();
         await tester.tap(shownText('Enter by hand'));

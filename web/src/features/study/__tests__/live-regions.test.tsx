@@ -6,7 +6,7 @@ import type { CardId, DeckId } from "@/features/decks";
 import { StudyScreen } from "../components/study-screen";
 import { loadEngine } from "../engine";
 import type { SessionPlan, StudyCard } from "../session";
-import { unknownPace } from "../study-time";
+import { paceOf } from "../study-time";
 import { textContent } from "@/testing/content";
 
 const start = Date.UTC(2026, 0, 15, 9);
@@ -36,14 +36,15 @@ function plan(resumed: boolean): SessionPlan {
     more: [],
     extra: [],
     before: {},
-    pace: unknownPace,
+    pace: paceOf([], "fsrs7"),
+    goal: null,
     dailyMinutes: 20,
     today: {
       answers: resumed
         ? [{ cardId: "done" as CardId, answer: "know", reviewedAt: start - 1000, durationMs: 0 }]
         : [],
       studiedMs: 0,
-      answeredAnyDeck: resumed,
+      met: false,
       streakBefore: 0,
     },
   };

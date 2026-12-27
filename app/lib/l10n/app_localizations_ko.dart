@@ -28,7 +28,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get deckAppearance => '노트 꾸미기';
 
   @override
-  String get deckAppearanceCover => '표지';
+  String get changeCover => '표지 바꾸기';
+
+  @override
+  String get coversPaintAsLearned => '외운 만큼 색이 칠해져요';
+
+  @override
+  String get coverReplacesPhoto => '표지를 고르면 지금 사진은 지워져요';
+
+  @override
+  String get makeDeck => '만들기';
 
   @override
   String coverName(String cover) {
@@ -64,12 +73,6 @@ class AppLocalizationsKo extends AppLocalizations {
     });
     return '$_temp0';
   }
-
-  @override
-  String get deckAppearanceImage => '사진';
-
-  @override
-  String get deckImageRemove => '사진 삭제';
 
   @override
   String get deleteDeck => '노트 삭제';
@@ -125,6 +128,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get wholeCard => '카드';
+
+  @override
+  String get clozeBlankEmpty => '빈칸에 내용을 넣어 주세요';
 
   @override
   String get clozeBlankRequired => '빈칸을 하나 이상 넣어 주세요';
@@ -1881,18 +1887,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String deckLearningShort(int count) {
-    return '$count장 외우는 중';
-  }
-
-  @override
-  String get deckNameHint => '예: 토익 단어';
-
-  @override
   String get notesActions => '노트 탭 메뉴';
-
-  @override
-  String get saveAndAddCards => '저장하고 카드 추가';
 
   @override
   String previousCardLabel(
@@ -1915,8 +1910,23 @@ class AppLocalizationsKo extends AppLocalizations {
   String get tabNotes => '노트';
 
   @override
-  String weekDayCards(String day, int count) {
-    return '$day $count장';
+  String weekDayMet(String day) {
+    return '$day, 채움';
+  }
+
+  @override
+  String weekDayPartly(String day, int goal, int finished) {
+    return '$day, $goal장 중 $finished장';
+  }
+
+  @override
+  String weekDayRest(String day) {
+    return '$day, 볼 카드 없음';
+  }
+
+  @override
+  String weekDayMissed(String day) {
+    return '$day, 안 함';
   }
 
   @override

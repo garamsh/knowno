@@ -8,6 +8,7 @@ import 'content.dart';
 import 'editor_group.dart';
 import 'image_block.dart';
 import 'markup.dart';
+import 'markup_editing.dart';
 import 'senses_block.dart';
 import 'table_block.dart';
 
@@ -282,10 +283,14 @@ final class ClozeBlockDraft extends BlockDraft {
       isComplete ? BlankCell(ClozeContent(source.text), id: id) : null;
 
   @override
-  Cell get preview => BlankCell(ClozeContent(source.text), id: id);
+  Cell get preview =>
+      BlankCell(ClozeContent(withoutEmptyClozes(source.text)), id: id);
+
+  /// Whether a cloze of the text holds no answer.
+  bool get hasEmptyBlank => hasEmptyCloze(source.text);
 
   @override
-  bool get isComplete => numbers.isNotEmpty;
+  bool get isComplete => numbers.isNotEmpty && !hasEmptyBlank;
 
   @override
   void dispose() {

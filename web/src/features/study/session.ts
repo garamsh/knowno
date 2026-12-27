@@ -5,6 +5,7 @@ import type { Card, CardId } from "@/features/decks";
 import type { Answer, AnswerWrite, SessionReview } from "./answer-write";
 import { type CardStates, orderQueue, reinsert, type SelectedQueue } from "./queue";
 import { type Random, seededRandom } from "./random";
+import { type DayGoal, goalWith, type SessionGoal, stillFinishes } from "./study-goals";
 import { cappedMs, type Pace, sessionMinutes } from "./study-time";
 import { todayOf } from "./today-list";
 import { type GivenAnswer, type Model, repeatAt, WaitingCards } from "./waiting-cards";
@@ -84,6 +85,8 @@ export type SessionPlan = {
   /** The FSRS version the account runs, which sets when a card is shown again. */
   model: Model;
   pace: Pace;
+  /** The day's goal over every deck, or null on a day whose goal is not kept (ADR 0331). */
+  goal: SessionGoal | null;
   dailyMinutes: number;
   today: {
     /** The answers stored today for the decks' cards before the session opened. */
@@ -93,9 +96,9 @@ export type SessionPlan = {
      * past the day's plan left out.
      */
     studiedMs: number;
-    /** Whether an answer is stored today in any deck. */
-    answeredAnyDeck: boolean;
-    /** Study days in a row before today holding an answer. */
+    /** Whether the day's goal was met before the session opened. */
+    met: boolean;
+    /** Study days in a row before today whose goal was met. */
     streakBefore: number;
   };
 };
@@ -131,8 +134,11 @@ export type Completion = {
   cards: number;
   /** The time the cards were on screen before their answers. */
   timeSpentMs: number;
-  /** Study days in a row with an answer, across every deck. */
-  streak: number;
+  /**
+   * Study days in a row whose goal was met, today's included once it is, as 홈 counts them. After an
+   * answer given once the day the session opened in was over, the server counts it: null until then.
+   */
+  streak: number | null;
 };
 
 /**
@@ -159,6 +165,8 @@ export type SessionView = {
   | {
       kind: "studying";
       current: StudyCard;
+      /** Whether another card is left after it: one in the queue, or one of the day's not known. */
+      more: boolean;
     }
   | {
       kind: "complete";
@@ -203,6 +211,10 @@ export class StudySession {
   private pausedAt: number | null = null;
   /** The time hidden since the card on screen was shown, up to `pausedAt`. */
   private awayMs = 0;
+  /** Whether the day's goal was met at any time. */
+  private met = false;
+  /** The streak the server counted after the day was over, null until it has; undefined before. */
+  private streakNow: number | null | undefined;
   private snapshot: SessionView;
 
   constructor(
@@ -271,8 +283,36 @@ export class StudySession {
     this.putBack(card);
     this.bringWaiting(now);
     this.show(now);
+    this.changedAt(now);
+    return { cardId: card.id, review, change: "answer", editedAt: now, ...this.dayGoal(now) };
+  }
+
+  /**
+   * The day's goal as the session's answers leave it, for the write that changed it at [now]. Once
+   * an answer finishes the day no more (`stillFinishes`) there is none, and the server counts the
+   * day the answer is given in.
+   */
+  private dayGoal(now: number): { goal?: DayGoal; dayOver?: boolean } {
+    const { goal, day } = this.plan;
+    return {
+      ...(goal && stillFinishes(day.end, now) && { goal: goalWith(goal, this.snapshot.done) }),
+      ...(now >= day.end && { dayOver: true }),
+    };
+  }
+
+  /**
+   * Builds the view an answer or a toggle at [now] leaves; once the day is over, its streak waits for
+   * the server's count.
+   */
+  private changedAt(now: number): void {
+    if (now >= this.plan.day.end) this.streakNow = null;
     this.snapshot = this.build();
-    return { cardId: card.id, review, change: "answer", editedAt: now };
+  }
+
+  /** Takes the [streak] the server counted once an answer given after the day was stored. */
+  counted(streak: number): void {
+    this.streakNow = streak;
+    this.snapshot = this.build();
   }
 
   /**
@@ -379,8 +419,14 @@ export class StudySession {
     const isLast = !this.answers.slice(position + 1).some((later) => later.card.id === card.id);
     const now = this.clock();
     this.toggleQueued(card, answer, isLast, now);
-    this.snapshot = this.build();
-    return { cardId: card.id, review: answered.review, change: "toggle", editedAt: now };
+    this.changedAt(now);
+    return {
+      cardId: card.id,
+      review: answered.review,
+      change: "toggle",
+      editedAt: now,
+      ...this.dayGoal(now),
+    };
   }
 
   /**
@@ -423,11 +469,13 @@ export class StudySession {
       ...this.plan.today.answers,
       ...written.map(({ review }) => ({ durationMs: review.durationMs })),
     ];
-    const studiedToday = this.plan.today.answeredAnyDeck || written.length > 0;
+    const met = this.met;
+    // Past the day's end it can no longer be met.
+    const before = met || this.clock() < this.plan.day.end ? this.plan.today.streakBefore : 0;
     return {
       cards,
       timeSpentMs: answers.reduce((sum, { durationMs }) => sum + durationMs, 0),
-      streak: this.plan.today.streakBefore + (studiedToday ? 1 : 0),
+      streak: this.streakNow === undefined ? before + (met ? 1 : 0) : this.streakNow,
     };
   }
 
@@ -457,6 +505,13 @@ export class StudySession {
       this.plan.day,
     );
     const done = [...places.values()].filter((place) => place === "done").length;
+    // A day once met stays so, and one whose goal is not kept is met by its first answer. An answer
+    // too long after the day meets it no more.
+    this.met ||=
+      this.plan.today.met ||
+      (this.answers.length > 0 &&
+        stillFinishes(this.plan.day.end, this.clock()) &&
+        (!this.plan.goal || goalWith(this.plan.goal, done).met));
     const earlier = this.answers.length === 0 ? this.plan.earlier : null;
     const answered = new Set([
       ...this.plan.today.answers.map(({ cardId }) => cardId),
@@ -465,7 +520,12 @@ export class StudySession {
     const extra = [...this.extraCards].filter((id) => answered.has(id)).length;
     const counts = { previous, done, total: this.dayCards.size, extra, earlier };
     const current = this.queue[0];
-    if (current) return { ...counts, kind: "studying", current };
+    if (current) {
+      const more =
+        this.queue.length > 1 ||
+        [...places].some(([id, place]) => place !== "done" && id !== current.id);
+      return { ...counts, kind: "studying", current, more };
+    }
     if (this.plan.today.answers.length === 0 && this.answers.length === 0) {
       return { ...counts, kind: "empty" };
     }

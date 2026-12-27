@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 
 import '../../design/app_chip.dart';
@@ -328,12 +326,7 @@ class _TableFieldsState extends State<TableFields> {
   /// while a toolbar button is pressed.
   _Cell? _selected;
 
-  /// How far the grid sits inside the toolbar, which starts a chip's own
-  /// padding before it, so the grid's edge and the toolbar's words line up.
-  static const _tableInset = AppSpace.s12;
-
-  /// A cell's narrowest width, the same for every column, so that a column
-  /// lines up from row to row.
+  /// A cell's width, so that a column lines up from row to row.
   static const _cellWidth = 136.0;
 
   TableDraft get _draft => widget.draft;
@@ -473,56 +466,44 @@ class _TableFieldsState extends State<TableFields> {
             ],
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: _tableInset),
-          // The columns share the width there is, and scroll sideways once
-          // each would be narrower than a cell.
-          child: LayoutBuilder(
-            builder: (context, constraints) => SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Table(
-                defaultColumnWidth: FixedColumnWidth(
-                  max(_cellWidth, constraints.maxWidth / _draft.columns.length),
-                ),
-                defaultVerticalAlignment: TableCellVerticalAlignment.top,
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Table(
+            defaultColumnWidth: const FixedColumnWidth(_cellWidth),
+            defaultVerticalAlignment: TableCellVerticalAlignment.top,
+            children: [
+              TableRow(
                 children: [
-                  TableRow(
-                    children: [
-                      for (final (column, header) in _draft.columns.indexed)
-                        _field(header, (row: -1, column: column), l10n),
-                    ],
-                  ),
-                  for (final (row, cells) in _draft.rows.indexed)
-                    TableRow(
-                      children: [
-                        for (final (column, cell) in cells.indexed)
-                          _field(
-                            cell.controller,
-                            (row: row, column: column),
-                            l10n,
-                            problem: problem,
-                          ),
-                      ],
-                    ),
+                  for (final (column, header) in _draft.columns.indexed)
+                    _field(header, (row: -1, column: column), l10n),
                 ],
               ),
-            ),
+              for (final (row, cells) in _draft.rows.indexed)
+                TableRow(
+                  children: [
+                    for (final (column, cell) in cells.indexed)
+                      _field(
+                        cell.controller,
+                        (row: row, column: column),
+                        l10n,
+                        problem: problem,
+                      ),
+                  ],
+                ),
+            ],
           ),
         ),
         if (problem != null)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: _tableInset),
-            child: Text(
-              keepWords(switch (problem) {
-                TableProblem.noBlank => l10n.tableBlankRequired,
-                TableProblem.emptyBlank => l10n.tableBlankEmpty,
-              }),
-              semanticsLabel: switch (problem) {
-                TableProblem.noBlank => l10n.tableBlankRequired,
-                TableProblem.emptyBlank => l10n.tableBlankEmpty,
-              },
-              style: AppType.caption.copyWith(color: colors.dontKnowText),
-            ),
+          Text(
+            keepWords(switch (problem) {
+              TableProblem.noBlank => l10n.tableBlankRequired,
+              TableProblem.emptyBlank => l10n.tableBlankEmpty,
+            }),
+            semanticsLabel: switch (problem) {
+              TableProblem.noBlank => l10n.tableBlankRequired,
+              TableProblem.emptyBlank => l10n.tableBlankEmpty,
+            },
+            style: AppType.caption.copyWith(color: colors.dontKnowText),
           ),
       ],
     );

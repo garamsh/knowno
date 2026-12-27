@@ -6,6 +6,10 @@ name: ci-full
 # of the branch it is given. The jobs are ci.yml's, called. `ci (full)` is in this file alone: a job
 # skipped on a pull request would report a check of that name as passed on the pull request's head,
 # which main's protection would take.
+#
+# GitHub does not count the check of a job in a run that schedule or workflow_dispatch started toward
+# a required status check, so where the set passed the job `ci (full)` also writes a commit status of
+# that name on the commit, which main's protection reads.
 on:
   schedule:
     - cron: '17 */4 * * *'
@@ -21,7 +25,6 @@ concurrency:
 
 jobs:
   moved:
-    concurrency: { group: lane-gate, queue: max, cancel-in-progress: false }
     name: has dev moved
     runs-on: ubuntu-24.04
     outputs:
@@ -52,14 +55,23 @@ jobs:
     uses: ./.github/workflows/ci.yml
 
   full:
-    concurrency: { group: lane-verdict, queue: max, cancel-in-progress: false }
     name: ci (full)
     needs: [moved, set]
     if: ${{ always() && needs.moved.outputs.run != 'false' }}
     runs-on: ubuntu-24.04
+    permissions:
+      statuses: write
     steps:
       - env:
           RESULT: ${{ needs.set.result }}
         run: |
           echo "the whole set: $RESULT" | tee -a "$GITHUB_STEP_SUMMARY"
           test "$RESULT" = success
+      # Reached only where the step above passed.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+            -f state=success -f context='ci (full)' -f target_url="$RUN_URL" \
+            -f description='the whole set passed'

@@ -28,7 +28,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deckAppearance => 'Customize note';
 
   @override
-  String get deckAppearanceCover => 'Cover';
+  String get changeCover => 'Change cover';
+
+  @override
+  String get coversPaintAsLearned => 'It fills with colour as you learn';
+
+  @override
+  String get coverReplacesPhoto => 'Choosing a cover deletes the photo';
+
+  @override
+  String get makeDeck => 'Create';
 
   @override
   String coverName(String cover) {
@@ -64,12 +73,6 @@ class AppLocalizationsEn extends AppLocalizations {
     });
     return '$_temp0';
   }
-
-  @override
-  String get deckAppearanceImage => 'Photo';
-
-  @override
-  String get deckImageRemove => 'Remove photo';
 
   @override
   String get deleteDeck => 'Delete note';
@@ -126,6 +129,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wholeCard => 'Card';
+
+  @override
+  String get clozeBlankEmpty => 'Fill in the blank';
 
   @override
   String get clozeBlankRequired => 'Insert at least one blank';
@@ -2044,18 +2050,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String deckLearningShort(int count) {
-    return '$count learning';
-  }
-
-  @override
-  String get deckNameHint => 'e.g. TOEIC words';
-
-  @override
   String get notesActions => 'Notes menu';
-
-  @override
-  String get saveAndAddCards => 'Save and add cards';
 
   @override
   String previousCardLabel(
@@ -2078,14 +2073,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tabNotes => 'Notes';
 
   @override
-  String weekDayCards(String day, int count) {
+  String weekDayMet(String day) {
+    return '$day: goal met';
+  }
+
+  @override
+  String weekDayPartly(String day, int goal, int finished) {
     String _temp0 = intl.Intl.pluralLogic(
-      count,
+      goal,
       locale: localeName,
-      other: '$count cards',
+      other: '$goal cards',
       one: '1 card',
     );
-    return '$day: $_temp0';
+    return '$day: $finished of $_temp0';
+  }
+
+  @override
+  String weekDayRest(String day) {
+    return '$day: no cards to study';
+  }
+
+  @override
+  String weekDayMissed(String day) {
+    return '$day: not studied';
   }
 
   @override

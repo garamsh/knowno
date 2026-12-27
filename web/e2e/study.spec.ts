@@ -257,6 +257,18 @@ test("a signed-in user studies two cards, and the server holds their reviews and
   await expect(coach).toContainText("알면 안다(→)를 눌러요");
   await expect(page.getByRole("region", { name: "응답한 카드가 여기에 쌓여요" })).toBeVisible();
   await shot(page, "03a-study-coach");
+  // On a laptop each control a step names is on screen under the caption.
+  const narrower = page.viewportSize();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const control = (name: RegExp) => page.getByRole("button", { name });
+  await expect(control(/^안다/)).toBeInViewport({ ratio: 1 });
+  await expect(control(/^모른다/)).toBeInViewport({ ratio: 1 });
+  await coach.getByRole("button", { name: "다음", exact: true }).click();
+  await coach.getByRole("button", { name: "다음", exact: true }).click();
+  await expect(control(/^마지막 응답 바꾸기/)).toBeInViewport({ ratio: 1 });
+  await coach.getByRole("button", { name: "이전", exact: true }).click();
+  await coach.getByRole("button", { name: "이전", exact: true }).click();
+  if (narrower) await page.setViewportSize(narrower);
   // The current card shows its front alone; its back shows once answered, above.
   await expect(currentCard).not.toContainText(backs.get(first) ?? "");
   await shot(page, "03-study-front");
@@ -919,8 +931,8 @@ function longKorean(length: number) {
 
 /**
  * The study screen's layout at [width] (#656): at 390 px the top bar's close, bar and count at the
- * phone's x (`study_screen.dart`'s `_TopBar`: 8 in, a 48 tap target, 12 before the bar, the count
- * 12 from its end); with [answered], the previous card whole inside its place, its face fitted or
+ * phone's x (`study_screen.dart`'s `_TopBar`: a 24 icon 18 in, 14 before the bar, the count 20 from
+ * the screen's end); with [answered], the previous card whole inside its place, its face fitted or
  * scrolling inside its border, and from 1024 px "마지막 응답 바꾸기" centred under the cards'
  * column and "이번 학습"'s rows on the panel's heading and counts.
  */
@@ -934,8 +946,8 @@ async function expectStudyLayout(page: Page, width: number, answered: boolean) {
     const close = await box(page.getByRole("link", { name: "그만하기", exact: true }));
     const bar = await box(page.getByRole("progressbar", { name: "진행" }));
     const count = await box(page.locator("header").getByText(/^\d+\/\d+$/));
-    expect(Math.abs(close.x + close.width / 2 - 32), "the close's centre").toBeLessThanOrEqual(2);
-    expect(Math.abs(bar.x - 68), "the bar's start").toBeLessThanOrEqual(2);
+    expect(Math.abs(close.x + close.width / 2 - 30), "the close's centre").toBeLessThanOrEqual(2);
+    expect(Math.abs(bar.x - 56), "the bar's start").toBeLessThanOrEqual(2);
     expect(Math.abs(count.x + count.width - 370), "the count's end").toBeLessThanOrEqual(2);
   }
   if (!answered) return;
@@ -1502,7 +1514,7 @@ test("creates a deck and a card on mobile, warns on a duplicate and keeps saved 
   await page.goto("/decks");
   await addByHand(page, "노트 메뉴");
   await page.getByRole("textbox", { name: "노트 이름", exact: true }).fill("영어 단어");
-  await page.getByRole("button", { name: "저장", exact: true }).click();
+  await page.getByRole("button", { name: "만들기", exact: true }).click();
   await expect(page.getByRole("heading", { name: "영어 단어", exact: true })).toBeVisible();
   await capture(page, "authoring-deck");
   await addByHand(page);
@@ -1557,7 +1569,7 @@ test("creates a deck and a card on mobile, warns on a duplicate and keeps saved 
   await page.getByRole("button", { name: "버리기", exact: true }).click();
   expect((await client.from("cards").select("id").eq("user_id", userId)).data).toHaveLength(1);
   await addByHand(page);
-  await expect(page.getByLabel("앨범에서 고르기", { exact: true })).toBeAttached();
+  await expect(page.getByRole("button", { name: "사진", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "카드 추가", exact: true })).toBeFocused();
 });

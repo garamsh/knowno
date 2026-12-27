@@ -134,29 +134,35 @@ abstract class AppLocalizations {
   /// **'노트 꾸미기'**
   String get deckAppearance;
 
-  /// In the 노트 꾸미기 sheet and on 새 노트: the heading over the covers a note can have.
+  /// On 새 노트: the button under the note's cover, and the title of the covers it leads to.
   ///
   /// In ko, this message translates to:
-  /// **'표지'**
-  String get deckAppearanceCover;
+  /// **'표지 바꾸기'**
+  String get changeCover;
+
+  /// Over the covers a note can have.
+  ///
+  /// In ko, this message translates to:
+  /// **'외운 만큼 색이 칠해져요'**
+  String get coversPaintAsLearned;
+
+  /// Over the covers, for a note that shows a photo in place of one.
+  ///
+  /// In ko, this message translates to:
+  /// **'표지를 고르면 지금 사진은 지워져요'**
+  String get coverReplacesPhoto;
+
+  /// On 새 노트: the button that makes the note.
+  ///
+  /// In ko, this message translates to:
+  /// **'만들기'**
+  String get makeDeck;
 
   /// What a screen reader calls a cover among the choices of 노트 꾸미기 and 새 노트, by the cover's name in the code.
   ///
   /// In ko, this message translates to:
   /// **'{cover, select, teapot{주전자} daruma{다루마} lantern{홍등} wordCards{낱말카드} fan{부채} eraser{지우개} inkstone{벼루} combPot{토기} camel{낙타} lighthouse{등대} coinPurse{동전지갑} peas{완두} candle{양초} yoyo{요요} abacus{주판} mortar{약절구} stamp{도장} oldMonitor{옛 모니터} janggu{장구} bundle{보따리} answerSheet{답안지} acorn{도토리} mushroom{버섯} radish{순무} shell{조개} mitten{벙어리장갑} snail{달팽이} other{표지}}'**
   String coverName(String cover);
-
-  /// In the 노트 꾸미기 sheet: the heading over the photo a note has in place of a cover.
-  ///
-  /// In ko, this message translates to:
-  /// **'사진'**
-  String get deckAppearanceImage;
-
-  /// In the 노트 꾸미기 sheet: the button that takes away the photo, which then shows the note's cover.
-  ///
-  /// In ko, this message translates to:
-  /// **'사진 삭제'**
-  String get deckImageRemove;
 
   /// Menu item for deleting a deck.
   ///
@@ -247,6 +253,12 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'카드'**
   String get wholeCard;
+
+  /// Error under the cloze line on save when one of its blanks holds no text.
+  ///
+  /// In ko, this message translates to:
+  /// **'빈칸에 내용을 넣어 주세요'**
+  String get clozeBlankEmpty;
 
   /// Error under the cloze line on save when it has no blank holding text.
   ///
@@ -2317,7 +2329,7 @@ abstract class AppLocalizations {
   /// **'외 {count}행'**
   String moreRows(int count);
 
-  /// A streak chip: study days in a row with an answer.
+  /// 홈's streak: study days in a row whose goal was met.
   ///
   /// In ko, this message translates to:
   /// **'{days}일 연속'**
@@ -3187,29 +3199,11 @@ abstract class AppLocalizations {
   /// **'{count}장 익힘'**
   String deckMasteredShort(int count);
 
-  /// In place of deckMasteredShort while no card is mastered and some are being learned.
-  ///
-  /// In ko, this message translates to:
-  /// **'{count}장 외우는 중'**
-  String deckLearningShort(int count);
-
-  /// The placeholder of the new note screen's name field.
-  ///
-  /// In ko, this message translates to:
-  /// **'예: 토익 단어'**
-  String get deckNameHint;
-
   /// The 노트 tab's ⋯ menu, as a screen reader names it.
   ///
   /// In ko, this message translates to:
   /// **'노트 탭 메뉴'**
   String get notesActions;
-
-  /// Saves the new note and opens it with the add-card sheet up.
-  ///
-  /// In ko, this message translates to:
-  /// **'저장하고 카드 추가'**
-  String get saveAndAddCards;
 
   /// Accessibility label of the previous study card, the card answered just before the current one: its grade first, then its sides; changed is 'yes' when the answer differs from the one first given.
   ///
@@ -3234,11 +3228,29 @@ abstract class AppLocalizations {
   /// **'노트'**
   String get tabNotes;
 
-  /// What a screen reader reads for one of the week card's bars: the day and its cards.
+  /// What a screen reader reads for a day of 홈's streak whose goal was met.
   ///
   /// In ko, this message translates to:
-  /// **'{day} {count}장'**
-  String weekDayCards(String day, int count);
+  /// **'{day}, 채움'**
+  String weekDayMet(String day);
+
+  /// What a screen reader reads for a day of 홈's streak partly done: the cards finished of the day's goal.
+  ///
+  /// In ko, this message translates to:
+  /// **'{day}, {goal}장 중 {finished}장'**
+  String weekDayPartly(String day, int goal, int finished);
+
+  /// What a screen reader reads for a day of 홈's streak that held no card.
+  ///
+  /// In ko, this message translates to:
+  /// **'{day}, 볼 카드 없음'**
+  String weekDayRest(String day);
+
+  /// What a screen reader reads for a day of 홈's streak whose cards were not studied.
+  ///
+  /// In ko, this message translates to:
+  /// **'{day}, 안 함'**
+  String weekDayMissed(String day);
 
   /// 홈's mascot and the chat's name for a screen reader: opens the chat.
   ///

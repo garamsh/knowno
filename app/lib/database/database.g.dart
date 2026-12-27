@@ -2992,6 +2992,17 @@ class $SyncStateTable extends SyncState
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _studyGoalsRevisionMeta =
+      const VerificationMeta('studyGoalsRevision');
+  @override
+  late final GeneratedColumn<int> studyGoalsRevision = GeneratedColumn<int>(
+    'study_goals_revision',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2999,6 +3010,7 @@ class $SyncStateTable extends SyncState
     decksRevision,
     cardsRevision,
     reviewsRevision,
+    studyGoalsRevision,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3056,6 +3068,15 @@ class $SyncStateTable extends SyncState
     } else if (isInserting) {
       context.missing(_reviewsRevisionMeta);
     }
+    if (data.containsKey('study_goals_revision')) {
+      context.handle(
+        _studyGoalsRevisionMeta,
+        studyGoalsRevision.isAcceptableOrUnknown(
+          data['study_goals_revision']!,
+          _studyGoalsRevisionMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -3085,6 +3106,10 @@ class $SyncStateTable extends SyncState
         DriftSqlType.int,
         data['${effectivePrefix}reviews_revision'],
       )!,
+      studyGoalsRevision: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}study_goals_revision'],
+      )!,
     );
   }
 
@@ -3100,12 +3125,14 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
   final int decksRevision;
   final int cardsRevision;
   final int reviewsRevision;
+  final int studyGoalsRevision;
   const SyncStateRow({
     required this.id,
     required this.owner,
     required this.decksRevision,
     required this.cardsRevision,
     required this.reviewsRevision,
+    required this.studyGoalsRevision,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3115,6 +3142,7 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
     map['decks_revision'] = Variable<int>(decksRevision);
     map['cards_revision'] = Variable<int>(cardsRevision);
     map['reviews_revision'] = Variable<int>(reviewsRevision);
+    map['study_goals_revision'] = Variable<int>(studyGoalsRevision);
     return map;
   }
 
@@ -3125,6 +3153,7 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
       decksRevision: Value(decksRevision),
       cardsRevision: Value(cardsRevision),
       reviewsRevision: Value(reviewsRevision),
+      studyGoalsRevision: Value(studyGoalsRevision),
     );
   }
 
@@ -3139,6 +3168,7 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
       decksRevision: serializer.fromJson<int>(json['decksRevision']),
       cardsRevision: serializer.fromJson<int>(json['cardsRevision']),
       reviewsRevision: serializer.fromJson<int>(json['reviewsRevision']),
+      studyGoalsRevision: serializer.fromJson<int>(json['studyGoalsRevision']),
     );
   }
   @override
@@ -3150,6 +3180,7 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
       'decksRevision': serializer.toJson<int>(decksRevision),
       'cardsRevision': serializer.toJson<int>(cardsRevision),
       'reviewsRevision': serializer.toJson<int>(reviewsRevision),
+      'studyGoalsRevision': serializer.toJson<int>(studyGoalsRevision),
     };
   }
 
@@ -3159,12 +3190,14 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
     int? decksRevision,
     int? cardsRevision,
     int? reviewsRevision,
+    int? studyGoalsRevision,
   }) => SyncStateRow(
     id: id ?? this.id,
     owner: owner ?? this.owner,
     decksRevision: decksRevision ?? this.decksRevision,
     cardsRevision: cardsRevision ?? this.cardsRevision,
     reviewsRevision: reviewsRevision ?? this.reviewsRevision,
+    studyGoalsRevision: studyGoalsRevision ?? this.studyGoalsRevision,
   );
   SyncStateRow copyWithCompanion(SyncStateCompanion data) {
     return SyncStateRow(
@@ -3179,6 +3212,9 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
       reviewsRevision: data.reviewsRevision.present
           ? data.reviewsRevision.value
           : this.reviewsRevision,
+      studyGoalsRevision: data.studyGoalsRevision.present
+          ? data.studyGoalsRevision.value
+          : this.studyGoalsRevision,
     );
   }
 
@@ -3189,14 +3225,21 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
           ..write('owner: $owner, ')
           ..write('decksRevision: $decksRevision, ')
           ..write('cardsRevision: $cardsRevision, ')
-          ..write('reviewsRevision: $reviewsRevision')
+          ..write('reviewsRevision: $reviewsRevision, ')
+          ..write('studyGoalsRevision: $studyGoalsRevision')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, owner, decksRevision, cardsRevision, reviewsRevision);
+  int get hashCode => Object.hash(
+    id,
+    owner,
+    decksRevision,
+    cardsRevision,
+    reviewsRevision,
+    studyGoalsRevision,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3205,7 +3248,8 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
           other.owner == this.owner &&
           other.decksRevision == this.decksRevision &&
           other.cardsRevision == this.cardsRevision &&
-          other.reviewsRevision == this.reviewsRevision);
+          other.reviewsRevision == this.reviewsRevision &&
+          other.studyGoalsRevision == this.studyGoalsRevision);
 }
 
 class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
@@ -3214,12 +3258,14 @@ class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
   final Value<int> decksRevision;
   final Value<int> cardsRevision;
   final Value<int> reviewsRevision;
+  final Value<int> studyGoalsRevision;
   const SyncStateCompanion({
     this.id = const Value.absent(),
     this.owner = const Value.absent(),
     this.decksRevision = const Value.absent(),
     this.cardsRevision = const Value.absent(),
     this.reviewsRevision = const Value.absent(),
+    this.studyGoalsRevision = const Value.absent(),
   });
   SyncStateCompanion.insert({
     this.id = const Value.absent(),
@@ -3227,6 +3273,7 @@ class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
     required int decksRevision,
     required int cardsRevision,
     required int reviewsRevision,
+    this.studyGoalsRevision = const Value.absent(),
   }) : owner = Value(owner),
        decksRevision = Value(decksRevision),
        cardsRevision = Value(cardsRevision),
@@ -3237,6 +3284,7 @@ class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
     Expression<int>? decksRevision,
     Expression<int>? cardsRevision,
     Expression<int>? reviewsRevision,
+    Expression<int>? studyGoalsRevision,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -3244,6 +3292,8 @@ class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
       if (decksRevision != null) 'decks_revision': decksRevision,
       if (cardsRevision != null) 'cards_revision': cardsRevision,
       if (reviewsRevision != null) 'reviews_revision': reviewsRevision,
+      if (studyGoalsRevision != null)
+        'study_goals_revision': studyGoalsRevision,
     });
   }
 
@@ -3253,6 +3303,7 @@ class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
     Value<int>? decksRevision,
     Value<int>? cardsRevision,
     Value<int>? reviewsRevision,
+    Value<int>? studyGoalsRevision,
   }) {
     return SyncStateCompanion(
       id: id ?? this.id,
@@ -3260,6 +3311,7 @@ class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
       decksRevision: decksRevision ?? this.decksRevision,
       cardsRevision: cardsRevision ?? this.cardsRevision,
       reviewsRevision: reviewsRevision ?? this.reviewsRevision,
+      studyGoalsRevision: studyGoalsRevision ?? this.studyGoalsRevision,
     );
   }
 
@@ -3281,6 +3333,9 @@ class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
     if (reviewsRevision.present) {
       map['reviews_revision'] = Variable<int>(reviewsRevision.value);
     }
+    if (studyGoalsRevision.present) {
+      map['study_goals_revision'] = Variable<int>(studyGoalsRevision.value);
+    }
     return map;
   }
 
@@ -3291,7 +3346,8 @@ class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
           ..write('owner: $owner, ')
           ..write('decksRevision: $decksRevision, ')
           ..write('cardsRevision: $cardsRevision, ')
-          ..write('reviewsRevision: $reviewsRevision')
+          ..write('reviewsRevision: $reviewsRevision, ')
+          ..write('studyGoalsRevision: $studyGoalsRevision')
           ..write(')'))
         .toString();
   }
@@ -3596,6 +3652,419 @@ class StudySettingsCompanion extends UpdateCompanion<StudySettingsRow> {
           ..write('dailyMinutes: $dailyMinutes, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('dirty: $dirty')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $StudyGoalsTable extends StudyGoals
+    with TableInfo<$StudyGoalsTable, StudyGoalRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $StudyGoalsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _dayMeta = const VerificationMeta('day');
+  @override
+  late final GeneratedColumn<String> day = GeneratedColumn<String>(
+    'day',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _goalMeta = const VerificationMeta('goal');
+  @override
+  late final GeneratedColumn<int> goal = GeneratedColumn<int>(
+    'goal',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _finishedMeta = const VerificationMeta(
+    'finished',
+  );
+  @override
+  late final GeneratedColumn<int> finished = GeneratedColumn<int>(
+    'finished',
+    aliasedName,
+    false,
+    check: () => const CustomExpression('finished BETWEEN 0 AND goal'),
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _metMeta = const VerificationMeta('met');
+  @override
+  late final GeneratedColumn<bool> met = GeneratedColumn<bool>(
+    'met',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("met" IN (0, 1))',
+    ),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, DateTime> updatedAt =
+      GeneratedColumn<DateTime>(
+        'updated_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($StudyGoalsTable.$converterupdatedAt);
+  static const VerificationMeta _dirtyMeta = const VerificationMeta('dirty');
+  @override
+  late final GeneratedColumn<bool> dirty = GeneratedColumn<bool>(
+    'dirty',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("dirty" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    day,
+    goal,
+    finished,
+    met,
+    updatedAt,
+    dirty,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'study_goals';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<StudyGoalRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('day')) {
+      context.handle(
+        _dayMeta,
+        day.isAcceptableOrUnknown(data['day']!, _dayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dayMeta);
+    }
+    if (data.containsKey('goal')) {
+      context.handle(
+        _goalMeta,
+        goal.isAcceptableOrUnknown(data['goal']!, _goalMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_goalMeta);
+    }
+    if (data.containsKey('finished')) {
+      context.handle(
+        _finishedMeta,
+        finished.isAcceptableOrUnknown(data['finished']!, _finishedMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_finishedMeta);
+    }
+    if (data.containsKey('met')) {
+      context.handle(
+        _metMeta,
+        met.isAcceptableOrUnknown(data['met']!, _metMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_metMeta);
+    }
+    if (data.containsKey('dirty')) {
+      context.handle(
+        _dirtyMeta,
+        dirty.isAcceptableOrUnknown(data['dirty']!, _dirtyMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {day};
+  @override
+  StudyGoalRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return StudyGoalRow(
+      day: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}day'],
+      )!,
+      goal: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}goal'],
+      )!,
+      finished: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}finished'],
+      )!,
+      met: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}met'],
+      )!,
+      updatedAt: $StudyGoalsTable.$converterupdatedAt.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime,
+          data['${effectivePrefix}updated_at'],
+        )!,
+      ),
+      dirty: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}dirty'],
+      )!,
+    );
+  }
+
+  @override
+  $StudyGoalsTable createAlias(String alias) {
+    return $StudyGoalsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<DateTime, DateTime> $converterupdatedAt =
+      const StoredTime();
+}
+
+class StudyGoalRow extends DataClass implements Insertable<StudyGoalRow> {
+  /// The day's date where the user was, as `2027-01-04`.
+  final String day;
+  final int goal;
+  final int finished;
+  final bool met;
+  final DateTime updatedAt;
+  final bool dirty;
+  const StudyGoalRow({
+    required this.day,
+    required this.goal,
+    required this.finished,
+    required this.met,
+    required this.updatedAt,
+    required this.dirty,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['day'] = Variable<String>(day);
+    map['goal'] = Variable<int>(goal);
+    map['finished'] = Variable<int>(finished);
+    map['met'] = Variable<bool>(met);
+    {
+      map['updated_at'] = Variable<DateTime>(
+        $StudyGoalsTable.$converterupdatedAt.toSql(updatedAt),
+      );
+    }
+    map['dirty'] = Variable<bool>(dirty);
+    return map;
+  }
+
+  StudyGoalsCompanion toCompanion(bool nullToAbsent) {
+    return StudyGoalsCompanion(
+      day: Value(day),
+      goal: Value(goal),
+      finished: Value(finished),
+      met: Value(met),
+      updatedAt: Value(updatedAt),
+      dirty: Value(dirty),
+    );
+  }
+
+  factory StudyGoalRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return StudyGoalRow(
+      day: serializer.fromJson<String>(json['day']),
+      goal: serializer.fromJson<int>(json['goal']),
+      finished: serializer.fromJson<int>(json['finished']),
+      met: serializer.fromJson<bool>(json['met']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      dirty: serializer.fromJson<bool>(json['dirty']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'day': serializer.toJson<String>(day),
+      'goal': serializer.toJson<int>(goal),
+      'finished': serializer.toJson<int>(finished),
+      'met': serializer.toJson<bool>(met),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'dirty': serializer.toJson<bool>(dirty),
+    };
+  }
+
+  StudyGoalRow copyWith({
+    String? day,
+    int? goal,
+    int? finished,
+    bool? met,
+    DateTime? updatedAt,
+    bool? dirty,
+  }) => StudyGoalRow(
+    day: day ?? this.day,
+    goal: goal ?? this.goal,
+    finished: finished ?? this.finished,
+    met: met ?? this.met,
+    updatedAt: updatedAt ?? this.updatedAt,
+    dirty: dirty ?? this.dirty,
+  );
+  StudyGoalRow copyWithCompanion(StudyGoalsCompanion data) {
+    return StudyGoalRow(
+      day: data.day.present ? data.day.value : this.day,
+      goal: data.goal.present ? data.goal.value : this.goal,
+      finished: data.finished.present ? data.finished.value : this.finished,
+      met: data.met.present ? data.met.value : this.met,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      dirty: data.dirty.present ? data.dirty.value : this.dirty,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StudyGoalRow(')
+          ..write('day: $day, ')
+          ..write('goal: $goal, ')
+          ..write('finished: $finished, ')
+          ..write('met: $met, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('dirty: $dirty')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(day, goal, finished, met, updatedAt, dirty);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is StudyGoalRow &&
+          other.day == this.day &&
+          other.goal == this.goal &&
+          other.finished == this.finished &&
+          other.met == this.met &&
+          other.updatedAt == this.updatedAt &&
+          other.dirty == this.dirty);
+}
+
+class StudyGoalsCompanion extends UpdateCompanion<StudyGoalRow> {
+  final Value<String> day;
+  final Value<int> goal;
+  final Value<int> finished;
+  final Value<bool> met;
+  final Value<DateTime> updatedAt;
+  final Value<bool> dirty;
+  final Value<int> rowid;
+  const StudyGoalsCompanion({
+    this.day = const Value.absent(),
+    this.goal = const Value.absent(),
+    this.finished = const Value.absent(),
+    this.met = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  StudyGoalsCompanion.insert({
+    required String day,
+    required int goal,
+    required int finished,
+    required bool met,
+    required DateTime updatedAt,
+    this.dirty = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : day = Value(day),
+       goal = Value(goal),
+       finished = Value(finished),
+       met = Value(met),
+       updatedAt = Value(updatedAt);
+  static Insertable<StudyGoalRow> custom({
+    Expression<String>? day,
+    Expression<int>? goal,
+    Expression<int>? finished,
+    Expression<bool>? met,
+    Expression<DateTime>? updatedAt,
+    Expression<bool>? dirty,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (day != null) 'day': day,
+      if (goal != null) 'goal': goal,
+      if (finished != null) 'finished': finished,
+      if (met != null) 'met': met,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (dirty != null) 'dirty': dirty,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  StudyGoalsCompanion copyWith({
+    Value<String>? day,
+    Value<int>? goal,
+    Value<int>? finished,
+    Value<bool>? met,
+    Value<DateTime>? updatedAt,
+    Value<bool>? dirty,
+    Value<int>? rowid,
+  }) {
+    return StudyGoalsCompanion(
+      day: day ?? this.day,
+      goal: goal ?? this.goal,
+      finished: finished ?? this.finished,
+      met: met ?? this.met,
+      updatedAt: updatedAt ?? this.updatedAt,
+      dirty: dirty ?? this.dirty,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (day.present) {
+      map['day'] = Variable<String>(day.value);
+    }
+    if (goal.present) {
+      map['goal'] = Variable<int>(goal.value);
+    }
+    if (finished.present) {
+      map['finished'] = Variable<int>(finished.value);
+    }
+    if (met.present) {
+      map['met'] = Variable<bool>(met.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(
+        $StudyGoalsTable.$converterupdatedAt.toSql(updatedAt.value),
+      );
+    }
+    if (dirty.present) {
+      map['dirty'] = Variable<bool>(dirty.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StudyGoalsCompanion(')
+          ..write('day: $day, ')
+          ..write('goal: $goal, ')
+          ..write('finished: $finished, ')
+          ..write('met: $met, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('dirty: $dirty, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -4175,6 +4644,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ScheduleModelsTable scheduleModels = $ScheduleModelsTable(this);
   late final $SyncStateTable syncState = $SyncStateTable(this);
   late final $StudySettingsTable studySettings = $StudySettingsTable(this);
+  late final $StudyGoalsTable studyGoals = $StudyGoalsTable(this);
   late final $MediaUploadsTable mediaUploads = $MediaUploadsTable(this);
   late final $MediaDeletionsTable mediaDeletions = $MediaDeletionsTable(this);
   late final Index decksUnsynced = Index(
@@ -4221,6 +4691,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     scheduleModels,
     syncState,
     studySettings,
+    studyGoals,
     mediaUploads,
     mediaDeletions,
     decksUnsynced,
@@ -6353,6 +6824,7 @@ typedef $$SyncStateTableCreateCompanionBuilder = SyncStateCompanion Function({
   required int decksRevision,
   required int cardsRevision,
   required int reviewsRevision,
+  Value<int> studyGoalsRevision,
 });
 typedef $$SyncStateTableUpdateCompanionBuilder = SyncStateCompanion Function({
   Value<int> id,
@@ -6360,6 +6832,7 @@ typedef $$SyncStateTableUpdateCompanionBuilder = SyncStateCompanion Function({
   Value<int> decksRevision,
   Value<int> cardsRevision,
   Value<int> reviewsRevision,
+  Value<int> studyGoalsRevision,
 });
 
 class $$SyncStateTableFilterComposer
@@ -6393,6 +6866,11 @@ class $$SyncStateTableFilterComposer
 
   ColumnFilters<int> get reviewsRevision => $composableBuilder(
     column: $table.reviewsRevision,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get studyGoalsRevision => $composableBuilder(
+    column: $table.studyGoalsRevision,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -6430,6 +6908,11 @@ class $$SyncStateTableOrderingComposer
     column: $table.reviewsRevision,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get studyGoalsRevision => $composableBuilder(
+    column: $table.studyGoalsRevision,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SyncStateTableAnnotationComposer
@@ -6459,6 +6942,11 @@ class $$SyncStateTableAnnotationComposer
 
   GeneratedColumn<int> get reviewsRevision => $composableBuilder(
     column: $table.reviewsRevision,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get studyGoalsRevision => $composableBuilder(
+    column: $table.studyGoalsRevision,
     builder: (column) => column,
   );
 }
@@ -6499,12 +6987,14 @@ class $$SyncStateTableTableManager
                 Value<int> decksRevision = const Value.absent(),
                 Value<int> cardsRevision = const Value.absent(),
                 Value<int> reviewsRevision = const Value.absent(),
+                Value<int> studyGoalsRevision = const Value.absent(),
               }) => SyncStateCompanion(
                 id: id,
                 owner: owner,
                 decksRevision: decksRevision,
                 cardsRevision: cardsRevision,
                 reviewsRevision: reviewsRevision,
+                studyGoalsRevision: studyGoalsRevision,
               ),
           createCompanionCallback:
               ({
@@ -6513,12 +7003,14 @@ class $$SyncStateTableTableManager
                 required int decksRevision,
                 required int cardsRevision,
                 required int reviewsRevision,
+                Value<int> studyGoalsRevision = const Value.absent(),
               }) => SyncStateCompanion.insert(
                 id: id,
                 owner: owner,
                 decksRevision: decksRevision,
                 cardsRevision: cardsRevision,
                 reviewsRevision: reviewsRevision,
+                studyGoalsRevision: studyGoalsRevision,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -6743,6 +7235,233 @@ typedef $$StudySettingsTableProcessedTableManager =
         BaseReferences<_$AppDatabase, $StudySettingsTable, StudySettingsRow>,
       ),
       StudySettingsRow,
+      PrefetchHooks Function()
+    >;
+typedef $$StudyGoalsTableCreateCompanionBuilder = StudyGoalsCompanion Function({
+  required String day,
+  required int goal,
+  required int finished,
+  required bool met,
+  required DateTime updatedAt,
+  Value<bool> dirty,
+  Value<int> rowid,
+});
+typedef $$StudyGoalsTableUpdateCompanionBuilder = StudyGoalsCompanion Function({
+  Value<String> day,
+  Value<int> goal,
+  Value<int> finished,
+  Value<bool> met,
+  Value<DateTime> updatedAt,
+  Value<bool> dirty,
+  Value<int> rowid,
+});
+
+class $$StudyGoalsTableFilterComposer
+    extends Composer<_$AppDatabase, $StudyGoalsTable> {
+  $$StudyGoalsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get goal => $composableBuilder(
+    column: $table.goal,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get finished => $composableBuilder(
+    column: $table.finished,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get met => $composableBuilder(
+    column: $table.met,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<DateTime, DateTime, DateTime> get updatedAt =>
+      $composableBuilder(
+        column: $table.updatedAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<bool> get dirty => $composableBuilder(
+    column: $table.dirty,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$StudyGoalsTableOrderingComposer
+    extends Composer<_$AppDatabase, $StudyGoalsTable> {
+  $$StudyGoalsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get goal => $composableBuilder(
+    column: $table.goal,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get finished => $composableBuilder(
+    column: $table.finished,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get met => $composableBuilder(
+    column: $table.met,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get dirty => $composableBuilder(
+    column: $table.dirty,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$StudyGoalsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $StudyGoalsTable> {
+  $$StudyGoalsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+
+  GeneratedColumn<int> get goal =>
+      $composableBuilder(column: $table.goal, builder: (column) => column);
+
+  GeneratedColumn<int> get finished =>
+      $composableBuilder(column: $table.finished, builder: (column) => column);
+
+  GeneratedColumn<bool> get met =>
+      $composableBuilder(column: $table.met, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime, DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get dirty =>
+      $composableBuilder(column: $table.dirty, builder: (column) => column);
+}
+
+class $$StudyGoalsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $StudyGoalsTable,
+          StudyGoalRow,
+          $$StudyGoalsTableFilterComposer,
+          $$StudyGoalsTableOrderingComposer,
+          $$StudyGoalsTableAnnotationComposer,
+          $$StudyGoalsTableCreateCompanionBuilder,
+          $$StudyGoalsTableUpdateCompanionBuilder,
+          (
+            StudyGoalRow,
+            BaseReferences<_$AppDatabase, $StudyGoalsTable, StudyGoalRow>,
+          ),
+          StudyGoalRow,
+          PrefetchHooks Function()
+        > {
+  $$StudyGoalsTableTableManager(_$AppDatabase db, $StudyGoalsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$StudyGoalsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$StudyGoalsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$StudyGoalsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> day = const Value.absent(),
+                Value<int> goal = const Value.absent(),
+                Value<int> finished = const Value.absent(),
+                Value<bool> met = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<bool> dirty = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => StudyGoalsCompanion(
+                day: day,
+                goal: goal,
+                finished: finished,
+                met: met,
+                updatedAt: updatedAt,
+                dirty: dirty,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String day,
+                required int goal,
+                required int finished,
+                required bool met,
+                required DateTime updatedAt,
+                Value<bool> dirty = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => StudyGoalsCompanion.insert(
+                day: day,
+                goal: goal,
+                finished: finished,
+                met: met,
+                updatedAt: updatedAt,
+                dirty: dirty,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$StudyGoalsTable, StudyGoalRow>(table),
+                  BaseReferences<_$AppDatabase, $StudyGoalsTable, StudyGoalRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$StudyGoalsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $StudyGoalsTable,
+      StudyGoalRow,
+      $$StudyGoalsTableFilterComposer,
+      $$StudyGoalsTableOrderingComposer,
+      $$StudyGoalsTableAnnotationComposer,
+      $$StudyGoalsTableCreateCompanionBuilder,
+      $$StudyGoalsTableUpdateCompanionBuilder,
+      (
+        StudyGoalRow,
+        BaseReferences<_$AppDatabase, $StudyGoalsTable, StudyGoalRow>,
+      ),
+      StudyGoalRow,
       PrefetchHooks Function()
     >;
 typedef $$MediaUploadsTableCreateCompanionBuilder =
@@ -7117,6 +7836,8 @@ class $AppDatabaseManager {
       $$SyncStateTableTableManager(_db, _db.syncState);
   $$StudySettingsTableTableManager get studySettings =>
       $$StudySettingsTableTableManager(_db, _db.studySettings);
+  $$StudyGoalsTableTableManager get studyGoals =>
+      $$StudyGoalsTableTableManager(_db, _db.studyGoals);
   $$MediaUploadsTableTableManager get mediaUploads =>
       $$MediaUploadsTableTableManager(_db, _db.mediaUploads);
   $$MediaDeletionsTableTableManager get mediaDeletions =>

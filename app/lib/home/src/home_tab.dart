@@ -73,12 +73,10 @@ class HomeTab extends ConsumerWidget {
                 assistant: assistant,
                 ground: switch (overview) {
                   _ when cardless => null,
-                  TodayOverview(:final streak, :final week, :final count) =>
-                    StreakDays(
-                      streak: streak,
-                      week: week,
-                      done: count.total == 0,
-                    ),
+                  TodayOverview(:final streak, :final week) => StreakDays(
+                    streak: streak,
+                    week: week,
+                  ),
                   OverviewUnavailable(:final message) => _ProblemRow(
                     message: message,
                   ),
@@ -145,14 +143,14 @@ class HomeTab extends ConsumerWidget {
       onPressed: study,
     );
     return switch (overview) {
-      TodayOverview(count: TodayCounted(total: 0), :final week) => _Face(
+      TodayOverview(count: TodayCounted(total: 0), :final studied) => _Face(
         mascot: MascotExpression.sleepy,
         eyebrow: l10n.dayToday,
         title: l10n.todayDone,
         invite: l10n.assistantInviteDone,
         titleStyle: AppType.heroWords,
         // The cards done today, or, where none was due, the next review.
-        line: switch (week.last.cards) {
+        line: switch (studied) {
           0 => _nextReview(context, overview),
           final cards => l10n.homeCards(cards),
         },
@@ -384,6 +382,7 @@ class _SkyState extends State<_Sky> {
     final line = face?.line;
     final mascot = _clear(
       Mascot(
+        plays: true,
         expression: face?.mascot ?? MascotExpression.thinking,
         size: AppSize.mascotHero,
       ),

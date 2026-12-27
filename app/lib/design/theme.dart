@@ -131,6 +131,10 @@ abstract final class AppSize {
   /// A note's cover on its row.
   static const cover = 56.0;
 
+  /// The cover of the note 새 노트 is making, and a cover to choose.
+  static const coverPreview = 96.0;
+  static const coverChoice = 62.0;
+
   /// A button of a list screen's header that is its icon alone.
   static const headerButton = 48.0;
 
@@ -345,14 +349,48 @@ abstract final class AppType {
     fontWeight: FontWeight.w400,
   );
 
-  /// A study card's front: 42/46, extra bold Pretendard, never Jua, so a
+  /// An action the screen offers in passing: 14/20, semibold.
+  static const offer = TextStyle(
+    fontFamily: appFontFamily,
+    fontSize: 14,
+    height: 20 / 14,
+    fontWeight: FontWeight.w600,
+  );
+
+  /// Study's count of the day's cards beside its bar: 16/20, medium, the cards
+  /// done in extra bold.
+  static const count = TextStyle(
+    fontFamily: appFontFamily,
+    fontSize: 16,
+    height: 20 / 16,
+    fontWeight: FontWeight.w500,
+  );
+
+  /// A study card's front: 42/50, extra bold Pretendard, never Jua, so a
   /// card's text is one face whatever its script.
   static const front = TextStyle(
     fontFamily: appFontFamily,
     fontSize: 42,
-    height: 46 / 42,
+    height: 50 / 42,
     fontWeight: FontWeight.w800,
     letterSpacing: -0.6,
+  );
+
+  /// The front of the card answered last, over its back: 30/38, extra bold.
+  static const previousFront = TextStyle(
+    fontFamily: appFontFamily,
+    fontSize: 30,
+    height: 38 / 30,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.6,
+  );
+
+  /// The back of the card answered last, under its front: 19/28, medium.
+  static const previousBack = TextStyle(
+    fontFamily: appFontFamily,
+    fontSize: 19,
+    height: 28 / 19,
+    fontWeight: FontWeight.w500,
   );
 
   /// A study card's back: 20/28, semibold.
@@ -568,7 +606,10 @@ final class AppColors extends ThemeExtension<AppColors> {
     required this.dontKnowText,
     required this.dontKnowEdge,
     required this.onDontKnowText,
+    required this.knowLine,
+    required this.dontKnowLine,
     required this.shadow,
+    required this.chartQuiet,
     required this.recallStrong,
     required this.recallFair,
     required this.recallFading,
@@ -583,6 +624,14 @@ final class AppColors extends ThemeExtension<AppColors> {
     required this.onDontKnowTint,
     required this.todayMark,
     required this.todayText,
+    required this.dayFull,
+    required this.dayCheck,
+    required this.dayEmpty,
+    required this.dayPart,
+    required this.dayRing,
+    required this.dayText,
+    required this.todayRing,
+    required this.streakNumber,
     required this.deckPeach,
   });
 
@@ -624,7 +673,10 @@ final class AppColors extends ThemeExtension<AppColors> {
     dontKnowText: Color(0xFFA3202F),
     dontKnowEdge: Color(0xFF7A1622),
     onDontKnowText: Color(0xFFFFFFFF),
+    knowLine: Color(0xFF1D8A54),
+    dontKnowLine: Color(0xFFD4483A),
     shadow: Color(0xFF13224A),
+    chartQuiet: Color(0xFF6F86D9),
     recallStrong: Color(0xFF1E9E6A),
     recallFair: Color(0xFFF5B731),
     recallFading: Color(0xFFE8516A),
@@ -638,7 +690,15 @@ final class AppColors extends ThemeExtension<AppColors> {
     onKnowTint: Color(0xFF14683F),
     onDontKnowTint: Color(0xFFA3202F),
     todayMark: Color(0xFFFB7262),
-    todayText: Color(0xFFC2412F),
+    todayText: Color(0xFF8A2114),
+    dayFull: Color(0xFF2547D0),
+    dayCheck: Color(0xFFFFFFFF),
+    dayEmpty: Color(0xFFF4FAF3),
+    dayPart: Color(0xFF8FA9F2),
+    dayRing: Color(0xFF4A69DC),
+    dayText: Color(0xFF26325C),
+    todayRing: Color(0xFFCF4434),
+    streakNumber: Color(0xFF2140C0),
     deckPeach: Color(0xFFFFE3DC),
   );
 
@@ -680,7 +740,10 @@ final class AppColors extends ThemeExtension<AppColors> {
     dontKnowText: Color(0xFFFFA8BA),
     dontKnowEdge: Color(0xFFD97C92),
     onDontKnowText: Color(0xFF1D1833),
+    knowLine: Color(0xFF55B784),
+    dontKnowLine: Color(0xFFFF9C8C),
     shadow: Color(0xFF000000),
+    chartQuiet: Color(0xFF6890E2),
     recallStrong: Color(0xFF4FD69C),
     recallFair: Color(0xFFF7C64F),
     recallFading: Color(0xFFFF7F96),
@@ -694,7 +757,15 @@ final class AppColors extends ThemeExtension<AppColors> {
     onKnowTint: Color(0xFF8CE6BC),
     onDontKnowTint: Color(0xFFFFA8BA),
     todayMark: Color(0xFFFB7262),
-    todayText: Color(0xFFFF9C8C),
+    todayText: Color(0xFFFFB3A6),
+    dayFull: Color(0xFF8AB4FF),
+    dayCheck: Color(0xFF10204A),
+    dayEmpty: Color(0xFF101C2E),
+    dayPart: Color(0xFF4C6BBE),
+    dayRing: Color(0xFF7D9FEE),
+    dayText: Color(0xFFD5DEF5),
+    todayRing: Color(0xFFFF9C8C),
+    streakNumber: Color(0xFF9CC0FF),
     deckPeach: Color(0xFF4A3330),
   );
 
@@ -804,8 +875,19 @@ final class AppColors extends ThemeExtension<AppColors> {
   final Color dontKnowEdge;
   final Color onDontKnowText;
 
+  /// The line around a card answered "Know" and the mark at its corner; 3:1 on
+  /// [surface] and [ground], never text (ADR 0339).
+  final Color knowLine;
+
+  /// The same of a card answered "Don't know".
+  final Color dontKnowLine;
+
   /// The colour of every shadow, before its opacity.
   final Color shadow;
+
+  /// A mark with no count of its own: a deck's learning share. 3:1 on
+  /// [surface], where [edge] is not (ADR 0147).
+  final Color chartQuiet;
 
   /// The recall bands, 좋음, 보통 and 곧 잊음, told apart by hue, each
   /// beside its count in ink, which carries a band under 3:1 (ADR 0147).
@@ -837,13 +919,29 @@ final class AppColors extends ThemeExtension<AppColors> {
   /// it.
   final Color onDontKnowTint;
 
-  /// Today's day dot on 홈, in the mascot's coral: decoration beside its
-  /// label, which says it is today, so it is not held to 3:1.
+  /// How far today's day on 홈 is filled, in the mascot's coral, within
+  /// [todayRing].
   final Color todayMark;
 
-  /// Today's label under its day dot on 홈, in the mascot's coral darkened
-  /// to 4.5:1 on the ground.
+  /// Today's label under its day on 홈 until the day's goal is met.
   final Color todayText;
+
+  /// A day of 홈's streak whose goal was met, and the check on it.
+  final Color dayFull;
+  final Color dayCheck;
+
+  /// A day of 홈's streak not met: its ground, how far it is filled, its ring
+  /// and the label under it, which a day met has too.
+  final Color dayEmpty;
+  final Color dayPart;
+  final Color dayRing;
+  final Color dayText;
+
+  /// Today's ring on 홈 until the day's goal is met.
+  final Color todayRing;
+
+  /// The count in 홈's "n일 연속".
+  final Color streakNumber;
 
   /// What a pressed row draws over itself: [ink] at the 10% a pressed
   /// button's label colour is drawn at, so a press dims either alike.
@@ -895,7 +993,10 @@ final class AppColors extends ThemeExtension<AppColors> {
     Color? dontKnowText,
     Color? dontKnowEdge,
     Color? onDontKnowText,
+    Color? knowLine,
+    Color? dontKnowLine,
     Color? shadow,
+    Color? chartQuiet,
     Color? recallStrong,
     Color? recallFair,
     Color? recallFading,
@@ -910,6 +1011,14 @@ final class AppColors extends ThemeExtension<AppColors> {
     Color? onDontKnowTint,
     Color? todayMark,
     Color? todayText,
+    Color? dayFull,
+    Color? dayCheck,
+    Color? dayEmpty,
+    Color? dayPart,
+    Color? dayRing,
+    Color? dayText,
+    Color? todayRing,
+    Color? streakNumber,
     Color? deckPeach,
   }) => AppColors(
     ground: ground ?? this.ground,
@@ -947,7 +1056,10 @@ final class AppColors extends ThemeExtension<AppColors> {
     dontKnowText: dontKnowText ?? this.dontKnowText,
     dontKnowEdge: dontKnowEdge ?? this.dontKnowEdge,
     onDontKnowText: onDontKnowText ?? this.onDontKnowText,
+    knowLine: knowLine ?? this.knowLine,
+    dontKnowLine: dontKnowLine ?? this.dontKnowLine,
     shadow: shadow ?? this.shadow,
+    chartQuiet: chartQuiet ?? this.chartQuiet,
     recallStrong: recallStrong ?? this.recallStrong,
     recallFair: recallFair ?? this.recallFair,
     recallFading: recallFading ?? this.recallFading,
@@ -962,6 +1074,14 @@ final class AppColors extends ThemeExtension<AppColors> {
     onDontKnowTint: onDontKnowTint ?? this.onDontKnowTint,
     todayMark: todayMark ?? this.todayMark,
     todayText: todayText ?? this.todayText,
+    dayFull: dayFull ?? this.dayFull,
+    dayCheck: dayCheck ?? this.dayCheck,
+    dayEmpty: dayEmpty ?? this.dayEmpty,
+    dayPart: dayPart ?? this.dayPart,
+    dayRing: dayRing ?? this.dayRing,
+    dayText: dayText ?? this.dayText,
+    todayRing: todayRing ?? this.todayRing,
+    streakNumber: streakNumber ?? this.streakNumber,
     deckPeach: deckPeach ?? this.deckPeach,
   );
 
@@ -1005,7 +1125,10 @@ final class AppColors extends ThemeExtension<AppColors> {
       dontKnowText: mix(dontKnowText, other.dontKnowText),
       dontKnowEdge: mix(dontKnowEdge, other.dontKnowEdge),
       onDontKnowText: mix(onDontKnowText, other.onDontKnowText),
+      knowLine: mix(knowLine, other.knowLine),
+      dontKnowLine: mix(dontKnowLine, other.dontKnowLine),
       shadow: mix(shadow, other.shadow),
+      chartQuiet: mix(chartQuiet, other.chartQuiet),
       recallStrong: mix(recallStrong, other.recallStrong),
       recallFair: mix(recallFair, other.recallFair),
       recallFading: mix(recallFading, other.recallFading),
@@ -1020,6 +1143,14 @@ final class AppColors extends ThemeExtension<AppColors> {
       onDontKnowTint: mix(onDontKnowTint, other.onDontKnowTint),
       todayMark: mix(todayMark, other.todayMark),
       todayText: mix(todayText, other.todayText),
+      dayFull: mix(dayFull, other.dayFull),
+      dayCheck: mix(dayCheck, other.dayCheck),
+      dayEmpty: mix(dayEmpty, other.dayEmpty),
+      dayPart: mix(dayPart, other.dayPart),
+      dayRing: mix(dayRing, other.dayRing),
+      dayText: mix(dayText, other.dayText),
+      todayRing: mix(todayRing, other.todayRing),
+      streakNumber: mix(streakNumber, other.streakNumber),
       deckPeach: mix(deckPeach, other.deckPeach),
     );
   }

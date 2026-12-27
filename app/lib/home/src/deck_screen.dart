@@ -167,6 +167,14 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
                       textAlign: TextAlign.center,
                       style: AppType.body.copyWith(color: colors.muted),
                     ),
+                    SizedBox(
+                      width: double.infinity,
+                      child: AppButton(
+                        label: l10n.newCard,
+                        size: AppButtonSize.cta,
+                        onPressed: _addCard,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -437,9 +445,7 @@ class _CardListHeader extends StatelessWidget {
                   builder: (context, progress) => Text(
                     [
                       if (progress != null)
-                        progress.mastered == 0 && progress.learning > 0
-                            ? l10n.deckLearningShort(progress.learning)
-                            : l10n.deckMasteredShort(progress.mastered),
+                        l10n.deckMasteredShort(progress.mastered),
                       ?publicationLabel(l10n, visibility),
                     ].join(' · '),
                     style: quiet,

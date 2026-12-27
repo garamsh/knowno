@@ -45,9 +45,13 @@ class FakeMediaServer implements MediaServer {
   /// before one is answered.
   final failingDownloads = <MediaId, int>{};
 
+  /// While set, a download is answered once it completes.
+  Completer<void>? holdDownloads;
+
   @override
   Future<Uint8List?> download(MediaId id, {String? owner}) async {
     _reach();
+    await holdDownloads?.future;
     if (failingDownloads[id] case final failures? when failures > 0) {
       failingDownloads[id] = failures - 1;
       throw const MediaTransferFailed('lost');

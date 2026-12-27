@@ -493,6 +493,13 @@ void main() {
       for (final (mark, ground) in [
         (colors.know, colors.ground),
         (colors.dontKnowText, colors.ground),
+        // A previous card's line, and its mark on the surface inside it.
+        for (final under in [colors.surface, colors.ground]) ...[
+          (colors.knowLine, under),
+          (colors.dontKnowLine, under),
+        ],
+        // Study's progress on its track.
+        (colors.accent, colors.hairline),
       ]) {
         expect(
           contrast(mark, ground),

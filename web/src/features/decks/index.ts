@@ -20,6 +20,7 @@ export { faceLength, WholeCells } from "./components/whole-card";
 export type { Card, CardId, Deck, DeckId, Publication } from "./library";
 export { parseCardId, parseDeckId } from "./library";
 export { type LibraryFailure, readDeckList, readLibrary } from "./read-library";
+export { ForgetForms } from "./components/forget-forms";
 export { NotesMenu } from "./components/notes-menu";
 export { NoteSettings } from "./components/note-settings";
 export { PhotoImports } from "./components/photo-imports";
