@@ -67,21 +67,18 @@ class FakeMediaServer implements MediaServer {
   }
 }
 
-/// Hands out [next] on each pick, recording the origin and shape asked for.
+/// Hands out [next] on each pick, recording the origin asked for.
 class FakeImagePick implements ImagePick {
   PreparedImage? next;
-  final picks = <(ImageOrigin, ImageShape)>[];
+  final picks = <ImageOrigin>[];
 
   /// While set, a pick returns once it completes, as a picker the user is
   /// still in does.
   Completer<void>? hold;
 
   @override
-  Future<PreparedImage?> pick(
-    ImageOrigin origin, {
-    ImageShape shape = ImageShape.square,
-  }) async {
-    picks.add((origin, shape));
+  Future<PreparedImage?> pick(ImageOrigin origin) async {
+    picks.add(origin);
     await hold?.future;
     return next;
   }

@@ -33,7 +33,7 @@ describe("which text Jua draws", () => {
       /title=\{deck\.name\} userTitle/,
     );
     expect(read("features/decks/components/deck-list.tsx")).toMatch(
-      /className="[^"]*text-body-strong">\{deck\.name\}/,
+      /className="[^"]*text-body-strong[^"]*">\s*\{deck\.name\}/,
     );
     expect(read("features/study/components/card-side.tsx")).toContain("text-front");
 
