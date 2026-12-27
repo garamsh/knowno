@@ -48,8 +48,18 @@ final class _NoExtraction implements ExtractionClient {
   }) => throw UnimplementedError('not called');
 
   @override
-  Future<ExtractionAllowance?> allowance() =>
+  Future<Extracted?> reread(
+    JpegPhoto photo, {
+    required String set,
+    required Future<void> cancel,
+  }) => throw UnimplementedError('not called');
+
+  @override
+  Future<RereadAllowance?> rereadAllowance(List<String> sets) =>
       throw UnimplementedError('not called');
+
+  @override
+  Future<ExtractionAllowance?> allowance() async => null;
 }
 
 /// The labels a device stored, as the label presets are kept: enough to
@@ -214,7 +224,7 @@ void main() {
   final studyThisDeck = shownTextContaining('Study this note');
 
   Future<void> addCard(WidgetTester tester, String front, String back) async {
-    await tester.tap(shownText('Add card'));
+    await tester.tap(shownText('Add card').first);
     await tester.pumpAndSettle();
     await tester.tap(shownText('Enter by hand'));
     await tester.pumpAndSettle();
@@ -229,16 +239,17 @@ void main() {
   ) async {
     await pumpApp(tester);
     await createDeckAndOpen(tester, 'French');
-    await tester.tap(shownText('Add card'));
+    await tester.tap(shownText('Add card').first);
     await tester.pumpAndSettle();
     expect(shownText('Enter by hand'), findsOneWidget);
-    expect(shownText('Take photo'), findsNothing);
-    expect(shownText('Choose from album'), findsNothing);
+    expect(shownText('Photos'), findsNothing);
     await unmountApp(tester);
 
     await pumpApp(tester, extraction: _NoExtraction());
     await createDeckAndOpen(tester, 'French');
-    await tester.tap(shownText('Add card'));
+    await tester.tap(shownText('Add card').first);
+    await tester.pumpAndSettle();
+    await tester.tap(shownText('Photos'));
     await tester.pumpAndSettle();
     expect(shownText('Take photo'), findsOneWidget);
     expect(shownText('Choose from album'), findsOneWidget);
@@ -253,6 +264,7 @@ void main() {
         ..photos.addAll({'p0': testPhoto.bytes, 'p1': testPhoto.bytes})
         ..state = jsonEncode({
           'version': 1,
+          'owner': testUser.value,
           'target': null,
           'origin': 'album',
           'photos': [
@@ -296,7 +308,7 @@ void main() {
       final deck = (await tester.runAsync(
         () => container.read(deckRepositoryProvider).watchDecks().first,
       ))!.single;
-      final job = imports.create(deck.id, PhotoOrigin.album);
+      final job = imports.create(imports.user!, deck.id);
       imports.attach(job);
       await job.add([for (var i = 0; i < count; i++) () async => testPhoto]);
       await frames(tester);
@@ -323,6 +335,32 @@ void main() {
           ),
         )
         .data!;
+
+    testWidgets(
+      'leaves with the account that signs out, its photos and cards forgotten once the device is cleared',
+      (tester) async {
+        final store = MemoryImportJobStore();
+        final client = FakeExtractionClient();
+        await pumpApp(tester, extraction: client, jobStore: store);
+        await createDeckAndOpen(tester, 'French');
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(AccountGate, skipOffstage: false)),
+        );
+        final imports = await startAndLeave(tester, 2);
+        expect(store.state, isNotNull);
+
+        await container.read(accountServiceProvider).signOut();
+        await frames(tester);
+        expect(imports.job, isNull);
+        expect(client.calls.every((call) => call.cancelled), isTrue);
+        expect(find.byType(PhotoImportBar), findsNothing);
+
+        await tester.runAsync(container.read(accountDataProvider).clear);
+        expect(store.state, isNull);
+        expect(store.photos, isEmpty);
+        await unmountApp(tester);
+      },
+    );
 
     testWidgets(
       'reads on while the user studies, counting in a bar over study that covers none of it, changes nothing when it ends, and opens the read cards from the bar',
@@ -384,7 +422,7 @@ void main() {
         await tester.tap(find.byType(PhotoImportBar));
         await tester.pumpAndSettle();
         // The list of the three photos' cards, the first two rows in view.
-        expect(shownText('Words found'), findsOneWidget);
+        expect(shownText('Made 3 cards'), findsOneWidget);
         expect(shownText('Add 3 cards'), findsOneWidget);
         expect(shownText('face'), findsOneWidget);
         expect(shownText('eye'), findsOneWidget);
@@ -408,10 +446,7 @@ void main() {
 
         await tester.tap(find.byType(PhotoImportBar));
         await tester.pumpAndSettle();
-        expect(
-          shownText("Couldn't read the cards. Please try again in a moment."),
-          findsOneWidget,
-        );
+        expect(shownText("Couldn't read this photo"), findsOneWidget);
         await unmountApp(tester);
       },
     );
@@ -579,7 +614,7 @@ void main() {
       addTearDown(tester.view.reset);
       await pumpApp(tester, labelsStored: true);
       await createDeckAndOpen(tester, 'French');
-      await tester.tap(shownText('Add card'));
+      await tester.tap(shownText('Add card').first);
       await tester.pumpAndSettle();
       await tester.tap(shownText('Enter by hand'));
       await tester.pumpAndSettle();
@@ -774,9 +809,9 @@ void main() {
 
       // Its one primary opens the deck with its add sheet up; with a card
       // added, 홈 shows the day.
-      await tester.ensureVisible(shownText('Add card'));
+      await tester.ensureVisible(shownText('Add card').first);
       await tester.pumpAndSettle();
-      await tester.tap(shownText('Add card'));
+      await tester.tap(shownText('Add card').first);
       await tester.pumpAndSettle();
       await tester.tap(shownText('Enter by hand'));
       await tester.pumpAndSettle();
@@ -1075,7 +1110,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // The add sheet, then by hand.
-        await tester.tap(shownText('Add card'));
+        await tester.tap(shownText('Add card').first);
         await tester.pumpAndSettle();
         await meetsGuidelines();
         await tester.tap(shownText('Enter by hand'));

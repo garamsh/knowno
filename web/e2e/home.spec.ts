@@ -447,7 +447,8 @@ test("answers the browser's back on an authoring screen as the phone's back, and
   await page.goBack();
   await expect(editor).toBeHidden();
   expect(new URL(page.url()).pathname).toBe(`/decks/${deckId}`);
-  await expect(page.getByRole("button", { name: "카드 추가", exact: true })).toBeFocused();
+  // The header's, which opened it; the empty note draws another under its sentence.
+  await expect(page.getByRole("button", { name: "카드 추가", exact: true }).first()).toBeFocused();
 
   // Over the screen, the back closes a sheet alone; the next asks about the 칸 added, and 버리기
   // leaves nothing behind.

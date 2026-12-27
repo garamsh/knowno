@@ -120,10 +120,11 @@ describe("authoring from the page", () => {
       {},
     );
     await addByHand();
+    await userEvent.click(screen.getByRole("button", { name: "사진" }));
     const picker = screen.getByLabelText("앨범에서 고르기", { selector: "input" });
     fireEvent.change(picker, { target: { files: [] } });
-    expect(screen.getByRole("heading", { name: "카드 추가" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "카드를 만들고 있어요" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "사진" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /^사진 \d+장$/u })).not.toBeInTheDocument();
     expect(picker).toBeEnabled();
     fireEvent(screen.getByRole("dialog"), new Event("cancel", { cancelable: true }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

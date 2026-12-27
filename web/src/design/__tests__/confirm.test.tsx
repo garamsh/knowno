@@ -70,20 +70,22 @@ describe("the confirm", () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
-  it("holds the confirm while a press is under way", () => {
+  it("holds the confirm alone while its fields are incomplete", async () => {
+    const close = vi.fn();
     render(
       <Confirm
-        title="버릴까요?"
-        consequence="사라져요."
-        confirmLabel="버리기"
+        title="정지할까요?"
+        consequence="쓰지 못해요."
+        confirmLabel="정지"
         destructive
-        pending
+        incomplete
         onConfirm={vi.fn()}
-        close={vi.fn()}
+        close={close}
       />,
     );
 
-    expect(screen.getByRole("button", { name: "버리기" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "취소" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "정지" })).toBeDisabled();
+    await userEvent.setup().click(screen.getByRole("button", { name: "취소" }));
+    expect(close).toHaveBeenCalledOnce();
   });
 });

@@ -229,8 +229,13 @@ export function describeRefining(ask: RefineAsk["kind"]): string {
 
 /** The message a user reads for [failure] of [ask], the phone's. */
 export function describeRefineFailure(failure: RefineFailure, ask: RefineAsk["kind"]): string {
-  if (canAskAgain(failure))
-    return ask === "more" ? "지금은 더 만들지 못했어요" : "지금은 바꾸지 못했어요";
+  if (canAskAgain(failure)) {
+    const title = ask === "more" ? "지금은 더 만들지 못했어요" : "지금은 바꾸지 못했어요";
+    // The service takes one at a time of a user, and ends one that was stopped, within 90 s.
+    return failure === "busy"
+      ? `${title}\n앞에서 하던 일이 아직 끝나지 않았어요. 1~2분 뒤에 다시 시도해 주세요`
+      : title;
+  }
   switch (failure) {
     case "signIn":
       return "로그인이 필요해요\n설정에서 다시 로그인해 주세요";

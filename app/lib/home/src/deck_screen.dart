@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../deck/deck.dart';
 import '../../design/app_button.dart';
-import '../../design/app_choice.dart';
 import '../../design/app_list_row.dart';
 import '../../design/app_search_field.dart';
 import '../../design/app_sheet.dart';
@@ -14,6 +13,7 @@ import '../../design/screen_skeleton.dart';
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
 import 'above_menu.dart';
+import 'add_card_sheet.dart';
 import 'list_header.dart';
 import '../../l10n/app_localizations.dart';
 import '../../photo_import/photo_import.dart';
@@ -40,9 +40,6 @@ class DeckScreen extends ConsumerStatefulWidget {
   ConsumerState<DeckScreen> createState() => _DeckScreenState();
 }
 
-/// The ways the add sheet offers to add a card.
-enum _Add { byHand, camera, album, file }
-
 class _DeckScreenState extends ConsumerState<DeckScreen> {
   /// The card search, kept as typed.
   var _query = '';
@@ -50,6 +47,8 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
   @override
   void initState() {
     super.initState();
+    // Read before the add sheet shows it.
+    unawaited(ref.read(photoImportsProvider)?.readAllowance());
     if (widget.addingCard) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_addCard());
@@ -167,6 +166,14 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
                       textAlign: TextAlign.center,
                       style: AppType.body.copyWith(color: colors.muted),
                     ),
+                    SizedBox(
+                      width: double.infinity,
+                      child: AppButton(
+                        label: l10n.newCard,
+                        size: AppButtonSize.cta,
+                        onPressed: _addCard,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -257,51 +264,43 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
     ];
   }
 
-  /// Offers the ways to add a card over the menu, each its name alone: by
-  /// hand, with photo import from a photo taken with the camera or picked
-  /// from the album, or from a spreadsheet.
+  /// Offers the ways to add a card over the menu, and opens the one chosen.
   Future<void> _addCard() async {
-    final l10n = AppLocalizations.of(context);
-    final photoImport = ref.read(photoImportProvider);
-    final choice = await showAppChoice<_Add>(
+    final imports = ref.read(photoImportsProvider);
+    final offer = ref.read(photoLimitOfferProvider);
+    unawaited(imports?.readAllowance());
+    final way = await showAddCardSheet(
       aboveMenu(context),
-      title: l10n.newCard,
-      options: [
-        (title: l10n.createManually, value: _Add.byHand),
-        if (photoImport != null) ...[
-          (title: l10n.photoCamera, value: _Add.camera),
-          (title: l10n.photoAlbum, value: _Add.album),
-        ],
-        (title: l10n.spreadsheetPick, value: _Add.file),
-      ],
+      photos: ref.read(photoImportProvider) != null,
+      imports: imports,
+      offersPlus: offer != null,
+      clock: ref.read(studyClockProvider),
     );
     if (!mounted) return;
-    switch (choice?.value) {
-      case _Add.byHand:
-        await _open(null);
-      case _Add.camera:
-        await _importPhoto(PhotoOrigin.camera);
-      case _Add.album:
-        await _importPhoto(PhotoOrigin.album);
-      case _Add.file:
+    switch (way) {
+      case AddCardWay.photo:
+        await _import(photoImportProvider);
+      case AddCardWay.pdf:
+        await _import(pdfImportProvider);
+      case AddCardWay.plus:
+        await offer?.call(aboveMenu(context));
+      case AddCardWay.spreadsheet:
         await importFromSpreadsheet(aboveMenu(context), widget.deck.id);
+      case AddCardWay.byHand:
+        await _open(null);
       case null:
         return;
     }
   }
 
-  /// Starts photo import for this deck from a photo by [origin]. When it
-  /// saved into another deck, that deck's list replaces this one; when the
-  /// user chose to add the cards another way instead, that way opens here.
-  Future<void> _importPhoto(PhotoOrigin origin) async {
-    final photoImport = ref.read(photoImportProvider);
-    if (photoImport == null) return;
+  /// Starts the import [provider] holds for this deck. When it saved into another deck, that
+  /// deck's list replaces this one; when the user chose to add the cards
+  /// another way instead, that way opens here.
+  Future<void> _import(Provider<PhotoImport?> provider) async {
+    final import = ref.read(provider);
+    if (import == null) return;
     final navigator = Navigator.of(context);
-    final outcome = await photoImport(
-      aboveMenu(context),
-      widget.deck.id,
-      origin,
-    );
+    final outcome = await import(aboveMenu(context), widget.deck.id);
     if (!mounted) return;
     switch (outcome) {
       case PhotoImportSaved(:final deck) when deck.id != widget.deck.id:

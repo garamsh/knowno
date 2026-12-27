@@ -35,10 +35,9 @@ The brand on the phone and the web: the name, the marks and how they are generat
 
   | Expression | Moment | Size |
   |---|---|---|
-  | thinking, the mark itself | a photo being read, beside its words, while no row shows a failure | 64 |
+  | thinking, the mark itself | photos being read, beside how far the reading is | 52 |
   | thinking | 홈 on the hill, while cards are left, in a backlog, while no deck holds a card, before the first deck and while the count cannot be read ([ADR 0193](../adr/0193-make-home-one-screen-of-sky-over-ground-with-the-mascot-on-a-hill-the-streak-s-days-and-one-action.md)) | 140 |
   | thinking | study's coach, at the left of its speech bubble while the coach shows ([ADR 0166](../adr/0166-draw-no-mascot-during-a-study-session-let-it-present-the-coach-with-a-back-and-a-next-and-a-tilted-hand-and-fill-an-empty-day-s-bar.md)) | 56 |
-  | sad | a failed photo's screen, "no cards found" among its failures | 96 |
   | sleepy | study with nothing today, and an empty deck | 96 |
   | sleepy | 홈 on the hill once the day's cards are done ([ADR 0193](../adr/0193-make-home-one-screen-of-sky-over-ground-with-the-mascot-on-a-hill-the-streak-s-days-and-one-action.md)) | 140 |
   | happy | what a session finished, on 홈's hill ([ADR 0343](../adr/0343-tell-on-home-s-own-sky-what-a-session-finished-the-day-its-note-or-cards-past-the-day.md)) | 140 |
@@ -62,9 +61,10 @@ The brand on the phone and the web: the name, the marks and how they are generat
 - An icon is drawn only where it carries meaning the words beside it do not, or where it is the platform's convention ([ADR 0116](../adr/0116-draw-an-icon-only-where-it-says-what-the-words-beside-it-do-not-or-follows-the-platform.md)):
   - it stays on the bottom tabs; a new note's button on the 노트 tab ([ADR 0330](../adr/0330-list-the-notes-by-their-covers-and-two-lines-of-words-and-put-the-menu-s-icons-over-its-names.md)); back, close and search; play on a study button; each note's cover; the swipe hints' check and cross; a drag handle; the ⋯ menu; a chevron that leads on; a selection's check; and a progress indicator while work runs;
   - otherwise a control or a row is its words alone: no icon in a tinted square at the start of an option row, no icon inside a status chip, no icon next to a settings row's title, and none beside a status its words already name, such as "동기화됨";
-  - an option row's second line stays only where its title alone does not say what happens: "사진 찍기" and "앨범에서 고르기" keep theirs, and "직접 입력" and "앞면 소리 자동 재생" have none;
+  - an option row's second line stays only where its title alone does not say what happens: "직접 입력" and "앞면 소리 자동 재생" have none;
   - the card editor names a block's type, its deck and its actions in words alone, and keeps the ⋯ menus and the label strip's chips ([ADR 0117](../adr/0117-draw-the-card-editor-as-one-group-per-side-with-a-full-screen-preview-and-every-action-in-words-or-a-row-menu.md));
-  - its add sheet, "칸 추가", is the one exception: each type's row is its icon, plain in `ink2` with no tinted square, its name and one line, on the phone and the web ([ADR 0171](../adr/0171-give-every-type-in-the-add-sheet-an-icon-and-a-line-and-keep-a-field-s-selection-through-a-scrolling-drag.md)).
+  - its add sheet, "칸 추가", is an exception: each type's row is its icon, plain in `ink2` with no tinted square, its name and one line, on the phone and the web ([ADR 0171](../adr/0171-give-every-type-in-the-add-sheet-an-icon-and-a-line-and-keep-a-field-s-selection-through-a-scrolling-drag.md));
+  - a note's "카드 추가" sheet and the sheet of a photo's sources are the other: "사진" and each row carry an icon, plain on the phone, and one line of words ([ADR 0317](../adr/0317-gather-photos-before-cards-are-made-of-them-and-ask-where-they-come-from-after-the-way-to-add-a-card.md)).
 
 ## Rationale
 

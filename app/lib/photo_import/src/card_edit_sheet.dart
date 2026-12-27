@@ -14,11 +14,16 @@ import 'import_list.dart';
 /// each kept or dropped by its round check, edited, and moved up or down
 /// through its ⋯ menu, or a note's back. "완료"
 /// applies the edits, and is disabled while every sense is dropped; a
-/// dismissal applies none. Resolves to whether the row changed.
-Future<bool> showCardEditSheet(BuildContext context, ImportRow row) async =>
+/// dismissal applies none. "빼기" calls [onLeaveOut], where the row is not left
+/// out yet. Resolves to whether the row changed.
+Future<bool> showCardEditSheet(
+  BuildContext context,
+  ImportRow row, {
+  required VoidCallback? onLeaveOut,
+}) async =>
     await showAppSheet<bool>(
       context,
-      builder: (context) => _CardEditSheet(row: row),
+      builder: (context) => _CardEditSheet(row: row, onLeaveOut: onLeaveOut),
     ) ??
     false;
 
@@ -34,9 +39,10 @@ final class _Draft {
 }
 
 class _CardEditSheet extends StatefulWidget {
-  const _CardEditSheet({required this.row});
+  const _CardEditSheet({required this.row, required this.onLeaveOut});
 
   final ImportRow row;
+  final VoidCallback? onLeaveOut;
 
   @override
   State<_CardEditSheet> createState() => _CardEditSheetState();
@@ -158,6 +164,15 @@ class _CardEditSheetState extends State<_CardEditSheet> {
         ],
       ),
       actions: [
+        if (widget.onLeaveOut case final onLeaveOut?)
+          AppButton(
+            label: l10n.importRemove,
+            variant: AppButtonVariant.flat,
+            onPressed: () {
+              Navigator.of(context).pop(false);
+              onLeaveOut();
+            },
+          ),
         AppButton(
           label: l10n.editDone,
           size: AppButtonSize.cta,

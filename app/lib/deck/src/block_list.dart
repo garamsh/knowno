@@ -35,6 +35,7 @@ class BlockList extends StatelessWidget {
     required this.onChanged,
     required this.onMediaStored,
     required this.onPasteImage,
+    this.types = BlockType.values,
     this.error,
     this.errorKey,
   });
@@ -54,8 +55,12 @@ class BlockList extends StatelessWidget {
   final ValueChanged<MediaId> onMediaStored;
 
   /// Called with the new 사진 a pasted image link made and the link, whose
-  /// picture the editor fetches into it.
-  final void Function(ImageBlockDraft draft, Uri url) onPasteImage;
+  /// picture the editor fetches into it; null where the card takes no 사진, and
+  /// a pasted link stays text.
+  final void Function(ImageBlockDraft draft, Uri url)? onPasteImage;
+
+  /// The types "칸 추가" offers.
+  final List<BlockType> types;
 
   /// Makes 칸 of the [parts] a text 글 was pasted: a table a 표, an image
   /// link a 사진 and the rest a 글, after [block], or in its place where
@@ -77,9 +82,13 @@ class BlockList extends StatelessWidget {
             ),
           );
         case PasteImage(:final url):
-          final image = ImageBlockDraft();
-          made.add(image);
-          onPasteImage(image, url);
+          if (onPasteImage case final paste?) {
+            final image = ImageBlockDraft();
+            made.add(image);
+            paste(image, url);
+          } else {
+            made.add(TextBlockDraft(TextCell.literal(front: '$url')));
+          }
       }
     }
     final index = blocks.indexOf(block);
@@ -122,7 +131,7 @@ class BlockList extends StatelessWidget {
       context,
       builder: (context) => AppSheet(
         title: AppLocalizations.of(context).addBlock,
-        content: const _TypeList(),
+        content: _TypeList(types),
       ),
     );
     if (type == null) return;
@@ -195,7 +204,9 @@ class BlockList extends StatelessWidget {
 /// The add sheet's one group of block types, each row its icon, its name and
 /// one line under it; a tap picks it.
 class _TypeList extends StatelessWidget {
-  const _TypeList();
+  const _TypeList(this.types);
+
+  final List<BlockType> types;
 
   @override
   Widget build(BuildContext context) {
@@ -203,7 +214,7 @@ class _TypeList extends StatelessWidget {
     final colors = AppColors.of(context);
     return AppGroup(
       children: [
-        for (final type in BlockType.values)
+        for (final type in types)
           AppListRow(
             leading: Icon(type.icon, color: colors.ink2),
             title: type.title(l10n),
@@ -631,7 +642,9 @@ class _ClozeFields extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
               child: Text(
-                l10n.clozeBlankRequired,
+                draft.hasEmptyBlank
+                    ? l10n.clozeBlankEmpty
+                    : l10n.clozeBlankRequired,
                 style: AppType.caption.copyWith(color: colors.dontKnowText),
               ),
             ),
