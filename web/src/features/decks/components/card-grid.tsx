@@ -1,6 +1,7 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { describeContent, holdsBlank, spokenCells, spokenContent } from "../card-content";
 import { type Card, type Deck, publicationWord } from "../library";
@@ -9,6 +10,7 @@ import { SideText } from "./side-text";
 import { EmptyDeck } from "./empty-deck";
 import { ScreenSkeleton } from "@/design/screen-skeleton";
 import { SearchField } from "@/design/search-field";
+import { useAddressItem, useAddressValue } from "@/design/use-address";
 import { HatchedBox, ListedCells } from "./whole-card";
 
 /**
@@ -18,7 +20,7 @@ import { HatchedBox, ListedCells } from "./whole-card";
  * shows the whole card, and what study hides until the reveal on the hatch (#629): a split card
  * its front cut at two lines and its back after it in a hatched box cut at three, and a whole
  * card its 칸 as `ListedCells` draws them. A click on a row opens the card in the editor, as on
- * the phone (ADR 0143).
+ * the phone (ADR 0143), with `?card=` its id in the address; the search is `?q=`.
  */
 export function CardGrid({
   deck,
@@ -36,8 +38,8 @@ export function CardGrid({
   settings?: ReactNode;
 }) {
   const word = publicationWord(deck.publication);
-  const [search, setSearch] = useState("");
-  const [editing, setEditing] = useState<Card | null>(null);
+  const [search, setSearch] = useAddressValue("q");
+  const [editing, edit, closeEditor] = useAddressItem("card", cards);
   const rows = cards.map((card) => {
     const whole = holdsBlank(card.cells);
     return {
@@ -96,12 +98,16 @@ export function CardGrid({
           <ul className="flex flex-col divide-y divide-hairline overflow-hidden rounded-group bg-surface">
             {shown.map((row) => (
               <li key={row.id} className="flex">
-                <button
-                  type="button"
+                <Link
+                  // Followed only into a new tab; a click opens the card over this page.
+                  href={`?card=${encodeURIComponent(row.id)}`}
+                  prefetch={false}
                   aria-haspopup="dialog"
                   aria-label={`${row.front}, 뒷면 ${row.back}`}
-                  onClick={() => {
-                    setEditing(row.card);
+                  onClick={(event) => {
+                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    event.preventDefault();
+                    edit(row.card);
                   }}
                   className="pressable flex min-h-cta w-full items-center gap-3 px-4 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
                 >
@@ -121,7 +127,7 @@ export function CardGrid({
                       )}
                     </span>
                   )}
-                </button>
+                </Link>
               </li>
             ))}
           </ul>
@@ -131,9 +137,7 @@ export function CardGrid({
             key={editing.id}
             deck={deck}
             card={editing}
-            close={() => {
-              setEditing(null);
-            }}
+            close={closeEditor}
           />
         )}
       </section>

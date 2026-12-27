@@ -44,10 +44,10 @@ const summary = () => ({
 /** The card search's field, always shown. */
 const searchBox = () => screen.getByRole("searchbox", { name: "카드 검색" });
 
-/** The cards on screen, each as its button names it: its front, and its answer. */
+/** The cards on screen, each as its link names it: its front, and its answer. */
 const rows = () =>
   within(screen.getByRole("region", { name: "카드" }))
-    .queryAllByRole("button", { name: /, 뒷면 / })
+    .queryAllByRole("link", { name: /, 뒷면 / })
     .map((card) => card.getAttribute("aria-label"));
 
 describe("the deck page", () => {
@@ -73,6 +73,7 @@ describe("the deck page", () => {
     );
   });
   afterEach(() => {
+    window.history.replaceState(null, "", "/");
     vi.useRealTimers();
   });
 
@@ -186,10 +187,10 @@ describe("the deck page", () => {
     expect(screen.queryByRole("dialog", { name: "카드 추가" })).not.toBeInTheDocument();
     cleanup();
 
-    await render(Deck, {
-      params: Promise.resolve({ id: uuidOf("d-fr") }),
-      searchParams: Promise.resolve({ adding: "1" }),
-    });
+    window.history.replaceState(null, "", `/decks/${uuidOf("d-fr")}?adding=1`);
+    await open("d-fr");
+    // The address keeps no trace of it, so a reload or a back does not open the sheet again.
+    expect(window.location.search).toBe("");
     const sheet = within(screen.getByRole("dialog", { name: "카드 추가" }));
     // Its rows are their names alone, the four ways the web has.
     expect(
@@ -229,7 +230,7 @@ describe("the deck page", () => {
       expect(row.querySelector('[class*="bg-surface"], [class*="shadow"]')).toBeNull();
     }
     // The back is drawn after the front, on the hatch, and nothing hides it.
-    const row = screen.getByRole("button", { name: "chien, 뒷면 chien back" });
+    const row = screen.getByRole("link", { name: "chien, 뒷면 chien back" });
     expect(row).toHaveTextContent(/^chienchien back$/);
     expect(row.querySelector("[data-hatched]")).toHaveTextContent(/^chien back$/);
     expect(row.querySelector("[data-hatched]")).toHaveClass("hatch");
@@ -425,7 +426,7 @@ describe("the deck page", () => {
     await open("d-fr");
     const user = userEvent.setup();
 
-    await user.click(screen.getByRole("button", { name: "chien, 뒷면 chien back" }));
+    await user.click(screen.getByRole("link", { name: "chien, 뒷면 chien back" }));
     const editor = screen.getByRole("dialog", { name: "카드 편집" });
     expect(within(editor).getByRole("textbox", { name: "앞면" })).toHaveValue("chien");
     expect(within(editor).getByRole("textbox", { name: "뒷면" })).toHaveValue("chien back");
@@ -462,7 +463,7 @@ describe("the deck page", () => {
     });
     await open("d-fr");
 
-    const card = screen.getByRole("button", { name: "train, 뒷면 [명] [사물] 기차\n열차" });
+    const card = screen.getByRole("link", { name: "train, 뒷면 [명] [사물] 기차\n열차" });
     expect(sensesUnder(card)).toEqual([
       { labels: ["[명]", "[사물]"], gapped: true, text: "[명][사물]기차" },
       { labels: [], gapped: true, text: "열차" },

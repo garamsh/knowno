@@ -3,7 +3,7 @@
 import { ArrowUp, ChevronLeft, ImagePlus, Square, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type ReactNode, lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
 
 import type { MascotExpression } from "@/design/brand";
 import { buttonClass } from "@/design/button";
@@ -176,9 +176,12 @@ export function AssistantChat({
   return (
     <ChatFrame
       allowance={allowance}
-      onBack={() => {
-        if (window.history.length > 1) router.back();
-        else router.push("/");
+      onBack={(event) => {
+        // Back where the page before is this site's; the link to 홈 otherwise, or in a new tab.
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        if (!("navigation" in window) || !window.navigation.canGoBack) return;
+        event.preventDefault();
+        router.back();
       }}
       onClear={
         last && !busy
@@ -550,7 +553,7 @@ function ChatFrame({
   children,
 }: {
   allowance: Allowance | null;
-  onBack?: () => void;
+  onBack?: (event: MouseEvent<HTMLAnchorElement>) => void;
   onClear?: () => void;
   children?: ReactNode;
 }) {
@@ -558,15 +561,14 @@ function ChatFrame({
   return (
     <div className="fixed inset-x-0 top-(--photo-import-bar,0px) bottom-0 z-20 flex flex-col bg-ground pt-[env(safe-area-inset-top)] lg:left-60">
       <header className="mx-auto flex w-full max-w-study shrink-0 items-center gap-2 px-2 py-2 lg:px-gutter">
-        <button
-          type="button"
+        <Link
+          href="/"
           aria-label="뒤로"
-          disabled={!onBack}
           onClick={onBack}
           className="pressable flex size-tap-target shrink-0 items-center justify-center rounded-button"
         >
           <ChevronLeft aria-hidden className="size-6" />
-        </button>
+        </Link>
         <div className="flex min-w-0 flex-1 flex-col items-center text-center">
           <h1 className="text-body-strong">말랑이</h1>
           {share !== null && <p className="text-secondary text-muted">오늘 {share}% 남았어요</p>}

@@ -26,10 +26,10 @@ export async function generateMetadata({ params }: PageProps<"/decks/[id]">): Pr
  * One note: its name, its study link and its cards; `?adding=1`, which 새 노트's "저장하고 카드
  * 추가" opens, opens its 카드 추가 sheet.
  */
-export default function DeckPage({ params, searchParams }: PageProps<"/decks/[id]">) {
+export default function DeckPage({ params }: PageProps<"/decks/[id]">) {
   return (
     <Suspense fallback={<DeckSkeleton />}>
-      <Deck params={params} searchParams={searchParams} />
+      <Deck params={params} />
     </Suspense>
   );
 }

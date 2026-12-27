@@ -235,8 +235,8 @@ test("a signed-in user studies two cards, and the server holds their reviews and
   await deckRow.click();
   await expect(page.getByRole("heading", { name: "French", exact: true })).toBeVisible();
   // Every card shown whole, its answer read after its front, with no switch (#629).
-  await expect(page.getByRole("button", { name: "chat, 뒷면 cat", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "chien, 뒷면 dog", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "chat, 뒷면 cat", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "chien, 뒷면 dog", exact: true })).toBeVisible();
   await expect(page.getByRole("switch")).toHaveCount(0);
   await shot(page, "02-deck");
   // Enter opens the deck's session.
@@ -1399,7 +1399,7 @@ test("creates a deck and a card on mobile, warns on a duplicate and keeps saved 
   await capture(page, "authoring-direct");
   await page.getByRole("button", { name: "저장", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "apple, 뒷면 사과", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "apple, 뒷면 사과", exact: true })).toBeVisible();
   const client = createClient(url, key, { auth: { persistSession: false } });
   expect((await client.auth.signInWithPassword({ email, password })).error).toBeNull();
   const read = await client

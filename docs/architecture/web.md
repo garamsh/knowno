@@ -79,6 +79,19 @@ Sign-in and the account page are the `account` feature's ([`web-account.md`](web
 - Every failure page gives a way onward, besides any retry (#209): `web/src/app/error.tsx` says "문제가 생겼어요" with "다시 시도" and "홈으로 가기", a link to `/`; `web/src/app/not-found.tsx` says "찾는 페이지가 없어요" with "홈으로 가기", a link to `/`, where 홈's drawer holds the notes.
 - While a page waits on the server, a skeleton of its own layout holds its place ([ADR 0031](adr/0031-keep-the-web-theme-choice-in-the-browser-draw-google-sign-in-at-the-app-height-and-hold-each-page-with-a-skeleton.md)): 홈's one screen with the sky's title and the mascot's place, and the streak's and the button's on the ground, the browser's bar already in the sky's colour (`SkyThemeColor`), on `/`; the title, the ⋯'s place and the search over two rows on `/decks`; the bar's place, the name, the search, the study button, the row above the cards and four cards in one group on `/decks/[id]`; the header with its progress bar, the previous card's place outlined as it is while empty, the card and the two answer buttons on `/study`; the 내 플랜, 계정, 학습, AI 연결 and 화면 groups with their rows on `/account`; the selector and the four charts' cards on `/record`; the title and the one group of three rows on `/oauth/consent`; the chat's bar and field on `/assistant`. Each placeholder is the size of what replaces it, its text lines as tall as their type style's line height, so nothing moves when the content arrives. `web/src/design/skeleton.tsx` draws them: hidden from screen readers, which hear its sentence ("오늘 할 카드를 불러오는 중이에요.", "노트를 불러오는 중이에요.", "카드를 불러오는 중이에요.", "설정을 불러오는 중이에요.", "기록을 불러오는 중이에요.", "연결 요청을 불러오는 중이에요.", "말랑이를 불러오는 중이에요.") in a visually hidden status inside an `aria-busy` region, and pulsing to 40% opacity and back over 1.2 s, as the phone's skeleton rows fade, only under `prefers-reduced-motion: no-preference`.
 
+### Addresses
+
+The rules every signed-in page and screen of the service follows, the admin area apart ([ADR 0292](adr/0292-keep-what-a-web-screen-shows-in-its-address.md)):
+
+- Where the body changes to other content, a tab, a view, an opened item, a detail opened beside, a settings section or a search's results, the address changes too: the back button goes to the screen seen before, and a reload or a shared link to the same screen. Scroll position and the chosen item return on a back.
+- What changes a little at a time, a sort, a filter or a search as it is typed, is kept in the address without a history entry (`replaceState`).
+- A confirmation, a menu, folding and unfolding, a notice and a form being written change no address. What a form holds is never put in an address.
+- A control that moves to another page is a link, so it opens in a new tab.
+- A tab over data already read changes the address alone, without asking the server again.
+- The study page keeps one address over its cards.
+
+`design/use-address.ts` is the one place a screen writes its own state into its address, through `history`, which Next.js keeps its router in step with: `?q=` for a search, `?card=` for the card open in the editor, and `?adding=1`, taken out as the sheet it names opens. The server renders without them and the browser reads them once hydrated. A search reaches the server only in the address of a reload or a shared link; the web has no analytics or error collection, and another site is sent this site's origin alone.
+
 ### Server reads
 
 - The web app is online-first: it reads and writes the server tables of [`server-schema.md`](server-schema.md) with the user's session, under row-level security, and keeps no local database. The `decks` feature creates decks and cards, edits a stored card and transports bounded photo uploads through authenticated Server Actions, and photo import's save merges a duplicate's back into the card it repeats ([`web-decks.md`](web-decks.md)).
