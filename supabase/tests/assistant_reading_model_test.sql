@@ -142,8 +142,10 @@ insert into private.provider_keys (provider, secret_id, last_four)
   values ('anthropic', gen_random_uuid(), '2222');
 select is(pg_temp.activate('special'), 'activated', 'control: with the key it is');
 
--- The revert.
+-- The revert, after that of the refinements, which are served by the reading model too.
 
+select private.revert_refinements();
+drop function private.revert_refinements();
 -- The later cost function reads the reading model, so its revert runs first.
 select private.revert_admin_costs();
 drop function private.revert_admin_costs();

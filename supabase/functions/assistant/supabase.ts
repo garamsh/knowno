@@ -323,3 +323,132 @@ export async function finishMessage(
     latency_ms: Math.round(latencyMs),
   }, deps);
 }
+
+/**
+ * What a refinement may do (ADR 0310): be answered by its plan's model, its tokens charged when it
+ * ends; or be refused, uncounted, for the reason `begin_refinement` gives.
+ */
+export type RefinementStart =
+  | {
+    readonly kind: "started";
+    readonly messageId: number;
+    readonly plan: string;
+    readonly model: Model;
+    readonly configurationId: number;
+    readonly setLimit: number | null;
+    readonly used: number;
+  }
+  | {
+    readonly kind:
+      | "not_open"
+      | "plan_required"
+      | "set_not_found"
+      | "unavailable"
+      | "busy";
+    readonly plan: string;
+  }
+  | {
+    readonly kind: "refine_limit";
+    readonly plan: string;
+    readonly setLimit: number;
+    readonly used: number;
+  }
+  | {
+    readonly kind: "rate_limited";
+    readonly plan: string;
+    readonly tokenBudget: number;
+    readonly tokensUsed: number;
+  }
+  | { readonly kind: "not_configured" };
+
+/**
+ * Begins a refinement of the cards of [setIds], or of a note's when it is null, by the plan's
+ * reading model when it [readsPhoto] (`public.begin_refinement`).
+ */
+export async function beginRefinement(
+  userId: UserId,
+  setIds: readonly string[] | null,
+  readsPhoto: boolean,
+  deps: SupabaseDeps,
+): Promise<RefinementStart> {
+  const rows = await rpc("begin_refinement", {
+    user_id: userId,
+    set_ids: setIds,
+    reads_photo: readsPhoto,
+  }, deps);
+  if (!Array.isArray(rows)) {
+    throw new SupabaseError("begin_refinement answered no rows");
+  }
+  if (rows.length === 0) return { kind: "not_configured" };
+  const wrong = () =>
+    new SupabaseError("begin_refinement answered a row it should not");
+  const row: unknown = rows[0];
+  if (typeof row !== "object" || row === null) throw wrong();
+  const r = row as Record<string, unknown>;
+  const { plan, verdict } = r;
+  if (typeof plan !== "string") throw wrong();
+  switch (verdict) {
+    case "not_open":
+    case "plan_required":
+    case "set_not_found":
+    case "unavailable":
+    case "busy":
+      return { kind: verdict, plan };
+    case "refine_limit":
+      if (!isCount(r.set_limit) || !isCount(r.used)) throw wrong();
+      return { kind: verdict, plan, setLimit: r.set_limit, used: r.used };
+    case "rate_limited":
+      if (!isCount(r.token_budget) || !isCount(r.tokens_used)) throw wrong();
+      return {
+        kind: verdict,
+        plan,
+        tokenBudget: r.token_budget,
+        tokensUsed: r.tokens_used,
+      };
+    case "started": {
+      const provider = PROVIDERS.find((known) => known === r.provider);
+      const effort = EFFORTS.find((known) => known === r.reasoning_effort);
+      if (
+        !isCount(r.message_id) || !isCount(r.configuration_id) ||
+        provider === undefined || effort === undefined ||
+        typeof r.model !== "string" ||
+        (r.set_limit !== null && !isCount(r.set_limit)) ||
+        (setIds !== null && !isCount(r.used))
+      ) throw wrong();
+      return {
+        kind: verdict,
+        messageId: r.message_id,
+        plan,
+        model: { provider, model: r.model, effort },
+        configurationId: r.configuration_id,
+        setLimit: r.set_limit,
+        used: isCount(r.used) ? r.used : 0,
+      };
+    }
+    default:
+      throw wrong();
+  }
+}
+
+/** Records how [messageId]'s refinement ended, and whether it [changed] a card, which counts it. */
+export async function finishRefinement(
+  messageId: number,
+  changed: boolean,
+  outcome: Outcome,
+  usage: Usage,
+  latencyMs: number,
+  deps: SupabaseDeps,
+): Promise<void> {
+  await rpc("finish_refinement", {
+    message_id: messageId,
+    changed,
+    outcome,
+    model_calls: usage.modelCalls,
+    input_tokens: usage.inputTokens,
+    output_tokens: usage.outputTokens,
+    reasoning_tokens: usage.reasoningTokens,
+    latency_ms: Math.round(latencyMs),
+    cache_read_tokens: usage.cacheReadTokens,
+    cache_write_tokens: usage.cacheWriteTokens,
+  }, deps);
+}

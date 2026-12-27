@@ -285,6 +285,24 @@ insert into private.assistant_messages (user_id, plan, configuration_id, created
 select '5eed0000-0000-4000-8000-0000000000a1', 'free', l.configuration_id, now() - interval '30 minutes'
 from private.assistant_configuration_labels as l where l.plan = 'free' and l.label = 'active';
 
+-- A refinement of the Free user that changed a card of one photo's set.
+with photo as (
+  update private.extraction_calls set set_id = gen_random_uuid()
+  where usage_id = (select min(c.usage_id) from private.extraction_calls as c
+    join public.extraction_usage as u on u.id = c.usage_id
+    where u.user_id = '5eed0000-0000-4000-8000-0000000000a1')
+  returning set_id
+), message as (
+  insert into private.assistant_messages (user_id, plan, configuration_id, created_at, outcome,
+    model_calls, input_tokens, output_tokens, reasoning_tokens, web_search_requests, latency_ms)
+  select '5eed0000-0000-4000-8000-0000000000a1', 'free', l.configuration_id,
+    now() - interval '50 minutes', 'ok', 1, 1900, 350, 0, 0, 3100
+  from private.assistant_configuration_labels as l where l.plan = 'free' and l.label = 'active'
+  returning id
+)
+insert into private.refinements (message_id, set_ids, reads_photo, changed)
+select message.id, array[photo.set_id], false, true from message, photo;
+
 -- Two photo jobs of the Free user: one done, a photo read and one failed, and one running, a photo
 -- queued on the queue; a step recorded for each read and one in flight.
 insert into private.assistant_jobs (id, user_id, plan, configuration_id, instructions, status,

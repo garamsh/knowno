@@ -3,7 +3,7 @@
  * cursor of a request that goes on reading the photo (ADR 0138).
  */
 
-import { type ImageType, imageTypeOf, pixelsOnly } from "../_shared/pixels.ts";
+import { type Image, readImage } from "../_shared/pixels.ts";
 import {
   type Cursor,
   decodeCursor,
@@ -14,12 +14,6 @@ export const MAX_IMAGE_BYTES = 6 * 1024 * 1024;
 // Base64 of the largest image and the longest cursor, plus room for the JSON around them.
 const MAX_BODY_BYTES = Math.ceil(MAX_IMAGE_BYTES / 3) * 4 + MAX_CURSOR_LENGTH +
   64 * 1024;
-
-/**
- * An image whose decoded size and type have been checked, holding its pixels, their colours and its
- * orientation alone (ADR 0298); `base64` is never logged or stored.
- */
-export type Image = { readonly type: ImageType; readonly base64: string };
 
 /** A BCP 47 language tag, such as `en` or `ko`, for one side of the deck. */
 export type LanguageTag = string & { readonly __brand: "LanguageTag" };
@@ -104,22 +98,6 @@ export async function parseRequest(
     ok: true,
     request: { image, languages, unread, cursor, configuration },
   };
-}
-
-/** The image [base64] holds, null for one that is not a whole JPEG, PNG or WebP file. */
-function readImage(base64: string): Image | null {
-  const binary = atob(base64);
-  const file = new Uint8Array(binary.length);
-  for (let at = 0; at < file.length; at++) file[at] = binary.charCodeAt(at);
-  const type = imageTypeOf(file);
-  const bytes = type && pixelsOnly(file, type);
-  if (!bytes) return null;
-  let pixels = "";
-  // `String.fromCharCode` takes its bytes as arguments, which a whole photo is too many of.
-  for (let at = 0; at < bytes.length; at += 0x8000) {
-    pixels += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
-  }
-  return { type, base64: btoa(pixels) };
 }
 
 function parseLanguages(value: unknown): LanguageHints | null {
