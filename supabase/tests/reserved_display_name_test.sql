@@ -25,13 +25,17 @@ select is_empty(
       'knowno тeаm', 'knowno оffісіаl', 'κηοωησ', 'ΚΝΟΩΝΟ', 'knowno τεαμ', 'knowno offiςial',
       'knowno ѕυρροrτ', 'knowno officιαl', 'ᴋɴᴏᴡɴᴏ', 'ᴋɴᴏᴡɴᴏ ᴏꜰꜰɪᴄɪᴀʟ', 'knowno ꜱᴜᴘᴘᴏʀᴛ', 'knowno ᴛᴇᴀᴍ',
       'knowno ᴀᴅᴍɪɴ', 'knowno ʜᴇʟᴘ', 'ƙŋøwɲɵ', 'kn〇wn⓿', 'knowno ađmın', 'knowno ħełp', 'knowno ŧeam',
-      'knowno staƒf', '🅺🅽🅾🆆🅽🅾', '🅚🅝🅞🅦🅝🅞', '🇰🇳🇴🇼🇳🇴']) as t (name)
+      'knowno staƒf', '알아몰라 운영진', '알아몰라 대표', '알아몰라 본사', '알아몰라 개발자', '알아몰라 서비스', '알아몰라 앱',
+      'knowno ceo', 'knowno app', 'knowno service', 'knowno korea', 'the knowno', 'the knowno team', 'The 알아몰라',
+      'knowno ce0', 'knowno k0rea', 'knowno ꜱᴇʀᴠɪᴄᴇ', 'knօwnօ', 'ĸnowno', 'ꓗꓠꓳꓪꓠꓳ', 'knovvno', 'KNOVVNO',
+      '🅺🅽🅾🆆🅽🅾', '🅚🅝🅞🅦🅝🅞', '🇰🇳🇴🇼🇳🇴']) as t (name)
     where not private.reserved_display_name(name)$$,
   'the name is the service''s however it is spaced, marked, cased, composed or drawn, with a role before or after it, numbers after it, or neither');
 select is_empty(
   $$select name from unnest(array[
       '알아몰라요', '나는알아몰라', '비공식 알아몰라', '알아', '몰라', '알아몰라 팬', '알아몰라공식적',
-      '알아몰라팀장', '알아몰라 지원이', '알아몰라 1반', '2026 알아몰라', '알아볼라', '알아몰라 공식 팬클럽', '아몰라', '운영팀', '지원', '공식', 'admin', 'team',
+      '알아몰라팀장', '알아몰라팀원', 'knowno님', '운영', '대표', '알아몰라 대표님', '알아몰라 앱으로', 'knowno the', 'theknow',
+      'knowno apple', 'knowno korean', 'knovno', '알아몰라 지원이', '알아몰라 1반', '2026 알아몰라', '알아볼라', '알아몰라 공식 팬클럽', '아몰라', '운영팀', '지원', '공식', 'admin', 'team',
       'knownothing', 'knownoteams', 'knowno helper', 'knowno stafford', 'kn1wn1', 'knwn', 'support', 'к', 'Κώστας', 'Иван',
       '각하', '값진 하루', '1234', 'iknowno', 'know', 'no', '가람', '★★']) as t (name)
     where private.reserved_display_name(name)$$,
