@@ -95,8 +95,7 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
   /// The height of the form's undo bar, 0 while none shows.
   final _undoBar = ValueNotifier<double>(0);
 
-  /// The line under the column saying why the card as a whole cannot be
-  /// saved.
+  /// The line saying why the card as a whole cannot be saved.
   final _cardProblemKey = GlobalKey();
 
   bool get _isNew => widget.card == null && widget.cells == null;
@@ -226,6 +225,28 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
     null => null,
   };
 
+  /// Where what the card as a whole lacks is typed: the empty row of the first
+  /// 글 that has one on that side, else the 칸 nearest it, the first or the
+  /// last; null while the card can be saved or holds no 칸.
+  CardProblemPlace? get _cardProblemPlace {
+    final side = switch (frameProblem(_cells)) {
+      null => null,
+      FrameProblem.nothingAdded => CellSide.back,
+      _ => CellSide.front,
+    };
+    if (side == null) return null;
+    for (final block in _blocks) {
+      if (block case TextBlockDraft(:final front, :final back)) {
+        final field = side == CellSide.front ? front : back;
+        if (field.text.trim().isEmpty) return (block: block, side: side);
+      }
+    }
+    final nearest = side == CellSide.front
+        ? _blocks.firstOrNull
+        : _blocks.lastOrNull;
+    return nearest == null ? null : (block: nearest, side: null);
+  }
+
   Future<void> _save(_AfterSave after, {bool allowDuplicate = false}) async {
     // A recording under way is ended and kept, rather than left out.
     for (final block in [..._blocks]) {
@@ -294,14 +315,24 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
 
   /// Once the errors are built, scrolls to the first block that cannot be
   /// saved and puts the focus in the field to blame, or, with none, closes
-  /// the keyboard; with every block complete, scrolls to the card's own
-  /// error under the column.
+  /// the keyboard; with every block complete, does so for the card's own error
+  /// and the row that answers it.
   void _revealProblem() => WidgetsBinding.instance.addPostFrameCallback((_) {
     if (!mounted) return;
     final block = _blocks.where((block) => !block.isComplete).firstOrNull;
     final shown = (block?.key ?? _cardProblemKey).currentContext;
     if (shown != null) Scrollable.ensureVisible(shown);
-    if (block?.problem case final field?) {
+    final field = block != null
+        ? block.problem
+        : switch (_cardProblemPlace) {
+            (block: TextBlockDraft(:final focus), side: CellSide.front) =>
+              focus,
+            (block: TextBlockDraft(:final backFocus), side: CellSide.back) =>
+              backFocus,
+            (:final block, side: _) => block.entry,
+            null => null,
+          };
+    if (field != null) {
       field.requestFocus();
     } else {
       FocusManager.instance.primaryFocus?.unfocus();
@@ -462,6 +493,7 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
                             error: _showRequired && _blocksComplete
                                 ? _cardProblem(l10n)
                                 : null,
+                            errorAt: _cardProblemPlace,
                             errorKey: _cardProblemKey,
                             onChanged: _change,
                             onMediaStored: _mediaStored,
@@ -654,17 +686,17 @@ class _DuplicateSheet extends StatelessWidget {
       content: CardPreview(front: existing.front, back: existing.back),
       actions: [
         AppButton(
-          label: l10n.openExistingCard,
+          label: isNew ? l10n.addAnyway : l10n.saveAnyway,
           variant: AppButtonVariant.secondary,
           size: AppButtonSize.cta,
           onPressed: () =>
-              Navigator.of(context).pop(_DuplicateChoice.openExisting),
+              Navigator.of(context).pop(_DuplicateChoice.saveAnyway),
         ),
         AppButton(
-          label: isNew ? l10n.addAnyway : l10n.saveAnyway,
+          label: l10n.openExistingCard,
           size: AppButtonSize.cta,
           onPressed: () =>
-              Navigator.of(context).pop(_DuplicateChoice.saveAnyway),
+              Navigator.of(context).pop(_DuplicateChoice.openExisting),
         ),
       ],
     );

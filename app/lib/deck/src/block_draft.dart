@@ -143,6 +143,9 @@ final class TextBlockDraft extends BlockDraft {
   /// The front field's focus, which a new card's first 글 takes.
   final focus = FocusNode();
 
+  /// The back field's focus.
+  final backFocus = FocusNode();
+
   @override
   BlockType get type => BlockType.text;
 
@@ -168,6 +171,7 @@ final class TextBlockDraft extends BlockDraft {
     front.dispose();
     back.dispose();
     focus.dispose();
+    backFocus.dispose();
     super.dispose();
   }
 }

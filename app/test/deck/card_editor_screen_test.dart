@@ -875,8 +875,17 @@ void main() {
           of: find.byType(BottomSheet),
           matching: find.byType(AppButton),
         );
-        // Control: the finder reaches the sheet's actions.
-        expect(actions, findsNWidgets(2));
+        // The existing card's is the primary, last as in every sheet.
+        expect(
+          [
+            for (final action in tester.widgetList<AppButton>(actions))
+              (action.label, action.variant),
+          ],
+          [
+            ('Add anyway', AppButtonVariant.secondary),
+            ('Open existing card', AppButtonVariant.primary),
+          ],
+        );
         expect(
           find.descendant(
             of: find.byType(BottomSheet),

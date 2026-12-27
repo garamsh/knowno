@@ -26,7 +26,8 @@ import 'table_block.dart';
 /// (WCAG 2.2 dragging). "+ 칸 추가" after the last opens the sheet "칸 추가"
 /// of the types (ADR 0137). With [showErrors], what keeps a block from being
 /// saved shows under it, and [error], why the card as a whole cannot be
-/// saved, under the column.
+/// saved, where it is answered: under the empty row of a 글, under a 칸, or,
+/// with no 칸, under the column.
 class BlockList extends StatelessWidget {
   const BlockList({
     super.key,
@@ -37,12 +38,16 @@ class BlockList extends StatelessWidget {
     required this.onPasteImage,
     this.types = BlockType.values,
     this.error,
+    this.errorAt,
     this.errorKey,
   });
 
   final List<BlockDraft> blocks;
   final bool showErrors;
   final String? error;
+
+  /// Where [error] is said; null for under the column.
+  final CardProblemPlace? errorAt;
 
   /// The key of [error]'s line, which the editor scrolls into view.
   final Key? errorKey;
@@ -170,6 +175,10 @@ class BlockList extends StatelessWidget {
             block: block,
             menuLabel: l10n.blockMenu(index + 1),
             showErrors: showErrors,
+            error: error != null && identical(errorAt?.block, block)
+                ? _CardError(error, key: errorKey)
+                : null,
+            errorSide: errorAt?.side,
             onChanged: onChanged,
             onMediaStored: onMediaStored,
             onPaste: (parts) => _paste(block, parts),
@@ -183,22 +192,37 @@ class BlockList extends StatelessWidget {
           color: colors.ink2,
           onPressed: () => _add(context),
         ),
-        if (error != null)
-          Semantics(
-            key: errorKey,
-            liveRegion: true,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.s4),
-              child: Text(
-                keepWords(error),
-                semanticsLabel: error,
-                style: AppType.caption.copyWith(color: colors.dontKnowText),
-              ),
-            ),
+        if (error != null && errorAt == null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.s4),
+            child: _CardError(error, key: errorKey),
           ),
       ],
     );
   }
+}
+
+/// Where a card's own problem is said: under [block], or under its row of
+/// [side] where it is a 글.
+typedef CardProblemPlace = ({BlockDraft block, CellSide? side});
+
+/// Why the card as a whole cannot be saved, in words, told as it appears.
+class _CardError extends StatelessWidget {
+  const _CardError(this.message, {super.key});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Text(
+      keepWords(message),
+      semanticsLabel: message,
+      style: AppType.caption.copyWith(
+        color: AppColors.of(context).dontKnowText,
+      ),
+    ),
+  );
 }
 
 /// The add sheet's one group of block types, each row its icon, its name and
@@ -235,6 +259,8 @@ class _Block extends StatelessWidget {
     required this.block,
     required this.menuLabel,
     required this.showErrors,
+    required this.error,
+    required this.errorSide,
     required this.onChanged,
     required this.onMediaStored,
     required this.onPaste,
@@ -248,6 +274,11 @@ class _Block extends StatelessWidget {
   final ValueChanged<List<PastePart>> onPaste;
   final String menuLabel;
   final bool showErrors;
+
+  /// Why the card as a whole cannot be saved, where this 칸 answers it: under
+  /// its row of [errorSide], or under the 칸.
+  final Widget? error;
+  final CellSide? errorSide;
   final VoidCallback onChanged;
   final ValueChanged<RowAction> onAction;
   final bool canMoveUp;
@@ -312,14 +343,17 @@ class _Block extends StatelessWidget {
           markup: true,
           onPaste: onPaste,
           onChanged: _edited,
+          error: errorSide == CellSide.front ? error : null,
         ),
         _NamedField(
           name: l10n.cardBack,
           controller: block.back,
+          focusNode: block.backFocus,
           multiline: true,
           markup: true,
           onPaste: onPaste,
           onChanged: _edited,
+          error: errorSide == CellSide.back ? error : null,
         ),
       ],
       SensesBlockDraft(:final senses, :final ask) => [
@@ -442,6 +476,14 @@ class _Block extends StatelessWidget {
           children: [heading, ?rows.firstOrNull],
         ),
         ...rows.skip(1),
+        if (error case final error? when errorSide == null)
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.s20,
+              vertical: AppSpace.s12,
+            ),
+            child: error,
+          ),
       ],
     );
   }
@@ -459,6 +501,7 @@ class _NamedField extends StatelessWidget {
     this.onNext,
     this.markup = false,
     this.onPaste,
+    this.error,
   });
 
   final String name;
@@ -476,6 +519,9 @@ class _NamedField extends StatelessWidget {
   /// Where a single-line field's action key goes on to, as "next"; without
   /// it, the key closes the keyboard.
   final VoidCallback? onNext;
+
+  /// Why the card cannot be saved, under the field that answers it.
+  final Widget? error;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -519,6 +565,16 @@ class _NamedField extends StatelessWidget {
                 ),
               ),
               if (markup) MarkupPreview(controller),
+              if (error case final error?)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.s20,
+                    0,
+                    AppSpace.s20,
+                    AppSpace.s8,
+                  ),
+                  child: error,
+                ),
             ],
           ),
         ),

@@ -188,8 +188,9 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
     );
   }
 
-  /// The pinned row of the cards' count and how many are mastered, then, as
-  /// one group, a row for each card whose studied text holds the search,
+  /// The pinned row of the cards' count and how many are mastered, or, while
+  /// searching, of the count found alone, then, as one group, a row for each
+  /// card whose studied text holds the search,
   /// ignoring case, each card whole; with none, that alone. Every 칸 is
   /// searched, revealed, since none is hidden from study.
   List<Widget> _cardList(
@@ -225,8 +226,9 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
       PinnedHeaderSliver(
         child: _CardListHeader(
           deck: widget.deck.id,
-          cards: cards.length,
+          cards: rows.length,
           visibility: visibility,
+          found: query.isNotEmpty,
         ),
       ),
       SliverPadding(
@@ -379,11 +381,16 @@ class _CardListHeader extends StatelessWidget {
     required this.deck,
     required this.cards,
     required this.visibility,
+    required this.found,
   });
 
   final DeckId deck;
   final int cards;
   final DeckVisibility visibility;
+
+  /// Whether [cards] counts what a search found, which stands alone: how many
+  /// of the note are mastered is not of the cards under it.
+  final bool found;
 
   @override
   Widget build(BuildContext context) {
@@ -414,22 +421,24 @@ class _CardListHeader extends StatelessWidget {
                     style: AppType.label.copyWith(color: colors.ink),
                   ),
                 ),
-                ProgressCounter(
-                  decks: DeckSelection(deck),
-                  builder: (context, progress) => Text(
-                    [
-                      if (progress != null)
-                        l10n.deckMasteredShort(progress.mastered),
-                      ?publicationLabel(l10n, visibility),
-                    ].join(' · '),
-                    style: quiet,
+                if (!found) ...[
+                  ProgressCounter(
+                    decks: DeckSelection(deck),
+                    builder: (context, progress) => Text(
+                      [
+                        if (progress != null)
+                          l10n.deckMasteredShort(progress.mastered),
+                        ?publicationLabel(l10n, visibility),
+                      ].join(' · '),
+                      style: quiet,
+                    ),
                   ),
-                ),
-                if (publicationWhy(l10n, visibility) case final why?)
-                  SizedBox(
-                    width: double.infinity,
-                    child: Text(why, style: quiet),
-                  ),
+                  if (publicationWhy(l10n, visibility) case final why?)
+                    SizedBox(
+                      width: double.infinity,
+                      child: Text(why, style: quiet),
+                    ),
+                ],
               ],
             ),
           ),

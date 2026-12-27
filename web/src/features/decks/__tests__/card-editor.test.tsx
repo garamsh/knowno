@@ -147,12 +147,22 @@ describe("a new card", () => {
     });
   });
 
-  it("reads ADR 0137's two sentences under the column, and saves nothing", async () => {
+  it("says ADR 0137's two sentences under the row that answers each, focuses it, and saves nothing", async () => {
     await newCard();
     await userEvent.click(screen.getByRole("button", { name: "저장" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("앞면에 보일 내용을 하나 이상 넣어 주세요");
+    const alertBy = (name: string) =>
+      screen
+        .getByRole("textbox", { name })
+        .closest<HTMLElement>("[data-side]")
+        ?.querySelector("[role=alert]");
+    expect(alertBy("앞면")).toHaveTextContent("앞면에 보일 내용을 하나 이상 넣어 주세요");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(screen.getByRole("textbox", { name: "앞면" })).toHaveFocus();
     await userEvent.type(screen.getByRole("textbox", { name: "앞면" }), "front");
-    expect(screen.getByRole("alert")).toHaveTextContent("뒷면이나 빈칸을 하나 이상 넣어 주세요");
+    expect(alertBy("뒷면")).toHaveTextContent("뒷면이나 빈칸을 하나 이상 넣어 주세요");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(screen.getByRole("textbox", { name: "뒷면" })).toHaveFocus();
     // Control: with a back it saves and the sentence goes.
     await userEvent.type(screen.getByRole("textbox", { name: "뒷면" }), "back");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -575,7 +585,7 @@ describe("a stored card", () => {
     expect(front[2]?.payload).not.toHaveProperty("side");
   });
 
-  it("offers 그래도 저장 where a key is taken, as the phone's editor", async () => {
+  it("asks where a key is taken, over the card that has it, as the phone's sheet, and opens that card or saves all the same", async () => {
     db.rows.cards.push({ ...cardRow("taken", "deck", "new"), card_key: "new" });
     await editing(
       [{ type: "text", v: 3, id: "f", payload: { text: "dog" } }],
@@ -584,8 +594,28 @@ describe("a stored card", () => {
     await userEvent.clear(screen.getByRole("textbox", { name: "앞면" }));
     await userEvent.type(screen.getByRole("textbox", { name: "앞면" }), "New");
     await userEvent.click(screen.getByRole("button", { name: "저장" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("이 노트에 이미 있는 카드예요");
-    await userEvent.click(screen.getByRole("button", { name: "그래도 저장" }));
+    const asked = () => screen.findByRole("dialog", { name: "이 노트에 이미 있는 카드예요" });
+    const sheet = await asked();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(sheet).toHaveTextContent("대소문자와 띄어쓰기는 구분하지 않아요.");
+    expect(sheet).toHaveTextContent("new back");
+    const [, keep, open] = within(sheet).getAllByRole("button");
+    expect(open).toHaveTextContent("기존 카드 열기");
+    expect(keep).toHaveTextContent("그래도 저장");
+
+    // The existing card opens over the draft, which stands as typed once it is closed.
+    if (!open) throw new Error("the button that opens the card");
+    await userEvent.click(open);
+    const editors = screen.getAllByRole("dialog", { name: "카드 편집" });
+    expect(editors).toHaveLength(2);
+    const over = editors[1];
+    if (!over) throw new Error("the existing card's editor");
+    expect(within(over).getByRole("textbox", { name: "앞면" })).toHaveValue("new");
+    await userEvent.click(within(over).getByRole("button", { name: "닫기" }));
+    expect(screen.getByRole("textbox", { name: "앞면" })).toHaveValue("New");
+
+    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await userEvent.click(within(await asked()).getByRole("button", { name: "그래도 저장" }));
     await waitFor(() => {
       expect(db.rows.cards.find(({ id }) => id === uuidOf("card"))?.card_key).toBe("new");
     });
