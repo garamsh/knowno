@@ -124,7 +124,7 @@ function GroupView({
                     setRemaking(false);
                     onRemake(format);
                   }}
-                  className={buttonClass("secondary", "header")}
+                  className={buttonClass("tonal", "header")}
                 >
                   {formatNames[format]}
                 </button>
