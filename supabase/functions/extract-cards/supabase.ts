@@ -190,6 +190,8 @@ export type Finish = {
   readonly cardsDropped: number;
   readonly failures: readonly AttemptFailure[];
   readonly truncated: boolean;
+  /** Whether the page goes on and was read no further for the month's cost (ADR 0316). */
+  readonly stopped: boolean;
   readonly continuations: number;
   readonly cursor: CursorToken | null;
   readonly tokens: Tokens;
@@ -227,6 +229,7 @@ export async function finishExtraction(
         input_tokens: finish.tokens.input,
         output_tokens: finish.tokens.output,
         cache_read_tokens: finish.tokens.cacheRead,
+        stopped: finish.stopped,
       }),
     },
   ).catch(() => null);
@@ -323,6 +326,8 @@ export type Resumed = {
   readonly continuations: number;
   readonly cardsReturned: number;
   readonly truncated: boolean;
+  /** Whether the page goes on and was read no further for the month's cost (ADR 0316). */
+  readonly stopped: boolean;
   readonly cursor: CursorToken | null;
   readonly tokens: Tokens;
 };
@@ -354,6 +359,7 @@ export async function recordResumed(
         input_tokens: resumed.tokens.input,
         output_tokens: resumed.tokens.output,
         cache_read_tokens: resumed.tokens.cacheRead,
+        stopped: resumed.stopped,
       }),
     },
   ).catch(() => null);

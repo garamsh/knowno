@@ -373,6 +373,7 @@ async function handle(
       ...(lastFailure === null ? [] : [lastFailure]),
     ],
     truncated: extraction.kind === "cards" ? partial : read?.cut ?? false,
+    stopped,
     continuations: on?.calls ?? 0,
     cursor: token,
     tokens: tokensOf(attempts),
@@ -442,6 +443,14 @@ async function resume(
     };
   }
   if (!await photoReadsOn(userId, supabase)) {
+    await recordResumed(resumed.usageId, {
+      continuations: 0,
+      cardsReturned: 0,
+      truncated: true,
+      stopped: true,
+      cursor: null,
+      tokens: tokensOf([]),
+    }, supabase);
     return {
       outcome: "ok",
       userId,
@@ -472,6 +481,7 @@ async function resume(
     continuations: on.calls,
     cardsReturned: on.cards.length,
     truncated: !on.done,
+    stopped: false,
     cursor: token,
     tokens: tokensOf(on.attempts),
   }, supabase);

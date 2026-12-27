@@ -3,7 +3,7 @@
 -- a photo is read on no further while a first read still begins; the admin functions; photos sent
 -- before any is answered; and the revert.
 begin;
-select plan(30);
+select plan(33);
 
 -- A is an admin, so on 스페셜; B is on Free and C on Pro, each with one plan version from before.
 insert into auth.users (id, email, created_at) values
@@ -106,6 +106,13 @@ select results_eq('select * from public.extraction_allowance()',
   $$values (null::integer, 'day', 0, 10, 20, 20, false)$$,
   'and one with no limit picks as many as Pro');
 reset role;
+savepoint terms;
+delete from private.photo_terms;
+select pg_temp.sign_in('b');
+select results_eq('select * from public.extraction_allowance()',
+  $$values (3, 'month', 0, null::integer, null::integer, null::integer, null::boolean)$$,
+  'a plan whose terms are missing still answers its limit');
+rollback to savepoint terms;
 
 -- The tokens and what they cost.
 
@@ -129,6 +136,21 @@ select is(pg_temp.won('c'), 1000.500, 'a photo that failed cost what it used');
 select ok(not pg_temp.reads_on('c'), 'and past the 1,000 won none is read on');
 select isnt(pg_temp.start('c'), null, 'while a new photo is still read');
 select ok(pg_temp.reads_on('b'), 'and another user''s is read on');
+
+-- A page read no further for that is recorded so, from the first read or from a cursor.
+
+select results_eq(
+  $$select c.stopped from private.extraction_calls as c where c.usage_id = (select id from read)$$,
+  $$values (false)$$, 'a page read on is not recorded as stopped');
+select public.record_resumed_extraction((select id from read), 0, 0, true, stopped => true);
+create temp table held as select pg_temp.start('c') as id;
+select public.finish_extraction((select id from held), 'ok', 1, 1000, 1, 0, '{}', true, 0,
+  stopped => true);
+select results_eq(
+  $$select c.usage_id from private.extraction_calls as c where c.stopped order by 1$$,
+  $$select id from read union all select id from held order by 1$$,
+  'and one read no further is, from its first read or from a cursor');
+
 update private.photo_terms set read_on_krw = null where plan = 'pro';
 select ok(pg_temp.reads_on('c'), 'no won a month is no limit');
 update private.photo_terms set read_on_krw = 1000 where plan = 'pro';
@@ -197,7 +219,7 @@ select lives_ok('select private.revert_photo_terms()', 'the revert runs');
 select results_eq(
   $$select (select count(*) from information_schema.columns
       where table_schema = 'private' and table_name = 'extraction_calls'
-        and column_name like '%\_tokens'),
+        and (column_name like '%\_tokens' or column_name = 'stopped')),
     to_regclass('private.photo_terms') is null,
     (select array_agg((p.proname || '/' || p.pronargs) collate "default" order by p.proname) from pg_proc as p
       where p.proname in ('finish_extraction', 'record_resumed_extraction', 'extraction_allowance',

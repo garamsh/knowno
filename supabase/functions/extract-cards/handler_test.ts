@@ -928,11 +928,12 @@ const cutAfter = (cards: unknown[]): Reply => ({
   finish: "length",
 });
 
-/** What the record holds of [calls] answered calls, each of the fake's usage. */
+/** What the record holds of [calls] answered calls, each of the fake's usage, none held back. */
 const used = (calls: number) => ({
   input_tokens: 1200 * calls,
   output_tokens: 80 * calls,
   cache_read_tokens: 0,
+  stopped: false,
 });
 
 /** The text a model call sent after the photo, or undefined when it sent none. */
@@ -1993,6 +1994,7 @@ Deno.test("a cut page is not read on once the month's photos have cost their won
   );
   assert.equal(held.fake.finishes[0].truncated, true);
   assert.equal(held.fake.finishes[0].cursor, null);
+  assert.equal(held.fake.finishes[0].stopped, true);
   // Controls: under the cost it is read on; an answer that is none reads on too.
   for (const readsOn of [true, null, undefined]) {
     const on = await run({
@@ -2001,6 +2003,7 @@ Deno.test("a cut page is not read on once the month's photos have cost their won
     });
     assert.deepEqual(on.body, { cards: twoAnswered, partial: false });
     assert.equal(on.fake.readsOnAsked, 1);
+    assert.equal(on.fake.finishes[0].stopped, false);
   }
   // A whole reply of many cards is answered as whole, since nothing says the page goes on.
   const many = await run({
@@ -2036,7 +2039,17 @@ Deno.test("a cursor sent back once the month's photos have cost their won answer
     set_id: setId,
   });
   assert.equal(r.modelCalls.length, 0);
-  assert.deepEqual(r.fake.resumedRecords, []);
+  assert.deepEqual(r.fake.resumedRecords, [{
+    usage_id: USAGE_ID,
+    continuations: 0,
+    cards_returned: 0,
+    truncated: true,
+    cursor: null,
+    input_tokens: 0,
+    output_tokens: 0,
+    cache_read_tokens: 0,
+    stopped: true,
+  }]);
   // One that is no longer taken is refused as ever.
   const refused = await run({
     body: resuming(["run", "river"]),

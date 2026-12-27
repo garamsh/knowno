@@ -37,5 +37,5 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 
 ## Signs the decision was wrong
 
-- `stopped` is answered to more than a few users a month.
+- `stopped` is answered to more than a few users a month, counted from `private.extraction_calls.stopped`.
 - Users pick pages of a PDF one pick after another because a pick is too small.

@@ -4,7 +4,8 @@
 -- `private.photo_terms` holds each plan's photos and PDF pages a pick, a PDF's size, whether PDF is
 -- open, closed at first, and the won a month past which a photo is no longer read on.
 -- `public.extraction_allowance` answers a client the first four beside its limit. Each photo's
--- tokens are recorded, 0 for the photos before this, and `public.photo_read_on` answers whether the
+-- tokens are recorded, 0 for the photos before this, and whether its page was `stopped` there, and
+-- `public.photo_read_on` answers whether the
 -- month's cost of them, at `private.model_prices`, is under the plan's. A photo's first read is held
 -- by its plan's photo limit alone.
 --
@@ -42,7 +43,9 @@ insert into private.photo_terms
 alter table private.extraction_calls
   add column input_tokens integer not null default 0 check (input_tokens >= 0),
   add column output_tokens integer not null default 0 check (output_tokens >= 0),
-  add column cache_read_tokens integer not null default 0 check (cache_read_tokens >= 0);
+  add column cache_read_tokens integer not null default 0 check (cache_read_tokens >= 0),
+  -- Whether the page is known to go on and was read no further for the month's won.
+  add column stopped boolean not null default false;
 
 drop function public.finish_extraction(
   bigint, text, integer, integer, integer, integer, text[], boolean, integer, uuid);
@@ -50,7 +53,7 @@ drop function public.record_resumed_extraction(bigint, integer, integer, boolean
 drop function public.extraction_allowance();
 
 -- `finish_extraction` and `record_resumed_extraction` as `20261101150000_extraction_continuation.sql`
--- made them, with the tokens.
+-- made them, with the tokens and `stopped`.
 create function public.finish_extraction(
   usage_id bigint,
   outcome text,
@@ -64,7 +67,8 @@ create function public.finish_extraction(
   cursor uuid default null,
   input_tokens integer default 0,
   output_tokens integer default 0,
-  cache_read_tokens integer default 0
+  cache_read_tokens integer default 0,
+  stopped boolean default false
 )
 returns void
 language plpgsql
@@ -83,7 +87,8 @@ begin
     continuations = finish_extraction.continuations,
     input_tokens = finish_extraction.input_tokens,
     output_tokens = finish_extraction.output_tokens,
-    cache_read_tokens = finish_extraction.cache_read_tokens
+    cache_read_tokens = finish_extraction.cache_read_tokens,
+    stopped = finish_extraction.stopped
   where c.usage_id = finish_extraction.usage_id and c.outcome is null;
   if not found then
     raise exception 'no unfinished extraction call %', finish_extraction.usage_id
@@ -105,7 +110,8 @@ create function public.record_resumed_extraction(
   cursor uuid default null,
   input_tokens integer default 0,
   output_tokens integer default 0,
-  cache_read_tokens integer default 0
+  cache_read_tokens integer default 0,
+  stopped boolean default false
 )
 returns void
 language plpgsql
@@ -120,7 +126,8 @@ begin
     truncated = record_resumed_extraction.truncated,
     input_tokens = c.input_tokens + record_resumed_extraction.input_tokens,
     output_tokens = c.output_tokens + record_resumed_extraction.output_tokens,
-    cache_read_tokens = c.cache_read_tokens + record_resumed_extraction.cache_read_tokens
+    cache_read_tokens = c.cache_read_tokens + record_resumed_extraction.cache_read_tokens,
+    stopped = record_resumed_extraction.stopped
   where c.usage_id = record_resumed_extraction.usage_id and c.outcome is not null;
   if not found then
     raise exception 'no finished extraction call %', record_resumed_extraction.usage_id
@@ -152,19 +159,19 @@ as $$
     private.photos_counted((select auth.uid()), e.plan, e.period_start),
     t.pick_photos, t.pick_pdf_pages, t.pdf_max_mb, t.pdf_open
   from private.entitlement_of((select auth.uid())) as e
-  join private.photo_terms as t on t.plan = e.plan
+  left join private.photo_terms as t on t.plan = e.plan
   where (select auth.uid()) is not null
 $$;
 
 revoke all on function public.finish_extraction(
-  bigint, text, integer, integer, integer, integer, text[], boolean, integer, uuid, integer, integer, integer)
+  bigint, text, integer, integer, integer, integer, text[], boolean, integer, uuid, integer, integer, integer, boolean)
   from public, anon, authenticated;
 grant execute on function public.finish_extraction(
-  bigint, text, integer, integer, integer, integer, text[], boolean, integer, uuid, integer, integer, integer)
+  bigint, text, integer, integer, integer, integer, text[], boolean, integer, uuid, integer, integer, integer, boolean)
   to service_role;
-revoke all on function public.record_resumed_extraction(bigint, integer, integer, boolean, uuid, integer, integer, integer)
+revoke all on function public.record_resumed_extraction(bigint, integer, integer, boolean, uuid, integer, integer, integer, boolean)
   from public, anon, authenticated;
-grant execute on function public.record_resumed_extraction(bigint, integer, integer, boolean, uuid, integer, integer, integer)
+grant execute on function public.record_resumed_extraction(bigint, integer, integer, boolean, uuid, integer, integer, integer, boolean)
   to service_role;
 revoke all on function public.extraction_allowance() from public, anon;
 grant execute on function public.extraction_allowance() to authenticated;
@@ -317,8 +324,8 @@ begin
   drop function public.photo_read_on(uuid);
   drop function private.photo_cost_month(uuid);
   drop function public.finish_extraction(
-    bigint, text, integer, integer, integer, integer, text[], boolean, integer, uuid, integer, integer, integer);
-  drop function public.record_resumed_extraction(bigint, integer, integer, boolean, uuid, integer, integer, integer);
+    bigint, text, integer, integer, integer, integer, text[], boolean, integer, uuid, integer, integer, integer, boolean);
+  drop function public.record_resumed_extraction(bigint, integer, integer, boolean, uuid, integer, integer, integer, boolean);
   drop function public.extraction_allowance();
   execute $sql$
     create function public.finish_extraction(
@@ -423,7 +430,8 @@ begin
   revoke all on function public.extraction_allowance() from public, anon;
   grant execute on function public.extraction_allowance() to authenticated;
   alter table private.extraction_calls
-    drop column input_tokens, drop column output_tokens, drop column cache_read_tokens;
+    drop column input_tokens, drop column output_tokens, drop column cache_read_tokens,
+    drop column stopped;
   drop table private.photo_terms;
 end;
 $revert$;
