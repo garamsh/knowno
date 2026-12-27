@@ -534,6 +534,7 @@ describe("the list of cards made", () => {
       ["유의어 등 표시", "false"],
       ["이 묶음 빼기", null],
       ["다른 사진 고르기", null],
+      ["만든 카드 신고하기", null],
     ]);
     await userEvent.click(within(menu).getByRole("menuitemradio", { name: "앞면에 뜻" }));
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
@@ -703,6 +704,7 @@ describe("the list of cards made", () => {
       "앞면과 뒷면 바꾸기",
       "이 묶음 빼기",
       "다른 사진 고르기",
+      "만든 카드 신고하기",
     ]);
     await userEvent.click(
       within(menu).getByRole("menuitemcheckbox", { name: "앞면과 뒷면 바꾸기" }),
@@ -788,6 +790,7 @@ describe("the list of cards made", () => {
       "도시",
       "판별 · 도시",
       "다른 사진 고르기",
+      "만든 카드 신고하기",
     ]);
     await userEvent.click(within(menu).getByRole("menuitem", { name: "판별 · 도시" }));
     const own = screen.getByRole("menu", { name: "판별 · 도시" });
@@ -799,7 +802,7 @@ describe("the list of cards made", () => {
     await userEvent.click(within(own).getByRole("menuitem", { name: "이 묶음 넣기" }));
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     expect(button("카드 2장 추가")).toBeInTheDocument();
-    expect(items(await openMenu()), "the menu opens on every section again").toHaveLength(3);
+    expect(items(await openMenu()), "the menu opens on every section again").toHaveLength(4);
   });
   it("heads the photos where there are several and names them in the menu, with no topic line or form under them", async () => {
     const photos = answerByPhoto();
@@ -815,7 +818,11 @@ describe("the list of cards made", () => {
     expect(button("사진 2, 카드 1장, 겹친 1장은 합쳤어요")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /도시/ })).not.toBeInTheDocument();
     const menu = await openMenu();
-    expect(items(menu).map((item) => item.textContent)).toEqual(["사진 1", "사진 2"]);
+    expect(items(menu).map((item) => item.textContent)).toEqual([
+      "사진 1",
+      "사진 2",
+      "만든 카드 신고하기",
+    ]);
     await userEvent.click(within(menu).getByRole("menuitem", { name: "사진 2" }));
     await userEvent.click(screen.getByRole("menuitemcheckbox", { name: "앞면과 뒷면 바꾸기" }));
     expect(cardButton("한강")).toBeInTheDocument();
@@ -1002,6 +1009,50 @@ describe("the list of cards made", () => {
     await heading("카드 2장을 만들었어요");
     expect(cardButton("수도")).toBeInTheDocument();
     expect(cardButton("강")).toBeInTheDocument();
+  });
+  it("reports the one card made from the ⋯, its 칸 and the reason sent, and says so", async () => {
+    answer(read);
+    const reports: unknown[] = [];
+    server.use(
+      http.post(`${supabaseUrl}/rest/v1/card_reports`, async ({ request }) => {
+        reports.push(await request.json());
+        return new HttpResponse(null, { status: 201 });
+      }),
+    );
+    await choose(1);
+    await heading("카드 1장을 만들었어요");
+    await openMenu();
+    await userEvent.click(screen.getByRole("menuitem", { name: "만든 카드 신고하기" }));
+    const dialog = screen.getByRole("dialog", { name: "신고 이유" });
+    expect(dialog).toHaveAccessibleDescription("만든 카드의 내용도 함께 보내요");
+    const send = within(dialog).getByRole("button", { name: "신고" });
+    expect(send, "waits for a reason").toBeDisabled();
+    await userEvent.click(within(dialog).getByRole("radio", { name: "스팸" }));
+    await userEvent.click(send);
+    await screen.findByText("신고했어요. 검토할게요.");
+    expect(reports).toMatchObject([{ reason: "spam", back: [] }]);
+    expect(firstBlock(field(reports[0], "front"))).toMatchObject({ payload: { front: "수도" } });
+  });
+  it("asks which of several cards is reported, and says when it could not be sent", async () => {
+    answer({ status: 200, body: { cards: [card, river] } });
+    server.use(
+      http.post(`${supabaseUrl}/rest/v1/card_reports`, () =>
+        HttpResponse.json({ code: "53400", message: "limit" }, { status: 400 }),
+      ),
+    );
+    await choose(1);
+    await heading("카드 2장을 만들었어요");
+    await openMenu();
+    await userEvent.click(screen.getByRole("menuitem", { name: "만든 카드 신고하기" }));
+    const pick = screen.getByRole("dialog", { name: "신고할 카드" });
+    expect(within(pick).getByRole("button", { name: "다음" })).toBeDisabled();
+    await userEvent.click(within(pick).getByRole("radio", { name: /강/u }));
+    await userEvent.click(within(pick).getByRole("button", { name: "다음" }));
+    const dialog = screen.getByRole("dialog", { name: "신고 이유" });
+    await userEvent.click(within(dialog).getByRole("radio", { name: "기타" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "신고" }));
+    await screen.findByText("지금은 처리할 수 없어요. 잠시 후 다시 시도해 주세요.");
+    expect(screen.queryByRole("dialog", { name: "신고 이유" })).not.toBeInTheDocument();
   });
   it("holds the retake of the one photo in the ⋯, asking before its cards go, and reads it in their place", async () => {
     const sent = answer(read);
