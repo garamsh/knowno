@@ -486,6 +486,8 @@ select results_eq(
 -- job cleanup's, the sweeper's and the photo jobs' reverts run before them
 -- (assistant_reading_model_test.sql, assistant_cache_tokens_test.sql,
 -- assistant_job_sweeper_test.sql and assistant_photo_jobs_test.sql test them).
+select private.revert_assistant_cached_charge();
+drop function private.revert_assistant_cached_charge();
 select private.revert_assistant_reading_model();
 drop function private.revert_assistant_reading_model();
 select private.revert_assistant_cache_tokens();

@@ -147,7 +147,7 @@ The `assistant` Edge Function, 말랑이 as an assistant that builds notes and c
 - The seed serves each plan on its photo configuration's provider and model, OpenRouter's `anthropic/claude-haiku-5.5` in production by ADR 0182's context, with no reasoning, or effort `low` on a model whose thinking is always on, 3 searches a turn, and web search off for Free and on for Pro, Max and 스페셜, the PM's default the owner may change.
 - **The budget** ([ADR 0195](adr/0195-meter-the-assistant-by-a-daily-token-budget-per-plan-charged-when-a-message-ends-shorten-a-resent-reply-and-save-a-draft-after-a-check-call.md), superseding ADR 0190's daily message limit). Each plan has a daily token budget in Asia/Seoul, approved by the owner on 2026-11-05 as Free 200,000, Pro 2,000,000, Max 6,000,000 and 스페셜 none.
   - A message starts, before any model call, only when its provider has a key, the day's tokens charged are under the budget, and no other message of the user is running; it is refused `rate_limited` or `busy` otherwise.
-  - It is charged when it ends, through `finish_assistant_message`, before its `usage` event: its input and output tokens summed over its calls, the output including the reasoning tokens, not weighted by price. The message that crosses the budget is charged whole: at most 8 calls, each at most 8,192 output tokens over an input the model's context window bounds.
+  - It is charged when it ends, through `finish_assistant_message`, before its `usage` event: its input and output tokens summed over its calls, the output including the reasoning tokens, not weighted by price but for input tokens read from the prompt cache, which count as a tenth ([ADR 0305](adr/0305-charge-an-input-token-read-from-the-prompt-cache-as-a-tenth-of-one.md)). The message that crosses the budget is charged whole: at most 8 calls, each at most 8,192 output tokens over an input the model's context window bounds.
   - A client refused `busy` sends the message again after a few seconds; a message its client cancelled stays running until its call ends and is recorded.
   - The check and the charge run under the user's lock ([`server-assistant.md`](server-assistant.md) §Assistant). A failed record leaves the answer standing, the message uncharged, and the log says so.
   - Web searches are not charged against the budget; a turn's searches stay capped by its configuration.
@@ -199,7 +199,8 @@ The `assistant` Edge Function, 말랑이 as an assistant that builds notes and c
 ## Open questions
 
 - Whether the PM's defaults hold once the owner prices them: web search on for paid plans, no reasoning, Haiku 5.5 for every plan (#713's PR).
-- Whether tokens should be weighted by price once a plan's spend shows plain tokens do not track it.
+- [ADR 0305](adr/0305-charge-an-input-token-read-from-the-prompt-cache-as-a-tenth-of-one.md) records why an input token read from the prompt cache is charged as a tenth.
+- Whether tokens should be weighted by a model's price, beyond the tenth for cached input, once a plan's spend shows plain tokens do not track it.
 - A photo attached in the chat is read by a photo job (§Photo jobs), not through `extract-cards`.
 - Whether to cap a job below 50 photos, or a photo's reading below 8,192 output tokens, once its cost against Free's budget is seen (#750's pull request proposes the caps to the owner).
 - OpenRouter's Responses `input_image` with an https address is not checked against OpenRouter's schema text.

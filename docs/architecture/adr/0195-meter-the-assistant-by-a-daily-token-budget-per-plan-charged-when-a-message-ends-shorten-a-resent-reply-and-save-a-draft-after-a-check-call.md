@@ -1,6 +1,6 @@
 # ADR 0195: Meter the assistant by a daily token budget per plan, charged when a message ends, shorten a resent reply, and save a draft after a check call
 
-> Status: accepted
+> Status: accepted; its count of an input token read from the prompt cache superseded by ADR-0305
 > Date: 2026-11-05
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.
