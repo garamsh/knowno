@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -385,8 +385,8 @@ describe("개요", () => {
         succeeded: false,
       },
     ];
-    await render(OverviewContent, { searchParams: Promise.resolve({}) });
-    const lines = within(screen.getByRole("list", { name: "서비스 상태" })).getAllByRole(
+    await overview();
+    const lines = within(await screen.findByRole("list", { name: "서비스 상태" })).getAllByRole(
       "listitem",
     );
     const [provider, fine, broken] = lines;
@@ -397,6 +397,40 @@ describe("개요", () => {
     expect(broken).toHaveTextContent("실패");
   });
 
+  it("shows its figures while the provider has yet to answer", async () => {
+    let answer = () => {};
+    admin.statusAnswers = new Promise((resolve) => {
+      answer = resolve;
+    });
+    await overview();
+    expect(kpi("새 사용자, 7일")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "서비스 상태" })).not.toBeInTheDocument();
+    answer();
+    expect(await screen.findByRole("list", { name: "서비스 상태" })).toBeInTheDocument();
+  });
+
+  it("names each job by what it does, green only after a run that succeeded", async () => {
+    admin.jobs = [
+      { job: "purge-tombstones", schedule: "* * * * *", last_run_at: null, succeeded: null },
+      {
+        job: "new-job",
+        schedule: "* * * * *",
+        last_run_at: "2026-10-19T00:00:00Z",
+        succeeded: true,
+      },
+    ];
+    await overview();
+    const [, never, ran] = within(
+      await screen.findByRole("list", { name: "서비스 상태" }),
+    ).getAllByRole("listitem");
+    // Each line holds a name and its detail, so each is matched by a part.
+    expect(never).toHaveTextContent("지운 항목 정리");
+    expect(ran).toHaveTextContent("new-job");
+    // The dot says nothing to a screen reader, so its colour is read off its class.
+    expect(never?.firstElementChild).not.toHaveClass("bg-ok");
+    expect(ran?.firstElementChild).toHaveClass("bg-ok");
+  });
+
   it("says a user who is not an admin may not see it", async () => {
     await signIn(otherUser);
     await render(OverviewContent, { searchParams: Promise.resolve({}) });
@@ -404,6 +438,15 @@ describe("개요", () => {
     expect(screen.queryByRole("region", { name: "새 신고" })).not.toBeInTheDocument();
   });
 });
+
+/**
+ * 개요 drawn inside an awaited `act`, without which React does not return to the card that waits
+ * for the status.
+ */
+const overview = () =>
+  act(async () => {
+    await render(OverviewContent, { searchParams: Promise.resolve({}) });
+  });
 
 /**
  * 14 study days as `admin_daily_activity` answers them for a span of 7, each of [newUsers] and

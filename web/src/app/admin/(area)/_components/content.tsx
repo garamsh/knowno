@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
 
 import { parseDeckId } from "@/features/decks";
 
@@ -68,6 +68,7 @@ import {
   summarizeActivity,
   totalAssistant,
   ServiceStatus,
+  ServiceStatusSkeleton,
   FailureList,
   failuresHref,
   AssistantCost,
@@ -139,6 +140,11 @@ export async function OverviewContent({ searchParams }: { searchParams: SearchPa
   // This UTC month's days so far, which the month's estimate covers.
   const monthDays = Number(today.slice(8, 10));
   const charted = Math.max(span, chartDays);
+  // Not awaited: the provider may answer late, and its card alone waits for it.
+  const status = Promise.all([readJobStatus(), readProviderStatus()]).then(([jobs, provider]) => ({
+    jobs: "failure" in jobs ? null : jobs.data,
+    provider,
+  }));
   const [
     reports,
     notes,
@@ -150,8 +156,6 @@ export async function OverviewContent({ searchParams }: { searchParams: SearchPa
     monthCost,
     spanTriage,
     monthTriage,
-    jobs,
-    provider,
     configurations,
     assistant,
     held,
@@ -167,8 +171,6 @@ export async function OverviewContent({ searchParams }: { searchParams: SearchPa
     readAssistantCost(null),
     readTriageCost(span),
     readTriageCost(null),
-    readJobStatus(),
-    readProviderStatus(),
     readAiConfigurations(),
     readAssistantConfigurations(),
     readScreeningReview(),
@@ -239,11 +241,9 @@ export async function OverviewContent({ searchParams }: { searchParams: SearchPa
         triageUsd: monthTriage.data,
       }}
       status={
-        <ServiceStatus
-          provider={provider}
-          jobs={"failure" in jobs ? null : jobs.data}
-          timeZone={timeZone}
-        />
+        <Suspense fallback={<ServiceStatusSkeleton />}>
+          <ServiceStatus reading={status} timeZone={timeZone} />
+        </Suspense>
       }
       failures={summarizeOutcomes(failures.data, today, span).total}
       entries={audit.data}

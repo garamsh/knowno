@@ -103,6 +103,16 @@ export const signInLabels: Record<string, string> = {
 };
 
 /** What each kind of failed model call reads as. */
+/** The scheduled jobs by the names `cron.job` holds, each by what it does. */
+export const jobNames: Record<string, string> = {
+  "purge-assistant-jobs": "지난 말랑이 사진 작업 지우기",
+  "purge-tombstones": "지운 항목 정리",
+  "sweep-assistant-jobs": "멈춘 말랑이 사진 작업 잇기",
+  "sweep-assistant-unread-photos": "안 읽은 말랑이 사진 정리",
+  "sweep-deck-screening": "공개 노트 점검",
+  "sweep-report-triage": "신고 AI 판단",
+};
+
 export const failureKinds: Record<string, string> = {
   photo_invalid_output: "사진 읽기: 답 형식이 맞지 않음",
   photo_model_error: "사진 읽기: 모델 오류",

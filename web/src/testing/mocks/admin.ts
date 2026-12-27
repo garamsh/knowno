@@ -131,6 +131,8 @@ export class FakeAdmin {
   jobs: Row[] = [];
   /** What the `admin-status` function says of OpenRouter. */
   openRouter: Row = { state: "no_key" };
+  /** `admin-status` answers once this settles. */
+  statusAnswers: Promise<void> = Promise.resolve();
   /** The rows `admin_extraction_breakdown` answers: each UTC day's photos by plan, model and version. */
   breakdown: Row[] = [];
   /**
@@ -1327,7 +1329,8 @@ export class FakeAdmin {
   }
 
   readonly handlers = [
-    http.post(`${supabaseUrl}/functions/v1/admin-status`, ({ request }) => {
+    http.post(`${supabaseUrl}/functions/v1/admin-status`, async ({ request }) => {
+      await this.statusAnswers;
       const user = bearerUser(request.headers.get("authorization"));
       if (!user || !this.admins.has(user.id)) {
         return HttpResponse.json({ error: "forbidden" }, { status: 403 });

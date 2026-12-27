@@ -1,20 +1,33 @@
+import { use } from "react";
+
+import { Skeleton, SkeletonLine } from "@/design/skeleton";
+
 import { shortTime } from "../format";
+import { jobNames, labelOf } from "../labels";
 import type { Job } from "../read-admin";
 import type { ProviderStatus } from "../read-status";
 
-/** One line of the card: a dot, amber or red only where something needs a look. */
+/** What the card reads: null for what could not be read. */
+export type StatusReading = { provider: ProviderStatus | null; jobs: Job[] | null };
+
+const lineClass = "flex min-h-11 flex-wrap items-center gap-x-2.5 px-4 py-1.5";
+
+/**
+ * One line of the card: a dot, green for what worked, grey for what is not known, amber or red
+ * only where something needs a look.
+ */
 function Line({
   tone,
   name,
   detail,
 }: {
-  tone: "ok" | "warn" | "bad";
+  tone: "ok" | "unknown" | "warn" | "bad";
   name: string;
   detail: string;
 }) {
-  const dot = { ok: "bg-ok", warn: "bg-warn", bad: "bg-bad" }[tone];
+  const dot = { ok: "bg-ok", unknown: "bg-muted", warn: "bg-warn", bad: "bg-bad" }[tone];
   return (
-    <li className="flex min-h-11 flex-wrap items-center gap-x-2.5 px-4 py-1.5">
+    <li className={lineClass}>
       <span aria-hidden className={`size-2 shrink-0 rounded-full ${dot}`} />
       <span className="min-w-0 break-words">{name}</span>
       <span className={`ml-auto text-caption ${tone === "bad" ? "text-bad" : "text-muted"}`}>
@@ -54,20 +67,31 @@ function providerLine(status: ProviderStatus | null) {
   }
 }
 
+/** The card while it is read: a line for the provider and one for each job scheduled now. */
+export function ServiceStatusSkeleton() {
+  return (
+    <Skeleton status="불러오는 중이에요." className="divide-y divide-hairline">
+      {Array.from({ length: 1 + Object.keys(jobNames).length }, (_, line) => (
+        <div key={line} className={lineClass}>
+          <SkeletonLine text="text-body" width="w-40" />
+        </div>
+      ))}
+    </Skeleton>
+  );
+}
+
 /**
  * How the model provider and the scheduled jobs stand: a job's last run, which says the job ran
  * and not that what it asked for worked, with only a failure in red.
  */
 export function ServiceStatus({
-  provider,
-  jobs,
+  reading,
   timeZone,
 }: {
-  provider: ProviderStatus | null;
-  /** Null when they could not be read. */
-  jobs: Job[] | null;
+  reading: Promise<StatusReading>;
   timeZone: string;
 }) {
+  const { provider, jobs } = use(reading);
   return (
     <ul aria-label="서비스 상태" className="divide-y divide-hairline">
       {providerLine(provider)}
@@ -77,8 +101,8 @@ export function ServiceStatus({
         jobs.map((job) => (
           <Line
             key={job.name}
-            tone={job.succeeded === false ? "bad" : "ok"}
-            name={job.name}
+            tone={job.succeeded === null ? "unknown" : job.succeeded ? "ok" : "bad"}
+            name={labelOf(jobNames, job.name)}
             detail={
               job.lastRunAt === null
                 ? "실행 기록 없음"

@@ -20,7 +20,7 @@ export { TriageSettingsView } from "./components/triage-settings-view";
 export { ScreeningQueue } from "./components/screening-queue";
 export { ScreeningTermsView } from "./components/screening-terms-view";
 export { OverviewView } from "./components/overview-view";
-export { ServiceStatus } from "./components/service-status";
+export { ServiceStatus, ServiceStatusSkeleton } from "./components/service-status";
 export { FailureList, failuresHref } from "./components/failure-list";
 export { AssistantCost } from "./components/assistant-cost";
 export { summarizeActivity } from "./activity";

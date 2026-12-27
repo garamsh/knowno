@@ -375,7 +375,7 @@ export function OverviewView({
       </div>
       <p className="text-caption text-muted">
         {last}을 {before}과 비교해요. 학습한 사용자와 새 사용자는 새벽 4시에 바뀌는 학습일로, 사진과
-        비용은 UTC 날짜로 세요. 사진 비용은 모델마다 eval로 잰 비용이에요.
+        비용은 UTC 날짜로 세요. 사진 비용은 모델마다 시험에서 잰 한 장 값으로 셈해요.
         {usage.unpricedModels.length > 0 &&
           ` 측정하지 않은 모델(${usage.unpricedModels.join(", ")})의 사진은 비용에서 빠졌어요.`}
         {unpriced.length > 0 &&
