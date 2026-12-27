@@ -7,6 +7,7 @@ import { createClient } from "@supabase/supabase-js";
 
 import { expectScreenAtWidths, expectSheetAtWidths } from "./authoring-screen";
 import { addByHand } from "./add-by-hand";
+import { entryIndex } from "./entry-index";
 import { untilReacted } from "./until-reacted";
 
 // The local stack scripts/test-web.ts starts, whose URL and publishable key the app was built with.
@@ -520,6 +521,9 @@ test("answers the browser's back on an authoring screen as the phone's back, and
     await expect(editor).toBeVisible();
   };
 
+  // Where the note stands in the history: a screen or a sheet over it holds an entry of its own.
+  const noteAt = await entryIndex(page);
+
   // Untouched, the back closes the screen and stays on the note, focus back on 카드 추가.
   await openEditor();
   await page.goBack();
@@ -542,6 +546,7 @@ test("answers the browser's back on an authoring screen as the phone's back, and
   await page.goBack();
   await question.getByRole("button", { name: "버리기", exact: true }).click();
   await expect(editor).toBeHidden();
+  await expect.poll(() => entryIndex(page)).toBe(noteAt);
   await page.goBack();
   await expect(page).toHaveURL(`${baseURL}/`);
   await page.goForward();
@@ -566,6 +571,7 @@ test("answers the browser's back on an authoring screen as the phone's back, and
   expect(new URL(page.url()).pathname).toBe(`/decks/${deckId}`);
 
   // Every entry the screens held is gone, so the next back leaves the note for 홈.
+  await expect.poll(() => entryIndex(page)).toBe(noteAt);
   await page.goBack();
   await expect(page).toHaveURL(`${baseURL}/`);
 
