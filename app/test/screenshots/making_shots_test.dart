@@ -16,9 +16,11 @@ import 'package:knowno/home/src/add_card_sheet.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 import 'package:knowno/photo_import/photo_import.dart';
 import 'package:knowno/refinement/refinement.dart';
+import 'package:knowno/sharing/sharing.dart';
 
 import '../app_fonts.dart';
 import '../photo_import/fakes.dart';
+import '../sharing/fakes.dart';
 import '../word_breaks.dart';
 
 /// Draws each state of the making of cards from photos, with no service behind
@@ -315,6 +317,23 @@ final _states = <String, Future<void> Function(_Stage)>{
     await stage.tester.drag(shownText('명반응이 일어나는 곳'), const Offset(-300, 0));
     await stage.tester.pumpAndSettle();
   },
+  'report-menu': (stage) async {
+    await stage.pick(1);
+    await stage.read(_biology);
+    await stage.press(find.byTooltip(stage.l10n.importActions));
+    await stage.tester.ensureVisible(shownText(stage.l10n.reportCardMenu));
+    await stage.tester.pumpAndSettle();
+  },
+  'report-card': (stage) async {
+    await stage.report(_biology);
+    await stage.press(shownText('명반응이 일어나는 곳').last);
+  },
+  'report-reason': (stage) => stage.report({'광합성이 일어나는 곳': '엽록체'}),
+  'report-sent': (stage) async {
+    await stage.report({'광합성이 일어나는 곳': '엽록체'});
+    await stage.press(shownText(stage.l10n.reportWrong));
+    await stage.press(shownText(stage.l10n.reportConfirm));
+  },
   'source-photo': (stage) async {
     await stage.pick(1);
     await stage.read(_biology);
@@ -468,6 +487,12 @@ final class _Stage {
       clock: () => DateTime.utc(2026, 12, 27),
       newId: () => 'cell${ids++}',
     )..openFor(testUser);
+    final sharing = SharingService(
+      server: FakeSharingServer(),
+      decks: decks,
+      reachability: FakeReachability(),
+      clock: () => DateTime.utc(2026, 12, 27),
+    );
     WidgetsApp.debugAllowBannerOverride = false;
     debugDisableShadows = false;
     addTearDown(() => WidgetsApp.debugAllowBannerOverride = true);
@@ -476,6 +501,7 @@ final class _Stage {
         overrides: [
           deckRepositoryProvider.overrideWithValue(decks),
           photoLimitOfferProvider.overrideWithValue((_) async {}),
+          cardReportProvider.overrideWithValue(sharing.reportMadeCard),
         ],
         child: MaterialApp(
           theme: lightTheme,
@@ -516,6 +542,16 @@ final class _Stage {
       ),
     );
     await _frames();
+  }
+
+  /// Opens the report of one of the [cards] read from a photo.
+  Future<void> report(Map<String, String> cards) async {
+    await pick(1);
+    await read(cards);
+    await press(find.byTooltip(l10n.importActions));
+    await tester.ensureVisible(shownText(l10n.reportCardMenu));
+    await tester.pumpAndSettle();
+    await press(shownText(l10n.reportCardMenu));
   }
 
   /// Opens the sheet of ways to add a card, under [allowance].
