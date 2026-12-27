@@ -102,7 +102,9 @@ export function servePhotoCards(): { givenUp: boolean[] } {
         "Sec-Fetch-Site": "same-origin",
       },
     });
-    return input === "/api/photo-cards" ? streamPhoto(request) : forwardRefinement(request);
+    return input.startsWith("/api/photo-cards/refine")
+      ? forwardRefinement(request)
+      : streamPhoto(request);
   });
   return {
     get givenUp() {

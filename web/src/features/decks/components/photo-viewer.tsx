@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 
 import { useModalDialog } from "@/design/sheet";
 
@@ -10,17 +10,19 @@ const stepClass =
 
 /**
  * "원본 사진": the photo at [at] of [urls], from the browser's own copy, whole on a screen of its
- * own, with the way to the others where there are several.
+ * own, with the way to the others where there are several and [foot] under it.
  */
 export function PhotoViewer({
   urls,
   at,
   turn,
+  foot,
   close,
 }: {
   urls: string[];
   at: number;
   turn: (at: number) => void;
+  foot?: ReactNode;
   close: () => void;
 }) {
   const dialog = useModalDialog(close);
@@ -77,6 +79,7 @@ export function PhotoViewer({
           {/* eslint-disable-next-line @next/next/no-img-element -- the browser's own copy of the photo, a blob no loader serves */}
           <img src={urls[at]} alt={title} className="max-h-full max-w-full rounded-button" />
         </div>
+        {foot}
       </div>
     </dialog>
   );

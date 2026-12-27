@@ -4,9 +4,11 @@ import {
   applyRefinement,
   describeRefinement,
   type MadeCards,
+  rereadCards,
   sentCards,
   startRefinement,
   undoRefinement,
+  undoReread,
   withPhoto,
 } from "../made-cards";
 import { type Candidate, printedOf } from "../photo-candidates";
@@ -77,6 +79,38 @@ describe("cards two photos share", () => {
     expect(ids(merged)).toEqual([["a", "b"], ["a2"]]);
     expect(merged[0]?.cards[0]?.alsoOn).toBeUndefined();
   });
+});
+
+describe("a photo read again", () => {
+  const lists = withPhoto(
+    [
+      { id: "one", cards: [made("a"), made("b")] },
+      { id: "two", cards: [] },
+    ],
+    "two",
+    [{ ...made("a"), id: "a2" }, made("c")],
+  );
+  it("has new cards for all of its own, and leaves a card it shared to the other photo", () => {
+    const one = rereadCards(lists, "one", [made("d")]);
+    expect(ids(one)).toEqual([["d"], ["c", "a"]]);
+    expect(one[1]?.cards.map(({ alsoOn }) => alsoOn ?? [])).toEqual([[], []]);
+    const two = rereadCards(lists, "two", [made("d")]);
+    expect(ids(two)).toEqual([["a", "b"], ["d"]]);
+    expect(two[0]?.cards[0]?.alsoOn).toEqual([]);
+  });
+  it.each(["one", "two"])(
+    "%s taken back stands as before, beside what was done to the other",
+    (photo) => {
+      const after = rereadCards(lists, photo, [made("d")]).map((list) => ({
+        ...list,
+        cards: list.cards.map((card) => (card.id === "c" ? { ...card, selected: false } : card)),
+      }));
+      const back = undoReread(after, photo, lists);
+      expect(ids(back)).toEqual(ids(lists));
+      expect(back[0]?.cards.map(({ alsoOn }) => alsoOn ?? [])).toEqual([["two"], []]);
+      if (photo === "one") expect(back[1]?.cards[0]?.selected).toBe(false);
+    },
+  );
 });
 
 describe("a refinement", () => {

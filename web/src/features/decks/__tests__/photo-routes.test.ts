@@ -254,6 +254,38 @@ describe("the reading of a photo", () => {
   });
 });
 
+describe("the reading of a photo again", () => {
+  const set = "6c1f7e0a-0000-4000-8000-000000000001";
+  const again = (reread: string) =>
+    new Request(`https://knowno.test/api/photo-cards?reread=${reread}`, {
+      method: "POST",
+      body: photo,
+      headers: { "Sec-Fetch-Site": "same-origin" },
+    });
+  it("names the set of its cards beside the same photo, and sends it once whatever comes", async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      http.post(read, async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.error();
+      }),
+    );
+    expect(await answersOf(await readPhotoRoute(again(set)))).toMatchObject([{ status: 503 }]);
+    expect(bodies).toEqual([{ image, unread: true, reread: set }]);
+  });
+  it("refuses a set that is no uuid before the function is called", async () => {
+    let count = 0;
+    server.use(
+      http.post(read, () => {
+        count += 1;
+        return HttpResponse.json({ cards: [card] });
+      }),
+    );
+    expect((await readPhotoRoute(again("other"))).status).toBe(400);
+    expect(count).toBe(0);
+  });
+});
+
 describe("the refining of cards", () => {
   it("passes the body and the function's own status and answer through, logging neither", async () => {
     let got: unknown;

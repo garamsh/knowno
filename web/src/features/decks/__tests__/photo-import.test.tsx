@@ -54,6 +54,8 @@ beforeEach(async () => {
   db.seed("decks", deckRow("deck", "단어장"));
   server.use(...db.handlers);
   allow(10, 2);
+  for (const closed of ["refinement_allowance", "reread_allowance"])
+    server.use(http.post(`${supabaseUrl}/rest/v1/rpc/${closed}`, () => HttpResponse.json([])));
   setRequestCookies(await signedInCookies());
   stubBrowserImages();
   requests = servePhotoCards();
@@ -1356,6 +1358,148 @@ describe("the refining of cards made", () => {
     await choose(1);
     await heading("카드 2장을 만들었어요");
     expect(screen.queryByText("카드가 많아 일부만 만들었어요")).not.toBeInTheDocument();
+  });
+});
+
+describe("a photo read again", () => {
+  const set = "6c1f7e0a-0000-4000-8000-000000000001";
+  const unread = [{ line: "2줄", kind: "handwriting", box: { x: 0.5, y: 0.1, w: 0.2, h: 0.1 } }];
+  /** Which sets `reread_allowance` answers can be read again; closed for null. */
+  function allowRereading(row: Record<string, unknown> | null) {
+    server.use(
+      http.post(`${supabaseUrl}/rest/v1/rpc/reread_allowance`, () =>
+        HttpResponse.json([
+          { open: row !== null, left_month: null, done: [], available: [set], ...row },
+        ]),
+      ),
+    );
+  }
+  /** The function's first answer to a photo, and [again] to its reading again, which it returns. */
+  function rereadWith(first: Record<string, unknown>, again: Answer) {
+    const bodies: Record<string, unknown>[] = [];
+    server.use(
+      http.post(extraction, async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        bodies.push(body);
+        return "reread" in body
+          ? HttpResponse.json(again.body, { status: again.status ?? 200 })
+          : HttpResponse.json({ cards: [card, river], set_id: set, ...first });
+      }),
+    );
+    return bodies;
+  }
+  const again = () => screen.queryByRole("button", { name: "다시 읽기" });
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
+
+  it.each([
+    ["it is closed", null],
+    ["the photo is not among those that can be", { available: [] }],
+  ])("is offered nowhere while %s", async (_, row) => {
+    allowRereading(row);
+    rereadWith({ unread }, read);
+    await choose(1);
+    await heading("카드 2장을 만들었어요");
+    await settle();
+    expect(again()).not.toBeInTheDocument();
+    await userEvent.click(button("원본 사진"));
+    expect(again()).not.toBeInTheDocument();
+  });
+  it("gives new cards in place of all of its own, edited ones too, from the same bytes, and takes them back", async () => {
+    allowRereading({});
+    const bodies = rereadWith(
+      { unread },
+      {
+        body: { cards: [{ ...card, front: "새 물음" }], set_id: set, partial: false, unread: [] },
+      },
+    );
+    await choose(1);
+    await heading("카드 2장을 만들었어요");
+    await userEvent.click(cardButton("강"));
+    await userEvent.clear(screen.getByRole("textbox", { name: "앞면" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "앞면" }), "큰 강");
+    await userEvent.click(button("완료"));
+    // Beside a place not read it is offered in the list itself.
+    await userEvent.click(await screen.findByRole("button", { name: "다시 읽기" }));
+    await heading("카드를 새로 만들었어요");
+    expect(button("카드 1장 추가")).toBeEnabled();
+    expect(bodies).toHaveLength(2);
+    expect(bodies[1]).toEqual({ image: bodies[0]?.image, unread: true, reread: set });
+    expect(cardButton("새 물음")).toBeInTheDocument();
+    expect(screen.queryByText("못 읽은 글씨가 1곳 있어요")).not.toBeInTheDocument();
+    await settle();
+    expect(again(), "once for a photo").not.toBeInTheDocument();
+    await userEvent.click(button("되돌리기"));
+    await heading("카드 2장을 만들었어요");
+    expect(cardButton("큰 강")).toBeInTheDocument();
+    expect(screen.getByText("못 읽은 글씨가 1곳 있어요")).toBeInTheDocument();
+    expect(again(), "taking it back gives no other time").not.toBeInTheDocument();
+  });
+  it("is offered under the whole photo where everything was read, and adds no card meanwhile", async () => {
+    allowRereading({});
+    const { promise: held, resolve: release } = Promise.withResolvers<void>();
+    rereadWith({}, read);
+    server.use(
+      http.post(extraction, async ({ request }) => {
+        if (!("reread" in ((await request.clone().json()) as object))) return undefined;
+        await held;
+        return HttpResponse.json({ cards: [card], set_id: set });
+      }),
+    );
+    await choose(1);
+    await heading("카드 2장을 만들었어요");
+    await settle();
+    await userEvent.click(button("원본 사진"));
+    const viewer = screen.getByRole("dialog", { name: "원본 사진" });
+    await userEvent.click(within(viewer).getByRole("button", { name: "다시 읽기" }));
+    expect(viewer).not.toBeInTheDocument();
+    expect(await screen.findByText("사진을 다시 읽는 중이에요")).toBeInTheDocument();
+    expect(button("카드 2장 추가")).toBeDisabled();
+    release();
+    await waitFor(() => {
+      expect(button("카드 1장 추가")).toBeEnabled();
+    });
+  });
+  it.each([
+    [502, "model_error", "지금은 다시 읽지 못했어요", "다시 시도", true],
+    [410, "reread_expired", "만든 지 하루가 지난 카드라 다시 읽을 수 없어요", "확인", false],
+    [409, "reread_done", "이 사진은 다시 읽을 수 없어요", "확인", false],
+  ])("keeps every card after a %i %s, saying so", async (status, error, message, action, left) => {
+    allowRereading({});
+    rereadWith({ unread }, { status, body: { error } });
+    await choose(1);
+    await heading("카드 2장을 만들었어요");
+    await userEvent.click(await screen.findByRole("button", { name: "다시 읽기" }));
+    await heading(message);
+    expect(button(action)).toBeInTheDocument();
+    await settle();
+    expect(again() !== null, "whether it is still offered").toBe(left);
+    expect(cardButton("수도")).toBeInTheDocument();
+    expect(button("카드 2장 추가")).toBeEnabled();
+  });
+  it("tells why it could not over what a refinement did before it, which stands again after", async () => {
+    allowRereading({});
+    allowRefining({});
+    rereadWith({ unread }, { status: 409, body: { error: "reread_done" } });
+    refineWith((cards) => ({ body: { changed: [rewritten(cards, "대한민국의 서울")] } }));
+    await choose(1);
+    await userEvent.click(await screen.findByRole("button", { name: "더 쉽게" }));
+    await heading("1장을 쉽게 바꿨어요");
+    await userEvent.click(await screen.findByRole("button", { name: "다시 읽기" }));
+    await heading("이 사진은 다시 읽을 수 없어요");
+    await userEvent.click(button("확인"));
+    await heading("1장을 쉽게 바꿨어요");
+    expect(button("되돌리기")).toBeInTheDocument();
+  });
+  it("says when the month's are used up under the whole photo, and offers it not at all in the list", async () => {
+    allowRereading({ left_month: 0, available: [] });
+    rereadWith({ unread }, read);
+    await choose(1);
+    await heading("카드 2장을 만들었어요");
+    await settle();
+    expect(again()).not.toBeInTheDocument();
+    await userEvent.click(button("원본 사진"));
+    expect(again()).toBeDisabled();
+    expect(screen.getByText(/^이번 달 다시 읽기를 다 썼어요/u)).toBeInTheDocument();
   });
 });
 

@@ -13,6 +13,7 @@ import { cardsRead, maxPhotos, type Photo, usePhotoReading } from "../hooks/use-
 import { usePhotoReview } from "../hooks/use-photo-review";
 import { useImportOwner } from "../hooks/use-import-owner";
 import { useRefinement } from "../hooks/use-refinement";
+import { useReread } from "../hooks/use-reread";
 import { maxAskChars, maxMaterialChars } from "../refinement";
 import type { UnreadPlace } from "../unread-place";
 import { leaveThen } from "@/design/use-back-entry";
@@ -33,6 +34,7 @@ import { LargePhoto, PhotoStrip } from "./photo-strip";
 import { PhotoViewer } from "./photo-viewer";
 import { ReadingBar } from "./reading-bar";
 import { RefineRow, tellRefinement } from "./refine-row";
+import { RereadOffer, tellReread } from "./reread-offer";
 import { type Told, ToldAction } from "./told";
 import { SectionMenu } from "./section-menu";
 import { WordsSheet } from "./words-sheet";
@@ -140,8 +142,16 @@ export function PhotoImport({
       update(photo, { unread });
     },
   );
-  // While either runs the other waits, and no card is added.
-  const working = reading || refinement.refining !== null;
+  const reread = useReread(
+    read,
+    { read: readCards, change: changeCards },
+    (photo, told) => {
+      update(photo, told);
+    },
+    refinement.forget,
+  );
+  // While any of these runs the others wait, and no card is added.
+  const working = reading || refinement.refining !== null || reread.rereading;
   const refinable = groups
     .filter(({ photo }) => refinement.canRefine(photo))
     .flatMap((group) => group.sections)
@@ -167,6 +177,7 @@ export function PhotoImport({
   }
   function retake(chosen: File[]) {
     refinement.forget();
+    reread.forget();
     setBeside(null);
     replace(chosen);
   }
@@ -248,6 +259,18 @@ export function PhotoImport({
     );
   }
 
+  const viewedPhoto = read.find((photo) => photo.id === viewed);
+  const viewerFoot = viewedPhoto && !(reading && !showing) && (
+    <RereadOffer
+      reread={reread}
+      photo={viewedPhoto}
+      disabled={working || pending}
+      press={() => {
+        setViewed(null);
+        reread.reread(viewedPhoto);
+      }}
+    />
+  );
   const viewer = viewed !== null && photos.some((photo) => photo.id === viewed) && (
     <PhotoViewer
       urls={photos.map((photo) => photo.url)}
@@ -255,6 +278,7 @@ export function PhotoImport({
       turn={(at) => {
         setViewed(photos[at]?.id ?? null);
       }}
+      foot={viewerFoot}
       close={() => {
         setViewed(null);
       }}
@@ -346,8 +370,12 @@ export function PhotoImport({
   const large = read.find((photo) => photo.id === beside) ?? read[0];
   const several = read.length > 1;
   // While its cards are being changed the list waits too.
-  const held = refinement.refining !== null;
-  const told: Told | null = reading ? null : tellRefinement(refinement);
+  const held = refinement.refining !== null || reread.rereading;
+  const told: Told | null = reading
+    ? null
+    : reread.rereading || reread.failure
+      ? tellReread(reread)
+      : (tellRefinement(refinement) ?? tellReread(reread));
   const readCount = batch.filter((photo) => photo.state.kind === "read").length;
   const makeMore = () => {
     const [only, ...others] = refinablePhotos;
@@ -463,6 +491,17 @@ export function PhotoImport({
               }}
             />
             {several && <PhotoStrip photos={read} shown={large.id} show={setBeside} />}
+            {large.unread.length === 0 && (
+              <RereadOffer
+                reread={reread}
+                photo={large}
+                disabled={working || pending}
+                beside
+                press={() => {
+                  reread.reread(large);
+                }}
+              />
+            )}
           </>
         )
       }
@@ -529,8 +568,19 @@ export function PhotoImport({
             setEditing({ card, section });
           }}
           openPhoto={setViewed}
-          placeActions={(photo, place) =>
-            refinement.canRefine(photo) && !refinement.usedUp
+          placeActions={(photo, place) => [
+            ...(reread.can(photo)
+              ? [
+                  {
+                    label: "다시 읽기",
+                    disabled: working || pending,
+                    press: () => {
+                      reread.reread(photo);
+                    },
+                  },
+                ]
+              : []),
+            ...(refinement.canRefine(photo) && !refinement.usedUp
               ? [
                   {
                     label: "직접 적기",
@@ -540,8 +590,8 @@ export function PhotoImport({
                     },
                   },
                 ]
-              : []
-          }
+              : []),
+          ]}
         />
         {!reading && photos.length < maxPhotos && (
           <div className="flex pt-3">
@@ -553,6 +603,7 @@ export function PhotoImport({
               look={["flat", "flat"]}
               disabled={pending || working}
               pick={(chosen) => {
+                reread.forget();
                 void addBatch(chosen);
               }}
             />

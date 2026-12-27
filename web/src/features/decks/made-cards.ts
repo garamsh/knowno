@@ -26,6 +26,57 @@ export function withPhoto(lists: MadeCards[], photo: string, cards: Candidate[])
   }));
 }
 
+/**
+ * [lists] with [cards], read off [photo] again, in place of all of its own. A card that was another
+ * photo's too stays that photo's.
+ */
+export function rereadCards(lists: MadeCards[], photo: string, cards: Candidate[]): MadeCards[] {
+  const own = lists.find(({ id }) => id === photo)?.cards ?? [];
+  const without = lists.map((list) => ({
+    ...list,
+    cards:
+      list.id === photo
+        ? []
+        : [
+            ...list.cards.map((card) => notOn(card, photo)),
+            ...own
+              .filter(({ alsoOn }) => alsoOn?.[0] === list.id)
+              .map((card) => notOn(card, list.id)),
+          ],
+  }));
+  return withPhoto(without, photo, cards);
+}
+
+/** [lists] with [photo]'s cards as they were [before] it was read again; the others' stay. */
+export function undoReread(lists: MadeCards[], photo: string, before: MadeCards[]): MadeCards[] {
+  const own = before.find(({ id }) => id === photo)?.cards ?? [];
+  const moved = new Set(own.map(({ id }) => id));
+  const shared = new Set(
+    before.flatMap(({ cards }) =>
+      cards.filter(({ alsoOn }) => alsoOn?.includes(photo)).map(({ id }) => id),
+    ),
+  );
+  return lists.map((list) => ({
+    ...list,
+    cards:
+      list.id === photo
+        ? own
+        : list.cards
+            .filter(({ id }) => !moved.has(id))
+            .map((card) => {
+              const alone = notOn(card, photo);
+              return shared.has(card.id)
+                ? { ...alone, alsoOn: [...(alone.alsoOn ?? []), photo] }
+                : alone;
+            }),
+  }));
+}
+
+/** [card] as one not found on [photo]. */
+function notOn(card: Candidate, photo: string): Candidate {
+  return card.alsoOn ? { ...card, alsoOn: card.alsoOn.filter((id) => id !== photo) } : card;
+}
+
 /** The cards [card] makes in the form its section has now. */
 export type CardsOf = (card: Candidate, photo: string) => CellsDraft[];
 

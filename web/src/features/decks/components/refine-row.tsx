@@ -12,7 +12,8 @@ type Refinement = ReturnType<typeof useRefinement>;
 
 /**
  * The actions that refine the cards, over the list: while one is under way it turns a spinner and
- * the others wait [held]. Once the cards can be refined no more it says so instead.
+ * the others wait [held], as all do while a photo is read again. Once the cards can be refined no
+ * more it says so instead.
  */
 export function RefineRow({
   refinement,

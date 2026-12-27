@@ -29,6 +29,48 @@ export async function preparePhoto(file: Blob): Promise<File | PhotoFailure> {
   return typeof prepared === "string" ? { kind: prepared } : prepared;
 }
 
+/** What the function said of a photo sent, or why that is not known. */
+export type PhotoAnswer = { status: unknown; body: unknown } | { lost: "offline" | "service" };
+
+/**
+ * Sends the prepared [upload] to [address] and yields each answer to it as it comes, until the
+ * caller has the last; `lost` where the connection ended before. Aborted through [signal], it ends
+ * without a word.
+ */
+export async function* answersTo(
+  address: string,
+  upload: File,
+  signal: AbortSignal,
+): AsyncGenerator<PhotoAnswer> {
+  try {
+    // The cards' text is read by the engine, which the browser loads as the page opens.
+    await loadMarkupEngine();
+    const response = await fetch(address, {
+      method: "POST",
+      headers: { "Content-Type": upload.type },
+      body: upload,
+      signal,
+    });
+    if (response.status !== 200 || !response.body) {
+      yield { status: response.status, body: await response.json().catch(() => null) };
+      return;
+    }
+    for await (const event of readEvents(response.body)) {
+      if (event.name !== "answer") continue;
+      const answer: unknown = JSON.parse(event.data);
+      yield { status: field(answer, "status"), body: field(answer, "body") };
+    }
+  } catch (cause) {
+    if (signal.aborted) return;
+    if (cause instanceof SyntaxError) {
+      yield { lost: "service" };
+      return;
+    }
+  }
+  // The connection ended before the page did.
+  if (!signal.aborted) yield { lost: "offline" };
+}
+
 /**
  * Sends one prepared photo and yields each part of its page as it is read, ending with the page or
  * with why it was read no further. Aborted through [signal], it ends without a word.
@@ -38,51 +80,28 @@ export async function* readPhoto(
   signal: AbortSignal,
 ): AsyncGenerator<PhotoPart | { failure: PhotoFailure }> {
   let resumed = false;
-  try {
-    // The cards' text is read by the engine, which the browser loads as the page opens.
-    await loadMarkupEngine();
-    const response = await fetch("/api/photo-cards", {
-      method: "POST",
-      headers: { "Content-Type": upload.type },
-      body: upload,
-      signal,
-    });
-    if (response.status !== 200 || !response.body) {
-      const body: unknown = await response.json().catch(() => null);
-      yield { failure: failureOf(response.status, body) };
+  for await (const answer of answersTo("/api/photo-cards", upload, signal)) {
+    if ("lost" in answer) {
+      yield { failure: { kind: answer.lost } };
       return;
     }
-    for await (const event of readEvents(response.body)) {
-      if (event.name !== "answer") continue;
-      const answer: unknown = JSON.parse(event.data);
-      const part = parsePart(field(answer, "status"), field(answer, "body"), resumed);
-      yield part;
-      if ("failure" in part || !part.more) return;
-      resumed = true;
-    }
-  } catch (cause) {
-    if (signal.aborted) return;
-    if (cause instanceof SyntaxError) {
-      yield { failure: { kind: "service" } };
-      return;
-    }
+    const part =
+      answer.status === 200
+        ? (parsePart(answer.body, resumed) ?? { failure: { kind: "service" as const } })
+        : { failure: failureOf(answer.status, answer.body) };
+    yield part;
+    if ("failure" in part || !part.more) return;
+    resumed = true;
   }
-  // The connection ended before the page did.
-  if (!signal.aborted) yield { failure: { kind: "offline" } };
 }
 
 /**
- * The part a 200 holds, or the failure a status means, as the phone's `parseExtraction`; a
+ * The part a 200's [body] holds, null for one that holds none, as the phone's `parseExtraction`; a
  * [resumed] request may answer no card, the page ending where it left off.
  */
-function parsePart(
-  status: unknown,
-  body: unknown,
-  resumed: boolean,
-): PhotoPart | { failure: PhotoFailure } {
-  if (status !== 200) return { failure: failureOf(status, body) };
+export function parsePart(body: unknown, resumed: boolean): PhotoPart | null {
   const cards = parseCandidates(body, resumed);
-  if (!cards) return { failure: { kind: "service" } };
+  if (!cards) return null;
   const set = field(body, "set_id");
   const cursor = field(body, "cursor");
   const partial = field(body, "partial") === true;
