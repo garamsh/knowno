@@ -133,8 +133,18 @@ function Session({
 }) {
   const router = useRouter();
   const [session] = useState(() => new StudySession(plan, Date.now, () => v7()));
-  const [writes] = useState(() => new WriteQueue(saveAnswer));
   const [view, setView] = useState(() => session.view());
+  const [writes] = useState(
+    () =>
+      new WriteQueue(async (write) => {
+        const result = await saveAnswer(write);
+        if (result.saved && result.streak !== undefined) {
+          session.counted(result.streak);
+          setView(session.view());
+        }
+        return result;
+      }),
+  );
   /** Whether the page is used by touch, read once as the session starts. */
   const [touch] = useState(touchFirst);
   const [helpOpen, setHelpOpen] = useState(false);

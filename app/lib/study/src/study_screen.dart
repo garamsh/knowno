@@ -170,7 +170,7 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
   /// is left, asks whether to go on.
   void _onSession() {
     final state = _session.state;
-    if (state is SessionComplete && !_asking) unawaited(_askToGoOn(state));
+    if (state is SessionComplete && !_asking) unawaited(_askToGoOn());
     if (!_loaded && state is! SessionLoading) {
       _loaded = true;
       final size = _session.size;
@@ -202,8 +202,17 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
 
   /// Opens the completion sheet over the screen: going on takes the new cards
   /// past today's, and stopping, or dismissing the sheet, leaves the screen.
-  Future<void> _askToGoOn(SessionComplete state) async {
+  /// Once the day the session opened in is over, it opens when the answers are
+  /// stored, which its streak is counted from.
+  Future<void> _askToGoOn() async {
     _asking = true;
+    if (_session.dayOver) await _session.settled;
+    if (!mounted) return;
+    final state = _session.state;
+    if (state is! SessionComplete) {
+      _asking = false;
+      return;
+    }
     final goOn = await showAppSheet<bool>(
       context,
       builder: (_) =>

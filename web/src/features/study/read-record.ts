@@ -17,9 +17,8 @@ import {
   scheduleOf,
   toSeconds,
 } from "./engine-server";
-import { type CardState, streak } from "./queue";
+import { type CardState, studyDateOf, studyDayStart } from "./queue";
 import {
-  bestStreak,
   retentionIn,
   masteredByWeek,
   masteredWeeks,
@@ -29,6 +28,7 @@ import {
   type StudyDayCount,
   studyDayCounts,
 } from "./stats";
+import { bestStreakOf, dayStates, parseGoal, streakOf } from "./study-days";
 import { parseTimeZone, timeZoneCookie } from "./time-zone";
 
 const day = 86_400_000;
@@ -51,7 +51,7 @@ export type StudyRecord = {
 
 /**
  * Reads the signed-in user's [StudyRecord] in requests sent together, `study_record_days`,
- * `study_record_memories` and the account's models, and computes each card's memory and past due
+ * `study_record_memories`, the days' goals and the account's models, and computes each card's memory and past due
  * times from its answers through the engine on the server, so no stored memory has to be fresh; or
  * a server failure, or `unreadable` for a row this version cannot read. A card whose answers the
  * engine refuses is left out of the recall and the mastered cards. The day is read in the zone the
@@ -67,7 +67,7 @@ export async function readRecord(): Promise<
     (await cookies()).getAll().find((cookie) => cookie.name === timeZoneCookie)?.value,
   );
   const now = Date.now();
-  const [daysRead, cardsRead, ran, engine] = await Promise.all([
+  const [daysRead, cardsRead, goalsRead, ran, engine] = await Promise.all([
     supabase
       .rpc("study_record_days", { time_zone: timeZone, before: new Date(now).toISOString() })
       .abortSignal(AbortSignal.timeout(requestTimeoutMs)),
@@ -78,16 +78,27 @@ export async function readRecord(): Promise<
         .range(from, to)
         .abortSignal(AbortSignal.timeout(requestTimeoutMs)),
     ),
+    selectAll((from, to, counted) =>
+      supabase
+        .from("study_goals")
+        .select("day, goal, finished, met", counted ? { count: "exact" } : {})
+        .eq("user_id", session.userId)
+        .order("day")
+        .range(from, to)
+        .abortSignal(AbortSignal.timeout(requestTimeoutMs)),
+    ),
     readModels(supabase, session.userId),
     readyServerEngine(),
   ]);
   if (daysRead.error) return { failure: classifyFailure(daysRead.error, daysRead.status) };
   if ("failure" in cardsRead) return cardsRead;
+  if ("failure" in goalsRead) return goalsRead;
   if ("failure" in ran) return ran;
   if ("failure" in engine) return engine;
   const days = parseRows(daysRead.data, parseDay);
   const cards = parseRows(cardsRead.rows, parseAnswers);
-  if (!days || !cards) return { failure: "unreadable" };
+  const goals = parseRows(goalsRead.rows, parseGoal);
+  if (!days || !cards || !goals) return { failure: "unreadable" };
 
   const recalls: number[] = [];
   const histories: CardState[][] = [];
@@ -97,7 +108,15 @@ export async function readRecord(): Promise<
     recalls.push(history.recall);
     histories.push(history.states);
   }
-  const starts = days.map((day) => day.dayStart);
+  const today = studyDateOf(studyDayStart(now, timeZone), timeZone);
+  const answered = days.map(({ dayStart }) => studyDateOf(dayStart, timeZone));
+  const first = [today, answered[0] ?? today, goals[0]?.day ?? today].sort()[0] ?? today;
+  const states = dayStates(
+    new Map(goals.map((goal) => [goal.day, goal])),
+    new Set(answered),
+    first,
+    today,
+  );
   return {
     record: {
       now,
@@ -106,8 +125,8 @@ export async function readRecord(): Promise<
       recall: recallBands(recalls),
       mastered: masteredByWeek(histories, now, timeZone),
       studyDays: studyDayCounts(days, now, timeZone),
-      streak: streak(starts, now, timeZone),
-      bestStreak: bestStreak(starts, timeZone),
+      streak: streakOf(states),
+      bestStreak: bestStreakOf(states),
     },
   };
 }
