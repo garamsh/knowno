@@ -16,8 +16,8 @@ final class AccountDataWithConversation implements AccountData {
   Future<bool> push() => synced.push();
 
   @override
-  Future<void> clear() async {
+  Future<void> clear({UserId? deleted}) async {
     await forgetConversation(storage);
-    await synced.clear();
+    await synced.clear(deleted: deleted);
   }
 }

@@ -5,8 +5,8 @@ import type { Card, CardId } from "@/features/decks";
 import type { Answer, AnswerWrite, SessionReview } from "./answer-write";
 import { type CardStates, orderQueue, reinsert, type SelectedQueue } from "./queue";
 import { type Random, seededRandom } from "./random";
-import { type DayState, streakOf } from "./study-days";
-import { type DayGoal, goalWith, type SessionGoal } from "./study-goals";
+import { type CountedDays, type DayState, type StudiedDay, streakOf } from "./study-days";
+import { type DayGoal, goalWith, type SessionGoal, stillFinishes } from "./study-goals";
 import { cappedMs, type Pace, sessionMinutes } from "./study-time";
 import { todayOf } from "./today-list";
 import { type GivenAnswer, type Model, repeatAt, WaitingCards } from "./waiting-cards";
@@ -143,9 +143,6 @@ export type PreviousAnswer = {
   changed: boolean;
 };
 
-/** A study day's calendar date, at midnight UTC, and how it stands towards its goal. */
-export type StudiedDay = { date: number; state: DayState };
-
 /**
  * What a session finished, which its finished screen tells (ADR 0343): `goal`, the day's goal over
  * every deck; `decks`, its own decks alone, with cards of others left today; or `extra`, cards past
@@ -159,10 +156,8 @@ export type SessionFinish = {
    */
   cards: number;
   timeSpentMs: number;
-  /** Study days in a row whose goal was met, today's included once it is. */
-  streak: number;
-  /** How each of the last seven study days stands, today's last. */
-  week: StudiedDay[];
+  /** The streak and its week, today's last; null while the server has yet to count them. */
+  days: CountedDays | null;
   /** The cards other decks have left today, and the whole minutes they take. */
   left: { cards: number; minutes: number };
 };
@@ -232,6 +227,8 @@ export class StudySession {
   private awayMs = 0;
   /** Whether the day's goal was met at any time. */
   private met = false;
+  /** What the server counted after the day was over, null until it has; undefined before. */
+  private daysNow: CountedDays | null | undefined;
   private snapshot: SessionView;
 
   constructor(
@@ -302,13 +299,36 @@ export class StudySession {
     this.putBack(card);
     this.bringWaiting(now);
     this.show(now);
-    this.snapshot = this.build();
-    return { cardId: card.id, review, change: "answer", editedAt: now, ...this.dayGoal() };
+    this.changedAt(now);
+    return { cardId: card.id, review, change: "answer", editedAt: now, ...this.dayGoal(now) };
   }
 
-  /** The day's goal as the session's answers leave it, for the write that changed it. */
-  private dayGoal(): { goal?: DayGoal } {
-    return this.plan.goal ? { goal: goalWith(this.plan.goal, this.snapshot.done) } : {};
+  /**
+   * The day's goal as the session's answers leave it, for the write that changed it at [now]. Once
+   * an answer finishes the day no more (`stillFinishes`) there is none, and the server counts the
+   * day the answer is given in.
+   */
+  private dayGoal(now: number): { goal?: DayGoal; dayOver?: boolean } {
+    const { goal, day } = this.plan;
+    return {
+      ...(goal && stillFinishes(day.end, now) && { goal: goalWith(goal, this.snapshot.done) }),
+      ...(now >= day.end && { dayOver: true }),
+    };
+  }
+
+  /**
+   * Builds the view an answer or a toggle at [now] leaves; once the day is over, its streak and week
+   * wait for the server's count.
+   */
+  private changedAt(now: number): void {
+    if (now >= this.plan.day.end) this.daysNow = null;
+    this.snapshot = this.build();
+  }
+
+  /** Takes the [days] the server counted once an answer given after the day was stored. */
+  counted(days: CountedDays): void {
+    this.daysNow = days;
+    this.snapshot = this.build();
   }
 
   /**
@@ -398,13 +418,13 @@ export class StudySession {
     const isLast = !this.answers.slice(position + 1).some((later) => later.card.id === card.id);
     const now = this.clock();
     this.toggleQueued(card, answer, isLast, now);
-    this.snapshot = this.build();
+    this.changedAt(now);
     return {
       cardId: card.id,
       review: answered.review,
       change: "toggle",
       editedAt: now,
-      ...this.dayGoal(),
+      ...this.dayGoal(now),
     };
   }
 
@@ -462,8 +482,14 @@ export class StudySession {
       kind,
       cards: others.cards + new Set(answers.map(({ cardId }) => cardId)).size,
       timeSpentMs: answers.reduce((sum, { durationMs }) => sum + durationMs, others.timeSpentMs),
-      streak: before + streakOf([state]),
-      week: [...today.weekBefore, { date: today.date, state }],
+      // After an answer given once the day was over, the server counts them.
+      days:
+        this.daysNow === undefined
+          ? {
+              streak: before + streakOf([state]),
+              week: [...today.weekBefore, { date: today.date, state }],
+            }
+          : this.daysNow,
       left: elsewhere.left,
     };
   }
@@ -494,10 +520,13 @@ export class StudySession {
       this.plan.day,
     );
     const done = [...places.values()].filter((place) => place === "done").length;
-    // A day once met stays so, and one whose goal is not kept is met by its first answer.
+    // A day once met stays so, and one whose goal is not kept is met by its first answer. An answer
+    // too long after the day meets it no more.
     this.met ||=
       this.plan.today.met ||
-      (this.answers.length > 0 && (!this.plan.goal || goalWith(this.plan.goal, done).met));
+      (this.answers.length > 0 &&
+        stillFinishes(this.plan.day.end, this.clock()) &&
+        (!this.plan.goal || goalWith(this.plan.goal, done).met));
     const earlier = this.answers.length === 0 ? this.plan.earlier : null;
     const answered = new Set([
       ...this.plan.today.answers.map(({ cardId }) => cardId),

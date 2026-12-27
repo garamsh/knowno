@@ -13,6 +13,8 @@ import {
   type WriteResult,
 } from "./answer-write";
 import { refreshMemory } from "./card-memories";
+import { keepsToday, keepToday } from "./keep-goals";
+import type { CountedDays } from "./study-days";
 import { type DayGoal, goalRow } from "./study-goals";
 
 /**
@@ -22,7 +24,9 @@ import { type DayGoal, goalRow } from "./study-goals";
  * answer stored for it; the answer counts as saved without it, since the next page that reads the
  * memories computes it again. Beside the memory goes the state installed apps read (ADR 0287).
  * The day's goal, which the answer changed, is stored first: a phone that read the answer without
- * it would take the day for one that was met (ADR 0331). Neither is stored twice by a retry.
+ * it would take the day for one that was met (ADR 0331). Neither is stored twice by a retry. An
+ * answer that comes with none, or after the day its session opened in, has today's counted and stored
+ * after it; the next page that reads the day stores it where that fails.
  * Each row is the signed-in user's, edited at the write's time; the server sets its revision.
  * It returns the server's time then, which pages read before it compare.
  *
@@ -75,7 +79,13 @@ export async function recordAnswer(input: AnswerWrite): Promise<WriteResult> {
     return refuse(classifyFailure(reviewWrite.error, reviewWrite.status), reviewWrite.error.code);
   }
   await refreshMemory(supabase, userId, answer.cardId);
-  return { saved: true, savedAt: Date.now() };
+  let days: CountedDays | undefined;
+  if (answer.dayOver || (!answer.goal && (await keepsToday()))) {
+    const kept = await keepToday();
+    if ("days" in kept) days = kept.days;
+    else console.error(`recordAnswer: today's goal was not kept: ${kept.failure}`);
+  }
+  return { saved: true, savedAt: Date.now(), ...(days && { days }) };
 }
 
 function refuse(failure: ServerFailure, detail: string): WriteResult {
@@ -102,7 +112,8 @@ function parseAnswer(input: unknown): AnswerWrite | null {
   if (goal === null) return null;
   if (!cardId || !review || !isWhole(editedAt)) return null;
   if (change !== "answer" && change !== "toggle") return null;
-  return { cardId, review, change, editedAt, ...(goal && { goal }) };
+  const dayOver = field(input, "dayOver") === true;
+  return { cardId, review, change, editedAt, ...(goal && { goal }), ...(dayOver && { dayOver }) };
 }
 
 function parseGoal(value: unknown): DayGoal | null {

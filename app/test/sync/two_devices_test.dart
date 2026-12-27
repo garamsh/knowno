@@ -630,7 +630,8 @@ void main() {
     final deck = await shared();
     final card = await addCard(a, deck, 'chat');
     await a.answer(card.id, 'good');
-    await a.study.saveGoal(
+    await storeGoal(
+      a.db,
       DayGoal(
         date: DateTime.utc(2026, 10, 15),
         done: 1,

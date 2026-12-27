@@ -37,11 +37,15 @@ const _cardsPerTransaction = 50;
 ///
 /// A database exception reaches the caller as [SyncFailed].
 class SyncStore {
-  SyncStore(this._db, this._scheduler, {required this._clock});
+  SyncStore(this._db, this._scheduler, {required this._clock, this._clearRest});
 
   final AppDatabase _db;
   final Scheduler _scheduler;
   final DateTime Function() _clock;
+
+  /// Removes what the device keeps of the owner outside the database, and,
+  /// where that account was just deleted, what it keeps for its return.
+  final Future<void> Function({UserId? deleted})? _clearRest;
 
   /// The account the database belongs to; null while none does.
   Future<UserId?> owner() => _guard(() async {
@@ -56,8 +60,12 @@ class SyncStore {
   /// Makes [account] the owner. A database another account owns is cleared
   /// first, so none of its rows is pushed; one no account owns keeps its rows,
   /// which were written unsynced and are pushed as [account]'s.
-  Future<void> claim(UserId account) => _guard(
-    () => _db.transaction(() async {
+  Future<void> claim(UserId account) => _guard(() async {
+    final kept = await _db.select(_db.syncState).getSingleOrNull();
+    // While the rows still name their owner, so a run that stops here clears
+    // again.
+    if (kept != null && kept.owner != account.value) await _clearRest?.call();
+    await _db.transaction(() async {
       final row = await _db.select(_db.syncState).getSingleOrNull();
       if (row?.owner == account.value) return;
       if (row != null) await _deleteAll();
@@ -72,11 +80,18 @@ class SyncStore {
               reviewsRevision: 0,
             ),
           );
-    }),
-  );
+    });
+  });
 
-  /// Deletes every synced row, the owner and the cursors.
-  Future<void> clear() => _guard(() => _db.transaction(_deleteAll));
+  /// Deletes every synced row, the owner and the cursors, and what the device
+  /// keeps of the owner beside them; the rows go even where that fails.
+  Future<void> clear({UserId? deleted}) => _guard(() async {
+    try {
+      await _clearRest?.call(deleted: deleted);
+    } finally {
+      await _db.transaction(_deleteAll);
+    }
+  });
 
   Future<void> _deleteAll() async {
     await _db.delete(_db.cardMemories).go();

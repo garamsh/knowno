@@ -2,7 +2,7 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { loadEngine } from "@/features/study";
+import { loadEngine, studyDayEnd, studyDayStart } from "@/features/study";
 import {
   cardRow,
   day,
@@ -114,6 +114,60 @@ describe("the days' goals", () => {
     await open("es");
     await press("{ArrowRight}");
     expect(days()).toEqual({ "2026-01-15": [3, 3, true] });
+  });
+
+  /** Milliseconds from `start` to the end of its study day, and a minute and an hour. */
+  const toEnd = studyDayEnd(studyDayStart(start, "Asia/Seoul"), "Asia/Seoul") - start;
+  const minute = 60_000;
+  const hour = 60 * minute;
+
+  /** Answers one of two cards at `start` and the other [late] after the day's end, 04:00. */
+  async function finish(late: number) {
+    seedDeck(postgrest, "fr", ["chat", "chien"]);
+    await open("fr");
+    await press("{ArrowRight}");
+    // `press` answers a second later.
+    vi.setSystemTime(start + toEnd + late - 1000);
+    await press("{ArrowRight}");
+  }
+
+  /** The finished screen shows a streak of [streak] and, day by day, the week 홈 shows. */
+  async function matchesHome(streak: number) {
+    const shown = () => within(screen.getByRole("region", { name: `${String(streak)}일 연속` }));
+    const week = await waitFor(() => shown().getByRole("img").getAttribute("aria-label"));
+    cleanup();
+    await render(Today, {});
+    expect(shown().getByRole("img")).toHaveAccessibleName(week ?? "");
+  }
+
+  it("are finished up to 06:59 by a session open since the day before", async () => {
+    await finish(3 * hour - minute);
+    // The same answer finishes the 16th too.
+    await waitFor(() => {
+      expect(days()).toEqual({ "2026-01-15": [2, 2, true], "2026-01-16": [1, 1, true] });
+    });
+    await matchesHome(2);
+  });
+
+  it.each([
+    ["07:00", 3 * hour],
+    ["the next evening", 16 * hour],
+  ])("are finished no more at %s, whose answer counts in its own day", async (_, late) => {
+    await finish(late);
+    await waitFor(() => {
+      expect(days()).toEqual({ "2026-01-15": [2, 1, false], "2026-01-16": [1, 1, true] });
+    });
+    // The answer finished its own day, over every deck.
+    await matchesHome(1);
+  });
+
+  it("count an answer given too late over every deck of its own day", async () => {
+    seedDeck(postgrest, "es", ["gato"]);
+    await finish(16 * hour);
+    await waitFor(() => {
+      expect(days()).toEqual({ "2026-01-15": [3, 1, false], "2026-01-16": [2, 1, false] });
+    });
+    await matchesHome(0);
   });
 
   it("stay met when an answer is changed after them", async () => {

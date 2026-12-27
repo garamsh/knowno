@@ -1,16 +1,24 @@
 import "server-only";
 
-import type { CardId } from "@/features/decks";
+import { type CardId, type LibraryFailure, readDeckList } from "@/features/decks";
 import { classifyFailure, requestTimeoutMs, type ServerFailure } from "@/supabase/failure";
 import { field, parseTime } from "@/supabase/row";
 import { createClient } from "@/supabase/server";
 import { readUserId } from "@/supabase/session";
 
+import { readyServerEngine } from "./engine-server";
 import { studyDateOf, studyDayEnd, studyDayStart } from "./queue";
-import { newCardsOn, readStreakBefore, type Today, weekDays } from "./read-today";
-import { parseGoal } from "./study-days";
+import {
+  newCardsOn,
+  readStreakBefore,
+  readTimeZone,
+  readToday,
+  type Today,
+  weekDays,
+} from "./read-today";
+import { type CountedDays, dateAfter, dayStateOf, parseGoal, todayState } from "./study-days";
 import { type DayGoal, firstGoalDay, goalOf, goalRow, restDay } from "./study-goals";
-import { type DayPlan, leftOf } from "./today-list";
+import { type DayPlan, dayPlanOf, leftOf } from "./today-list";
 
 /** What the goals kept say of the days up to today. */
 export type KeptDays = {
@@ -20,6 +28,8 @@ export type KeptDays = {
   streakBefore: number;
   /** Whether today was met at any time. */
   met: boolean;
+  /** The streak and its week, today's last; no week where `readToday` read none. */
+  days: CountedDays;
 };
 
 /**
@@ -44,7 +54,15 @@ export async function keepGoals(
   const answered = today.answers.length > 0;
   // A day whose goal is not kept is met by its first answer.
   if (date < firstGoalDay) {
-    return { kept: { goals: new Map(), streakBefore: today.streakBefore, met: answered } };
+    const { streakBefore } = today;
+    return {
+      kept: {
+        goals: new Map(),
+        streakBefore,
+        met: answered,
+        days: daysNow(today, new Map(), streakBefore, plan, false),
+      },
+    };
   }
   const supabase = await createClient();
   const session = await readUserId(supabase);
@@ -67,9 +85,11 @@ export async function keepGoals(
   }
   // Newest first, as read.
   const latest = goals.values().next().value;
-  const kept = (streakBefore = today.streakBefore) => ({
-    kept: { goals, streakBefore, met: goals.get(date)?.met ?? false },
-  });
+  const kept = (streakBefore = today.streakBefore) => {
+    const met = goals.get(date)?.met ?? false;
+    const days = daysNow(today, goals, streakBefore, plan, met);
+    return { kept: { goals, streakBefore, met, days } };
+  };
 
   const changed: DayGoal[] = [];
   if (answered) {
@@ -123,6 +143,59 @@ export async function keepGoals(
   // The days kept now held no card, so the streak before them goes on over them.
   const before = await readStreakBefore(supabase, day.start, timeZone);
   return "failure" in before ? before : kept(before.streak);
+}
+
+/**
+ * The days in a row met up to today, and how each day of the week [today] read stands by [goals]:
+ * [streakBefore] today, and today once it is met, already or as its [plan] says.
+ */
+export function daysNow(
+  { day, timeZone, answers, week }: Today,
+  goals: ReadonlyMap<string, DayGoal>,
+  streakBefore: number,
+  plan: DayPlan<unknown>,
+  met: boolean,
+): CountedDays {
+  const date = studyDateOf(day.start, timeZone);
+  const answered = answers.length > 0;
+  const now = todayState(plan, answered, met);
+  // A day whose goal is not kept is met by its first answer.
+  const counts = now === "met" || (answered && date < firstGoalDay);
+  return {
+    streak: streakBefore + (counts ? 1 : 0),
+    week: week.map(({ date: at, cards }, index) => ({
+      date: at,
+      state:
+        index === week.length - 1
+          ? now
+          : dayStateOf(goals.get(dateAfter(date, index + 1 - week.length)), cards > 0),
+    })),
+  };
+}
+
+/** Whether the goal of the study day holding now is kept. */
+export async function keepsToday(): Promise<boolean> {
+  const timeZone = await readTimeZone();
+  return studyDateOf(studyDayStart(Date.now(), timeZone), timeZone) >= firstGoalDay;
+}
+
+/**
+ * Keeps today's goal as the answers stored now leave it, for an answer given after the day its
+ * session opened in or one that came with no goal. Returns the streak and its week then, or why it could not.
+ */
+export async function keepToday(): Promise<{ days: CountedDays } | { failure: LibraryFailure }> {
+  const [whole, today, engine] = await Promise.all([
+    readDeckList(),
+    readToday({ streak: true, week: true }),
+    readyServerEngine(),
+  ]);
+  if ("failure" in whole) return whole;
+  if ("failure" in today) return today;
+  if ("failure" in engine) return engine;
+  const { answers, states, day } = today.today;
+  const { cards } = whole.library;
+  const kept = await keepGoals(today.today, cards, dayPlanOf(cards, states, day, answers));
+  return "failure" in kept ? kept : { days: kept.kept.days };
 }
 
 /**

@@ -121,7 +121,7 @@ class _StalledRepository implements StudyRepository {
     List<Review> reviews,
     Fold fold, {
     required DateTime at,
-    DayGoal? goal,
+    Future<List<DayGoal>> Function(StudyRepository repository)? goals,
   }) {
     records.add(card);
     return Completer<void>().future;
@@ -131,7 +131,11 @@ class _StalledRepository implements StudyRepository {
   Future<void> settleGoals(DateTime now, UtcOffsetAt offsetAt) async {}
 
   @override
-  Future<void> saveGoal(DayGoal goal, {required DateTime at}) async {}
+  Future<void> saveGoal(
+    DayGoal goal, {
+    required DateTime at,
+    UtcOffsetAt offsetAt = localOffsetAt,
+  }) async {}
 
   @override
   Future<int?> dailyMinutes() async => defaultDailyMinutes;
@@ -1791,6 +1795,16 @@ void main() {
       expect(study.current, 'c front');
     },
   );
+
+  testWidgets('an answer given once the day is over is stored and counted '
+      'in the finished screen\'s streak', (tester) async {
+    final study = await _open(tester, ['a', 'b']);
+    await study.know();
+    // In the study day after the one the session opened in.
+    await study.know(elapsed: const Duration(hours: 24));
+
+    expect(shownTextContaining('2-day streak'), findsOneWidget);
+  });
 
   testWidgets(
     "once the day's cards are done, and not before, the finished screen says the goal is met, the day's cards and minutes, the streak and what tomorrow takes, and Done closes it",

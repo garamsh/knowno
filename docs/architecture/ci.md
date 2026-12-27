@@ -58,7 +58,7 @@ A pull request whose number is even takes the `-even` lane, any other the `-odd`
 
 ### The whole set, on `dev`
 
-- `.github/workflows/ci-full.yml` calls `ci.yml` to run every target, and `ci (full)` reports the run. It runs every four hours on `dev`, and only where `dev` has moved past the last commit the set passed on. One scheduled run goes at a time and is never cancelled. A push to `dev` or to `main` starts none.
+- `.github/workflows/ci-full.yml` calls `ci.yml` to run every target, and `ci (full)` reports the run; where the set passed, that job also writes a commit status of the same name on the commit. It runs every four hours on `dev`, and only where `dev` has moved past the last commit the set passed on. One scheduled run goes at a time and is never cancelled. A push to `dev` or to `main` starts none.
 - `ci (full)` is a job of `ci-full.yml` alone: a job of that name skipped on a pull request would report it as passed on the pull request's head, which is what `main`'s protection asks for.
 - A run of the whole set on `dev` saves the caches every pull request restores.
 - GitHub runs a schedule from the default branch alone, and disables it in a public repository after 60 days without activity.
@@ -68,8 +68,8 @@ A pull request whose number is even takes the `-even` lane, any other the `-odd`
 
 ### Moving `main`
 
-- `make promote-main COMMIT=<commit>` (`scripts/promote-main.ts`) moves `main` to a commit that is on `dev`, is ahead of `main` and has a passed `ci (full)`. It runs on the `gh` of the person running it: a push by a workflow's `GITHUB_TOKEN` starts no workflow, so `cluster-images` would not run.
-- `main`'s protection asks for `ci (full)` alone and no pull request, and refuses a force push. The commit that passed is the one that lands, so nothing runs on `main` again.
+- `make promote-main COMMIT=<commit>` (`scripts/promote-main.ts`) moves `main` to a commit that is on `dev`, is ahead of `main` and has a passed `ci (full)`, check and commit status both. It runs on the `gh` of the person running it: a push by a workflow's `GITHUB_TOKEN` starts no workflow, so `cluster-images` would not run.
+- `main`'s protection asks for `ci (full)` alone and no pull request, and refuses a force push. It reads the commit status: GitHub does not count the check of a job in a run that `schedule` or `workflow_dispatch` started toward a required status check ([ADR 0338's errata](adr/0338-develop-on-dev-fast-forward-main-to-a-passed-commit-and-run-the-whole-set-every-four-hours.md#errata)). The commit that passed is the one that lands, so nothing runs on `main` again.
 
 ### What a release needs
 
@@ -77,7 +77,7 @@ A pull request whose number is even takes the `-even` lane, any other the `-odd`
 - A commit no run reached has none, since one run covers every merge since the last. Run the whole set on it from a branch at that commit, then delete the branch; a tag already on the commit serves as well:
   - `git push origin <commit>:refs/heads/full-run`
   - `gh workflow run ci-full.yml --ref full-run`
-- A commit from before ADR 0338 has no `ci-full.yml`, so it cannot be given a `ci (full)` this way.
+- A commit from before ADR 0338 has no `ci-full.yml`, so it cannot be given a `ci (full)` this way. A commit whose `ci-full.yml` writes no commit status cannot be given the status, so `main` cannot move to it.
 
 ## Rationale
 

@@ -66,7 +66,7 @@ export function FinishView({
   doneLink: RefObject<HTMLAnchorElement | null>;
   children: ReactNode;
 }) {
-  const { kind, cards, timeSpentMs, streak, week, left } = finish;
+  const { kind, cards, timeSpentMs, days, left } = finish;
   const goOn = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
     (goOn.current ?? doneLink.current)?.focus();
@@ -120,7 +120,7 @@ export function FinishView({
       {/* 홈's ground, the lines and the actions in its action's and the tab bar's place. */}
       <div className="flex min-h-[42dvh] flex-col gap-3 pr-[max(0px,calc(env(safe-area-inset-right)-var(--spacing-gutter)))] pb-[calc(1rem+env(safe-area-inset-bottom))] pl-[max(0px,calc(env(safe-area-inset-left)-var(--spacing-gutter)))] lg:mx-auto lg:min-h-[calc(42dvh-5rem)] lg:w-full lg:max-w-sm">
         <div className="flex flex-1 items-center justify-center">
-          <StreakDays streak={streak} week={week} />
+          {days && <StreakDays streak={days.streak} week={days.week} />}
         </div>
         <div className="flex min-h-21 flex-col items-center gap-1 text-center break-keep lg:min-h-12">
           {kind === "decks" && <p className="text-body-strong">오늘 {left.cards}장 남았어요</p>}

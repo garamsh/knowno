@@ -49,7 +49,11 @@ class PartOfSpeechPresetsScreen extends ConsumerStatefulWidget {
 
 class _PartOfSpeechPresetsScreenState
     extends ConsumerState<PartOfSpeechPresetsScreen> {
-  late List<LabelPreset> _presets = labelPresets(ref.read(deckStorageProvider));
+  late final _owner = ref.read(labelOwnerProvider);
+  late List<LabelPreset> _presets = labelPresets(
+    ref.read(deckStorageProvider),
+    _owner,
+  );
 
   /// The preset being edited, by its place, or null.
   int? _editing;
@@ -73,7 +77,7 @@ class _PartOfSpeechPresetsScreenState
     setState(() => _presets = presets);
     await reportingFailure(
       context,
-      () => saveLabelPresets(ref.read(deckStorageProvider), presets),
+      () => saveLabelPresets(ref.read(deckStorageProvider), _owner, presets),
     );
   }
 

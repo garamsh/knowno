@@ -19,8 +19,7 @@ describe("FinishView", () => {
           kind: "extra",
           cards: 2,
           timeSpentMs,
-          streak: 0,
-          week: [],
+          days: { streak: 0, week: [] },
           left: { cards: 0, minutes: 0 },
         }}
         saved

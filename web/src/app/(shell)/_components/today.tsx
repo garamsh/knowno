@@ -17,19 +17,15 @@ import {
 } from "@/features/decks";
 import {
   countDay,
-  dateAfter,
   dayPlanOf,
-  dayStateOf,
-  firstGoalDay,
   keepGoals,
   nextReviewOf,
   readToday,
   readyServerEngine,
   sessionMinutes,
   StreakDays,
-  studyDateOf,
+  daysNow,
   studyHref,
-  todayState,
 } from "@/features/study";
 
 import { Mascot, type MascotExpression } from "@/design/brand";
@@ -136,33 +132,18 @@ export async function Today() {
   // Today's list places the cards, as the study page and the phone do, so the counts agree.
   const engine = await readyServerEngine();
   if ("failure" in engine) return counted(engine.failure);
-  const { day, states, load, answers, timeZone, week } = today.today;
+  const { day, states, load, answers, timeZone } = today.today;
   const plan = dayPlanOf(cards, states, day, answers);
-  const answered = answers.length > 0;
   const reads = await keepGoals(today.today, cards, plan);
   // A goal not kept now is kept by the next page that reads the day.
-  const kept =
+  const { streak, week } =
     "failure" in reads
-      ? { goals: new Map<string, never>(), streakBefore: today.today.streakBefore, met: false }
-      : reads.kept;
+      ? daysNow(today.today, new Map(), today.today.streakBefore, plan, false)
+      : reads.kept.days;
   const count = countDay(plan, states);
   const total = count.review + count.fresh;
-  const date = studyDateOf(day.start, timeZone);
-  const now = todayState(plan, answered, date >= firstGoalDay && kept.met);
-  const streak = kept.streakBefore + (kept.met || now === "met" ? 1 : 0);
   const stored = Object.values(states).flatMap((state) => (state ? [state] : []));
-  const streakDays = (
-    <StreakDays
-      streak={streak}
-      week={week.map(({ date: at, cards: studied }, index) => ({
-        date: at,
-        state:
-          index === week.length - 1
-            ? now
-            : dayStateOf(kept.goals.get(dateAfter(date, index + 1 - week.length)), studied > 0),
-      }))}
-    />
-  );
+  const streakDays = <StreakDays streak={streak} week={week} />;
 
   if (total === 0) {
     const studied = new Set(answers.map((answer) => answer.cardId)).size;

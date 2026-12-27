@@ -220,6 +220,15 @@ export function readForms(): Record<string, Record<string, unknown>> {
   );
 }
 
+/** Forgets every remembered form, as signing out does. */
+export function forgetForms() {
+  try {
+    localStorage.removeItem(storageKey);
+  } catch {
+    // Storage refused: it keeps no form either.
+  }
+}
+
 /**
  * Remembers [forms], section key to form, for [deck] over what is stored; a browser that refuses
  * the write keeps the forms only for this import.

@@ -34,7 +34,7 @@ The study functions the database serves: each user's study settings, each study 
 - It walks back one date at a time, each day from local 04:00 to local 04:00, so a day across a change of offset keeps both ends, and stops at the first day partly done or missed. A day is met as its `study_goals` row says; without a row, or where the row says it held no card, one answer makes it met, looked for in `reviews_user_id_reviewed_at`; and a day that held no card is passed over, adding nothing.
 - `supabase/fixtures/study-goals/streak.json` lists the cases, which the phone and the web count too.
 - It is `security invoker`, so row-level security decides what it reads, `stable`, and sets `search_path = ''`. `execute` is revoked from `public` and `anon` and granted to `authenticated`. A zone Postgres does not know raises `22023`.
-- Migration `20261017090000_study_streak.sql` added it, and `20261227099100_streak_by_goal.sql` made it count the goals met in place of the days with an answer, under the same signature, which installed apps and the web call. Neither changes a row.
+- Migration `20261017090000_study_streak.sql` added it, and `20261227082000_streak_by_goal.sql` made it count the goals met in place of the days with an answer, under the same signature, which installed apps and the web call. Neither changes a row.
 
 ### Study days
 
