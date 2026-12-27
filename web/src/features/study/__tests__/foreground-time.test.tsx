@@ -71,8 +71,8 @@ describe("an answer's duration", () => {
     now += 7000;
     const second = session.answer("know");
 
-    expect(first?.history[0]?.durationMs).toBe(5000);
-    expect(second?.history[0]?.durationMs).toBe(7000);
+    expect(first?.review.durationMs).toBe(5000);
+    expect(second?.review.durationMs).toBe(7000);
   });
 
   it("given while hidden, counts the time up to hiding, and the next card starts when shown", () => {
@@ -93,8 +93,8 @@ describe("an answer's duration", () => {
     now += 6000;
     const second = session.answer("know");
 
-    expect(first?.history[0]?.durationMs).toBe(4000);
-    expect(second?.history[0]?.durationMs).toBe(6000);
+    expect(first?.review.durationMs).toBe(4000);
+    expect(second?.review.durationMs).toBe(6000);
   });
 });
 

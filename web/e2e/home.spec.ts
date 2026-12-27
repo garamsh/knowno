@@ -513,19 +513,6 @@ test("draws 홈 as one screen with the owner's 481 cards over four notes on a 19
     updated_at: time,
   }));
   expect((await db.from("cards").insert(cards)).error).toBeNull();
-  // Due an hour ago after a day's interval: today's reviews, a day's load, so not a backlog.
-  const states = await db.from("card_states").insert(
-    cards.map((card) => ({
-      user_id: userId,
-      card_id: card.id,
-      stability: 1,
-      difficulty: 5,
-      last_review: new Date(Date.now() - day).toISOString(),
-      due: new Date(Date.now() - 3_600_000).toISOString(),
-      updated_at: time,
-    })),
-  );
-  expect(states.error).toBeNull();
   // The last six days' cards as the phone's shots count them, ten a day before.
   const recent = [38, 52, 23, 41, 66, 47];
   const reviews = Array.from({ length: 19 }, (_, back) => {
@@ -542,6 +529,23 @@ test("draws 홈 as one screen with the owner's 481 cards over four notes on a 19
     }));
   }).flat();
   expect((await db.from("reviews").insert(reviews)).error).toBeNull();
+  // Due an hour ago after a day's interval: today's reviews, a day's load, so not a backlog.
+  // Each covers its card's answers, so the page reads it as it stands.
+  const states = await db.from("card_memories").insert(
+    cards.map((card) => ({
+      user_id: userId,
+      card_id: card.id,
+      model: 7,
+      stability: 1,
+      stability_fast: 1,
+      difficulty: 5,
+      last_review: new Date(Date.now() - day).toISOString(),
+      due: new Date(Date.now() - 3_600_000).toISOString(),
+      review_count: Math.max(1, reviews.filter((review) => review.card_id === card.id).length),
+      updated_at: time,
+    })),
+  );
+  expect(states.error).toBeNull();
 
   await page.goto("/");
   const sky = page.getByRole("region", { name: "오늘 481장" });
@@ -676,16 +680,19 @@ test("keeps 홈 one screen at 375 × 667 with its tallest ground, a day that can
     updated_at: time,
   };
   expect((await db.from("cards").insert(card)).error).toBeNull();
-  // A stability this version cannot read: Postgres stores NaN and returns it as the string "NaN".
+  // A due time this version cannot read: Postgres stores one that never comes as "infinity".
   expect(
     (
-      await db.from("card_states").insert({
+      await db.from("card_memories").insert({
         user_id: userId,
         card_id: card.id,
-        stability: "NaN",
+        model: 7,
+        stability: 1,
+        stability_fast: 1,
         difficulty: 5,
         last_review: time,
-        due: time,
+        due: "infinity",
+        review_count: 1,
         updated_at: time,
       })
     ).error,
@@ -759,23 +766,19 @@ test("draws 홈 with the day done and in a backlog at 390 and 1280 px and at 200
   const state = (id: string, lastReview: number, due: number, stability: number) => ({
     user_id: userId,
     card_id: id,
+    model: 7,
     stability,
+    stability_fast: stability,
     difficulty: 5,
     last_review: new Date(lastReview).toISOString(),
     due: new Date(due).toISOString(),
+    review_count: 1,
     updated_at: time,
   });
 
   // The day done: one card answered an hour ago, due again tomorrow.
   const done = card("ephemeral");
   expect((await db.from("cards").insert(done)).error).toBeNull();
-  expect(
-    (
-      await db
-        .from("card_states")
-        .insert(state(done.id, Date.now() - 3_600_000, Date.now() + day, 1))
-    ).error,
-  ).toBeNull();
   expect(
     (
       await db.from("reviews").insert({
@@ -787,6 +790,13 @@ test("draws 홈 with the day done and in a backlog at 390 and 1280 px and at 200
         duration_ms: 6000,
         updated_at: time,
       })
+    ).error,
+  ).toBeNull();
+  expect(
+    (
+      await db
+        .from("card_memories")
+        .insert(state(done.id, Date.now() - 3_600_000, Date.now() + day, 1))
     ).error,
   ).toBeNull();
   await page.goto("/");
@@ -812,7 +822,7 @@ test("draws 홈 with the day done and in a backlog at 390 and 1280 px and at 200
   expect((await backlog.db.from("cards").insert(overdue)).error).toBeNull();
   expect(
     (
-      await backlog.db.from("card_states").insert(
+      await backlog.db.from("card_memories").insert(
         overdue.map((row) => ({
           ...state(row.id, Date.now() - 31 * day, Date.now() - day, 30),
           user_id: backlog.userId,

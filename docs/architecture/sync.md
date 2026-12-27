@@ -139,11 +139,11 @@ A refusal is an answer to what a request holds, which sending it again does not 
 
 ### The web app as a writer
 
-- The web app keeps no local database: it writes the server's `reviews` and `card_states` directly, with the user's session, the same rows a phone's push sends, so the phone merges them by the rules above ([`web-study.md`](web-study.md), [ADR 0022](adr/0022-study-on-the-web-with-the-engine-in-the-browser.md)).
+- The web app keeps no local database: it writes the server's `reviews` and `card_memories` directly, with the user's session. A review is the row a phone's push sends, so the phone merges it by the rules above ([`web-study.md`](web-study.md), [ADR 0022](adr/0022-study-on-the-web-with-the-engine-in-the-browser.md)). It reads and writes no `card_states` ([ADR 0287](adr/0287-compute-a-card-s-memory-on-the-web-s-server-from-its-answers-and-bring-behind-memories-up-to-date-before-a-page-reads-them.md)).
 - An answer inserts its review, ignoring one already stored under its id, with `good` for "안다" and `again` for "모른다", its time, its duration on screen, a fuzz factor drawn for it, and `user_id`. A toggle changes that review's `rating` and `updated_at` only where the server's edit is older, as a push does.
-- Either then upserts the card's `card_states` row with the state the engine computes, replaying the card's answers of the web session, each with its factor, from the state the session opened with.
+- Either then upserts the card's `card_memories` row, computed from every answer stored for the card ([`server-study.md`](server-study.md)).
 - Every row takes the time of the edit as `updated_at`; the server sets `revision`. Neither table has a tombstone, and the web app deletes nothing.
-- A phone pulls these rows like any other: the review is added to or changes the rating of its card's history, so the card's state is recomputed by the fold, and a pulled state replaces a synced one.
+- A phone pulls these rows like any other: the review is added to or changes the rating of its card's history, so the card's state is recomputed by the fold.
 - The `decks` feature's editor updates a stored `cards` row only where it is live and the server's `updated_at` is older than the save's, so the later edit wins as above and a tombstone stays; the row keeps its id and takes a new revision, and its reviews and state are not touched ([ADR 0143](adr/0143-edit-a-stored-card-on-the-web-from-its-row-the-later-updated-at-winning.md), [`web-decks.md`](web-decks.md)).
 - The `mcp` Edge Function writes `decks` and `cards` the same way for an AI app acting as the user: new rows only, with the user's token, its own times as `updated_at`, and the revision the server sets, so a phone pulls them like a web-made deck or card ([`mcp.md`](mcp.md) §Rows written).
 
@@ -182,4 +182,4 @@ A refusal is an answer to what a request holds, which sending it again does not 
 
 ## Open questions
 
-- A study session on the phone writes a card's state from the state it opened with. A review of that card pulled during the session is left out of that write; the card's state is right again once another review of it, or another device's state recomputed with both, is pulled. The web's `recordAnswer` reads the card's stored reviews before it writes the state ([`web-study.md`](web-study.md)), which leaves only a review stored between that read and that write. Whether the phone's session should reread too is open.
+- A study session on the phone writes a card's state from the state it opened with. A review of that card pulled during the session is left out of that write; the card's state is right again once another review of it, or another device's state recomputed with both, is pulled. The web's `recordAnswer` reads every review stored for the card before it writes the memory ([`web-study.md`](web-study.md)), which leaves only a rating changed between that read and that write: a review added there shows as a memory over fewer answers, and the next page that reads the memories computes it. Whether the phone's session should reread too is open.
