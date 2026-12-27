@@ -146,7 +146,7 @@ class _UnreadableStates implements StudyRepository {
   Future<List<ScheduleModelRow>> scheduleModels() => throw UnimplementedError();
 
   @override
-  Future<List<ReviewRow>> reviews() => throw UnimplementedError();
+  Future<List<StoredAnswer>> allAnswers() => throw UnimplementedError();
 }
 
 final _now = DateTime.utc(2026, 10, 14, 9);

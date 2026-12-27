@@ -12,7 +12,7 @@ import 'package:knowno/study/src/model.dart';
 import 'package:knowno/study/src/providers.dart';
 import 'package:knowno/study/src/scheduler.dart';
 import 'package:knowno/study/src/rust/api/engine.dart';
-import 'package:knowno/study/src/stats.dart';
+import 'package:knowno/study/src/analysis_read.dart';
 import 'package:knowno/study/src/study_days.dart';
 import 'package:knowno/study/src/study_goals.dart';
 import 'package:knowno/study/src/study_repository.dart';
@@ -102,9 +102,9 @@ void main() {
         storage: storage,
         onRead: (overview) => read = overview,
       );
-      final stats = (await tester.runAsync(
-        () => readStats(
-          DeckSelection(deck),
+      final analysis = (await tester.runAsync(
+        () => readAnalysis(
+          const [],
           cards: cards,
           repository: study,
           scheduler: _Scheduler(),
@@ -129,8 +129,8 @@ void main() {
       expect(read!.studied, 2);
       expect(week.first.date, DateTime.utc(2026, 10, 9));
       expect(week.last.date, DateTime.utc(2026, 10, 15));
-      // 기록 counts the same streak.
-      expect((read!.streak, stats.streak), (2, 2));
+      // 분석 counts the same streak.
+      expect((read!.streak, analysis.streak), (2, 2));
 
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 1));

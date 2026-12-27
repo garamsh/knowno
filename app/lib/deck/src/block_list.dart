@@ -357,7 +357,14 @@ class _Block extends StatelessWidget {
       ],
       TableBlockDraft(:final table) => [
         Padding(
-          padding: fieldInset,
+          // With the grid's own inset, the grid lines up with the other 칸s'
+          // words, at [AppSpace.s20].
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.s8,
+            0,
+            AppSpace.s8,
+            AppSpace.s16,
+          ),
           child: TableFields(
             draft: table,
             showErrors: showErrors,

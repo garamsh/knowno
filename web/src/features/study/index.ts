@@ -1,12 +1,11 @@
 export { DailyMinutes } from "./components/daily-minutes";
-export { RecordView } from "./components/record-view";
-export { RetentionPreview } from "./components/retention-preview";
+export { AnalysisView } from "./components/analysis-view";
 export { StreakDays } from "./components/streak-days";
 export { StudyScreen } from "./components/study-screen";
 export { StudyStateRead } from "./components/study-state-read";
 export { type CardStates, newCards, studyDateOf, studyDayEnd, studyDayStart } from "./queue";
 export { deckProgress, nextReviewOf } from "./overview";
-export { readRecentRetention, readRecord } from "./read-record";
+export { readAnalysis } from "./read-analysis";
 export { loadEngine } from "./engine";
 export { readyServerEngine } from "./engine-server";
 export { readToday } from "./read-today";

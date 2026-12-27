@@ -33,7 +33,7 @@ Applied today:
 
 - Study: no deck name and no hint text, but the empty previous card's place's one line, "응답한 카드가 여기에 쌓여요", the 3 s notice that a resumed day goes on, and the first-use coach, which teaches on the cards themselves and is replayed only on request ([ADR 0064](../adr/0064-teach-study-with-a-first-use-finger-coach-and-show-the-day-s-last-card-and-a-brief-notice-when-a-day-resumes.md)); the finished screen carries no sentence beyond its title, one line of counts and what tomorrow takes or today has left ([ADR 0343](../adr/0343-tell-on-home-s-own-sky-what-a-session-finished-the-day-its-note-or-cards-past-the-day.md)); studying past today's cards is not marked apart ([ADR 0049](../adr/0049-study-in-one-flow-that-goes-on-past-today-s-cards-as-recorded-study-with-the-current-card-showing-its-front-alone.md)).
 - Deck screen: each row shows the whole card, with no switch to show or hide its back, and marks what study hides with the hatch alone, with no label or icon ([ADR 0175](../adr/0175-show-every-card-whole-in-a-note-s-card-list-and-mark-what-study-hides-with-one-hatch.md)); the deck name is the only title, the `muted` line under it the screen's one count of its cards, and the row above the cards the section label "카드" ([ADR 0118](../adr/0118-name-each-concept-once-write-each-role-in-one-form-hold-every-screen-to-one-set-of-visual-details-and-redraw-settings-and-the-deck-screen-by-them.md)).
-- Tabs: no line explains a long-press or a tab; 기록 has no explanatory paragraph, only each chart's heading, its figures and a line beside the heading.
+- Tabs: no line explains a long-press or a tab; 분석 has no explanatory paragraph, only each panel's heading, its figures and the lines that say what they are.
 - Every sheet: [`frames.md`](frames.md) §Sheet and dialog: a title and at most one or two sentences of body; a field shows its label once (§Form field).
 - Daily study minutes: the settings row says only "하루 학습 시간" and the minutes, the picker one sentence, its two tiles saying what the choice means rather than how it is computed.
 
@@ -148,7 +148,7 @@ Applied today:
 - The deck screen: [`frames.md`](frames.md) §Empty and failure state, with the mascot ([ADR 0145](../adr/0145-redraw-the-screens-for-the-coral-mascot-rounder-with-one-current-tab-two-chart-colours-and-one-way-out-of-an-empty-state.md)); a search with nothing found, on the 노트 tab or the deck screen, offers "검색 지우기". Before the first deck and while no deck holds a card, 홈 is its one screen with the one sentence in the sky ([ADR 0193](../adr/0193-make-home-one-screen-of-sky-over-ground-with-the-mascot-on-a-hill-the-streak-s-days-and-one-action.md)); before the first deck it keeps the secondary "공개 노트 둘러보기", which the 노트 tab's ⋯ holds once there is a deck. A cardless 홈 draws no streak: its one action is its way out.
 - 홈: in a backlog with no new card to take, the hero's one sentence says new cards wait until the reviews are caught up ([`study.md`](../study.md)).
 - Study: with no card left and none answered today, one sentence says there is nothing to study today, or, where the decks hold no card, that there is none yet, over "닫기", its way back as a button beside the ✕ ([ADR 0348](../adr/0348-say-what-is-missing-in-one-sentence-over-one-action-in-the-middle-of-the-screen.md)).
-- 기록: a chart with nothing to show says so in one sentence: no review in the period, no card reviewed, no card mastered.
+- 분석: a panel with nothing to show is left out or says so in one sentence.
 - Every screen: a storage failure says what failed and to try again.
 - Browse: offline, it says the public decks appear once connected; the deck menu says why publishing is disabled.
 
@@ -162,7 +162,7 @@ Applied today:
 Applied today:
 
 - Study: by touch a swipe answers with no answer button drawn and the phone's touch coach ([ADR 0084](../adr/0084-answer-the-web-s-current-study-card-by-a-touch-swipe-as-the-phone-does.md)); by a pointer "모른다" and "안다" with their keys, "마지막 응답 바꾸기" with Z and a coach that marks each; at every width the phone's cards, gaps, notice in the progress bar's place, coach caption and completion sheet.
-- 기록: the phone's tokens, tiles and edges; from 1024 px the recall and mastered cards side by side.
+- 분석: the phone's tokens and panels; from 1024 px in two columns, each panel at its own height.
 - 홈: one screen with no scroll at every width, the phone's composition and mascot size, below 1024 px edge to edge behind the browser's bar, from 1024 px in the content column, and the profile button at the foot of the side menu ([ADR 0193](../adr/0193-make-home-one-screen-of-sky-over-ground-with-the-mascot-on-a-hill-the-streak-s-days-and-one-action.md), [ADR 0165](../adr/0165-open-on-today-over-the-last-seven-days-move-the-notes-to-a-tab-and-open-settings-from-the-profile-button.md)).
 - Authoring: below 1024 px 새 카드 and spreadsheet import's 카드 확인 are the phone's full screens, the browser's back their back; from 1024 px each is a dialog. The making of cards from photos is the whole window at any width, the photo beside the cards from 1024 px ([ADR 0322](../adr/0322-make-cards-from-photos-on-the-web-through-a-streamed-route-three-at-once-and-keep-the-import-to-its-user.md), [ADR 0158](../adr/0158-open-the-web-s-authoring-flows-as-full-screens-below-1024-px-with-the-browser-s-back-as-the-phone-s-back.md)).
 

@@ -1469,7 +1469,7 @@ void main() {
         expect(full.client.calls, isEmpty);
         expect(
           _shown(
-            "You've used all 30 pages for today. You can use more tomorrow.",
+            "You've used all 30 pages for today.\nYou can use more tomorrow.",
           ),
           findsOneWidget,
         );
@@ -3847,7 +3847,7 @@ void main() {
       ),
       (
         const PhotoLimitReached(limit: 30, period: LimitPeriod.day),
-        "You've used all 30 pages for today. You can use more tomorrow.",
+        "You've used all 30 pages for today.\nYou can use more tomorrow.",
         false,
         false,
       ),
@@ -3865,13 +3865,13 @@ void main() {
       ),
       (
         const PhotoLimitReached(limit: 50, period: LimitPeriod.day),
-        "You've used all 50 pages for today. You can use more tomorrow.",
+        "You've used all 50 pages for today.\nYou can use more tomorrow.",
         false,
         false,
       ),
       (
         const PhotoLimitReached(limit: 10, period: LimitPeriod.month),
-        "You've used all 10 pages for this month. You can use more on the 1st of next month.",
+        "You've used all 10 pages for this month.\nYou can use more on the 1st of next month.",
         false,
         false,
       ),
@@ -4040,7 +4040,7 @@ void main() {
 
         expect(
           _shown(
-            "You've used all 30 pages for today. You can use more tomorrow.",
+            "You've used all 30 pages for today.\nYou can use more tomorrow.",
           ),
           findsOneWidget,
         );
@@ -4054,7 +4054,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(
           _shown(
-            "You've used all 30 pages for today. You can use more tomorrow.",
+            "You've used all 30 pages for today.\nYou can use more tomorrow.",
           ),
           findsOneWidget,
           reason: 'control: the limit is shown as before',

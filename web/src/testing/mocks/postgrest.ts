@@ -310,8 +310,7 @@ type Held = { release: () => void; released: Promise<void> };
  * reviews and goals with the web's own `streakOf`, as the server counts the same days, and
  * `study_days_before` with the web's own `studyDayStart`, as the server groups the same days;
  * `study_record_days` with the web's own `recordDays`, as the server counts the same days; and
- * `study_record_memories` from the seeded decks, cards, memories and reviews, as the server joins
- * them; and `stale_card_memories` by the server's rule, a page at a time.
+ * `study_analysis_answers` with every seeded review by card, as the server groups them; and `stale_card_memories` by the server's rule, a page at a time.
  * It holds each user's `study_settings` row, which a user reads only its own of, and answers
  * `save_study_settings` as the server does: the later edit wins; and `save_study_goals` by the
  * server's merge, [mergeGoals].
@@ -606,35 +605,31 @@ export class FakePostgrest {
         })),
       );
     }),
-    http.post(`${supabaseUrl}/rest/v1/rpc/study_record_memories`, async ({ request }) => {
+    http.post(`${supabaseUrl}/rest/v1/rpc/study_analysis_answers`, async ({ request }) => {
       const refused = await this.gate("reviews");
       if (refused) return refused;
       const user = bearerUser(request.headers.get("authorization"));
       if (!user) {
         return HttpResponse.json({ code: "42501", message: "permission denied" }, { status: 401 });
       }
-      this.requests.push("POST rpc/study_record_memories");
-      const decks = new Set(
-        this.rows.decks
-          .filter((row) => row.user_id === user.id && row.deleted_at == null)
-          .map((row) => String(row.id)),
-      );
-      const rows = this.answered(user.id).flatMap(({ card, answers, memory }) =>
-        decks.has(String(card.deck_id))
-          ? [
-              {
-                card_id: card.id,
-                model: memory?.model ?? null,
-                stability: memory?.stability ?? null,
-                stability_fast: memory?.stability_fast ?? null,
-                difficulty: memory?.difficulty ?? null,
-                last_review: memory?.last_review ?? null,
-                due: memory?.due ?? null,
-                ...columnsOf(answers),
-              },
-            ]
-          : [],
-      );
+      this.requests.push("POST rpc/study_analysis_answers");
+      const byCard = new Map<string, Row[]>();
+      for (const row of this.rows.reviews.filter((row) => row.user_id === user.id)) {
+        const card = String(row.card_id);
+        byCard.set(card, [...(byCard.get(card) ?? []), row]);
+      }
+      const rows = [...byCard.entries()]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([card, rows]) => {
+          const answers = rows.sort(
+            (a, b) => Date.parse(String(a.reviewed_at)) - Date.parse(String(b.reviewed_at)),
+          );
+          return {
+            card_id: card,
+            ...columnsOf(answers),
+            durations: answers.map((answer) => Number(answer.duration_ms)),
+          };
+        });
       return paged(request, rows);
     }),
     http.post(`${supabaseUrl}/rest/v1/rpc/stale_card_memories`, async ({ request }) => {

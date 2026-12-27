@@ -981,12 +981,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String dailyLimitReachedOf(int limit) {
-    return '오늘 $limit장을 다 썼어요. 내일 다시 쓸 수 있어요.';
+    return '오늘 $limit장을 다 썼어요.\n내일 다시 쓸 수 있어요.';
   }
 
   @override
   String monthlyLimitReachedOf(int limit) {
-    return '이번 달 $limit장을 다 썼어요. 다음 달 1일에 다시 쓸 수 있어요.';
+    return '이번 달 $limit장을 다 썼어요.\n다음 달 1일에 다시 쓸 수 있어요.';
   }
 
   @override
@@ -1311,7 +1311,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get todayStudy => '학습하기';
 
   @override
-  String get tabRecord => '기록';
+  String get tabRecord => '분석';
 
   @override
   String get tabsLabel => '탭';
@@ -1399,150 +1399,9 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get statsPeriod => '기간';
-
-  @override
-  String get statsPeriodWeek => '7일';
-
-  @override
-  String get statsPeriodMonth => '30일';
-
-  @override
-  String get statsPeriodAll => '전체';
-
-  @override
-  String get retentionTitle => '복습에서 맞힌 비율';
-
-  @override
-  String retentionPercent(int percent) {
-    return '$percent%';
-  }
-
-  @override
-  String retentionBelow(int points) {
-    return '목표보다 $points% 낮아요';
-  }
-
-  @override
-  String retentionAbove(int points) {
-    return '목표보다 $points% 높아요';
-  }
-
-  @override
-  String get retentionOnTarget => '목표만큼 맞혔어요';
-
-  @override
-  String retentionTargetLine(int percent) {
-    return '목표 $percent%';
-  }
-
-  @override
-  String retentionDaysAgo(int days) {
-    return '$days일 전';
-  }
-
-  @override
-  String get statsToday => '오늘';
-
-  @override
-  String get retentionEmpty => '이 기간에 복습한 카드가 없어요.';
-
-  @override
-  String retentionSemantics(int target, String days) {
-    return '복습에서 맞힌 비율, 목표 $target%: $days';
-  }
-
-  @override
-  String retentionDay(String date, int percent) {
-    return '$date $percent%';
-  }
-
-  @override
-  String get recallTitle => '기억 상태';
-
-  @override
-  String recallMean(int percent) {
-    return '평균 $percent%';
-  }
-
-  @override
-  String get recallStrong => '좋음';
-
-  @override
-  String get recallFair => '보통';
-
-  @override
-  String get recallFading => '곧 잊음';
-
-  @override
-  String statsCards(int count) {
-    return '$count장';
-  }
-
-  @override
-  String recallSemantics(
-    int total,
-    int strong,
-    int fair,
-    int fading,
-    int mean,
-  ) {
-    return '$total장 중 좋음 $strong장, 보통 $fair장, 곧 잊음 $fading장, 평균 $mean%';
-  }
-
-  @override
-  String get recallEmpty => '아직 복습한 카드가 없어요.';
-
-  @override
-  String get masteredTitle => '익힌 카드';
-
-  @override
-  String masteredGain(int weeks, int count) {
-    return '$weeks주 전보다 +$count장';
-  }
-
-  @override
-  String masteredSemantics(String counts) {
-    return '주별 익힌 카드, 7주 전부터 이번 주까지: $counts';
-  }
-
-  @override
-  String get studyDaysTitle => '학습한 날';
-
-  @override
-  String studyDaysStreak(int current, int best) {
-    return '$current일 연속 · 최고 $best일';
-  }
-
-  @override
-  String masteredWeeksAgo(int weeks) {
-    return '$weeks주 전';
-  }
-
-  @override
-  String get masteredThisWeek => '이번 주';
-
-  @override
-  String get studyDaysFewer => '적게';
-
-  @override
-  String get studyDaysMore => '많이';
-
-  @override
-  String studyDaysSemantics(int count, String days) {
-    return '최근 12주 동안 $count일 학습했어요: $days';
-  }
-
-  @override
-  String get studyDaysNone => '최근 12주 동안 학습한 날이 없어요';
-
-  @override
   String studyDay(String date, int count) {
     return '$date $count장';
   }
-
-  @override
-  String get masteredEmpty => '아직 익힌 카드가 없어요.';
 
   @override
   String get photoBeingRead => '사진을 읽는 중';
@@ -2530,6 +2389,156 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get aiNote =>
       '연결한 AI는 노트와 카드를 읽고, 추가하고, 고치고, 지울 수 있어요. 연결할 수 있는 AI의 수와 기능은 각 서비스의 요금제에 따라 달라요.';
+
+  @override
+  String analysisSuggestStuck(String name) {
+    return '$name에서 가장 자주 틀렸어요';
+  }
+
+  @override
+  String analysisSuggestBusy(String day) {
+    return '$day에 볼 카드가 가장 많아요';
+  }
+
+  @override
+  String get analysisLearningTitle => '아직 알아 가는 중이에요';
+
+  @override
+  String get analysisLearningBody => '더 공부하면 자주 막히는 노트를 보여 드려요';
+
+  @override
+  String get analysisStuckTitle => '자주 막히는 노트';
+
+  @override
+  String get analysisStudy => '공부하기';
+
+  @override
+  String get analysisKnownShare => '맞힌 비율';
+
+  @override
+  String analysisPercent(int percent) {
+    return '$percent%';
+  }
+
+  @override
+  String get analysisWrongTitle => '자주 틀리는 카드';
+
+  @override
+  String analysisSeeAll(int count) {
+    return '$count장 모두 보기';
+  }
+
+  @override
+  String get analysisWrongSuffix => '번 틀림';
+
+  @override
+  String get analysisRememberedTitle => '지금 기억하는 카드';
+
+  @override
+  String analysisCards(int count) {
+    return '$count장';
+  }
+
+  @override
+  String analysisOfReviewed(int count) {
+    return '배운 카드 $count장 중';
+  }
+
+  @override
+  String get analysisMasteredLabel => '익힘';
+
+  @override
+  String get analysisLearningLabel => '외우는 중';
+
+  @override
+  String get analysisFreshLabel => '새 카드';
+
+  @override
+  String get analysisFading => '곧 잊을 카드';
+
+  @override
+  String get analysisUpcomingTitle => '앞으로 볼 카드';
+
+  @override
+  String get analysisTomorrow => '내일';
+
+  @override
+  String get analysisUpcomingNone => '앞으로 7일 동안 볼 카드가 없어요';
+
+  @override
+  String get analysisStudiedTitle => '공부한 날';
+
+  @override
+  String get analysisCalendar => '달력 보기';
+
+  @override
+  String get analysisLess => '적게';
+
+  @override
+  String get analysisMore => '많이';
+
+  @override
+  String get analysisStreakTitle => '이어서 공부';
+
+  @override
+  String analysisDays(int count) {
+    return '$count일';
+  }
+
+  @override
+  String analysisBest(int count) {
+    return '가장 길게 $count일';
+  }
+
+  @override
+  String get analysisWeekTitle => '이번 주 공부';
+
+  @override
+  String analysisMinutes(int minutes) {
+    return '$minutes분';
+  }
+
+  @override
+  String analysisHours(int hours, int minutes) {
+    return '$hours시간 $minutes분';
+  }
+
+  @override
+  String analysisMoreThanLast(String time) {
+    return '지난주보다 $time 더';
+  }
+
+  @override
+  String analysisLessThanLast(String time) {
+    return '지난주보다 $time 덜';
+  }
+
+  @override
+  String get analysisSameAsLast => '지난주와 같아요';
+
+  @override
+  String get analysisEmpty => '아직 공부한 기록이 없어요';
+
+  @override
+  String analysisDayCards(String date, int cards) {
+    return '$date $cards장';
+  }
+
+  @override
+  String analysisStudiedSemantics(int weeks, int count) {
+    return '최근 $weeks주 동안 $count일 공부했어요';
+  }
+
+  @override
+  String analysisDayDetail(int cards, String time) {
+    return '카드 $cards장 · $time';
+  }
+
+  @override
+  String get analysisPreviousMonth => '이전 달';
+
+  @override
+  String get analysisNextMonth => '다음 달';
 
   @override
   String get photosFrom => '사진';
