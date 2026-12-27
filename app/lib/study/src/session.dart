@@ -3,7 +3,9 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import '../../deck/deck.dart';
+import '../../database/database.dart' show ScheduleModelRow;
 import 'failure.dart';
+import 'missed_cards.dart';
 import 'model.dart';
 import 'queue.dart';
 import 'rust/api/engine.dart';
@@ -116,8 +118,8 @@ final class SessionComplete extends SessionState {
   /// earlier session; otherwise null.
   final EarlierAnswer? earlier;
 
-  /// Whether new cards are left past today's, which [StudySession.studyOn]
-  /// goes on with; otherwise no card is left to take.
+  /// Whether due or new cards are left past today's, which
+  /// [StudySession.studyOn] goes on with; otherwise no card is left to take.
   final bool more;
 
   /// Oldest first.
@@ -207,9 +209,9 @@ final class _Answered {
 /// One study session over one or more decks.
 ///
 /// It shows the cards left today, then the completion sheet; from there,
-/// [studyOn] goes on with the new cards past today's, oldest first, each
-/// answer recorded as any other. A session that opens with no card left today
-/// starts on those at once.
+/// [studyOn] goes on with the cards past today's: the due ones, earliest due
+/// first, then the new ones, oldest first, each answer recorded as any other.
+/// A session that opens with no card left today starts on those at once.
 ///
 /// Every random choice, the queue's order, each re-show gap and each answer's
 /// fuzz factor, is drawn from the one [Random] the session receives.
@@ -243,7 +245,16 @@ class StudySession extends ChangeNotifier {
 
   SessionLoadFailed? _loadFailure;
   bool _loaded = false;
+
+  /// The card on screen, then the cards still to show.
   final _queue = <Card>[];
+
+  /// The cards missed that wait to be shown again, apart from [_queue], under
+  /// FSRS-7; under FSRS-6 a missed card waits in [_queue].
+  final _missed = MissedCards();
+
+  /// The models the account has run.
+  var _models = const <ScheduleModelRow>[];
 
   /// The day's cards, each once: those answered today before the session
   /// opened within the day's plan, and the queue it opened with.
@@ -253,7 +264,8 @@ class StudySession extends ChangeNotifier {
   /// the session opened past it, and those taken past today's since.
   final _extraCards = <CardId>{};
 
-  /// The new cards past today's, oldest first, not yet taken.
+  /// The cards past today's not yet taken: the due ones, earliest due first,
+  /// then the new ones, oldest first.
   var _more = const <Card>[];
 
   /// Each card's stored state when the session opened; a new card is absent.
@@ -403,7 +415,8 @@ class StudySession extends ChangeNotifier {
         ),
       ),
     );
-    if (answer == Answer.dontKnow) reinsert(_queue, card, _random);
+    if (answer == Answer.dontKnow) _putBack(card);
+    _bringMissed(now);
     _show(now);
     notifyListeners();
     _write(card.id);
@@ -418,6 +431,51 @@ class StudySession extends ChangeNotifier {
   void resume() {
     if (_pausedAt case final since?) _away += _clock().difference(since);
     _pausedAt = null;
+  }
+
+  /// Puts [card] back to be shown again after its last answer, a "Don't know":
+  /// at the time its recall falls to the engine's level (ADR 0292), or, under
+  /// FSRS-6, after a gap of other cards.
+  void _putBack(Card card) {
+    final answers = [
+      for (final answered in _answers)
+        if (answered.card.id == card.id)
+          (answer: answered.answer, at: answered.review.reviewedAt),
+    ];
+    final showAt = _reshowAt(card.id, answers);
+    if (showAt == null) return reinsert(_queue, card, _random);
+    _missed.add(
+      card,
+      missedAt: answers.lastOrNull?.at ?? _before[card.id]!.lastReview,
+      showAt: showAt,
+      answered: answers.isEmpty
+          ? 0
+          : _answers.lastIndexWhere((last) => last.card.id == card.id) + 1,
+    );
+  }
+
+  /// When [card] is shown again after [answers], null for a gap of cards. A
+  /// refusal of the engine falls back to that gap too: the write of the same
+  /// answers reports it.
+  DateTime? _reshowAt(
+    CardId card,
+    List<({Answer answer, DateTime at})> answers,
+  ) {
+    try {
+      return _scheduler.reshowAt(_before[card], answers, _models);
+    } on StudyFailure {
+      return null;
+    }
+  }
+
+  /// Brings the missed card to show at [now], if one is, ahead of the queue.
+  void _bringMissed(DateTime now) {
+    final card = _missed.next(
+      now,
+      answered: _answers.length,
+      nothingElse: _queue.isEmpty,
+    );
+    if (card != null) _queue.insert(0, card);
   }
 
   /// Starts the clock of the next card shown, at [now].
@@ -438,8 +496,8 @@ class StudySession extends ChangeNotifier {
     return shown.isNegative ? Duration.zero : shown;
   }
 
-  /// Goes on from the completion sheet with the new cards past today's,
-  /// oldest first; with none left, does nothing.
+  /// Goes on from the completion sheet with the cards past today's; with none
+  /// left, does nothing.
   void studyOn() {
     if (state is! SessionComplete || _more.isEmpty) return;
     _takeMore();
@@ -447,8 +505,8 @@ class StudySession extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Moves the new cards past today's into the queue, as cards past the
-  /// day's plan.
+  /// Moves the cards past today's into the queue, as cards past the day's
+  /// plan.
   void _takeMore() {
     _queue.addAll(_more);
     _extraCards.addAll([for (final card in _more) card.id]);
@@ -485,13 +543,20 @@ class StudySession extends ChangeNotifier {
   /// Puts [card] back into the queue for a toggle to "Don't know", or takes
   /// its re-show out for one to "Know", when the toggled answer [isLast].
   void _toggleQueued(Card card, Answer answer, bool isLast) {
-    if (!isLast) return;
+    if (!isLast) {
+      if (_missed.contains(card.id)) _putBack(card);
+      return;
+    }
     final waiting = _queue.indexWhere((queued) => queued.id == card.id);
-    if (answer == Answer.dontKnow && waiting == -1) {
-      if (_queue.isEmpty) _show(_clock());
-      reinsert(_queue, card, _random);
-    } else if (answer == Answer.know && waiting > 0) {
-      _queue.removeAt(waiting);
+    if (answer == Answer.know) {
+      if (!_missed.remove(card.id) && waiting > 0) _queue.removeAt(waiting);
+    } else if (waiting == -1) {
+      final ended = _queue.isEmpty;
+      _putBack(card);
+      if (!ended) return;
+      final now = _clock();
+      _bringMissed(now);
+      _show(now);
     }
   }
 
@@ -532,20 +597,19 @@ class StudySession extends ChangeNotifier {
           (card: stored.card, answer: stored.answer, at: stored.at),
       ]);
       _queue.addAll(orderQueue(plan.selected, _random));
-      // The cards still on "Don't know" come back as a re-show does: after a
-      // gap drawn from the session's random source, or at the end, in a
-      // backlog as out of one.
-      for (final card in plan.relearn) {
-        reinsert(_queue, card, _random);
-      }
+      _models = await _repository.scheduleModels();
+      plan.relearn.forEach(_putBack);
       _dayCards.addAll([
         for (final card in _answeredToday)
           if (!plan.extra.contains(card.id)) card.id,
-        for (final card in _queue) card.id,
+        for (final card in [..._queue, ..._missed.cards]) card.id,
       ]);
       _extraCards.addAll(plan.extra);
-      final taken = {for (final card in _queue) card.id};
+      final taken = {
+        for (final card in [..._queue, ..._missed.cards]) card.id,
+      };
       _more = [
+        ...plan.selected.waiting,
         for (final card in newCards(read, states))
           if (!taken.contains(card.id)) card,
       ];
@@ -559,7 +623,8 @@ class StudySession extends ChangeNotifier {
         resumed: plan.done.isNotEmpty,
       );
       // Opening the screen with no card left today is the choice to go on.
-      if (_queue.isEmpty) _takeMore();
+      if (_queue.isEmpty && _missed.cards.isEmpty) _takeMore();
+      _bringMissed(now);
       _show(now);
       _loaded = true;
     } on DeckFailure catch (failure) {

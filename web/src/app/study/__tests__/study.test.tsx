@@ -302,9 +302,10 @@ describe("the study page", () => {
 
     /**
      * Opens a session over a fresh copy of a deck of [deck] at [at], so no write of an earlier
-     * session changes what it studies, at the default minutes, which take every card of [fronts].
+     * session changes what it studies, at the default minutes, which take every card of [fronts]:
+     * new ones, or, with [due], reviews due. The account runs FSRS-6 with [six].
      */
-    async function openFresh(at = start, deck = fronts) {
+    async function openFresh(at = start, deck = fronts, { due = false, six = false } = {}) {
       // A body that outlived its test stops here, before clearing the next test's page.
       assertTestRunning();
       // An answer still being sent would reach the fresh copy.
@@ -313,19 +314,37 @@ describe("the study page", () => {
       postgrest = new FakePostgrest();
       server.use(...postgrest.handlers);
       seedDeck(postgrest, "d1", deck);
+      if (six) {
+        postgrest.seed("schedule_models", {
+          since: new Date(start - 100 * day).toISOString(),
+          model: 6,
+        });
+      }
+      if (due) {
+        const state = {
+          stability: 1,
+          difficulty: 5,
+          lastReview: start - 2 * day,
+          due: start - day,
+        };
+        postgrest.seed(
+          "card_memories",
+          ...deck.map((_, index) => memoryRow(`d1-${String(index)}`, state)),
+        );
+      }
       await open("d1", at);
     }
 
-    it("orders the cards by the session's seeded random source", async () => {
+    it("orders the due cards by the session's seeded random source", async () => {
       // Three cards, six orders, the fewest whose order is more than a swap: each card shown is a
       // render and four requests, and each session a page opened (#641).
       const three = fronts.slice(0, 3);
-      await openFresh(start, three);
+      await openFresh(start, three, { due: true });
       const first = await answerAll("{ArrowRight}", three.length);
-      await openFresh(start, three);
+      await openFresh(start, three, { due: true });
       const again = await answerAll("{ArrowRight}", three.length);
       // Control: a session started at another time draws another order.
-      await openFresh(start + 1, three);
+      await openFresh(start + 1, three, { due: true });
       const other = await answerAll("{ArrowRight}", three.length);
 
       // The setup's state: the seed did not leave the cards in the deck's order.
@@ -335,10 +354,10 @@ describe("the study page", () => {
       expect(other).not.toEqual(first);
     });
 
-    it("shows a card answered 모른다 again after 3 to 5 other cards, as the seed draws", async () => {
+    it("shows a card answered 모른다 again after 3 to 5 other cards under FSRS-6, as the seed draws", async () => {
       const gaps: number[] = [];
       for (const at of [start, start]) {
-        await openFresh(at);
+        await openFresh(at, fronts, { six: true });
         const [missed] = await answerAll("{ArrowLeft}", 1);
         // Up to 5 other cards, then the missed card: a gap past 5 reads as -1 and fails.
         const shown = await answerAll("{ArrowRight}", 6);
@@ -348,6 +367,26 @@ describe("the study page", () => {
       expect(gaps[0]).toBeGreaterThanOrEqual(3);
       expect(gaps[0]).toBeLessThanOrEqual(5);
       expect(gaps[1]).toBe(gaps[0]);
+    });
+
+    it("shows a card answered 모른다 again under FSRS-7 once its time has come and three others have passed, and after a reload from its stored memory", async () => {
+      await openFresh();
+      const [missed] = await answerAll("{ArrowLeft}", 1);
+      // No time passes, so its recall has not fallen.
+      expect(await answerAll("{ArrowRight}", 3)).not.toContain(missed);
+      expect(currentFront()).not.toBe(missed);
+      vi.setSystemTime(start + 60_000);
+      await answerAll("{ArrowRight}", 1);
+      expect(currentFront()).toBe(missed);
+      await waitFor(() => {
+        expect(postgrest.rows.reviews).toHaveLength(5);
+      });
+      cleanup();
+
+      // Its time stands; the three others are counted from the reload.
+      await open("d1", start + 60_000);
+      expect(await answerAll("{ArrowRight}", 3)).not.toContain(missed);
+      expect(currentFront()).toBe(missed);
     });
 
     it("studies the due cards and the oldest new cards the daily minutes leave room for, and no card not yet due", async () => {
@@ -436,7 +475,7 @@ describe("the study page", () => {
       },
       "the completion sheet": async () => {
         const completion = screen.getByRole("dialog", { name: "오늘 학습을 다 했어요" });
-        await userEvent.setup().click(within(completion).getByRole("button", { name: "완료" }));
+        await userEvent.setup().click(within(completion).getByRole("link", { name: "완료" }));
       },
     };
     const confirm = () => screen.queryByRole("dialog", { name: "저장하지 않고 나갈까요?" });
@@ -491,9 +530,9 @@ describe("the study page", () => {
         await waitFor(() => {
           expect(testRouter.push).toHaveBeenCalledExactlyOnceWith("/");
         });
-        // The dialogs' history entries, the confirm's and any completion sheet's, are dropped
+        // The history entries, the page's own, the confirm's and any completion sheet's, are dropped
         // before the push, so a back from where it goes does not land on a stale entry.
-        expect(go).toHaveBeenCalledExactlyOnceWith(bySheet ? -2 : -1);
+        expect(go).toHaveBeenCalledExactlyOnceWith(bySheet ? -3 : -2);
         expect(go.mock.invocationCallOrder[0]).toBeLessThan(
           testRouter.push.mock.invocationCallOrder[0] ?? 0,
         );
@@ -538,7 +577,97 @@ describe("the study page", () => {
       });
       expect(postgrest.rows.reviews).toHaveLength(1);
       expect(testRouter.push).toHaveBeenCalledOnce();
+      expect(go).toHaveBeenCalledExactlyOnceWith(-2);
+      go.mockRestore();
+    });
+
+    /** The browser's back, without calling `history.back`, which the page leaves by. */
+    function browserBack() {
+      act(() => {
+        window.history.go(-1);
+      });
+    }
+
+    it("on the browser's back, sends the failed write again and, when it fails again, asks before leaving without it", async () => {
+      seedDeck(postgrest, "d1", ["un", "deux"]);
+      await open("d1");
+      postgrest.fail("reviews", 500);
+      await userEvent.setup().keyboard("{ArrowRight}");
+      await screen.findByRole("alert");
+      const back = vi.spyOn(window.history, "back");
+
+      browserBack();
+      const dialog = await screen.findByRole("dialog", { name: "저장하지 않고 나갈까요?" });
+      expect(dialog).toHaveTextContent("지금 나가면 저장하지 못한 응답 1개가 사라져요.");
+      // A back on the dialog stays, and the next one asks again.
+      browserBack();
+      await waitFor(() => {
+        expect(confirm()).not.toBeInTheDocument();
+      });
+      expect(back).not.toHaveBeenCalled();
+
+      browserBack();
+      await userEvent
+        .setup()
+        .click(
+          within(await screen.findByRole("dialog", { name: "저장하지 않고 나갈까요?" })).getByRole(
+            "button",
+            { name: "나가기" },
+          ),
+        );
+      await waitFor(() => {
+        expect(back).toHaveBeenCalledOnce();
+      });
+      expect(testRouter.push).not.toHaveBeenCalled();
+      expect(postgrest.rows.reviews).toHaveLength(0);
+      back.mockRestore();
+    });
+
+    it("on the browser's back, saves the waiting answer and then goes back, without asking", async () => {
+      seedDeck(postgrest, "d1", ["un", "deux"]);
+      await open("d1");
+      const stop = postgrest.fail("reviews", 500);
+      await userEvent.setup().keyboard("{ArrowRight}");
+      await screen.findByRole("alert");
+      stop();
+      const back = vi.spyOn(window.history, "back");
+
+      browserBack();
+
+      await waitFor(() => {
+        expect(back).toHaveBeenCalledOnce();
+      });
+      expect(confirm()).not.toBeInTheDocument();
+      expect(postgrest.rows.reviews).toHaveLength(1);
+      back.mockRestore();
+    });
+
+    it("goes back on one back once every answer is saved, and drops the page's entry before a link out", async () => {
+      seedDeck(postgrest, "d1", ["un", "deux", "trois"]);
+      await open("d1");
+      await userEvent.setup().keyboard("{ArrowRight}");
+      await answersSettled();
+      const back = vi.spyOn(window.history, "back");
+      browserBack();
+      await waitFor(() => {
+        expect(back).toHaveBeenCalledOnce();
+      });
+      back.mockRestore();
+
+      await userEvent.setup().keyboard("{ArrowRight}");
+      await answersSettled();
+      const go = vi.spyOn(window.history, "go");
+      // A click that opens another tab is left to the link.
+      fireEvent.click(closeLink(), { ctrlKey: true });
+      expect(go).not.toHaveBeenCalled();
+      await exits.close();
+      await waitFor(() => {
+        expect(testRouter.push).toHaveBeenCalledExactlyOnceWith("/");
+      });
       expect(go).toHaveBeenCalledExactlyOnceWith(-1);
+      expect(go.mock.invocationCallOrder[0]).toBeLessThan(
+        testRouter.push.mock.invocationCallOrder[0] ?? 0,
+      );
       go.mockRestore();
     });
 
@@ -563,13 +692,9 @@ describe("the study page", () => {
       });
     });
 
-    it("follows the close at once when every answer is saved", async () => {
+    it("follows the close at once before any answer has waited", async () => {
       seedDeck(postgrest, "d1", ["un", "deux"]);
       await open("d1");
-      await userEvent.setup().keyboard("{ArrowRight}");
-      await waitFor(() => {
-        expect(postgrest.rows.reviews).toHaveLength(1);
-      });
       // Read after the screen's own handler, which runs at React's root, below the document.
       const heldBack: boolean[] = [];
       const listener = (event: Event) => {
@@ -726,8 +851,8 @@ describe("the study page", () => {
       expect(within(sheet).getByText("더 학습할 카드가 없어요")).toBeInTheDocument();
       expect(within(sheet).queryByText("이어서 더 할까요?")).not.toBeInTheDocument();
       expect(within(sheet).queryByRole("button", { name: "이어서 하기" })).not.toBeInTheDocument();
-      expect(within(sheet).queryByRole("button", { name: "그만하기" })).not.toBeInTheDocument();
-      const done = within(sheet).getByRole("button", { name: "완료" });
+      expect(within(sheet).queryByRole("link", { name: "그만하기" })).not.toBeInTheDocument();
+      const done = within(sheet).getByRole("link", { name: "완료" });
       expect(done).toHaveClass("bg-primary");
       await waitFor(() => {
         expect(done).toHaveFocus();
@@ -770,14 +895,14 @@ describe("the study page", () => {
       expect(screen.queryByRole("dialog", { name: "단축키" })).not.toBeInTheDocument();
       expect(stack()).toEqual(answers);
       expect(sheet).toBeInTheDocument();
-      // Esc closes the sheet as its own close does, dropping its history entry before going,
-      // not by the top bar's close behind it.
+      // Esc closes the sheet as its own close does, dropping its history entry and the page's
+      // before going, not by the top bar's close behind it.
       const go = vi.spyOn(window.history, "go");
       await user.keyboard("{Escape}");
       await waitFor(() => {
         expect(testRouter.push).toHaveBeenCalledExactlyOnceWith("/");
       });
-      expect(go).toHaveBeenCalledExactlyOnceWith(-1);
+      expect(go).toHaveBeenCalledExactlyOnceWith(-2);
       expect(go.mock.invocationCallOrder[0]).toBeLessThan(
         testRouter.push.mock.invocationCallOrder[0] ?? 0,
       );
@@ -838,7 +963,7 @@ describe("the study page", () => {
       expect(within(sheet).getByText("이어서 더 할까요?")).toBeInTheDocument();
       // 그만하기 is the primary, last and focused; 이어서 하기 is secondary, before it.
       const studyOn = within(sheet).getByRole("button", { name: "이어서 하기" });
-      const stop = within(sheet).getByRole("button", { name: "그만하기" });
+      const stop = within(sheet).getByRole("link", { name: "그만하기" });
       expect(stop).toHaveClass("bg-primary");
       expect(studyOn).not.toHaveClass("bg-primary");
       expect(studyOn.compareDocumentPosition(stop)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
@@ -862,7 +987,7 @@ describe("the study page", () => {
       const again = completionSheet();
       expect(within(again).getByText("더 학습할 카드가 없어요")).toBeInTheDocument();
       expect(within(again).queryByRole("button", { name: "이어서 하기" })).not.toBeInTheDocument();
-      expect(within(again).getByRole("button", { name: "완료" })).toBeInTheDocument();
+      expect(within(again).getByRole("link", { name: "완료" })).toBeInTheDocument();
       expect(testRouter.push).not.toHaveBeenCalled();
       await waitFor(() => {
         expect(postgrest.rows.reviews).toHaveLength(todayNewCards + 2);
@@ -875,7 +1000,7 @@ describe("the study page", () => {
         async () => {
           await userEvent
             .setup()
-            .click(within(completionSheet()).getByRole("button", { name: "그만하기" }));
+            .click(within(completionSheet()).getByRole("link", { name: "그만하기" }));
         },
       ],
       [
@@ -920,7 +1045,7 @@ describe("the study page", () => {
           within(completionSheet()).getByRole("button", { name: "이어서 하기" }),
         ).toBeInTheDocument();
         await waitFor(() => {
-          expect(within(completionSheet()).getByRole("button", { name: "그만하기" })).toHaveFocus();
+          expect(within(completionSheet()).getByRole("link", { name: "그만하기" })).toHaveFocus();
         });
         expect(testRouter.push).not.toHaveBeenCalled();
 

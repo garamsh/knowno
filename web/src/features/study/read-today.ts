@@ -11,7 +11,8 @@ import { readUserId } from "@/supabase/session";
 import { parseTimeZone, timeZoneCookie } from "./time-zone";
 
 import type { Answer } from "./answer-write";
-import { readCardStates } from "./card-memories";
+import type { Model } from "./missed-cards";
+import { readCardStates, readModels } from "./card-memories";
 import {
   answerCapMs,
   type CardStates,
@@ -25,7 +26,13 @@ import {
   studyDayWindow,
 } from "./queue";
 import { type StudyDayCount, studyDayCounts } from "./stats";
-import { dailyNewCards, type DayLoad, dayLoad, type StudyDayTotal } from "./study-time";
+import {
+  dailyNewCards,
+  dailyReviews,
+  type DayLoad,
+  dayLoad,
+  type StudyDayTotal,
+} from "./study-time";
 
 /** An answer stored in today's study day. Times are milliseconds since the epoch. */
 export type TodayAnswer = {
@@ -41,7 +48,7 @@ export type TodayAnswer = {
  * every reviewed card. `readAt` is the time before the reads, so an answer stored by then is in
  * them. With [streak], also how many study days in a
  * row before today hold an answer; with [week], the cards of each of the last seven study days,
- * counted as 기록 counts them. The day is read in the zone the browser names in its cookie, or
+ * counted as 기록 counts them; with [model], the FSRS version its account runs. The day is read in the zone the browser names in its cookie, or
  * `fallbackTimeZone` without one.
  */
 export type Today = {
@@ -54,6 +61,8 @@ export type Today = {
   /** The cards first answered today, across every deck, which today's new cards include. */
   startedToday: number;
   states: CardStates;
+  /** The model the account runs now; FSRS-7 without [model]. */
+  model: Model;
   readAt: number;
   streakBefore: number;
   /** The distinct cards answered on each of the last `weekDays` study days, today's last; empty without [week]. */
@@ -70,7 +79,7 @@ const idsPerRequest = 100;
 
 /** Reads [Today], or a server failure, or `unreadable` for a row this version cannot read. */
 export async function readToday(
-  options: { streak?: boolean; week?: boolean } = {},
+  options: { streak?: boolean; week?: boolean; model?: boolean } = {},
 ): Promise<{ today: Today } | { failure: ServerFailure | "unreadable" }> {
   const supabase = await createClient();
   const session = await readUserId(supabase);
@@ -86,7 +95,7 @@ export async function readToday(
       .select(columns, counted ? { count: "exact" } : {})
       .eq("user_id", session.userId);
 
-  const [read, before, states, window, minutes, week] = await Promise.all([
+  const [read, before, states, window, minutes, week, ran] = await Promise.all([
     selectAll((from, to, counted) =>
       reviews("id, card_id, rating, reviewed_at, duration_ms", counted)
         .gte("reviewed_at", new Date(start).toISOString())
@@ -99,6 +108,7 @@ export async function readToday(
     readStudyDays(supabase, start, timeZone),
     readDailyMinutes(supabase, session.userId),
     options.week ? readWeek(supabase, now, timeZone) : { week: [] },
+    options.model ? readModels(supabase, session.userId) : { models: [] },
   ]);
   if ("failure" in read) return read;
   if ("failure" in before) return before;
@@ -106,6 +116,7 @@ export async function readToday(
   if ("failure" in window) return window;
   if ("failure" in minutes) return minutes;
   if ("failure" in week) return week;
+  if ("failure" in ran) return ran;
   const answers: TodayAnswer[] = [];
   for (const row of read.rows) {
     const answer = parseAnswer(row);
@@ -151,18 +162,21 @@ export async function readToday(
   const firstAnswers = [...firstToday].flatMap(([cardId, at]) =>
     lastBefore.has(cardId) ? [] : [{ cardId, at }],
   );
-  const load = dayLoad(
-    window.days,
-    dueAtStart(states.states, firstToday, lastBefore, start, timeZone),
-  );
+  const { reviewed, due } = reviewsAtStart(states.states, firstToday, lastBefore, start, timeZone);
+  const load = dayLoad(window.days, reviewed.length + due.length);
+  const taken = dailyReviews(load, minutes.dailyMinutes);
   return {
     today: {
-      day: studyDay(now, firstAnswers, timeZone, dailyNewCards(load, minutes.dailyMinutes)),
+      day: studyDay(now, firstAnswers, timeZone, dailyNewCards(load, minutes.dailyMinutes), {
+        extraReviews: reviewed.slice(taken),
+        waiting: due.slice(Math.max(0, taken - reviewed.length)),
+      }),
       answers,
       load,
       dailyMinutes: minutes.dailyMinutes,
       startedToday: firstAnswers.length,
       states: states.states,
+      model: ran.models.at(-1)?.model ?? "fsrs7",
       readAt: now,
       streakBefore: before.streak,
       week: week.week,
@@ -172,24 +186,30 @@ export async function readToday(
 }
 
 /**
- * The reviews due in the study day starting at [start] as they stood when it started, so
- * answering during it does not change them: the cards due before it ends that were not answered
- * in it, in [firstToday], and the cards answered in it that had an answer before it, in
- * [lastBefore].
+ * The reviews due in the study day starting at [start] as they stood when it started, so answering
+ * during it does not change them: `reviewed`, the cards answered in it, in the order of
+ * [firstToday], that had an answer before it, in [lastBefore]; and `due`, the cards due before it
+ * ends that were not answered in it, earliest due first, a tie broken by the card's id as on every
+ * client.
  */
-function dueAtStart(
+function reviewsAtStart(
   states: CardStates,
   firstToday: ReadonlyMap<CardId, number>,
   lastBefore: ReadonlyMap<CardId, number>,
   start: number,
   timeZone: string,
-): number {
+): { reviewed: CardId[]; due: CardId[] } {
   const end = studyDayEnd(start, timeZone);
-  let due = [...lastBefore.keys()].filter((cardId) => firstToday.has(cardId)).length;
-  for (const [cardId, state] of Object.entries(states)) {
-    if (state && !firstToday.has(cardId as CardId) && state.due < end) due += 1;
+  const due: { cardId: CardId; at: number }[] = [];
+  for (const [id, state] of Object.entries(states)) {
+    const cardId = id as CardId;
+    if (state && !firstToday.has(cardId) && state.due < end) due.push({ cardId, at: state.due });
   }
-  return due;
+  due.sort((a, b) => a.at - b.at || (a.cardId < b.cardId ? -1 : 1));
+  return {
+    reviewed: [...firstToday.keys()].filter((cardId) => lastBefore.has(cardId)),
+    due: due.map(({ cardId }) => cardId),
+  };
 }
 
 /**

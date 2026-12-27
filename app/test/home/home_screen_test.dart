@@ -599,7 +599,7 @@ void main() {
     testWidgets(
       'in a backlog that fills the day the hero says so and Start studies every deck',
       (tester) async {
-        // 120 reviews at 12 s take more than the 20 minutes.
+        // Of 120 reviews at 12 s, 115% of the 20 minutes take 115.
         final list = await _open(
           tester,
           fresh: {'Gamma': 1},
@@ -609,7 +609,7 @@ void main() {
         expect(shownText('Pick up where you left off'), findsOneWidget);
         expect(
           shownText(
-            '120 overdue reviews, most urgent first. New cards wait for now.',
+            '115 overdue reviews, most urgent first. New cards wait for now.',
           ),
           findsOneWidget,
         );

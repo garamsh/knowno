@@ -125,6 +125,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
 
   @protected
+  MemoryParts? dco_decode_opt_box_autoadd_memory_parts(dynamic raw);
+
+  @protected
   Schedule? dco_decode_opt_box_autoadd_schedule(dynamic raw);
 
   @protected
@@ -266,6 +269,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
+
+  @protected
+  MemoryParts? sse_decode_opt_box_autoadd_memory_parts(
+    SseDeserializer deserializer,
+  );
 
   @protected
   Schedule? sse_decode_opt_box_autoadd_schedule(SseDeserializer deserializer);
@@ -441,6 +449,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_i_64(
     PlatformInt64? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_memory_parts(
+    MemoryParts? self,
     SseSerializer serializer,
   );
 

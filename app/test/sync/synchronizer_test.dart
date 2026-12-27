@@ -18,6 +18,13 @@ List<Content> _text(String text) => [TextContent(text)];
 
 /// An engine that refuses every history.
 class _RefusingScheduler implements Scheduler {
+  @override
+  DateTime? reshowAt(
+    CardState? before,
+    List<({Answer answer, DateTime at})> answers,
+    List<ScheduleModelRow> models,
+  ) => null;
+
   const _RefusingScheduler(this._engine);
 
   final Scheduler _engine;

@@ -7,7 +7,9 @@ import 'package:drift/drift.dart';
 import '../../database/database.dart';
 import 'failure.dart';
 import 'model.dart';
+import 'pixels_only.dart';
 import 'server.dart';
+import 'sound_only.dart';
 
 /// The user's media on this device: each file kept in [directory] under its
 /// id, the queue of files waiting to be uploaded and the queue of files the
@@ -58,9 +60,10 @@ class MediaStore {
 
   /// The files of [ids] in [owner]'s folder, each copied onto the device
   /// under a new id as it arrives, so only the files in flight are held in
-  /// memory, and not yet queued (ADR 0113). An id is absent when the server
-  /// holds no file the user may read, its bytes are of no type the bucket
-  /// takes, or the network fails [fetchAttempts] times.
+  /// memory, and not yet queued (ADR 0113). A picture is kept as [pixelsOnly]
+  /// leaves it and a sound as [soundOnly] does. An id is absent when the server holds no file the user may
+  /// read, its bytes are of no type the bucket takes or cannot be read, or
+  /// the network fails [fetchAttempts] times.
   ///
   /// Each file returned is then queued by [addFetched] or deleted by
   /// [discardFetched].
@@ -83,14 +86,20 @@ class MediaStore {
 
   Future<FetchedMedia?> _fetch(String owner, MediaId id) async {
     for (var attempt = 1; ; attempt++) {
-      final Uint8List? bytes;
+      final Uint8List bytes;
       try {
-        bytes = await _server.download(id, owner: owner);
+        final file = await _server.download(id, owner: owner);
+        if (file == null) return null;
+        bytes = switch (mediaTypeOf(file)) {
+          (MediaKind.audio, _) => soundOnly(file),
+          _ => pixelsOnly(file),
+        };
+      } on MediaUnreadable {
+        return null;
       } on MediaFailure {
         if (attempt == fetchAttempts) return null;
         continue;
       }
-      if (bytes == null) return null;
       if (mediaTypeOf(bytes) case (final kind, final mimeType)) {
         final copy = MediaId(_newId());
         await _write(copy, bytes);

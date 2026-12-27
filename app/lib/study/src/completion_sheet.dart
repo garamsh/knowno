@@ -9,7 +9,7 @@ import 'session.dart';
 
 /// Asks, once the day's cards are done, whether to go on: today's cards,
 /// minutes and streak in one line, then, where [more] is true, its question
-/// over "이어서 하기" and "그만하기", the one primary; with no new card left
+/// over "이어서 하기" and "그만하기", the one primary; with no card left
 /// past today's, a line saying so over "완료" alone. Pops true to go on and
 /// false to stop.
 class CompletionSheet extends StatelessWidget {
@@ -21,7 +21,7 @@ class CompletionSheet extends StatelessWidget {
 
   final Completion completion;
 
-  /// Whether new cards are left past today's to go on with.
+  /// Whether due or new cards are left past today's to go on with.
   final bool more;
 
   @override

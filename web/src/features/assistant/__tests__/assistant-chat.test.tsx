@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -7,6 +7,8 @@ import { AssistantChat } from "../components/assistant-chat";
 import { busyRetryMs } from "../use-assistant-chat";
 import type { AssistantEvent, Proposal } from "../protocol";
 import { fakeClient, proposal, stream, usage } from "./fake-client";
+
+import { testRouter } from "@/testing/router";
 
 // jsdom decodes no image: the preparation is design/'s own, and here gives a fixed JPEG.
 vi.mock("@/design/prepare-photo", () => ({
@@ -44,6 +46,22 @@ afterEach(() => {
 });
 
 describe("말랑이's chat", () => {
+  it.each([
+    ["is a link to 홈 where nothing of this site came before", false, 0],
+    ["goes back where a page of this site came before", true, 1],
+  ])("its 뒤로 %s", (_, canGoBack, times) => {
+    vi.stubGlobal("navigation", { canGoBack });
+    const { client } = fakeClient([]);
+    render(<AssistantChat allowance={null} client={client} />);
+    const link = screen.getByRole("link", { name: "뒤로" });
+    expect(link).toHaveAttribute("href", "/");
+    // A click that opens another tab is the link's own.
+    fireEvent.click(link, { ctrlKey: true });
+    expect(testRouter.back).not.toHaveBeenCalled();
+    fireEvent.click(link);
+    expect(testRouter.back).toHaveBeenCalledTimes(times);
+  });
+
   it("draws 말랑이's reply as Markdown and the user's own turn as typed", async () => {
     const { client } = fakeClient([[{ type: "text", delta: "**굵게** 말해요\n\n- 하나" }]]);
     render(<AssistantChat allowance={null} client={client} />);

@@ -1,8 +1,6 @@
-import Form from "next/form";
 import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
-import { SearchField } from "@/design/search-field";
 import { parseDeckId } from "@/features/decks";
 
 import {
@@ -19,17 +17,18 @@ import {
   DeckView,
   GrantAdminForm,
   NoteList,
+  NoteSearch,
+  userListAddress,
+  UserSearch,
   ScreeningQueue,
   ScreeningTermsView,
   TriageActionsView,
   TriageSettingsView,
-  type NoteView,
   listUsers,
-  parsePlanFilter,
+  readUserPage,
   parseCardForm,
   parsePlanId,
   parseProvider,
-  parseStatusFilter,
   parseUserId,
   type PlanId,
   PlansView,
@@ -67,9 +66,6 @@ import {
   readWeekActivity,
   summarizeOutcomes,
   summarizeWeeks,
-  UserFilters,
-  type UserListAddress,
-  userPageSizes,
   UserTable,
   UserView,
   OverviewView,
@@ -86,34 +82,13 @@ import {
   weekUsageDays,
 } from "@/features/admin";
 
+import { firstViews, type NoteSection, noteViews, type Tab } from "./note-views";
+import { searchNotes, searchUsers } from "./search-actions";
+
 /** How many UTC days the daily charts draw. */
 const chartDays = 14;
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
-
-/** The text of a search parameter, or "" when it is absent or repeated. */
-function searchText(value: string | string[] | undefined): string {
-  return typeof value === "string" ? value.trim() : "";
-}
-
-/** The page of the users' list an address names, from 1; the first when it names none or no whole number. */
-function pageNumber(value: string | string[] | undefined): number {
-  return typeof value === "string" && /^[1-9]\d{0,4}$/.test(value) ? Number(value) : 1;
-}
-
-/** The users' list's address as [params] name it, each part its default where it names none it knows. */
-function userListAddress(params: Record<string, string | string[] | undefined>): UserListAddress {
-  const size = userPageSizes.find((known) => String(known) === params.size) ?? userPageSizes[0];
-  const user = typeof params.user === "string" ? parseUserId(params.user) : null;
-  return {
-    query: searchText(params.q),
-    plan: parsePlanFilter(params.plan),
-    status: parseStatusFilter(params.status),
-    page: pageNumber(params.page),
-    size,
-    user,
-  };
-}
 
 /** A prompt version's id in an address: digits only, as the server numbers them. */
 function versionId(value: string | string[] | undefined): number | null {
@@ -204,50 +179,11 @@ export async function OverviewContent() {
   );
 }
 
-/**
- * A view of 신고 or 공개 노트: one of the lists, 검토 중 (the held notes), 금칙어 (the banned
- * words), 처리한 것 (what the AI did, with its sample and appeals) or AI 설정 (the triage's
- * switches, ADR 0244).
- */
-type Tab = NoteView | "held" | "terms" | "triage" | "triage-settings";
-
-/** The page a view is on. */
-type NoteSection = "reports" | "decks";
-
-const noteViews: readonly { view: Tab; section: NoteSection; label: string; empty: string }[] = [
-  {
-    view: "reported",
-    section: "reports",
-    label: "신고된 노트",
-    empty: "처리할 신고가 없어요. 새 신고가 들어오면 여기에 보여요.",
-  },
-  {
-    view: "held",
-    section: "reports",
-    label: "검토 중",
-    empty: "검토 중인 노트가 없어요. 공개 전 점검에서 걸린 노트가 여기에 보여요.",
-  },
-  { view: "triage", section: "reports", label: "AI가 처리한 것", empty: "" },
-  { view: "triage-settings", section: "reports", label: "신고 AI 설정", empty: "" },
-  {
-    view: "public",
-    section: "decks",
-    label: "모든 공개 노트",
-    empty: "공개된 노트가 없어요. 사용자가 노트를 공개하면 여기에 보여요.",
-  },
-  { view: "hidden", section: "decks", label: "숨긴 노트", empty: "숨긴 노트가 없어요." },
-  { view: "terms", section: "decks", label: "금칙어", empty: "" },
-];
-
-/** The first view of each page, which its bare address shows. */
-const firstViews: Record<NoteSection, Tab> = { reports: "reported", decks: "public" };
-
-/** The address of [view], on its page, with [search]. */
-function notesHref(view: Tab, search: string): string {
+/** The address of [view], on its page. */
+function notesHref(view: Tab): string {
   const section = noteViews.find((known) => known.view === view)?.section ?? "decks";
   const params = new URLSearchParams();
   if (view !== firstViews[section]) params.set("view", view);
-  if (search !== "") params.set("q", search);
   const query = params.toString();
   return query === "" ? `/${section}` : `/${section}?${query}`;
 }
@@ -314,10 +250,9 @@ export async function NotesContent({
   searchParams: SearchParams;
 }) {
   const params = await searchParams;
-  const search = searchText(params.q);
   const named = noteViews.find(({ view }) => view === params.view);
   // An address from before 신고 had a page of its own names a view of the other page.
-  if (named !== undefined && named.section !== section) redirect(notesHref(named.view, search));
+  if (named !== undefined && named.section !== section) redirect(notesHref(named.view));
   const shown = named ?? noteViews.find(({ view }) => view === firstViews[section]);
   if (shown === undefined) return null;
   const listed =
@@ -328,7 +263,7 @@ export async function NotesContent({
   const triageSettings = shown.view === "triage-settings";
   const [read, reports, review, queue, terms, verdicts, acted, configured, timeZone] =
     await Promise.all([
-      listed === null ? null : readNotes(listed, search),
+      listed === null ? null : readNotes(listed, ""),
       readOpenReports(),
       shown.view === "held" ? readScreeningReview() : null,
       shown.view === "held" ? null : readScreeningQueue(),
@@ -354,7 +289,7 @@ export async function NotesContent({
         choices={noteViews
           .filter((known) => known.section === section)
           .map(({ view, label }) => ({
-            href: notesHref(view, search),
+            href: notesHref(view),
             label,
             count: waiting(view),
             current: view === shown.view,
@@ -377,31 +312,21 @@ export async function NotesContent({
         {configured !== null && <TriageSettings reads={configured} timeZone={timeZone} />}
         {read !== null && (
           <>
-            <Form role="search" action={`/${section}`} replace className="w-80 max-w-full">
-              {shown.view !== firstViews[section] && (
-                <input type="hidden" name="view" value={shown.view} />
+            <NoteSearch params={{ view: shown.view }} version={now()} search={searchNotes}>
+              {!("failure" in read) && verdicts !== null && "failure" in verdicts && (
+                <AdminFailureMessage failure={verdicts.failure} />
               )}
-              <SearchField
-                label="노트 이름이나 만든 사람 이메일로 검색"
-                name="q"
-                defaultValue={search}
-              />
-            </Form>
-            {!("failure" in read) && verdicts !== null && "failure" in verdicts && (
-              <AdminFailureMessage failure={verdicts.failure} />
-            )}
-            {"failure" in read ? (
-              <AdminFailureMessage failure={read.failure} />
-            ) : (
-              <NoteList
-                timeZone={timeZone}
-                triage={verdicts === null || "failure" in verdicts ? [] : verdicts.data}
-                notes={read.data}
-                empty={
-                  search === "" ? shown.empty : "찾는 노트가 없어요. 다른 단어로 검색해 보세요."
-                }
-              />
-            )}
+              {"failure" in read ? (
+                <AdminFailureMessage failure={read.failure} />
+              ) : (
+                <NoteList
+                  timeZone={timeZone}
+                  triage={verdicts === null || "failure" in verdicts ? [] : verdicts.data}
+                  notes={read.data}
+                  empty={shown.empty}
+                />
+              )}
+            </NoteSearch>
           </>
         )}
       </PageBody>
@@ -425,58 +350,39 @@ export async function DeckContent({ params }: { params: Promise<{ id: string }> 
   return <DeckView deck={read.data} timeZone={timeZone} />;
 }
 
-/**
- * The page of the users' list [named] asks for, or the last page, with the address naming it,
- * where the one asked for is past the end: a page past the end holds no row to carry the total.
- */
-async function readUserPage(named: UserListAddress) {
-  const filter = { query: named.query, plan: named.plan, status: named.status };
-  const list = await listUsers(filter, named.page - 1, named.size);
-  if (named.page === 1 || "failure" in list || list.data.users.length > 0) {
-    return { list, address: named };
-  }
-  const total = await listUsers(filter, 0, 1);
-  if ("failure" in total || total.data.total === 0) return { list: total, address: named };
-  const page = Math.ceil(total.data.total / named.size);
-  return { list: await listUsers(filter, page - 1, named.size), address: { ...named, page } };
-}
-
 export async function UsersContent({ searchParams }: { searchParams: SearchParams }) {
   const named = userListAddress(await searchParams);
   const [{ list, address }, selected, timeZone] = await Promise.all([
-    readUserPage(named),
+    readUserPage(named, ""),
     named.user === null ? null : readUser(named.user),
     adminTimeZone(),
   ]);
   const user = selected !== null && !("failure" in selected) ? selected.data : null;
   const close = usersHref({ ...address, user: null });
   return (
-    <div className="flex min-w-0 flex-1 flex-col">
-      <PageHeader
-        title="사용자"
-        note={"failure" in list ? undefined : `${list.data.total.toLocaleString("ko-KR")}명`}
-      />
-      <div className="flex min-w-0 flex-1 items-stretch">
-        <div className="flex min-w-0 flex-1 flex-col">
-          <PageBody list>
-            <UserFilters address={address} />
-            {selected !== null && "failure" in selected && (
-              <AdminFailureMessage failure={selected.failure} />
-            )}
-            {"failure" in list ? (
-              <AdminFailureMessage failure={list.failure} />
-            ) : (
-              <UserTable page={list.data} address={address} timeZone={timeZone} />
-            )}
-          </PageBody>
-        </div>
-        {user !== null && (
+    <UserSearch
+      address={address}
+      total={"failure" in list ? null : list.data.total}
+      version={now()}
+      search={searchUsers}
+      notice={
+        selected !== null &&
+        "failure" in selected && <AdminFailureMessage failure={selected.failure} />
+      }
+      panel={
+        user !== null && (
           <SidePanel label={user.email} close={close}>
             <UserView user={user} timeZone={timeZone} panel={{ close }} />
           </SidePanel>
-        )}
-      </div>
-    </div>
+        )
+      }
+    >
+      {"failure" in list ? (
+        <AdminFailureMessage failure={list.failure} />
+      ) : (
+        <UserTable page={list.data} address={address} timeZone={timeZone} />
+      )}
+    </UserSearch>
   );
 }
 

@@ -145,6 +145,18 @@ void main() {
         const Pace(reviewMs: defaultReviewCardMs, firstMs: 8000),
       );
     });
+
+    test('a day takes one review at least, however long a card takes', () {
+      expect(DayLoad.of([_day(reviewMs: 100000)], due: 9).reviews(5), 3);
+      expect(DayLoad.of([_day(reviewMs: 400000)], due: 9).reviews(5), 1);
+    });
+
+    test('a card takes at least a millisecond, so answers of no time still give a day its cards', () {
+      final load = DayLoad.of([_day(reviewMs: 0, firstMs: 0)], due: 0);
+
+      expect(load.pace, const Pace(reviewMs: 1, firstMs: 1));
+      expect(load.newCards(5), 60000);
+    });
   });
 
   group('the study days read', () {

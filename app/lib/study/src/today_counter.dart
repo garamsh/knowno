@@ -45,7 +45,7 @@ final class TodayCounted extends TodayCount {
   /// Whether the reviews are a backlog.
   final bool backlog;
 
-  /// The size of the session: every due card and every new one.
+  /// The size of the session: its due cards and its new ones.
   int get total => review + fresh;
 
   /// The whole minutes the session takes at [pace], rounded up.

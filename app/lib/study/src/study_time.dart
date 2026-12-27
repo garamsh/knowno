@@ -51,8 +51,8 @@ final class Pace {
 
 /// The time of one of a kind over [days], the study days of the window, oldest
 /// first: the sum of [ms] over the sum of [n], each day weighted
-/// 0.5^(age / [paceHalfLife]), in whole milliseconds; or [unknown] with fewer
-/// than [paceMinimum] of the kind.
+/// 0.5^(age / [paceHalfLife]), in whole milliseconds, at least one; or [unknown]
+/// with fewer than [paceMinimum] of the kind.
 int _weightedMs(
   List<StudyDayTotal> days,
   int Function(StudyDayTotal) ms,
@@ -68,7 +68,7 @@ int _weightedMs(
     number += weight * n(day);
     count += n(day);
   }
-  return count < paceMinimum ? unknown : (time / number).round();
+  return count < paceMinimum ? unknown : max(1, (time / number).round());
 }
 
 /// The user's [Pace] over [days], the study days of the window, oldest first,
@@ -89,8 +89,8 @@ Pace paceOf(List<StudyDayTotal> days) => Pace(
   ),
 );
 
-/// What a study day's new cards are counted from, as the day stood when it
-/// started, across every deck (ADR 0283).
+/// What a study day's new cards and reviews are counted from, as the day stood
+/// when it started, across every deck (ADR 0283, ADR 0289).
 final class DayLoad {
   /// The load of a day with [due] reviews due, after [days], the study days of
   /// the window, oldest first.
@@ -167,6 +167,10 @@ final class DayLoad {
       ].reduce(min),
     );
   }
+
+  /// How many review cards the day takes at [minutes] a day, at least one: as
+  /// many as keep it within [dayCeilingPercent] of the minutes.
+  int reviews(int minutes) => max(1, _ceilingMs(minutes) ~/ pace.reviewMs);
 
   int _ceilingMs(int minutes) =>
       minutes * Duration.millisecondsPerMinute * dayCeilingPercent ~/ 100;
@@ -250,7 +254,9 @@ Future<List<StudyDayTotal>> readStudyDays(
 /// The day's new cards are its [DayLoad]'s, so answering during
 /// the day does not change them: its due reviews are the cards due before it
 /// ends that were not answered in it, and the cards answered in it that had an
-/// answer before it. A change of the minutes applies at once.
+/// answer before it. It takes [DayLoad.reviews] of those, the ones answered in
+/// it first and then the earliest due; the rest are [StudyDay.waiting]. A
+/// change of the minutes applies at once.
 ///
 /// A failed read throws the `StudyFailure` that reports it.
 Future<({StudyDay day, DayLoad load, int started, int dailyMinutes})>
@@ -270,21 +276,34 @@ readStudyDay(
     firstToday.keys.toList(),
     start,
   );
-  var due = earlier.length;
-  for (final MapEntry(key: card, value: state)
-      in (await repository.allStates()).entries) {
-    if (!firstToday.containsKey(card) && state.due.isBefore(end)) due++;
-  }
-  final load = DayLoad.of(days, due: due);
+  final due =
+      [
+        for (final MapEntry(key: card, value: state)
+            in (await repository.allStates()).entries)
+          if (!firstToday.containsKey(card) && state.due.isBefore(end))
+            (card: card, due: state.due),
+      ]..sort((a, b) {
+        // Every client breaks a tie by the card's id.
+        final byDue = a.due.compareTo(b.due);
+        return byDue != 0 ? byDue : a.card.value.compareTo(b.card.value);
+      });
+  final reviewed = firstToday.keys.where(earlier.containsKey).toList();
+  final load = DayLoad.of(days, due: reviewed.length + due.length);
   final firstAnswers = {
     for (final MapEntry(key: card, value: at) in firstToday.entries)
       if (!earlier.containsKey(card)) card: at,
   };
   final minutes = await repository.dailyMinutes() ?? defaultDailyMinutes;
+  final reviews = load.reviews(minutes);
   final day = StudyDay.at(
     now,
     firstAnswers: firstAnswers,
     newCards: load.newCards(minutes),
+    extraReviews: reviewed.skip(reviews),
+    waiting: {
+      for (final entry in due.skip(max(0, reviews - reviewed.length)))
+        entry.card,
+    },
     offsetAt: offsetAt,
   );
   return (

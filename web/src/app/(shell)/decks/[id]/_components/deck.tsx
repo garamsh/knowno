@@ -25,19 +25,12 @@ import { readDeck } from "./read-deck";
 
 /**
  * The note [params] names, read on the server, as the final screens draw it (ADR 0150): its name
- * with "+ 카드 추가", open on arrival when [searchParams] hold `adding=1`, and 노트 설정, then the
+ * with "+ 카드 추가" and 노트 설정, then the
  * card search, "이 노트 학습 · n장" while it holds a card, and its cards. A note that does not
  * exist, or an id that names none, is not found.
  */
-export async function Deck({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams?: Promise<Record<string, string | string[] | undefined>>;
-}) {
+export async function Deck({ params }: { params: Promise<{ id: string }> }) {
   const deckId = parseDeckId((await params).id);
-  const adding = (await searchParams)?.adding === "1";
   if (!deckId) notFound();
   const [read, studyDay, displayName] = await Promise.all([
     readDeck(deckId),
@@ -63,7 +56,7 @@ export async function Deck({
         deck={deck}
         cards={cards}
         mastered={mastered}
-        add={<AuthoringButton deck={deck} adding={adding} />}
+        add={<AuthoringButton deck={deck} />}
         settings={
           <NoteSettings
             deck={deck}

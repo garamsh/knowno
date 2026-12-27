@@ -1123,31 +1123,31 @@ abstract class AppLocalizations {
   /// **'{cards}장 · {minutes}분 · {days}일 연속'**
   String completionSummary(int cards, int minutes, int days);
 
-  /// The completion sheet's question, under its line of counts, while new cards are left past today's.
+  /// The completion sheet's question, under its line of counts, while due or new cards are left past today's.
   ///
   /// In ko, this message translates to:
   /// **'이어서 더 할까요?'**
   String get studyOnQuestion;
 
-  /// The completion sheet's secondary button: goes on in the same session with the new cards past today's, each answer recorded.
+  /// The completion sheet's secondary button: goes on in the same session with the cards past today's, due before new, each answer recorded.
   ///
   /// In ko, this message translates to:
   /// **'이어서 하기'**
   String get studyOn;
 
-  /// The completion sheet's line in place of studyOnQuestion when no new card is left past today's.
+  /// The completion sheet's line in place of studyOnQuestion when no card is left past today's.
   ///
   /// In ko, this message translates to:
   /// **'더 학습할 카드가 없어요'**
   String get noCardsLeft;
 
-  /// The completion sheet's primary button while new cards are left past today's: closes the study screen.
+  /// The completion sheet's primary button while due or new cards are left past today's: closes the study screen.
   ///
   /// In ko, this message translates to:
   /// **'그만하기'**
   String get stopStudying;
 
-  /// The completion sheet's one button when no new card is left past today's: closes the study screen.
+  /// The completion sheet's one button when no card is left past today's: closes the study screen.
   ///
   /// In ko, this message translates to:
   /// **'완료'**

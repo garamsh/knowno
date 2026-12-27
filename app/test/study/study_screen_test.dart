@@ -47,6 +47,13 @@ import 'study_storage.dart';
 /// Schedules every review one day out, at once.
 class _InstantScheduler implements Scheduler {
   @override
+  DateTime? reshowAt(
+    CardState? before,
+    List<({Answer answer, DateTime at})> answers,
+    List<ScheduleModelRow> models,
+  ) => null;
+
+  @override
   Future<List<CardState>> history(
     List<ReviewRow> reviews,
     List<ScheduleModelRow> models,
@@ -128,7 +135,7 @@ class _StalledRepository implements StudyRepository {
   Future<DateTime?> latestAnswerBefore(DateTime end) async => null;
 
   @override
-  Future<List<ScheduleModelRow>> scheduleModels() => throw UnimplementedError();
+  Future<List<ScheduleModelRow>> scheduleModels() async => [];
 
   @override
   Future<List<ReviewRow>> reviews() async => [];

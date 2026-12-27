@@ -2,8 +2,8 @@
 //! JavaScript reads it.
 
 use knowno_engine_wasm::{
-    Answer, FuzzedReviewRecord, MemoryParts, Model, ModelChange, Outcome, Schedule,
-    memory_retrievability, schedule,
+    Answer, FuzzedReviewRecord, MemoryParts, Model, ModelChange, Outcome, ReviewRecord, Schedule,
+    memory_retrievability, reshow_at, schedule,
 };
 use serde::Deserialize;
 use tsify::{Ts, Tsify};
@@ -171,4 +171,34 @@ fn javascript_tells_the_models_an_empty_history_and_a_refusal_apart() {
         ..history[0]
     };
     assert_eq!(described(&[out_of_range], &[]), "outOfRange");
+}
+
+#[wasm_bindgen_test]
+fn a_missed_card_is_shown_again_the_same_day_under_fsrs_7_alone() {
+    let missed = ReviewRecord {
+        answer: Answer::DontKnow,
+        at: 5 * DAY,
+    };
+    let Outcome::Ok(Some(Schedule { memory, .. })) =
+        scheduled(&[know(0)], &[]).to_rust().expect("deserializes")
+    else {
+        panic!("a reviewed card has a schedule");
+    };
+    let at = |answers: &[ReviewRecord], model| {
+        reshow_at(
+            Some(ts(memory)),
+            answers.iter().copied().map(ts).collect(),
+            ts(model),
+        )
+        .expect("reshowAt throws nothing")
+        .to_rust()
+        .expect("the outcome deserializes")
+    };
+    let Outcome::Ok(Some(shown)) = at(&[missed], Model::Fsrs7) else {
+        panic!("a missed card has a time under FSRS-7");
+    };
+    assert!(shown > missed.at && shown < missed.at + DAY, "{shown}");
+    assert_eq!(at(&[missed], Model::Fsrs6), Outcome::Ok(None));
+    let earlier = ReviewRecord { at: -1, ..missed };
+    assert!(matches!(at(&[earlier], Model::Fsrs7), Outcome::Error(_)));
 }

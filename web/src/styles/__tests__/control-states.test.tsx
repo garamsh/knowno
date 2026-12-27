@@ -202,7 +202,7 @@ describe("the controls' pointer, hover and pressed states", () => {
     }
     expect(pressable(screen.getByRole("link", { name: "모두 학습" }))).toBe(true);
     expect(pressable(screen.getByRole("link", { name: /^French/ }))).toBe(true);
-    expect(pressable(screen.getByRole("button", { name: "chat, 뒷면 cat" }))).toBe(true);
+    expect(pressable(screen.getByRole("link", { name: "chat, 뒷면 cat" }))).toBe(true);
     expect(pressable(screen.getByRole("button", { name: "노트 설정" }))).toBe(true);
     // Control: the note's name, a heading, takes no button state.
     expect(pressable(screen.getByRole("heading", { level: 1, name: "French" }))).toBe(false);

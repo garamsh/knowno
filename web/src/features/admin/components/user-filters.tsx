@@ -14,7 +14,7 @@ import {
 } from "../user-list";
 import { filter } from "./admin-section";
 
-/** How long the search waits after the last keystroke before it changes the address. */
+/** How long the search waits after the last keystroke before it is run. */
 export const searchDelayMs = 250;
 
 const planOptions = [
@@ -32,14 +32,24 @@ const statusOptions = [
 ] as const;
 
 /**
- * The users' search and filters over the list (ADR 0181): the email search, applied
+ * The users' search and filters over the list (ADR 0181): the email search, handed to [onSearch]
  * [searchDelayMs] after the last keystroke, the plan, the status, and how many users a page holds.
- * Each replaces the address on the first page, and the server reads the list again. A change made
- * while the last one is still read builds on it, not on the list the server drew before it.
+ * A filter replaces the address on the first page, and the server reads the list again. The search
+ * stays out of the address; changed past the first page or with a user beside the list, it returns
+ * to the first page. A change made while the last one is still read builds on it, not on the list
+ * the server drew before it.
  */
-export function UserFilters({ address }: { address: UserListAddress }) {
+export function UserFilters({
+  address,
+  searched,
+  onSearch,
+}: {
+  address: UserListAddress;
+  searched: string;
+  onSearch: (query: string) => void;
+}) {
   const router = useRouter();
-  const [query, setQuery] = useState(address.query);
+  const [query, setQuery] = useState(searched);
   const [shown, setShown] = useState(address);
   const [, startTransition] = useTransition();
   // The addresses the filters asked for and the server has not drawn yet.
@@ -57,7 +67,6 @@ export function UserFilters({ address }: { address: UserListAddress }) {
     if (ours) return;
     asked.current.clear();
     setShown(address);
-    setQuery(address.query);
   }, [href, address]);
 
   const replace = useCallback(
@@ -77,14 +86,15 @@ export function UserFilters({ address }: { address: UserListAddress }) {
   };
 
   useEffect(() => {
-    if (query === shown.query) return;
+    if (query.trim() === searched) return;
     const timer = setTimeout(() => {
-      replace({ ...shown, query, page: 1, user: null });
+      onSearch(query.trim());
+      if (shown.page > 1 || shown.user !== null) replace({ ...shown, page: 1, user: null });
     }, searchDelayMs);
     return () => {
       clearTimeout(timer);
     };
-  }, [query, shown, replace]);
+  }, [query, searched, shown, onSearch, replace]);
 
   return (
     <div className="flex flex-wrap items-center gap-2">

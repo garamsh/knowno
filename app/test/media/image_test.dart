@@ -7,6 +7,8 @@ import 'package:knowno/media/media.dart';
 import 'package:knowno/media/src/image.dart';
 import 'package:knowno/media/src/model.dart';
 
+import 'taken_photo.dart';
+
 /// A PNG [width] by [height], white but for a red band 17 px wide at its
 /// horizontal centre and a blue one at its left edge, wide enough to keep
 /// their colour through JPEG.
@@ -62,6 +64,39 @@ void main() {
       expect(cropImage(_png(40, 40)).bytes, isNotEmpty);
     },
   );
+
+  test('an image is stored as its pixels and their colour profile alone, at its own size and scaled', () {
+    for (final scale in [1, 40]) {
+      final taken = img.encodeJpg(takenPhoto(scale: scale));
+      expectTaken(taken);
+
+      for (final prepare in [cropImage, fitImage]) {
+        final prepared = prepare(taken);
+
+        expectPixelsOnly(prepared.bytes);
+        expect(holdsText(prepared.bytes, 'a colour profile'), isTrue);
+      }
+    }
+  });
+
+  test('an image is stored upright from each of the eight orientations', () {
+    for (var orientation = 1; orientation <= 8; orientation++) {
+      final taken = img.encodeJpg(takenPhoto(orientation: orientation));
+
+      final whole = fitImage(taken);
+      final square = cropImage(taken);
+
+      expectPixelsOnly(whole.bytes);
+      expectPixelsOnly(square.bytes);
+      expect((whole.width, whole.height), (64, 32));
+      for (final prepared in [whole, square]) {
+        expectUpright(
+          img.decodeJpg(prepared.bytes)!,
+          reason: 'orientation $orientation',
+        );
+      }
+    }
+  });
 
   group('a whole image (ADR 0109)', () {
     test('keeps its aspect ratio, scaled to the bound on its longer side, '

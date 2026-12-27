@@ -35,8 +35,9 @@ function session(
     startedAt: start,
     version: "v1",
     day: { start: start - 43_200_000, end: start + 43_200_000 },
-    queue: { cards: today.map(card), backlog: false },
+    queue: { cards: today.map(card), fresh: 0, backlog: false },
     relearn: [],
+    model: "fsrs6",
     resumed: false,
     earlier,
     more: more.map(card),
@@ -153,8 +154,9 @@ describe("today's list in the session", () => {
       startedAt: start,
       version: "v1",
       day: { start: start - 43_200_000, end: start + 43_200_000 },
-      queue: { cards: queue.map(card), backlog },
+      queue: { cards: queue.map(card), fresh: 0, backlog },
       relearn: relearn.map(card),
+      model: "fsrs6",
       resumed: true,
       earlier: null,
       more: [],
@@ -191,6 +193,35 @@ describe("today's list in the session", () => {
       expect(at, `backlog ${String(backlog)}`).toBeGreaterThanOrEqual(3);
       expect(at, `backlog ${String(backlog)}`).toBeLessThanOrEqual(5);
     }
+  });
+
+  it("shows the due cards, then the new ones, a missed card before them once its gap has passed", () => {
+    let id = 0;
+    const today = plan(["d1", "d2", "n1", "n2", "n3", "n4", "n5", "n6"], [], false);
+    const study = new StudySession(
+      { ...today, queue: { ...today.queue, fresh: 6 } },
+      () => start,
+      () => `review${String((id += 1))}`,
+    );
+    const shown: string[] = [];
+    while (study.view().kind === "studying") {
+      shown.push(current(study));
+      study.answer(shown.length === 2 ? "dontKnow" : "know");
+    }
+    expect(shown.slice(0, 2).sort()).toEqual(["d1", "d2"]);
+    const missed = shown[1];
+    const gap = shown.lastIndexOf(String(missed)) - 2;
+    expect(gap).toBeGreaterThanOrEqual(3);
+    expect(gap).toBeLessThanOrEqual(5);
+    // Without it, the new cards keep their order.
+    expect(shown.slice(2).filter((name) => name !== missed)).toEqual([
+      "n1",
+      "n2",
+      "n3",
+      "n4",
+      "n5",
+      "n6",
+    ]);
   });
 
   it("counts the session's own answers in the day it opened in, after 04:00 too", () => {
