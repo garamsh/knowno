@@ -225,7 +225,7 @@ describe("a note's card list over markup cards", () => {
   it("shows a marked 글 formatted in its row and names it by what it reads", () => {
     render(<CardGrid deck={deck} cards={[card(cells(text(3, "**apple**", "*사과*")))]} />);
 
-    const row = within(screen.getByRole("region", { name: "카드" })).getByRole("button", {
+    const row = within(screen.getByRole("region", { name: "카드" })).getByRole("link", {
       name: "apple, 뒷면 사과",
     });
     expect(row.querySelector("strong")).toHaveTextContent("apple");
@@ -237,7 +237,7 @@ describe("a note's card list over markup cards", () => {
       <CardGrid deck={deck} cards={[card(cells(cloze(2, { text: "{{c1::Paris}} is big" })))]} />,
     );
 
-    const row = within(screen.getByRole("region", { name: "카드" })).getByRole("button", {
+    const row = within(screen.getByRole("region", { name: "카드" })).getByRole("link", {
       name: /, 뒷면 /,
     });
     expect(row.querySelector('[data-blank="marked"]')).toHaveTextContent("Paris");

@@ -13,6 +13,7 @@ export { ProviderKeys } from "./components/provider-keys";
 export { SidePanel } from "./components/side-panel";
 export { shortTime } from "./format";
 export { AssistantView } from "./components/assistant-view";
+export { userListAddress } from "./user-list-address";
 export { NoteList } from "./components/note-list";
 export { TriageActionsView } from "./components/triage-actions-view";
 export { TriageSettingsView } from "./components/triage-settings-view";
@@ -25,7 +26,8 @@ export { photosByDay, summarizeWeeks, weekUsageDays } from "./usage";
 export { PlansView } from "./components/plans-view";
 export { StoreSecretsView } from "./components/store-secrets-view";
 export { PromptForm } from "./components/prompt-form";
-export { UserFilters } from "./components/user-filters";
+export { NoteSearch } from "./components/note-search";
+export { type FoundUsers, UserSearch } from "./components/user-search";
 export { UserTable } from "./components/user-table";
 export { UserView } from "./components/user-view";
 export {
@@ -58,6 +60,7 @@ export {
   readUser,
   readWeekActivity,
   listUsers,
+  readUserPage,
 } from "./read-admin";
 export { readScreeningQueue, readScreeningReview, readScreeningTerms } from "./read-screening";
 export {

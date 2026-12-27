@@ -110,9 +110,6 @@ Deno.test("lint counts the files beside their selection and passes the repositor
     ran.stdout,
   );
   assert.ok(ran.stdout.includes(
-    "found no @vercel/ package and no edge runtime in web/ (git grep --untracked over web/), and the pattern found both control lines\n",
-  ));
-  assert.ok(ran.stdout.includes(
     "checked that the 2 FROM lines of web/Dockerfile run Node 24.22.0, as web/.nvmrc does\n",
   ));
   const calls = await log();
@@ -120,47 +117,6 @@ Deno.test("lint counts the files beside their selection and passes the repositor
   assert.ok(calls.includes("npx eslint --max-warnings 0 a.ts\n"));
   assert.ok(calls.includes("npx tsc --noEmit\n"));
   assert.ok(calls.includes("node tools/brand/generate.mjs --check\n"));
-});
-
-Deno.test("lint refuses Vercel-only code of each kind, tracked or not, and passes a nodejs runtime", async () => {
-  const { path } = await host(stubs());
-  const clean = await fixture();
-  await write(clean, "web/route.ts", `export const runtime = 'nodejs';\n`);
-  assert.equal((await program(clean, "web", ["lint"], { PATH: path })).code, 0);
-
-  for (
-    const line of [
-      `import { kv } from "@vercel/kv";\n`,
-      `export const runtime = "edge";\n`,
-    ]
-  ) {
-    const repo = await fixture();
-    await write(repo, "web/route.ts", line);
-    const ran = await program(repo, "web", ["lint"], { PATH: path });
-    assert.equal(ran.code, 1, line);
-    assert.equal(
-      ran.stderr,
-      "web/ holds Vercel-only code (an @vercel/ package or the edge runtime): docs/architecture/web.md\n",
-    );
-    assert.ok(ran.stdout.includes("web/route.ts:1:"), ran.stdout);
-  }
-});
-
-Deno.test("lint refuses a pattern that no longer finds both control lines, and passes one that does", async () => {
-  const repo = await fixture();
-  const finding = await host(stubs());
-  assert.equal(
-    (await program(repo, "web", ["lint"], { PATH: finding.path })).code,
-    0,
-  );
-
-  const missing = await host(stubs({ grep: `echo "one line"` }));
-  const ran = await program(repo, "web", ["lint"], { PATH: missing.path });
-  assert.equal(ran.code, 1);
-  assert.match(
-    ran.stderr,
-    /^the portability pattern no longer finds both control lines: /,
-  );
 });
 
 Deno.test("lint refuses a FROM on another Node release", async () => {

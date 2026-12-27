@@ -226,6 +226,14 @@ export function plainText(text: string): string;
 export function replay(history: ReviewRecord[]): Outcome<MemoryStateParts | null>;
 
 /**
+ * When a card is shown again the same day after its last answer, a miss: the first second its
+ * recall is down to 0.85. `before` is its memory before `answers`, `null` for a new card, and
+ * `answers` those given since, in the order they happened. `null` under FSRS-6, `model` being the
+ * account's latest, and for a card with no review.
+ */
+export function reshowAt(before: MemoryParts | null, answers: ReviewRecord[], model: Model): Outcome<bigint | null>;
+
+/**
  * Probability of recall at `at` of a card whose state the caller persisted as `state`.
  */
 export function retrievability(state: MemoryStateParts, at: bigint): Outcome<number>;
@@ -266,6 +274,7 @@ export interface InitOutput {
     readonly parseMarkup: (a: number, b: number, c: number) => void;
     readonly plainText: (a: number, b: number, c: number) => void;
     readonly replay: (a: number, b: number, c: number) => void;
+    readonly reshowAt: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly retrievability: (a: number, b: number, c: bigint) => void;
     readonly reviewCard: (a: number, b: number, c: number, d: bigint, e: number, f: number) => void;
     readonly reviewNewCard: (a: number, b: number, c: bigint, d: number, e: number) => void;

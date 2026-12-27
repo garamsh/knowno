@@ -43,6 +43,8 @@ The `sync` domain: keeping the local database and the signed-in account's rows o
 - Schema v16 puts `card_memories` in place of `card_states`, adds `schedule_models`, and drops the state cursor from `sync_state` ([ADR 0285](adr/0285-compute-each-card-s-memory-on-the-device-from-its-reviews-push-it-and-never-pull-it.md), [`study.md`](study.md)).
   - The v15 to v16 migration keeps each card's state as an FSRS-6 memory, synced and with a review count of 0, so what was due stays due and the next run computes it again. Where the device has an owner or a studied card, it stores FSRS-6 as the account's model since the epoch, which stands until the server's is pulled.
   - Its migration test reads a v15 state, owner and cursors back so, and finds no model on a device with neither.
+- One transaction holds every step of an upgrade and the schema version, so an app that ends partway finds the database as it was and runs the upgrade again when it next opens. Foreign keys go off before it, since SQLite ignores that pragma inside a transaction, and the setting ends with the connection. A step therefore runs no pragma of its own that a transaction ignores.
+  - `app/test/drift/app_database/interrupted_upgrade_test.dart` ends the app at each commit of the upgrade from v14 and from v15, the schemas of the released builds, and finds the database it opens next equal to one upgraded without a stop.
 - Schema v7 indexes, which v8 keeps:
   - `cards_deck_id_created_at` on `(deck_id, created_at)`;
   - `cards_deck_id_card_key`, partial where `deleted_at IS NULL` since v6;

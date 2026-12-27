@@ -1,9 +1,10 @@
 "use client";
 
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useId } from "react";
 
 import { Chip } from "@/design/chip";
 import { FittedLine } from "@/design/fitted-line";
+import { useAddressChoice } from "@/design/use-address";
 
 import { studyDayStart } from "../queue";
 import {
@@ -39,6 +40,7 @@ const periods: readonly { value: StatsPeriod; label: string }[] = [
   { value: "month", label: "30일" },
   { value: "all", label: "전체" },
 ];
+const periodValues = periods.map(({ value }) => value);
 
 /** A share as whole percent. */
 function percent(value: number): number {
@@ -62,7 +64,7 @@ function dateLabel(date: number): string {
  * states its values.
  */
 export function RecordView(props: RecordViewProps) {
-  const [period, setPeriod] = useState<StatsPeriod>("month");
+  const [period, setPeriod] = useAddressChoice("period", periodValues, "month");
   return (
     <div className="flex flex-col gap-4">
       <PeriodChoice period={period} onChange={setPeriod} />

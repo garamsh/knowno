@@ -167,7 +167,7 @@ test("shows a card added and edited on the note, the 노트 page and 홈, and on
   await editor.getByRole("textbox", { name: "뒷면", exact: true }).fill("사과");
   await editor.getByRole("button", { name: "저장", exact: true }).click();
   await expect(editor).toBeHidden();
-  await expect(page.getByRole("button", { name: /^apple/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^apple/ })).toBeVisible();
   await tab(page, "노트", notes);
   await expect(row(/^Fresh, 카드 1장/)).toBeVisible();
   await tab(page, "홈", start);
@@ -176,23 +176,23 @@ test("shows a card added and edited on the note, the 노트 page and 홈, and on
   await expect(row(/^Fresh, 카드 1장/)).toBeVisible();
   await page.goBack();
   await expect(fresh).toBeVisible();
-  await expect(page.getByRole("button", { name: /^apple/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^apple/ })).toBeVisible();
 
   // A card edited shows its new front on the note, and again after a back to it.
   await untilReacted(
-    () => page.getByRole("button", { name: /^apple/ }).click(),
+    () => page.getByRole("link", { name: /^apple/ }).click(),
     () => page.getByRole("dialog", { name: "카드 편집" }).isVisible(),
   );
   const edit = page.getByRole("dialog", { name: "카드 편집" });
   await edit.getByRole("textbox", { name: "앞면", exact: true }).fill("banana");
   await edit.getByRole("button", { name: "저장", exact: true }).click();
   await expect(edit).toBeHidden();
-  await expect(page.getByRole("button", { name: /^banana/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^banana/ })).toBeVisible();
   await tab(page, "노트", notes);
   await page.goBack();
   await expect(fresh).toBeVisible();
-  await expect(page.getByRole("button", { name: /^banana/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^apple/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /^banana/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^apple/ })).toHaveCount(0);
 });
 
 test("shows a rename on the note, the 노트 page and a back to the note, and a delete on the 노트 page and 홈", async ({
@@ -257,7 +257,7 @@ test("shows a card edited and one added on a study screen opened before the save
   await row(/^Fresh, /).click();
   await expect(fresh).toBeVisible();
   await untilReacted(
-    () => page.getByRole("button", { name: /^word 0/ }).click(),
+    () => page.getByRole("link", { name: /^word 0/ }).click(),
     () => page.getByRole("dialog", { name: "카드 편집" }).isVisible(),
   );
   const edit = page.getByRole("dialog", { name: "카드 편집" });

@@ -197,12 +197,9 @@ void main() {
               'studies': [
                 for (final card in plan.selected.cards) card.id.value,
               ],
+              'missed': [for (final card in plan.relearn) card.id.value],
               'order': [
-                for (final card in orderQueue(
-                  plan.selected,
-                  FirstDraw(),
-                  relearn: plan.relearn,
-                ))
+                for (final card in orderQueue(plan.selected, FirstDraw()))
                   card.id.value,
               ],
               'left': plan.left,

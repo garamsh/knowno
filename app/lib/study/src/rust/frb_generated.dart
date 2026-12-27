@@ -70,7 +70,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1800140205;
+  int get rustContentHash => 1722316461;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -98,6 +98,12 @@ abstract class RustLibApi extends BaseApi {
   List<MarkupBlock> crateApiMarkupParseMarkup({required String text});
 
   String crateApiMarkupPlainText({required String text});
+
+  PlatformInt64? crateApiEngineReshowAt({
+    MemoryParts? before,
+    required List<ReviewRecord> answers,
+    required Model model,
+  });
 
   Future<double> crateApiEngineRetrievability({
     required MemoryParts memory,
@@ -296,6 +302,37 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "plain_text", argNames: ["text"]);
 
   @override
+  PlatformInt64? crateApiEngineReshowAt({
+    MemoryParts? before,
+    required List<ReviewRecord> answers,
+    required Model model,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_opt_box_autoadd_memory_parts(before, serializer);
+          sse_encode_list_review_record(answers, serializer);
+          sse_encode_model(model, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 8)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_box_autoadd_i_64,
+          decodeErrorData: sse_decode_engine_error,
+        ),
+        constMeta: kCrateApiEngineReshowAtConstMeta,
+        argValues: [before, answers, model],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiEngineReshowAtConstMeta => const TaskConstMeta(
+    debugName: "reshow_at",
+    argNames: ["before", "answers", "model"],
+  );
+
+  @override
   Future<double> crateApiEngineRetrievability({
     required MemoryParts memory,
     required PlatformInt64 at,
@@ -309,7 +346,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 8,
+            funcId: 9,
             port: port_,
           );
         },
@@ -344,7 +381,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 9,
+            funcId: 10,
             port: port_,
           );
         },
@@ -377,7 +414,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_list_today_card(cards, serializer);
           sse_encode_i_64(dayStart, serializer);
           sse_encode_i_64(dayEnd, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 10)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 11)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_today,
@@ -692,6 +729,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_i_64(raw);
+  }
+
+  @protected
+  MemoryParts? dco_decode_opt_box_autoadd_memory_parts(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_memory_parts(raw);
   }
 
   @protected
@@ -1170,6 +1213,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  MemoryParts? sse_decode_opt_box_autoadd_memory_parts(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_memory_parts(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   Schedule? sse_decode_opt_box_autoadd_schedule(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -1613,6 +1669,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_i_64(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_memory_parts(
+    MemoryParts? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_memory_parts(self, serializer);
     }
   }
 

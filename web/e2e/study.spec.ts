@@ -235,8 +235,8 @@ test("a signed-in user studies two cards, and the server holds their reviews and
   await deckRow.click();
   await expect(page.getByRole("heading", { name: "French", exact: true })).toBeVisible();
   // Every card shown whole, its answer read after its front, with no switch (#629).
-  await expect(page.getByRole("button", { name: "chat, 뒷면 cat", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "chien, 뒷면 dog", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "chat, 뒷면 cat", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "chien, 뒷면 dog", exact: true })).toBeVisible();
   await expect(page.getByRole("switch")).toHaveCount(0);
   await shot(page, "02-deck");
   // Enter opens the deck's session.
@@ -331,6 +331,13 @@ test("a signed-in user studies two cards, and the server holds their reviews and
   await leave.getByRole("button", { name: "취소", exact: true }).click();
   await expect(leave).toHaveCount(0);
   await expect(page).toHaveURL(studyPath);
+  // The browser's back asks the same, and stays on the session.
+  await page.goBack();
+  await expect(leave).toContainText("지금 나가면 저장하지 못한 응답 1개가 사라져요.");
+  await leave.getByRole("button", { name: "취소", exact: true }).click();
+  await expect(leave).toHaveCount(0);
+  await expect(page).toHaveURL(studyPath);
+  await expect(writeFailure).toBeVisible();
   await page.unroute(refuse);
   await page.getByRole("button", { name: "다시 시도", exact: true }).click();
   await expect(writeFailure).toHaveCount(0);
@@ -382,10 +389,10 @@ test("a signed-in user studies two cards, and the server holds their reviews and
   // No new card is left past today's: the completion sheet says so, and offers 완료 alone.
   await expect(completion.getByText("더 학습할 카드가 없어요", { exact: true })).toBeVisible();
   await expect(completion.getByRole("button", { name: "이어서 하기" })).toHaveCount(0);
-  await expect(completion.getByRole("button", { name: "완료", exact: true })).toBeFocused();
+  await expect(completion.getByRole("link", { name: "완료", exact: true })).toBeFocused();
 
   // 완료 returns to the deck page the session was opened from.
-  await completion.getByRole("button", { name: "완료", exact: true }).click();
+  await completion.getByRole("link", { name: "완료", exact: true }).click();
   await expect(page).toHaveURL(`${baseURL}/decks/${deckId}`);
 
   // A deck whose one card is due next week, and was not answered today, has nothing to study.
@@ -572,7 +579,7 @@ test("an answer given just before the browser's back counts on 홈 once back the
   await expect(front).toHaveText(/^(chat|chien)$/);
   const first = (await front.textContent()) ?? "";
 
-  // The answer's write is held at the network until the browser has gone back.
+  // The answer's write is held at the network while the browser goes back.
   let release = () => {};
   const held = new Promise<void>((resolve) => {
     release = resolve;
@@ -594,8 +601,10 @@ test("an answer given just before the browser's back counts on 홈 once back the
   );
   await expect.poll(() => writes, { message: "the setup: the answer's write is held" }).toBe(1);
   await page.goBack();
-  await expect(page).toHaveURL(new URL("/", baseURL).href);
+  // The study page holds the back until the answer is saved, then goes.
+  await expect(page).toHaveURL(/\/study\?/);
   release();
+  await expect(page).toHaveURL(new URL("/", baseURL).href);
 
   // 홈 counts the answer once its write lands, without a reload.
   await expect(today(1)).toBeVisible({ timeout: 15_000 });
@@ -1410,7 +1419,25 @@ test("creates a deck and a card on mobile, warns on a duplicate and keeps saved 
   await capture(page, "authoring-direct");
   await page.getByRole("button", { name: "저장", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "apple, 뒷면 사과", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "apple, 뒷면 사과", exact: true })).toBeVisible();
+  // The open card is in the address: a reload comes back to its editor, and the back closes it.
+  await page.getByRole("link", { name: "apple, 뒷면 사과", exact: true }).click();
+  await expect(page).toHaveURL(/\?card=[0-9a-f-]+$/);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page).not.toHaveURL(/card=/);
+  // A back from a card with an edit not yet saved asks first, the card still named in the address.
+  await page.getByRole("link", { name: "apple, 뒷면 사과", exact: true }).click();
+  await page.getByRole("textbox", { name: "뒷면", exact: true }).fill("능금");
+  await page.goBack();
+  await expect(page.getByText("작성 중인 카드를 버릴까요?", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\?card=[0-9a-f-]+$/);
+  await page.getByRole("button", { name: "버리기", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page).not.toHaveURL(/card=/);
   const client = createClient(url, key, { auth: { persistSession: false } });
   expect((await client.auth.signInWithPassword({ email, password })).error).toBeNull();
   const read = await client

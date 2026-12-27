@@ -112,7 +112,7 @@ export async function proxy(request: NextRequest) {
  * - `misdirected` where the two name different hosts of the deployment. A client sends that to
  *   reach the admin area on the service's host. So does that fetch under `next dev`, whose own
  *   address is the service's, and refused, it leaves the redirect to the browser.
- * - `unknown` where neither names one: an IP address or a preview's address, served as the
+ * - `unknown` where neither names one: an IP address, or any other address, served as the
  *   service.
  */
 function requestedHost(
