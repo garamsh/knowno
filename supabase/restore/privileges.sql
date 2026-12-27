@@ -97,6 +97,8 @@ values
   ('function admin_grant_admin(text)', 'service_role', 'execute'),
   ('function admin_grant_plan(uuid, text, timestamp with time zone)', 'authenticated', 'execute'),
   ('function admin_grant_plan(uuid, text, timestamp with time zone)', 'service_role', 'execute'),
+  ('function admin_job_status()', 'authenticated', 'execute'),
+  ('function admin_job_status()', 'service_role', 'execute'),
   ('function admin_keep_deck_hidden(uuid, text, text)', 'authenticated', 'execute'),
   ('function admin_keep_deck_hidden(uuid, text, text)', 'service_role', 'execute'),
   ('function admin_note_list(text, text)', 'authenticated', 'execute'),
