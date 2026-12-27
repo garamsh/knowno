@@ -29,13 +29,6 @@ class _Scheduler extends Fake implements Scheduler {
   bool refuses = false;
 
   @override
-  DateTime? reshowAt(
-    CardState? before,
-    List<({Answer answer, DateTime at})> answers,
-    List<ScheduleModelRow> models,
-  ) => null;
-
-  @override
   Future<CardState?> fold(
     List<ReviewRow> reviews,
     List<ScheduleModelRow> models,
@@ -231,7 +224,7 @@ void main() {
     test('counts the day it opened in for the streak once every deck is done, '
         'and ends the streak once that day is over and not met', () async {
       int streak(StudySession session) =>
-          (session.state as SessionComplete).completion.streak;
+          (session.state as SessionComplete).finish.streak;
       final device = _Device();
       final french = await device.deck('French', 1);
       final spanish = await device.deck('Spanish', 1);

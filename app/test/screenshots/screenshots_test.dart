@@ -27,6 +27,7 @@ import 'package:knowno/main.dart';
 import 'package:knowno/media/media.dart';
 import 'package:knowno/photo_import/photo_import.dart';
 import 'package:knowno/sharing/sharing.dart';
+import 'package:knowno/study/src/finish_view.dart';
 import 'package:knowno/study/study.dart';
 import 'package:knowno/sync/sync.dart';
 
@@ -771,12 +772,11 @@ void main() {
       await tester.pumpAndSettle();
       for (
         var tries = 0;
-        tries < 10 && shownText(ko.studyComplete).evaluate().isEmpty;
+        tries < 10 && find.byType(FinishView).evaluate().isEmpty;
         tries++
       ) {
         await answer(ko.know);
       }
-      // No new card is left past today's, so the sheet says so.
       await shot(tester, '15-study-complete');
       await largest(tester, '15-study-complete');
       await tap(tester, shownText(ko.studyDone));

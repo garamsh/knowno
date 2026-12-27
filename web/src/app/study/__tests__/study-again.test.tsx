@@ -275,20 +275,20 @@ describe("the study page returned to", () => {
     expect(front()).toBe("edited");
   });
 
-  it("keeps the completion sheet when nothing was saved, and asks a card added since", async () => {
+  it("keeps the finished screen when nothing was saved, and asks a card added since", async () => {
     seedDeck(postgrest, "d1", ["un"]);
     await show();
     await press("{ArrowRight}");
     await settled(1);
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "오늘 목표를 채웠어요" })).toBeInTheDocument();
     leave();
     await show();
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "오늘 목표를 채웠어요" })).toBeInTheDocument();
 
     leave();
     postgrest.seed("cards", cardRow("added", "d1", "cherry", 0));
     await show();
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
     expect([front(), progress()]).toEqual(["cherry", "2장 중 1장 끝냄"]);
   });
 

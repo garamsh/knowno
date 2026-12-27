@@ -818,7 +818,7 @@ void main() {
   );
 
   testWidgets(
-    'with no card left and one answered today, the deck\'s Study this note and 홈\'s Study open the completion sheet',
+    'with no card left and one answered today, the deck\'s Study this note and 홈\'s Study open the finished screen',
     (tester) async {
       await pumpApp(tester);
       await createDeckAndOpen(tester, 'French');
@@ -852,7 +852,7 @@ void main() {
 
       await tester.tap(studyThisDeck);
       await tester.pumpAndSettle();
-      expect(shownText('Done for today'), findsOneWidget);
+      expect(shownText("You met\ntoday's goal"), findsOneWidget);
       await tester.tap(shownText('Done'));
       await tester.pumpAndSettle();
       await showTab(tester, 'Home');
@@ -863,7 +863,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(shownText('Study'));
       await tester.pumpAndSettle();
-      expect(shownText('Done for today'), findsOneWidget);
+      expect(shownText("You met\ntoday's goal"), findsOneWidget);
       await unmountApp(tester);
     },
   );

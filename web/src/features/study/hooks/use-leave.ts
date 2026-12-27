@@ -8,12 +8,11 @@ import { leaveThen } from "@/design/use-back-entry";
 import type { WriteQueue } from "../write-queue";
 
 /** Where a leave goes: a link's address, or the entry before this page, as the browser's back. */
-type Destination = { href: string } | "previous";
+type Destination = { href: string; replace?: boolean } | "previous";
 
 /**
  * Leaving the study page while [writes] holds answers not saved: [exit] sends them before a link
- * out is followed, [exitDialog] before a dialog's choice leaves and [exitBack] before the
- * browser's back does, and [leaving] holds where it was going while the screen asks, which [stay]
+ * out is followed and [exitBack] before the browser's back leaves, and [leaving] holds where it was going while the screen asks, which [stay]
  * answers by staying and [go] by going. [holdsBack] is set from the first answer [unsaved] until
  * the page is left, while the screen holds the history entry that brings the back to [exitBack].
  * While [unsaved], unloading the page asks the browser first.
@@ -27,13 +26,14 @@ export function useLeave(writes: WriteQueue, unsaved: boolean) {
   if (unsaved && !holdsBack) setHoldsBack(true);
   /** The control that asked to leave, which takes the focus back if the user stays. */
   const leaveFrom = useRef<HTMLElement | null>(null);
-  /** Whether a dialog's leave is sending the answers or going, so a second one does nothing. */
+  /** Whether a back is sending the answers, so a second one does nothing. */
   const exiting = useRef(false);
   /** Goes to [to] once the history entries held over this page are dropped. */
   function go(to: Destination) {
     leaveThen(() => {
       if (to !== "previous") {
-        router.push(to.href);
+        if (to.replace) router.replace(to.href);
+        else router.push(to.href);
         return;
       }
       // Where nothing comes before this page the back stays on it, and the next answer holds an
@@ -46,9 +46,9 @@ export function useLeave(writes: WriteQueue, unsaved: boolean) {
    * A link out of the page while answers wait to be saved or an entry is held: instead of
    * following it, sends them, the failed one again first, then goes to [href], or asks before
    * leaving if one fails again. With none waiting, a click that opens another tab is left to the
-   * browser.
+   * browser. With [replace], [href] takes this page's place in the history.
    */
-  function exit(event: MouseEvent<HTMLAnchorElement>, href: string) {
+  function exit(event: MouseEvent<HTMLAnchorElement>, href: string, replace = false) {
     if (writes.getStatus().pending === 0) {
       const elsewhere = event.ctrlKey || event.metaKey || event.shiftKey || event.altKey;
       if (!holdsBack || elsewhere) return;
@@ -56,34 +56,24 @@ export function useLeave(writes: WriteQueue, unsaved: boolean) {
     event.preventDefault();
     leaveFrom.current = event.currentTarget;
     void writes.flush().then((saved) => {
-      if (saved) go({ href });
-      else setLeaving({ href });
+      if (saved) go({ href, replace });
+      else setLeaving({ href, replace });
     });
   }
   /**
-   * Sends the answers waiting, the failed one again first, then goes to [to], or asks before
-   * leaving if one fails again. A second call while one is sending or going does nothing.
+   * Leaves as the browser's back does, once the answers waiting are sent, the failed one again
+   * first, or asks before leaving if one fails again. A second call meanwhile does nothing.
    */
-  function sendThenGo(to: Destination) {
+  function exitBack() {
+    leaveFrom.current = null;
     if (exiting.current) return;
     exiting.current = true;
     void writes.flush().then((saved) => {
       // The page a back leaves is kept, and a later back reaches it again.
-      if (!saved || to === "previous") exiting.current = false;
-      if (saved) go(to);
-      else setLeaving(to);
+      exiting.current = false;
+      if (saved) go("previous");
+      else setLeaving("previous");
     });
-  }
-  /** Leaves for [href] from an open dialog. */
-  function exitDialog(href: string) {
-    // The dialog's own close returns the focus if the user stays.
-    leaveFrom.current = null;
-    sendThenGo({ href });
-  }
-  /** Leaves as the browser's back does. */
-  function exitBack() {
-    leaveFrom.current = null;
-    sendThenGo("previous");
   }
   function stay() {
     setLeaving(null);
@@ -108,5 +98,5 @@ export function useLeave(writes: WriteQueue, unsaved: boolean) {
       window.removeEventListener("beforeunload", listener);
     };
   }, [unsaved]);
-  return { leaving, holdsBack, exit, exitDialog, exitBack, stay, go };
+  return { leaving, holdsBack, exit, exitBack, stay, go };
 }

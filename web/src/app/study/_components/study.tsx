@@ -22,7 +22,10 @@ import {
 } from "@/features/decks";
 import {
   type CardStates,
+  countDay,
+  dateAfter,
   dayPlanOf,
+  dayStateOf,
   firstGoalDay,
   keepGoals,
   leftOf,
@@ -30,8 +33,10 @@ import {
   readToday,
   readyServerEngine,
   repeatAt,
+  sessionMinutes,
   studyDateOf,
   studyDecks,
+  studyHref,
   StudyScreen,
   studyReturn,
 } from "@/features/study";
@@ -41,7 +46,8 @@ import { StudySkeleton } from "./study-skeleton";
 /**
  * Opens a session over the decks [searchParams] names: reads their cards, their states and
  * today's answers on the server and selects the cards left today, through today's list, and the
- * new cards past them.
+ * new cards past them, and counts what the other decks hold of today, which the finished screen
+ * tells.
  * Decks that do not exist, and ids that name no deck, are left out; with none left, the page is
  * not found.
  */
@@ -57,7 +63,7 @@ export async function Study({
   const [read, whole, today] = await Promise.all([
     readLibrary(named),
     readDeckList(),
-    readToday({ streak: true }),
+    readToday({ streak: true, week: true }),
   ]);
   if ("failure" in read) return <Failure failure={read.failure} back={back} />;
   if ("failure" in whole) return <Failure failure={whole.failure} back={back} />;
@@ -101,7 +107,7 @@ export async function Study({
       sounds: { front: sounds(card.front), back: sounds(card.back) },
     }),
   }));
-  const { day, answers, history, studiedMs, states, readAt, load, dailyMinutes, model } =
+  const { day, answers, history, studiedMs, states, readAt, load, dailyMinutes, model, week } =
     today.today;
   // A signed address differs on every read of the same card.
   const version = createHash("sha256")
@@ -122,6 +128,10 @@ export async function Study({
   const every = dayPlanOf(whole.library.cards, states, day, answers);
   const goals = await keepGoals(today.today, whole.library.cards, every);
   if ("failure" in goals) return <Failure failure={goals.failure} back={back} />;
+  // What the other decks hold of today.
+  const others = answers.filter((answer) => !ids.has(answer.cardId));
+  const left = Math.max(0, leftOf(every) - leftOf(plan));
+  const fresh = Math.max(0, countDay(every, states).fresh - countDay(plan, states).fresh);
   const taken = new Set([...plan.selected.cards, ...plan.relearn].map((card) => card.id));
   // The cards done today that the day may show again; the page sends no other of them.
   const known = cards.filter(({ id }) => {
@@ -151,7 +161,10 @@ export async function Study({
   }
   return (
     <StudyScreen
+      // "이어서 학습" opens the page over other decks, a session of its own.
+      key={named.join()}
       back={back}
+      every={studyHref(whole.library.decks.map((deck) => deck.id))}
       loading={<StudySkeleton />}
       plan={{
         startedAt: readAt,
@@ -191,7 +204,21 @@ export async function Study({
           studiedMs,
           met: goals.kept.met,
           streakBefore: goals.kept.streakBefore,
+          weekBefore: week.slice(0, -1).map(({ date: at, cards: studied }, index) => ({
+            date: at,
+            state: dayStateOf(
+              goals.kept.goals.get(dateAfter(date, index + 1 - week.length)),
+              studied > 0,
+            ),
+          })),
+          date: Date.parse(date),
         },
+        elsewhere: {
+          cards: new Set(others.map(({ cardId }) => cardId)).size,
+          timeSpentMs: others.reduce((sum, { durationMs }) => sum + durationMs, 0),
+          left: { cards: left, minutes: sessionMinutes(left - fresh, fresh, load.pace) },
+        },
+        unfinished: leftOf(every) > 0 && !(date >= firstGoalDay && goals.kept.met),
       }}
     />
   );

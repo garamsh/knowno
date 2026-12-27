@@ -7,9 +7,9 @@ import {
   homeMascotRoom,
   homeSky,
   homeWords,
-} from "./home-frame";
-import { StillScene } from "./home-scene";
-import { SkyThemeColor } from "./sky-theme-color";
+} from "@/design/home-frame";
+import { StillScene } from "@/design/home-scene";
+import { SkyThemeColor } from "@/design/sky-theme-color";
 
 /**
  * 홈 while it is read: the sky with its mountains, title, count and the mascot's place, and on the ground the

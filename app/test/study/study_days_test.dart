@@ -37,9 +37,35 @@ Object _named(DayState state) => switch (state) {
 
 typedef _Device = ({AppDatabase db, StudyRepository study});
 
-_Device _device() {
+/// A database holding the one card every answer is to.
+Future<_Device> _device() async {
   final db = AppDatabase(NativeDatabase.memory());
   addTearDown(db.close);
+  final at = DateTime.utc(2026);
+  await db
+      .into(db.decks)
+      .insert(
+        DecksCompanion.insert(
+          id: 'deck',
+          name: 'French',
+          createdAt: at,
+          updatedAt: at,
+        ),
+      );
+  await db
+      .into(db.cards)
+      .insert(
+        CardsCompanion.insert(
+          id: 'card',
+          deckId: 'deck',
+          front: '[]',
+          back: '[]',
+          cardKey: 'card',
+          source: 'manual',
+          createdAt: at,
+          updatedAt: at,
+        ),
+      );
   return (db: db, study: StudyRepository(db, newId: () => 'unused'));
 }
 
@@ -89,7 +115,7 @@ void main() {
     });
 
     test('reads $name', () async {
-      final (:db, :study) = _device();
+      final (:db, :study) = await _device();
       for (final row in goals.values) {
         await db.into(db.studyGoals).insert(row);
       }
@@ -113,7 +139,7 @@ void main() {
       DateTime now,
       UtcOffsetAt offsetAt,
     ) async {
-      final (:db, :study) = _device();
+      final (:db, :study) = await _device();
       await _answer(db, answer);
       return streakOf(await readRecentDays(study, now, offsetAt: offsetAt));
     }

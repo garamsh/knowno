@@ -14,6 +14,7 @@ import {
   readToday,
   readyServerEngine,
   sessionMinutes,
+  StreakDays,
   studyDateOf,
   studyHref,
   todayState,
@@ -30,12 +31,11 @@ import {
   homeMascotRoom,
   homeSky,
   homeWords,
-} from "./home-frame";
-import { HomeScene } from "./home-scene";
-import { sceneClear } from "./home-scene-clear";
+} from "@/design/home-frame";
+import { HomeScene } from "@/design/home-scene";
+import { sceneClear } from "@/design/home-scene-clear";
 import { ProfileButton, readInitial } from "./profile-button";
-import { SkyThemeColor } from "./sky-theme-color";
-import { StreakDays } from "./streak-days";
+import { SkyThemeColor } from "@/design/sky-theme-color";
 
 /** Noon of the study day starting at [start], which names its calendar date in any zone. */
 const noon = (start: number) => start + 12 * 3_600_000;

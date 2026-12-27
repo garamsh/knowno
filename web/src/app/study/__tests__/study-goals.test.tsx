@@ -252,9 +252,9 @@ describe("the days' goals", () => {
     await open("fr");
     await press("{ArrowRight}");
     // The session's cards are done, and the day's are not.
-    expect(await screen.findByRole("dialog")).toHaveAccessibleDescription(/ · 0일 연속$/);
+    expect(await screen.findByRole("heading", { name: "0일 연속" })).toBeVisible();
     await open("es");
     await press("{ArrowRight}");
-    expect(await screen.findByRole("dialog")).toHaveAccessibleDescription(/ · 1일 연속$/);
+    expect(await screen.findByRole("heading", { name: "1일 연속" })).toBeVisible();
   });
 });

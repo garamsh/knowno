@@ -255,7 +255,7 @@ describe("the deck page", () => {
     expect(screen.getAllByText("French")).toHaveLength(1);
   });
 
-  it("with no card left today still links 학습하기 · 0장 to the study page, which opens on nothing to study or on the completion sheet", async () => {
+  it("with no card left today still links 학습하기 · 0장 to the study page, which opens on nothing to study or on the finished day", async () => {
     postgrest.seed("decks", deckRow("d-done", "Done"));
     postgrest.seed("cards", cardRow("c-done", "d-done", "fini"));
     postgrest.seed(
@@ -291,10 +291,11 @@ describe("the deck page", () => {
       if (answered === "yesterday") {
         expect(screen.getByText("오늘은 학습할 카드가 없어요")).toBeInTheDocument();
       } else {
-        expect(screen.getByRole("dialog", { name: "오늘 학습을 다 했어요" })).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "오늘 목표를 채웠어요" })).toBeInTheDocument();
       }
-      // Every way out, the close and the completion sheet's 완료, returns to this deck's page.
-      expect(screen.getByRole("link", { name: "그만하기" }), answered).toHaveAttribute(
+      // The way out, the close or the finished screen's 완료, returns to this deck's page.
+      const out = answered === "today" ? "완료" : "그만하기";
+      expect(screen.getByRole("link", { name: out }), answered).toHaveAttribute(
         "href",
         `/decks/${uuidOf("d-done")}`,
       );

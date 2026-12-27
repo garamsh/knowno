@@ -5,7 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../design/theme.dart';
 import '../../l10n/app_localizations.dart';
-import '../../study/study.dart';
+import 'study_days.dart';
 
 /// "n일 연속", the count in [AppColors.streakNumber], over a circle a day for
 /// the last seven study days, today's last: a day whose goal was met full with

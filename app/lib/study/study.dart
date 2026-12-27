@@ -28,6 +28,7 @@ export 'src/rust/api/engine.dart' show Answer;
 export 'src/queue.dart' show localOffsetAt;
 export 'src/scheduler.dart' show Scheduler;
 export 'src/stats_view.dart' show StatsView;
+export 'src/streak_days.dart' show StreakDays;
 export 'src/study_days.dart'
     show DayMet, DayMissed, DayPartly, DayRest, DayState;
 export 'src/study_goals.dart' show mergeStudyGoals, settlePastGoals;

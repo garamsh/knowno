@@ -147,8 +147,7 @@ abstract final class StudyStyle {
       AppShadow.card(colors);
 
   /// The height of each of the two cards in a body [body] high under the top
-  /// bar: half of what the gaps and the guide's row leave, the completion
-  /// card's place included.
+  /// bar: half of what the gaps and the guide's row leave.
   static double cardHeight(double body) =>
       max(0, (body - topGap - cardGap - guideRow - currentBottomGap) / 2);
 }

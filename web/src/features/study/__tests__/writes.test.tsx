@@ -28,6 +28,8 @@ const noAnswerToday = {
   studiedMs: 0,
   met: false,
   streakBefore: 0,
+  weekBefore: [],
+  date: 0,
 };
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
@@ -384,6 +386,7 @@ describe("a study session's writes", () => {
     const before = { lastReview: earlier.at, due: start - day };
     render(
       <StudyScreen
+        every="/study"
         loading={null}
         plan={{
           startedAt: start,
@@ -403,6 +406,8 @@ describe("a study session's writes", () => {
           dailyMinutes: 20,
           goal: null,
           today: noAnswerToday,
+          elsewhere: { cards: 0, timeSpentMs: 0, left: { cards: 0, minutes: 0 } },
+          unfinished: true,
         }}
       />,
     );
@@ -446,6 +451,7 @@ describe("a study session's writes", () => {
 
     render(
       <StudyScreen
+        every="/study"
         loading={null}
         plan={{
           startedAt: start,
@@ -465,6 +471,8 @@ describe("a study session's writes", () => {
           dailyMinutes: 20,
           goal: null,
           today: noAnswerToday,
+          elsewhere: { cards: 0, timeSpentMs: 0, left: { cards: 0, minutes: 0 } },
+          unfinished: true,
         }}
       />,
     );
@@ -485,6 +493,7 @@ describe("a study session's writes", () => {
   it("schedules a new card's first answer from that answer alone", async () => {
     render(
       <StudyScreen
+        every="/study"
         loading={null}
         plan={{
           startedAt: start,
@@ -504,6 +513,8 @@ describe("a study session's writes", () => {
           dailyMinutes: 20,
           goal: null,
           today: noAnswerToday,
+          elsewhere: { cards: 0, timeSpentMs: 0, left: { cards: 0, minutes: 0 } },
+          unfinished: true,
         }}
       />,
     );
@@ -528,6 +539,7 @@ describe("a study session's writes", () => {
     const before = { lastReview: earlier.at, due: start - day };
     render(
       <StudyScreen
+        every="/study"
         loading={null}
         plan={{
           startedAt: start,
@@ -547,6 +559,8 @@ describe("a study session's writes", () => {
           dailyMinutes: 20,
           goal: null,
           today: noAnswerToday,
+          elsewhere: { cards: 0, timeSpentMs: 0, left: { cards: 0, minutes: 0 } },
+          unfinished: true,
         }}
       />,
     );

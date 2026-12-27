@@ -1,6 +1,7 @@
 export { DailyMinutes } from "./components/daily-minutes";
 export { RecordView } from "./components/record-view";
 export { RetentionPreview } from "./components/retention-preview";
+export { StreakDays } from "./components/streak-days";
 export { StudyScreen } from "./components/study-screen";
 export { StudyStateRead } from "./components/study-state-read";
 export { type CardStates, newCards, studyDateOf, studyDayEnd, studyDayStart } from "./queue";

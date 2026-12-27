@@ -17,7 +17,7 @@ import 'package:knowno/home/src/deck_screen.dart';
 import 'package:knowno/home/src/home_screen.dart';
 import 'package:knowno/home/src/progress_bar.dart';
 import 'package:knowno/home/src/home_tab.dart';
-import 'package:knowno/home/src/streak_days.dart';
+import 'package:knowno/study/src/streak_days.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 import 'package:knowno/media/media.dart';
 import 'package:knowno/photo_import/photo_import.dart';
