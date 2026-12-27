@@ -52,9 +52,19 @@ List<Override> homeOverrides(
 
 var _reviews = 0;
 
-/// Schedules nothing; for the 기록 tab, folds every card into no state and
+/// Schedules nothing, and shows no answered card again in the day; for the
+/// 기록 tab, folds every card into no state and
 /// recalls every stored state at [homeRecall].
 class _UnusedScheduler extends Fake implements Scheduler {
+  @override
+  DayRepeat? repeatAt(
+    CardState? before,
+    List<GivenAnswer> answers,
+    List<ScheduleModelRow> models, {
+    required DateTime dayStart,
+    required DateTime dayEnd,
+  }) => null;
+
   @override
   Future<List<CardState>> history(
     List<ReviewRow> reviews,
