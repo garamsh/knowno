@@ -127,7 +127,9 @@ describe("the terms of service, on who may join and how", () => {
     expect(
       effective.getByText(/^2027년 1월 4일 전까지는 2026년 11월 30일부터 시행한 글이 적용돼요/),
     ).toBeInTheDocument();
-    expect(effective.getByText("만 14세 이상만 가입할 수 있다는 것을 더했어요.")).toBeInTheDocument();
+    expect(
+      effective.getByText("만 14세 이상만 가입할 수 있다는 것을 더했어요."),
+    ).toBeInTheDocument();
     expect(effective.getByText(/Google 계정으로만 로그인한다고 적었던 것을/)).toBeInTheDocument();
   });
 });
