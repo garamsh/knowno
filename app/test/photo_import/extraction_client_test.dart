@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -733,6 +734,13 @@ void main() {
     );
 
     await expectLater(_extract(client), throwsA(isA<ExtractionOffline>()));
+
+    final refused = _client((_) async => throw const HandshakeException('no'));
+    await expectLater(_extract(refused), throwsA(isA<ExtractionOffline>()));
+    await expectLater(
+      refused.reread(_photo, set: 'set1', cancel: Completer<void>().future),
+      throwsA(isA<ExtractionOffline>()),
+    );
   });
 
   test('without a session nothing is sent and sign-in is required', () async {

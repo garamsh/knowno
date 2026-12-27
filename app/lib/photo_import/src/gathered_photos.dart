@@ -98,20 +98,23 @@ final class GatheredPhotos extends ChangeNotifier {
   Future<void> _prepareAll() async {
     if (_preparing) return;
     _preparing = true;
-    while (true) {
-      final next = _photos.where((photo) => photo._image == null).firstOrNull;
-      if (next == null || _disposed) break;
-      try {
-        final photo = await next._prepared;
-        next._image = MemoryImage(photo.bytes);
-        if (!_disposed) notifyListeners();
-      } on PhotoImportFailure catch (cause) {
-        if (_disposed) break;
-        failure = cause;
-        _remove(next);
+    try {
+      while (true) {
+        final next = _photos.where((photo) => photo._image == null).firstOrNull;
+        if (next == null || _disposed) break;
+        try {
+          final photo = await next._prepared;
+          next._image = MemoryImage(photo.bytes);
+          if (!_disposed) notifyListeners();
+        } on PhotoImportFailure catch (cause) {
+          if (_disposed) break;
+          failure = cause;
+          _remove(next);
+        }
       }
+    } finally {
+      _preparing = false;
     }
-    _preparing = false;
   }
 
   @override

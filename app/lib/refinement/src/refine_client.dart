@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show IOException;
 
 import 'package:http/http.dart' as http;
 
@@ -120,6 +121,9 @@ final class HttpRefineClient implements RefineClient {
       if (expired.isCompleted) throw const RefineTimedOut();
       return null;
     } on http.ClientException catch (cause) {
+      throw RefineOffline(cause);
+    } on IOException catch (cause) {
+      // A failed TLS handshake, among others, comes as it is.
       throw RefineOffline(cause);
     } finally {
       timer.cancel();

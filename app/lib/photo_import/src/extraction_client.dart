@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show IOException;
 import 'dart:math' show max, min;
 
 import 'package:flutter/foundation.dart' show immutable;
@@ -320,6 +321,9 @@ final class HttpExtractionClient implements ExtractionClient {
     } on http.RequestAbortedException {
       return null;
     } on http.ClientException catch (cause) {
+      throw ExtractionOffline(cause);
+    } on IOException catch (cause) {
+      // A failed TLS handshake, among others, comes as it is.
       throw ExtractionOffline(cause);
     }
   }

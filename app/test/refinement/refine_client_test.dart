@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -363,6 +364,10 @@ void main() {
       expect(sent, 0);
       await expectLater(
         _refine(_client((_) async => throw http.ClientException('no network'))),
+        throwsA(isA<RefineOffline>()),
+      );
+      await expectLater(
+        _refine(_client((_) async => throw const HandshakeException('no'))),
         throwsA(isA<RefineOffline>()),
       );
     },
