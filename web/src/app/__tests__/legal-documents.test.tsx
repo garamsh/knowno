@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { render } from "@/testing/render";
@@ -104,16 +104,19 @@ describe("the privacy policy, on fixing and pasting with AI", () => {
       "AI로 카드를 만들거나 고칠 때 보내는 내용: 붙여넣은 글, 고칠 카드와 고쳐 달라고 적은 글이에요. 붙여넣은 글과 고쳐 달라고 적은 글은 서버에 저장하지 않아요.",
     );
     expect(screen.getByRole("region", { name: "개인정보의 국외 이전" })).toHaveTextContent(
-      "카드 고치기: 고칠 카드, 요청 글, 카드를 더 만들 때 쓰는 글이나 사진",
+      "카드 고치기: 고칠 카드, 요청 글, 카드를 더 만들 때 직접 적은 글이나 보낸 사진",
     );
     expect(screen.getByRole("region", { name: "개인정보의 국외 이전" })).toHaveTextContent(
-      "글로 카드 만들기: 붙여넣은 글",
+      "사진이나 PDF로 카드 만들기: 고른 사진, PDF에서 고른 쪽을 바꾼 사진",
+    );
+    expect(screen.getByRole("region", { name: "개인정보의 국외 이전" })).not.toHaveTextContent(
+      "글로 카드 만들기",
     );
     expect(screen.getByRole("region", { name: "개인정보의 이용 목적" })).toHaveTextContent(
-      "붙여넣은 글에서 카드를 만들고, 요청대로 카드를 고쳐요.",
+      "요청대로 카드를 고치고, 직접 적은 글로 카드를 더 만들어요.",
     );
     expect(screen.getByRole("region", { name: "시행일과 변경" })).toHaveTextContent(
-      "새로 생기는 AI 카드 고치기와 글로 카드 만들기를 위해, 그때 보내는 내용과 이용 목적, 그 내용을 받는 곳의 설명을 더했어요.",
+      "새로 생기는 AI 카드 고치기와 PDF로 카드 만들기를 위해, 그때 보내는 내용과 이용 목적, 그 내용을 받는 곳의 설명을 더했어요.",
     );
   });
 });
@@ -123,13 +126,11 @@ describe("the privacy policy, on who receives what AI fixing and pasting send", 
     await render(PrivacyPage, {});
 
     const processors = screen.getByRole("region", { name: "개인정보 처리의 위탁" });
-    expect(processors).toHaveTextContent(
-      "OpenRouter: 사진 추출, 글로 카드 만들기, 카드 고치기, 말랑이와",
-    );
+    expect(processors).toHaveTextContent("OpenRouter: 사진 추출, 카드 고치기, 말랑이와");
     const overseas = screen.getByRole("region", { name: "개인정보의 국외 이전" });
     expect(overseas).toHaveTextContent("카드로 만들 사진과 글, 고칠 카드, 말랑이의 내용을");
     expect(overseas).toHaveTextContent(
-      "사진이나 글로 카드를 만들거나 카드를 고치거나 말랑이를 쓰지 않으면 그 사진, 글, 고칠 카드와 대화는",
+      "사진이나 PDF로 카드를 만들거나 카드를 고치거나 말랑이를 쓰지 않으면 그 사진, 글, 고칠 카드와 대화는",
     );
   });
 });
@@ -141,7 +142,7 @@ describe("the privacy policy, on not counting a photo twice", () => {
     expect(
       screen.getByRole("region", { name: "수집하는 개인정보 항목과 수집 방법" }),
     ).toHaveTextContent(
-      "같은 사진을 두 번 세지 않으려고, 사진에서 계산한 값을 하루 동안 두었다가 지워요. 이 값으로 사진을 되살릴 수는 없어요. 백업에는 60일쯤 남을 수 있어요.",
+      "같은 사진을 두 번 세지 않고, 다시 읽을 때 같은 사진인지 확인하려고, 사진에서 계산한 값을 하루 동안 두었다가 지워요. 이 값으로 사진을 되살릴 수는 없어요. 백업에는 60일쯤 남을 수 있어요.",
     );
     expect(screen.getByRole("region", { name: "시행일과 변경" })).toHaveTextContent(
       "같은 사진을 두 번 세지 않으려고 사진에서 계산한 값을 하루 동안 둔다는 것을 더했어요.",
@@ -314,7 +315,7 @@ describe("the privacy policy", () => {
       expect(
         processors.getByText(
           new RegExp(
-            `^${name}: .*고른 AI 모델에 따라 OpenRouter를 거쳐 .*카드 내용 읽기, 글로 카드 만들기, 카드 고치기와 말랑이`,
+            `^${name}: .*고른 AI 모델에 따라 OpenRouter를 거쳐 .*카드 내용 읽기, 카드 고치기와 말랑이`,
           ),
         ),
       ).toBeInTheDocument();
@@ -576,5 +577,28 @@ describe("the privacy policy", () => {
         /서버의 계정과 그 계정의 노트, 카드, 학습 기록, 표시 이름, 신고, 차단, 이용 기록이 모두 삭제돼요/,
       ),
     ).toBe(way);
+  });
+});
+
+describe("the legal documents, on making cards from a PDF", () => {
+  it("say a PDF's chosen pages are sent as pictures and count against the limit", async () => {
+    await render(PrivacyPage, {});
+
+    const items = screen.getByRole("region", { name: "수집하는 개인정보 항목과 수집 방법" });
+    expect(items).toHaveTextContent("사진이나 PDF로 카드를 만든 시각과 장수,");
+    expect(items).toHaveTextContent(
+      "PDF로 카드를 만들 때는 고른 쪽을 기기에서 사진으로 바꿔 보내고, PDF 파일은 보내지 않아요.",
+    );
+    expect(screen.getByRole("region", { name: "개인정보의 이용 목적" })).toHaveTextContent(
+      "사진과 PDF에서 카드를 찾아 만들고, 이용 한도를 적용해요.",
+    );
+    cleanup();
+
+    await render(TermsPage, {});
+
+    expect(document.body).toHaveTextContent(
+      "사진이나 PDF로 카드를 만들면 AI 모델이 내용을 읽어 카드 후보를 만들어요.",
+    );
+    expect(document.body).toHaveTextContent("사진과 PDF로 카드를 만드는 한도가 더 크고,");
   });
 });
