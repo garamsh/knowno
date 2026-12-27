@@ -17,7 +17,7 @@ import { redirectTarget } from "@/testing/redirect";
 import { render } from "@/testing/render";
 import { signedInCookies } from "@/testing/session";
 
-import { AdminsContent, AssistantContent } from "../_components/content";
+import { LogContent, AssistantContent } from "../_components/content";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
 vi.mock("next/navigation", async (importOriginal) => ({
@@ -69,7 +69,7 @@ describe("the card forms' skills on 말랑이", () => {
     expect(list.getAllByRole("link").map((link) => link.textContent)).toEqual([
       "글 · v1 사용 중text summary",
       "단어 · v2 사용 중senses summary",
-      "빈칸 문장 · v3 사용 중cloze summaryv7 테스트 중",
+      "빈칸 문장 · v3 사용 중cloze summaryv7 시험 중",
       "표 · v4 사용 중table summary",
       "사진 · v5 사용 중image summary",
       "섞어서 · v6 사용 중mixed summary",
@@ -86,7 +86,7 @@ describe("the card forms' skills on 말랑이", () => {
     seedDraft();
     await assistant({ skill: "cloze" });
     const panel = within(
-      screen.getByRole("region", { name: "빈칸 문장 · 초안 (관리자만 테스트 중)" }),
+      screen.getByRole("region", { name: "빈칸 문장 · 초안 (관리자만 시험 중)" }),
     );
     expect(panel.getByRole("heading", { name: "cloze, tried" })).toBeInTheDocument();
     expect(panel.getByText("지금 사용 중: v3 · cloze summary")).toBeInTheDocument();
@@ -206,7 +206,7 @@ describe("a skill draft: saved, applied to everyone or ended", () => {
     expect(admin.cardFormSkillLabels.get("cloze test")).toBe(7);
     expect(admin.cardFormSkillLabels.get("cloze active"), "the version in use is kept").toBe(3);
     expect(admin.audit.map((entry) => entry.action)).toEqual(["save_card_form_skill"]);
-    await render(AdminsContent, {});
+    await render(LogContent, {});
     expect(screen.getByRole("link", { name: "빈칸 문장" })).toHaveAttribute(
       "href",
       "/assistant?skill=cloze",
@@ -226,11 +226,11 @@ describe("a skill draft: saved, applied to everyone or ended", () => {
     seedDraft();
     expect(await clearCardFormSkillTest("table")).toEqual({
       changed: false,
-      message: "테스트 중인 스킬이 없어요.",
+      message: "시험 중인 스킬이 없어요.",
     });
     expect(await activateCardFormSkill("table")).toEqual({
       changed: false,
-      message: "테스트 중인 스킬이 없어요.",
+      message: "시험 중인 스킬이 없어요.",
     });
     expect(await clearCardFormSkillTest("poem")).toEqual({
       changed: false,
@@ -260,7 +260,7 @@ describe("a skill draft: saved, applied to everyone or ended", () => {
     admin.cardFormSkillLabels.set("senses test", 8);
     expect(await clearCardFormSkillTest("senses")).toEqual({
       changed: true,
-      message: "테스트를 끝냈어요. 관리자도 사용 중인 스킬을 써요.",
+      message: "시험을 끝냈어요. 관리자도 사용 중인 스킬을 써요.",
     });
     expect(admin.cardFormSkillLabels.get("senses active"), "ending a test applies nothing").toBe(2);
     expect(admin.cardFormSkillLabels.has("senses test")).toBe(false);
