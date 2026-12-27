@@ -500,8 +500,11 @@ class StudySession extends ChangeNotifier {
       final (read, states) = await readCards(decks, cards, _repository);
       final now = _clock();
       final start = studyDayStart(now, _offsetAt);
-      final (:day, :pace, due: _, started: _, dailyMinutes: _) =
-          await readStudyDay(_repository, now, _offsetAt);
+      final (:day, :load, started: _, dailyMinutes: _) = await readStudyDay(
+        _repository,
+        now,
+        _offsetAt,
+      );
       final byId = {for (final card in read) card.id: card};
       final storedSince = await _repository.answersSince(start);
       _storedToday = [
@@ -549,7 +552,10 @@ class StudySession extends ChangeNotifier {
       final fresh = _queue.where((card) => !states.containsKey(card.id)).length;
       _size = SessionSize(
         cards: _queue.length,
-        minutes: pace.minutes(reviews: _queue.length - fresh, fresh: fresh),
+        minutes: load.pace.minutes(
+          reviews: _queue.length - fresh,
+          fresh: fresh,
+        ),
         resumed: plan.done.isNotEmpty,
       );
       // Opening the screen with no card left today is the choice to go on.

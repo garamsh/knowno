@@ -294,9 +294,9 @@ Future<_Study> _open(
   final seeding = StudyRepository(db, newId: () => 'seed${ids++}');
   final deck = (await tester.runAsync(() async {
     final deck = await deckRepository.createDeck('French');
-    // 5 minutes at 10 s a card, the pace while too few answers are stored:
-    // [_quota] new cards a day.
-    await seeding.setDailyMinutes(5, at: created);
+    // 32 minutes at the pace while too few answers are stored: [_quota] new
+    // cards a day.
+    await seeding.setDailyMinutes(32, at: created);
     // Cards of another deck answered today, which take the day's new cards.
     if (answeredElsewhere > 0) {
       final other = await deckRepository.createDeck('Spanish');
@@ -3320,7 +3320,7 @@ final _answeredToday = CardState(
   return (names, {for (final name in names.take(today)) name: _answeredToday});
 }
 
-/// The day's new cards: the 5 daily minutes [_open] stores, at 10 s a card.
+/// The day's new cards: what the 32 daily minutes [_open] stores take.
 const _quota = 30;
 
 /// Last answered four days before the session's day and due before it began.

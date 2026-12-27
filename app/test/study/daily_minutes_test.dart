@@ -20,20 +20,14 @@ import 'minutes_sheet.dart';
 import 'study_storage.dart';
 import '../word_breaks.dart';
 
-/// A plan at the unknown pace of 10 s, with [unstarted] cards never answered.
-MinutesPlan _plan({
-  int due = 0,
-  int started = 0,
-  required int unstarted,
-  bool backlog = false,
-}) => MinutesPlan(
-  minutes: null,
-  due: due,
-  started: started,
-  unstarted: unstarted,
-  backlog: backlog,
-  pace: Pace.unknown,
-);
+/// A plan at the unknown pace, with [unstarted] cards never answered.
+MinutesPlan _plan({int due = 0, int started = 0, required int unstarted}) =>
+    MinutesPlan(
+      minutes: null,
+      load: DayLoad.of(const [], due: due),
+      started: started,
+      unstarted: unstarted,
+    );
 
 /// Shows [DailyMinutesRow] over an in-memory database at [homeNow], on a
 /// phone's screen, in [locale].
@@ -78,25 +72,18 @@ void main() {
 
   group('what a choice of minutes means', () {
     test('today takes the new cards the minutes leave room for, less those started today', () {
-      // 20 min at 10 s: 120 a day, of which 20 were started today.
-      final (:fresh, :after) = _plan(started: 20, unstarted: 500).at(20);
-      expect(fresh, 100);
-      // 400 left after today, 120 a day: four more days.
+      // 20 min take 18 a day, of which 8 were started today.
+      final (:fresh, :after) = _plan(started: 8, unstarted: 80).at(20);
+      expect(fresh, 10);
+      // 70 left after today, 18 a day: four more days.
       expect(after, 4);
     });
 
     test('due reviews come first, so a backlog of them leaves no new card', () {
-      // 60 due reviews at 10 s fill 10 minutes.
+      // 60 due reviews at 12 s take 12 minutes.
       expect(_plan(due: 60, unstarted: 50).at(10), (fresh: 0, after: null));
-      // Control: five more minutes leave room for 30.
-      expect(_plan(due: 60, unstarted: 50).at(15).fresh, 30);
-    });
-
-    test('in a backlog no new card is taken, whatever the minutes', () {
-      expect(_plan(unstarted: 50, backlog: true).at(60), (
-        fresh: 0,
-        after: null,
-      ));
+      // Control: five more minutes leave room for 3 min / 16 s.
+      expect(_plan(due: 60, unstarted: 50).at(15).fresh, 11);
     });
 
     test('today takes no more than the cards left, and with none left no day is counted', () {

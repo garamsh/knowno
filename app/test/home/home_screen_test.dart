@@ -121,7 +121,7 @@ class _List {
 /// answered that many days before and due tomorrow, and in each named in
 /// [mastered] that many reviewed after
 /// a 30-day interval and due in ten days.
-/// [pace] is the time the user's answers took; [unreadable] names the decks
+/// [unreadable] names the decks
 /// whose cards cannot be read. The first-run daily minutes step has shown
 /// unless [minutesAsked] is false. The screen is a phone's unless [screen]
 /// says otherwise, in the light theme unless [theme] is another, with
@@ -150,7 +150,6 @@ Future<_List> _open(
   Map<String, int> answeredToday = const {},
   Map<int, int> answeredBefore = const {},
   Map<String, int> mastered = const {},
-  Duration? pace,
   Set<String> unreadable = const {},
   Widget Function(DeckId? deck, PhotoOrigin origin)? photoImport,
   SpreadsheetPick? spreadsheet,
@@ -220,7 +219,6 @@ Future<_List> _open(
       for (var i = 0; i < count; i++) {
         final card = await add(name, '$name due $i');
         await storeState(db, card, due: homeNow, days: dueDays);
-        if (pace != null) await storeAnswers(db, card, 20, pace);
       }
     }
     for (final MapEntry(key: name, value: count) in later.entries) {
@@ -474,7 +472,6 @@ void main() {
           tester,
           fresh: {'Alpha': 2, 'Gamma': 1},
           due: {'Alpha': 1, 'Beta': 3},
-          pace: const Duration(seconds: 25),
         );
         final colors = AppColors.of(tester.element(find.byType(HomeTab)));
         final sky = tester.widget<DecoratedBox>(
@@ -498,8 +495,9 @@ void main() {
         final count = tester.widget<Text>(shownText('7 cards'));
         expect(count.style?.fontSize, AppType.heroFigure.fontSize);
         expect(count.style?.color, colors.onHero);
-        // Seven cards at 25 s each take 175 s, about 3 minutes.
-        expect(shownText('About 3 min'), findsOneWidget);
+        // With no answer stored, four reviews at 12 s and three new cards at
+        // 16 s take 96 s, about 2 minutes.
+        expect(shownText('About 2 min'), findsOneWidget);
         final mascot = tester.widget<Mascot>(find.byType(Mascot).first);
         expect(mascot.size, AppSize.mascotHero);
         expect(mascot.expression, MascotExpression.thinking);
@@ -598,30 +596,47 @@ void main() {
       },
     );
 
-    testWidgets('in a backlog the hero says so and Start studies every deck', (
-      tester,
-    ) async {
-      final list = await _open(
-        tester,
-        fresh: {'Gamma': 1},
-        due: {'Alpha': 4, 'Beta': 3},
-        dueDays: 30,
-      );
-      expect(shownText('Pick up where you left off'), findsOneWidget);
-      expect(
-        shownText(
-          '7 overdue reviews, most urgent first. New cards wait for now.',
-        ),
-        findsOneWidget,
-      );
-      expect(
-        tester.widget<Mascot>(find.byType(Mascot).first).expression,
-        MascotExpression.thinking,
-      );
-      await list.tap('Start');
-      expect(list.session, list.ids.values.toSet());
-      await list.close();
-    });
+    testWidgets(
+      'in a backlog that fills the day the hero says so and Start studies every deck',
+      (tester) async {
+        // 120 reviews at 12 s take more than the 20 minutes.
+        final list = await _open(
+          tester,
+          fresh: {'Gamma': 1},
+          due: {'Alpha': 70, 'Beta': 50},
+          dueDays: 30,
+        );
+        expect(shownText('Pick up where you left off'), findsOneWidget);
+        expect(
+          shownText(
+            '120 overdue reviews, most urgent first. New cards wait for now.',
+          ),
+          findsOneWidget,
+        );
+        expect(
+          tester.widget<Mascot>(find.byType(Mascot).first).expression,
+          MascotExpression.thinking,
+        );
+        await list.tap('Start');
+        expect(list.session, list.ids.values.toSet());
+        await list.close();
+      },
+    );
+
+    testWidgets(
+      'in a backlog that leaves room for new cards the hero counts the day',
+      (tester) async {
+        final list = await _open(
+          tester,
+          fresh: {'Gamma': 1},
+          due: {'Alpha': 4, 'Beta': 3},
+          dueDays: 30,
+        );
+        expect(shownText('8 cards'), findsOneWidget);
+        expect(shownText('Pick up where you left off'), findsNothing);
+        await list.close();
+      },
+    );
 
     testWidgets(
       'once today\'s cards are done the sky says so with the cards done over the sleepy mascot, today\'s dot is filled and Study is secondary',
@@ -956,7 +971,7 @@ void main() {
         tester,
         locale: const Locale('ko'),
         fresh: {'Gamma': 1},
-        due: {'Alpha': 40, 'Beta': 30},
+        due: {'Alpha': 70, 'Beta': 50},
         dueDays: 30,
       ),
     };
@@ -1032,12 +1047,12 @@ void main() {
         final list = await _open(
           tester,
           decks: ['Alpha'],
-          fresh: {'Alpha': 150},
-          // Wide enough for the three-figure counts in the test font.
+          fresh: {'Alpha': 22},
+          // Wide enough for the sheet's tiles in the test font.
           screen: const Size(800, 844),
         );
-        // 20 minutes at the unknown pace of 10 s: 120 new cards.
-        expect(shownText('120 cards'), findsOneWidget);
+        // 20 minutes at the unknown pace: 18 new cards.
+        expect(shownText('18 cards'), findsOneWidget);
         await _openMinutes(tester);
         AppButton save() =>
             tester.widget<AppButton>(widgetWithShownText(AppButton, 'Save'));
@@ -1055,8 +1070,8 @@ void main() {
         final number = find.bySemanticsLabel('20 minutes a day, tap to type');
         expect(number, findsOneWidget);
         expect(tile('New cards a day'), findsOneWidget);
-        expect(tile('About 120'), findsOneWidget);
-        // 120 today, the other 30 tomorrow.
+        expect(tile('About 18'), findsOneWidget);
+        // 18 today, the other 4 tomorrow.
         expect(tile('All new cards started'), findsOneWidget);
         expect(tile('In 1 day'), findsOneWidget);
 
@@ -1067,8 +1082,8 @@ void main() {
         expect(find.byType(TextField), findsOneWidget);
         await tester.enterText(find.byType(TextField), '10');
         await tester.pumpAndSettle();
-        expect(tile('About 60'), findsOneWidget);
-        // 60 today, then 60 and 30.
+        expect(tile('About 9'), findsOneWidget);
+        // 9 today, then 9 and 4.
         expect(tile('In 2 days'), findsOneWidget);
 
         // Outside 5 to 180: a line says so and saving waits for a fix.
@@ -1097,7 +1112,7 @@ void main() {
           find.bySemanticsLabel('5 minutes a day, tap to type'),
           findsOneWidget,
         );
-        expect(tile('About 30'), findsOneWidget);
+        expect(tile('About 4'), findsOneWidget);
         // Five is the floor.
         expect(
           tester
@@ -1118,7 +1133,7 @@ void main() {
         expect(shownText('5 min'), findsOneWidget);
         await tester.pageBack();
         await tester.pumpAndSettle();
-        expect(shownText('30 cards'), findsOneWidget);
+        expect(shownText('4 cards'), findsOneWidget);
         await list.close();
       },
     );
@@ -1162,7 +1177,7 @@ void main() {
         await list.tap('Skip');
         expect(find.byType(BottomSheet), findsNothing);
         expect(await list.storedMinutes(), isNull);
-        // 20 minutes at 10 s take all three new cards.
+        // 20 minutes take all three new cards.
         expect(shownText('3 cards'), findsOneWidget);
 
         // Shown once: back on the tab, it does not show again.

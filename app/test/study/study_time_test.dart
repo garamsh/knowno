@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,12 +13,8 @@ import 'package:knowno/study/src/study_time.dart';
 
 import 'fixtures.dart';
 
-// The fixed histories below are the same as those of
-// web/src/features/study/__tests__/study-time.test.ts, with the same expected
-// figures, so the two clients compute the same figure from the same history.
-
-/// A study day of [reviews] reviews at [reviewMs] each and [firsts] first
-/// answers at [firstMs] each.
+/// A study day of [reviews] review cards at [reviewMs] each and [firsts] new
+/// cards at [firstMs] each, every card answered once.
 StudyDayTotal _day({
   int reviews = 20,
   int reviewMs = 4000,
@@ -27,10 +25,9 @@ StudyDayTotal _day({
   reviews: reviews,
   firstMs: firsts * firstMs,
   firstAnswers: firsts,
+  reviewCardMs: reviews * reviewMs,
+  reviewCards: reviews,
 );
-
-/// Ten study days of 4 minutes: 20 reviews at 4 s and 20 first answers at 8 s.
-final _steady = List.filled(10, _day());
 
 /// UTC as the device's time zone.
 Duration _utc(DateTime _) => Duration.zero;
@@ -41,37 +38,70 @@ final _now = DateTime.utc(2026, 10, 14, 9);
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
+  // The figures themselves are held to the shared fixture, in
+  // study_plan_fixture_test.dart.
   group('the figure', () {
-    test('new cards fill the daily minutes left after the due reviews, the reviews at the review pace and the new cards at the first-answer pace', () {
-      final pace = paceOf(_steady);
-      expect(pace, const Pace(reviewMs: 4000, firstMs: 8000));
-      // (20 min - 30 reviews at 4 s) / 8 s.
-      expect(dailyNewCards(minutes: 20, due: 30, pace: pace), 135);
-      // (4 min - 30 reviews at 4 s) / 8 s.
-      expect(dailyNewCards(minutes: 4, due: 30, pace: pace), 15);
-      expect(dailyNewCards(minutes: 4, due: 0, pace: pace), 30);
+    test('a card counts with every answer to it: a new card with its re-shows of the day, a review card with its own', () {
+      // 20 new cards and 20 review cards, each answered at 6 s then at 3 s.
+      const day = (
+        reviewMs: 20 * 3000 + 20 * 9000,
+        reviews: 60,
+        firstMs: 20 * 6000,
+        firstAnswers: 20,
+        reviewCardMs: 20 * 9000,
+        reviewCards: 20,
+      );
+
+      expect(paceOf([day]), const Pace(reviewMs: 9000, firstMs: 9000));
     });
 
-    test('due reviews crowd out new cards, down to none and never below', () {
-      final pace = paceOf(_steady);
-      // 60 reviews at 4 s fill 4 minutes; more leave none.
-      expect(dailyNewCards(minutes: 4, due: 60, pace: pace), 0);
-      expect(dailyNewCards(minutes: 4, due: 100, pace: pace), 0);
-      // Control: one review fewer leaves room for half a card, rounded down.
-      expect(dailyNewCards(minutes: 4, due: 59, pace: pace), 0);
-      expect(dailyNewCards(minutes: 4, due: 58, pace: pace), 1);
-    });
-
-    test('the default is 20 minutes, the minutes run from 5 to 180 in steps of 5, and with no history every answer takes 10 s', () {
+    test('the default is 20 minutes, the minutes run from 5 to 180 in steps of 5, and with no history the first day takes 18 new cards', () {
       expect(defaultDailyMinutes, 20);
       expect((minDailyMinutes, maxDailyMinutes), (5, 180));
       expect(dailyMinuteStep, 5);
       expect(paceOf(const []), Pace.unknown);
-      // 20 minutes of 10 s answers, from the first day: no cold start.
-      expect(
-        dailyNewCards(minutes: defaultDailyMinutes, due: 0, pace: Pace.unknown),
-        120,
-      );
+      final load = DayLoad.of(const [], due: 0);
+      expect(load.newCards(defaultDailyMinutes), 18);
+    });
+
+    test('a day finished by ADR 0085\'s figure is finished by this one, whatever the history', () {
+      final random = Random(1);
+      var closer = 0;
+      for (var each = 0; each < 500; each++) {
+        final days = [
+          for (var day = random.nextInt(30); day > 0; day--)
+            _day(
+              reviews: 20 + random.nextInt(60),
+              reviewMs: 3000 + random.nextInt(12000),
+              firsts: 20,
+              firstMs: 3000 + random.nextInt(12000),
+            ),
+        ];
+        final due = random.nextInt(120);
+        final minutes = 5 + random.nextInt(30);
+        // Every card answered once, so a card's pace is an answer's.
+        final pace = days.isEmpty
+            ? const Pace(reviewMs: defaultAnswerMs, firstMs: defaultAnswerMs)
+            : paceOf(days);
+        final before = max(
+          0,
+          (minutes * 60000 - due * pace.reviewMs) ~/ pace.firstMs,
+        );
+        final load = DayLoad.of(days, due: due);
+        final day = StudyDay.at(
+          _now,
+          firstAnswers: {
+            for (var card = 0; card < before; card++) CardId('new $card'): _now,
+          },
+          newCards: load.newCards(minutes),
+          offsetAt: _utc,
+        );
+
+        expect(day.newCardsLeft, 0, reason: '$due due, $minutes minutes');
+        if (load.newCards(minutes) == before) closer++;
+      }
+      // Control: some days are held by that figure alone.
+      expect(closer, greaterThan(0));
     });
 
     test('the days until the last new card is first answered: none when today takes them all, then as many days of the daily figure as the rest needs, and never with none a day', () {
@@ -107,10 +137,13 @@ void main() {
       },
     );
 
-    test('a kind with fewer than 20 answers in the window is taken at 10 s an answer', () {
+    test('a kind with fewer than 20 cards in the window is taken at its unknown pace', () {
       final days = [_day(reviews: 19, firsts: 20)];
 
-      expect(paceOf(days), const Pace(reviewMs: 10000, firstMs: 8000));
+      expect(
+        paceOf(days),
+        const Pace(reviewMs: defaultReviewCardMs, firstMs: 8000),
+      );
     });
   });
 
@@ -222,11 +255,14 @@ void main() {
         studyDayStart(_now, _utc),
         _utc,
       );
-      final (day: day, pace: pace, due: _, started: _, dailyMinutes: _) =
-          await readStudyDay(study, _now, _utc);
+      final (:day, :load, started: _, dailyMinutes: _) = await readStudyDay(
+        study,
+        _now,
+        _utc,
+      );
       expect(window, hasLength(30));
-      // (20 min - the oldest day's 2 cards, due today, at 6 s) / 6 s.
-      expect(day.newCardsLeft, 198);
+      // 20 min / (12 s a new card, answered twice, + 4 reviews at 12 s).
+      expect(day.newCardsLeft, 20);
 
       // Ten earlier study days of 25 s answers, before the window: the longer
       // history another device holds, of a card with no state, so only the
@@ -264,10 +300,10 @@ void main() {
         await readStudyDays(study, studyDayStart(_now, _utc), _utc),
         window,
       );
-      final (day: same, pace: samePace, due: _, started: _, dailyMinutes: _) =
+      final (day: same, load: sameLoad, started: _, dailyMinutes: _) =
           await readStudyDay(study, _now, _utc);
       expect(same.newCardsLeft, day.newCardsLeft);
-      expect(samePace, pace);
+      expect(sameLoad.pace, load.pace);
       // Control: an answer inside the window is read.
       await answer('inside', [
         daysAgo(1),
@@ -303,7 +339,7 @@ void main() {
           ),
         );
       }
-      final (day: before, pace: _, due: _, started: _, dailyMinutes: _) =
+      final (day: before, load: _, started: _, dailyMinutes: _) =
           await readStudyDay(study, _now, _utc);
 
       // Every due card answered at its due time, and a new card first answered.
@@ -311,7 +347,7 @@ void main() {
         await answer(card, [dueAt]);
       }
       await answer('new', [dueAt.add(const Duration(minutes: 1))]);
-      final (day: after, pace: _, due: _, started: _, dailyMinutes: _) =
+      final (day: after, load: _, started: _, dailyMinutes: _) =
           await readStudyDay(study, _now, _utc);
 
       // The figure leaves room for more than the one new card taken, and is
@@ -322,23 +358,17 @@ void main() {
 
     test('the daily minutes the user stores apply to today at once, and the default holds until then', () async {
       await answer('known', [daysAgo(1)]);
-      final (day: unset, pace: pace, due: _, started: _, dailyMinutes: _) =
+      final (day: unset, :load, started: _, dailyMinutes: _) =
           await readStudyDay(study, _now, _utc);
       expect(await study.dailyMinutes(), isNull);
-      expect(
-        unset.newCardsLeft,
-        dailyNewCards(minutes: defaultDailyMinutes, due: 0, pace: pace),
-      );
+      expect(unset.newCardsLeft, load.newCards(defaultDailyMinutes));
 
       await study.setDailyMinutes(5, at: _now);
-      final (day: changed, pace: _, due: _, started: _, dailyMinutes: _) =
+      final (day: changed, load: _, started: _, dailyMinutes: _) =
           await readStudyDay(study, _now, _utc);
 
       expect(await study.dailyMinutes(), 5);
-      expect(
-        changed.newCardsLeft,
-        dailyNewCards(minutes: 5, due: 0, pace: pace),
-      );
+      expect(changed.newCardsLeft, load.newCards(5));
       expect(changed.newCardsLeft, lessThan(unset.newCardsLeft));
       final row = await db.select(db.studySettings).getSingle();
       expect((row.dailyMinutes, row.dirty), (5, true));

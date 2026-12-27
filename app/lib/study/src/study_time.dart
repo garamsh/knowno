@@ -7,23 +7,27 @@ import 'study_repository.dart';
 
 /// One study day's answers, each counted up to [answerCapMs]: the time and
 /// number of the answers that were not their card's first, and of those that
-/// were.
+/// were; and the time and number of the day's review cards, those with an
+/// answer before the day, every answer to one counted. A card first answered
+/// in the day is a new card, whose later answers in it are reviews too.
 typedef StudyDayTotal = ({
   int reviewMs,
   int reviews,
   int firstMs,
   int firstAnswers,
+  int reviewCardMs,
+  int reviewCards,
 });
 
-/// How long the user takes over one answer, in milliseconds: a review, and a
-/// card's first answer.
+/// How long one card takes the user in a study day, every answer to it
+/// counted, in milliseconds: a review card, and a new card on its first day.
 final class Pace {
   const Pace({required this.reviewMs, required this.firstMs});
 
-  /// The pace while the user's own is unknown: [defaultAnswerMs] for both.
+  /// The pace while the user's own is unknown.
   static const unknown = Pace(
-    reviewMs: defaultAnswerMs,
-    firstMs: defaultAnswerMs,
+    reviewMs: defaultReviewCardMs,
+    firstMs: defaultNewCardMs,
   );
 
   final int reviewMs;
@@ -45,39 +49,128 @@ final class Pace {
   String toString() => 'Pace(review: $reviewMs ms, first: $firstMs ms)';
 }
 
-/// The user's [Pace] over [days], the study days of the window, oldest first:
-/// for each kind, the time of its answers over their number, each day
-/// weighted 0.5^(age / [paceHalfLife]), in whole milliseconds; or
-/// [defaultAnswerMs] for a kind with fewer than [paceMinimum] answers.
-Pace paceOf(List<StudyDayTotal> days) {
-  int kind(int Function(StudyDayTotal) ms, int Function(StudyDayTotal) n) {
-    var time = 0.0;
-    var answers = 0.0;
-    var count = 0;
-    for (final (index, day) in days.indexed) {
-      final weight = pow(0.5, (days.length - 1 - index) / paceHalfLife);
-      time += weight * ms(day);
-      answers += weight * n(day);
-      count += n(day);
-    }
-    return count < paceMinimum ? defaultAnswerMs : (time / answers).round();
+/// The time of one of a kind over [days], the study days of the window, oldest
+/// first: the sum of [ms] over the sum of [n], each day weighted
+/// 0.5^(age / [paceHalfLife]), in whole milliseconds; or [unknown] with fewer
+/// than [paceMinimum] of the kind.
+int _weightedMs(
+  List<StudyDayTotal> days,
+  int Function(StudyDayTotal) ms,
+  int Function(StudyDayTotal) n, {
+  required int unknown,
+}) {
+  var time = 0.0;
+  var number = 0.0;
+  var count = 0;
+  for (final (index, day) in days.indexed) {
+    final weight = pow(0.5, (days.length - 1 - index) / paceHalfLife);
+    time += weight * ms(day);
+    number += weight * n(day);
+    count += n(day);
   }
-
-  return Pace(
-    reviewMs: kind((day) => day.reviewMs, (day) => day.reviews),
-    firstMs: kind((day) => day.firstMs, (day) => day.firstAnswers),
-  );
+  return count < paceMinimum ? unknown : (time / number).round();
 }
 
-/// How many new cards a study day takes, across every deck: the [minutes] the
-/// user studies a day, less the [due] reviews at the review pace of [pace], in
-/// whole milliseconds, divided by its first-answer pace, rounded down, never
-/// below zero (ADR 0085).
-int dailyNewCards({
-  required int minutes,
-  required int due,
-  required Pace pace,
-}) => max(0, (minutes * 60000 - due * pace.reviewMs) ~/ pace.firstMs);
+/// The user's [Pace] over [days], the study days of the window, oldest first,
+/// each kind's from its cards in them, or [Pace.unknown]'s with fewer than
+/// [paceMinimum] of them.
+Pace paceOf(List<StudyDayTotal> days) => Pace(
+  reviewMs: _weightedMs(
+    days,
+    (day) => day.reviewCardMs,
+    (day) => day.reviewCards,
+    unknown: defaultReviewCardMs,
+  ),
+  firstMs: _weightedMs(
+    days,
+    (day) => day.reviewMs + day.firstMs - day.reviewCardMs,
+    (day) => day.firstAnswers,
+    unknown: defaultNewCardMs,
+  ),
+);
+
+/// What a study day's new cards are counted from, as the day stood when it
+/// started, across every deck (ADR 0283).
+final class DayLoad {
+  /// The load of a day with [due] reviews due, after [days], the study days of
+  /// the window, oldest first.
+  factory DayLoad.of(List<StudyDayTotal> days, {required int due}) {
+    final past = days.skip(max(0, days.length - (reviewAverageDays - 1)));
+    return DayLoad._(
+      due: due,
+      pace: paceOf(days),
+      pastDays: past.length,
+      pastReviewMs: past.fold(0, (sum, day) => sum + day.reviewCardMs),
+      answerMs: (
+        review: _weightedMs(
+          days,
+          (day) => day.reviewMs,
+          (day) => day.reviews,
+          unknown: defaultAnswerMs,
+        ),
+        first: _weightedMs(
+          days,
+          (day) => day.firstMs,
+          (day) => day.firstAnswers,
+          unknown: defaultAnswerMs,
+        ),
+      ),
+    );
+  }
+
+  const DayLoad._({
+    required this.due,
+    required this.pace,
+    required this._pastDays,
+    required this._pastReviewMs,
+    required this._answerMs,
+  });
+
+  /// The reviews due in the day.
+  final int due;
+
+  /// The user's pace.
+  final Pace pace;
+
+  /// The number of the study days before the day that its reviews are averaged
+  /// with, and the time of their review cards.
+  final int _pastDays;
+  final int _pastReviewMs;
+
+  /// The time of one answer, a review and a first answer, which ADR 0085
+  /// counted a day's new cards by.
+  final ({int review, int first}) _answerMs;
+
+  /// How many new cards the day takes at [minutes] a day, never below zero:
+  /// the fewest of
+  ///
+  /// - those that fill the time the reviews leave, the reviews averaged over
+  ///   the [reviewAverageDays] study days to this one, so that one heavy or
+  ///   light day does not move the new cards;
+  /// - those that keep the day within [dayCeilingPercent] of the minutes;
+  /// - those whose reviews, [reviewsPerNewCard] a day for each, will fit in
+  ///   the minutes with them;
+  /// - those of ADR 0085's formula, so that a day finished by it stays
+  ///   finished when a client starts counting by this one.
+  int newCards(int minutes) {
+    final day = minutes * Duration.millisecondsPerMinute;
+    final reviews = due * pace.reviewMs;
+    final averagedDays = _pastDays + 1;
+    return max(
+      0,
+      [
+        (day * averagedDays - _pastReviewMs - reviews) ~/
+            (averagedDays * pace.firstMs),
+        (_ceilingMs(minutes) - reviews) ~/ pace.firstMs,
+        day ~/ (pace.firstMs + reviewsPerNewCard * pace.reviewMs),
+        (day - due * _answerMs.review) ~/ _answerMs.first,
+      ].reduce(min),
+    );
+  }
+
+  int _ceilingMs(int minutes) =>
+      minutes * Duration.millisecondsPerMinute * dayCeilingPercent ~/ 100;
+}
 
 /// How many study days after today the last of [remaining] never-reviewed
 /// cards is first answered, when today takes [today] more of them and every
@@ -99,28 +192,33 @@ List<StudyDayTotal> totalsOf(
   Iterable<TimedAnswer> answers, [
   UtcOffsetAt offsetAt = localOffsetAt,
 ]) {
-  final byDay = <DateTime, StudyDayTotal>{};
+  final byDay = <DateTime, List<TimedAnswer>>{};
   for (final answer in answers) {
-    final day = studyDayStart(answer.at, offsetAt);
-    final ms = min(answer.duration.inMilliseconds, answerCapMs);
-    final total =
-        byDay[day] ?? (reviewMs: 0, reviews: 0, firstMs: 0, firstAnswers: 0);
-    byDay[day] = answer.first
-        ? (
-            reviewMs: total.reviewMs,
-            reviews: total.reviews,
-            firstMs: total.firstMs + ms,
-            firstAnswers: total.firstAnswers + 1,
-          )
-        : (
-            reviewMs: total.reviewMs + ms,
-            reviews: total.reviews + 1,
-            firstMs: total.firstMs,
-            firstAnswers: total.firstAnswers,
-          );
+    (byDay[studyDayStart(answer.at, offsetAt)] ??= []).add(answer);
   }
   final starts = byDay.keys.toList()..sort();
-  return [for (final start in starts) byDay[start]!];
+  return [for (final start in starts) _totalOf(byDay[start]!, start)];
+}
+
+/// The total of [answers], those of the study day starting at [start].
+StudyDayTotal _totalOf(List<TimedAnswer> answers, DateTime start) {
+  int msOf(Iterable<TimedAnswer> some) => some.fold(
+    0,
+    (sum, answer) => sum + min(answer.duration.inMilliseconds, answerCapMs),
+  );
+  final first = answers.where((answer) => !answer.firstAt.isBefore(answer.at));
+  final later = answers.where((answer) => answer.firstAt.isBefore(answer.at));
+  final ofReviewCards = answers.where(
+    (answer) => answer.firstAt.isBefore(start),
+  );
+  return (
+    reviewMs: msOf(later),
+    reviews: later.length,
+    firstMs: msOf(first),
+    firstAnswers: first.length,
+    reviewCardMs: msOf(ofReviewCards),
+    reviewCards: {for (final answer in ofReviewCards) answer.card}.length,
+  );
 }
 
 /// The totals of the latest [studyDayWindow] study days before [before], the
@@ -144,18 +242,18 @@ Future<List<StudyDayTotal>> readStudyDays(
   return totalsOf(await repository.answersBetween(first, before), offsetAt);
 }
 
-/// Today's [StudyDay] at [now], the user's [Pace], the reviews [due] as the
-/// day stood when it started, the cards [started] in it, first answered in
-/// it, and the [dailyMinutes] it takes, read through [repository] from
-/// the stored reviews, card states and daily study minutes, across every deck.
+/// Today's [StudyDay] at [now], its [load] as it stood when it started, the
+/// cards [started] in it, first answered in it, and the [dailyMinutes] it
+/// takes, read through [repository] from the stored reviews, card states and
+/// daily study minutes, across every deck.
 ///
-/// The day's new cards are [dailyNewCards] over [due], so answering during
-/// the day does not change them: the cards due before it ends that were not
-/// answered in it, and the cards answered in it that had an answer before it.
-/// A change of the minutes applies at once.
+/// The day's new cards are its [DayLoad]'s, so answering during
+/// the day does not change them: its due reviews are the cards due before it
+/// ends that were not answered in it, and the cards answered in it that had an
+/// answer before it. A change of the minutes applies at once.
 ///
 /// A failed read throws the `StudyFailure` that reports it.
-Future<({StudyDay day, Pace pace, int due, int started, int dailyMinutes})>
+Future<({StudyDay day, DayLoad load, int started, int dailyMinutes})>
 readStudyDay(
   StudyRepository repository,
   DateTime now, [
@@ -177,7 +275,7 @@ readStudyDay(
       in (await repository.allStates()).entries) {
     if (!firstToday.containsKey(card) && state.due.isBefore(end)) due++;
   }
-  final pace = paceOf(days);
+  final load = DayLoad.of(days, due: due);
   final firstAnswers = {
     for (final MapEntry(key: card, value: at) in firstToday.entries)
       if (!earlier.containsKey(card)) card: at,
@@ -186,13 +284,12 @@ readStudyDay(
   final day = StudyDay.at(
     now,
     firstAnswers: firstAnswers,
-    newCards: dailyNewCards(minutes: minutes, due: due, pace: pace),
+    newCards: load.newCards(minutes),
     offsetAt: offsetAt,
   );
   return (
     day: day,
-    pace: pace,
-    due: due,
+    load: load,
     started: firstAnswers.length,
     dailyMinutes: minutes,
   );

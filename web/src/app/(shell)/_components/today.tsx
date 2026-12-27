@@ -36,8 +36,8 @@ const noon = (start: number) => start + 12 * 3_600_000;
  * 홈, read on the server, as the phone draws it: one screen of the sky over the ground. In the sky
  * the app's name and the profile button, then the day's words, over a hill with the mascot on its
  * crest; on the ground the streak over the last seven study days and the one action. With cards
- * left, "오늘", their count and minutes and 시작 under the thinking mascot; in a backlog, the
- * backlog's words and 시작; with the day done, "오늘", "다 했어요" and the cards done today, or the
+ * left, "오늘", their count and minutes and 시작 under the thinking mascot; in a backlog that
+ * leaves no room for a new card, the backlog's words and 시작; with the day done, "오늘", "다 했어요" and the cards done today, or the
  * next review where none was due, under the sleepy mascot, and 학습하기; with notes but no card, how
  * to start, and no streak; with no note, how to start with 말랑이. A day that cannot be counted puts why in
  * the streak's place over 시작. With a failed read of the notes, why. From 1024 px the side
@@ -108,7 +108,7 @@ export async function Today() {
   // Today's list places the cards, as the study page and the phone do, so the counts agree.
   const engine = await readyServerEngine();
   if ("failure" in engine) return counted(engine.failure);
-  const { day, states, pace, answers, streakBefore, timeZone, week } = today.today;
+  const { day, states, load, answers, streakBefore, timeZone, week } = today.today;
   const plan = dayPlanOf(cards, states, day, answers);
   const count = countDay(plan, states);
   const total = count.review + count.fresh;
@@ -139,7 +139,7 @@ export async function Today() {
               {studied > 0
                 ? `${String(studied)}장`
                 : next && nextDay
-                  ? `다음 복습은 ${nextDay} · ${String(next.cards)}장, 약 ${String(sessionMinutes(next.cards, 0, pace))}분`
+                  ? `다음 복습은 ${nextDay} · ${String(next.cards)}장, 약 ${String(sessionMinutes(next.cards, 0, load.pace))}분`
                   : "앞으로 7일 동안 복습할 카드가 없어요"}
             </Line>
           </>
@@ -156,7 +156,8 @@ export async function Today() {
       mascot="thinking"
       line="cards"
       words={
-        count.backlog ? (
+        // A backlog that fills the day; with new cards to take, the day's count.
+        count.backlog && count.fresh === 0 ? (
           <>
             <Title>다시 시작하면 돼요</Title>
             <Line>밀린 복습 {total}장을 급한 것부터 해요. 새 카드는 잠시 쉬어요.</Line>
@@ -165,7 +166,7 @@ export async function Today() {
           <>
             <Figure>{total}장</Figure>
             <Line id="hero-time">
-              약 {sessionMinutes(count.review, count.fresh, pace)}분이면 끝나요
+              약 {sessionMinutes(count.review, count.fresh, load.pace)}분이면 끝나요
             </Line>
           </>
         )
