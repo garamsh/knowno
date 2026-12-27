@@ -12,6 +12,7 @@ import '../../design/app_choice.dart';
 import '../../design/app_icon.dart';
 import '../../design/bottom_actions.dart';
 import '../../design/app_sheet.dart';
+import '../../design/screen_skeleton.dart' show ScreenTitle;
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
@@ -335,25 +336,37 @@ class _DailyMinutesPickerState extends ConsumerState<DailyMinutesPicker> {
               : () => _save(minutes),
         );
         if (!widget.first) {
+          // Over the picker, a title and a sentence this large leave − and +
+          // under the button at the foot.
+          final large = MediaQuery.textScalerOf(context).scale(1) >= 2;
+          final body = Text(
+            l10n.dailyMinutesBody,
+            style: AppType.secondary.copyWith(
+              color: AppColors.of(context).muted,
+            ),
+          );
           return Scaffold(
-            appBar: AppBar(title: Text(l10n.dailyMinutesTitle)),
+            appBar: AppBar(),
             // A list, so the tiles scroll above the keypad.
             body: ListView(
               padding: const EdgeInsets.fromLTRB(
                 AppSpace.gutter,
-                AppSpace.s8,
+                0,
                 AppSpace.gutter,
                 AppSpace.s24,
               ),
               children: [
-                Text(
-                  l10n.dailyMinutesBody,
-                  style: AppType.secondary.copyWith(
-                    color: AppColors.of(context).muted,
-                  ),
-                ),
-                const SizedBox(height: AppSpace.s24),
-                content,
+                ScreenTitle(l10n.dailyMinutesTitle),
+                const SizedBox(height: AppSpace.s16),
+                if (large) ...[
+                  content,
+                  const SizedBox(height: AppSpace.s24),
+                  body,
+                ] else ...[
+                  body,
+                  const SizedBox(height: AppSpace.s24),
+                  content,
+                ],
               ],
             ),
             bottomNavigationBar: BottomActions(secondary: save),

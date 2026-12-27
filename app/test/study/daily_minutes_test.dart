@@ -8,6 +8,7 @@ import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/design/app_choice.dart';
 import 'package:knowno/design/app_icon.dart';
+import 'package:knowno/design/screen_skeleton.dart' show ScreenTitle;
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 import 'package:knowno/study/src/daily_minutes.dart';
@@ -136,7 +137,7 @@ void main() {
       expect(find.byType(BottomSheet), findsNothing);
       expect(
         find.descendant(
-          of: find.byType(AppBar),
+          of: find.byType(ScreenTitle),
           matching: shownText('Daily study time'),
         ),
         findsOneWidget,
