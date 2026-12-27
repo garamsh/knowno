@@ -40,3 +40,7 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 
 - A user's streak breaks on a day they finished.
 - Rows are saved for days that no answer or opening of the app explains.
+
+## Errata
+
+- 2026-12-28: §Decision's "whether the plan was finished at any time in the day" did not say what a session left open past 04:00 finishes. The review of #1158 found that such a session met the day it opened in however late it ended: one card answered at 22:00 and the rest at 20:00 the next evening stored the day before as met, and a day once met stays so. A session finishes the day it opened in for 3 hours after that day ends, until 07:00. An answer from 07:00 on leaves that day as it was and counts in the study day it is given in, whose own goal is stored with it. Both clients keep this rule. The decision stands.

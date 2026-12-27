@@ -46,6 +46,7 @@ function session(
     extra: extra as CardId[],
     before: {},
     pace: paceOf([], "fsrs7"),
+    goal: null,
     dailyMinutes: 20,
     today: {
       answers: Array.from({ length: stored }, (_, index) => ({
@@ -57,7 +58,7 @@ function session(
         durationMs: 0,
       })),
       studiedMs: 0,
-      answeredAnyDeck: stored > 0,
+      met: false,
       streakBefore: 0,
     },
   };
@@ -171,6 +172,7 @@ describe("today's list in the session", () => {
       extra: [],
       before: {},
       pace: paceOf([], "fsrs7"),
+      goal: null,
       dailyMinutes: 20,
       today: {
         answers: relearn.map((front) => ({
@@ -180,7 +182,7 @@ describe("today's list in the session", () => {
           durationMs: 0,
         })),
         studiedMs: 0,
-        answeredAnyDeck: relearn.length > 0,
+        met: false,
         streakBefore: 0,
       },
     };

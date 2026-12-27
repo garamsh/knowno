@@ -2060,14 +2060,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tabNotes => 'Notes';
 
   @override
-  String weekDayCards(String day, int count) {
+  String weekDayMet(String day) {
+    return '$day: goal met';
+  }
+
+  @override
+  String weekDayPartly(String day, int goal, int finished) {
     String _temp0 = intl.Intl.pluralLogic(
-      count,
+      goal,
       locale: localeName,
-      other: '$count cards',
+      other: '$goal cards',
       one: '1 card',
     );
-    return '$day: $_temp0';
+    return '$day: $finished of $_temp0';
+  }
+
+  @override
+  String weekDayRest(String day) {
+    return '$day: no cards to study';
+  }
+
+  @override
+  String weekDayMissed(String day) {
+    return '$day: not studied';
   }
 
   @override
