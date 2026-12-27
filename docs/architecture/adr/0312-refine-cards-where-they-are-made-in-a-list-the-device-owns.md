@@ -41,7 +41,7 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 ## Consequences
 
 - A refined row no longer follows its section's form: turning the section leaves it as it is.
-- A job kept by an earlier build has no list, and its list is made again from its cards.
+- A job kept by an earlier build names no account, so it is no one's and is forgotten, its cards with it.
 - The state the device writes at each change grows with the list.
 
 ## Signs the decision was wrong
