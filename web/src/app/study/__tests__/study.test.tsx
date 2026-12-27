@@ -700,6 +700,29 @@ describe("the study page", () => {
       back.mockRestore();
     });
 
+    it("stays where a back over several entries goes, and saves the answer being sent", async () => {
+      window.history.pushState(null, "", "/decks");
+      window.history.pushState(null, "", "/");
+      window.history.pushState(null, "", "/study");
+      seedDeck(postgrest, "d1", ["un", "deux"]);
+      await open("d1");
+      const release = postgrest.hold("reviews");
+      await userEvent.setup().keyboard("{ArrowRight}");
+
+      // Back past the page's held entry and the page itself, to the entry before them.
+      act(() => {
+        window.history.go(-2);
+      });
+      await act(() => new Promise((done) => setTimeout(done, 100)));
+      expect(window.location.pathname).toBe("/");
+      expect(confirm()).not.toBeInTheDocument();
+
+      act(release);
+      await answersSettled();
+      expect(postgrest.rows.reviews).toHaveLength(1);
+      expect(window.location.pathname).toBe("/");
+    });
+
     it("sends the waiting answers and then returns to the deck page the session was opened from", async () => {
       seedDeck(postgrest, "d1", ["un", "deux"]);
       vi.setSystemTime(start);
