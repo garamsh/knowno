@@ -51,7 +51,7 @@ The brand on the phone and the web: the name, the marks and how they are generat
 ### Icons
 
 - The screens' icons are Lucide's, a 2 px stroke with rounded caps and joins: `lucide_icons_flutter` in the app, with the theme's back and close buttons drawn from it, and `lucide-react` on the web.
-- The brand's own icons are drawn by `AppIcon` on both clients, and take Lucide's place a screen at a time. No screen draws one yet.
+- The brand's own icons, drawn by `AppIcon` on both clients, take the place of Lucide's in everything a user sees, all in one change; no screen draws one yet. The admin area keeps Lucide's, and Google's and Apple's marks stay theirs ([ADR 0326](../adr/0326-draw-every-icon-a-user-sees-from-our-own-drawings-through-one-component.md)).
   - `AppGlyph` names each as its drawing in `tools/brand/icons/`. A picture icon is drawn in its own colours, or in one the caller gives. A tool icon, such as `back` or `plus`, is always in the text's colour.
   - `<name>-one.svg` is what `<name>` draws in one colour where its own shapes would run together: `home` alone has one, with the whites of its eyes left open.
   - The icon has no name for a screen reader; the control it sits in carries it. `reading` turns about its centre, and holds still under reduce motion.
@@ -73,6 +73,7 @@ The brand on the phone and the web: the name, the marks and how they are generat
 - [ADR 0250](../adr/0250-draw-malangi-s-chat-as-a-messenger-with-a-profile-by-each-run-of-its-turns-three-dots-from-send-to-the-first-text-and-no-mascot-in-the-top-bar.md) records why both clients draw 말랑이 in a profile beside its bubbles and not in the chat's top bar.
 - [ADR 0248](../adr/0248-meet-malangi-on-home-alone-offer-the-chat-once-a-day-in-a-bubble-over-the-mascot-and-open-it-naming-no-note.md) records why the phone draws no edge character and offers the chat from 홈's mascot by a bubble once a day.
 - [ADR 0141](../adr/0141-polish-the-coral-mascot-make-coral-the-primary-action-and-place-its-expressions-on-both-clients.md) records the wider redraw, why 모른다 stays, where each expression appears, and the exception to ADR 0116 and the rule against decoration.
+- [ADR 0326](../adr/0326-draw-every-icon-a-user-sees-from-our-own-drawings-through-one-component.md) records why the icons are our own, why one component draws them, and what keeps Lucide's.
 - [ADR 0325](../adr/0325-draw-a-note-s-cover-as-one-of-our-own-pictures-chosen-by-its-name-and-painted-as-far-as-its-cards-are-learned.md) records the covers, and why each is a drawing of its own file, painted over a share of its area.
 - [ADR 0139](../adr/0139-draw-both-clients-around-the-coral-mascot-with-warm-colour-tokens-and-rounder-taller-buttons.md) records how the marks are generated.
 - [ADR 0134](../adr/0134-name-the-app-knowno-serve-it-at-knowno-app-identify-it-as-app-knowno-and-reach-the-backend-at-api-knowno-app.md) records the name.
