@@ -1551,6 +1551,7 @@ Deno.test("revise_cards keeps a changed card's own id in a draft of changes, and
     kind: "changes",
     deck: { id: ADA_DECK, name: "영단어" },
     groups: [{
+    [{ cards: [{ number: 2, card: null }] }, /and remove as a list/],
       id: PROPOSAL.groups[0]!.id,
       title: "과일",
       format: "text",

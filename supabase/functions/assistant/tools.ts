@@ -786,7 +786,7 @@ async function reviseCards(
   const cards = proposal.groups.flatMap((group) =>
     group.cards.map((proposed) => ({ ...proposed, format: group.format }))
   );
-  const changed = new Map<number, unknown>();
+  const changed = new Map<number, Record<string, unknown> | "removed">();
   const given = args.cards ?? [];
   const removed = args.remove ?? [];
   const known = (number: unknown): number is number =>
@@ -796,12 +796,14 @@ async function reviseCards(
     `Send cards as a list of {"number":2,"card":{...}} and remove as a list of numbers, each a card of the draft from 1 to ${cards.length}, named once.`;
   if (!Array.isArray(given) || !Array.isArray(removed)) return refuse(form);
   for (const value of given) {
-    if (!isRecord(value) || !known(value.number)) return refuse(form);
+    if (
+      !isRecord(value) || !known(value.number) || !isRecord(value.card)
+    ) return refuse(form);
     changed.set(value.number, value.card);
   }
   for (const number of removed) {
     if (!known(number)) return refuse(form);
-    changed.set(number, null);
+    changed.set(number, "removed");
   }
   if (changed.size === 0) return refuse(form);
   // The cards that stand and the note's, which a changed card may not repeat.
@@ -824,22 +826,16 @@ async function reviseCards(
   const remade = new Map<number, ProposedCard>();
   for (const [number, value] of changed) {
     const old = cards[number - 1];
-    if (value === null || old === undefined) continue;
+    if (value === "removed" || old === undefined) continue;
     const kept = stored.get(old.id);
     if (proposal.kind === "changes" && kept === undefined) {
       wrong.push(`card ${number} is no longer in the note`);
       continue;
     }
-    const card = proposal.kind === "changes" && isRecord(value)
-      ? { ...value, id: old.id }
-      : value;
+    const card = proposal.kind === "changes" ? { ...value, id: old.id } : value;
     const read = readCard(card, deps, kept && keptOf(kept));
-    if (typeof read === "string" || !isRecord(card)) {
-      wrong.push(
-        `card ${number}: ${
-          typeof read === "string" ? read : "the card must be an object."
-        }`,
-      );
+    if (typeof read === "string") {
+      wrong.push(`card ${number}: ${read}`);
       continue;
     }
     const format = formOf(read.blocks.map((block) => block.type));
