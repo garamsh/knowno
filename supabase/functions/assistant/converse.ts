@@ -22,7 +22,13 @@ import {
   withInputAtLeast,
 } from "./providers.ts";
 import type { Outcome, Start, Usage } from "./supabase.ts";
-import { ASSISTANT_TOOLS, type Choice, runTool } from "./tools.ts";
+import {
+  ASSISTANT_TOOLS,
+  type Choice,
+  OPEN_SEARCH,
+  type Ran,
+  runTool,
+} from "./tools.ts";
 
 /** The most model calls one message makes, tool calls and pauses included. */
 export const MAX_MODEL_CALLS = 8;
@@ -66,6 +72,21 @@ function plus(usage: Usage, call: CallUsage): Usage {
     webSearchRequests: usage.webSearchRequests + call.webSearchRequests,
   };
 }
+
+/** The answer to `OPEN_SEARCH` with [left] of the message's searches left. */
+const openSearch = (left: number): Ran =>
+  left > 0
+    ? {
+      content: "Web search is open for the rest of this reply.",
+      isError: false,
+      shown: null,
+    }
+    : {
+      content:
+        "This reply's searches are spent: go on with what they found, and say what is still missing.",
+      isError: true,
+      shown: null,
+    };
 
 const UNREACHABLE =
   "knowno's server did not answer. Nothing was read or shown by this call; try again in a moment.";
@@ -151,6 +172,11 @@ export async function converse(
   // Whether a call's text was marked interim and no text has followed it yet: the next text
   // is sent after a paragraph break, for a client that does not read `interim`.
   let separate = false;
+  // Whether the model opened web search, with `OPEN_SEARCH`, in this reply.
+  let searching = false;
+  const tools = configuration.webSearch
+    ? [...ASSISTANT_TOOLS, OPEN_SEARCH]
+    : ASSISTANT_TOOLS;
   for (;;) {
     if (client.aborted) return { outcome: "cancelled", usage };
     if (usage.modelCalls >= MAX_MODEL_CALLS) {
@@ -170,12 +196,12 @@ export async function converse(
         // The searches a turn may make are shared by its calls: each call is offered those left.
         configuration: {
           ...configuration,
-          webSearch: configuration.webSearch && searchesLeft > 0,
+          webSearch: searching && searchesLeft > 0,
           maxSearches: searchesLeft,
         },
         system,
         messages,
-        tools: ASSISTANT_TOOLS,
+        tools,
         resent: true,
       })),
     };
@@ -249,6 +275,8 @@ export async function converse(
             isError: true,
             shown: null,
           }
+          : call.name === OPEN_SEARCH.name && configuration.webSearch
+          ? openSearch(searchesLeft)
           : await runTool(
             call.name,
             call.input,
@@ -263,6 +291,7 @@ export async function converse(
         if (!(error instanceof SupabaseError)) throw error;
         ran = { content: UNREACHABLE, isError: true, shown: null };
       }
+      searching ||= call.name === OPEN_SEARCH.name && !ran.isError;
       if (ran.shown?.kind === "proposal") {
         const shown = ran.shown.proposal;
         const at = proposals.findIndex((one) => one.id === shown.id);

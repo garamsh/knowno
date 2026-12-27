@@ -2146,6 +2146,41 @@ Deno.test("a call the provider paused is sent again to go on, within the call li
   assert.equal(run.events.at(-1)!.data.web_search_requests, 1);
 });
 
+/** The searches the request's web search tool may make, or null when it is sent none. */
+const searches = (request: Row) => {
+  const tool = (request.tools as Row[]).find((one) =>
+    one.type === "openrouter:web_search"
+  );
+  return tool === undefined ? null : (tool.parameters as Row).max_uses;
+};
+
+Deno.test("web search is sent only after the model opened it, for the rest of that reply, against a reply that never does", async () => {
+  const fake = seed();
+  fake.configuration.web_search = true;
+  fake.replies.push(
+    calls_("list_decks", {}),
+    calls_("open_web_search", { reason: "user_asked" }),
+    says("찾았어요."),
+    says("다음 답이에요."),
+  );
+  await send(fake);
+  await send(fake);
+  assert.deepEqual(fake.requests.map(searches), [null, null, 3, null]);
+  const offered = (request: Row) =>
+    (request.tools as Row[]).some((tool) => tool.name === "open_web_search");
+  assert.ok(fake.requests.every(offered));
+
+  const off = seed();
+  off.replies.push(
+    calls_("open_web_search", { reason: "user_asked" }),
+    says("없어요."),
+  );
+  await send(off);
+  assert.ok(!off.requests.some(offered), "a plan with no search has no tool");
+  assert.match(answered(off.requests[1]!), /no tool named/);
+  assert.deepEqual(off.requests.map(searches), [null, null]);
+});
+
 Deno.test("a turn's searches are shared by its calls, the search tool dropped once they are spent", async () => {
   const fake = seed();
   fake.configuration = {
@@ -2153,28 +2188,23 @@ Deno.test("a turn's searches are shared by its calls, the search tool dropped on
     web_search: true,
     max_searches: 3,
   };
-  const searched = (requests: number) => () =>
+  const searched = (requests: number, name = "list_decks") => () =>
     responsesStream([
-      completed([functionCall("list_decks", {})], {
+      completed([functionCall(name, { reason: "user_asked" })], {
         ...usage,
         server_tool_use_details: { web_search_requests: requests },
       }),
     ]);
-  fake.replies.push(searched(2), searched(1), says("끝"));
+  fake.replies.push(
+    searched(0, "open_web_search"),
+    searched(2),
+    searched(1),
+    searched(0, "open_web_search"),
+    says("끝"),
+  );
   await send(fake);
-  const search = (request: Row) =>
-    (request.tools as Row[]).find((tool) =>
-      tool.type === "openrouter:web_search"
-    );
-  assert.deepEqual(search(fake.requests[0]!)?.parameters, {
-    engine: "exa",
-    max_uses: 3,
-  });
-  assert.deepEqual(search(fake.requests[1]!)?.parameters, {
-    engine: "exa",
-    max_uses: 1,
-  });
-  assert.equal(search(fake.requests[2]!), undefined);
+  assert.deepEqual(fake.requests.map(searches), [null, 3, 1, null, null]);
+  assert.match(answered(fake.requests[4]!), /searches are spent/);
 });
 
 /**
@@ -2596,14 +2626,17 @@ Deno.test("Anthropic's web fetches share the turn's searches with its web search
           content_block: {
             type: "tool_use",
             id: "toolu_1",
-            name: "list_decks",
+            name: "open_web_search",
             input: {},
           },
         },
         {
           type: "content_block_delta",
           index: 0,
-          delta: { type: "input_json_delta", partial_json: "{}" },
+          delta: {
+            type: "input_json_delta",
+            partial_json: '{"reason":"user_asked"}',
+          },
         },
         { type: "content_block_stop", index: 0 },
         {
@@ -2635,7 +2668,7 @@ Deno.test("Anthropic's web fetches share the turn's searches with its web search
     (request.tools as Row[]).filter((tool) =>
       tool.name === "web_search" || tool.name === "web_fetch"
     ).map((tool) => tool.max_uses);
-  assert.deepEqual(uses(fake.requests[0]!), [3, 3]);
+  assert.deepEqual(uses(fake.requests[0]!), []);
   assert.deepEqual(uses(fake.requests[1]!), [1, 1]);
 });
 

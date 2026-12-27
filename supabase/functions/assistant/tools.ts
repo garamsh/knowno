@@ -332,6 +332,29 @@ export const ASSISTANT_TOOLS: readonly ToolSpec[] = [
   },
 ];
 
+/**
+ * How the model asks for web search, offered in place of the provider's own search tool where the
+ * configuration allows searches: a search tool always at hand was used on questions that are no
+ * study, and the model that reads the request judges what no list of words can (ADR 0296).
+ */
+export const OPEN_SEARCH: ToolSpec = {
+  name: "open_web_search",
+  description:
+    "Opens web search for the rest of this reply. Call it only when the user asked you to look study material up, or when the cards need something that changes, such as this year's exam rules. Not for what you know well, and never for a request that is not study.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      reason: {
+        type: "string",
+        enum: ["user_asked", "must_be_recent"],
+        description: "Why the reply needs a search.",
+      },
+    },
+    required: ["reason"],
+    additionalProperties: false,
+  },
+};
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
