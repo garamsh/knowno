@@ -4,7 +4,7 @@
 -- searches; one message and three photo reads at a time; the admin functions; and a revert that
 -- changes 스페셜's budget alone.
 begin;
-select plan(61);
+select plan(64);
 
 -- A is an admin, so on 스페셜; B is on Free, C on Pro and D on Max.
 insert into auth.users (id, email, created_at) values
@@ -282,6 +282,21 @@ select results_eq($$select allowed, web_search from pg_temp.start('c')$$, $$valu
   'and after it a message begins without search');
 delete from private.assistant_messages;
 
+-- Without the settings, which price every call and say when the counting began.
+
+create temp table settings as select * from private.ai_cost_settings;
+delete from private.ai_cost_settings;
+select pg_temp.spend('d', 0, 0, 0, 20, date_trunc('month', now(), 'Asia/Seoul'));
+select results_eq(
+  $$select who, s.allowed, s.month_spent, s.web_search from unnest(array['a', 'c', 'd']) as who,
+    lateral pg_temp.start(who) as s order by who$$,
+  $$values ('a', true, false, true), ('c', false, true, true), ('d', true, false, false)$$,
+  'a plan with a limit in won begins nothing, and the searches count from the 1st');
+insert into private.ai_cost_settings select * from settings;
+select results_eq($$select s.allowed, s.month_spent from pg_temp.start('c') as s$$,
+  $$values (true, false)$$, 'and with them it begins again');
+delete from private.assistant_messages;
+
 -- The admin's figure of the same calls, of one user and every model priced: a message, one that
 -- failed, a refinement of cards alone, one beside a photo and a photo of the chat.
 
@@ -350,6 +365,8 @@ select results_eq($$select krw_per_usd, output_usd from public.admin_ai_cost_set
 select results_eq($$select * from public.admin_unpriced_models()$$,
   $$values ('openrouter', 'vendor/reads', array['free', 'max', 'pro', 'special'])$$,
   'the reading model has no price, and the one that has is not named');
+select is((select counts_from from public.admin_ai_cost_settings()),
+  date_trunc('month', now(), 'Asia/Seoul') - interval '10 days', 'with when the counting began');
 reset role;
 select results_eq(
   $$select action, detail ->> 'monthly_krw_before', detail ->> 'krw_per_usd_before'

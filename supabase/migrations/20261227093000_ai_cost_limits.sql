@@ -15,6 +15,7 @@
 -- Revert, run once against production before `private.revert_refinements()`, the assistant's
 -- reverts and that of the admin's costs if those are run too, the functions of the `assistant` bundle going back first:
 -- `select private.revert_ai_cost_limits();`, then `drop function private.revert_ai_cost_limits();`.
+-- Run again after that, this migration counts from then on, and what an admin set is as it starts here.
 
 -- Each plan's limits, null for none: the won a month, the web searches a month and those of one
 -- message. Who set them and when.
@@ -68,8 +69,8 @@ stable
 security definer
 set search_path = ''
 as $$
-  select greatest(date_trunc('month', now(), 'Asia/Seoul'), x.counts_from)
-  from private.ai_cost_settings as x;
+  select greatest(date_trunc('month', now(), 'Asia/Seoul'),
+    (select x.counts_from from private.ai_cost_settings as x));
 $$;
 
 -- The won [user_id]'s calls cost since `private.ai_month_start`: the one sum the limit is held to. Whatever else is to count is one more part of `calls`. A call is priced as
@@ -117,7 +118,8 @@ as $$
   ) as p on true;
 $$;
 
--- Whether [user_id] has spent the month of [plan].
+-- Whether [user_id] has spent the month of [plan]. Without the settings no call has a price, so a
+-- plan with a limit counts as spent.
 create function private.ai_cost_spent(user_id uuid, plan text) returns boolean
 language sql
 stable
@@ -127,7 +129,9 @@ as $$
   select exists (
     select from private.ai_cost_limits as l
     where l.plan = ai_cost_spent.plan
-      and private.ai_cost_month(ai_cost_spent.user_id) >= l.monthly_krw);
+      and l.monthly_krw is not null
+      and (not exists (select from private.ai_cost_settings)
+        or private.ai_cost_month(ai_cost_spent.user_id) >= l.monthly_krw));
 $$;
 
 -- The web searches of [user_id]'s messages since `private.ai_month_start`.
@@ -458,7 +462,7 @@ $$;
 create function public.admin_ai_cost_settings()
 returns table (
   krw_per_usd numeric, input_usd numeric, output_usd numeric, search_usd numeric,
-  cache_read_usd numeric, set_by_email text, set_at timestamptz
+  cache_read_usd numeric, counts_from timestamptz, set_by_email text, set_at timestamptz
 )
 language plpgsql
 stable
@@ -469,7 +473,7 @@ begin
   perform private.require_admin();
   return query
   select x.krw_per_usd, x.input_usd, x.output_usd, x.search_usd, x.cache_read_usd,
-    u.email::text, x.set_at
+    x.counts_from, u.email::text, x.set_at
   from private.ai_cost_settings as x
   left join auth.users as u on u.id = x.set_by;
 end;
