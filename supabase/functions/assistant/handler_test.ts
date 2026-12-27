@@ -3550,7 +3550,14 @@ async function readOf(answers: string[], photo: Uint8Array | null = JPEG) {
 }
 
 Deno.test("a photo read as lying on its side is read again turned, each answer added to the turn before, against one upright or unsure read once", async () => {
-  for (const said of ["Top edge: top\n\n", "**Top edge:** unsure\n", ""]) {
+  for (
+    const said of [
+      "Top edge: top\n\n",
+      "**Top edge:** unsure\n",
+      "The lines read from left to right.\n\nTop edge: top\n\n",
+      "",
+    ]
+  ) {
     const once = await readOf([`${said}# 1단원`]);
     assert.equal(once.reading, "# 1단원");
     assert.deepEqual(once.shown, ["as sent"]);
@@ -3572,6 +3579,12 @@ Deno.test("a photo read as lying on its side is read again turned, each answer a
   assert.deepEqual(head.shown, ["as sent", 3]);
 });
 
+  const explained = await readOf([
+    "The title runs down the right side.\n\nTop edge: right",
+    "# 1단원\n\nTop edge: top",
+  ]);
+  assert.equal(explained.reading, "# 1단원");
+  assert.deepEqual(explained.shown, ["as sent", 8]);
 Deno.test("a photo with Exif of its own is turned from how that shows it, its Exif replaced", async () => {
   const said = ["Top edge: right", "Top edge: top\n# 1단원"];
   const app = await readOf(said, APP_JPEG);

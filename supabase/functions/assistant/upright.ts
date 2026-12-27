@@ -12,15 +12,20 @@ export const LYING_RULE =
   `Begin with one line saying how the photo lies, which the app takes off: "Top edge: top", "Top edge: right", "Top edge: bottom", "Top edge: left" or "Top edge: unsure". Name the edge of the photo, as you see it, that the top of the page points to: "top" when the printed lines read from left to right as they are.
 After "right", "bottom" or "left" write nothing more: the photo is turned and sent to you again. After "top" or "unsure" go on with the page.`;
 
-const LINE = /^\W*top edge\W+(top|right|bottom|left|unsure)\b[^\n]*/i;
+const LINE = /^\W*top edge\W+(top|right|bottom|left|unsure)\b[^\n]*/im;
 
-/** How [text] says the photo lies, null when it does not, and the reading without that line. */
+/**
+ * How [text] says the photo lies, null when it does not, and the reading without that line and what
+ * a model may say of it first; what stands before it is the reading where nothing follows.
+ */
 export function liesAs(text: string): { lies: Lies | null; reading: string } {
   const line = text.match(LINE);
   if (line === null) return { lies: null, reading: text };
+  const at = line.index ?? 0;
+  const after = text.slice(at + line[0].length).trimStart();
   return {
     lies: line[1]?.toLowerCase() as Lies,
-    reading: text.slice(line[0].length).trimStart(),
+    reading: after === "" ? text.slice(0, at).trimEnd() : after,
   };
 }
 
