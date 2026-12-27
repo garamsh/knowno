@@ -3,9 +3,10 @@
 --
 -- Changes no row and no existing object.
 --
--- Revert: drop `admin_set_model_price(text, text, numeric, numeric, numeric, numeric)`,
--- `admin_assistant_cost(integer)`, `admin_triage_cost(integer)` and `private.cost_since(integer)`,
--- then `private.model_prices`, which holds the prices the admins entered.
+-- Revert, run once against production and before the reverts of the assistant's and report
+-- triage's migrations, whose tables these functions read: `select private.revert_admin_costs();`,
+-- then `drop function private.revert_admin_costs();`. It drops the functions and
+-- `private.model_prices`, which holds the prices the admins entered.
 
 -- A model's price in US dollars, appended and never rewritten: per million input and output
 -- tokens, per million input tokens read from the prompt cache, and per thousand web searches. A
@@ -223,3 +224,19 @@ revoke all on function public.admin_set_model_price(text, text, numeric, numeric
 grant execute on function public.admin_set_model_price(text, text, numeric, numeric, numeric, numeric),
   public.admin_assistant_cost(integer), public.admin_triage_cost(integer)
   to authenticated;
+
+-- The revert in the header.
+create function private.revert_admin_costs() returns void
+language plpgsql
+set search_path = ''
+as $revert$
+begin
+  drop function public.admin_set_model_price(text, text, numeric, numeric, numeric, numeric);
+  drop function public.admin_assistant_cost(integer);
+  drop function public.admin_triage_cost(integer);
+  drop function private.cost_since(integer);
+  drop table private.model_prices;
+end;
+$revert$;
+
+revoke all on function private.revert_admin_costs() from public, anon, authenticated, service_role;

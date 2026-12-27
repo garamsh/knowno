@@ -3,7 +3,7 @@
 -- its time, input read from the cache at its own price, a photo read under the reading model,
 -- and a model without a price has no cost.
 begin;
-select plan(21);
+select plan(23);
 
 delete from private.admin_audit;
 delete from private.model_prices;
@@ -146,6 +146,13 @@ select results_eq(
   $$ select action, target_id from private.admin_audit $$,
   $$ values ('set_model_price', 'openai:unpriced-model') $$,
   'only the saved price is recorded');
+
+select lives_ok($$select private.revert_admin_costs()$$, 'the revert runs');
+select is((select count(*) from pg_proc as p join pg_namespace as n on n.oid = p.pronamespace
+    where n.nspname in ('public', 'private')
+      and p.proname in ('admin_set_model_price', 'admin_assistant_cost', 'admin_triage_cost',
+        'cost_since')) + (select count(*) from pg_class where relname = 'model_prices'),
+  0::bigint, 'and leaves no function or price table');
 
 select * from finish();
 rollback;
