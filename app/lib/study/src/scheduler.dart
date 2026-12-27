@@ -1,8 +1,10 @@
+import 'dart:math';
+
 import '../../database/database.dart';
 import 'failure.dart';
 import 'model.dart';
 import 'rust/api/engine.dart';
-import 'rust/api/engine.dart' as engine show retrievability, schedule;
+import 'rust/api/engine.dart' as engine show reshowAt, retrievability, schedule;
 import 'rust/frb_generated.dart';
 
 /// Schedules reviews with the Rust engine.
@@ -42,6 +44,43 @@ class Scheduler {
       for (var count = 1; count <= ordered.length; count++)
         ?await _fold(ordered.sublist(0, count), changes),
     ];
+  }
+
+  /// When a card missed at the last of [answers] is shown again the same day:
+  /// once its recall falls to the level the engine sets. [before] is its state
+  /// before them, null for a new card, and [answers], each with its time, are
+  /// those given since, in the order given; with none, [before] holds the miss.
+  ///
+  /// Null when the account's latest of [models] is FSRS-6, which counts whole
+  /// days. The engine counts time in whole seconds, so each time is truncated.
+  /// An answer the device dated before the one ahead of it, its clock set back,
+  /// is taken at once after that one, and the wait still counts from its own
+  /// time.
+  DateTime? reshowAt(
+    CardState? before,
+    List<({Answer answer, DateTime at})> answers,
+    List<ScheduleModelRow> models,
+  ) {
+    var last = before == null ? null : _toSeconds(before.lastReview);
+    final reviews = <ReviewRecord>[];
+    for (final (:answer, :at) in answers) {
+      final seconds = _toSeconds(at);
+      last = last == null ? seconds : max(last, seconds);
+      reviews.add(ReviewRecord(answer: answer, at: last));
+    }
+    final int? shown;
+    try {
+      shown = engine.reshowAt(
+        before: before == null ? null : _parts(before),
+        answers: reviews,
+        model: _latest(models),
+      );
+    } on EngineError catch (cause, stackTrace) {
+      Error.throwWithStackTrace(SchedulingFailure(cause), stackTrace);
+    }
+    if (shown == null || last == null) return null;
+    final missed = answers.isEmpty ? last : _toSeconds(answers.last.at);
+    return _fromSeconds(missed + shown - last);
   }
 
   /// The probability of recall at [at] of a card in [state]. The engine
@@ -115,16 +154,20 @@ List<FuzzedReviewRecord> _ordered(List<ReviewRow> reviews) {
 
 List<ModelChange> _changes(List<ScheduleModelRow> models) => [
   for (final row in models)
-    ModelChange(
-      since: _toSeconds(row.since),
-      model: switch (row.model) {
-        6 => Model.fsrs6,
-        7 => Model.fsrs7,
-        // The `schedule_models` table's check admits no other version.
-        _ => throw StateError('schedule_models holds FSRS-${row.model}'),
-      },
-    ),
+    ModelChange(since: _toSeconds(row.since), model: _model(row)),
 ];
+
+Model _model(ScheduleModelRow row) => switch (row.model) {
+  6 => Model.fsrs6,
+  7 => Model.fsrs7,
+  // The `schedule_models` table's check admits no other version.
+  _ => throw StateError('schedule_models holds FSRS-${row.model}'),
+};
+
+/// The model the account runs now: the latest of [models], or FSRS-7 with none.
+Model _latest(List<ScheduleModelRow> models) => models.isEmpty
+    ? Model.fsrs7
+    : _model(models.reduce((a, b) => b.since.isBefore(a.since) ? a : b));
 
 MemoryParts _parts(CardState state) => switch (state.stabilityFast) {
   final stabilityFast? => MemoryParts.fsrs7(

@@ -2,7 +2,7 @@
 
 use knowno_engine::{
     Error, Fsrs7State, FuzzFactor, FuzzedReview, Memory, Model, ModelChange, Quantity, Rating,
-    Review, Schedule, StudyDay, Timestamp, Today, replay, review, schedule, today,
+    Review, Schedule, StudyDay, Timestamp, Today, replay, reshow_at, review, schedule, today,
 };
 
 const MINUTE: i64 = 60;
@@ -213,4 +213,70 @@ fn an_fsrs_7_state_is_rebuilt_from_its_parts_and_refuses_what_no_review_gives() 
             Err(Error::NonFinite(Quantity::Difficulty))
         );
     }
+}
+
+/// Each history, cut after each of its misses.
+fn missed() -> Vec<Vec<Review>> {
+    histories()
+        .iter()
+        .flat_map(|history| {
+            let reviews: Vec<Review> = history.iter().map(|step| step.review).collect();
+            (1..=reviews.len())
+                .filter(|&count| reviews[count - 1].rating == Rating::Again)
+                .map(|count| reviews[..count].to_vec())
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+#[test]
+fn a_missed_card_is_shown_again_as_its_recall_falls_to_85_percent() {
+    assert_eq!(missed().len(), 3);
+    for reviews in missed() {
+        let at = reshow_at(None, &reviews, Model::Fsrs7)
+            .expect("the reviews are in order")
+            .expect("a reviewed card");
+        let memory = scheduled(
+            &reviews
+                .iter()
+                .map(|&review| FuzzedReview { review, fuzz: None })
+                .collect::<Vec<_>>(),
+            &[],
+        )
+        .memory;
+        let recall = |at| {
+            memory
+                .retrievability(Timestamp(at))
+                .expect("after the miss")
+        };
+        assert!(at > reviews[reviews.len() - 1].at);
+        assert!(recall(at.0) <= 0.85 + 1e-6, "{}", recall(at.0));
+        assert!(recall(at.0 - 1) > 0.85 - 1e-6, "{}", recall(at.0 - 1));
+    }
+}
+
+#[test]
+fn a_reshow_from_a_stored_memory_is_the_one_from_every_review() {
+    for reviews in missed() {
+        let whole = reshow_at(None, &reviews, Model::Fsrs7).expect("in order");
+        for count in 1..=reviews.len() {
+            let (stored, since) = reviews.split_at(count);
+            let stored: Vec<FuzzedReview> = stored
+                .iter()
+                .map(|&review| FuzzedReview { review, fuzz: None })
+                .collect();
+            let before = scheduled(&stored, &[]).memory;
+            assert_eq!(reshow_at(Some(&before), since, Model::Fsrs7), Ok(whole));
+        }
+    }
+}
+
+#[test]
+fn fsrs_6_gives_no_reshow_time_and_neither_does_a_card_without_a_review() {
+    let [_, learned, _] = histories();
+    let reviews = [learned[0].review];
+    let six = scheduled(&learned[..1], &FSRS6).memory;
+    assert_eq!(reshow_at(None, &reviews, Model::Fsrs6), Ok(None));
+    assert_eq!(reshow_at(Some(&six), &[], Model::Fsrs7), Ok(None));
+    assert_eq!(reshow_at(None, &[], Model::Fsrs7), Ok(None));
 }

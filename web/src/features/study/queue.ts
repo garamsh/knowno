@@ -78,6 +78,8 @@ const day = 86_400_000;
 export type CardState = {
   lastReview: number;
   due: number;
+  /** The rest of its FSRS-7 memory; absent in one FSRS-6 computed. */
+  fsrs7?: { stability: number; stabilityFast: number; difficulty: number };
 };
 
 /** The stored state of each reviewed card; a card never reviewed has none. */
@@ -285,20 +287,15 @@ export function newCards<C extends Queueable>(cards: readonly C[], states: CardS
 
 /**
  * The cards a session opens with, in an order drawn from [random]: [queue]'s due cards, then its
- * new ones, oldest first; and the [relearn] cards, still on "모른다" from earlier in the day, each
- * put back as a re-show is (`reinsert`). A card due therefore comes before every new one, and a
- * card missed comes back among whichever is being shown (ADR 0290).
+ * new ones, oldest first, so a card due comes before every new one (ADR 0290). The session puts the
+ * cards still on "모른다" back itself.
  *
  * Every order of the due cards is equally likely, but in a backlog, where each run of
  * [backlogBucketSize] consecutive ones is shuffled in its place, so earlier due cards still come
  * first. Each draw picks the next card from those of its run not yet placed, the first of them on
  * a draw of 0.
  */
-export function orderQueue<C>(
-  queue: SelectedQueue<C>,
-  random: Random,
-  relearn: readonly C[] = [],
-): C[] {
+export function orderQueue<C>(queue: SelectedQueue<C>, random: Random): C[] {
   const due = queue.cards.slice(0, queue.cards.length - queue.fresh);
   const run = queue.backlog ? backlogBucketSize : Math.max(due.length, 1);
   const ordered: C[] = [];
@@ -309,7 +306,6 @@ export function orderQueue<C>(
     }
   }
   ordered.push(...queue.cards.slice(due.length));
-  for (const card of relearn) reinsert(ordered, card, random);
   return ordered;
 }
 

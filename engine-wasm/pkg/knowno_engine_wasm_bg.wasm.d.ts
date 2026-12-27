@@ -9,6 +9,7 @@ export const memoryRetrievability: (a: number, b: number, c: bigint) => void;
 export const parseMarkup: (a: number, b: number, c: number) => void;
 export const plainText: (a: number, b: number, c: number) => void;
 export const replay: (a: number, b: number, c: number) => void;
+export const reshowAt: (a: number, b: number, c: number, d: number, e: number) => void;
 export const retrievability: (a: number, b: number, c: bigint) => void;
 export const reviewCard: (a: number, b: number, c: number, d: bigint, e: number, f: number) => void;
 export const reviewNewCard: (a: number, b: number, c: bigint, d: number, e: number) => void;
