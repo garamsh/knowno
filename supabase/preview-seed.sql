@@ -1,4 +1,4 @@
--- Synthetic data the migration preview loads between main's migrations and a pull request's
+-- Synthetic data the migration preview loads between dev's migrations and a pull request's
 -- (scripts/migration-preview.ts): rows in every table of public and private that the migrations
 -- leave empty, in each state the schema distinguishes. Every user is fictional, at example.com.
 -- supabase/seed.sql stays empty, since every `supabase start` loads it and the database tests'
