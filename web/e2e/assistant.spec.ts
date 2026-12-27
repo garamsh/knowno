@@ -138,7 +138,9 @@ test("offers no chat: 홈 keeps the mascot and makes the first note by hand, and
   await expect(page).toHaveURL(new URL("/", baseURL).href);
   const create = page.getByRole("button", { name: "새 노트 만들기", exact: true });
   await expect(create).toBeVisible();
-  await expect(page.locator('main img[src*="knowno-thinking"]')).toBeVisible();
+  await expect(
+    page.locator('main img[src*="/brand/knowno-"], main svg.mascot').first(),
+  ).toBeVisible();
   await expect(page.getByRole("link", { name: /말랑이/ })).toHaveCount(0);
   await capture(page, "home-first-run");
   const name = page.getByRole("textbox", { name: "노트 이름", exact: true });

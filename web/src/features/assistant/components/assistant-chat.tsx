@@ -18,6 +18,7 @@ import type { MascotExpression } from "@/design/brand";
 import { buttonClass } from "@/design/button";
 import { Confirm } from "@/design/confirm";
 import { RowMenu } from "@/design/row-menu";
+import { leaveThen } from "@/design/use-back-entry";
 import { type AssistantClient, httpAssistantClient } from "../assistant-client";
 import {
   type AssistantTurn,
@@ -592,14 +593,24 @@ export function AssistantChat({
             setClearing(false);
           }}
           onConfirm={() => {
-            setClearing(false);
-            chat.clear();
-            try {
-              window.sessionStorage.removeItem(scrollKey);
-            } catch {
-              // Nothing kept to remove.
+            const clear = () => {
+              setClearing(false);
+              chat.clear();
+              try {
+                window.sessionStorage.removeItem(scrollKey);
+              } catch {
+                // Nothing kept to remove.
+              }
+            };
+            if (!past) {
+              clear();
+              return;
             }
-            if (past) router.replace("/account");
+            // The dialog's history entry goes first: dropped after, it would undo the way to 설정.
+            leaveThen(() => {
+              clear();
+              router.replace("/account");
+            });
           }}
         />
       )}

@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -140,7 +140,9 @@ describe("지난 대화", () => {
     await userEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", { name: "지우기" }),
     );
-    expect(testRouter.replace).toHaveBeenCalledWith("/account");
+    await waitFor(() => {
+      expect(testRouter.replace).toHaveBeenCalledWith("/account");
+    });
     expect(loadConversation(owner)).toEqual({ turns: [], draft: "" });
     expect(screen.getByText("지난 대화가 없어요.")).toBeInTheDocument();
   });
