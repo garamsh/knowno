@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart' show CardId;
 import 'package:knowno/study/src/model.dart';
+import 'package:knowno/study/src/queue.dart';
 import 'package:knowno/study/src/study_repository.dart';
 import 'package:knowno/study/src/study_time.dart';
 import 'package:knowno/study/src/today.dart';
@@ -68,6 +69,16 @@ void main() {
         db = AppDatabase(NativeDatabase.memory());
         await db.customStatement('PRAGMA foreign_keys = OFF');
         study = StudyRepository(db, newId: () => 'unused');
+        await db
+            .into(db.decks)
+            .insert(
+              DecksCompanion.insert(
+                id: 'deck',
+                name: 'French',
+                createdAt: before,
+                updatedAt: before,
+              ),
+            );
         await _store(db, _as<List<Object?>>(history['answers']));
       });
       tearDown(() => db.close());
@@ -177,10 +188,22 @@ void main() {
               'due': read.load.due,
               'newCards': read.load.newCards(read.dailyMinutes),
               'newCardsLeft': read.day.newCardsLeft,
+              'reviews': read.load.reviews(read.dailyMinutes),
+              'waiting': [
+                for (final card in plan.selected.waiting) card.id.value,
+              ],
               'extra': [for (final card in read.day.extra) card.value]..sort(),
               'backlog': plan.selected.backlog,
               'studies': [
                 for (final card in plan.selected.cards) card.id.value,
+              ],
+              'order': [
+                for (final card in orderQueue(
+                  plan.selected,
+                  FirstDraw(),
+                  relearn: plan.relearn,
+                ))
+                  card.id.value,
               ],
               'left': plan.left,
               'total': plan.left + plan.done.length,
