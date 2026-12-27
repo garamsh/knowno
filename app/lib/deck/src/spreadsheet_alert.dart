@@ -29,6 +29,7 @@ class SpreadsheetAlert extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
+    container: true,
     liveRegion: true,
     child: Text(
       keepWords(text),
