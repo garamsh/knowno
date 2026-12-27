@@ -1,4 +1,5 @@
-import { useId } from "react";
+import Link from "next/link";
+import { type MouseEvent, useId } from "react";
 
 import { Mascot } from "./brand";
 import { buttonClass } from "./button";
@@ -20,10 +21,13 @@ export function EmptyState({
 }: {
   title: string;
   line?: string;
-  action: { label: string; press: () => void };
+  action:
+    | { label: string; press: () => void }
+    | { label: string; href: string; onClick: (event: MouseEvent<HTMLAnchorElement>) => void };
   first?: boolean;
 }) {
   const id = useId();
+  const button = `${buttonClass(first ? "primary" : "secondary")} mt-5.5`;
   return (
     <section
       aria-labelledby={id}
@@ -36,13 +40,15 @@ export function EmptyState({
         </h2>
         {line && <p className="mt-1.5 text-body break-keep text-muted">{line}</p>}
       </div>
-      <button
-        type="button"
-        onClick={action.press}
-        className={`${buttonClass(first ? "primary" : "secondary")} mt-5.5`}
-      >
-        {action.label}
-      </button>
+      {"href" in action ? (
+        <Link href={action.href} onClick={action.onClick} className={button}>
+          {action.label}
+        </Link>
+      ) : (
+        <button type="button" onClick={action.press} className={button}>
+          {action.label}
+        </button>
+      )}
     </section>
   );
 }

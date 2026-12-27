@@ -12,8 +12,8 @@ import {
 } from "react";
 import { v7 } from "uuid";
 
-import { Mascot } from "@/design/brand";
 import { buttonClass } from "@/design/button";
+import { EmptyState } from "@/design/empty-state";
 
 import { answerSavedAt } from "../answer-saved";
 import type { Answer, AnswerWrite } from "../answer-write";
@@ -400,26 +400,24 @@ function Session({
 
       {failure}
 
-      <div className="flex flex-wrap items-start justify-center gap-7">
-        <section
-          aria-label="카드"
-          className="flex min-w-0 flex-[999_1_520px] flex-col items-center gap-5"
-        >
-          {view.kind === "empty" ? (
-            <div className="flex w-full max-w-list flex-col items-stretch gap-4 py-16">
-              <Mascot expression="sleepy" className="size-mascot-medium self-center" />
-              <p className="text-center text-body text-muted">오늘은 학습할 카드가 없어요</p>
-              <Link
-                href={back}
-                onClick={(event) => {
-                  exit(event, back);
-                }}
-                className={`${buttonClass("primary", "cta")} mt-1`}
-              >
-                닫기
-              </Link>
-            </div>
-          ) : (
+      {view.kind === "empty" ? (
+        <EmptyState
+          first={plan.cardless}
+          title={plan.cardless ? "아직 카드가 없어요" : "오늘은 학습할 카드가 없어요"}
+          action={{
+            label: "닫기",
+            href: back,
+            onClick: (event) => {
+              exit(event, back);
+            },
+          }}
+        />
+      ) : (
+        <div className="flex flex-wrap items-start justify-center gap-7">
+          <section
+            aria-label="카드"
+            className="flex min-w-0 flex-[999_1_520px] flex-col items-center gap-5"
+          >
             <>
               {/* The previous card's place and the current card, with room under it for what shows
                   of the next one. The place holds the coach's sample in its last step; otherwise the card answered
@@ -505,11 +503,11 @@ function Session({
                 </button>
               )}
             </>
-          )}
-        </section>
+          </section>
 
-        {view.previous.length > 0 && <AnswerList answers={view.previous} onToggle={toggle} />}
-      </div>
+          {view.previous.length > 0 && <AnswerList answers={view.previous} onToggle={toggle} />}
+        </div>
+      )}
 
       {leaveGuard}
       {helpOpen && <ShortcutHelp onClose={closeHelp} />}
