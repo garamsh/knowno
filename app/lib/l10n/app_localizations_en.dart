@@ -28,7 +28,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deckAppearance => 'Customize note';
 
   @override
-  String get deckAppearanceCover => 'Cover';
+  String get changeCover => 'Change cover';
+
+  @override
+  String get coversPaintAsLearned => 'It fills with colour as you learn';
+
+  @override
+  String get coverReplacesPhoto => 'Choosing a cover deletes the photo';
+
+  @override
+  String get makeDeck => 'Create';
 
   @override
   String coverName(String cover) {
@@ -64,12 +73,6 @@ class AppLocalizationsEn extends AppLocalizations {
     });
     return '$_temp0';
   }
-
-  @override
-  String get deckAppearanceImage => 'Photo';
-
-  @override
-  String get deckImageRemove => 'Remove photo';
 
   @override
   String get deleteDeck => 'Delete note';
@@ -2034,13 +2037,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get deckNameHint => 'e.g. TOEIC words';
-
-  @override
   String get notesActions => 'Notes menu';
-
-  @override
-  String get saveAndAddCards => 'Save and add cards';
 
   @override
   String previousCardLabel(

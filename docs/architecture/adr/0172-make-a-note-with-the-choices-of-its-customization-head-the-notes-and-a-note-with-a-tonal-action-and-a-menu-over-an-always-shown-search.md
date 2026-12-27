@@ -1,6 +1,6 @@
 # ADR 0172: Make a note with the choices of its customization, and head the notes and a note with a tonal action and a menu over an always-shown search
 
-> Status: accepted; its "+ 새 노트" in the tonal fill, and the icon, colour and photo of its appearance editor, superseded by ADR-0330; an empty note's body of the mascot and its sentence alone superseded by ADR-0333
+> Status: accepted; its "+ 새 노트" in the tonal fill, and the icon, colour and photo of its appearance editor, superseded by ADR-0330; an empty note's body of the mascot and its sentence alone superseded by ADR-0333; 새 노트 as a screen of its choices, with "저장하고 카드 추가", superseded by ADR-0337
 > Date: 2026-11-03
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

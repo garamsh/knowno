@@ -131,6 +131,10 @@ abstract final class AppSize {
   /// A note's cover on its row.
   static const cover = 56.0;
 
+  /// The cover of the note 새 노트 is making, and a cover to choose.
+  static const coverPreview = 96.0;
+  static const coverChoice = 62.0;
+
   /// A button of a list screen's header that is its icon alone.
   static const headerButton = 48.0;
 
