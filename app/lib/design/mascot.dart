@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import 'mascot_play.dart';
 import 'theme.dart';
 
 part 'mascot_drawings.dart';
@@ -57,11 +59,22 @@ enum _Motion {
 /// dozes; from 41 to 127 it only blinks. At 40
 /// or less, under reduce motion, and where its expression has nothing to move
 /// at its size, it is the still image.
+///
+/// One that [plays], a thinking one at 128 and more, also looks at a finger
+/// anywhere on the screen, gives under one that presses it, and answers a tap
+/// ([MascotPlay], ADR 0341). It only watches the pointers, so a tap or a drag
+/// goes to whatever is under it all the same.
 class Mascot extends StatelessWidget {
-  const Mascot({super.key, required this.expression, required this.size});
+  const Mascot({
+    super.key,
+    required this.expression,
+    required this.size,
+    this.plays = false,
+  });
 
   final MascotExpression expression;
   final double size;
+  final bool plays;
 
   @override
   Widget build(BuildContext context) {
@@ -77,10 +90,14 @@ class Mascot extends StatelessWidget {
               height: size,
             )
           : _MovingMascot(
-              key: ValueKey((expression, motion)),
+              key: ValueKey((expression, motion, plays)),
               expression: expression,
               size: size,
               motion: motion,
+              plays:
+                  plays &&
+                  motion == _Motion.full &&
+                  expression == MascotExpression.thinking,
             ),
     );
   }
@@ -163,6 +180,7 @@ final class MascotPose {
     this.eyesOpen = true,
     this.lid = 0,
     this.glance = Offset.zero,
+    this.play = MascotPlayPose.still,
   });
 
   /// The drawing as it stands still.
@@ -186,14 +204,19 @@ final class MascotPose {
   /// How far the pupils have moved.
   final Offset glance;
 
+  /// What being played with adds to it.
+  final MascotPlayPose play;
+
   /// The pose of a mascot of [expression], [time] into its loop when it
-  /// moves [full]y, [since] into its [gesture], if any.
+  /// moves [full]y, [since] into its [gesture], if any, played with as [play]
+  /// says.
   factory MascotPose.at(
     MascotExpression expression, {
     required bool full,
     required Duration time,
     MascotGesture? gesture,
     Duration since = Duration.zero,
+    MascotPlayPose? play,
   }) {
     final seconds = time.inMicroseconds / Duration.microsecondsPerSecond;
     final (width, height, zz, zzOpacity) = full
@@ -222,6 +245,7 @@ final class MascotPose {
       eyesOpen: eyesOpen,
       lid: lid,
       glance: glance,
+      play: play ?? MascotPlayPose.still,
     );
   }
 }
@@ -328,11 +352,13 @@ class _MovingMascot extends StatefulWidget {
     required this.expression,
     required this.size,
     required this.motion,
+    required this.plays,
   });
 
   final MascotExpression expression;
   final double size;
   final _Motion motion;
+  final bool plays;
 
   @override
   State<_MovingMascot> createState() => _MovingMascotState();
@@ -343,6 +369,7 @@ class _MovingMascotState extends State<_MovingMascot>
   late final Ticker _ticker = createTicker(_tick);
   final _pose = ValueNotifier(MascotPose.still);
   final _random = math.Random();
+  late final MascotPlay? _play = widget.plays ? MascotPlay() : null;
   Timer? _next;
   MascotGesture? _gesture;
   Duration _gestureAt = Duration.zero;
@@ -350,12 +377,18 @@ class _MovingMascotState extends State<_MovingMascot>
   var _foreground = true;
   var _enabled = true;
 
+  /// Whether nothing is open over the mascot's screen, where it plays.
+  var _current = true;
+
   bool get _full => widget.motion == _Motion.full;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (_play != null) {
+      GestureBinding.instance.pointerRouter.addGlobalRoute(_watch);
+    }
     final state = WidgetsBinding.instance.lifecycleState;
     _foreground = state == null || state == AppLifecycleState.resumed;
   }
@@ -364,6 +397,8 @@ class _MovingMascotState extends State<_MovingMascot>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _enabled = TickerMode.valuesOf(context).enabled;
+    _current = _play != null && (ModalRoute.isCurrentOf(context) ?? true);
+    if (!_current) _play?.release(tap: false);
     _run();
   }
 
@@ -373,6 +408,28 @@ class _MovingMascotState extends State<_MovingMascot>
     _run();
   }
 
+  /// Where [event] is on the drawing.
+  Offset _onDrawing(PointerEvent event) {
+    final box = context.findRenderObject()! as RenderBox;
+    return box.globalToLocal(event.position) * (1024 / widget.size);
+  }
+
+  /// Follows a finger wherever it is, and lets go when the one that pressed
+  /// lifts, wherever that is.
+  void _watch(PointerEvent event) {
+    if (!_ticker.isActive || !_current) return;
+    switch (event) {
+      case PointerDownEvent() || PointerMoveEvent() || PointerHoverEvent():
+        _play!.follow(_onDrawing(event));
+      case PointerUpEvent():
+        _play!.release();
+      case PointerCancelEvent():
+        _play!.release(tap: false);
+    }
+  }
+
+  void _press(PointerDownEvent event) => _play!.press(_onDrawing(event));
+
   /// Runs the loop and schedules the gestures, or stops both and stands still.
   void _run() {
     if (!_foreground || !_enabled) {
@@ -380,6 +437,7 @@ class _MovingMascotState extends State<_MovingMascot>
       _next?.cancel();
       _next = null;
       _gesture = null;
+      _play?.rest();
       _pose.value = MascotPose.still;
       return;
     }
@@ -395,6 +453,7 @@ class _MovingMascotState extends State<_MovingMascot>
 
   void _gestureNow() {
     _schedule();
+    if (_play?.awake ?? false) return;
     final gesture = MascotGesture.next(widget.expression, _random);
     if (gesture == null) return;
     _gesture = gesture;
@@ -407,6 +466,7 @@ class _MovingMascotState extends State<_MovingMascot>
   }
 
   void _tick(Duration elapsed) {
+    _play?.step((elapsed - _now).inMicroseconds / 1e6);
     _now = elapsed;
     final since = elapsed - _gestureAt;
     if (_gesture case final gesture? when since >= gesture.length) {
@@ -423,11 +483,15 @@ class _MovingMascotState extends State<_MovingMascot>
       time: elapsed,
       gesture: _gesture,
       since: since,
+      play: _play?.pose,
     );
   }
 
   @override
   void dispose() {
+    if (_play != null) {
+      GestureBinding.instance.pointerRouter.removeGlobalRoute(_watch);
+    }
     WidgetsBinding.instance.removeObserver(this);
     _next?.cancel();
     _ticker.dispose();
@@ -436,17 +500,33 @@ class _MovingMascotState extends State<_MovingMascot>
   }
 
   @override
-  Widget build(BuildContext context) => RepaintBoundary(
-    child: CustomPaint(
-      size: Size.square(widget.size),
-      painter: _MascotPainter(_drawings[widget.expression]!, _pose),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final drawing = RepaintBoundary(
+      child: CustomPaint(
+        size: Size.square(widget.size),
+        painter: _MascotPainter(
+          widget.plays ? _playing : _drawings[widget.expression]!,
+          _pose,
+        ),
+      ),
+    );
+    return widget.plays
+        ? Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: _press,
+            child: drawing,
+          )
+        : drawing;
+  }
 }
 
 /// What moves a shape of the drawing, as its class names it in
 /// `tools/brand/`.
 enum _Move { eye, pupil, lid, zz }
+
+/// What a shape of the mascot that plays moves with: the feet stay on the
+/// ground but for a hop, and the face shifts over the body.
+enum _Part { feet, body, face }
 
 /// One shape of the drawing, as `make brand` writes it: an oval or a path of
 /// absolute M, L, H, V, C, Q and Z commands, filled, stroked or both, under
@@ -464,6 +544,8 @@ class _Shape {
     this.transform,
     this.move,
     this.eye,
+    this.part,
+    this.moods,
   });
 
   /// The path data, or the oval's centre and radii.
@@ -477,6 +559,10 @@ class _Shape {
   final String? transform;
   final _Move? move;
   final Offset? eye;
+  final _Part? part;
+
+  /// The moods it is drawn in, or null for every one.
+  final Set<MascotMood>? moods;
 }
 
 /// Each shape's path and transform, built once.
@@ -570,10 +656,13 @@ class _MascotPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final now = pose.value;
+    final play = now.play;
     canvas
       ..save()
-      ..scale(size.width / 1024);
+      ..scale(size.width / 1024)
+      ..translate(0, play.rise);
     for (final shape in shapes) {
+      if (!(shape.moods?.contains(play.mood) ?? true)) continue;
       final (path, matrix) = _build(shape);
       var opacity = 1.0;
       canvas.save();
@@ -581,6 +670,16 @@ class _MascotPainter extends CustomPainter {
         ..translate(_feet.dx, _feet.dy)
         ..scale(now.width, now.height)
         ..translate(-_feet.dx, -_feet.dy);
+      if (shape.part == _Part.body || shape.part == _Part.face) {
+        canvas
+          ..translate(MascotPlay.foot.dx, MascotPlay.foot.dy)
+          ..skew(-math.tan(play.lean * math.pi / 180), 0)
+          ..scale(play.width, play.height)
+          ..translate(-MascotPlay.foot.dx, -MascotPlay.foot.dy);
+      }
+      if (shape.part == _Part.face) {
+        canvas.translate(play.face.dx, play.face.dy);
+      }
       if (matrix != null) canvas.transform(matrix.storage);
       switch (shape.move) {
         case _Move.eye || _Move.pupil:
@@ -591,10 +690,11 @@ class _MascotPainter extends CustomPainter {
           final eye = shape.eye!;
           canvas
             ..translate(eye.dx, eye.dy)
-            ..scale(1, now.eyeHeight)
+            ..scale(play.eye, play.eye * now.eyeHeight)
             ..translate(-eye.dx, -eye.dy);
           if (shape.move == _Move.pupil) {
-            canvas.translate(now.glance.dx, now.glance.dy);
+            final look = now.glance + play.lookOf(eye);
+            canvas.translate(look.dx, look.dy);
           }
         case _Move.lid:
           opacity = now.lid;

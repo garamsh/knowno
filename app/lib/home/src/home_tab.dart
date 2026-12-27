@@ -382,6 +382,7 @@ class _SkyState extends State<_Sky> {
     final line = face?.line;
     final mascot = _clear(
       Mascot(
+        plays: true,
         expression: face?.mascot ?? MascotExpression.thinking,
         size: AppSize.mascotHero,
       ),
