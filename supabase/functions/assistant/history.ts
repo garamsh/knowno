@@ -1,6 +1,6 @@
 /**
- * A message request read (ADR 0190, ADR 0195): its turns for the model, the proposals they hold,
- * the note open and the photos attached, with a resent reply shortened.
+ * A message request read (ADR 0190, ADR 0195, ADR 0295): its turns as the model reads them, the
+ * drafts, photo jobs and photos they hold and the note open, with a resent reply shortened.
  */
 
 import type { IdSource } from "../_shared/cards.ts";
@@ -8,97 +8,169 @@ import { readCard } from "../_shared/input.ts";
 import { MAX_JOB_PHOTOS } from "./jobs.ts";
 import { isRecord, UUID } from "./answer.ts";
 import type { Turn } from "./providers.ts";
-import { parseProposal, type Proposal } from "./tools.ts";
+import {
+  type Choice,
+  parseChoice,
+  parseProposal,
+  type Proposal,
+} from "./tools.ts";
 
 /** The most turns a request carries; the client keeps the rest of the chat. */
 export const MAX_TURNS = 40;
-/** The longest a user turn's text may be, and the length an assistant turn's is shortened to. */
+/**
+ * The longest a user turn's text may be, as `private.assistant_jobs` holds a job's instructions, and
+ * the length an assistant turn's is shortened to.
+ */
 export const MAX_TURN_TEXT = 4000;
-/** The longest one turn may be once the proposals and the choice it showed are described in it. */
-export const MAX_DESCRIBED_TURN = 16_000;
-/** The most characters of a card's front an earlier proposal's description shows. */
+/** The most characters the conversation's drafts take, the latest described in full first. */
+export const MAX_DESCRIBED = 40_000;
+/** The most characters of a card's front a draft's shorter description shows. */
 const FRONT_SHOWN = 80;
 
 /**
- * A message request read: the turns for the model, the proposals they hold, the note open, the
- * user's time zone, and the photos of the latest user turn that attached any.
+ * A piece of a turn before it is written out: words, a draft or a question shown, a photo job
+ * started, or photos attached.
+ */
+type Part =
+  | { readonly kind: "said"; readonly text: string }
+  | { readonly kind: "draft"; readonly proposal: Proposal }
+  | { readonly kind: "asked"; readonly choice: Choice }
+  | { readonly kind: "job"; readonly id: string; readonly photos: number }
+  | { readonly kind: "attached"; readonly photos: readonly string[] };
+
+/** A turn read. What an assistant turn showed is a part of the user turn after it, in its place. */
+type Read = {
+  readonly role: "user" | "assistant";
+  readonly parts: readonly Part[];
+};
+
+/** Photos the user attached that no job reads, and what they wrote with them. */
+export type Unread = {
+  readonly photos: readonly string[];
+  readonly text: string;
+};
+
+/**
+ * A message request read: the turns, written out by `writeTurns`; the proposals they hold, each in
+ * its latest version; the photo jobs they started, oldest first; the latest photos attached, when
+ * no job after them reads them; the note open and the user's time zone.
  */
 export type Incoming = {
-  readonly turns: readonly Turn[];
+  readonly turns: readonly Read[];
   readonly proposals: readonly Proposal[];
+  readonly jobs: readonly string[];
+  readonly unread: Unread | null;
   readonly deckId: string | null;
   readonly timeZone: string | null;
-  readonly attached: readonly string[];
 };
 
 /** The shape of an IANA name, Area/Location or UTC, which leaves out an offset such as +05:00. */
 const TIME_ZONE = /^(?:UTC|[A-Za-z]+(?:\/[A-Za-z0-9_+-]+){1,2})$/;
 
+const front = (card: Record<string, unknown>, ids: IdSource): string => {
+  const read = readCard(card, ids);
+  return typeof read === "string"
+    ? "?"
+    : [...read.front].slice(0, FRONT_SHOWN).join("");
+};
+
 /**
- * An earlier proposal as the model reads it: its ids and sizes, and each group's first [fronts]
- * fronts, or with [fronts] null, its groups counted and not named.
+ * A draft as the model reads it, at three lengths, longest first: every card whole, every card's
+ * front, and its cards counted. Cards are numbered through the draft, as `revise_cards` takes them.
  */
-function describe(
-  proposal: Proposal,
+function drafted(proposal: Proposal, ids: IdSource): [string, string, string] {
+  const header = `Draft shown to the user, proposal ${proposal.id}: ${
+    proposal.kind === "cards" ? "new cards" : "changes to cards"
+  } for the ${
+    proposal.deck.id === null ? "new " : ""
+  }note "${proposal.deck.name}"`;
+  const listed = (line: (card: Record<string, unknown>) => string) => {
+    let number = 0;
+    return [
+      `${header}.`,
+      ...proposal.groups.flatMap((group) => [
+        `Group ${group.id} "${group.title}", ${group.format} cards:`,
+        ...group.cards.map(({ card }) => `${++number}. ${line(card)}`),
+      ]),
+    ].join("\n");
+  };
+  const count = proposal.groups.reduce((n, group) => n + group.cards.length, 0);
+  return [
+    listed((card) => JSON.stringify(card)),
+    listed((card) => front(card, ids)),
+    `${header}, ${count} cards.`,
+  ];
+}
+
+/**
+ * The turns as the model reads them. What the app knows and the user did not write, the drafts and
+ * questions shown and what became of the photos, opens the user turn it belongs to as
+ * `<app_notes>`: said in an assistant turn, a model takes it for its own words and writes more of
+ * it. A draft shown again is described where it was last shown, and the drafts as they fit
+ * `MAX_DESCRIBED`, the latest first. [jobs] says what was read by each photo job, and [refused] why
+ * the unread photos are not being read, null when they were not asked for.
+ */
+export function writeTurns(
+  incoming: Incoming,
+  jobs: ReadonlyMap<string, string>,
+  refused: string | null,
   ids: IdSource,
-  fronts: number | null,
-): string {
-  const header = `[proposal ${proposal.id} of ${
-    proposal.kind === "cards" ? "new cards" : "changes"
-  } for the note "${proposal.deck.name}"`;
-  if (fronts === null) {
-    const cards = proposal.groups.reduce((n, g) => n + g.cards.length, 0);
-    return `${header}: ${proposal.groups.length} groups of ${cards} cards]`;
+): Turn[] {
+  const drafts = new Map<Part, string>();
+  const described = new Set<string>();
+  let left = MAX_DESCRIBED;
+  for (const part of incoming.turns.flatMap((turn) => turn.parts).reverse()) {
+    if (part.kind !== "draft") continue;
+    const { id } = part.proposal;
+    if (described.has(id)) {
+      drafts.set(
+        part,
+        `Proposal ${id} as it was then; a later version follows.`,
+      );
+      continue;
+    }
+    described.add(id);
+    const lengths = drafted(part.proposal, ids);
+    const text = lengths.find((one) => [...one].length <= left) ?? lengths[2];
+    left = Math.max(0, left - [...text].length);
+    drafts.set(part, text);
   }
-  const groups = proposal.groups.map((group) => {
-    const shown = group.cards.slice(0, fronts).map(({ card }) => {
-      const read = readCard(card, ids);
-      return typeof read === "string"
-        ? "?"
-        : [...read.front].slice(0, FRONT_SHOWN).join("");
-    });
-    return `group ${group.id} "${group.title}" (${group.format}, ${group.cards.length} cards${
-      shown.length === 0 ? "" : `: ${shown.join(" / ")}`
-    })`;
+  const note = (part: Exclude<Part, { kind: "said" }>): string => {
+    switch (part.kind) {
+      case "draft":
+        return drafts.get(part) ?? "";
+      case "asked":
+        return `Question shown to the user: ${part.choice.prompt} (${
+          part.choice.options.join(" / ")
+        })`;
+      case "job":
+        return jobs.get(part.id) ??
+          `Photo job ${part.id} read ${part.photos} photos earlier; read_photo_job reads them again.`;
+      case "attached":
+        return part.photos === incoming.unread?.photos && refused !== null
+          ? `The user attached ${part.photos.length} photos. ${refused}`
+          : `The user attached ${part.photos.length} photos.`;
+    }
+  };
+  return incoming.turns.map(({ role, parts }) => {
+    const pieces: string[] = [];
+    let notes: string[] = [];
+    for (const part of parts) {
+      if (part.kind !== "said") {
+        notes.push(note(part));
+        continue;
+      }
+      if (notes.length > 0) pieces.push(wrap(notes));
+      notes = [];
+      if (part.text.trim() !== "") pieces.push(part.text);
+    }
+    if (notes.length > 0) pieces.push(wrap(notes));
+    return { role, text: pieces.join("\n\n") };
   });
-  return `${header}: ${groups.join("; ")}]`;
 }
 
-/** How many fronts of each group a turn's proposals show, most first. */
-const FRONTS_SHOWN = [5, 1, 0] as const;
-
-/**
- * A turn as the model reads it: [text], its proposals and [notes], such as the question it asked,
- * each proposal described in as much detail as fits `MAX_DESCRIBED_TURN` and those that still do
- * not fit counted. Null when nothing is said, or when the text and the notes alone are over the cap.
- */
-function describeTurn(
-  text: string,
-  proposals: readonly Proposal[],
-  notes: readonly string[],
-  ids: IdSource,
-): string | null {
-  const join = (described: readonly string[]) =>
-    [text, ...described, ...notes]
-      .filter((part) => part.trim() !== "").join("\n\n");
-  const fits = (joined: string) => [...joined].length <= MAX_DESCRIBED_TURN;
-  for (const fronts of FRONTS_SHOWN) {
-    const joined = join(
-      proposals.map((proposal) => describe(proposal, ids, fronts)),
-    );
-    if (fits(joined)) return joined === "" ? null : joined;
-  }
-  const counted = proposals.map((proposal) => describe(proposal, ids, null));
-  for (let shown = counted.length; shown >= 0; shown--) {
-    const rest = counted.length - shown;
-    const joined = join([
-      ...counted.slice(0, shown),
-      ...(rest === 0 ? [] : [`[and ${rest} more proposals]`]),
-    ]);
-    if (fits(joined)) return joined;
-  }
-  return null;
-}
+const wrap = (notes: readonly string[]) =>
+  `<app_notes>\n${notes.join("\n\n")}\n</app_notes>`;
 
 /**
  * [text] within `MAX_TURN_TEXT` characters: whole when it fits, and otherwise its head and tail
@@ -130,89 +202,63 @@ export function shortenReplies(body: unknown): unknown {
   };
 }
 
-/** The turns, their proposals and the open note, or null when the body is not such a request. */
-export function readMessage(body: unknown, ids: IdSource): Incoming | null {
+/** The turns, what they hold and the open note, or null when the body is not such a request. */
+export function readMessage(body: unknown): Incoming | null {
   if (!isRecord(body) || !Array.isArray(body.messages)) return null;
   const messages = body.messages;
   if (messages.length === 0 || messages.length > MAX_TURNS) return null;
-  const turns: Turn[] = [];
-  const proposals: Proposal[] = [];
-  let attached: readonly string[] = [];
+  const turns: { role: "user" | "assistant"; parts: Part[] }[] = [];
+  const proposals = new Map<string, Proposal>();
+  const jobs: string[] = [];
+  let unread: Unread | null = null;
+  // What the assistant turns since the last user turn showed.
+  let shown: Part[] = [];
   for (const message of messages) {
-    if (
-      !isRecord(message) ||
-      (message.role !== "user" && message.role !== "assistant")
-    ) {
-      return null;
-    }
+    if (!isRecord(message)) return null;
     const text = typeof message.text === "string" ? message.text : null;
     // An assistant turn's text is already shortened (`shortenReplies`); a user's longer is refused.
     if (text === null || [...text].length > MAX_TURN_TEXT) return null;
-    const shown: Proposal[] = [];
-    const notes: string[] = [];
+    const said: Part = { kind: "said", text };
     if (message.role === "assistant") {
-      for (
-        const value of Array.isArray(message.proposals) ? message.proposals : []
-      ) {
-        const proposal = parseProposal(value);
-        if (proposal === null) return null;
-        shown.push(proposal);
-      }
-      if (message.choice !== undefined) {
-        const choice = message.choice;
-        if (
-          !isRecord(choice) || typeof choice.prompt !== "string" ||
-          !Array.isArray(choice.options) || !choice.options.every((o) =>
-            typeof o === "string"
-          )
-        ) return null;
-        notes.push(
-          `[asked: ${choice.prompt} (${choice.options.join(" / ")})]`,
-        );
-      }
-      if (message.job !== undefined) {
-        const job = readJobShown(message.job);
-        if (job === null) return null;
-        notes.push(`[photo job ${job.id} started over ${job.photos} photos]`);
-      }
       if (message.photos !== undefined) return null;
-    } else if (
-      message.proposals !== undefined || message.choice !== undefined ||
-      message.job !== undefined
-    ) {
-      return null;
-    } else if (message.photos !== undefined) {
+      const parts = readShown(message);
+      if (parts === null) return null;
+      for (const part of parts) {
+        if (part.kind === "draft") {
+          proposals.set(part.proposal.id, part.proposal);
+        } else if (part.kind === "job") {
+          jobs.push(part.id);
+          unread = null;
+        }
+      }
+      shown.push(...parts);
+      // A turn that said nothing, as one does when its user left or its model failed before any
+      // text, is no turn: clients send it back. Nor is one before any user turn, as a window of
+      // the last 40 can start with: Anthropic requires a history that starts with a user's.
+      if (text.trim() !== "" && turns.length > 0) {
+        turns.push({ role: "assistant", parts: [said] });
+      }
+      continue;
+    }
+    if (
+      message.role !== "user" || message.proposals !== undefined ||
+      message.choice !== undefined || message.job !== undefined
+    ) return null;
+    const parts = shown;
+    shown = [];
+    if (message.photos !== undefined) {
       const photos = readPhotos(message.photos);
       if (photos === null) return null;
-      attached = photos;
-      notes.push(`[${photos.length} photos attached]`);
-    }
-    const described = describeTurn(text, shown, notes, ids);
-    if (described === null) {
-      // An assistant turn that said nothing, as one does when its user left or its model failed
-      // before any text, is no turn: clients send it back. A user turn that said nothing, and a
-      // turn over the cap, are refused.
-      const empty = text.trim() === "" && shown.length === 0 &&
-        notes.length === 0;
-      if (message.role === "user" || !empty) return null;
-      continue;
-    }
-    proposals.push(...shown);
+      unread = { photos, text };
+      parts.push({ kind: "attached", photos });
+    } else if (text.trim() === "") return null;
+    parts.push(said);
+    // The turns left out between two user turns leave them adjacent; the providers take alternation.
     const last = turns.at(-1);
-    if (message.role === "assistant" && last === undefined) {
-      // Anthropic requires a history that does not start with an assistant turn, as a window of the last 40 can.
-      continue;
-    }
-    if (message.role === "user" && last?.role === "user") {
-      // The turns dropped between two user turns leave them adjacent; the providers take alternation.
-      turns[turns.length - 1] = {
-        ...last,
-        text: `${last.text}\n\n${described}`,
-      };
-      continue;
-    }
-    turns.push({ role: message.role, text: described });
+    if (last?.role === "user") last.parts.push(...parts);
+    else turns.push({ role: "user", parts });
   }
+  if (turns.length === 0 || shown.length > 0) return null;
   if (turns.at(-1)?.role !== "user") return null;
   const context = body.context;
   let deckId: string | null = null;
@@ -232,7 +278,14 @@ export function readMessage(body: unknown, ids: IdSource): Incoming | null {
       timeZone = zone;
     }
   }
-  return { turns, proposals, deckId, timeZone, attached };
+  return {
+    turns,
+    proposals: [...proposals.values()],
+    jobs,
+    unread,
+    deckId,
+    timeZone,
+  };
 }
 
 /**
@@ -249,6 +302,31 @@ function readTimeZone(value: unknown): string | null | "refused" {
     if (error instanceof RangeError) return null;
     throw error;
   }
+}
+
+/** What an assistant turn showed, in the order the model is told of it, or null when it is malformed. */
+function readShown(message: Record<string, unknown>): Part[] | null {
+  const parts: Part[] = [];
+  for (
+    const value of Array.isArray(message.proposals) ? message.proposals : []
+  ) {
+    const proposal = parseProposal(value);
+    if (proposal === null) return null;
+    parts.push({ kind: "draft", proposal });
+  }
+  if (message.choice !== undefined) {
+    const choice = isRecord(message.choice)
+      ? parseChoice(message.choice)
+      : null;
+    if (choice === null) return null;
+    parts.push({ kind: "asked", choice });
+  }
+  if (message.job !== undefined) {
+    const job = readJobShown(message.job);
+    if (job === null) return null;
+    parts.push({ kind: "job", ...job });
+  }
+  return parts;
 }
 
 /** A user turn's photo ids: 1 to `MAX_JOB_PHOTOS` distinct uuids, or null. */

@@ -1,8 +1,8 @@
 /**
  * The assistant's tools (ADR 0190, ADR 0197, ADR 0198): the MCP read tools, called as `mcp` calls
  * them; a card form's guide; the proposal tools, which validate as `add_cards` and `update_cards`
- * do, hold each group to one form and write nothing; a group's regeneration; a question with
- * choices; the photo job tools; and the study record. A proposal is shown to the user, who adds it.
+ * do, hold each group to one form and write nothing; a draft's cards changed one by one or a group
+ * at a time; a question with choices; the photo job tools; and the study record. A proposal is shown to the user, who adds it.
  */
 
 import {
@@ -15,12 +15,10 @@ import { type IdSource, uuidV7 } from "../_shared/cards.ts";
 import { keptOf, readCard } from "../_shared/input.ts";
 import { deckKeys, readCards, readDeck, type Store } from "../_shared/store.ts";
 import { callTool, MAX_CARDS, type ToolDeps, TOOLS } from "../_shared/tools.ts";
-import { MAX_INSTRUCTIONS } from "./jobs.ts";
 import {
   cancelPhotoJob,
   type PhotoContext,
   readPhotoJob,
-  startPhotoJob,
 } from "./photo_tools.ts";
 import type { ToolSpec } from "./providers.ts";
 import { MAX_PERIOD_DAYS, readStudyRecord } from "./study_record.ts";
@@ -56,17 +54,10 @@ export type Choice = {
   readonly options: readonly string[];
 };
 
-/** A photo job a tool started, which the client polls (ADR 0198). */
-export type JobShown = {
-  readonly id: string;
-  readonly photos: number;
-};
-
 /** What a tool shows the user beside its answer to the model. */
 export type Shown =
   | { readonly kind: "proposal"; readonly proposal: Proposal }
-  | { readonly kind: "choice"; readonly choice: Choice }
-  | { readonly kind: "job"; readonly job: JobShown };
+  | { readonly kind: "choice"; readonly choice: Choice };
 
 /** A tool's answer to the model, and what it shows the user, if anything. */
 export type Ran = {
@@ -224,7 +215,7 @@ export const ASSISTANT_TOOLS: readonly ToolSpec[] = [
   {
     name: "regenerate_group",
     description:
-      "Remakes one group of a proposal shown earlier in this conversation in the given format, keeping the proposal's other groups as they are. Give the proposal's and the group's ids as the conversation names them.",
+      "Remakes one whole group of a draft shown earlier in this conversation in the given format, keeping the draft's other groups as they are. Give the proposal's and the group's ids as the app's notes name them.",
     inputSchema: {
       type: "object",
       properties: {
@@ -239,6 +230,44 @@ export const ASSISTANT_TOOLS: readonly ToolSpec[] = [
         },
       },
       required: ["proposal_id", "group_id", "format", "cards"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "revise_cards",
+    description:
+      "Changes or takes out single cards of a draft shown earlier in this conversation, and shows the draft again with every other card as it was. Use it whenever the user asks to change some cards of a draft: never propose the draft again for that. A changed card keeps its group's form; regenerate_group changes a group's form.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        proposal_id: { type: "string", format: "uuid" },
+        cards: {
+          type: "array",
+          maxItems: MAX_CARDS,
+          description: "The cards to change, each whole as it should now be.",
+          items: {
+            type: "object",
+            properties: {
+              number: {
+                type: "integer",
+                minimum: 1,
+                description:
+                  "The card's number in the app's note of the draft.",
+              },
+              card: addCard,
+            },
+            required: ["number", "card"],
+            additionalProperties: false,
+          },
+        },
+        remove: {
+          type: "array",
+          maxItems: MAX_CARDS,
+          description: "The numbers of the cards to take out.",
+          items: { type: "integer", minimum: 1 },
+        },
+      },
+      required: ["proposal_id"],
       additionalProperties: false,
     },
   },
@@ -258,23 +287,6 @@ export const ASSISTANT_TOOLS: readonly ToolSpec[] = [
         },
       },
       required: ["prompt", "options"],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "start_photo_job",
-    description:
-      "Starts reading every photo the user attached to their latest message with photos, in the background: each photo is read in full, and the user sees the progress. Pass what the user asked of the photos, so the reading notices it. Nothing is made from them until you build it from read_photo_job's readings.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        instructions: {
-          type: "string",
-          maxLength: MAX_INSTRUCTIONS,
-          description:
-            "The user's requests for the photos, such as which part matters or how tables should be kept.",
-        },
-      },
       additionalProperties: false,
     },
   },
@@ -726,14 +738,124 @@ async function regenerateGroup(
   );
 }
 
-function askChoice(args: Record<string, unknown>): Ran {
-  const prompt = trimmed(args.prompt, MAX_PROMPT);
-  const given = Array.isArray(args.options) ? args.options : [];
+/** Changes and takes out the cards of a draft by their numbers through it, all or none of them. */
+async function reviseCards(
+  args: Record<string, unknown>,
+  store: Store,
+  deps: IdSource,
+  earlier: readonly Proposal[],
+): Promise<Ran> {
+  const proposal = earlier.find((one) => one.id === idOf(args.proposal_id));
+  if (proposal === undefined) {
+    return refuse("No proposal of this conversation has that proposal_id.");
+  }
+  const cards = proposal.groups.flatMap((group) =>
+    group.cards.map((proposed) => ({ ...proposed, format: group.format }))
+  );
+  const changed = new Map<number, unknown>();
+  const given = args.cards ?? [];
+  const removed = args.remove ?? [];
+  const known = (number: unknown): number is number =>
+    typeof number === "number" && cards[number - 1] !== undefined &&
+    !changed.has(number);
+  const form =
+    `Send cards as a list of {"number":2,"card":{...}} and remove as a list of numbers, each a card of the draft from 1 to ${cards.length}, named once.`;
+  if (!Array.isArray(given) || !Array.isArray(removed)) return refuse(form);
+  for (const value of given) {
+    if (!isRecord(value) || !known(value.number)) return refuse(form);
+    changed.set(value.number, value.card);
+  }
+  for (const number of removed) {
+    if (!known(number)) return refuse(form);
+    changed.set(number, null);
+  }
+  if (changed.size === 0) return refuse(form);
+  // The cards that stand and the note's, which a changed card may not repeat.
+  const keys = proposal.kind === "changes" || proposal.deck.id === null
+    ? new Map<string, string>()
+    : await deckKeys(store, proposal.deck.id);
+  const stored = new Map(
+    proposal.kind === "changes"
+      ? (await readCards(store, cards.map(({ id }) => id)))
+        .map((card) => [card.id, card])
+      : [],
+  );
+  if (proposal.kind === "cards") {
+    for (const [index, { id, card }] of cards.entries()) {
+      const read = changed.has(index + 1) ? "changed" : readCard(card, deps);
+      if (typeof read !== "string") keys.set(read.key, id);
+    }
+  }
+  const wrong: string[] = [];
+  const remade = new Map<number, ProposedCard>();
+  for (const [number, value] of changed) {
+    const old = cards[number - 1];
+    if (value === null || old === undefined) continue;
+    const kept = stored.get(old.id);
+    if (proposal.kind === "changes" && kept === undefined) {
+      wrong.push(`card ${number} is no longer in the note`);
+      continue;
+    }
+    const card = proposal.kind === "changes" && isRecord(value)
+      ? { ...value, id: old.id }
+      : value;
+    const read = readCard(card, deps, kept && keptOf(kept));
+    if (typeof read === "string" || !isRecord(card)) {
+      wrong.push(
+        `card ${number}: ${
+          typeof read === "string" ? read : "the card must be an object."
+        }`,
+      );
+      continue;
+    }
+    const format = formOf(read.blocks.map((block) => block.type));
+    if (format !== old.format) {
+      wrong.push(
+        `card ${number} is now a ${format} card in a group of ${old.format} cards; regenerate_group changes a group's form`,
+      );
+    } else if (proposal.kind === "cards" && keys.has(read.key)) {
+      wrong.push(
+        `card ${number} repeats the first-shown text of a card in the note or the draft`,
+      );
+    } else {
+      const id = proposal.kind === "changes" ? old.id : uuidV7(deps);
+      keys.set(read.key, id);
+      remade.set(number, { id, card });
+    }
+  }
+  if (wrong.length > 0) {
+    return refuse(`Nothing was changed: ${wrong.join("; ")}.`);
+  }
+  let number = 0;
+  const groups = proposal.groups.map((group) => ({
+    ...group,
+    cards: group.cards.flatMap((proposed) => {
+      number++;
+      return changed.has(number) ? remade.get(number) ?? [] : proposed;
+    }),
+  })).filter((group) => group.cards.length > 0);
+  if (groups.length === 0) {
+    return refuse(
+      "Nothing was changed: that takes every card out, and a draft holds at least one. Tell the user nothing of it is saved unless they add it.",
+    );
+  }
+  return shownProposal({ ...proposal, groups }, [], []);
+}
+
+/** The question [value] holds, within ask_choice's limits, or null when it holds none. */
+export function parseChoice(value: Record<string, unknown>): Choice | null {
+  const prompt = trimmed(value.prompt, MAX_PROMPT);
+  const given = Array.isArray(value.options) ? value.options : [];
   const options = given.flatMap((option) => trimmed(option, MAX_OPTION) ?? []);
-  if (
-    prompt === null || options.length < 2 || options.length > MAX_OPTIONS ||
-    options.length !== given.length
-  ) {
+  return prompt === null || options.length < 2 ||
+      options.length > MAX_OPTIONS || options.length !== given.length
+    ? null
+    : { prompt, options };
+}
+
+function askChoice(args: Record<string, unknown>): Ran {
+  const choice = parseChoice(args);
+  if (choice === null) {
     return refuse(
       `ask_choice takes a prompt of 1 to ${MAX_PROMPT} characters and 2 to ${MAX_OPTIONS} options of 1 to ${MAX_OPTION} characters.`,
     );
@@ -744,7 +866,7 @@ function askChoice(args: Record<string, unknown>): Ran {
         "The user picks an option or types an answer as their next message.",
     },
     isError: false,
-    shown: { kind: "choice", choice: { prompt, options } },
+    shown: { kind: "choice", choice },
   };
 }
 
@@ -795,10 +917,10 @@ export async function runTool(
       return await proposeChanges(args, store, deps);
     case "regenerate_group":
       return await regenerateGroup(args, store, deps, earlier);
+    case "revise_cards":
+      return await reviseCards(args, store, deps, earlier);
     case "ask_choice":
       return askChoice(args);
-    case "start_photo_job":
-      return await startPhotoJob(args, photos);
     case "read_photo_job":
       return await readPhotoJob(args, photos);
     case "cancel_photo_job":

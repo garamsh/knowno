@@ -16,8 +16,6 @@ import { type Effort, EFFORTS, rpc } from "./supabase.ts";
 export const PHOTO_BUCKET = "assistant-photos";
 /** The most photos one job reads, as `start_assistant_job` holds it. */
 export const MAX_JOB_PHOTOS = 50;
-/** The longest a job's instructions may be. */
-export const MAX_INSTRUCTIONS = 4000;
 /** The longest reading a photo keeps, as the table holds it. */
 export const MAX_READING = 50_000;
 /** How long a photo's signed address lets the provider fetch it. */

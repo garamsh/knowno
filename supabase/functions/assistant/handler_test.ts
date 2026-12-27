@@ -11,7 +11,7 @@ import {
   TURN_LIMIT_MS,
 } from "./converse.ts";
 import { createHandler } from "./handler.ts";
-import { MAX_DESCRIBED_TURN, MAX_TURN_TEXT, MAX_TURNS } from "./history.ts";
+import { MAX_DESCRIBED, MAX_TURN_TEXT, MAX_TURNS } from "./history.ts";
 import { MAX_REPLY_TEXT, MAX_REQUEST_BYTES } from "./message.ts";
 import { STALE_MS } from "./poll.ts";
 import { READ_PAGE } from "./photo_tools.ts";
@@ -1212,9 +1212,9 @@ Deno.test("regenerating a group remakes it alone, the other group kept as it was
       ],
     },
   });
-  // The model read the earlier proposal's ids in the conversation.
+  // The model read the earlier proposal's ids in the app's notes.
   assert.match(
-    String(input(fake.requests[0]!)[1]!.content),
+    String(input(fake.requests[0]!)[2]!.content),
     new RegExp(PROPOSAL.groups[1]!.id),
   );
   const remade = run.events.find((e) => e.event === "proposal")!
@@ -1461,6 +1461,97 @@ Deno.test("regenerating a group in a form its cards do not take is refused, and 
   assert.match(
     answered(fake.requests[1]!),
     /card 0 of group 0 \(문장, senses\) is a cloze card/,
+  );
+});
+
+/** The proposal that a call of revise_cards with [args] over [proposal] shows, or its refusal. */
+async function revised(
+  fake: Fake,
+  proposal: Proposal,
+  args: Row,
+): Promise<Proposal | string> {
+  fake.replies.push(
+    calls_("revise_cards", { proposal_id: proposal.id, ...args }),
+    says("바꿨어요."),
+  );
+  const run = await send(fake, {
+    body: {
+      messages: [
+        { role: "user", text: "영단어 카드 만들어 줘" },
+        { role: "assistant", text: "만들었어요.", proposals: [proposal] },
+        { role: "user", text: "2번 바꾸고 3번은 빼 줘" },
+      ],
+    },
+  });
+  const shown = run.events.find((e) => e.event === "proposal");
+  return shown === undefined
+    ? answered(fake.requests.at(-1)!)
+    : shown.data as unknown as Proposal;
+}
+
+Deno.test("revise_cards changes and takes out the cards named by number, every other card and the draft's id as they were", async () => {
+  const both = await revised(seed(), PROPOSAL, {
+    cards: [{ number: 2, card: card("cow", "소") }],
+    remove: [3],
+  });
+  assert.ok(typeof both !== "string");
+  assert.equal(both.id, PROPOSAL.id);
+  assert.equal(both.groups.length, 1, "the group left with no card is dropped");
+  assert.equal(both.groups[0]!.id, PROPOSAL.groups[0]!.id);
+  assert.deepEqual(both.groups[0]!.cards[0], PROPOSAL.groups[0]!.cards[0]);
+  assert.deepEqual(both.groups[0]!.cards[1]!.card, card("cow", "소"));
+  // A card changed in all but its front repeats no other.
+  const back = await revised(seed(), PROPOSAL, {
+    cards: [{ number: 1, card: card("dog", "강아지") }],
+  });
+  assert.ok(typeof back !== "string");
+  assert.deepEqual(back.groups[0]!.cards[0]!.card, card("dog", "강아지"));
+  assert.deepEqual(back.groups[1], PROPOSAL.groups[1]);
+});
+
+Deno.test("revise_cards changes nothing when a number, a card, its form or its front does not fit, and says which", async () => {
+  const cases: [Row, RegExp][] = [
+    [{}, /from 1 to 3/],
+    [{ remove: [4] }, /from 1 to 3/],
+    [{ remove: [1, 1] }, /named once/],
+    [{ cards: [{ number: 1, card: { front: "" } }] }, /card 1:/],
+    [{ cards: [{ number: 1, card: CLOZE_CARD }] }, /card 1 is now a cloze/],
+    [{ cards: [{ number: 1, card: card("cat", "x") }] }, /card 1 repeats/],
+    [{ cards: [{ number: 1, card: card("apple", "x") }] }, /card 1 repeats/],
+    [{ remove: [1, 2, 3] }, /takes every card out/],
+    [{ proposal_id: ADA_DECK, remove: [1] }, /No proposal/],
+  ];
+  for (const [args, reason] of cases) {
+    const answer = await revised(seed(), PROPOSAL, args);
+    assert.ok(typeof answer === "string", JSON.stringify(args));
+    assert.match(answer, reason);
+  }
+});
+
+Deno.test("revise_cards keeps a changed card's own id in a draft of changes, and refuses one gone from the note", async () => {
+  const stored = "00000000-0000-7000-8000-000000000c01";
+  const changes: Proposal = {
+    id: PROPOSAL.id,
+    kind: "changes",
+    deck: { id: ADA_DECK, name: "영단어" },
+    groups: [{
+      id: PROPOSAL.groups[0]!.id,
+      title: "과일",
+      format: "text",
+      cards: [{ id: stored, card: { id: stored, ...card("apple", "사과 ") } }],
+    }],
+  };
+  const args = { cards: [{ number: 1, card: card("apple", "능금") }] };
+  const kept = await revised(seed(), changes, args);
+  assert.ok(typeof kept !== "string");
+  assert.deepEqual(kept.groups[0]!.cards, [
+    { id: stored, card: { ...card("apple", "능금"), id: stored } },
+  ]);
+  const gone = seed();
+  gone.cards[0]!.deleted_at = "2026-11-01";
+  assert.match(
+    String(await revised(gone, changes, args)),
+    /card 1 is no longer in the note/,
   );
 });
 
@@ -2332,31 +2423,93 @@ Deno.test("more than 40 turns, or a turn over 4,000 characters, is refused, agai
   );
 });
 
-Deno.test("a turn of the largest proposals the server shows is described shorter to fit the cap, never refused", async () => {
+Deno.test("what an assistant turn showed is told in the user turn after it as the app's notes, never as the assistant's words", async () => {
+  const told = async (reply: Row) => {
+    const fake = seed();
+    fake.replies.push(says("네"));
+    const run = await send(fake, {
+      body: {
+        messages: [
+          { role: "user", text: "영단어 카드 만들어 줘" },
+          { role: "assistant", ...reply },
+          { role: "user", text: "더 해 줘" },
+        ],
+      },
+    });
+    assert.equal(run.status, 200);
+    return input(fake.requests[0]!).map((m) => [
+      String(m.role),
+      String(m.content),
+    ]);
+  };
+  const choice = { prompt: "어떤 걸로 할까요?", options: ["뜻", "예문"] };
+  const spoke = await told({
+    text: "만들었어요.",
+    proposals: [PROPOSAL],
+    choice,
+  });
+  assert.deepEqual(spoke.map(([role]) => role), ["user", "assistant", "user"]);
+  assert.equal(spoke[1]![1], "만들었어요.");
+  const last = spoke[2]![1]!;
+  assert.match(last, /^<app_notes>\n[\s\S]+\n<\/app_notes>\n\n더 해 줘$/);
+  assert.ok(last.includes("어떤 걸로 할까요? (뜻 / 예문)"));
+  // Every card whole, numbered through the draft.
+  assert.ok(last.includes(`1. ${JSON.stringify(card("dog", "개"))}`));
+  assert.ok(
+    last.includes(`3. ${JSON.stringify(card("I run", "나는 달린다"))}`),
+  );
+
+  // A turn of a draft alone said nothing, so it is no turn, and its draft is told all the same.
+  const silent = await told({ text: "", proposals: [PROPOSAL] });
+  assert.equal(silent.length, 1);
+  assert.ok(silent[0]![1]!.includes(`proposal ${PROPOSAL.id}`));
+  assert.ok(silent[0]![1]!.endsWith("더 해 줘"));
+});
+
+Deno.test("a draft shown again is described where it was last shown alone", async () => {
+  const fake = seed();
+  fake.replies.push(says("네"));
+  const later = {
+    ...PROPOSAL,
+    groups: [PROPOSAL.groups[0]!],
+  };
+  await send(fake, {
+    body: {
+      messages: [
+        { role: "user", text: "만들어 줘" },
+        { role: "assistant", text: "만들었어요.", proposals: [PROPOSAL] },
+        { role: "user", text: "문장은 빼 줘" },
+        { role: "assistant", text: "뺐어요.", proposals: [later] },
+        { role: "user", text: "좋아요" },
+      ],
+    },
+  });
+  const turns = input(fake.requests[0]!).map((m) => String(m.content));
+  assert.match(turns[2]!, /a later version follows/);
+  assert.ok(!turns[2]!.includes("dog"));
+  assert.ok(turns[4]!.includes("dog"));
+  assert.ok(!turns.join().includes("I run"));
+});
+
+Deno.test("the largest drafts the server shows are described shorter to fit, the latest first, never refused", async () => {
   const id = (kind: string, n: number) =>
     `00000000-0000-7000-8000-${kind}${String(n).padStart(11, "0")}`;
-  // The largest proposal the tools make: a long note name, 20 groups of long titles, 100 cards of
-  // long fronts.
-  const big = (n: number, groups = 20, cards = 5): Proposal => ({
+  // 100 cards, the most a proposal holds, of long fronts and backs.
+  const big = (n: number): Proposal => ({
     id: id("f", n),
     kind: "cards",
     deck: { id: null, name: "노".repeat(500) },
-    groups: Array.from({ length: groups }, (_, g) => ({
+    groups: Array.from({ length: 20 }, (_, g) => ({
       id: id("a", n * 100 + g),
       title: "가".repeat(60),
       format: "text",
-      cards: Array.from({ length: cards }, (_, c) => ({
+      cards: Array.from({ length: 5 }, (_, c) => ({
         id: id("c", n * 1000 + g * 10 + c),
-        card: card("f".repeat(200), "b"),
+        card: card("f".repeat(200), "b".repeat(100)),
       })),
     })),
   });
-  // The largest question ask_choice sends.
-  const choice = {
-    prompt: "어".repeat(200),
-    options: Array.from({ length: 6 }, () => "옵".repeat(40)),
-  };
-  const told = async (proposals: Proposal[], asked: unknown = choice) => {
+  const told = async (count: number) => {
     const fake = seed();
     fake.replies.push(says("네"));
     const run = await send(fake, {
@@ -2365,74 +2518,48 @@ Deno.test("a turn of the largest proposals the server shows is described shorter
           { role: "user", text: "카드 만들어 줘" },
           {
             role: "assistant",
-            text: "가".repeat(MAX_TURN_TEXT),
-            proposals,
-            choice: asked,
+            text: "만들었어요.",
+            proposals: Array.from({ length: count }, (_, n) => big(n)),
           },
           { role: "user", text: "좋아요" },
         ],
       },
     });
-    return {
-      status: run.status,
-      turn: fake.requests.length === 0
-        ? ""
-        : String(input(fake.requests[0]!)[1]!.content),
-    };
+    assert.equal(run.status, 200);
+    const notes = String(input(fake.requests[0]!)[2]!.content);
+    return Array.from({ length: count }, (_, n) => {
+      const at = notes.indexOf(`proposal ${big(n).id}`);
+      assert.notEqual(at, -1, `proposal ${n} is named`);
+      const text = notes.slice(at).split("\n\n")[0]!;
+      return text.includes("b".repeat(100))
+        ? "whole"
+        : text.includes("f".repeat(80))
+        ? "fronts"
+        : "counted";
+    });
   };
-  const fronts = (turn: string) => turn.split("f".repeat(80)).length - 1;
+  assert.ok(MAX_DESCRIBED >= 40_000, "setup: one draft of these fits whole");
+  assert.deepEqual(await told(1), ["whole"]);
+  assert.deepEqual(await told(3), ["counted", "counted", "whole"]);
+});
 
-  const one = await told([big(1)]);
-  assert.equal(one.status, 200);
-  assert.equal(
-    fronts(one.turn),
-    100,
-    "one proposal is described with five fronts a group",
-  );
-
-  const two = await told([big(1), big(2)]);
-  assert.equal(two.status, 200);
-  assert.ok([...two.turn].length <= MAX_DESCRIBED_TURN);
-  assert.equal(
-    fronts(two.turn),
-    40,
-    "two are described with one front a group",
-  );
-  for (const proposal of [big(1), big(2)]) {
-    assert.ok(two.turn.includes(proposal.id));
-    for (const group of proposal.groups) assert.ok(two.turn.includes(group.id));
-  }
-  assert.ok(two.turn.includes(`(text, 5 cards: ${"f".repeat(80)})`));
-
-  // Proposals too many to name each are named while they fit and the rest counted.
-  const many = Array.from({ length: 30 }, (_, n) => big(n, 1, 1));
-  const counted = await told(many);
-  assert.equal(counted.status, 200);
-  assert.ok([...counted.turn].length <= MAX_DESCRIBED_TURN);
-  assert.ok(counted.turn.includes(`[proposal ${many[0]!.id} `));
-  assert.match(counted.turn, /\[and \d+ more proposals\]/);
-  assert.ok(counted.turn.includes(choice.prompt));
-
-  // A question no tool sends, over the cap with the text alone, is refused uncounted.
-  const forged = seed();
-  const refused = await send(forged, {
+Deno.test("a history with a question no tool sends is refused uncounted", async () => {
+  const fake = seed();
+  const refused = await send(fake, {
     body: {
       messages: [
         { role: "user", text: "카드 만들어 줘" },
         {
           role: "assistant",
-          text: "가".repeat(MAX_TURN_TEXT),
-          choice: {
-            prompt: "어".repeat(MAX_DESCRIBED_TURN),
-            options: ["네", "아니요"],
-          },
+          text: "",
+          choice: { prompt: "어".repeat(201), options: ["네", "아니요"] },
         },
         { role: "user", text: "좋아요" },
       ],
     },
   });
   assert.equal(refused.status, 400);
-  assert.equal(forged.begun, 0);
+  assert.equal(fake.begun, 0);
 });
 
 Deno.test("Anthropic's web fetches share the turn's searches with its web searches", async () => {
@@ -2910,19 +3037,15 @@ async function runWorker(
   return run;
 }
 
-Deno.test("a photo job starts over the photos the latest message attached, with the user's instructions, and the client is sent it, against a message with none", async () => {
+Deno.test("a message with photos starts their job before any model call, with the user's words as its instructions, and ends with the job sent, against a message with none", async () => {
   const fake = seed();
   const photos = [photoOf(1), photoOf(2)];
   for (const photo of photos) fake.uploaded.add(`${ADA}/${photo}`);
-  fake.replies.push(
-    calls_("start_photo_job", { instructions: "1단원만, 표는 표로" }),
-    says("사진을 읽고 있어요."),
-  );
   const run = await send(fake, {
     body: {
       messages: [{
         role: "user",
-        text: "이 사진들로 노트 만들어 줘",
+        text: "1단원만, 표는 표로",
         photos: photos.map((photo) => photo.toUpperCase()),
       }],
     },
@@ -2933,58 +3056,162 @@ Deno.test("a photo job starts over the photos the latest message attached, with 
   assert.equal(job.instructions, "1단원만, 표는 표로");
   assert.deepEqual(job.photos.map((photo) => photo.photo_id), photos);
   assert.equal(fake.kicks, 1, "the worker is asked for");
-  assert.deepEqual(run.events.find((e) => e.event === "job")?.data, {
-    id,
-    photos: 2,
-    status: "running",
-  });
-  assert.match(
-    String(input(fake.requests[0]!)[0]!.content),
-    /\[2 photos attached\]$/,
-  );
-  assert.equal(JSON.parse(answered(fake.requests[1]!)).job_id, id);
+  assert.equal(fake.requests.length, 0, "no model is called");
+  assert.deepEqual(run.events.map((e) => e.event), ["job", "usage"]);
+  assert.deepEqual(run.events[0]!.data, { id, photos: 2, status: "running" });
+  assert.equal(run.events[1]!.data.outcome, "ok");
+  assert.equal(fake.finished[0]!.model_calls, 0);
+  assert.equal(fake.finished[0]!.input_tokens, 0);
 
   const none = seed();
-  none.replies.push(calls_("start_photo_job", {}), says("사진을 보내 주세요."));
+  none.replies.push(says("사진을 보내 주세요."));
   const without = await send(none);
-  assert.equal(without.status, 200);
   assert.equal(none.jobs.size, 0);
   assert.equal(none.kicks, 0);
   assert.ok(!without.events.some((e) => e.event === "job"));
-  assert.match(answered(none.requests[1]!), /No photos are attached/);
 });
 
-Deno.test("a photo job is refused while another runs or the day's tokens are spent, against one that starts", async () => {
-  const body = {
-    messages: [{ role: "user", text: "읽어 줘", photos: [photoOf(3)] }],
+/** The conversation after a job over one photo started, up to [later], the user's next words. */
+const afterJob = (job: string, later = "사진 읽기가 끝났어요.") => ({
+  messages: [
+    { role: "user", text: "외울 카드로", photos: [photoOf(1)] },
+    { role: "assistant", text: "", job: { id: job, photos: 1 } },
+    { role: "user", text: later },
+  ],
+});
+
+Deno.test("what a done job read is in the next message's call, beside what the user asked with the photos, and starts no job again", async () => {
+  const fake = seed();
+  const id = jobOf(fake, ADA, [photoOf(1), photoOf(2)]);
+  const job = fake.jobs.get(id)!;
+  Object.assign(job.photos[0]!, {
+    status: "read",
+    cut: false,
+    reading: "# 소수의 뜻",
+  });
+  job.photos[1]!.status = "failed";
+  job.status = "done";
+  fake.replies.push(says("만들게요."));
+  await send(fake, { body: afterJob(id) });
+  assert.equal(fake.jobs.size, 1);
+  const turns = input(fake.requests[0]!);
+  assert.equal(turns.length, 1, "the job's turn said nothing");
+  const text = String(turns[0]!.content);
+  assert.ok(text.includes("외울 카드로"));
+  assert.ok(text.includes("Photo 1:\n# 소수의 뜻"));
+  assert.match(text, /Not read: photo 2 \(failed\)/);
+  assert.ok(text.endsWith("사진 읽기가 끝났어요."));
+});
+
+Deno.test("only the latest job's readings are sent, a page of them, and one still running or no longer kept is said so", async () => {
+  const told = async (
+    change: (job: FakeJob) => void,
+    kept = true,
+  ) => {
+    const fake = seed();
+    const id = jobOf(fake, ADA, [photoOf(1), photoOf(2)]);
+    change(fake.jobs.get(id)!);
+    if (!kept) fake.jobs.clear();
+    const earlier = GRACE_DECK;
+    fake.replies.push(says("네"));
+    await send(fake, {
+      body: {
+        messages: [
+          { role: "user", text: "이거", photos: [photoOf(3)] },
+          { role: "assistant", text: "", job: { id: earlier, photos: 1 } },
+          { role: "user", text: "이것도", photos: [photoOf(1), photoOf(2)] },
+          { role: "assistant", text: "", job: { id, photos: 2 } },
+          { role: "user", text: "어때?" },
+        ],
+      },
+    });
+    const text = String(input(fake.requests[0]!)[0]!.content);
+    assert.ok(text.includes(`Photo job ${earlier} read 1 photos earlier`));
+    return text;
   };
-  const busy = seed();
-  jobOf(busy, ADA, [photoOf(1)]);
-  busy.uploaded.add(`${ADA}/${photoOf(3)}`);
-  busy.replies.push(calls_("start_photo_job", {}), says("잠시만요."));
-  await send(busy, { body });
-  assert.equal(busy.jobs.size, 1);
-  assert.match(answered(busy.requests[1]!), /Another photo job/);
-
-  const spent = seed();
-  spent.uploaded.add(`${ADA}/${photoOf(3)}`);
-  // The message starts under the budget, and a read of another job spends the rest meanwhile.
-  spent.replies.push(() => {
-    spent.charged = 200_000;
-    return calls_("start_photo_job", {})();
-  }, says("내일 다시 해요."));
-  await send(spent, { body });
-  assert.equal(spent.jobs.size, 0);
-  assert.match(answered(spent.requests[1]!), /tokens for today are spent/);
-
-  const control = seed();
-  control.uploaded.add(`${ADA}/${photoOf(3)}`);
-  control.replies.push(calls_("start_photo_job", {}), says("읽을게요."));
-  await send(control, { body });
-  assert.equal(control.jobs.size, 1);
+  const long = await told((job) => {
+    for (const photo of job.photos) {
+      photo.status = "read";
+      photo.cut = photo.position === 1;
+      photo.reading = `${photo.position}`.repeat(READ_PAGE - 10);
+    }
+    job.status = "done";
+  });
+  assert.ok(long.includes("Photo 1, read only in part:\n111"));
+  assert.ok(!long.includes("222"));
+  assert.match(long, /From photo 2 on, call read_photo_job with from 2/);
+  assert.match(await told(() => {}), /still reading: 2 of 2 photos are left/);
+  assert.match(await told(() => {}, false), /no longer kept/);
 });
 
-Deno.test("a turn's photos are 1 to 50 distinct ids, and an assistant turn's job is described to the model", async () => {
+Deno.test("photos whose job is refused are said to the model with the reason, and read with a later message, against photos that start one", async () => {
+  const first = {
+    role: "user",
+    text: "읽어 줘",
+    photos: [photoOf(3)],
+  };
+  const reasons: [string, (fake: Fake) => void, RegExp][] = [
+    ["busy", (fake) => jobOf(fake, ADA, [photoOf(1)]), /still being read/],
+    ["not uploaded", (fake) => fake.uploaded.clear(), /attach them again/],
+  ];
+  for (const [name, spoil, reason] of reasons) {
+    const fake = seed();
+    fake.uploaded.add(`${ADA}/${photoOf(3)}`);
+    spoil(fake);
+    const before = fake.jobs.size;
+    fake.replies.push(says("잠시만요."));
+    const run = await send(fake, { body: { messages: [first] } });
+    assert.equal(fake.jobs.size, before, name);
+    assert.ok(!run.events.some((e) => e.event === "job"), name);
+    assert.match(String(input(fake.requests[0]!)[0]!.content), reason, name);
+  }
+
+  const later = seed();
+  later.uploaded.add(`${ADA}/${photoOf(3)}`);
+  const run = await send(later, {
+    body: {
+      messages: [
+        first,
+        { role: "assistant", text: "잠시만요." },
+        { role: "user", text: "이제 해 줘" },
+      ],
+    },
+  });
+  assert.ok(run.events.some((e) => e.event === "job"));
+  assert.equal([...later.jobs.values()][0]!.instructions, "읽어 줘");
+});
+
+Deno.test("photos of a day whose tokens ran out meanwhile are not read, and the model is told why", async () => {
+  const fake = seed();
+  fake.uploaded.add(`${ADA}/${photoOf(3)}`);
+  const fetchOf = fakeFetch(fake);
+  const logs: LogEntry[] = [];
+  fake.replies.push(says("내일 다시 해요."));
+  // The message starts under the budget, and a read of another job spends the rest meanwhile.
+  const handler = handlerOf(fake, logs, {
+    fetch: (url, init) => {
+      if (String(url).endsWith("/start_assistant_job")) fake.charged = 200_000;
+      return fetchOf(url, init);
+    },
+  });
+  const response = await handler(
+    new Request("http://localhost/assistant", {
+      method: "POST",
+      headers: { Authorization: "Bearer ada-token" },
+      body: JSON.stringify({
+        messages: [{ role: "user", text: "읽어 줘", photos: [photoOf(3)] }],
+      }),
+    }),
+  );
+  await response.text();
+  assert.equal(fake.jobs.size, 0);
+  assert.match(
+    String(input(fake.requests[0]!)[0]!.content),
+    /tokens for today are spent/,
+  );
+});
+
+Deno.test("a turn's photos are 1 to 50 distinct ids, and are the user's alone", async () => {
   const many = Array.from(
     { length: 51 },
     (_, n) => `e0000000-0000-7000-8000-${String(n).padStart(12, "0")}`,
@@ -2998,36 +3225,13 @@ Deno.test("a turn's photos are 1 to 50 distinct ids, and an assistant turn's job
     assert.equal(fake.begun, 0);
   }
   const fifty = seed();
-  fifty.replies.push(says("네"));
+  for (const photo of many.slice(0, 50)) fifty.uploaded.add(`${ADA}/${photo}`);
   assert.equal(
     (await send(fifty, { body: turn(many.slice(0, 50)) })).status,
     200,
   );
-  assert.match(
-    String(input(fifty.requests[0]!)[0]!.content),
-    /\[50 photos attached\]/,
-  );
+  assert.equal([...fifty.jobs.values()][0]!.photos.length, 50);
 
-  const job = "f0000000-0000-7000-8000-000000000010";
-  const described = seed();
-  described.replies.push(says("네"));
-  await send(described, {
-    body: {
-      messages: [
-        { role: "user", text: "읽어 줘", photos: [photoOf(1)] },
-        {
-          role: "assistant",
-          text: "읽고 있어요.",
-          job: { id: job, photos: 3 },
-        },
-        { role: "user", text: "다 됐어?" },
-      ],
-    },
-  });
-  assert.equal(
-    input(described.requests[0]!)[1]!.content,
-    `읽고 있어요.\n\n[photo job ${job} started over 3 photos]`,
-  );
   const misplaced = seed();
   assert.equal(
     (await send(misplaced, {
@@ -4160,29 +4364,6 @@ Deno.test("a proposal holds 1 to 20 groups of a title of at most 60 characters, 
   assert.equal(await propose(many(21)), false);
   assert.equal(await propose([group("가".repeat(60))]), true);
   assert.equal(await propose([group("가".repeat(61))]), false);
-});
-
-Deno.test("start_photo_job refuses instructions over 4,000 characters, against 4,000", async () => {
-  const start = async (instructions: string) => {
-    const fake = seed();
-    fake.uploaded.add(`${ADA}/${photoOf(1)}`);
-    fake.replies.push(
-      calls_("start_photo_job", { instructions }),
-      says("읽고 있어요."),
-    );
-    await send(fake, {
-      body: {
-        messages: [{ role: "user", text: "읽어 줘", photos: [photoOf(1)] }],
-      },
-    });
-    return fake;
-  };
-  const at = await start("가".repeat(4000));
-  assert.equal(at.jobs.size, 1, "setup: 4,000 characters start a job");
-  assert.equal([...at.jobs.values()][0]!.instructions.length, 4000);
-  const over = await start("가".repeat(4001));
-  assert.equal(over.jobs.size, 0);
-  assert.match(answered(over.requests[1]!), /at most 4000 characters/);
 });
 
 Deno.test("a photo's address is signed for 600 seconds", async () => {
