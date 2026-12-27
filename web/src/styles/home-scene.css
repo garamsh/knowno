@@ -1,0 +1,43 @@
+/* Written by tools/brand/generate.mjs from tools/brand/home-scene/; run make brand after changing it. */
+
+:root {
+  --home-far: #3052d7;
+  --home-mid: #4164de;
+  --home-mid-line: #3051cc;
+  --home-near: #5b7ae6;
+  --home-cloud: #6f8cf0;
+  --home-cloud-line: #5170df;
+  --home-leaf: #3f9a6b;
+  --home-leaf-line: #2f7d55;
+  --home-gold: #f2b84b;
+  --home-gold-line: #d4962b;
+  --home-trunk: #a8673a;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --home-far: #1f3782;
+    --home-mid: #264191;
+    --home-mid-line: #1c3278;
+    --home-near: #3452a4;
+    --home-cloud: #3a56a8;
+    --home-cloud-line: #2b4490;
+    --home-leaf: #3b8a63;
+    --home-leaf-line: #2c6c4d;
+    --home-gold: #d9a443;
+    --home-gold-line: #b4832e;
+    --home-trunk: #8c5a38;
+  }
+}
+:root[data-theme="dark"] {
+  --home-far: #1f3782;
+  --home-mid: #264191;
+  --home-mid-line: #1c3278;
+  --home-near: #3452a4;
+  --home-cloud: #3a56a8;
+  --home-cloud-line: #2b4490;
+  --home-leaf: #3b8a63;
+  --home-leaf-line: #2c6c4d;
+  --home-gold: #d9a443;
+  --home-gold-line: #b4832e;
+  --home-trunk: #8c5a38;
+}

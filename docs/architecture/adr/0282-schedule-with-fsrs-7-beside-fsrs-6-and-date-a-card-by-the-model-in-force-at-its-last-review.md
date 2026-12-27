@@ -1,6 +1,6 @@
 # ADR 0282: Schedule with FSRS-7 beside FSRS-6, and date a card by the model in force at its last review
 
-> Status: accepted
+> Status: accepted; its "Know" next shown on the next day at the earliest superseded by ADR-0329
 > Date: 2026-12-27
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

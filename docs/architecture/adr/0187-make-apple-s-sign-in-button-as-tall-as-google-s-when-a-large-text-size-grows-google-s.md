@@ -1,6 +1,6 @@
 # ADR 0187: Make Apple's sign-in button as tall as Google's when a large text size grows Google's
 
-> Status: accepted; its 64 superseded by ADR-0194
+> Status: accepted; its 64 superseded by ADR-0194; its Apple button superseded by ADR-0264
 > Date: 2026-11-04
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

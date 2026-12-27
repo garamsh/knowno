@@ -25,7 +25,8 @@ const PhotoImportsContext = createContext<PhotoImportsValue | null>(null);
 /**
  * The tab's photo import, which belongs to the tab rather than to a page: it reads on while the
  * user goes to any page, study included, and its bar heads every page while its screen is closed
- * (ADR 0183). Reloading or closing the tab ends it.
+ * (ADR 0183). Reloading or closing the tab ends it, and so does signing out or in as another user
+ * (`use-import-owner.ts`).
  */
 export function PhotoImports({ children }: { children: ReactNode }) {
   const [job, setJob] = useState<Job | null>(null);

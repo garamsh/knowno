@@ -54,3 +54,33 @@ export function isRetakeable(failure: PhotoFailure): boolean {
     failure.kind !== "unavailable"
   );
 }
+
+/**
+ * Why no card was made, as a title and what to do; that a try cost nothing goes with it where the
+ * user could think it did.
+ */
+export function describeNoCards(failure: PhotoFailure): { title: string; body: string } {
+  switch (failure.kind) {
+    case "noCards":
+      return {
+        title: "배울 내용을 찾지 못했어요",
+        body: "글씨가 잘 보이는 사진으로 골라 주세요\n횟수는 쓰지 않았어요",
+      };
+    case "model":
+    case "service":
+      return {
+        title: "카드를 만들지 못했어요",
+        body: "잠시 뒤에 다시 시도해 주세요. 횟수는 쓰지 않았어요",
+      };
+    case "unreadable":
+      return { title: "사진을 가져오지 못했어요", body: describeFailure(failure) };
+    default:
+      return { title: "카드를 만들지 못했어요", body: describeFailure(failure) };
+  }
+}
+
+/** The one reason [failures] share, or one that says only that the reading failed. */
+export function sharedFailure(failures: PhotoFailure[]): PhotoFailure {
+  const [first] = failures;
+  return first && failures.every(({ kind }) => kind === first.kind) ? first : { kind: "model" };
+}
