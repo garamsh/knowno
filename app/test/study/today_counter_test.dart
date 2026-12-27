@@ -23,11 +23,13 @@ import 'study_storage.dart';
 /// Schedules every review one day out, at once.
 class _InstantScheduler implements Scheduler {
   @override
-  DateTime? reshowAt(
+  DayRepeat? repeatAt(
     CardState? before,
-    List<({Answer answer, DateTime at})> answers,
-    List<ScheduleModelRow> models,
-  ) => null;
+    List<GivenAnswer> answers,
+    List<ScheduleModelRow> models, {
+    required DateTime dayStart,
+    required DateTime dayEnd,
+  }) => null;
 
   @override
   Future<List<CardState>> history(
@@ -79,6 +81,10 @@ class _UnreadableStates implements StudyRepository {
   @override
   Future<Map<CardId, CardState>> statesIn(DeckSelection decks) async =>
       throw const StudyStorageFailure(FormatException('unreadable'));
+
+  @override
+  Future<Map<CardId, List<GivenAnswer>>> answersTo(List<CardId> cards) =>
+      throw UnimplementedError();
 
   @override
   Future<void> record(
@@ -179,7 +185,7 @@ class _Decks {
         lastReview: due.subtract(Duration(days: days)),
         due: due,
       ),
-      [Duration.zero],
+      [const Duration(seconds: 10)],
     );
   }
 
@@ -285,7 +291,7 @@ void main() {
       await _pump(tester, decks);
 
       expect(
-        find.text('2 due, 3 new, 12 s a review, 16 s a new card'),
+        find.text('2 due, 3 new, 11 s a review, 14 s a new card'),
         findsOneWidget,
       );
 
@@ -301,11 +307,11 @@ void main() {
     (tester) async {
       final decks = await _seed(tester);
       await tester.runAsync(() async {
-        // 5 minutes take 4 new cards today, all but 2 of them first answered
+        // 5 minutes take 5 new cards today, all but 2 of them first answered
         // in the other deck.
         await decks.study.setDailyMinutes(5, at: DateTime.utc(2026, 10, 14));
         final other = (await decks.cards.createDeck('other')).id;
-        for (var index = 0; index < 2; index++) {
+        for (var index = 0; index < 3; index++) {
           await decks.add(other, 'other $index');
         }
         final answered = await decks.cards.listCards(other);
@@ -327,7 +333,7 @@ void main() {
       await _pump(tester, decks);
 
       expect(
-        find.text('2 due, 2 new, 12 s a review, 16 s a new card'),
+        find.text('2 due, 2 new, 11 s a review, 14 s a new card'),
         findsOneWidget,
       );
 
@@ -344,7 +350,7 @@ void main() {
     final decks = await _seed(tester);
     final navigator = await _pump(tester, decks);
     expect(
-      find.text('2 due, 3 new, 12 s a review, 16 s a new card'),
+      find.text('2 due, 3 new, 11 s a review, 14 s a new card'),
       findsOneWidget,
     );
 
@@ -357,7 +363,7 @@ void main() {
     // Control: nothing reads the count while another route covers it.
     expect(
       find.text(
-        '2 due, 3 new, 12 s a review, 16 s a new card',
+        '2 due, 3 new, 11 s a review, 14 s a new card',
         skipOffstage: false,
       ),
       findsOneWidget,
@@ -367,13 +373,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('2 due, 4 new, 12 s a review, 16 s a new card'),
+      find.text('2 due, 4 new, 11 s a review, 14 s a new card'),
       findsOneWidget,
     );
   });
 
   testWidgets(
-    'the count carries the paces of a review and a new card over the study days before today, each once 20 cards of its kind are stored',
+    'the count carries the paces of a review and a new card over the study days before today, the user\'s own answers counted with 20 at the default',
     (tester) async {
       final decks = _Decks(AppDatabase(NativeDatabase.memory()));
       addTearDown(decks.db.close);
@@ -420,12 +426,14 @@ void main() {
       });
       await _pump(tester, decks);
 
+      // Twenty answers of 6 s and forty of 2 s, each with 20 of the default's
+      // 10 s: 8 s a first answer, 4.7 a later one, and half the default misses.
       expect(
-        find.text('0 due, 1 new, 4 s a review, 6 s a new card'),
+        find.text('0 due, 1 new, 4 s a review, 9 s a new card'),
         findsOneWidget,
       );
 
-      // Control: with one review card fewer, 19, the review pace is unknown.
+      // With one review card fewer the default weighs a little more.
       await tester.runAsync(
         () => decks.db.customStatement(
           'DELETE FROM reviews WHERE card_id = ? AND duration_ms <> 6000',
@@ -435,7 +443,7 @@ void main() {
       await _pump(tester, decks);
 
       expect(
-        find.text('0 due, 1 new, 12 s a review, 6 s a new card'),
+        find.text('0 due, 1 new, 5 s a review, 9 s a new card'),
         findsOneWidget,
       );
     },
@@ -447,7 +455,7 @@ void main() {
       final decks = await _seed(tester);
       final navigator = await _pump(tester, decks);
       expect(
-        find.text('2 due, 3 new, 12 s a review, 16 s a new card'),
+        find.text('2 due, 3 new, 11 s a review, 14 s a new card'),
         findsOneWidget,
       );
 
@@ -470,7 +478,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('8 due, 3 new, 12 s a review, 16 s a new card'),
+        find.text('8 due, 3 new, 11 s a review, 13 s a new card'),
         findsOneWidget,
       );
 

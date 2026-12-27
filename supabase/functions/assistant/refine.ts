@@ -4,7 +4,7 @@
  */
 
 import { SupabaseError } from "../_shared/auth.ts";
-import { imageTypeOf } from "../_shared/photo.ts";
+import { imageTypeOf } from "../_shared/pixels.ts";
 import {
   type Answer,
   type Caller,

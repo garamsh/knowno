@@ -62,7 +62,7 @@ export function NewNote({ close }: { close: () => void }) {
         }
         leaveThen(() => {
           close();
-          router.push(`/decks/${result.deckId}${adding ? "?adding=1" : ""}`);
+          router.push(`/decks/${result.deckId}${adding ? "#adding" : ""}`);
         });
       } catch {
         setMessage("노트를 만들지 못했어요. 다시 시도해 주세요.");

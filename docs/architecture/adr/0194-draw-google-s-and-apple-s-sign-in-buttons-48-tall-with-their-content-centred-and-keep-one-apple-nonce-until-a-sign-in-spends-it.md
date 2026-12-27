@@ -1,6 +1,6 @@
 # ADR 0194: Draw Google's and Apple's sign-in buttons 48 tall with their content centred, and keep one Apple nonce until a sign-in spends it
 
-> Status: accepted
+> Status: accepted; its Apple button superseded by ADR-0264; its Google label and Apple's `data-type` superseded by ADR-0265
 > Date: 2026-11-04
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

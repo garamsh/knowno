@@ -23,12 +23,14 @@ import 'providers.dart';
 
 /// The settings screen: the plan, the signed-in account with [syncStatus]
 /// under its email and sign-out, the study settings, how to connect an AI,
-/// the theme the app is drawn in, and, last, deleting the account.
+/// [pastConversation], the theme the app is drawn in, and, last, deleting the
+/// account.
 class AccountScreen extends ConsumerStatefulWidget {
   const AccountScreen({
     super.key,
     required this.syncStatus,
     required this.studySettings,
+    this.pastConversation = const SizedBox.shrink(),
   });
 
   /// Where sync stands, as its caller draws it.
@@ -36,6 +38,10 @@ class AccountScreen extends ConsumerStatefulWidget {
 
   /// The study settings' rows, as their callers draw them, under "학습".
   final List<Widget> studySettings;
+
+  /// The way to the conversation kept from before, as its caller draws it, its
+  /// label and the gap after it included; it may draw nothing.
+  final Widget pastConversation;
 
   @override
   ConsumerState<AccountScreen> createState() => _AccountScreenState();
@@ -92,6 +98,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
             AppGroup(children: widget.studySettings),
             const SizedBox(height: AppSpace.sectionGap),
             const AiConnectionGroup(),
+            widget.pastConversation,
             AppSectionLabel(l10n.displaySection),
             const AppGroup(children: [_ThemeRow()]),
             const SizedBox(height: AppSpace.sectionGap),
@@ -164,6 +171,10 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     }
     if (!mounted) return;
     setState(() => _busy = _Action.deleting);
+    final deleted = switch (service.state) {
+      SignedIn(:final userId) => userId,
+      _ => null,
+    };
     try {
       try {
         // Cancelling the Apple sheet cancels the deletion: nothing is deleted
@@ -175,20 +186,22 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
         );
         return;
       }
-      await _endSession(service, data, messenger, l10n);
+      await _endSession(service, data, messenger, l10n, deleted: deleted);
     } finally {
       if (mounted) setState(() => _busy = null);
     }
   }
 
-  /// Signs out, then clears the device's data. Signing out makes the gate
+  /// Signs out, then clears the device's data, that of an account just
+  /// [deleted] whole. Signing out makes the gate
   /// close this screen, so nothing here may depend on it staying mounted.
   static Future<void> _endSession(
     AccountService service,
     AccountData data,
     ScaffoldMessengerState messenger,
-    AppLocalizations l10n,
-  ) async {
+    AppLocalizations l10n, {
+    UserId? deleted,
+  }) async {
     try {
       await service.signOut();
     } on AccountFailure catch (failure) {
@@ -199,7 +212,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     // A failed sign-out still ends the session on the device.
     if (service.state is! SignedIn) {
       try {
-        await data.clear();
+        await data.clear(deleted: deleted);
       } on AccountDataNotCleared {
         messenger.showSnackBar(SnackBar(content: Text(l10n.dataNotCleared)));
       }

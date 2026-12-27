@@ -14,12 +14,13 @@ select plan(1 + (select count(*)::int from histories));
 insert into auth.users (id, email) select user_id, n || '@example.com' from histories;
 
 -- Written in replica mode, which skips the foreign keys and the revision trigger, since the
--- function reads only the answer's card, time and duration.
+-- function reads only the answer's card, rating, time and duration.
 set local session_replication_role = replica;
 insert into public.reviews
   (id, user_id, card_id, rating, reviewed_at, duration_ms, updated_at, revision)
-select gen_random_uuid(), h.user_id, md5(a->>0)::uuid, 'good', (a->>1)::timestamptz, (a->>2)::int,
-  (a->>1)::timestamptz, 0
+select gen_random_uuid(), h.user_id, md5(a->>0)::uuid,
+  case when (a->>3)::boolean is false then 'again' else 'good' end, (a->>1)::timestamptz,
+  (a->>2)::int, (a->>1)::timestamptz, 0
 from histories as h, jsonb_array_elements(h.history->'answers') as a;
 set local session_replication_role = origin;
 
@@ -37,7 +38,8 @@ begin
       'start', to_char(d.day_start at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
       'reviewMs', d.review_ms, 'reviews', d.reviews,
       'firstMs', d.first_ms, 'firstAnswers', d.first_answers,
-      'reviewCardMs', d.review_card_ms, 'reviewCards', d.review_cards
+      'reviewCardMs', d.review_card_ms, 'reviewCards', d.review_cards,
+      'firstMisses', d.first_misses, 'reviewMisses', d.review_misses
     ) order by d.day_start), '[]')
     into result
     from public.study_days_before(time_zone, before, 30, 30000) as d;

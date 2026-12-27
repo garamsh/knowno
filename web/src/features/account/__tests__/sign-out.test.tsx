@@ -15,10 +15,13 @@ const failure = { error: "로그아웃하지 못했어요. 연결을 확인하�
 
 describe("signOut", () => {
   beforeEach(async () => {
-    setRequestCookies(await signedInCookies());
+    setRequestCookies([
+      ...(await signedInCookies()),
+      { name: "smartman-oauth-consent", value: "authorization-1" },
+    ]);
   });
 
-  it("ends only this browser's session, clears its cookies and redirects to /login, telling it so", async () => {
+  it("ends only this browser's session, clears its cookies and a waiting consent's, and redirects to /login, telling it so", async () => {
     const scopes: (string | null)[] = [];
     server.use(
       http.post(`${supabaseUrl}/auth/v1/logout`, ({ request }) => {

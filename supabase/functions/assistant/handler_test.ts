@@ -1824,6 +1824,28 @@ Deno.test("a commit of a new note creates it with every checked card", async () 
   );
 });
 
+Deno.test("a commit adds its cards with no model asked, also while every message is refused for want of a configuration or a key", async () => {
+  const off: ((fake: Fake) => void)[] = [
+    (fake) => fake.unconfigured = true,
+    (fake) => fake.keyed = false,
+  ];
+  for (const turnOff of off) {
+    const fake = seed();
+    turnOff(fake);
+    // Control: a message is refused.
+    assert.equal((await send(fake)).status, 503);
+    const run = await commitOf(
+      fake,
+      PROPOSAL.deck,
+      PROPOSAL.groups[0]!.cards,
+    );
+    assert.equal(run.status, 200);
+    assert.equal(run.json.added.length, 2);
+    assert.equal(fake.requests.length, 0);
+    assert.equal(fake.begun, 0);
+  }
+});
+
 /** A commit of [cards] as one group of [proposal]'s deck, every one checked. */
 function commitOf(
   fake: Fake,

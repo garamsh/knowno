@@ -1,6 +1,6 @@
 // Tests scripts/migration-preview.ts, or says why it did not, in a repository it builds in a
-// temporary directory: main holds this repository's supabase/ migrations and preview seed, and a
-// merge commit, as CI checks a pull request out, adds a fixture migration and edits one of main's.
+// temporary directory: dev holds this repository's supabase/ migrations and preview seed, and a
+// merge commit, as CI checks a pull request out, adds a fixture migration and edits one of dev's.
 // It reads the report: the seed filling every table of public and private, each schema change and
 // row count the fixture makes, a table it leaves alone as control, and the edited migration listed
 // and not applied. The preview runs under its own grant from scripts/grants.txt.
@@ -77,9 +77,9 @@ async function main(): Promise<void> {
         await Deno.copyFile(`scripts/${name}`, `${repo}/scripts/${name}`);
       }
     }
-    await git("init", "-q", "-b", "main");
+    await git("init", "-q", "-b", "dev");
     await git("add", "-A");
-    await git("commit", "-q", "-m", "main");
+    await git("commit", "-q", "-m", "dev");
     const first =
       (await Array.fromAsync(Deno.readDir(`${repo}/supabase/migrations`)))
         .map(({ name }) => name).toSorted()[0];
@@ -96,7 +96,7 @@ async function main(): Promise<void> {
     );
     await git("add", "-A");
     await git("commit", "-q", "-m", "branch");
-    await git("checkout", "-q", "main");
+    await git("checkout", "-q", "dev");
     await git("merge", "-q", "--no-ff", "-m", "merge", "branch");
 
     const grant = await grantOf("migration-preview", tmp);
@@ -130,8 +130,8 @@ async function main(): Promise<void> {
       return found !== undefined && holds(found);
     };
     check(
-      "it applies main's migrations, loads main's preview seed and applies the one new migration",
-      report.seeded === "main's supabase/preview-seed.sql" &&
+      "it applies dev's migrations, loads dev's preview seed and applies the one new migration",
+      report.seeded === "dev's supabase/preview-seed.sql" &&
         isDeepStrictEqual(report.new, ["29991231000000_preview_fixture.sql"]),
     );
     check(
@@ -143,7 +143,7 @@ async function main(): Promise<void> {
         .length === 0,
     );
     check(
-      "the edited migration of main's is listed, and not applied",
+      "the edited migration of dev's is listed, and not applied",
       isDeepStrictEqual(report.edited, [first]) &&
         table("public.edited_probe") === undefined,
     );
@@ -241,7 +241,7 @@ async function main(): Promise<void> {
       }
     }
     console.log(
-      `checked the migration preview on a merge adding a fixture migration over ${report.main} of main's: the seed in every table of public and private, a column added, dropped and altered, rows updated and deleted, a table added and dropped, ${report.tables.length} tables compared with public.cards unchanged as control, and the edited ${first} not applied`,
+      `checked the migration preview on a merge adding a fixture migration over ${report.dev} of dev's: the seed in every table of public and private, a column added, dropped and altered, rows updated and deleted, a table added and dropped, ${report.tables.length} tables compared with public.cards unchanged as control, and the edited ${first} not applied`,
     );
   } finally {
     await Deno.remove(work, { recursive: true });

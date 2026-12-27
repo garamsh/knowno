@@ -4,32 +4,31 @@ import 'dart:math';
 import '../../deck/deck.dart' show CardId;
 import 'model.dart';
 import 'queue.dart';
+import 'rust/api/engine.dart' show Answer, Model;
+import 'scheduler.dart' show latestModel;
 import 'study_repository.dart';
 
 /// One study day's answers, each counted up to [answerCapMs]: the time and
 /// number of the answers that were not their card's first, and of those that
-/// were; and the time and number of the day's review cards, those with an
-/// answer before the day, every answer to one counted. A card first answered
-/// in the day is a new card, whose later answers in it are reviews too.
+/// were; the number of the day's review cards, those with an answer before the
+/// day; and how many of those that were first, and of the review cards' first
+/// answers of the day, were "Don't know". A card first answered in the day is a
+/// new card, whose later answers in it are reviews too.
 typedef StudyDayTotal = ({
   int reviewMs,
   int reviews,
   int firstMs,
   int firstAnswers,
-  int reviewCardMs,
   int reviewCards,
+  int firstMisses,
+  int reviewMisses,
 });
 
-/// How long one card takes the user in a study day, every answer to it
-/// counted, in milliseconds: a review card, and a new card on its first day.
+/// How long one card is expected to take the user in a study day, every answer
+/// to it counted, in milliseconds: a review card, and a new card on its first
+/// day.
 final class Pace {
   const Pace({required this.reviewMs, required this.firstMs});
-
-  /// The pace while the user's own is unknown.
-  static const unknown = Pace(
-    reviewMs: defaultReviewCardMs,
-    firstMs: defaultNewCardMs,
-  );
 
   final int reviewMs;
   final int firstMs;
@@ -50,70 +49,115 @@ final class Pace {
   String toString() => 'Pace(review: $reviewMs ms, first: $firstMs ms)';
 }
 
-/// The time of one of a kind over [days], the study days of the window, oldest
-/// first: the sum of [ms] over the sum of [n], each day weighted
-/// 0.5^(age / [paceHalfLife]), in whole milliseconds, at least one; or [unknown]
-/// with fewer than [paceMinimum] of the kind.
-int _weightedMs(
+/// The mean of a kind over [days], the study days of the window, oldest first:
+/// the sum of [sum] over the sum of [n], each day weighted
+/// 0.5^(age / [paceHalfLife]); and the [count] of the kind, unweighted. The mean
+/// is 0 with none.
+({double mean, int count}) _weighted(
   List<StudyDayTotal> days,
-  int Function(StudyDayTotal) ms,
-  int Function(StudyDayTotal) n, {
-  required int unknown,
-}) {
-  var time = 0.0;
+  int Function(StudyDayTotal) sum,
+  int Function(StudyDayTotal) n,
+) {
+  var total = 0.0;
   var number = 0.0;
   var count = 0;
   for (final (index, day) in days.indexed) {
     final weight = pow(0.5, (days.length - 1 - index) / paceHalfLife);
-    time += weight * ms(day);
+    total += weight * sum(day);
     number += weight * n(day);
     count += n(day);
   }
-  return count < paceMinimum ? unknown : max(1, (time / number).round());
+  return (mean: count == 0 ? 0 : total / number, count: count);
 }
 
-/// The user's [Pace] over [days], the study days of the window, oldest first,
-/// each kind's from its cards in them, or [Pace.unknown]'s with fewer than
-/// [paceMinimum] of them.
-Pace paceOf(List<StudyDayTotal> days) => Pace(
-  reviewMs: _weightedMs(
+/// The user's own mean of a kind, as [_weighted] takes it, with [unknown]
+/// counted as [paceMinimum] more of the kind.
+double _own(
+  List<StudyDayTotal> days,
+  int Function(StudyDayTotal) sum,
+  int Function(StudyDayTotal) n, {
+  required double unknown,
+}) {
+  final (:mean, :count) = _weighted(days, sum, n);
+  return (mean * count + unknown * paceMinimum) / (count + paceMinimum);
+}
+
+/// The time of one answer of a kind by ADR 0085, in whole milliseconds, at
+/// least one, or [defaultAnswerMs] with fewer than [paceMinimum].
+int _msPerAnswer(
+  List<StudyDayTotal> days,
+  int Function(StudyDayTotal) ms,
+  int Function(StudyDayTotal) n,
+) {
+  final (:mean, :count) = _weighted(days, ms, n);
+  return count < paceMinimum ? defaultAnswerMs : max(1, mean.round());
+}
+
+/// The user's [Pace] after [days], the study days of the window, oldest first,
+/// scheduled by [model]: the answers a card of each kind is expected to take in
+/// a day, by how often the user misses the kind's first and how the day shows a
+/// card again (ADR 0329), at the time the user's own answers take (ADR 0335).
+Pace paceOf(List<StudyDayTotal> days, {required Model model}) {
+  final first = _own(
     days,
-    (day) => day.reviewCardMs,
-    (day) => day.reviewCards,
-    unknown: defaultReviewCardMs,
-  ),
-  firstMs: _weightedMs(
-    days,
-    (day) => day.reviewMs + day.firstMs - day.reviewCardMs,
+    (day) => day.firstMs,
     (day) => day.firstAnswers,
-    unknown: defaultNewCardMs,
-  ),
-);
+    unknown: defaultAnswerMs.toDouble(),
+  );
+  final later = _own(
+    days,
+    (day) => day.reviewMs,
+    (day) => day.reviews,
+    unknown: defaultAnswerMs.toDouble(),
+  );
+  final newMisses = _own(
+    days,
+    (day) => day.firstMisses,
+    (day) => day.firstAnswers,
+    unknown: defaultNewMissPercent / 100,
+  );
+  final reviewMisses = _own(
+    days,
+    (day) => day.reviewMisses,
+    (day) => day.reviewCards,
+    unknown: defaultReviewMissPercent / 100,
+  );
+  // A missed card is shown until it is known.
+  const untilKnown = 100 / missedRecallPercent;
+  // Under FSRS-7 a new card missed first comes once more within the day after
+  // that, and is shown until it is known again when it is missed then.
+  final onceMore = switch (model) {
+    Model.fsrs7 => 1 + (100 - knownRecallPercent) / 100 * untilKnown,
+    Model.fsrs6 => 0,
+  };
+  return Pace(
+    reviewMs: (later * (1 + reviewMisses * untilKnown)).round(),
+    firstMs: (first + later * newMisses * (untilKnown + onceMore)).round(),
+  );
+}
 
 /// What a study day's new cards and reviews are counted from, as the day stood
-/// when it started, across every deck (ADR 0283, ADR 0289).
+/// when it started, across every deck (ADR 0283, ADR 0289, ADR 0335).
 final class DayLoad {
   /// The load of a day with [due] reviews due, after [days], the study days of
-  /// the window, oldest first.
-  factory DayLoad.of(List<StudyDayTotal> days, {required int due}) {
+  /// the window, oldest first, scheduled by [model].
+  factory DayLoad.of(
+    List<StudyDayTotal> days, {
+    required int due,
+    required Model model,
+  }) {
     final past = days.skip(max(0, days.length - (reviewAverageDays - 1)));
     return DayLoad._(
       due: due,
-      pace: paceOf(days),
+      pace: paceOf(days, model: model),
       pastDays: past.length,
-      pastReviewMs: past.fold(0, (sum, day) => sum + day.reviewCardMs),
+      pastReviews: past.fold(0, (sum, day) => sum + day.reviewCards),
       answerMs: (
-        review: _weightedMs(
-          days,
-          (day) => day.reviewMs,
-          (day) => day.reviews,
-          unknown: defaultAnswerMs,
-        ),
-        first: _weightedMs(
+        review: _msPerAnswer(days, (day) => day.reviewMs, (day) => day.reviews),
+        first: _msPerAnswer(
           days,
           (day) => day.firstMs,
           (day) => day.firstAnswers,
-          unknown: defaultAnswerMs,
         ),
       ),
     );
@@ -123,7 +167,7 @@ final class DayLoad {
     required this.due,
     required this.pace,
     required this._pastDays,
-    required this._pastReviewMs,
+    required this._pastReviews,
     required this._answerMs,
   });
 
@@ -134,9 +178,9 @@ final class DayLoad {
   final Pace pace;
 
   /// The number of the study days before the day that its reviews are averaged
-  /// with, and the time of their review cards.
+  /// with, and the number of their review cards.
   final int _pastDays;
-  final int _pastReviewMs;
+  final int _pastReviews;
 
   /// The time of one answer, a review and a first answer, which ADR 0085
   /// counted a day's new cards by.
@@ -160,7 +204,7 @@ final class DayLoad {
     return max(
       0,
       [
-        (day * averagedDays - _pastReviewMs - reviews) ~/
+        (day * averagedDays - (_pastReviews + due) * pace.reviewMs) ~/
             (averagedDays * pace.firstMs),
         (_ceilingMs(minutes) - reviews) ~/ pace.firstMs,
         day ~/ (pace.firstMs + reviewsPerNewCard * pace.reviewMs),
@@ -175,6 +219,26 @@ final class DayLoad {
 
   int _ceilingMs(int minutes) =>
       minutes * Duration.millisecondsPerMinute * dayCeilingPercent ~/ 100;
+}
+
+/// The cards the study day after [days] is expected to take at [dailyMinutes] a
+/// day, and their whole minutes, rounded up: of [due] reviews due before it ends
+/// and [unstarted] cards never answered, across every deck. [days] are the study
+/// days of the window, oldest first, today's the last, scheduled by [model].
+({int cards, int minutes}) dayAfter(
+  List<StudyDayTotal> days, {
+  required int due,
+  required int unstarted,
+  required int dailyMinutes,
+  required Model model,
+}) {
+  final load = DayLoad.of(days, due: due, model: model);
+  final reviews = min(due, load.reviews(dailyMinutes));
+  final fresh = min(unstarted, load.newCards(dailyMinutes));
+  return (
+    cards: reviews + fresh,
+    minutes: load.pace.minutes(reviews: reviews, fresh: fresh),
+  );
 }
 
 /// How many study days after today the last of [remaining] never-reviewed
@@ -205,24 +269,34 @@ List<StudyDayTotal> totalsOf(
   return [for (final start in starts) _totalOf(byDay[start]!, start)];
 }
 
-/// The total of [answers], those of the study day starting at [start].
+/// [duration] in milliseconds, up to [answerCapMs].
+int cappedMs(Duration duration) => min(duration.inMilliseconds, answerCapMs);
+
+/// The total of [answers], those of the study day starting at [start], oldest
+/// first.
 StudyDayTotal _totalOf(List<TimedAnswer> answers, DateTime start) {
-  int msOf(Iterable<TimedAnswer> some) => some.fold(
-    0,
-    (sum, answer) => sum + min(answer.duration.inMilliseconds, answerCapMs),
-  );
+  int msOf(Iterable<TimedAnswer> some) =>
+      some.fold(0, (sum, answer) => sum + cappedMs(answer.duration));
   final first = answers.where((answer) => !answer.firstAt.isBefore(answer.at));
   final later = answers.where((answer) => answer.firstAt.isBefore(answer.at));
-  final ofReviewCards = answers.where(
-    (answer) => answer.firstAt.isBefore(start),
-  );
+  final ofReviewCards = <CardId, Answer>{};
+  for (final answer in answers) {
+    if (answer.firstAt.isBefore(start)) {
+      ofReviewCards.putIfAbsent(answer.card, () => answer.answer);
+    }
+  }
   return (
     reviewMs: msOf(later),
     reviews: later.length,
     firstMs: msOf(first),
     firstAnswers: first.length,
-    reviewCardMs: msOf(ofReviewCards),
-    reviewCards: {for (final answer in ofReviewCards) answer.card}.length,
+    reviewCards: ofReviewCards.length,
+    firstMisses: first
+        .where((answer) => answer.answer == Answer.dontKnow)
+        .length,
+    reviewMisses: ofReviewCards.values
+        .where((answer) => answer == Answer.dontKnow)
+        .length,
   );
 }
 
@@ -257,8 +331,8 @@ typedef StudyDayRead = ({
 
 /// Today's [StudyDay] at [now], its [load] as it stood when it started, the
 /// cards [started] in it, first answered in it, and the [dailyMinutes] it
-/// takes, read through [repository] from the stored reviews, card states and
-/// daily study minutes, across every deck.
+/// takes, read through [repository] from the stored reviews, card states, daily
+/// study minutes and scheduling model, across every deck.
 ///
 /// The day's new cards are its [DayLoad]'s, so answering during
 /// the day does not change them: its due reviews are the cards due before it
@@ -296,7 +370,11 @@ Future<StudyDayRead> readStudyDay(
         return byDue != 0 ? byDue : a.card.value.compareTo(b.card.value);
       });
   final reviewed = firstToday.keys.where(earlier.containsKey).toList();
-  final load = DayLoad.of(days, due: reviewed.length + due.length);
+  final load = DayLoad.of(
+    days,
+    due: reviewed.length + due.length,
+    model: latestModel(await repository.scheduleModels()),
+  );
   final firstAnswers = {
     for (final MapEntry(key: card, value: at) in firstToday.entries)
       if (!earlier.containsKey(card)) card: at,
