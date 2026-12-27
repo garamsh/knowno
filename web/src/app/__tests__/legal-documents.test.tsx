@@ -94,16 +94,85 @@ describe.each(documents)("$name", ({ page, title, effectiveDate, effectiveSenten
   });
 });
 
+describe("the privacy policy, on fixing and pasting with AI", () => {
+  it("names what is sent, the purpose and the change", async () => {
+    await render(PrivacyPage, {});
+
+    expect(
+      screen.getByRole("region", { name: "수집하는 개인정보 항목과 수집 방법" }),
+    ).toHaveTextContent(
+      "AI로 카드를 만들거나 고칠 때 보내는 내용: 붙여넣은 글, 고칠 카드와 고쳐 달라고 적은 글이에요. 붙여넣은 글과 고쳐 달라고 적은 글은 서버에 저장하지 않아요.",
+    );
+    expect(screen.getByRole("region", { name: "개인정보의 국외 이전" })).toHaveTextContent(
+      "카드 고치기: 고칠 카드, 요청 글, 카드를 더 만들 때 쓰는 글이나 사진",
+    );
+    expect(screen.getByRole("region", { name: "개인정보의 국외 이전" })).toHaveTextContent(
+      "글로 카드 만들기: 붙여넣은 글",
+    );
+    expect(screen.getByRole("region", { name: "개인정보의 이용 목적" })).toHaveTextContent(
+      "붙여넣은 글에서 카드를 만들고, 요청대로 카드를 고쳐요.",
+    );
+    expect(screen.getByRole("region", { name: "시행일과 변경" })).toHaveTextContent(
+      "새로 생기는 AI 카드 고치기와 글로 카드 만들기를 위해, 그때 보내는 내용과 이용 목적, 그 내용을 받는 곳의 설명을 더했어요.",
+    );
+  });
+});
+
+describe("the privacy policy, on who receives what AI fixing and pasting send", () => {
+  it("names the text and the card to fix for OpenRouter and the model providers", async () => {
+    await render(PrivacyPage, {});
+
+    const processors = screen.getByRole("region", { name: "개인정보 처리의 위탁" });
+    expect(processors).toHaveTextContent(
+      "OpenRouter: 사진 추출, 글로 카드 만들기, 카드 고치기, 말랑이와",
+    );
+    const overseas = screen.getByRole("region", { name: "개인정보의 국외 이전" });
+    expect(overseas).toHaveTextContent("카드로 만들 사진과 글, 고칠 카드, 말랑이의 내용을");
+    expect(overseas).toHaveTextContent(
+      "사진이나 글로 카드를 만들거나 카드를 고치거나 말랑이를 쓰지 않으면 그 사진, 글, 고칠 카드와 대화는",
+    );
+  });
+});
+
+describe("the privacy policy, on not counting a photo twice", () => {
+  it("says the value computed from a photo is kept a day", async () => {
+    await render(PrivacyPage, {});
+
+    expect(
+      screen.getByRole("region", { name: "수집하는 개인정보 항목과 수집 방법" }),
+    ).toHaveTextContent(
+      "같은 사진을 두 번 세지 않으려고, 사진에서 계산한 값을 하루 동안 두었다가 지워요. 이 값으로 사진을 되살릴 수는 없어요. 백업에는 60일쯤 남을 수 있어요.",
+    );
+    expect(screen.getByRole("region", { name: "시행일과 변경" })).toHaveTextContent(
+      "같은 사진을 두 번 세지 않으려고 사진에서 계산한 값을 하루 동안 둔다는 것을 더했어요.",
+    );
+  });
+});
+
 describe("the terms of service", () => {
   it("states that the amounts differ by plan and the app tells them, naming no number", async () => {
     await render(TermsPage, {});
 
     const ai = within(screen.getByRole("region", { name: "AI로 만든 카드" }));
     expect(
-      ai.getByText(
-        "AI로 카드를 만들거나 말랑이와 대화할 수 있는 횟수와 양은 요금제마다 다르고, 앱에서 알려 드려요.",
-      ),
+      ai.getByText("AI 기능을 쓸 수 있는 횟수와 양은 요금제마다 다르고, 앱에서 알려 드려요."),
     ).toBeInTheDocument();
+  });
+});
+
+describe("the privacy policy, on reporting a card AI made", () => {
+  it("says the card is received with the report, and why", async () => {
+    await render(PrivacyPage, {});
+
+    expect(
+      screen.getByRole("region", { name: "수집하는 개인정보 항목과 수집 방법" }),
+    ).toHaveTextContent("AI로 만든 카드를 신고하면 그 카드 한 장의 내용도 함께 받아요.");
+    expect(screen.getByRole("region", { name: "개인정보의 이용 목적" })).toHaveTextContent(
+      "AI로 만든 카드의 신고를 받아 확인해요.",
+    );
+    expect(screen.getByRole("region", { name: "시행일과 변경" })).toHaveTextContent(
+      "AI로 만든 카드를 신고할 때 받는 내용과 그 이용 목적을 더했어요.",
+    );
   });
 });
 
@@ -136,6 +205,19 @@ describe("the terms of service, on who may join and how", () => {
         "사진으로 만들 수 있는 양을 숫자로 적었던 것을 빼고, 요금제마다 쓸 수 있는 횟수와 양을 앱에서 알려 드린다고 바꿨어요.",
       ),
     ).toBeInTheDocument();
+  });
+});
+
+describe("the privacy policy, on compensation", () => {
+  it("lists finding who to compensate among the purposes and the change", async () => {
+    await render(PrivacyPage, {});
+
+    expect(screen.getByRole("region", { name: "개인정보의 이용 목적" })).toHaveTextContent(
+      "서비스에 문제가 생겼을 때, 이용 기록으로 그때 쓰던 사람을 찾아 보상해요.",
+    );
+    expect(screen.getByRole("region", { name: "시행일과 변경" })).toHaveTextContent(
+      "서비스에 문제가 생겼을 때의 보상에 이용 기록을 쓴다는 목적을 더했어요.",
+    );
   });
 });
 
@@ -172,6 +254,19 @@ describe("the terms of service, for the paid plan", () => {
       refund.getByText(/Google Play에서 구매했다면 Google Play의 구매 내역에서/),
     ).toBeInTheDocument();
     expect(refund.queryByText(/Paddle/)).not.toBeInTheDocument();
+  });
+});
+
+describe("the privacy policy, on RevenueCat and the country", () => {
+  it("says RevenueCat may guess the country from the IP address", async () => {
+    await render(PrivacyPage, {});
+
+    expect(screen.getByRole("region", { name: "개인정보 처리의 위탁" })).toHaveTextContent(
+      "RevenueCat은 IP 주소로 나라를 짐작할 수 있어요.",
+    );
+    expect(screen.getByRole("region", { name: "시행일과 변경" })).toHaveTextContent(
+      "RevenueCat이 IP 주소로 나라를 짐작할 수 있다는 것을 더했어요.",
+    );
   });
 });
 
@@ -218,7 +313,9 @@ describe("the privacy policy", () => {
     for (const name of ["Google", "OpenAI"]) {
       expect(
         processors.getByText(
-          new RegExp(`^${name}: .*고른 AI 모델에 따라 OpenRouter를 거쳐 .*카드 내용 읽기와 말랑이`),
+          new RegExp(
+            `^${name}: .*고른 AI 모델에 따라 OpenRouter를 거쳐 .*카드 내용 읽기, 글로 카드 만들기, 카드 고치기와 말랑이`,
+          ),
         ),
       ).toBeInTheDocument();
       expect(
