@@ -1394,7 +1394,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchDecks => 'Search notes';
 
   @override
-  String get noDeckMatches => 'No note matches. Try other words.';
+  String noDeckMatches(String search) {
+    return 'No note matches ‘$search’';
+  }
+
+  @override
+  String get searchOtherWords => 'Try other words';
+
+  @override
+  String get clearSearch => 'Clear search';
 
   @override
   String deckMastered(int cards, String count) {

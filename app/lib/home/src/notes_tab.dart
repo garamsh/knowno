@@ -2,25 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../deck/deck.dart';
-import '../../design/app_button.dart';
 import '../../design/app_icon.dart';
 import '../../design/app_search_field.dart';
 import '../../design/screen_skeleton.dart';
 import '../../design/theme.dart';
-import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
 import '../../sharing/sharing.dart';
 import '../../study/study.dart';
 import 'above_menu.dart';
 import 'deck_screen.dart';
+import 'empty_state.dart';
 import 'list_header.dart';
 import 'new_deck.dart';
 
 /// The 노트 tab, the first screen of its own navigator: "노트" with "새 노트"
 /// and, with sharing, a ⋯ that opens the public decks; the 노트 검색 field,
 /// which keeps the decks whose name holds it, ignoring case; and every
-/// deck's row, which opens its screen above the menu, or, with no deck, one
-/// sentence over the primary that makes one.
+/// deck's row, which opens its screen above the menu, or, with no deck, a
+/// [SliverEmptyState] whose action makes one.
 class NotesTab extends ConsumerStatefulWidget {
   const NotesTab({super.key});
 
@@ -29,11 +28,17 @@ class NotesTab extends ConsumerStatefulWidget {
 }
 
 class _NotesTabState extends ConsumerState<NotesTab> {
-  var _query = '';
+  final _search = TextEditingController();
 
   /// The deck whose screen was opened last: the one a study that has just
   /// ended was of.
   DeckId? _opened;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   /// Opens [deck]'s screen on this tab's navigator.
   void _open(Deck deck) {
@@ -45,12 +50,11 @@ class _NotesTabState extends ConsumerState<NotesTab> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final colors = AppColors.of(context);
     final sharing = ref.watch(sharingServiceProvider);
     final read = ref.watch(decksProvider).value;
     final decks = read ?? const <Deck>[];
     final counts = ref.watch(cardCountsProvider).value ?? const {};
-    final query = _query.trim().toLowerCase();
+    final query = _search.text.trim().toLowerCase();
     final shown = [
       for (final deck in decks)
         if (deck.name.toLowerCase().contains(query)) deck,
@@ -82,42 +86,26 @@ class _NotesTabState extends ConsumerState<NotesTab> {
           ? null
           : AppSearchField(
               hint: l10n.searchDecks,
-              onChanged: (query) => setState(() => _query = query),
+              controller: _search,
+              onChanged: (_) => setState(() {}),
             ),
       body: [
         if (read != null && read.isEmpty)
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpace.s24),
-            sliver: SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: AppSpace.s16,
-                children: [
-                  Text(
-                    keepWords(l10n.emptyHomeTitle),
-                    semanticsLabel: l10n.emptyHomeTitle,
-                    textAlign: TextAlign.center,
-                    style: AppType.body.copyWith(color: colors.muted),
-                  ),
-                  AppButton(
-                    label: l10n.newDeckTitle,
-                    size: AppButtonSize.cta,
-                    onPressed: () => openNewDeck(context, _open),
-                  ),
-                ],
-              ),
+          SliverEmptyState(
+            first: true,
+            title: l10n.emptyHomeTitle,
+            action: (
+              label: l10n.newDeckTitle,
+              onPressed: () => openNewDeck(context, _open),
             ),
           ),
         if (shown.isEmpty && query.isNotEmpty)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpace.s32),
-              child: Text(
-                keepWords(l10n.noDeckMatches),
-                semanticsLabel: l10n.noDeckMatches,
-                textAlign: TextAlign.center,
-                style: AppType.body.copyWith(color: colors.muted),
-              ),
+          SliverEmptyState(
+            title: l10n.noDeckMatches(_search.text.trim()),
+            line: l10n.searchOtherWords,
+            action: (
+              label: l10n.clearSearch,
+              onPressed: () => setState(_search.clear),
             ),
           ),
         SliverList.list(

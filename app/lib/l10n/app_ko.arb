@@ -818,8 +818,15 @@
   "@tabsLabel": {"description": "What a screen reader calls the bottom bar of tabs."},
   "searchDecks": "노트 검색",
   "@searchDecks": {"description": "The hint in the decks tab's search field, which filters decks by name."},
-  "noDeckMatches": "찾는 노트가 없어요. 다른 단어로 검색해 보세요.",
-  "@noDeckMatches": {"description": "The decks tab when no deck name holds the search."},
+  "noDeckMatches": "‘{search}’ 노트가 없어요",
+  "@noDeckMatches": {
+    "description": "The decks tab when no deck name holds the search.",
+    "placeholders": {"search": {"type": "String"}}
+  },
+  "searchOtherWords": "다른 낱말로 찾아 보세요",
+  "@searchOtherWords": {"description": "Under a search that found nothing."},
+  "clearSearch": "검색 지우기",
+  "@clearSearch": {"description": "The button under a search that found nothing, which empties the search field."},
   "deckMastered": "{cards}장 중 {count} 익힘",
   "@deckMastered": {"description": "Under a deck row's name: how many of its cards are mastered (interval of 21 days or more). The count is deckProgressCount, drawn in bold.", "placeholders": {"cards": {"type": "int"}, "count": {"type": "String"}}},
   "deckLearning": "{cards}장 중 {count} 외우는 중",

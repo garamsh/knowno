@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Chip } from "@/design/chip";
 import { ScreenSkeleton } from "@/design/screen-skeleton";
@@ -10,6 +10,7 @@ import { useAddressValue } from "@/design/use-address";
 
 import { type Deck, publicationWord } from "../library";
 import { EmptyNotes } from "./empty-notes";
+import { NoMatches } from "./no-matches";
 import { NoteCover } from "./note-cover";
 
 /**
@@ -36,7 +37,7 @@ let opened: { id: string; painted: number } | null = null;
  * its name with "공개" when it is published and "오늘 n" when a session over it would study now
  * (ADR 0096), and under it "n장 중 m장 익힘", or while none is mastered and some are studied "n장 중
  * m장 외우는 중", or "0장" for a deck with no card. When the note opened last has come further since,
- * its cover's paint spreads from what it was. With no deck, "첫 노트를 만들어 볼까요?" over "새 노트 만들기".
+ * its cover's paint spreads from what it was. With no deck it is `EmptyNotes`, and with none the search keeps, `NoMatches`.
  */
 export function DeckList({
   rows,
@@ -48,6 +49,7 @@ export function DeckList({
   actions?: ReactNode;
 }) {
   const [search, setSearch, writeSearch] = useAddressValue("q");
+  const field = useRef<HTMLInputElement>(null);
   const [left, setLeft] = useState(opened);
   useEffect(() => {
     opened = null;
@@ -57,14 +59,19 @@ export function DeckList({
     ? rows.filter((row) => row.deck.name.toLocaleLowerCase().includes(needle))
     : rows;
   const list = (
-    <section aria-label="노트 목록" className="flex flex-col gap-3">
+    <section aria-label="노트 목록" className="flex flex-1 flex-col gap-3">
       {notice}
       {rows.length === 0 ? (
         <EmptyNotes />
       ) : shown.length === 0 ? (
-        <p role="status" className="text-muted">
-          찾는 노트가 없어요. 다른 단어로 검색해 보세요.
-        </p>
+        <NoMatches
+          things="노트"
+          search={search}
+          field={field}
+          clear={() => {
+            setSearch("");
+          }}
+        />
       ) : (
         <ul className="grid grid-cols-1 gap-row-gap lg:grid-cols-2">
           {shown.map((row) => {
@@ -125,6 +132,7 @@ export function DeckList({
       search={
         rows.length > 0 && (
           <SearchField
+            ref={field}
             label="노트 검색"
             value={search}
             onChange={(event) => {
