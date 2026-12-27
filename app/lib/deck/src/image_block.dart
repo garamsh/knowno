@@ -381,9 +381,7 @@ class _ImageBlockFieldsState extends ConsumerState<ImageBlockFields> {
     // Read before the waits: a pick can end after the editor is left.
     final store = ref.read(mediaStoreProvider);
     try {
-      final picked = await ref
-          .read(imagePickProvider)
-          .pick(origin, shape: ImageShape.whole);
+      final picked = await ref.read(imagePickProvider).pick(origin);
       if (picked == null) return;
       final media = await store.addImage(picked);
       // Stored once the fields are gone, it has no block to hold it.

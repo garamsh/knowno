@@ -5,16 +5,15 @@ import { useEffect, useId, useRef, useState, useTransition } from "react";
 
 import { ankiNotes } from "../anki-export";
 import { decorateDeck, deleteDeck, publishDeck, renameDeck, unpublishDeck } from "../actions";
-import { parseDeckIcon } from "../deck-icon";
-import { deckColor } from "../deck-tint";
+import { type Cover, coverOf } from "../cover";
 import { type Card, type Deck, isOffered } from "../library";
 import { leaveThen } from "@/design/use-back-entry";
 import { characters, maxDescriptionLength, parseDisplayName } from "../publishing";
 import { buttonClass } from "@/design/button";
 import { Confirm } from "@/design/confirm";
 import { Sheet } from "@/design/sheet";
-import { DeckAppearanceFields, type Look, lookedTile, setPhoto } from "./deck-appearance";
-import { DeckTile } from "./deck-tile";
+import { CoverChoices } from "./cover-choices";
+import { NoteCover } from "./note-cover";
 import { raised, RowMenu } from "@/design/row-menu";
 
 /** The user's display name as the page read it, or `unread` where it could not be. */
@@ -218,49 +217,68 @@ function RenameSheet({ deck, close, done }: { deck: Deck; close: () => void; don
 }
 
 /**
- * "노트 꾸미기", as the phone's sheet: the tile previewing the choice at twice its size over the
- * choices 새 노트 offers (`DeckAppearanceFields`), over "저장", which stores them (ADR 0159). A
- * failure is said under the photo's buttons and the note stays as it was.
+ * "노트 꾸미기", as the phone's sheet: the cover chosen at twice its size over the covers to choose
+ * (`CoverChoices`), over "저장", which stores the choice. A note with a photo of before the covers
+ * shows it, and "사진 삭제", which leads to them (ADR 0325). A failure is said under the choices and
+ * the note stays as it was.
  */
 function DecorateSheet({ deck, close, done }: { deck: Deck; close: () => void; done: () => void }) {
-  const [look, setLook] = useState<Look>({
-    icon: parseDeckIcon(deck.icon) ?? "layers",
-    color: deckColor(deck),
-    photo: deck.imageUrl ? { kind: "stored" } : { kind: "none" },
-  });
+  const [chosen, setChosen] = useState<Cover | null>(null);
+  const [removed, setRemoved] = useState(false);
   const [problem, setProblem] = useState("");
   const [pending, start] = useTransition();
   function save() {
-    const form = new FormData();
-    form.set("deck", deck.id);
-    form.set("icon", look.icon);
-    form.set("color", look.color ?? "");
-    setPhoto(form, look.photo);
     setProblem("");
     start(async () => {
-      const result = await decorateDeck(form);
+      const result = await decorateDeck(deck.id, chosen, removed);
       if (result.saved) done();
       else setProblem(result.message);
     });
   }
+  const cover = chosen ?? coverOf(deck);
+  const imageUrl = removed ? undefined : deck.imageUrl;
   return (
     <Sheet title="노트 꾸미기" close={close}>
       <div className="flex flex-col gap-4 pb-2">
         <div className="flex justify-center">
-          <DeckTile
-            deck={lookedTile(look, deck.imageUrl)}
-            size="size-[calc(var(--spacing-deck-tile)*2)]"
+          <NoteCover
+            deck={{ ...deck, imageUrl }}
+            cover={cover}
+            painted={1}
+            size="size-[calc(var(--spacing-cover)*2)]"
           />
         </div>
-        <DeckAppearanceFields
-          look={look}
-          change={(next) => {
-            setLook(next);
-            setProblem("");
-          }}
-          busy={pending}
-          problem={problem}
-        />
+        {imageUrl ? (
+          <div
+            role="group"
+            aria-label="사진"
+            className="flex flex-col gap-3 rounded-group bg-surface px-4 py-4"
+          >
+            <span aria-hidden className="text-caption text-muted">
+              사진
+            </span>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => {
+                setRemoved(true);
+              }}
+              className={`${secondary} w-full`}
+            >
+              사진 삭제
+            </button>
+          </div>
+        ) : (
+          <CoverChoices
+            selected={cover}
+            pick={(next) => {
+              setChosen(next);
+              setProblem("");
+            }}
+            disabled={pending}
+          />
+        )}
+        {problem && <Problem>{problem}</Problem>}
         <button type="button" disabled={pending} onClick={save} className={primary}>
           저장
         </button>

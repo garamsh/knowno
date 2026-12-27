@@ -171,7 +171,7 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
     try {
       final bytes = await download(url);
       if (bytes == null) throw const MediaUnreadable('not an image');
-      final picked = await prepareImage(bytes, ImageShape.whole);
+      final picked = await prepareImage(bytes);
       final media = await store.addImage(picked);
       if (!mounted) {
         await store.release(media);

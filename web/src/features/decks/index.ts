@@ -13,7 +13,6 @@ export {
 export { AuthoringButton } from "./components/authoring-button";
 export { CardGrid } from "./components/card-grid";
 export { DeckList } from "./components/deck-list";
-export { DeckTile } from "./components/deck-tile";
 export { ReadFailure } from "./components/read-failure";
 export { SideText } from "./components/side-text";
 export { faceLength, WholeCells } from "./components/whole-card";

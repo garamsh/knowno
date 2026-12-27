@@ -97,7 +97,7 @@ export 'src/cover_tile.dart' show CoverTile;
 export 'src/deck_repository.dart'
     show CardSaved, DeckRepository, DuplicateFront, SaveCardResult;
 export 'src/deck_row.dart'
-    show DeckLook, DeckRow, DeckTile, publicationLabel, publicationWhy;
+    show DeckRow, NoteCover, publicationLabel, publicationWhy;
 export 'src/failure.dart'
     show DeckDeleted, DeckFailure, StorageFailure, UnreadableCard;
 export 'src/failure_message.dart'
@@ -113,8 +113,6 @@ export 'src/model.dart'
         CheckingDeck,
         DatedCard,
         Deck,
-        DeckColor,
-        DeckIcon,
         DeckId,
         DeckPublication,
         DeckSelection,

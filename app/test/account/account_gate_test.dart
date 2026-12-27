@@ -465,7 +465,7 @@ void main() {
           'new note': (
             (tester) async {
               await showNotes(tester);
-              await tapAndSettle(tester, shownText('New note'));
+              await tapAndSettle(tester, find.byTooltip('New note'));
             },
             () => find.byType(NewDeckScreen),
           ),

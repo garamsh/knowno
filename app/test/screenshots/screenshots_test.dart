@@ -66,10 +66,7 @@ final class _OnePick implements ImagePick {
   final PreparedImage photo;
 
   @override
-  Future<PreparedImage?> pick(
-    ImageOrigin origin, {
-    ImageShape shape = ImageShape.square,
-  }) async => photo;
+  Future<PreparedImage?> pick(ImageOrigin origin) async => photo;
 }
 
 /// Hands out [file] as the file picked.
@@ -592,7 +589,6 @@ void main() {
       await tap(tester, shownText(ko.newDeckTitle));
       await tester.enterText(find.byType(EditableText), '영단어 기본');
       await tester.pumpAndSettle();
-      await tap(tester, find.bySemanticsLabel(ko.deckColorName('blue')));
       await shot(tester, '03-new-deck');
       // Saving opens the deck, empty, adding a card its one primary.
       await tap(tester, shownText(ko.save));
@@ -604,10 +600,9 @@ void main() {
       await shot(tester, '16-today-no-cards');
       await largest(tester, '16-today-no-cards');
       await showNotes(tester);
-      await tap(tester, shownText(ko.newDeck));
+      await tap(tester, find.byTooltip(ko.newDeck));
       await tester.enterText(find.byType(EditableText), '일본어 N3 한자');
       await tester.pumpAndSettle();
-      await tap(tester, find.bySemanticsLabel(ko.deckColorName('violet')));
       await tap(tester, shownText(ko.save));
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -665,7 +660,7 @@ void main() {
       await shot(tester, '08b-deck-menu');
       await largest(tester, '08b-deck-menu');
       await tap(tester, shownText(ko.deckAppearance));
-      await tap(tester, find.bySemanticsLabel(ko.deckIconName('languages')));
+      await tap(tester, find.bySemanticsLabel(ko.coverName('snail')));
       await shot(tester, '03c-deck-appearance');
       await tap(tester, shownText(ko.save));
       await tap(tester, find.byTooltip(ko.deckActions));
@@ -2585,25 +2580,9 @@ void main() {
           return;
         }
         await tester.enterText(find.byType(EditableText), '화학 기초');
-        await tap(tester, find.bySemanticsLabel(ko.deckIconName('flask')));
-        await tester.ensureVisible(
-          find.bySemanticsLabel(ko.deckColorName('violet')),
-        );
-        await tester.pumpAndSettle();
-        await tap(tester, find.bySemanticsLabel(ko.deckColorName('violet')));
-        await tester.drag(find.byType(Scrollable).first, const Offset(0, 900));
-        await tester.pumpAndSettle();
+        await shot(tester, '03e-new-deck-named');
+        await tap(tester, find.bySemanticsLabel(ko.coverName('snail')));
         await shot(tester, '03e-new-deck-chosen');
-        await tester.ensureVisible(shownText(ko.deckImageFromAlbum));
-        await tester.pumpAndSettle();
-        await tester.tap(shownText(ko.deckImageFromAlbum));
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)),
-        );
-        await tester.pumpAndSettle();
-        await tester.drag(find.byType(Scrollable).first, const Offset(0, 900));
-        await tester.pumpAndSettle();
-        await shot(tester, '03f-new-deck-photo');
         await unmount(tester);
       });
     }

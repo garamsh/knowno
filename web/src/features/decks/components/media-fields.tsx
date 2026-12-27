@@ -70,7 +70,7 @@ export function PhotoFields({ draft, change }: { draft: Draft<"image">; change: 
     if (!file) return;
     setBusy(true);
     setUnreadable(false);
-    const prepared = await prepareImage(file, "whole");
+    const prepared = await prepareImage(file);
     setBusy(false);
     // The picker's button, or the one in its place once the photo is in, takes the focus back.
     const refocus = (name: string) => {
