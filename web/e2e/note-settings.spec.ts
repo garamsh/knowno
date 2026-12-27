@@ -148,14 +148,8 @@ test("renames, decorates, publishes, makes private and deletes a note as the use
   // 노트 꾸미기's cover.
   await choose(page, "노트 꾸미기");
   const decorate = page.getByRole("dialog", { name: "노트 꾸미기" });
-  // Each radio is visually hidden inside its choice, which takes the pointer.
-  await decorate
-    .locator("label")
-    .filter({ has: page.getByRole("radio", { name: "달팽이" }) })
-    .click();
-  await expect(decorate.getByRole("radio", { name: "달팽이" })).toBeChecked();
   await capture(page, "decorate");
-  await decorate.getByRole("button", { name: "저장", exact: true }).click();
+  await decorate.getByRole("button", { name: "달팽이", exact: true }).click();
   await expect(decorate).toBeHidden();
   expect(await stored()).toMatchObject({ icon: "cover:snail" });
 
@@ -290,13 +284,11 @@ test("draws a note's photo of before the covers on the 노트 page from a signed
   expect(fetched.status()).toBe(200);
   expect(fetched.headers()["content-type"]).toBe("image/png");
 
-  // 사진 삭제 leads to the covers, and lets the object and its row go.
+  // The cover pressed takes the photo's place, and lets the object and its row go.
   await page.goto(`/decks/${deckId}`);
   await choose(page, "노트 꾸미기");
   const decorate = page.getByRole("dialog", { name: "노트 꾸미기" });
-  await decorate.getByRole("button", { name: "사진 삭제", exact: true }).click();
-  await expect(decorate.getByRole("group", { name: "표지" })).toBeVisible();
-  await decorate.getByRole("button", { name: "저장", exact: true }).click();
+  await decorate.getByRole("button", { name: "달팽이", exact: true }).click();
   await expect(decorate).toBeHidden();
   expect(await held(first)).toBe(false);
   expect(await rows()).toEqual([]);

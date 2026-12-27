@@ -1989,11 +1989,12 @@ void main() {
       await import.tap(_shown('Create'));
 
       // 노트 꾸미기 follows the naming, as for a deck made by hand, and the
-      // cover it saves is stored on the new deck.
+      // cover tapped is stored on the new deck.
       expect(_shown('Customize note'), findsOneWidget);
       expect(import.hasPopped, isFalse);
-      await import.tap(find.bySemanticsLabel('Snail'));
-      await import.tap(_shown('Save'));
+      final snail = find.bySemanticsLabel('Snail');
+      await tester.ensureVisible(snail);
+      await import.tap(snail);
 
       expect(await import.deckNames(), ['French', 'Page 12', 'Spanish']);
       expect((await import.deck('Page 12')).icon, chosenCoverKey(Cover.snail));

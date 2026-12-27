@@ -3,8 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/account/account.dart';
 import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
-import 'package:knowno/study/src/study_goals.dart';
-import 'package:knowno/study/study.dart' hide mergeStudyGoals, settlePastGoals;
+import 'package:knowno/study/study.dart';
 import 'package:knowno/sync/sync.dart';
 
 import '../deck/two_sides.dart';

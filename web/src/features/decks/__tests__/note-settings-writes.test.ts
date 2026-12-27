@@ -73,24 +73,23 @@ describe("이름 바꾸기", () => {
 describe("노트 꾸미기", () => {
   it("stores the cover chosen as the owner's, and refuses one this version does not know", async () => {
     db.seed("decks", deckRow("deck", "Deck"));
-    expect(await decorateDeck(uuidOf("deck"), "rocket", false)).toMatchObject({ saved: false });
+    expect(await decorateDeck(uuidOf("deck"), "rocket")).toMatchObject({ saved: false });
     expect(db.requests.filter((request) => request.startsWith("PATCH"))).toEqual([]);
-    expect(await decorateDeck(uuidOf("deck"), "snail", false)).toEqual({ saved: true });
+    expect(await decorateDeck(uuidOf("deck"), "snail")).toEqual({ saved: true });
     expect(db.rows.decks[0]).toMatchObject({ icon: "cover:snail" });
   });
 
-  it("writes nothing where nothing was chosen, and refuses a deleted note and a foreign one", async () => {
-    db.seed("decks", deckRow("deck", "Deck"), deckRow("gone", "Gone", true), {
+  it("refuses a deleted note and a foreign one", async () => {
+    db.seed("decks", deckRow("gone", "Gone", true), {
       ...deckRow("foreign", "Foreign"),
       user_id: otherUser.id,
     });
-    expect(await decorateDeck(uuidOf("deck"), null, false)).toEqual({ saved: true });
     for (const deck of ["gone", "foreign"])
-      expect(await decorateDeck(uuidOf(deck), "snail", false)).toMatchObject({ saved: false });
+      expect(await decorateDeck(uuidOf(deck), "snail")).toMatchObject({ saved: false });
     expect(db.requests.filter((request) => request.startsWith("PATCH"))).toEqual([]);
   });
 
-  it("lets a photo go and releases it, unless another live note or card holds it, the cover kept", async () => {
+  it("lets a photo go and releases it, unless another live note or card holds it, the cover in its place", async () => {
     const shared = uuidOf("shared");
     const onCard = uuidOf("on-card");
     db.seed(
@@ -103,14 +102,14 @@ describe("노트 꾸미기", () => {
     storedMedia(shared);
     storedMedia(onCard);
 
-    expect(await decorateDeck(uuidOf("deck"), null, true)).toEqual({ saved: true });
-    expect(await decorateDeck(uuidOf("card-deck"), null, true)).toEqual({ saved: true });
-    expect(db.rows.decks[0]).toMatchObject({ image_media_id: null, icon: "book" });
+    expect(await decorateDeck(uuidOf("deck"), "snail")).toEqual({ saved: true });
+    expect(await decorateDeck(uuidOf("card-deck"), "snail")).toEqual({ saved: true });
+    expect(db.rows.decks[0]).toMatchObject({ image_media_id: null, icon: "cover:snail" });
     expect(storage.objects.has(`${testUser.id}/${shared}`)).toBe(true);
     expect(storage.objects.has(`${testUser.id}/${onCard}`)).toBe(true);
 
     // Control: once the copy lets it go too, nothing holds it, and it is released.
-    expect(await decorateDeck(uuidOf("copy"), null, true)).toEqual({ saved: true });
+    expect(await decorateDeck(uuidOf("copy"), "snail")).toEqual({ saved: true });
     expect(storage.objects.has(`${testUser.id}/${shared}`)).toBe(false);
     expect(db.rows.media.map((row) => row.id)).toEqual([onCard]);
   });

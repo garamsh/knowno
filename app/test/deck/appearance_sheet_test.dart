@@ -91,12 +91,8 @@ void main() {
   Future<Deck> stored(WidgetTester tester) async =>
       (await tester.runAsync(() => decks.getDeck(deck.id)))!;
 
-  /// The cover previewed over the choices.
-  Cover previewed(WidgetTester tester) =>
-      tester.widget<NoteCover>(find.byType(NoteCover)).cover;
-
   testWidgets(
-    'every cover is a named button painted whole, the one the name says selected, and 저장 stores the one chosen',
+    'every cover is a named button painted whole, the one the name says selected, and a tap stores its cover and closes the sheet',
     (tester) async {
       await open(tester, deck);
       final ko = lookupAppLocalizations(const Locale('ko'));
@@ -112,44 +108,28 @@ void main() {
       for (final tile in tester.widgetList<CoverTile>(find.byType(CoverTile))) {
         expect(tile.painted, 1);
       }
-      expect(previewed(tester), Cover.wordCards);
       expect(
         tester.getSemantics(find.bySemanticsLabel('낱말카드')),
         isSemantics(isButton: true, hasSelectedState: true, isSelected: true),
       );
 
       await tapAndFinish(tester, find.bySemanticsLabel('등대'));
-      expect(previewed(tester), Cover.lighthouse);
-      expect(
-        tester.getSemantics(find.bySemanticsLabel('낱말카드')),
-        isSemantics(isButton: true, hasSelectedState: true, isSelected: false),
-      );
-      expect((await stored(tester)).icon, isNull);
-      await tapAndFinish(tester, shownText('저장'));
 
       expect(find.byType(BottomSheet), findsNothing);
       expect((await stored(tester)).icon, chosenCoverKey(Cover.lighthouse));
     },
   );
 
-  testWidgets('저장 with nothing chosen stores no cover', (tester) async {
-    await open(tester, deck);
-    await tapAndFinish(tester, shownText('저장'));
-    expect(find.byType(BottomSheet), findsNothing);
-    expect((await stored(tester)).icon, isNull);
-  });
-
   testWidgets('a dismissed sheet stores nothing', (tester) async {
     await open(tester, deck);
-    await tapAndFinish(tester, find.bySemanticsLabel('등대'));
-    await tester.tapAt(const Offset(10, 10));
+    await tester.tap(find.byTooltip('닫기'));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
     expect((await stored(tester)).icon, isNull);
   });
 
   testWidgets(
-    'a deck with a photo shows it and no cover to choose until 사진 삭제, whose 저장 stores none and releases the photo; no photo can be added',
+    'a deck with a photo shows it over the covers, none selected, and says the cover tapped takes its place, which releases the photo',
     (tester) async {
       final image = (await tester.runAsync(
         () => media.addImage(preparedImage(1)),
@@ -157,16 +137,16 @@ void main() {
       await tester.runAsync(() => decks.setImage(deck.id, image));
       await open(tester, await stored(tester));
       expect(tester.widget<NoteCover>(find.byType(NoteCover)).photo, image);
-      expect(find.bySemanticsLabel('등대'), findsNothing);
+      expect(shownText('표지를 고르면 지금 사진은 지워져요'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('낱말카드')),
+        isSemantics(isButton: true, hasSelectedState: true, isSelected: false),
+      );
 
-      await tapAndFinish(tester, shownText('사진 삭제'));
-      expect(shownText('사진 삭제'), findsNothing);
-      expect(find.textContaining('사진'), findsNothing);
-      expect(find.bySemanticsLabel('등대'), findsOneWidget);
-      expect((await stored(tester)).image, image);
-      await tapAndFinish(tester, shownText('저장'));
-
-      expect((await stored(tester)).image, isNull);
+      await tapAndFinish(tester, find.bySemanticsLabel('등대'));
+      final after = await stored(tester);
+      expect(after.image, isNull);
+      expect(after.icon, chosenCoverKey(Cover.lighthouse));
       final released = (await tester.runAsync(
         () => db.select(db.mediaDeletions).get(),
       ))!;

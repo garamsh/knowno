@@ -5,7 +5,7 @@ import { type BrowserContext, expect, type Locator, type Page, test } from "@pla
 import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 
-import { expectScreenAtWidths } from "./authoring-screen";
+import { expectScreenAtWidths, expectSheetAtWidths } from "./authoring-screen";
 import { addByHand } from "./add-by-hand";
 import { untilReacted } from "./until-reacted";
 
@@ -399,20 +399,16 @@ test("draws the first-run home, 홈 with its streak, the 노트 page, a note, it
   await expect(note.getByRole("textbox", { name: "노트 이름", exact: true })).toBeFocused();
   await note.getByRole("textbox", { name: "노트 이름", exact: true }).fill("토익 900");
   expect(await fieldHeight(note.getByRole("textbox", { name: "노트 이름", exact: true }))).toBe(50);
-  for (const label of ["저장", "저장하고 카드 추가"]) {
-    expect(await labelLines(note.getByRole("button", { name: label, exact: true })), label).toBe(1);
-  }
-  await expectScreenAtWidths(page, note);
-  // The radio is visually hidden inside its cover, which takes the pointer.
-  await note
-    .locator("label")
-    .filter({ has: page.getByRole("radio", { name: "달팽이" }) })
-    .click();
-  await expect(note.getByRole("radio", { name: "달팽이" })).toBeChecked();
+  await expectSheetAtWidths(page, note);
   await capture(page, "new-note");
-  // 저장하고 카드 추가 opens the new note with its 카드 추가 sheet up, its cover stored.
-  await note.getByRole("button", { name: "저장하고 카드 추가", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "카드 추가" })).toBeVisible();
+  await note.getByRole("button", { name: "표지 바꾸기", exact: true }).click();
+  const covers = page.getByRole("dialog", { name: "표지 바꾸기" });
+  await expectSheetAtWidths(page, covers);
+  await capture(page, "new-note-covers");
+  await covers.getByRole("button", { name: "달팽이", exact: true }).click();
+  await expect(note.getByRole("textbox", { name: "노트 이름", exact: true })).toBeFocused();
+  await note.getByRole("button", { name: "만들기", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "토익 900" })).toBeVisible();
   const stored = await db.from("decks").select("name,icon").eq("name", "토익 900");
   expect(stored.data).toEqual([{ name: "토익 900", icon: "cover:snail" }]);
 });
@@ -498,7 +494,7 @@ test("answers the browser's back on an authoring screen as the phone's back, and
   await page.goto("/decks");
   await addByHand(page, "노트 메뉴");
   await page.getByRole("textbox", { name: "노트 이름", exact: true }).fill("토익");
-  await page.getByRole("button", { name: "저장", exact: true }).click();
+  await page.getByRole("button", { name: "만들기", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "토익" })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(`${baseURL}/decks`);
