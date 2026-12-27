@@ -6,6 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 
 import { addByHand } from "./add-by-hand";
 import { database, runSql } from "./database";
+import { entryIndex } from "./entry-index";
 import { untilReacted } from "./until-reacted";
 
 // The local stack scripts/test-web.ts starts, whose URL and publishable key the app was built
@@ -335,6 +336,7 @@ test("a signed-in user studies two cards, and the server holds their reviews and
   // Next's route announcer is an alert too, so the write failure is told apart by its text.
   const writeFailure = page.getByRole("alert").filter({ hasText: "응답을 저장하지 못했어요" });
   await expect(writeFailure).toBeVisible();
+  const sessionAt = await entryIndex(page);
   await page.keyboard.press("Escape");
   const leave = page.getByRole("dialog", { name: "저장하지 않고 나갈까요?", exact: true });
   await expect(leave).toContainText("지금 나가면 저장하지 못한 응답 1개가 사라져요.");
@@ -344,6 +346,7 @@ test("a signed-in user studies two cards, and the server holds their reviews and
   await expect(leave).toHaveCount(0);
   await expect(page).toHaveURL(studyPath);
   // The browser's back asks the same, and stays on the session.
+  await expect.poll(() => entryIndex(page)).toBe(sessionAt);
   await page.goBack();
   await expect(leave).toContainText("지금 나가면 저장하지 못한 응답 1개가 사라져요.");
   await leave.getByRole("button", { name: "취소", exact: true }).click();
