@@ -1555,6 +1555,18 @@ Deno.test("revise_cards keeps a changed card's own id in a draft of changes, and
   );
 });
 
+Deno.test("a card's form is written out for the model once, in propose_deck", async () => {
+  const fake = seed();
+  fake.replies.push(says("네"));
+  await send(fake);
+  const tools = fake.requests[0]!.tools as Row[];
+  const written = tools.filter((tool) =>
+    JSON.stringify(tool.parameters).includes('"senses"') &&
+    JSON.stringify(tool.parameters).includes('"blocks"')
+  );
+  assert.deepEqual(written.map((tool) => tool.name), ["propose_deck"]);
+});
+
 Deno.test("a message whose card forms cannot be read is refused unavailable before it starts, against one read", async () => {
   const fake = seed();
   fake.skillsDown = true;

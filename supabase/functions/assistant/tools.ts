@@ -82,15 +82,26 @@ const definition = (name: string) => {
   return tool;
 };
 
-/** The card form [name] takes, so a proposed card is exactly what add_cards or update_cards takes. */
-function cardForm(name: "add_cards" | "update_cards") {
-  const properties = definition(name).inputSchema.properties;
-  if (!("cards" in properties)) throw new Error(`${name} takes no cards`);
+/** The form of a card as add_cards takes it, written out once, in propose_deck. */
+function writtenCard() {
+  const properties = definition("add_cards").inputSchema.properties;
+  if (!("cards" in properties)) throw new Error("add_cards takes no cards");
   return properties.cards.items;
 }
 
-const addCard = cardForm("add_cards");
-const changedCard = cardForm("update_cards");
+// The form is long and every call sends it, so the other tools name propose_deck's in its place.
+// Each card is read against it all the same, and one that is not of it is refused with a reason.
+const likewiseCard = {
+  type: "object",
+  description: "A card in the form propose_deck's cards take.",
+};
+const changedCard = {
+  type: "object",
+  description:
+    "The card's id and its new blocks, in the form propose_deck's cards take; a block to keep is sent as list_cards returned it.",
+  properties: { id: { type: "string", format: "uuid" } },
+  required: ["id"],
+};
 
 const groupsField = (card: unknown) => ({
   type: "array",
@@ -184,7 +195,7 @@ export const ASSISTANT_TOOLS: readonly ToolSpec[] = [
           maxLength: MAX_NAME,
           description: "The note's name.",
         },
-        groups: groupsField(addCard),
+        groups: groupsField(writtenCard()),
       },
       required: ["name", "groups"],
       additionalProperties: false,
@@ -193,10 +204,10 @@ export const ASSISTANT_TOOLS: readonly ToolSpec[] = [
   {
     name: "propose_cards",
     description:
-      `Shows the user new cards for one of their notes as a draft. Nothing is saved: the user adds the cards they check. Cards take add_cards' forms; a card matching one in the note is left out as a duplicate.`,
+      `Shows the user new cards for one of their notes as a draft. Nothing is saved: the user adds the cards they check. Cards take the forms propose_deck's do; a card matching one in the note is left out as a duplicate.`,
     inputSchema: {
       type: "object",
-      properties: { deck_id: deckIdField, groups: groupsField(addCard) },
+      properties: { deck_id: deckIdField, groups: groupsField(likewiseCard) },
       required: ["deck_id", "groups"],
       additionalProperties: false,
     },
@@ -204,7 +215,7 @@ export const ASSISTANT_TOOLS: readonly ToolSpec[] = [
   {
     name: "propose_changes",
     description:
-      `Shows the user changes to cards of one of their notes as a draft. Nothing is saved: the user applies the changes they check. Each card is its id with its new blocks, as update_cards takes it; read the cards first.`,
+      `Shows the user changes to cards of one of their notes as a draft. Nothing is saved: the user applies the changes they check. Each card is its id with its new blocks; read the cards first.`,
     inputSchema: {
       type: "object",
       properties: { deck_id: deckIdField, groups: groupsField(changedCard) },
@@ -226,7 +237,7 @@ export const ASSISTANT_TOOLS: readonly ToolSpec[] = [
           type: "array",
           minItems: 1,
           maxItems: MAX_CARDS,
-          items: addCard,
+          items: likewiseCard,
         },
       },
       required: ["proposal_id", "group_id", "format", "cards"],
@@ -254,7 +265,7 @@ export const ASSISTANT_TOOLS: readonly ToolSpec[] = [
                 description:
                   "The card's number in the app's note of the draft.",
               },
-              card: addCard,
+              card: likewiseCard,
             },
             required: ["number", "card"],
             additionalProperties: false,
