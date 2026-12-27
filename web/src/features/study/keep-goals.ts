@@ -16,9 +16,17 @@ import {
   type Today,
   weekDays,
 } from "./read-today";
-import { parseGoal, todayState } from "./study-days";
+import {
+  type CountedDays,
+  type CountedToday,
+  dateAfter,
+  dayStateOf,
+  parseGoal,
+  todayState,
+} from "./study-days";
 import { type DayGoal, firstGoalDay, goalOf, goalRow, restDay } from "./study-goals";
-import { type DayPlan, dayPlanOf, leftOf } from "./today-list";
+import { sessionMinutes } from "./study-time";
+import { countDay, type DayPlan, dayPlanOf, leftOf } from "./today-list";
 
 /** What the goals kept say of the days up to today. */
 export type KeptDays = {
@@ -28,8 +36,8 @@ export type KeptDays = {
   streakBefore: number;
   /** Whether today was met at any time. */
   met: boolean;
-  /** How many days in a row were met, today's included once it is. */
-  streak: number;
+  /** The streak and its week, today's last; no week where `readToday` read none. */
+  days: CountedDays;
 };
 
 /**
@@ -60,7 +68,7 @@ export async function keepGoals(
         goals: new Map(),
         streakBefore,
         met: answered,
-        streak: streakNow(streakBefore, plan, answered, answered),
+        days: daysNow(today, new Map(), streakBefore, plan, false),
       },
     };
   }
@@ -87,8 +95,8 @@ export async function keepGoals(
   const latest = goals.values().next().value;
   const kept = (streakBefore = today.streakBefore) => {
     const met = goals.get(date)?.met ?? false;
-    const streak = streakNow(streakBefore, plan, answered, met);
-    return { kept: { goals, streakBefore, met, streak } };
+    const days = daysNow(today, goals, streakBefore, plan, met);
+    return { kept: { goals, streakBefore, met, days } };
   };
 
   const changed: DayGoal[] = [];
@@ -146,16 +154,31 @@ export async function keepGoals(
 }
 
 /**
- * The days in a row met up to today: [streakBefore] today, and today once it is met, already or as its
- * [plan] says.
+ * The days in a row met up to today, and how each day of the week [today] read stands by [goals]:
+ * [streakBefore] today, and today once it is met, already or as its [plan] says.
  */
-export function streakNow(
+export function daysNow(
+  { day, timeZone, answers, week }: Today,
+  goals: ReadonlyMap<string, DayGoal>,
   streakBefore: number,
   plan: DayPlan<unknown>,
-  answered: boolean,
   met: boolean,
-): number {
-  return streakBefore + (met || todayState(plan, answered, met) === "met" ? 1 : 0);
+): CountedDays {
+  const date = studyDateOf(day.start, timeZone);
+  const answered = answers.length > 0;
+  const now = todayState(plan, answered, met);
+  // A day whose goal is not kept is met by its first answer.
+  const counts = now === "met" || (answered && date < firstGoalDay);
+  return {
+    streak: streakBefore + (counts ? 1 : 0),
+    week: week.map(({ date: at, cards }, index) => ({
+      date: at,
+      state:
+        index === week.length - 1
+          ? now
+          : dayStateOf(goals.get(dateAfter(date, index + 1 - week.length)), cards > 0),
+    })),
+  };
 }
 
 /** Whether the goal of the study day holding now is kept. */
@@ -166,21 +189,26 @@ export async function keepsToday(): Promise<boolean> {
 
 /**
  * Keeps today's goal as the answers stored now leave it, for an answer given after the day its
- * session opened in or one that came with no goal. Returns the streak then, or why it could not.
+ * session opened in or one that came with no goal. Returns the streak, its week and what today
+ * has left then, or why it could not.
  */
-export async function keepToday(): Promise<{ streak: number } | { failure: LibraryFailure }> {
+export async function keepToday(): Promise<{ days: CountedToday } | { failure: LibraryFailure }> {
   const [whole, today, engine] = await Promise.all([
     readDeckList(),
-    readToday({ streak: true }),
+    readToday({ streak: true, week: true }),
     readyServerEngine(),
   ]);
   if ("failure" in whole) return whole;
   if ("failure" in today) return today;
   if ("failure" in engine) return engine;
-  const { answers, states, day } = today.today;
+  const { answers, states, day, load } = today.today;
   const { cards } = whole.library;
-  const kept = await keepGoals(today.today, cards, dayPlanOf(cards, states, day, answers));
-  return "failure" in kept ? kept : { streak: kept.kept.streak };
+  const plan = dayPlanOf(cards, states, day, answers);
+  const kept = await keepGoals(today.today, cards, plan);
+  if ("failure" in kept) return kept;
+  const { review, fresh } = countDay(plan, states);
+  const left = { cards: review + fresh, minutes: sessionMinutes(review, fresh, load.pace) };
+  return { days: { ...kept.kept.days, left } };
 }
 
 /**

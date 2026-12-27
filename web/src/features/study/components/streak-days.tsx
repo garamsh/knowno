@@ -1,8 +1,8 @@
 import { FittedLine } from "@/design/fitted-line";
-import type { DayState } from "@/features/study";
+import type { DayState } from "../study-days";
 
 /** A study day's calendar date, at midnight UTC, and how it stands towards its goal. */
-type WeekDay = { date: number; state: DayState };
+export type WeekDay = { date: number; state: DayState };
 
 /** What a screen reader reads for the day [name] in [state]. */
 function read(name: string, state: DayState): string {

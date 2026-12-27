@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { placeScene } from "../_components/home-scene-layout";
+import { placeScene } from "../home-scene-layout";
 
 type Case = {
   name: string;
@@ -14,11 +14,11 @@ type Case = {
 };
 
 describe("홈's scene", () => {
-  // supabase/fixtures/home-scene/layout.json, which app/test/home/home_scene_test.dart reads too.
+  // supabase/fixtures/home-scene/layout.json, which app/test/design/home_scene_test.dart reads too.
   it.each(
     JSON.parse(
       readFileSync(
-        path.join(import.meta.dirname, "../../../../../supabase/fixtures/home-scene/layout.json"),
+        path.join(import.meta.dirname, "../../../../supabase/fixtures/home-scene/layout.json"),
         "utf8",
       ),
     ) as Case[],

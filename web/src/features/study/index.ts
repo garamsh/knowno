@@ -1,5 +1,6 @@
 export { DailyMinutes } from "./components/daily-minutes";
 export { AnalysisView } from "./components/analysis-view";
+export { StreakDays } from "./components/streak-days";
 export { StudyScreen } from "./components/study-screen";
 export { StudyStateRead } from "./components/study-state-read";
 export { type CardStates, newCards, studyDateOf, studyDayEnd, studyDayStart } from "./queue";
@@ -8,15 +9,8 @@ export { readAnalysis } from "./read-analysis";
 export { loadEngine } from "./engine";
 export { readyServerEngine } from "./engine-server";
 export { readToday } from "./read-today";
-export { keepGoals, streakNow } from "./keep-goals";
-export {
-  dateAfter,
-  type DayState,
-  dayStates,
-  dayStateOf,
-  streakOf,
-  todayState,
-} from "./study-days";
+export { daysNow, keepGoals } from "./keep-goals";
+export { dateAfter, type DayState, dayStates, streakOf } from "./study-days";
 export { firstGoalDay } from "./study-goals";
 export { countDay, dayPlanOf, leftOf } from "./today-list";
 export { repeatAt } from "./waiting-cards";

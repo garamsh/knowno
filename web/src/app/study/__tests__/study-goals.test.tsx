@@ -131,16 +131,22 @@ describe("the days' goals", () => {
     await press("{ArrowRight}");
   }
 
+  /** The finished screen shows a streak of [streak] and, day by day, the week 홈 shows. */
+  async function matchesHome(streak: number) {
+    const shown = () => within(screen.getByRole("region", { name: `${String(streak)}일 연속` }));
+    const week = await waitFor(() => shown().getByRole("img").getAttribute("aria-label"));
+    cleanup();
+    await render(Today, {});
+    expect(shown().getByRole("img")).toHaveAccessibleName(week ?? "");
+  }
+
   it("are finished up to 06:59 by a session open since the day before", async () => {
     await finish(3 * hour - minute);
     // The same answer finishes the 16th too.
     await waitFor(() => {
       expect(days()).toEqual({ "2026-01-15": [2, 2, true], "2026-01-16": [1, 1, true] });
-      expect(screen.getByRole("dialog")).toHaveAccessibleDescription(/ · 2일 연속$/);
     });
-    cleanup();
-    await render(Today, {});
-    expect(screen.getByRole("heading", { name: "2일 연속" })).toBeVisible();
+    await matchesHome(2);
   });
 
   it.each([
@@ -151,22 +157,23 @@ describe("the days' goals", () => {
     await waitFor(() => {
       expect(days()).toEqual({ "2026-01-15": [2, 1, false], "2026-01-16": [1, 1, true] });
     });
-    // The answer finished its own day, over every deck: the sheet counts it as 홈 does.
-    await waitFor(() => {
-      expect(screen.getByRole("dialog")).toHaveAccessibleDescription(/ · 1일 연속$/);
-    });
-    cleanup();
-    await render(Today, {});
-    expect(screen.getByRole("heading", { name: "1일 연속" })).toBeVisible();
+    // The answer finished its own day, over every deck.
+    expect(await screen.findByRole("heading", { name: "오늘 목표를 채웠어요" })).toBeVisible();
+    await matchesHome(1);
   });
 
   it("count an answer given too late over every deck of its own day", async () => {
-    seedDeck(postgrest, "es", ["gato"]);
+    // The day the session opened in has nothing in es, and the answer's own has one card.
+    seedStudied("es", start - 5 * day, start + day);
     await finish(16 * hour);
+    // The note is done and that day is not, which 홈 tells too.
+    expect(await screen.findByText("오늘 1장 남았어요")).toBeVisible();
+    expect(screen.getByRole("heading", { name: "이 노트는 다 했어요" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "이어서 학습" })).toHaveFocus();
     await waitFor(() => {
-      expect(days()).toEqual({ "2026-01-15": [3, 1, false], "2026-01-16": [2, 1, false] });
-      expect(screen.getByRole("dialog")).toHaveAccessibleDescription(/ · 0일 연속$/);
+      expect(days()).toMatchObject({ "2026-01-15": [2, 1, false], "2026-01-16": [2, 1, false] });
     });
+    await matchesHome(0);
   });
 
   it("stay met when an answer is changed after them", async () => {
@@ -305,9 +312,9 @@ describe("the days' goals", () => {
     await open("fr");
     await press("{ArrowRight}");
     // The session's cards are done, and the day's are not.
-    expect(await screen.findByRole("dialog")).toHaveAccessibleDescription(/ · 0일 연속$/);
+    expect(await screen.findByRole("heading", { name: "0일 연속" })).toBeVisible();
     await open("es");
     await press("{ArrowRight}");
-    expect(await screen.findByRole("dialog")).toHaveAccessibleDescription(/ · 1일 연속$/);
+    expect(await screen.findByRole("heading", { name: "1일 연속" })).toBeVisible();
   });
 });

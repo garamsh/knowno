@@ -1,8 +1,6 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
@@ -12,17 +10,17 @@ import '../../account/account.dart';
 import '../../assistant/assistant.dart';
 import '../../deck/deck.dart';
 import '../../design/app_button.dart';
+import '../../design/home_scene.dart';
 import '../../design/mascot.dart';
+import '../../design/sky_over_ground.dart';
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
 import '../../sharing/sharing.dart';
 import '../../study/study.dart';
 import 'above_menu.dart';
-import 'home_scene.dart';
 import 'new_deck.dart';
 import 'open_assistant.dart';
-import 'streak_days.dart';
 
 /// 홈, one screen: the sky, with the app's name, the profile button and the
 /// day's words, over a hill on the ground, with the mascot on its crest; on
@@ -266,7 +264,7 @@ class _AppName extends StatelessWidget {
   );
 }
 
-/// 홈's one screen: the sky, up behind the status bar, about [_skyShare] of
+/// 홈's one screen: the sky, up behind the status bar, about [SkyOverGround.skyShare] of
 /// the screen, its foot a hill on the ground with the mascot on its crest;
 /// on the ground [ground], the streak or why the day cannot be read, over
 /// the [face]'s actions. Where the words need more than the screen, at a
@@ -289,9 +287,6 @@ class _Home extends StatelessWidget {
   final bool cards;
   final Widget? ground;
   final VoidCallback onSettings;
-
-  /// How much of the screen the sky takes where the ground leaves it room.
-  static const _skyShare = 0.58;
 
   @override
   Widget build(BuildContext context) {
@@ -327,9 +322,9 @@ class _Home extends StatelessWidget {
         backgroundColor: colors.ground,
         body: LayoutBuilder(
           builder: (context, constraints) => SingleChildScrollView(
-            child: _SkyOverGround(
+            child: SkyOverGround(
               viewport: constraints.maxHeight,
-              sky: MediaQuery.sizeOf(context).height * _skyShare,
+              sky: MediaQuery.sizeOf(context).height * SkyOverGround.skyShare,
               children: [sky, below],
             ),
           ),
@@ -361,9 +356,6 @@ class _Sky extends StatefulWidget {
 
 class _SkyState extends State<_Sky> {
   final _clearance = SceneClearance();
-
-  /// How far the mascot's box reaches below the crest, where its feet stand.
-  static const _sink = AppSpace.s8;
 
   @override
   void dispose() {
@@ -408,7 +400,7 @@ class _SkyState extends State<_Sky> {
               AppSpace.gutter,
               MediaQuery.paddingOf(context).top + AppSpace.s12,
               AppSpace.gutter,
-              AppSize.mascotHero + homeHill - _sink,
+              AppSize.mascotHero + homeMascotFoot,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -453,7 +445,7 @@ class _SkyState extends State<_Sky> {
           Positioned(
             left: 0,
             right: 0,
-            bottom: homeHill - _sink,
+            bottom: homeMascotFoot,
             child: Center(
               child: assistant == null
                   ? mascot
@@ -470,7 +462,7 @@ class _SkyState extends State<_Sky> {
             Positioned(
               left: 0,
               right: 0,
-              bottom: homeHill - _sink + AppSize.mascotHero,
+              bottom: homeMascotFoot + AppSize.mascotHero,
               child: Center(
                 heightFactor: 1,
                 child: _ChatInvite(
@@ -679,89 +671,6 @@ class _BubbleTail extends CustomPainter {
 
   @override
   bool shouldRepaint(_BubbleTail oldDelegate) => oldDelegate.color != color;
-}
-
-/// The sky over the ground in a [viewport] high: the sky [sky] high where the
-/// ground's content leaves it room, shorter down to its own content where
-/// not, and the ground the rest; both grow past the viewport, which then
-/// scrolls, rather than cut their content.
-class _SkyOverGround extends MultiChildRenderObjectWidget {
-  const _SkyOverGround({
-    required this.viewport,
-    required this.sky,
-    required super.children,
-  });
-
-  final double viewport;
-  final double sky;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderSkyOverGround(viewport, sky);
-
-  @override
-  void updateRenderObject(
-    BuildContext context,
-    _RenderSkyOverGround renderObject,
-  ) => renderObject
-    ..viewport = viewport
-    ..sky = sky;
-}
-
-class _SkyOverGroundData extends ContainerBoxParentData<RenderBox> {}
-
-class _RenderSkyOverGround extends RenderBox
-    with
-        ContainerRenderObjectMixin<RenderBox, _SkyOverGroundData>,
-        RenderBoxContainerDefaultsMixin<RenderBox, _SkyOverGroundData> {
-  _RenderSkyOverGround(this._viewport, this._sky);
-
-  double _viewport;
-  set viewport(double value) {
-    if (value == _viewport) return;
-    _viewport = value;
-    markNeedsLayout();
-  }
-
-  double _sky;
-  set sky(double value) {
-    if (value == _sky) return;
-    _sky = value;
-    markNeedsLayout();
-  }
-
-  @override
-  void setupParentData(RenderBox child) {
-    if (child.parentData is! _SkyOverGroundData) {
-      child.parentData = _SkyOverGroundData();
-    }
-  }
-
-  @override
-  void performLayout() {
-    final width = constraints.maxWidth;
-    final sky = firstChild!;
-    final ground = childAfter(sky)!;
-    final groundNeeds = ground.getMinIntrinsicHeight(width);
-    // Whole pixels, so no line of the sky shows where the ground meets it.
-    final skyHeight = max(
-      sky.getMinIntrinsicHeight(width).ceilToDouble(),
-      min(_sky, _viewport - groundNeeds).floorToDouble(),
-    );
-    final groundHeight = max(groundNeeds, _viewport - skyHeight);
-    sky.layout(BoxConstraints.tightFor(width: width, height: skyHeight));
-    ground.layout(BoxConstraints.tightFor(width: width, height: groundHeight));
-    (ground.parentData! as _SkyOverGroundData).offset = Offset(0, skyHeight);
-    size = constraints.constrain(Size(width, skyHeight + groundHeight));
-  }
-
-  @override
-  void paint(PaintingContext context, Offset offset) =>
-      defaultPaint(context, offset);
-
-  @override
-  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
-      defaultHitTestChildren(result, position: position);
 }
 
 /// Why today's count cannot be read, in the streak's place.

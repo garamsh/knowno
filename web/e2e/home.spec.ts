@@ -50,6 +50,41 @@ const text = (id: string, front: string, back = "") => ({
   payload: { front, back },
 });
 
+/** Stores [deck] as [userId]'s, with a new card for each of its words, made at [time]. */
+async function addDeck(
+  db: Awaited<ReturnType<typeof signUp>>["db"],
+  userId: string,
+  deck: { id: string; name: string; color: string; words: string[] },
+  time: string,
+) {
+  const inserted = await db.from("decks").insert({
+    id: deck.id,
+    user_id: userId,
+    name: deck.name,
+    color: deck.color,
+    visibility: "private",
+    created_at: time,
+    updated_at: time,
+  });
+  expect(inserted.error).toBeNull();
+  const cards = await db.from("cards").insert(
+    deck.words.map((word, at) => ({
+      id: randomUUID(),
+      deck_id: deck.id,
+      user_id: userId,
+      front: [text(`f${String(at)}`, word, `${word}의 뜻`)],
+      back: [],
+      card_key: word,
+      source: "manual",
+      template: "free",
+      template_version: 2,
+      created_at: time,
+      updated_at: time,
+    })),
+  );
+  expect(cards.error).toBeNull();
+}
+
 /**
  * Saves [page] at 390 and 1280 px in both themes, when E2E_SCREENSHOTS names a directory, and,
  * at 390 px shown at 200% (a 195 px viewport at twice the pixels), under its `200` folder; at
@@ -272,34 +307,7 @@ test("draws the first-run home, 홈 with its streak, the 노트 page, a note, it
     { id: randomUUID(), name: "일본어 N3 한자", color: "violet", words: ["約束", "準備"] },
     { id: randomUUID(), name: "한국사 연표", color: "amber", words: ["고려"] },
   ];
-  for (const deck of decks) {
-    const inserted = await db.from("decks").insert({
-      id: deck.id,
-      user_id: userId,
-      name: deck.name,
-      color: deck.color,
-      visibility: "private",
-      created_at: time,
-      updated_at: time,
-    });
-    expect(inserted.error).toBeNull();
-    const cards = await db.from("cards").insert(
-      deck.words.map((word, at) => ({
-        id: randomUUID(),
-        deck_id: deck.id,
-        user_id: userId,
-        front: [text(`f${String(at)}`, word, `${word}의 뜻`)],
-        back: [],
-        card_key: word,
-        source: "manual",
-        template: "free",
-        template_version: 2,
-        created_at: time,
-        updated_at: time,
-      })),
-    );
-    expect(cards.error).toBeNull();
-  }
+  for (const deck of decks) await addDeck(db, userId, deck, time);
 
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "오늘 5장", exact: true })).toBeVisible();
@@ -1113,4 +1121,133 @@ test("draws 알아몰라 once on 홈 from 1024 px, the side menu's lockup, and s
       1,
     );
   }
+});
+
+test("tells on 홈's sky what a session finished: a note alone, with the way on to the others, then the day's goal", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error("skipped without local stack");
+  // Two screens at three sizes in two themes each.
+  test.setTimeout(90_000);
+
+  const { userId, db } = await signUp(context, baseURL, "finish");
+  const time = new Date(Date.now() - 86_400_000).toISOString();
+  const studied = { id: randomUUID(), name: "영단어 기본", color: "blue", words: ["ephemeral"] };
+  await addDeck(db, userId, studied, time);
+  const other = { id: randomUUID(), name: "한국사 연표", color: "amber", words: ["고려", "조선"] };
+  await addDeck(db, userId, other, time);
+  // One card known yesterday and due tomorrow: those met today come back days later.
+  const later = { id: randomUUID(), name: "회화 표현", color: "green", words: ["내일 볼 카드"] };
+  await addDeck(db, userId, later, time);
+  const due = await db.from("cards").select("id").eq("deck_id", later.id).single();
+  if (!due.data) throw new Error(`the card due tomorrow is not stored: ${due.error.message}`);
+  const review = {
+    id: randomUUID(),
+    card_id: due.data.id as string,
+    user_id: userId,
+    rating: "good",
+    reviewed_at: time,
+    duration_ms: 3000,
+    updated_at: time,
+  };
+  expect((await db.from("reviews").insert(review)).error).toBeNull();
+  const memory = await db.from("card_memories").insert({
+    user_id: userId,
+    card_id: due.data.id as string,
+    model: 7,
+    stability: 1,
+    stability_fast: 1,
+    difficulty: 5,
+    last_review: time,
+    due: new Date(Date.now() + 86_400_000).toISOString(),
+    review_count: 1,
+    updated_at: time,
+  });
+  expect(memory.error).toBeNull();
+  await page.addInitScript(() => {
+    window.localStorage.setItem("studyCoachShown", "true");
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "오늘 3장", exact: true })).toBeVisible();
+  const mascot = page.locator(".size-mascot-hero").first();
+  await untilMascotSettled(mascot);
+  const standing = await mascot.boundingBox();
+
+  await page.goto(`/study?decks=${studied.id}&from=deck`);
+  const front = page.getByRole("group", { name: "앞면", exact: true });
+  await expect(front).toHaveText("ephemeral");
+  await untilReacted(
+    () => page.keyboard.press("ArrowRight"),
+    async () => (await page.getByRole("heading", { name: "이 노트는 다 했어요" }).count()) > 0,
+  );
+  await expect(page.getByText("오늘 2장 남았어요")).toBeVisible();
+  // The mascot stands where 홈 has it.
+  await untilMascotSettled(mascot);
+  expect(await mascot.boundingBox()).toEqual(standing);
+  await capture(page, "finish-note");
+
+  await page.getByRole("link", { name: "이어서 학습" }).click();
+  // A session over every note, in the finished one's place.
+  await expect(page).toHaveURL(
+    ({ pathname, searchParams }) =>
+      pathname === "/study" &&
+      searchParams.get("from") === null &&
+      [studied.id, other.id].every((id) => searchParams.get("decks")?.split(",").includes(id)),
+  );
+  await expect(front).toHaveText(/^(고려|조선)$/);
+  const first = (await front.textContent()) ?? "";
+  await untilReacted(
+    () => page.keyboard.press("ArrowRight"),
+    async () => (await front.textContent()) !== first,
+  );
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("heading", { name: "오늘 목표를 채웠어요" })).toBeVisible();
+  // Read once the answers are stored.
+  await expect(page.getByText(/^내일은 \d+장, 약 \d+분이에요$/)).toBeVisible();
+  await capture(page, "finish-goal");
+});
+
+test("a session finished and left for 홈 asks the next cards when 홈 opens it again (#1167)", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error("skipped without local stack");
+  const { userId, db } = await signUp(context, baseURL, "again");
+  const time = new Date(Date.now() - 86_400_000).toISOString();
+  const words = ["w0", "w1", "w2", "w3", "w4", "w5"];
+  await addDeck(db, userId, { id: randomUUID(), name: "영단어", color: "blue", words }, time);
+  // Five minutes take four new cards at the pace while too few answers are stored.
+  const settings = await db.rpc("save_study_settings", { daily_minutes: 5, updated_at: time });
+  expect(settings.error).toBeNull();
+  await page.addInitScript(() => {
+    window.localStorage.setItem("studyCoachShown", "true");
+  });
+
+  await page.goto("/");
+  await page.getByRole("link", { name: "시작", exact: true }).click();
+  const front = page.getByRole("group", { name: "앞면", exact: true });
+  const asked = new Set<string>();
+  for (let count = 0; count < 4; count += 1) {
+    await expect(front).toBeVisible();
+    const word = await front.innerText();
+    asked.add(word);
+    await untilReacted(
+      () => page.keyboard.press("ArrowRight"),
+      async () => (await front.count()) === 0 || (await front.innerText()) !== word,
+    );
+  }
+  expect(asked.size).toBe(4);
+  await expect(page.getByRole("heading", { name: "오늘 목표를 채웠어요" })).toBeVisible();
+
+  await page.getByRole("link", { name: "완료", exact: true }).click();
+  await expect(page).toHaveURL("/");
+  // The router keeps the page just left, and shows it again.
+  await page.getByRole("link", { name: "학습하기", exact: true }).click();
+  await expect(front).toBeVisible();
+  expect(asked).not.toContain(await front.innerText());
 });

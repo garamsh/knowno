@@ -595,27 +595,40 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingNotSaved => '학습 시간을 기기에 저장하지 못했어요. 다시 시도해 주세요.';
 
   @override
-  String get studyComplete => '오늘 학습을 다 했어요';
+  String get finishGoal => '오늘 목표를\n채웠어요';
 
   @override
-  String get nothingToStudyToday => '오늘은 학습할 카드가 없어요';
+  String get finishDecks => '이 노트는\n다 했어요';
 
   @override
-  String completionSummary(int cards, int minutes, int days) {
-    return '$cards장 · $minutes분 · $days일 연속';
+  String get finishExtra => '더 공부했어요';
+
+  @override
+  String finishSummary(int cards, int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes분',
+      zero: '1분도 안',
+    );
+    return '$cards장, $_temp0 걸렸어요';
   }
 
   @override
-  String get studyOnQuestion => '이어서 더 할까요?';
+  String finishTomorrow(int cards, int minutes) {
+    return '내일은 $cards장, 약 $minutes분이에요';
+  }
 
   @override
-  String get studyOn => '이어서 하기';
+  String finishLeft(int cards) {
+    return '오늘 $cards장 남았어요';
+  }
 
   @override
-  String get noCardsLeft => '더 학습할 카드가 없어요';
+  String get finishGoOn => '이어서 학습';
 
   @override
-  String get stopStudying => '그만하기';
+  String get nothingToStudyToday => '오늘은 학습할 카드가 없어요';
 
   @override
   String get studyDone => '완료';
@@ -963,12 +976,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String dailyLimitReachedOf(int limit) {
-    return '오늘 사진으로 만들 수 있는 $limit장을 다 썼어요. 내일 다시 시도해 주세요.';
+    return '오늘 $limit장을 다 썼어요.\n내일 다시 쓸 수 있어요.';
   }
 
   @override
   String monthlyLimitReachedOf(int limit) {
-    return '이번 달 사진으로 만들 수 있는 $limit장을 다 썼어요. 다음 달 1일에 다시 시도해 주세요.';
+    return '이번 달 $limit장을 다 썼어요.\n다음 달 1일에 다시 쓸 수 있어요.';
   }
 
   @override
@@ -1019,7 +1032,13 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String publicDeckLine(String owner, int cards, int copies) {
-    return '$owner · 카드 $cards장 · 가져오기 $copies회';
+    String _temp0 = intl.Intl.pluralLogic(
+      copies,
+      locale: localeName,
+      other: ' · 가져오기 $copies회',
+      zero: '',
+    );
+    return '$owner · 카드 $cards장$_temp0';
   }
 
   @override

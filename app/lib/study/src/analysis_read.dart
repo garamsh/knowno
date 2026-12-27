@@ -33,7 +33,7 @@ final class AnalysisRead {
   /// The calendar date of today's study day, at midnight UTC.
   final DateTime today;
 
-  /// The current streak, as the completion sheet counts it.
+  /// The current streak, as the finished screen counts it.
   final int streak;
 
   /// The longest streak ever.
