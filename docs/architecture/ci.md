@@ -38,12 +38,10 @@ A pull request that is ready is one of three:
 
 ### Runner lanes
 
-The checks use at most 14 runners at once. Each of their jobs is in one of 14 job-level concurrency groups, the lanes, with `queue: max`: a lane runs one job at a time across every run, and holds up to 100 waiting, past which GitHub cancels the newly queued. A job added to the checks takes one of these lanes. The whole set on `dev` waits in the same ones. The jobs that deploy or release are in none.
+The long jobs of the checks use at most 12 runners at once, and the short ones are apart. Each test and build is in one of 12 job-level concurrency groups, the lanes, with `queue: max`: a lane runs one job at a time across every run, and holds up to 100 waiting, past which GitHub cancels the newly queued. A long job added to the checks takes one of these lanes. The whole set on `dev` waits in the same ones. `changes`, `moved`, `lint-repo` and the verdicts (`ci (ubuntu)`, `ci (macos)`, `ci (full)`) are in none, so that one of them waiting for a runner holds no other run; neither are the jobs that deploy or release.
 
 | Lane | Jobs |
 |---|---|
-| `lane-gate` | `changes`, `moved` |
-| `lane-verdict` | `lint-repo`, `ci (ubuntu)`, `ci (macos)`, `ci (full)` |
 | `lane-lint-even`, `lane-lint-odd` | `lint-code` |
 | `lane-app-even`, `lane-app-odd` | `test-app` |
 | `lane-db-even`, `lane-db-odd` | `test-db` |

@@ -23,9 +23,11 @@ concurrency:
 # set; the required checks, `ci (ubuntu)` and `ci (macos)`, report those. A verdict fails when a job
 # it waits on failed, was cancelled or was skipped with a target selected for it.
 #
-# At most 14 runners are used at once: each job of these checks is in one of 14 concurrency groups, the
-# lanes, which run one job at a time and queue the rest (queue: max). A job added to these checks
-# takes one of the lanes. docs/architecture/ci.md lists them. Deploy and release jobs are in none.
+# The long jobs use at most 12 runners at once: each test and build is in one of 12 concurrency groups,
+# the lanes, which run one job at a time and queue the rest (queue: max). A long job added to these
+# checks takes one of the lanes. docs/architecture/ci.md lists them. The short jobs (changes, lint-repo
+# and the verdicts) are in none, so that one waiting for a runner holds no other run; deploy and
+# release jobs are in none either.
 #
 # A draft pull request runs no check. Turned into a draft, its two required checks fail instead of
 # being skipped, since GitHub counts a skipped check as passed, and the skipped one would stay the
@@ -52,7 +54,6 @@ env:
 
 jobs:
   changes:
-    concurrency: { group: lane-gate, queue: max, cancel-in-progress: false }
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     outputs:
@@ -156,7 +157,6 @@ jobs:
               - 'scripts/web.ts'
 
   lint-repo:
-    concurrency: { group: lane-verdict, queue: max, cancel-in-progress: false }
     name: make lint-repo
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
@@ -333,7 +333,6 @@ jobs:
       - run: make build BUILD=ios
 
   ubuntu:
-    concurrency: { group: lane-verdict, queue: max, cancel-in-progress: false }
     name: ${{ github.event.pull_request.draft && github.event.action != 'converted_to_draft' && 'ci (ubuntu, draft)' || 'ci (ubuntu)' }}
     needs: [changes, lint-repo, checks]
     if: ${{ always() && github.event_name == 'pull_request' }}
@@ -370,7 +369,6 @@ jobs:
           fi
 
   macos:
-    concurrency: { group: lane-verdict, queue: max, cancel-in-progress: false }
     name: ${{ github.event.pull_request.draft && github.event.action != 'converted_to_draft' && 'ci (macos, draft)' || 'ci (macos)' }}
     needs: [changes, ios]
     if: ${{ always() && github.event_name == 'pull_request' }}
