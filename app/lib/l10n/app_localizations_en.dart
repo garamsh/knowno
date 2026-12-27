@@ -2107,6 +2107,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get assistantName => 'Malangi';
 
   @override
+  String get assistantPast => 'Past chat';
+
+  @override
   String get assistantEmpty => 'What shall we memorise?';
 
   @override
@@ -2295,8 +2298,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not connect. Check the connection and try again.';
 
   @override
-  String get assistantCommitRefused =>
-      'Could not add the cards. Ask Malangi to make them again.';
+  String get assistantCommitRefused => 'Could not add the cards.';
 
   @override
   String get assistantCommitSignIn =>

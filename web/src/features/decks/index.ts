@@ -11,6 +11,7 @@ export {
   textCell,
 } from "./card-content";
 export { AuthoringButton } from "./components/authoring-button";
+export { FirstNoteButton } from "./components/first-note-button";
 export { CardGrid } from "./components/card-grid";
 export { DeckList } from "./components/deck-list";
 export { DeckTile } from "./components/deck-tile";

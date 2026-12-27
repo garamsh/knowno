@@ -231,7 +231,7 @@ describe("adding a proposal", () => {
     );
     expect(await commitProposal(proposal, { g1: ["c1"] })).toEqual({
       kind: "failed",
-      message: "카드를 추가하지 못했어요. 말랑이에게 다시 만들어 달라고 해 주세요.",
+      message: "카드를 추가하지 못했어요.",
     });
     expect(received).toHaveLength(1);
     expect(await commitProposal({ id: "p1" }, { g1: ["c1"] })).toMatchObject({ kind: "failed" });

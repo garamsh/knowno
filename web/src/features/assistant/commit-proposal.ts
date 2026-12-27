@@ -24,7 +24,7 @@ export type CommitResult =
   | { kind: "failed"; message: string };
 
 const messages = {
-  refused: "카드를 추가하지 못했어요. 말랑이에게 다시 만들어 달라고 해 주세요.",
+  refused: "카드를 추가하지 못했어요.",
   signIn: "로그인이 끝나 카드를 추가하지 못했어요. 다시 로그인해 주세요.",
   failed: "카드를 추가하지 못했어요. 잠시 후 다시 시도해 주세요.",
 } as const;

@@ -212,7 +212,6 @@ test("normalises each photo, tells of a 502 over the cards of the rest, retries 
   });
 
   // A first note, opened with its 카드 추가 sheet up; the photos' cards then go to a new one.
-  // First-run 홈 now offers "말랑이와 첫 노트 만들기" (#711); manual creation is the 노트 page's.
   await page.goto("/decks");
   await addByHand(page, "노트 메뉴");
   await page.getByRole("textbox", { name: "노트 이름", exact: true }).fill("임시");
@@ -358,7 +357,6 @@ test("leaves a failed photo import by the browser's back in one step, and the ne
     return calls === 1 ? providerFailed : cardsOf(note("서울", "한국의 수도"));
   });
 
-  // First-run 홈 now offers "말랑이와 첫 노트 만들기" (#711); manual creation is the 노트 page's.
   await page.goto("/decks");
   await addByHand(page, "노트 메뉴");
   await page.getByRole("textbox", { name: "노트 이름", exact: true }).fill("임시");
@@ -441,7 +439,6 @@ test("reads on while the user studies, its bar heading each page and covering no
     return city ? cardsOf(city) : providerFailed;
   });
 
-  // First-run 홈 now offers "말랑이와 첫 노트 만들기" (#711); manual creation is the 노트 page's.
   await page.goto("/decks");
   await addByHand(page, "노트 메뉴");
   await page.getByRole("textbox", { name: "노트 이름", exact: true }).fill("수도");
