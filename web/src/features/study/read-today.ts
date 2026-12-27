@@ -11,7 +11,6 @@ import { readUserId } from "@/supabase/session";
 import { parseTimeZone, timeZoneCookie } from "./time-zone";
 
 import type { Answer } from "./answer-write";
-import type { Model } from "./missed-cards";
 import { readCardStates, readModels } from "./card-memories";
 import {
   answerCapMs,
@@ -27,12 +26,14 @@ import {
 } from "./queue";
 import { type StudyDayCount, studyDayCounts } from "./stats";
 import {
+  cappedMs,
   dailyNewCards,
   dailyReviews,
   type DayLoad,
   dayLoad,
   type StudyDayTotal,
 } from "./study-time";
+import type { GivenAnswer, Model } from "./waiting-cards";
 
 /** An answer stored in today's study day. Times are milliseconds since the epoch. */
 export type TodayAnswer = {
@@ -54,6 +55,13 @@ export type TodayAnswer = {
 export type Today = {
   day: StudyDay;
   answers: TodayAnswer[];
+  /** Every answer stored to each card answered in the day, in the order given. */
+  history: Partial<Record<CardId, GivenAnswer[]>>;
+  /**
+   * The time the day's answers took, each up to `answerCapMs`, those to cards past the day's plan
+   * left out.
+   */
+  studiedMs: number;
   /** The day as it stood when it started, at the user's pace. */
   load: DayLoad;
   /** The daily study minutes the user set, or `defaultDailyMinutes` while none is stored. */
@@ -70,6 +78,9 @@ export type Today = {
   /** The time zone the day is read in. */
   timeZone: string;
 };
+
+/** A [TodayAnswer] with the id of its row. */
+type StoredAnswer = TodayAnswer & { id: string };
 
 /** How many study days 홈's week card shows, today's included. */
 export const weekDays = 7;
@@ -117,13 +128,14 @@ export async function readToday(
   if ("failure" in minutes) return minutes;
   if ("failure" in week) return week;
   if ("failure" in ran) return ran;
-  const answers: TodayAnswer[] = [];
+  const answers: StoredAnswer[] = [];
   for (const row of read.rows) {
     const answer = parseAnswer(row);
     if (!answer) return { failure: "unreadable" };
     answers.push(answer);
   }
-  answers.sort((a, b) => a.reviewedAt - b.reviewedAt);
+  // Of two at one time, the lower id first, as every client takes them.
+  answers.sort((a, b) => a.reviewedAt - b.reviewedAt || (a.id < b.id ? -1 : 1));
 
   // A card answered today is new today unless it was also answered before.
   const ids = [...new Set(answers.map((answer) => answer.cardId))];
@@ -134,7 +146,7 @@ export async function readToday(
   const earlier = await Promise.all(
     chunks.map((chunk) =>
       selectAll((from, to, counted) =>
-        reviews("id, card_id, reviewed_at", counted)
+        reviews("id, card_id, rating, reviewed_at, duration_ms", counted)
           .lt("reviewed_at", new Date(start).toISOString())
           .in("card_id", chunk)
           .order("id")
@@ -145,15 +157,21 @@ export async function readToday(
   );
   // The latest answer before today of each card answered today that has one.
   const lastBefore = new Map<CardId, number>();
+  const answersBefore: StoredAnswer[] = [];
   for (const chunk of earlier) {
     if ("failure" in chunk) return chunk;
     for (const row of chunk.rows) {
-      const read = field(row, "card_id");
-      const reviewedAt = parseTime(field(row, "reviewed_at"));
-      if (typeof read !== "string" || reviewedAt === null) return { failure: "unreadable" };
-      const cardId = read as CardId;
+      const answer = parseAnswer(row);
+      if (!answer) return { failure: "unreadable" };
+      const { cardId, reviewedAt } = answer;
+      answersBefore.push(answer);
       lastBefore.set(cardId, Math.max(lastBefore.get(cardId) ?? reviewedAt, reviewedAt));
     }
+  }
+  answersBefore.sort((a, b) => a.reviewedAt - b.reviewedAt || (a.id < b.id ? -1 : 1));
+  const history: Partial<Record<CardId, GivenAnswer[]>> = {};
+  for (const { cardId, answer, reviewedAt } of [...answersBefore, ...answers]) {
+    (history[cardId] ??= []).push({ answer, at: reviewedAt });
   }
   const firstToday = new Map<CardId, number>();
   for (const answer of answers) {
@@ -165,13 +183,18 @@ export async function readToday(
   const { reviewed, due } = reviewsAtStart(states.states, firstToday, lastBefore, start, timeZone);
   const load = dayLoad(window.days, reviewed.length + due.length);
   const taken = dailyReviews(load, minutes.dailyMinutes);
+  const day = studyDay(now, firstAnswers, timeZone, dailyNewCards(load, minutes.dailyMinutes), {
+    extraReviews: reviewed.slice(taken),
+    waiting: due.slice(Math.max(0, taken - reviewed.length)),
+  });
   return {
     today: {
-      day: studyDay(now, firstAnswers, timeZone, dailyNewCards(load, minutes.dailyMinutes), {
-        extraReviews: reviewed.slice(taken),
-        waiting: due.slice(Math.max(0, taken - reviewed.length)),
-      }),
+      day,
       answers,
+      history,
+      studiedMs: answers
+        .filter(({ cardId }) => !day.extra.has(cardId))
+        .reduce((sum, { durationMs }) => sum + cappedMs(durationMs), 0),
       load,
       dailyMinutes: minutes.dailyMinutes,
       startedToday: firstAnswers.length,
@@ -342,15 +365,21 @@ export async function readStreakBefore(
   return { streak };
 }
 
-function parseAnswer(row: unknown): TodayAnswer | null {
+function parseAnswer(row: unknown): StoredAnswer | null {
+  const id = field(row, "id");
   const cardId = field(row, "card_id");
   const rating = field(row, "rating");
   const reviewedAt = parseTime(field(row, "reviewed_at"));
   const durationMs = field(row, "duration_ms");
-  if (typeof cardId !== "string" || reviewedAt === null || typeof durationMs !== "number") {
+  if (
+    typeof id !== "string" ||
+    typeof cardId !== "string" ||
+    reviewedAt === null ||
+    typeof durationMs !== "number"
+  ) {
     return null;
   }
   const answer = rating === "good" ? "know" : rating === "again" ? "dontKnow" : null;
   if (!answer) return null;
-  return { cardId: cardId as CardId, answer, reviewedAt, durationMs };
+  return { id, cardId: cardId as CardId, answer, reviewedAt, durationMs };
 }

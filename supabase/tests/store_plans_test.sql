@@ -4,7 +4,7 @@
 -- answers the plan, its source and the period's photos; and the two RevenueCat secrets are set and
 -- cleared by an admin who signed in recently, never read back, never recorded.
 begin;
-select plan(76);
+select plan(98);
 
 delete from private.admin_audit;
 
@@ -125,7 +125,7 @@ reset role;
 
 -- An expiry and a refund.
 
-select is(pg_temp.apply('b', 'pro', now() - interval '1 second'), 'ended',
+select is(pg_temp.apply('b', 'pro', now() - interval '1 second', false), 'ended',
   'an entitlement whose end has passed ends the grant');
 reset role;
 select results_eq($$select count(*) from private.store_grants
@@ -360,6 +360,88 @@ select results_eq(
   $$select b.who, b.plan, b.source, b.ends_at, b.renews, b.photo_limit, b.period, b.used
     from mine_before as b order by b.who$$,
   'my_plan answers as before once reverted');
+reset role;
+
+-- The leeway of a renewal the store has not reported yet (ADR 0320).
+
+-- Puts the end of the store grant of the user whose id ends in [who] [ago] before now.
+create function pg_temp.ended(who text, ago interval) returns void language sql as $$
+  update private.store_grants set ends_at = now() - ago
+    where user_id = ('00000000-0000-4000-8000-00000000000' || who)::uuid;
+$$;
+
+select pg_temp.ended('b', interval '5 hours 59 minutes');
+select results_eq($$select m.plan, m.source, m.photo_limit from pg_temp.mine('b') as m$$,
+  $$values ('pro', 'store', 5)$$,
+  'a subscription set to renew keeps Pro for 6 hours past its end');
+reset role;
+select is(pg_temp.apply('b', 'pro', now() - interval '5 hours 59 minutes'), 'unchanged',
+  'an event read before the renewal is reported does not end it');
+reset role;
+select is(pg_temp.apply('b', 'pro', now() + interval '30 days'), 'changed',
+  'and the reported renewal moves the end');
+reset role;
+select pg_temp.ended('b', interval '6 hours');
+select results_eq($$select m.plan, m.source from pg_temp.mine('b') as m$$,
+  $$values ('free', 'none')$$, 'with no renewal reported in 6 hours the user is on Free');
+reset role;
+select is(pg_temp.apply('b', 'pro', now() - interval '6 hours'), 'ended',
+  'and the next event ends the grant');
+reset role;
+select is(pg_temp.apply('b', 'pro', now() + interval '1 day', false), 'granted',
+  'B holds one that does not renew, cancelled or in its grace period');
+reset role;
+select pg_temp.ended('b', interval '1 second');
+select results_eq($$select m.plan, m.source from pg_temp.mine('b') as m$$,
+  $$values ('free', 'none')$$, 'which ends at its end, with no leeway');
+reset role;
+select is(pg_temp.apply('b', 'pro', now() - interval '1 second', false), 'ended',
+  'as an event then says');
+reset role;
+select is(pg_temp.apply('b', 'pro', now() + interval '30 days'), 'granted', 'B subscribes again');
+reset role;
+select is(pg_temp.apply('b', null, null), 'ended', 'a refund ends one set to renew at once');
+reset role;
+select results_eq($$select m.plan from pg_temp.mine('b') as m$$, $$values ('free')$$,
+  'with no leeway');
+reset role;
+
+-- A purchase made under another user's name moves to the right one, whichever is applied first.
+
+select is(pg_temp.apply('c', 'pro', now() + interval '30 days'), 'granted',
+  'a purchase first lands on C');
+reset role;
+select is(pg_temp.apply('c', null, null), 'ended', 'its transfer ends C''s');
+reset role;
+select is(pg_temp.apply('b', 'pro', now() + interval '30 days'), 'granted', 'and grants B''s');
+reset role;
+select results_eq(
+  $$select b.source, c.plan, c.source from pg_temp.mine('b') as b, pg_temp.mine('c') as c$$,
+  $$values ('store', 'max', 'admin')$$, 'B is on the store''s plan and C on its admin''s alone');
+reset role;
+select is(pg_temp.apply('e', null, null), 'ended', 'E''s own ends');
+reset role;
+select is(pg_temp.apply('e', 'pro', now() + interval '30 days'), 'granted',
+  'a transfer that grants the gainer first');
+reset role;
+select is(pg_temp.apply('b', null, null), 'ended', 'then ends the loser');
+reset role;
+select results_eq(
+  $$select user_id from private.store_grants where user_id in (
+      '00000000-0000-4000-8000-00000000000b', '00000000-0000-4000-8000-00000000000e')$$,
+  $$values ('00000000-0000-4000-8000-00000000000e'::uuid)$$, 'leaves one grant, the gainer''s');
+
+-- The leeway's revert.
+
+select pg_temp.ended('e', interval '1 minute');
+update private.user_plans set ends_at = now() - interval '1 second'
+  where user_id = '00000000-0000-4000-8000-00000000000e';
+select results_eq($$select m.plan from pg_temp.mine('e') as m$$, $$values ('pro')$$,
+  'control: a minute past its end, a renewing grant still gives Pro');
+reset role;
+select lives_ok($$select private.revert_store_renewal_leeway()$$, 'the leeway''s revert runs');
+select results_eq($$select m.plan from pg_temp.mine('e') as m$$, $$values ('free')$$,
+  'and the grant ends at its end again');
 reset role;
 
 select * from finish();

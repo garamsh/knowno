@@ -28,6 +28,8 @@ function plan(resumed: boolean): SessionPlan {
     day: { start: start - 43_200_000, end: start + 43_200_000 },
     queue: { cards: [card("a"), card("b")], fresh: 0, backlog: false },
     relearn: [],
+    known: [],
+    history: {},
     model: "fsrs6",
     resumed,
     earlier: null,
@@ -36,10 +38,12 @@ function plan(resumed: boolean): SessionPlan {
     before: {},
     pace: unknownPace,
     goal: null,
+    dailyMinutes: 20,
     today: {
       answers: resumed
         ? [{ cardId: "done" as CardId, answer: "know", reviewedAt: start - 1000, durationMs: 0 }]
         : [],
+      studiedMs: 0,
       met: false,
       streakBefore: 0,
     },

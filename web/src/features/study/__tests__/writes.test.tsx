@@ -25,6 +25,7 @@ import { textContent } from "@/testing/content";
 /** A day with no answer stored in it before the session. */
 const noAnswerToday = {
   answers: [],
+  studiedMs: 0,
   met: false,
   streakBefore: 0,
 };
@@ -390,6 +391,8 @@ describe("a study session's writes", () => {
           day: { start: start - day / 2, end: start + day / 2 },
           queue: { cards: [card], fresh: 0, backlog: false },
           relearn: [],
+          known: [],
+          history: {},
           model: "fsrs6",
           resumed: false,
           earlier: null,
@@ -398,6 +401,7 @@ describe("a study session's writes", () => {
           before: { [card.id]: before },
           pace: unknownPace,
           goal: null,
+          dailyMinutes: 20,
           today: noAnswerToday,
         }}
       />,
@@ -449,6 +453,8 @@ describe("a study session's writes", () => {
           day: { start: start - day / 2, end: start + day / 2 },
           queue: { cards: [card], fresh: 0, backlog: false },
           relearn: [],
+          known: [],
+          history: {},
           model: "fsrs6",
           resumed: false,
           earlier: null,
@@ -457,6 +463,7 @@ describe("a study session's writes", () => {
           before: {},
           pace: unknownPace,
           goal: null,
+          dailyMinutes: 20,
           today: noAnswerToday,
         }}
       />,
@@ -485,6 +492,8 @@ describe("a study session's writes", () => {
           day: { start: start - day / 2, end: start + day / 2 },
           queue: { cards: [card], fresh: 0, backlog: false },
           relearn: [],
+          known: [],
+          history: {},
           model: "fsrs6",
           resumed: false,
           earlier: null,
@@ -493,6 +502,7 @@ describe("a study session's writes", () => {
           before: {},
           pace: unknownPace,
           goal: null,
+          dailyMinutes: 20,
           today: noAnswerToday,
         }}
       />,
@@ -525,6 +535,8 @@ describe("a study session's writes", () => {
           day: { start: start - day / 2, end: start + day / 2 },
           queue: { cards: [card], fresh: 0, backlog: false },
           relearn: [],
+          known: [],
+          history: {},
           model: "fsrs6",
           resumed: false,
           earlier: null,
@@ -533,6 +545,7 @@ describe("a study session's writes", () => {
           before: { [card.id]: before },
           pace: unknownPace,
           goal: null,
+          dailyMinutes: 20,
           today: noAnswerToday,
         }}
       />,
