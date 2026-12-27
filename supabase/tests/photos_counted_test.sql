@@ -3,7 +3,7 @@
 -- left without an outcome stops counting after 5 minutes; and begin_extraction,
 -- extraction_allowance, my_plan and the admin's reads all count by it.
 begin;
-select plan(35);
+select plan(37);
 
 insert into private.provider_keys (provider, secret_id, last_four)
   values ('openrouter', vault.create_secret('sk-or-test-key-0000'), '0000');
@@ -173,6 +173,29 @@ do $$ begin
   for n in 1..40 loop perform pg_temp.past(interval '13 days' + n * interval '1 minute', 'model_error'); end loop;
 end $$;
 select is(pg_temp.counted('pro'), 3, 'where the 51st does');
+
+-- The admin's list of users at their limit, with a limit of 10: 5 photos that made cards and 15
+-- given back, 5 of them past the number for Free.
+
+update private.plan_versions set amount = 10 where plan = 'free';
+insert into auth.users (id, email)
+  values ('00000000-0000-4000-8000-00000000000d', 'full@example.com');
+with u as (
+  insert into public.extraction_usage (user_id, given_back_at)
+  select '00000000-0000-4000-8000-00000000000d', case when n > 5 then now() end
+  from generate_series(1, 20) as n
+  returning id
+)
+insert into private.extraction_calls (usage_id, plan, provider, model, prompt_version_id)
+  select u.id, 'free', 'openrouter', 'vendor/free-model', 1 from u;
+select pg_temp.finish(u.id, 'ok') from public.extraction_usage as u
+  where u.user_id = '00000000-0000-4000-8000-00000000000d';
+select pg_temp.sign_in('a');
+select results_eq(
+  $$select month_photos, limit_reached from public.admin_users('full@example.com')$$,
+  $$values (10::bigint, true)$$, 'photos given back past the number count in the admin''s list');
+select results_eq($$select email from public.admin_users('full@example.com', at_limit => true)$$,
+  $$values ('full@example.com')$$, 'and its user is among those at the limit');
 
 -- Who may run it, and the revert.
 
