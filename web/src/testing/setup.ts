@@ -9,7 +9,13 @@ import { readEngineModule } from "@/design/markup-engine-server";
 
 import { server } from "./mocks/server";
 import { testRouter } from "./router";
-import { assertTestRunning, endTest, enterTest } from "./running-test";
+import {
+  assertTestRunning,
+  endTest,
+  enterTest,
+  noteLateWrite,
+  takeLateWrites,
+} from "./running-test";
 
 // A test renders outside any request, where `connection()` throws; it is always request time here.
 vi.mock("next/server", async (importOriginal) => ({
@@ -30,6 +36,9 @@ installMarkupModule(readEngineModule());
 
 beforeAll(() => {
   server.listen({ onUnhandledFrame: "error" });
+  server.events.on("request:start", ({ request }) => {
+    noteLateWrite(request);
+  });
   // jsdom has no pointer capture, which a press on a draggable control takes: a
   // browser gives the press's pointer to the control, and here nothing is captured.
   if (typeof HTMLElement !== "undefined") HTMLElement.prototype.setPointerCapture = () => undefined;
@@ -82,6 +91,11 @@ afterEach(() => {
   server.resetHandlers();
   for (const call of Object.values(testRouter)) call.mockClear();
   cleanup();
+  // This test fails, whatever it asserted, by the name of the one that did not wait for its write.
+  const late = takeLateWrites();
+  if (late.length > 0) {
+    throw new Error(`writes of tests that had ended reached this one:\n${late.join("\n")}`);
+  }
 });
 afterAll(() => {
   server.close();
