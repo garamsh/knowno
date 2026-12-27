@@ -131,7 +131,7 @@ export async function keepGoals(
  */
 async function heldCard(
   supabase: Awaited<ReturnType<typeof createClient>>,
-  { states, dailyMinutes, timeZone }: Today,
+  { states, dailyMinutes, model, timeZone }: Today,
   cards: readonly { id: CardId; createdAt: number }[],
   start: number,
 ): Promise<boolean | { failure: ServerFailure | "unreadable" }> {
@@ -139,6 +139,6 @@ async function heldCard(
   const there = cards.filter((card) => card.createdAt < end);
   if (there.some(({ id }) => (states[id]?.due ?? Infinity) < end)) return true;
   if (!there.some(({ id }) => !states[id])) return false;
-  const room = await newCardsOn(supabase, start, timeZone, dailyMinutes);
+  const room = await newCardsOn(supabase, start, timeZone, dailyMinutes, model);
   return "failure" in room ? room : room.cards > 0;
 }

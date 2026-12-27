@@ -4,7 +4,7 @@ import type { CardId, DeckId } from "@/features/decks";
 
 import { loadEngine } from "../engine";
 import { type SessionPlan, type StudyCard, StudySession } from "../session";
-import { unknownPace } from "../study-time";
+import { paceOf } from "../study-time";
 import { textContent } from "@/testing/content";
 
 const start = Date.UTC(2026, 0, 15, 9);
@@ -37,13 +37,16 @@ function session(
     day: { start: start - 43_200_000, end: start + 43_200_000 },
     queue: { cards: today.map(card), fresh: 0, backlog: false },
     relearn: [],
+    known: [],
+    history: {},
     model: "fsrs6",
     resumed: false,
     earlier,
     more: more.map(card),
     extra: extra as CardId[],
     before: {},
-    pace: unknownPace,
+    pace: paceOf([], "fsrs7"),
+    dailyMinutes: 20,
     goal: null,
     today: {
       answers: Array.from({ length: stored }, (_, index) => ({
@@ -54,6 +57,7 @@ function session(
         reviewedAt: start - 1000,
         durationMs: 0,
       })),
+      studiedMs: 0,
       met: false,
       streakBefore: 0,
     },
@@ -157,13 +161,18 @@ describe("today's list in the session", () => {
       day: { start: start - 43_200_000, end: start + 43_200_000 },
       queue: { cards: queue.map(card), fresh: 0, backlog },
       relearn: relearn.map(card),
+      known: [],
+      history: Object.fromEntries(
+        relearn.map((front) => [front, [{ answer: "dontKnow" as const, at: start - 1000 }]]),
+      ),
       model: "fsrs6",
       resumed: true,
       earlier: null,
       more: [],
       extra: [],
       before: {},
-      pace: unknownPace,
+      pace: paceOf([], "fsrs7"),
+      dailyMinutes: 20,
       goal: null,
       today: {
         answers: relearn.map((front) => ({
@@ -172,6 +181,7 @@ describe("today's list in the session", () => {
           reviewedAt: start - 1000,
           durationMs: 0,
         })),
+        studiedMs: 0,
         met: false,
         streakBefore: 0,
       },

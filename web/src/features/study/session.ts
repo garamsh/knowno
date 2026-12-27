@@ -3,12 +3,12 @@ import type { ReactNode } from "react";
 import type { Card, CardId } from "@/features/decks";
 
 import type { Answer, AnswerWrite, SessionReview } from "./answer-write";
-import { MissedCards, type Model, reshowAt } from "./missed-cards";
 import { type CardStates, orderQueue, reinsert, type SelectedQueue } from "./queue";
 import { type Random, seededRandom } from "./random";
 import { type DayGoal, goalWith, type SessionGoal } from "./study-goals";
-import { type Pace, sessionMinutes } from "./study-time";
+import { cappedMs, type Pace, sessionMinutes } from "./study-time";
 import { todayOf } from "./today-list";
+import { type GivenAnswer, type Model, repeatAt, WaitingCards } from "./waiting-cards";
 
 /**
  * A card of the session: `decks`' card, its sides without the 칸 they read as, with each side as
@@ -48,7 +48,7 @@ export type WholeFaces = { spokenFront: string; empty: ReactNode; filled: ReactN
 
 /**
  * What a study page opens with, built on the server: the cards left in today's list, those the
- * queue rules selected and those answered "모른다" last today, whether they are a backlog, the
+ * queue rules selected and those answered "모른다" every time today, whether they are a backlog, the
  * cards past them, the stored state of each and of each card answered today, the start time,
  * which also seeds the session's random source, the study day, the user's pace, and what today
  * already holds. Times are milliseconds since the epoch.
@@ -62,10 +62,14 @@ export type SessionPlan = {
   day: { start: number; end: number };
   queue: SelectedQueue<StudyCard>;
   /**
-   * The cards answered "모른다" last today that the queue rules did not select, which the session
-   * puts back as a re-show does.
+   * The cards answered "모른다" every time today that the queue rules did not select, which the
+   * session puts back as a re-show does.
    */
   relearn: StudyCard[];
+  /** The cards of the day's plan known today that the day may show again (ADR 0329). */
+  known: StudyCard[];
+  /** Every answer stored to each of the decks' cards answered today, in the order given. */
+  history: Partial<Record<CardId, GivenAnswer[]>>;
   /** Whether a card of the day was done when the page opened, so the screen says it goes on. */
   resumed: boolean;
   /** The day's last answer stored before the page opened, to a card of the decks, if any. */
@@ -78,14 +82,20 @@ export type SessionPlan = {
   /** The decks' cards answered today past the day's plan (`StudyDay.extra`), counted apart. */
   extra: CardId[];
   before: CardStates;
-  /** The FSRS version the account runs, which sets when a missed card is shown again. */
+  /** The FSRS version the account runs, which sets when a card is shown again. */
   model: Model;
   pace: Pace;
   /** The day's goal over every deck, or null on a day whose goal is not kept (ADR 0331). */
   goal: SessionGoal | null;
+  dailyMinutes: number;
   today: {
     /** The answers stored today for the decks' cards before the session opened. */
     answers: { cardId: CardId; answer: Answer; reviewedAt: number; durationMs: number }[];
+    /**
+     * The time today's stored answers took, in any deck, each up to `answerCapMs`, those to cards
+     * past the day's plan left out.
+     */
+    studiedMs: number;
     /** Whether the day's goal was met before the session opened. */
     met: boolean;
     /** Study days in a row before today whose goal was met. */
@@ -136,8 +146,7 @@ export type SessionView = {
   /** Oldest first. */
   previous: PreviousAnswer[];
   /**
-   * The day's cards whose latest answer today, in this session or an earlier one, is "안다", of
-   * the day's cards: those answered today within the day's plan before the session opened, and
+   * The day's cards with an "안다" today, in this session or an earlier one, of the day's cards: those answered today within the day's plan before the session opened, and
    * the queue it opened with.
    */
   done: number;
@@ -179,10 +188,10 @@ export class StudySession {
   /** The card on screen, then the cards still to show. */
   private readonly queue: StudyCard[];
   /**
-   * The cards missed that wait to be shown again, apart from `queue`, under FSRS-7; under FSRS-6 a
-   * missed card waits in `queue`.
+   * The cards answered today that wait to be shown again, apart from `queue`, under FSRS-7; under
+   * FSRS-6 a missed card waits in `queue`.
    */
-  private readonly missed = new MissedCards<StudyCard>();
+  private readonly waiting = new WaitingCards<StudyCard>();
   /** The day's cards, each once: answered today within the day's plan before the session, or queued. */
   private readonly dayCards: Set<CardId>;
   /** The cards past the day's plan, each once: answered past it before the session, or taken since. */
@@ -221,10 +230,10 @@ export class StudySession {
       resumed: plan.resumed,
     };
     this.more = [...plan.more];
+    for (const card of [...plan.relearn, ...plan.known]) this.putBack(card);
+    this.bringWaiting(plan.startedAt);
     // Opening the page with no card left today is the choice to go on.
-    if (left.length === 0) this.takeMore();
-    for (const card of plan.relearn) this.putBack(card);
-    this.bringMissed(plan.startedAt);
+    if (this.queue.length === 0) this.takeMore();
     this.shownAt = plan.startedAt;
     this.snapshot = this.build();
   }
@@ -264,8 +273,8 @@ export class StudySession {
       fuzzFactor: this.random.nextDouble(),
     };
     this.answers.push({ card, answer, first: answer, review });
-    if (answer === "dontKnow") this.putBack(card);
-    this.bringMissed(now);
+    this.putBack(card);
+    this.bringWaiting(now);
     this.show(now);
     this.snapshot = this.build();
     return { cardId: card.id, review, change: "answer", editedAt: now, ...this.dayGoal() };
@@ -291,28 +300,47 @@ export class StudySession {
   }
 
   /**
-   * Puts [card] back to be shown again after its last answer, a "모른다": at the time its recall
-   * falls to the engine's level (ADR 0292), or, under FSRS-6, after a gap of other cards.
+   * Puts [card] back after its last answer when the day shows it again: at the time the engine sets,
+   * or, missed under FSRS-6, after a gap of other cards. A card studied past the day's plan is not
+   * shown again once known.
    */
   private putBack(card: StudyCard): void {
-    const answers = this.answers
-      .filter((answered) => answered.card.id === card.id)
-      .map(({ answer, review }) => ({ answer, at: review.reviewedAt }));
-    const before = this.plan.before[card.id];
-    const showAt = reshowAt(before, answers, this.plan.model);
-    const missedAt = answers.at(-1)?.at ?? before?.lastReview;
-    if (showAt === null || missedAt === undefined) {
-      reinsert(this.queue, card, this.random);
+    const history = this.plan.history[card.id];
+    const answers = [
+      ...(history ?? []),
+      ...this.answers
+        .filter((answered) => answered.card.id === card.id)
+        .map(({ answer, review }) => ({ answer, at: review.reviewedAt })),
+    ];
+    const last = answers.at(-1);
+    if (!last) return;
+    const missed = last.answer === "dontKnow";
+    if (!missed && this.extraCards.has(card.id)) return;
+    const before = history ? undefined : this.plan.before[card.id];
+    const repeat = repeatAt(before, answers, this.plan.day, this.plan.model);
+    if (!repeat) {
+      if (missed) reinsert(this.queue, card, this.random);
       return;
     }
-    const answered = this.answers.findLastIndex((last) => last.card.id === card.id) + 1;
-    this.missed.add({ card, missedAt, showAt, answered });
+    const answered = this.answers.findLastIndex((given) => given.card.id === card.id) + 1;
+    this.waiting.add({ card, missed, answeredAt: last.at, repeat, answered });
   }
 
-  /** Brings the missed card to show at [now], if one is, ahead of the queue. */
-  private bringMissed(now: number): void {
-    const card = this.missed.next(now, this.answers.length, this.queue.length === 0);
+  /** Brings the waiting card to show at [now], if one is, ahead of the queue. */
+  private bringWaiting(now: number): void {
+    const card = this.waiting.next(now, {
+      answered: this.answers.length,
+      nothingElse: this.queue.length === 0,
+      timeLeft: this.studiedMs() < this.plan.dailyMinutes * 60_000,
+    });
     if (card) this.queue.unshift(card);
+  }
+
+  /** The time the day's answers took, each up to `answerCapMs`, past the day's plan left out. */
+  private studiedMs(): number {
+    return this.answers
+      .filter(({ card }) => !this.extraCards.has(card.id))
+      .reduce((sum, { review }) => sum + cappedMs(review.durationMs), this.plan.today.studiedMs);
   }
 
   /** Starts the clock of the next card shown, at [now]. */
@@ -348,9 +376,8 @@ export class StudySession {
   /**
    * Toggles the answer at [position] between "안다" and "모른다" and returns the write that
    * reschedules its card. A toggle to "모른다" of a card's last answer puts the card back as an
-   * answer would, unless it is waiting, which ends the completion again, and a toggle
-   * to "안다" of a card's last answer removes its re-show while it waits behind the card on
-   * screen.
+   * answer would, which ends the completion again; one to "안다" puts it back for the time that
+   * answer sets, if that is in the day. A card already on screen again stays there.
    */
   toggle(position: number): AnswerWrite | null {
     const answered = this.answers[position];
@@ -361,8 +388,7 @@ export class StudySession {
     answered.review = { ...answered.review, answer };
     const isLast = !this.answers.slice(position + 1).some((later) => later.card.id === card.id);
     const now = this.clock();
-    if (isLast) this.toggleQueued(card, answer, now);
-    else if (this.missed.has(card.id)) this.putBack(card);
+    this.toggleQueued(card, answer, isLast, now);
     this.snapshot = this.build();
     return {
       cardId: card.id,
@@ -388,18 +414,22 @@ export class StudySession {
     return this.toggle(this.answers.length - 1);
   }
 
-  /** Puts [card] back into the queue for a toggle to "모른다", or takes its re-show out for "안다". */
-  private toggleQueued(card: StudyCard, answer: Answer, now: number): void {
-    const waiting = this.queue.findIndex((queued) => queued.id === card.id);
-    if (answer === "know") {
-      if (!this.missed.remove(card.id) && waiting > 0) this.queue.splice(waiting, 1);
-    } else if (waiting === -1) {
-      const ended = this.queue.length === 0;
-      this.putBack(card);
-      if (!ended) return;
-      this.bringMissed(now);
-      this.show(now);
+  /** Moves [card] to where its answers now leave it, after a toggle of its last one to [answer] when [isLast]. */
+  private toggleQueued(card: StudyCard, answer: Answer, isLast: boolean, now: number): void {
+    if (this.queue[0]?.id === card.id) return;
+    if (!isLast) {
+      if (this.waiting.remove(card.id)) this.putBack(card);
+      return;
     }
+    const queued = this.queue.findIndex((other) => other.id === card.id);
+    if (answer === "dontKnow" && queued !== -1) return;
+    if (queued !== -1) this.queue.splice(queued, 1);
+    this.waiting.remove(card.id);
+    const ended = this.queue.length === 0;
+    this.putBack(card);
+    if (!ended || answer === "know") return;
+    this.bringWaiting(now);
+    this.show(now);
   }
 
   /** Today's study day over the session's decks, [cards] of their cards answered in it. */
@@ -436,7 +466,10 @@ export class StudySession {
         ...this.answers.map(({ card, review }) => ({
           cardId: card.id,
           answer: review.answer,
-          reviewedAt: Math.min(review.reviewedAt, this.plan.day.end - 1000),
+          reviewedAt: Math.max(
+            this.plan.day.start,
+            Math.min(review.reviewedAt, this.plan.day.end - 1000),
+          ),
         })),
       ],
       this.plan.day,

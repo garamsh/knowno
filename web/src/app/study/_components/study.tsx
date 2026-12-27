@@ -29,6 +29,7 @@ import {
   newCards,
   readToday,
   readyServerEngine,
+  repeatAt,
   studyDateOf,
   studyDecks,
   StudyScreen,
@@ -56,7 +57,7 @@ export async function Study({
   const [read, whole, today] = await Promise.all([
     readLibrary(named),
     readDeckList(),
-    readToday({ streak: true, model: true }),
+    readToday({ streak: true }),
   ]);
   if ("failure" in read) return <Failure failure={read.failure} back={back} />;
   if ("failure" in whole) return <Failure failure={whole.failure} back={back} />;
@@ -100,7 +101,8 @@ export async function Study({
       sounds: { front: sounds(card.front), back: sounds(card.back) },
     }),
   }));
-  const { day, answers, states, readAt, load, dailyMinutes, model } = today.today;
+  const { day, answers, history, studiedMs, states, readAt, load, dailyMinutes, model } =
+    today.today;
   // A signed address differs on every read of the same card.
   const version = createHash("sha256")
     .update(
@@ -111,7 +113,7 @@ export async function Study({
     .digest("base64");
   const ids = new Set(cards.map((card) => card.id));
   const own = answers.filter((answer) => ids.has(answer.cardId));
-  // Today's list keeps a card answered "모른다" last today, which its state no longer makes due.
+  // Today's list keeps a card answered "모른다" every time today, which its state no longer makes due.
   const engine = await readyServerEngine();
   if ("failure" in engine) return <Failure failure={engine.failure} back={back} />;
   const plan = dayPlanOf(cards, states, day, own);
@@ -121,6 +123,14 @@ export async function Study({
   const goals = await keepGoals(today.today, whole.library.cards, every);
   if ("failure" in goals) return <Failure failure={goals.failure} back={back} />;
   const taken = new Set([...plan.selected.cards, ...plan.relearn].map((card) => card.id));
+  // The cards done today that the day may show again; the page sends no other of them.
+  const known = cards.filter(({ id }) => {
+    const given = history[id] ?? [];
+    return (
+      plan.done.has(id) &&
+      (given.at(-1)?.answer === "dontKnow" || repeatAt(undefined, given, day, model) !== null)
+    );
+  });
   const more = [
     ...plan.selected.waiting,
     ...newCards(cards, states).filter((card) => !taken.has(card.id)),
@@ -153,6 +163,8 @@ export async function Study({
           backlog: plan.selected.backlog,
         },
         relearn: plan.relearn,
+        known,
+        history: Object.fromEntries(own.map(({ cardId }) => [cardId, history[cardId]])),
         resumed: plan.done.size > 0,
         earlier: last && lastCard ? { card: lastCard, answer: last.answer } : null,
         more,
@@ -160,6 +172,7 @@ export async function Study({
         before,
         model,
         pace: load.pace,
+        dailyMinutes,
         goal:
           date < firstGoalDay
             ? null
@@ -175,6 +188,7 @@ export async function Study({
             reviewedAt,
             durationMs,
           })),
+          studiedMs,
           met: goals.kept.met,
           streakBefore: goals.kept.streakBefore,
         },

@@ -20,11 +20,13 @@ import 'fixtures.dart';
 /// know" ten minutes out, within the day, at once.
 class _InstantScheduler implements Scheduler {
   @override
-  DateTime? reshowAt(
+  DayRepeat? repeatAt(
     CardState? before,
-    List<({Answer answer, DateTime at})> answers,
-    List<ScheduleModelRow> models,
-  ) => null;
+    List<GivenAnswer> answers,
+    List<ScheduleModelRow> models, {
+    required DateTime dayStart,
+    required DateTime dayEnd,
+  }) => null;
 
   @override
   Future<List<CardState>> history(
@@ -186,10 +188,10 @@ const _dontKnow = Answer.dontKnow;
 const _today = 4;
 
 /// The day's reviews, at the same minutes and pace.
-const _todaysReviews = 28;
+const _todaysReviews = 30;
 
-/// The time a review takes at that pace.
-const _reviewTime = Duration(milliseconds: defaultReviewCardMs);
+/// The time an answer takes at that pace.
+const _answerTime = Duration(milliseconds: defaultAnswerMs);
 
 /// The fronts of a deck of [count] cards, created oldest first.
 List<String> _names(int count) => [
@@ -413,7 +415,7 @@ void main() {
       await deck.answer(
         front,
         DateTime.utc(2026, 10, 12, 9).subtract(Duration(hours: index)),
-        duration: _reviewTime,
+        duration: _answerTime,
       );
     }
     final session = await deck.session();
@@ -462,7 +464,7 @@ void main() {
       await deck.answer(
         front,
         DateTime.utc(2026, 10, 13 + index ~/ perDay, 5, index % perDay),
-        duration: _reviewTime,
+        duration: _answerTime,
       );
     }
     final firstShown = <String>[];
@@ -486,7 +488,8 @@ void main() {
         ).selected.cards)
           plainText(card.front),
       ];
-      expect(today, hasLength(_todaysReviews));
+      // None missed, a card takes less than that pace, so later days take more.
+      expect(today.length, greaterThanOrEqualTo(_todaysReviews));
       firstShown.addAll(
         names
             .where(
@@ -495,7 +498,7 @@ void main() {
             .toList(),
       );
       for (final front in today) {
-        await deck.answer(front, now, duration: _reviewTime);
+        await deck.answer(front, now, duration: _answerTime);
       }
     }
     expect(firstShown, names);
@@ -518,7 +521,7 @@ void main() {
       await deck.answer(
         front,
         DateTime.utc(2026, 10, 12, 5, index),
-        duration: _reviewTime,
+        duration: _answerTime,
       );
     }
     final session = await deck.session();

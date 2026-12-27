@@ -11,52 +11,62 @@ import {
   paceOf,
   sessionMinutes,
   type StudyDayTotal,
-  unknownPace,
 } from "../study-time";
 
 // The figures themselves are held to the shared fixture, in study-plan-fixture.test.ts.
 
 /**
  * A study day of [reviews] review cards at [reviewMs] each and [firsts] new cards at [firstMs]
- * each, every card answered once.
+ * each, every card answered once, with [firstMisses] and [reviewMisses] of them missed.
  */
 function studyDay({
   reviews = 20,
   reviewMs = 4000,
   firsts = 20,
   firstMs = 8000,
-}: { reviews?: number; reviewMs?: number; firsts?: number; firstMs?: number } = {}): StudyDayTotal {
+  firstMisses = 0,
+  reviewMisses = 0,
+}: Partial<StudyDayTotal> & { firsts?: number } = {}): StudyDayTotal {
   return {
     reviewMs: reviews * reviewMs,
     reviews,
     firstMs: firsts * firstMs,
     firstAnswers: firsts,
-    reviewCardMs: reviews * reviewMs,
     reviewCards: reviews,
+    firstMisses,
+    reviewMisses,
   };
 }
 
 describe("the figure", () => {
-  it("counts a card with every answer to it: a new card with its re-shows of the day, a review card with its own", () => {
-    // 20 new cards and 20 review cards, each answered at 6 s then at 3 s.
-    const both: StudyDayTotal = {
-      reviewMs: 20 * 3000 + 20 * 9000,
-      reviews: 60,
-      firstMs: 20 * 6000,
-      firstAnswers: 20,
-      reviewCardMs: 20 * 9000,
-      reviewCards: 20,
-    };
+  it("expects a card to take the answers the user's misses bring, at the user's own times, a new card and a review apart", () => {
+    // 980 of each kind with the 20 the defaults count as: a first answer takes 8.04 s and a later
+    // one 4.12 s; 49.2% of the review cards are missed, and 10.28% of the new.
+    const days = [studyDay({ reviews: 980, firsts: 980, reviewMisses: 490, firstMisses: 98 })];
 
-    expect(paceOf([both])).toEqual({ reviewMs: 9000, firstMs: 9000 });
+    // 4.12 s x (1 + 0.492 / 0.85), and 8.04 s + 4.12 s x 0.1028 x (1 / 0.85 + 1 + 0.1 / 0.85).
+    expect(paceOf(days, "fsrs7")).toEqual({ reviewMs: 6505, firstMs: 9012 });
+    // Under FSRS-6 a new card known after a miss does not come once more.
+    expect(paceOf(days, "fsrs6")).toEqual({ reviewMs: 6505, firstMs: 8538 });
+    // Control: with none missed each takes little more than its one answer.
+    const known = [studyDay({ reviews: 980, firsts: 980 })];
+    expect(paceOf(known, "fsrs7")).toEqual({ reviewMs: 4130, firstMs: 8085 });
   });
 
-  it("defaults to 20 minutes, offers 5 to 180 in steps of 5, and takes 18 new cards on the first day", () => {
+  it("takes the default misses from a server that does not count them, and the user's own times", () => {
+    const uncounted = [studyDay({ firstMisses: null, reviewMisses: null })];
+
+    expect(paceOf(uncounted, "fsrs7")).toEqual({ reviewMs: 7824, firstMs: 12854 });
+    // Control: the same day with its misses counted.
+    expect(paceOf([studyDay()], "fsrs7")).toEqual({ reviewMs: 7412, firstMs: 10927 });
+  });
+
+  it("defaults to 20 minutes, offers 5 to 180 in steps of 5, and takes 19 new cards on the first day", () => {
     expect(defaultDailyMinutes).toBe(20);
     expect(dailyMinuteStep).toBe(5);
     expect([minDailyMinutes, maxDailyMinutes]).toEqual([5, 180]);
-    expect(paceOf([])).toEqual(unknownPace);
-    expect(dailyNewCards(dayLoad([], 0), defaultDailyMinutes)).toBe(18);
+    expect(paceOf([], "fsrs7")).toEqual({ reviewMs: 11176, firstMs: 15506 });
+    expect(dailyNewCards(dayLoad([], 0, "fsrs7"), defaultDailyMinutes)).toBe(19);
   });
 
   it("counts the days after today until the new cards are all started: none when today takes them all, by the daily figure after, and never with none a day", () => {
@@ -82,26 +92,28 @@ describe("the figure", () => {
       ...Array.from({ length: 7 }, () => studyDay({ reviews: 10 })),
     ];
 
-    // Nearer the week's 4 s than the month's 8.
-    expect(paceOf(days).reviewMs).toBeLessThan(6000);
+    // Nearer the 4.4 s of a month like the week than the 8.2 s of one like the month.
+    expect(paceOf(days, "fsrs7").reviewMs).toBe(6194);
   });
 
-  it("takes a kind with fewer than 20 cards in the window at its unknown pace", () => {
-    expect(paceOf([studyDay({ reviews: 19, firsts: 20 })])).toEqual({
-      reviewMs: unknownPace.reviewMs,
-      firstMs: 8000,
-    });
+  it("moves from the defaults to the user's own as the answers come", () => {
+    const after = (count: number) =>
+      paceOf([studyDay({ reviews: count, firsts: count })], "fsrs7").reviewMs;
+
+    // 11.2 s with no answer, half way at as many as the defaults count as, then the user's 4 s.
+    expect([0, 20, 980, 100_000].map(after)).toEqual([11176, 7412, 4130, 4001]);
   });
 
   it("takes one review a day at least, however long a card takes", () => {
-    expect(dailyReviews(dayLoad([studyDay({ reviewMs: 100_000 })], 9), 5)).toBe(3);
-    expect(dailyReviews(dayLoad([studyDay({ reviewMs: 400_000 })], 9), 5)).toBe(1);
+    const reviews = (reviewMs: number) =>
+      dailyReviews(dayLoad([studyDay({ reviewMs })], 9, "fsrs7"), 5);
+    expect(reviews(100_000)).toBe(5);
+    expect(reviews(800_000)).toBe(1);
   });
 
-  it("takes at least a millisecond a card, so answers of no time still give a day its cards", () => {
-    const load = dayLoad([studyDay({ reviews: 20, firsts: 20, reviewMs: 0, firstMs: 0 })], 0);
-    expect(load.pace).toEqual({ reviewMs: 1, firstMs: 1 });
-    expect(dailyNewCards(load, 5)).toBe(60_000);
+  it("gives a day its cards after answers of no time", () => {
+    const load = dayLoad([studyDay({ reviewMs: 0, firstMs: 0 })], 0, "fsrs7");
+    expect(dailyNewCards(load, 5)).toBe(10);
   });
 
   it("counts a session's minutes from its reviews and its new cards at their paces, rounded up", () => {
@@ -117,27 +129,27 @@ describe("what a choice of minutes means", () => {
     due = 0,
     ...fields
   }: Partial<MinutesPlan> & { due?: number; unstarted: number }): MinutesPlan => ({
-    load: dayLoad([], due),
+    load: dayLoad([], due, "fsrs7"),
     started: 0,
     ...fields,
   });
 
   it("takes today the new cards the minutes leave room for, less those started today", () => {
-    // 20 min take 18 a day, of which 8 were started today; 70 left after today: four more days.
+    // 20 min take 19 a day, of which 8 were started today; 69 left after today: four more days.
     expect(minutesPreview(plan({ started: 8, unstarted: 80 }), 20)).toEqual({
-      fresh: 10,
+      fresh: 11,
       after: 4,
     });
   });
 
   it("puts due reviews first, so a backlog of them leaves no new card", () => {
-    // 60 due reviews at 12 s take 12 minutes.
+    // 60 due reviews at 11.2 s take over 11 minutes.
     expect(minutesPreview(plan({ due: 60, unstarted: 50 }), 10)).toEqual({
       fresh: 0,
       after: null,
     });
-    // Control: five more minutes leave room for 3 min / 16 s.
-    expect(minutesPreview(plan({ due: 60, unstarted: 50 }), 15).fresh).toBe(11);
+    // Control: five more minutes leave room for more.
+    expect(minutesPreview(plan({ due: 60, unstarted: 50 }), 15).fresh).toBe(14);
   });
 
   it("takes no more than the cards left, and with none left counts no day", () => {

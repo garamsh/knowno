@@ -37,6 +37,7 @@ class StudyRepository {
       _db.cardMemories,
       _db.reviews,
       _db.studySettings,
+      _db.scheduleModels,
     ]),
   );
 
@@ -221,12 +222,12 @@ class StudyRepository {
       _read(() async {
         final rows = await _db
             .customSelect(
-              'SELECT r.card_id, r.reviewed_at, r.duration_ms, ('
+              'SELECT r.card_id, r.rating, r.reviewed_at, r.duration_ms, ('
               'SELECT min(e.reviewed_at) FROM reviews AS e '
               'WHERE e.card_id = r.card_id'
               ') AS first_at FROM reviews AS r '
               'WHERE r.reviewed_at >= ? '
-              'AND r.reviewed_at < ? ORDER BY r.reviewed_at',
+              'AND r.reviewed_at < ? ORDER BY r.reviewed_at, r.id',
               variables: [
                 Variable<DateTime>(storedTime(from)),
                 Variable<DateTime>(storedTime(to)),
@@ -238,6 +239,7 @@ class StudyRepository {
           for (final row in rows)
             (
               card: CardId(row.read<String>('card_id')),
+              answer: answerOf(row.read<String>('rating')),
               at: row.read<DateTime>('reviewed_at'),
               duration: Duration(milliseconds: row.read<int>('duration_ms')),
               firstAt: row.read<DateTime>('first_at'),
@@ -266,6 +268,30 @@ class StudyRepository {
         ),
     ];
   });
+
+  /// Every answer to each of [cards], in the order `Scheduler.fold` takes them;
+  /// a card without one is absent.
+  Future<Map<CardId, List<GivenAnswer>>> answersTo(List<CardId> cards) =>
+      _read(() async {
+        final rows =
+            await (_db.select(_db.reviews)..where(
+                  (row) =>
+                      row.cardId.isIn([for (final card in cards) card.value]),
+                ))
+                .get();
+        rows.sort((a, b) {
+          final byTime = a.reviewedAt.compareTo(b.reviewedAt);
+          return byTime != 0 ? byTime : a.id.compareTo(b.id);
+        });
+        final answers = <CardId, List<GivenAnswer>>{};
+        for (final row in rows) {
+          (answers[CardId(row.cardId)] ??= []).add((
+            answer: answerOf(row.rating),
+            at: row.reviewedAt,
+          ));
+        }
+        return answers;
+      });
 
   /// The time of the latest answer given before [end], or null
   /// when there is none: one probe of the index on `reviewed_at`.
