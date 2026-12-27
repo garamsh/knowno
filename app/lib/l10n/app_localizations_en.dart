@@ -1173,7 +1173,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reportCardReason => 'Why are you reporting this card?';
 
   @override
-  String get reportCardSent => 'What the card says is sent with your report.';
+  String get reportCardSent =>
+      'What the chosen card says is sent with your report.';
 
   @override
   String get reportConfirm => 'Report';
@@ -1194,10 +1195,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reportCopyright => 'Copyright infringement';
 
   @override
+  String get reportWrong => 'Wrong content';
+
+  @override
   String get reportOther => 'Other';
 
   @override
-  String get reportSexual => 'Minors or sexual content';
+  String get reportSexual => 'Sexual content or child safety';
 
   @override
   String get reported => 'Reported. We\'ll review it.';

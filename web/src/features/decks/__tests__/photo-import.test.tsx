@@ -1024,13 +1024,25 @@ describe("the list of cards made", () => {
     await openMenu();
     await userEvent.click(screen.getByRole("menuitem", { name: "만든 카드 신고하기" }));
     const dialog = screen.getByRole("dialog", { name: "신고 이유" });
-    expect(dialog).toHaveAccessibleDescription("만든 카드의 내용도 함께 보내요");
+    expect(dialog).toHaveAccessibleDescription("고른 카드의 내용도 함께 보내요");
     const send = within(dialog).getByRole("button", { name: "신고" });
     expect(send, "waits for a reason").toBeDisabled();
-    await userEvent.click(within(dialog).getByRole("radio", { name: "스팸" }));
+    const radios = within(dialog).getAllByRole("radio");
+    expect(radios.map((radio) => radio.textContent)).toEqual([
+      "부적절한 내용",
+      "성적인 내용, 아동 안전",
+      "틀린 내용",
+      "저작권 침해",
+      "기타",
+    ]);
+    expect(
+      radios.filter((radio) => radio.getAttribute("aria-checked") === "true"),
+      "nothing is chosen for the user",
+    ).toEqual([]);
+    await userEvent.click(within(dialog).getByRole("radio", { name: "틀린 내용" }));
     await userEvent.click(send);
     await screen.findByText("신고했어요. 검토할게요.");
-    expect(reports).toMatchObject([{ reason: "spam", back: [] }]);
+    expect(reports).toMatchObject([{ reason: "wrong", back: [] }]);
     expect(firstBlock(field(reports[0], "front"))).toMatchObject({ payload: { front: "수도" } });
   });
   it("asks which of several cards is reported, and says when it could not be sent", async () => {

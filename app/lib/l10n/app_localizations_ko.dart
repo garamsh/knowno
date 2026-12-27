@@ -1076,7 +1076,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get reportCardReason => '신고 이유';
 
   @override
-  String get reportCardSent => '만든 카드의 내용도 함께 보내요';
+  String get reportCardSent => '고른 카드의 내용도 함께 보내요';
 
   @override
   String get reportConfirm => '신고';
@@ -1097,10 +1097,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get reportCopyright => '저작권 침해';
 
   @override
+  String get reportWrong => '틀린 내용';
+
+  @override
   String get reportOther => '기타';
 
   @override
-  String get reportSexual => '미성년자·성적인 내용';
+  String get reportSexual => '성적인 내용, 아동 안전';
 
   @override
   String get reported => '신고했어요. 검토할게요.';

@@ -14,10 +14,18 @@ typedef MadeCard = ({List<Content> front, List<Content> back});
 /// Asks why something is reported, under [title] and, when given, what the
 /// report sends as [body]; pops with the reason, or nothing when dismissed.
 class ReportSheet extends StatefulWidget {
-  const ReportSheet({super.key, required this.title, this.body});
+  const ReportSheet({
+    super.key,
+    required this.title,
+    required this.reasons,
+    this.body,
+  });
 
   final String title;
   final String? body;
+
+  /// What can be chosen, in this order.
+  final List<ReportReason> reasons;
 
   @override
   State<ReportSheet> createState() => _ReportSheetState();
@@ -38,7 +46,7 @@ class _ReportSheetState extends State<ReportSheet> {
         onChanged: (value) => setState(() => _reason = value),
         child: Column(
           children: [
-            for (final option in ReportReason.values)
+            for (final option in widget.reasons)
               RadioListTile<ReportReason>(
                 value: option,
                 contentPadding: EdgeInsets.zero,
@@ -46,6 +54,7 @@ class _ReportSheetState extends State<ReportSheet> {
                   ReportReason.inappropriate => l10n.reportInappropriate,
                   ReportReason.sexual => l10n.reportSexual,
                   ReportReason.spam => l10n.reportSpam,
+                  ReportReason.wrong => l10n.reportWrong,
                   ReportReason.copyright => l10n.reportCopyright,
                   ReportReason.other => l10n.reportOther,
                 }, style: AppType.body),

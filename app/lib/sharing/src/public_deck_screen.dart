@@ -163,7 +163,8 @@ class _PublicDeckScreenState extends State<PublicDeckScreen> {
     final l10n = AppLocalizations.of(context);
     final reason = await showAppSheet<ReportReason>(
       context,
-      builder: (_) => ReportSheet(title: l10n.reportTitle),
+      builder: (_) =>
+          ReportSheet(title: l10n.reportTitle, reasons: ReportReason.forNote),
     );
     if (reason == null) return;
     final message = await describing(l10n, () async {

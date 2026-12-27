@@ -90,8 +90,11 @@ class SharingService {
     if (card == null || !context.mounted) return;
     final reason = await showAppSheet<ReportReason>(
       context,
-      builder: (_) =>
-          ReportSheet(title: l10n.reportCardReason, body: l10n.reportCardSent),
+      builder: (_) => ReportSheet(
+        title: l10n.reportCardReason,
+        body: l10n.reportCardSent,
+        reasons: ReportReason.forMadeCard,
+      ),
     );
     if (reason == null) return;
     final message = await describing(l10n, () async {

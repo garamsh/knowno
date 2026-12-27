@@ -61,7 +61,7 @@ export function CardReport({
     <Sheet
       key="reason"
       title="신고 이유"
-      description="만든 카드의 내용도 함께 보내요"
+      description="고른 카드의 내용도 함께 보내요"
       close={close}
     >
       <Choices label="신고 이유">

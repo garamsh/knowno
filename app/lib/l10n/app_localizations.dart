@@ -1954,7 +1954,7 @@ abstract class AppLocalizations {
   /// What a card report sends with the reason.
   ///
   /// In ko, this message translates to:
-  /// **'만든 카드의 내용도 함께 보내요'**
+  /// **'고른 카드의 내용도 함께 보내요'**
   String get reportCardSent;
 
   /// The report sheet's final button, which sends the report.
@@ -1993,6 +1993,12 @@ abstract class AppLocalizations {
   /// **'저작권 침해'**
   String get reportCopyright;
 
+  /// Report reason of a card a model made.
+  ///
+  /// In ko, this message translates to:
+  /// **'틀린 내용'**
+  String get reportWrong;
+
   /// Report reason.
   ///
   /// In ko, this message translates to:
@@ -2002,7 +2008,7 @@ abstract class AppLocalizations {
   /// Report reason.
   ///
   /// In ko, this message translates to:
-  /// **'미성년자·성적인 내용'**
+  /// **'성적인 내용, 아동 안전'**
   String get reportSexual;
 
   /// After a report was filed.

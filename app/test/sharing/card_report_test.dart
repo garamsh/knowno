@@ -65,13 +65,19 @@ void main() {
     await _tap(tester, 'gato');
     await _tap(tester, 'Next');
     expect(
-      shownText('What the card says is sent with your report.'),
+      shownText('What the chosen card says is sent with your report.'),
       findsOneWidget,
     );
-    await _tap(tester, 'Copyright infringement');
+    expect(shownText('Spam'), findsNothing);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+      reason: 'nothing is chosen for the user',
+    );
+    await _tap(tester, 'Wrong content');
     await _tap(tester, 'Report');
 
-    expect(server.cardReports, [(ReportReason.copyright, 'gato', 'cat')]);
+    expect(server.cardReports, [(ReportReason.wrong, 'gato', 'cat')]);
     expect(find.text("Reported. We'll review it."), findsOneWidget);
   });
 
