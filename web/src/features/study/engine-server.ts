@@ -3,21 +3,18 @@ import "server-only";
 import { readEngineModule } from "@/design/markup-engine-server";
 import init, {
   type EngineError,
-  type MemoryStateParts,
-  type Outcome,
-  retrievability,
-  reviewCard,
-  reviewNewCard,
-  type Scheduled,
+  type FuzzedReviewRecord,
+  memoryRetrievability,
+  type ModelChange,
+  type Schedule,
+  schedule,
 } from "@/design/engine-wasm/knowno_engine_wasm.js";
-import type { CardState } from "./queue";
 
-// The engine on the server, for the 기록 page's recall and mastered weeks (ADR 0047): the same
-// WebAssembly module the browser runs, instantiated once per server process from its file's
+// The engine on the server, which computes every card's memory from its answers (ADR 0287): the
+// same WebAssembly module the browser runs, instantiated once per server process from its file's
 // bytes, which the build traces into the standalone output and every serverless function.
 
-/** One stored answer, as the engine folds it: "안다" or not, its time and its fuzz factor, null for none. */
-export type FoldedAnswer = { know: boolean; reviewedAt: number; fuzzFactor: number | null };
+export type { EngineError, FuzzedReviewRecord, ModelChange, Schedule };
 
 let loaded: Promise<void> | undefined;
 
@@ -49,51 +46,36 @@ export async function readyServerEngine(): Promise<{ ready: true } | { failure: 
 }
 
 /**
- * The states a card in [before], or a new card, passes through over [answers], in the order given,
- * one after each, or the engine's typed `EngineError` for an answer it refuses.
+ * The memory and due time of a card with [answers], every one it has, oldest first, under
+ * [models], every change of its account's model; null without an answer, or the engine's typed
+ * `EngineError` for answers it refuses. The engine must be loaded.
  */
-export async function foldStates(
-  answers: readonly FoldedAnswer[],
-  before: CardState | null = null,
-): Promise<{ states: CardState[] } | { error: EngineError }> {
-  await loadServerEngine();
-  const states: CardState[] = [];
-  for (const answer of answers) {
-    const previous = states.at(-1) ?? before;
-    const at = toSeconds(answer.reviewedAt);
-    const kind = answer.know ? "know" : "dontKnow";
-    const outcome: Outcome<Scheduled> = previous
-      ? reviewCard(toParts(previous), kind, at, answer.fuzzFactor)
-      : reviewNewCard(kind, at, answer.fuzzFactor);
-    if ("error" in outcome) return { error: outcome.error };
-    states.push({
-      stability: outcome.ok.state.stability,
-      difficulty: outcome.ok.state.difficulty,
-      lastReview: Number(outcome.ok.state.lastReview) * 1000,
-      due: Number(outcome.ok.due) * 1000,
-    });
-  }
-  return { states };
+export function scheduleOf(
+  answers: FuzzedReviewRecord[],
+  models: ModelChange[],
+): { schedule: Schedule | null } | { error: EngineError } {
+  const outcome = schedule(answers, models);
+  return "error" in outcome ? { error: outcome.error } : { schedule: outcome.ok };
 }
 
-/** The probability of recall at [now] of a card in [state], or the engine's typed `EngineError`. */
-export async function recallAt(
-  state: CardState,
+/**
+ * The probability of recall at [now] of a card of [memory], or the engine's typed `EngineError`.
+ * The engine must be loaded.
+ */
+export function recallAt(
+  memory: Schedule["memory"],
   now: number,
-): Promise<{ recall: number } | { error: EngineError }> {
-  await loadServerEngine();
-  const outcome = retrievability(toParts(state), toSeconds(now));
+): { recall: number } | { error: EngineError } {
+  const outcome = memoryRetrievability(memory, toSeconds(now));
   return "error" in outcome ? { error: outcome.error } : { recall: outcome.ok };
 }
 
-function toParts(state: CardState): MemoryStateParts {
-  return {
-    stability: state.stability,
-    difficulty: state.difficulty,
-    lastReview: toSeconds(state.lastReview),
-  };
+/** [milliseconds] in the engine's whole seconds, truncated as the phone truncates them. */
+export function toSeconds(milliseconds: number): bigint {
+  return BigInt(Math.trunc(milliseconds / 1000));
 }
 
-function toSeconds(milliseconds: number): bigint {
-  return BigInt(Math.trunc(milliseconds / 1000));
+/** The engine's [seconds] in milliseconds. */
+export function toMilliseconds(seconds: bigint): number {
+  return Number(seconds) * 1000;
 }

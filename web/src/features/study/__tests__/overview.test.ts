@@ -25,12 +25,8 @@ const id = (value: string) => value as CardId;
 describe("a card's progress", () => {
   it("is mastered from an interval of 21 days, learning below it, and new without a review", () => {
     const at = now - 30 * day;
-    expect(progressOf({ stability: 1, difficulty: 5, lastReview: at, due: at + 21 * day })).toBe(
-      "mastered",
-    );
-    expect(
-      progressOf({ stability: 1, difficulty: 5, lastReview: at, due: at + 21 * day - 1000 }),
-    ).toBe("learning");
+    expect(progressOf({ lastReview: at, due: at + 21 * day })).toBe("mastered");
+    expect(progressOf({ lastReview: at, due: at + 21 * day - 1000 })).toBe("learning");
     expect(progressOf(undefined)).toBe("fresh");
   });
 
@@ -38,15 +34,15 @@ describe("a card's progress", () => {
     const at = now - 30 * day;
     expect(
       deckProgress([{ id: id("a") }, { id: id("b") }, { id: id("c") }], {
-        [id("a")]: { stability: 1, difficulty: 5, lastReview: at, due: at + 30 * day },
-        [id("b")]: { stability: 1, difficulty: 5, lastReview: at, due: at + 2 * day },
+        [id("a")]: { lastReview: at, due: at + 30 * day },
+        [id("b")]: { lastReview: at, due: at + 2 * day },
       }),
     ).toEqual({ mastered: 1, learning: 1, fresh: 1 });
   });
 });
 
 describe("the next review", () => {
-  const due = (at: number) => ({ stability: 1, difficulty: 5, lastReview: at - day, due: at });
+  const due = (at: number) => ({ lastReview: at - day, due: at });
   const today = studyDay(now, [], "UTC", 20);
 
   it("is the first later day with a card due, each day from 04:00 to 04:00", () => {

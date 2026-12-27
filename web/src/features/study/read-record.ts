@@ -4,15 +4,25 @@ import { cookies } from "next/headers";
 
 import { classifyFailure, requestTimeoutMs, type ServerFailure } from "@/supabase/failure";
 import { field, parseTime } from "@/supabase/row";
+import { selectAll } from "@/supabase/select-all";
 import { createClient } from "@/supabase/server";
 import { readUserId } from "@/supabase/session";
 
-import { type FoldedAnswer, foldStates, recallAt } from "./engine-server";
+import { parseAnswers, readModels, stateOf } from "./card-memories";
+import {
+  type FuzzedReviewRecord,
+  readyServerEngine,
+  type ModelChange,
+  recallAt,
+  scheduleOf,
+  toSeconds,
+} from "./engine-server";
 import { type CardState, streak } from "./queue";
 import {
   bestStreak,
   retentionIn,
   masteredByWeek,
+  masteredWeeks,
   type RecallBands,
   recallBands,
   type RecordDay,
@@ -20,6 +30,8 @@ import {
   studyDayCounts,
 } from "./stats";
 import { parseTimeZone, timeZoneCookie } from "./time-zone";
+
+const day = 86_400_000;
 
 /**
  * What the 기록 page shows, read at [now] in [timeZone] (ADR 0037, ADR 0047): every study day
@@ -37,14 +49,13 @@ export type StudyRecord = {
   bestStreak: number;
 };
 
-/** A live card of a live deck with an answer, as `study_record_cards` returns it. */
-type RecordCard = { state: CardState | null; answers: FoldedAnswer[] };
-
 /**
- * Reads the signed-in user's [StudyRecord] in two requests sent together, `study_record_days` and
- * `study_record_cards`, and folds the cards' answers through the engine on the server; or a
- * server failure, or `unreadable` for a row this version cannot read or a state the engine
- * refuses. The day is read in the zone the browser names in its cookie, or `fallbackTimeZone`.
+ * Reads the signed-in user's [StudyRecord] in requests sent together, `study_record_days`,
+ * `study_record_memories` and the account's models, and computes each card's memory and past due
+ * times from its answers through the engine on the server, so no stored memory has to be fresh; or
+ * a server failure, or `unreadable` for a row this version cannot read. A card whose answers the
+ * engine refuses is left out of the recall and the mastered cards. The day is read in the zone the
+ * browser names in its cookie, or `fallbackTimeZone`.
  */
 export async function readRecord(): Promise<
   { record: StudyRecord } | { failure: ServerFailure | "unreadable" }
@@ -56,29 +67,35 @@ export async function readRecord(): Promise<
     (await cookies()).getAll().find((cookie) => cookie.name === timeZoneCookie)?.value,
   );
   const now = Date.now();
-  const [daysRead, cardsRead] = await Promise.all([
+  const [daysRead, cardsRead, ran, engine] = await Promise.all([
     supabase
       .rpc("study_record_days", { time_zone: timeZone, before: new Date(now).toISOString() })
       .abortSignal(AbortSignal.timeout(requestTimeoutMs)),
-    supabase.rpc("study_record_cards").abortSignal(AbortSignal.timeout(requestTimeoutMs)),
+    selectAll((from, to, counted) =>
+      supabase
+        .rpc("study_record_memories", {}, counted ? { count: "exact" } : {})
+        .order("card_id")
+        .range(from, to)
+        .abortSignal(AbortSignal.timeout(requestTimeoutMs)),
+    ),
+    readModels(supabase, session.userId),
+    readyServerEngine(),
   ]);
   if (daysRead.error) return { failure: classifyFailure(daysRead.error, daysRead.status) };
-  if (cardsRead.error) return { failure: classifyFailure(cardsRead.error, cardsRead.status) };
+  if ("failure" in cardsRead) return cardsRead;
+  if ("failure" in ran) return ran;
+  if ("failure" in engine) return engine;
   const days = parseRows(daysRead.data, parseDay);
-  const cards = parseRows(cardsRead.data, parseCard);
+  const cards = parseRows(cardsRead.rows, parseAnswers);
   if (!days || !cards) return { failure: "unreadable" };
 
   const recalls: number[] = [];
   const histories: CardState[][] = [];
-  for (const card of cards) {
-    if (card.state) {
-      const recall = await recallAt(card.state, now);
-      if ("error" in recall) return { failure: "unreadable" };
-      recalls.push(recall.recall);
-    }
-    const folded = await foldStates(card.answers);
-    if ("error" in folded) return { failure: "unreadable" };
-    histories.push(folded.states);
+  for (const answers of cards) {
+    const history = historyOf(answers, ran.models, now);
+    if (!history) continue;
+    recalls.push(history.recall);
+    histories.push(history.states);
   }
   const starts = days.map((day) => day.dayStart);
   return {
@@ -117,51 +134,28 @@ function parseDay(row: unknown): RecordDay | null {
   return { dayStart, cards, reviews, known };
 }
 
-function parseCard(row: unknown): RecordCard | null {
-  const ratings = field(row, "ratings");
-  const times = field(row, "reviewed_at");
-  const factors = field(row, "fuzz_factors");
-  if (!Array.isArray(ratings) || !Array.isArray(times) || !Array.isArray(factors)) return null;
-  if (
-    ratings.length === 0 ||
-    times.length !== ratings.length ||
-    factors.length !== ratings.length
-  ) {
-    return null;
+/**
+ * The recall at [now] of a card with [answers], and its state after each of them that some week of
+ * `masteredByWeek` ends with, or null where the engine refuses them.
+ */
+function historyOf(
+  answers: FuzzedReviewRecord[],
+  models: ModelChange[],
+  now: number,
+): { recall: number; states: CardState[] } | null {
+  const states: CardState[] = [];
+  let recall: ReturnType<typeof recallAt> | null = null;
+  // Every week of the chart ends after this, so an answer followed by another before it is passed.
+  const chart = toSeconds(now - masteredWeeks * 7 * day);
+  for (let count = 1; count <= answers.length; count += 1) {
+    const next = answers[count];
+    if (next && next.at < chart) continue;
+    const scheduled = scheduleOf(answers.slice(0, count), models);
+    if ("error" in scheduled || !scheduled.schedule) return null;
+    states.push(stateOf(scheduled.schedule));
+    if (count === answers.length) recall = recallAt(scheduled.schedule.memory, now);
   }
-  const answers: FoldedAnswer[] = [];
-  for (const [index, rating] of ratings.entries()) {
-    const reviewedAt = parseTime(times[index]);
-    const fuzzFactor: unknown = factors[index];
-    if (rating !== "good" && rating !== "again") return null;
-    if (reviewedAt === null) return null;
-    if (
-      fuzzFactor !== null &&
-      (typeof fuzzFactor !== "number" || fuzzFactor < 0 || fuzzFactor >= 1)
-    ) {
-      return null;
-    }
-    answers.push({ know: rating === "good", reviewedAt, fuzzFactor });
-  }
-  const state = parseState(row);
-  if (state === undefined) return null;
-  return { state, answers };
-}
-
-/** The card's stored state, null when it has none, or undefined when its columns do not parse. */
-function parseState(row: unknown): CardState | null | undefined {
-  const stability = field(row, "stability");
-  const difficulty = field(row, "difficulty");
-  const lastReview = field(row, "last_review");
-  const due = field(row, "due");
-  if (stability === null && difficulty === null && lastReview === null && due === null) {
-    return null;
-  }
-  const lastReviewAt = parseTime(lastReview);
-  const dueAt = parseTime(due);
-  if (typeof stability !== "number" || typeof difficulty !== "number") return undefined;
-  if (lastReviewAt === null || dueAt === null) return undefined;
-  return { stability, difficulty, lastReview: lastReviewAt, due: dueAt };
+  return recall && "recall" in recall ? { recall: recall.recall, states } : null;
 }
 
 /** [value] when it is a whole number at least zero, or null. */

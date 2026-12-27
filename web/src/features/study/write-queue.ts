@@ -1,4 +1,4 @@
-import { type AnswerWrite, type SaveResult, writeFailureMessages } from "./answer-write";
+import { type AnswerWrite, writeFailureMessages, type WriteResult } from "./answer-write";
 
 /** Where a session's writes stand: how many wait, and why the first of them failed, if it did. */
 export type WriteStatus = { pending: number; failure: string | null };
@@ -16,7 +16,7 @@ export class WriteQueue {
   private status: WriteStatus = { pending: 0, failure: null };
   private readonly listeners = new Set<() => void>();
 
-  constructor(private readonly save: (write: AnswerWrite) => Promise<SaveResult>) {}
+  constructor(private readonly save: (write: AnswerWrite) => Promise<WriteResult>) {}
 
   /** Queues [write] behind every earlier one. */
   push(write: AnswerWrite): void {
@@ -73,7 +73,7 @@ export class WriteQueue {
       if (!next) break;
       const result = await this.save(next).catch(
         // The request to this app's server failed: no connection, or the server is down.
-        (): SaveResult => ({ saved: false, message: writeFailureMessages.unreachable }),
+        (): WriteResult => ({ saved: false, message: writeFailureMessages.unreachable }),
       );
       if (result.saved) {
         this.writes.shift();

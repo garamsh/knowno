@@ -14,7 +14,7 @@ import {
   seedDeck,
   side,
   start,
-  stateRow,
+  memoryRow,
   uuidOf,
 } from "@/testing/library";
 import { chipTone } from "@/testing/chip";
@@ -227,8 +227,8 @@ function past(count: number): string[] {
 function answeredThisMorning(postgrest: FakePostgrest, count: number) {
   for (let index = 0; index < count; index++) {
     postgrest.seed(
-      "card_states",
-      stateRow(`d1-${String(index)}`, {
+      "card_memories",
+      memoryRow(`d1-${String(index)}`, {
         stability: 1,
         difficulty: 5,
         lastReview: start - hour,
@@ -355,9 +355,9 @@ describe("the study page", () => {
       seedDeck(postgrest, "d1", news);
       postgrest.seed("cards", cardRow("due", "d1", "due"), cardRow("later", "d1", "later"));
       postgrest.seed(
-        "card_states",
-        stateRow("due", { stability: 3, difficulty: 5, lastReview: start - 4 * day, due: start }),
-        stateRow("later", { stability: 9, difficulty: 5, lastReview: start, due: start + day }),
+        "card_memories",
+        memoryRow("due", { stability: 3, difficulty: 5, lastReview: start - 4 * day, due: start }),
+        memoryRow("later", { stability: 9, difficulty: 5, lastReview: start, due: start + day }),
       );
 
       // The oldest two new cards were answered this morning, so the session shows only the rest of
@@ -396,7 +396,7 @@ describe("the study page", () => {
       expect(postgrest.rows.reviews).toHaveLength(0);
       act(release);
       await waitFor(() => {
-        expect(postgrest.rows.card_states).toHaveLength(1);
+        expect(postgrest.rows.card_memories).toHaveLength(1);
       });
       expect(postgrest.rows.reviews).toHaveLength(1);
     });
@@ -418,7 +418,7 @@ describe("the study page", () => {
       stop();
       await user.click(screen.getByRole("button", { name: "다시 시도" }));
       await waitFor(() => {
-        expect(postgrest.rows.card_states).toHaveLength(2);
+        expect(postgrest.rows.card_memories).toHaveLength(2);
       });
       expect(postgrest.rows.reviews).toHaveLength(2);
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -622,8 +622,8 @@ describe("the study page", () => {
       seedDeck(postgrest, "d1", ["un", "deux"]);
       postgrest.seed("cards", cardRow("trois", "d1", "trois"));
       postgrest.seed(
-        "card_states",
-        stateRow("trois", {
+        "card_memories",
+        memoryRow("trois", {
           stability: 1,
           difficulty: 5,
           lastReview: start - hour,
@@ -644,7 +644,7 @@ describe("the study page", () => {
       seedDeck(postgrest, "d1", ["un"]);
       postgrest.seed("cards", cardRow("deux", "d1", "deux"), cardRow("trois", "d1", "trois"));
       const tomorrow = { stability: 1, difficulty: 5, lastReview: start - hour, due: start + day };
-      postgrest.seed("card_states", stateRow("deux", tomorrow), stateRow("trois", tomorrow));
+      postgrest.seed("card_memories", memoryRow("deux", tomorrow), memoryRow("trois", tomorrow));
       postgrest.seed(
         "reviews",
         // deux: 모른다 this morning, due tomorrow by its state; trois: 안다 this morning.
@@ -669,8 +669,8 @@ describe("the study page", () => {
       seedDeck(postgrest, "d1", ["un"]);
       postgrest.seed("cards", cardRow("deux", "d1", "deux"));
       postgrest.seed(
-        "card_states",
-        stateRow("deux", {
+        "card_memories",
+        memoryRow("deux", {
           stability: 1,
           difficulty: 5,
           lastReview: start - hour,
@@ -793,6 +793,9 @@ describe("the study page", () => {
         reviewRow("r-2", "d1-0", start - 2 * day, 1_000),
         reviewRow("r-4", "d1-0", start - 4 * day, 1_000),
       );
+      const lastReview = start - day;
+      const state = { stability: 1, difficulty: 5, lastReview, due: start };
+      postgrest.seed("card_memories", memoryRow("d1-0", state, 3));
       await open("d1");
       await userEvent.setup().keyboard("{ArrowRight}");
 
@@ -935,8 +938,8 @@ describe("the study page", () => {
       postgrest.seed("decks", deckRow("d1", "d1"));
       postgrest.seed("cards", cardRow("later", "d1", "later"));
       postgrest.seed(
-        "card_states",
-        stateRow("later", {
+        "card_memories",
+        memoryRow("later", {
           stability: 9,
           difficulty: 5,
           lastReview: start - day,
@@ -2071,8 +2074,8 @@ describe("the study page", () => {
     seedDeck(postgrest, "d1", ["un", "deux", "trois"]);
     for (const [index, front] of ["un", "deux"].entries()) {
       postgrest.seed(
-        "card_states",
-        stateRow(`d1-${String(index)}`, {
+        "card_memories",
+        memoryRow(`d1-${String(index)}`, {
           stability: 1,
           difficulty: 5,
           lastReview: start - hour,
@@ -2273,7 +2276,7 @@ describe("the study page", () => {
     async function answerKnow() {
       await userEvent.setup().keyboard("{ArrowRight}");
       await waitFor(() => {
-        expect(postgrest.rows.card_states).toHaveLength(1);
+        expect(postgrest.rows.card_memories).toHaveLength(1);
       });
     }
 
@@ -2391,7 +2394,7 @@ describe("the study page", () => {
     async function answerKnow() {
       await userEvent.setup().keyboard("{ArrowRight}");
       await waitFor(() => {
-        expect(postgrest.rows.card_states).toHaveLength(1);
+        expect(postgrest.rows.card_memories).toHaveLength(1);
       });
     }
 
@@ -2455,7 +2458,7 @@ describe("the study page", () => {
       // One card whatever the numbers it holds: one answer, one state.
       expect(screen.getByText("1/1")).toBeInTheDocument();
       expect(hatchedBlanksUnder(within(cards()).getByRole("article"))).toEqual(["France", "Paris"]);
-      expect(postgrest.rows.card_states).toHaveLength(1);
+      expect(postgrest.rows.card_memories).toHaveLength(1);
     });
 
     it("studies a 글 formatted, its back added by the answer, and an escaped mark as written", async () => {
@@ -2513,8 +2516,8 @@ describe("the study page", () => {
     /** Stores an answer of 안다 to [cardId] at [at], with its state due tomorrow. */
     function answered(postgrest: FakePostgrest, cardId: string, at: number) {
       postgrest.seed(
-        "card_states",
-        stateRow(cardId, { stability: 1, difficulty: 5, lastReview: at, due: start + day }),
+        "card_memories",
+        memoryRow(cardId, { stability: 1, difficulty: 5, lastReview: at, due: start + day }),
       );
       postgrest.seed("reviews", reviewRow(`r-${cardId}`, cardId, at, 1_000));
     }
