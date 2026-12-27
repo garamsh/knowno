@@ -243,12 +243,13 @@ Future<void> _pumpReader(
   await _settle(tester);
 }
 
-/// Lets the reads and writes under way in [tester]'s real time end.
+/// Lets the reads and writes under way in [tester]'s real time end, and the
+/// read a change asks for once it has been quiet (`StudyChanges`).
 Future<void> _settle(WidgetTester tester) async {
-  for (var i = 0; i < 2; i++) {
+  for (var i = 0; i < 3; i++) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 200)),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
   }
 }
