@@ -150,6 +150,38 @@ describe("readCardStates", () => {
     },
   );
 
+  it("stores a card's state for installed apps again where its answer changed before the store", async () => {
+    seedAnswered(1);
+    const id = uuidOf("card0") as CardId;
+    const refresh = async () => refreshMemory(await createClient(), testUser.id, id);
+    await refresh();
+    const known = Date.parse(String(postgrest.rows.card_states[0]?.due));
+    let stores = 0;
+    server.use(
+      http.post(`${supabaseUrl}/rest/v1/card_states`, () => {
+        stores += 1;
+        if (stores > 1) return;
+        const [review] = postgrest.rows.reviews.splice(0);
+        postgrest.seed("reviews", { ...review, rating: "again" });
+      }),
+      // The memory's own store must not be what makes the state be stored again.
+      http.post(`${supabaseUrl}/rest/v1/card_memories`, () =>
+        HttpResponse.json({ code: "42501" }, { status: 403 }),
+      ),
+    );
+
+    await refresh();
+    expect(stores).toBe(2);
+    expect(Date.parse(String(postgrest.rows.card_states[0]?.due))).toBeLessThan(known);
+  });
+
+  it("neither reads nor writes card_states for a page", async () => {
+    seedAnswered(2);
+    await read();
+    expect(postgrest.rows.card_memories).toHaveLength(2);
+    expect(postgrest.requests.filter((request) => request.includes("card_states"))).toEqual([]);
+  });
+
   it("keeps the pages stored before a page that fails, and goes on from them", async () => {
     seedAnswered(cardsPerRequest + 1);
     let pages = 0;

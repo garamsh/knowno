@@ -72,6 +72,13 @@ async function expected(
   };
 }
 
+/** The `card_states` columns of [answers] to an app that computes with FSRS-6 alone. */
+async function expectedState(answers: Given[]) {
+  const six = await expected(answers, [{ since: 0, model: "fsrs6" }]);
+  const { stability, difficulty, last_review, due } = six;
+  return { stability, difficulty, last_review, due };
+}
+
 /** Seeds [given] as an answer to [card] stored before the test, under an id ending in [id]. */
 function seedAnswer(postgrest: FakePostgrest, id: number, given: Given) {
   postgrest.seed("reviews", {
@@ -158,8 +165,13 @@ describe("recordAnswer", () => {
         reviewed_at: iso(start),
         fuzz_factor: 0.75,
       });
+      const answers = [earlier, { answer, at: start, fuzzFactor: 0.75 }];
       expect(postgrest.rows.card_memories).toEqual([
-        expect.objectContaining(await expected([earlier, { answer, at: start, fuzzFactor: 0.75 }])),
+        expect.objectContaining(await expected(answers)),
+      ]);
+      // The account runs FSRS-7, and the state of an installed app is FSRS-6's all the same.
+      expect(postgrest.rows.card_states).toEqual([
+        expect.objectContaining({ card_id: card.id, ...(await expectedState(answers)) }),
       ]);
     }
   });
@@ -221,6 +233,49 @@ describe("recordAnswer", () => {
     expect(postgrest.rows.reviews).toHaveLength(1);
     expect(postgrest.rows.card_memories).toHaveLength(0);
     expect(log).toHaveBeenCalledWith(expect.stringContaining("card memories were not stored"));
+    expect(postgrest.rows.card_states).toHaveLength(1);
+    log.mockRestore();
+  });
+
+  it("counts the answer as saved when its state for installed apps cannot be stored, and the card's next answer stores it over both", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const postgrest = new FakePostgrest();
+    let refusing = true;
+    server.use(
+      http.post(`${supabaseUrl}/rest/v1/card_states`, () =>
+        refusing ? HttpResponse.json({ code: "57014" }, { status: 500 }) : undefined,
+      ),
+      ...postgrest.handlers,
+    );
+    const given: Given[] = [
+      { answer: "know", at: start - 5 * day, fuzzFactor: 0.25 },
+      { answer: "dontKnow", at: start, fuzzFactor: 0.75 },
+    ];
+    const save = ({ answer, at, fuzzFactor }: Given, id: number) =>
+      recordAnswer({
+        cardId: card.id,
+        review: {
+          id: `0192a6f0-0000-7000-8000-00000000000${String(id)}`,
+          answer,
+          reviewedAt: at,
+          durationMs: 1000,
+          fuzzFactor,
+        },
+        change: "answer",
+        editedAt: at,
+      });
+    const [first, second] = given as [Given, Given];
+
+    expect(await save(first, 1)).toMatchObject({ saved: true });
+    expect(postgrest.rows.card_states).toEqual([]);
+    expect(postgrest.rows.card_memories).toHaveLength(1);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("a card state was not stored"));
+
+    refusing = false;
+    expect(await save(second, 2)).toMatchObject({ saved: true });
+    expect(postgrest.rows.card_states).toEqual([
+      expect.objectContaining(await expectedState(given)),
+    ]);
     log.mockRestore();
   });
 });

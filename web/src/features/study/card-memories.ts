@@ -131,11 +131,15 @@ async function refreshStaleMemories(
 /** The most times `refreshMemory` computes a card whose answers change while it does. */
 const refreshAttempts = 3;
 
+/** The models of an account that never left FSRS-6, the one installed apps compute with. */
+const fsrs6Alone: ModelChange[] = [{ since: 0n, model: "fsrs6" }];
+
 /**
- * Computes the memory of [cardId] from every answer stored for it and stores it, again where an
- * answer changed in between: a memory stored after a change it does not hold is not listed as
- * stale. A failure is logged and leaves the memory stale, which the next `readCardStates` computes
- * again.
+ * Computes the memory of [cardId] from every answer stored for it and stores it, and beside it the
+ * `card_states` row installed apps read (ADR 0287), each whether or not the other is stored. It
+ * does so again where an answer changed in between: a memory stored after a change it does not
+ * hold is not listed as stale. A failure is logged and leaves the memory stale, which the next
+ * `readCardStates` computes again, and the state as it was until the card's next answer.
  */
 export async function refreshMemory(
   supabase: Supabase,
@@ -166,7 +170,12 @@ export async function refreshMemory(
       parseAnswer(field(row, "rating"), field(row, "reviewed_at"), field(row, "fuzz_factor")),
     );
     const memory = answers && memoryOf(userId, cardId, answers, ran.models);
-    if (!memory || !(await storeMemories(supabase, [memory.row]))) return;
+    const fsrs6 = answers && memoryOf(userId, cardId, answers, fsrs6Alone);
+    const stored = await Promise.all([
+      memory && storeMemories(supabase, [memory.row]),
+      fsrs6 && storeState(supabase, fsrs6.row),
+    ]);
+    if (!stored.includes(true)) return;
     const latest = Math.max(...read.rows.map((row) => Number(field(row, "revision"))));
     const changed = await readChangedCards(supabase, userId, latest);
     if (!changed.includes(cardId)) return;
@@ -338,5 +347,20 @@ async function storeMemories(supabase: Supabase, memories: MemoryRow[]): Promise
     .abortSignal(AbortSignal.timeout(requestTimeoutMs));
   if (!error) return true;
   console.error(`card memories were not stored: ${classifyFailure(error, status)}: ${error.code}`);
+  return false;
+}
+
+/** Stores [memory], an FSRS-6 one, as its card's `card_states` row, and returns as `storeMemories`. */
+async function storeState(supabase: Supabase, memory: MemoryRow): Promise<boolean> {
+  const { user_id, card_id, stability, difficulty, last_review, due, updated_at } = memory;
+  const { error, status } = await supabase
+    .from("card_states")
+    .upsert(
+      { user_id, card_id, stability, difficulty, last_review, due, updated_at },
+      { onConflict: "user_id,card_id" },
+    )
+    .abortSignal(AbortSignal.timeout(requestTimeoutMs));
+  if (!error) return true;
+  console.error(`a card state was not stored: ${classifyFailure(error, status)}: ${error.code}`);
   return false;
 }

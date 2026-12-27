@@ -8,13 +8,21 @@ import { bearerUser, supabaseUrl, testUser } from "./handlers";
 
 type Row = Record<string, unknown>;
 type Table =
-  "decks" | "cards" | "reviews" | "card_memories" | "schedule_models" | "media" | "profiles";
+  | "decks"
+  | "cards"
+  | "reviews"
+  | "card_memories"
+  | "card_states"
+  | "schedule_models"
+  | "media"
+  | "profiles";
 
 const tables: readonly Table[] = [
   "decks",
   "cards",
   "reviews",
   "card_memories",
+  "card_states",
   "schedule_models",
   "media",
   "profiles",
@@ -26,6 +34,7 @@ const keys: Record<Table, readonly string[]> = {
   cards: ["id"],
   reviews: ["id"],
   card_memories: ["user_id", "card_id"],
+  card_states: ["user_id", "card_id"],
   schedule_models: ["user_id", "since"],
   media: ["user_id", "id"],
   profiles: ["user_id"],
@@ -37,6 +46,7 @@ const updatable: Record<Table, readonly string[] | null> = {
   cards: null,
   reviews: ["rating", "updated_at"],
   card_memories: null,
+  card_states: null,
   schedule_models: [],
   media: [],
   profiles: ["display_name"],
@@ -70,6 +80,16 @@ const columns: Record<Table, readonly string[] | null> = {
     "last_review",
     "due",
     "review_count",
+    "updated_at",
+    "revision",
+  ],
+  card_states: [
+    "user_id",
+    "card_id",
+    "stability",
+    "difficulty",
+    "last_review",
+    "due",
     "updated_at",
     "revision",
   ],
@@ -259,6 +279,7 @@ export class FakePostgrest {
     cards: [],
     reviews: [],
     card_memories: [],
+    card_states: [],
     schedule_models: [],
     media: [],
     profiles: [],

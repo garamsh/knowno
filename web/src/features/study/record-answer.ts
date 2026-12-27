@@ -19,7 +19,7 @@ import { refreshMemory } from "./card-memories";
  * a toggle moves its review's rating where the server's edit is older. The insert ignores a
  * review already stored, so a retried write is safe. The card's memory is then computed from every
  * answer stored for it; the answer counts as saved without it, since the next page that reads the
- * memories computes it again.
+ * memories computes it again. Beside the memory goes the state installed apps read (ADR 0287).
  * Each row is the signed-in user's, edited at the write's time; the server sets its revision.
  * It returns the server's time then, which pages read before it compare.
  *
