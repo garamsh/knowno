@@ -267,6 +267,8 @@ Future<_List> _open(
           preferences: await openPreferences(tester),
           store: MemoryImportJobStore(),
           decks: repository,
+          refiner: null,
+          newId: () => throw UnimplementedError('not called'),
         )
       : null;
   await tester.runAsync(() async => imports?.restore());

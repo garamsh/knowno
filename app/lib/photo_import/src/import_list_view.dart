@@ -123,7 +123,10 @@ class _ImportListViewState extends State<ImportListView> {
                       : null,
                   onExclude: () => _change(() => row.included = false),
                   // A table or cloze row cannot be edited yet.
-                  onEdit: row.wholeFront == null ? () => _edit(row) : null,
+                  // A card that stands as its 칸 has no fields for the sheet.
+                  onEdit: row.wholeFront == null && row.cells == null
+                      ? () => _edit(row)
+                      : null,
                 ),
             ],
           ),

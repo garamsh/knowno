@@ -338,7 +338,7 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
       target: target,
       onTarget: (deck) => unawaited(job.chooseTarget(deck)),
       saving: _saving,
-      onChanged: () => setState(() {}),
+      onChanged: job.listEdited,
       onCancel: () => _leave(job),
       // A retake replaces a single photo; with several, photos are added.
       onRetake: list.photoCount == 1 ? () => _retakeList(job) : null,

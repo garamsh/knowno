@@ -10,6 +10,7 @@ import '../../design/app_button.dart';
 import '../../design/app_sheet.dart';
 import '../../design/theme.dart';
 import '../../l10n/app_localizations.dart';
+import '../../refinement/refinement.dart';
 import 'extraction_client.dart';
 import 'import_job.dart';
 import 'import_list.dart';
@@ -29,9 +30,17 @@ final class PhotoImports extends ChangeNotifier {
     required this.preferences,
     required this.store,
     required this.decks,
+    required this.refiner,
+    required this.newId,
   });
 
   final ExtractionClient client;
+
+  /// Refines the cards made; null while the app has no client for it.
+  final RefineClient? refiner;
+
+  /// Names a 칸 the device keeps before a deck does.
+  final String Function() newId;
   final PhotoSource photos;
 
   /// Device storage opened to cache [photoImportFormsKey].
@@ -54,6 +63,8 @@ final class PhotoImports extends ChangeNotifier {
     store: store,
     decks: decks,
     forms: SectionForms.parse(preferences.getString(photoImportFormsKey)),
+    refiner: refiner,
+    newId: newId,
   );
 
   /// Makes [job] the app's job.
@@ -68,6 +79,8 @@ final class PhotoImports extends ChangeNotifier {
         store: store,
         decks: decks,
         forms: SectionForms.parse(preferences.getString(photoImportFormsKey)),
+        refiner: refiner,
+        newId: newId,
       ),
     );
     if (!_restored.isCompleted) _restored.complete();
@@ -155,6 +168,11 @@ Future<bool> offerPhotoImportResume(
   );
   switch (resume) {
     case true:
+      job.resume();
+      return true;
+    case false when job.list != null:
+      // The list it made before stays; only the photos not in it are left out.
+      job.dropBatch();
       job.resume();
       return true;
     case false:

@@ -80,6 +80,7 @@ export 'src/content.dart'
         audioOf,
         decodeContent,
         encodeContent,
+        mediaOf,
         decodeSense,
         plainText;
 export 'src/card_text.dart' show CardScroll, cardSteps, steppedStyle;

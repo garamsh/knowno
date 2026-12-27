@@ -110,19 +110,44 @@ final class RowSense {
 /// The two sides a row draws in the list, the projection of its first card.
 typedef CardSides = ({List<Content> front, List<Content> back});
 
-/// The candidates of one card key on one photo, combined into one row the
-/// user includes or leaves out, and edits.
+/// One row the user includes or leaves out, and edits: the candidates of one
+/// card key on one photo, combined, or a card that stands as its [cells] say.
 final class ImportRow {
   ImportRow(this.sources)
-    : front = sources.first.front,
+    : kind = sources.first.kind,
+      type = sources.first.type,
+      topic = sources.first.topic,
+      front = sources.first.front,
       senses = [
         for (final sense in {for (final card in sources) ...card.senses})
           RowSense(sense.labels, sense.meaning, sense.examples),
       ],
       answer = _mergedAnswer(sources);
 
-  /// Every candidate with this row's key, in the order the photo gave them.
+  /// A row of the one card [cells], which no candidate is read into.
+  ImportRow.settled(
+    List<Cell> this.cells, {
+    required this.kind,
+    required this.type,
+    required this.topic,
+    this.included,
+  }) : sources = const [],
+       front = plainText(sidesOf(cells).front),
+       senses = [],
+       answer = plainText(sidesOf(cells).back);
+
+  /// Every candidate with this row's key, in the order the photo gave them;
+  /// none for a row made as its [cells].
   final List<CandidateCard> sources;
+
+  final CardKind kind;
+  final CardType type;
+  final String topic;
+
+  /// The 칸 of the one card the row makes, whatever its section's form, once
+  /// the row was edited or refined as a card; null while the row makes its
+  /// cards from its fields in that form.
+  List<Cell>? cells;
 
   String front;
 
@@ -137,16 +162,15 @@ final class ImportRow {
   /// until they do either, when [ImportList.isIncluded] decides.
   bool? included;
 
-  CardKind get kind => sources.first.kind;
-  CardType get type => sources.first.type;
-  String get topic => sources.first.topic;
-  String? get pronunciation => sources.first.pronunciation;
-  List<Extra> get extras => sources.first.extras;
+  String? get pronunciation => sources.firstOrNull?.pronunciation;
+  List<Extra> get extras => sources.firstOrNull?.extras ?? const [];
 
-  /// Whether the row has anything to save: a note always, a vocabulary row
-  /// while it keeps a sense.
+  /// Whether the row has anything to save: a note or a card of [cells] always,
+  /// a vocabulary row while it keeps a sense.
   bool get savable =>
-      kind == CardKind.note || senses.any((sense) => sense.kept);
+      cells != null ||
+      kind == CardKind.note ||
+      senses.any((sense) => sense.kept);
 
   static String _mergedAnswer(List<CandidateCard> sources) {
     var blocks = <Content>[TextContent(sources.first.answer)];
@@ -197,7 +221,10 @@ final class ImportRow {
 
   /// A table or cloze row's front blocks, drawn whole; null for any other
   /// row (ADR 0068).
-  List<Content>? get wholeFront => sources.first.wholeFront;
+  List<Content>? get wholeFront => switch (cells) {
+    final cells? => isDrawnWhole(cells) ? sidesOf(cells).front : null,
+    null => sources.first.wholeFront,
+  };
 
   /// The 칸 of a [wholeFront]; null without one, or for one holding a block
   /// this build does not know.
@@ -206,21 +233,23 @@ final class ImportRow {
     null => null,
   };
 
-  /// The cards the row saves in [form], each a list of 칸. A table or cloze
-  /// row saves one, its [wholeFront] alone, in any form.
-  List<List<Cell>> cards(SectionForm form) => switch ((_wholeCells, form)) {
-    (final cells?, _) => [cells],
-    (_, final VocabularyForm form) when kind == CardKind.vocabulary => [
-      if (form.direction != Direction.backward) _word(form, WordAsk.term),
-      if (form.direction != Direction.forward) _word(form, WordAsk.meaning),
-    ],
-    (_, NoteForm(swapped: true)) => [
-      [TextCell(front: answer, back: front)],
-    ],
-    _ => [
-      [TextCell(front: front, back: answer)],
-    ],
-  };
+  /// The cards the row saves in [form], each a list of 칸. A row of [cells]
+  /// saves them, and a table or cloze row one, its [wholeFront] alone, in any
+  /// form.
+  List<List<Cell>> cards(SectionForm form) =>
+      switch ((cells ?? _wholeCells, form)) {
+        (final cells?, _) => [cells],
+        (_, final VocabularyForm form) when kind == CardKind.vocabulary => [
+          if (form.direction != Direction.backward) _word(form, WordAsk.term),
+          if (form.direction != Direction.forward) _word(form, WordAsk.meaning),
+        ],
+        (_, NoteForm(swapped: true)) => [
+          [TextCell(front: answer, back: front)],
+        ],
+        _ => [
+          [TextCell(front: front, back: answer)],
+        ],
+      };
 }
 
 /// The rows of one topic of one photo, of one kind, identify cards apart,
@@ -260,6 +289,15 @@ final class ImportList {
   /// The rows of one photo's [cards]; [addPhoto] adds each later photo.
   ImportList(List<CandidateCard> cards, this.existingKeys) {
     addPhoto(cards);
+  }
+
+  /// The list of [sections], from [photoCount] photos, as one was kept.
+  ImportList.kept(
+    List<ImportSection> sections,
+    this.photoCount,
+    this.existingKeys,
+  ) {
+    this.sections.addAll(sections);
   }
 
   /// The sections, photo by photo, each photo's in the order each first

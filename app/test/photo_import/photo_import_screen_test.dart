@@ -56,6 +56,8 @@ class _Import {
     preferences: preferences,
     store: store,
     decks: repository,
+    refiner: null,
+    newId: () => throw UnimplementedError('not called'),
   );
 
   /// Semantics, on for the import's life, so rows are found by what a
@@ -621,6 +623,29 @@ void main() {
         await next.reopen();
         expect(_shown('Resume'), findsNothing, reason: 'nothing to resume');
         expect(_shown('Words found'), findsOneWidget);
+        expect(next.client.calls, isEmpty);
+        await next.close();
+      },
+    );
+
+    testWidgets(
+      'a list left in a closed app keeps its edits and checks, and discarding the photos still to read keeps the list and reads none',
+      (tester) async {
+        final first = await _Import.open(tester);
+        await first.extract({'chat': 'cat', 'chien': 'dog'});
+        await first.editFront('chat', 'le chat');
+        await first.tap(first.check('chien'));
+        await first.imports.job!.add([() async => testPhoto]);
+        await first.frames();
+        await first.close();
+
+        final next = await _Import.open(tester, restoring: first.store);
+        await next.reopen();
+        expect(_shown('Resume'), findsOneWidget, reason: 'one is unread');
+        await next.tap(_shown('Discard'));
+        expect(_shown('le chat'), findsOneWidget);
+        expect(next.included('le chat'), isTrue);
+        expect(next.included('chien'), isFalse);
         expect(next.client.calls, isEmpty);
         await next.close();
       },

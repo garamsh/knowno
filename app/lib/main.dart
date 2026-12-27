@@ -23,6 +23,7 @@ import 'home/home.dart';
 import 'l10n/app_localizations.dart';
 import 'media/media.dart';
 import 'photo_import/photo_import.dart';
+import 'refinement/refinement.dart';
 import 'sharing/sharing.dart';
 import 'study/study.dart';
 import 'sync/sync.dart';
@@ -85,6 +86,19 @@ Future<void> main() async {
         null => null,
       },
       purchases: connectPurchases(accountDefines()),
+      refiner: switch (account.client) {
+        final client? => HttpRefineClient(
+          http.Client(),
+          functionUrl: refineUrl(client.rest.url),
+          accessToken: () async => client.auth.currentSession?.accessToken,
+          readAllowance: (sets) => client.rpc<Object?>(
+            'refinement_allowance',
+            params: {'set_ids': sets},
+          ),
+          newId: const Uuid().v7,
+        ),
+        null => null,
+      },
       assistant: switch (account.client) {
         final client? => HttpAssistantClient(
           http.Client(),
@@ -110,7 +124,9 @@ Future<void> main() async {
 /// without [sharing] the app offers no sharing. Decks' images are kept in
 /// [mediaDirectory] and stored through [mediaServer]. The account screen names
 /// the app's [version]. Chats with 말랑이 go through [assistant], whose
-/// absence hides every way into the chat, and are kept in [preferences]. The
+/// absence hides every way into the chat, and are kept in [preferences]. Cards
+/// a photo import made are refined through [refiner], whose absence offers no
+/// refining. The
 /// plan is read from [plans], and 플러스 is bought through [purchases]; without
 /// them the app reads no plan and says purchases are not ready. Sync starts at
 /// once, and starts no run by itself while [serverWait] is above zero.
@@ -129,6 +145,7 @@ Widget composeApp(
   String version, {
   Duration Function()? serverWait,
   AssistantClient? assistant,
+  RefineClient? refiner,
   PlanServer? plans,
   PurchaseStore? purchases,
 }) {
@@ -170,6 +187,8 @@ Widget composeApp(
   final imports = extraction == null
       ? null
       : (PhotoImports(
+          refiner: refiner,
+          newId: uuid.v7,
           client: extraction,
           photos: const DevicePhotoSource(),
           preferences: preferences,

@@ -8,10 +8,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:knowno/deck/deck.dart'
-    show CardSense, OtherLabel, PartOfSpeech, PartOfSpeechLabel;
+    show
+        CardSense,
+        Cell,
+        OtherLabel,
+        PartOfSpeech,
+        PartOfSpeechLabel,
+        plainText,
+        sidesOf;
 import 'package:knowno/design/theme_choice.dart';
 import 'package:knowno/photo_import/photo_import.dart';
 import 'package:knowno/photo_import/src/photo.dart';
+import 'package:knowno/refinement/refinement.dart';
 
 /// A small prepared photo.
 final testPhoto = downscalePhoto(img.encodePng(img.Image(width: 8, height: 6)));
@@ -108,6 +116,10 @@ final class PendingExtraction {
   /// The cursor the answer carries, to read the page on from.
   String? nextCursor;
 
+  /// The set the answer names, and what it could not read.
+  String? setId;
+  List<UnreadPlace> unread = const [];
+
   bool cancelled = false;
 }
 
@@ -137,9 +149,16 @@ final class FakeExtractionClient implements ExtractionClient {
   }) {
     final call = PendingExtraction(photo, cancel, cursor);
     calls.add(call);
-    unawaited(cancel.then((_) => call.cancelled = true));
+    unawaited(call.cancel.then((_) => call.cancelled = true));
     return call.answer.future.then(
-      (cards) => cards == null ? null : (cards: cards, cursor: call.nextCursor),
+      (cards) => cards == null
+          ? null
+          : (
+              cards: cards,
+              cursor: call.nextCursor,
+              setId: call.setId,
+              unread: call.unread,
+            ),
     );
   }
 
@@ -160,6 +179,53 @@ final class FakeExtractionClient implements ExtractionClient {
   /// Answers the last call with [failure].
   void fail(PhotoImportFailure failure) =>
       calls.last.answer.completeError(failure);
+}
+
+/// One refinement the test answers.
+final class PendingRefinement {
+  PendingRefinement(this.cards, this.ask, this.sets);
+
+  final List<List<Cell>> cards;
+  final RefineAsk ask;
+  final List<String>? sets;
+  final answer = Completer<Refinement?>();
+  bool cancelled = false;
+
+  /// The front each card was sent with.
+  List<String> get fronts => [
+    for (final cells in cards) plainText(sidesOf(cells).front),
+  ];
+}
+
+/// A refine client whose every call waits for the test to answer it, open to
+/// the user unless told otherwise.
+final class FakeRefineClient implements RefineClient {
+  final calls = <PendingRefinement>[];
+
+  /// What [allowance] resolves to; null is one that cannot be read.
+  RefineAllowance? standing = (open: true, notes: false, setLimit: 10, used: 0);
+
+  /// The sets each [allowance] asked about.
+  final allowancesAsked = <List<String>?>[];
+
+  @override
+  Future<RefineAllowance?> allowance({List<String>? sets}) async {
+    allowancesAsked.add(sets);
+    return standing;
+  }
+
+  @override
+  Future<Refinement?> refine(
+    List<List<Cell>> cards,
+    RefineAsk ask, {
+    required List<String>? sets,
+    required Future<void> cancel,
+  }) {
+    final call = PendingRefinement(cards, ask, sets);
+    calls.add(call);
+    unawaited(cancel.then((_) => call.cancelled = true));
+    return call.answer.future;
+  }
 }
 
 /// A photo import job's store in memory, for a test that reads what a job

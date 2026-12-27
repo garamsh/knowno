@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import '../../deck/deck.dart';
 import 'failure.dart';
 import 'photo.dart';
+import 'unread_place.dart';
 
 /// The most characters (code points) a card's topic has.
 const maxTopicChars = 60;
@@ -75,9 +76,18 @@ final class CandidateCard {
 typedef ExtractionAllowance = ({int? limit, LimitPeriod period, int used});
 
 /// The cards one request read off a page, and the [cursor] to send back with
-/// the same photo to read on; null once the page is read to its end, or when
-/// the function lets it go no further (ADR 0138).
-typedef Extracted = ({List<CandidateCard> cards, String? cursor});
+/// the same photo to read on; null once the page is read to its end, or
+/// when the function lets it go no further (ADR 0138). [setId] names the set the
+/// cards are of, which refining them takes; null where the function gives none,
+/// and the cards are then not refined. [unread] is what a photo's first request
+/// could not read, the most important first; empty is no promise that the whole
+/// page was read.
+typedef Extracted = ({
+  List<CandidateCard> cards,
+  String? cursor,
+  String? setId,
+  List<UnreadPlace> unread,
+});
 
 /// Sends a photo to `extract-cards` and returns the cards it found.
 abstract interface class ExtractionClient {
@@ -134,6 +144,17 @@ final class HttpExtractionClient implements ExtractionClient {
     JpegPhoto photo, {
     String? cursor,
     required Future<void> cancel,
+  }) => _send(
+    {'image': base64Encode(photo.bytes), 'unread': true},
+    cursor: cursor,
+    cancel: cancel,
+  );
+
+  /// Posts [source], a photo or a text, read on from [cursor].
+  Future<Extracted?> _send(
+    Map<String, Object> source, {
+    required String? cursor,
+    required Future<void> cancel,
   }) async {
     final token = await accessToken();
     if (token == null) throw const SignInRequired();
@@ -144,10 +165,7 @@ final class HttpExtractionClient implements ExtractionClient {
     );
     request.headers['authorization'] = 'Bearer $token';
     request.headers['content-type'] = 'application/json';
-    request.body = jsonEncode({
-      'image': base64Encode(photo.bytes),
-      'cursor': ?cursor,
-    });
+    request.body = jsonEncode({...source, 'cursor': ?cursor});
     final http.Response response;
     try {
       response = await http.Response.fromStream(await _http.send(request));
@@ -175,7 +193,7 @@ Extracted parseExtraction(int status, String body, {bool resumed = false}) =>
       403 when _errorCode(body) == 'suspended' =>
         throw const AccountSuspendedFailure(),
       413 || 415 => throw PhotoRefused(status),
-      422 => throw const NoCardsFound(),
+      422 => throw NoCardsFound(unread: unreadPlaces(_fields(body)['unread'])),
       429 => switch (_photoLimit(body)) {
         final reached? => throw reached,
         null => throw const ServiceFailed('HTTP 429 without a photo limit'),
@@ -187,14 +205,20 @@ Extracted parseExtraction(int status, String body, {bool resumed = false}) =>
     };
 
 /// The `error` code a refusal's [body] names, or null when it names none.
-String? _errorCode(String body) {
+String? _errorCode(String body) => switch (_fields(body)['error']) {
+  final String code => code,
+  _ => null,
+};
+
+/// The fields of a refusal's [body]; none when it is not a JSON object.
+Map<String, Object?> _fields(String body) {
   try {
     return switch (jsonDecode(body)) {
-      {'error': final String code} => code,
-      _ => null,
+      final Map<String, Object?> fields => fields,
+      _ => const {},
     };
   } on FormatException {
-    return null;
+    return const {};
   }
 }
 
@@ -235,6 +259,11 @@ Extracted _parseCards(String body, {required bool resumed}) {
           cursor,
         _ => null,
       },
+      setId: switch (decoded) {
+        {'set_id': final String id} when id.isNotEmpty => id,
+        _ => null,
+      },
+      unread: unreadPlaces(decoded['unread']),
     );
   }
   throw const ServiceFailed('the success body holds no card list');

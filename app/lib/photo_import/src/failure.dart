@@ -1,3 +1,5 @@
+import 'unread_place.dart';
+
 /// A failure of photo import that the user is shown.
 sealed class PhotoImportFailure implements Exception {
   const PhotoImportFailure();
@@ -24,9 +26,12 @@ final class PhotoRefused extends PhotoImportFailure {
   String toString() => 'PhotoRefused: HTTP $status';
 }
 
-/// The model found no card on the page (`422`).
+/// The model found no card on the page (`422`), and could not read the places
+/// [unread] names on a photo.
 final class NoCardsFound extends PhotoImportFailure {
-  const NoCardsFound();
+  const NoCardsFound({this.unread = const []});
+
+  final List<UnreadPlace> unread;
 
   @override
   String toString() => 'NoCardsFound';

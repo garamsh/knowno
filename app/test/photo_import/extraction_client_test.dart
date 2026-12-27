@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -87,7 +88,8 @@ void main() {
       expect(sent.headers['authorization'], 'Bearer user-token');
       expect(sent.headers['content-type'], startsWith('application/json'));
       final body = jsonDecode(sent.body) as Map<String, Object?>;
-      expect(body.keys, ['image']);
+      expect(body.keys, ['image', 'unread']);
+      expect(body['unread'], isTrue);
       expect(base64Decode(body['image']! as String), _photo.bytes);
       expect(cards!.map((card) => (card.front, card.answer)), [
         ('chat', 'cat'),
@@ -512,6 +514,68 @@ void main() {
     expect(vowels.examples, ['밝고 가벼운 느낌']);
     expect(chat.topic, 'Page');
     expect(chat.examples, isEmpty);
+  });
+
+  test("an answer names its set and the places it could not read, a box it "
+      'does not trust or that is off the photo read as none', () async {
+    Future<Extracted> answer(Map<String, Object?> fields) async =>
+        (await _client(
+          (_) async => _json(200, {
+            'cards': [_note('광합성', '빛')],
+            ...fields,
+          }),
+        ).extract(_photo, cancel: Completer<void>().future))!;
+    Map<String, Object?> place(Object? box) => {
+      'line': '오른쪽 위 필기는 못 읽었어요',
+      'kind': '필기',
+      'box': box,
+    };
+
+    final read = await answer({
+      'set_id': 'set1',
+      'unread': [
+        place({'x': 0.5, 'y': 0, 'w': 0.25, 'h': 0.5}),
+        place({'x': 0.75, 'y': 0.5, 'w': 0.5, 'h': 0.25}),
+        place(null),
+        place({'x': 1.5, 'y': 0, 'w': 0.1, 'h': 0.1}),
+        {'line': '표를 못 읽었어요'},
+      ],
+    });
+
+    expect(read.setId, 'set1');
+    expect(read.unread.map((place) => place.kind), List.filled(4, '필기'));
+    expect(read.unread.first.line, '오른쪽 위 필기는 못 읽었어요');
+    expect(read.unread.map((place) => place.box), [
+      const Rect.fromLTWH(0.5, 0, 0.25, 0.5),
+      const Rect.fromLTWH(0.75, 0.5, 0.25, 0.25),
+      null,
+      null,
+    ]);
+    final old = await answer({});
+    expect(old.setId, isNull);
+    expect(old.unread, isEmpty);
+  });
+
+  test('a photo with no card still names what of it was not read', () async {
+    await expectLater(
+      _extract(
+        _client(
+          (_) async => _json(422, {
+            'error': 'no_cards',
+            'unread': [
+              {'line': '글씨를 못 읽었어요', 'kind': '글씨', 'box': null},
+            ],
+          }),
+        ),
+      ),
+      throwsA(
+        isA<NoCardsFound>().having(
+          (failure) => failure.unread.single.kind,
+          'unread',
+          '글씨',
+        ),
+      ),
+    );
   });
 
   test('each refusal the contract names maps to its failure', () async {
