@@ -923,7 +923,7 @@ void main() {
       expect(shownText('Photos'), findsNothing);
       expect(shownText('Excel or CSV file'), findsOneWidget);
       await screens.tap(shownText('Enter by hand'));
-      expect(find.widgetWithText(AppBar, 'New card'), findsOneWidget);
+      expect(shownText('New card'), findsOneWidget);
       await screens.close();
     },
   );
@@ -979,7 +979,7 @@ void main() {
       await tester.pumpAndSettle();
       await screens.tap(shownText('Add card').first);
       await screens.tap(shownText('Enter by hand'));
-      expect(find.widgetWithText(AppBar, 'New card'), findsOneWidget);
+      expect(shownText('New card'), findsOneWidget);
       await screens.close();
     },
   );
@@ -1032,10 +1032,10 @@ void main() {
       }
 
       await leaveFor(AddByHandInstead(screens.deck.id));
-      expect(find.widgetWithText(AppBar, 'New card'), findsOneWidget);
+      expect(shownText('New card'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.widgetWithText(AppBar, 'New card'), findsNothing);
+      expect(shownText('New card'), findsNothing);
       expect(shownText('French'), findsOneWidget);
 
       await leaveFor(AddFromSpreadsheetInstead(screens.deck.id));

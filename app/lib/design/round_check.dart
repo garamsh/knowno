@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'app_icon.dart';
 import 'theme.dart';
 
-/// A round check, filled in ink with a tick when on, outlined when off: the
+/// A round check, filled in the accent with a tick when on, outlined when off: the
 /// one control that marks a row as chosen, in photo import's list and edit
 /// sheet and in the spreadsheet import's rows alike.
 class RoundCheck extends StatelessWidget {
@@ -22,7 +22,7 @@ class RoundCheck extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: on ? colors.ink : null,
+        color: on ? colors.accent : null,
         border: on ? null : Border.all(color: colors.muted, width: 1.5),
       ),
       child: on

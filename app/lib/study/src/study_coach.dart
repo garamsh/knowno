@@ -195,7 +195,6 @@ class StudyCoach extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.circular(AppRadius.row),
-        boxShadow: AppShadow.edge(colors.edge, AppSize.edgeRow),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(

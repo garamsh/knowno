@@ -44,7 +44,8 @@ function linesOf(node: Element): number {
   if (typeof range.getClientRects !== "function") return 0;
   const rects = [...range.getClientRects()]
     .filter(({ width, height }) => width > 0 && height > 0)
-    .sort((one, other) => one.top - other.top);
+    // By the bottom, so a box of several lines comes after the lines inside it.
+    .sort((one, other) => one.bottom - other.bottom);
   let lines = 0;
   let middle = -Infinity;
   for (const { top, bottom } of rects) {
@@ -135,12 +136,12 @@ export function CardScroll({ length, children }: { length: number; children: Rea
     children,
   );
   return (
-    <div ref={frame} className="relative flex min-h-0 flex-1">
+    <div ref={frame} className="relative flex min-h-0 min-w-0 flex-1">
       <div
         ref={box}
         data-card-step={step}
         onScroll={onScroll}
-        className="flex min-h-0 flex-1 overflow-y-auto p-6"
+        className="flex min-h-0 min-w-0 flex-1 overflow-y-auto p-6"
       >
         <div
           data-card-text

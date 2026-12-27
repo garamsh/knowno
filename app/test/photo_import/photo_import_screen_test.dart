@@ -16,6 +16,7 @@ import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/app_list_row.dart';
 import 'package:knowno/design/app_sheet.dart';
 import 'package:knowno/design/mascot.dart';
+import 'package:knowno/design/raised_icon_button.dart';
 import 'package:knowno/design/round_check.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/l10n/app_localizations.dart';
@@ -25,6 +26,8 @@ import 'package:knowno/photo_import/src/gather_view.dart' show GatherView;
 import 'package:knowno/photo_import/src/import_job.dart' show PhotoRead;
 import 'package:knowno/photo_import/src/photo_viewer.dart' show PhotoViewer;
 import 'package:knowno/photo_import/src/reread_footer.dart' show RereadFooter;
+import 'package:knowno/photo_import/src/source_photos_link.dart'
+    show SourcePhotosLink;
 import 'package:knowno/refinement/refinement.dart';
 
 import '../find_glyph.dart';
@@ -3122,6 +3125,21 @@ void main() {
         await import.close();
       },
     );
+
+    testWidgets("the actions' raised button ends on the screen's gutter", (
+      tester,
+    ) async {
+      final import = await _Import.open(tester);
+      await import.refinable({'chat': 'cat'});
+      final button = tester.getRect(find.byType(RaisedIconButton));
+      final screen = tester.getRect(find.byType(Scaffold).last);
+      expect(screen.right - button.right, AppSpace.gutter);
+      expect(
+        button.left,
+        greaterThan(tester.getRect(find.byType(SourcePhotosLink)).right),
+      );
+      await import.close();
+    });
 
     testWidgets(
       'while the cards are saved nothing on their screen opens, changes them or refines them',
