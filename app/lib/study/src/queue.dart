@@ -188,6 +188,7 @@ final class StudyDay {
 final class SelectedQueue {
   const SelectedQueue(
     this.cards, {
+    required this.fresh,
     required this.backlog,
     this.waiting = const [],
   });
@@ -195,6 +196,9 @@ final class SelectedQueue {
   /// The due cards the day takes, then as many new ones as it has left, oldest
   /// first. In a backlog the due cards come earliest due first.
   final List<Card> cards;
+
+  /// How many of [cards], the last ones, are new.
+  final int fresh;
 
   /// The due cards that wait for a later day ([StudyDay.waiting]), earliest
   /// due first.
@@ -246,12 +250,14 @@ SelectedQueue selectQueue(
       return byDue != 0 ? byDue : a.position.compareTo(b.position);
     });
   final backlog = due.length > backlogDays * dailyLoad(reviewed);
+  final fresh = newCards(cards, states).take(day.newCardsLeft).toList();
   return SelectedQueue(
     [
       for (final entry in backlog ? earliest : due)
         if (!day.waiting.contains(entry.card.id)) entry.card,
-      ...newCards(cards, states).take(day.newCardsLeft),
+      ...fresh,
     ],
+    fresh: fresh.length,
     backlog: backlog,
     waiting: [
       for (final entry in earliest)
@@ -275,28 +281,36 @@ List<Card> newCards(List<Card> cards, Map<CardId, CardState> states) {
   return [for (final entry in fresh) entry.card];
 }
 
-/// [queue]'s cards in an order drawn from [random].
+/// The cards a session opens with, in an order drawn from [random]: [queue]'s
+/// due cards, then its new ones, oldest first; and the [relearn] cards, still
+/// on "Don't know" from earlier in the day, each put back as a re-show is
+/// ([reinsert]). A card due therefore comes before every new one, and a card
+/// missed comes back among whichever is being shown (ADR 0290).
 ///
-/// In backlog, each run of [backlogBucketSize] consecutive cards is shuffled
-/// in its place, so earlier due cards still come first and new cards last.
-/// Otherwise every order
-/// is equally likely: the due cards shuffled, with each new card at a random
-/// place among them.
-///
-/// Each draw picks the card for the next place from those of its run not yet
-/// placed, the first of them on a draw of 0, so an all-zero [random] keeps
-/// [queue]'s order.
-List<Card> orderQueue(SelectedQueue queue, Random random) {
+/// Every order of the due cards is equally likely, but in backlog, where each
+/// run of [backlogBucketSize] consecutive ones is shuffled in its place, so
+/// earlier due cards still come first. Each draw picks the card for the next
+/// place from those of its run not yet placed, the first of them on a draw of
+/// 0, so an all-zero [random] keeps [queue]'s order.
+List<Card> orderQueue(
+  SelectedQueue queue,
+  Random random, {
+  List<Card> relearn = const [],
+}) {
   final ordered = List.of(queue.cards);
-  final run = queue.backlog ? backlogBucketSize : max(ordered.length, 1);
-  for (var start = 0; start < ordered.length; start += run) {
-    final end = min(start + run, ordered.length);
+  final due = ordered.length - queue.fresh;
+  final run = queue.backlog ? backlogBucketSize : max(due, 1);
+  for (var start = 0; start < due; start += run) {
+    final end = min(start + run, due);
     for (var place = start; place < end - 1; place++) {
       final pick = place + random.nextInt(end - place);
       final card = ordered[pick];
       ordered[pick] = ordered[place];
       ordered[place] = card;
     }
+  }
+  for (final card in relearn) {
+    reinsert(ordered, card, random);
   }
   return ordered;
 }

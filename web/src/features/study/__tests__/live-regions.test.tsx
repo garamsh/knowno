@@ -26,7 +26,7 @@ function plan(resumed: boolean): SessionPlan {
     startedAt: start,
     version: "v1",
     day: { start: start - 43_200_000, end: start + 43_200_000 },
-    queue: { cards: [card("a"), card("b")], backlog: false },
+    queue: { cards: [card("a"), card("b")], fresh: 0, backlog: false },
     relearn: [],
     resumed,
     earlier: null,

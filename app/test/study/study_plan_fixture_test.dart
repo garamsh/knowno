@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart' show CardId;
 import 'package:knowno/study/src/model.dart';
+import 'package:knowno/study/src/queue.dart';
 import 'package:knowno/study/src/study_repository.dart';
 import 'package:knowno/study/src/study_time.dart';
 import 'package:knowno/study/src/today.dart';
@@ -185,6 +186,14 @@ void main() {
               'backlog': plan.selected.backlog,
               'studies': [
                 for (final card in plan.selected.cards) card.id.value,
+              ],
+              'order': [
+                for (final card in orderQueue(
+                  plan.selected,
+                  FirstDraw(),
+                  relearn: plan.relearn,
+                ))
+                  card.id.value,
               ],
               'left': plan.left,
               'total': plan.left + plan.done.length,

@@ -532,13 +532,7 @@ class StudySession extends ChangeNotifier {
         for (final stored in _storedToday)
           (card: stored.card, answer: stored.answer, at: stored.at),
       ]);
-      _queue.addAll(orderQueue(plan.selected, _random));
-      // The cards still on "Don't know" come back as a re-show does: after a
-      // gap drawn from the session's random source, or at the end, in a
-      // backlog as out of one.
-      for (final card in plan.relearn) {
-        reinsert(_queue, card, _random);
-      }
+      _queue.addAll(orderQueue(plan.selected, _random, relearn: plan.relearn));
       _dayCards.addAll([
         for (final card in _answeredToday)
           if (!plan.extra.contains(card.id)) card.id,

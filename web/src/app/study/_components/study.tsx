@@ -132,7 +132,11 @@ export async function Study({
         startedAt: readAt,
         version,
         day: { start: day.start, end: day.end },
-        queue: { cards: plan.selected.cards, backlog: plan.selected.backlog },
+        queue: {
+          cards: plan.selected.cards,
+          fresh: plan.selected.fresh,
+          backlog: plan.selected.backlog,
+        },
         relearn: plan.relearn,
         resumed: plan.done.size > 0,
         earlier: last && lastCard ? { card: lastCard, answer: last.answer } : null,

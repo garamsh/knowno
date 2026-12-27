@@ -43,6 +43,7 @@
         "extra": [],
         "backlog": false,
         "studies": ["new 01", "new 02", "new 03", "new 04", "new 05", "new 06", "new 07", "new 08", "new 09", "new 10", "new 11", "new 12", "new 13", "new 14", "new 15", "new 16", "new 17", "new 18"],
+        "order": ["new 01", "new 02", "new 03", "new 04", "new 05", "new 06", "new 07", "new 08", "new 09", "new 10", "new 11", "new 12", "new 13", "new 14", "new 15", "new 16", "new 17", "new 18"],
         "left": 18,
         "total": 18
       }
@@ -269,6 +270,7 @@
         "extra": [],
         "backlog": false,
         "studies": ["card 00 0", "card 00 1", "card 00 2", "new 01", "new 02", "new 03", "new 04", "new 05"],
+        "order": ["card 00 0", "card 00 1", "card 00 2", "new 01", "new 02", "new 03", "new 04", "new 05"],
         "left": 8,
         "total": 8
       },
@@ -315,6 +317,7 @@
         "extra": [],
         "backlog": false,
         "studies": ["card 00 2", "new 03", "new 04", "new 05"],
+        "order": ["card 00 2", "new 03", "new 04", "new 02", "card 00 1", "new 05"],
         "left": 6,
         "total": 8
       },
@@ -367,6 +370,7 @@
         "extra": [],
         "backlog": false,
         "studies": [],
+        "order": [],
         "left": 0,
         "total": 8
       },
@@ -421,6 +425,7 @@
         "extra": ["new 06", "new 07"],
         "backlog": false,
         "studies": [],
+        "order": [],
         "left": 0,
         "total": 8
       },
@@ -467,6 +472,7 @@
         "extra": [],
         "backlog": false,
         "studies": ["card 00 2", "new 03", "new 04", "new 05", "new 06", "new 07", "new 08", "new 09", "new 10"],
+        "order": ["card 00 2", "new 03", "new 04", "new 02", "card 00 1", "new 05", "new 06", "new 07", "new 08", "new 09", "new 10"],
         "left": 11,
         "total": 13
       },
@@ -519,6 +525,7 @@
         "extra": ["new 06", "new 07"],
         "backlog": false,
         "studies": [],
+        "order": [],
         "left": 0,
         "total": 8
       },
@@ -548,6 +555,7 @@
         "extra": [],
         "backlog": false,
         "studies": [],
+        "order": [],
         "left": 0,
         "total": 5
       },
@@ -595,6 +603,7 @@
         "extra": [],
         "backlog": false,
         "studies": ["new 03", "new 04", "new 05"],
+        "order": ["new 03", "new 04", "new 05"],
         "left": 3,
         "total": 8
       },
@@ -660,6 +669,7 @@
         "extra": [],
         "backlog": false,
         "studies": ["card 00 0", "card 00 1", "card 00 2", "card 01 0", "card 01 1", "card 01 2", "card 02 0", "card 02 1", "card 02 2", "card 03 0", "card 03 1", "card 03 2", "card 04 0", "card 04 1", "card 04 2", "card 05 0", "card 05 1", "card 05 2", "card 06 0", "card 06 1", "card 06 2", "card 07 0", "card 07 1", "card 07 2", "card 08 0", "card 08 1", "card 08 2", "new 01", "new 02"],
+        "order": ["card 00 0", "card 00 1", "card 00 2", "card 01 0", "card 01 1", "card 01 2", "card 02 0", "card 02 1", "card 02 2", "card 03 0", "card 03 1", "card 03 2", "card 04 0", "card 04 1", "card 04 2", "card 05 0", "card 05 1", "card 05 2", "card 06 0", "card 06 1", "card 06 2", "card 07 0", "card 07 1", "card 07 2", "card 08 0", "card 08 1", "card 08 2", "new 01", "new 02"],
         "left": 29,
         "total": 29
       },
@@ -727,6 +737,7 @@
         "extra": [],
         "backlog": false,
         "studies": ["card 08 0", "card 08 1", "card 08 2", "new 01", "new 02", "new 03", "new 04", "new 05"],
+        "order": ["card 08 0", "card 08 1", "card 08 2", "new 01", "new 02", "new 03", "new 04", "new 05"],
         "left": 8,
         "total": 8
       },
@@ -805,6 +816,7 @@
         "extra": [],
         "backlog": false,
         "studies": ["card 00 2", "card 01 0", "card 01 1", "card 01 2", "card 02 2", "card 03 0", "card 03 1", "card 03 2", "card 04 1", "card 04 2", "card 05 0", "card 05 1", "card 05 2", "card 06 1", "card 06 2", "card 07 0", "card 07 1", "card 08 1", "card 08 2", "card 09 0", "card 09 1", "card 10 1", "card 10 2", "card 11 0", "card 11 1", "card 12 0", "card 12 1", "card 12 2", "card 13 0"],
+        "order": ["card 00 2", "card 01 0", "card 01 1", "card 01 2", "card 02 2", "card 03 0", "card 03 1", "card 03 2", "card 04 1", "card 04 2", "card 05 0", "card 05 1", "card 05 2", "card 06 1", "card 06 2", "card 07 0", "card 07 1", "card 08 1", "card 08 2", "card 09 0", "card 09 1", "card 10 1", "card 10 2", "card 11 0", "card 11 1", "card 12 0", "card 12 1", "card 12 2", "card 13 0"],
         "left": 29,
         "total": 29
       },
@@ -896,6 +908,7 @@
         "extra": [],
         "backlog": false,
         "studies": ["card 00 2", "card 01 0", "card 02 2", "card 03 0", "card 04 1", "card 04 2", "card 05 0", "card 06 1", "card 06 2", "card 07 0", "card 08 1", "card 08 2", "card 10 1", "card 10 2", "card 12 0", "card 12 1", "card 12 2"],
+        "order": ["card 00 2", "card 01 0", "card 02 2", "card 05 2", "card 03 1", "card 01 2", "card 03 0", "card 04 1", "card 04 2", "card 05 0", "card 06 1", "card 06 2", "card 07 0", "card 08 1", "card 08 2", "card 10 1", "card 10 2", "card 12 0", "card 12 1", "card 12 2"],
         "left": 20,
         "total": 29
       },
@@ -1006,6 +1019,7 @@
         "extra": ["card 02 1", "card 10 0"],
         "backlog": false,
         "studies": [],
+        "order": [],
         "left": 0,
         "total": 29
       },
@@ -1056,6 +1070,7 @@
         "extra": [],
         "backlog": true,
         "studies": ["card 01 2", "card 03 1", "card 01 0", "card 02 2", "card 00 1", "card 02 0", "card 01 1", "card 03 2", "card 00 2", "card 03 0", "card 00 0", "card 02 1", "new 01", "new 02", "new 03", "new 04", "new 05"],
+        "order": ["card 01 2", "card 03 1", "card 01 0", "card 02 2", "card 00 1", "card 02 0", "card 01 1", "card 03 2", "card 00 2", "card 03 0", "card 00 0", "card 02 1", "new 01", "new 02", "new 03", "new 04", "new 05"],
         "left": 17,
         "total": 17
       },
@@ -1116,8 +1131,55 @@
         "extra": [],
         "backlog": false,
         "studies": ["card 00 0", "card 02 1", "card 03 0", "new 01", "new 02", "new 03", "new 04", "new 05"],
+        "order": ["card 00 0", "card 02 1", "card 03 0", "new 01", "new 02", "new 03", "new 04", "new 05"],
         "left": 8,
         "total": 17
+      },
+      {
+        "name": "a day left once its reviews are done has only new cards left, and a missed one comes back among them",
+        "now": "2026-10-14T05:00:00Z",
+        "minutes": 10,
+        "cards": [
+          ["card 00 0", "2026-10-13T22:00:00Z", "2026-10-16T22:00:00Z"],
+          ["card 00 1", "2026-10-13T22:00:20Z", "2026-10-16T22:00:20Z"],
+          ["card 00 2", "2026-10-13T22:00:40Z", "2026-10-14T22:00:40Z"],
+          ["new 01", null, null],
+          ["new 02", null, null],
+          ["new 03", null, null],
+          ["new 04", null, null],
+          ["new 05", null, null],
+          ["new 06", null, null],
+          ["new 07", null, null],
+          ["new 08", null, null],
+          ["new 09", null, null],
+          ["new 10", null, null],
+          ["new 11", null, null],
+          ["new 12", null, null],
+          ["new 13", null, null],
+          ["new 14", null, null],
+          ["new 15", null, null],
+          ["new 16", null, null],
+          ["new 17", null, null],
+          ["new 18", null, null],
+          ["new 19", null, null],
+          ["new 20", null, null]
+        ],
+        "answers": [
+          ["card 00 0", "2026-10-13T22:00:00Z", 7000, true],
+          ["card 00 1", "2026-10-13T22:00:20Z", 7000, true],
+          ["card 00 2", "2026-10-13T22:00:40Z", 7000, false]
+        ],
+        "due": 3,
+        "newCards": 10,
+        "newCardsLeft": 10,
+        "reviews": 59,
+        "waiting": [],
+        "extra": [],
+        "backlog": false,
+        "studies": ["new 01", "new 02", "new 03", "new 04", "new 05", "new 06", "new 07", "new 08", "new 09", "new 10"],
+        "order": ["new 01", "new 02", "new 03", "card 00 2", "new 04", "new 05", "new 06", "new 07", "new 08", "new 09", "new 10"],
+        "left": 11,
+        "total": 13
       },
       {
         "name": "one card due after a week away is a backlog, and the new cards are taken",
@@ -1138,6 +1200,7 @@
         "extra": [],
         "backlog": true,
         "studies": ["card 00 0", "new 01", "new 02", "new 03"],
+        "order": ["card 00 0", "new 01", "new 02", "new 03"],
         "left": 4,
         "total": 4
       }
@@ -1278,6 +1341,7 @@
         "extra": [],
         "backlog": false,
         "studies": ["one 1 0", "one 1 1", "one 1 2", "one 1 3", "one 1 4", "one 1 5", "one 1 6", "one 1 7", "one 2 0", "one 2 1", "one 2 2", "one 2 3", "one 2 4", "one 2 5", "one 2 6", "one 2 7", "one 3 0", "one 3 1", "one 3 2", "one 3 3", "one 3 4", "one 3 5", "one 3 6", "one 3 7", "one 4 0", "one 4 1", "one 4 2", "one 4 3", "one 4 4", "new 01"],
+        "order": ["one 1 0", "one 1 1", "one 1 2", "one 1 3", "one 1 4", "one 1 5", "one 1 6", "one 1 7", "one 2 0", "one 2 1", "one 2 2", "one 2 3", "one 2 4", "one 2 5", "one 2 6", "one 2 7", "one 3 0", "one 3 1", "one 3 2", "one 3 3", "one 3 4", "one 3 5", "one 3 6", "one 3 7", "one 4 0", "one 4 1", "one 4 2", "one 4 3", "one 4 4", "new 01"],
         "left": 30,
         "total": 30
       }
@@ -1487,6 +1551,7 @@
         "extra": [],
         "backlog": false,
         "studies": ["daily 00", "daily 01", "daily 02", "daily 03", "daily 04", "daily 05", "daily 06", "daily 07", "new 01", "new 02", "new 03"],
+        "order": ["daily 00", "daily 01", "daily 02", "daily 03", "daily 04", "daily 05", "daily 06", "daily 07", "new 01", "new 02", "new 03"],
         "left": 11,
         "total": 11
       }

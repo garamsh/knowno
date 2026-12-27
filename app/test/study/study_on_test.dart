@@ -364,6 +364,40 @@ void main() {
     expect((again.state as SessionStudying).progress.extra, 1);
   });
 
+  test('a session shows the due cards, then the new ones, a missed card before them once its gap has passed, and one left partway leaves the new ones', () async {
+    final due = _names(5);
+    final deck = await _Deck.open([...due, 'n1', 'n2', 'n3', 'n4']);
+    for (final front in due) {
+      await deck.answer(front, DateTime.utc(2026, 10, 12, 9));
+    }
+    final session = await deck.session();
+    // Every gap is three cards under a source whose every draw is 0.
+    final shown = <String>[];
+    void show(Answer answer) {
+      shown.add(_current(session));
+      session.answer(answer);
+    }
+
+    for (final answer in [_know, _know, _know, _dontKnow, _know, _dontKnow]) {
+      show(answer);
+    }
+    expect(shown, [...due, 'n1']);
+    show(_know);
+    show(_know);
+    expect(shown.skip(6), ['n2', due[3]]);
+    await session.settled;
+
+    // Reopened, only new cards are left, the missed one, which this scheduler
+    // makes due again within the day, before those not yet seen.
+    final again = await deck.session();
+    final left = <String>[];
+    while (again.state is SessionStudying) {
+      left.add(_current(again));
+      again.answer(_know);
+    }
+    expect(left, ['n1', 'n3', 'n4']);
+  });
+
   test('due cards past the day\'s reviews wait with their due time, and going on takes them, earliest due first, before the new cards', () async {
     final names = _names(_todaysReviews + 2);
     final deck = await _Deck.open([...names, 'new']);

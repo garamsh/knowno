@@ -12,6 +12,8 @@ import { setRequestCookies } from "@/testing/next-headers";
 import { signedInCookies } from "@/testing/session";
 
 import { loadEngine } from "../engine";
+import { orderQueue } from "../queue";
+import type { Random } from "../random";
 import { readToday } from "../read-today";
 import { dailyNewCards, dailyReviews, paceOf, type StudyDayTotal } from "../study-time";
 import { timeZoneCookie } from "../time-zone";
@@ -45,6 +47,8 @@ type FixtureDay = {
   extra: string[];
   backlog: boolean;
   studies: string[];
+  /** The cards a session shows, in order, when each random draw is 0. */
+  order: string[];
   /** The cards left today, and those with the cards done. */
   left: number;
   total: number;
@@ -59,6 +63,9 @@ type FixtureHistory = {
   pace: { reviewMs: number; firstMs: number };
   cases: FixtureDay[];
 };
+
+/** A source whose every draw is 0. */
+const firstDraw: Random = { nextInt: () => 0, nextDouble: () => 0 };
 
 const root = path.join(import.meta.dirname, "../../../../..");
 const histories = JSON.parse(
@@ -134,6 +141,7 @@ describe.each(histories)("$name", ({ timeZone, answers, days, pace, cases }) => 
       extra: cards.filter(({ id }) => studyDay.extra.has(id)).map(({ name }) => name),
       backlog: plan.selected.backlog,
       studies: plan.selected.cards.map(({ name }) => name),
+      order: orderQueue(plan.selected, firstDraw, plan.relearn).map(({ name }) => name),
       left,
       total: left + plan.done.size,
     }).toEqual({
@@ -145,6 +153,7 @@ describe.each(histories)("$name", ({ timeZone, answers, days, pace, cases }) => 
       extra: day.extra,
       backlog: day.backlog,
       studies: day.studies,
+      order: day.order,
       left: day.left,
       total: day.total,
     });

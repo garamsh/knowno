@@ -218,7 +218,12 @@ export type TodayCount = { review: number; fresh: number; backlog: boolean };
  * The cards a session studies: the due cards the day takes, then as many new ones as it has left,
  * oldest first. In a backlog the due cards come earliest due first.
  */
-export type SelectedQueue<C> = { cards: C[]; backlog: boolean };
+export type SelectedQueue<C> = {
+  cards: C[];
+  /** How many of `cards`, the last ones, are new. */
+  fresh: number;
+  backlog: boolean;
+};
 
 type Queueable = { id: CardId; createdAt: number };
 
@@ -256,12 +261,14 @@ export function selectQueue<C extends Queueable>(
   // Array.prototype.sort is stable, so equal times keep the order given.
   const earliest = [...due].sort((a, b) => a.due - b.due);
   const backlog = due.length > backlogDays * dailyLoad(reviewed);
+  const fresh = newCards(cards, states).slice(0, day.newCardsLeft);
   const waits = ({ card }: { card: C }) => day.waiting.has(card.id);
   return {
     cards: [
       ...(backlog ? earliest : due).filter((entry) => !waits(entry)).map(({ card }) => card),
-      ...newCards(cards, states).slice(0, day.newCardsLeft),
+      ...fresh,
     ],
+    fresh: fresh.length,
     backlog,
     waiting: earliest.filter(waits).map(({ card }) => card),
   };
@@ -277,21 +284,32 @@ export function newCards<C extends Queueable>(cards: readonly C[], states: CardS
 }
 
 /**
- * [queue]'s cards in an order drawn from [random]. In a backlog, each run of
- * [backlogBucketSize] consecutive cards is shuffled in its place, so earlier due cards still
- * come first and new cards last. Otherwise every order is equally likely: the due cards shuffled, with each new
- * card at a random place among them. Each draw picks the next card from those of its run not
- * yet placed, the first of them on a draw of 0.
+ * The cards a session opens with, in an order drawn from [random]: [queue]'s due cards, then its
+ * new ones, oldest first; and the [relearn] cards, still on "모른다" from earlier in the day, each
+ * put back as a re-show is (`reinsert`). A card due therefore comes before every new one, and a
+ * card missed comes back among whichever is being shown (ADR 0290).
+ *
+ * Every order of the due cards is equally likely, but in a backlog, where each run of
+ * [backlogBucketSize] consecutive ones is shuffled in its place, so earlier due cards still come
+ * first. Each draw picks the next card from those of its run not yet placed, the first of them on
+ * a draw of 0.
  */
-export function orderQueue<C>(queue: SelectedQueue<C>, random: Random): C[] {
-  const run = queue.backlog ? backlogBucketSize : Math.max(queue.cards.length, 1);
+export function orderQueue<C>(
+  queue: SelectedQueue<C>,
+  random: Random,
+  relearn: readonly C[] = [],
+): C[] {
+  const due = queue.cards.slice(0, queue.cards.length - queue.fresh);
+  const run = queue.backlog ? backlogBucketSize : Math.max(due.length, 1);
   const ordered: C[] = [];
-  for (let start = 0; start < queue.cards.length; start += run) {
-    const remaining = queue.cards.slice(start, start + run);
+  for (let start = 0; start < due.length; start += run) {
+    const remaining = due.slice(start, start + run);
     while (remaining.length > 0) {
       ordered.push(...remaining.splice(random.nextInt(remaining.length), 1));
     }
   }
+  ordered.push(...queue.cards.slice(due.length));
+  for (const card of relearn) reinsert(ordered, card, random);
   return ordered;
 }
 

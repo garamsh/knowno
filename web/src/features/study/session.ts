@@ -193,10 +193,7 @@ export class StudySession {
     private readonly newId: () => string,
   ) {
     this.random = seededRandom(plan.startedAt);
-    this.queue = orderQueue(plan.queue, this.random);
-    // The cards still on "모른다" come back as a re-show does: after a gap drawn from the session's
-    // random source, or at the end, in a backlog as out of one.
-    for (const card of plan.relearn) reinsert(this.queue, card, this.random);
+    this.queue = orderQueue(plan.queue, this.random, plan.relearn);
     this.extraCards = new Set(plan.extra);
     this.dayCards = new Set([
       ...plan.today.answers.flatMap(({ cardId }) => (this.extraCards.has(cardId) ? [] : [cardId])),
