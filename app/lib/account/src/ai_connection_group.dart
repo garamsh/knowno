@@ -9,7 +9,6 @@ import '../../design/theme.dart';
 import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
 import 'plan_controller.dart';
-import 'plus_sheet.dart';
 
 /// The `mcp` Edge Function on the project's custom domain, which Claude and
 /// ChatGPT connect to.
@@ -18,9 +17,9 @@ const mcpServerUrl = 'https://api.knowno.app/functions/v1/mcp';
 /// 설정's "AI 연결": the MCP server's address and how to add it in Claude and
 /// in ChatGPT, and what a connection may do. It needs no server, so it is
 /// drawn whatever the account's state. On the free plan it is locked, each row
-/// opens the purchase sheet and the address is not shown; a paid plan, an
-/// admin and a 무제한 holder see it whole, and so does an account whose plan
-/// is not known.
+/// opens the purchase sheet and the address is not shown, and where the build
+/// cannot sell it is not drawn at all; a paid plan, an admin and a 무제한
+/// holder see it whole, and so does an account whose plan is not known.
 class AiConnectionGroup extends ConsumerWidget {
   const AiConnectionGroup({super.key});
 
@@ -29,9 +28,11 @@ class AiConnectionGroup extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final colors = AppColors.of(context);
     final plan = ref.watch(planProvider);
+    final offer = ref.watch(purchaseOfferProvider);
     final locked = plan is PlanKnown && plan.standing.canBuy;
+    if (locked && offer == null) return const SizedBox.shrink();
     final lock = Icon(LucideIcons.lock, color: colors.muted);
-    VoidCallback? unlock() => locked ? () => showPlusSheet(context) : null;
+    VoidCallback? unlock() => offer == null ? null : () => offer(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
