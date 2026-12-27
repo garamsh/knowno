@@ -49,7 +49,7 @@ The `assistant` Edge Function, 말랑이 as an assistant that builds notes and c
 ### Stream
 
 - A started message is answered `200` with `text/event-stream`, each event `event: <name>` and one line of JSON `data`:
-  - `text` — `{delta}`, 말랑이's text as it arrives;
+  - `text` — `{delta}`, 말랑이's text as it arrives; a control token of the model's own that a call's text ends with, such as `<|end|>`, is left out, and what may be one is kept back until more text follows;
   - `interim` — `{}`, sent when a model call that streamed text ends in tool calls the function runs: every `text` event since the previous `interim`, or since the turn began, is interim, a passing status line, and the text of the call that ends the turn is the reply. A call that asks a choice ends the turn, so its text is the reply, and a proposal's in that call likewise; its mark waits until its tools ran and is sent only if the question was refused. Before the first text of a call that follows an interim one the function sends a `text` of `"\n\n"`, for a client that does not read `interim` and appends every `text`; it belongs to the text after it, so a client that reads `interim` drops it with interim text and trims a reply's leading whitespace ([ADR 0224](adr/0224-mark-the-text-before-a-tool-call-as-interim-with-an-interim-event-and-tell-the-model-to-give-one-reply-a-turn.md));
   - `citation` — `{url, title}`, a web source the reply cites, once per URL a message;
   - `proposal` — a proposal (§Proposals), whole, sent again whole under the same id when one of its groups is remade;

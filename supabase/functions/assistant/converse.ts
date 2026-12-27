@@ -107,6 +107,31 @@ Call revise_cards with proposal_id ${id} and remove set to the numbers of the ca
 const UNREACHABLE =
   "knowno's server did not answer. Nothing was read or shown by this call; try again in a moment.";
 
+/** A control token of a model's own, such as `<|end|>`, which one now and then writes as text. */
+const TOKEN = /^\s*<\|[a-z_]+\|>\s*$/;
+/** The end of a text that such a token may still come of. */
+const TOKEN_BEGUN = /\s*<(?:\|(?:[a-z_]*(?:\|(?:>\s*)?)?)?)?$/;
+
+/**
+ * Passes a call's text on to [show] but for a control token it ends with: what may be one is kept
+ * back until more text follows it, or `end` finds nothing did.
+ */
+function withoutEndToken(show: (delta: string) => void) {
+  let kept = "";
+  return {
+    add(delta: string) {
+      const text = kept + delta;
+      const at = text.match(TOKEN_BEGUN)?.index ?? text.length;
+      kept = text.slice(at);
+      if (at > 0) show(text.slice(0, at));
+    },
+    end() {
+      if (kept !== "" && !TOKEN.test(kept)) show(kept);
+      kept = "";
+    },
+  };
+}
+
 /**
  * Answers one message. With photos no job reads yet, it starts one and ends there, no model called;
  * otherwise it runs the tool loop: each model call streams its text and citations, the tools it
@@ -275,15 +300,18 @@ async function loop(
     }
     let result;
     let streamed = false;
+    const text = withoutEndToken((delta) => {
+      if (separate) {
+        send("text", { delta: PARAGRAPH_BREAK });
+        separate = false;
+      }
+      streamed = true;
+      send("text", { delta });
+    });
     try {
       result = await adapter.read(sseEvents(response.body), (event) => {
         if (event.kind === "text") {
-          if (separate && event.delta !== "") {
-            send("text", { delta: PARAGRAPH_BREAK });
-            separate = false;
-          }
-          if (event.delta !== "") streamed = true;
-          send("text", { delta: event.delta });
+          text.add(event.delta);
         } else if (!cited.has(event.url)) {
           cited.add(event.url);
           send("citation", { url: event.url, title: event.title });
@@ -295,6 +323,8 @@ async function loop(
         status: response.status,
         code: error.code,
       });
+    } finally {
+      text.end();
     }
     usage = plus(usage, result.usage);
     fetches += result.usage.webFetchRequests;

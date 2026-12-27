@@ -3569,6 +3569,28 @@ Deno.test("a draft with a card like an earlier one's is held back until the mode
   assert.equal(other.fake.requests.length, 2, "nothing asked of it");
 });
 
+Deno.test("a control token a reply ends with is left out, however it is cut, against one inside the reply and a sign that is none", async () => {
+  const shown = async (...deltas: string[]) => {
+    const fake = seed();
+    fake.replies.push(says(...deltas));
+    const run = await send(fake, {
+      body: { messages: [{ role: "user", text: "안녕" }] },
+    });
+    return run.events.filter((e) => e.event === "text")
+      .map((e) => e.data.delta).join("");
+  };
+  assert.equal(await shown("만들었어요. <|end|>"), "만들었어요.");
+  assert.equal(
+    await shown("만들었어요.", " <", "|en", "d|", ">\n"),
+    "만들었어요.",
+  );
+  assert.equal(
+    await shown("<|end|>", "는 글의 끝이에요."),
+    "<|end|>는 글의 끝이에요.",
+  );
+  assert.equal(await shown("3 < 5 ", "<"), "3 < 5 <");
+});
+
 Deno.test("a card that may repeat is shown beside the earlier one of its own name, against one made alike of another", async () => {
   const king = (name: string, year: number) =>
     card(
