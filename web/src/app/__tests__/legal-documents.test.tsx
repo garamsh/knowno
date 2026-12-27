@@ -36,8 +36,8 @@ const documents = [
     name: "the terms of service",
     page: TermsPage,
     title: "이용약관",
-    effectiveDate: "2026년 11월 30일",
-    effectiveSentence: "이 약관은 2026년 11월 30일부터 시행해요.",
+    effectiveDate: "2027년 1월 4일",
+    effectiveSentence: "이 약관은 2027년 1월 4일부터 시행해요.",
     headings: [
       "서비스",
       "계정과 로그인",
@@ -104,6 +104,31 @@ describe("the terms of service", () => {
         "사진으로 카드를 만드는 것은 요금제마다 쓸 수 있는 사진 수가 정해져 있고, 요금제에 따라 한 달 또는 하루 단위로 세요(한국 시간 기준). 프로 요금제는 사진 수에 제한이 없지만, 공정 이용을 위해 하루 1,000장까지 쓸 수 있어요.",
       ),
     ).toBeInTheDocument();
+  });
+});
+
+describe("the terms of service, on who may join and how", () => {
+  it("lets in from 14, by an emailed code or Google, and by Apple on iOS and the web", async () => {
+    await render(TermsPage, {});
+
+    const account = within(screen.getByRole("region", { name: "계정과 로그인" }));
+    expect(account.getByText("만 14세 이상만 가입할 수 있어요.")).toBeInTheDocument();
+    expect(
+      account.getByText(
+        "서비스는 로그인해야 쓸 수 있어요. 이메일로 받은 코드나 Google 계정으로 로그인하고, iOS 앱과 웹에서는 Apple 계정으로도 로그인할 수 있어요.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("says until when the earlier terms apply and what changes from them", async () => {
+    await render(TermsPage, {});
+
+    const effective = within(screen.getByRole("region", { name: "시행일" }));
+    expect(
+      effective.getByText(/^2027년 1월 4일 전까지는 2026년 11월 30일부터 시행한 글이 적용돼요/),
+    ).toBeInTheDocument();
+    expect(effective.getByText("만 14세 이상만 가입할 수 있다는 것을 더했어요.")).toBeInTheDocument();
+    expect(effective.getByText(/Google 계정으로만 로그인한다고 적었던 것을/)).toBeInTheDocument();
   });
 });
 
@@ -375,6 +400,18 @@ describe("the privacy policy", () => {
         changes.getByText(`${added} 새로 모으는 것이 아니라 글에 빠져 있던 내용이에요.`),
       ).toBeInTheDocument();
     }
+  });
+
+  it("lets in from 14, and lists that among the changes", async () => {
+    await render(PrivacyPage, {});
+
+    const items = within(
+      screen.getByRole("region", { name: "수집하는 개인정보 항목과 수집 방법" }),
+    );
+    // A paragraph holds more than the sentence asserted, so this matches by presence.
+    expect(items.getByText(/만 14세 이상만 가입할 수 있어요[.]$/)).toBeInTheDocument();
+    const changes = within(screen.getByRole("region", { name: "시행일과 변경" }));
+    expect(changes.getByText("만 14세 이상만 가입할 수 있다는 것을 더했어요.")).toBeInTheDocument();
   });
 
   it("says until when the earlier policy applies and what changes from it", async () => {

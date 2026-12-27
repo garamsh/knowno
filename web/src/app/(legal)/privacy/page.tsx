@@ -14,7 +14,7 @@ const sections: readonly LegalSection[] = [
     heading: "수집하는 개인정보 항목과 수집 방법",
     body: (
       <>
-        <p>알아몰라는 서비스에 꼭 필요한 정보만 받아요.</p>
+        <p>알아몰라는 서비스에 꼭 필요한 정보만 받아요. 만 14세 이상만 가입할 수 있어요.</p>
         <ul>
           <li>
             로그인: Google 로그인을 하면 Google이 전달하는 이메일 주소와 Google 계정 식별자, 그리고
@@ -423,6 +423,7 @@ const sections: readonly LegalSection[] = [
             Google 로그인을 할 때 Google이 처리할 수 있는 정보를 더했어요. 새로 모으는 것이 아니라
             글에 빠져 있던 내용이에요.
           </li>
+          <li>만 14세 이상만 가입할 수 있다는 것을 더했어요.</li>
         </ul>
         <p>내용이 바뀌면 시행하기 전에 이 페이지에서 바뀐 내용과 시행일을 알려 드려요.</p>
       </>
