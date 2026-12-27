@@ -2,7 +2,8 @@
  * The main service of the self-hosted edge runtime: it names the function a request is for, asks a
  * signed token of the functions `config.toml` gives `verify_jwt = true`, as Supabase's hosted
  * gateway does, and hands the request to that function. It refuses a request whose body would put
- * more in hand than the functions' workers hold.
+ * more in hand than the functions' workers hold, a body counted as in hand until its function has
+ * answered, to the end of an answer sent a piece at a time.
  */
 
 /** Each function served and its `verify_jwt` in `supabase/config.toml`, which a test compares. */
@@ -22,6 +23,13 @@ export const VERIFY_JWT: ReadonlyMap<string, boolean> = new Map([
  * in base64 with its cursor.
  */
 export const MAX_BODY_BYTES = 10 * 1024 * 1024;
+/**
+ * The functions whose largest body is another size: `assistant` reads a whole conversation, past
+ * its `MAX_REQUEST_BYTES`, which a test compares.
+ */
+const OWN_MAX_BODY_BYTES: ReadonlyMap<string, number> = new Map([
+  ["assistant", 32 * 1024 * 1024],
+]);
 /** What a request refused for the bodies already in hand is told to wait. */
 const RETRY_AFTER_SECONDS = 10;
 
@@ -74,9 +82,9 @@ export function createRouter(
     }
     // A body's room is taken before any of it is read, so a refused request has reached no function
     // and counted nothing.
-    const declared = declaredBytes(request);
-    const bytes = declared ?? MAX_BODY_BYTES;
-    if (bytes > MAX_BODY_BYTES) {
+    const largest = OWN_MAX_BODY_BYTES.get(name) ?? MAX_BODY_BYTES;
+    const bytes = declaredBytes(request) ?? largest;
+    if (bytes > largest) {
       return Response.json({ error: "too_large" }, { status: 413 });
     }
     // A request with no body, as a probe's GET, takes no room and is never refused.
@@ -87,26 +95,77 @@ export function createRouter(
       });
     }
     held += bytes;
+    let taken = true;
+    const release = () => {
+      if (taken) held -= bytes;
+      taken = false;
+    };
+    let streaming = false;
     try {
       if (bytes === 0) return await deps.serve(name, request);
       const body = watched(
         request.body!,
-        MAX_BODY_BYTES,
+        largest,
         deps.bodyIdleMs,
         deps.bodyMs,
       );
+      let answer;
       try {
-        return await Promise.race([
+        answer = await Promise.race([
           deps.serve(name, deps.withBody(request, body.stream)),
           body.late,
         ]);
       } finally {
         body.stop();
       }
+      // A function that streams its answer still holds the request while it does.
+      const type = answer.headers.get("Content-Type");
+      if (answer.body === null || !type?.startsWith("text/event-stream")) {
+        return answer;
+      }
+      streaming = true;
+      return new Response(untilEnded(answer.body, release), answer);
     } finally {
-      held -= bytes;
+      if (!streaming) release();
     }
   };
+}
+
+/**
+ * [body] passed on, calling [ended] once it has ended, failed or been cancelled. It is read as it
+ * comes, not as it is taken, so that a slow reader holds nothing back.
+ */
+function untilEnded(
+  body: ReadableStream<Bytes>,
+  ended: () => void,
+): ReadableStream<Bytes> {
+  const reader = body.getReader();
+  let cancelled = false;
+  return new ReadableStream<Bytes>({
+    start(controller) {
+      const pass = async () => {
+        try {
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (cancelled) return;
+            if (done) break;
+            controller.enqueue(value);
+          }
+          controller.close();
+        } catch (error) {
+          if (!cancelled) controller.error(error);
+        } finally {
+          ended();
+        }
+      };
+      pass();
+    },
+    cancel(reason) {
+      cancelled = true;
+      ended();
+      return reader.cancel(reason);
+    },
+  });
 }
 
 /** The bytes the request says its body has, or undefined when it does not say. */
