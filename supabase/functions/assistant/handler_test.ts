@@ -132,6 +132,27 @@ const JPEG = Uint8Array.of(
   0xff, 0xd8, 0xff, 0xe0, 0, 6, 0x4a, 0x46, 0x49, 0x46, 0xff, 0xda, 1, 2,
 );
 
+/**
+ * What the app's `downscalePhoto` made of a 24 by 16 camera photo of orientation 6: 16 by 24, the
+ * camera's Exif kept after the JFIF segment, less its orientation.
+ */
+const APP_JPEG = Uint8Array.from(
+  atob(
+    `/9j/4AAQSkZJRgABAQAAAQABAAD/4QBjRXhpZgAATU0AKgAAAAgAAwEPAAIAAAAHAAAAMgEQAAIAAAAET25lAIdpAAQA
+AAABAAAAOQAAAABDYW1lcmEAAAGQAwACAAAAFAAAAEcyMDI2OjEyOjI3IDEwOjAwOjAwAP/bAIQABQMEBAQDBQQEBAUF
+BQYHDAgHBwcHDwsLCQwRDxISEQ8RERMWHBcTFBoVEREYIRgaHR0fHx8TFyIkIh4kHB4fHgEFBQUHBgcOCAgOHhQRFB4e
+Hh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4e/8AAEQgAGAAQAwERAAIRAQMRAf/E
+AaIAAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKCxAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKB
+kaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqD
+hIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3
++Pn6AQADAQEBAQEBAQEBAAAAAAAAAQIDBAUGBwgJCgsRAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEHYXETIjKB
+CBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5
+eoKDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX2
+9/j5+v/aAAwDAQACEQMRAD8A9+rtOcKACgAoAKACgD//2Q==`,
+  ),
+  (char) => char.charCodeAt(0),
+);
+
 function seed(): Fake {
   return {
     decks: [
@@ -1530,6 +1551,7 @@ Deno.test("revise_cards changes nothing when a number, a card, its form or its f
     [{}, /from 1 to 3/],
     [{ remove: [4] }, /from 1 to 3/],
     [{ remove: [1, 1] }, /named once/],
+    [{ cards: [{ number: 2, card: null }] }, /and remove as a list/],
     [{ cards: [{ number: 1, card: { front: "" } }] }, /card 1:/],
     [{ cards: [{ number: 1, card: CLOZE_CARD }] }, /card 1 is now a cloze/],
     [{ cards: [{ number: 1, card: card("cat", "x") }] }, /card 1 repeats/],
@@ -1551,7 +1573,6 @@ Deno.test("revise_cards keeps a changed card's own id in a draft of changes, and
     kind: "changes",
     deck: { id: ADA_DECK, name: "영단어" },
     groups: [{
-    [{ cards: [{ number: 2, card: null }] }, /and remove as a list/],
       id: PROPOSAL.groups[0]!.id,
       title: "과일",
       format: "text",
@@ -3243,27 +3264,6 @@ Deno.test("photos whose job is refused are said to the model with the reason, an
   assert.equal([...later.jobs.values()][0]!.instructions, "읽어 줘");
 });
 
-Deno.test("photos of a day whose tokens ran out meanwhile are not read, and the model is told why", async () => {
-  const fake = seed();
-  fake.uploaded.add(`${ADA}/${photoOf(3)}`);
-  const fetchOf = fakeFetch(fake);
-  const logs: LogEntry[] = [];
-  fake.replies.push(says("내일 다시 해요."));
-  // The message starts under the budget, and a read of another job spends the rest meanwhile.
-  const handler = handlerOf(fake, logs, {
-    fetch: (url, init) => {
-      if (String(url).endsWith("/start_assistant_job")) fake.charged = 200_000;
-      return fetchOf(url, init);
-    },
-  });
-  const response = await handler(
-    new Request("http://localhost/assistant", {
-      method: "POST",
-      headers: { Authorization: "Bearer ada-token" },
-      body: JSON.stringify({
-        messages: [{ role: "user", text: "읽어 줘", photos: [photoOf(3)] }],
-      }),
-    }),
 Deno.test("photos that are gone are said to be so until 말랑이 has replied, against ones that wait for another job", async () => {
   const told = async (reply: string, spoil: (fake: Fake) => void) => {
     const fake = seed();
@@ -3290,6 +3290,27 @@ Deno.test("photos that are gone are said to be so until 말랑이 has replied, a
   assert.match(busy, /still being read/);
 });
 
+Deno.test("photos of a day whose tokens ran out meanwhile are not read, and the model is told why", async () => {
+  const fake = seed();
+  fake.uploaded.add(`${ADA}/${photoOf(3)}`);
+  const fetchOf = fakeFetch(fake);
+  const logs: LogEntry[] = [];
+  fake.replies.push(says("내일 다시 해요."));
+  // The message starts under the budget, and a read of another job spends the rest meanwhile.
+  const handler = handlerOf(fake, logs, {
+    fetch: (url, init) => {
+      if (String(url).endsWith("/start_assistant_job")) fake.charged = 200_000;
+      return fetchOf(url, init);
+    },
+  });
+  const response = await handler(
+    new Request("http://localhost/assistant", {
+      method: "POST",
+      headers: { Authorization: "Bearer ada-token" },
+      body: JSON.stringify({
+        messages: [{ role: "user", text: "읽어 줘", photos: [photoOf(3)] }],
+      }),
+    }),
   );
   await response.text();
   assert.equal(fake.jobs.size, 0);
@@ -3396,12 +3417,12 @@ async function readOf(answers: string[], photo: Uint8Array | null = JPEG) {
   );
   return {
     reading: fake.jobs.get(id)!.photos[0]!.reading,
-    /** What each call was shown: the photo as sent, or its Exif orientation. */
-    shown: sent.map((address) =>
-      address.startsWith("data:")
-        ? atob(address.split(",")[1]!).charCodeAt(2 + 4 + 6 + 8 + 2 + 9)
-        : "as sent"
-    ),
+    /** What each call was shown: the photo as sent, or the orientation its one Exif segment names. */
+    shown: sent.map((address) => {
+      if (!address.startsWith("data:")) return "as sent";
+      const [, tiff, more] = atob(address.split(",")[1]!).split("Exif\0\0");
+      return more === undefined ? tiff!.charCodeAt(8 + 2 + 9) : "two";
+    }),
     plain: fake.requests.at(-1)!.instructions === READING_PROMPT,
     charged: fake.charged,
     calls: run.logs.find((entry) => entry.user_id !== null)!.model_calls,
@@ -3431,14 +3452,34 @@ Deno.test("a photo read as lying on its side is read again turned, each answer a
   assert.deepEqual(head.shown, ["as sent", 3]);
 });
 
+Deno.test("a photo with Exif of its own is turned from how that shows it, its Exif replaced", async () => {
+  const said = ["Top edge: right", "Top edge: top\n# 1단원"];
+  const app = await readOf(said, APP_JPEG);
+  assert.equal(app.reading, "# 1단원");
+  assert.deepEqual(app.shown, ["as sent", 8]);
+  const set = turned(APP_JPEG, 1)!;
+  assert.deepEqual(
+    set.slice(-600),
+    APP_JPEG.slice(-600),
+    "the image data stays as it was",
+  );
+  assert.deepEqual(turned(set, 3), turned(APP_JPEG, 0));
+  // An orientation of 3 shows it on its head: a quarter more is 6.
+  assert.deepEqual(
+    (await readOf(said, turned(APP_JPEG, 2))).shown,
+    ["as sent", 6],
+  );
+});
+
 Deno.test("a photo that never reads as upright once turned, or cannot be turned, is read as it was sent", async () => {
-  const tagged = turned(JPEG, 1)!;
+  const mirrored = turned(JPEG, 0)!;
+  mirrored[2 + 4 + 6 + 8 + 2 + 9] = 2;
   const cases: [string, string[], Uint8Array | null, unknown[]][] = [
     ["never upright", ["right", "right", "right"], JPEG, ["as sent", 8, 3]],
     ["back where it began", ["right", "left"], JPEG, ["as sent", 8]],
     ["unsure once turned", ["right", "unsure"], JPEG, ["as sent", 8]],
     ["no JPEG", ["right"], new Uint8Array(20), ["as sent"]],
-    ["Exif of its own", ["right"], tagged, ["as sent"]],
+    ["mirrored by its Exif", ["right"], mirrored, ["as sent"]],
     ["not given", ["right"], null, ["as sent"]],
   ];
   for (const [name, said, photo, shown] of cases) {

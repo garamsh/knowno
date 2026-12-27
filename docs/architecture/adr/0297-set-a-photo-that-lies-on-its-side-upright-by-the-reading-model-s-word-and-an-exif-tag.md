@@ -13,9 +13,9 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 ## Decision
 
 - **The reading model is asked.** A photo's read begins with one line naming the edge of the photo the page's top points to, or `unsure`. `top` and `unsure` go on with the page, so an upright photo is read in the one call it always took; for the other three the model writes nothing more.
-- **An Exif tag turns it.** The worker puts the Exif orientation tag for that edge in front of the JPEG, its pixels untouched, and asks again with the photo in the request. The providers apply the tag as every image viewer does.
+- **An Exif tag turns it.** The worker puts the Exif orientation tag for that edge in the JPEG, its pixels untouched and any Exif of its own replaced, and asks again with the photo in the request. The providers apply the tag as every image viewer does. The app's photos keep the camera's Exif less its orientation, which the app has applied; a photo that still names one is turned from there.
 - **The answers add up.** A model takes left for right more often than it misses that a page is upside down. Each answer is added to the turn before, twice at most.
-- **Only `top` is trusted.** A turned photo is read as the page only once the model calls it upright. Otherwise, and where the photo is no JPEG, has Exif of its own, is over 3.75 MB or is not given by Storage, it is read as it was sent, without the question.
+- **Only `top` is trusted.** A turned photo is read as the page only once the model calls it upright. Otherwise, and where the photo is no JPEG, is mirrored by its Exif, is over 3.75 MB or is not given by Storage, it is read as it was sent, without the question.
 - The question is code-owned, as the reading's instructions are; no screen changes.
 
 ## What was checked
