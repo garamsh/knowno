@@ -11,7 +11,6 @@ import 'legal.dart';
 import 'providers.dart';
 import 'plan.dart';
 import 'plan_controller.dart';
-import 'plus_sheet.dart';
 import 'purchase_store.dart';
 
 /// The name a user reads for [plan].
