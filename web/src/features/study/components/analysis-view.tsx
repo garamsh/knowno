@@ -245,7 +245,7 @@ function MissedList({ missed }: { missed: WrongRow[] }) {
       {missed.map(({ id, front, back, days }) => (
         <li key={id} className="flex min-h-12 items-center gap-3 py-2">
           <p className="w-30 shrink-0 self-center text-body break-words text-ink">{front}</p>
-          <p className="min-w-0 flex-1 self-stretch border-l border-outline pl-4 text-body break-words text-ink">
+          <p className="flex min-w-0 flex-1 items-center self-stretch border-l border-outline pl-4 text-body break-words text-ink">
             {back}
           </p>
           <p className="text-caption text-dont-know-text">
