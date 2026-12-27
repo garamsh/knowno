@@ -34,9 +34,11 @@ const shared = {
   paceHalfLife: queue.paceHalfLife,
   answerCapMs: queue.answerCapMs,
   paceMinimum: queue.paceMinimum,
-  defaultReviewCardMs: queue.defaultReviewCardMs,
-  defaultNewCardMs: queue.defaultNewCardMs,
   defaultAnswerMs: queue.defaultAnswerMs,
+  defaultNewMissPercent: queue.defaultNewMissPercent,
+  defaultReviewMissPercent: queue.defaultReviewMissPercent,
+  missedRecallPercent: queue.missedRecallPercent,
+  knownRecallPercent: queue.knownRecallPercent,
   reviewAverageDays: queue.reviewAverageDays,
   dayCeilingPercent: queue.dayCeilingPercent,
   reviewsPerNewCard: queue.reviewsPerNewCard,
@@ -63,6 +65,15 @@ describe("the queue rules", () => {
 
   it("are every rule queue.dart declares, so a new one is compared too", () => {
     expect([...dartConstants(queueDart).keys()].sort()).toEqual(Object.keys(shared).sort());
+  });
+
+  it("take the recall a card is shown again at from the engine", () => {
+    const recall = (file: string, name: string) =>
+      new RegExp(`const ${name}: f\\d\\d = (0\\.\\d+);`).exec(
+        readFileSync(path.join(root, "engine/src", file), "utf8"),
+      )?.[1];
+    expect(recall("schedule.rs", "RESHOW_RECALL")).toBe(String(queue.missedRecallPercent / 100));
+    expect(recall("fsrs.rs", "DESIRED_RETENTION")).toBe(String(queue.knownRecallPercent / 100));
   });
 
   it("keep the minutes within the server's bounds", () => {
