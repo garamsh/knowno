@@ -4,7 +4,7 @@
 import { entry, fail, read } from "./process.ts";
 
 /** The check ci-full.yml reports a run of the whole set under, run on dev and by hand. */
-const FULL_CHECK = "ci (full)";
+export const FULL_CHECK = "ci (full)";
 
 /** The GitHub Actions app, so that no other app's check of that name counts. */
 const GITHUB_ACTIONS_APP = 15368;
