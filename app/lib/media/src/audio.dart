@@ -10,6 +10,7 @@ import 'package:record/record.dart';
 import 'failure.dart';
 import 'media_store.dart';
 import 'model.dart';
+import 'sound_only.dart';
 
 /// Plays a stored audio file by its id, one at a time.
 abstract interface class AudioPlayback {
@@ -69,6 +70,23 @@ PreparedAudio prepareAudio(
     sha256.convert(bytes).toString(),
     mimeType: mimeType,
     duration: duration,
+  );
+}
+
+/// [picked], the bytes of a file of [mimeType], as stored: its sound alone,
+/// as [soundOnly] leaves it, and its length as [lengthOf] reads it. Throws
+/// [MediaUnreadable] for a file cut short or whose sound cannot be told apart,
+/// and [MediaTooLarge] past either limit.
+Future<PreparedAudio> preparePickedAudio(
+  Uint8List picked, {
+  required String mimeType,
+  required Future<Duration> Function(Uint8List sound) lengthOf,
+}) async {
+  final sound = soundOnly(picked);
+  return prepareAudio(
+    sound,
+    mimeType: mimeType,
+    duration: await lengthOf(sound),
   );
 }
 
@@ -210,10 +228,10 @@ final class DeviceAudioPick implements AudioPick {
     } on IOException catch (cause) {
       throw MediaUnreadable(cause);
     }
-    return prepareAudio(
+    return preparePickedAudio(
       bytes,
       mimeType: mimeType,
-      duration: await _durationOf(bytes, file.extension!),
+      lengthOf: (sound) => _durationOf(sound, file!.extension!),
     );
   }
 

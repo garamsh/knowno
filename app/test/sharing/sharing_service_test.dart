@@ -311,7 +311,7 @@ void main() {
       answer: 'beak',
     );
     final image = preparedImage(5);
-    final recording = mp4Bytes(7);
+    final recording = storedSound();
     late Directory directory;
     late FakeMediaServer media;
     late MediaStore store;
