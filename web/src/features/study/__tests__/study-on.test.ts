@@ -249,4 +249,53 @@ describe("today's list in the session", () => {
     study.answer("know");
     expect(study.view()).toMatchObject({ done: 2, total: 2 });
   });
+
+  it("counts an answer in the day with the clock set back before it", () => {
+    let now = start;
+    const study = new StudySession(
+      plan(["a"], [], false),
+      () => now,
+      () => "review1",
+    );
+    now = start - 86_400_000;
+    study.answer("know");
+    expect(study.view()).toMatchObject({ kind: "complete", done: 1 });
+  });
+
+  it("past today's cards, does not bring back a card missed and then known, and leaves the day's minutes to a card known today", () => {
+    let now = start;
+    let id = 0;
+    const study = new StudySession(
+      {
+        ...plan(["today"], [], false),
+        model: "fsrs7",
+        dailyMinutes: 5,
+        more: Array.from({ length: 20 }, (_, index) => card(`more${String(index)}`)),
+      },
+      () => now,
+      () => `review${String((id += 1))}`,
+    );
+    // Missed, then known, which holds it for nearly an hour.
+    study.answer("dontKnow");
+    now += 5 * 60_000;
+    study.answer("know");
+    expect(study.view().kind).toBe("complete");
+
+    study.studyOn();
+    const missed = current(study);
+    study.answer("dontKnow");
+    const shown: string[] = [];
+    // More than the day's minutes, past the day's cards.
+    for (let index = 0; index < 12; index += 1) {
+      shown.push(current(study));
+      now += 30_000;
+      study.answer("know");
+    }
+    expect(shown.filter((name) => name === missed)).toHaveLength(1);
+    expect(shown).not.toContain("today");
+
+    now += 3_600_000;
+    study.answer("know");
+    expect(current(study)).toBe("today");
+  });
 });

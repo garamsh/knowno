@@ -321,6 +321,18 @@ fn a_card_known_answered_before_its_time_was_shown_early() {
     assert!(!then(Rating::Good, at).early);
     let missed = then(Rating::Again, Timestamp(at.0 - 1));
     assert!(missed.early && missed.known);
+    // Shown early once, it stays so whatever answers follow, each at its time.
+    let mut reviews = known.clone();
+    reviews.push(Review {
+        rating: Rating::Good,
+        at: Timestamp(at.0 - 1),
+    });
+    let next = repeat(&reviews).expect("within the day").at;
+    reviews.push(Review {
+        rating: Rating::Again,
+        at: next,
+    });
+    assert!(repeat(&reviews).expect("missed").early);
     // A card still missed is answered again before its time without counting as early.
     let twice = answers(&[(Rating::Again, 0), (Rating::Again, 1)]);
     assert!(!repeat(&twice).expect("missed").early);
