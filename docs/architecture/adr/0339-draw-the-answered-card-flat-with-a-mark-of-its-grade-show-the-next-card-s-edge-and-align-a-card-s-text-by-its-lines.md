@@ -21,7 +21,7 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 - **Alignment.** A card's text is centred up to three lines and starts at the side past them, whatever its size. The previous card's front and back are aligned together, by the longer of the two.
 - **The whole card's dialog** starts every side at the left on both clients, in the previous card's sizes, which are the card's own content and so outside a screen's three type sizes.
 - **The card editor's preview** draws its turned side as the previous card is drawn, at its height and insets, on an edge and with no mark.
-- **The top bar** is 64 high, with a 24 icon, a 12 px bar on `hairline` and the cards done in bold.
+- **The top bar** is 64 high, with a 24 icon, a 12 px bar on `hairline` and the cards done in bold. The count is 16 where the drawing has 15: photo import's bar, 16, can be above it, beside captions at 13 and the guide's button at 14, and a screen has at most three type sizes ([ADR 0119](0119-draw-every-screen-from-one-radius-scale-one-chip-three-type-sizes-a-press-dim-and-three-haptics-and-a-hidden-blank-as-an-empty-underlined-gap.md)).
 - This supersedes, in ADR 0151, the previous card's edge, its 3 px line in `know` and `dontKnowText` and its grade by the line alone; in ADR 0042, the two cards' one size; and in ADR 0123, the alignment by size.
 
 ## Consequences

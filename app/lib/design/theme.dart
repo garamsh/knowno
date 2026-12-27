@@ -353,12 +353,12 @@ abstract final class AppType {
     fontWeight: FontWeight.w600,
   );
 
-  /// Study's count of the day's cards beside its bar: 15/20, medium, the cards
+  /// Study's count of the day's cards beside its bar: 16/20, medium, the cards
   /// done in extra bold.
   static const count = TextStyle(
     fontFamily: appFontFamily,
-    fontSize: 15,
-    height: 20 / 15,
+    fontSize: 16,
+    height: 20 / 16,
     fontWeight: FontWeight.w500,
   );
 
