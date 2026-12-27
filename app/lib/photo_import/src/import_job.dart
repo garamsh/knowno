@@ -86,8 +86,7 @@ final class JobPhoto {
   /// Whether it is of the photos read together now.
   bool _current = true;
 
-  /// The cards read off the page so far, before it is read to its end; kept
-  /// through a failure, so reading it again adds to them.
+  /// The cards read off the page so far, before it is read to its end.
   List<CandidateCard> _readSoFar = const [];
 
   /// The sets the function made of the cards, one for each time the page was
@@ -118,6 +117,13 @@ final class JobPhoto {
   String? _cursor;
 
   Completer<void>? _cancel;
+
+  /// What it ends as with the cards read so far, no more of it being read.
+  PhotoRead _endHere() {
+    _cursor = null;
+    _cut = true;
+    return PhotoRead(_readSoFar);
+  }
 
   /// Whether the function said it reads the photo no more after its first time.
   bool _rereadRefused = false;
@@ -355,11 +361,7 @@ final class ImportJob extends ChangeNotifier {
       photo
         .._letGo()
         ..state = const PhotoWaiting();
-      if (photo._cursor == null) continue;
-      photo
-        .._cursor = null
-        .._cut = true
-        ..state = PhotoRead(photo._readSoFar);
+      if (photo._cursor != null) photo.state = photo._endHere();
     }
     photos.removeWhere(_unsent);
     _changed();
@@ -981,12 +983,9 @@ final class ImportJob extends ChangeNotifier {
         return;
       }
       photo._busy = 0;
-      next = PhotoFailed(busy);
+      next = _endOf(photo, busy);
     } on PhotoImportFailure catch (failure) {
-      // The function took the cursor, or no longer takes it: the photo is
-      // read again from the start, keeping the cards read so far.
-      photo._cursor = null;
-      next = PhotoFailed(failure);
+      next = _endOf(photo, failure);
     } finally {
       photo._cancel = null;
     }
@@ -994,6 +993,11 @@ final class ImportJob extends ChangeNotifier {
     photo.state = next;
     _changed();
   }
+
+  /// What reading [photo] ends as once [failure] stops it: a page read in part
+  /// is counted already, so its cards stand and it is not sent again.
+  static PhotoState _endOf(JobPhoto photo, PhotoImportFailure failure) =>
+      photo._readSoFar.isEmpty ? PhotoFailed(failure) : photo._endHere();
 
   /// [read] followed by those of [more] whose front none of [read] has, as
   /// the function compares the fronts a request reads on past.

@@ -643,31 +643,32 @@ void main() {
     );
 
     testWidgets(
-      'a cursor the function no longer takes ends the reading with the retryable failure, and a retry reads the photo from the start, keeping the cards read so far',
+      'a page whose reading on fails ends with the cards read, which says it was cut, and is not counted again',
       (tester) async {
         final import = await _Import.open(tester);
-        import.photos.libraryPhotos = [
-          for (final width in [10, 20]) Future.value(photoOfWidth(width)),
-        ];
-        await import.pick();
-        await import.answerCall(1, {'oiseau': 'bird'});
-        await import.answerCall(0, {'chat': 'cat'}, cursor: 'stale');
+        await import.shoot();
+        await import.answerCall(0, {
+          'chat': 'cat',
+          'chien': 'dog',
+        }, cursor: 'stale');
         import
-            .calls(2)
+            .calls(1)
             .answer
             .completeError(const ServiceFailed('HTTP 410 cursor_expired'));
-        await import.frames();
-        expect(_shown("Couldn't read 1 photo"), findsOneWidget);
-        expect(import.client.calls, hasLength(3), reason: 'nothing sent on');
-
-        await import.tap(_shown('Try again'));
-        expect(import.client.calls, hasLength(4));
-        expect(import.calls(3).cursor, isNull, reason: 'from the start');
-        await import.answerCall(3, {'chien': 'dog'});
         await tester.pumpAndSettle();
-        expect(_made, findsOneWidget);
-        expect(_shown('chat'), findsOneWidget, reason: 'read before the 410');
-        expect(import.imports.job?.list?.cardCount, 3);
+        expect(_shown('chat'), findsOneWidget);
+        expect(_shown('chien'), findsOneWidget);
+        expect(
+          _shown('There was a lot here, so only some cards were made'),
+          findsOneWidget,
+        );
+        expect(_shown("Couldn't read this photo"), findsNothing);
+        expect(import.imports.job!.failures, isEmpty);
+        expect(import.client.calls, hasLength(2));
+        expect(import.client.usages, 1);
+
+        await import.tap(find.byTooltip('Close'));
+        expect(_shown('Discard the cards found?'), findsOneWidget);
         await import.close();
       },
     );
