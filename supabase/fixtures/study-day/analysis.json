@@ -5,24 +5,82 @@
       "name": "a month of study",
       "now": "2027-01-20T12:00:00+09:00",
       "cards": [
-        { "id": "a1", "deck": "history", "progress": "learning", "recall": 0.95, "due": "2027-01-21T04:00:00+09:00" },
-        { "id": "a2", "deck": "history", "progress": "learning", "recall": 0.5, "due": "2027-01-20T04:00:00+09:00" },
-        { "id": "b1", "deck": "english", "progress": "mastered", "recall": 0.92, "due": "2027-01-23T04:00:00+09:00" },
-        { "id": "b2", "deck": "english", "progress": "mastered", "recall": 0.9, "due": "2027-01-24T03:59:00+09:00" },
-        { "id": "c", "count": 14, "deck": "law", "progress": "learning", "recall": 0.9, "due": "2027-01-23T12:00:00+09:00" },
+        {
+          "id": "a1",
+          "deck": "history",
+          "progress": "learning",
+          "recall": 0.95,
+          "due": "2027-01-21T04:00:00+09:00"
+        },
+        {
+          "id": "a2",
+          "deck": "history",
+          "progress": "learning",
+          "recall": 0.5,
+          "due": "2027-01-20T04:00:00+09:00"
+        },
+        {
+          "id": "b1",
+          "deck": "english",
+          "progress": "mastered",
+          "recall": 0.92,
+          "due": "2027-01-23T04:00:00+09:00"
+        },
+        {
+          "id": "b2",
+          "deck": "english",
+          "progress": "mastered",
+          "recall": 0.9,
+          "due": "2027-01-24T03:59:00+09:00"
+        },
+        {
+          "id": "c",
+          "count": 14,
+          "deck": "law",
+          "progress": "learning",
+          "recall": 0.9,
+          "due": "2027-01-23T12:00:00+09:00"
+        },
         { "id": "new", "deck": "law", "progress": "fresh" }
       ],
       "series": [
-        { "card": "a1", "from": "2027-01-01", "answers": "kkkdkkkkdkkkkkdkkkkk" },
+        {
+          "card": "a1",
+          "from": "2027-01-01",
+          "answers": "kkkdkkkkdkkkkkdkkkkk"
+        },
         { "card": "a2", "from": "2027-01-05", "answers": "kkdkdkkdkkkdkkkk" },
-        { "card": "b1", "from": "2027-01-01", "answers": "kkkkkkkkkkkkkkkkkkkk" },
-        { "card": "b2", "from": "2027-01-01", "answers": "kkkkkkkkkkdkkkkkkkkk" },
+        {
+          "card": "b1",
+          "from": "2027-01-01",
+          "answers": "kkkkkkkkkkkkkkkkkkkk"
+        },
+        {
+          "card": "b2",
+          "from": "2027-01-01",
+          "answers": "kkkkkkkkkkdkkkkkkkkk"
+        },
         { "card": "deleted", "from": "2026-12-01", "answers": "kdddd" }
       ],
       "answers": [
-        { "card": "a1", "at": "2027-01-15T12:05:00+09:00", "know": false, "seconds": 5 },
-        { "card": "a2", "at": "2027-01-18T12:05:00+09:00", "know": true, "seconds": 100 },
-        { "card": "deleted", "at": "2026-12-10T03:59:00+09:00", "know": true, "seconds": 5 }
+        {
+          "card": "a1",
+          "at": "2027-01-15T12:05:00+09:00",
+          "know": false,
+          "seconds": 5
+        },
+        {
+          "card": "a2",
+          "at": "2027-01-18T12:05:00+09:00",
+          "know": true,
+          "seconds": 100
+        },
+        {
+          "card": "deleted",
+          "at": "2026-12-10T03:59:00+09:00",
+          "know": true,
+          "seconds": 5
+        }
       ],
       "expect": {
         "stuck": [{ "deck": "history", "reviews": 34, "known": 27 }],
@@ -52,10 +110,103 @@
       }
     },
     {
+      "name": "just short of each threshold",
+      "now": "2027-01-20T12:00:00+09:00",
+      "cards": [
+        { "id": "x1", "deck": "x", "progress": "learning", "recall": 0.9 },
+        { "id": "x2", "deck": "x", "progress": "learning", "recall": 0.9 },
+        {
+          "id": "d21",
+          "count": 30,
+          "deck": "y",
+          "progress": "learning",
+          "recall": 0.9,
+          "due": "2027-01-21T12:00:00+09:00"
+        },
+        {
+          "id": "d22",
+          "count": 30,
+          "deck": "y",
+          "progress": "learning",
+          "recall": 0.9,
+          "due": "2027-01-22T12:00:00+09:00"
+        },
+        {
+          "id": "d23",
+          "count": 30,
+          "deck": "y",
+          "progress": "learning",
+          "recall": 0.9,
+          "due": "2027-01-23T12:00:00+09:00"
+        },
+        {
+          "id": "d24",
+          "count": 30,
+          "deck": "y",
+          "progress": "learning",
+          "recall": 0.9,
+          "due": "2027-01-24T12:00:00+09:00"
+        },
+        {
+          "id": "d25",
+          "count": 30,
+          "deck": "y",
+          "progress": "learning",
+          "recall": 0.9,
+          "due": "2027-01-25T12:00:00+09:00"
+        },
+        {
+          "id": "d26",
+          "count": 30,
+          "deck": "y",
+          "progress": "learning",
+          "recall": 0.9,
+          "due": "2027-01-26T12:00:00+09:00"
+        },
+        {
+          "id": "d27",
+          "count": 42,
+          "deck": "y",
+          "progress": "learning",
+          "recall": 0.9,
+          "due": "2027-01-27T12:00:00+09:00"
+        }
+      ],
+      "series": [
+        { "card": "x1", "from": "2027-01-05", "answers": "kkkdkkkkkdkkkkkk" },
+        { "card": "x2", "from": "2027-01-05", "answers": "kkkkkdkkkkkkkkkk" }
+      ],
+      "answers": [],
+      "expect": {
+        "stuck": [],
+        "judged": true,
+        "wrong": [],
+        "remembered": 202,
+        "reviewed": 224,
+        "mastered": 0,
+        "learning": 224,
+        "fresh": 0,
+        "fading": 0,
+        "upcoming": [30, 30, 30, 30, 30, 30, 42],
+        "studied": { "2027-01-20": { "cards": 2, "seconds": 10 } },
+        "weekSeconds": 30,
+        "lastWeekSeconds": 70,
+        "firstAnswer": "2027-01-05",
+        "firstWeek": false,
+        "suggestion": null
+      }
+    },
+    {
       "name": "the first week",
       "now": "2027-01-20T12:00:00+09:00",
       "cards": [
-        { "id": "a1", "deck": "history", "progress": "learning", "recall": 0.9, "due": "2027-01-21T04:00:00+09:00" }
+        {
+          "id": "a1",
+          "deck": "history",
+          "progress": "learning",
+          "recall": 0.9,
+          "due": "2027-01-21T04:00:00+09:00"
+        }
       ],
       "series": [{ "card": "a1", "from": "2027-01-14", "answers": "kdddddd" }],
       "answers": [],
