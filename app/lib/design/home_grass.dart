@@ -1,5 +1,7 @@
 import 'dart:math';
+import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
@@ -223,14 +225,31 @@ Rect _boxOf(PlacedPlant plant) {
   ).shift(root);
 }
 
+/// What [of] gives for a grass of [days], [last] of the way from what it gives
+/// for one a day younger.
+double _growing(int days, double last, double Function(double grown) of) =>
+    last == 1
+    ? of(grownBy(days))
+    : lerpDouble(of(grownBy(days - 1)), of(grownBy(days)), last)!;
+
 /// The colour of [meadow]'s shade in a grass of [days]: from the [ground]'s
 /// own to the meadow's.
-Color _shade(_Ink meadow, int days, Brightness brightness, Color ground) =>
-    Color.lerp(ground, meadow._of(brightness), min(1, grownBy(days) * 1.25))!;
+Color _shade(
+  _Ink meadow,
+  int days,
+  double last,
+  Brightness brightness,
+  Color ground,
+) => Color.lerp(
+  ground,
+  meadow._of(brightness),
+  _growing(days, last, (grown) => min(1, grown * 1.25)),
+)!;
 
-/// The colour of the hill under the sky in a grass of [days].
-Color hillColor(int days, Brightness brightness, Color ground) =>
-    _shade(_Ink.meadow1, days, brightness, ground);
+/// The colour of the hill under the sky in a grass of [days], [last] of the
+/// last of them grown.
+Color hillColor(int days, double last, Brightness brightness, Color ground) =>
+    _shade(_Ink.meadow1, days, last, brightness, ground);
 
 extension on _Ink {
   Color _of(Brightness brightness) => switch (brightness) {
@@ -239,19 +258,19 @@ extension on _Ink {
   };
 }
 
-/// Draws [plants] in a grass of [days], [at] being where the sky meets the
-/// ground at its left.
+/// Draws [plants] in a grass of [days], [last] of the last of them grown, [at]
+/// being where the sky meets the ground at its left.
 void paintPlants(
   Canvas canvas,
   Offset at,
   Iterable<PlacedPlant> plants, {
   required int days,
+  required double last,
   required Brightness brightness,
 }) {
-  final grown = grownBy(days);
   for (final (:item, :root, :scale, :flip) in plants) {
     final _Item(:plant, :scaleX, :scaleY, :ink, :flower) = _items[item];
-    final size = _items[item].sizeAt(grown) * scale;
+    final size = _growing(days, last, _items[item].sizeAt) * scale;
     if (size == 0) continue;
     canvas
       ..save()
@@ -287,11 +306,15 @@ class HomeGrass extends StatefulWidget {
   const HomeGrass({
     super.key,
     required this.days,
+    this.growing,
     this.below = 0,
     required this.child,
   });
 
   final int days;
+
+  /// How far the last of [days] has grown, from 0 to 1; whole without it.
+  final ValueListenable<double>? growing;
 
   /// How far the ground goes on under [child], behind a bar at the foot of the
   /// screen.
@@ -322,6 +345,7 @@ class _HomeGrassState extends State<HomeGrass> {
         bottom: -widget.below,
         child: _GrassBox(
           days: widget.days,
+          growing: widget.growing,
           words: _words,
           week: _week,
           brightness: Theme.of(context).brightness,
@@ -373,6 +397,7 @@ class OffGrass extends StatelessWidget {
 class _GrassBox extends LeafRenderObjectWidget {
   const _GrassBox({
     required this.days,
+    required this.growing,
     required this.words,
     required this.week,
     required this.brightness,
@@ -380,6 +405,7 @@ class _GrassBox extends LeafRenderObjectWidget {
   });
 
   final int days;
+  final ValueListenable<double>? growing;
   final SceneClearance words;
   final SceneClearance week;
   final Brightness brightness;
@@ -421,12 +447,23 @@ class _RenderGrass extends RenderBox {
     return (plants: placeGrass(size, week, _now.words.on(this)), week: week);
   }();
 
+  /// How far the last day had grown when the grass was drawn.
+  var _last = 1.0;
+
+  double get _lastNow => _now.growing?.value ?? 1;
+
+  void _grow() {
+    if (_lastNow != _last) markNeedsPaint();
+  }
+
   void _listen() {
+    _now.growing?.addListener(_grow);
     _now.words.addListener(_placeAgain);
     _now.week.addListener(_placeAgain);
   }
 
   void _forget() {
+    _now.growing?.removeListener(_grow);
     _now.words.removeListener(_placeAgain);
     _now.week.removeListener(_placeAgain);
   }
@@ -470,11 +507,12 @@ class _RenderGrass extends RenderBox {
   void paint(PaintingContext context, Offset offset) {
     final _GrassBox(:days, :brightness, :ground) = _now;
     if (days == 0) return;
+    final last = _last = _lastNow;
     final (:plants, :week) = _place();
     final canvas = context.canvas
       ..save()
       ..clipRect(paintBounds.shift(offset));
-    Color shade(_Ink meadow) => _shade(meadow, days, brightness, ground);
+    Color shade(_Ink meadow) => _shade(meadow, days, last, brightness, ground);
     void curve(Path path, _Ink meadow, double y) => canvas
       ..save()
       ..translate(offset.dx, offset.dy + y)
@@ -484,7 +522,14 @@ class _RenderGrass extends RenderBox {
     canvas.drawRect(offset & size, Paint()..color = shade(_Ink.meadow1));
     curve(_meadow2(), _Ink.meadow2, -413);
     if (week != null) curve(_meadow3(), _Ink.meadow3, week.bottom - 508);
-    paintPlants(canvas, offset, plants, days: days, brightness: brightness);
+    paintPlants(
+      canvas,
+      offset,
+      plants,
+      days: days,
+      last: last,
+      brightness: brightness,
+    );
     canvas.restore();
   }
 }

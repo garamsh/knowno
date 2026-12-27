@@ -275,12 +275,19 @@ class RenderKeepClear extends RenderProxyBox {
 /// stand still under reduce motion, where a [TickerMode] above is off, as on a
 /// tab or a route not shown, and while the app is not in the foreground.
 class HomeScene extends StatefulWidget {
-  const HomeScene({super.key, required this.clearance, this.grass = 0});
+  const HomeScene({
+    super.key,
+    required this.clearance,
+    this.grass = 0,
+    this.growing,
+  });
 
   final SceneClearance clearance;
 
-  /// How many days have grown the hill's grass ([HomeGrass]).
+  /// How many days have grown the hill's grass ([HomeGrass]), and how far
+  /// the last of them has, from 0 to 1; whole without it.
   final int grass;
+  final ValueListenable<double>? growing;
 
   @override
   State<HomeScene> createState() => _HomeSceneState();
@@ -346,6 +353,7 @@ class _HomeSceneState extends State<HomeScene>
       seconds: _seconds,
       clearance: widget.clearance,
       grass: widget.grass,
+      growing: widget.growing,
       brightness: Theme.of(context).brightness,
       ground: colors.ground,
     );
@@ -357,6 +365,7 @@ class _SceneBox extends LeafRenderObjectWidget {
     required this.seconds,
     required this.clearance,
     required this.grass,
+    required this.growing,
     required this.brightness,
     required this.ground,
   });
@@ -364,6 +373,7 @@ class _SceneBox extends LeafRenderObjectWidget {
   final ValueListenable<double> seconds;
   final SceneClearance clearance;
   final int grass;
+  final ValueListenable<double>? growing;
   final Brightness brightness;
   final Color ground;
 
@@ -384,6 +394,17 @@ class _RenderScene extends RenderBox {
   /// The ridge's plants, drawn once until the sky or the grass changes.
   ui.Picture? _ridgePlants;
 
+  /// How far the last day of the grass had grown when they were drawn.
+  var _last = 1.0;
+
+  double get _lastNow => _scene.growing?.value ?? 1;
+
+  void _grow() {
+    if (_lastNow == _last) return;
+    _ridgePlants = null;
+    markNeedsPaint();
+  }
+
   ui.Picture _drawRidgePlants() {
     final recorder = ui.PictureRecorder();
     paintPlants(
@@ -391,6 +412,7 @@ class _RenderScene extends RenderBox {
       Offset(0, size.height),
       placeRidge(size.width),
       days: _scene.grass,
+      last: _last,
       brightness: _scene.brightness,
     );
     return recorder.endRecording();
@@ -407,11 +429,13 @@ class _RenderScene extends RenderBox {
 
   void _listen() {
     _scene.seconds.addListener(markNeedsPaint);
+    _scene.growing?.addListener(_grow);
     _scene.clearance.addListener(_placeAgain);
   }
 
   void _forget() {
     _scene.seconds.removeListener(markNeedsPaint);
+    _scene.growing?.removeListener(_grow);
     _scene.clearance.removeListener(_placeAgain);
   }
 
@@ -477,9 +501,10 @@ class _RenderScene extends RenderBox {
         ..restore();
     }
     final _SceneBox(:grass, :brightness, :ground) = _scene;
+    final last = _last = _lastNow;
     canvas.drawPath(
       _ridge(size),
-      Paint()..color = hillColor(grass, brightness, ground),
+      Paint()..color = hillColor(grass, last, brightness, ground),
     );
     if (grass > 0) {
       canvas.drawPicture(_ridgePlants ??= _drawRidgePlants());
