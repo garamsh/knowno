@@ -1,5 +1,7 @@
 import { Suspense } from "react";
 
+import { ClaimConversation, readOwner } from "@/features/assistant";
+
 import { ProfileButton, SideProfile } from "./_components/profile-button";
 import { SideMenu, SideMenuAt, TabBar, TabBarAt } from "./_components/shell-menu";
 
@@ -40,6 +42,15 @@ export default function ShellLayout({ children }: LayoutProps<"/">) {
       <Suspense fallback={<TabBarAt path={null} />}>
         <TabBar />
       </Suspense>
+      <Suspense>
+        <SignedInConversation />
+      </Suspense>
     </div>
   );
+}
+
+/** Leaves this browser no conversation with 말랑이 but the signed-in account's. */
+async function SignedInConversation() {
+  const owner = await readOwner();
+  return owner === null ? null : <ClaimConversation owner={owner} />;
 }

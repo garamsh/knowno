@@ -8,6 +8,9 @@ import type {
 import type { CommitResult } from "../commit-proposal";
 import type { AssistantEvent, Proposal, SendRefusal } from "../protocol";
 
+/** The account signed in, whose conversation the browser keeps. */
+export const owner = "user-ada";
+
 export const proposal: Proposal = {
   id: "p1",
   kind: "cards",

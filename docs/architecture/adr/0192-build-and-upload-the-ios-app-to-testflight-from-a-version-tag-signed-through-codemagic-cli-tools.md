@@ -1,6 +1,6 @@
 # ADR 0192: Build and upload the iOS app to TestFlight from a version tag, signed through Codemagic CLI tools
 
-> Status: accepted; its one tag form superseded by ADR-0276
+> Status: accepted; its one tag form superseded by ADR-0276, its check of the pull request superseded by ADR-0306
 > Date: 2026-11-04
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { type ChatLine, ChatBubble, ReadyBubble } from "@/features/assistant";
+import { type ChatLine, ChatBubble, readOwner, ReadyBubble } from "@/features/assistant";
 import { type Deck, type LibraryFailure, ReadFailure, readDeckList } from "@/features/decks";
 import {
   countDay,
@@ -44,10 +44,11 @@ const noon = (start: number) => start + 12 * 3_600_000;
  * menu's lockup draws the app's name, so 홈's is read and not drawn.
  */
 export async function Today() {
-  const [read, today, initial] = await Promise.all([
+  const [read, today, initial, owner] = await Promise.all([
     readDeckList(),
     readToday({ streak: true, week: true }),
     readInitial(),
+    readOwner(),
   ]);
   if ("failure" in read) {
     return (
@@ -62,6 +63,7 @@ export async function Today() {
     return (
       <Home
         initial={initial}
+        owner={owner}
         mascot="thinking"
         line="other"
         words={<Title>첫 노트를 만들어 볼까요?</Title>}
@@ -77,6 +79,7 @@ export async function Today() {
   const counted = (failure: LibraryFailure) => (
     <Home
       initial={initial}
+      owner={owner}
       mascot="thinking"
       line="other"
       words={
@@ -97,6 +100,7 @@ export async function Today() {
     return (
       <Home
         initial={initial}
+        owner={owner}
         mascot="thinking"
         line="other"
         words={<Title>첫 카드를 만들어 볼까요?</Title>}
@@ -129,6 +133,7 @@ export async function Today() {
     return (
       <Home
         initial={initial}
+        owner={owner}
         mascot="sleepy"
         line="done"
         words={
@@ -153,6 +158,7 @@ export async function Today() {
   return (
     <Home
       initial={initial}
+      owner={owner}
       mascot="thinking"
       line="cards"
       words={
@@ -241,12 +247,12 @@ function Hill() {
 /**
  * 홈's one screen (`home-frame.ts`): the sky, under "알아몰라" and, below 1024 px, the profile
  * button with the account's [initial], holding [words] over the hill, the [mascot] in that
- * expression on its crest, the link to 말랑이's chat with what it has ready over its head, or the
- * day's offer of [line]; on the
- * ground [ground], the streak or why the day cannot be read, centred over the [actions].
+ * expression on its crest, the link to 말랑이's chat with what it has ready for [owner], the account
+ * signed in, over its head, or the day's offer of [line]; on the ground [ground], the streak or why the day cannot be read, centred over the [actions].
  */
 function Home({
   initial,
+  owner,
   mascot,
   line,
   words,
@@ -254,6 +260,7 @@ function Home({
   actions,
 }: {
   initial: string | null;
+  owner: string | null;
   mascot: MascotExpression;
   line: ChatLine;
   words: ReactNode;
@@ -279,9 +286,13 @@ function Home({
             className="relative flex flex-col items-center gap-1 rounded-row focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-hero"
           >
             <span className="sr-only">말랑이와 대화하기</span>
-            <ReadyBubble className="rounded-row bg-surface px-3 py-2 text-center text-secondary break-keep text-ink" />
+            <ReadyBubble
+              owner={owner}
+              className="rounded-row bg-surface px-3 py-2 text-center text-secondary break-keep text-ink"
+            />
             <ChatBubble
               line={line}
+              owner={owner}
               className="absolute bottom-full left-1/2 mb-1 w-max max-w-64 -translate-x-1/2 rounded-row bg-surface px-3 py-2 text-center text-secondary break-keep text-ink"
             />
             <Mascot expression={mascot} className={homeMascot} />

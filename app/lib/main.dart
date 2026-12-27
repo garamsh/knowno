@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
@@ -110,10 +111,11 @@ Future<void> main() async {
 /// without [sharing] the app offers no sharing. Decks' images are kept in
 /// [mediaDirectory] and stored through [mediaServer]. The account screen names
 /// the app's [version]. Chats with 말랑이 go through [assistant], whose
-/// absence hides every way into the chat, and are kept in [preferences]. The
-/// plan is read from [plans], and 플러스 is bought through [purchases]; without
-/// them the app reads no plan and says purchases are not ready. Sync starts at
-/// once, and starts no run by itself while [serverWait] is above zero.
+/// absence hides every way into the chat, and are kept in [preferences] until
+/// the account signs out. The plan is read from [plans], and 플러스 is bought
+/// through [purchases]; without them the app reads no plan and says purchases
+/// are not ready. Sync starts at once, and starts no run by itself while
+/// [serverWait] is above zero.
 Widget composeApp(
   QueryExecutor executor,
   Scheduler scheduler,
@@ -149,6 +151,9 @@ Widget composeApp(
   );
   final studyRepository = StudyRepository(database, newId: uuid.v7);
   final syncStore = SyncStore(database, scheduler, clock: DateTime.now);
+  if (account.state is! SignedIn) {
+    unawaited(setAsideUnnamedConversation(preferences));
+  }
   final sync = SyncController(
     account: account,
     synchronizer: Synchronizer(syncStore, server),
@@ -220,7 +225,9 @@ Widget composeApp(
         (ref) => ref.watch(purchaseOfferProvider),
       ),
       appVersionProvider.overrideWithValue(version),
-      accountDataProvider.overrideWithValue(sync),
+      accountDataProvider.overrideWithValue(
+        AccountDataWithConversation(sync, preferences),
+      ),
       syncControllerProvider.overrideWithValue(sync),
       themeStorageProvider.overrideWithValue(preferences),
       deckStorageProvider.overrideWithValue(preferences),
