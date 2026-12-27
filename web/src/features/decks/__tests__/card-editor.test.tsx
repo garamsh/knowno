@@ -591,6 +591,38 @@ describe("a stored card", () => {
     });
   });
 
+  it("deletes a stored card at the end of the editor once asked, and offers it on no new card", async () => {
+    const close = await editing(
+      [{ type: "text", v: 3, id: "f", payload: { text: "dog" } }],
+      [{ type: "text", v: 3, id: "g", payload: { text: "개" } }],
+    );
+    await userEvent.click(screen.getByRole("button", { name: "카드 삭제" }));
+    const question = () => screen.getByRole("dialog", { name: "이 카드를 삭제할까요?" });
+    expect(question()).toHaveTextContent("이 카드의 학습 기록도 함께 삭제돼요.");
+    await userEvent.click(within(question()).getByRole("button", { name: "취소" }));
+    expect(db.rows.cards[0]).toMatchObject({ deleted_at: null });
+
+    // A failure is said over the question, and the editor stays.
+    await userEvent.click(screen.getByRole("button", { name: "카드 삭제" }));
+    const restore = db.fail("cards", 500);
+    await userEvent.click(within(question()).getByRole("button", { name: "삭제" }));
+    expect(await within(question()).findByRole("alert")).toHaveTextContent(
+      "카드를 삭제하지 못했어요. 다시 시도해 주세요.",
+    );
+    expect(close).not.toHaveBeenCalled();
+    restore();
+
+    await userEvent.click(within(question()).getByRole("button", { name: "삭제" }));
+    await waitFor(() => {
+      expect(close).toHaveBeenCalled();
+    });
+    expect(db.rows.cards[0]?.deleted_at).toEqual(expect.any(String));
+    cleanup();
+
+    await newCard();
+    expect(screen.queryByRole("button", { name: "카드 삭제" })).not.toBeInTheDocument();
+  });
+
   it("asks before leaving an edit, and closes at once with none", async () => {
     const close = await editing(
       [{ type: "text", v: 3, id: "f", payload: { text: "dog" } }],
@@ -638,6 +670,8 @@ describe("a stored card", () => {
       expect(screen.getByText("dog")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "저장" })).not.toBeInTheDocument();
       expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+      // It can still be deleted, as on the phone.
+      expect(screen.getByRole("button", { name: "카드 삭제" })).toBeInTheDocument();
     },
   );
 

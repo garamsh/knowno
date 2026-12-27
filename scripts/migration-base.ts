@@ -1,13 +1,13 @@
-// main as a change will meet it, which scripts/check-migration-order.ts and
+// dev as a change will meet it, which scripts/check-migration-order.ts and
 // scripts/migration-preview.ts both read: the first parent of a merge commit, which is how CI
-// checks a pull request out, or else where HEAD left origin/main.
+// checks a pull request out, or else where HEAD left origin/dev.
 import { lines, read, scopeFiles, succeeds } from "./process.ts";
 
 export const MIGRATIONS = "supabase/migrations";
 
 export type Base = { commit: string; how: string };
 
-/** The base, or nothing when HEAD is no merge commit and origin/main is unknown. */
+/** The base, or nothing when HEAD is no merge commit and origin/dev is unknown. */
 export async function findBase(): Promise<Base | undefined> {
   const has = (rev: string) =>
     succeeds("git", ["rev-parse", "-q", "--verify", rev]);
@@ -17,17 +17,17 @@ export async function findBase(): Promise<Base | undefined> {
       how: "the first parent of the merge commit HEAD",
     };
   }
-  if (await has("origin/main")) {
+  if (await has("origin/dev")) {
     return {
-      commit: (await read("git", ["merge-base", "HEAD", "origin/main"])).trim(),
-      how: "where HEAD left origin/main",
+      commit: (await read("git", ["merge-base", "HEAD", "origin/dev"])).trim(),
+      how: "where HEAD left origin/dev",
     };
   }
   return undefined;
 }
 
 /** The migration file names at the base, sorted. */
-export async function namesOnMain(commit: string): Promise<string[]> {
+export async function namesOnBase(commit: string): Promise<string[]> {
   const tree = await read("git", [
     "ls-tree",
     "--name-only",

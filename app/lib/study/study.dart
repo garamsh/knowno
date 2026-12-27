@@ -8,7 +8,8 @@ export 'src/card_memory.dart' show storeMemory;
 export 'src/daily_minutes_sheet.dart' show DailyMinutesRow, FirstDailyMinutes;
 export 'src/markup_engine.dart' show BridgeMarkupEngine;
 export 'src/failure.dart' show SchedulingFailure;
-export 'src/model.dart' show CardState, FuzzFactor, Review;
+export 'src/model.dart'
+    show CardState, DayRepeat, FuzzFactor, GivenAnswer, Review;
 export 'src/providers.dart'
     show
         autoplayAudioKey,
@@ -27,6 +28,10 @@ export 'src/rust/api/engine.dart' show Answer;
 export 'src/queue.dart' show localOffsetAt;
 export 'src/scheduler.dart' show Scheduler;
 export 'src/stats_view.dart' show StatsView;
+export 'src/study_days.dart'
+    show DayMet, DayMissed, DayPartly, DayRest, DayState;
+export 'src/study_goals.dart'
+    show DayGoal, firstGoalDay, mergeStudyGoals, settlePastGoals, storeGoal;
 export 'src/study_repository.dart' show StudyRepository;
 export 'src/study_screen.dart' show StudyScreen, openStudy;
 export 'src/today_overview.dart'
@@ -37,6 +42,7 @@ export 'src/today_overview.dart'
         TodayOverviewBuilder,
         TodayOverviewRead,
         TodayOverviewReader;
+export 'src/tomorrow.dart' show readTomorrow;
 export 'src/today_counter.dart'
     show
         TodayBuilder,

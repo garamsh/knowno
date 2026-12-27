@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'app_icon.dart';
 import 'app_text_field.dart';
 import 'theme.dart';
 
@@ -33,7 +33,7 @@ class AppSearchField extends StatelessWidget {
     hint: hint,
     prefixIcon: const Padding(
       padding: EdgeInsetsDirectional.only(start: _iconStart, end: _iconEnd),
-      child: Icon(LucideIcons.search, size: _iconSize),
+      child: AppIcon(AppGlyph.search, size: _iconSize),
     ),
     height: AppSize.search,
     textInputAction: TextInputAction.search,

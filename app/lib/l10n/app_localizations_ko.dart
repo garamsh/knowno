@@ -28,61 +28,48 @@ class AppLocalizationsKo extends AppLocalizations {
   String get deckAppearance => '노트 꾸미기';
 
   @override
-  String get deckAppearanceIcon => '아이콘';
+  String get changeCover => '표지 바꾸기';
 
   @override
-  String get deckAppearanceColor => '색';
+  String get coversPaintAsLearned => '외운 만큼 색이 칠해져요';
 
   @override
-  String get deckAppearanceImage => '사진';
+  String get coverReplacesPhoto => '표지를 고르면 지금 사진은 지워져요';
 
   @override
-  String get deckImageFromAlbum => '앨범에서 고르기';
+  String get makeDeck => '만들기';
 
   @override
-  String get deckImageFromCamera => '사진 찍기';
-
-  @override
-  String get deckImageAnother => '다른 사진';
-
-  @override
-  String get deckImageRemove => '사진 삭제';
-
-  @override
-  String get deckImageUnreadable => '사진을 불러오지 못했어요. 다시 시도해 주세요.';
-
-  @override
-  String deckIconName(String icon) {
-    String _temp0 = intl.Intl.selectLogic(icon, {
-      'layers': '카드 묶음',
-      'book': '책',
-      'languages': '언어',
-      'pencil': '연필',
-      'flask': '실험',
-      'calculator': '계산기',
-      'globe': '지구본',
-      'music': '음악',
-      'palette': '팔레트',
-      'brain': '두뇌',
-      'code': '코드',
-      'landmark': '건축물',
-      'briefcase': '서류 가방',
-      'star': '별',
-      'other': '아이콘',
-    });
-    return '$_temp0';
-  }
-
-  @override
-  String deckColorName(String color) {
-    String _temp0 = intl.Intl.selectLogic(color, {
-      'blue': '파랑',
-      'sky': '하늘',
-      'violet': '복숭아',
-      'sand': '모래',
-      'amber': '노랑',
-      'slate': '회색',
-      'other': '색',
+  String coverName(String cover) {
+    String _temp0 = intl.Intl.selectLogic(cover, {
+      'teapot': '주전자',
+      'daruma': '다루마',
+      'lantern': '홍등',
+      'wordCards': '낱말카드',
+      'fan': '부채',
+      'eraser': '지우개',
+      'inkstone': '벼루',
+      'combPot': '토기',
+      'camel': '낙타',
+      'lighthouse': '등대',
+      'coinPurse': '동전지갑',
+      'peas': '완두',
+      'candle': '양초',
+      'yoyo': '요요',
+      'abacus': '주판',
+      'mortar': '약절구',
+      'stamp': '도장',
+      'oldMonitor': '옛 모니터',
+      'janggu': '장구',
+      'bundle': '보따리',
+      'answerSheet': '답안지',
+      'acorn': '도토리',
+      'mushroom': '버섯',
+      'radish': '순무',
+      'shell': '조개',
+      'mitten': '벙어리장갑',
+      'snail': '달팽이',
+      'other': '표지',
     });
     return '$_temp0';
   }
@@ -141,6 +128,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get wholeCard => '카드';
+
+  @override
+  String get clozeBlankEmpty => '빈칸에 내용을 넣어 주세요';
 
   @override
   String get clozeBlankRequired => '빈칸을 하나 이상 넣어 주세요';
@@ -744,7 +734,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String todayChip(int count) {
+  String todayCount(String count) {
     return '오늘 $count';
   }
 
@@ -1311,13 +1301,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get noDeckMatches => '찾는 노트가 없어요. 다른 단어로 검색해 보세요.';
 
   @override
-  String deckMastered(int cards, int mastered) {
-    return '$cards장 중 $mastered장 익힘';
+  String deckMastered(int cards, String count) {
+    return '$cards장 중 $count 익힘';
   }
 
   @override
-  String deckLearning(int cards, int learning) {
-    return '$cards장 중 $learning장 외우는 중';
+  String deckLearning(int cards, String count) {
+    return '$cards장 중 $count 외우는 중';
+  }
+
+  @override
+  String deckProgressCount(int count) {
+    return '$count장';
   }
 
   @override
@@ -1892,18 +1887,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String deckLearningShort(int count) {
-    return '$count장 외우는 중';
-  }
-
-  @override
-  String get deckNameHint => '예: 토익 단어';
-
-  @override
   String get notesActions => '노트 탭 메뉴';
-
-  @override
-  String get saveAndAddCards => '저장하고 카드 추가';
 
   @override
   String previousCardLabel(
@@ -1926,8 +1910,23 @@ class AppLocalizationsKo extends AppLocalizations {
   String get tabNotes => '노트';
 
   @override
-  String weekDayCards(String day, int count) {
-    return '$day $count장';
+  String weekDayMet(String day) {
+    return '$day, 채움';
+  }
+
+  @override
+  String weekDayPartly(String day, int goal, int finished) {
+    return '$day, $goal장 중 $finished장';
+  }
+
+  @override
+  String weekDayRest(String day) {
+    return '$day, 볼 카드 없음';
+  }
+
+  @override
+  String weekDayMissed(String day) {
+    return '$day, 안 함';
   }
 
   @override
@@ -1952,6 +1951,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get assistantName => '말랑이';
+
+  @override
+  String get assistantPast => '지난 대화';
 
   @override
   String get assistantEmpty => '무엇을 외워 볼까요?';
@@ -2097,7 +2099,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get assistantUnreachable => '연결하지 못했어요. 연결을 확인하고 다시 시도해 주세요.';
 
   @override
-  String get assistantCommitRefused => '카드를 추가하지 못했어요. 말랑이에게 다시 만들어 달라고 해 주세요.';
+  String get assistantCommitRefused => '카드를 추가하지 못했어요.';
 
   @override
   String get assistantCommitSignIn => '로그인이 끝나 카드를 추가하지 못했어요. 다시 로그인해 주세요.';
@@ -2182,6 +2184,11 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String planPhotosGone(int limit) {
+    return '사진 $limit장을 다 썼어요';
+  }
+
+  @override
   String get planNoLimit => '제한 없이 쓸 수 있어요';
 
   @override
@@ -2225,15 +2232,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get planLoadFailed => '플랜을 불러오지 못했어요. 눌러서 다시 시도해요.';
 
   @override
-  String get plusSheetTitle => '플러스';
+  String get plusSheetTitle => '알아몰라 플러스';
 
   @override
-  String get plusSheetBody => '사진으로 더 많은 카드를 만들고, AI 연결을 쓸 수 있어요.';
-
-  @override
-  String plusPricePerWeek(String price) {
-    return '주 $price';
-  }
+  String get plusSheetBody => '한 달에 사진 100장까지 카드로 만들고, AI 연결을 쓸 수 있어요.';
 
   @override
   String plusPricePerMonth(String price) {
@@ -2246,8 +2248,33 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get plusAutoRenew =>
-      '구독은 취소하기 전까지 매 기간 자동으로 갱신돼요. 스토어의 구독 설정에서 언제든 취소할 수 있어요.';
+  String get plusMonthly => '월간';
+
+  @override
+  String get plusYearly => '연간';
+
+  @override
+  String plusWonPerMonth(int amount) {
+    final intl.NumberFormat amountNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String amountString = amountNumberFormat.format(amount);
+
+    return '한 달 약 $amountString원';
+  }
+
+  @override
+  String plusRenewsMonthly(String price) {
+    return '오늘 $price이 결제되고, 해지하기 전까지 매달 자동으로 갱신돼요.';
+  }
+
+  @override
+  String plusRenewsYearly(String price) {
+    return '오늘 $price이 결제되고, 해지하기 전까지 매년 자동으로 갱신돼요.';
+  }
+
+  @override
+  String get plusCancel =>
+      '해지는 설정의 구독 관리에서 언제든 할 수 있고, 결제한 기간이 끝날 때까지 쓸 수 있어요.';
 
   @override
   String get plusWithdrawal =>
@@ -2264,6 +2291,10 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get plusPending => '결제 승인을 기다리고 있어요. 끝나면 플랜이 바뀌어요.';
+
+  @override
+  String get plusOwned =>
+      '이 스토어 계정에 이미 구독이 있어요. 구매 복원을 누르면 이 계정으로 옮겨지고, 쓰던 계정에서는 꺼져요.';
 
   @override
   String get plusFailed => '결제하지 못했어요. 다시 시도해 주세요.';

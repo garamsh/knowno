@@ -1,50 +1,190 @@
 "use client";
 
-import { Check, ChevronDown } from "lucide-react";
+import { Check, Ellipsis } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { type Direction, formLabel, type SectionForm } from "../section-form";
+import type { Direction, SectionForm } from "../section-form";
+
+/** What a press of an item does, after which the menu closes unless it [stays] to show more. */
+type Press = { pick: () => void; stays?: boolean };
 
 /** One item of the menu: a choice of the direction, a setting turned on or off, or an action. */
-type Item =
-  | {
-      role: "menuitemradio" | "menuitemcheckbox";
-      label: string;
-      checked: boolean;
-      pick: () => void;
-    }
-  | { role: "menuitem"; label: string; pick: () => void };
+type Item = { label: string } & Press &
+  ({ role: "menuitemradio" | "menuitemcheckbox"; checked: boolean } | { role: "menuitem" });
+
+/** A section of the list as its menu shows it. */
+export type MenuSection = {
+  id: string;
+  /** Its photo and its topic, where the list has more than one of them. */
+  title: string;
+  form: SectionForm;
+  /** Whether any card has a pronunciation or an extra to show. */
+  pronunciations: boolean;
+  extras: boolean;
+  /** Whether any card is not a table or cloze card, which a swap would leave as it is. */
+  swappable: boolean;
+  anyIncluded: boolean;
+  change: (form: SectionForm) => void;
+  toggle: () => void;
+};
 
 /**
- * A section's form menu, as the phone's `_SectionHeader` menu: its button shows the form in words,
- * and opens the pull-down menu of the form's choices and settings, then, after the heavier rule,
- * "이 묶음 빼기" or "이 묶음 넣기". A choice closes it, as on the phone.
+ * The list's ⋯ menu: how the cards of its one section read, front and back, and, after the heavier
+ * rule, "이 묶음 빼기" or "이 묶음 넣기"; with several [sections], each of them first, which shows
+ * its own; and last the [retake] of the one photo.
  */
 export function SectionMenu({
-  title,
+  noun,
+  sections,
+  retake,
+  disabled,
+}: {
+  /** What the sections are of: photos, or pages of a PDF. */
+  noun: "사진" | "PDF";
+  sections: MenuSection[];
+  retake?: { label: string; pick: () => void };
+  disabled: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const section =
+    sections.length === 1 ? sections[0] : sections.find((section) => section.id === chosen);
+  const groups = section
+    ? formItems(section)
+    : [
+        sections.map((section): Item => ({
+          role: "menuitem",
+          label: section.title,
+          stays: true,
+          pick: () => {
+            setChosen(section.id);
+          },
+        })),
+      ];
+  if (retake && chosen === null) groups.push([{ role: "menuitem", ...retake }]);
+
+  function close(refocus: boolean) {
+    setOpen(false);
+    setChosen(null);
+    if (refocus) button.current?.focus();
+  }
+  // The open menu takes focus on its first item, and closes on a press anywhere outside it.
+  useEffect(() => {
+    if (!open) return;
+    menu.current?.querySelector<HTMLElement>("[role^=menuitem]")?.focus();
+    function outside(event: PointerEvent) {
+      const target = event.target;
+      if (
+        target instanceof Node &&
+        !menu.current?.contains(target) &&
+        !button.current?.contains(target)
+      ) {
+        setOpen(false);
+        setChosen(null);
+      }
+    }
+    document.addEventListener("pointerdown", outside);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+    };
+  }, [open, chosen]);
+  function move(event: KeyboardEvent<HTMLDivElement>) {
+    const items = Array.from(menu.current?.querySelectorAll<HTMLElement>("[role^=menuitem]") ?? []);
+    const at = items.findIndex((item) => item === document.activeElement);
+    const step =
+      event.key === "ArrowDown"
+        ? 1
+        : event.key === "ArrowUp"
+          ? -1
+          : event.key === "Home"
+            ? 0
+            : null;
+    if (event.key === "Escape") {
+      // Escape closes the menu alone, never the sheet around it.
+      event.preventDefault();
+      event.stopPropagation();
+      close(true);
+    } else if (event.key === "Tab") close(false);
+    else if (event.key === "End") {
+      event.preventDefault();
+      items.at(-1)?.focus();
+    } else if (step !== null) {
+      event.preventDefault();
+      const next = step === 0 ? 0 : (at + step + items.length) % items.length;
+      items[next]?.focus();
+    }
+  }
+
+  return (
+    <div className="relative shrink-0">
+      <button
+        ref={button}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        aria-label={`${noun} 작업`}
+        disabled={disabled}
+        onClick={() => {
+          setOpen(!open);
+          setChosen(null);
+        }}
+        className="pressable flex size-tap-target items-center justify-center rounded-chip text-ink outline-ink focus-visible:outline-2"
+      >
+        <Ellipsis aria-hidden className="size-6" />
+      </button>
+      {open && (
+        <div
+          ref={menu}
+          id={id}
+          role="menu"
+          aria-label={section && sections.length > 1 ? section.title : `${noun} 작업`}
+          onKeyDown={move}
+          className="absolute top-full right-0 z-10 mt-1 flex max-h-[70dvh] w-max max-w-[min(18rem,calc(100vw-2*var(--spacing-gutter)))] min-w-56 flex-col overflow-y-auto rounded-group bg-raised py-1 shadow-raised"
+        >
+          {groups.map((items, at) => (
+            <div key={at} role="group" className={at > 0 ? "border-t-4 border-hairline" : ""}>
+              {items.map((item) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  role={item.role}
+                  aria-checked={item.role === "menuitem" ? undefined : item.checked}
+                  tabIndex={-1}
+                  onClick={() => {
+                    item.pick();
+                    if (!item.stays) close(true);
+                  }}
+                  className="pressable flex min-h-tap-target w-full items-center gap-3 px-4 text-left text-body text-ink focus-visible:bg-brand-tint focus-visible:outline-none"
+                >
+                  <span aria-hidden className="flex size-small-icon shrink-0 items-center">
+                    {item.role !== "menuitem" && item.checked && (
+                      <Check className="size-small-icon" />
+                    )}
+                  </span>
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The choices and settings of a section's form, then the leaving out of its cards. */
+function formItems({
   form,
   pronunciations,
   extras,
   swappable,
   anyIncluded,
   change,
-  toggleSection,
-}: {
-  /** The section's name, "판별 · topic" for identify cards, which names the menu. */
-  title: string;
-  form: SectionForm;
-  /** Whether any row has a pronunciation or an extra to show. */
-  pronunciations: boolean;
-  extras: boolean;
-  /** Whether any row is not a table or cloze card, which a swap would leave as it is. */
-  swappable: boolean;
-  anyIncluded: boolean;
-  change: (form: SectionForm) => void;
-  toggleSection: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
-  const id = useId();
+  toggle,
+}: MenuSection): Item[][] {
   const groups: Item[][] = [];
   if (form.kind === "vocabulary") {
     const directions: [Direction, string][] = [
@@ -115,112 +255,8 @@ export function SectionMenu({
     {
       role: "menuitem",
       label: anyIncluded ? "이 묶음 빼기" : "이 묶음 넣기",
-      pick: toggleSection,
+      pick: toggle,
     },
   ]);
-
-  function close(refocus: boolean) {
-    setOpen(false);
-    if (refocus) button.current?.focus();
-  }
-  // The open menu takes focus on its first item, and closes on a press anywhere outside it.
-  useEffect(() => {
-    if (!open) return;
-    menu.current?.querySelector<HTMLElement>("[role^=menuitem]")?.focus();
-    function outside(event: PointerEvent) {
-      const target = event.target;
-      if (
-        target instanceof Node &&
-        !menu.current?.contains(target) &&
-        !button.current?.contains(target)
-      )
-        setOpen(false);
-    }
-    document.addEventListener("pointerdown", outside);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-    };
-  }, [open]);
-  function move(event: KeyboardEvent<HTMLDivElement>) {
-    const items = Array.from(menu.current?.querySelectorAll<HTMLElement>("[role^=menuitem]") ?? []);
-    const at = items.findIndex((item) => item === document.activeElement);
-    const step =
-      event.key === "ArrowDown"
-        ? 1
-        : event.key === "ArrowUp"
-          ? -1
-          : event.key === "Home"
-            ? 0
-            : null;
-    if (event.key === "Escape") {
-      // Escape closes the menu alone, never the sheet around it.
-      event.preventDefault();
-      event.stopPropagation();
-      close(true);
-    } else if (event.key === "Tab") close(false);
-    else if (event.key === "End") {
-      event.preventDefault();
-      items.at(-1)?.focus();
-    } else if (step !== null) {
-      event.preventDefault();
-      const next = step === 0 ? 0 : (at + step + items.length) % items.length;
-      items[next]?.focus();
-    }
-  }
-
-  return (
-    <div className="relative shrink-0">
-      <button
-        ref={button}
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? id : undefined}
-        aria-label={`${title} 카드 모양, ${formLabel(form)}`}
-        onClick={() => {
-          setOpen(!open);
-        }}
-        className="pressable flex min-h-tap-target min-w-tap-target items-center justify-end gap-1 rounded-button px-1 text-caption font-semibold text-ink"
-      >
-        {formLabel(form)}
-        <ChevronDown aria-hidden className="size-3" />
-      </button>
-      {open && (
-        <div
-          ref={menu}
-          id={id}
-          role="menu"
-          aria-label={`${title} 카드 모양`}
-          onKeyDown={move}
-          className="absolute top-full right-0 z-10 mt-1 flex w-max max-w-[min(18rem,calc(100vw-2*var(--spacing-gutter)))] min-w-56 flex-col overflow-hidden rounded-group bg-raised py-1 shadow-raised"
-        >
-          {groups.map((items, at) => (
-            <div key={at} role="group" className={at > 0 ? "border-t-4 border-hairline" : ""}>
-              {items.map((item) => (
-                <button
-                  key={item.label}
-                  type="button"
-                  role={item.role}
-                  aria-checked={item.role === "menuitem" ? undefined : item.checked}
-                  tabIndex={-1}
-                  onClick={() => {
-                    item.pick();
-                    close(true);
-                  }}
-                  className="pressable flex min-h-tap-target w-full items-center gap-3 px-4 text-left text-body text-ink focus-visible:bg-brand-tint focus-visible:outline-none"
-                >
-                  <span aria-hidden className="flex size-small-icon shrink-0 items-center">
-                    {item.role !== "menuitem" && item.checked && (
-                      <Check className="size-small-icon" />
-                    )}
-                  </span>
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
+  return groups;
 }

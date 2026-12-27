@@ -1,7 +1,7 @@
 import { field } from "@/supabase/row";
 import { type Block, type CardDraft, type CellsDraft, encodeCells } from "./authoring";
 import { escapeLiteral } from "@/design/markup-engine";
-import { cellsFromSides, parseContent, textCell } from "./card-content";
+import { cellsFromSides, holdsBlank, parseCells, parseContent, textCell } from "./card-content";
 import type { Candidate } from "./photo-candidates";
 
 /** Which cards a vocabulary row makes, as the phone's `Direction`: word to meaning, meaning to word, or both. */
@@ -43,7 +43,8 @@ export function formLabel(form: SectionForm): string {
 }
 
 /** Whether [card]'s front holds a table or a cloze, which is saved whole in any form (ADR 0068). */
-export function isWhole(card: CardDraft): boolean {
+export function isWhole(card: CardDraft & { cells?: Block[] }): boolean {
+  if (card.cells) return holdsBlank(parseCells(card.cells) ?? []);
   return card.front.some((item) => item.type === "table" || item.type === "cloze");
 }
 
@@ -98,14 +99,31 @@ function blocksOf(front: Block[], back: Block[], added = ""): Block[] {
   ]);
 }
 
+/** What each candidate made last, and in which form; a candidate changed is another object. */
+const made = new WeakMap<Candidate, { form: string; cards: CellsDraft[] }>();
+
+/**
+ * The cards [card] saves in [form] (`makeCards`), the very ones made before while neither changes,
+ * so a list of many is not made anew each time it is drawn.
+ */
+export function cardsOf(card: Candidate, form: SectionForm): CellsDraft[] {
+  const key = JSON.stringify(form);
+  const last = made.get(card);
+  if (last?.form === key) return last.cards;
+  const cards = makeCards(card, form);
+  made.set(card, { form: key, cards });
+  return cards;
+}
+
 /**
  * The cards [card] saves in [form], as the phone's `ImportRow.cards`, each its stored 칸: a table
  * or cloze card alone in any form; a vocabulary entry's 단어, asking its word, its meaning, or both
  * under the second's own id, with a 글 of a back alone of its pronunciation and extras when shown;
- * a note's 글 as given or swapped.
+ * a note's 글 as given or swapped. A card of its own 칸 saves them alone.
  */
-export function cardsOf(card: Candidate, form: SectionForm): CellsDraft[] {
-  const { id, reverseId, front, back } = card;
+function makeCards(card: Candidate, form: SectionForm): CellsDraft[] {
+  const { id, reverseId, front, back, cells } = card;
+  if (cells) return [{ id, blocks: cells }];
   if (isWhole(card)) return [{ id, blocks: blocksOf(front, back) }];
   if (form.kind === "vocabulary" && card.kind === "vocabulary") {
     const senses = meaning(card, form);
@@ -216,6 +234,15 @@ export function readForms(): Record<string, Record<string, unknown>> {
         : [],
     ),
   );
+}
+
+/** Forgets every remembered form, as signing out does. */
+export function forgetForms() {
+  try {
+    localStorage.removeItem(storageKey);
+  } catch {
+    // Storage refused: it keeps no form either.
+  }
 }
 
 /**

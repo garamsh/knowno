@@ -1,4 +1,4 @@
--- Synthetic data the migration preview loads between main's migrations and a pull request's
+-- Synthetic data the migration preview loads between dev's migrations and a pull request's
 -- (scripts/migration-preview.ts): rows in every table of public and private that the migrations
 -- leave empty, in each state the schema distinguishes. Every user is fictional, at example.com.
 -- supabase/seed.sql stays empty, since every `supabase start` loads it and the database tests'
@@ -19,6 +19,12 @@ insert into public.profiles (user_id, display_name) values
 insert into public.study_settings (user_id, daily_minutes, updated_at) values
   ('5eed0000-0000-4000-8000-0000000000a1', 20, now() - interval '30 days'),
   ('5eed0000-0000-4000-8000-0000000000a2', 45, now() - interval '5 days');
+
+insert into public.study_goals (user_id, day, goal, finished, met, updated_at) values
+  ('5eed0000-0000-4000-8000-0000000000a1', current_date - 3, 24, 24, true, now() - interval '3 days'),
+  ('5eed0000-0000-4000-8000-0000000000a1', current_date - 2, 0, 0, false, now() - interval '1 day'),
+  ('5eed0000-0000-4000-8000-0000000000a1', current_date - 1, 31, 12, false, now() - interval '1 day'),
+  ('5eed0000-0000-4000-8000-0000000000a2', current_date - 1, 18, 18, true, now() - interval '1 day');
 
 insert into public.media (user_id, id, kind, mime_type, byte_size, sha256) values
   ('5eed0000-0000-4000-8000-0000000000a2', '5eed0000-0000-4000-8000-0000000000e1', 'image', 'image/jpeg', 182344,
@@ -182,6 +188,16 @@ select '5eed0000-0000-4000-8000-0000000000a5', 'pro', null, '5eed0000-0000-4000-
 from private.plan_versions where plan = 'pro';
 insert into private.user_plans_before_versions (user_id, plan, ends_at, granted_by, granted_at) values
   ('5eed0000-0000-4000-8000-0000000000a2', 'pro', null, '5eed0000-0000-4000-8000-0000000000a3', now() - interval '20 days');
+-- A gift of Plus days still running and a gift of photos taken back.
+insert into private.gifts
+  (user_id, kind, amount, starts_at, ends_at, version_id, reason, request_id, given_by, seen_at)
+select '5eed0000-0000-4000-8000-0000000000a4', 'plus', 7, now() - interval '1 day', now() + interval '6 days', max(id),
+  'Seed gift of days', gen_random_uuid(), '5eed0000-0000-4000-8000-0000000000a3', now()
+from private.plan_versions where plan = 'pro';
+insert into private.gifts
+  (user_id, kind, amount, starts_at, ends_at, reason, request_id, given_by, revoked_at) values
+  ('5eed0000-0000-4000-8000-0000000000a1', 'photos', 20, now() - interval '2 days', now() + interval '20 days',
+   'Seed gift of photos', gen_random_uuid(), '5eed0000-0000-4000-8000-0000000000a3', now() - interval '1 day');
 
 -- Three photos, each recorded with the plan, model and prompt version that served it.
 with usage as (

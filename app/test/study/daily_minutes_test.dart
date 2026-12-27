@@ -12,6 +12,7 @@ import 'package:knowno/design/theme.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 import 'package:knowno/study/src/daily_minutes.dart';
 import 'package:knowno/study/src/daily_minutes_sheet.dart';
+import 'package:knowno/study/src/rust/api/engine.dart' show Model;
 import 'package:knowno/study/src/study_repository.dart';
 import 'package:knowno/study/src/study_time.dart';
 
@@ -24,7 +25,7 @@ import '../word_breaks.dart';
 MinutesPlan _plan({int due = 0, int started = 0, required int unstarted}) =>
     MinutesPlan(
       minutes: null,
-      load: DayLoad.of(const [], due: due),
+      load: DayLoad.of(const [], due: due, model: Model.fsrs7),
       started: started,
       unstarted: unstarted,
     );
@@ -72,18 +73,18 @@ void main() {
 
   group('what a choice of minutes means', () {
     test('today takes the new cards the minutes leave room for, less those started today', () {
-      // 20 min take 18 a day, of which 8 were started today.
+      // 20 min take 19 a day, of which 8 were started today.
       final (:fresh, :after) = _plan(started: 8, unstarted: 80).at(20);
-      expect(fresh, 10);
-      // 70 left after today, 18 a day: four more days.
+      expect(fresh, 11);
+      // 69 left after today, 19 a day: four more days.
       expect(after, 4);
     });
 
     test('due reviews come first, so a backlog of them leaves no new card', () {
-      // 60 due reviews at 12 s take 12 minutes.
+      // 60 due reviews at 11.2 s take over 11 minutes.
       expect(_plan(due: 60, unstarted: 50).at(10), (fresh: 0, after: null));
-      // Control: five more minutes leave room for 3 min / 16 s.
-      expect(_plan(due: 60, unstarted: 50).at(15).fresh, 11);
+      // Control: five more minutes leave room for more.
+      expect(_plan(due: 60, unstarted: 50).at(15).fresh, 14);
     });
 
     test('today takes no more than the cards left, and with none left no day is counted', () {

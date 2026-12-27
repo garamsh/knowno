@@ -1,8 +1,8 @@
 /* The app's name under its icon. */
 "CFBundleDisplayName" = "알아몰라";
 /* Shown when the app first opens the system camera. */
-"NSCameraUsageDescription" = "카드를 만들거나, 카드와 노트에 붙이거나, 말랑이에게 보여 줄 사진을 찍을 때 카메라를 사용해요.";
+"NSCameraUsageDescription" = "카드를 만들거나, 카드와 노트에 붙일 사진을 찍을 때 카메라를 사용해요.";
 /* Shown if the photo library is asked for; the picker itself needs no permission. */
-"NSPhotoLibraryUsageDescription" = "카드를 만들거나, 카드와 노트에 붙이거나, 말랑이에게 보여 줄 사진을 고를 때 사진 보관함을 사용해요.";
+"NSPhotoLibraryUsageDescription" = "카드를 만들거나, 카드와 노트에 붙일 사진을 고를 때 사진 보관함을 사용해요.";
 /* Shown the first time a sound block records from the microphone (ADR 0112). */
 "NSMicrophoneUsageDescription" = "카드에 넣을 소리를 녹음할 때 마이크를 사용해요.";

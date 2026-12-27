@@ -73,10 +73,16 @@ const studyPairs: [string, string, string][] = [
 
 /** The marks the study screen draws, at 3:1 against what is around them. */
 const studyMarks: [string, string, string][] = [
+  ["the 안다 line and mark on the surface", "know-line", "surface"],
+  ["the 안다 line on the ground", "know-line", "ground"],
+  ["the 모른다 line and mark on the surface", "dont-know-line", "surface"],
+  ["the 모른다 line on the ground", "dont-know-line", "ground"],
   ["the 안다 chip on the ground", "know", "ground"],
   ["the 모른다 chip on the ground", "dont-know-text", "ground"],
-  ["a progress bar's mastered part against its new part", "accent", "progress-new"],
+  ["a progress bar on its track", "accent", "edge"],
+  ["study's progress bar on its track", "accent", "hairline"],
   ["a chart's stressed bar on the surface", "accent", "surface"],
+  ["a chart's quiet bar on the surface", "chart-quiet", "surface"],
   ["the 좋음 recall band on the surface", "recall-strong", "surface"],
   ["the 곧 잊음 recall band on the surface", "recall-fading", "surface"],
 ];

@@ -167,6 +167,14 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
                       textAlign: TextAlign.center,
                       style: AppType.body.copyWith(color: colors.muted),
                     ),
+                    SizedBox(
+                      width: double.infinity,
+                      child: AppButton(
+                        label: l10n.newCard,
+                        size: AppButtonSize.cta,
+                        onPressed: _addCard,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -366,19 +374,9 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
     });
   }
 
-  /// Opens 노트 꾸미기 on [deck] as stored now, and stores the pair chosen.
-  Future<void> _customize(Deck deck) async {
-    final repository = ref.read(deckRepositoryProvider);
-    final chosen = await showDeckAppearanceSheet(
-      aboveMenu(context),
-      deck: deck,
-    );
-    if (chosen == null || !mounted) return;
-    final (icon, color) = chosen;
-    await reportingFailure(context, () async {
-      await repository.setAppearance(deck.id, icon, color);
-    });
-  }
+  /// Opens 노트 꾸미기 on [deck] as stored now.
+  Future<void> _customize(Deck deck) =>
+      showDeckAppearanceSheet(aboveMenu(context), deck: deck);
 
   Future<void> _delete() async {
     final repository = ref.read(deckRepositoryProvider);
@@ -447,9 +445,7 @@ class _CardListHeader extends StatelessWidget {
                   builder: (context, progress) => Text(
                     [
                       if (progress != null)
-                        progress.mastered == 0 && progress.learning > 0
-                            ? l10n.deckLearningShort(progress.learning)
-                            : l10n.deckMasteredShort(progress.mastered),
+                        l10n.deckMasteredShort(progress.mastered),
                       ?publicationLabel(l10n, visibility),
                     ].join(' · '),
                     style: quiet,

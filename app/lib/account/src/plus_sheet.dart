@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_button.dart';
+import '../../design/app_list_row.dart';
 import '../../design/app_sheet.dart';
+import '../../design/round_check.dart';
 import '../../design/theme.dart';
+import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
 import 'legal.dart';
 import 'plan_controller.dart';
@@ -14,9 +17,11 @@ import 'purchase_store.dart';
 Future<void> showPlusSheet(BuildContext context) =>
     showAppSheet<void>(context, builder: (_) => const PlusSheet());
 
-/// The purchase sheet: the default offering's package with the store's price,
-/// and the button that buys it. Cancelling says nothing; a payment on hold and
-/// a failure say so and keep the sheet.
+/// The purchase sheet: the default offering's packages with the store's price,
+/// one of them chosen, a month's at first, what paying for it means, and the
+/// button that buys it. Cancelling says nothing; a payment on hold, a
+/// subscription the store account already holds and a failure say so and keep
+/// the sheet.
 class PlusSheet extends ConsumerStatefulWidget {
   const PlusSheet({super.key});
 
@@ -24,10 +29,11 @@ class PlusSheet extends ConsumerStatefulWidget {
   ConsumerState<PlusSheet> createState() => _PlusSheetState();
 }
 
-enum _Notice { pending, failed }
+enum _Notice { pending, owned, failed }
 
 class _PlusSheetState extends ConsumerState<PlusSheet> {
-  late final Future<PlusPackage?> _offer;
+  late final Future<List<PlusPackage>> _offer;
+  var _period = PlusPeriod.month;
   var _buying = false;
   var _restoring = false;
   _Notice? _notice;
@@ -36,7 +42,7 @@ class _PlusSheetState extends ConsumerState<PlusSheet> {
   void initState() {
     super.initState();
     final store = ref.read(purchaseStoreProvider);
-    _offer = store.ready ? store.offer() : Future.value();
+    _offer = store.ready ? store.offer() : Future.value(const []);
   }
 
   Future<void> _buy(PlusPackage package) async {
@@ -67,6 +73,11 @@ class _PlusSheetState extends ConsumerState<PlusSheet> {
         setState(() {
           _buying = false;
           _notice = _Notice.pending;
+        });
+      case PurchaseAlreadyOwned():
+        setState(() {
+          _buying = false;
+          _notice = _Notice.owned;
         });
       case PurchaseFailed():
         setState(() {
@@ -101,29 +112,54 @@ class _PlusSheetState extends ConsumerState<PlusSheet> {
     }
   }
 
-  String _price(AppLocalizations l10n, PlusPackage package) =>
-      switch (package.period) {
-        PlusPeriod.week => l10n.plusPricePerWeek(package.price),
-        PlusPeriod.month => l10n.plusPricePerMonth(package.price),
-        PlusPeriod.year => l10n.plusPricePerYear(package.price),
-        null => package.price,
-      };
+  /// The row of [package], ticked while it is the one to buy.
+  Widget _row(PlusPackage package, {required bool chosen}) {
+    final l10n = AppLocalizations.of(context);
+    final (title, price) = switch (package.period) {
+      PlusPeriod.month => (
+        l10n.plusMonthly,
+        l10n.plusPricePerMonth(package.price),
+      ),
+      PlusPeriod.year => (
+        l10n.plusYearly,
+        l10n.plusPricePerYear(package.price),
+      ),
+    };
+    final won = package.wonPerMonth;
+    return AppListRow(
+      title: title,
+      subtitle: won == null ? price : '$price · ${l10n.plusWonPerMonth(won)}',
+      selected: chosen,
+      trailing: RoundCheck(on: chosen),
+      onTap: _buying || _restoring
+          ? null
+          : () => setState(() => _period = package.period),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = AppColors.of(context);
     final ready = ref.read(purchaseStoreProvider).ready;
-    return FutureBuilder<PlusPackage?>(
+    Widget line(String text, {Color? color}) => Text(
+      keepWords(text),
+      style: AppType.secondary.copyWith(color: color ?? colors.muted),
+    );
+    return FutureBuilder<List<PlusPackage>>(
       future: _offer,
       builder: (context, snapshot) {
-        final package = snapshot.data;
+        final packages = snapshot.data ?? const [];
+        final package =
+            packages.where((p) => p.period == _period).firstOrNull ??
+            packages.firstOrNull;
         final waiting =
             ready && snapshot.connectionState != ConnectionState.done;
         final notice = switch (_notice) {
           _ when !ready => l10n.plusNotReady,
           _ when !waiting && package == null => l10n.plusUnavailable,
           _Notice.pending => l10n.plusPending,
+          _Notice.owned => l10n.plusOwned,
           _Notice.failed => l10n.plusFailed,
           null => null,
         };
@@ -134,28 +170,48 @@ class _PlusSheetState extends ConsumerState<PlusSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: AppSpace.s8,
             children: [
-              if (waiting)
-                const Center(child: CircularProgressIndicator())
-              else if (package != null)
-                Text(_price(l10n, package), style: AppType.title),
-              if (package != null)
-                Text(
-                  l10n.plusAutoRenew,
-                  style: AppType.secondary.copyWith(color: colors.muted),
+              if (waiting) const Center(child: CircularProgressIndicator()),
+              if (package != null) ...[
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final offered in packages)
+                      _row(offered, chosen: offered == package),
+                  ],
                 ),
-              if (package != null)
-                Text(
-                  l10n.plusWithdrawal,
-                  style: AppType.secondary.copyWith(color: colors.muted),
-                ),
+                line(switch (package.period) {
+                  PlusPeriod.month => l10n.plusRenewsMonthly(package.price),
+                  PlusPeriod.year => l10n.plusRenewsYearly(package.price),
+                }, color: colors.ink),
+                line(l10n.plusCancel, color: colors.ink),
+                line(l10n.plusWithdrawal),
+              ],
               if (notice != null)
-                Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    notice,
-                    style: AppType.secondary.copyWith(color: colors.muted),
+                Semantics(liveRegion: true, child: line(notice)),
+              Wrap(
+                alignment: WrapAlignment.center,
+                children: [
+                  if (ready)
+                    AppButton(
+                      label: l10n.planRestore,
+                      variant: AppButtonVariant.link,
+                      loading: _restoring,
+                      onPressed: _buying || _restoring ? null : _restore,
+                    ),
+                  AppButton(
+                    label: l10n.termsOfService,
+                    variant: AppButtonVariant.link,
+                    onPressed: () =>
+                        openLegalLink(context, ref, termsOfServiceUrl),
                   ),
-                ),
+                  AppButton(
+                    label: l10n.privacyPolicy,
+                    variant: AppButtonVariant.link,
+                    onPressed: () =>
+                        openLegalLink(context, ref, privacyPolicyUrl),
+                  ),
+                ],
+              ),
             ],
           ),
           actions: [
@@ -166,30 +222,6 @@ class _PlusSheetState extends ConsumerState<PlusSheet> {
                 loading: _buying,
                 onPressed: _buying || _restoring ? null : () => _buy(package),
               ),
-            if (ready)
-              AppButton(
-                label: l10n.planRestore,
-                variant: AppButtonVariant.link,
-                loading: _restoring,
-                onPressed: _buying || _restoring ? null : _restore,
-              ),
-            Wrap(
-              alignment: WrapAlignment.center,
-              children: [
-                AppButton(
-                  label: l10n.termsOfService,
-                  variant: AppButtonVariant.link,
-                  onPressed: () =>
-                      openLegalLink(context, ref, termsOfServiceUrl),
-                ),
-                AppButton(
-                  label: l10n.privacyPolicy,
-                  variant: AppButtonVariant.link,
-                  onPressed: () =>
-                      openLegalLink(context, ref, privacyPolicyUrl),
-                ),
-              ],
-            ),
           ],
         );
       },

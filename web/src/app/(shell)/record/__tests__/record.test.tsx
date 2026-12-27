@@ -216,11 +216,11 @@ describe("the record page", () => {
     // The lowest day, 67%, takes the scale down to 60%, which no label names.
     expect(chart).not.toHaveTextContent("100%");
     expect(chart).not.toHaveTextContent("60%");
-    // The target's name sits above the plot, outside the box the line is drawn in.
+    // The target's name sits on its line, a quarter of the way down from 100% to 60%, at the left.
     const target = within(chart).getByText("목표 90%");
-    const plot = chart.querySelector("svg")?.parentElement;
-    expect(plot).not.toContainElement(target);
-    expect(target.compareDocumentPosition(plot as Element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(target.closest("svg")).toBeNull();
+    expect(target).toHaveClass("left-0");
+    expect(Number.parseFloat(target.style.top)).toBeCloseTo(25);
     expect(chart).toHaveTextContent(/30일 전.*오늘/);
   });
 
@@ -274,13 +274,14 @@ describe("the record page", () => {
     expect(screen.getByText("0일 연속 · 최고 0일")).toBeInTheDocument();
   });
 
-  it("reads in three requests sent together, and only the signed-in user's rows", async () => {
+  it("reads in four requests sent together, and only the signed-in user's rows", async () => {
     seedHistory();
     postgrest.seed("reviews", { ...answer("x1", "a", 2 * day), user_id: otherUser.id });
     await render(RecordContent, {});
 
     expect(postgrest.requests.toSorted()).toEqual([
       "GET schedule_models",
+      "GET study_goals",
       "POST rpc/study_record_days",
       "POST rpc/study_record_memories",
     ]);

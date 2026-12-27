@@ -1,25 +1,31 @@
-import { Mascot, type MascotExpression } from "@/design/brand";
+import { Mascot } from "@/design/brand";
+import { buttonClass } from "@/design/button";
+import { arriveAt } from "@/design/use-address";
 
 /**
- * The first run's layout: the one sentence [title] as a heading, under the mascot in its [mascot]
- * expression at `mascot-medium`.
- */
-function FirstRun({ id, title, mascot }: { id: string; title: string; mascot: MascotExpression }) {
-  return (
-    <section aria-labelledby={id} className="flex flex-col items-center gap-2 pt-10 text-center">
-      <Mascot expression={mascot} className="mb-4 size-mascot-medium" />
-      <h2 id={id} className="text-body-strong break-keep">
-        {title}
-      </h2>
-    </section>
-  );
-}
-
-/**
- * A deck's page while the deck holds no card, in the first run's layout under the sleepy mascot,
- * with the phone's words for an empty deck, and where cards are added, with the page’s creation
- * action.
+ * A deck's page while the deck holds no card: the sleepy mascot at `mascot-medium` over the phone's
+ * one sentence as a heading, and "카드 추가" under it, the page's primary. It opens the sheet of the
+ * header's "+ 카드 추가", which stays on the page once the first card is saved, as this does not.
  */
 export function EmptyDeck() {
-  return <FirstRun id="empty-deck-title" title="아직 카드가 없어요" mascot="sleepy" />;
+  return (
+    <section
+      aria-labelledby="empty-deck-title"
+      className="flex flex-col items-center gap-4 pt-10 text-center"
+    >
+      <Mascot expression="sleepy" className="size-mascot-medium" />
+      <h2 id="empty-deck-title" className="text-body-strong break-keep">
+        아직 카드가 없어요
+      </h2>
+      <button
+        type="button"
+        onClick={() => {
+          arriveAt("adding");
+        }}
+        className={`${buttonClass("primary", "cta")} w-full`}
+      >
+        카드 추가
+      </button>
+    </section>
+  );
 }

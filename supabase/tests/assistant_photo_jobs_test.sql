@@ -13,7 +13,7 @@
 -- 300 s and still failed on its third read; a read that failed before it was sent given back, three
 -- times a photo, so it cannot loop; and the revert.
 begin;
-select plan(87);
+select plan(91);
 
 delete from private.assistant_configuration_labels where label = 'test';
 
@@ -146,6 +146,32 @@ select results_eq(
   $$select count(*)::int from storage.objects where bucket_id = 'assistant-photos'$$,
   $$values (5)$$, 'the owner reads its own photos and none of another user''s');
 reset role;
+
+-- The copies the function makes of a user's photos (ADR 0346) are out of the user's reach.
+insert into storage.objects (bucket_id, name) values
+  ('assistant-photos', 'pixels/00000000-0000-4000-8000-00000000000b/' || pg_temp.photo(1));
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"00000000-0000-4000-8000-00000000000b","role":"authenticated"}';
+select results_eq(
+  $$select count(*)::int from storage.objects
+    where bucket_id = 'assistant-photos' and name like '%' || pg_temp.photo(1)$$,
+  $$values (1)$$, 'the owner of a photo reads the photo and not its copy');
+select throws_ok(
+  $$insert into storage.objects (bucket_id, name) values
+    ('assistant-photos', 'pixels/00000000-0000-4000-8000-00000000000b/' || pg_temp.photo(2))$$,
+  '42501', null, 'and stores no copy');
+update storage.objects set metadata = '{"by": "the user"}' where bucket_id = 'assistant-photos';
+reset role;
+select results_eq(
+  $$select count(*)::int from storage.objects
+    where bucket_id = 'assistant-photos' and metadata ->> 'by' = 'the user'$$,
+  $$values (0)$$, 'and changes none');
+select results_eq(
+  $$select count(*)::int,
+      bool_and(pg_get_expr(polqual, polrelid) like '%foldername(name))[1] = %auth.uid()%')
+    from pg_policy where polrelid = 'storage.objects'::regclass and polcmd in ('d', '*')
+      and pg_get_expr(polqual, polrelid) like '%assistant-photos%'$$,
+  $$values (1, true)$$, 'and deletes none: the one policy to delete is for the folder of the user''s id');
 insert into private.suspensions (user_id, reason) values (pg_temp.b(), 'test');
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"00000000-0000-4000-8000-00000000000b","role":"authenticated"}';

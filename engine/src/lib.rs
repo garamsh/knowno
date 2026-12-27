@@ -21,7 +21,7 @@ pub use markup::{
     Block, Cloze, Document, Inline, List, ListItem, SubList, escape_literal, parse_markup,
 };
 pub use schedule::{
-    Fsrs7State, FuzzedReview, Memory, Model, ModelChange, Schedule, reshow_at, schedule,
+    Fsrs7State, FuzzedReview, Memory, Model, ModelChange, Repeat, Schedule, repeat_at, schedule,
 };
 pub use today::{StudyDay, Today, today};
 

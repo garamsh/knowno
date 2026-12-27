@@ -171,7 +171,7 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
     try {
       final bytes = await download(url);
       if (bytes == null) throw const MediaUnreadable('not an image');
-      final picked = await prepareImage(bytes, ImageShape.whole);
+      final picked = await prepareImage(bytes);
       final media = await store.addImage(picked);
       if (!mounted) {
         await store.release(media);
@@ -349,7 +349,10 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final presets = labelPresets(ref.read(deckStorageProvider));
+    final presets = labelPresets(
+      ref.read(deckStorageProvider),
+      ref.read(labelOwnerProvider),
+    );
     final l10n = AppLocalizations.of(context);
     final colors = AppColors.of(context);
     final card = widget.card;

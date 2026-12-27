@@ -5,6 +5,7 @@ import 'overview.dart';
 import 'queue.dart';
 import 'rust/api/engine.dart' show Answer;
 import 'scheduler.dart';
+import 'study_days.dart';
 import 'study_repository.dart';
 
 /// The probability of recall the engine schedules each review for:
@@ -278,27 +279,6 @@ const heatLevels = 4;
 int heatLevel(int cards, int most) =>
     cards <= 0 ? 0 : (3 * cards / most).ceil().clamp(1, heatLevels - 1);
 
-/// The most study days in a row that hold one of [answers], in the time zone
-/// [offsetAt] gives.
-int bestStreak(
-  Iterable<DateTime> answers, {
-  UtcOffsetAt offsetAt = localOffsetAt,
-}) {
-  final days = {for (final at in answers) studyDayStart(at, offsetAt)}.toList()
-    ..sort();
-  var best = 0;
-  var run = 0;
-  DateTime? previous;
-  for (final day in days) {
-    run = previous != null && studyDayEnd(previous, offsetAt) == day
-        ? run + 1
-        : 1;
-    if (run > best) best = run;
-    previous = day;
-  }
-  return best;
-}
-
 /// What the 기록 tab shows, read from the device's own data.
 final class StudyStats {
   const StudyStats({
@@ -331,8 +311,9 @@ final class StudyStats {
 
 /// Reads the [StudyStats] at [now] in the time zone [offsetAt] gives.
 ///
-/// The retention, the study days and both streaks count every stored answer,
-/// whether or not its card is still in a deck. The recall bands and the
+/// The retention and the study days count every stored answer, whether or not
+/// its card is still in a deck, and both streaks the days whose goal was met
+/// ([DayState]). The recall bands and the
 /// mastered weeks count the cards of [decks], read through [cards], as their
 /// stored reviews fold through [scheduler].
 ///
@@ -365,7 +346,22 @@ Future<StudyStats> readStats(
       byCard.putIfAbsent(row.cardId, () => []).add(row);
     }
   }
-  final times = [for (final answer in answers) answer.at];
+  final today = studyDateOf(studyDayStart(now, offsetAt), offsetAt);
+  final answered = {
+    for (final answer in answers)
+      studyDateOf(studyDayStart(answer.at, offsetAt), offsetAt),
+  };
+  final goals = await repository.goals();
+  final streakDays = dayStates(
+    goals: goals,
+    answered: answered,
+    first: [
+      today,
+      ...answered,
+      for (final day in goals.keys) DateTime.parse('${day}T00:00:00Z'),
+    ].reduce((a, b) => a.isBefore(b) ? a : b),
+    today: today,
+  );
   return StudyStats(
     retention: retentionByDay(answers, offsetAt: offsetAt),
     recall: RecallBands.of([
@@ -378,13 +374,7 @@ Future<StudyStats> readStats(
       offsetAt: offsetAt,
     ),
     days: studyDayCounts(answers, now, offsetAt: offsetAt),
-    streak: streak(
-      times,
-      now,
-      since: DateTime.utc(1970),
-      daysBefore: 0,
-      offsetAt: offsetAt,
-    ),
-    bestStreak: bestStreak(times, offsetAt: offsetAt),
+    streak: streakOf(streakDays),
+    bestStreak: bestStreakOf(streakDays),
   );
 }

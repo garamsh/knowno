@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// Writes every brand file from the drawings in tools/brand/, the mark and the mascot's expressions
+// Writes every brand file from the drawings in tools/brand/, the mark and the mascot's expressions, and playing.svg, what 홈 plays with,
 // over the one body.svg, and wordmarks.json, the outlines of 알아몰라 and knowno in Pretendard
 // ExtraBold (app/assets/fonts/): the SVGs of web/public/, the PNGs of app/assets/brand/ and
 // web/public/, and the parts each client's Mascot moves, as Dart for the app and SVG markup for the
 // web, and the study coach's hand, coach-hand.svg, as the paths each client draws in its theme's
-// colours, and a note's covers, which covers.mjs describes. A lockup holds one name: 알아몰라 on the web and for a Korean phone, knowno for any other.
+// colours, a note's covers, which covers.mjs describes, the icons, which icons.mjs does, and 홈's scene, which
+// home-scene.mjs does. A lockup holds one name: 알아몰라 on the web and for a Korean phone, knowno for any other.
 // `make brand` runs it, then the launcher icon and splash generators over its output. With --check it writes nothing and fails on a file that
 // differs from what it would write: an SVG or a source file by any byte, a PNG by a mean difference
 // per channel of 1 in 255 or more, since librsvg's anti-aliasing differs a little between platforms.
@@ -14,6 +15,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { coverFiles } from "./covers.mjs";
+import { homeSceneFiles } from "./home-scene.mjs";
+import { iconFiles } from "./icons.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const web = createRequire(join(root, "web/package.json"));
@@ -202,13 +205,25 @@ const withLids = (nodes) =>
     ];
   });
 
-/** Each expression's drawing, its moving parts named by class: eye, pupil, lid, arms and zz, and its still ground. */
+/** Each expression's drawing, its moving parts named by class: eye, pupil, lid and zz. */
 const parts = Object.fromEntries(
   ["thinking", "happy", "sad", "sleepy"].map((name) => [
     name,
     withLids(parse(drawing(name === "thinking" ? "mark" : name))),
   ]),
 );
+
+/**
+ * The thinking mascot as 홈 plays with it: the body's feet and shape, then playing.svg. A data-part
+ * names what a shape moves with, and data-moods the moods it is drawn in where that is not all.
+ */
+const playing = [
+  ...parse(inner("body")).map((node, i) => ({
+    ...node,
+    attrs: { ...node.attrs, "data-part": i === 0 ? "feet" : "body" },
+  })),
+  ...withLids(parse(inner("playing"))),
+];
 
 const markup = (nodes) =>
   nodes
@@ -220,24 +235,25 @@ const markup = (nodes) =>
     })
     .join("");
 
-/** Whether [node] is the ground under the drawing, which stays still while the drawing moves. */
-const isGround = (node) => node.attrs.class === "ground";
-
-/** The web's parts: each drawing's ground, then the rest inside the group that breathes, as markup for an inline SVG. */
+/** The web's parts: each drawing inside the group that breathes, as markup for an inline SVG. */
 const webParts = `// Written by tools/brand/generate.mjs from the drawings in tools/brand/; run make brand after changing one.
 
 ${Object.entries(parts)
   .map(
     ([name, nodes]) =>
-      `const ${name} =\n  '${markup(nodes.filter(isGround))}<g class="breath">${markup(nodes.filter((node) => !isGround(node)))}</g>';\n`,
+      `const ${name} =\n  '<g class="breath">${markup(nodes)}</g>';\n`,
   )
   .join("\n")}
-/** Each expression's drawing on a 1024 square, its ground still and the rest inside the group that breathes, its moving parts named by class. */
+/** Each expression's drawing on a 1024 square, inside the group that breathes, its moving parts named by class. */
 export const mascotDrawings = { ${Object.keys(parts).join(", ")} };
+
+/** The thinking mascot as 홈 plays with it, its shapes under the moods and parts data-moods and data-part name. */
+export const playingDrawing =
+  '<g class="hop"><g class="breath">${markup(playing)}</g></g>';
 `;
 
-/** The shapes of [nodes], back to front, each with the style, transform and moving part it takes from its groups. */
-function* shapes(nodes, context = { style: {}, transform: "", move: null, eye: null }) {
+/** The shapes of [nodes], back to front, each with the style, transform, moving part and moods it takes from its groups. */
+function* shapes(nodes, context = { style: {}, transform: "", move: null, eye: null, part: null, moods: null }) {
   for (const node of nodes) {
     const style = { ...context.style };
     for (const key of ["fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin"]) {
@@ -248,6 +264,8 @@ function* shapes(nodes, context = { style: {}, transform: "", move: null, eye: n
       transform: [context.transform, node.attrs.transform].filter(Boolean).join(" "),
       move: node.attrs.class ?? context.move,
       eye: node.attrs["transform-origin"] ?? context.eye,
+      part: node.attrs["data-part"] ?? context.part,
+      moods: node.attrs["data-moods"] ?? context.moods,
     };
     if (node.tag === "g") yield* shapes(node.children, inner);
     else yield { ...inner, node };
@@ -264,8 +282,8 @@ const dartCall = (indent, name, args) => {
   return [`${pad}${name}(`, ...args.map((arg) => `${pad}  ${arg},`), `${pad}),`].join("\n");
 };
 
-/** One shape as the app's `_Shape`. */
-const dartShape = ({ node: { tag, attrs }, style, transform, move, eye }) => {
+/** One shape as the app's `_Shape`, at [indent]. */
+const dartShape = ({ node: { tag, attrs }, style, transform, move, eye, part, moods }, indent) => {
   const args =
     tag === "path"
       ? [`d: '${attrs.d}'`]
@@ -284,7 +302,9 @@ const dartShape = ({ node: { tag, attrs }, style, transform, move, eye }) => {
   if (transform) args.push(`transform: '${transform}'`);
   if (move) args.push(`move: _Move.${move}`);
   if (eye) args.push(`eye: Offset(${eye.split(" ").join(", ")})`);
-  return dartCall(4, "_Shape", args);
+  if (part) args.push(`part: _Part.${part}`);
+  if (moods) args.push(`moods: {${moods.split(" ").map((mood) => `MascotMood.${mood}`).join(", ")}}`);
+  return dartCall(indent, "_Shape", args);
 };
 
 /** The app's parts: each drawing's shapes, which its Mascot paints and moves. */
@@ -296,10 +316,15 @@ part of 'mascot.dart';
 const _drawings = {
 ${Object.entries(parts)
   .map(
-    ([name, nodes]) => `  MascotExpression.${name}: [\n${[...shapes(nodes)].map(dartShape).join("\n")}\n  ],`,
+    ([name, nodes]) => `  MascotExpression.${name}: [\n${[...shapes(nodes)].map((shape) => dartShape(shape, 4)).join("\n")}\n  ],`,
   )
   .join("\n")}
 };
+
+/// The thinking mascot as 홈 plays with it.
+const _playing = [
+${[...shapes(playing)].map((shape) => dartShape(shape, 2)).join("\n")}
+];
 `;
 
 /**
@@ -361,9 +386,11 @@ export const coachHand = {
 };
 `;
 
-/** The source files each client's Mascot draws its parts from, the coach's hand, and a note's covers (covers.mjs). */
+/** The source files each client's Mascot draws its parts from, the coach's hand, a note's covers (covers.mjs), the icons (icons.mjs) and 홈's scene (home-scene.mjs). */
 const sources = {
   ...(await coverFiles(root, parse, web("prettier"))),
+  ...(await iconFiles(root, parse, web("prettier"))),
+  ...(await homeSceneFiles(root, parse, web("prettier"))),
   "app/lib/design/mascot_drawings.dart": dartParts,
   "web/src/design/mascot-drawings.ts": webParts,
   "app/lib/study/src/coach_hand_drawing.dart": dartHand,
@@ -461,7 +488,7 @@ async function check() {
     process.exit(1);
   }
   console.log(
-    `checked ${Object.keys(vectors).length} SVGs, ${rasters.length} PNGs and ${Object.keys(sources).length} source files, the tables in tools/brand/generate.mjs, against the drawings in tools/brand/ and tools/brand/covers/`,
+    `checked ${Object.keys(vectors).length} SVGs, ${rasters.length} PNGs and ${Object.keys(sources).length} source files, the tables in tools/brand/generate.mjs, against the drawings in tools/brand/, tools/brand/covers/, tools/brand/icons/ and tools/brand/home-scene/`,
   );
 }
 

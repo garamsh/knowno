@@ -412,7 +412,7 @@ class _RetentionCard extends StatelessWidget {
 /// A line through each of [points], placed by its day from the first of
 /// [span] days and by its share, over a soft fill, on a scale from at most
 /// [StatsStyle.retentionFloor] to 1, with the target dashed across it and
-/// named [targetLabel] above it at the left, and today ringed.
+/// named [targetLabel] on its line at the left, and today ringed.
 class _RetentionChart extends StatelessWidget {
   const _RetentionChart({
     required this.points,
@@ -429,81 +429,50 @@ class _RetentionChart extends StatelessWidget {
     final colors = AppColors.of(context);
     final lowest = points.map((point) => point.share).reduce(min);
     final floor = min(StatsStyle.retentionFloor, (lowest * 10).floor() / 10);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpace.s8,
-      children: [
-        // Above the plot, where no line can run behind it, with the dash
-        // the target is drawn in.
-        Row(
-          spacing: AppSpace.s4,
-          children: [
-            CustomPaint(
-              size: const Size(
-                3 * StatsStyle.targetDash,
-                StatsStyle.targetLine,
+    final targetY =
+        StatsStyle.retentionHeight * (1 - targetRetention) / (1 - floor);
+    return SizedBox(
+      height: StatsStyle.retentionHeight,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            child: CustomPaint(
+              painter: _RetentionPainter(
+                points: points,
+                span: span,
+                floor: floor,
+                target: colors.ink2,
+                line: colors.accent,
+                ring: colors.surface,
               ),
-              painter: _DashPainter(colors.ink2),
             ),
-            Flexible(
-              child: Text(
-                targetLabel,
-                style: AppType.micro.copyWith(
-                  color: colors.ink2,
-                  fontWeight: FontWeight.w700,
+          ),
+          // On the dashed line, its middle on the line's.
+          Positioned(
+            left: 0,
+            top: targetY,
+            child: FractionalTranslation(
+              translation: const Offset(0, -0.5),
+              child: ColoredBox(
+                color: colors.surface,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: AppSpace.s4),
+                  child: Text(
+                    targetLabel,
+                    style: AppType.micro.copyWith(
+                      color: colors.ink2,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ),
             ),
-          ],
-        ),
-        SizedBox(
-          height: StatsStyle.retentionHeight,
-          child: CustomPaint(
-            painter: _RetentionPainter(
-              points: points,
-              span: span,
-              floor: floor,
-              target: colors.ink2,
-              line: colors.accent,
-              ring: colors.surface,
-            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
-}
-
-/// The target's dashes across [size] at [y], in [color].
-void _paintDashes(Canvas canvas, Size size, double y, Color color) {
-  final paint = Paint()
-    ..color = color
-    ..strokeWidth = StatsStyle.targetLine;
-  for (
-    var start = 0.0;
-    start < size.width;
-    start += 2 * StatsStyle.targetDash
-  ) {
-    canvas.drawLine(
-      Offset(start, y),
-      Offset(min(start + StatsStyle.targetDash, size.width), y),
-      paint,
-    );
-  }
-}
-
-/// The target's dash beside its name.
-class _DashPainter extends CustomPainter {
-  const _DashPainter(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) =>
-      _paintDashes(canvas, size, size.height / 2, color);
-
-  @override
-  bool shouldRepaint(_DashPainter old) => old.color != color;
 }
 
 class _RetentionPainter extends CustomPainter {
@@ -545,7 +514,21 @@ class _RetentionPainter extends CustomPainter {
       );
     }
 
-    _paintDashes(canvas, size, y(targetRetention), target);
+    final targetPaint = Paint()
+      ..color = target
+      ..strokeWidth = StatsStyle.targetLine;
+    final targetY = y(targetRetention);
+    for (
+      var start = 0.0;
+      start < size.width;
+      start += 2 * StatsStyle.targetDash
+    ) {
+      canvas.drawLine(
+        Offset(start, targetY),
+        Offset(min(start + StatsStyle.targetDash, size.width), targetY),
+        targetPaint,
+      );
+    }
 
     if (offsets.length > 1) {
       canvas.drawPath(

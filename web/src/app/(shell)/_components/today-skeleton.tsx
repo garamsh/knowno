@@ -8,10 +8,11 @@ import {
   homeSky,
   homeWords,
 } from "./home-frame";
+import { StillScene } from "./home-scene";
 import { SkyThemeColor } from "./sky-theme-color";
 
 /**
- * 홈 while it is read: the sky with its title, count and the mascot's place, and on the ground the
+ * 홈 while it is read: the sky with its mountains, title, count and the mascot's place, and on the ground the
  * streak and the button in their places, laid out as 홈 is, the browser's bar in the sky's colour.
  */
 export function TodaySkeleton() {
@@ -20,6 +21,7 @@ export function TodaySkeleton() {
       <div className={homeFrame}>
         <SkyThemeColor />
         <div className={homeSky}>
+          <StillScene />
           <div className="flex min-h-tap-target items-center lg:hidden">
             <SkeletonLine text="text-title" width="w-28" />
           </div>

@@ -11,7 +11,7 @@ export function DeckSkeleton() {
       <ScreenSkeleton
         placeholder
         title={<SkeletonLine text="text-deck-name" width="w-1/3" />}
-        actions={<span className="size-tap-target shrink-0 rounded-chip bg-surface" />}
+        actions={<span className="size-header-button shrink-0 rounded-field bg-surface" />}
         search={<span className="block h-search rounded-field bg-surface" />}
       >
         <span className="min-h-cta rounded-button bg-hairline" />

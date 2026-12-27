@@ -2,7 +2,15 @@
 // The preview on a real stack is scripts/test-migration-preview.ts, which make test-db runs.
 import assert from "node:assert/strict";
 import { markdown, parseReport, pretty, Report } from "./migration-preview.ts";
-import { commit, git, host, program, repository, run } from "./testing.ts";
+import {
+  commit,
+  git,
+  host,
+  program,
+  repository,
+  run,
+  tempDir,
+} from "./testing.ts";
 
 const REPORT: Report = {
   tables: [
@@ -43,9 +51,9 @@ const REPORT: Report = {
   ],
   schemas: ["public", "private"],
   base: "abc",
-  how: "where HEAD left origin/main",
-  seeded: "main's supabase/preview-seed.sql",
-  main: 38,
+  how: "where HEAD left origin/dev",
+  seeded: "dev's supabase/preview-seed.sql",
+  dev: 38,
   new: ["29990101000000_n.sql"],
   edited: ["20260101000000_e.sql"],
 };
@@ -55,11 +63,11 @@ Deno.test("markdown writes the report as the jq program did", () => {
     markdown(REPORT),
     `# Migration preview
 
-Applied main's 38 migrations at \`abc\` (where HEAD left origin/main), loaded main's supabase/preview-seed.sql, then applied the 1 migrations this branch adds:
+Applied dev's 38 migrations at \`abc\` (where HEAD left origin/dev), loaded dev's supabase/preview-seed.sql, then applied the 1 migrations this branch adds:
 
 - \`29990101000000_n.sql\`
 
-These migrations main has were changed here and not applied again, as production would not apply them again:
+These migrations dev has were changed here and not applied again, as production would not apply them again:
 
 - \`20260101000000_e.sql\`
 
@@ -105,14 +113,14 @@ Deno.test("pretty prints as jq does, and parseReport refuses a report without ta
 
 async function base(): Promise<string> {
   const repo = await repository();
-  await commit(repo, "main");
-  await git(repo, "update-ref", "refs/remotes/origin/main", "HEAD");
+  await commit(repo, "dev");
+  await git(repo, "update-ref", "refs/remotes/origin/dev", "HEAD");
   return repo;
 }
 
 Deno.test("refuses no report path, and one outside the temporary directory, with exit 2", async () => {
   const { path } = await host({});
-  const tmp = await Deno.makeTempDir();
+  const tmp = await tempDir();
   const none = await program(await base(), "migration-preview", [], {
     PATH: path,
     TMPDIR: tmp,
@@ -134,8 +142,8 @@ Deno.test("refuses no report path, and one outside the temporary directory, with
 
 Deno.test("accepts a report path through a symlink to the temporary directory, and refuses one outside it", async () => {
   const { path } = await host({});
-  const real = await Deno.makeTempDir();
-  const parent = await Deno.makeTempDir();
+  const real = await tempDir();
+  const parent = await tempDir();
   const linked = `${parent}/tmp-link`;
   const made = await run(parent, ["ln", "-s", real, linked]);
   assert.equal(made.code, 0, `setup: ${made.stderr}`);
@@ -166,7 +174,7 @@ Deno.test("accepts a report path through a symlink to the temporary directory, a
 
 Deno.test("fails without Docker, where the test of it skips, and fails where CI is set", async () => {
   const { path } = await host({});
-  const tmp = await Deno.makeTempDir();
+  const tmp = await tempDir();
   const preview = await program(await base(), "migration-preview", [
     `${tmp}/report`,
   ], { PATH: path, TMPDIR: tmp });

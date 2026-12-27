@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../design/app_icon.dart';
 import '../../design/theme.dart';
 
 /// The context whose navigator opens a screen or a sheet over the menu, from
@@ -8,8 +9,8 @@ import '../../design/theme.dart';
 BuildContext aboveMenu(BuildContext context) =>
     Navigator.of(context, rootNavigator: true).context;
 
-/// An icon button 44 square at least, on the raised surface over its edge as
-/// a chip is, named by [tooltip].
+/// A header's button of [icon] alone, on the raised surface over its edge,
+/// named by [tooltip].
 class RaisedIconButton extends StatelessWidget {
   const RaisedIconButton({
     super.key,
@@ -18,14 +19,14 @@ class RaisedIconButton extends StatelessWidget {
     required this.onPressed,
   });
 
-  final IconData icon;
+  final AppGlyph icon;
   final String tooltip;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final radius = BorderRadius.circular(AppRadius.chip);
+    final radius = BorderRadius.circular(AppRadius.field);
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
@@ -34,11 +35,11 @@ class RaisedIconButton extends StatelessWidget {
       child: IconButton(
         tooltip: tooltip,
         onPressed: onPressed,
-        icon: Icon(icon),
+        icon: AppIcon(icon),
         style: IconButton.styleFrom(
           backgroundColor: colors.raised,
           foregroundColor: colors.ink,
-          minimumSize: const Size.square(AppSize.tapTarget),
+          minimumSize: const Size.square(AppSize.headerButton),
           shape: RoundedRectangleBorder(borderRadius: radius),
         ),
       ),
