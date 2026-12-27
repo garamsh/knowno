@@ -71,7 +71,7 @@ String _expiredSession() {
   });
 }
 
-/// An extraction client the test never calls.
+/// An extraction client that reads no photo and knows no allowance.
 final class _NoExtraction implements ExtractionClient {
   @override
   Future<Extracted?> extract(
@@ -92,8 +92,7 @@ final class _NoExtraction implements ExtractionClient {
       throw UnimplementedError('not called');
 
   @override
-  Future<ExtractionAllowance?> allowance() =>
-      throw UnimplementedError('not called');
+  Future<ExtractionAllowance?> allowance() async => null;
 }
 
 void main() {

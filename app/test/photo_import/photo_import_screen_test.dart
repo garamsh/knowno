@@ -2275,6 +2275,7 @@ void main() {
         expect(_shown('Made 1 card'), findsOneWidget);
         expect(_shown('Undo'), findsNothing);
         expect(_shown('Read again'), findsNothing);
+        await import.close();
       },
     );
 
@@ -2300,6 +2301,7 @@ void main() {
         );
         expect(_shown('Read again'), findsNothing);
         expect(_shown('Try again'), findsNothing);
+        await import.close();
       },
     );
 
@@ -2317,6 +2319,7 @@ void main() {
           ),
           findsOneWidget,
         );
+        await import.close();
       },
     );
 
@@ -2326,6 +2329,7 @@ void main() {
       await import.tap(_shown('Original photo'));
       expect(find.byType(PhotoViewer), findsOneWidget);
       expect(underPhoto, findsNothing);
+      await import.close();
     });
   });
 
