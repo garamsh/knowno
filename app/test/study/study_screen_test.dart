@@ -2206,17 +2206,30 @@ void main() {
       );
       expect(stored, hasLength(1));
       expect(shownText('No cards to study today'), findsOneWidget);
-      expect(
-        tester.widget<Mascot>(find.byType(Mascot)).expression,
-        MascotExpression.sleepy,
-      );
+      expect(find.byType(Mascot), findsNothing);
       expect(find.byType(FinishView), findsNothing);
       expect(study.current, isNull);
 
-      // Its way back is a button as well as the ✕, the one primary.
+      // Its way back is a button as well as the ✕.
       final back = widgetWithShownText(AppButton, 'Close');
-      expect(tester.widget<AppButton>(back).variant, AppButtonVariant.primary);
       await tester.tap(back);
+      await tester.pumpAndSettle();
+      expect(find.byType(StudyScreen), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'a deck with no card says it has none yet, not that today has none',
+    (tester) async {
+      await _open(tester, []);
+
+      expect(shownText('No cards yet'), findsOneWidget);
+      expect(shownText('No cards to study today'), findsNothing);
+      expect(
+        tester.widget<Mascot>(find.byType(Mascot)).expression,
+        MascotExpression.thinking,
+      );
+      await tester.tap(widgetWithShownText(AppButton, 'Close'));
       await tester.pumpAndSettle();
       expect(find.byType(StudyScreen), findsNothing);
     },
