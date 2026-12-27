@@ -1081,11 +1081,47 @@ abstract class AppLocalizations {
   /// **'학습 시간을 기기에 저장하지 못했어요. 다시 시도해 주세요.'**
   String get settingNotSaved;
 
-  /// Title of the sheet that opens once the day's planned cards are done.
+  /// The finished screen's two-line title once the session finished the day's goal.
   ///
   /// In ko, this message translates to:
-  /// **'오늘 학습을 다 했어요'**
-  String get studyComplete;
+  /// **'오늘 목표를\n채웠어요'**
+  String get finishGoal;
+
+  /// The finished screen's two-line title once the session's note is done and other notes have cards left today.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 노트는\n다 했어요'**
+  String get finishDecks;
+
+  /// The finished screen's title after a session past the day's goal, or on a day with none.
+  ///
+  /// In ko, this message translates to:
+  /// **'더 공부했어요'**
+  String get finishExtra;
+
+  /// The finished screen's line under its title: the cards answered and their minutes on screen, rounded up, 0 being less than a minute.
+  ///
+  /// In ko, this message translates to:
+  /// **'{cards}장, {minutes, plural, =0{1분도 안} other{{minutes}분}} 걸렸어요'**
+  String finishSummary(int cards, int minutes);
+
+  /// The finished screen's line under the week: what the next study day is expected to take.
+  ///
+  /// In ko, this message translates to:
+  /// **'내일은 {cards}장, 약 {minutes}분이에요'**
+  String finishTomorrow(int cards, int minutes);
+
+  /// The finished screen's line under the week while other notes have cards left today, over homeMinutes.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘 {cards}장 남았어요'**
+  String finishLeft(int cards);
+
+  /// The finished screen's primary button while other notes have cards left today: studies them.
+  ///
+  /// In ko, this message translates to:
+  /// **'이어서 학습'**
+  String get finishGoOn;
 
   /// The study screen when no card is left today and none of its decks' cards was answered today.
   ///
@@ -1093,37 +1129,7 @@ abstract class AppLocalizations {
   /// **'오늘은 학습할 카드가 없어요'**
   String get nothingToStudyToday;
 
-  /// The completion sheet's one line under its title: the cards studied today over the session's notes, their minutes on screen rounded up, and the streak in study days.
-  ///
-  /// In ko, this message translates to:
-  /// **'{cards}장 · {minutes}분 · {days}일 연속'**
-  String completionSummary(int cards, int minutes, int days);
-
-  /// The completion sheet's question, under its line of counts, while due or new cards are left past today's.
-  ///
-  /// In ko, this message translates to:
-  /// **'이어서 더 할까요?'**
-  String get studyOnQuestion;
-
-  /// The completion sheet's secondary button: goes on in the same session with the cards past today's, due before new, each answer recorded.
-  ///
-  /// In ko, this message translates to:
-  /// **'이어서 하기'**
-  String get studyOn;
-
-  /// The completion sheet's line in place of studyOnQuestion when no card is left past today's.
-  ///
-  /// In ko, this message translates to:
-  /// **'더 학습할 카드가 없어요'**
-  String get noCardsLeft;
-
-  /// The completion sheet's primary button while due or new cards are left past today's: closes the study screen.
-  ///
-  /// In ko, this message translates to:
-  /// **'그만하기'**
-  String get stopStudying;
-
-  /// The completion sheet's one button when no card is left past today's: closes the study screen.
+  /// The finished screen's button that closes the study screen.
   ///
   /// In ko, this message translates to:
   /// **'완료'**
