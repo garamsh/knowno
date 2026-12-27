@@ -706,7 +706,8 @@ Deno.test("followed waits for a build to be listed and processed, telling each s
   const processing = build("PROCESSING");
   for (const end of ["VALID", "INVALID", "FAILED"]) {
     const { last, told } = await following(
-      [undefined, undefined, processing, processing, build(end)],
+      // It stops at the end state, so what a further look would show is not told.
+      [undefined, undefined, processing, processing, build(end), processing],
       10_000,
     );
     assert.deepEqual(last, build(end));

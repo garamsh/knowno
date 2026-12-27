@@ -8,8 +8,8 @@ const W: [f64; 21] = [
     0.0614, 0.2629, 1.6483, 0.6014, 1.8729, 0.5425, 0.0912, 0.0658, 0.1542,
 ];
 
-const DESIRED_RETENTION: f64 = 0.9;
-const MAXIMUM_INTERVAL_DAYS: u32 = 36_500;
+pub(crate) const DESIRED_RETENTION: f64 = 0.9;
+pub(crate) const MAXIMUM_INTERVAL_DAYS: u32 = 36_500;
 
 pub(crate) const STABILITY_MIN: f64 = 0.001;
 pub(crate) const DIFFICULTY_MIN: f64 = 1.0;
@@ -110,7 +110,11 @@ fn forget_stability(difficulty: f64, stability: f64, retrievability: f64) -> f64
 
 /// Whole days until retrievability falls to the desired retention.
 pub(crate) fn interval_days(stability: f64) -> u32 {
-    let days = (stability / factor()) * (DESIRED_RETENTION.powf(1.0 / decay()) - 1.0);
+    whole_days((stability / factor()) * (DESIRED_RETENTION.powf(1.0 / decay()) - 1.0))
+}
+
+/// `days` to the nearest whole day, at least one and at most the maximum interval.
+pub(crate) fn whole_days(days: f64) -> u32 {
     // Ties round to even, as the reference implementation's `round` does.
     let rounded = days.round_ties_even().max(1.0);
     if rounded >= f64::from(MAXIMUM_INTERVAL_DAYS) {

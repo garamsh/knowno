@@ -1,6 +1,6 @@
 # ADR 0288: Take a release's notes from its tag's message for both stores, and name the Play release by its tag
 
-> Status: accepted
+> Status: accepted; its TestFlight notes set by the upload's job superseded by ADR-0289
 > Date: 2026-12-27
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.
