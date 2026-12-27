@@ -56,7 +56,7 @@ describe("the days' goals", () => {
   });
 
   /** Every stored day as its goal, the cards finished and whether it is met. */
-  const days = () =>
+  const days = (): Record<string, unknown> =>
     Object.fromEntries(
       postgrest.rows.study_goals.map(({ day, goal, finished, met }) => [
         day,
