@@ -160,7 +160,7 @@ as $$
           or coalesce(c.outcome in ('no_cards', 'invalid_output', 'model_error'), false)
           -- A request runs 300 s at most (server.md), so none is still reading by then.
           or (c.usage_id is not null and c.outcome is null
-            and u.created_at < now() - interval '10 minutes') as returned
+            and u.created_at < now() - interval '5 minutes') as returned
       from public.extraction_usage as u
       left join private.extraction_calls as c on c.usage_id = u.id
       where u.user_id = photo_uses.user_id

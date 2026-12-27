@@ -2,7 +2,7 @@
 -- drawn and returned, what a purchase, a store notice and a gift taken back leave, what the
 -- recipient reads, the safety cap on a plan with no limit, and the revert.
 begin;
-select plan(54);
+select plan(57);
 
 delete from private.admin_audit;
 insert into private.provider_keys (provider, secret_id, last_four)
@@ -200,6 +200,23 @@ select results_eq(
   $$select detail ->> 'email', detail ->> 'reason' from private.admin_audit
     where action = 'give_gift' and target_id = pg_temp.id('f')::text$$,
   $$values ('f@example.com', 'made-up reason')$$, 'the record holds the reason');
+
+-- A photo left without an outcome counts for 5 minutes and no longer
+-- (20261227073000_count_photos_that_made_cards.sql), with gifts as without.
+
+insert into auth.users (id, email, created_at)
+  values (pg_temp.id('3'), '3@example.com', now() - interval '90 days');
+select isnt(pg_temp.photo('3'), null, 'one photo');
+select isnt(pg_temp.photo('3'), null, 'and another');
+update public.extraction_usage as u
+  set created_at = now() - case
+    when u.id = (select min(id) from public.extraction_usage where user_id = pg_temp.id('3'))
+    then interval '4 minutes' else interval '6 minutes' end
+  where u.user_id = pg_temp.id('3');
+select is(
+  private.photos_counted(pg_temp.id('3'), 'free',
+    date_trunc('month', now() - interval '6 minutes', 'Asia/Seoul')),
+  1, 'without an outcome, counted at 4 minutes and returned at 6');
 
 -- The safety cap on a plan with no limit.
 
