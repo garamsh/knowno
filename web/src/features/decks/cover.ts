@@ -100,7 +100,7 @@ const latinWord = /[a-z]{3}/;
 const englishOnly = /^[A-Za-z\d\s.,!?'’()/~-]+$/;
 const notEnglish = /[\u00c0-\u024f]|^(?:el|la|los|las|un|una|le|les|une|der|das|il|lo|gli|os) /i;
 const formula =
-  /[√∫∑]|\\(?:frac|sqrt|int|sum)|[a-z\d)] ?[+*/^-] ?[a-z\d(].*=|=.*[a-z\d)] ?[+*/^-] ?[a-z\d(]/;
+  /[\u221a\u222b\u2211]|\\(?:frac|sqrt|int|sum)|[a-z\d)] ?[+*/^-] ?[a-z\d(].*=|=.*[a-z\d)] ?[+*/^-] ?[a-z\d(]/;
 
 /**
  * The cover more than half of [cards], each side as plain text, say: Japanese by the kana of a
