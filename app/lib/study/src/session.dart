@@ -888,6 +888,8 @@ class StudySession extends ChangeNotifier {
   Future<void> _readDaysNow(DateTime now) async {
     try {
       final today = await _dayOn(_repository, now);
+      // Without the answer stored the day is not counted.
+      if (today == null) return;
       _daysNow = (
         date: studyDateOf(studyDayStart(now, _offsetAt), _offsetAt),
         states: await readRecentDays(
@@ -896,7 +898,7 @@ class StudySession extends ChangeNotifier {
           offsetAt: _offsetAt,
           atLeast: chartDays,
         ),
-        left: (cards: today?.plan.left ?? 0, minutes: today?.minutes ?? 0),
+        left: (cards: today.plan.left, minutes: today.minutes),
       );
     } on DeckFailure {
       return;

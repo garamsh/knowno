@@ -19,7 +19,7 @@ import { answerSavedAt } from "../answer-saved";
 import type { Answer, AnswerWrite } from "../answer-write";
 import { engineLoaded, loadEngine } from "../engine";
 import { useCoach } from "../hooks/use-coach";
-import { useLeave } from "../hooks/use-leave";
+import { opensElsewhere, useLeave } from "../hooks/use-leave";
 import { shortcut, useStudyKeys } from "../hooks/use-study-keys";
 import { saveAnswer } from "../save-answer";
 import { type SessionPlan, StudySession } from "../session";
@@ -57,7 +57,8 @@ function touchFirst(): boolean {
  * its answer stays. Each action has a keyboard shortcut, listed by "단축키", and a visible
  * control. Every way out, the close, Esc and the finished screen's "완료", leaves for [back],
  * where the session was opened from. The router keeps the screen while the user is elsewhere and
- * hands it the page's later [plan] on return: the session goes on, unless that plan outdates it.
+ * hands it the page's later [plan] on return: the session goes on, unless that plan outdates it or
+ * it had no card left to ask.
  */
 export function StudyScreen({
   plan,
@@ -180,8 +181,27 @@ function Session({
   // A new session drops this one's answers, so it waits until they are saved and starts from a
   // plan read after that; and until a dialog the user reads is closed.
   const waiting = status.pending > 0 || helpOpen || detailOpen;
+  /** When the page's latest plan was read. */
+  const readAt = useRef(latest.startedAt);
+  /**
+   * The same as the user left a session with no card to ask, or went on from it; null while they
+   * have not. The router hides a page left, which ends its effects, and "이어서 학습" may lead to
+   * this very address.
+   */
+  const leftAt = useRef<number | null>(null);
+  const over = view.kind !== "studying";
   useLayoutEffect(() => {
-    if (waiting || !session.outdatedBy(latest)) return;
+    readAt.current = latest.startedAt;
+  }, [latest]);
+  useLayoutEffect(() => {
+    if (!over) return;
+    return () => {
+      leftAt.current = readAt.current;
+    };
+  }, [over]);
+  useLayoutEffect(() => {
+    const returned = leftAt.current !== null && leftAt.current !== latest.startedAt;
+    if (waiting || !(returned || session.outdatedBy(latest))) return;
     const saved = answerSavedAt();
     if (saved !== null && saved > latest.startedAt) router.refresh();
     else adopt(latest);
@@ -205,6 +225,11 @@ function Session({
   function toggleLast() {
     apply(session.toggleLast());
   }
+  /** Stays on the page, which goes on with what it shows. */
+  function stayHere() {
+    leftAt.current = null;
+    stay();
+  }
   function leave() {
     closeLink.current?.click();
   }
@@ -221,7 +246,7 @@ function Session({
     if (leaving !== null) {
       if (event.key === "Escape") {
         event.preventDefault();
-        stay();
+        stayHere();
       }
       return;
     }
@@ -325,7 +350,7 @@ function Session({
       {leaving !== null && (
         <LeaveConfirm
           count={status.pending}
-          onStay={stay}
+          onStay={stayHere}
           onLeave={() => {
             go(leaving);
           }}
@@ -341,7 +366,11 @@ function Session({
           saved={status.pending === 0}
           back={back}
           every={every}
-          exit={exit}
+          exit={(event, href, replace) => {
+            // Only "이어서 학습" takes this page's place.
+            if (replace && !opensElsewhere(event)) leftAt.current = latest.startedAt;
+            exit(event, href, replace);
+          }}
           doneLink={closeLink}
         >
           {failure}

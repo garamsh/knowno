@@ -9,6 +9,7 @@ import { loadEngine } from "@/features/study";
 import {
   cardRow,
   day,
+  deckRow,
   reviewRow,
   seedDeck,
   side,
@@ -290,6 +291,95 @@ describe("the study page returned to", () => {
     await show();
     expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
     expect([front(), progress()]).toEqual(["cherry", "2장 중 1장 끝냄"]);
+  });
+
+  /** Four cards a day of a deck of six. */
+  function seedPast() {
+    seedDeck(
+      postgrest,
+      "d1",
+      Array.from({ length: 6 }, (_, index) => `w${String(index)}`),
+    );
+    // Five minutes take four new cards at the pace while too few answers are stored.
+    postgrest.studySettings.set(testUser.id, { daily_minutes: 5, updated_at: iso(now) });
+  }
+
+  /** Answers the cards from the session's [first] to its [last]. */
+  async function study(first: number, last: number) {
+    for (let count = first; count <= last; count += 1) {
+      await press("{ArrowRight}");
+      await settled(count);
+    }
+  }
+
+  const finished = (name: string) => screen.findByRole("heading", { level: 1, name });
+
+  it.each([
+    ["the same day", 0],
+    ["the next day", day],
+  ])("asks the cards left once it is left finished and opened again %s", async (_, after) => {
+    seedPast();
+    await show();
+    await study(1, 4);
+    await finished("오늘 목표를 채웠어요");
+    // Read again while the user looks at it, it stays.
+    await show();
+    await finished("오늘 목표를 채웠어요");
+
+    leave();
+    now += after;
+    await show();
+    expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
+    expect(front()).toMatch(/^w[45]$/);
+    expect(session()).not.toBeInTheDocument();
+    await study(5, 5);
+    expect(new Set(postgrest.rows.reviews.map((row) => row.card_id)).size).toBe(5);
+  });
+
+  it("asks the new day's cards after 이어서 학습, which leads to the same address", async () => {
+    seedPast();
+    await show();
+    await study(1, 3);
+    now += day;
+    await study(4, 4);
+    await finished("이 노트는 다 했어요");
+    const goOn = await screen.findByRole("link", { name: "이어서 학습" });
+    expect(goOn).toHaveAttribute("href", `/study?decks=${uuidOf("d1")}`);
+    await show();
+    await finished("이 노트는 다 했어요");
+
+    const user = userEvent.setup();
+    const shown = screen.getByRole("link", { name: "이어서 학습" });
+    // Opened in another tab, it leaves this one as it is.
+    await user.keyboard("{Control>}");
+    await user.click(shown);
+    await user.keyboard("{/Control}");
+    await show();
+    await finished("이 노트는 다 했어요");
+
+    await user.click(shown);
+    await show();
+    expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
+    expect(front()).toMatch(/^w[0-5]$/);
+  });
+
+  it("asks a new day's cards on a page left with none to study", async () => {
+    postgrest.seed("decks", deckRow("d1", "d1"));
+    postgrest.seed("cards", { ...cardRow("due", "d1", "tomorrow", 0) });
+    postgrest.seed(
+      "reviews",
+      reviewRow("0192a6f0-0000-7000-8000-000000000001", "due", now - day, 1000),
+    );
+    postgrest.seed(
+      "card_memories",
+      memoryRow("due", { stability: 3, difficulty: 5, lastReview: now - day, due: now + day }),
+    );
+    await show();
+    expect(screen.getByText("오늘은 학습할 카드가 없어요")).toBeInTheDocument();
+    leave();
+    now += day;
+    await show();
+    expect(front()).toBe("tomorrow");
   });
 
   it("does not ask again a card answered in another tab since", async () => {
