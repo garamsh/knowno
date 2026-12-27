@@ -1032,6 +1032,26 @@ test("a card holding a line with no space in it stays inside the screen, its mar
       ],
       back: [],
     },
+    {
+      front: [
+        {
+          type: "table",
+          v: 1,
+          payload: {
+            columns: ["숫자", "읽는 법"],
+            rows: [["1000", "천이라고 읽어요"]],
+            blanks: [{ row: 0, column: 1 }],
+            spans: [],
+          },
+        },
+      ],
+      back: [],
+    },
+    // Left for last: the finished screen takes the last answered card's place.
+    {
+      front: [{ type: "text", v: 3, payload: { text: "마지막" } }],
+      back: [{ type: "text", v: 3, payload: { text: "끝" } }],
+    },
   ];
   expect(
     (
@@ -1044,7 +1064,7 @@ test("a card holding a line with no space in it stays inside the screen, its mar
           back,
           card_key: String(at),
           source: "manual",
-          created_at: now,
+          created_at: new Date(Date.parse(now) + at).toISOString(),
           updated_at: now,
         })),
       )
@@ -1094,12 +1114,12 @@ test("a card holding a line with no space in it stays inside the screen, its mar
       expect(lines, `${name} at ${String(width)} px`).toBe(1);
     }
   }
-  for (const answered of ["one card", "both cards"]) {
+  for (const answered of [1, 2, 3]) {
     await page.keyboard.press("ArrowRight");
     await expect(mark).toBeVisible();
-    await inside(`${answered} answered`);
+    await inside(`card ${String(answered)} answered`);
     await expect(mark).toBeInViewport({ ratio: 1 });
-    if (answered === "one card") await expect(front).toBeVisible();
+    await expect(front).toBeVisible();
   }
 });
 

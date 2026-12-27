@@ -234,7 +234,7 @@ function WholeParts({
                 key={index}
                 aria-hidden
                 data-table
-                className="grid border-t border-l border-outline text-body"
+                className="grid border-t border-l border-outline text-body max-[15rem]:wrap-anywhere"
                 style={{ gridTemplateColumns: `repeat(${String(block.columns.length)}, auto)` }}
               >
                 {block.columns.map((cell, column) => (

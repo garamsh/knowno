@@ -329,7 +329,7 @@ test("starts a cloze near its first blank where two lines would not reach it, an
   ).toBeNull();
   const texts = [
     "아침에 {{c1::사과}}를 먹고 학교에 갔다가 저녁에는 동생과 함께 공원을 천천히 걸었다",
-    "아침에 일어나 창문을 열고 물을 마신 다음 가방을 챙겨 학교에 가면서 동생과 함께 노란 {{c1::은행잎}}을 주웠다",
+    "아침에 일어나 창문을 열고 물을 마신 다음 가방을 챙겨 학교에 가면서 동생과 함께 길에 떨어진 노란 {{c1::은행잎}}을 주웠다",
   ];
   expect(
     (

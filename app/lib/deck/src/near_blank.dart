@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/painting.dart';
 
 /// The most lines a shown part takes in a card list's row.
@@ -9,8 +11,8 @@ const listedLeads = [8, 4, 2, 0];
 
 /// [span], a cloze in a card list's row [width] wide, as it is where its
 /// first [blank] ends within [listedLines]; else after "…" from the most
-/// words of [listedLeads] before that blank, on its own line, at which the
-/// blank shows, and from the blank itself when none does.
+/// words of [listedLeads] before that blank at which the blank shows, and
+/// from the blank itself when none does.
 InlineSpan nearBlank(
   InlineSpan span,
   InlineSpan? blank, {
@@ -47,13 +49,12 @@ InlineSpan nearBlank(
 
   final text = [for (final leaf in before) leaf.text ?? ''].join();
   if (shows(span, text.length)) return span;
-  final line = text.lastIndexOf('\n') + 1;
-  final words = RegExp(r'\S+').allMatches(text.substring(line)).toList();
+  final words = RegExp(r'\S+').allMatches(text).toList();
   late InlineSpan drawn;
   for (final lead in listedLeads) {
     final from = lead == 0 || words.isEmpty
         ? text.length
-        : line + words[words.length < lead ? 0 : words.length - lead].start;
+        : words[max(0, words.length - lead)].start;
     drawn = TextSpan(
       children: [
         const TextSpan(text: '…'),
