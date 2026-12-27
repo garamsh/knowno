@@ -95,13 +95,13 @@ describe.each(documents)("$name", ({ page, title, effectiveDate, effectiveSenten
 });
 
 describe("the terms of service", () => {
-  it("states that each plan limits photos by the month or the day, and 프로's fair-use cap of 1,000 a day", async () => {
+  it("states that the amounts differ by plan and the app tells them, naming no number", async () => {
     await render(TermsPage, {});
 
     const ai = within(screen.getByRole("region", { name: "AI로 만든 카드" }));
     expect(
       ai.getByText(
-        "사진으로 카드를 만드는 것은 요금제마다 쓸 수 있는 사진 수가 정해져 있고, 요금제에 따라 한 달 또는 하루 단위로 세요(한국 시간 기준). 프로 요금제는 사진 수에 제한이 없지만, 공정 이용을 위해 하루 1,000장까지 쓸 수 있어요.",
+        "AI로 카드를 만들거나 말랑이와 대화할 수 있는 횟수와 양은 요금제마다 다르고, 앱에서 알려 드려요.",
       ),
     ).toBeInTheDocument();
   });
@@ -131,6 +131,11 @@ describe("the terms of service, on who may join and how", () => {
       effective.getByText("만 14세 이상만 가입할 수 있다는 것을 더했어요."),
     ).toBeInTheDocument();
     expect(effective.getByText(/Google 계정으로만 로그인한다고 적었던 것을/)).toBeInTheDocument();
+    expect(
+      effective.getByText(
+        "사진으로 만들 수 있는 양을 숫자로 적었던 것을 빼고, 요금제마다 쓸 수 있는 횟수와 양을 앱에서 알려 드린다고 바꿨어요.",
+      ),
+    ).toBeInTheDocument();
   });
 });
 
