@@ -553,6 +553,19 @@ void main() {
     expect(shownText(_mcpServer), findsOneWidget);
   });
 
+  testWidgets('with no store key a plan held without buying keeps AI 연결', (
+    tester,
+  ) async {
+    for (final standing in [_admin, _unlimited]) {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pumpScreen(tester, standing: standing, sells: false);
+
+      expect(shownText(_mcpServer), findsOneWidget, reason: '$standing');
+      expect(find.byIcon(LucideIcons.lock), findsNothing, reason: '$standing');
+      expect(shownText('Learn about Plus'), findsNothing, reason: '$standing');
+    }
+  });
+
   testWidgets('a store with no package to sell says it cannot be bought now', (
     tester,
   ) async {
