@@ -579,7 +579,7 @@ test("an answer given just before the browser's back counts on 홈 once back the
   await expect(front).toHaveText(/^(chat|chien)$/);
   const first = (await front.textContent()) ?? "";
 
-  // The answer's write is held at the network until the browser has gone back.
+  // The answer's write is held at the network while the browser goes back.
   let release = () => {};
   const held = new Promise<void>((resolve) => {
     release = resolve;
@@ -601,8 +601,10 @@ test("an answer given just before the browser's back counts on 홈 once back the
   );
   await expect.poll(() => writes, { message: "the setup: the answer's write is held" }).toBe(1);
   await page.goBack();
-  await expect(page).toHaveURL(new URL("/", baseURL).href);
+  // The study page holds the back until the answer is saved, then goes.
+  await expect(page).toHaveURL(/\/study\?/);
   release();
+  await expect(page).toHaveURL(new URL("/", baseURL).href);
 
   // 홈 counts the answer once its write lands, without a reload.
   await expect(today(1)).toBeVisible({ timeout: 15_000 });
