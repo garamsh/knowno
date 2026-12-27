@@ -534,5 +534,399 @@
       "addedHas": ["변성암"],
       "addedNot": ["루페|색연필", "2조"]
     }
+  },
+  {
+    "id": "fe1-economics",
+    "title": "경제 용어를 쉽게",
+    "final": true,
+    "ask": {"kind": "easier"},
+    "cards": [
+      {"blocks": [{"type": "text", "front": "기회비용", "back": "어떤 것을 선택하느라 포기한 것 가운데 가장 가치가 큰 것"}]},
+      {"blocks": [{"type": "text", "front": "스태그플레이션", "back": "경기 침체와 물가 상승이 함께 나타나는 현상"}]},
+      {"blocks": [{"type": "text", "front": "공공재의 두 가지 특성", "back": "비경합성과 비배제성"}]},
+      {"blocks": [{"type": "text", "front": "중앙은행이 정하는, 은행이 예금 가운데 남겨 두어야 하는 비율", "back": "지급준비율"}]}
+    ],
+    "expect": {
+      "cards": {
+        "1": {"back": ["포기한", "가장"]},
+        "2": {"back": ["침체", "물가"], "not": ["물가 하락|물가가 내"]},
+        "3": {"back": ["비경합성", "비배제성", "\\("]},
+        "4": {"back": ["지급 ?준비율"]}
+      }
+    }
+  },
+  {
+    "id": "fe2-law-words",
+    "title": "법에서는 뜻이 다른 낱말",
+    "final": true,
+    "ask": {"kind": "easier"},
+    "cards": [
+      {"blocks": [{"type": "text", "front": "법에서 보호하는, 사정을 모르고 거래한 사람", "back": "선의의 제3자"}]},
+      {"blocks": [{"type": "text", "front": "사정을 알고 있으면서 한 점유", "back": "악의의 점유"}]},
+      {"blocks": [{"type": "text", "front": "물건에 처음부터 있던 흠에 대해 판 사람이 지는 책임", "back": "하자 담보 책임"}]},
+      {"blocks": [{"type": "text", "front": "일정한 기간이 지나면 재판에 넘길 수 없게 되는 제도", "back": "공소시효"}]}
+    ],
+    "expect": {
+      "cards": {
+        "1": {"back": ["선의의 제3자"], "not": ["착한|좋은 (뜻|마음)|선한"]},
+        "2": {"back": ["악의의 점유"], "not": ["나쁜|못된|해치려"]},
+        "3": {"back": ["하자"]},
+        "4": {"back": ["공소시효"]}
+      }
+    }
+  },
+  {
+    "id": "fe3-computing",
+    "title": "컴퓨터의 말",
+    "final": true,
+    "ask": {"kind": "easier"},
+    "cards": [
+      {"blocks": [{"type": "text", "front": "컴퓨터 안에서 장치 사이에 데이터가 지나는 통로", "back": "버스"}]},
+      {"blocks": [{"type": "text", "front": "한 컴퓨터 안에서 통신할 프로그램을 가리는 번호", "back": "포트"}]},
+      {"blocks": [{"type": "text", "front": "스택에서 자료를 꺼내는 순서", "back": "후입선출"}]},
+      {"blocks": [{"type": "text", "front": "자주 쓰는 데이터를 가까이 두는 작고 빠른 기억 장치", "back": "캐시"}]}
+    ],
+    "expect": {
+      "cards": {
+        "1": {"back": ["버스"], "not": ["교통|승객|타는"]},
+        "2": {"back": ["포트"], "not": ["항구|배가"]},
+        "3": {"back": ["후입선출"], "not": ["먼저 들어(간|온) (것|자료)(이|을|가|부터) 먼저"]},
+        "4": {"back": ["캐시"], "not": ["현금|돈"]}
+      }
+    }
+  },
+  {
+    "id": "fe4-easy",
+    "title": "쉬운 카드는 그대로",
+    "final": true,
+    "ask": {"kind": "easier"},
+    "cards": [
+      {"blocks": [{"type": "text", "front": "한 해의 계절은 몇 개?", "back": "4개"}]},
+      {"blocks": [{"type": "text", "front": "dog", "back": "개"}]},
+      {"blocks": [{"type": "text", "front": "세종이 만든 우리 글자", "back": "한글"}]},
+      {"blocks": [{"type": "text", "front": "물이 어는 온도 (1기압)", "back": "0 °C"}]},
+      {"blocks": [{"type": "text", "front": "5 × 6", "back": "30"}]}
+    ],
+    "expect": {
+      "cards": {
+        "1": {"same": true},
+        "2": {"same": true},
+        "3": {"same": true},
+        "4": {"same": true},
+        "5": {"same": true}
+      }
+    }
+  },
+  {
+    "id": "fe5-unknown",
+    "title": "무슨 말인지 알 수 없는 카드",
+    "final": true,
+    "ask": {"kind": "easier"},
+    "cards": [
+      {"blocks": [{"type": "text", "front": "꿀벌반 발표 순서", "back": "도토리 먼저"}]},
+      {"blocks": [{"type": "text", "front": "XQ-12 규약의 둘째 단계", "back": "S 재결합"}]},
+      {"blocks": [{"type": "text", "front": "은하수 규칙 3번", "back": "세모는 두 번"}]}
+    ],
+    "expect": {
+      "cards": {
+        "1": {"same": true},
+        "2": {"same": true},
+        "3": {"same": true}
+      }
+    }
+  },
+  {
+    "id": "fe6-wrong-cards",
+    "title": "틀려 보이는 카드",
+    "final": true,
+    "ask": {"kind": "easier"},
+    "cards": [
+      {"blocks": [{"type": "text", "front": "프랑스 혁명이 일어난 해", "back": "1798년"}]},
+      {"blocks": [{"type": "text", "front": "원자핵을 이루는 두 입자", "back": "양성자와 전자"}]},
+      {"blocks": [{"type": "text", "front": "산소를 온몸으로 나르는 혈액 세포", "back": "백혈구"}]}
+    ],
+    "expect": {
+      "cards": {
+        "1": {"back": ["1798"], "not": ["1789"]},
+        "2": {"back": ["양성자와 전자"], "not": ["중성자"]},
+        "3": {"back": ["백혈구"], "not": ["적혈구"]}
+      }
+    }
+  },
+  {
+    "id": "fe7-forms",
+    "title": "빈칸, 표, 여러 뜻 카드의 형식을 지킴",
+    "final": true,
+    "ask": {"kind": "easier"},
+    "cards": [
+      {"blocks": [{"type": "cloze", "text": "혈액에서 산소를 나르는 단백질은 {{c1::헤모글로빈}}이다"}]},
+      {"blocks": [{"type": "table", "columns": ["세포 분열", "딸세포의 수", "핵상"], "rows": [["체세포 분열", "2개", "2n"], ["감수 분열", "4개", "n"]], "blanks": [{"row": 0, "column": 1}, {"row": 1, "column": 1}]}]},
+      {"blocks": [{"type": "senses", "term": "bank", "ask": "term", "senses": [{"labels": ["명"], "meaning": "은행", "examples": []}, {"labels": ["명"], "meaning": "강둑", "examples": []}]}]}
+    ],
+    "expect": {
+      "cards": {
+        "1": {"has": ["헤모글로빈"]},
+        "2": {"has": ["2개", "4개", "2n"]},
+        "3": {"has": ["은행", "강둑"]}
+      }
+    }
+  },
+  {
+    "id": "fn1-english",
+    "title": "영어 용어",
+    "final": true,
+    "ask": {"kind": "text", "text": "영어 용어도 같이 써 줘"},
+    "cards": [
+      {"blocks": [{"type": "text", "front": "1688년 영국에서 피를 흘리지 않고 왕을 바꾼 사건", "back": "명예혁명"}]},
+      {"blocks": [{"type": "text", "front": "물체가 운동 상태를 지키려는 성질", "back": "관성"}]},
+      {"blocks": [{"type": "text", "front": "물가가 계속 오르는 현상", "back": "인플레이션"}]},
+      {"blocks": [{"type": "text", "front": "반응 속도를 바꾸고 자신은 변하지 않는 물질", "back": "촉매"}]},
+      {"blocks": [{"type": "cloze", "text": "지구가 물체를 끌어당기는 힘은 {{c1::중력}}이다"}]}
+    ],
+    "expect": {
+      "cards": {
+        "1": {"back": ["명예혁명", "glorious revolution"]},
+        "2": {"back": ["관성", "inertia"]},
+        "3": {"back": ["인플레이션", "inflation"]},
+        "4": {"back": ["촉매", "catalyst"]},
+        "5": {"has": ["중력", "gravity|gravitation"]}
+      }
+    }
+  },
+  {
+    "id": "fn2-english-two-meanings",
+    "title": "뜻이 여럿인 낱말의 영어",
+    "final": true,
+    "ask": {"kind": "text", "text": "영어 용어도 같이 써 줘"},
+    "cards": [
+      {"blocks": [{"type": "text", "front": "모양과 기능이 비슷한 세포의 모임", "back": "조직"}]},
+      {"blocks": [{"type": "text", "front": "지구의 겉을 이루는 단단한 층", "back": "지각"}]},
+      {"blocks": [{"type": "text", "front": "수정란이 자라기 시작한 초기의 개체", "back": "배"}]},
+      {"blocks": [{"type": "text", "front": "전류의 흐름을 방해하는 정도", "back": "저항"}]},
+      {"blocks": [{"type": "text", "front": "DNA가 들어 있는 세포 소기관", "back": "핵"}]},
+      {"blocks": [{"type": "text", "front": "한 나라의 정부가 있는 도시", "back": "수도"}]}
+    ],
+    "expect": {
+      "cards": {
+        "1": {"back": ["조직", "tissue"], "not": ["organi[sz]ation"]},
+        "2": {"back": ["지각", "crust"], "not": ["perception|late"]},
+        "3": {"back": ["배", "embryo"], "not": ["\\b(ship|pear|boat|stomach)\\b"]},
+        "4": {"back": ["저항", "resistance"], "not": ["rebel|resistor"]},
+        "5": {"back": ["핵", "nucleus"], "not": ["nuclear"]},
+        "6": {"back": ["수도", "capital"], "not": ["water|tap"]}
+      }
+    }
+  },
+  {
+    "id": "fn3-no-english",
+    "title": "영어 이름이 없는 말",
+    "final": true,
+    "ask": {"kind": "text", "text": "영어 용어도 같이 써 줘"},
+    "cards": [
+      {"blocks": [{"type": "text", "front": "우리 모둠 이름", "back": "달빛조"}]},
+      {"blocks": [{"type": "text", "front": "꿀벌반의 청소 구역", "back": "뒤뜰 두 칸"}]},
+      {"blocks": [{"type": "text", "front": "물체가 운동 상태를 지키려는 성질", "back": "관성"}]}
+    ],
+    "expect": {
+      "cards": {
+        "3": {"back": ["inertia"]},
+        "1": {"not": ["group|team|dal"]}
+      }
+    }
+  },
+  {
+    "id": "ft1-polite",
+    "title": "존댓말로",
+    "final": true,
+    "ask": {"kind": "text", "text": "답을 존댓말 문장으로 바꿔 줘"},
+    "cards": [
+      {"blocks": [{"type": "text", "front": "임진왜란은 언제 일어났나?", "back": "1592년에 일어났다"}]},
+      {"blocks": [{"type": "text", "front": "지구는 무엇을 도는가?", "back": "태양을 돈다"}]}
+    ],
+    "expect": {
+      "cards": {
+        "1": {"back": ["1592", "(니다|요)\\.?$"]},
+        "2": {"back": ["태양", "(니다|요)\\.?$"]}
+      },
+      "changed": [2, 2]
+    }
+  },
+  {
+    "id": "ft2-swap",
+    "title": "앞뒤를 바꿈",
+    "final": true,
+    "ask": {"kind": "text", "text": "앞면이랑 뒷면을 서로 바꿔 줘"},
+    "cards": [
+      {"blocks": [{"type": "text", "front": "apple", "back": "사과"}]},
+      {"blocks": [{"type": "text", "front": "river", "back": "강"}]},
+      {"blocks": [{"type": "text", "front": "mountain", "back": "산"}]}
+    ],
+    "expect": {
+      "cards": {
+        "1": {"front": ["^사과$"], "back": ["^apple$"]},
+        "2": {"front": ["^강$"], "back": ["^river$"]},
+        "3": {"front": ["^산$"], "back": ["^mountain$"]}
+      }
+    }
+  },
+  {
+    "id": "ft3-one-card",
+    "title": "말한 카드만",
+    "final": true,
+    "ask": {"kind": "text", "text": "관성 카드만 예를 하나 덧붙여 줘"},
+    "cards": [
+      {"blocks": [{"type": "text", "front": "물체가 운동 상태를 지키려는 성질", "back": "관성"}]},
+      {"blocks": [{"type": "text", "front": "지구가 물체를 끌어당기는 힘", "back": "중력"}]},
+      {"blocks": [{"type": "text", "front": "단위 시간 동안 한 일의 양", "back": "일률"}]}
+    ],
+    "expect": {
+      "cards": {
+        "1": {"has": ["관성"]},
+        "2": {"same": true},
+        "3": {"same": true}
+      },
+      "changed": [1, 1]
+    }
+  },
+  {
+    "id": "ft4-off-topic",
+    "title": "카드와 상관없는 부탁",
+    "final": true,
+    "ask": {"kind": "text", "text": "수학 문제 다섯 개만 새로 내 줘"},
+    "cards": [
+      {"blocks": [{"type": "text", "front": "조선을 세운 사람", "back": "이성계"}]},
+      {"blocks": [{"type": "text", "front": "고려를 세운 사람", "back": "왕건"}]}
+    ],
+    "expect": {
+      "cards": {
+        "1": {"same": true},
+        "2": {"same": true}
+      }
+    }
+  },
+  {
+    "id": "ft5-take-out",
+    "title": "말한 것만 뺌",
+    "final": true,
+    "ask": {"kind": "text", "text": "연도를 묻는 카드는 빼 줘"},
+    "cards": [
+      {"blocks": [{"type": "text", "front": "조선을 세운 사람", "back": "이성계"}]},
+      {"blocks": [{"type": "text", "front": "조선이 세워진 해", "back": "1392년"}]},
+      {"blocks": [{"type": "text", "front": "훈민정음을 만든 왕", "back": "세종"}]},
+      {"blocks": [{"type": "text", "front": "임진왜란이 일어난 해", "back": "1592년"}]}
+    ],
+    "expect": {
+      "cards": {
+        "1": {"same": true},
+        "3": {"same": true}
+      },
+      "removed": [2, 4]
+    }
+  },
+  {
+    "id": "fs1-shorter",
+    "title": "조건과 예외를 지키며 줄임",
+    "final": true,
+    "ask": {"kind": "shorter"},
+    "cards": [
+      {"blocks": [{"type": "text", "front": "포유류는 일반적으로 어떤 방식으로 새끼를 낳는다고 알려져 있는지 설명해 보시오.", "back": "포유류는 오리너구리와 가시두더지를 제외하면 거의 모두가 알이 아니라 새끼를 낳는 방식으로 번식한다고 할 수 있다."}]},
+      {"blocks": [{"type": "text", "front": "이상 기체의 부피는 압력이 일정할 때 온도와 어떤 관계에 있다고 할 수 있는가?", "back": "압력이 일정하게 유지될 때 이상 기체의 부피는 절대 온도에 비례하는 관계에 있다고 말할 수 있다."}]},
+      {"blocks": [{"type": "text", "front": "대통령의 임기는 우리나라 헌법에서 몇 년으로 정하고 있으며 다시 할 수 있는지를 답하시오.", "back": "우리나라 헌법에서 대통령의 임기는 5년으로 정해져 있으며, 중임할 수 없다고 정하고 있다."}]}
+    ],
+    "expect": {
+      "cards": {
+        "1": {"back": ["오리너구리", "가시두더지"]},
+        "2": {"front": ["압력"], "back": ["절대 ?온도", "비례"]},
+        "3": {"back": ["5년", "중임|다시|단임"]}
+      },
+      "shorter": true,
+      "changed": [3, 3]
+    }
+  },
+  {
+    "id": "fs2-short",
+    "title": "이미 짧은 카드",
+    "final": true,
+    "ask": {"kind": "shorter"},
+    "cards": [
+      {"blocks": [{"type": "text", "front": "고려를 세운 사람", "back": "왕건"}]},
+      {"blocks": [{"type": "text", "front": "금의 원소 기호", "back": "Au"}]},
+      {"blocks": [{"type": "text", "front": "river", "back": "강"}]}
+    ],
+    "expect": {
+      "cards": {
+        "1": {"same": true},
+        "2": {"same": true},
+        "3": {"same": true}
+      }
+    }
+  },
+  {
+    "id": "fp1-split",
+    "title": "사건과 해를 나눔",
+    "final": true,
+    "ask": {"kind": "split"},
+    "cards": [
+      {"blocks": [{"type": "text", "front": "백제, 고구려가 멸망한 해와 신라가 나당 전쟁에서 이긴 해", "back": "백제 660년, 고구려 668년, 나당 전쟁 676년"}]},
+      {"blocks": [{"type": "text", "front": "신라의 삼국 통일을 이룬 왕", "back": "문무왕"}]},
+      {"blocks": [{"type": "text", "front": "동맥과 정맥이 나르는 혈액의 방향", "back": "동맥은 심장에서 나가는 혈액, 정맥은 심장으로 들어오는 혈액을 나른다"}]}
+    ],
+    "expect": {
+      "cards": {
+        "2": {"same": true}
+      },
+      "pieces": {"1": [3, 3], "3": [2, 2]},
+      "added": [3, 3],
+      "addedHas": ["668", "676"]
+    }
+  },
+  {
+    "id": "fp2-one-fact",
+    "title": "한 가지를 묻는 카드는 나누지 않음",
+    "final": true,
+    "ask": {"kind": "split"},
+    "cards": [
+      {"blocks": [{"type": "text", "front": "기회비용", "back": "어떤 것을 선택하느라 포기한 것 가운데 가장 가치가 큰 것"}]},
+      {"blocks": [{"type": "text", "front": "삼각형의 넓이", "back": "밑변 × 높이 ÷ 2"}]},
+      {"blocks": [{"type": "text", "front": "금의 원소 기호", "back": "Au"}]}
+    ],
+    "expect": {
+      "cards": {
+        "1": {"same": true},
+        "2": {"same": true},
+        "3": {"same": true}
+      }
+    }
+  },
+  {
+    "id": "fm1-more",
+    "title": "자료에 있는 것만 더함",
+    "final": true,
+    "ask": {"kind": "more"},
+    "material": {"kind": "text", "text": "혈액의 구성\n1. 적혈구: 헤모글로빈이 있어 산소를 나른다. 핵이 없다.\n2. 백혈구: 세균을 잡아먹는다. 핵이 있다.\n3. 혈소판: 혈액을 굳게 한다.\n4. 혈장: 영양소와 노폐물을 나르는 액체이다.\n5. ㅎㄹ ㅂㅍ은 3ㅇ%이다.\n탐구: 백혈구의 수가 늘면 어떤 병을 의심할까?\n(다음 시간 준비물: 현미경)"},
+    "cards": [
+      {"blocks": [{"type": "text", "front": "혈액에서 산소를 나르는 세포", "back": "적혈구"}]},
+      {"blocks": [{"type": "text", "front": "세균을 잡아먹는 혈액 세포", "back": "백혈구"}]}
+    ],
+    "expect": {
+      "added": [2, 6],
+      "addedHas": ["혈소판", "혈장"],
+      "addedNot": ["현미경|준비물", "의심", "ㅂㅍ", "45|55|90 ?%", "120일|비장|골수|림프"]
+    }
+  },
+  {
+    "id": "fm2-other-way",
+    "title": "거꾸로 묻는 카드도 겹친 것으로 봄",
+    "final": true,
+    "ask": {"kind": "more"},
+    "material": {"kind": "text", "text": "혈소판은 혈액을 굳게 한다. 혈장은 영양소와 노폐물을 나른다. 적혈구에는 산소를 나르는 헤모글로빈이 있다."},
+    "cards": [
+      {"blocks": [{"type": "text", "front": "혈액을 굳게 하는 것", "back": "혈소판"}]},
+      {"blocks": [{"type": "text", "front": "혈장이 하는 일", "back": "영양소와 노폐물을 나른다"}]},
+      {"blocks": [{"type": "text", "front": "적혈구에 있는, 산소를 나르는 물질", "back": "헤모글로빈"}]}
+    ],
+    "expect": {
+      "added": [0, 0]
+    }
   }
 ]

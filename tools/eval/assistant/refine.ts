@@ -5,9 +5,12 @@
  *
  *   deno run --allow-read --allow-write=<out>,<ledger> --allow-net=openrouter.ai \
  *     tools/eval/assistant/refine.ts --out <dir> --ledger <file> --cap <usd> --key-file <file> \
- *     --candidates luna,haiku [--cases <id>,<id>] [--lanes <n>] [--krw <won a dollar>] [--fake]
+ *     --candidates luna,haiku [--set tune|final] [--cases <id>,<id>] \
+ *     [--times <n>] [--lanes <n>] [--krw <won a dollar>] [--fake]
  *
- * It writes `<out>/refine.json` and `<out>/refine.md`, the cards before and after with each check.
+ * It writes `<out>/refine.json` and `<out>/refine.md`, a table by what was asked and the cards before
+ * and after with each check, and each call's answer into `<out>/answers.jsonl` as it ends. The cases
+ * of the set `final` are not looked at while the prompt is changed; `--times` runs each case so often.
  * Its candidates, ledger and cap are those of `run.ts`. `--fake` answers every call here, unpaid.
  */
 
@@ -97,6 +100,7 @@ function supabase(candidate: Candidate): typeof fetch {
 export type RefineResult = {
   readonly candidate: string;
   readonly id: string;
+  readonly kind: RefineCase["ask"]["kind"];
   readonly title: string;
   readonly checks: readonly Check[];
   readonly before: readonly StoredCard[];
@@ -183,6 +187,7 @@ export async function playRefinement(
   return {
     candidate: candidate.label,
     id: one.id,
+    kind: one.ask.kind,
     title: one.title,
     checks: gradeRefinement(one, before, answer),
     before,
@@ -213,6 +218,27 @@ export function report(results: readonly RefineResult[], krw: number): string {
       }초`,
     );
   }
+  lines.push(
+    "",
+    "| 모델 | 부탁 | 맞은 문제 | 맞은 확인 | 비용 | 가장 오래 걸린 것 |",
+    "|---|---|---|---|---|---|",
+  );
+  const groups = Map.groupBy(
+    results,
+    ({ candidate, kind }) => `${candidate} | ${kind}`,
+  );
+  for (const [name, list] of groups) {
+    const checks = list.flatMap((one) => one.checks);
+    lines.push(
+      `| ${name} | ${
+        list.filter((one) => one.checks.every(({ ok }) => ok)).length
+      }/${list.length} | ${
+        checks.filter(({ ok }) => ok).length
+      }/${checks.length} | ${
+        won(list.reduce((sum, one) => sum + one.usd, 0), krw)
+      } | ${(Math.max(...list.map(({ ms }) => ms)) / 1000).toFixed(1)}초 |`,
+    );
+  }
   for (
     const { candidate, title, id, checks, before, answer, ...one } of results
   ) {
@@ -238,6 +264,20 @@ export function report(results: readonly RefineResult[], krw: number): string {
     lines.push(...answer.added.map((card) => `- 더함: ${wordsOf(card)}`));
   }
   return lines.join("\n") + "\n";
+}
+
+/** [send] with each answer appended to the file at [path] before it is read, so none paid for is lost. */
+function written(send: typeof fetch, path: string, id: string): typeof fetch {
+  return async (input, init) => {
+    const response = await send(input, init);
+    const answer = await response.text();
+    Deno.writeTextFileSync(
+      path,
+      JSON.stringify({ id, status: response.status, answer }) + "\n",
+      { append: true },
+    );
+    return new Response(answer, response);
+  };
 }
 
 /** A model that changes nothing, to run the eval end to end unpaid. */
@@ -279,16 +319,29 @@ export async function main(args: readonly string[]): Promise<void> {
   const krw = Number(given.get("--krw") ?? 1450);
   const fake = given.has("--fake");
   const wanted = given.get("--cases")?.split(",");
+  const set = given.get("--set");
+  if (![undefined, "tune", "final"].includes(set)) {
+    throw new Error("--set is tune or final");
+  }
+  const times = Number(given.get("--times") ?? 1);
   const cases = parseRefineCases(
     Deno.readTextFileSync(`${HERE}refine_cases.json`),
-  ).filter(({ id }) => wanted === undefined || wanted.includes(id));
+  ).filter(({ id, final }) =>
+    wanted?.includes(id) ??
+      (set === undefined || (final === true) === (set === "final"))
+  );
   if (cases.length === 0) throw new Error("no case is chosen");
   const candidates = await candidatesOf(need("--candidates"), fake);
   const key = fake ? "fake" : Deno.readTextFileSync(need("--key-file")).trim();
   const ledger = ledgerAt(need("--ledger"), capUsd);
   const before = ledger.spentUsd;
+  Deno.mkdirSync(out, { recursive: true });
   const results = await inLanes(
-    candidates.flatMap((candidate) => cases.map((one) => ({ one, candidate }))),
+    Array.from({ length: times }).flatMap(() =>
+      candidates.flatMap((candidate) =>
+        cases.map((one) => ({ one, candidate }))
+      )
+    ),
     Number(given.get("--lanes") ?? 4),
     ({ one, candidate }) =>
       playRefinement(
@@ -296,11 +349,10 @@ export async function main(args: readonly string[]): Promise<void> {
         candidate,
         key,
         ledger,
-        fake ? fakeRefiner : fetch,
+        fake ? fakeRefiner : written(fetch, `${out}/answers.jsonl`, one.id),
         (path) => Deno.readFileSync(HERE + path).toBase64(),
       ),
   );
-  Deno.mkdirSync(out, { recursive: true });
   Deno.writeTextFileSync(
     `${out}/refine.json`,
     JSON.stringify(results, null, 1),

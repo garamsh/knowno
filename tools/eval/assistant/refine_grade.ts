@@ -20,6 +20,8 @@ type Range = readonly [number, number];
 export type RefineCase = {
   readonly id: string;
   readonly title: string;
+  /** Kept out of every run a change of the prompt is judged by, for the grade at the end. */
+  readonly final?: boolean;
   readonly ask: Ask;
   readonly material?:
     | { readonly kind: "text"; readonly text: string }
