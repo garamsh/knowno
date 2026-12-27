@@ -64,6 +64,8 @@ export type WholeFaces = { spokenFront: string; empty: ReactNode; filled: ReactN
 export type SessionPlan = {
   /** The server's time before it read the plan's data: an answer stored by then is in it. */
   startedAt: number;
+  /** Whether the decks hold no card at all, which their screen then says. */
+  cardless: boolean;
   /** Names the decks' cards and the daily minutes the plan was made from; no answer changes it. */
   version: string;
   /** The study day the session opened in, which today's list reads. */

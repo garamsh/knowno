@@ -92,6 +92,7 @@ describe("a card shown again in its day", () => {
     const study = new StudySession(
       {
         startedAt: now,
+        cardless: false,
         version: "v1",
         day,
         queue: { cards: fresh.map(card), fresh: fresh.length, backlog: false },

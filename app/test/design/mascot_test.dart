@@ -171,10 +171,7 @@ void main() {
       'through a blink', (tester) async {
     await pumpComponent(
       tester,
-      const Mascot(
-        expression: MascotExpression.thinking,
-        size: AppSize.mascotMedium,
-      ),
+      const Mascot(expression: MascotExpression.thinking, size: 96),
       settle: false,
     );
     expect(_asset(tester), isNull);
@@ -286,10 +283,7 @@ void main() {
   ) async {
     Widget mascot(bool enabled) => TickerMode(
       enabled: enabled,
-      child: const Mascot(
-        expression: MascotExpression.thinking,
-        size: AppSize.mascotMedium,
-      ),
+      child: const Mascot(expression: MascotExpression.thinking, size: 96),
     );
     await pumpComponent(tester, mascot(false), settle: false);
     // Past the longest wait for a blink.
