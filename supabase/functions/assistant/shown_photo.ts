@@ -95,7 +95,9 @@ export function shownPhoto(
       return { address, copied: true };
     } catch (error) {
       // A copy Storage stored without saying so. Where it cannot be deleted now, the job's end does.
-      await dropCopy(step, deps.supabase).catch(() => {});
+      await dropCopy(step, deps.supabase).catch((cause: unknown) => {
+        if (!(cause instanceof SupabaseError)) throw cause;
+      });
       throw error;
     }
   });
