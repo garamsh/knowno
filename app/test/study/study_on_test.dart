@@ -163,10 +163,10 @@ String _current(StudySession session) => switch (session.state) {
 const _know = Answer.know;
 const _dontKnow = Answer.dontKnow;
 
-/// The day's new cards: the 5 daily minutes [_Deck] stores, at 10 s a card,
-/// the pace while too few answers are stored. A deck of more cards stops short
-/// of them.
-const _today = 30;
+/// The day's new cards: what the 5 daily minutes [_Deck] stores take at the
+/// pace while too few answers are stored. A deck of more cards stops short of
+/// them.
+const _today = 4;
 
 /// The fronts of a deck of [count] cards, created oldest first.
 List<String> _names(int count) => [
@@ -257,8 +257,11 @@ void main() {
     final progress = (state as SessionComplete).progress;
     expect((progress.done, progress.total), (_today, _today));
     expect(progress.extra, 10);
-    final (:day, pace: _, due: _, started: _, dailyMinutes: _) =
-        await readStudyDay(deck.study, _now, _utc);
+    final (:day, load: _, started: _, dailyMinutes: _) = await readStudyDay(
+      deck.study,
+      _now,
+      _utc,
+    );
     final (cards, states) = await readCards(
       DeckSelection(deck.id),
       deck.cards,
@@ -281,8 +284,11 @@ void main() {
     final again = await deck.session();
     final progress = (again.state as SessionStudying).progress;
     expect((progress.done, progress.total, progress.extra), (0, _today, 0));
-    final (:day, pace: _, due: _, started: _, dailyMinutes: _) =
-        await readStudyDay(deck.study, _now, _utc);
+    final (:day, load: _, started: _, dailyMinutes: _) = await readStudyDay(
+      deck.study,
+      _now,
+      _utc,
+    );
     final (cards, states) = await readCards(
       DeckSelection(deck.id),
       deck.cards,

@@ -10,25 +10,20 @@ import 'today_counter.dart';
 
 /// What a choice of daily study minutes means for today and the days after,
 /// across every deck: the [minutes] the user set, null while none is stored,
-/// the reviews [due] as today stood when it started, the cards [started] in
-/// it, the [unstarted] cards never answered, at the user's [pace], and
-/// whether new cards pause for a [backlog].
+/// today's [load] as it stood when it started, the cards [started] in it, and
+/// the [unstarted] cards never answered.
 final class MinutesPlan {
   const MinutesPlan({
     required this.minutes,
-    required this.due,
+    required this.load,
     required this.started,
     required this.unstarted,
-    required this.backlog,
-    required this.pace,
   });
 
   final int? minutes;
-  final int due;
+  final DayLoad load;
   final int started;
   final int unstarted;
-  final bool backlog;
-  final Pace pace;
 
   /// The minutes a day takes now: the stored ones, or the default.
   int get current => minutes ?? defaultDailyMinutes;
@@ -36,10 +31,8 @@ final class MinutesPlan {
   /// At [minutes] a day: the new cards left today, and how many study days
   /// after today the last unstarted card is first answered
   /// ([daysToStartAll]), null when none is left or they are never all taken.
-  /// In a backlog no new card is taken.
   ({int fresh, int? after}) at(int minutes) {
-    if (backlog) return (fresh: 0, after: null);
-    final perDay = dailyNewCards(minutes: minutes, due: due, pace: pace);
+    final perDay = load.newCards(minutes);
     final fresh = min(unstarted, max(0, perDay - started));
     return (
       fresh: fresh,
@@ -63,27 +56,23 @@ Future<MinutesPlan> readMinutesPlan(WidgetRef ref) async {
       deck.id,
   ]);
   if (decks == null) {
-    final (day: _, :pace, :due, :started, dailyMinutes: _) = await readStudyDay(
+    final (day: _, :load, :started, dailyMinutes: _) = await readStudyDay(
       repository,
       ref.read(studyClockProvider)(),
       zone,
     );
     return MinutesPlan(
       minutes: minutes,
-      due: due,
+      load: load,
       started: started,
       unstarted: 0,
-      backlog: false,
-      pace: pace,
     );
   }
   final today = await readToday(decks, ref);
   return MinutesPlan(
     minutes: minutes,
-    due: today.due,
+    load: today.load,
     started: today.started,
     unstarted: newCards(today.cards, today.states).length,
-    backlog: today.count.backlog,
-    pace: today.count.pace,
   );
 }

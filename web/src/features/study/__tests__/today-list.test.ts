@@ -119,11 +119,11 @@ describe("today's list, through the engine's WebAssembly", () => {
     expect(own.extra.size).toBe(0);
   });
 
-  it("counts a backlog's due cards as reviews and no new card, and below it takes the new cards", () => {
+  it("counts the new cards of the day in a backlog as below one", () => {
     const over = reviewedDay(10);
     const backlog = dayPlanOf(over.cards, over.states, { ...day, newCardsLeft: 20 }, []);
-    expect(countDay(backlog, over.states)).toEqual({ review: 10, fresh: 0, backlog: true });
-    // Control: nine due is three days of reviews, the threshold, so the day takes both new cards.
+    expect(countDay(backlog, over.states)).toEqual({ review: 10, fresh: 2, backlog: true });
+    // Control: nine due is three days of reviews, the threshold, not a backlog.
     const at = reviewedDay(9);
     const usual = dayPlanOf(at.cards, at.states, { ...day, newCardsLeft: 20 }, []);
     expect(countDay(usual, at.states)).toEqual({ review: 9, fresh: 2, backlog: false });

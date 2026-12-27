@@ -206,9 +206,9 @@ const shown = () =>
 /** Answers every card shown with [key] until [count] cards have been shown; their fronts. */
 /**
  * The new cards a day takes in these tests: the 5 daily minutes each test's server holds, at
- * 10 s a card, the pace while too few answers are stored.
+ * the pace while too few answers are stored.
  */
-const todayNewCards = 30;
+const todayNewCards = 4;
 
 /** The study settings each test's server holds for the signed-in user: 5 daily minutes. */
 const fiveMinutes = { daily_minutes: 5, updated_at: new Date(0).toISOString() };
@@ -302,7 +302,7 @@ describe("the study page", () => {
 
     /**
      * Opens a session over a fresh copy of a deck of [deck] at [at], so no write of an earlier
-     * session changes what it studies.
+     * session changes what it studies, at the default minutes, which take every card of [fronts].
      */
     async function openFresh(at = start, deck = fronts) {
       // A body that outlived its test stops here, before clearing the next test's page.
@@ -311,7 +311,6 @@ describe("the study page", () => {
       await answersSettled();
       cleanup();
       postgrest = new FakePostgrest();
-      postgrest.studySettings.set(testUser.id, fiveMinutes);
       server.use(...postgrest.handlers);
       seedDeck(postgrest, "d1", deck);
       await open("d1", at);
@@ -361,24 +360,24 @@ describe("the study page", () => {
         stateRow("later", { stability: 9, difficulty: 5, lastReview: start, due: start + day }),
       );
 
-      // The oldest 24 new cards were answered this morning, so the session shows only the rest
-      // of the day's plan.
-      answeredThisMorning(postgrest, 24);
+      // The oldest two new cards were answered this morning, so the session shows only the rest of
+      // the day's plan.
+      answeredThisMorning(postgrest, 2);
 
       await open("d1");
-      // The setup's state: the morning's 24 answers count toward the day.
+      // The setup's state: the morning's two answers count toward the day.
       expect(screen.getByRole("progressbar", { name: "진행" })).toHaveAttribute(
         "aria-valuenow",
-        "24",
+        "2",
       );
-      // (5 min - the due card at 10 s) / 10 s: 29 new cards, 24 of them done.
-      const shown = await answerAll("{ArrowRight}", 6);
+      // 5 minutes take four new cards, two of them done.
+      const shown = await answerAll("{ArrowRight}", 3);
 
       expect(screen.getByRole("progressbar", { name: "진행" })).toHaveAttribute(
         "aria-valuemax",
-        "30",
+        "5",
       );
-      expect([...shown].sort()).toEqual(["due", ...news.slice(24, 29)].sort());
+      expect([...shown].sort()).toEqual(["due", ...news.slice(2, 4)].sort());
       expect(screen.getByRole("dialog", { name: "오늘 학습을 다 했어요" })).toBeInTheDocument();
     });
   });

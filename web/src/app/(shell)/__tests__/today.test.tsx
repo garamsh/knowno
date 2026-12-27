@@ -109,7 +109,7 @@ describe("홈 and the 노트 page", () => {
 
   it("counts the new cards left today across every deck, in the time zone the browser's cookie names", async () => {
     postgrest.seed("decks", deckRow("d-a", "Alpha"), deckRow("d-b", "Beta"));
-    // 5 minutes at 10 s a card, the pace while too few answers are stored: 30 new cards a day.
+    // 5 minutes take 4 new cards a day at the pace while too few answers are stored.
     postgrest.studySettings.set(testUser.id, {
       daily_minutes: 5,
       updated_at: new Date(start).toISOString(),
@@ -129,7 +129,7 @@ describe("홈 and the 노트 page", () => {
 
     // Without the cookie the day is read in Seoul.
     await renderBoth();
-    expect(cardsLeft()).toBe(30);
+    expect(cardsLeft()).toBe(4);
     cleanup();
 
     setRequestCookies([
@@ -137,11 +137,11 @@ describe("홈 and the 노트 page", () => {
       { name: "smartman-tz", value: "America/Los_Angeles" },
     ]);
     await renderBoth();
-    expect(cardsLeft()).toBe(29);
-    expect(rowNames()).toEqual(["Alpha, 카드 35장, 오늘 29", "Beta, 카드 1장"]);
+    expect(cardsLeft()).toBe(3);
+    expect(rowNames()).toEqual(["Alpha, 카드 35장, 오늘 3", "Beta, 카드 1장"]);
   });
 
-  it("in a backlog draws the phone's backlog card and its catch-up, and not otherwise", async () => {
+  it("in a backlog that fills the day draws the phone's backlog card, and not otherwise", async () => {
     const title = "다시 시작하면 돼요";
     postgrest.seed("decks", deckRow("d-fr", "French"));
     postgrest.seed("cards", cardRow("fr-new", "d-fr", "chat"), cardRow("fr-due", "d-fr", "chien"));
@@ -162,6 +162,20 @@ describe("홈 and the 노트 page", () => {
     postgrest.seed("cards", cardRow("fr-a", "d-fr", "un"), cardRow("fr-b", "d-fr", "deux"));
     postgrest.seed("card_states", stateRow("fr-a", overdue), stateRow("fr-b", overdue));
     await renderBoth();
+    // A backlog that leaves room for the new card: the day's count still shows.
+    expect(todayLine()).toBe("오늘 4장 · 약 1분이면 끝나요");
+    expect(screen.queryByRole("heading", { name: title })).not.toBeInTheDocument();
+    cleanup();
+
+    // 33 reviews at 12 s take more than 5 minutes.
+    postgrest.studySettings.set(testUser.id, {
+      daily_minutes: 5,
+      updated_at: new Date(start).toISOString(),
+    });
+    const more = Array.from({ length: 30 }, (_, index) => `fr-more-${String(index)}`);
+    postgrest.seed("cards", ...more.map((name) => cardRow(name, "d-fr", name)));
+    postgrest.seed("card_states", ...more.map((name) => stateRow(name, overdue)));
+    await renderBoth();
 
     // The sky states the backlog in place of the day's count, with 시작 over every note.
     const backlog = screen.getByRole("region", { name: title });
@@ -169,7 +183,7 @@ describe("홈 and the 노트 page", () => {
     expect(backlog).toHaveClass("bg-hero", "text-on-hero");
     expect(backlog.querySelector('img[src*="knowno-thinking"]')).not.toBeNull();
     expect(
-      hero.getByText("밀린 복습 3장을 급한 것부터 해요. 새 카드는 잠시 쉬어요."),
+      hero.getByText("밀린 복습 33장을 급한 것부터 해요. 새 카드는 잠시 쉬어요."),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "시작" })).toHaveAttribute(
       "href",
@@ -218,7 +232,7 @@ describe("홈 and the 노트 page", () => {
     expect(cardsLeft()).toBe(1);
   });
 
-  it("estimates the minutes from the user's review and first-answer paces, each answer counted up to 30 s", async () => {
+  it("estimates the minutes from the user's paces of a review and a new card, each answer counted up to 30 s", async () => {
     postgrest.seed("decks", deckRow("d-fr", "French"));
     postgrest.seed(
       "cards",
@@ -229,15 +243,16 @@ describe("홈 and the 노트 page", () => {
       "card_states",
       ...["un", "deux", "trois"].map((front) => stateRow(`due-${front}`, due)),
     );
-    // Yesterday, twenty cards first answered in 90 s, which counts 30, and reviewed in 24 s.
+    // Twenty cards first answered two days ago in 90 s, which counts 30, and reviewed yesterday in
+    // 24 s.
     const history = (reviews: number) =>
       Array.from({ length: 20 }, (_, index) => [
-        reviewRow(`first-${String(index)}`, `h-${String(index)}`, start - day, 90_000),
+        reviewRow(`first-${String(index)}`, `h-${String(index)}`, start - 2 * day, 90_000),
         ...(index < reviews
-          ? [reviewRow(`review-${String(index)}`, `h-${String(index)}`, start - day + 1000, 24_000)]
+          ? [reviewRow(`review-${String(index)}`, `h-${String(index)}`, start - day, 24_000)]
           : []),
       ]).flat();
-    // Control: with 19 reviews the review pace is unknown, 10 s: 3 at 10 s and 4 at 30 s.
+    // Control: with 19 review cards their pace is unknown, 12 s: 3 at 12 s and 4 at 30 s.
     postgrest.seed("reviews", ...history(19));
     await renderBoth();
     expect(todayLine()).toBe("오늘 7장 · 약 3분이면 끝나요");
@@ -260,7 +275,7 @@ describe("홈 and the 노트 page", () => {
       ),
     );
     postgrest.seed("card_states", ...reviews.map((front) => stateRow(`due-${front}`, due)));
-    // 5 minutes: (300 s - 4 reviews at 25 s) / 25 s is 8 new cards, short of the deck's ten.
+    // 5 minutes: 300 s / (about 45 s a new card + 4 reviews at 12 s) is short of the deck's ten.
     postgrest.studySettings.set(testUser.id, {
       daily_minutes: 5,
       updated_at: new Date(start).toISOString(),
@@ -379,13 +394,19 @@ describe("홈 and the 노트 page", () => {
     // The other user's 40 answers of 25 s yesterday: one first answer and 39 reviews.
     postgrest.seed(
       "reviews",
+      // Twenty cards first answered two days ago and reviewed yesterday.
       ...Array.from({ length: 40 }, (_, index) => ({
-        ...reviewRow(`r-other-${String(index)}`, "other-un", start - day + index, 25_000),
+        ...reviewRow(
+          `r-other-${String(index)}`,
+          `h-other-${String(index % 20)}`,
+          start - (index < 20 ? 2 : 1) * day,
+          25_000,
+        ),
         user_id: otherUser.id,
       })),
     );
 
-    // Three reviews at the unknown pace, 10 s each.
+    // Three reviews at the unknown pace, 12 s each.
     await renderBoth();
     expect(rowNames()).toEqual(["French, 카드 3장, 오늘 3"]);
     expect(todayLine()).toBe("오늘 3장 · 약 1분이면 끝나요");
@@ -420,8 +441,8 @@ describe("홈 and the 노트 page", () => {
 
     await renderNotes();
 
-    // New cards are capped at the day's: 20 minutes at 10 s a card, with no answer stored.
-    expect(rowNames()).toEqual(["Big, 카드 1001장, 오늘 120"]);
+    // New cards are capped at the day's: 18 at 20 minutes, with no answer stored.
+    expect(rowNames()).toEqual(["Big, 카드 1001장, 오늘 18"]);
     expect(postgrest.requests.filter((request) => request === "GET cards")).toHaveLength(2);
   });
 
@@ -437,7 +458,7 @@ describe("홈 and the 노트 page", () => {
     await renderNotes();
 
     // Control: every card is read.
-    expect(rowNames()).toEqual(["Big, 카드 2000장, 오늘 120"]);
+    expect(rowNames()).toEqual(["Big, 카드 2000장, 오늘 18"]);
     expect(postgrest.requests.filter((request) => request === "GET cards")).toHaveLength(2);
   });
 
@@ -960,7 +981,7 @@ describe("홈 and the 노트 page", () => {
   describe("study past the day's plan", () => {
     const names = Array.from({ length: 45 }, (_, index) => `c${String(index).padStart(2, "0")}`);
     /**
-     * One deck of [names], 5 minutes a day (30 new cards at 10 s), and today's first answers to
+     * One deck of [names], 5 minutes a day (4 new cards), and today's first answers to
      * the first [answered]: those at [dontKnow] positions answered "모른다", due again within the
      * day, the others "안다", due tomorrow.
      */
@@ -993,7 +1014,7 @@ describe("홈 and the 노트 page", () => {
     };
 
     it("keeps the day done after ten cards past it, five answered 모른다: the goal stays the plan and the ten count apart", async () => {
-      seedDay(40, (index) => index >= 30 && index % 2 === 0);
+      seedDay(14, (index) => index >= 4 && index % 2 === 0);
       await render(Today, {});
 
       // The cards past the plan never reopen the day: the hero holds no count left.
@@ -1002,7 +1023,7 @@ describe("홈 and the 노트 page", () => {
     });
 
     it("control: before the day is done, a planned card answered 모른다 stays left", async () => {
-      seedDay(30, (index) => index === 0);
+      seedDay(4, (index) => index === 0);
       await render(Today, {});
 
       expect(cardsLeft()).toBe(1);

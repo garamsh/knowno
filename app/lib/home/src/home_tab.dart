@@ -155,13 +155,17 @@ class HomeTab extends ConsumerWidget {
         },
         actions: [start(done: true)],
       ),
-      TodayOverview(count: TodayCounted(backlog: true, :final total)) => _Face(
-        mascot: MascotExpression.thinking,
-        title: l10n.backlogTitle,
-        invite: l10n.assistantInviteCards,
-        line: l10n.backlogBody(total),
-        actions: [start()],
-      ),
+      // A backlog that fills the day; with new cards to take, the day's count.
+      TodayOverview(
+        count: TodayCounted(backlog: true, fresh: 0, :final total),
+      ) =>
+        _Face(
+          mascot: MascotExpression.thinking,
+          title: l10n.backlogTitle,
+          invite: l10n.assistantInviteCards,
+          line: l10n.backlogBody(total),
+          actions: [start()],
+        ),
       TodayOverview(:final count) => _Face(
         mascot: MascotExpression.thinking,
         eyebrow: l10n.dayToday,

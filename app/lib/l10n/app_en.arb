@@ -211,7 +211,6 @@
   "themeDark": "Dark",
   "cardCount": "{count, plural, =1{1 card} other{{count} cards}}",
   "todayChip": "Today {count}",
-  "backlogPaused": "New cards wait until you catch up on your reviews.",
   "searchCards": "Search cards",
   "noMatches": "No card matches. Try other words.",
   "saveAndNext": "Save and next card",

@@ -25,12 +25,31 @@ const paceHalfLife = 7;
 /// The most of one answer's duration the pace counts, in milliseconds.
 const answerCapMs = 30000;
 
-/// The fewest answers of a kind the window must hold for its pace to be read.
+/// The fewest cards of a kind the window must hold for its pace to be read,
+/// and the fewest answers for the pace of an answer.
 const paceMinimum = 20;
+
+/// The time a review card is taken to need in a day while its pace is unknown,
+/// in milliseconds.
+const defaultReviewCardMs = 12000;
+
+/// The time a new card is taken to need on its first day while its pace is
+/// unknown, in milliseconds.
+const defaultNewCardMs = 16000;
 
 /// The time one answer is taken to need while its kind's pace is unknown, in
 /// milliseconds.
 const defaultAnswerMs = 10000;
+
+/// How many study days, today the last, the reviews are averaged over to find
+/// the time left for new cards.
+const reviewAverageDays = 14;
+
+/// How far past the daily minutes new cards may bring a day, in percent of them.
+const dayCeilingPercent = 115;
+
+/// How many review cards a day each new card a day is counted to bring later.
+const reviewsPerNewCard = 4;
 
 /// The local hour a study day starts at.
 const studyDayStartHour = 4;
@@ -156,16 +175,13 @@ final class StudyDay {
 
 /// The cards a session studies, as [selectQueue] selects them.
 final class SelectedQueue {
+  const SelectedQueue(this.cards, {required this.backlog});
+
   /// Every due card, then as many new ones as the day has left, oldest
-  /// first.
-  const SelectedQueue.current(this.cards) : backlog = false;
-
-  /// Every due card, earliest due first, and no new card.
-  const SelectedQueue.backlog(this.cards) : backlog = true;
-
+  /// first. In a backlog the due cards come earliest due first.
   final List<Card> cards;
 
-  /// Whether the decks are in backlog, so new cards pause.
+  /// Whether the decks are in backlog.
   final bool backlog;
 }
 
@@ -185,11 +201,10 @@ double dailyLoad(Iterable<CardState> states) {
 /// The cards a session in [day] studies, from [cards] and the stored [states]
 /// of those reviewed. A card is due when it falls due before [day] ends.
 ///
-/// The cards are in backlog when more than [backlogDays] of [dailyLoad] are
-/// due. In backlog the session takes every due card, earliest due first, ties
-/// in the order read, and no new card. Otherwise it takes every due card, then
-/// as many cards with no state as [day] has left, oldest first by creation
-/// time.
+/// It takes every due card, then as many cards with no state as [day] has
+/// left, oldest first by creation time. The cards are in backlog when more
+/// than [backlogDays] of [dailyLoad] are due: the due cards then come earliest
+/// due first, ties in the order read.
 SelectedQueue selectQueue(
   List<Card> cards,
   Map<CardId, CardState> states,
@@ -205,18 +220,18 @@ SelectedQueue selectQueue(
       due.add((position: position, card: card, due: state.due));
     }
   }
-  if (due.length > backlogDays * dailyLoad(reviewed)) {
+  final backlog = due.length > backlogDays * dailyLoad(reviewed);
+  if (backlog) {
     // List.sort is not stable, so equal due times keep the order read.
     due.sort((a, b) {
       final byDue = a.due.compareTo(b.due);
       return byDue != 0 ? byDue : a.position.compareTo(b.position);
     });
-    return SelectedQueue.backlog([for (final entry in due) entry.card]);
   }
-  return SelectedQueue.current([
+  return SelectedQueue([
     for (final entry in due) entry.card,
     ...newCards(cards, states).take(day.newCardsLeft),
-  ]);
+  ], backlog: backlog);
 }
 
 /// The cards of [cards] with no stored state in [states], oldest first by
@@ -237,7 +252,8 @@ List<Card> newCards(List<Card> cards, Map<CardId, CardState> states) {
 /// [queue]'s cards in an order drawn from [random].
 ///
 /// In backlog, each run of [backlogBucketSize] consecutive cards is shuffled
-/// in its place, so earlier due cards still come first. Otherwise every order
+/// in its place, so earlier due cards still come first and new cards last.
+/// Otherwise every order
 /// is equally likely: the due cards shuffled, with each new card at a random
 /// place among them.
 ///

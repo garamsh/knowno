@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import { DailyMinutes } from "../components/daily-minutes";
-import { unknownPace } from "../study-time";
+import { dayLoad } from "../study-time";
 
 describe("the daily minutes dialog", () => {
   it("keeps Tab and Shift+Tab inside it, starts on the chosen minutes and gives the focus back on close", async () => {
@@ -12,11 +12,9 @@ describe("the daily minutes dialog", () => {
         <DailyMinutes
           minutes={20}
           plan={{
-            due: 0,
+            load: dayLoad([], 0),
             started: 0,
             unstarted: 30,
-            backlog: false,
-            pace: unknownPace,
           }}
         />
         <button type="button">뒤의 버튼</button>

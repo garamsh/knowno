@@ -82,9 +82,15 @@ function namedColumns(params: URLSearchParams): string[] {
   const selected = (params.get("select") ?? "*")
     .split(",")
     .map((name) => name.trim())
-    .filter((name) => name !== "*");
-  return [...[...params.keys()].filter((name) => !reserved.has(name)), ...selected];
+    .filter((name) => name !== "*" && name !== embeddedCard);
+  const filtered = [...params.keys()].filter(
+    (name) => !reserved.has(name) && !name.startsWith("cards."),
+  );
+  return [...filtered, ...selected];
 }
+
+/** The one embedding the app selects: a state's card, whose absence leaves the state out. */
+const embeddedCard = "cards!inner(deleted_at)";
 
 function isTable(name: string | readonly string[] | undefined): name is Table {
   return typeof name === "string" && (tables as readonly string[]).includes(name);
@@ -94,7 +100,9 @@ function isTable(name: string | readonly string[] | undefined): name is Table {
 function passes(row: Row, column: string, filter: string): boolean {
   const [operator, ...rest] = filter.split(".");
   const operand = rest.join(".");
-  const value = row[column];
+  const value = column.startsWith("cards.")
+    ? (row.cards as Row)[column.slice("cards.".length)]
+    : row[column];
   switch (operator) {
     case "is":
       return operand === "null" ? value === null || value === undefined : false;
@@ -261,6 +269,15 @@ export class FakePostgrest {
     return HttpResponse.json({ code: "", message: "failing" }, { status });
   }
 
+  /** The rows of [table], each with its card where [params] selects [embeddedCard]. */
+  private embedded(table: Table, params: URLSearchParams): Row[] {
+    if (!params.get("select")?.includes(embeddedCard)) return this.rows[table];
+    return this.rows[table].flatMap((row) => {
+      const card = this.rows.cards.find(({ id }) => id === row.card_id);
+      return card ? [{ ...row, cards: { deleted_at: card.deleted_at } }] : [];
+    });
+  }
+
   readonly handlers = [
     http.get(`${supabaseUrl}/rest/v1/study_settings`, ({ request }) => {
       const user = bearerUser(request.headers.get("authorization"));
@@ -358,6 +375,7 @@ export class FakePostgrest {
         }));
       const before = Date.parse(body.before);
       const totals = new Map<number, Row>();
+      const reviewCards = new Map<number, Set<string>>();
       for (const answer of live.filter(({ at }) => at < before)) {
         const day = studyDayStart(answer.at, body.time_zone);
         const total = totals.get(day) ?? {
@@ -366,6 +384,8 @@ export class FakePostgrest {
           reviews: 0,
           first_ms: 0,
           first_answers: 0,
+          review_card_ms: 0,
+          review_cards: 0,
         };
         const first = !live.some(({ card, at }) => card === answer.card && at < answer.at);
         const ms = Math.min(answer.ms, body.cap_ms);
@@ -375,6 +395,12 @@ export class FakePostgrest {
         } else {
           total.review_ms = Number(total.review_ms) + ms;
           total.reviews = Number(total.reviews) + 1;
+        }
+        if (live.some(({ card, at }) => card === answer.card && at < day)) {
+          const cards = reviewCards.get(day) ?? new Set();
+          reviewCards.set(day, cards.add(answer.card));
+          total.review_card_ms = Number(total.review_card_ms) + ms;
+          total.review_cards = cards.size;
         }
         totals.set(day, total);
       }
@@ -465,7 +491,7 @@ export class FakePostgrest {
       const offset = Number(url.searchParams.get("offset") ?? 0);
       const limit = Number(url.searchParams.get("limit") ?? Infinity);
       const rows = ordered(
-        matching(this.rows[table], url.searchParams),
+        matching(this.embedded(table, url.searchParams), url.searchParams),
         url.searchParams.get("order"),
       );
       const page = rows.slice(offset, offset + limit);

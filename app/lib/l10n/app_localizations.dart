@@ -1369,12 +1369,6 @@ abstract class AppLocalizations {
   /// **'오늘 {count}'**
   String todayChip(int count);
 
-  /// Sentence under the today count while so many reviews are due that a session takes no new card.
-  ///
-  /// In ko, this message translates to:
-  /// **'밀린 복습을 마칠 때까지 새 카드는 쉬어요.'**
-  String get backlogPaused;
-
   /// Hint of the card list search field.
   ///
   /// In ko, this message translates to:

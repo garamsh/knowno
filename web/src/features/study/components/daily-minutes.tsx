@@ -213,22 +213,16 @@ function MinutesDialog({
           </p>
         )}
         <div role="status" aria-live="polite" aria-atomic="true">
-          {plan.backlog ? (
-            <p className="rounded-row bg-brand-tint p-4 text-body-strong">
-              밀린 복습을 마칠 때까지 새 카드는 쉬어요.
+          <div className="grid grid-cols-2 gap-2">
+            <p className="flex flex-col gap-1 rounded-row bg-brand-tint p-4">
+              <span className="text-caption text-ink-2">하루 새 카드</span>
+              <span className="text-body-strong">약 {fresh}장</span>
             </p>
-          ) : (
-            <div className="grid grid-cols-2 gap-2">
-              <p className="flex flex-col gap-1 rounded-row bg-brand-tint p-4">
-                <span className="text-caption text-ink-2">하루 새 카드</span>
-                <span className="text-body-strong">약 {fresh}장</span>
-              </p>
-              <p className="flex flex-col gap-1 rounded-row bg-brand-tint p-4">
-                <span className="text-caption text-ink-2">새 카드 모두 시작</span>
-                <span className="text-body-strong">{until}</span>
-              </p>
-            </div>
-          )}
+            <p className="flex flex-col gap-1 rounded-row bg-brand-tint p-4">
+              <span className="text-caption text-ink-2">새 카드 모두 시작</span>
+              <span className="text-body-strong">{until}</span>
+            </p>
+          </div>
         </div>
         {message && (
           <p role="alert" className="text-caption text-dont-know-text">
