@@ -9,6 +9,7 @@ The shared light and dark theme of the phone and the web: where it lives, its co
 - `app/lib/design/theme.dart` holds every token as `AppColors` (a light and a dark set), `AppType`, `AppSpace`, `AppRadius`, `AppSize` and `AppShadow`, `AppStatusBar`, the status bar's clear style with glyphs that read on a light or a dark ground ([ADR 0193](../adr/0193-make-home-one-screen-of-sky-over-ground-with-the-mascot-on-a-hill-the-streak-s-days-and-one-action.md)), and the light and dark `ThemeData` built from them ([ADR 0011](../adr/0011-shared-app-theme-bundled-font-and-today-builder.md), [ADR 0021](../adr/0021-type-and-spacing-scales-and-a-shared-component-layer.md)). `app/lib/design/theme_choice.dart` holds the user's choice.
 - `web/src/styles/globals.css` declares the same tokens under the same names in kebab case ([`web.md`](../web.md)); `web/src/design/theme.ts` and `theme-choice.tsx` hold the web's choice and its store.
 - No file under `app/lib/` writes a colour but the theme, Google's button and the mascot's generated drawing, and none writes a spacing or font-size number but the theme, the components in `app/lib/design/`, Google's button and `CardText`, which scales the `AppType` style it is given; `app/test/design/theme_test.dart` enforces both.
+- The web's admin area redraws these colours, type sizes, radii and spacing for itself in `web/src/styles/admin.css` ([ADR 0281](../adr/0281-draw-the-admin-area-dense-and-flat-in-pretendard-under-a-grouped-side-menu-one-page-per-job.md)); the values here are the service's and the app's.
 
 ### Colour
 

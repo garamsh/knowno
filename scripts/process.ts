@@ -70,6 +70,20 @@ export async function attached(
   if (code !== 0) throw new Stop(code);
 }
 
+/** The tool's stdout; its stderr is printed only where it fails, which ends the program with its code. */
+export async function quietly(
+  command: string,
+  args: string[],
+): Promise<string> {
+  const { code, stdout, stderr } = await new Deno.Command(command, {
+    args,
+    stdout: "piped",
+    stderr: "piped",
+  }).output();
+  if (code !== 0) fail(text.decode(stderr).trimEnd(), code);
+  return text.decode(stdout);
+}
+
 /** The tool's stdout, trimmed; nothing where it fails or is not installed. */
 export async function reported(
   command: string,

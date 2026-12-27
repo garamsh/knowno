@@ -14,6 +14,7 @@ const day = {
   start: Date.UTC(2026, 9, 18, 4),
   end: Date.UTC(2026, 9, 19, 4),
   extra: new Set<CardId>(),
+  waiting: new Set<CardId>(),
 };
 const id = (name: string) => name as CardId;
 const state = (due: number) => ({ lastReview: day.start, due });

@@ -172,8 +172,9 @@ const AUTHORIZATION_ID = /^[A-Za-z0-9_-]{1,128}$/;
 export const config = {
   // The files under public/, the icons and the manifest at its root, brand/ and google/, are served
   // to everyone. Only a root file is left out by its extension, so every deeper path, `/admin/x.png`
-  // and the admin host's `/decks/a.svg` among them, still meets the proxy.
+  // and the admin host's `/decks/a.svg` among them, still meets the proxy. A crawler's robots.txt and
+  // sitemap.xml are left out at the root too, or it would be sent to /login.
   matcher: [
-    "/((?!api|_next/static|_next/image|favicon.ico|brand/|google/|[^/]+\\.(?:svg|png|webmanifest)$).*)",
+    "/((?!api|_next/static|_next/image|favicon.ico|brand/|google/|robots\\.txt$|sitemap\\.xml$|[^/]+\\.(?:svg|png|webmanifest)$).*)",
   ],
 };

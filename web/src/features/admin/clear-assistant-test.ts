@@ -15,7 +15,7 @@ export async function clearAssistantTest(plan: string): Promise<ActionResult> {
   return {
     changed: result.data,
     message: result.data
-      ? "테스트를 끝냈어요. 관리자도 사용 중인 설정을 써요."
-      : "테스트 중인 설정이 없어요.",
+      ? "시험을 끝냈어요. 관리자도 사용 중인 설정을 써요."
+      : "시험 중인 설정이 없어요.",
   };
 }

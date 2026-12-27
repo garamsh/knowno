@@ -1,14 +1,13 @@
 import { Ellipsis } from "lucide-react";
 import Link from "next/link";
 
-import { Chip } from "@/design/chip";
-
 import { formatDate } from "../format";
 import { labelOf, reasonLabels } from "../labels";
 import type { NoteRow } from "../read-admin";
 import type { TriageNote } from "../read-triage";
 import { button, Email, Empty } from "./admin-section";
 import { AdminTable, CellLabel, cellClass, rowClass } from "./admin-table";
+import { Tag } from "./admin-ui";
 import { DismissAction, HideAction, RemoveAction } from "./moderation-actions";
 import { SheetButton } from "./sheet-button";
 import { SheetLink } from "./sheet-link";
@@ -51,7 +50,7 @@ function NoteItem({
             >
               {note.name}
             </Link>
-            {note.hidden && <Chip tone="amber">숨김</Chip>}
+            {note.hidden && <Tag tone="warn">숨김</Tag>}
           </span>
           {note.reasons.length > 0 && (
             <span className="text-caption text-ink-2">
@@ -79,7 +78,7 @@ function NoteItem({
       </td>
       <td className={`${cellClass({ align: "center" })} whitespace-nowrap`}>
         {note.reports > 0 ? (
-          <Chip tone="amber">신고 {note.reports}</Chip>
+          <Tag tone="warn">신고 {note.reports}</Tag>
         ) : (
           <>
             <CellLabel>신고</CellLabel>없음

@@ -60,7 +60,8 @@ export function todayOf(
  * goal, and the deck pages all count from it, so they agree with each other and with the phone's.
  */
 export type DayPlan<C> = {
-  selected: SelectedQueue<C>;
+  /** The queue, and the due cards that wait for a later day, earliest due first. */
+  selected: SelectedQueue<C> & { waiting: C[] };
   /** The cards answered "모른다" last today, which their state no longer makes due. */
   relearn: C[];
   /** The cards of the day's plan answered "안다" last today. */
@@ -89,10 +90,10 @@ export function dayPlanOf<C extends { id: CardId; createdAt: number }>(
   // day.
   const planned = cards.filter((card) => !day.extra.has(card.id));
   const selected = selectQueue(planned, states, day);
-  const chosen = new Set(selected.cards.map((card) => card.id));
+  const placed = new Set([...selected.cards, ...selected.waiting].map((card) => card.id));
   return {
     selected,
-    relearn: planned.filter((card) => places.get(card.id) === "left" && !chosen.has(card.id)),
+    relearn: planned.filter((card) => places.get(card.id) === "left" && !placed.has(card.id)),
     done: new Set(
       [...places].flatMap(([id, place]) => (place === "done" && !day.extra.has(id) ? [id] : [])),
     ),

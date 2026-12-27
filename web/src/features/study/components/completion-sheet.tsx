@@ -9,7 +9,7 @@ import { Sheet } from "@/design/sheet";
 
 /**
  * Asks, once the day's cards are done, whether to go on, as the phone's sheet does: today's
- * cards, minutes and streak in one line, which the dialog is described by; then, while new cards
+ * cards, minutes and streak in one line, which the dialog is described by; then, while cards
  * are left past today's, "이어서 더 할까요?" over "이어서 하기", which calls [onStudyOn], and
  * "그만하기", the one primary; with none left, a line saying so over "완료" alone. Stopping,
  * "닫기", a click on the scrim, Escape and the browser's back all call [onStop]. The primary
@@ -21,7 +21,7 @@ export function CompletionSheet({
   onStop,
 }: {
   completion: Completion;
-  /** Goes on with the new cards past today's; null when none is left. */
+  /** Goes on with the cards past today's; null when none is left. */
   onStudyOn: (() => void) | null;
   onStop: () => void;
 }) {

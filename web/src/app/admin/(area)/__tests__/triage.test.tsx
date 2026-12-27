@@ -55,6 +55,7 @@ let check: "parsed" | "model_not_found" | "reauth";
 
 const view = (name: string) =>
   render(NotesContent, {
+    section: "reports",
     searchParams: Promise.resolve(name === "reported" ? {} : { view: name }),
   });
 
@@ -632,7 +633,7 @@ describe("노트's 신고 AI 설정", () => {
     });
     cleanup();
     await view("triage-settings");
-    expect(screen.getByRole("heading", { name: "초안 (관리자만 테스트 중)" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "초안 (관리자만 시험 중)" })).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "적용" }));
     expect(admin.triageConfigurations[0]).toMatchObject({ label: "test" });
     await userEvent.click(inGroup("적용"));
@@ -640,14 +641,14 @@ describe("노트's 신고 AI 설정", () => {
     expect(admin.triageConfigurations[0]).toMatchObject({ label: "active" });
     expect(await activateTriageConfiguration()).toEqual({
       changed: false,
-      message: "테스트 중인 구성이 없어요.",
+      message: "시험 중인 구성이 없어요.",
     });
     expect(await clearTriageTest()).toEqual({
       changed: false,
-      message: "테스트 중인 구성이 없어요.",
+      message: "시험 중인 구성이 없어요.",
     });
     await saveTriageConfiguration({ message: null, reauth: false }, configurationForm());
-    expect(await clearTriageTest()).toEqual({ changed: true, message: "테스트를 끝냈어요." });
+    expect(await clearTriageTest()).toEqual({ changed: true, message: "시험을 끝냈어요." });
     expect(admin.triageConfigurations.map((entry) => entry.label)).toEqual(["active"]);
     cleanup();
     await view("triage-settings");

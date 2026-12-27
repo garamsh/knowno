@@ -133,7 +133,12 @@ class StudyRepository {
         _db.cards.id.equalsExp(_db.cardMemories.cardId),
         useColumns: false,
       ),
-    ])..where(_db.cards.deletedAt.isNull());
+      innerJoin(
+        _db.decks,
+        _db.decks.id.equalsExp(_db.cards.deckId),
+        useColumns: false,
+      ),
+    ])..where(_db.cards.deletedAt.isNull() & _db.decks.deletedAt.isNull());
     return {
       for (final row in await query.get())
         if (row.readTable(_db.cardMemories) case final memory)
