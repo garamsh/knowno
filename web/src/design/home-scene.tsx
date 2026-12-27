@@ -2,6 +2,7 @@
 
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 
+import { meadowColour, RidgeGrass } from "./home-grass";
 import { drifts, type PlacedPart, placeScene, type ScenePart } from "./home-scene-layout";
 import { sceneFoot, sceneParts } from "./home-scene-drawings";
 
@@ -22,22 +23,27 @@ const periods: Partial<Record<ScenePart, number>> = {
  *
  * The mountains are drawn by the server. Once the browser has measured the sky and what is marked
  * with `sceneClear` in it, every part has its place (`placeScene`), and the clouds and trees fade
- * in. They move in CSS alone, each in its own layer, and stand still under reduce motion.
+ * in. They move in CSS alone, each in its own layer, and stand still under reduce motion. The hill
+ * takes the meadow's colour, with its plants, as far as [grass] days have grown it (ADR 0342).
  */
-export function HomeScene() {
+export function HomeScene({ grass = 0 }: { grass?: number }) {
   const root = useRef<HTMLDivElement>(null);
-  const [placed, setPlaced] = useState<PlacedPart[] | null>(null);
+  const [scene, setScene] = useState<{
+    width: number;
+    height: number;
+    placed: PlacedPart[];
+  } | null>(null);
 
   // Runs after every render, since a refresh of 홈 may have drawn other words.
   useEffect(() => {
-    const scene = root.current;
-    const sky = scene?.parentElement;
-    if (!scene || !sky || typeof ResizeObserver !== "function") return;
+    const layer = root.current;
+    const sky = layer?.parentElement;
+    if (!layer || !sky || typeof ResizeObserver !== "function") return;
     const marked = [...sky.querySelectorAll("[data-scene-clear]")];
     const observer = new ResizeObserver(() => {
-      const { left, top, width, height } = scene.getBoundingClientRect();
+      const { left, top, width, height } = layer.getBoundingClientRect();
       if (width === 0) return;
-      const next = placeScene(
+      const placed = placeScene(
         width,
         height,
         marked
@@ -50,9 +56,10 @@ export function HomeScene() {
             bottom: box.bottom - top,
           })),
       );
-      setPlaced((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next));
+      const next = { width, height, placed };
+      setScene((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next));
     });
-    for (const element of [scene, ...marked]) observer.observe(element);
+    for (const element of [layer, ...marked]) observer.observe(element);
     return () => {
       observer.disconnect();
     };
@@ -65,12 +72,13 @@ export function HomeScene() {
       data-scene
       className="@container absolute inset-0 -z-10 overflow-hidden lg:rounded-t-card"
     >
-      {placed ? (
-        placed.map((part, i) => <Part key={`${part.part}-${String(i)}`} {...part} />)
+      {scene ? (
+        scene.placed.map((part, i) => <Part key={`${part.part}-${String(i)}`} {...part} />)
       ) : (
         <Mountains />
       )}
-      <Hill />
+      <Hill grass={grass} />
+      {scene && grass > 0 && <RidgeGrass width={scene.width} height={scene.height} days={grass} />}
     </div>
   );
 }
@@ -136,12 +144,13 @@ function Mountains() {
 }
 
 /** The hill at the sky's foot: the ground rising to a crest at its centre, a quadratic curve. */
-function Hill() {
+function Hill({ grass = 0 }: { grass?: number }) {
   return (
     <svg
       viewBox="0 0 100 32"
       preserveAspectRatio="none"
       className="absolute inset-x-0 bottom-0 h-8 w-full fill-ground"
+      style={grass > 0 ? { fill: meadowColour(1, grass) } : undefined}
     >
       {/* A quadratic's peak is half its control point's height. */}
       <path d="M0 32Q50-32 100 32Z" />

@@ -24,6 +24,7 @@ import {
   type CardStates,
   countDay,
   dayPlanOf,
+  grassBefore,
   firstGoalDay,
   keepGoals,
   leftOf,
@@ -105,7 +106,7 @@ export async function Study({
       sounds: { front: sounds(card.front), back: sounds(card.back) },
     }),
   }));
-  const { day, answers, history, studiedMs, states, readAt, load, dailyMinutes, model } =
+  const { day, answers, history, studiedMs, states, readAt, load, dailyMinutes, model, studied } =
     today.today;
   // A signed address differs on every read of the same card.
   const version = createHash("sha256")
@@ -203,6 +204,7 @@ export async function Study({
           met: goals.kept.met,
           streakBefore: goals.kept.streakBefore,
           weekBefore: goals.kept.days.week.slice(0, -1),
+          grassBefore: grassBefore(goals.kept.goals, studied, date),
           date: Date.parse(date),
         },
         elsewhere: {

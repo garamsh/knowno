@@ -103,14 +103,15 @@ async function capture(page: Page, name: string) {
     await page.setViewportSize({ width, height });
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
-      // What reaches past the viewport's right edge, named by its tag and classes. 홈's scene is
-      // left out but for its own box, which cuts the mountains drawn past the sky's sides.
+      // What reaches past the viewport's right edge, named by its tag and classes. 홈's scene and
+      // its grass are left out but for their own boxes, which cut the mountains and the plants
+      // drawn past their sides.
       expect(
         await page.evaluate(() =>
           [...document.querySelectorAll<HTMLElement>("body *")]
             .filter(
               (element) =>
-                !element.parentElement?.closest("[data-scene]") &&
+                !element.parentElement?.closest("[data-scene], [data-grass]") &&
                 element.getBoundingClientRect().right > window.innerWidth + 0.5,
             )
             .map((element) => `${element.tagName} ${element.className}`),

@@ -357,6 +357,8 @@
   "@finishSummary": {"description": "The finished screen's line under its title: the cards answered and their minutes on screen, rounded up, 0 being less than a minute.", "placeholders": {"cards": {"type": "int"}, "minutes": {"type": "int"}}},
   "finishTomorrow": "내일은 {cards}장, 약 {minutes}분이에요",
   "@finishTomorrow": {"description": "The finished screen's line under the week: what the next study day is expected to take.", "placeholders": {"cards": {"type": "int"}, "minutes": {"type": "int"}}},
+  "finishGrew": "오늘만큼 풀이 자랐어요",
+  "@finishGrew": {"description": "The finished screen's line under the week when meeting the day's goal grew the grass by a day."},
   "finishLeft": "오늘 {cards}장 남았어요",
   "@finishLeft": {"description": "The finished screen's line under the week while other notes have cards left today, over homeMinutes.", "placeholders": {"cards": {"type": "int"}}},
   "finishGoOn": "이어서 학습",

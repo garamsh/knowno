@@ -620,6 +620,9 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get finishGrew => '오늘만큼 풀이 자랐어요';
+
+  @override
   String finishLeft(int cards) {
     return '오늘 $cards장 남았어요';
   }

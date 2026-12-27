@@ -32,9 +32,12 @@ import { Mascot, type MascotExpression } from "@/design/brand";
 import { buttonClass } from "@/design/button";
 
 import { EnterLink } from "./enter-link";
+import { HomeGrass } from "@/design/home-grass";
 import {
   homeFrame,
+  homeGrass,
   homeGround,
+  homeGroundRoom,
   homeMascot,
   homeMascotRoom,
   homeSky,
@@ -136,7 +139,7 @@ export async function Today() {
   const plan = dayPlanOf(cards, states, day, answers);
   const reads = await keepGoals(today.today, cards, plan);
   // A goal not kept now is kept by the next page that reads the day.
-  const { streak, week } =
+  const { streak, week, grass } =
     "failure" in reads
       ? daysNow(today.today, new Map(), today.today.streakBefore, plan, false)
       : reads.kept.days;
@@ -175,6 +178,7 @@ export async function Today() {
           </>
         }
         ground={streakDays}
+        grass={grass}
         actions={<EnterLink href={href} label="학습하기" variant="secondary" />}
       />
     );
@@ -203,6 +207,7 @@ export async function Today() {
         )
       }
       ground={streakDays}
+      grass={grass}
       actions={<EnterLink href={href} label="시작" />}
     />
   );
@@ -261,7 +266,8 @@ function AddCards({ decks }: { decks: Deck[] }) {
  * button with the account's [initial], holding [words] over the scene (`home-scene.tsx`), the
  * [mascot] in that expression on its crest, and, where the web offers the chat, the link to it with
  * what it has ready for [owner], the account signed in, over its head, or the day's offer of [line];
- * on the ground [ground], the streak or why the day cannot be read, centred over the [actions].
+ * on the ground, [grass] days grown, [ground], the streak or why the day cannot be read, centred
+ * over the [actions].
  */
 function Home({
   initial,
@@ -270,6 +276,7 @@ function Home({
   line,
   words,
   ground,
+  grass = 0,
   actions,
 }: {
   initial: string | null;
@@ -278,6 +285,7 @@ function Home({
   line: ChatLine;
   words: ReactNode;
   ground?: ReactNode;
+  grass?: number;
   actions: ReactNode;
 }) {
   // A block, so that what the scene keeps clear of is the mascot's whole box.
@@ -290,7 +298,7 @@ function Home({
     <div className={homeFrame}>
       <SkyThemeColor />
       <section aria-labelledby="hero-title" className={homeSky}>
-        <HomeScene />
+        <HomeScene grass={grass} />
         <div className="flex items-center justify-between gap-3 lg:sr-only">
           <h1 {...sceneClear} className="text-title">
             알아몰라
@@ -324,9 +332,12 @@ function Home({
           )}
         </div>
       </section>
-      <div className={homeGround}>
-        <div className="flex flex-1 items-center justify-center">{ground}</div>
-        {actions}
+      <div className={homeGroundRoom}>
+        <HomeGrass days={grass} className={homeGrass} />
+        <div className={homeGround}>
+          <div className="flex flex-1 items-center justify-center">{ground}</div>
+          {actions}
+        </div>
       </div>
     </div>
   );

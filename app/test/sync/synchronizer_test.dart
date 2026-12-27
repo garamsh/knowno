@@ -709,6 +709,38 @@ void main() {
       }
     });
 
+    test('a day partly done, and finished on a build that keeps no goal, is '
+        'met by the next sync, the next day past 07:00 too', () async {
+      final deck = await a.deck.createDeck('French');
+      final cards = [
+        for (final front in ['chat', 'chien', 'oiseau'])
+          await addCard(a, deck, front),
+      ];
+      await a.answer(cards[0].id, 'good');
+      await goal(a, today, done: 1, left: 2);
+      await a.sync(_ada);
+      await b.sync(_ada);
+
+      // [b] sends its answers alone, as an older build does.
+      Future<void> send() async =>
+          server.pushReviews(_ada, await b.store.unsyncedReviews());
+      b.now = b.now.add(const Duration(hours: 1));
+      await b.answer(cards[1].id, 'good');
+      await send();
+      a.now = a.now.add(const Duration(days: 1));
+      await a.sync(_ada);
+      // Control: one card is still left.
+      expect(await goals(a), {'2026-10-15': (3, 1, false)});
+
+      await b.answer(cards[2].id, 'good');
+      await send();
+      expect(server.studyGoals.values.single.row.met, isFalse);
+      await a.sync(_ada);
+
+      expect(await goals(a), {'2026-10-15': (3, 3, true)});
+      expect(server.studyGoals.values.single.row.met, isTrue);
+    });
+
     test('a day reaches the server before the answers it counts', () async {
       final deck = await a.deck.createDeck('French');
       final card = await addCard(a, deck, 'chat');

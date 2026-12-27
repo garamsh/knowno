@@ -182,6 +182,8 @@ final class SessionFinish {
     required this.timeSpent,
     required this.streak,
     required this.week,
+    required this.grass,
+    required this.grew,
     required this.left,
   });
 
@@ -205,8 +207,13 @@ final class SessionFinish {
   /// The cards left today, and the whole minutes they take. After an answer
   /// given once the day the session opened in was over, they are the new day's
   /// over every deck; null until that answer is stored and they are counted,
-  /// when [streak] and [week] are not known either.
+  /// when [streak], [week] and [grass] are not known either.
   final ({int cards, int minutes})? left;
+
+  /// How many days the grass on 홈 has grown by, today's included once its goal
+  /// is met, and whether that is one more; none while [left] is null.
+  final int grass;
+  final bool grew;
 }
 
 /// An answer given in this session and the [review] that records it.
@@ -337,10 +344,18 @@ class StudySession extends ChangeNotifier {
   /// to the day that ends the streak and over [chartDays], oldest first.
   var _daysBefore = const <DayState>[];
 
+  /// The grass on 홈 of those days.
+  var _grassBefore = 0;
+
   /// The states of the study days up to the one holding now, [date], oldest
   /// first, as 홈 counts the streak from them and draws them, once an answer
   /// given after the day the session opened in is stored; null until then.
-  ({DateTime date, List<DayState> states, ({int cards, int minutes}) left})?
+  ({
+    DateTime date,
+    List<DayState> states,
+    int grassBefore,
+    ({int cards, int minutes}) left,
+  })?
   _daysNow;
 
   /// Whether an answer was given or changed after the day the session opened in.
@@ -445,6 +460,8 @@ class StudySession extends ChangeNotifier {
     final shown = now?.states ?? [..._daysBefore, today];
     final date = now?.date ?? goal.date;
     final week = shown.sublist(shown.length - chartDays);
+    final grassBefore = now?.grassBefore ?? _grassBefore;
+    final grass = left == null ? 0 : grassWith(grassBefore, shown.last);
     return SessionFinish(
       kind: kind,
       cards: {
@@ -471,6 +488,8 @@ class StudySession extends ChangeNotifier {
             state: state,
           ),
       ],
+      grass: grass,
+      grew: grass > grassBefore,
       left: left,
     );
   }
@@ -687,6 +706,11 @@ class StudySession extends ChangeNotifier {
         atLeast: chartDays,
       );
       _daysBefore = days.sublist(0, days.length - 1);
+      _grassBefore = await readGrassBefore(
+        _repository,
+        now,
+        offsetAt: _offsetAt,
+      );
       _met = days.last is DayMet;
       _before.addAll(states);
       _dailyMinutes = dailyMinutes;
@@ -897,6 +921,11 @@ class StudySession extends ChangeNotifier {
           now,
           offsetAt: _offsetAt,
           atLeast: chartDays,
+        ),
+        grassBefore: await readGrassBefore(
+          _repository,
+          now,
+          offsetAt: _offsetAt,
         ),
         left: (cards: today.plan.left, minutes: today.minutes),
       );
