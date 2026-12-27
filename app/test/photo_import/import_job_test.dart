@@ -969,6 +969,7 @@ void main() {
       await _settle();
       jobs.row('나').included = false;
       jobs.job.listEdited();
+      jobs.job.keepNow();
       await _settle();
 
       final again = (await jobs.restored())!;
@@ -996,6 +997,71 @@ void main() {
 
       final again = (await jobs.restored())!;
       expect(again.list!.sharedOf(1), 1);
+    });
+  });
+
+  group('what the user changes in the list', () {
+    /// A job of two cards read, and how often its state was written since.
+    Future<(_Jobs, int Function())> listed(WidgetTester tester) async {
+      final jobs = _Jobs();
+      unawaited(jobs.job.add([() async => testPhoto]));
+      await tester.pump();
+      await tester.pump();
+      _Jobs._answer(jobs.client.calls.single, {'가': '1', '나': '2'});
+      await tester.pump();
+      await tester.pump();
+      expect(_saved(jobs.list), hasLength(2));
+      final before = jobs.store.writes;
+      return (jobs, () => jobs.store.writes - before);
+    }
+
+    void leaveOut(_Jobs jobs, String front) {
+      jobs.row(front).included = false;
+      jobs.job.listEdited();
+    }
+
+    testWidgets('within half a second is kept in one write, as it was last', (
+      tester,
+    ) async {
+      final (jobs, writes) = await listed(tester);
+      leaveOut(jobs, '가');
+      await tester.pump(const Duration(milliseconds: 300));
+      leaveOut(jobs, '나');
+      await tester.pump(const Duration(milliseconds: 199));
+      expect(writes(), 0);
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(writes(), 1);
+      expect(_saved((await jobs.restored())!.list!), isEmpty);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('is kept at once as the app leaves the front, or the job is '
+        'left', (tester) async {
+      final (jobs, writes) = await listed(tester);
+      final imports = PhotoImports(
+        pdfs: FakePdfSource(),
+        client: jobs.client,
+        photos: FakePhotoSource(),
+        preferences: await openPreferences(tester),
+        store: jobs.store,
+        decks: jobs.decks,
+        refiner: jobs.refiner,
+        newId: jobs._newId,
+      )..attach(jobs.job);
+      await tester.pumpWidget(
+        PhotoImportFrame(imports: imports, child: const SizedBox()),
+      );
+      leaveOut(jobs, '가');
+      expect(writes(), 0);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      expect(writes(), 1);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+
+      leaveOut(jobs, '나');
+      await jobs.job.leave();
+      expect(writes(), 2);
+      expect(_saved((await jobs.restored())!.list!), isEmpty);
     });
   });
 
@@ -1040,6 +1106,7 @@ void main() {
       jobs.row('나').included = false;
       jobs.row('다').answer = '내가 쓴 뜻';
       jobs.job.listEdited();
+      jobs.job.keepNow();
       await _settle();
       jobs.refiner.allowancesAsked.clear();
 

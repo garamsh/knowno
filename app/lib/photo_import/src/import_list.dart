@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:math' show min;
 
+import 'package:flutter/foundation.dart' show listEquals;
+
 import '../../deck/deck.dart';
 import 'extraction_client.dart';
 
@@ -251,6 +253,28 @@ final class ImportRow {
     null => null,
   };
 
+  /// The keys of [cards] in [form], one for each. They are made again only once
+  /// the row or the form is not as it was, since a list counts all of its rows
+  /// at every change.
+  List<CardKey> keys(SectionForm form) {
+    final as = <Object?>[
+      form,
+      cells,
+      front,
+      answer,
+      for (final sense in senses) ...[sense, sense.meaning, sense.kept],
+    ];
+    if (_keyed case (as: final before, :final keys)
+        when listEquals(before, as)) {
+      return keys;
+    }
+    final keys = [for (final cells in cards(form)) frameKey(cells)];
+    _keyed = (as: as, keys: keys);
+    return keys;
+  }
+
+  ({List<Object?> as, List<CardKey> keys})? _keyed;
+
   /// The cards the row saves in [form], each a list of 칸. A row of [cells]
   /// saves them, and a table or cloze row one, its [wholeFront] alone, in any
   /// form.
@@ -481,41 +505,41 @@ final class ImportList {
   /// Whether the deck already holds [row]'s first card in its form, the
   /// word to its meaning unless the form turns it. A further card, such as
   /// "양쪽 다"'s reversed one, whose key the deck holds merges back when
-  /// saved, as any duplicate does, and leaves the row included.
-  bool isDuplicate(ImportRow row) => _isDuplicate(row, sectionOf(row));
-
-  bool _isDuplicate(ImportRow row, ImportSection section) =>
-      existingKeys.contains(frameKey(row.cards(section.form).first));
+  /// saved, as any duplicate does, and leaves the row included. [section] is
+  /// [row]'s, where it is known.
+  bool isDuplicate(ImportRow row, [ImportSection? section]) =>
+      existingKeys.contains(row.keys((section ?? sectionOf(row)).form).first);
 
   /// Whether [row] is saved: as the user set it, else unless it is an
   /// identify card or the deck holds it. A row with nothing to save is not.
-  bool isIncluded(ImportRow row) => _isIncluded(row, sectionOf(row));
-
-  bool _isIncluded(ImportRow row, ImportSection section) =>
+  /// [section] is [row]'s, where it is known.
+  bool isIncluded(ImportRow row, [ImportSection? section]) =>
       row.savable &&
       (row.included ??
-          (row.type != CardType.identify && !_isDuplicate(row, section)));
+          (row.type != CardType.identify && !isDuplicate(row, section)));
 
   /// The cards to import, each as its section's form shows it. Each merges
   /// back into a card with its key, the deck's or one written before it.
   List<IncomingCard> toImport() => [
     for (final section in sections)
       for (final row in section.rows)
-        if (_isIncluded(row, section))
+        if (isIncluded(row, section))
           for (final cells in row.cards(section.form))
             IncomingCard.framed(cells, onDuplicate: DuplicateChoice.mergeBack),
   ];
 
   /// How many cards saving writes or merges into: one per card key among
   /// [toImport], since cards of one key merge into one.
-  int get cardCount =>
-      {for (final card in toImport()) CardKey.fromFront(plainText(card.front))}
-          .length;
+  int get cardCount => {
+    for (final section in sections)
+      for (final row in section.rows)
+        if (isIncluded(row, section)) ...row.keys(section.form),
+  }.length;
 
   /// Includes every row of [section], or leaves every one out when any is
   /// included.
   void toggleSection(ImportSection section) {
-    final include = !section.rows.any(isIncluded);
+    final include = !section.rows.any((row) => isIncluded(row, section));
     for (final row in section.rows) {
       row.included = include;
     }

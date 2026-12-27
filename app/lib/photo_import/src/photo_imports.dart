@@ -252,7 +252,9 @@ Future<bool> offerPhotoImportResume(
 /// signed-in shell is up and [imports] holds a job whose screen is not open,
 /// so the bar shows over every screen, study included, and covers none: the
 /// screens lay out below it. A tap opens the job by [PhotoImports.opener].
-class PhotoImportFrame extends StatelessWidget {
+/// While the app is not in front, which it may be closed from, what the job
+/// still waits to write is written.
+class PhotoImportFrame extends StatefulWidget {
   const PhotoImportFrame({
     super.key,
     required this.imports,
@@ -261,6 +263,31 @@ class PhotoImportFrame extends StatelessWidget {
 
   final PhotoImports imports;
   final Widget child;
+
+  @override
+  State<PhotoImportFrame> createState() => _PhotoImportFrameState();
+}
+
+class _PhotoImportFrameState extends State<PhotoImportFrame> {
+  PhotoImports get imports => widget.imports;
+
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onStateChange: (state) {
+        if (state != AppLifecycleState.resumed) imports.job?.keepNow();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -282,7 +309,7 @@ class PhotoImportFrame extends StatelessWidget {
         ],
       );
     },
-    child: child,
+    child: widget.child,
   );
 }
 

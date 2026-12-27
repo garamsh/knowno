@@ -336,8 +336,8 @@ class _ImportListViewState extends State<ImportListView> {
             sides: sidesOf(row.cards(section.form).first),
             wholeFront: row.wholeFront,
             layout: layout,
-            included: _list.isIncluded(row),
-            inDeck: _list.isDuplicate(row),
+            included: _list.isIncluded(row, section),
+            inDeck: _list.isDuplicate(row, section),
             changed:
                 changed != null &&
                 (changed.changed.contains(row) || changed.added.contains(row)),
@@ -481,50 +481,57 @@ class _ImportListViewState extends State<ImportListView> {
     );
   }
 
-  List<Widget> _children(AppLocalizations l10n, CardLayout layout) => [
-    ?_failedPanel,
-    if (_list.photoCount <= 1) ...[
-      ..._panelsOf(0),
-      for (final section in _list.sections)
-        ..._section(section, titled: _list.sections.length > 1, layout: layout),
-    ] else
-      for (var photo = 0; photo < _list.photoCount; photo++) ...[
-        _PhotoHeader(
-          index: photo,
-          words: _words,
-          photos: _images,
-          onPhoto: () => _openPhoto(photo),
-          rows: _list
-              .sectionsOf(photo)
-              .fold(0, (count, section) => count + section.rows.length),
-          shared: _list.sharedOf(photo),
-          expanded: !_collapsed.contains(photo),
-          onToggle: () => setState(
-            () => _collapsed.contains(photo)
-                ? _collapsed.remove(photo)
-                : _collapsed.add(photo),
+  List<Widget> _children(AppLocalizations l10n, CardLayout layout) {
+    final (words, images) = (_words, _images);
+    return [
+      ?_failedPanel,
+      if (_list.photoCount <= 1) ...[
+        ..._panelsOf(0),
+        for (final section in _list.sections)
+          ..._section(
+            section,
+            titled: _list.sections.length > 1,
+            layout: layout,
           ),
-        ),
-        const SizedBox(height: AppSpace.s8),
-        ..._panelsOf(photo),
-        if (!_collapsed.contains(photo))
-          for (final section in _list.sectionsOf(photo))
-            ..._section(
-              section,
-              titled: _list.sectionsOf(photo).length > 1,
-              layout: layout,
+      ] else
+        for (var photo = 0; photo < _list.photoCount; photo++) ...[
+          _PhotoHeader(
+            index: photo,
+            words: words,
+            photos: images,
+            onPhoto: () => _openPhoto(photo),
+            rows: _list
+                .sectionsOf(photo)
+                .fold(0, (count, section) => count + section.rows.length),
+            shared: _list.sharedOf(photo),
+            expanded: !_collapsed.contains(photo),
+            onToggle: () => setState(
+              () => _collapsed.contains(photo)
+                  ? _collapsed.remove(photo)
+                  : _collapsed.add(photo),
             ),
+          ),
+          const SizedBox(height: AppSpace.s8),
+          ..._panelsOf(photo),
+          if (!_collapsed.contains(photo))
+            for (final section in _list.sectionsOf(photo))
+              ..._section(
+                section,
+                titled: _list.sectionsOf(photo).length > 1,
+                layout: layout,
+              ),
+        ],
+      if (widget.onAddPhotos case final onAddPhotos?) ...[
+        const SizedBox(height: AppSpace.s8),
+        AppButton(
+          label: l10n.addPhotos,
+          icon: LucideIcons.imagePlus,
+          variant: AppButtonVariant.flat,
+          onPressed: onAddPhotos,
+        ),
       ],
-    if (widget.onAddPhotos case final onAddPhotos?) ...[
-      const SizedBox(height: AppSpace.s8),
-      AppButton(
-        label: l10n.addPhotos,
-        icon: LucideIcons.imagePlus,
-        variant: AppButtonVariant.flat,
-        onPressed: onAddPhotos,
-      ),
-    ],
-  ];
+    ];
+  }
 
   Future<void> _chooseTarget(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
@@ -601,7 +608,7 @@ List<Widget> _formItems(
   }
 
   final separator = _menuRule(colors);
-  final anyIncluded = section.rows.any(list.isIncluded);
+  final anyIncluded = section.rows.any((row) => list.isIncluded(row, section));
   final pronunciations = section.rows.any((row) => row.pronunciation != null);
   final extras = section.rows.any((row) => row.extras.isNotEmpty);
   return [

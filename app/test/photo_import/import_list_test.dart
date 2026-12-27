@@ -133,6 +133,55 @@ void main() {
     expect(distinct.cardCount, 4);
   });
 
+  test('the count and what the deck holds follow every change of a row, its '
+      'form and the deck', () {
+    final list = ImportList([
+      _word('big', [('[동]', '크다'), (null, '커다란')]),
+      _word('small', [(null, '작다')]),
+    ], _keys(['tiny']));
+    final section = list.sections.single;
+    final [big, small] = section.rows;
+
+    /// The count, once it is checked against the cards saved.
+    int counted() {
+      final saved = {
+        for (final card in list.toImport())
+          CardKey.fromFront(plainText(card.front)),
+      };
+      expect(list.cardCount, saved.length);
+      return list.cardCount;
+    }
+
+    expect(counted(), 2);
+    small.front = 'tiny';
+    expect(list.isDuplicate(small), isTrue);
+    expect(counted(), 1);
+    small.front = 'big';
+    expect(counted(), 1, reason: 'both are of one key');
+
+    section.form = const VocabularyForm(
+      direction: Direction.backward,
+      showPos: false,
+    );
+    expect(counted(), 2);
+    small.senses.single.meaning = '크다';
+    expect(counted(), 2);
+    big.senses.last.kept = false;
+    expect(counted(), 1, reason: 'both ask the same meaning');
+    big.senses.last.kept = true;
+    expect(counted(), 2);
+    final before = big.keys(section.form).single;
+    big.senses.insert(0, big.senses.removeLast());
+    expect(big.keys(section.form).single, isNot(before));
+    big.cells = const [TextCell(front: 'tiny', back: '작은')];
+    expect(list.isDuplicate(big), isTrue);
+    expect(counted(), 1);
+    list.existingKeys = const {};
+    expect(counted(), 2);
+    big.included = false;
+    expect(counted(), 1);
+  });
+
   test("an edit is kept when the section's form changes after it", () {
     final list = ImportList([
       _word('face', [('[동]', '직면하다'), ('[명]', '표면'), ('[명]', '얼굴')]),

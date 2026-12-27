@@ -397,11 +397,27 @@ final class ImportJob extends ChangeNotifier {
       list.existingKeys = existing;
       if (deck != null) forms.applyTo(list, deck);
     }
-    listEdited();
+    _listChanged();
   }
 
-  /// Keeps [list] as the user changed it in place.
+  /// Keeps [list] as the user changed it in place, in one write with what they
+  /// change in the next half second, since each writes the whole of it.
   void listEdited() {
+    if (_ended) return;
+    notifyListeners();
+    _soon ??= Timer(const Duration(milliseconds: 500), _keep);
+  }
+
+  /// The write [listEdited] waits to begin; null while it waits for none.
+  Timer? _soon;
+
+  /// Begins the write that [listEdited] waits for, if any: the app may be closed
+  /// next.
+  void keepNow() {
+    if (_soon != null) _keep();
+  }
+
+  void _listChanged() {
     if (_ended) return;
     notifyListeners();
     _keep();
@@ -509,7 +525,7 @@ final class ImportJob extends ChangeNotifier {
       rereadFailure = (photo: photo, failure: failure);
       photo._rereadRefused = failure is RereadRefused;
     }
-    listEdited();
+    _listChanged();
     if (read != null ||
         failure is RereadRefused ||
         failure is RereadLimitReached) {
@@ -572,7 +588,7 @@ final class ImportJob extends ChangeNotifier {
     rereadFailure = null;
     lastRefinement = null;
     refineFailure = null;
-    listEdited();
+    _listChanged();
   }
 
   /// Reads which photos of [list] may be read again.
@@ -608,12 +624,15 @@ final class ImportJob extends ChangeNotifier {
 
   /// The rows a refinement of no rows in particular takes: those included, of
   /// photos whose cards can be refined.
-  List<ImportRow> get refinableRows => [
-    if (list case final list?)
-      for (final section in list.sections)
-        if (canRefine(listed[section.photo]))
-          ...section.rows.where(list.isIncluded),
-  ];
+  Iterable<ImportRow> get refinableRows sync* {
+    final list = this.list;
+    if (list == null) return;
+    final listed = this.listed;
+    for (final section in list.sections) {
+      if (!canRefine(listed[section.photo])) continue;
+      yield* section.rows.where((row) => list.isIncluded(row, section));
+    }
+  }
 
   /// Does [ask] to [rows]' cards, [refinableRows]' unless given, and puts what
   /// comes back into [list], one request after another where one cannot hold
@@ -695,7 +714,7 @@ final class ImportJob extends ChangeNotifier {
     refineFailure = null;
     rereadFailure = null;
     _written = null;
-    listEdited();
+    _listChanged();
   }
 
   JobPhoto _photoOf(ImportList list, ImportRow row) =>
@@ -761,7 +780,7 @@ final class ImportJob extends ChangeNotifier {
       }
       if (failure is RefineNotOpen) refineAllowance = null;
       run.waiting.removeAll(batch);
-      listEdited();
+      _listChanged();
       if (stop) break;
     }
     refining = null;
@@ -824,6 +843,7 @@ final class ImportJob extends ChangeNotifier {
   /// Completes once nothing more of it is written.
   Future<void> leave() async {
     if (_ended) return;
+    keepNow();
     _stopReading(photos);
     for (final rest in _rests) {
       rest.cancel();
@@ -844,6 +864,8 @@ final class ImportJob extends ChangeNotifier {
   /// one; one left before is no longer the device's to forget.
   Future<void> end() async {
     if (_ended) return;
+    _soon?.cancel();
+    _soon = null;
     await leave();
     try {
       await _store.clear(of: this);
@@ -1113,6 +1135,8 @@ final class ImportJob extends ChangeNotifier {
   /// write is written once it ends, from the job as it is then, so the last
   /// state written is the latest.
   void _keep() {
+    _soon?.cancel();
+    _soon = null;
     if (_ended) return;
     if (_writing != null) {
       _keepAgain = true;

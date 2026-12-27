@@ -403,8 +403,12 @@ final class MemoryImportJobStore implements ImportJobStore {
   @override
   Future<String?> readState() async => state;
 
+  /// How often [writeState] was called.
+  int writes = 0;
+
   @override
   Future<void> writeState(String state) async {
+    writes++;
     if (holdWrites) {
       final release = Completer<void>();
       heldWrites.add((state: state, release: release));
