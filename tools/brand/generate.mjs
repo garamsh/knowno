@@ -15,6 +15,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { coverFiles } from "./covers.mjs";
+import { homeGrassFiles } from "./home-grass.mjs";
 import { homeSceneFiles } from "./home-scene.mjs";
 import { iconFiles } from "./icons.mjs";
 
@@ -366,6 +367,7 @@ const sources = {
   ...(await coverFiles(root, parse, web("prettier"))),
   ...(await iconFiles(root, parse, web("prettier"))),
   ...(await homeSceneFiles(root, parse, web("prettier"))),
+  ...(await homeGrassFiles(root, parse, web("prettier"))),
   "app/lib/design/mascot_drawings.dart": dartParts,
   "web/src/design/mascot-drawings.ts": webParts,
   "app/lib/study/src/coach_hand_drawing.dart": dartHand,

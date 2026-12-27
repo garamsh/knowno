@@ -691,6 +691,8 @@ describe("홈 and the 노트 page", () => {
     expect(within(week).queryByText(/지난 7일/)).not.toBeInTheDocument();
     const dots = within(week).getByRole("img");
     expect(dots).toHaveAccessibleName(/^(?:\S+요일, 안 함\. ){5}\S+요일, 채움\. 오늘, 3장 중 1장$/);
+    // The grass has grown by yesterday alone until today is met.
+    expect(document.querySelector("[data-grass]")).toHaveAttribute("data-grass", "1");
     const days = [...dots.querySelectorAll("[data-day]")];
     expect(days.map((dot) => dot.getAttribute("data-day"))).toEqual([
       ...Array<string>(5).fill("missed"),

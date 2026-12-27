@@ -16,6 +16,8 @@ export {
   type DayState,
   dayStates,
   dayStateOf,
+  grassBefore,
+  grassWith,
   streakOf,
   todayState,
 } from "./study-days";

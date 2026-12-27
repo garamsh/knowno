@@ -650,6 +650,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get finishGrew => 'The grass grew a little today';
+
+  @override
   String finishLeft(int cards) {
     String _temp0 = intl.Intl.pluralLogic(
       cards,

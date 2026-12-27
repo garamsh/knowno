@@ -7,6 +7,7 @@
     "before": 0,
     "streak": 0,
     "best": 0,
+    "grass": 0,
     "week": ["missed", "missed", "missed", "missed", "missed", "missed", "missed"]
   },
   {
@@ -17,6 +18,7 @@
     "before": 2,
     "streak": 3,
     "best": 3,
+    "grass": 3,
     "week": ["missed", "missed", "met", "missed", "met", "met", "met"]
   },
   {
@@ -27,6 +29,7 @@
     "before": 1,
     "streak": 2,
     "best": 2,
+    "grass": 2,
     "week": ["missed", "missed", "missed", "met", 0.25, "met", "met"]
   },
   {
@@ -37,6 +40,7 @@
     "before": 2,
     "streak": 3,
     "best": 3,
+    "grass": 3,
     "week": ["missed", "missed", "missed", "met", "rest", "met", "met"]
   },
   {
@@ -47,6 +51,7 @@
     "before": 2,
     "streak": 2,
     "best": 2,
+    "grass": 2,
     "week": ["missed", "missed", "missed", "missed", "met", "met", 0.3]
   },
   {
@@ -57,6 +62,7 @@
     "before": 2,
     "streak": 2,
     "best": 2,
+    "grass": 2,
     "week": ["missed", "missed", "missed", "missed", "met", "met", "rest"]
   },
   {
@@ -67,6 +73,7 @@
     "before": 2,
     "streak": 2,
     "best": 2,
+    "grass": 2,
     "week": ["missed", "missed", "missed", "missed", "met", "met", "missed"]
   },
   {
@@ -77,6 +84,7 @@
     "before": 1,
     "streak": 2,
     "best": 2,
+    "grass": 2,
     "week": ["missed", "missed", "missed", "missed", "missed", "met", "met"]
   },
   {
@@ -87,6 +95,7 @@
     "before": 1,
     "streak": 2,
     "best": 2,
+    "grass": 2,
     "week": ["missed", "missed", "missed", "missed", "missed", "met", "met"]
   },
   {
@@ -97,6 +106,7 @@
     "before": 1,
     "streak": 2,
     "best": 2,
+    "grass": 2,
     "week": ["missed", "missed", "missed", "missed", "missed", "met", "met"]
   },
   {
@@ -107,6 +117,7 @@
     "before": 0,
     "streak": 1,
     "best": 1,
+    "grass": 1,
     "week": ["missed", "missed", "missed", "missed", "missed", 0, "met"]
   },
   {
@@ -117,6 +128,7 @@
     "before": 1,
     "streak": 2,
     "best": 2,
+    "grass": 2,
     "week": ["missed", "missed", "missed", "missed", "missed", "met", "met"]
   },
   {
@@ -127,6 +139,7 @@
     "before": 1,
     "streak": 2,
     "best": 2,
+    "grass": 2,
     "week": ["met", "missed", "met", "rest", "rest", "rest", "met"]
   },
   {
@@ -137,6 +150,7 @@
     "before": 1,
     "streak": 2,
     "best": 3,
+    "grass": 2,
     "week": ["met", 0.2, "missed", "missed", "missed", "met", "met"]
   }
 ]

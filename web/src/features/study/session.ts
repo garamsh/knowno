@@ -5,7 +5,7 @@ import type { Card, CardId } from "@/features/decks";
 import type { Answer, AnswerWrite, SessionReview } from "./answer-write";
 import { type CardStates, orderQueue, reinsert, type SelectedQueue } from "./queue";
 import { type Random, seededRandom } from "./random";
-import { type DayState, streakOf } from "./study-days";
+import { grassWith, type DayState, streakOf } from "./study-days";
 import { type DayGoal, goalWith, type SessionGoal } from "./study-goals";
 import { cappedMs, type Pace, sessionMinutes } from "./study-time";
 import { todayOf } from "./today-list";
@@ -103,6 +103,8 @@ export type SessionPlan = {
     streakBefore: number;
     /** The study days before today that the streak's week shows, oldest first. */
     weekBefore: StudiedDay[];
+    /** The grass on 홈 of the days before today. */
+    grassBefore: number;
     /** Today's calendar date, at midnight UTC. */
     date: number;
   };
@@ -163,6 +165,9 @@ export type SessionFinish = {
   streak: number;
   /** How each of the last seven study days stands, today's last. */
   week: StudiedDay[];
+  /** How many days the grass on 홈 has grown by, today's included once its goal is met, and whether that is one more. */
+  grass: number;
+  grew: boolean;
   /** The cards other decks have left today, and the whole minutes they take. */
   left: { cards: number; minutes: number };
 };
@@ -458,12 +463,15 @@ export class StudySession {
       this.met || !at ? "met" : at.goal > 0 ? { finished: at.finished, goal: at.goal } : "rest";
     // Past the day's end it can no longer be met.
     const before = this.met || this.clock() < day.end ? today.streakBefore : 0;
+    const grass = grassWith(today.grassBefore, state);
     return {
       kind,
       cards: others.cards + new Set(answers.map(({ cardId }) => cardId)).size,
       timeSpentMs: answers.reduce((sum, { durationMs }) => sum + durationMs, others.timeSpentMs),
       streak: before + streakOf([state]),
       week: [...today.weekBefore, { date: today.date, state }],
+      grass,
+      grew: grass > today.grassBefore,
       left: elsewhere.left,
     };
   }

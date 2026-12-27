@@ -26,6 +26,7 @@ import {
   dateAfter,
   dayPlanOf,
   dayStateOf,
+  grassBefore,
   firstGoalDay,
   keepGoals,
   leftOf,
@@ -107,8 +108,19 @@ export async function Study({
       sounds: { front: sounds(card.front), back: sounds(card.back) },
     }),
   }));
-  const { day, answers, history, studiedMs, states, readAt, load, dailyMinutes, model, week } =
-    today.today;
+  const {
+    day,
+    answers,
+    history,
+    studiedMs,
+    states,
+    readAt,
+    load,
+    dailyMinutes,
+    model,
+    week,
+    studied,
+  } = today.today;
   // A signed address differs on every read of the same card.
   const version = createHash("sha256")
     .update(
@@ -204,13 +216,14 @@ export async function Study({
           studiedMs,
           met: goals.kept.met,
           streakBefore: goals.kept.streakBefore,
-          weekBefore: week.slice(0, -1).map(({ date: at, cards: studied }, index) => ({
+          weekBefore: week.slice(0, -1).map(({ date: at, cards }, index) => ({
             date: at,
             state: dayStateOf(
               goals.kept.goals.get(dateAfter(date, index + 1 - week.length)),
-              studied > 0,
+              cards > 0,
             ),
           })),
+          grassBefore: grassBefore(goals.kept.goals, studied, date),
           date: Date.parse(date),
         },
         elsewhere: {

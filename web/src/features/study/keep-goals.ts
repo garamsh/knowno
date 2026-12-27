@@ -7,14 +7,14 @@ import { createClient } from "@/supabase/server";
 import { readUserId } from "@/supabase/session";
 
 import { studyDateOf, studyDayEnd, studyDayStart } from "./queue";
-import { newCardsOn, readStreakBefore, type Today, weekDays } from "./read-today";
-import { parseGoal } from "./study-days";
+import { newCardsOn, readStreakBefore, type Today } from "./read-today";
+import { grassWindow, parseGoal } from "./study-days";
 import { type DayGoal, firstGoalDay, goalOf, goalRow, restDay } from "./study-goals";
 import { type DayPlan, leftOf } from "./today-list";
 
 /** What the goals kept say of the days up to today. */
 export type KeptDays = {
-  /** The latest goals kept, of `weekDays` days at least where as many are, by day. */
+  /** The latest goals kept, of `grassWindow` days at least where as many are, by day. */
   goals: ReadonlyMap<string, DayGoal>;
   /** How many days in a row were met up to the day before today. */
   streakBefore: number;
@@ -56,7 +56,7 @@ export async function keepGoals(
     .eq("user_id", session.userId)
     .lte("day", date)
     .order("day", { ascending: false })
-    .limit(weekDays)
+    .limit(grassWindow)
     .abortSignal(AbortSignal.timeout(requestTimeoutMs));
   if (read.error) return { failure: classifyFailure(read.error, read.status) };
   const goals = new Map<string, DayGoal>();

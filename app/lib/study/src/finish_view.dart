@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../deck/deck.dart' show DeckFailure;
 import '../../design/app_button.dart';
 import '../../design/bottom_actions.dart';
+import '../../design/home_grass.dart';
 import '../../design/home_scene.dart';
 import '../../design/mascot.dart';
 import '../../design/sky_over_ground.dart';
@@ -94,16 +95,26 @@ class _FinishViewState extends ConsumerState<FinishView> {
       value: AppStatusBar.over(Brightness.dark),
       child: Scaffold(
         backgroundColor: colors.ground,
-        // Where the words need more than the screen, at a large text size, they
-        // scroll over the actions.
+        // So the grass goes on behind the actions. Where the words need more
+        // than the screen, at a large text size, they scroll above them.
+        extendBody: true,
         body: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            child: SkyOverGround(
-              viewport: constraints.maxHeight,
-              sky: MediaQuery.sizeOf(context).height * SkyOverGround.skyShare,
-              children: [_sky(context), _ground(context)],
-            ),
-          ),
+          builder: (context, constraints) {
+            final bar = MediaQuery.paddingOf(context).bottom;
+            return Padding(
+              padding: EdgeInsets.only(bottom: bar),
+              child: SingleChildScrollView(
+                clipBehavior: Clip.none,
+                child: SkyOverGround(
+                  viewport: constraints.maxHeight - bar,
+                  sky:
+                      MediaQuery.sizeOf(context).height *
+                      SkyOverGround.skyShare,
+                  children: [_sky(context), _ground(context)],
+                ),
+              ),
+            );
+          },
         ),
         bottomNavigationBar: BottomActions(
           secondary: done,
@@ -141,7 +152,9 @@ class _FinishViewState extends ConsumerState<FinishView> {
       color: colors.hero,
       child: Stack(
         children: [
-          Positioned.fill(child: HomeScene(clearance: _clearance)),
+          Positioned.fill(
+            child: HomeScene(clearance: _clearance, grass: widget.finish.grass),
+          ),
           Padding(
             padding: EdgeInsets.fromLTRB(
               AppSpace.gutter,
@@ -194,52 +207,60 @@ class _FinishViewState extends ConsumerState<FinishView> {
   Widget _ground(BuildContext context) {
     final colors = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
-    final SessionFinish(:kind, :streak, :week, :left) = widget.finish;
+    final SessionFinish(:kind, :streak, :week, :left, :grass, :grew) =
+        widget.finish;
     final tomorrow = _tomorrow;
+    final grown = kind == FinishKind.goal && grew ? l10n.finishGrew : null;
     final (strong, line) = switch (kind) {
       FinishKind.decks => (
         l10n.finishLeft(left.cards),
         l10n.homeMinutes(left.minutes),
       ),
       FinishKind.goal when tomorrow != null && tomorrow.cards > 0 => (
-        null,
+        grown,
         l10n.finishTomorrow(tomorrow.cards, tomorrow.minutes),
       ),
-      _ => (null, null),
+      _ => (grown, null),
     };
-    Text text(String words, TextStyle style, Color color) => Text(
-      keepWords(words),
-      semanticsLabel: words,
-      textAlign: TextAlign.center,
-      style: style.copyWith(color: color),
-    );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpace.gutter,
-        AppSpace.s4,
-        AppSpace.gutter,
-        0,
+    Widget text(String words, TextStyle style, Color color) => OffGrass(
+      child: Text(
+        keepWords(words),
+        semanticsLabel: words,
+        textAlign: TextAlign.center,
+        style: style.copyWith(color: color),
       ),
-      child: Column(
-        children: [
-          Expanded(
-            child: Center(
-              child: StreakDays(streak: streak, week: week),
+    );
+    return HomeGrass(
+      days: grass,
+      below: MediaQuery.paddingOf(context).bottom,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppSpace.gutter,
+          AppSpace.s4,
+          AppSpace.gutter,
+          0,
+        ),
+        child: Column(
+          children: [
+            Expanded(
+              child: Center(
+                child: StreakDays(streak: streak, week: week),
+              ),
             ),
-          ),
-          ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: _lines),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              spacing: AppSpace.s4,
-              children: [
-                if (strong != null)
-                  text(strong, AppType.bodyStrong, colors.ink),
-                if (line != null) text(line, AppType.label, colors.dayText),
-              ],
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: _lines),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: AppSpace.s4,
+                children: [
+                  if (strong != null)
+                    text(strong, AppType.bodyStrong, colors.ink),
+                  if (line != null) text(line, AppType.label, colors.dayText),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/database/database.dart';
 import 'package:knowno/study/src/queue.dart';
 import 'package:knowno/study/src/study_days.dart';
+import 'package:knowno/study/src/study_goals.dart';
 import 'package:knowno/study/src/study_repository.dart';
 
 /// The days a streak counts (ADR 0331), on the cases the web and the server
@@ -128,10 +129,56 @@ void main() {
       expect(week.length, greaterThanOrEqualTo(7));
       expect(week.sublist(week.length - 7).map(_named), each['week']);
       expect(streakOf(week), each['streak']);
+      expect(
+        grassWith(await readGrassBefore(study, now, offsetAt: _utc), week.last),
+        each['grass'],
+      );
       final fewest = await readRecentDays(study, now, offsetAt: _utc);
       expect(streakOf(fewest), each['streak']);
     });
   }
+
+  for (final each in (jsonDecode(
+    File('../supabase/fixtures/study-goals/grass.json').readAsStringSync(),
+  ) as List).cast<Map<String, Object?>>()) {
+    test('grow the grass: ${each['name']}', () {
+      final days = [
+        for (final [state, times]
+            in (each['days']! as List).cast<List<Object?>>())
+          for (var i = 0; i < (times as int); i++)
+            switch (state) {
+              'met' => const DayMet(),
+              'rest' => const DayRest(),
+              'missed' => const DayMissed(),
+              final num share => DayPartly(
+                finished: (share * 100).round(),
+                goal: 100,
+              ),
+              _ => throw StateError('$state'),
+            },
+      ];
+      expect(
+        grassWith(grassOver(days.sublist(0, days.length - 1)), days.last),
+        each['grass'],
+      );
+    });
+  }
+
+  test('the grass is counted over a year, a day before it left out', () async {
+    final (:db, :study) = await _device();
+    final now = DateTime.utc(2027, 2, 10, 12);
+    final first = DateTime.utc(2027, 2, 10 - (grassWindow - 1), 4);
+    // Every day since is one that held no card, so what it adds stays.
+    for (var day = 1; day < grassWindow - 1; day++) {
+      await db
+          .into(db.studyGoals)
+          .insert(_row(goalDay(first.add(Duration(days: day))), [0, 0, false]));
+    }
+    await _answer(db, first.subtract(const Duration(minutes: 1)));
+    expect(await readGrassBefore(study, now, offsetAt: _utc), 0);
+    await _answer(db, first);
+    expect(await readGrassBefore(study, now, offsetAt: _utc), 1);
+  });
 
   group('the days read back', () {
     Future<int> streakAfter(

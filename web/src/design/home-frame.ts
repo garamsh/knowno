@@ -28,6 +28,13 @@ export const homeMascotRoom =
 /** The mascot on the crest, centred; nothing else is drawn at its upper right (#721). */
 export const homeMascot = "size-mascot-hero";
 
+/** Where `HomeGrass` is: on 홈, behind the ground and the tab bar, to the screen's edges below 1024 px. */
+export const homeGrass =
+  "-inset-x-gutter bottom-[calc(-6rem-env(safe-area-inset-bottom))] lg:inset-x-0 lg:bottom-0";
+
+/** What holds the ground and its grass, which is drawn over the sky's foot. */
+export const homeGroundRoom = "relative isolate";
+
 /**
  * The ground: what it shows centred over the actions, clear of a side's inset, at least the
  * frame's height less 58% of the screen; from 1024 px no wider than a phone, centred.

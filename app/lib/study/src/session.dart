@@ -177,6 +177,8 @@ final class SessionFinish {
     required this.timeSpent,
     required this.streak,
     required this.week,
+    required this.grass,
+    required this.grew,
     required this.left,
   });
 
@@ -194,6 +196,11 @@ final class SessionFinish {
   /// How each of the last [chartDays] study days stands, as 홈 draws them,
   /// today's last.
   final List<({DateTime date, DayState state})> week;
+
+  /// How many days the grass on 홈 has grown by, today's included once its goal
+  /// is met, and whether that is one more.
+  final int grass;
+  final bool grew;
 
   /// The cards other decks have left today, and the whole minutes they take.
   final ({int cards, int minutes}) left;
@@ -326,6 +333,9 @@ class StudySession extends ChangeNotifier {
   /// to the day that ends the streak and over [chartDays], oldest first.
   var _daysBefore = const <DayState>[];
 
+  /// The grass on 홈 of those days.
+  var _grassBefore = 0;
+
   /// Whether the day the session opened in was met, which it stays once it is
   /// ([DayMet]).
   var _met = false;
@@ -408,6 +418,7 @@ class StudySession extends ChangeNotifier {
         : const DayRest();
     final shown = [..._daysBefore, today];
     final week = shown.sublist(shown.length - chartDays);
+    final grass = grassWith(_grassBefore, today);
     return SessionFinish(
       kind: kind,
       cards: {
@@ -434,6 +445,8 @@ class StudySession extends ChangeNotifier {
             state: state,
           ),
       ],
+      grass: grass,
+      grew: grass > _grassBefore,
       left: _elsewhere,
     );
   }
@@ -649,6 +662,11 @@ class StudySession extends ChangeNotifier {
         atLeast: chartDays,
       );
       _daysBefore = days.sublist(0, days.length - 1);
+      _grassBefore = await readGrassBefore(
+        _repository,
+        now,
+        offsetAt: _offsetAt,
+      );
       _met = days.last is DayMet;
       _before.addAll(states);
       _dailyMinutes = dailyMinutes;

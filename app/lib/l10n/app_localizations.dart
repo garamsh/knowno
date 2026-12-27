@@ -1135,6 +1135,12 @@ abstract class AppLocalizations {
   /// **'내일은 {cards}장, 약 {minutes}분이에요'**
   String finishTomorrow(int cards, int minutes);
 
+  /// The finished screen's line under the week when meeting the day's goal grew the grass by a day.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘만큼 풀이 자랐어요'**
+  String get finishGrew;
+
   /// The finished screen's line under the week while other notes have cards left today, over homeMinutes.
   ///
   /// In ko, this message translates to:

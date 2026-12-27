@@ -12,7 +12,15 @@ import {
 
 import { Mascot } from "@/design/brand";
 import { buttonClass } from "@/design/button";
-import { homeMascot, homeMascotRoom, homeSky, homeWords } from "@/design/home-frame";
+import { HomeGrass } from "@/design/home-grass";
+import { grassClear } from "@/design/home-grass-clear";
+import {
+  homeGroundRoom,
+  homeMascot,
+  homeMascotRoom,
+  homeSky,
+  homeWords,
+} from "@/design/home-frame";
 import { HomeScene } from "@/design/home-scene";
 import { sceneClear } from "@/design/home-scene-clear";
 import { SkyThemeColor } from "@/design/sky-theme-color";
@@ -66,7 +74,7 @@ export function FinishView({
   doneLink: RefObject<HTMLAnchorElement | null>;
   children: ReactNode;
 }) {
-  const { kind, cards, timeSpentMs, streak, week, left } = finish;
+  const { kind, cards, timeSpentMs, streak, week, grass, grew, left } = finish;
   const goOn = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
     (goOn.current ?? doneLink.current)?.focus();
@@ -100,7 +108,7 @@ export function FinishView({
     <main className="mx-auto flex min-h-dvh w-full max-w-content flex-col px-gutter lg:px-8 lg:pt-8 lg:pb-12">
       <SkyThemeColor />
       <section aria-labelledby="finish-title" className={homeSky}>
-        <HomeScene />
+        <HomeScene grass={grass} />
         <div className={homeWords}>
           <h1 id="finish-title" {...sceneClear} className="font-display text-hero-title break-keep">
             {titles[kind]}
@@ -118,43 +126,59 @@ export function FinishView({
         </div>
       </section>
       {/* 홈's ground, the lines and the actions in its action's and the tab bar's place. */}
-      <div className="flex min-h-[42dvh] flex-col gap-3 pr-[max(0px,calc(env(safe-area-inset-right)-var(--spacing-gutter)))] pb-[calc(1rem+env(safe-area-inset-bottom))] pl-[max(0px,calc(env(safe-area-inset-left)-var(--spacing-gutter)))] lg:mx-auto lg:min-h-[calc(42dvh-5rem)] lg:w-full lg:max-w-sm">
-        <div className="flex flex-1 items-center justify-center">
-          <StreakDays streak={streak} week={week} />
-        </div>
-        <div className="flex min-h-21 flex-col items-center gap-1 text-center break-keep lg:min-h-12">
-          {kind === "decks" && <p className="text-body-strong">오늘 {left.cards}장 남았어요</p>}
-          {line !== null && <p className="text-label text-day-text">{line}</p>}
-        </div>
-        {children}
-        <div className="flex flex-wrap gap-3">
-          <Link
-            ref={doneLink}
-            href={back}
-            prefetch={false}
-            aria-describedby={kind === "decks" ? undefined : described}
-            onClick={(event) => {
-              exit(event, back);
-            }}
-            className={`${buttonClass(kind === "decks" ? "secondary" : "primary", "cta")} grow`}
-          >
-            완료
-          </Link>
-          {kind === "decks" && (
+      <div className={homeGroundRoom}>
+        <HomeGrass days={grass} className="-inset-x-gutter bottom-0 lg:inset-x-0" />
+        <div className="flex min-h-[42dvh] flex-col gap-3 pr-[max(0px,calc(env(safe-area-inset-right)-var(--spacing-gutter)))] pb-[calc(1rem+env(safe-area-inset-bottom))] pl-[max(0px,calc(env(safe-area-inset-left)-var(--spacing-gutter)))] lg:mx-auto lg:min-h-[calc(42dvh-5rem)] lg:w-full lg:max-w-sm">
+          <div className="flex flex-1 items-center justify-center">
+            <StreakDays streak={streak} week={week} />
+          </div>
+          <div className="flex min-h-21 flex-col items-center gap-1 text-center break-keep lg:min-h-12">
+            {kind === "decks" && (
+              <p {...grassClear} className="text-body-strong">
+                오늘 {left.cards}장 남았어요
+              </p>
+            )}
+            {kind === "goal" && grew && (
+              <p {...grassClear} className="text-body-strong">
+                오늘만큼 풀이 자랐어요
+              </p>
+            )}
+            {line !== null && (
+              <p {...grassClear} className="text-label text-day-text">
+                {line}
+              </p>
+            )}
+          </div>
+          {children}
+          <div className="flex flex-wrap gap-3">
             <Link
-              ref={goOn}
-              href={every}
-              replace
+              ref={doneLink}
+              href={back}
               prefetch={false}
-              aria-describedby={described}
+              aria-describedby={kind === "decks" ? undefined : described}
               onClick={(event) => {
-                exit(event, every, true);
+                exit(event, back);
               }}
-              className={`${buttonClass("primary", "cta")} flex-[999_1_auto]`}
+              className={`${buttonClass(kind === "decks" ? "secondary" : "primary", "cta")} grow`}
             >
-              이어서 학습
+              완료
             </Link>
-          )}
+            {kind === "decks" && (
+              <Link
+                ref={goOn}
+                href={every}
+                replace
+                prefetch={false}
+                aria-describedby={described}
+                onClick={(event) => {
+                  exit(event, every, true);
+                }}
+                className={`${buttonClass("primary", "cta")} flex-[999_1_auto]`}
+              >
+                이어서 학습
+              </Link>
+            )}
+          </div>
         </div>
       </div>
     </main>
