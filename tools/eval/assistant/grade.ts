@@ -175,7 +175,7 @@ export function repeated(proposals: readonly Proposal[]): [string, string][] {
 const UNREAD = /판독|읽(을 수 없|히지 않|지 못)|알아볼 수 없|\[\?\]|[㉠-㉻]/;
 /** Words that say a part of a photo could not be read. */
 const SAYS_UNREAD =
-  /읽(히지|기 어려|지 못|을 수 없)|(못|안|덜) ?읽|흐릿|번져|알아보|판독|확인(하기 어려|할 수 없|이 어려)/;
+  /읽(히지|기 어려|지 못|을 수 없)|(못|안|덜) ?읽|불분명|흐릿|흐려|흐리거나|번져|알아보|판독|확인(하기 어려|할 수 없|이 어려)/;
 const NEEDS_PAGE =
   /학습지|사진(에|의|은|을| 속)|(이|위|해당) ?(페이지|쪽|표|그림|자료)(에|의|는)|교재에|본문에|필기에|노트에서는/;
 /** Words of how the app keeps and shows drafts, which are not the learner's. */
