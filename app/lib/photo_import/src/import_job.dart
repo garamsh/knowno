@@ -294,31 +294,36 @@ final class ImportJob extends ChangeNotifier {
     null => null,
   };
 
-  /// Adds [picked] to the batch and starts reading. With several photos, or
-  /// photos added to a list, the period's limit is read first: with none
-  /// left it resolves to [PhotoLimitReached] and adds nothing; with fewer
-  /// left than picked, only the first ones are added and [limitLeft] says
-  /// so. Where no limit applies, or it cannot be read, every photo is added.
+  /// Adds [picked] to the list's photos as [take] does, by the period's limit
+  /// as it is now.
+  Future<PhotoLimitReached?> add(List<PickedPhoto> picked) async =>
+      take(picked, await _client.allowance());
+
+  /// Adds [picked] to the batch and starts reading, as many as [allowance]
+  /// leaves: with none left it returns [PhotoLimitReached] and adds nothing;
+  /// with fewer left than picked, only the first ones are added and [limitLeft]
+  /// says so. Where no limit applies, or it is not known, every photo is added.
   /// Those that are pages of a PDF come with their numbers, [pages].
-  Future<PhotoLimitReached?> add(
-    List<PickedPhoto> picked, {
+  PhotoLimitReached? take(
+    List<PickedPhoto> picked,
+    ExtractionAllowance? allowance, {
     List<int>? pages,
-  }) async {
+  }) {
+    if (_ended) return null;
     var take = picked;
     limitLeft = null;
-    if (picked.length > 1 || list != null) {
-      if (await _client.allowance() case ExtractionAllowance(
-        limit: final limit?,
-        :final period,
-        left: final left?,
-      )) {
-        if (left == 0) return PhotoLimitReached(limit: limit, period: period);
-        if (left < picked.length) {
-          take = picked.take(left).toList();
-          limitLeft = (count: left, period: period);
-        }
+    if (allowance case ExtractionAllowance(
+      limit: final limit?,
+      :final period,
+      left: final left?,
+    )) {
+      if (left == 0) return PhotoLimitReached(limit: limit, period: period);
+      if (left < picked.length) {
+        take = picked.take(left).toList();
+        limitLeft = (count: left, period: period);
       }
     }
+    if (photos.isEmpty) _store.claim(this);
     photos.addAll([
       for (final (i, photo) in take.indexed)
         JobPhoto._pending(photo, page: pages?[i]),
@@ -834,12 +839,12 @@ final class ImportJob extends ChangeNotifier {
     }
   }
 
-  /// Leaves the job, and forgets it on the device; one left before is no
-  /// longer the device's to forget.
+  /// Leaves the job, and forgets it on the device, unless that keeps a later
+  /// one; one left before is no longer the device's to forget.
   Future<void> end() async {
     if (_ended) return;
     await leave();
-    await _store.clear();
+    await _store.clear(of: this);
   }
 
   /// Cancels the reads in progress of [these], and those to be sent again.
@@ -1257,6 +1262,7 @@ final class ImportJob extends ChangeNotifier {
         }
       }
       if (job.photos.isEmpty) return null;
+      store.claim(job);
       if (job.listed.isNotEmpty) {
         job.list = decodeImportList(
           json['list'],

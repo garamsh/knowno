@@ -769,6 +769,24 @@ void main() {
     expect(aborted.isCompleted, isTrue);
   });
 
+  testWidgets('an allowance not there after 5 seconds is not known', (
+    tester,
+  ) async {
+    final never = Completer<Object?>().future;
+    final client = _client(
+      (_) async => _json(200, {}),
+      readAllowance: () => never,
+      readRereadAllowance: (_) => never,
+    );
+    final ended = <Object?>[];
+    unawaited(client.allowance().then(ended.add));
+    unawaited(client.rereadAllowance(['set1']).then(ended.add));
+    await tester.pump(const Duration(milliseconds: 4900));
+    expect(ended, isEmpty);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(ended, [null, null]);
+  });
+
   group('reading a photo again', () {
     Future<Extracted?> reread(HttpExtractionClient client) =>
         client.reread(_photo, set: 'set1', cancel: Completer<void>().future);

@@ -208,8 +208,14 @@ final class FakeExtractionClient implements ExtractionClient {
   /// What [allowance] resolves to; null is one that cannot be read.
   ExtractionAllowance? todayAllowance;
 
+  /// Holds each [allowance] until the test completes it; null holds none.
+  Completer<void>? holdAllowance;
+
   @override
-  Future<ExtractionAllowance?> allowance() async => todayAllowance;
+  Future<ExtractionAllowance?> allowance() async {
+    await holdAllowance?.future;
+    return todayAllowance;
+  }
 
   /// The calls not yet answered or cancelled.
   Iterable<PendingExtraction> get open =>
@@ -396,8 +402,14 @@ final class MemoryImportJobStore implements ImportJobStore {
     this.state = state;
   }
 
+  Object? _kept;
+
   @override
-  Future<void> clear() async {
+  void claim(Object job) => _kept = job;
+
+  @override
+  Future<void> clear({Object? of}) async {
+    if (of != null && !identical(of, _kept)) return;
     photos.clear();
     state = null;
   }

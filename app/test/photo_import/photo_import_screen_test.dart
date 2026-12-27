@@ -489,6 +489,7 @@ class _CountingDecks extends UnreadableDecks {
     AddSource source = const FromPhoto(),
   }) async {
     addCalls++;
+    await hold?.future;
     return super.addCards(target, cards, source: source);
   }
 }
@@ -1740,6 +1741,32 @@ void main() {
         expect(pressable(tester, [1, 2, 3]), {1: true, 2: true, 3: false});
         await import.page(1);
         expect(pressable(tester, [1, 2, 3]), {1: true, 2: true, 3: true});
+        await import.close();
+      },
+    );
+
+    testWidgets(
+      'a start left while what the period leaves is asked makes nothing, and leaves the import begun since as it is',
+      (tester) async {
+        final import = await open(tester, plus);
+        await import.openPdf([FakePdf()]);
+        await import.page(1);
+        await import.page(2);
+        final hold = import.client.holdAllowance = Completer();
+        await tester.tap(_shown('Make cards from 2 pages'));
+        await import.frames();
+        await import.back();
+        expect(import.hasPopped, isTrue);
+
+        await import.shoot();
+        final (job, state) = (import.imports.job, import.store.state);
+        expect(state, isNotNull);
+        hold.complete();
+        await import.frames();
+        expect(import.imports.job, job);
+        expect(import.store.state, state);
+        expect(import.store.photos, hasLength(1));
+        expect(import.client.calls, hasLength(1));
         await import.close();
       },
     );

@@ -1001,8 +1001,9 @@ void main() {
     test('has the pages of a PDF by their own numbers, and photos without '
         'any', () async {
       final jobs = _Jobs();
-      await jobs.job.add(
+      jobs.job.take(
         [() async => testPhoto, () async => testPhoto],
+        null,
         pages: [3, 7],
       );
       await _settle();
@@ -1185,6 +1186,24 @@ void main() {
       await _settle();
       expect(_saved(job.list!), ['다=셋']);
     });
+
+    test(
+      'ending a job leaves what a later one keeps, and forgets its own',
+      () async {
+        final (jobs, app) = await reading();
+        final later = app.create(testUser, null);
+        await later.add([() async => testPhoto]);
+        await _settle();
+        final (state, photos) = (jobs.store.state, {...jobs.store.photos});
+        await app.job!.end();
+        expect(jobs.store.state, state);
+        expect(jobs.store.photos.keys, photos.keys);
+
+        await later.end();
+        expect(jobs.store.state, isNull);
+        expect(jobs.store.photos, isEmpty);
+      },
+    );
 
     test('signing out forgets its photos and cards, a photo still being '
         'prepared included', () async {

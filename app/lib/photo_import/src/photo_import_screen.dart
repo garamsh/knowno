@@ -357,17 +357,22 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
     await _begin([for (final photo in drawn) () async => photo], pages: pages);
   }
 
-  /// Begins a job of [picked], [pages] of a PDF where given.
+  /// Begins a job of [picked], [pages] of a PDF where given. What the period
+  /// leaves of several is asked first, so one left meanwhile makes none.
   Future<void> _begin(List<PickedPhoto> picked, {List<int>? pages}) async {
     final imports = widget.imports;
     final user = imports.user;
     if (user == null || _starting) return;
     setState(() => _starting = true);
+    final allowance = picked.length > 1
+        ? await imports.client.allowance()
+        : null;
+    if (!mounted || !_open) return;
     final job = imports.create(user, widget.deck);
-    final failure = await job.add(picked, pages: pages);
-    if (!mounted || failure != null || imports.user != user) {
-      await job.end();
-      if (!mounted) return;
+    final failure = imports.user == user
+        ? job.take(picked, allowance, pages: pages)
+        : null;
+    if (failure != null || imports.user != user) {
       setState(() {
         _starting = false;
         _letGo();

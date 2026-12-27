@@ -151,6 +151,9 @@ typedef RereadAllowance = ({
 /// The most sets one [ExtractionClient.rereadAllowance] may ask about.
 const maxRereadSets = 50;
 
+/// How long an allowance is waited for before it is taken as not known.
+const _allowanceWait = Duration(seconds: 5);
+
 /// How long the answer of a photo read again is waited for.
 const _rereadWait = Duration(seconds: 100);
 
@@ -200,7 +203,7 @@ abstract interface class ExtractionClient {
   Future<RereadAllowance?> rereadAllowance(List<String> sets);
 
   /// The current period's allowance, or null when it cannot be read, offline
-  /// among other cases; each photo's own refusal then says when the limit is
+  /// or with no answer in 5 seconds among other cases; each photo's own refusal then says when the limit is
   /// reached.
   Future<ExtractionAllowance?> allowance();
 }
@@ -227,7 +230,7 @@ final class HttpExtractionClient implements ExtractionClient {
   Future<RereadAllowance?> rereadAllowance(List<String> sets) async {
     final Object? rows;
     try {
-      rows = await readRereadAllowance(sets);
+      rows = await readRereadAllowance(sets).timeout(_allowanceWait);
     } on Exception {
       return null;
     }
@@ -238,7 +241,7 @@ final class HttpExtractionClient implements ExtractionClient {
   Future<ExtractionAllowance?> allowance() async {
     final Object? rows;
     try {
-      rows = await readAllowance();
+      rows = await readAllowance().timeout(_allowanceWait);
     } on Exception {
       return null;
     }
