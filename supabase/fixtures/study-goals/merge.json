@@ -1,0 +1,50 @@
+[
+  {
+    "name": "a later edit of a day not finished",
+    "stored": {"goal": 30, "finished": 5, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"},
+    "saved": {"goal": 30, "finished": 12, "met": false, "updatedAt": "2026-12-01T11:00:00.000Z"},
+    "kept": {"goal": 30, "finished": 12, "met": false, "updatedAt": "2026-12-01T11:00:00.000Z"}
+  },
+  {
+    "name": "an earlier edit, from a device that was offline",
+    "stored": {"goal": 30, "finished": 12, "met": false, "updatedAt": "2026-12-01T11:00:00.000Z"},
+    "saved": {"goal": 30, "finished": 5, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"},
+    "kept": {"goal": 30, "finished": 12, "met": false, "updatedAt": "2026-12-01T11:00:00.000Z"}
+  },
+  {
+    "name": "a day finished before cards were added to it",
+    "stored": {"goal": 30, "finished": 30, "met": true, "updatedAt": "2026-12-01T10:00:00.000Z"},
+    "saved": {"goal": 45, "finished": 30, "met": false, "updatedAt": "2026-12-01T11:00:00.000Z"},
+    "kept": {"goal": 45, "finished": 30, "met": true, "updatedAt": "2026-12-01T11:00:00.000Z"}
+  },
+  {
+    "name": "a day finished on a device that was offline, by the earlier edit",
+    "stored": {"goal": 30, "finished": 5, "met": false, "updatedAt": "2026-12-01T11:00:00.000Z"},
+    "saved": {"goal": 30, "finished": 30, "met": true, "updatedAt": "2026-12-01T10:00:00.000Z"},
+    "kept": {"goal": 30, "finished": 5, "met": true, "updatedAt": "2026-12-01T11:00:00.000Z"}
+  },
+  {
+    "name": "a day with no card, written after one that had some",
+    "stored": {"goal": 30, "finished": 5, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"},
+    "saved": {"goal": 0, "finished": 0, "met": false, "updatedAt": "2026-12-01T11:00:00.000Z"},
+    "kept": {"goal": 30, "finished": 5, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"}
+  },
+  {
+    "name": "a day with some cards, written before one that had none",
+    "stored": {"goal": 0, "finished": 0, "met": false, "updatedAt": "2026-12-01T11:00:00.000Z"},
+    "saved": {"goal": 30, "finished": 5, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"},
+    "kept": {"goal": 30, "finished": 5, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"}
+  },
+  {
+    "name": "a day finished by deleting what was left, after a day with no card",
+    "stored": {"goal": 0, "finished": 0, "met": false, "updatedAt": "2026-12-01T11:00:00.000Z"},
+    "saved": {"goal": 0, "finished": 0, "met": true, "updatedAt": "2026-12-01T10:00:00.000Z"},
+    "kept": {"goal": 0, "finished": 0, "met": true, "updatedAt": "2026-12-01T10:00:00.000Z"}
+  },
+  {
+    "name": "two edits at one time",
+    "stored": {"goal": 30, "finished": 5, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"},
+    "saved": {"goal": 30, "finished": 9, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"},
+    "kept": {"goal": 30, "finished": 5, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"}
+  }
+]
