@@ -1,6 +1,6 @@
 # Server study reads
 
-The study functions the database serves: each user's study settings, the study day's start, the streak, the study days, the record the web reads, the study record the assistant reads, and each card's memory with each account's scheduling model.
+The study functions the database serves: each user's study settings, each study day's goal, the study day's start, the streak, the study days, the record the web reads, the study record the assistant reads, and each card's memory with each account's scheduling model.
 
 ## Current decisions
 
@@ -10,6 +10,16 @@ The study functions the database serves: each user's study settings, the study d
 - Row-level security lets a user select its own row alone; no client role may insert, update or delete it. `public.save_study_settings(daily_minutes, updated_at)`, `security definer`, executable by `authenticated` and not `anon`, stores the caller's row where the stored one is older or absent, and answers whether it did, so an older push from another device never overwrites a later edit.
 - The phone pulls the row whole on every sync run and pushes it through the function ([`sync.md`](sync.md)); the web reads it with `readToday` and saves it through the same function ([`web-study.md`](web-study.md)).
 - Migration `20261019230004_study_settings.sql` creates the table, its policy and the function, and changes no row.
+
+### Study goals
+
+- `public.study_goals` holds what each study day asked of a user: `user_id` and `day`, the key, the day's date where the user was, from 04:00 to 04:00; `goal`, the cards the day's plan held; `finished`, how many of them were finished, from 0 to `goal`; `met`, whether the plan was finished at any time in it; `updated_at`; and a server-set `revision`, indexed after `user_id`, the pull cursor ([ADR 0331](adr/0331-keep-each-study-day-s-goal-and-what-was-finished-of-it-so-a-streak-counts-the-days-a-goal-was-met.md)). A day whose `goal` is 0 and that is not `met` held no card. A row has no tombstone; it deletes with its user.
+- Row-level security lets a user select its own rows alone; no client role may insert, update or delete one. `public.save_study_goals(goals)`, `security definer`, executable by `authenticated` and not `anon`, takes a json array of days, one object a day, and refuses a suspended user and a request with a day that lacks one of its parts.
+  - Where a day is stored already, it stays met once either copy is, and its counts are the later edit's, or of two edits at one time, those with more finished, then the larger goal; a day that held no card never takes the place of one that did. A day given more than once in a request is merged the same way. `supabase/fixtures/study-goals/merge.json` lists the cases.
+  - A day the merge leaves as it was is not written, so its `revision` stays.
+  - `private.keeps_study_goal(day, sent_at)` leaves out a day before 2027-01-04, the day the privacy policy that names these rows takes effect, and a day that has begun in no time zone, judged at UTC+14, so a clock set wrong refuses no request. The function answers the days it took.
+- No client writes a row yet, and the streaks below count answers alone.
+- Migration `20261227076000_study_goals.sql` creates the table, its policy and the two functions, and changes no row. Its header says how to revert it.
 
 ### Study day start
 
@@ -60,6 +70,7 @@ The study functions the database serves: each user's study settings, the study d
 
 ## Rationale
 
+- [ADR 0331](adr/0331-keep-each-study-day-s-goal-and-what-was-finished-of-it-so-a-streak-counts-the-days-a-goal-was-met.md) records why a study day's goal is stored, and why a function merges it.
 - [ADR 0043](adr/0043-set-each-day-s-new-cards-from-the-user-s-recency-weighted-study-time-and-pace-and-count-an-answer-s-time-only-in-the-foreground.md) records why the web reads a day's study days through `study_days_before`.
 - [ADR 0283](adr/0283-fill-each-day-s-new-cards-by-the-time-a-card-takes-in-a-day-with-the-reviews-averaged-over-two-weeks.md) records why it returns the review cards.
 - [ADR 0047](adr/0047-read-the-web-record-through-two-server-functions-and-fold-it-through-the-engine-on-the-server.md) records why the web's 기록 reads through two functions, and folds the cards through the engine on the server.

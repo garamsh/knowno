@@ -41,7 +41,7 @@ Current architecture of the system and the decisions behind it. This file is the
 - `server-plans.md` — the plans and their versions, 스페셜 with no photo limit for admins and those given it, how every grant renews, the store grants a purchase sets, and `my_plan()`.
 - `server-ai.md` — the server's side of photo extraction: the extraction count, the AI providers and configurations with their keys in Vault, and the prompt store.
 - `server-assistant.md` — the server's side of the assistant: its prompts, configurations, daily token budget and message record, the card-form skills, the card markup as the one format, and the photo jobs.
-- `server-study.md` — the study functions of the database: each user's study settings, the study day's start, the streak, the study days, the records the web and the assistant read, and each card's memory and each account's scheduling model.
+- `server-study.md` — the study functions of the database: each user's study settings, each study day's goal, the study day's start, the streak, the study days, the records the web and the assistant read, and each card's memory and each account's scheduling model.
 - `server-migrations.md` — the data migrations of stored rows: senses, plan versions, 스페셜, configuration prompts, card template, card frame and card markup, each with its backup and revert.
 - `server-auth.md` — the server's Auth settings and email sign-in, App Review's sign-in function, and account deletion's cascade.
 - `media.md` — the `media` domain: the user's images and sounds, kept on the device and in the private `media` bucket, each named by its media id; picking and preparing an image, recording, picking and playing a sound, the upload and deletion queues, and the download cache.
