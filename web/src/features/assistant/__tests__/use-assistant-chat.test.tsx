@@ -903,7 +903,7 @@ describe("a conversation forgotten in another tab, as signing out does", () => {
     expect(window.localStorage.getItem(storageKey)).toBeNull();
   });
 
-  it("is dropped where the next account's took its place, which it does not write over", async () => {
+  it("is dropped where the next account's took its place, which it does not write over", () => {
     const { client } = fakeClient([]);
     const chat = open(client);
     act(() => {

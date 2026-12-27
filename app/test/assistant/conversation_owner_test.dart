@@ -9,7 +9,6 @@ import 'package:knowno/assistant/assistant.dart';
 import 'package:knowno/assistant/src/assistant_controller.dart';
 import 'package:knowno/assistant/src/conversation.dart';
 import 'package:knowno/assistant/src/protocol.dart';
-import 'package:knowno/assistant/src/providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../account/fake_account_data.dart';
