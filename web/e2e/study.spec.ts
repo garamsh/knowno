@@ -257,6 +257,18 @@ test("a signed-in user studies two cards, and the server holds their reviews and
   await expect(coach).toContainText("알면 안다(→)를 눌러요");
   await expect(page.getByRole("region", { name: "응답한 카드가 여기에 쌓여요" })).toBeVisible();
   await shot(page, "03a-study-coach");
+  // On a laptop each control a step names is on screen under the caption.
+  const narrower = page.viewportSize();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const control = (name: RegExp) => page.getByRole("button", { name });
+  await expect(control(/^안다/)).toBeInViewport({ ratio: 1 });
+  await expect(control(/^모른다/)).toBeInViewport({ ratio: 1 });
+  await coach.getByRole("button", { name: "다음", exact: true }).click();
+  await coach.getByRole("button", { name: "다음", exact: true }).click();
+  await expect(control(/^마지막 응답 바꾸기/)).toBeInViewport({ ratio: 1 });
+  await coach.getByRole("button", { name: "이전", exact: true }).click();
+  await coach.getByRole("button", { name: "이전", exact: true }).click();
+  if (narrower) await page.setViewportSize(narrower);
   // The current card shows its front alone; its back shows once answered, above.
   await expect(currentCard).not.toContainText(backs.get(first) ?? "");
   await shot(page, "03-study-front");

@@ -26,6 +26,7 @@
   "cardSideRequired": "Write something",
   "blank": "blank",
   "wholeCard": "Card",
+  "clozeBlankEmpty": "Fill in the blank",
   "clozeBlankRequired": "Insert at least one blank",
   "addBlock": "Add block",
   "blockText": "Text",

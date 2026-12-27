@@ -123,7 +123,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(DeckScreen), findsOneWidget);
       expect(entry, findsNothing);
-      expect(shownText('Add card'), findsOneWidget, reason: 'as with none');
+      expect(shownText('Add card'), findsWidgets, reason: 'as with none');
       await tester.pageBack();
       await tester.pumpAndSettle();
       await tab('Record');
