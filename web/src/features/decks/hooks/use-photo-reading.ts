@@ -8,6 +8,7 @@ import { type MadeCards, withPhoto } from "../made-cards";
 import { describeFailure, isRetryable, type PhotoFailure } from "../photo-failure";
 import { appendCandidates, type Candidate } from "../photo-candidates";
 import type { UnreadPlace } from "../unread-place";
+import type { ImportOwner } from "./use-import-owner";
 
 /** A photo's place in the job, as the phone's `PhotoState`. */
 export type PhotoState =
@@ -49,9 +50,10 @@ export function cardsRead({ state }: Photo): Candidate[] {
  * The photo import's photos and their reading: [files] start it, read a few at a time in order
  * within the user's allowance. The list opens once none is left to read, or on [showCards] once
  * one is. [say] shows a message under the list, cleared as a batch starts and set when the
- * allowance refuses one added there.
+ * allowance refuses one added there. No photo is sent before [owner] says whose the import is, and
+ * one refused as another user's ends it.
  */
-export function usePhotoReading(files: File[], say: (message: string) => void) {
+export function usePhotoReading(files: File[], say: (message: string) => void, owner: ImportOwner) {
   const [photos, setPhotos] = useState(() => photosOf(files, maxPhotos));
   const photosRef = useRef(photos);
   // The photos read together now, whose progress the screen shows.
@@ -88,6 +90,7 @@ export function usePhotoReading(files: File[], say: (message: string) => void) {
   /** Reads [photo] to its end and answers its cards or its failure; null once it was stopped. */
   async function readOne(
     photo: Photo,
+    sentBy: string,
     signal: AbortSignal,
   ): Promise<Candidate[] | { failure: PhotoFailure } | null> {
     let upload = photo.upload;
@@ -103,8 +106,13 @@ export function usePhotoReading(files: File[], say: (message: string) => void) {
     let cursor: string | null = null;
     for (let resends = 0; ; resends += 1) {
       let busy = false;
-      for await (const part of readPhoto(upload, signal, cursor)) {
+      for await (const part of readPhoto(upload, sentBy, signal, cursor)) {
         if (signal.aborted) return null;
+        if (part === "otherUser") {
+          stopReading();
+          owner.end();
+          return null;
+        }
         if ("busy" in part) {
           busy = true;
           restUntil.current = Math.max(restUntil.current, Date.now() + part.busy);
@@ -140,7 +148,8 @@ export function usePhotoReading(files: File[], say: (message: string) => void) {
    */
   function pump() {
     clearTimeout(wake.current);
-    if (closed.current || photosRef.current.some(isResting)) return;
+    const sentBy = owner.id();
+    if (sentBy === null || closed.current || photosRef.current.some(isResting)) return;
     const rest = restUntil.current - Date.now();
     if (rest > 0) {
       wake.current = setTimeout(pump, rest);
@@ -152,7 +161,7 @@ export function usePhotoReading(files: File[], say: (message: string) => void) {
       const read = new AbortController();
       reads.current.set(next.id, read);
       update(next.id, { state: { kind: "reading" } });
-      void readOne(next, read.signal)
+      void readOne(next, sentBy, read.signal)
         .then((result) => {
           // A photo left out while it was read keeps nothing of its answer.
           if (!result || read.signal.aborted) return;
@@ -168,6 +177,29 @@ export function usePhotoReading(files: File[], say: (message: string) => void) {
           pump();
         });
     }
+  }
+  /**
+   * Whether the waiting photos may be sent, the import being known to be the signed-in user's;
+   * where nobody could say, they fail as offline ones do, and trying again asks anew.
+   */
+  async function claim(): Promise<boolean> {
+    const known = (await owner.claim()) !== null;
+    if (closed.current) return false;
+    if (!known)
+      change((current) =>
+        current.map((photo) =>
+          photo.state.kind === "waiting"
+            ? { ...photo, state: { kind: "failed", failure: { kind: "offline" } } }
+            : photo,
+        ),
+      );
+    return known;
+  }
+  /** Sends nothing more, and gives up what is being read. */
+  function stopReading() {
+    closed.current = true;
+    clearTimeout(wake.current);
+    for (const read of reads.current.values()) read.abort();
   }
   /** Each photo read, with its cards. */
   function readCards(): MadeCards[] {
@@ -198,6 +230,7 @@ export function usePhotoReading(files: File[], say: (message: string) => void) {
   async function startBatch(added: Photo[], toList: boolean) {
     say("");
     setNote("");
+    if (!(await claim())) return;
     // Where the allowance cannot be read every photo is sent, and a refusal shows on its photo.
     const allowance = await readAllowance().catch(() => null);
     if (closed.current) return;
@@ -237,14 +270,12 @@ export function usePhotoReading(files: File[], say: (message: string) => void) {
     started.current = true;
     void startBatch(photosRef.current, false);
   });
+  const leave = useEffectEvent(stopReading);
   useEffect(() => {
     closed.current = false;
     begin();
-    const under = reads.current;
     return () => {
-      closed.current = true;
-      clearTimeout(wake.current);
-      for (const read of under.values()) read.abort();
+      leave();
     };
   }, []);
   useEffect(
@@ -262,7 +293,9 @@ export function usePhotoReading(files: File[], say: (message: string) => void) {
     if (!photosRef.current.some((photo) => isUnderWay(photo)))
       setBatch(again.map((photo) => photo.id));
     for (const photo of again) update(photo.id, { state: { kind: "waiting" } });
-    pump();
+    void claim().then((known) => {
+      if (known) pump();
+    });
   }
   /**
    * Leaves out the photos not sent yet, which then count for nothing, those waiting to be sent

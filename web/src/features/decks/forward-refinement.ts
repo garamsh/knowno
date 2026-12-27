@@ -4,9 +4,11 @@ import {
   functionHeaders,
   functionUrl,
   isFromElsewhere,
-  readUserToken,
+  readUserRequest,
   refusal,
 } from "@/supabase/function";
+
+import { ownerHeader } from "./import-owner";
 
 /**
  * The most a refinement's body may hold on its way through: a photo of 3 MiB in base64 beside the
@@ -18,16 +20,15 @@ const maxBodyBytes = 5 * 1024 * 1024;
 const refinementTimeoutMs = 100_000;
 
 /**
- * Sends a refinement's [request] body to the assistant function as the verified user, and answers
+ * Sends a refinement's [request] body to the assistant function as the verified user, once that
+ * is the one the import is of (`import-owner.ts`), and answers
  * with the function's own status and body, passed on as it arrives. The browser going away aborts
  * the call. Logs one line per request, its status and the time to its first byte, never its cards.
  */
 export async function forwardRefinement(request: Request): Promise<Response> {
   if (isFromElsewhere(request)) return refusal(403, "forbidden");
-  const body = await request.arrayBuffer();
-  if (body.byteLength > maxBodyBytes) return refusal(413, "too_large");
-  const session = await readUserToken();
-  if ("refused" in session) return session.refused;
+  const received = await readUserRequest(request, maxBodyBytes, request.headers.get(ownerHeader));
+  if ("refused" in received) return received.refused;
   const started = Date.now();
   const log = (status: number | "timeout" | "unreachable") => {
     console.info(JSON.stringify({ event: "refine_cards", status, ms: Date.now() - started }));
@@ -35,8 +36,8 @@ export async function forwardRefinement(request: Request): Promise<Response> {
   try {
     const upstream = await fetch(functionUrl("assistant", "/refine"), {
       method: "POST",
-      headers: functionHeaders(session.token),
-      body,
+      headers: functionHeaders(received.token),
+      body: received.body,
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(refinementTimeoutMs)]),
     });
     log(upstream.status);

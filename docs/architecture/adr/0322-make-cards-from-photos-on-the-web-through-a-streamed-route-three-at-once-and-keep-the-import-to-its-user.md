@@ -21,10 +21,10 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 ## Decision
 
 - A photo is read through `POST /api/photo-cards`, a Route Handler that streams each part of the page as it is read. Cards are refined through `POST /api/photo-cards/refine`.
-- Both verify the session, refuse a request the browser says another site's page sent, and bound the body, before anything reaches a function.
+- Both refuse a request the browser says another site's page sent, verify the session, and only then read the body, no further than its bound, before anything reaches a function.
 - At most three photos are read at once.
 - When the browser goes away the read under way is stopped and the rest of the page is not asked for. The cards that reached the browser are the tab's; the server keeps none.
-- An import is its user's. It ends, with its photos, its cards and its requests, once the browser is signed out or signed in as another user, and an answer that comes later is dropped. The server is asked who is signed in as an import starts, on each page, each time the tab is seen again and before a save. Whatever later keeps an import past the tab follows the same rule.
+- An import is its user's. It ends, with its photos, its cards and its requests, once the browser is signed out or signed in as another user, and an answer that comes later is dropped. Each request names the import's user, and the routes refuse one whose session is another's. The server is asked who is signed in before the first photo is sent, which waits for the answer, on each page, each time the tab is seen again and before a save. Whatever later keeps an import past the tab follows the same rule.
 - The screens of the making are the whole window at any width. From 1024 px the photo stands beside the cards made of it.
 
 ## Consequences

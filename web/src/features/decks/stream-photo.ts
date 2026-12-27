@@ -6,13 +6,18 @@ import {
   functionHeaders,
   functionUrl,
   isFromElsewhere,
-  readUserToken,
+  readUserRequest,
   refusal,
 } from "@/supabase/function";
 import { field } from "@/supabase/row";
 
+import { ownerHeader } from "./import-owner";
+
 /** The upload bound: the browser prepares every photo under it. */
 const maxUploadBytes = 3 * 1024 * 1024;
+
+/** The most a cursor may hold on its way through, so that the function decides what it refuses. */
+const maxCursorBytes = 256 * 1024;
 
 /**
  * How long a request waits for the function: past its worst case, a retry started by 75 s that
@@ -30,29 +35,39 @@ const rereadTimeoutMs = 100_000;
 type Answer = { status: number; body: unknown; retryAfter?: string };
 
 /**
- * Reads the photo [request] holds as its body with the extraction function, as the verified user
- * and without a browser CORS request, and streams each of the function's answers as an `answer`
+ * Reads the photo [request] holds in its body with the extraction function, as the verified user,
+ * once that is the one the import is of (`import-owner.ts`), and without a browser CORS request, and streams each of the function's answers as an `answer`
  * event as it comes: where one left the page unread past its cards, the next reads on from there
  * with the same photo (ADR 0138). The browser going away stops it: the function is not asked for
  * the rest of the page, and nothing of what it read is kept here. With `reread` in its address, the
  * set of the cards made of the photo, the photo is read again from its start for new ones. With
- * `Photo-Cursor` among its headers, the cursor of an answer before, it is read on from there.
+ * `Photo-Length` among its headers the photo ends there, and the body's rest is the cursor of an
+ * answer before, which it is read on from.
  */
 export async function streamPhoto(request: Request): Promise<Response> {
   if (isFromElsewhere(request)) return refusal(403, "forbidden");
   const reread = new URL(request.url).searchParams.get("reread");
   if (reread !== null && !isUuid(reread)) return refusal(400, "bad_request");
-  const bytes = new Uint8Array(await request.arrayBuffer());
+  const said = request.headers.get("Photo-Length");
+  const length = said === null ? null : Number(said);
+  if (length !== null && !(Number.isSafeInteger(length) && length >= 0))
+    return refusal(400, "bad_request");
+  const received = await readUserRequest(
+    request,
+    length === null ? maxUploadBytes : maxUploadBytes + maxCursorBytes,
+    request.headers.get(ownerHeader),
+  );
+  if ("refused" in received) return received.refused;
+  const bytes = received.body.subarray(0, length ?? undefined);
   if (bytes.length > maxUploadBytes) return refusal(413, "too_large");
   if (!isPhoto(bytes)) return refusal(415, "unsupported_type");
-  const session = await readUserToken();
-  if ("refused" in session) return session.refused;
+  const cursor = length === null ? null : new TextDecoder().decode(received.body.subarray(length));
   const left = new AbortController();
   const answers = readOn(
     bytes,
-    request.headers.get("Photo-Cursor"),
+    cursor,
     reread,
-    session.token,
+    received.token,
     AbortSignal.any([request.signal, left.signal]),
   );
   const encoder = new TextEncoder();

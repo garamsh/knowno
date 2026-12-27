@@ -1,6 +1,6 @@
 import "server-only";
 
-import { functionHeaders, functionUrl, readUserToken, refusal } from "@/supabase/function";
+import { functionHeaders, functionUrl, readUserRequest, refusal } from "@/supabase/function";
 
 /**
  * The most a message body may hold on its way through: the function's `MAX_REQUEST_BYTES`, 512 KiB
@@ -20,17 +20,15 @@ export function assistantUrl(path = ""): string {
  * Logs one line per message, its status and the time to its first byte, never its text or token.
  */
 export async function forwardMessage(request: Request): Promise<Response> {
-  const body = await request.arrayBuffer();
-  if (body.byteLength > maxBodyBytes) return refusal(413, "too_large");
-  const session = await readUserToken();
-  if ("refused" in session) return session.refused;
+  const received = await readUserRequest(request, maxBodyBytes);
+  if ("refused" in received) return received.refused;
   const started = Date.now();
   let upstream: Response;
   try {
     upstream = await fetch(assistantUrl(), {
       method: "POST",
-      headers: functionHeaders(session.token),
-      body,
+      headers: functionHeaders(received.token),
+      body: received.body,
       signal: request.signal,
     });
   } catch {

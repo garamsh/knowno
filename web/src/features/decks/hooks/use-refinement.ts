@@ -24,6 +24,7 @@ import {
   type RefineFailure,
 } from "../refinement";
 import type { UnreadPlace } from "../unread-place";
+import type { ImportOwner } from "./use-import-owner";
 
 /** The list a refinement reads and changes, as it is at the time of the call. */
 type List = {
@@ -38,12 +39,14 @@ export type RefinedPhoto = { id: string; upload?: File; sets: string[]; unread: 
 /**
  * Refines [list]'s cards, made of [photos], one refinement at a time, and takes the last one back,
  * as the phone's `ImportJob`. The user may go on changing the list meanwhile.
- * [keepUnread] puts back or takes out the places of a photo that were not read.
+ * [keepUnread] puts back or takes out the places of a photo that were not read. A request refused as
+ * another user's than [owner]'s ends the import.
  */
 export function useRefinement(
   photos: RefinedPhoto[],
   list: List,
   keepUnread: (photo: string, unread: UnreadPlace[]) => void,
+  owner: ImportOwner,
 ) {
   const [allowance, setAllowance] = useState<RefineAllowance | null>(null);
   // What the refinement under way was asked.
@@ -97,7 +100,8 @@ export function useRefinement(
     photo?: RefinedPhoto,
     place?: UnreadPlace,
   ) {
-    if (run.current || batches.flat().length === 0) return;
+    const sentBy = owner.id();
+    if (run.current || sentBy === null || batches.flat().length === 0) return;
     const stop = new AbortController();
     run.current = stop;
     let result = startRefinement(ask.kind);
@@ -114,10 +118,15 @@ export function useRefinement(
               sent.map(({ draft }) => draft),
               ask,
               named,
+              sentBy,
               stop.signal,
             )
           : undefined;
       if (stop.signal.aborted || answer === null) return;
+      if (answer === "otherUser") {
+        owner.end();
+        return;
+      }
       if (answer && "failure" in answer) {
         ended = answer.failure === "nothing" ? (ended ?? "nothing") : answer.failure;
       } else if (answer) {

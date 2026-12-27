@@ -1694,6 +1694,68 @@ describe("whose import it is", () => {
     await settle();
     nothingLeft();
   });
+  it("ends with the first photo that would go as another user signed in since, none of which reaches the function", async () => {
+    const { photos } = await begin(5);
+    await waitFor(() => {
+      expect(photos.sent).toHaveLength(4);
+    });
+    setRequestCookies(await signedInCookies(otherUser));
+    photos.release(2, cardOf("둘"));
+    await waitFor(nothingLeft);
+    await settle();
+    expect(photos.sent).toHaveLength(4);
+    nothingLeft();
+  });
+  it.each([
+    ["refining", "더 쉽게"],
+    ["reading again", "다시 읽기"],
+  ])("ends with a %s that would go as another user signed in since", async (_, name) => {
+    const set = "6c1f7e0a-0000-4000-8000-000000000001";
+    let asked = 0;
+    server.use(
+      http.post(`${supabaseUrl}/rest/v1/rpc/refinement_allowance`, () =>
+        HttpResponse.json([{ open: true, notes: false, set_limit: 10, used: 0 }]),
+      ),
+      http.post(`${supabaseUrl}/rest/v1/rpc/reread_allowance`, () =>
+        HttpResponse.json([{ open: true, left_month: null, done: [], available: [set] }]),
+      ),
+      http.post(`${supabaseUrl}/functions/v1/assistant/refine`, () => {
+        asked += 1;
+        return HttpResponse.json({}, { status: 502 });
+      }),
+    );
+    const unread = [{ line: "2줄", kind: "handwriting", box: { x: 0.5, y: 0.1, w: 0.2, h: 0.1 } }];
+    const sent = answer({ body: { cards: [{ ...card, front: "하나" }], set_id: set, unread } });
+    renderTree(at(`/decks/${deck.id}`));
+    await addByHand();
+    fireEvent.change(screen.getByLabelText("앨범에서 고르기", { selector: "input" }), {
+      target: { files: [new File([], "photo.jpg")] },
+    });
+    const press = await screen.findByRole("button", { name });
+    setRequestCookies(await signedInCookies(otherUser));
+    await userEvent.click(press);
+    await waitFor(nothingLeft);
+    expect([sent.count, asked]).toEqual([1, 0]);
+  });
+  it("sends nothing while the server cannot say who starts it, nor for a user found later, until tried again", async () => {
+    const sent = answer({ body: { cards: [{ ...card, front: "하나" }] } });
+    server.use(http.get(`${supabaseUrl}/auth/v1/user`, () => HttpResponse.error(), { once: true }));
+    renderTree(at(`/decks/${deck.id}`));
+    await addByHand();
+    fireEvent.change(screen.getByLabelText("앨범에서 고르기", { selector: "input" }), {
+      target: { files: [new File([], "photo.jpg")] },
+    });
+    const again = await screen.findByRole("button", { name: "다시 시도" });
+    expect(document.body).toHaveTextContent("인터넷에 연결되지 않았어요");
+    setRequestCookies(await signedInCookies(otherUser));
+    document.dispatchEvent(new Event("visibilitychange"));
+    await settle();
+    expect(sent.count).toBe(0);
+    setRequestCookies(await signedInCookies());
+    await userEvent.click(again);
+    await heading("카드 1장을 만들었어요");
+    expect(sent.count).toBe(1);
+  });
   it("adds nothing for another user signed in since", async () => {
     const { photos } = await begin(2);
     photos.release(2, cardOf("둘"));

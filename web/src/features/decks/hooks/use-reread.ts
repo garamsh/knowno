@@ -6,6 +6,7 @@ import { readRereadAllowance } from "../actions";
 import { type MadeCards, rereadCards, undoReread } from "../made-cards";
 import { maxRefineSets } from "../refinement";
 import { type RereadAllowance, type RereadFailure, rereadPhoto } from "../reread";
+import type { ImportOwner } from "./use-import-owner";
 import type { Photo } from "./use-photo-reading";
 
 /** What of a photo reading it again changes beside its cards. */
@@ -14,7 +15,7 @@ type Told = Pick<Photo, "unread" | "cut">;
 /**
  * Reads one of [photos] again for new cards in place of all of its own, once for each, and takes
  * the last one back. [update] changes what is told of a photo, and [replaced] says that its cards
- * were.
+ * were. A request refused as another user's than [owner]'s ends the import.
  */
 export function useReread(
   photos: Photo[],
@@ -24,6 +25,7 @@ export function useReread(
   },
   update: (photo: string, told: Told) => void,
   replaced: () => void,
+  owner: ImportOwner,
 ) {
   const [allowance, setAllowance] = useState<RereadAllowance | null>(null);
   const [rereading, setRereading] = useState<string | null>(null);
@@ -76,13 +78,18 @@ export function useReread(
 
   async function reread(photo: Photo) {
     const set = photo.sets.at(-1);
-    if (run.current || !set || !photo.upload || !can(photo)) return;
+    const sentBy = owner.id();
+    if (run.current || sentBy === null || !set || !photo.upload || !can(photo)) return;
     const stop = new AbortController();
     run.current = stop;
     setFailure(null);
     setRereading(photo.id);
-    const part = await rereadPhoto(photo.upload, set, stop.signal);
+    const part = await rereadPhoto(photo.upload, set, sentBy, stop.signal);
     if (!part || stop.signal.aborted) return;
+    if (part === "otherUser") {
+      owner.end();
+      return;
+    }
     run.current = null;
     setRereading(null);
     setAsked((count) => count + 1);

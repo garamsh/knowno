@@ -1,5 +1,6 @@
 import { field } from "@/supabase/row";
 
+import { isOtherUser } from "./import-owner";
 import { answersTo, parsePart, type PhotoAnswer, type PhotoPart } from "./extract-photo";
 
 /** Which photos the user may have read again, each named by the set of its cards. */
@@ -32,14 +33,17 @@ function setsIn(value: unknown): Set<string> | null {
 
 /**
  * Reads the photo of [upload], byte for byte what the cards of [set] were made of, again from its
- * start, and answers its new cards or why there are none; null once stopped through [signal].
+ * start for [owner]'s import, and answers its new cards or why there are none, `otherUser` once the
+ * browser is signed in as another; null once stopped through [signal].
  */
 export async function rereadPhoto(
   upload: File,
   set: string,
+  owner: string,
   signal: AbortSignal,
-): Promise<PhotoPart | { failure: RereadFailure } | null> {
-  for await (const answer of answersTo(`/api/photo-cards?reread=${set}`, upload, signal)) {
+): Promise<PhotoPart | { failure: RereadFailure } | "otherUser" | null> {
+  for await (const answer of answersTo(`/api/photo-cards?reread=${set}`, upload, owner, signal)) {
+    if ("status" in answer && isOtherUser(answer.status, answer.body)) return "otherUser";
     const part = "lost" in answer || answer.status !== 200 ? null : parsePart(answer.body, false);
     return part ?? { failure: failureOf(answer) };
   }

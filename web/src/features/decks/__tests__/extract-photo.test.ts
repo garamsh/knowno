@@ -1,6 +1,6 @@
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { supabaseUrl } from "@/testing/mocks/handlers";
+import { supabaseUrl, testUser } from "@/testing/mocks/handlers";
 import { server } from "@/testing/mocks/server";
 import { setRequestCookies } from "@/testing/next-headers";
 import { jpegBytes, servePhotoCards } from "@/testing/photos";
@@ -30,7 +30,10 @@ async function readWith(...answers: { status?: number; body: unknown }[]) {
   );
   const file = new File([new Uint8Array(jpegBytes)], "photo.jpg", { type: "image/jpeg" });
   const parts = [];
-  for await (const part of readPhoto(file, new AbortController().signal)) parts.push(part);
+  for await (const part of readPhoto(file, testUser.id, new AbortController().signal)) {
+    if (part === "otherUser") throw new Error("the photo is the signed-in user's");
+    parts.push(part);
+  }
   return parts;
 }
 

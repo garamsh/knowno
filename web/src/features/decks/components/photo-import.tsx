@@ -67,6 +67,8 @@ export function PhotoImport({
   addInstead: (way: "manual" | "file") => void;
 }) {
   const [message, setMessage] = useState("");
+  const owner = useImportOwner(close);
+  const { hidden, confirm } = owner;
   const {
     photos,
     batch,
@@ -84,7 +86,7 @@ export function PhotoImport({
     readCards,
     changeCards,
     changeCandidate,
-  } = usePhotoReading(files, setMessage);
+  } = usePhotoReading(files, setMessage, owner);
   const [name, setName] = useState("");
   const [naming, setNaming] = useState(false);
   const [choosing, setChoosing] = useState(false);
@@ -106,7 +108,6 @@ export function PhotoImport({
   const newDeckId = useRef(v7());
   const [created, setCreated] = useState(false);
   const router = useRouter();
-  const { hidden, confirm } = useImportOwner(close);
 
   const read = photos.filter((photo) => photo.state.kind === "read");
   const failed = photos.filter((photo) => photo.state.kind === "failed");
@@ -141,6 +142,7 @@ export function PhotoImport({
     (photo, unread) => {
       update(photo, { unread });
     },
+    owner,
   );
   const reread = useReread(
     read,
@@ -149,6 +151,7 @@ export function PhotoImport({
       update(photo, told);
     },
     refinement.forget,
+    owner,
   );
   // While any of these runs the others wait, and no card is added.
   const working = reading || refinement.refining !== null || reread.rereading;

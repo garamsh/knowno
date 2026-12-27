@@ -3,6 +3,7 @@ import { downscalePhoto } from "@/design/prepare-photo";
 import { readEvents } from "@/supabase/event-stream";
 import { field } from "@/supabase/row";
 
+import { isOtherUser, ownerHeader } from "./import-owner";
 import { type Candidate, parseCandidates } from "./photo-candidates";
 import type { PhotoFailure } from "./photo-failure";
 import { parseUnread, type UnreadPlace } from "./unread-place";
@@ -35,13 +36,14 @@ export type PhotoAnswer =
   { status: unknown; body: unknown; retryAfter: unknown } | { lost: "offline" | "service" };
 
 /**
- * Sends the prepared [upload] to [address] and yields each answer to it as it comes, until the
+ * Sends the prepared [upload] of [owner]'s import to [address] and yields each answer to it as it comes, until the
  * caller has the last; `lost` where the connection ended before. Aborted through [signal], it ends
  * without a word. A [cursor] reads the page on from there.
  */
 export async function* answersTo(
   address: string,
   upload: File,
+  owner: string,
   signal: AbortSignal,
   cursor: string | null = null,
 ): AsyncGenerator<PhotoAnswer> {
@@ -52,9 +54,10 @@ export async function* answersTo(
       method: "POST",
       headers: {
         "Content-Type": upload.type,
-        ...(cursor !== null && { "Photo-Cursor": cursor }),
+        [ownerHeader]: owner,
+        ...(cursor !== null && { "Photo-Length": String(upload.size) }),
       },
-      body: upload,
+      body: cursor === null ? upload : new Blob([upload, cursor]),
       signal,
     });
     if (response.status !== 200 || !response.body) {
@@ -92,20 +95,25 @@ export function restOf(said: unknown): number {
 }
 
 /**
- * Sends one prepared photo and yields each part of its page as it is read, from [cursor] on where
+ * Sends one prepared photo of [owner]'s import and yields each part of its page as it is read, from [cursor] on where
  * it was read in part, ending with the page, with why it was read no further, or with how long the
- * function, too [busy] to take it, asks to rest, in ms. Aborted through [signal], it ends without a
- * word.
+ * function, too [busy] to take it, asks to rest, in ms, or `otherUser` once the browser is signed
+ * in as another. Aborted through [signal], it ends without a word.
  */
 export async function* readPhoto(
   upload: File,
+  owner: string,
   signal: AbortSignal,
   cursor: string | null = null,
-): AsyncGenerator<PhotoPart | { failure: PhotoFailure } | { busy: number }> {
+): AsyncGenerator<PhotoPart | { failure: PhotoFailure } | { busy: number } | "otherUser"> {
   let resumed = cursor !== null;
-  for await (const answer of answersTo("/api/photo-cards", upload, signal, cursor)) {
+  for await (const answer of answersTo("/api/photo-cards", upload, owner, signal, cursor)) {
     if ("lost" in answer) {
       yield { failure: { kind: answer.lost } };
+      return;
+    }
+    if (isOtherUser(answer.status, answer.body)) {
+      yield "otherUser";
       return;
     }
     // Refused before it was looked at, so it is not counted.

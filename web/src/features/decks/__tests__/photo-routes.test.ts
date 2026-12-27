@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as readPhotoRoute } from "@/app/api/photo-cards/route";
 import { POST as refineRoute } from "@/app/api/photo-cards/refine/route";
 import { readEvents } from "@/supabase/event-stream";
-import { supabaseUrl, testAccessToken } from "@/testing/mocks/handlers";
+import { otherUser, supabaseUrl, testAccessToken, testUser } from "@/testing/mocks/handlers";
 import { server } from "@/testing/mocks/server";
 import { setRequestCookies } from "@/testing/next-headers";
 import { jpegBytes } from "@/testing/photos";
@@ -32,13 +32,34 @@ afterEach(() => {
 });
 
 /** A request as the browser sends one from a page of [site]. */
-function request(body: BodyInit, init: RequestInit = {}, site = "same-origin") {
+function request(
+  body: BodyInit,
+  {
+    headers,
+    ...init
+  }: Omit<RequestInit, "headers"> & { headers?: Record<string, string>; duplex?: "half" } = {},
+  site = "same-origin",
+) {
   return new Request("https://knowno.test/api/photo-cards", {
     method: "POST",
     body,
-    headers: { "Sec-Fetch-Site": site },
+    headers: { "Sec-Fetch-Site": site, "Import-Owner": testUser.id, ...headers },
     ...init,
   });
+}
+/** A body of [chunk] over and over, without an end, and how many of them were taken of it. */
+function endless(chunk: Uint8Array) {
+  const taken = { count: 0 };
+  const body = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        taken.count += 1;
+        controller.enqueue(chunk);
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  return { body, taken };
 }
 const photo = new Uint8Array(jpegBytes);
 
@@ -89,6 +110,28 @@ describe.each(routes)("%s's address", (_, route, upstream, most) => {
       expect(sent.count).toBe(0);
     },
   );
+  it("refuses an import of another user than the session's, and one that names none", async () => {
+    const sent = counted();
+    for (const headers of [{ "Import-Owner": otherUser.id }, { "Import-Owner": "" }]) {
+      const response = await route(request(photo, { headers }));
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({ error: "other_user" });
+    }
+    expect(sent.count).toBe(0);
+  });
+  it("reads nothing of a body before the session is verified, and stops reading one at its bound", async () => {
+    const sent = counted();
+    const mebibyte = new Uint8Array(1024 * 1024);
+    const refused = endless(mebibyte);
+    setRequestCookies([]);
+    expect((await route(request(refused.body, { duplex: "half" }))).status).toBe(401);
+    expect(refused.taken.count).toBe(0);
+    setRequestCookies(await signedInCookies());
+    const large = endless(mebibyte);
+    expect((await route(request(large.body, { duplex: "half" }))).status).toBe(413);
+    expect(large.taken.count).toBe(most / mebibyte.length + 1);
+    expect(sent.count).toBe(0);
+  });
   it("takes a body of its bound and refuses one a byte past it", async () => {
     const sent = counted();
     const body = (size: number) => {
@@ -164,9 +207,20 @@ describe("the reading of a photo", () => {
         return HttpResponse.json({ cards: [], partial: false });
       }),
     );
-    const headers = { "Sec-Fetch-Site": "same-origin", "Photo-Cursor": "next" };
-    await answersOf(await readPhotoRoute(request(photo, { headers })));
-    expect(bodies).toEqual([{ image, unread: true, cursor: "next" }]);
+    // Longer than the headers of a request may be together.
+    const cursor = "가".repeat(20_000);
+    const headers = { "Photo-Length": String(photo.length) };
+    await answersOf(await readPhotoRoute(request(new Blob([photo, cursor]), { headers })));
+    expect(bodies).toEqual([{ image, unread: true, cursor }]);
+  });
+  it("refuses a length that is none, and a photo past its bound with a cursor after it", async () => {
+    const sized = (length: string, body: BodyInit) =>
+      readPhotoRoute(request(body, { headers: { "Photo-Length": length } }));
+    expect((await sized("four", photo)).status).toBe(400);
+    expect((await sized("-1", photo)).status).toBe(400);
+    const large = new Uint8Array(3 * 1024 * 1024 + 1);
+    large.set(jpegBytes);
+    expect((await sized(String(large.length), new Blob([large, "next"]))).status).toBe(413);
   });
   it("reads on only from a cursor beside partial true", async () => {
     for (const body of [
@@ -356,7 +410,7 @@ describe("the reading of a photo again", () => {
     new Request(`https://knowno.test/api/photo-cards?reread=${reread}`, {
       method: "POST",
       body: photo,
-      headers: { "Sec-Fetch-Site": "same-origin" },
+      headers: { "Sec-Fetch-Site": "same-origin", "Import-Owner": testUser.id },
     });
   it("names the set of its cards beside the same photo, and sends it once whatever comes", async () => {
     const bodies: unknown[] = [];
