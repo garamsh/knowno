@@ -2,9 +2,9 @@
 -- and the refinements, each at its own model's price or, without one, at the settings', and none from
 -- before the counting began; a month spent lets no message, refinement or photo read begin; the web
 -- searches; one message and three photo reads at a time; the admin functions; and a revert that
--- changes 스페셜's budget alone.
+-- changes no row of another table.
 begin;
-select plan(64);
+select plan(68);
 
 -- A is an admin, so on 스페셜; B is on Free, C on Pro and D on Max.
 insert into auth.users (id, email, created_at) values
@@ -130,7 +130,7 @@ select results_eq(
 select results_eq(
   $$select plan, daily_tokens from private.assistant_token_budgets order by plan$$,
   $$values ('free', 200000::bigint), ('max', 6000000), ('pro', 2000000), ('special', 3000000)$$,
-  '스페셜 has a daily budget, and the others'' are as they were');
+  'the daily budgets are as they were');
 
 -- What was used before the counting began counts nowhere: 2,030 won, 30 searches and a photo read of
 -- C, on Pro.
@@ -265,6 +265,24 @@ select results_eq(
 delete from private.assistant_messages;
 delete from private.assistant_job_steps;
 
+-- 스페셜's cap of the day, recorded when it holds a message back.
+
+select results_eq(
+  $$select token_budget, allowed from public.begin_assistant_message(pg_temp.id_of('a'))$$,
+  $$values (null::bigint, true)$$, '스페셜 is told no budget under its cap');
+delete from private.assistant_messages;
+select pg_temp.spend('a', 0, 0, 3000000);
+select results_eq(
+  $$select token_budget, allowed from public.begin_assistant_message(pg_temp.id_of('a'))$$,
+  $$values (3000000::bigint, false)$$, 'and is told it once it is reached');
+select results_eq($$select allowed, month_spent from pg_temp.start('a')$$, $$values (false, false)$$,
+  '스페셜 begins no message past its tokens of the day, which is no month spent');
+select results_eq(
+  $$select target_id, detail ->> 'kind', detail ->> 'cap' from private.admin_audit
+    where action = 'safety_cap_reached'$$,
+  $$values (pg_temp.id_of('a')::text, 'assistant_tokens', '3000000')$$, 'and it is recorded');
+delete from private.assistant_messages;
+
 -- Web searches.
 
 select results_eq(
@@ -389,14 +407,12 @@ end;
 $$;
 create temp table before as select * from pg_temp.rows_of();
 select private.revert_ai_cost_limits();
-select results_eq(
+select is_empty(
   $$(select place, held ->> 'plan', held ->> 'daily_tokens' from
       (select * from before except all select * from pg_temp.rows_of()) as gone)
     union all (select place, held ->> 'plan', held ->> 'daily_tokens' from
       (select * from pg_temp.rows_of() except all select * from before) as came)$$,
-  $$values ('private.assistant_token_budgets', 'special', '3000000'),
-    ('private.assistant_token_budgets', 'special', null)$$,
-  'the revert changes one row, 스페셜''s daily budget, and no other');
+  'the revert changes no row of another table');
 
 select ok((select prosrc not like '%reads_photo%' from pg_proc where proname = 'admin_assistant_cost'),
   'and the admin''s figure is as it was');
