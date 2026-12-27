@@ -53,10 +53,16 @@ export const PORTS = {
 const STOP_ATTEMPTS = 10;
 const STOP_PAUSE_MS = 2000;
 
+/** The one scripts/run.sh names, the same for every run on the host. */
+function reservationsDirectory(): string {
+  return Deno.env.get("KNOWNO_RESERVATIONS") ||
+    fail("KNOWNO_RESERVATIONS is not set; run this through scripts/run.sh");
+}
+
 export class Stack {
   /** What every tool run against the stack is given: its project id and ports. */
   readonly env: Record<string, string> = {};
-  readonly reservations = `${Deno.env.get("TMPDIR") || "/tmp"}/knowno-test-db`;
+  readonly reservations = reservationsDirectory();
   #reserved: number[] = [];
   #cleanups: (() => Promise<void>)[] = [];
   #stopping = false;
