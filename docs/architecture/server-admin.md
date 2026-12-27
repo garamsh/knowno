@@ -27,6 +27,7 @@ The admin area's role, audit log and read functions in the database, which every
   - `admin_users` also takes `sort` (`joined`, or `studied` by the latest answer), `at_limit` and `test_accounts`, which lists marked accounts, and answers the photos counted this calendar month in Seoul, whether the plan's period has reached its amount, and the mark. It resolves a plan through `private.entitlement_of` only for an admin or a user with a grant, and `private.photo_limit_reached` only for the users listed or, under `at_limit`, for those with at least the smallest plan amount of photos this month.
   - `admin_user` answers every linked sign-in provider, earliest first, and the mark; `admin_audit_log` takes a `target_user` for one user's entries.
   - It computes each matching user's entitlement before it pages, which is linear in the users; the PM adds a stored plan or an index when `supabase inspect db outliers` lists it among the ten statements of highest total time.
+- `admin_card_reports()` (migration `20261227095000_card_reports.sql`), checking the role, answers the latest 200 card reports ([`server-sharing.md`](server-sharing.md)), newest first, each with its reporter, reason and the card's two sides.
 - `admin_overview`, `admin_reported_decks` and `admin_extraction_calls` stay in the database with no web caller since ADR 0155; dropping them is a non-additive change left to a migration the PM approves.
 
 ## Rationale
