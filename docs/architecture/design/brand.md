@@ -51,9 +51,9 @@ The brand on the phone and the web: the name, the marks and how they are generat
 
 ### Icons
 
-- The screens' icons are Lucide's, a 2 px stroke with rounded caps and joins: `lucide_icons_flutter` in the app, with the theme's back and close buttons drawn from it, and `lucide-react` on the web.
-- The brand's own icons, drawn by `AppIcon` on both clients, take the place of Lucide's in everything a user sees. The menu, the lists' search and header buttons and the ⋯ menus draw them; the other screens change together. The admin area keeps Lucide's, and Google's and Apple's marks stay theirs ([ADR 0326](../adr/0326-draw-every-icon-a-user-sees-from-our-own-drawings-through-one-component.md)).
+- The icons a user sees are the brand's own, drawn by `AppIcon` on both clients, the theme's back and close buttons among them ([ADR 0326](../adr/0326-draw-every-icon-a-user-sees-from-our-own-drawings-through-one-component.md)). Google's and Apple's marks stay theirs. The admin area alone draws Lucide's, from `lucide-react` on the web; the phone takes no Lucide package.
   - `AppGlyph` names each as its drawing in `tools/brand/icons/`. A picture icon is drawn in its own colours, or in one the caller gives. A tool icon, such as `back` or `plus`, is always in the text's colour.
+  - The phone's `AppButton` draws its icon in the label's colour on a filled button and on one that cannot be pressed.
   - `<name>-one.svg` is what `<name>` draws in one colour where its own shapes would run together: `home` alone has one, with the whites of its eyes left open.
   - The icon has no name for a screen reader; the control it sits in carries it. `reading` turns about its centre, and holds still under reduce motion.
 - An icon is drawn only where it carries meaning the words beside it do not, or where it is the platform's convention ([ADR 0116](../adr/0116-draw-an-icon-only-where-it-says-what-the-words-beside-it-do-not-or-follows-the-platform.md)):

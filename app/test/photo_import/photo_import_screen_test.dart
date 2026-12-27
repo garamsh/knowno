@@ -8,7 +8,6 @@ import 'package:flutter/material.dart' hide Card;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
@@ -28,6 +27,7 @@ import 'package:knowno/photo_import/src/photo_viewer.dart' show PhotoViewer;
 import 'package:knowno/photo_import/src/reread_footer.dart' show RereadFooter;
 import 'package:knowno/refinement/refinement.dart';
 
+import '../find_glyph.dart';
 import '../app_fonts.dart';
 import '../contrast.dart';
 import '../home/home_data.dart';
@@ -519,10 +519,10 @@ void main() {
         // Its words lead, and its one icon is the chevron at its end.
         final icons = find.descendant(
           of: find.byType(PhotoImportBar),
-          matching: find.byType(Icon),
+          matching: find.byType(AppIcon),
         );
         expect(icons, findsOneWidget);
-        expect(tester.widget<Icon>(icons).icon, LucideIcons.chevronRight);
+        expect(tester.widget<AppIcon>(icons).glyph, AppGlyph.chevronRight);
         await import.answerCall(0, {'chat': 'cat'});
         expect(import.bar, 'Reading photos 1/3');
         await import.answerCall(1, {'chien': 'dog'});
@@ -955,7 +955,7 @@ void main() {
         expect(find.bySemanticsLabel('Photo 4, Reading'), findsOne);
         expect(find.bySemanticsLabel('Read 1 of 4 photos'), findsOneWidget);
         // A photo read is not the green that means 안다 alone (#454).
-        final read = tester.widget<Icon>(find.byIcon(LucideIcons.check));
+        final read = tester.widget<AppIcon>(findGlyph(AppGlyph.check));
         expect(read.color, isNot(AppColors.light.know));
         await import.close();
       },
@@ -3726,7 +3726,7 @@ void main() {
 
       await import.tap(_shown('face'));
       expect(find.byType(ReorderableDragStartListener), findsNothing);
-      expect(find.byIcon(LucideIcons.gripVertical), findsNothing);
+      expect(findGlyph(AppGlyph.reorder), findsNothing);
       // The first meaning cannot move up; the last cannot move down.
       await import.tap(find.byTooltip('Meaning 1 menu'));
       expect(
@@ -4397,7 +4397,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(middle('되돌리기'), moreOrLessEquals(note, epsilon: 0.5));
       expect(
-        tester.getCenter(find.byIcon(LucideIcons.undo2)).dy,
+        tester.getCenter(findGlyph(AppGlyph.undo)).dy,
         moreOrLessEquals(note, epsilon: 1),
       );
       await import.close();

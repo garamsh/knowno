@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'app_icon.dart';
 import 'theme.dart';
 
 /// A round check, filled in ink with a tick when on, outlined when off: the
@@ -26,8 +26,8 @@ class RoundCheck extends StatelessWidget {
         border: on ? null : Border.all(color: colors.muted, width: 1.5),
       ),
       child: on
-          ? Icon(
-              LucideIcons.check,
+          ? AppIcon(
+              AppGlyph.check,
               size: AppSize.checkIcon,
               color: colors.onInk,
             )

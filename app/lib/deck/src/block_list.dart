@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../design/app_chip.dart';
+import '../../design/app_icon.dart';
 import '../../design/app_list_row.dart';
 import '../../design/app_sheet.dart';
 import '../../design/app_text_field.dart';
@@ -216,7 +217,7 @@ class _TypeList extends StatelessWidget {
       children: [
         for (final type in types)
           AppListRow(
-            leading: Icon(type.icon, color: colors.ink2),
+            leading: AppIcon(type.icon, color: colors.ink2),
             title: type.title(l10n),
             subtitle: type.description(l10n),
             onTap: () => Navigator.of(context).pop(type),

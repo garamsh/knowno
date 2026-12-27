@@ -1,7 +1,6 @@
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/material.dart' hide Card;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/app_chip.dart';
@@ -11,6 +10,7 @@ import 'package:knowno/study/study.dart' show CardPreviewScreen;
 import 'package:knowno/deck/src/editor_group.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 
+import '../find_glyph.dart';
 import '../home/deck_screens.dart';
 import '../word_breaks.dart';
 import 'editor.dart';
@@ -82,16 +82,12 @@ void main() {
         findsOneWidget,
       );
       final rows = [
-        ('Text', LucideIcons.type, 'Write a front and a back'),
-        ('Word', LucideIcons.bookA, 'A word and its meanings'),
-        (
-          'Cloze sentence',
-          LucideIcons.textCursorInput,
-          'Hide words in a sentence',
-        ),
-        ('Table', LucideIcons.table, 'Choose cells to hide'),
-        ('Photo', LucideIcons.image, 'Draw what to hide over a photo'),
-        ('Sound', LucideIcons.audioLines, 'Record or add a file'),
+        ('Text', AppGlyph.text, 'Write a front and a back'),
+        ('Word', AppGlyph.senses, 'A word and its meanings'),
+        ('Cloze sentence', AppGlyph.cloze, 'Hide words in a sentence'),
+        ('Table', AppGlyph.table, 'Choose cells to hide'),
+        ('Photo', AppGlyph.photo, 'Draw what to hide over a photo'),
+        ('Sound', AppGlyph.soundBlock, 'Record or add a file'),
       ];
       final tops = [
         for (final (type, _, _) in rows)
@@ -112,10 +108,10 @@ void main() {
         expect(row, findsOneWidget, reason: '$type is one row');
         expect(
           [
-            for (final drawn in tester.widgetList<Icon>(
-              find.descendant(of: row, matching: find.byType(Icon)),
+            for (final drawn in tester.widgetList<AppIcon>(
+              find.descendant(of: row, matching: find.byType(AppIcon)),
             ))
-              drawn.icon,
+              drawn.glyph,
           ],
           [icon],
           reason: '$type has its one icon',
@@ -127,7 +123,7 @@ void main() {
         );
         expect(
           tester
-              .getCenter(find.descendant(of: row, matching: find.byIcon(icon)))
+              .getCenter(find.descendant(of: row, matching: findGlyph(icon)))
               .dx,
           lessThan(
             tester

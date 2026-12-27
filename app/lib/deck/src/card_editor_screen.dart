@@ -4,9 +4,9 @@ import 'dart:math';
 import 'package:flutter/material.dart' hide Card;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../design/app_button.dart';
+import '../../design/app_icon.dart';
 import '../../design/bottom_actions.dart';
 import '../../design/app_sheet.dart';
 import '../../design/theme.dart';
@@ -391,7 +391,7 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
           toolbarHeight: AppButton.barHeight(context),
           leading: IconButton(
             tooltip: l10n.close,
-            icon: const Icon(LucideIcons.x),
+            icon: const AppIcon(AppGlyph.close),
             onPressed: () => Navigator.of(context).maybePop(),
           ),
           title: Text(_isNew ? l10n.newCardTitle : l10n.editCard),
@@ -592,7 +592,7 @@ class _ReadOnlyCard extends StatelessWidget {
       appBar: AppBar(
         leading: IconButton(
           tooltip: l10n.close,
-          icon: const Icon(LucideIcons.x),
+          icon: const AppIcon(AppGlyph.close),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
         title: Text(l10n.editCard),

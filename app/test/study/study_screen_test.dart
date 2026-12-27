@@ -576,7 +576,7 @@ void main() {
         findsNothing,
       );
       expect(
-        find.descendant(of: _face, matching: find.byType(Icon)),
+        find.descendant(of: _face, matching: find.byType(AppIcon)),
         findsNothing,
       );
       // The replay is the one button under the card, centred, at a tap
@@ -1494,7 +1494,7 @@ void main() {
             reason: name,
           );
           expect(
-            find.descendant(of: card, matching: find.byType(Icon)),
+            find.descendant(of: card, matching: find.byType(AppIcon)),
             findsNothing,
             reason: name,
           );

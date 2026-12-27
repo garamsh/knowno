@@ -316,9 +316,28 @@ void main() {
     }, isEmpty);
   });
 
+  test("the app takes no icon package of Lucide's, so every icon a user sees "
+      'is our own', () {
+    final lucide = RegExp(
+      r'''^\s*(?:import\s+['"]package:)?lucide\w*[:/]''',
+      multiLine: true,
+    );
+    // Controls: the expression finds the dependency and the import.
+    expect(lucide.hasMatch('  lucide_icons_flutter: 4.0.3'), isTrue);
+    expect(
+      lucide.hasMatch("import 'package:lucide_icons_flutter/a.dart';"),
+      isTrue,
+    );
+    expect(lucide.hasMatch(File('pubspec.yaml').readAsStringSync()), isFalse);
+    expect([
+      for (final MapEntry(key: path, value: source) in _appSources().entries)
+        if (lucide.hasMatch(source)) path,
+    ], isEmpty);
+  });
+
   test('no screen builds a search field of its own, so every search is '
       'AppSearchField', () {
-    final search = RegExp(r'\b(?:LucideIcons|Icons|AppGlyph)\.search\w*');
+    final search = RegExp(r'\b(?:Icons|AppGlyph)\.search\w*');
     final sources = _appSources();
     // Controls: the expression finds Material's magnifiers and
     // AppSearchField's own, and not the search's height.
