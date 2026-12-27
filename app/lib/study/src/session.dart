@@ -419,6 +419,7 @@ class StudySession extends ChangeNotifier {
     if (answer == Answer.dontKnow) _putBack(card);
     _bringMissed(now);
     _show(now);
+    _meet();
     notifyListeners();
     _write(card.id);
   }
@@ -530,6 +531,7 @@ class StudySession extends ChangeNotifier {
         .skip(position + 1)
         .any((later) => later.card.id == card.id);
     _toggleQueued(card, answered.answer, isLast);
+    _meet();
     notifyListeners();
     _write(card.id);
   }
@@ -666,6 +668,13 @@ class StudySession extends ChangeNotifier {
     super.dispose();
   }
 
+  /// Meets the day once its goal is, before the listeners read the streak. A
+  /// day whose goal is not kept is met by its first answer.
+  void _meet() {
+    final goal = _goal.at(_doneToday);
+    _met = _met || goal.met || !keepsGoal(goal.date);
+  }
+
   /// Queues the rescheduling of [card] behind every earlier write to the
   /// repository, this session's and any closed one's: its written answers in
   /// this session, as they stand now, stored with the state all its answers
@@ -676,8 +685,6 @@ class StudySession extends ChangeNotifier {
         if (answered.card.id == card) answered.review,
     ];
     final goal = _goal.at(_doneToday);
-    // A day whose goal is not kept is met by its first answer.
-    _met = _met || goal.met || !keepsGoal(goal.date);
     _writes = _repository.queueWrite(() async {
       try {
         await _repository.record(
