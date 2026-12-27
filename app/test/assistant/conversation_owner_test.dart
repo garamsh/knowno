@@ -59,6 +59,10 @@ ProviderContainer _open(
   return container;
 }
 
+/// Lets the account's change reach the chat. Riverpod rebuilds on a timer of no
+/// length, which a pump naming no duration leaves pending.
+Future<void> _settle(WidgetTester tester) => tester.pump(Duration.zero);
+
 /// What the device itself keeps of a conversation, past [storage]'s cache.
 Future<Set<String>> _kept(SharedPreferencesWithCache storage) async {
   await storage.reloadCache();
@@ -78,13 +82,13 @@ void main() {
     expect(container.read(assistantReadyCardsProvider), 1);
 
     await account.signOut();
-    await tester.pump();
+    await _settle(tester);
     expect(_shown(container).turns, isEmpty);
     expect(container.read(assistantReadyCardsProvider), 0);
 
     account.userId = _bob;
     await account.signInWithGoogle();
-    await tester.pump();
+    await _settle(tester);
     expect(_shown(container).turns, isEmpty);
     expect(_shown(container).draft, isEmpty);
     expect(await _kept(storage), isEmpty);
@@ -99,12 +103,12 @@ void main() {
       final container = _open(account, storage);
 
       await account.signOut();
-      await tester.pump();
+      await _settle(tester);
       expect(_shown(container).turns, isEmpty);
       expect(await _kept(storage), _stored.keys.toSet());
 
       await account.signInWithGoogle();
-      await tester.pump();
+      await _settle(tester);
       expect(_shown(container).turns, hasLength(2));
       expect(_shown(container).draft, '다음엔');
       expect(container.read(assistantReadyCardsProvider), 1);
@@ -137,6 +141,7 @@ void main() {
       expect(chat.unnamedDecks, isEmpty);
 
       chat.settleUnnamed(own: true);
+      await _settle(tester);
       expect(_shown(container).turns, hasLength(2));
       expect(_shown(container).draft, '다음엔');
       expect(storage.getString('assistant.owner'), ada.userId.value);
@@ -157,7 +162,7 @@ void main() {
         expect(aside(storage), isNull);
 
         settle(chat);
-        await tester.pump();
+        await _settle(tester);
         expect(aside(storage), whole);
         expect(_shown(container).turns, isEmpty);
         expect(storage.getString('assistant.owner'), ada.userId.value);
@@ -196,9 +201,9 @@ void main() {
       );
       final chat = container.read(assistantProvider.notifier);
       expect(await chat.send('더 만들어 줘'), isTrue);
-      await tester.pump();
+      await _settle(tester);
       feed.add(const TextDelta('좋아요'));
-      await tester.pump();
+      await _settle(tester);
 
       final synced = FakeAccountData();
       final data = AccountDataWithConversation(synced, storage);
@@ -213,7 +218,7 @@ void main() {
 
       // The same account's return finds nothing either.
       await account.signInWithGoogle();
-      await tester.pump();
+      await _settle(tester);
       expect(_shown(container).turns, isEmpty);
       expect(_shown(container).draft, isEmpty);
     },
@@ -243,12 +248,12 @@ void main() {
       final sent = container
           .read(assistantProvider.notifier)
           .send('사진', photos: [Uint8List(1)]);
-      await tester.pump();
+      await _settle(tester);
 
       await account.signOut();
       account.userId = _bob;
       await account.signInWithGoogle();
-      await tester.pump();
+      await _settle(tester);
       expect(_shown(container).turns, isEmpty);
       uploading.complete();
       expect(await sent, isFalse);
