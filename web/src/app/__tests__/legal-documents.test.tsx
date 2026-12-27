@@ -101,7 +101,7 @@ describe("the privacy policy, on fixing and pasting with AI", () => {
     expect(
       screen.getByRole("region", { name: "수집하는 개인정보 항목과 수집 방법" }),
     ).toHaveTextContent(
-      "AI로 카드를 만들거나 고칠 때 보내는 내용: 붙여넣은 글, 고칠 카드와 고쳐 달라고 적은 글이에요. 붙여넣은 글과 고쳐 달라고 적은 글은 서버에 저장하지 않아요.",
+      "AI로 카드를 만들거나 고칠 때 보내는 내용: 고칠 카드, 고쳐 달라고 적은 글, 카드를 더 만들려고 직접 적은 글이에요. 이때 적은 글은 서버에 저장하지 않아요.",
     );
     expect(screen.getByRole("region", { name: "개인정보의 국외 이전" })).toHaveTextContent(
       "카드 고치기: 고칠 카드, 요청 글, 카드를 더 만들 때 직접 적은 글이나 보낸 사진",
@@ -145,7 +145,7 @@ describe("the privacy policy, on not counting a photo twice", () => {
       "같은 사진을 두 번 세지 않고, 다시 읽을 때 같은 사진인지 확인하려고, 사진에서 계산한 값을 하루 동안 두었다가 지워요. 이 값으로 사진을 되살릴 수는 없어요. 백업에는 60일쯤 남을 수 있어요.",
     );
     expect(screen.getByRole("region", { name: "시행일과 변경" })).toHaveTextContent(
-      "같은 사진을 두 번 세지 않으려고 사진에서 계산한 값을 하루 동안 둔다는 것을 더했어요.",
+      "같은 사진을 두 번 세지 않고 다시 읽을 때 같은 사진인지 확인하려고, 사진에서 계산한 값을 하루 동안 둔다는 것을 더했어요.",
     );
   });
 });
