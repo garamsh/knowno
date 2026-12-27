@@ -94,6 +94,30 @@ describe.each(documents)("$name", ({ page, title, effectiveDate, effectiveSenten
   });
 });
 
+describe("the privacy policy, on fixing and pasting with AI", () => {
+  it("names what is sent, the purpose and the change", async () => {
+    await render(PrivacyPage, {});
+
+    expect(
+      screen.getByRole("region", { name: "수집하는 개인정보 항목과 수집 방법" }),
+    ).toHaveTextContent(
+      "AI로 카드를 만들거나 고칠 때 보내는 내용: 붙여넣은 글, 고칠 카드와 고쳐 달라고 적은 글이에요. 붙여넣은 글과 고쳐 달라고 적은 글은 서버에 저장하지 않아요.",
+    );
+    expect(screen.getByRole("region", { name: "개인정보의 국외 이전" })).toHaveTextContent(
+      "카드 고치기: 고칠 카드, 요청 글, 카드를 더 만들 때 쓰는 글이나 사진",
+    );
+    expect(screen.getByRole("region", { name: "개인정보의 국외 이전" })).toHaveTextContent(
+      "글로 카드 만들기: 붙여넣은 글",
+    );
+    expect(screen.getByRole("region", { name: "개인정보의 이용 목적" })).toHaveTextContent(
+      "붙여넣은 글에서 카드를 만들고, 요청대로 카드를 고쳐요.",
+    );
+    expect(screen.getByRole("region", { name: "시행일과 변경" })).toHaveTextContent(
+      "AI로 카드를 고치거나 붙여넣은 글로 카드를 만들 때 보내는 내용과 그 이용 목적을 더했어요.",
+    );
+  });
+});
+
 describe("the terms of service", () => {
   it("states that the amounts differ by plan and the app tells them, naming no number", async () => {
     await render(TermsPage, {});
