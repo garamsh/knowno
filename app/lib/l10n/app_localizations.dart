@@ -4032,7 +4032,7 @@ abstract class AppLocalizations {
   /// **'서버 주소를 복사했어요'**
   String get aiServerCopied;
 
-  /// Subtitle of a locked AI connection row on the free plan.
+  /// The AI connection group's one row on the free plan; a tap opens the purchase sheet.
   ///
   /// In ko, this message translates to:
   /// **'플러스에서 쓸 수 있어요'**

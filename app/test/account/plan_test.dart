@@ -750,21 +750,21 @@ void main() {
   }
 
   testWidgets(
-    'on the free plan AI 연결 is locked and each row opens the purchase sheet, the address withheld',
+    'on the free plan AI 연결 is one locked row that opens the purchase sheet, with no address and no way to connect',
     (tester) async {
       await pumpScreen(tester);
 
       expect(shownText('AI connection'), findsOneWidget);
-      expect(lock(), findsNWidgets(3));
-      expect(shownText(_mcpServer), findsNothing);
-      expect(shownText('Available with Plus'), findsOneWidget);
-      for (final row in ['Claude', 'ChatGPT', 'Server address']) {
-        await tapAndSettle(tester, shownText(row));
-        expect(find.byType(PlusSheet), findsOneWidget, reason: row);
-        await tester.tapAt(const Offset(10, 10));
-        await tester.pumpAndSettle();
-        expect(find.byType(PlusSheet), findsNothing, reason: row);
+      expect(lock(), findsOneWidget);
+      for (final open in [_mcpServer, 'Server address', 'Claude', 'ChatGPT']) {
+        expect(shownText(open), findsNothing, reason: open);
       }
+      expect(
+        shownTextContaining('can read, add, change and delete'),
+        findsNothing,
+      );
+      await tapAndSettle(tester, shownText('Available with Plus'));
+      expect(find.byType(PlusSheet), findsOneWidget);
     },
   );
 
@@ -825,7 +825,7 @@ void main() {
       );
       expect(shownText('Free'), findsOneWidget);
       expect(shownText('Learn about Plus'), findsOneWidget);
-      expect(lock(), findsNWidgets(3));
+      expect(lock(), findsOneWidget);
     },
   );
 
