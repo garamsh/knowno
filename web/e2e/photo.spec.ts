@@ -211,11 +211,13 @@ test("normalises each photo, tells of a 502 over the cards of the rest, retries 
     return again ? cardsOf(note("서울", "한국의 수도")) : providerFailed;
   });
 
-  // A first note, opened with its 카드 추가 sheet up; the photos' cards then go to a new one.
+  // A first note, whose 카드 추가 sheet is opened; the photos' cards then go to a new one.
   await page.goto("/decks");
   await addByHand(page, "노트 메뉴");
   await page.getByRole("textbox", { name: "노트 이름", exact: true }).fill("임시");
-  await page.getByRole("button", { name: "저장하고 카드 추가", exact: true }).click();
+  await page.getByRole("button", { name: "만들기", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "임시", exact: true })).toBeVisible();
+  await addByHand(page);
   await expect(page.getByRole("dialog", { name: "카드 추가", exact: true })).toBeVisible();
   await page.getByLabel("앨범에서 고르기", { exact: true }).setInputFiles([
     { name: "large.jpg", mimeType: "image/jpeg", buffer: largeBytes },
@@ -366,7 +368,9 @@ test("leaves a failed photo import by the browser's back in one step, and the ne
   await page.goto("/decks");
   await addByHand(page, "노트 메뉴");
   await page.getByRole("textbox", { name: "노트 이름", exact: true }).fill("임시");
-  await page.getByRole("button", { name: "저장하고 카드 추가", exact: true }).click();
+  await page.getByRole("button", { name: "만들기", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "임시", exact: true })).toBeVisible();
+  await addByHand(page);
   const sheet = page.getByRole("dialog", { name: "카드 추가", exact: true });
   await expect(sheet).toBeVisible();
   const photo = { name: "page.jpg", mimeType: "image/jpeg", buffer: Buffer.from(jpeg, "base64") };
@@ -448,7 +452,9 @@ test("reads on while the user studies, its bar heading each page and covering no
   await page.goto("/decks");
   await addByHand(page, "노트 메뉴");
   await page.getByRole("textbox", { name: "노트 이름", exact: true }).fill("수도");
-  await page.getByRole("button", { name: "저장하고 카드 추가", exact: true }).click();
+  await page.getByRole("button", { name: "만들기", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "수도", exact: true })).toBeVisible();
+  await addByHand(page);
   const sheet = page.getByRole("dialog", { name: "카드 추가", exact: true });
   await expect(sheet).toBeVisible();
   const photo = (name: string) => ({

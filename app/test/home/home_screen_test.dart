@@ -13,6 +13,7 @@ import 'package:knowno/deck/deck.dart';
 import 'package:knowno/design/app_button.dart';
 import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/mascot.dart';
+import 'package:knowno/design/app_text_field.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/home/src/above_menu.dart';
 import 'package:knowno/home/src/deck_screen.dart';
@@ -728,7 +729,7 @@ void main() {
         expect(shownText('Shall we make your first note?'), findsOneWidget);
         expect(find.byType(EditableText), findsNothing);
         await list.tap('Create a note');
-        expect(find.byType(NewDeckScreen), findsOneWidget);
+        expect(find.byType(NewDeckSheet), findsOneWidget);
         await list.close();
 
         final one = await _open(tester, decks: const ['Alpha']);
@@ -883,7 +884,7 @@ void main() {
         );
         expect(create.variant, AppButtonVariant.primary);
         await list.tap('Create a note');
-        expect(find.byType(NewDeckScreen), findsOneWidget);
+        expect(find.byType(NewDeckSheet), findsOneWidget);
         await list.close();
       },
     );
@@ -891,23 +892,25 @@ void main() {
 
   group('새 노트', () {
     testWidgets(
-      '새 노트 is a screen of the name and the covers; Save makes the deck with the cover chosen and opens it above the menu',
+      '새 노트 rises over the menu; Create makes the note with the cover chosen and opens it, empty',
       (tester) async {
         final list = await _open(tester, fresh: {'Alpha': 1});
         await list.newDeck();
-        expect(find.byType(NewDeckScreen), findsOneWidget);
-        expect(find.byType(BottomSheet), findsNothing);
-        expect(list.tab('Home'), findsNothing);
+        expect(find.byType(NewDeckSheet), findsOneWidget);
+        // Over the menu's bar, which the barrier covers.
+        expect(list.tab('Home').hitTestable(), findsNothing);
 
-        await list.tap('Save');
-        expect(shownText('Enter a name'), findsOneWidget);
-        await tester.enterText(find.byType(EditableText), 'Delta');
-        await tester.ensureVisible(find.bySemanticsLabel('Snail'));
+        await tester.enterText(
+          widgetWithShownText(AppTextField, 'Note name'),
+          'Delta',
+        );
         await tester.pumpAndSettle();
+        await list.tap('Change cover');
         await tester.tap(find.bySemanticsLabel('Snail'));
         await tester.pumpAndSettle();
-        await list.tap('Save');
+        await list.tap('Create');
 
+        expect(find.byType(NewDeckSheet), findsNothing);
         expect(find.byType(DeckScreen), findsOneWidget);
         expect(shownText('Delta'), findsOneWidget);
         expect(list.tab('Home'), findsOneWidget);
@@ -916,19 +919,6 @@ void main() {
           tester.element(find.byType(DeckScreen)),
         ).read(decksProvider).value!.firstWhere((deck) => deck.name == 'Delta');
         expect(stored.icon, chosenCoverKey(Cover.snail));
-        await list.close();
-      },
-    );
-
-    testWidgets(
-      'Save and add cards opens the new deck with the add-card sheet up',
-      (tester) async {
-        final list = await _open(tester, fresh: {'Alpha': 1});
-        await list.newDeck();
-        await tester.enterText(find.byType(EditableText), 'Delta');
-        await list.tap('Save and add cards');
-        expect(find.byType(DeckScreen), findsOneWidget);
-        expect(shownText('Enter by hand'), findsOneWidget);
         await list.close();
       },
     );
@@ -983,7 +973,7 @@ void main() {
           await tester.pumpAndSettle();
           await tester.tap(find.byTooltip('새 노트'));
           await tester.pumpAndSettle();
-          expect(find.byType(NewDeckScreen), findsOneWidget);
+          expect(find.byType(NewDeckSheet), findsOneWidget);
           await _scrollThrough(tester);
           expect(tester.takeException(), isNull);
           await list.close();

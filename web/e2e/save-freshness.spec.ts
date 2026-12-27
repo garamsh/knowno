@@ -138,7 +138,7 @@ test("shows a note 새 노트 makes on the 노트 page a back returns to", async
   const { notes, row } = await seeded(page, context, baseURL);
   await addByHand(page, "노트 메뉴");
   await page.getByRole("textbox", { name: "노트 이름", exact: true }).fill("Fresh");
-  await page.getByRole("button", { name: "저장", exact: true }).click();
+  await page.getByRole("button", { name: "만들기", exact: true }).click();
   const fresh = page.getByRole("heading", { level: 1, name: "Fresh", exact: true });
   await expect(fresh).toBeVisible();
   await page.goBack();

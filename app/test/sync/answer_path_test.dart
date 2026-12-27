@@ -83,8 +83,9 @@ void main() {
       widgetWithShownText(AppTextField, 'Note name'),
       'French',
     );
+    await tester.pump();
     // Saving 새 노트 makes the deck and opens it.
-    await tapAndSettle(tester, 'Save');
+    await tapAndSettle(tester, 'Create');
     for (final (front, back) in [('Chat', 'cat'), ('Chien', 'dog')]) {
       await tapAndSettle(tester, 'Add card');
       await tapAndSettle(tester, 'Enter by hand');
