@@ -28,64 +28,48 @@ class AppLocalizationsKo extends AppLocalizations {
   String get deckAppearance => '노트 꾸미기';
 
   @override
-  String get deckAppearanceIcon => '아이콘';
+  String get deckAppearanceCover => '표지';
 
   @override
-  String get deckAppearanceColor => '색';
+  String coverName(String cover) {
+    String _temp0 = intl.Intl.selectLogic(cover, {
+      'teapot': '주전자',
+      'daruma': '다루마',
+      'lantern': '홍등',
+      'wordCards': '낱말카드',
+      'fan': '부채',
+      'eraser': '지우개',
+      'inkstone': '벼루',
+      'combPot': '토기',
+      'camel': '낙타',
+      'lighthouse': '등대',
+      'coinPurse': '동전지갑',
+      'peas': '완두',
+      'candle': '양초',
+      'yoyo': '요요',
+      'abacus': '주판',
+      'mortar': '약절구',
+      'stamp': '도장',
+      'oldMonitor': '옛 모니터',
+      'janggu': '장구',
+      'bundle': '보따리',
+      'answerSheet': '답안지',
+      'acorn': '도토리',
+      'mushroom': '버섯',
+      'radish': '순무',
+      'shell': '조개',
+      'mitten': '벙어리장갑',
+      'snail': '달팽이',
+      'other': '표지',
+    });
+    return '$_temp0';
+  }
 
   @override
   String get deckAppearanceImage => '사진';
 
   @override
-  String get deckImageFromAlbum => '앨범에서 고르기';
-
-  @override
-  String get deckImageFromCamera => '사진 찍기';
-
-  @override
-  String get deckImageAnother => '다른 사진';
-
-  @override
   String get deckImageRemove => '사진 삭제';
-
-  @override
-  String get deckImageUnreadable => '사진을 불러오지 못했어요. 다시 시도해 주세요.';
-
-  @override
-  String deckIconName(String icon) {
-    String _temp0 = intl.Intl.selectLogic(icon, {
-      'layers': '카드 묶음',
-      'book': '책',
-      'languages': '언어',
-      'pencil': '연필',
-      'flask': '실험',
-      'calculator': '계산기',
-      'globe': '지구본',
-      'music': '음악',
-      'palette': '팔레트',
-      'brain': '두뇌',
-      'code': '코드',
-      'landmark': '건축물',
-      'briefcase': '서류 가방',
-      'star': '별',
-      'other': '아이콘',
-    });
-    return '$_temp0';
-  }
-
-  @override
-  String deckColorName(String color) {
-    String _temp0 = intl.Intl.selectLogic(color, {
-      'blue': '파랑',
-      'sky': '하늘',
-      'violet': '복숭아',
-      'sand': '모래',
-      'amber': '노랑',
-      'slate': '회색',
-      'other': '색',
-    });
-    return '$_temp0';
-  }
 
   @override
   String get deleteDeck => '노트 삭제';
@@ -744,7 +728,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String todayChip(int count) {
+  String todayCount(String count) {
     return '오늘 $count';
   }
 
@@ -1311,13 +1295,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get noDeckMatches => '찾는 노트가 없어요. 다른 단어로 검색해 보세요.';
 
   @override
-  String deckMastered(int cards, int mastered) {
-    return '$cards장 중 $mastered장 익힘';
+  String deckMastered(int cards, String count) {
+    return '$cards장 중 $count 익힘';
   }
 
   @override
-  String deckLearning(int cards, int learning) {
-    return '$cards장 중 $learning장 외우는 중';
+  String deckLearning(int cards, String count) {
+    return '$cards장 중 $count 외우는 중';
+  }
+
+  @override
+  String deckProgressCount(int count) {
+    return '$count장';
   }
 
   @override

@@ -32,6 +32,7 @@
   --color-hero-button: #ffffff;
   --color-on-hero-button: #2547d0;
   --color-bar: #ffffff;
+  --color-quiet-icon: #8492be;
   --color-scrim: #00000066;
   --color-brand: #2547d0;
   --color-know: #14683f;
@@ -41,8 +42,6 @@
   --color-dont-know-edge: #7a1622;
   --color-on-dont-know-text: #ffffff;
   --color-shadow: #13224a;
-  --color-progress-learning: #a9bdf7;
-  --color-progress-new: #dce5fd;
   --color-recall-strong: #1e9e6a;
   --color-recall-fair: #f5b731;
   --color-recall-fading: #e8516a;
@@ -58,12 +57,7 @@
   /* 홈's today dot, the mascot's coral, and its label darkened to 4.5:1 on the ground. */
   --color-today-mark: #fb7262;
   --color-today-text: #c2412f;
-  --color-deck-blue: #dce6ff;
-  --color-deck-sky: #e0f0fa;
   --color-deck-peach: #ffe3dc;
-  --color-deck-amber: #ffe9a8;
-  --color-deck-slate: #e3e8f2;
-  --color-deck-sand: #f2ead8;
 
   /* Google's button (GoogleButtonStyle in app/lib/account/src/google_button.dart): its guidelines' colours, not the brand's. */
   --color-google-fill: #ffffff;
@@ -79,6 +73,7 @@
   --radius-chip: 16px;
   --radius-field: 18px;
   --radius-cover: 14px;
+  --radius-bar: 28px;
   --radius-panel: 40px;
 
   /* The type scale of AppType in theme.dart: size, line height, weight and tracking. */
@@ -168,11 +163,12 @@
   --spacing-field: 50px;
   --spacing-search: 48px;
   --spacing-tap-target: 44px;
+  --spacing-cover: 56px;
+  --spacing-header-button: 48px;
   --spacing-flat-button: 56px;
   --spacing-bar: 48px;
   --spacing-card-row: 52px;
   --spacing-large-photo-min: 240px;
-  --spacing-deck-tile: 46px;
   --spacing-listed-photo: 96px;
   --spacing-small-icon: 18px;
   --spacing-mascot-medium: 96px;
@@ -472,6 +468,7 @@
     --color-hero-button: #ffffff;
     --color-on-hero-button: #2547d0;
     --color-bar: #2c3a60;
+    --color-quiet-icon: #7f8dba;
     --color-scrim: #00000099;
     --color-brand: #1a2f78;
     --color-know: #8ce6bc;
@@ -481,8 +478,6 @@
     --color-dont-know-edge: #d97c92;
     --color-on-dont-know-text: #1d1833;
     --color-shadow: #000000;
-    --color-progress-learning: #5571b8;
-    --color-progress-new: #46557f;
     --color-recall-strong: #4fd69c;
     --color-recall-fair: #f7c64f;
     --color-recall-fading: #ff7f96;
@@ -497,12 +492,7 @@
     --color-on-dont-know-tint: #ffa8ba;
     --color-today-mark: #fb7262;
     --color-today-text: #ff9c8c;
-    --color-deck-blue: #2c3a66;
-    --color-deck-sky: #1d3a50;
     --color-deck-peach: #4a3330;
-    --color-deck-amber: #4a3b1e;
-    --color-deck-slate: #323b52;
-    --color-deck-sand: #433c30;
     --color-google-fill: #131314;
     --color-google-stroke: #8e918f;
     --color-google-label: #e3e3e3;
@@ -536,6 +526,7 @@
   --color-hero-button: #ffffff;
   --color-on-hero-button: #2547d0;
   --color-bar: #2c3a60;
+  --color-quiet-icon: #7f8dba;
   --color-scrim: #00000099;
   --color-brand: #1a2f78;
   --color-know: #8ce6bc;
@@ -545,8 +536,6 @@
   --color-dont-know-edge: #d97c92;
   --color-on-dont-know-text: #1d1833;
   --color-shadow: #000000;
-  --color-progress-learning: #5571b8;
-  --color-progress-new: #46557f;
   --color-recall-strong: #4fd69c;
   --color-recall-fair: #f7c64f;
   --color-recall-fading: #ff7f96;
@@ -561,12 +550,7 @@
   --color-on-dont-know-tint: #ffa8ba;
   --color-today-mark: #fb7262;
   --color-today-text: #ff9c8c;
-  --color-deck-blue: #2c3a66;
-  --color-deck-sky: #1d3a50;
   --color-deck-peach: #4a3330;
-  --color-deck-amber: #4a3b1e;
-  --color-deck-slate: #323b52;
-  --color-deck-sand: #433c30;
   --color-google-fill: #131314;
   --color-google-stroke: #8e918f;
   --color-google-label: #e3e3e3;

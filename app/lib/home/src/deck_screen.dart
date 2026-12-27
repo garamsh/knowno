@@ -366,19 +366,9 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
     });
   }
 
-  /// Opens 노트 꾸미기 on [deck] as stored now, and stores the pair chosen.
-  Future<void> _customize(Deck deck) async {
-    final repository = ref.read(deckRepositoryProvider);
-    final chosen = await showDeckAppearanceSheet(
-      aboveMenu(context),
-      deck: deck,
-    );
-    if (chosen == null || !mounted) return;
-    final (icon, color) = chosen;
-    await reportingFailure(context, () async {
-      await repository.setAppearance(deck.id, icon, color);
-    });
-  }
+  /// Opens 노트 꾸미기 on [deck] as stored now.
+  Future<void> _customize(Deck deck) =>
+      showDeckAppearanceSheet(aboveMenu(context), deck: deck);
 
   Future<void> _delete() async {
     final repository = ref.read(deckRepositoryProvider);

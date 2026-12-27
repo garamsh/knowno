@@ -5,23 +5,23 @@ import { createClient } from "@/supabase/server";
 import { readUserId } from "@/supabase/session";
 import { requestTimeoutMs } from "@/supabase/failure";
 import { field } from "@/supabase/row";
-import { offeredColors } from "./deck-tint";
+import { chosenCoverKey, parseCover } from "./cover";
 import { parseDeckId } from "./library";
 
 /**
- * Creation never overwrites a row; a retry keeps its original id. [color], when given, is one of
- * the four offered note colours, stored as its key.
+ * Creation never overwrites a row; a retry keeps its original id. [cover], when given, is the one
+ * the owner chose, stored as such.
  */
 export async function createDeck(
   id: string,
   name: string,
-  color?: string,
+  cover?: string,
 ): Promise<{ saved: true; deckId: string } | { saved: false; message: string }> {
   if (!parseDeckId(id) || typeof name !== "string" || !name.trim() || name.length > 500)
     return { saved: false, message: "이름을 입력해 주세요" };
-  // The argument crosses the network; only an offered key is stored.
-  const offered = offeredColors.find((key) => key === color);
-  if (color !== undefined && !offered)
+  // The argument crosses the network; only a cover this version knows is stored.
+  const chosen = parseCover(cover);
+  if (cover !== undefined && !chosen)
     return { saved: false, message: "노트를 만들지 못했어요. 다시 시도해 주세요." };
   const client = await createClient();
   const session = await readUserId(client);
@@ -35,7 +35,7 @@ export async function createDeck(
         user_id: session.userId,
         name: name.trim(),
         visibility: "private",
-        ...(offered && { color: offered }),
+        ...(chosen && { icon: chosenCoverKey(chosen) }),
         created_at: now,
         updated_at: now,
       },

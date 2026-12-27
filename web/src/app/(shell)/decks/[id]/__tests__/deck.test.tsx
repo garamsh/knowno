@@ -182,7 +182,7 @@ describe("the deck page", () => {
       cleanup();
       await open(name);
       const settings = screen.getByRole("button", { name: "노트 설정" });
-      expect(settings).toHaveClass("size-tap-target", "shadow-row", "bg-surface");
+      expect(settings).toHaveClass("size-header-button", "shadow-row", "bg-surface");
       expect(settings.closest("header")).toBe(
         screen.getByRole("heading", { level: 1, name: title }).closest("header"),
       );

@@ -128,71 +128,35 @@ abstract class AppLocalizations {
   /// **'노트 이름 바꾸기'**
   String get renameDeck;
 
-  /// The deck menu's item, and the title of the sheet in which the user chooses the icon and colour of a deck's tile.
+  /// The deck menu's item, and the title of the sheet in which the user chooses a note's cover.
   ///
   /// In ko, this message translates to:
   /// **'노트 꾸미기'**
   String get deckAppearance;
 
-  /// In the 노트 꾸미기 sheet: the heading over the icons a deck's tile can hold.
+  /// In the 노트 꾸미기 sheet and on 새 노트: the heading over the covers a note can have.
   ///
   /// In ko, this message translates to:
-  /// **'아이콘'**
-  String get deckAppearanceIcon;
+  /// **'표지'**
+  String get deckAppearanceCover;
 
-  /// In the 노트 꾸미기 sheet: the heading over the colours a deck's tile can take.
+  /// What a screen reader calls a cover among the choices of 노트 꾸미기 and 새 노트, by the cover's name in the code.
   ///
   /// In ko, this message translates to:
-  /// **'색'**
-  String get deckAppearanceColor;
+  /// **'{cover, select, teapot{주전자} daruma{다루마} lantern{홍등} wordCards{낱말카드} fan{부채} eraser{지우개} inkstone{벼루} combPot{토기} camel{낙타} lighthouse{등대} coinPurse{동전지갑} peas{완두} candle{양초} yoyo{요요} abacus{주판} mortar{약절구} stamp{도장} oldMonitor{옛 모니터} janggu{장구} bundle{보따리} answerSheet{답안지} acorn{도토리} mushroom{버섯} radish{순무} shell{조개} mitten{벙어리장갑} snail{달팽이} other{표지}}'**
+  String coverName(String cover);
 
-  /// In the 노트 꾸미기 sheet: the heading over the ways to put a photo on a deck's tile in place of its icon.
+  /// In the 노트 꾸미기 sheet: the heading over the photo a note has in place of a cover.
   ///
   /// In ko, this message translates to:
   /// **'사진'**
   String get deckAppearanceImage;
 
-  /// In the 노트 꾸미기 sheet: the button that picks the tile's photo from the photo library.
-  ///
-  /// In ko, this message translates to:
-  /// **'앨범에서 고르기'**
-  String get deckImageFromAlbum;
-
-  /// In the 노트 꾸미기 sheet: the button that takes the tile's photo with the camera.
-  ///
-  /// In ko, this message translates to:
-  /// **'사진 찍기'**
-  String get deckImageFromCamera;
-
-  /// In the 노트 꾸미기 choices, while the tile shows a photo: the button that picks another from the photo library.
-  ///
-  /// In ko, this message translates to:
-  /// **'다른 사진'**
-  String get deckImageAnother;
-
-  /// In the 노트 꾸미기 sheet: the button that takes the photo off the tile, which then shows its icon again.
+  /// In the 노트 꾸미기 sheet: the button that takes away the photo, which then shows the note's cover.
   ///
   /// In ko, this message translates to:
   /// **'사진 삭제'**
   String get deckImageRemove;
-
-  /// In the 노트 꾸미기 sheet: shown when the picked photo, the camera or the photo library could not be read.
-  ///
-  /// In ko, this message translates to:
-  /// **'사진을 불러오지 못했어요. 다시 시도해 주세요.'**
-  String get deckImageUnreadable;
-
-  /// What a screen reader calls an icon in the 노트 꾸미기 sheet, by the icon's stored key.
-  ///
-  /// In ko, this message translates to:
-  /// **'{icon, select, layers{카드 묶음} book{책} languages{언어} pencil{연필} flask{실험} calculator{계산기} globe{지구본} music{음악} palette{팔레트} brain{두뇌} code{코드} landmark{건축물} briefcase{서류 가방} star{별} other{아이콘}}'**
-  String deckIconName(String icon);
-
-  /// What a screen reader calls a colour in the 노트 꾸미기 sheet, by the colour's stored key.
-  ///
-  /// In ko, this message translates to:
-  /// **'{color, select, blue{파랑} sky{하늘} violet{복숭아} sand{모래} amber{노랑} slate{회색} other{색}}'**
-  String deckColorName(String color);
 
   /// Menu item for deleting a deck.
   ///
@@ -1363,11 +1327,11 @@ abstract class AppLocalizations {
   /// **'카드 {count}장'**
   String cardCount(int count);
 
-  /// Chip on a deck row: how many of its cards a session would study now.
+  /// At the right of a deck row's name: how many of its cards a session would study now, the number drawn in the accent.
   ///
   /// In ko, this message translates to:
   /// **'오늘 {count}'**
-  String todayChip(int count);
+  String todayCount(String count);
 
   /// Hint of the card list search field.
   ///
@@ -2209,7 +2173,7 @@ abstract class AppLocalizations {
   /// **'노트에서 카드 추가'**
   String get addCardsInDecks;
 
-  /// Home screen heading before the user has any deck.
+  /// On the home screen and the 노트 tab before the user has any deck, over the button that makes one.
   ///
   /// In ko, this message translates to:
   /// **'첫 노트를 만들어 볼까요?'**
@@ -2227,7 +2191,7 @@ abstract class AppLocalizations {
   /// **'공개 노트 둘러보기'**
   String get browsePublicDecks;
 
-  /// The entry that opens the new-deck sheet: the 노트 tab's button under the rows and the first-run home's primary.
+  /// The entry that opens the new-deck sheet: the primary of the 노트 tab with no note and of the first-run home.
   ///
   /// In ko, this message translates to:
   /// **'새 노트 만들기'**
@@ -2299,17 +2263,23 @@ abstract class AppLocalizations {
   /// **'찾는 노트가 없어요. 다른 단어로 검색해 보세요.'**
   String get noDeckMatches;
 
-  /// Under a deck row's name and on the deck page's today card, over the progress bar: how many of the deck's cards are mastered (interval of 21 days or more).
+  /// Under a deck row's name: how many of its cards are mastered (interval of 21 days or more). The count is deckProgressCount, drawn in bold.
   ///
   /// In ko, this message translates to:
-  /// **'{cards}장 중 {mastered}장 익힘'**
-  String deckMastered(int cards, int mastered);
+  /// **'{cards}장 중 {count} 익힘'**
+  String deckMastered(int cards, String count);
 
-  /// In place of deckMastered while no card is mastered and some are being learned: how many.
+  /// In place of deckMastered while no card of the deck is mastered and some have been studied: how many have. The count is deckProgressCount, drawn in bold.
   ///
   /// In ko, this message translates to:
-  /// **'{cards}장 중 {learning}장 외우는 중'**
-  String deckLearning(int cards, int learning);
+  /// **'{cards}장 중 {count} 외우는 중'**
+  String deckLearning(int cards, String count);
+
+  /// The count in deckMastered and deckLearning, drawn in bold.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}장'**
+  String deckProgressCount(int count);
 
   /// Under a deck row's name on the 노트 tab while its progress is read, and for a deck with no card: how many cards the deck holds.
   ///
