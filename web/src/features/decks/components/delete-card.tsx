@@ -45,9 +45,13 @@ export function DeleteCard({
           pending={pending}
           onConfirm={() => {
             start(async () => {
-              const result = await deleteCard(id);
-              if (result.deleted) close();
-              else setProblem(result.message);
+              try {
+                const result = await deleteCard(id);
+                if (result.deleted) close();
+                else setProblem(result.message);
+              } catch {
+                setProblem("카드를 삭제하지 못했어요. 다시 시도해 주세요.");
+              }
             });
           }}
           close={() => {

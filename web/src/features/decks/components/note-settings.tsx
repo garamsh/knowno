@@ -460,13 +460,17 @@ function DeleteSheet({
       pending={pending}
       onConfirm={() => {
         start(async () => {
-          const result = await deleteDeck(deck.id);
-          if (result.deleted)
-            leaveThen(() => {
-              close();
-              router.push("/decks");
-            });
-          else setProblem(result.message);
+          try {
+            const result = await deleteDeck(deck.id);
+            if (result.deleted)
+              leaveThen(() => {
+                close();
+                router.push("/decks");
+              });
+            else setProblem(result.message);
+          } catch {
+            setProblem("노트를 삭제하지 못했어요. 다시 시도해 주세요.");
+          }
         });
       }}
       close={close}
