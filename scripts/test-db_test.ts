@@ -52,20 +52,20 @@ Deno.test("runs the pgTAP tests on a stack of its own, counts them, then stops i
 
 Deno.test("skips a port something listens on and one another run reserved", async () => {
   const { repo, tmp } = await fixture();
-  await Deno.mkdir(`${tmp}/knowno-test-db/54401`, { recursive: true });
+  await Deno.mkdir(`${tmp}/knowno-test-db/24401`, { recursive: true });
   let listener: Deno.Listener | undefined;
   try {
-    listener = Deno.listen({ hostname: "127.0.0.1", port: 54400 });
+    listener = Deno.listen({ hostname: "127.0.0.1", port: 24400 });
   } catch {
-    // Something on this host listens on 54400 already, which serves the test as well.
+    // Something on this host listens on 24400 already, which serves the test as well.
   }
   try {
     const { path, log } = await host({ docker: DOCKER, supabase: SUPABASE });
     const ran = await program(repo, "test-db", [], { PATH: path, TMPDIR: tmp });
     assert.equal(ran.code, 0, ran.stderr);
     const port = Number((await log()).match(/^env knowno_test_(\d+)/m)?.[1]);
-    assert.ok(port > 54401 && port <= 54499, `took ${port}`);
-    assert.deepEqual(await reservationsLeft(tmp), ["54401"]);
+    assert.ok(port > 24401 && port <= 24499, `took ${port}`);
+    assert.deepEqual(await reservationsLeft(tmp), ["24401"]);
   } finally {
     listener?.close();
   }

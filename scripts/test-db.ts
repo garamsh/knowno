@@ -2,7 +2,7 @@
 // The stack gets its own project id and database port, so concurrent runs and the shared knowno
 // stack never meet; it is stopped, with its data, however the run ends.
 import { captured, entry, fail, fed, Stop } from "./process.ts";
-import { DATABASE_ONLY, dockerReady, Stack } from "./stack.ts";
+import { DATABASE_ONLY, dockerReady, PORTS, Stack } from "./stack.ts";
 
 /** The test and file counts of pgTAP's "Files=<n>, Tests=<n>," line. */
 export function pgTapCounts(
@@ -28,7 +28,7 @@ alter database postgres set knowno.privileges = :'privileges';
 async function main(): Promise<void> {
   if (!(await dockerReady("the database tests in supabase/tests/"))) return;
   const stack = new Stack("the test stack");
-  const port = await stack.reserve(54400, 54499);
+  const port = await stack.reserve(...PORTS.database);
   stack.env.SUPABASE_PROJECT_ID = `knowno_test_${port}`;
   stack.env.SUPABASE_DB_PORT = `${port}`;
   await stack.run(async () => {

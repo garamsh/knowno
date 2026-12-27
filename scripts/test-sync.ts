@@ -5,7 +5,7 @@
 // project id and reserved ports, stopped with its data however the run ends. It runs Postgres,
 // Auth, PostgREST and the API gateway, which the tests sign in and sync through.
 import { captured, entry, fail, Stop } from "./process.ts";
-import { dockerReady, Stack, WITH_API } from "./stack.ts";
+import { dockerReady, PORTS, Stack, WITH_API } from "./stack.ts";
 
 const TEST_FILES = [
   "test/sync/two_devices_test.dart",
@@ -24,8 +24,8 @@ async function main(): Promise<void> {
   const files = TEST_FILES.join(" ");
   if (!(await dockerReady(`the stack tests in app/ (${files})`))) return;
   const stack = new Stack("the sync test stack");
-  const dbPort = await stack.reserve(54400, 54499);
-  const apiPort = await stack.reserve(54500, 54599);
+  const dbPort = await stack.reserve(...PORTS.database);
+  const apiPort = await stack.reserve(...PORTS.api);
   stack.env.SUPABASE_PROJECT_ID = `knowno_sync_${dbPort}`;
   stack.env.SUPABASE_DB_PORT = `${dbPort}`;
   stack.env.SUPABASE_API_PORT = `${apiPort}`;
