@@ -17,7 +17,7 @@ import { signedInCookies } from "@/testing/session";
 import { type DisplayNameRead, NoteSettings } from "../components/note-settings";
 import { parseCardContent } from "../card-content";
 import type { Card, CardId, Deck, DeckId } from "../library";
-import { coverColumn, coverNames, covers } from "../cover";
+import { coverNames, covers } from "../cover";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
@@ -86,42 +86,37 @@ describe("노트 설정", () => {
     expect(testRouter.refresh).not.toHaveBeenCalled();
   });
 
-  it("previews the cover chosen in 노트 꾸미기 and stores it, offering no photo", async () => {
+  it("offers every cover in 노트 꾸미기 with the note's own pressed, and stores the one pressed", async () => {
     db.seed("decks", deckRow("deck", "French"));
     await choose("노트 꾸미기");
-    const dialog = screen.getByRole("dialog", { name: "노트 꾸미기" });
-    const sheet = within(dialog);
+    const sheet = within(screen.getByRole("dialog", { name: "노트 꾸미기" }));
     expect(
       within(sheet.getByRole("group", { name: "표지" }))
-        .getAllByRole("radio")
-        .map((radio) => radio.getAttribute("aria-label")),
+        .getAllByRole("button")
+        .map((cover) => cover.getAttribute("aria-label")),
     ).toEqual(covers.map((cover) => coverNames[cover]));
-    expect(sheet.getByRole("radio", { name: "낱말카드" })).toBeChecked();
+    expect(sheet.getAllByRole("button", { pressed: true })).toEqual([
+      sheet.getByRole("button", { name: "낱말카드" }),
+    ]);
     expect(sheet.queryByText(/사진|앨범/)).not.toBeInTheDocument();
 
-    await userEvent.click(sheet.getByRole("radio", { name: "달팽이" }));
-    // The first cover drawn is the preview, over the choices.
-    expect(
-      dialog.querySelector<HTMLElement>(".cover")?.style.getPropertyValue("--cover-column"),
-    ).toBe(coverColumn("snail"));
-    await userEvent.click(sheet.getByRole("button", { name: "저장" }));
+    await userEvent.click(sheet.getByRole("button", { name: "달팽이" }));
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
     expect(db.rows.decks[0]).toMatchObject({ icon: "cover:snail" });
   });
 
-  it("says under the covers that storing the choice failed, and stays open", async () => {
+  it("says that storing the cover failed, and stays open", async () => {
     await choose("노트 꾸미기");
     const sheet = within(screen.getByRole("dialog", { name: "노트 꾸미기" }));
-    await userEvent.click(sheet.getByRole("radio", { name: "달팽이" }));
-    await userEvent.click(sheet.getByRole("button", { name: "저장" }));
+    await userEvent.click(sheet.getByRole("button", { name: "달팽이" }));
     expect(await sheet.findByRole("alert")).toHaveTextContent(
       "이 노트는 삭제됐어요. 다른 노트를 골라 주세요.",
     );
   });
 
-  it("starts 노트 꾸미기 on the photo of before the covers, which 사진 삭제 removes from the preview and the note, leading to the covers", async () => {
+  it("shows a photo of before the covers over them, says a cover deletes it, and puts the one pressed in its place", async () => {
     const photo = uuidOf("photo");
     db.seed("decks", { ...deckRow("deck", "French"), image_media_id: photo, icon: "music" });
     db.rows.media.push({ user_id: testUser.id, id: photo });
@@ -134,15 +129,12 @@ describe("노트 설정", () => {
     expect(dialog.querySelector("[style*='background-image']")).toHaveStyle({
       backgroundImage: 'url("https://signed/photo")',
     });
-    expect(sheet.queryByRole("group", { name: "표지" })).not.toBeInTheDocument();
-    await userEvent.click(sheet.getByRole("button", { name: "사진 삭제" }));
-    expect(dialog.querySelector("[style*='background-image']")).toBeNull();
-    // The cover of the icon the note stored before the covers.
-    expect(sheet.getByRole("radio", { name: "장구" })).toBeChecked();
-    await userEvent.click(sheet.getByRole("button", { name: "저장" }));
+    expect(sheet.getByText("표지를 고르면 지금 사진은 지워져요")).toBeInTheDocument();
+    expect(sheet.queryAllByRole("button", { pressed: true })).toEqual([]);
+    await userEvent.click(sheet.getByRole("button", { name: "달팽이" }));
     // The note is written first and the photo's file removed after, so the file is waited on too.
     await waitFor(() => {
-      expect(db.rows.decks[0]).toMatchObject({ image_media_id: null, icon: "music" });
+      expect(db.rows.decks[0]).toMatchObject({ image_media_id: null, icon: "cover:snail" });
       expect(storage.objects.size).toBe(0);
     });
   });

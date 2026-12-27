@@ -618,7 +618,7 @@ void main() {
       await tester.pumpAndSettle();
       await shot(tester, '03-new-deck');
       // Saving opens the deck, empty, adding a card its one primary.
-      await tap(tester, shownText(ko.save));
+      await tap(tester, shownText(ko.makeDeck));
       await shot(tester, '04-card-list-empty');
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -628,9 +628,15 @@ void main() {
       await largest(tester, '16-today-no-cards');
       await showNotes(tester);
       await tap(tester, find.byTooltip(ko.newDeck));
-      await tester.enterText(find.byType(EditableText), '일본어 N3 한자');
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(NewDeckSheet),
+          matching: find.byType(EditableText),
+        ),
+        '일본어 N3 한자',
+      );
       await tester.pumpAndSettle();
-      await tap(tester, shownText(ko.save));
+      await tap(tester, shownText(ko.makeDeck));
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
 
@@ -687,9 +693,8 @@ void main() {
       await shot(tester, '08b-deck-menu');
       await largest(tester, '08b-deck-menu');
       await tap(tester, shownText(ko.deckAppearance));
-      await tap(tester, find.bySemanticsLabel(ko.coverName('snail')));
       await shot(tester, '03c-deck-appearance');
-      await tap(tester, shownText(ko.save));
+      await tap(tester, find.bySemanticsLabel(ko.coverName('snail')));
       await tap(tester, find.byTooltip(ko.deckActions));
       await tap(tester, shownText(ko.deleteDeck));
       await shot(tester, '09-delete-deck-confirm');
@@ -2590,26 +2595,29 @@ void main() {
               locale: const Locale('ko'),
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
-              home: const NewDeckScreen(),
+              home: Scaffold(
+                body: Builder(
+                  builder: (context) => TextButton(
+                    onPressed: () => showNewDeckSheet(context),
+                    child: const Text('open'),
+                  ),
+                ),
+              ),
             ),
           ),
         );
         await tester.pumpAndSettle();
+        await tap(tester, find.text('open'));
         await shot(tester, '03d-new-deck-open$suffix');
-        if (scale > 1) {
-          await tester.drag(
-            find.byType(Scrollable).first,
-            const Offset(0, -900),
-          );
-          await tester.pumpAndSettle();
-          await shot(tester, '03d-new-deck-open$suffix-below');
-          await unmount(tester);
-          return;
-        }
         await tester.enterText(find.byType(EditableText), '화학 기초');
-        await shot(tester, '03e-new-deck-named');
-        await tap(tester, find.bySemanticsLabel(ko.coverName('snail')));
-        await shot(tester, '03e-new-deck-chosen');
+        await tester.pumpAndSettle(const Duration(milliseconds: 300));
+        await shot(tester, '03e-new-deck-named$suffix');
+        await tap(tester, find.bySemanticsLabel(ko.changeCover));
+        await shot(tester, '03e-new-deck-covers$suffix');
+        if (scale == 1) {
+          await tap(tester, find.bySemanticsLabel(ko.coverName('snail')));
+          await shot(tester, '03e-new-deck-chosen');
+        }
         await unmount(tester);
       });
     }
@@ -2743,7 +2751,7 @@ void main() {
       await tap(tester, shownText(ko.newDeckTitle));
       await tester.enterText(find.byType(EditableText), '영단어 기본');
       await tester.pumpAndSettle();
-      await tap(tester, shownText(ko.save));
+      await tap(tester, shownText(ko.makeDeck));
       for (final (front, back) in [
         ('ephemeral', '덧없는, 순간적인'),
         ('meticulous', '꼼꼼한, 세심한'),
@@ -2974,7 +2982,7 @@ void main() {
       await tap(tester, shownText(ko.newDeckTitle));
       await tester.enterText(find.byType(EditableText), '영단어 기본');
       // Saving opens the deck, which back leaves.
-      await tap(tester, shownText(ko.save));
+      await tap(tester, shownText(ko.makeDeck));
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await shot(tester, '27a-photo-bar-paused');

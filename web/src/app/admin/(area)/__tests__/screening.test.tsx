@@ -187,7 +187,7 @@ describe("검토 중인 노트", () => {
     expect(section.querySelector("mark")).toHaveTextContent("010-1234-5678");
 
     cleanup();
-    await render(OverviewContent, {});
+    await render(OverviewContent, { searchParams: Promise.resolve({}) });
     const waiting = screen.getByText("공개 전 점검에서 걸린 노트 2개").closest("li");
     expect(within(waiting as HTMLElement).getByRole("link", { name: "검토" })).toHaveAttribute(
       "href",
@@ -196,7 +196,7 @@ describe("검토 중인 노트", () => {
 
     cleanup();
     admin.holds.length = 0;
-    await render(OverviewContent, {});
+    await render(OverviewContent, { searchParams: Promise.resolve({}) });
     expect(screen.queryByText(/공개 전 점검에서 걸린 노트/)).not.toBeInTheDocument();
   });
 });
