@@ -119,6 +119,9 @@ final class JobPhoto {
 
   Completer<void>? _cancel;
 
+  /// Whether the function said it reads the photo no more after its first time.
+  bool _rereadRefused = false;
+
   /// How often in a row the function had no room for it.
   int _busy = 0;
 
@@ -132,6 +135,32 @@ final class JobPhoto {
     _held = false;
     _sending?.cancel();
     _sending = null;
+  }
+}
+
+/// What reading a photo again replaced, for the way back.
+final class PhotoReread {
+  PhotoReread._(this.photo, this.cards, this._list)
+    : _state = photo.state,
+      _unread = photo._unread,
+      _cut = photo._cut;
+
+  final JobPhoto photo;
+
+  /// How many cards the photo has since.
+  final int cards;
+
+  final ReplacedPhoto _list;
+  final PhotoState _state;
+  final List<UnreadPlace> _unread;
+  final bool _cut;
+
+  void _undo() {
+    _list.undo();
+    photo
+      ..state = _state
+      .._unread = _unread
+      .._cut = _cut;
   }
 }
 
@@ -396,6 +425,160 @@ final class ImportJob extends ChangeNotifier {
   /// [refined]'s, for the undo.
   (JobPhoto, List<UnreadPlace>)? _written;
 
+  /// Which of the list's photos may be read again; null while it is not read,
+  /// or cannot be, when nothing is offered.
+  RereadAllowance? rereadAllowance;
+
+  /// The photo being read again; null while none is.
+  JobPhoto? get rereading => _rereading?.photo;
+  ({JobPhoto photo, Completer<void> cancel})? _rereading;
+
+  /// The last change of the list where that was a photo read again, which
+  /// [undoReread] takes back; null once it has, or once the cards were refined
+  /// or a photo's added since. The device does not keep it.
+  PhotoReread? reread;
+
+  /// The photo last asked to be read again, and why it was not; null when it
+  /// was.
+  ({JobPhoto photo, PhotoImportFailure failure})? rereadFailure;
+
+  /// Whether the list waits for an answer that changes its cards.
+  bool get changing => refining != null || rereading != null;
+
+  /// Whether [photo] may be read again.
+  bool canReread(JobPhoto photo) => switch (rereadAllowance) {
+    final allowance? =>
+      allowance.open &&
+          !photo._rereadRefused &&
+          allowance.available.contains(photo._sets.lastOrNull),
+    null => false,
+  };
+
+  /// Whether [photo] could be read again but for the month's limit.
+  bool rereadsUsedUp(JobPhoto photo) => switch (rereadAllowance) {
+    (:final open, leftMonth: 0, :final done, available: _) =>
+      open &&
+          !photo._rereadRefused &&
+          photo._sets.isNotEmpty &&
+          !done.contains(photo._sets.last),
+    _ => false,
+  };
+
+  /// Reads [photo] again and puts the cards found in the place of all it has in
+  /// [list]; on a failure those stay. It counts as no photo. Nothing is done
+  /// while another answer is waited for, or where [canReread] says no.
+  Future<void> rereadPhoto(JobPhoto photo) async {
+    final list = this.list;
+    final kept = photo._kept;
+    if (list == null ||
+        kept == null ||
+        changing ||
+        reading ||
+        !canReread(photo)) {
+      return;
+    }
+    final run = _rereading = (photo: photo, cancel: Completer<void>());
+    rereadFailure = null;
+    lastRefinement = null;
+    refineFailure = null;
+    notifyListeners();
+    Extracted? read;
+    PhotoImportFailure? failure;
+    try {
+      read = await _client.reread(
+        JpegPhoto.stored(await _store.photo(kept.key), kept.width, kept.height),
+        set: photo._sets.last,
+        cancel: run.cancel.future,
+      );
+    } on PhotoImportFailure catch (refused) {
+      failure = refused;
+    }
+    if (!identical(_rereading, run)) return;
+    _rereading = null;
+    if (read != null) {
+      _replace(list, photo, read);
+    } else if (failure != null) {
+      rereadFailure = (photo: photo, failure: failure);
+      photo._rereadRefused = failure is RereadRefused;
+    }
+    listEdited();
+    if (read != null ||
+        failure is RereadRefused ||
+        failure is RereadLimitReached) {
+      await _readRereadAllowance();
+    }
+  }
+
+  /// Puts what was [read] of [photo] into [list] in the place of what was.
+  void _replace(ImportList list, JobPhoto photo, Extracted read) {
+    final at = listed.indexOf(photo);
+    final forms = {
+      for (final section in list.sectionsOf(at)) section.formKey: section.form,
+    };
+    final before = list.replacePhoto(at, read.cards, cardsOf: _cardsOf);
+    reread = PhotoReread._(
+      photo,
+      list
+              .sectionsOf(at)
+              .fold(0, (count, section) => count + section.rows.length) +
+          list.sharedOf(at),
+      before,
+    );
+    photo
+      ..state = PhotoRead(read.cards)
+      .._unread = read.unread
+      .._cut = read.cut;
+    refined = null;
+    _written = null;
+    if (target case final deck?) {
+      this.forms.applyTo(list, deck, sections: list.sectionsOf(at));
+    }
+    for (final section in list.sectionsOf(at)) {
+      section.form = forms[section.formKey] ?? section.form;
+    }
+  }
+
+  /// The cards the photo counted [photo] in the list gave.
+  List<CandidateCard> _cardsOf(int photo) => switch (listed[photo].state) {
+    PhotoRead(:final cards) => cards,
+    _ => const [],
+  };
+
+  /// Waits no longer for the photo being read again, whose cards stay.
+  void stopRereading() {
+    final run = _rereading;
+    if (run == null) return;
+    _rereading = null;
+    run.cancel.complete();
+    notifyListeners();
+    unawaited(_readRereadAllowance());
+  }
+
+  /// Takes [reread] back: the photo has the cards it had, as they were then. It
+  /// is read again no more.
+  void undoReread() {
+    final reread = this.reread;
+    if (reread == null || changing) return;
+    reread._undo();
+    this.reread = null;
+    rereadFailure = null;
+    lastRefinement = null;
+    refineFailure = null;
+    listEdited();
+  }
+
+  /// Reads which photos of [list] may be read again.
+  Future<void> _readRereadAllowance() async {
+    final sets = [for (final photo in listed) ?photo._sets.lastOrNull];
+    if (list == null || sets.isEmpty || _ended) return;
+    final allowance = await _client.rereadAllowance(
+      sets.sublist(max(0, sets.length - maxRereadSets)),
+    );
+    if (_ended) return;
+    rereadAllowance = allowance;
+    notifyListeners();
+  }
+
   /// Whether refining is open to the user.
   bool get refineOpen => refineAllowance?.open ?? false;
 
@@ -452,7 +635,7 @@ final class ImportJob extends ChangeNotifier {
     String? written,
   }) async {
     final list = this.list;
-    if (list == null || refining != null || !canRefine(photo)) return;
+    if (list == null || changing || !canRefine(photo)) return;
     _askAgain = () => makeMore(photo, place: place, written: written);
     final RefineMaterial material;
     if (written case final text?) {
@@ -466,6 +649,7 @@ final class ImportJob extends ChangeNotifier {
           const MakeMore(TextMaterial('')),
         );
         refineFailure = RefineServiceFailed('$failure');
+        rereadFailure = null;
         notifyListeners();
         return;
       }
@@ -501,6 +685,7 @@ final class ImportJob extends ChangeNotifier {
     this.refined = null;
     lastRefinement = null;
     refineFailure = null;
+    rereadFailure = null;
     _written = null;
     listEdited();
   }
@@ -521,13 +706,14 @@ final class ImportJob extends ChangeNotifier {
     final list = this.list;
     final refiner = _refiner;
     final rows = {for (final batch in batches) ...batch};
-    if (list == null || refiner == null || refining != null || rows.isEmpty) {
+    if (list == null || refiner == null || changing || rows.isEmpty) {
       return;
     }
     final result = ImportRefinement(list, ask);
     final run = refining = RefiningRows._(result, rows);
     lastRefinement = result;
     refineFailure = null;
+    rereadFailure = null;
     notifyListeners();
     RefineFailure? failure;
     for (final batch in batches) {
@@ -597,6 +783,7 @@ final class ImportJob extends ChangeNotifier {
     if (!result.didChange) return;
     if (!identical(refined, result)) {
       refined = result;
+      reread = null;
       _written = null;
     }
     if (place == null || photo == null || result.added.isEmpty) return;
@@ -636,6 +823,7 @@ final class ImportJob extends ChangeNotifier {
     _rests.clear();
     stopRefining();
     _ended = true;
+    stopRereading();
     await _writing;
     try {
       await _putting;
@@ -842,6 +1030,7 @@ final class ImportJob extends ChangeNotifier {
       }
       limitLeft = null;
       unawaited(_readRefineAllowance());
+      unawaited(_readRereadAllowance());
     }
     if (added) _changed();
   }
@@ -868,6 +1057,8 @@ final class ImportJob extends ChangeNotifier {
       forms.applyTo(made, deck, sections: sections);
     }
     photo._listed = true;
+    // What it put back would not know of this photo.
+    reread = null;
   }
 
   /// The card keys [deck] holds; none for a new deck, or when they cannot be
@@ -939,14 +1130,7 @@ final class ImportJob extends ChangeNotifier {
             },
       ],
       if (list case final list?)
-        'list': encodeImportList(
-          list,
-          cardsOf: (photo) => switch (listed[photo].state) {
-            PhotoRead(:final cards) => cards,
-            _ => const [],
-          },
-          newId: _newId,
-        ),
+        'list': encodeImportList(list, cardsOf: _cardsOf, newId: _newId),
     });
     try {
       await _store.writeState(state);
@@ -1078,6 +1262,7 @@ final class ImportJob extends ChangeNotifier {
       job.paused = job.photos.any((photo) => photo.state is! PhotoRead);
       job._changed();
       unawaited(job._readRefineAllowance());
+      unawaited(job._readRereadAllowance());
       return job;
     }
     return null;

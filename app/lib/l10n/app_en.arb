@@ -764,5 +764,17 @@
   "pdfPassword": "This PDF has a password",
   "pdfPasswordBody": "Choose a file without the password",
   "pdfUnreadable": "Couldn't open the file",
-  "pdfUnreadableBody": "The file may be damaged"
+  "pdfUnreadableBody": "The file may be damaged",
+  "reread": "Read again",
+  "rereadBody": "If the writing was misread, the photo\nis read again and its cards made anew",
+  "rereadBodyPdf": "If the writing was misread, this page\nis read again and its cards made anew",
+  "rereading": "Reading the photo again",
+  "rereadingPdf": "Reading the page again",
+  "rereadDone": "{count, plural, =1{Made 1 card anew} other{Made {count} cards anew}}",
+  "rereadFailed": "Couldn't read it again just now",
+  "rereadNothing": "Read it again but found no cards",
+  "rereadRefused": "This photo can't be read again anymore",
+  "rereadRefusedPdf": "This page can't be read again anymore",
+  "rereadUsedUpMonth": "You have used up this month's rereads",
+  "rereadUsedUpDay": "You have used up today's rereads"
 }

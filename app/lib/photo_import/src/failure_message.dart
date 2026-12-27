@@ -12,6 +12,7 @@ String describePhotoImportFailure(
   ExtractionUnavailable() when pdf => l10n.pdfUnavailable,
   ExtractionBusy() || ServiceFailed() when pdf => l10n.pdfServiceFailed,
   PhotoNotKept() when pdf => l10n.pageNotKept,
+  RereadRefused() when pdf => l10n.rereadRefusedPdf,
   ExtractionOffline() => l10n.extractionOffline,
   PhotoRefused() => l10n.photoRefused,
   NoCardsFound() => l10n.noCardsFound,
@@ -21,6 +22,9 @@ String describePhotoImportFailure(
     l10n.dailyLimitReachedOf(limit),
   PhotoLimitReached(:final limit, period: LimitPeriod.month) =>
     l10n.monthlyLimitReachedOf(limit),
+  RereadRefused() => l10n.rereadRefused,
+  RereadLimitReached(period: LimitPeriod.day) => l10n.rereadUsedUpDay,
+  RereadLimitReached(period: LimitPeriod.month) => l10n.rereadUsedUpMonth,
   ModelFailed() => l10n.modelFailed,
   SignInRequired() => l10n.signInRequired,
   ExtractionBusy() || ServiceFailed() => l10n.serviceFailed,
@@ -41,6 +45,8 @@ bool isRetryable(PhotoImportFailure failure) => switch (failure) {
   PhotoLimitReached() ||
   AccountSuspendedFailure() ||
   ExtractionUnavailable() ||
+  RereadRefused() ||
+  RereadLimitReached() ||
   SignInRequired() ||
   PhotoUnreadable() ||
   PhotoNotKept() ||
@@ -48,11 +54,24 @@ bool isRetryable(PhotoImportFailure failure) => switch (failure) {
   CameraUnavailable() => false,
 };
 
+/// Why a photo was not read again, its cards staying as they were.
+String describeRereadFailure(
+  AppLocalizations l10n,
+  PhotoImportFailure failure, {
+  bool pdf = false,
+}) => switch (failure) {
+  _ when isRetryable(failure) => l10n.rereadFailed,
+  NoCardsFound() => l10n.rereadNothing,
+  _ => describePhotoImportFailure(l10n, failure, pdf: pdf),
+};
+
 /// Whether a new photo can succeed where this one failed.
 bool isRetakeable(PhotoImportFailure failure) => switch (failure) {
   PhotoLimitReached() ||
   SignInRequired() ||
   AccountSuspendedFailure() ||
+  RereadRefused() ||
+  RereadLimitReached() ||
   ExtractionUnavailable() => false,
   ExtractionOffline() ||
   ExtractionBusy() ||

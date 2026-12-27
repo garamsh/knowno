@@ -110,6 +110,26 @@ final class ServiceFailed extends PhotoImportFailure {
   String toString() => 'ServiceFailed: $reason';
 }
 
+/// The service reads this photo no more after its first time: it was read again
+/// already, too long has passed, or reading again is closed (`403`, `404`,
+/// `409`, `410`).
+final class RereadRefused extends PhotoImportFailure {
+  const RereadRefused();
+
+  @override
+  String toString() => 'RereadRefused';
+}
+
+/// The user read as many photos again as the [period] lets them (`429`).
+final class RereadLimitReached extends PhotoImportFailure {
+  const RereadLimitReached(this.period);
+
+  final LimitPeriod period;
+
+  @override
+  String toString() => 'RereadLimitReached(${period.name})';
+}
+
 /// The chosen file could not be decoded as an image.
 final class PhotoUnreadable extends PhotoImportFailure {
   const PhotoUnreadable(this.cause);

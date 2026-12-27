@@ -175,13 +175,16 @@ final class FakePdf implements PickedPdf, PdfPages {
 
 /// One extraction the test answers.
 final class PendingExtraction {
-  PendingExtraction(this.photo, this.cancel, this.cursor);
+  PendingExtraction(this.photo, this.cancel, this.cursor, {this.reread});
 
   final JpegPhoto photo;
   final Future<void> cancel;
 
   /// The cursor the call read on from; null for a first read.
   final String? cursor;
+
+  /// The set the call reads again; null for one that reads the photo first.
+  final String? reread;
 
   final answer = Completer<List<CandidateCard>?>();
 
@@ -222,7 +225,30 @@ final class FakeExtractionClient implements ExtractionClient {
     String? cursor,
     required Future<void> cancel,
   }) {
-    final call = PendingExtraction(photo, cancel, cursor);
+    return _sent(PendingExtraction(photo, cancel, cursor));
+  }
+
+  /// What [rereadAllowance] resolves to; null is one that cannot be read, as
+  /// where reading again is closed.
+  RereadAllowance? rereads;
+
+  /// The sets each [rereadAllowance] asked about.
+  final rereadsAsked = <List<String>>[];
+
+  @override
+  Future<RereadAllowance?> rereadAllowance(List<String> sets) async {
+    rereadsAsked.add(sets);
+    return rereads;
+  }
+
+  @override
+  Future<Extracted?> reread(
+    JpegPhoto photo, {
+    required String set,
+    required Future<void> cancel,
+  }) => _sent(PendingExtraction(photo, cancel, null, reread: set)..setId = set);
+
+  Future<Extracted?> _sent(PendingExtraction call) {
     calls.add(call);
     unawaited(call.cancel.then((_) => call.cancelled = true));
     return call.answer.future.then(

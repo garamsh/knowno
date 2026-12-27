@@ -54,11 +54,16 @@ String describePickPages(AppLocalizations l10n, ExtractionAllowance allowance) {
   if (allowance.period == LimitPeriod.day) {
     return (title: l10n.photosUsedUpDay(limit), again: l10n.photosBackTomorrow);
   }
-  final korea = now.toUtc().add(const Duration(hours: 9));
   return (
     title: allowance.single
         ? l10n.photosUsedUpSingle
         : l10n.photosUsedUpMonth(limit),
-    again: l10n.photosBackOn(DateTime(korea.year, korea.month + 1)),
+    again: l10n.photosBackOn(nextMonth(now)),
   );
+}
+
+/// The first day of the month after the one [now] is in, in Korea.
+DateTime nextMonth(DateTime now) {
+  final korea = now.toUtc().add(const Duration(hours: 9));
+  return DateTime(korea.year, korea.month + 1);
 }

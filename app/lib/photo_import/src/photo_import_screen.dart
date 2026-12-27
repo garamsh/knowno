@@ -529,6 +529,7 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
           : null,
       onEditCells: ref.watch(cardEditingProvider),
       onSave: () => _save(job, list),
+      now: widget.imports.clock,
     );
   }
 

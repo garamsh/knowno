@@ -37,9 +37,13 @@ final class PhotoImports extends ChangeNotifier {
     required this.decks,
     required this.refiner,
     required this.newId,
+    this.clock = DateTime.now,
   });
 
   final ExtractionClient client;
+
+  /// The time, for when a used-up limit ends.
+  final DateTime Function() clock;
 
   /// Refines the cards made; null while the app has no client for it.
   final RefineClient? refiner;

@@ -2740,4 +2740,42 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get pdfUnreadableBody => '파일이 손상됐을 수 있어요';
+
+  @override
+  String get reread => '다시 읽기';
+
+  @override
+  String get rereadBody => '글씨를 잘못 읽었다면 사진을\n다시 읽어 카드를 새로 만들어요';
+
+  @override
+  String get rereadBodyPdf => '글씨를 잘못 읽었다면 이 쪽을\n다시 읽어 카드를 새로 만들어요';
+
+  @override
+  String get rereading => '사진을 다시 읽는 중이에요';
+
+  @override
+  String get rereadingPdf => 'PDF를 다시 읽는 중이에요';
+
+  @override
+  String rereadDone(int count) {
+    return '카드 $count장을 새로 만들었어요';
+  }
+
+  @override
+  String get rereadFailed => '지금은 다시 읽지 못했어요';
+
+  @override
+  String get rereadNothing => '다시 읽었지만 카드를 찾지 못했어요';
+
+  @override
+  String get rereadRefused => '이 사진은 이제 다시 읽을 수 없어요';
+
+  @override
+  String get rereadRefusedPdf => '이 쪽은 이제 다시 읽을 수 없어요';
+
+  @override
+  String get rereadUsedUpMonth => '이번 달 다시 읽기를 다 썼어요';
+
+  @override
+  String get rereadUsedUpDay => '오늘 다시 읽기를 다 썼어요';
 }

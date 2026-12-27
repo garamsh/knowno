@@ -3080,4 +3080,50 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pdfUnreadableBody => 'The file may be damaged';
+
+  @override
+  String get reread => 'Read again';
+
+  @override
+  String get rereadBody =>
+      'If the writing was misread, the photo\nis read again and its cards made anew';
+
+  @override
+  String get rereadBodyPdf =>
+      'If the writing was misread, this page\nis read again and its cards made anew';
+
+  @override
+  String get rereading => 'Reading the photo again';
+
+  @override
+  String get rereadingPdf => 'Reading the page again';
+
+  @override
+  String rereadDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Made $count cards anew',
+      one: 'Made 1 card anew',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get rereadFailed => 'Couldn\'t read it again just now';
+
+  @override
+  String get rereadNothing => 'Read it again but found no cards';
+
+  @override
+  String get rereadRefused => 'This photo can\'t be read again anymore';
+
+  @override
+  String get rereadRefusedPdf => 'This page can\'t be read again anymore';
+
+  @override
+  String get rereadUsedUpMonth => 'You have used up this month\'s rereads';
+
+  @override
+  String get rereadUsedUpDay => 'You have used up today\'s rereads';
 }

@@ -24,6 +24,7 @@ import 'package:knowno/photo_import/src/card_tile.dart' show CardTile;
 import 'package:knowno/photo_import/src/gather_view.dart' show GatherView;
 import 'package:knowno/photo_import/src/import_job.dart' show PhotoRead;
 import 'package:knowno/photo_import/src/photo_viewer.dart' show PhotoViewer;
+import 'package:knowno/photo_import/src/reread_footer.dart' show RereadFooter;
 import 'package:knowno/refinement/refinement.dart';
 
 import '../app_fonts.dart';
@@ -72,6 +73,7 @@ class _Import {
     store: store,
     decks: repository,
     refiner: refiner,
+    clock: () => DateTime.utc(2026, 12, 27),
     // Only a refined card's 칸 take ids before they are saved.
     newId: () => refiner.calls.isEmpty
         ? throw UnimplementedError('not called')
@@ -2166,6 +2168,134 @@ void main() {
         await import.close();
       },
     );
+  });
+
+  group('reading a photo again', () {
+    /// The button under the photo full screen.
+    final underPhoto = find.descendant(
+      of: find.byType(RereadFooter),
+      matching: find.byType(AppButton),
+    );
+
+    /// Takes a photo that gives one card and holds a place not read, which may
+    /// be read again.
+    Future<_Import> open(
+      WidgetTester tester, {
+      bool refine = true,
+      Set<String> available = const {'set'},
+      int? left = 10,
+    }) async {
+      final import = await _Import.open(tester);
+      if (refine) {
+        import.refiner.standing = (
+          open: true,
+          notes: false,
+          setLimit: 10,
+          used: 0,
+        );
+      }
+      import.client.rereads = (
+        open: true,
+        leftMonth: left,
+        done: const <String>{},
+        available: available,
+      );
+      await import.shoot();
+      import.calls(0)
+        ..setId = 'set'
+        ..unread = const [UnreadPlace(line: 'a note', kind: 'note')];
+      import.client.answer({'chat': 'cat'});
+      await tester.pumpAndSettle();
+      return import;
+    }
+
+    testWidgets(
+      'from under the photo: the cards wait, the new ones come in their place, and undo brings the former back',
+      (tester) async {
+        final import = await open(tester);
+        await import.tap(_shown('Original photo'));
+        await tester.tap(underPhoto);
+        await import.frames();
+
+        expect(find.byType(PhotoViewer), findsNothing);
+        expect(_shown('Reading the photo again'), findsOneWidget);
+        expect(
+          tester.widget<AppButton>(_button('Add 1 card')).onPressed,
+          isNull,
+        );
+        import.client.rereads = (
+          open: true,
+          leftMonth: 9,
+          done: const {'set'},
+          available: const <String>{},
+        );
+        import.client.answer({'chien': 'dog', 'lapin': 'rabbit'});
+        await tester.pumpAndSettle();
+
+        expect(_shown('Made 2 cards anew'), findsOneWidget);
+        expect(_shown('chat'), findsNothing);
+        expect(_shown('Add 2 cards'), findsOneWidget);
+        await import.tap(_shown('Original photo'));
+        expect(underPhoto, findsNothing);
+        await import.back();
+
+        await import.tap(_shown('Undo'));
+        expect(_shown('chat'), findsOneWidget);
+        expect(_shown('Made 1 card'), findsOneWidget);
+        expect(_shown('Undo'), findsNothing);
+        expect(_shown('Read again'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'over the cards only beside a place not read, with refining closed too, and gone once refused for good',
+      (tester) async {
+        final import = await open(tester, refine: false);
+        expect(_shown('Type it in'), findsNothing);
+        await tester.tap(_shown('Read again'));
+        await import.frames();
+        import.client.fail(const ModelFailed());
+        await tester.pumpAndSettle();
+        expect(_shown("Couldn't read it again just now"), findsOneWidget);
+        expect(_shown('chat'), findsOneWidget);
+
+        await tester.tap(_shown('Try again'));
+        await import.frames();
+        import.client.fail(const RereadRefused());
+        await tester.pumpAndSettle();
+        expect(
+          _shown("This photo can't be read again anymore"),
+          findsOneWidget,
+        );
+        expect(_shown('Read again'), findsNothing);
+        expect(_shown('Try again'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'once the month is used up the button under the photo is faint over why, and the cards have only writing',
+      (tester) async {
+        final import = await open(tester, available: const <String>{}, left: 0);
+        expect(_shown('Read again'), findsNothing);
+        expect(_shown('Type it in'), findsOneWidget);
+        await import.tap(_shown('Original photo'));
+        expect(tester.widget<AppButton>(underPhoto).onPressed, isNull);
+        expect(
+          _shown(
+            "You have used up this month's rereads\nAvailable again on January 1",
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('while it is closed nothing says so', (tester) async {
+      final import = await _Import.open(tester);
+      await import.refinable({'chat': 'cat'});
+      await import.tap(_shown('Original photo'));
+      expect(find.byType(PhotoViewer), findsOneWidget);
+      expect(underPhoto, findsNothing);
+    });
   });
 
   group('photo source', () {

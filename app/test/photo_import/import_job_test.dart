@@ -528,6 +528,254 @@ void main() {
     });
   });
 
+  group('reading a photo again', () {
+    /// Lets [jobs]' photos of these [sets] be read again.
+    void allow(_Jobs jobs, Set<String> sets, {int? left = 10}) =>
+        jobs.client.rereads = (
+          open: true,
+          leftMonth: left,
+          done: const <String>{},
+          available: sets,
+        );
+
+    /// Reads the photo counted [index] again, which gives [cards].
+    Future<void> reread(
+      _Jobs jobs,
+      int index,
+      Map<String, String> cards, {
+      List<UnreadPlace> unread = const [],
+    }) async {
+      final done = jobs.job.rereadPhoto(jobs.job.photos[index]);
+      await _settle();
+      jobs.client.calls.last.unread = unread;
+      _Jobs._answer(jobs.client.calls.last, cards);
+      await done;
+    }
+
+    test("puts the new cards in the place of all of the photo's, edited and "
+        'refined ones too, and the undo brings those back', () async {
+      final jobs = _Jobs();
+      allow(jobs, {'set0', 'set1', 'set2'});
+      const other = UnreadPlace(line: '표를 못 읽었어요', kind: '표');
+      await jobs.read(
+        [
+          {'가': '1'},
+          {'나': '2', '다': '3'},
+          {'라': '4'},
+        ],
+        unread: [_place],
+      );
+      final job = jobs.job;
+      final photo = job.photos[1];
+      jobs.row('나').answer = '내가 쓴 뜻';
+      final refined = job.refine(const SplitUp(), rows: [jobs.row('다')]);
+      await _settle();
+      await jobs.answer(
+        Refinement(added: [(from: 0, cells: _cells('다 2', '셋'))]),
+      );
+      await refined;
+      final before = _saved(jobs.list);
+      expect(before, ['가=1', '나=내가 쓴 뜻', '다=3', '다 2=셋', '라=4']);
+
+      expect(job.canReread(photo), isTrue);
+      final done = job.rereadPhoto(photo);
+      await _settle();
+      expect(job.rereading, photo);
+      expect(job.changing, isTrue);
+      final call = jobs.client.calls.last;
+      expect((call.reread, call.photo.bytes), ('set1', testPhoto.bytes));
+      expect(_saved(jobs.list), before);
+      allow(jobs, {'set0', 'set2'}, left: 9);
+      call.unread = [other];
+      _Jobs._answer(call, {'마': '5', '바': '6'});
+      await done;
+
+      expect(_saved(jobs.list), ['가=1', '마=5', '바=6', '라=4']);
+      expect(photo.unread, [other]);
+      expect(job.reread!.cards, 2);
+      expect(job.refined, isNull);
+      expect(job.canReread(photo), isFalse, reason: 'once a photo');
+
+      job.undoReread();
+      expect(_saved(jobs.list), before);
+      expect(photo.unread, [_place]);
+      expect(job.reread, isNull);
+      expect(job.canReread(photo), isFalse);
+
+      final again = job.refine(const MakeEasier(), rows: [jobs.row('라')]);
+      await _settle();
+      expect(jobs.refiner.calls.last.sets, ['set0', 'set1', 'set2']);
+      await jobs.answer(const Refinement());
+      await again;
+    });
+
+    test(
+      'a card another photo gave too stays with that photo, as the user left '
+      'it, and comes back with the undo',
+      () async {
+        final jobs = _Jobs();
+        allow(jobs, {'set0', 'set1'});
+        await jobs.read([
+          {'가': '1', '나': '2'},
+          {'나': '2', '다': '3'},
+        ]);
+        jobs.row('나').answer = '둘';
+        expect(jobs.list.sharedOf(1), 1);
+
+        await reread(jobs, 0, {'다': '3', '라': '4'});
+        expect(_saved(jobs.list), ['라=4', '다=3', '나=둘']);
+        expect(jobs.list.sharedOf(0), 1);
+        expect(jobs.list.sharedOf(1), 0);
+        expect(jobs.job.reread!.cards, 2);
+
+        final next = (await jobs.restored())!;
+        expect(_saved(next.list!), ['라=4', '다=3', '나=둘']);
+
+        jobs.job.undoReread();
+        expect(_saved(jobs.list), ['가=1', '나=둘', '다=3']);
+        expect(jobs.list.sharedOf(0), 0);
+        expect(jobs.list.sharedOf(1), 1);
+        final undone = (await jobs.restored())!;
+        expect(_saved(undone.list!), ['가=1', '나=둘', '다=3']);
+      },
+    );
+
+    test('a failure leaves the cards; one that may pass can be tried again, '
+        'and one for good takes the button away', () async {
+      final jobs = _Jobs();
+      allow(jobs, {'set0'});
+      await jobs.read([
+        {'가': '1'},
+      ]);
+      final photo = jobs.job.photos.single;
+      jobs.client.rereadsAsked.clear();
+      Future<void> fail(PhotoImportFailure failure) async {
+        final done = jobs.job.rereadPhoto(photo);
+        await _settle();
+        jobs.client.fail(failure);
+        await done;
+      }
+
+      await fail(const ModelFailed());
+      expect(_saved(jobs.list), ['가=1']);
+      expect(jobs.job.rereadFailure!.failure, isA<ModelFailed>());
+      expect(jobs.job.canReread(photo), isTrue);
+      expect(jobs.client.rereadsAsked, isEmpty);
+
+      await fail(const RereadRefused());
+      expect(jobs.client.rereadsAsked, [
+        ['set0'],
+      ]);
+      expect(
+        jobs.job.canReread(photo),
+        isFalse,
+        reason: 'whatever the allowance still says',
+      );
+      final calls = jobs.client.calls.length;
+      await jobs.job.rereadPhoto(photo);
+      expect(jobs.client.calls, hasLength(calls));
+    });
+
+    test('nothing is offered while it is closed or cannot be read, and the '
+        'month used up is told apart', () async {
+      for (final (rereads, usedUp) in [
+        (null, false),
+        (
+          (open: false, leftMonth: 0, done: <String>{}, available: {'set0'}),
+          false,
+        ),
+        (
+          (open: true, leftMonth: 0, done: {'set0'}, available: <String>{}),
+          false,
+        ),
+        (
+          (open: true, leftMonth: 3, done: <String>{}, available: <String>{}),
+          false,
+        ),
+        (
+          (open: true, leftMonth: 0, done: <String>{}, available: <String>{}),
+          true,
+        ),
+      ]) {
+        final jobs = _Jobs();
+        jobs.client.rereads = rereads;
+        await jobs.read([
+          {'가': '1'},
+        ]);
+        final photo = jobs.job.photos.single;
+        expect(jobs.job.canReread(photo), isFalse, reason: '$rereads');
+        expect(jobs.job.rereadsUsedUp(photo), usedUp, reason: '$rereads');
+        await jobs.job.rereadPhoto(photo);
+        expect(jobs.client.calls, hasLength(1));
+      }
+    });
+
+    test('stopping it, or leaving, changes nothing whatever still arrives; no '
+        'refinement starts meanwhile', () async {
+      for (final stop in [
+        (ImportJob job) async => job.stopRereading(),
+        (ImportJob job) => job.leave(),
+      ]) {
+        final jobs = _Jobs();
+        allow(jobs, {'set0'});
+        await jobs.read([
+          {'가': '1'},
+        ]);
+        final done = jobs.job.rereadPhoto(jobs.job.photos.single);
+        await _settle();
+        await jobs.job.refine(const MakeEasier());
+        expect(jobs.refiner.calls, isEmpty);
+        await stop(jobs.job);
+        expect(jobs.client.calls.last.cancelled, isTrue);
+        _Jobs._answer(jobs.client.calls.last, {'나': '2'});
+        await done;
+        expect(_saved(jobs.list), ['가=1']);
+        expect(jobs.job.rereading, isNull);
+        expect(jobs.job.reread, isNull);
+      }
+    });
+
+    test('the way back ends once the cards were refined since, or a photo was '
+        'added', () async {
+      final jobs = _Jobs();
+      allow(jobs, {'set0', 'set1'});
+      await jobs.read([
+        {'가': '1'},
+      ]);
+      await reread(jobs, 0, {'나': '2'});
+      final done = jobs.job.refine(const MakeEasier());
+      await _settle();
+      await jobs.answer(Refinement(changed: {0: _cells('나', '둘')}));
+      await done;
+      expect(jobs.job.reread, isNull);
+      jobs.job.undoRefinement();
+      expect(_saved(jobs.list), ['나=2']);
+
+      final added = _Jobs();
+      allow(added, {'set0'});
+      await added.read([
+        {'가': '1'},
+      ]);
+      await reread(added, 0, {'나': '2'});
+      expect(added.job.reread, isNotNull);
+      await added.read([
+        {'다': '3'},
+      ]);
+      expect(added.job.reread, isNull);
+    });
+
+    test("keeps the forms the user gave the photo's sections", () async {
+      final jobs = _Jobs();
+      allow(jobs, {'set0'});
+      await jobs.read([
+        {'가': '1'},
+      ]);
+      jobs.list.sections.single.form = const NoteForm(swapped: true);
+      await reread(jobs, 0, {'나': '2'});
+      expect(_saved(jobs.list), ['2=나']);
+    });
+  });
+
   group('several photos', () {
     /// [count] photos picked together, and the calls of the first three.
     Future<_Jobs> picked(int count) async {

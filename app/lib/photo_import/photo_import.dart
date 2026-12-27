@@ -15,7 +15,8 @@ export 'src/extraction_client.dart'
         ExtractionAllowance,
         ExtractionClient,
         extractCardsUrl,
-        HttpExtractionClient;
+        HttpExtractionClient,
+        RereadAllowance;
 export 'src/failure.dart'
     show
         AccountSuspendedFailure,
@@ -31,6 +32,8 @@ export 'src/failure.dart'
         PhotoRefused,
         PhotoNotKept,
         PhotoUnreadable,
+        RereadLimitReached,
+        RereadRefused,
         ServiceFailed,
         SignInRequired;
 export 'src/job_store.dart' show FileImportJobStore, ImportJobStore;

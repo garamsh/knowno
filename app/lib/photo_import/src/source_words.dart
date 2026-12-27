@@ -56,6 +56,12 @@ final class SourceWords {
     _ => _l10n.pagesFailed(count),
   };
 
+  /// That one of them is being read again.
+  String get rereading => pdf ? _l10n.rereadingPdf : _l10n.rereading;
+
+  /// Over the button that reads one of them again.
+  String get rereadBody => pdf ? _l10n.rereadBodyPdf : _l10n.rereadBody;
+
   /// The menu of what is done with them.
   String get actions => pdf ? _l10n.pdfActions : _l10n.importActions;
 

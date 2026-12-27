@@ -253,6 +253,45 @@ final _states = <String, Future<void> Function(_Stage)>{
     await stage.tester.enterText(find.byType(TextField), '엽록소는 빛을 흡수한다');
     await stage.tester.pumpAndSettle();
   },
+  'reread-photo': (stage) async {
+    stage.client.rereads = _rereads;
+    await stage.pick(1);
+    await stage.read(_biology, unread: [_note]);
+    await stage.tester.tap(shownText(stage.l10n.sourcePhotos));
+    await stage.tester.pumpAndSettle();
+  },
+  'reread-unread': (stage) async {
+    stage.client.rereads = _rereads;
+    await stage.pick(1);
+    await stage.read(_biology, unread: [_note]);
+  },
+  'rereading': (stage) async {
+    stage.client.rereads = _rereads;
+    await stage.pick(1);
+    await stage.read(_biology, unread: [_note]);
+    await stage.reach(shownText(stage.l10n.reread));
+    await stage.tester.tap(shownText(stage.l10n.reread));
+    await stage._frames();
+    await stage.toTop();
+  },
+  'reread-done': (stage) async {
+    stage.client.rereads = _rereads;
+    await stage.pick(1);
+    await stage.read(_biology, unread: [_note]);
+    await stage.reach(shownText(stage.l10n.reread));
+    await stage.tester.tap(shownText(stage.l10n.reread));
+    await stage._frames();
+    stage.client.rereads = _rereadsUsedUp;
+    await stage.read({..._biology, '필기한 내용': '엽록소는 빛을 흡수한다'});
+    await stage.toTop();
+  },
+  'reread-used-up': (stage) async {
+    stage.client.rereads = _rereadsUsedUp;
+    await stage.pick(1);
+    await stage.read(_biology, unread: [_note]);
+    await stage.tester.tap(shownText(stage.l10n.sourcePhotos));
+    await stage.tester.pumpAndSettle();
+  },
   'ask': (stage) async {
     await stage.pick(1);
     await stage.read(_biology);
@@ -345,6 +384,20 @@ Map<String, String> _many(int count) => {
 };
 
 /// The handwriting on the upper right of the page.
+/// That the one photo may be read again, and that no photo may this month.
+const RereadAllowance _rereads = (
+  open: true,
+  leftMonth: 10,
+  done: <String>{},
+  available: {'set0'},
+);
+const RereadAllowance _rereadsUsedUp = (
+  open: true,
+  leftMonth: 0,
+  done: <String>{},
+  available: <String>{},
+);
+
 const _note = UnreadPlace(
   line: '오른쪽 위의 필기는 읽지 못했어요',
   kind: '필기',
@@ -405,6 +458,7 @@ final class _Stage {
       store: MemoryImportJobStore(),
       decks: decks,
       refiner: stage.refiner,
+      clock: () => DateTime.utc(2026, 12, 27),
       newId: () => 'cell${ids++}',
     )..openFor(testUser);
     WidgetsApp.debugAllowBannerOverride = false;

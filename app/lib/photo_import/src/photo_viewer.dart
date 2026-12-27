@@ -7,7 +7,7 @@ import 'import_job.dart';
 import 'source_words.dart';
 
 /// A photo's thumbnail, [width] by [height], drawn in a tap target at least
-/// [AppSize.tapTarget] wide, that opens [photos] full screen on [index]; a
+/// [AppSize.tapTarget] wide, whose tap does [onTap], which opens it full screen; a
 /// screen reader hears [words] of it, such as "사진 i 크게 보기". A photo not yet prepared shows a
 /// plain tile and opens nothing.
 class PhotoThumbnail extends StatelessWidget {
@@ -16,6 +16,7 @@ class PhotoThumbnail extends StatelessWidget {
     required this.photos,
     required this.index,
     required this.words,
+    required this.onTap,
     required this.width,
     required this.height,
   });
@@ -27,6 +28,7 @@ class PhotoThumbnail extends StatelessWidget {
 
   /// What [photos] are called.
   final SourceWords words;
+  final VoidCallback onTap;
   final double width;
   final double height;
 
@@ -58,10 +60,10 @@ class PhotoThumbnail extends StatelessWidget {
       button: true,
       label: words.view(index),
       excludeSemantics: true,
-      onTap: () => showPhotoViewer(context, photos, index, words: words),
+      onTap: onTap,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => showPhotoViewer(context, photos, index, words: words),
+        onTap: onTap,
         child: ConstrainedBox(
           constraints: BoxConstraints(
             minWidth: AppSize.tapTarget,
@@ -76,18 +78,24 @@ class PhotoThumbnail extends StatelessWidget {
 
 /// Opens [photos] full screen on [index], over whatever is on screen, which
 /// goes on underneath, headed by [words] of it and each as many quarters round
-/// as [turns] says, if given.
+/// as [turns] says and over the [footer] it has, if given.
 Future<void> showPhotoViewer(
   BuildContext context,
   List<ImageProvider?> photos,
   int index, {
   required SourceWords words,
   List<int>? turns,
+  Widget? Function(int index)? footer,
 }) => Navigator.of(context).push(
   PageRouteBuilder<void>(
     opaque: false,
-    pageBuilder: (_, _, _) =>
-        PhotoViewer(photos: photos, initial: index, words: words, turns: turns),
+    pageBuilder: (_, _, _) => PhotoViewer(
+      photos: photos,
+      initial: index,
+      words: words,
+      turns: turns,
+      footer: footer,
+    ),
     transitionsBuilder: (context, animation, _, child) =>
         FadeTransition(opacity: animation, child: child),
   ),
@@ -103,6 +111,7 @@ class PhotoViewer extends StatefulWidget {
     required this.initial,
     required this.words,
     this.turns,
+    this.footer,
   });
 
   final List<ImageProvider?> photos;
@@ -111,6 +120,9 @@ class PhotoViewer extends StatefulWidget {
 
   /// The quarter turns clockwise each of [photos] is drawn round; null for none.
   final List<int>? turns;
+
+  /// What stands under the photo at each place, null where nothing does.
+  final Widget? Function(int index)? footer;
 
   @override
   State<PhotoViewer> createState() => _PhotoViewerState();
@@ -135,6 +147,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
     final l10n = AppLocalizations.of(context);
     final colors = AppColors.of(context);
     final close = Navigator.of(context).pop;
+    final footer = widget.footer?.call(_page);
     return Scaffold(
       backgroundColor: colors.ground,
       appBar: AppBar(
@@ -158,6 +171,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
           onPressed: close,
         ),
       ),
+      bottomNavigationBar: footer,
       body: GestureDetector(
         onVerticalDragEnd: _zoomed
             ? null

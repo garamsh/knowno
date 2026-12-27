@@ -8,14 +8,15 @@ import '../../design/theme.dart';
 import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
 import '../../refinement/refinement.dart';
+import 'failure_message.dart';
 import 'import_job.dart';
 import 'refine_message.dart';
 import 'source_words.dart';
 
 /// What stands over the made cards: the title, which counts them, or says what
-/// a refinement is doing, did, or why it did not; the note they go into, with
-/// the way to stop or to take back beside it; and the actions that refine them,
-/// while refining is open. While photos are still being read, how many are
+/// a refinement, or reading a photo again, is doing, did, or why it did not;
+/// the note they go into, with the way to stop or to take back beside it; and
+/// the actions that refine them, while refining is open. While photos are still being read, how many are
 /// stands in the actions' place.
 class ListHeader extends StatelessWidget {
   const ListHeader({
@@ -102,6 +103,7 @@ class ListHeader extends StatelessWidget {
           else
             _RefineActions(
               asked: job.refining?.ask,
+              waits: job.changing,
               cards: job.refinableRows.isNotEmpty,
               onAsk: onAsk,
               onMore: onMore,
@@ -119,6 +121,11 @@ class ListHeader extends StatelessWidget {
     if (job.refining case final refining?) {
       return (describeRefining(l10n, refining.ask), const []);
     }
+    final words = SourceWords.of(l10n, job.listed);
+    if (job.rereading != null) return (words.rereading, const []);
+    if (job.rereadFailure?.failure case final failure?) {
+      return (describeRereadFailure(l10n, failure, pdf: job.pdf), const []);
+    }
     final failure = job.refineUsedUp ? null : job.refineFailure;
     final lines = [
       if (job.lastRefinement case final last?) ...[
@@ -126,9 +133,11 @@ class ListHeader extends StatelessWidget {
         if (failure != null) describeRefineFailure(l10n, failure, last.ask),
       ],
     ];
-    return lines.isEmpty
-        ? (l10n.importTitleCards(cards), const [])
-        : (lines.first, lines.sublist(1));
+    return switch ((lines, job.reread)) {
+      ([final first, ...final more], _) => (first, more),
+      (_, final reread?) => (l10n.rereadDone(reread.cards), const []),
+      _ => (l10n.importTitleCards(cards), const []),
+    };
   }
 
   /// The way to stop what is under way, and to try again or take back what is
@@ -148,15 +157,23 @@ class ListHeader extends StatelessWidget {
     if (job.refining != null) {
       return [action(l10n.refineStop, job.stopRefining)];
     }
+    if (job.rereading != null) {
+      return [action(l10n.refineStop, job.stopRereading)];
+    }
     final refined = job.refined;
     final failure = job.refineUsedUp ? null : job.refineFailure;
     return [
+      if (job.rereadFailure case (:final photo, :final failure)
+          when isRetryable(failure) && job.canReread(photo))
+        action(l10n.retry, () => job.rereadPhoto(photo)),
       if (failure != null &&
           canAskAgain(failure) &&
           !identical(refined, job.lastRefinement))
         action(l10n.retry, job.retryRefinement),
       if (refined != null)
-        action(l10n.undo, job.undoRefinement, icon: LucideIcons.undo2),
+        action(l10n.undo, job.undoRefinement, icon: LucideIcons.undo2)
+      else if (job.reread != null)
+        action(l10n.undo, job.undoReread, icon: LucideIcons.undo2),
     ];
   }
 }
@@ -215,10 +232,11 @@ class _DeckLine extends StatelessWidget {
 
 /// The actions that refine the cards, side by side on one line where they fit,
 /// drawn closer on a narrow screen, else over as many as they take. [asked]'s
-/// turns while it is under way, and none can be pressed.
+/// turns while it is under way.
 class _RefineActions extends StatelessWidget {
   const _RefineActions({
     required this.asked,
+    required this.waits,
     required this.cards,
     required this.onAsk,
     required this.onMore,
@@ -226,6 +244,9 @@ class _RefineActions extends StatelessWidget {
   });
 
   final RefineAsk? asked;
+
+  /// Whether the list waits for an answer, so that none can be pressed.
+  final bool waits;
 
   /// Whether there is a card to refine.
   final bool cards;
@@ -282,14 +303,14 @@ class _RefineActions extends StatelessWidget {
               variant: AppButtonVariant.flatTonal,
               working: working,
               dense: dense,
-              onPressed: asked == null ? onPressed : null,
+              onPressed: waits ? null : onPressed,
             ),
         ];
         final inWords = AppButton(
           label: l10n.refineInWords,
           variant: AppButtonVariant.accentText,
           working: asked is InWords,
-          onPressed: asked == null && cards ? onInWords : null,
+          onPressed: !waits && cards ? onInWords : null,
         );
         return oneLine
             ? Row(

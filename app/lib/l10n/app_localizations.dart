@@ -4595,6 +4595,78 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'파일이 손상됐을 수 있어요'**
   String get pdfUnreadableBody;
+
+  /// Button that reads a photo again and makes its cards anew.
+  ///
+  /// In ko, this message translates to:
+  /// **'다시 읽기'**
+  String get reread;
+
+  /// Over reread, under a photo full screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'글씨를 잘못 읽었다면 사진을\n다시 읽어 카드를 새로 만들어요'**
+  String get rereadBody;
+
+  /// rereadBody for a page of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'글씨를 잘못 읽었다면 이 쪽을\n다시 읽어 카드를 새로 만들어요'**
+  String get rereadBodyPdf;
+
+  /// Title over the cards while a photo is read again.
+  ///
+  /// In ko, this message translates to:
+  /// **'사진을 다시 읽는 중이에요'**
+  String get rereading;
+
+  /// rereading for a page of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'PDF를 다시 읽는 중이에요'**
+  String get rereadingPdf;
+
+  /// Title once a photo was read again, over undo: how many cards it has now.
+  ///
+  /// In ko, this message translates to:
+  /// **'카드 {count}장을 새로 만들었어요'**
+  String rereadDone(int count);
+
+  /// Reading a photo again failed and can be tried again, beside retry.
+  ///
+  /// In ko, this message translates to:
+  /// **'지금은 다시 읽지 못했어요'**
+  String get rereadFailed;
+
+  /// Reading a photo again found no card; its cards stay as they were.
+  ///
+  /// In ko, this message translates to:
+  /// **'다시 읽었지만 카드를 찾지 못했어요'**
+  String get rereadNothing;
+
+  /// Reading a photo again was refused for good.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 사진은 이제 다시 읽을 수 없어요'**
+  String get rereadRefused;
+
+  /// rereadRefused for a page of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 쪽은 이제 다시 읽을 수 없어요'**
+  String get rereadRefusedPdf;
+
+  /// The month's photos to read again are used up.
+  ///
+  /// In ko, this message translates to:
+  /// **'이번 달 다시 읽기를 다 썼어요'**
+  String get rereadUsedUpMonth;
+
+  /// The day's photos to read again are used up.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘 다시 읽기를 다 썼어요'**
+  String get rereadUsedUpDay;
 }
 
 class _AppLocalizationsDelegate

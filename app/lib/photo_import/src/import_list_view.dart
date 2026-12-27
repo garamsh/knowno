@@ -17,6 +17,7 @@ import 'import_list.dart';
 import 'list_header.dart';
 import 'photo_panel.dart';
 import 'photo_viewer.dart';
+import 'reread_footer.dart';
 import 'source_photos_link.dart';
 import 'source_words.dart';
 import 'unread_place.dart';
@@ -39,7 +40,8 @@ typedef CardEditing = Future<List<Cell>?> Function(
 /// sight over the list while it has the room ([_listRoom]). What of the photos was not read comes first, then
 /// each card, every one drawn one way ([cardLayoutOf]), with several topics
 /// or photos under a heading each. A tap edits a card; a swipe left leaves it
-/// out. While a refinement is under way the cards stand dimmed and still.
+/// out. While a refinement or a second reading is under way the cards stand
+/// dimmed and still.
 class ImportListView extends StatefulWidget {
   const ImportListView({
     super.key,
@@ -55,6 +57,7 @@ class ImportListView extends StatefulWidget {
     required this.onAddPhotos,
     required this.onEditCells,
     required this.onSave,
+    required this.now,
   });
 
   final ImportJob job;
@@ -86,6 +89,9 @@ class ImportListView extends StatefulWidget {
   final CardEditing? onEditCells;
 
   final VoidCallback onSave;
+
+  /// The time, for when a used-up limit ends.
+  final DateTime Function() now;
 
   @override
   State<ImportListView> createState() => _ImportListViewState();
@@ -171,6 +177,21 @@ class _ImportListViewState extends State<ImportListView> {
     if (photo != null) await _job.makeMore(photo);
   }
 
+  /// Opens the photos full screen on the one counted [index], each over the way
+  /// to read it again.
+  Future<void> _openPhoto(int index) => showPhotoViewer(
+    context,
+    _images,
+    index,
+    words: _words,
+    footer: (index) => RereadFooter(
+      job: _job,
+      photo: _job.listed[index],
+      words: _words,
+      now: widget.now,
+    ),
+  );
+
   Future<void> _writePlace(int index) async {
     final photo = _job.listed[index];
     final place = photo.unread.first;
@@ -214,15 +235,21 @@ class _ImportListViewState extends State<ImportListView> {
             width: AppSize.placePhoto.width,
             height: AppSize.placePhoto.height,
             label: _words.view(index),
-            onTap: () =>
-                showPhotoViewer(context, _images, index, words: _words),
+            onTap: () => _openPhoto(index),
           ),
           message: l10n.unreadPlaces(photo.unread.length),
           actions: [
+            if (_job.canReread(photo))
+              (
+                label: l10n.reread,
+                onTap: _job.changing || _job.reading
+                    ? null
+                    : () => _job.rereadPhoto(photo),
+              ),
             if (_job.canRefine(photo) && !_job.refineUsedUp)
               (
                 label: l10n.unreadWrite,
-                onTap: _job.refining == null ? () => _writePlace(index) : null,
+                onTap: _job.changing ? null : () => _writePlace(index),
               ),
           ],
         ),
@@ -356,7 +383,7 @@ class _ImportListViewState extends State<ImportListView> {
           SourcePhotosLink(
             icon: _job.pdf ? LucideIcons.fileText : LucideIcons.image,
             label: _words.source,
-            onTap: () => showPhotoViewer(context, _images, 0, words: _words),
+            onTap: () => _openPhoto(0),
           ),
           AppMenu(
             items: menu,
@@ -390,7 +417,7 @@ class _ImportListViewState extends State<ImportListView> {
             onMore: _more,
             onInWords: _askInWords,
           );
-          final held = _job.refining != null;
+          final held = _job.changing;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -448,7 +475,7 @@ class _ImportListViewState extends State<ImportListView> {
       loading: widget.saving,
       // The cards a refinement still holds would be saved as they were, and
       // those of a photo still being read not at all.
-      onPressed: count == 0 || _job.refining != null || _job.reading
+      onPressed: count == 0 || _job.changing || _job.reading
           ? null
           : widget.onSave,
     );
@@ -466,6 +493,7 @@ class _ImportListViewState extends State<ImportListView> {
           index: photo,
           words: _words,
           photos: _images,
+          onPhoto: () => _openPhoto(photo),
           rows: _list
               .sectionsOf(photo)
               .fold(0, (count, section) => count + section.rows.length),
@@ -676,6 +704,7 @@ class _PhotoHeader extends StatelessWidget {
     required this.index,
     required this.words,
     required this.photos,
+    required this.onPhoto,
     required this.rows,
     required this.shared,
     required this.expanded,
@@ -689,6 +718,7 @@ class _PhotoHeader extends StatelessWidget {
 
   /// Every photo of the import in pick order; this group's is [index]'s.
   final List<ImageProvider?> photos;
+  final VoidCallback onPhoto;
   final int rows;
 
   /// How many more of its cards stand under another photo.
@@ -752,6 +782,7 @@ class _PhotoHeader extends StatelessWidget {
           photos: photos,
           index: index,
           words: words,
+          onTap: onPhoto,
           width: 48,
           height: 56,
         ),

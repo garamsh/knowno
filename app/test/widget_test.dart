@@ -48,6 +48,17 @@ final class _NoExtraction implements ExtractionClient {
   }) => throw UnimplementedError('not called');
 
   @override
+  Future<Extracted?> reread(
+    JpegPhoto photo, {
+    required String set,
+    required Future<void> cancel,
+  }) => throw UnimplementedError('not called');
+
+  @override
+  Future<RereadAllowance?> rereadAllowance(List<String> sets) =>
+      throw UnimplementedError('not called');
+
+  @override
   Future<ExtractionAllowance?> allowance() async => null;
 }
 

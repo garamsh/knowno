@@ -22,11 +22,13 @@ HttpExtractionClient _client(
   MockClientHandler handler, {
   String? token = 'user-token',
   Future<Object?> Function()? readAllowance,
+  Future<Object?> Function(List<String> sets)? readRereadAllowance,
 }) => HttpExtractionClient(
   MockClient(handler),
   functionUrl: _url,
   accessToken: () async => token,
   readAllowance: readAllowance ?? () async => null,
+  readRereadAllowance: readRereadAllowance ?? (_) async => null,
 );
 
 /// A JSON answer as the function sends it: UTF-8, typed `application/json`.
@@ -757,6 +759,7 @@ void main() {
       functionUrl: _url,
       accessToken: () async => 'user-token',
       readAllowance: () async => null,
+      readRereadAllowance: (_) async => null,
     );
 
     final result = client.extract(_photo, cancel: cancel.future);
@@ -764,6 +767,170 @@ void main() {
 
     expect(await result, isNull);
     expect(aborted.isCompleted, isTrue);
+  });
+
+  group('reading a photo again', () {
+    Future<Extracted?> reread(HttpExtractionClient client) =>
+        client.reread(_photo, set: 'set1', cancel: Completer<void>().future);
+
+    test('sends the same photo with its set and no cursor, and reads the cards '
+        'and what could not be read', () async {
+      late Map<String, Object?> sent;
+      final read = await reread(
+        _client((request) async {
+          sent = jsonDecode(request.body) as Map<String, Object?>;
+          return _json(200, {
+            'cards': [_vocabulary('chat', 'cat')],
+            'partial': true,
+            'set_id': 'set1',
+            'unread': [
+              {'line': '필기를 못 읽었어요', 'kind': '필기', 'box': null},
+            ],
+            'rereads': {'left_month': 9},
+          });
+        }),
+      );
+      expect(sent, {
+        'image': base64Encode(_photo.bytes),
+        'reread': 'set1',
+        'unread': true,
+      });
+      expect(read!.cards.single.front, 'chat');
+      expect(read.unread.single.kind, '필기');
+      expect(read.setId, 'set1');
+      expect(read.cut, isTrue);
+      expect(read.cursor, isNull);
+    });
+
+    test('each refusal is what the user can do about it', () async {
+      Future<Object?> refused(int status, Object body) async {
+        try {
+          return await reread(_client((_) async => _json(status, body)));
+        } on PhotoImportFailure catch (failure) {
+          return failure;
+        }
+      }
+
+      for (final (status, error) in [
+        (403, 'not_open'),
+        (404, 'set_not_found'),
+        (409, 'other_photo'),
+        (409, 'reread_done'),
+        (410, 'reread_expired'),
+      ]) {
+        expect(
+          await refused(status, {'error': error}),
+          isA<RereadRefused>(),
+          reason: error,
+        );
+      }
+      for (final (body, period) in [
+        (
+          {'error': 'reread_limit', 'limit': 10, 'period': 'month'},
+          LimitPeriod.month,
+        ),
+        (
+          {'error': 'reread_limit', 'limit': 30, 'period': 'day'},
+          LimitPeriod.day,
+        ),
+        ({'error': 'month_limit'}, LimitPeriod.month),
+      ]) {
+        expect(
+          await refused(429, body),
+          isA<RereadLimitReached>().having((f) => f.period, 'period', period),
+          reason: '$body',
+        );
+      }
+      for (final (status, error) in [
+        (429, 'busy'),
+        (502, 'model_error'),
+        (503, 'unavailable'),
+        (503, 'not_configured'),
+        (400, 'bad_request'),
+      ]) {
+        expect(
+          isRetryable(
+            (await refused(status, {'error': error}))! as PhotoImportFailure,
+          ),
+          isTrue,
+          reason: error,
+        );
+      }
+      expect(await refused(422, {'error': 'no_cards'}), isA<NoCardsFound>());
+      expect(await refused(401, <String, Object>{}), isA<SignInRequired>());
+      expect(
+        await refused(403, {'error': 'suspended'}),
+        isA<AccountSuspendedFailure>(),
+      );
+    });
+
+    testWidgets('is given up after 100 seconds, as one that can be tried '
+        'again', (tester) async {
+      final client = HttpExtractionClient(
+        MockClient.streaming((request, _) async {
+          await (request as http.Abortable).abortTrigger;
+          throw http.RequestAbortedException(request.url);
+        }),
+        functionUrl: _url,
+        accessToken: () async => 'user-token',
+        readAllowance: () async => null,
+        readRereadAllowance: (_) async => null,
+      );
+      Object? ended;
+      unawaited(
+        reread(client).then(
+          (read) => ended = read,
+          onError: (Object failure) {
+            ended = failure;
+          },
+        ),
+      );
+      await tester.pump(const Duration(seconds: 99));
+      expect(ended, isNull);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(ended, isA<ServiceFailed>());
+    });
+
+    test('what may be read again is the one row reread_allowance answers for '
+        'the sets, and unknown for anything else', () async {
+      List<String>? asked;
+      Future<RereadAllowance?> read(Object? rows) => _client(
+        (_) async => _json(200, {}),
+        readRereadAllowance: (sets) async {
+          asked = sets;
+          return rows is Exception ? throw rows : rows;
+        },
+      ).rereadAllowance(['set1', 'set2']);
+
+      final row = {
+        'open': true,
+        'left_month': 9,
+        'done': ['set1'],
+        'available': ['set2'],
+      };
+      final allowance = (await read([row]))!;
+      expect(asked, ['set1', 'set2']);
+      expect((allowance.open, allowance.leftMonth), (true, 9));
+      expect(allowance.done, {'set1'});
+      expect(allowance.available, {'set2'});
+      expect(
+        (await read([
+          {...row, 'left_month': null},
+        ]))!.leftMonth,
+        isNull,
+      );
+      for (final other in [
+        null,
+        <Object>[],
+        [
+          {'open': true},
+        ],
+        Exception('no function'),
+      ]) {
+        expect(await read(other), isNull, reason: '$other');
+      }
+    });
   });
 
   test('the function URL is the PostgREST URL with its suffix swapped', () {

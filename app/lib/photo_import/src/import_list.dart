@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' show min;
 
 import '../../deck/deck.dart';
 import 'extraction_client.dart';
@@ -343,6 +344,12 @@ final class ImportList {
           ..addAll(others);
       }
     }
+    return _insert(photo, cards);
+  }
+
+  /// Adds the rows of [cards] in sections of the photo counted [photo], which
+  /// has none, before those of the next.
+  List<ImportSection> _insert(int photo, List<CandidateCard> cards) {
     final added = <ImportSection>[];
     final groups = <CardKey, List<CandidateCard>>{};
     for (final card in cards) {
@@ -378,6 +385,80 @@ final class ImportList {
     final next = sections.indexWhere((section) => section.photo > photo);
     sections.insertAll(next < 0 ? sections.length : next, added);
     return added;
+  }
+
+  /// Puts the rows of [cards] in the place of every row of the photo counted
+  /// [photo], whatever the user or a refinement made of them, and returns the
+  /// way back. The other photos' cards stay: one that was also theirs and stood
+  /// under this photo goes to the first of them, as the user left it.
+  /// [cardsOf] are the cards another photo gave.
+  ReplacedPhoto replacePhoto(
+    int photo,
+    List<CandidateCard> cards, {
+    required List<CandidateCard> Function(int photo) cardsOf,
+  }) {
+    final before = ReplacedPhoto._(this);
+    final leaving = sectionsOf(photo).toList();
+    sections.removeWhere(leaving.contains);
+    for (final row in rows) {
+      row.alsoOn.remove(photo);
+    }
+    for (final section in leaving) {
+      for (final row in section.rows) {
+        final others = {...row.alsoOn}..remove(photo);
+        if (others.isEmpty) continue;
+        final to = others.reduce(min);
+        final moved = _givenBy(cardsOf(to), row);
+        if (moved == null) continue;
+        moved.alsoOn
+          ..clear()
+          ..addAll(others.where((other) => other != to));
+        _sectionLike(section, to).rows.add(moved);
+      }
+    }
+    _insert(photo, cards);
+    return before;
+  }
+
+  /// [row] as made of [cards], which hold the same card, with what the user
+  /// made of it; [row] itself where it is made of no card, and null where
+  /// [cards] do not hold it.
+  static ImportRow? _givenBy(List<CandidateCard> cards, ImportRow row) {
+    if (row.sources.isEmpty) return row;
+    final key = CardKey.fromFront(row.sources.first.front);
+    final group = [
+      for (final card in cards)
+        if (CardKey.fromFront(card.front) == key) card,
+    ];
+    if (group.isEmpty) return null;
+    final made = ImportRow(group)
+      ..front = row.front
+      ..answer = row.answer
+      ..cells = row.cells
+      ..included = row.included;
+    made.senses
+      ..clear()
+      ..addAll(row.senses);
+    return made;
+  }
+
+  /// The section of the photo counted [photo] for the rows of [section], made
+  /// at the end of the photo's where it has none.
+  ImportSection _sectionLike(ImportSection section, int photo) {
+    final its = sectionsOf(photo);
+    final same = its
+        .where((other) => other.formKey == section.formKey)
+        .firstOrNull;
+    if (same != null) return same;
+    final made = ImportSection(
+      topic: section.topic,
+      kind: section.kind,
+      identify: section.identify,
+      photo: photo,
+    )..form = section.form;
+    final next = sections.indexWhere((section) => section.photo > photo);
+    sections.insert(next < 0 ? sections.length : next, made);
+    return made;
   }
 
   /// How many cards of the photo counted [photo] stand under another photo.
@@ -437,6 +518,47 @@ final class ImportList {
     final include = !section.rows.any(isIncluded);
     for (final row in section.rows) {
       row.included = include;
+    }
+  }
+}
+
+/// An [ImportList] as it was before [ImportList.replacePhoto], for [undo] while
+/// no photo was added to it since.
+final class ReplacedPhoto {
+  ReplacedPhoto._(this._list)
+    : _sections = [
+        for (final section in _list.sections)
+          (
+            section: section,
+            rows: [
+              for (final row in section.rows)
+                (row: row, alsoOn: {...row.alsoOn}),
+            ],
+          ),
+      ];
+
+  final ImportList _list;
+
+  final List<
+    ({ImportSection section, List<({ImportRow row, Set<int> alsoOn})> rows})
+  >
+  _sections;
+
+  /// Puts back the sections and the rows there were. What the user did since to
+  /// a card that was there before stays.
+  void undo() {
+    _list.sections
+      ..clear()
+      ..addAll([for (final (:section, rows: _) in _sections) section]);
+    for (final (:section, :rows) in _sections) {
+      section.rows
+        ..clear()
+        ..addAll([for (final (:row, alsoOn: _) in rows) row]);
+      for (final (:row, :alsoOn) in rows) {
+        row.alsoOn
+          ..clear()
+          ..addAll(alsoOn);
+      }
     }
   }
 }

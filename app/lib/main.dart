@@ -66,6 +66,10 @@ Future<void> main() async {
           functionUrl: extractCardsUrl(client.rest.url),
           accessToken: () async => client.auth.currentSession?.accessToken,
           readAllowance: () => client.rpc<Object?>('extraction_allowance'),
+          readRereadAllowance: (sets) => client.rpc<Object?>(
+            'reread_allowance',
+            params: {'set_ids': sets},
+          ),
         ),
         null => null,
       },
