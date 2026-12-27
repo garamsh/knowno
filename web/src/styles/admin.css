@@ -1,0 +1,119 @@
+/*
+ * The admin host's look (ADR 0281): denser controls, flat bordered surfaces and Pretendard alone.
+ * Everything here applies to a document holding `data-admin`, which only the admin routes render,
+ * so the service's pages keep globals.css as it is. Colours follow the theme through light-dark(),
+ * whose scheme globals.css sets on the root.
+ */
+
+/* Colours only the admin area draws. */
+@theme {
+  --color-side: light-dark(#ffffff, #0c1220);
+  --color-hover: light-dark(#eef2fb, #1c2742);
+  --color-ok: light-dark(#14683f, #4fd69c);
+  --color-warn: light-dark(#865a00, #f7c64f);
+  --color-bad: light-dark(#a3202f, #ff8fa5);
+  --color-quiet: light-dark(#b9c6e6, #46557c);
+}
+
+/* On the body rather than a wrapper, so the page behind the shell and every dialog share it. */
+body:has([data-admin]) {
+  --color-ground: light-dark(#f6f8fc, #0f1626);
+  --color-surface: light-dark(#ffffff, #151e33);
+  --color-raised: light-dark(#ffffff, #1c2742);
+  --color-ink: light-dark(#13224a, #e9eefb);
+  --color-ink-2: light-dark(#55628a, #a3b0cf);
+  --color-muted: light-dark(#55628a, #a3b0cf);
+  --color-hairline: light-dark(#e1e7f3, #26324f);
+  --color-outline: light-dark(#cbd5e8, #33415f);
+  --color-primary: light-dark(#2547d0, #8ab4ff);
+  --color-on-primary: light-dark(#ffffff, #0f1a33);
+  --color-accent: light-dark(#2547d0, #8ab4ff);
+  --color-brand-tint: light-dark(#eef2fb, #1c2742);
+  --color-dont-know: light-dark(#a3202f, #ff8fa5);
+  --color-dont-know-text: light-dark(#a3202f, #ff8fa5);
+  --color-on-dont-know-text: light-dark(#ffffff, #0f1a33);
+
+  /* Pretendard draws what the service writes in Jua. */
+  --font-jua: var(--font-pretendard);
+
+  --radius-sheet: 8px;
+  --radius-card: 8px;
+  --radius-previous: 8px;
+  --radius-row: 6px;
+  --radius-group: 8px;
+  --radius-button: 6px;
+  --radius-chip: 4px;
+  --radius-field: 6px;
+  --radius-panel: 8px;
+
+  --text-display: 17px;
+  --text-display--line-height: 24px;
+  --text-display--font-weight: 600;
+  --text-title: 17px;
+  --text-title--line-height: 24px;
+  --text-title--font-weight: 600;
+  --text-deck-name: 17px;
+  --text-deck-name--line-height: 24px;
+  --text-deck-name--font-weight: 600;
+  --text-deck-name--letter-spacing: -0.1px;
+  --text-figure: 26px;
+  --text-figure--line-height: 34px;
+  --text-figure--font-weight: 600;
+  --text-headline: 15px;
+  --text-headline--line-height: 20px;
+  --text-headline--font-weight: 600;
+  --text-body: 14px;
+  --text-body--line-height: 20px;
+  --text-body--font-weight: 400;
+  --text-body-strong: 14px;
+  --text-body-strong--line-height: 20px;
+  --text-body-strong--font-weight: 600;
+  --text-label: 14px;
+  --text-label--line-height: 20px;
+  --text-label--font-weight: 500;
+  --text-button: 14px;
+  --text-button--line-height: 20px;
+  --text-button--font-weight: 600;
+  --text-micro: 12px;
+  --text-micro--line-height: 18px;
+
+  --spacing-gutter: 16px;
+  --spacing-section-gap: 18px;
+  --spacing-cta: 34px;
+  --spacing-button: 34px;
+  --spacing-field: 34px;
+  --spacing-search: 34px;
+  --spacing-tap-target: 34px;
+
+  /* Flat: no hard edge under a surface or a button, and a press moves nothing. */
+  --spacing-edge-card: 0px;
+  --spacing-edge-button: 0px;
+  --spacing-edge-row: 0px;
+  --spacing-edge-pressed: 0px;
+
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: -0.1px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Without the edge, a button and a surface on the surface's colour are told apart by a line. */
+@layer components {
+  body:has([data-admin]) :is(.rounded-button.bg-surface, .rounded-button.text-dont-know-text) {
+    border: 1px solid var(--color-outline);
+    padding-inline: calc(var(--spacing) * 2.75);
+    font-weight: 400;
+  }
+  body:has([data-admin]) .rounded-group.bg-surface {
+    border: 1px solid var(--color-hairline);
+  }
+}
+
+/* A label over a group reads as the heading of the design's cards, in ink, wherever one stands. */
+body:has([data-admin]) section > h2.text-section,
+body:has([data-admin]) h3.text-section,
+body:has([data-admin]) label.text-section {
+  color: var(--color-ink);
+  font-size: var(--text-body);
+  font-weight: 600;
+}

@@ -9,7 +9,7 @@ import { setRequestCookies } from "@/testing/next-headers";
 import { render } from "@/testing/render";
 import { signedInCookies } from "@/testing/session";
 
-import { PlansContent } from "../_components/content";
+import { KeysContent } from "../_components/content";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
 vi.mock("next/cache", () => ({ refresh: () => undefined }));
@@ -30,9 +30,9 @@ function form(fields: Record<string, string>): FormData {
 
 let admin: FakeAdmin;
 
-/** 요금제 as the address [params] opens it. */
-const plans = (params: Record<string, string> = {}) =>
-  render(PlansContent, { searchParams: Promise.resolve(params) });
+/** 키와 비밀값 as the address [params] opens it. */
+const keys = (params: Record<string, string> = {}) =>
+  render(KeysContent, { searchParams: Promise.resolve(params) });
 
 const save = (name: string, value: string) =>
   saveStoreSecret({ message: null, reauth: false }, form({ name, value }));
@@ -43,10 +43,10 @@ beforeEach(async () => {
   await signIn();
 });
 
-describe("스토어 비밀값 on 요금제", () => {
+describe("스토어 비밀값 on 키와 비밀값", () => {
   it("shows whether each secret is set with who set it, never its value, and opens one form, its field empty, from the address", async () => {
     admin.storeSecrets.set(API_KEY, { value: SECRET, setBy: testUser.id });
-    const { unmount } = await plans();
+    const { unmount } = await keys();
     const list = within(screen.getByRole("list", { name: "스토어 비밀값" }));
     const rows = list.getAllByRole("listitem");
     // Each row holds the name, the state and its link, so a substring is right.
@@ -56,16 +56,16 @@ describe("스토어 비밀값 on 요금제", () => {
     expect(list.queryByRole("form")).not.toBeInTheDocument();
     expect(list.getByRole("link", { name: "값 저장" })).toHaveAttribute(
       "href",
-      `/plans?secret=${WEBHOOK}`,
+      `/keys?secret=${WEBHOOK}`,
     );
     unmount();
-    await plans({ secret: API_KEY });
+    await keys({ secret: API_KEY });
     const opened = within(screen.getByRole("list", { name: "스토어 비밀값" }));
     expect(opened.getAllByRole("form")).toHaveLength(1);
     const field = opened.getByLabelText("새 값");
     expect(field).toHaveAttribute("type", "password");
     expect(field).toHaveValue("");
-    expect(opened.getByRole("link", { name: "닫기" })).toHaveAttribute("href", "/plans");
+    expect(opened.getByRole("link", { name: "닫기" })).toHaveAttribute("href", "/keys");
     expect(opened.getByRole("button", { name: "값 삭제" })).toBeInTheDocument();
     expect(document.body.innerHTML).not.toContain(SECRET);
   });
@@ -84,7 +84,7 @@ describe("스토어 비밀값 on 요금제", () => {
     expect(saved).toEqual({ message: "저장했어요.", reauth: false });
     expect(JSON.stringify(saved)).not.toContain(SECRET);
     expect(admin.storeSecrets.get(WEBHOOK)?.value).toBe(SECRET);
-    await plans({ secret: WEBHOOK });
+    await keys({ secret: WEBHOOK });
     const row = within(screen.getByRole("list", { name: "스토어 비밀값" })).getAllByRole(
       "listitem",
     )[1];

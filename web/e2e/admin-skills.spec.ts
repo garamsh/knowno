@@ -177,6 +177,6 @@ test("an admin writes a card form's skill as a draft that only admins are served
   expect(await served(visitorClient, "cloze")).toContain("An e2e rule");
   await capture(page, "admin-skills-applied");
 
-  await page.goto(`${admin}/audit`);
+  await page.goto(`${admin}/log`);
   await expect(page.getByText("카드 형식 스킬 적용").first()).toBeVisible();
 });

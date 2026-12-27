@@ -22,7 +22,7 @@ export function GrantAdminForm() {
           name="email"
           required
           placeholder="가입한 사용자의 이메일"
-          className={`${field} h-button px-4`}
+          className={`${field} h-8.5 px-3`}
         />
       </div>
       <button type="submit" disabled={pending} className={button.primary}>

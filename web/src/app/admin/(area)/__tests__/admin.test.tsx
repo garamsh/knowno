@@ -30,9 +30,10 @@ import { AdminGate } from "../_components/admin-gate";
 import {
   AdminsContent,
   DeckContent,
+  LogContent,
   NotesContent,
   PlansContent,
-  TodoContent,
+  OverviewContent,
   UserContent,
   UsersContent,
 } from "../_components/content";
@@ -54,7 +55,6 @@ const diary = "d0000000-0000-4000-8000-0000000000f2";
 const stored = "d0000000-0000-4000-8000-0000000000f3";
 const german = "d0000000-0000-4000-8000-0000000000f4";
 const latin = "d0000000-0000-4000-8000-0000000000f5";
-const day = 86_400_000;
 
 /** Signs the next request in as [user], with the browser's zone UTC. */
 async function signIn(user: typeof testUser | typeof otherUser = testUser) {
@@ -108,15 +108,18 @@ describe("the admin area's gate", () => {
         .getAllByRole("link")
         .map((link) => [link.textContent, link.getAttribute("href")]),
     ).toEqual([
-      ["처리할 일, 새 신고 1건", "/"],
+      ["개요", "/"],
       ["사용자", "/users"],
-      ["노트", "/decks"],
-      ["AI", "/ai"],
+      ["신고, 새 신고 1건", "/reports"],
+      ["공개 노트", "/decks"],
+      ["사진 읽기", "/ai"],
       ["말랑이", "/assistant"],
       ["요금제", "/plans"],
+      ["키와 비밀값", "/keys"],
       ["관리자", "/admins"],
+      ["작업 기록", "/log"],
     ]);
-    expect(within(menu).getByRole("link", { name: "노트" })).toHaveAttribute(
+    expect(within(menu).getByRole("link", { name: "공개 노트" })).toHaveAttribute(
       "aria-current",
       "page",
     );
@@ -136,7 +139,7 @@ describe("the admin area's gate", () => {
   it("carries no count in the menu while no note others see is reported, or while the count cannot be read", async () => {
     admin.decks[0]?.reports.splice(0);
     await render(AdminGate, { children: <p>내용</p> });
-    expect(screen.getByRole("link", { name: "처리할 일" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "신고" })).toBeInTheDocument();
 
     cleanup();
     admin.decks[0]?.reports.push({ reason: "spam", at: "2026-10-18T01:00:00Z" });
@@ -146,7 +149,7 @@ describe("the admin area's gate", () => {
       ),
     );
     await render(AdminGate, { children: <p>내용</p> });
-    expect(screen.getByRole("link", { name: "처리할 일" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "신고" })).toBeInTheDocument();
     expect(screen.getByText("내용")).toBeInTheDocument();
   });
 
@@ -166,18 +169,16 @@ describe("the admin area's gate", () => {
         .getAllByRole("link", { current: "page" })
         .map((link) => link.textContent);
     };
-    expect(await at("/")).toEqual(["처리할 일, 새 신고 1건"]);
+    expect(await at("/")).toEqual(["개요"]);
     expect(await at("/users/abc")).toEqual(["사용자"]);
-    expect(await at("/decks/abc")).toEqual(["노트"]);
-    expect(await at("/ai")).toEqual(["AI"]);
+    expect(await at("/reports")).toEqual(["신고, 새 신고 1건"]);
+    expect(await at("/decks/abc")).toEqual(["공개 노트"]);
+    expect(await at("/ai")).toEqual(["사진 읽기"]);
     expect(await at("/assistant")).toEqual(["말랑이"]);
     expect(await at("/plans")).toEqual(["요금제"]);
+    expect(await at("/keys")).toEqual(["키와 비밀값"]);
     expect(await at("/admins")).toEqual(["관리자"]);
-    expect(
-      within(screen.getByRole("navigation", { name: "관리 메뉴" }))
-        .getAllByRole("link")
-        .map((link) => link.getAttribute("href")),
-    ).toEqual(["/", "/users", "/decks", "/ai", "/assistant", "/plans", "/admins"]);
+    expect(await at("/log")).toEqual(["작업 기록"]);
   });
 
   it("opens the menu as a full screen below 1024 px, and a section's link closes it and opens the section", async () => {
@@ -190,7 +191,18 @@ describe("the admin area's gate", () => {
       within(sections)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["처리할 일, 새 신고 1건", "사용자", "노트", "AI", "말랑이", "요금제", "관리자"]);
+    ).toEqual([
+      "개요",
+      "사용자",
+      "신고, 새 신고 1건",
+      "공개 노트",
+      "사진 읽기",
+      "말랑이",
+      "요금제",
+      "키와 비밀값",
+      "관리자",
+      "작업 기록",
+    ]);
     expect(within(screenMenu).getByRole("button", { name: "로그아웃" })).toBeInTheDocument();
 
     await userEvent.click(within(sections).getByRole("link", { name: "사용자" }));
@@ -205,7 +217,10 @@ describe("the admin area's gate", () => {
 const utcDay = (offset = 0) =>
   new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 
-describe("처리할 일", () => {
+/** The figure of the overview's [label], with its term and the line under it. */
+const kpi = (label: string) => screen.getByText(label, { selector: "dt" }).parentElement;
+
+describe("개요", () => {
   it("shows the open reports, the week's failure rate and the plans with a draft, each with its one action", async () => {
     admin.extractionFailures = [
       // 2 of 20 failed: 10.0%, over the 5% line.
@@ -234,42 +249,31 @@ describe("처리할 일", () => {
         created_by: null,
       });
     }
-    const now = Date.now();
-    await render(TodoContent, {});
+    await render(OverviewContent, {});
 
-    const reports = within(screen.getByRole("region", { name: "새 신고" }));
-    expect(reports.getByText("1건")).toBeInTheDocument();
-    // French's oldest report, 2026-10-18 01:00 UTC.
-    const age = Math.floor((now - Date.parse("2026-10-18T01:00:00Z")) / day);
-    expect(reports.getByText(`가장 오래된 신고 ${String(age)}일 전`)).toBeInTheDocument();
-    expect(reports.getByRole("link", { name: "신고 보기" })).toHaveAttribute("href", "/decks");
-
-    const failures = within(screen.getByRole("region", { name: "사진 읽기 실패율 · 7일" }));
-    expect(failures.getByText("10.0%")).toHaveClass("text-dont-know-text");
-    expect(failures.getByRole("link", { name: "자세히" })).toHaveAttribute("href", "/ai");
-
-    const test = within(screen.getByRole("region", { name: "테스트 중인 초안" }));
-    // In the plans' order, whichever draft was saved first.
-    expect(test.getByText("플러스 · 프로")).toBeInTheDocument();
-    expect(test.getByRole("link", { name: "적용 또는 끝내기" })).toHaveAttribute(
+    const waiting = within(screen.getByRole("list", { name: "처리할 일" }));
+    const [report, ...drafts] = waiting.getAllByRole("listitem");
+    expect(report).toHaveTextContent('"French" 노트, 신고 2건');
+    expect(within(report as HTMLElement).getByRole("link", { name: "검토" })).toHaveAttribute(
       "href",
-      "/ai?plan=pro",
+      `/decks/${french}`,
     );
+    // In the plans' order, whichever draft was saved first, each opening its plan.
+    expect(drafts.map((item) => within(item).getByRole("link").getAttribute("href"))).toEqual([
+      "/ai?plan=pro",
+      "/ai?plan=max",
+    ]);
+
+    expect(kpi("사진 읽기 실패율, 7일")).toHaveTextContent("10.0%2건, 기준 5%");
+    expect(screen.getByText("10.0%")).toHaveClass("text-bad");
     expect(admin.calls).toContain('admin_extraction_failures {"days":7}');
   });
 
   it("draws a rate of 5% in ink, and says what is true with no report, no recorded call and no test", async () => {
     admin.decks.length = 0;
-    await render(TodoContent, {});
-    expect(
-      within(screen.getByRole("region", { name: "새 신고" })).getByText("처리할 신고가 없어요."),
-    ).toBeInTheDocument();
-    const failures = within(screen.getByRole("region", { name: "사진 읽기 실패율 · 7일" }));
-    expect(failures.getByText("최근 7일에 기록된 추출이 없어요.")).toBeInTheDocument();
-    const test = within(screen.getByRole("region", { name: "테스트 중인 초안" }));
-    expect(test.getByText("없음")).toBeInTheDocument();
-    expect(test.getByText("관리자만 쓰는 초안이 없어요.")).toBeInTheDocument();
-    expect(test.getByRole("link", { name: "AI 보기" })).toHaveAttribute("href", "/ai");
+    await render(OverviewContent, {});
+    expect(screen.getByText("처리할 일이 없어요.")).toBeInTheDocument();
+    expect(kpi("사진 읽기 실패율, 7일")).toHaveTextContent("–기록된 추출이 없어요");
 
     cleanup();
     admin.extractionFailures = [
@@ -287,12 +291,10 @@ describe("처리할 일", () => {
         unrecorded: 0,
       },
     ];
-    await render(TodoContent, {});
-    const rate = within(screen.getByRole("region", { name: "사진 읽기 실패율 · 7일" })).getByText(
-      "5.0%",
-    );
+    await render(OverviewContent, {});
+    const rate = screen.getByText("5.0%");
     expect(rate).toHaveClass("text-ink");
-    expect(rate).not.toHaveClass("text-dont-know-text");
+    expect(rate).not.toHaveClass("text-bad");
   });
 
   it("compares the last 7 days with the 7 before: new users, the daily average who studied, and the photos and their cost", async () => {
@@ -313,42 +315,35 @@ describe("처리할 일", () => {
       },
       { day: utcDay(-8), plan: null, model: null, prompt_version_id: null, photos: 10 },
     ];
-    await render(TodoContent, {});
+    await render(OverviewContent, {});
 
-    const week = within(screen.getByRole("region", { name: "이번 주" }));
-    // Each row carries its term, last week, this week and the change, so a substring is right.
-    expect(week.getByText("새 사용자").closest("div")).toHaveTextContent(
-      /새 사용자지난주 41명56명\+37%/,
-    );
-    expect(week.getByText("학습한 사용자").closest("div")).toHaveTextContent(
-      /학습한 사용자하루 평균 · 지난주 2명3명\+50%/,
-    );
-    expect(week.getByText("읽은 사진 · 예상 비용").closest("div")).toHaveTextContent(
-      /지난주 10장 · \$0\.01805장 · \$0\.0090−50%/,
-    );
+    expect(kpi("새 사용자, 7일")).toHaveTextContent("56+37%지난주 41");
+    expect(kpi("학습한 사용자, 하루 평균")).toHaveTextContent("3+50%지난주 2");
+    expect(kpi("읽은 사진, 7일")).toHaveTextContent("5−50%지난주 10");
+    expect(kpi("사진 읽기 비용, 7일")).toHaveTextContent("$0.01지난주 $0.02");
     expect(admin.calls).toContain('admin_week_activity {"time_zone":"UTC"}');
     expect(admin.calls).toContain('admin_extraction_breakdown {"days":14}');
   });
 
   it("shows no change beside a figure whose week before was 0", async () => {
     admin.weekActivity = { new_users_this: 3, new_users_last: 0, studied_this: 0, studied_last: 0 };
-    await render(TodoContent, {});
-    const row = within(screen.getByRole("region", { name: "이번 주" }))
-      .getByText("새 사용자")
-      .closest("div");
-    expect(row).toHaveTextContent(/^새 사용자지난주 0명3명$/);
+    await render(OverviewContent, {});
+    expect(kpi("새 사용자, 7일")).toHaveTextContent(/^새 사용자, 7일3지난주 0$/);
   });
 
   it("says a user who is not an admin may not see it", async () => {
     await signIn(otherUser);
-    await render(TodoContent, {});
+    await render(OverviewContent, {});
     expect(screen.getByRole("alert")).toHaveTextContent("관리자만 볼 수 있어요.");
     expect(screen.queryByRole("region", { name: "새 신고" })).not.toBeInTheDocument();
   });
 });
 
 const notes = (params: Record<string, string> = {}) =>
-  render(NotesContent, { searchParams: Promise.resolve(params) });
+  render(NotesContent, {
+    section: ["public", "hidden", "terms"].includes(params.view ?? "") ? "decks" : "reports",
+    searchParams: Promise.resolve(params),
+  });
 
 /** The rows of 노트's table, under its header row. */
 const noteRows = () =>
@@ -369,13 +364,10 @@ describe("노트", () => {
 
   it("opens on the reported notes others still see, with the count in the switch, each name opening its cards, and two fixed actions and ⋯ on each", async () => {
     await notes();
-    const views = within(screen.getByRole("navigation", { name: "노트 보기" }));
+    const views = within(screen.getByRole("navigation", { name: "신고 보기" }));
     expect(views.getAllByRole("link").map((link) => link.textContent)).toEqual([
       "신고된 노트 1",
-      "모든 공개 노트",
-      "숨긴 노트",
       "검토 중 0",
-      "금칙어",
       "AI가 처리한 것",
       "신고 AI 설정",
     ]);
@@ -528,7 +520,7 @@ describe("노트", () => {
       "href",
       "/decks?view=hidden&q=OTHER%40",
     );
-    expect(screen.getByRole("search")).toHaveFormValues({ view: "public", q: "OTHER@" });
+    expect(screen.getByRole("search")).toHaveFormValues({ q: "OTHER@" });
 
     cleanup();
     await notes({ q: "spanish" });
@@ -780,27 +772,27 @@ describe("the users pages", () => {
       within(screen.getByRole("table", { name: "사용자 목록" }))
         .getAllByRole("columnheader")
         .map((cell) => cell.textContent),
-    ).toEqual(["이메일", "가입", "마지막 학습", "노트", "카드", "요금제", "상태"]);
+    ).toEqual(["이메일", "가입", "마지막 학습", "요금제", "노트", "카드", "상태"]);
     expect(listedEmails()).toEqual([otherUser.email, testUser.email]);
     const other = within(userRow(otherUser.email));
     expect(other.getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
       otherUser.email,
-      "가입 2026-10-15",
-      "마지막 학습 2026-10-18",
+      "가입 10.15",
+      "마지막 학습 10.18",
+      "요금제 무료",
       "노트 2",
       "카드 3",
-      "요금제 무료",
       "상태 정지됨",
     ]);
     // The admin is on 스페셜, shown like any plan, with no hidden badge (ADR 0177).
     const self = within(userRow(testUser.email));
     expect(self.getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
       testUser.email,
-      "가입 2026-10-01",
+      "가입 10.01",
       "마지막 학습 없음",
+      "요금제 스페셜",
       "노트 0",
       "카드 0",
-      "요금제 스페셜",
       "상태 관리자",
     ]);
     expect(screen.getByRole("navigation", { name: "사용자 페이지" })).toHaveTextContent("1–2 / 2");
@@ -945,26 +937,16 @@ describe("the users pages", () => {
       "aria-current",
       "true",
     );
-    // Beside the details, the table leaves out what they hold.
-    expect(
-      within(screen.getByRole("table", { name: "사용자 목록" }))
-        .getAllByRole("columnheader")
-        .map((cell) => cell.textContent),
-    ).toEqual(["이메일", "가입", "요금제", "상태"]);
     const panel = within(screen.getByRole("complementary", { name: otherUser.email }));
     expect(panel.getByRole("heading", { level: 2, name: otherUser.email })).toBeInTheDocument();
-    expect(panel.getByText("노트 · 카드").nextSibling).toHaveTextContent("2개 · 3장");
+    expect(panel.getByText("노트와 카드").nextSibling).toHaveTextContent("2개, 3장");
     expect(panel.getByRole("link", { name: "닫기" })).toHaveAttribute(
       "href",
       "/users?status=active",
     );
     expect(panel.queryByRole("link", { name: "크게 보기" })).not.toBeInTheDocument();
-    expect(panel.getByRole("heading", { level: 2, name: otherUser.email })).toHaveClass(
-      "text-body-strong",
-    );
-    // Under the email, one line: the plan and the sign-up day.
-    expect(panel.getByText(/^가입 \d{4}-\d{2}-\d{2}$/)).toBeInTheDocument();
-    // 요금제 바꾸기 is a row at the end of the plan's group; there is no row of buttons.
+    expect(panel.getByText("가입").nextSibling).toHaveTextContent(/^\d{4}-\d{2}-\d{2}$/);
+    // 요금제 바꾸기 stands beside the plan.
     expect(
       within(panel.getByRole("region", { name: "요금제" }))
         .getAllByRole("button")
@@ -980,15 +962,10 @@ describe("the users pages", () => {
       "이용 정지하면 로그인, 사진으로 카드 만들기, 동기화가 막혀요. 데이터는 그대로 남아요.",
     );
     expect(stop.compareDocumentPosition(why) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // No raised button: no control on the surface or the primary fill.
+    // No primary in the panel: nothing on it is the one thing to do.
     for (const control of [...panel.getAllByRole("button"), ...panel.getAllByRole("link")]) {
-      expect(control.className, control.textContent).not.toMatch(/\bbg-(surface|primary)\b/);
+      expect(control.className, control.textContent).not.toMatch(/\bbg-primary\b/);
     }
-    // Below 1024 px the details take the list's place, as a page would.
-    expect(
-      screen.getByRole("table", { name: "사용자 목록" }).closest(".max-lg\\:hidden"),
-    ).not.toBeNull();
-
     cleanup();
     // Control: an address naming no user's id shows the list alone.
     await render(UsersContent, { searchParams: Promise.resolve({ user: "not-a-uuid" }) });
@@ -1002,11 +979,9 @@ describe("the users pages", () => {
       screen.getByRole("heading", { level: 1, name: "other@example.com" }),
     ).toBeInTheDocument();
     const account = within(screen.getByRole("region", { name: "계정" }));
-    expect(account.getByText("이번 달 사진 추출").nextSibling).toHaveTextContent(
-      "4장 / 한 달 10장",
-    );
+    expect(account.getByText("이번 달 사진").nextSibling).toHaveTextContent("4장 / 한 달 10장");
     expect(account.getByText("마지막 학습").nextSibling).toHaveTextContent("2026-10-18 09:30");
-    expect(account.getByText("노트 · 카드").nextSibling).toHaveTextContent("2개 · 3장");
+    expect(account.getByText("노트와 카드").nextSibling).toHaveTextContent("2개, 3장");
     expect(screen.queryByRole("link", { name: "목록으로" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /삭제|편집/ })).not.toBeInTheDocument();
   });
@@ -1015,11 +990,11 @@ describe("the users pages", () => {
     await render(UserContent, { params: Promise.resolve({ id: otherUser.id }) });
     const decks = within(screen.getByRole("region", { name: "노트" }));
     // Each row carries the name, its chips and its cards, so a substring is right.
-    expect(decks.getByRole("link", { name: /^French공개신고 2/ })).toHaveAttribute(
+    expect(decks.getByRole("link", { name: /^French카드 2장공개신고 2/ })).toHaveAttribute(
       "href",
       `/decks/${french}`,
     );
-    expect(decks.getByRole("link", { name: /^Diary비공개카드/ })).toHaveAttribute(
+    expect(decks.getByRole("link", { name: /^Diary카드 .*비공개/ })).toHaveAttribute(
       "href",
       `/decks/${diary}`,
     );
@@ -1181,11 +1156,19 @@ describe("the admins page", () => {
   });
 });
 
-/** The first line of each entry of the audit log's list. */
+/** Each entry of the audit log's table: what was done, on what, and what changed. */
 const auditEntries = () =>
-  within(screen.getByRole("list", { name: "작업 기록" }))
-    .getAllByRole("listitem")
-    .map((entry) => entry.firstChild?.textContent);
+  within(screen.getByRole("table", { name: "작업 기록" }))
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) =>
+      within(row)
+        .getAllByRole("cell")
+        .slice(1, 4)
+        .map((cell) => cell.textContent)
+        .filter(Boolean)
+        .join(" · "),
+    );
 
 describe("the audit log", () => {
   it("shows each write, newest first, with who acted and on what", async () => {
@@ -1193,7 +1176,7 @@ describe("the audit log", () => {
     const data = new FormData();
     data.set("email", "other@example.com");
     await grantAdmin({ message: null }, data);
-    await render(AdminsContent, {});
+    await render(LogContent, {});
     expect(auditEntries()).toEqual(["관리자 지정 · other@example.com", "노트 숨기기 · French"]);
     expect(screen.getByRole("link", { name: "French" })).toHaveAttribute(
       "href",
@@ -1205,7 +1188,7 @@ describe("the audit log", () => {
     await suspendUser(otherUser.id, "spam decks");
     await unsuspendUser(otherUser.id);
     await removeDeck(french, "copyright");
-    await render(AdminsContent, {});
+    await render(LogContent, {});
     expect(auditEntries()).toEqual([
       "공유에서 영구 삭제 · French · copyright",
       "정지 해제 · other@example.com",
@@ -1223,16 +1206,15 @@ describe("the audit log", () => {
       target_id: "card_markup",
       detail: { enabled: true, enabled_before: false },
     });
-    await render(AdminsContent, {});
+    await render(LogContent, {});
     expect(auditEntries()).toEqual(["카드 마크업 스위치 · 카드 마크업 · 켜기"]);
   });
 
   it("is refused to a user who is not an admin", async () => {
     await signIn(otherUser);
-    await render(AdminsContent, {});
-    const log = within(screen.getByRole("region", { name: "작업 기록" }));
-    expect(log.getByRole("alert")).toHaveTextContent("관리자만 볼 수 있어요.");
-    expect(log.queryByRole("list", { name: "작업 기록" })).not.toBeInTheDocument();
+    await render(LogContent, {});
+    expect(screen.getByRole("alert")).toHaveTextContent("관리자만 볼 수 있어요.");
+    expect(screen.queryByRole("table", { name: "작업 기록" })).not.toBeInTheDocument();
   });
 });
 
@@ -1437,11 +1419,9 @@ describe("the plans page", () => {
         photos: 1,
       },
     ];
-    await render(TodoContent, {});
-    const week = within(screen.getByRole("region", { name: "이번 주" }));
-    expect(week.getByText("읽은 사진 · 예상 비용").closest("div")).toHaveTextContent(
-      /5장 · \$0\.0018/,
-    );
+    await render(OverviewContent, {});
+    expect(kpi("읽은 사진, 7일")).toHaveTextContent("5");
+    expect(kpi("사진 읽기 비용, 7일")).toHaveTextContent("$0.00");
     expect(
       screen.getByText(/측정하지 않은 모델\(openai\/gpt-6-luna\)의 사진은 비용에서 빠졌어요/),
     ).toBeInTheDocument();
@@ -1452,20 +1432,19 @@ describe("스페셜", () => {
   it("shows an admin on 스페셜 with no limit, like any plan, with no 무제한 section", async () => {
     await render(UserContent, { params: Promise.resolve({ id: testUser.id }) });
     const plan = within(screen.getByRole("region", { name: "요금제" }));
-    expect(plan.getByText("지금").nextSibling).toHaveTextContent("스페셜 · 제한 없음");
-    // The header and the 계정 group carry several facts each, so a substring is right.
-    const header = screen.getByRole("heading", { level: 1 }).parentElement;
-    expect(header).toHaveTextContent("스페셜");
-    expect(header).not.toHaveTextContent(/무제한|숨김/);
+    expect(plan.getByText("요금제", { selector: "dt" }).nextSibling).toHaveTextContent("스페셜");
+    expect(plan.getByText("한도", { selector: "dt" }).nextSibling).toHaveTextContent("제한 없음");
+    expect(screen.getByRole("region", { name: "요금제" })).not.toHaveTextContent(/무제한|숨김/);
     expect(screen.queryByRole("region", { name: "무제한" })).not.toBeInTheDocument();
     expect(screen.getByRole("region", { name: "계정" })).toHaveTextContent("0장 / 제한 없음");
 
     await render(UserContent, { params: Promise.resolve({ id: otherUser.id }) });
     const other = within(screen.getAllByRole("region", { name: "요금제" }).at(-1) as HTMLElement);
     expect(
-      other.getByText("지금").nextSibling,
+      other.getByText("요금제", { selector: "dt" }).nextSibling,
       "control: a user who is not an admin is on its plan",
-    ).toHaveTextContent("무료 · 한 달 10장");
+    ).toHaveTextContent("무료");
+    expect(other.getByText("한도", { selector: "dt" }).nextSibling).toHaveTextContent("한 달 10장");
   });
 
   it("is offered in 요금제 바꾸기, given until a day's end, logged, and taken back to Free", async () => {
@@ -1499,7 +1478,10 @@ describe("스페셜", () => {
 
     await render(UserContent, { params: Promise.resolve({ id: otherUser.id }) });
     const granted = within(screen.getAllByRole("region", { name: "요금제" }).at(-1) as HTMLElement);
-    expect(granted.getByText("지금").nextSibling).toHaveTextContent("스페셜 · 제한 없음");
+    expect(granted.getByText("요금제", { selector: "dt" }).nextSibling).toHaveTextContent("스페셜");
+    expect(granted.getByText("한도", { selector: "dt" }).nextSibling).toHaveTextContent(
+      "제한 없음",
+    );
     expect(granted.getByText("스페셜 지정", { selector: "dt" }).nextSibling).toHaveTextContent(
       testUser.email,
     );
@@ -1508,13 +1490,13 @@ describe("스페셜", () => {
     );
     expect(granted.getByText("마지막 날", { selector: "dt" }).nextSibling).toHaveTextContent(ends);
     const account = within(screen.getAllByRole("region", { name: "계정" }).at(-1) as HTMLElement);
-    expect(account.getByText("오늘 사진 추출").nextSibling).toHaveTextContent("4장 / 제한 없음");
+    expect(account.getByText("오늘 사진").nextSibling).toHaveTextContent("4장 / 제한 없음");
 
     expect(await revokePlan(otherUser.id)).toEqual({
       changed: true,
       message: "무료로 되돌렸어요.",
     });
-    await render(AdminsContent, {});
+    await render(LogContent, {});
     expect(auditEntries()).toEqual([
       "무료로 되돌리기 · other@example.com · 스페셜",
       "요금제 지정 · other@example.com · 스페셜",
@@ -1529,14 +1511,15 @@ describe("스페셜", () => {
     });
     await render(UserContent, { params: Promise.resolve({ id: otherUser.id }) });
     const plan = within(screen.getByRole("region", { name: "요금제" }));
-    expect(plan.getByText("지금").nextSibling).toHaveTextContent("무료 · 한 달 10장");
+    expect(plan.getByText("요금제", { selector: "dt" }).nextSibling).toHaveTextContent("무료");
+    expect(plan.getByText("한도", { selector: "dt" }).nextSibling).toHaveTextContent("한 달 10장");
     expect(plan.getByText("끝난 날", { selector: "dt" })).toBeInTheDocument();
   });
 
   it("names no grant's source for a user with no grant", async () => {
     await render(UserContent, { params: Promise.resolve({ id: otherUser.id }) });
     const plan = within(screen.getByRole("region", { name: "요금제" }));
-    expect(plan.getByText("지금")).toBeInTheDocument();
+    expect(plan.getByText("요금제", { selector: "dt" })).toBeInTheDocument();
     expect(plan.queryByText("지정한 곳")).not.toBeInTheDocument();
   });
 
@@ -1550,7 +1533,7 @@ describe("스페셜", () => {
       admin.storeGrants.set(otherUser.id, { plan: "pro", endsAt, renews: true });
       await render(UserContent, { params: Promise.resolve({ id: otherUser.id }) });
       const plan = planGroup();
-      expect(plan.getByText("지금").nextSibling).toHaveTextContent("플러스");
+      expect(plan.getByText("요금제", { selector: "dt" }).nextSibling).toHaveTextContent("플러스");
       expect(plan.getByText("지정한 곳", { selector: "dt" }).nextSibling).toHaveTextContent(
         "스토어 구독",
       );
@@ -1567,7 +1550,7 @@ describe("스페셜", () => {
       admin.storeGrants.set(otherUser.id, { plan: "max", endsAt, renews: false });
       await render(UserContent, { params: Promise.resolve({ id: otherUser.id }) });
       const plan = planGroup();
-      expect(plan.getByText("지금").nextSibling).toHaveTextContent("프로");
+      expect(plan.getByText("요금제", { selector: "dt" }).nextSibling).toHaveTextContent("프로");
       expect(plan.getByText("구독 끝", { selector: "dt" }).nextSibling).toHaveTextContent(
         endsAt.slice(0, 10),
       );
@@ -1671,7 +1654,8 @@ describe("a user's plan", () => {
   it("shows Free with its terms, grants Max until a day's end in the admin's zone, and goes back to Free", async () => {
     await render(UserContent, { params: Promise.resolve({ id: otherUser.id }) });
     const plan = within(screen.getByRole("region", { name: "요금제" }));
-    expect(plan.getByText("지금").nextSibling).toHaveTextContent("무료 · 한 달 10장");
+    expect(plan.getByText("요금제", { selector: "dt" }).nextSibling).toHaveTextContent("무료");
+    expect(plan.getByText("한도", { selector: "dt" }).nextSibling).toHaveTextContent("한 달 10장");
     expect(plan.getByText("모델").nextSibling).toHaveTextContent("anthropic/claude-haiku-5.5");
     expect(plan.queryByRole("button", { name: "무료로 되돌리기" })).not.toBeInTheDocument();
 
@@ -1690,8 +1674,9 @@ describe("a user's plan", () => {
 
     await render(UserContent, { params: Promise.resolve({ id: otherUser.id }) });
     const granted = within(screen.getAllByRole("region", { name: "요금제" }).at(-1) as HTMLElement);
-    expect(granted.getByText("지금").nextSibling).toHaveTextContent(
-      "프로 · 무제한 (하루 1000장까지)",
+    expect(granted.getByText("요금제", { selector: "dt" }).nextSibling).toHaveTextContent("프로");
+    expect(granted.getByText("한도", { selector: "dt" }).nextSibling).toHaveTextContent(
+      "무제한 (하루 1000장까지)",
     );
     expect(granted.getByText("마지막 날", { selector: "dt" }).nextSibling).toHaveTextContent(ends);
     // A row at the end of the plan's group while the grant stands.
@@ -1750,7 +1735,7 @@ describe("a user's plan", () => {
       }),
     );
     await grantPlan({ message: null }, form({ user: otherUser.id, plan: "pro", ends_on: "" }));
-    await render(AdminsContent, {});
+    await render(LogContent, {});
     expect(auditEntries()).toEqual([
       "요금제 지정 · other@example.com · 플러스",
       "요금제 새 버전 · 플러스 · 하루 200장",

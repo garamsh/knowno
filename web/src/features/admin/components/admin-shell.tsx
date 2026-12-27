@@ -1,36 +1,73 @@
 "use client";
 
-import { ExternalLink, X } from "lucide-react";
+import {
+  Camera,
+  CreditCard,
+  ExternalLink,
+  FileText,
+  Flag,
+  History,
+  KeyRound,
+  LayoutGrid,
+  MessageSquare,
+  Shield,
+  Users,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { type ReactNode, startTransition, useActionState, useId, useState } from "react";
+import { Fragment, type ReactNode, startTransition, useActionState, useId, useState } from "react";
 
 import { signOut, type SignOutState } from "@/features/account/actions";
 import { buttonClass } from "@/design/button";
-import { Chip } from "@/design/chip";
 import { useModalDialog } from "@/design/sheet";
 import { leaveThen } from "@/design/use-back-entry";
 
 import { AdminBrand } from "./admin-brand";
-import { Email, switchLink } from "./admin-section";
+import { Email } from "./admin-section";
+
+const under = (href: string) => (path: string) => path === href || path.startsWith(`${href}/`);
 
 /**
- * The admin area's seven sections on the admin host, one per job (ADR 0178, ADR 0181, ADR 0196),
- * each with the paths it is current on.
+ * The admin area's sections on the admin host, one per job, in the menu's groups (ADR 0281), each
+ * with the paths it is current on.
  */
-const sections = [
-  { href: "/", label: "처리할 일", current: (path: string) => path === "/" },
-  { href: "/users", label: "사용자", current: (path: string) => path.startsWith("/users") },
-  { href: "/decks", label: "노트", current: (path: string) => path.startsWith("/decks") },
-  { href: "/ai", label: "AI", current: (path: string) => path === "/ai" },
-  { href: "/assistant", label: "말랑이", current: (path: string) => path === "/assistant" },
-  { href: "/plans", label: "요금제", current: (path: string) => path === "/plans" },
-  { href: "/admins", label: "관리자", current: (path: string) => path === "/admins" },
+const groups = [
+  {
+    label: null,
+    sections: [
+      { href: "/", label: "개요", icon: LayoutGrid, current: (path: string) => path === "/" },
+    ],
+  },
+  {
+    label: "운영",
+    sections: [
+      { href: "/users", label: "사용자", icon: Users, current: under("/users") },
+      { href: "/reports", label: "신고", icon: Flag, current: under("/reports") },
+      { href: "/decks", label: "공개 노트", icon: FileText, current: under("/decks") },
+    ],
+  },
+  {
+    label: "AI",
+    sections: [
+      { href: "/ai", label: "사진 읽기", icon: Camera, current: under("/ai") },
+      { href: "/assistant", label: "말랑이", icon: MessageSquare, current: under("/assistant") },
+    ],
+  },
+  {
+    label: "설정",
+    sections: [
+      { href: "/plans", label: "요금제", icon: CreditCard, current: under("/plans") },
+      { href: "/keys", label: "키와 비밀값", icon: KeyRound, current: under("/keys") },
+      { href: "/admins", label: "관리자", icon: Shield, current: under("/admins") },
+      { href: "/log", label: "작업 기록", icon: History, current: under("/log") },
+    ],
+  },
 ] as const;
 
 /** What the shell shows besides the page: the open reports' count, the account and the service. */
 type Account = {
-  /** The open reports' count, or null while it could not be read, which 처리할 일 then says. */
+  /** The open reports' count, or null while it could not be read, which 개요 then says. */
   openReports: number | null;
   /** The signed-in admin's email. */
   email: string;
@@ -58,7 +95,7 @@ const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
 
 /**
  * The admin host's shell (ADR 0178), with none of the service's menus: from 1024 px a side menu
- * beside the page, pinned as it scrolls, holding the brand over "관리", the seven sections and at its
+ * beside the page, pinned as it scrolls, holding the brand, the sections and at its
  * foot the account, "서비스 열기" and 로그아웃; below 1024 px a bar over the page holding the
  * brand and "메뉴", which opens the same menu as a full screen. The skip link leads past them to
  * the page, whose Korean breaks only between words.
@@ -76,8 +113,8 @@ export function AdminShell({ children, ...account }: Account & { children: React
       >
         본문으로 건너뛰기
       </a>
-      <div className="hidden w-60 shrink-0 border-r border-hairline bg-surface lg:block">
-        <div className="sticky top-0 flex h-dvh flex-col gap-5 overflow-y-auto px-4 py-7">
+      <div className="hidden w-58 shrink-0 border-r border-hairline bg-side lg:block">
+        <div className="sticky top-0 flex h-dvh flex-col overflow-y-auto px-2.5 py-3.5">
           <Brand />
           <nav aria-label="관리 메뉴">
             <Sections path={path} openReports={account.openReports} />
@@ -86,7 +123,7 @@ export function AdminShell({ children, ...account }: Account & { children: React
         </div>
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between gap-3 border-b border-hairline bg-surface px-gutter py-2 lg:hidden">
+        <header className="flex items-center justify-between gap-3 border-b border-hairline bg-side px-4 py-2 lg:hidden">
           <Brand />
           <button
             type="button"
@@ -102,7 +139,7 @@ export function AdminShell({ children, ...account }: Account & { children: React
         <main
           id="main"
           tabIndex={-1}
-          className="mx-auto flex w-full max-w-content flex-1 flex-col gap-5 px-gutter pt-6 pb-12 break-keep focus:outline-none lg:px-8 lg:pt-8"
+          className="flex w-full flex-1 flex-col pb-12 break-keep focus:outline-none"
         >
           {children}
         </main>
@@ -141,9 +178,9 @@ function MenuScreen({
     <dialog
       {...dialog}
       aria-labelledby={heading}
-      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto bg-surface p-0 break-keep text-ink lg:hidden"
+      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto bg-side p-0 break-keep text-ink lg:hidden"
     >
-      <div className="flex min-h-full flex-col gap-5 px-gutter pt-2 pb-7">
+      <div className="flex min-h-full flex-col px-4 pt-2 pb-7">
         <header className="flex items-center justify-between gap-3">
           <h2 id={heading} className="text-title">
             관리 메뉴
@@ -174,13 +211,13 @@ function MenuScreen({
   );
 }
 
-/** The brand's lockup over "관리", the area's name, opening 처리할 일. */
+/** The mark and 알아몰라 beside "관리자", opening 개요. */
 function Brand() {
   return (
     <Link
       href="/"
-      aria-label="알아몰라 관리, 처리할 일"
-      className={`self-start rounded-field ${focus}`}
+      aria-label="알아몰라 관리자, 개요"
+      className={`flex h-9 items-center self-start rounded-md px-2 ${focus}`}
     >
       <AdminBrand />
     </Link>
@@ -188,8 +225,8 @@ function Brand() {
 }
 
 /**
- * The seven sections, the current one in `accent` on the brand tint, 처리할 일 carrying the open
- * reports' count; [onNavigate] takes a link's press where the menu must close first.
+ * The sections under their groups' names, the current one on the accent's tint, 신고 carrying the
+ * open reports' count; [onNavigate] takes a link's press where the menu must close first.
  */
 function Sections({
   path,
@@ -200,39 +237,50 @@ function Sections({
   openReports: number | null;
   onNavigate?: (href: string) => void;
 }) {
-  return (
-    // Apart by more than the current item's edge, so the edge never lies under the next item.
-    <ul className="flex flex-col gap-2">
-      {sections.map(({ href, label, current }) => {
-        const selected = current(path);
-        return (
-          <li key={href}>
-            <Link
-              href={href}
-              onClick={
-                onNavigate &&
-                ((event) => {
-                  event.preventDefault();
-                  onNavigate(href);
-                })
-              }
-              aria-current={selected ? "page" : undefined}
-              className={`${switchLink(selected)} justify-between gap-2`}
-            >
-              {label}
-              {href === "/" && openReports !== null && openReports > 0 && (
-                <Chip>
-                  <span className="sr-only">, 새 신고 </span>
-                  {openReports}
-                  <span className="sr-only">건</span>
-                </Chip>
-              )}
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
-  );
+  return groups.map((group) => (
+    <Fragment key={group.label ?? ""}>
+      {group.label === null ? (
+        <div aria-hidden className="h-3.5" />
+      ) : (
+        <p aria-hidden className="mt-5 mb-1 px-2.5 text-micro text-muted">
+          {group.label}
+        </p>
+      )}
+      <ul aria-label={group.label ?? undefined} className="flex flex-col">
+        {group.sections.map(({ href, label, icon: Icon, current }) => {
+          const selected = current(path);
+          return (
+            <li key={href}>
+              <Link
+                href={href}
+                onClick={
+                  onNavigate &&
+                  ((event) => {
+                    event.preventDefault();
+                    onNavigate(href);
+                  })
+                }
+                aria-current={selected ? "page" : undefined}
+                className={`flex h-8.5 items-center gap-2.5 rounded-md px-2.5 font-medium ${focus} ${
+                  selected ? "bg-accent/12 text-ink" : "text-ink-2"
+                }`}
+              >
+                <Icon aria-hidden className={`size-4 ${selected ? "text-accent" : ""}`} />
+                {label}
+                {href === "/reports" && openReports !== null && openReports > 0 && (
+                  <span className="ml-auto rounded-sm bg-bad/10 px-1.5 text-micro font-semibold text-bad">
+                    <span className="sr-only">, 새 신고 </span>
+                    {openReports}
+                    <span className="sr-only">건</span>
+                  </span>
+                )}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </Fragment>
+  ));
 }
 
 /**
@@ -247,7 +295,7 @@ function Foot({
 }: Account & { signOut: SignOut; leave?: Leave }) {
   return (
     <div className="mt-auto flex flex-col gap-1 border-t border-hairline pt-3">
-      <p className="px-1 text-caption break-words text-muted">
+      <p className="px-2 text-caption break-words text-muted">
         <Email email={email} />
       </p>
       {serviceUrl !== null && (

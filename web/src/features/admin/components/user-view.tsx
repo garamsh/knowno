@@ -1,31 +1,57 @@
 import { X } from "lucide-react";
 import Link from "next/link";
-
-import { Chip } from "@/design/chip";
-import { Section } from "@/design/section";
+import { type ReactNode, useId } from "react";
 
 import { formatDate, formatTime } from "../format";
 import { planLabels, termsLabel } from "../labels";
 import { revokePlan } from "../revoke-plan";
 import type { AdminUser } from "../read-admin";
-import { Email, type Fact, Facts } from "./admin-section";
+import { Email, type Fact, Parts } from "./admin-section";
+import { Meter, PageBody, PageHeader, Tag } from "./admin-ui";
 import { GrantPlanForm } from "./grant-plan-form";
 import { SheetButton } from "./sheet-button";
 import { SheetConfirm } from "./sheet-confirm";
 import { UserDecks } from "./user-decks";
-import { UserPlan } from "./user-plan";
-import { SuspensionSection } from "./user-suspension";
+import { planFacts } from "./user-plan";
+import { SuspensionActions, SuspensionState } from "./user-suspension";
 
-/** The quiet icon link of the panel's header, a tap target, named for assistive technology. */
-const iconLink =
-  "pressable flex size-tap-target shrink-0 items-center justify-center rounded-button text-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
+const closeLink =
+  "flex size-8.5 shrink-0 items-center justify-center rounded-md text-ink-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink";
+
+/** The two columns the terms and values stand in. */
+const values = "grid grid-cols-[--spacing(30)_minmax(0,1fr)] gap-y-2.25";
+
+/** Terms and their values in two columns, each term in `ink-2`. */
+function Values({ facts }: { facts: readonly Fact[] }) {
+  return facts.map(([term, value, detail]) => (
+    <div key={term} className="contents">
+      <dt className="text-ink-2">{term}</dt>
+      <dd className="min-w-0 break-words">
+        <Parts text={value} />
+        {detail !== undefined && <span className="block text-caption text-muted">{detail}</span>}
+      </dd>
+    </div>
+  ));
+}
+
+/** A group of the user's facts under its heading, ruled off from the one above. */
+function Part({ label, children }: { label: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="flex flex-col border-t border-hairline">
+      <h2 id={id} className="px-5 pt-3.5 pb-1.5 text-body-strong">
+        {label}
+      </h2>
+      {children}
+    </section>
+  );
+}
 
 /**
- * Everything about one user: its email over its plan and sign-up day, the account's facts, the
- * plan ended by its rows, 요금제 바꾸기, whose form opens in the shared sheet, and 무료로 되돌리기
- * while a grant stands, every note, and last the suspension. On its own page it is the page; as
- * the users' side [panel] it is one column whose header holds 닫기 as a quiet icon
- * (ADR 0181). Nothing in it is a raised button but a sheet's own primary.
+ * Everything about one user: the account's facts with its plan, which 바꾸기 changes in the shared
+ * sheet and 무료로 되돌리기 ends while a grant stands, its photos against its limit, every note,
+ * and last the suspension. On its own page its email heads the page; as the users' side [panel] its
+ * header holds 닫기 (ADR 0181).
  */
 export function UserView({
   user,
@@ -37,80 +63,131 @@ export function UserView({
   /** Where 닫기 leads, when the view sits beside the list. */
   panel?: { close: string };
 }) {
-  const facts: Fact[] = [
+  const { entitlement } = user.plan;
+  const account: Fact[] = [
+    ["가입", formatDate(user.createdAt, timeZone)],
     [
       "마지막 학습",
       user.lastAnswerAt === null ? "없어요" : formatTime(user.lastAnswerAt, timeZone),
     ],
     [
-      "노트 · 카드",
-      `${user.decks.toLocaleString("ko-KR")}개 · ${user.cards.toLocaleString("ko-KR")}장`,
+      "노트와 카드",
+      `${user.decks.toLocaleString("ko-KR")}개, ${user.cards.toLocaleString("ko-KR")}장`,
     ],
-    ...(user.plan.entitlement === null
-      ? []
-      : [
-          [
-            user.plan.entitlement.quota === "monthly" ? "이번 달 사진 추출" : "오늘 사진 추출",
-            `${String(user.plan.entitlement.used)}장 / ${termsLabel(user.plan.entitlement.quota, user.plan.entitlement.amount)}`,
-          ] as const,
-        ]),
   ];
-  const Heading = panel === undefined ? "h1" : "h2";
-  return (
-    <div className="flex flex-col gap-section-gap">
-      <header className="flex items-start gap-2">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <Heading className="text-body-strong break-words">
-            <Email email={user.email} />
-          </Heading>
-          <div className="flex flex-wrap items-center gap-2">
-            {user.plan.entitlement !== null && (
-              <Chip tone="brand">{planLabels[user.plan.entitlement.plan]}</Chip>
-            )}
-            {user.admin && <Chip tone="brand">관리자</Chip>}
-            {user.suspension !== null && <Chip tone="amber">정지됨</Chip>}
-            <span className="text-secondary text-muted tabular-nums">
-              가입 {formatDate(user.createdAt, timeZone)}
-            </span>
-          </div>
-        </div>
-        {panel !== undefined && (
-          <nav aria-label="사용자 보기" className="flex shrink-0">
-            <Link href={panel.close} aria-label="닫기" className={iconLink}>
-              <X aria-hidden className="size-5" />
-            </Link>
-          </nav>
-        )}
-      </header>
-      <div
-        className={`grid items-start gap-section-gap ${panel === undefined ? "lg:grid-cols-2 lg:gap-4" : ""}`}
-      >
-        <Section label="계정">
-          <Facts facts={facts} />
-        </Section>
-        <UserPlan plan={user.plan} timeZone={timeZone} renewal={user.renewal}>
-          <SheetButton row label="요금제 바꾸기" title="요금제 바꾸기" description={user.email}>
-            <GrantPlanForm userId={user.id} />
-          </SheetButton>
-          {user.plan.grant !== null && (
-            <SheetConfirm
-              look="row"
-              label="무료로 되돌리기"
-              question={`${user.email}의 요금제를 무료로 되돌릴까요?`}
-              consequence="지정한 요금제를 끝내고 바로 무료로 돌아가요."
-              confirmLabel="무료로 되돌리기"
-              action={revokePlan.bind(null, user.id)}
-            />
-          )}
-        </UserPlan>
-      </div>
-      <UserDecks decks={user.allDecks} />
-      <SuspensionSection
-        userId={user.id}
-        email={user.email}
-        suspension={user.suspension}
-        timeZone={timeZone}
+  const tags = (
+    <>
+      {user.admin && <Tag tone="accent">관리자</Tag>}
+      {user.suspension !== null && <Tag tone="bad">정지됨</Tag>}
+    </>
+  );
+  const revoke = user.plan.grant !== null && (
+    <div>
+      <SheetConfirm
+        look="text"
+        label="무료로 되돌리기"
+        question={`${user.email}의 요금제를 무료로 되돌릴까요?`}
+        consequence="지정한 요금제를 끝내고 바로 무료로 돌아가요."
+        confirmLabel="무료로 되돌리기"
+        action={revokePlan.bind(null, user.id)}
       />
     </div>
+  );
+  const facts = (
+    <div className="flex flex-col gap-2.25 px-5 py-3.5">
+      {/* One block to the eye, two named groups to a screen reader. */}
+      <section aria-label="요금제" className="flex flex-col gap-2.25">
+        <dl className={values}>
+          <dt className="text-ink-2">요금제</dt>
+          <dd className="flex min-w-0 flex-wrap items-center gap-2">
+            <Tag tone={entitlement === null || entitlement.plan === "free" ? "neutral" : "accent"}>
+              {entitlement === null ? "없음" : planLabels[entitlement.plan]}
+            </Tag>
+            {tags}
+            <span className="ml-auto flex items-center">
+              <SheetButton label="요금제 바꾸기" title="요금제 바꾸기" description={user.email}>
+                <GrantPlanForm userId={user.id} />
+              </SheetButton>
+            </span>
+          </dd>
+          <Values facts={planFacts(user.plan, user.renewal, timeZone)} />
+        </dl>
+        {revoke}
+      </section>
+      <section aria-label="계정">
+        <dl className={values}>
+          <Values facts={account} />
+          {entitlement !== null && (
+            <>
+              <dt className="text-ink-2">
+                {entitlement.quota === "monthly" ? "이번 달 사진" : "오늘 사진"}
+              </dt>
+              <dd className="flex min-w-0 flex-col gap-1.5">
+                <span>
+                  {entitlement.used.toLocaleString("ko-KR")}장{" "}
+                  <span className="text-muted">
+                    / {termsLabel(entitlement.quota, entitlement.amount)}
+                  </span>
+                </span>
+                {entitlement.amount !== null && entitlement.amount > 0 && (
+                  <Meter share={entitlement.used / entitlement.amount} />
+                )}
+              </dd>
+            </>
+          )}
+        </dl>
+      </section>
+    </div>
+  );
+  const notes = (
+    <Part label="노트">
+      <UserDecks decks={user.allDecks} />
+    </Part>
+  );
+  const suspension = (
+    <section
+      aria-label="계정 정지"
+      className="mt-auto flex flex-col gap-2 border-t border-hairline px-5 py-3.5"
+    >
+      {user.suspension !== null && (
+        <SuspensionState suspension={user.suspension} timeZone={timeZone} />
+      )}
+      <SuspensionActions userId={user.id} email={user.email} suspension={user.suspension} />
+    </section>
+  );
+  if (panel === undefined) {
+    return (
+      <>
+        <PageHeader title={<Email email={user.email} />} />
+        <PageBody>
+          <div className="grid items-start gap-4.5 xl:grid-cols-2">
+            <div className="flex flex-col overflow-hidden rounded-lg border border-hairline bg-surface">
+              {facts}
+              {suspension}
+            </div>
+            <div className="flex flex-col overflow-hidden rounded-lg border border-hairline bg-surface [&>section]:border-t-0">
+              {notes}
+            </div>
+          </div>
+        </PageBody>
+      </>
+    );
+  }
+  return (
+    <>
+      <header className="flex min-h-14 shrink-0 items-center gap-2 border-b border-hairline px-5 py-2">
+        <h2 className="min-w-0 flex-1 text-headline break-words">
+          <Email email={user.email} />
+        </h2>
+        <nav aria-label="사용자 보기" className="flex">
+          <Link href={panel.close} aria-label="닫기" className={closeLink}>
+            <X aria-hidden className="size-4.5" />
+          </Link>
+        </nav>
+      </header>
+      {facts}
+      {notes}
+      {suspension}
+    </>
   );
 }

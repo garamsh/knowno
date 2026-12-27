@@ -18,7 +18,7 @@ import { redirectTarget } from "@/testing/redirect";
 import { render } from "@/testing/render";
 import { signedInCookies } from "@/testing/session";
 
-import { AdminsContent, AssistantContent } from "../_components/content";
+import { LogContent, AssistantContent } from "../_components/content";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
 vi.mock("next/navigation", async (importOriginal) => ({
@@ -134,6 +134,17 @@ beforeEach(async () => {
   fakeRoute();
   await signIn();
 });
+
+/** Each entry under the audit log's header row: what was done, on what, and what changed. */
+const logEntries = (rows: HTMLElement[]) =>
+  rows.slice(1).map((row) =>
+    within(row)
+      .getAllByRole("cell")
+      .slice(1, 4)
+      .map((cell) => cell.textContent)
+      .filter(Boolean)
+      .join(" · "),
+  );
 
 describe("말랑이's plans", () => {
   it("lists each plan's active configuration with its web search, reasoning and daily token budget, and its draft", async () => {
@@ -321,9 +332,9 @@ describe("an assistant draft: saved after the assistant's check, applied to ever
     });
     expect(await activateAssistantConfiguration("gold")).toMatchObject({ changed: false });
 
-    await render(AdminsContent, {});
-    const log = within(screen.getByRole("list", { name: "작업 기록" }));
-    expect(log.getAllByRole("listitem").map((entry) => entry.firstChild?.textContent)).toEqual([
+    await render(LogContent, {});
+    const log = within(screen.getByRole("table", { name: "작업 기록" }));
+    expect(logEntries(log.getAllByRole("row"))).toEqual([
       "말랑이 설정 테스트 끝 · 프로",
       "말랑이 설정 적용 · 플러스",
     ]);
@@ -341,11 +352,11 @@ describe("말랑이's prompt versions", () => {
     const versions = within(screen.getByRole("list", { name: "프롬프트 버전" }));
     // Each row holds the version, its labels and its day, so a substring is right.
     expect(versions.getAllByRole("link").map((link) => link.textContent)).toEqual([
-      expect.stringMatching(/^v2 · 초안에서 사용 · .*asks first$/),
-      expect.stringMatching(/^v1 · 사용 중 · .*first$/),
+      expect.stringMatching(/^v2초안에서 사용asks first/),
+      expect.stringMatching(/^v1사용 중first/),
     ]);
     expect(versions.getAllByRole("link")[1]).toHaveAttribute("href", "/assistant?plan=pro&write=1");
-    expect(screen.getByRole("link", { name: "새 버전 쓰기" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "새 버전" })).toHaveAttribute(
       "href",
       "/assistant?plan=pro&write=",
     );
@@ -396,7 +407,7 @@ describe("말랑이's prompt versions", () => {
     expect(admin.assistantConfigurations.map((entry) => entry.prompt_version_id)).toEqual([
       1, 1, 1, 1,
     ]);
-    await render(AdminsContent, {});
+    await render(LogContent, {});
     expect(screen.getByRole("link", { name: "버전 3" })).toHaveAttribute("href", "/assistant");
   });
 });
@@ -453,11 +464,9 @@ describe("a plan's daily token budget", () => {
     expect(admin.assistantTokenBudgets.get("max")).toBeNull();
 
     await signIn();
-    await render(AdminsContent, {});
+    await render(LogContent, {});
     expect(
-      within(screen.getByRole("list", { name: "작업 기록" }))
-        .getAllByRole("listitem")
-        .map((entry) => entry.firstChild?.textContent),
+      logEntries(within(screen.getByRole("table", { name: "작업 기록" })).getAllByRole("row")),
     ).toEqual([
       "말랑이 하루 토큰 예산 · 프로 · 제한 없음",
       "말랑이 하루 토큰 예산 · 프로 · 하루 1,000,000,000토큰",

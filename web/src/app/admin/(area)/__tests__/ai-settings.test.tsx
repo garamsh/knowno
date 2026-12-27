@@ -14,16 +14,21 @@ import {
 import { FakeAdmin } from "@/testing/mocks/admin";
 import { bearerUser, otherUser, supabaseUrl, testUser } from "@/testing/mocks/handlers";
 import { server } from "@/testing/mocks/server";
+import { testRouter } from "@/testing/router";
 import { setRequestCookies } from "@/testing/next-headers";
 import { render } from "@/testing/render";
 import { signedInCookies } from "@/testing/session";
 
-import { AdminsContent, AiContent } from "../_components/content";
+import { AiContent, KeysContent, LogContent } from "../_components/content";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
 vi.mock("next/navigation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/navigation")>()),
   usePathname: () => "/ai",
+}));
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  useRouter: () => testRouter,
 }));
 vi.mock("next/cache", () => ({ refresh: () => undefined }));
 // The browser's canvas, which jsdom lacks, downscales the photo; here it passes through.
@@ -125,10 +130,14 @@ beforeEach(async () => {
   await signIn();
 });
 
+/** 키와 비밀값 as the address [params] names it. */
+const keysPage = (params: Record<string, string> = {}) =>
+  render(KeysContent, { searchParams: Promise.resolve(params) });
+
 describe("AI's provider keys", () => {
   it("shows each provider's key by its last four characters alone, OpenRouter without one unusable as every provider, and opens one key's form, its field empty, from the address", async () => {
     admin.providerKeys.set("anthropic", { lastFour: "3333", setBy: testUser.id });
-    const { unmount } = await ai();
+    const { unmount } = await keysPage();
     const keys = within(screen.getByRole("list", { name: "제공자 키" }));
     const rows = keys.getAllByRole("listitem");
     // Each row holds the name, the state and its link, so a substring is right.
@@ -139,17 +148,17 @@ describe("AI's provider keys", () => {
     expect(keys.queryByRole("form")).not.toBeInTheDocument();
     expect(
       keys.getAllByRole("link", { name: "키 저장" }).map((link) => link.getAttribute("href")),
-    ).toEqual(["/ai?plan=free&key=openrouter", "/ai?plan=free&key=openai"]);
+    ).toEqual(["/keys?key=openrouter", "/keys?key=openai"]);
     expect(keys.getByRole("link", { name: "키 바꾸기" })).toHaveAttribute(
       "href",
-      "/ai?plan=free&key=anthropic",
+      "/keys?key=anthropic",
     );
     unmount();
-    await ai({ key: "anthropic" });
+    await keysPage({ key: "anthropic" });
     const opened = within(screen.getByRole("list", { name: "제공자 키" }));
     expect(opened.getAllByRole("form")).toHaveLength(1);
     const close = opened.getByRole("link", { name: "닫기" });
-    expect(close).toHaveAttribute("href", "/ai?plan=free");
+    expect(close).toHaveAttribute("href", "/keys");
     // The key's actions share one size.
     expect(opened.getByRole("button", { name: "키 삭제" }).className).toBe(close.className);
     const anthropic = within(opened.getByRole("form", { name: "Anthropic 키" }));
@@ -287,9 +296,9 @@ describe("a plan's draft: its provider, model and prompt saved after a check, tr
         .filter((entry) => entry.plan === "pro")
         .map((entry) => [entry.label, entry.prompt_version_id]),
     ).toEqual([["active", 2]]);
-    await render(AdminsContent, {});
-    expect(screen.getByRole("list", { name: "작업 기록" })).toHaveTextContent(
-      /AI 설정 적용 · 플러스 · Anthropic · claude-haiku-5-5/,
+    await render(LogContent, {});
+    expect(screen.getByRole("table", { name: "작업 기록" })).toHaveTextContent(
+      /AI 설정 적용플러스Anthropic · claude-haiku-5-5/,
     );
   });
 
@@ -351,13 +360,13 @@ describe("a plan's draft: its provider, model and prompt saved after a check, tr
 
   it("shows 스페셜 like any plan, and saves, applies and ends its draft, refusing a plan that does not exist", async () => {
     await ai({ plan: "special" });
-    const special = within(screen.getByRole("region", { name: "스페셜 · 사용 중인 구성" }));
+    const special = within(screen.getByRole("region", { name: "스페셜 구성 바꾸기" }));
     expect(
       special.getByRole("heading", {
         name: "OpenRouter · anthropic/claude-haiku-5.5 · 프롬프트 v1",
       }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "스페셜 · 사용 중인 구성" })).not.toHaveTextContent(
+    expect(screen.getByRole("region", { name: "스페셜 구성 바꾸기" })).not.toHaveTextContent(
       "숨김",
     );
 

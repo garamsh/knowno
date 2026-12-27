@@ -19,14 +19,14 @@ function hostsOf(baseURL: string | undefined) {
 }
 
 /**
- * Saves [page] at [widths], 390 and 1280 px unless named, in both themes under [name], when
+ * Saves [page] at [widths], 390, 1280 and 1920 px unless named, in both themes under [name], when
  * E2E_SCREENSHOTS names a directory; at each, nothing reaches past the viewport's right edge and
  * no control overlaps another or is clipped.
  */
-async function capture(page: Page, name: string, widths: readonly number[] = [390, 1280]) {
+async function capture(page: Page, name: string, widths: readonly number[] = [390, 1280, 1920]) {
   const directory = process.env.E2E_SCREENSHOTS;
   for (const width of widths) {
-    const height = width < 1024 ? 844 : 900;
+    const height = width < 1024 ? 844 : width < 1920 ? 900 : 1080;
     await page.setViewportSize({ width, height });
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
@@ -224,23 +224,22 @@ test.describe("signed in", () => {
     await page.setViewportSize({ width: 1280, height: 900 });
 
     await page.goto(`${admin}/`);
-    await expect(
-      page.getByRole("heading", { level: 1, name: "처리할 일", exact: true }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "개요", exact: true })).toBeVisible();
     const menu = page.getByRole("navigation", { name: "관리 메뉴", exact: true });
     await expect(menu.getByRole("link")).toHaveText([
-      "처리할 일",
+      "개요",
       "사용자",
-      "노트",
-      "AI",
+      // Its count of new reports, which other specs' reports make, follows the name.
+      /^신고/,
+      "공개 노트",
+      "사진 읽기",
       "말랑이",
       "요금제",
+      "키와 비밀값",
       "관리자",
+      "작업 기록",
     ]);
-    await expect(menu.getByRole("link", { name: "처리할 일" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    await expect(menu.getByRole("link", { name: "개요" })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("navigation", { name: "주 메뉴" })).toHaveCount(0);
     await expect(page.getByText(email, { exact: true }).first()).toBeVisible();
     await capture(page, "admin-shell");
@@ -267,10 +266,12 @@ test.describe("signed in", () => {
     await expect(menuScreen).toHaveJSProperty("offsetWidth", 390);
     await capture(page, "admin-menu", [390]);
     await page.setViewportSize({ width: 390, height: 844 });
-    await menuScreen.getByRole("link", { name: "노트", exact: true }).click();
+    await menuScreen.getByRole("link", { name: "공개 노트", exact: true }).click();
     await expect(page).toHaveURL(`${admin}/decks`);
     await expect(menuScreen).toBeHidden();
-    await expect(page.getByRole("heading", { level: 1, name: "노트", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "공개 노트", exact: true }),
+    ).toBeVisible();
     // The menu left no entry of its own behind: the back returns to the section before.
     await page.goBack();
     await expect(page).toHaveURL(`${admin}/users`);
@@ -319,21 +320,22 @@ test.describe("signed in", () => {
     await expect(emails.first()).toHaveText(email(1));
     await expect(pager.getByText("1–20 / 425", { exact: true })).toBeVisible();
     await capture(page, "admin-users");
-    // From 1024 px 요금제 and 상태 are centred, 노트 and 카드 end at one x, under their headers.
-    await expectAligned(page, "사용자 목록", { centre: [5, 6], end: [3, 4] });
+    // From 1024 px 노트 and 카드 end at one x, under their headers.
+    await expectAligned(page, "사용자 목록", { end: [4, 5] });
 
-    // The 10th of 22 pages: the first, the last and the pages beside it, which fit at 390 px.
+    // The 10th of 22 pages: its page of how many opens the first, the last and the pages beside it.
     await page.goto(`${admin}/users?q=${tag}&page=10`);
     await expect(pager.getByText("181–200 / 425", { exact: true })).toBeVisible();
-    await expect(pager.getByRole("link", { name: /^\d+페이지$/ })).toHaveText(
-      ["1", "9", "10", "11", "22"].map((shown) => new RegExp(`^${shown}$`)),
-    );
     await capture(page, "admin-users-pages");
-    // On a phone, the page of how many and the arrows alone (design/frames.md §Table).
+    // On a phone too, the page of how many and the arrows alone (design/frames.md §Table).
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(pager.getByText("10 / 22", { exact: true })).toBeVisible();
     await expect(pager.getByRole("link", { name: "10페이지", exact: true })).toBeHidden();
     await expect(pager.getByRole("link", { name: "다음 페이지", exact: true })).toBeVisible();
+    await pager.getByText("10 / 22", { exact: true }).click();
+    await expect(pager.getByRole("link", { name: /^\d+페이지$/ })).toHaveText(
+      ["1", "9", "10", "11", "22"].map((shown) => new RegExp(`^${shown}$`)),
+    );
     await page.setViewportSize({ width: 1280, height: 900 });
 
     // A page past the end shows the last one.
@@ -342,10 +344,12 @@ test.describe("signed in", () => {
     await expect(pager.getByText("421–425 / 425", { exact: true })).toBeVisible();
     await page.goto(`${admin}/users?q=${tag}`);
 
+    await pager.getByText("1 / 22", { exact: true }).click();
     await pager.getByRole("link", { name: "2페이지", exact: true }).click();
     await expect(page).toHaveURL(`${admin}/users?q=${tag}&page=2`);
     await expect(emails).toHaveCount(20);
     await expect(pager.getByText("21–40 / 425", { exact: true })).toBeVisible();
+    await expect(pager.getByRole("link", { name: "1페이지", exact: true })).toBeHidden();
 
     await page.getByRole("combobox", { name: "몇 명씩 보기", exact: true }).selectOption("50");
     await expect(page).toHaveURL(`${admin}/users?q=${tag}&size=50`);
@@ -367,7 +371,8 @@ test.describe("signed in", () => {
     await page.getByRole("combobox", { name: "요금제", exact: true }).selectOption("");
     await expect(emails).toHaveCount(9);
 
-    // A row opens its user beside the list from 1024 px, and in the list's place below it.
+    // A row opens its user beside the list from 1536 px, and over it from the right below that.
+    await page.setViewportSize({ width: 1920, height: 1080 });
     const chosen = email(2);
     await page.getByRole("row", { name: chosen }).click({ position: { x: 600, y: 10 } });
     const panel = page.getByRole("complementary", { name: chosen, exact: true });
@@ -378,8 +383,11 @@ test.describe("signed in", () => {
     // Beside the list: to its right, and starting above its end rather than below it.
     expect((panelBox?.x ?? 0) > (listBox?.x ?? 0) + 200).toBe(true);
     expect((panelBox?.y ?? 0) < (listBox?.y ?? 0) + (listBox?.height ?? 0)).toBe(true);
+    await capture(page, "admin-user-panel", [1920]);
+    await page.setViewportSize({ width: 1280, height: 900 });
     await expect(panel.getByRole("button", { name: "무료로 되돌리기", exact: true })).toBeVisible();
     await capture(page, "admin-user-panel");
+    await page.setViewportSize({ width: 1280, height: 900 });
     // 요금제 바꾸기 opens its form in the sheet, whose one primary is 지정.
     const sheet = page.getByRole("dialog", { name: "요금제 바꾸기", exact: true });
     await untilReacted(
@@ -391,8 +399,7 @@ test.describe("signed in", () => {
     await sheet.getByRole("button", { name: "닫기", exact: true }).click();
     await expect(sheet).toBeHidden();
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(table).toBeHidden();
-    await expect(panel).toBeVisible();
+    await expect(panel).toHaveJSProperty("offsetWidth", 390);
     await panel.getByRole("link", { name: "닫기", exact: true }).click();
     await expect(page).toHaveURL(`${admin}/users?q=${tag}-00&size=50`);
     await expect(table).toBeVisible();
@@ -429,11 +436,19 @@ test.describe("signed in", () => {
     await page.setViewportSize({ width: 1280, height: 900 });
 
     for (const [path, heading, name] of [
-      ["/", "처리할 일", "admin-todo"],
-      [`/decks?q=${tag}`, "노트", "admin-notes"],
-      ["/decks?view=public", "노트", "admin-notes-public"],
+      ["/", "개요", "admin-overview"],
+      ["/reports", "신고", "admin-reports"],
+      ["/reports?view=held", "신고", "admin-reports-held"],
+      ["/reports?view=triage", "신고", "admin-reports-triage"],
+      ["/reports?view=triage-settings", "신고", "admin-reports-triage-settings"],
+      [`/decks?q=${tag}`, "공개 노트", "admin-notes"],
+      ["/decks?view=hidden", "공개 노트", "admin-notes-hidden"],
+      ["/decks?view=terms", "공개 노트", "admin-notes-terms"],
+      ["/ai?view=prompts", "사진 읽기", "admin-ai-prompts"],
       ["/plans", "요금제", "admin-plans"],
+      ["/keys", "키와 비밀값", "admin-keys"],
       ["/admins", "관리자", "admin-admins"],
+      ["/log", "작업 기록", "admin-log"],
     ] as const) {
       await page.goto(`${admin}${path}`);
       await expect(
@@ -441,7 +456,7 @@ test.describe("signed in", () => {
       ).toBeVisible();
       await capture(page, name);
     }
-    // From 1024 px a count ends at its header's x (노트's 카드 and 가져오기, 요금제's 가입자) and 노트's 신고 chips are centred.
+    // From 1024 px a count ends at its header's x (공개 노트's 카드 and 가져오기, 요금제's 가입자) and 노트's 신고 chips are centred.
     await page.goto(`${admin}/decks?q=${tag}`);
     await expectAligned(page, "노트 목록", { centre: [5], end: [2, 3] });
     await page.goto(`${admin}/plans`);
@@ -511,7 +526,9 @@ test.describe("signed in", () => {
     await page.setViewportSize({ width: 1280, height: 900 });
 
     await page.goto(`${admin}/ai`);
-    await expect(page.getByRole("heading", { level: 1, name: "AI", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "사진 읽기", exact: true }),
+    ).toBeVisible();
     const panel = page.getByRole("region", {
       name: "플러스 · 초안 (관리자만 테스트 중)",
       exact: true,
@@ -522,8 +539,8 @@ test.describe("signed in", () => {
       panel.getByRole("listitem").filter({ hasText: "더함: Name each rule once." }),
     ).toBeVisible();
     await capture(page, "admin-ai");
-    // From 1024 px the rate and draft chips are centred, the cost at the end, under their headers.
-    await expectAligned(page, "요금제별 사용 중인 구성", { centre: [5, 6], end: [4] });
+    // From 1024 px the cost, the photos and the rate end at their headers' x.
+    await expectAligned(page, "요금제별 사용 중인 구성", { end: [4, 5, 6] });
     await context.close();
   });
 

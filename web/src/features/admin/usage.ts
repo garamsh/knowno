@@ -14,7 +14,7 @@ export type BreakdownRow = {
 /** Photos and their estimated cost; `unpriced` photos were served by a model never measured. */
 export type Amount = { photos: number; usd: number; unpriced: number };
 
-/** The photos of the last 7 UTC days against the 7 before, as 처리할 일's 이번 주 shows them. */
+/** The photos of the last 7 UTC days against the 7 before, as 개요 shows them. */
 export type WeekUsage = {
   current: Amount;
   previous: Amount;
@@ -59,4 +59,19 @@ export function summarizeWeeks(
     else amount.usd += row.photos * usd;
   }
   return { current, previous, unpricedModels: [...unpriced].toSorted() };
+}
+
+/** The photos read on each of the [span] UTC days ending [today], oldest first. */
+export function photosByDay(
+  rows: readonly BreakdownRow[],
+  today: string,
+  span: number,
+): { day: string; value: number }[] {
+  return Array.from({ length: span }, (_, index) => {
+    const day = dayFrom(today, index - span + 1);
+    return {
+      day,
+      value: rows.reduce((sum, row) => (row.day === day ? sum + row.photos : sum), 0),
+    };
+  });
 }

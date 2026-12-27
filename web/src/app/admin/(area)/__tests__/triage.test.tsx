@@ -55,6 +55,7 @@ let check: "parsed" | "model_not_found" | "reauth";
 
 const view = (name: string) =>
   render(NotesContent, {
+    section: "reports",
     searchParams: Promise.resolve(name === "reported" ? {} : { view: name }),
   });
 

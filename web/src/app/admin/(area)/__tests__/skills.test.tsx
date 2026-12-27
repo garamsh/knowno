@@ -17,7 +17,7 @@ import { redirectTarget } from "@/testing/redirect";
 import { render } from "@/testing/render";
 import { signedInCookies } from "@/testing/session";
 
-import { AdminsContent, AssistantContent } from "../_components/content";
+import { LogContent, AssistantContent } from "../_components/content";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
 vi.mock("next/navigation", async (importOriginal) => ({
@@ -206,7 +206,7 @@ describe("a skill draft: saved, applied to everyone or ended", () => {
     expect(admin.cardFormSkillLabels.get("cloze test")).toBe(7);
     expect(admin.cardFormSkillLabels.get("cloze active"), "the version in use is kept").toBe(3);
     expect(admin.audit.map((entry) => entry.action)).toEqual(["save_card_form_skill"]);
-    await render(AdminsContent, {});
+    await render(LogContent, {});
     expect(screen.getByRole("link", { name: "빈칸 문장" })).toHaveAttribute(
       "href",
       "/assistant?skill=cloze",

@@ -1,40 +1,25 @@
-import type { ReactNode } from "react";
-
 import { studyDayStart } from "@/features/study";
 
 import { formatDate, formatTime } from "../format";
 import { labelOf, planLabels, providerLabels, termsLabel } from "../labels";
-import type { UserPlan as Plan } from "../read-admin";
-import { Section } from "@/design/section";
-import { type Fact, Facts } from "./admin-section";
+import type { UserPlan } from "../read-admin";
+import type { Fact } from "./admin-section";
 
 const sourceLabels = { admin: "관리자", unlimited: "관리자", store: "스토어 구독" } as const;
 
 /**
- * A user's plan now, the provider serving it with its model under it, the admin's grant behind it,
- * where the plan comes from with a store grant's end or renewal, and the next renewal, ended by
- * [children], the rows that change it (`user-view.tsx`).
+ * What stands behind a user's plan now: its terms, the provider serving it with its model under it,
+ * the admin's grant, where the plan comes from with a store grant's end or renewal, and the next
+ * [renewal], "2026-12-01".
  */
-export function UserPlan({
-  plan,
-  timeZone,
-  renewal,
-  children,
-}: {
-  plan: Plan;
-  timeZone: string;
-  /** The next renewal, as "2026-12-01". */
-  renewal: string;
-  children?: ReactNode;
-}) {
-  const grant = plan.grant;
-  const entitlement = plan.entitlement;
-  const facts: Fact[] = [
+export function planFacts(plan: UserPlan, renewal: string, timeZone: string): Fact[] {
+  const { grant, entitlement } = plan;
+  return [
     [
-      "지금",
+      "한도",
       entitlement === null
         ? "요금제 버전이 없어요"
-        : `${planLabels[entitlement.plan] ?? entitlement.plan} · ${termsLabel(entitlement.quota, entitlement.amount)}`,
+        : termsLabel(entitlement.quota, entitlement.amount),
     ],
     ...(entitlement === null || entitlement.serving === null
       ? []
@@ -72,9 +57,4 @@ export function UserPlan({
         ]),
     ["다음 갱신", renewal],
   ];
-  return (
-    <Section label="요금제">
-      <Facts facts={facts}>{children}</Facts>
-    </Section>
-  );
 }

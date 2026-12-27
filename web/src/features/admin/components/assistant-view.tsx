@@ -1,6 +1,5 @@
 import Link from "next/link";
 
-import { Chip } from "@/design/chip";
 import { Section } from "@/design/section";
 
 import { activateAssistantConfiguration } from "../activate-assistant-configuration";
@@ -24,6 +23,7 @@ import type {
 import { saveAssistantPrompt } from "../save-assistant-prompt";
 import { button, group, Parts, row } from "./admin-section";
 import { AdminTable, CellLabel, cellClass, rowClass } from "./admin-table";
+import { Tag } from "./admin-ui";
 import { AssistantBudgetForm } from "./assistant-budget-form";
 import { AssistantConfigurationForm } from "./assistant-configuration-form";
 import { ConfirmAction } from "./confirm-action";
@@ -181,7 +181,7 @@ export function AssistantView({
                 </td>
                 <td className={cellClass({ align: "center" })}>
                   <CellLabel>초안</CellLabel>
-                  {draft === null ? "—" : <Chip>테스트 중</Chip>}
+                  {draft === null ? "—" : <Tag tone="warn">테스트 중</Tag>}
                 </td>
                 <td className={`${cellClass()} max-lg:basis-full`}>
                   <Link href={assistantHref(shown)} className={`${button.row} my-1`}>
