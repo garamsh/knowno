@@ -32,7 +32,6 @@ This section states which names exist and what each owes, not the commands behin
 
 - Before code leaves the machine, run the cheap entry points: lint and format, and whatever the project folds into them. They catch the ordinary mistakes in seconds, so they are the first line of defence, and CI is not the only one.
 - Where a pipeline run against the change being pushed will be the record §One entry point per task requires, test and build are the pipeline's to run. Where no pipeline run will be that change's record, they run locally before pushing too.
-- While the convention index records the project in its development stage, a pull request into a goal branch may defer these checks to the goal branch's final check, saying `deferred to final check` in its body. A pull request that changes a security boundary (authentication, cryptography, access policy or isolation), cuts a release, or applies a change to a live environment runs them before pushing, in every stage.
 - Running more locally, the whole set included, is always allowed. This rule sets the least that runs before pushing, not the most.
 - Automating the local run — a version-control hook, a watch task, an on-save editor command — is the contributor's choice. No tool is mandated, and running the checks by hand satisfies this section.
 
