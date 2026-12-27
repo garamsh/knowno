@@ -73,7 +73,9 @@ void main() {
             await _pump(tester, cover, share, themeMode: themeMode);
             expect(
               _share(await _pixels(tester), none, all),
-              closeTo(share, 0.02),
+              // The cut's place is stored at each twentieth, and read off a
+              // straight line between two.
+              closeTo(share, 0.03),
               reason: '${cover.key} at $share',
             );
           }
