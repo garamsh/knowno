@@ -338,7 +338,7 @@ The `extract-cards` Edge Function that turns a photo of study material into cand
 | `ExtractionOffline` | the request could not reach the server | retry, retake |
 | `PhotoRefused` | `413` or `415` | retake |
 | `NoCardsFound` | `422` | retake |
-| `PhotoLimitReached` | `429`; its message states the plan's limit, the body's `photo_limit`, for its `period`: "오늘 {limit}장을 다 썼어요. 내일 다시 쓸 수 있어요." a day, "이번 달 {limit}장을 다 썼어요. 다음 달 1일에 다시 쓸 수 있어요." a month; a `429` without both, as a gateway might send, is a `ServiceFailed` | the top bar's close |
+| `PhotoLimitReached` | `429`; its message states the plan's limit, the body's `photo_limit`, for its `period`: "오늘 사진으로 만들 수 있는 {limit}장을 다 썼어요. 내일 다시 시도해 주세요." a day, "이번 달 사진으로 만들 수 있는 {limit}장을 다 썼어요. 다음 달 1일에 다시 시도해 주세요." a month; a `429` without both, as a gateway might send, is a `ServiceFailed` | the top bar's close |
 | `ModelFailed` | `502` | retry, retake |
 | `SignInRequired` | `401`, or no session | the top bar's close |
 | `AccountSuspendedFailure` | `403` with the error `suspended`; its message says the account is suspended and where to write | the top bar's close |

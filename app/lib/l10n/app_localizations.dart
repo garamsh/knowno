@@ -1732,13 +1732,13 @@ abstract class AppLocalizations {
   /// Photo import failure: the user's plan's daily extraction limit, which the server states, was reached.
   ///
   /// In ko, this message translates to:
-  /// **'오늘 {limit}장을 다 썼어요.\n내일 다시 쓸 수 있어요.'**
+  /// **'오늘 사진으로 만들 수 있는 {limit}장을 다 썼어요. 내일 다시 시도해 주세요.'**
   String dailyLimitReachedOf(int limit);
 
   /// Photo import failure: the user's plan's monthly extraction limit, which the server states, was reached; it resets on the 1st at 00:00 Korean time.
   ///
   /// In ko, this message translates to:
-  /// **'이번 달 {limit}장을 다 썼어요.\n다음 달 1일에 다시 쓸 수 있어요.'**
+  /// **'이번 달 사진으로 만들 수 있는 {limit}장을 다 썼어요. 다음 달 1일에 다시 시도해 주세요.'**
   String monthlyLimitReachedOf(int limit);
 
   /// Photo import failure: the model failed.
@@ -1834,7 +1834,7 @@ abstract class AppLocalizations {
   /// A public deck's owner display name, card count and copy count.
   ///
   /// In ko, this message translates to:
-  /// **'{owner} · 카드 {cards}장{copies, plural, =0{} other{ · 가져오기 {copies}회}}'**
+  /// **'{owner} · 카드 {cards}장 · 가져오기 {copies}회'**
   String publicDeckLine(String owner, int cards, int copies);
 
   /// Browse screen with no public deck.
