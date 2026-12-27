@@ -1,6 +1,6 @@
 # ADR 0215: Sign in on the web with an email code through two Server Actions, as a third way beside Google and Apple
 
-> Status: accepted
+> Status: accepted; its email button's secondary style superseded by ADR-0265
 > Date: 2026-11-09
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

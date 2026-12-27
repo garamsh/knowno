@@ -20,7 +20,7 @@ const id = (name: string) => name as CardId;
 const state = (due: number) => ({ lastReview: day.start, due });
 
 describe("today's list, through the engine's WebAssembly", () => {
-  it("places each card by its due time and its latest answer of the day", () => {
+  it("places each card by its due time and its answers of the day", () => {
     const places = todayOf(
       ["due", "failed", "passed", "tomorrow", "new"].map(id),
       {

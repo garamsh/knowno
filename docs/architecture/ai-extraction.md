@@ -23,7 +23,7 @@ The `extract-cards` Edge Function that turns a photo of study material into cand
 ### Contract
 
 - `POST` with the user's access token as `Authorization: Bearer`, and a JSON body:
-  - `image` — one JPEG, PNG or WebP image, base64-encoded, at most 6 MiB decoded. The type is read from the image's leading bytes; a declared type is ignored.
+  - `image` — one JPEG, PNG or WebP image, base64-encoded, at most 6 MiB decoded. The type is read from the image's leading bytes; a declared type is ignored. The provider is sent its pixels, their colours and its orientation alone, by `supabase/functions/_shared/pixels.ts` ([ADR 0298](adr/0298-let-a-picture-leave-as-its-pixels-their-colours-and-its-orientation-alone.md)).
   - `unread` — optional, `true` to be answered the places of the photo that could not be read.
   - `reread` — optional, the `set_id` of the cards to make anew by reading their photo again (§Reading again), never beside a `cursor` or a `configuration_id`.
   - `languages` — optional `front` and `back` BCP 47 tags, the deck's languages, passed to the model as hints.
@@ -59,7 +59,7 @@ The `extract-cards` Edge Function that turns a photo of study material into cand
 | 405 | `method_not_allowed` | a method other than `POST` |
 | 408 | `timeout` | the self-hosted router received nothing of the body for 30 s, or not all of it in 120 s ([`server.md`](server.md)) |
 | 413 | `too_large` | the image is over 6 MiB decoded, or the body is larger than such an image could make it |
-| 415 | `unsupported_type` | the image is not JPEG, PNG or WebP |
+| 415 | `unsupported_type` | the image is not JPEG, PNG or WebP, or its file is damaged |
 | 422 | `no_cards` | the model found no card on the page |
 | 410 | `cursor_expired` | the `cursor` is unknown, already taken, past its 10 minutes, or another user's ([ADR 0138](adr/0138-read-a-photo-to-the-end-of-its-page-by-reading-a-cut-reply-on-in-the-request-and-going-on-with-a-cursor-the-photo-counted-once.md)) |
 | 429 | `rate_limited` | the user has made the extractions its plan version allows in its period; the body also holds `photo_limit`, that limit, and `period`, `month` or `day` in Asia/Seoul ([ADR 0097](adr/0097-give-each-plan-versions-of-its-terms-with-a-start-free-10-a-month-pro-100-a-day-and-max-unlimited-to-1000-a-day-each-grant-taking-the-latest-at-its-monthly-renewal.md)) |
@@ -135,7 +135,7 @@ The `extract-cards` Edge Function that turns a photo of study material into cand
 ### Privacy
 
 - The image is sent to the serving provider and nowhere else: it is not stored, not written to disk, and not logged.
-- Of a photo whose user's plan is open for reading again, the server keeps, for 24 hours, one 32-byte mark: an HMAC of the user's id and the photo's bytes, computed by `supabase/functions/_shared/photo_mark.ts` alone, under a key derived from the service role key. It tells whether a photo sent again is the same one, gives no photo back, and differs between users ([ADR 0315](adr/0315-read-a-photo-again-with-a-stronger-model-when-its-user-asks-once-within-a-day-known-by-a-keyed-mark-of-it.md)).
+- Of a photo whose user's plan is open for reading again, the server keeps, for 24 hours, one 32-byte mark: an HMAC of the user's id and the photo's bytes as the provider is sent them, computed by `supabase/functions/_shared/photo_mark.ts` alone, under a key derived from the service role key. It tells whether a photo sent again is the same one, gives no photo back, and differs between users ([ADR 0315](adr/0315-read-a-photo-again-with-a-stronger-model-when-its-user-asks-once-within-a-day-known-by-a-keyed-mark-of-it.md)).
 - Each request logs one JSON line with exactly `user_id`, `plan` (the caller's, or null when it was not read), `provider` (the call's, or null when none was made), `model` (the call's), `prompt_version` (the id of the version the call was made with, or null when none was made), `latency_ms`, `prompt_tokens`, `completion_tokens`, `dropped_cards` (the last reply's cards dropped for breaking a rule, or null when no reply was read as the schema's), `outcome_recorded` (whether the counted photo's outcome was recorded, or null when no photo was counted), `given_back` (whether a photo answered too late was given back, or null when none had to be), `reread` (whether the request asked to read a photo again), and `outcome` (the response code, or `ok`). The tokens are the sum of the request's calls.
 - Nothing else is printed: not the cards, the token, a provider's key, or a configuration value. An unexpected failure logs its line with outcome `internal` and propagates to the runtime, which answers `500`.
 
@@ -167,7 +167,7 @@ The `extract-cards` Edge Function that turns a photo of study material into cand
 - `prompt_seed_test.ts` compares the prompt store's seed in its migration with `prompt_v8.ts`'s `SYSTEM_PROMPT`, and the text v9's activation saves, and the one its pgTAP test expects, with `prompt_v9.ts`'s, character for character; `scripts/deno.ts` grants the tests read access to those three SQL files besides `tools/eval/`.
 - The SQL side of the limit is tested by `supabase/tests/extraction_usage_test.sql` and, for 스페셜, by `supabase/tests/special_plan_test.sql`, and the prompt store's by `supabase/tests/prompts_test.sql` and v9's activation by `supabase/tests/prompt_v9_activation_test.sql`.
 - `handler_test.ts` also holds `set_id` to the photo's: the same on a cursor's answer, and absent, the cards answered all the same, when it could not be recorded.
-- `handler_test.ts` also holds a photo read again to one call by the reread model, to the mark of the bytes sent, to its set and to its recorded end, and each refusal to its status; `_shared/photo_mark_test.ts` checks the mark against Node's HMAC.
+- `handler_test.ts` also holds a photo read again to one call by the reread model, to the pixels alone for the provider and the mark, as the first read's, to its set and to its recorded end, and each refusal to its status; `_shared/photo_mark_test.ts` checks the mark against Node's HMAC.
 
 ### Eval
 

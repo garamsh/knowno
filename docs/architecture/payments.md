@@ -5,8 +5,9 @@ How a purchase becomes a plan: RevenueCat, the `store-webhook` Edge Function, st
 ## Current decisions
 
 - A store purchase is made in the app through RevenueCat, whose app user id is the Supabase user id (the app logs in to RevenueCat with it before any purchase). The entitlement `plus` is plan `pro`, shown 플러스; plan versions and limits are unchanged.
-- RevenueCat posts every event to the `store-webhook` function with the `Authorization` value the owner set. The function treats the event as a trigger only (and the sync route, for the caller alone, does the same read): it reads the current entitlements of the user (of every user a `TRANSFER` names) with `GET /v1/subscribers/{app_user_id}` and sets or ends the user's store grant ([`server-plans.md`](server-plans.md) §Store plans).
+- RevenueCat posts every event to the `store-webhook` function with the `Authorization` value the owner set. The function treats the event as a trigger only (and the sync route, for the caller alone, does the same read): it reads the current entitlements of every user the event names, by `app_user_id`, `original_app_user_id` or `aliases`, or for a `TRANSFER` by the ids on both sides, with `GET /v1/subscribers/{app_user_id}` and sets or ends the user's store grant ([`server-plans.md`](server-plans.md) §Store plans).
 - A store grant never replaces an admin grant or 무제한, and a store event never ends one; each store change is in the audit log.
+- A subscription set to renew keeps 플러스 for 6 hours past its end, while the store has yet to report the renewal. A cancelled, refunded, paused, prepaid or granted one, and one in its grace period, ends at its end ([ADR 0320](adr/0320-keep-a-renewing-store-grant-for-6-hours-past-its-end-and-read-revenuecat-again-after-each-apply.md)).
 - Sandbox events grant like production ones.
 - An account deleted while a store subscription is active keeps being billed by the store until the user cancels there, so the app's deletion confirmation says so and offers 구독 관리, and deletion is never blocked (#914, carried out in #912).
 - Right after a purchase or restore, the app calls the function's sync route so the plan does not wait on a webhook: `POST {SUPABASE_URL}/functions/v1/store-webhook/sync` with the user's session as `Authorization: Bearer <access token>` and the project's publishable key as `apikey` (`supabase_flutter`'s `functions.invoke('store-webhook/sync')` sends both). No body is read and the function acts on the caller alone. It answers `200` `{"outcome": "applied", "result": ...}`, then the app reads `my_plan()`; `401` for no valid session; `429` with `Retry-After: 600` past 10 calls in 10 minutes; `502` or `503` where a retry later may help. The app treats a failed call as non-fatal: RevenueCat's webhook still follows.
@@ -80,6 +81,7 @@ Merging the function's pull request deploys it; it reads no function secret. To 
 ## Rationale
 
 - [ADR 0241](adr/0241-set-a-paid-plan-from-revenuecat-s-current-entitlements-keep-store-grants-beside-admin-grants-and-refuse-mcp-to-free.md) records the trigger-only webhook, the store grants' own table, the secrets' form and MCP's refusal, with RevenueCat's pages cited.
+- [ADR 0320](adr/0320-keep-a-renewing-store-grant-for-6-hours-past-its-end-and-read-revenuecat-again-after-each-apply.md) records the 6 hours, the read after each apply and the use of an event's aliases.
 
 ## Open questions
 

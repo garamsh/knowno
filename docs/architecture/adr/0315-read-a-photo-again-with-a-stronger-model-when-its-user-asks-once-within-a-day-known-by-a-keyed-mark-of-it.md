@@ -17,13 +17,13 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 - **Only the user starts it.** `extract-cards` takes a photo with `reread`, the set of cards to make anew. The places not read are for the client to recommend it by; the server neither reads again by itself nor asks for a reason.
 - **The new cards take the place of all the set's.** The stronger model reads the photo whole, by the prompt that makes the plan's cards, in one call whose reply is cut at 6,000 tokens and not read on. The set's id stays, so its refinements go on with the count they had. The client keeps the cards before for an undo.
 - **Once for each photo, on every plan**, beside each plan's limits a month and a day. A read that failed or made no card counts toward none of them; a photo is begun at most three times. It is no photo of the plan's photo limit.
-- **The photo is known by a mark kept for a day**: an HMAC of the user's id and the photo's bytes, under a key derived from the function's service role key for this alone. A mark 24 hours old is held against no more, and an hourly job deletes it. After that the photo cannot be read again. Only the photos of an open plan are marked.
+- **The photo is known by a mark kept for a day**: an HMAC of the user's id and of the photo as the model is sent it, its pixels, colours and orientation alone ([ADR 0298](0298-let-a-picture-leave-as-its-pixels-their-colours-and-its-orientation-alone.md)), under a key derived from the function's service role key for this alone. A mark 24 hours old is held against no more, and an hourly job deletes it. After that the photo cannot be read again. Only the photos of an open plan are marked.
 - **Its cost is part of the month's**, at its own model's price, a failed call's tokens too. A month spent refuses it. A model without a price reads nothing, since the sum would charge it as the cheap models it assumes.
 - **The model and the terms are settings of an admin**, every plan closed at first.
 
 ## Consequences
 
-- The photo must come back byte for byte: a client keeps the bytes it sent, and one resized or turned since is refused as another photo.
+- The photo must come back with the same compressed pixels, colours and orientation: a client keeps the bytes it sent, and one resized, turned or compressed anew since is refused as another photo. What else the file holds changes nothing.
 - A photo read before its user's plan was opened has no mark and cannot be read again.
 - Changing the service role key makes the last day's marks match nothing.
 - A call that timed out reports no tokens, so the sum counts nothing for it.
