@@ -1738,7 +1738,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get dailyMinutesNoTime => '이 시간은 복습으로 차서 새 카드는 시작하지 않아요';
 
   @override
-  String get dailyMinutesAllStarted => '새 카드를 모두 시작했어요';
+  String get dailyMinutesAllStarted => '새 카드는 모두 시작했어요';
 
   @override
   String get dailyMinutesSkip => '건너뛰기';
@@ -1779,12 +1779,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get dailyMinutesAllTitle => '새 카드 모두 시작';
-
-  @override
-  String dailyMinutesAfterDays(int days) {
-    return '$days일 뒤';
-  }
+  String get dailyMinutesAllTitle => '새 카드를 다 시작하는 날';
 
   @override
   String get dailyMinutesAfterToday => '오늘';

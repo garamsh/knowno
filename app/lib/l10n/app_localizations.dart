@@ -2971,16 +2971,16 @@ abstract class AppLocalizations {
   /// **'5분 늘리기'**
   String get dailyMinutesMore;
 
-  /// The sheet's preview when the reviews fill the chosen minutes.
+  /// The one line in place of the two tiles when the reviews fill the chosen minutes.
   ///
   /// In ko, this message translates to:
   /// **'이 시간은 복습으로 차서 새 카드는 시작하지 않아요'**
   String get dailyMinutesNoTime;
 
-  /// The sheet's preview when no card is left unstarted.
+  /// The one line in place of the two tiles when no card is left unstarted.
   ///
   /// In ko, this message translates to:
-  /// **'새 카드를 모두 시작했어요'**
+  /// **'새 카드는 모두 시작했어요'**
   String get dailyMinutesAllStarted;
 
   /// The first-run step's button that keeps the default minutes.
@@ -3043,17 +3043,11 @@ abstract class AppLocalizations {
   /// **'약 {count}장'**
   String dailyMinutesFreshValue(int count);
 
-  /// The second tile's label: when every unstarted card has been started.
+  /// The second tile's label: the day every unstarted card has been started, over its date.
   ///
   /// In ko, this message translates to:
-  /// **'새 카드 모두 시작'**
+  /// **'새 카드를 다 시작하는 날'**
   String get dailyMinutesAllTitle;
-
-  /// The second tile's value: in how many study days every unstarted card has been started.
-  ///
-  /// In ko, this message translates to:
-  /// **'{days}일 뒤'**
-  String dailyMinutesAfterDays(int days);
 
   /// The second tile's value when today starts every unstarted card.
   ///

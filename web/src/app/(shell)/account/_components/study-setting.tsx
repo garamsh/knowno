@@ -1,6 +1,12 @@
 import { Section } from "@/design/section";
 import { ReadFailure, readDeckList } from "@/features/decks";
-import { DailyMinutes, type MinutesPlan, newCards, readToday } from "@/features/study";
+import {
+  calendarDate,
+  DailyMinutes,
+  type MinutesPlan,
+  newCards,
+  readToday,
+} from "@/features/study";
 
 type Failure = Parameters<typeof ReadFailure>[0]["failure"];
 
@@ -15,10 +21,11 @@ export async function readStudySetting(): Promise<
   if ("failure" in read) return read;
   if ("failure" in today) return today;
   const { cards } = read.library;
-  const { states, load, dailyMinutes, startedToday } = today.today;
+  const { day, timeZone, states, load, dailyMinutes, startedToday } = today.today;
   return {
     minutes: dailyMinutes,
     plan: {
+      today: calendarDate(day.start, timeZone),
       load,
       started: startedToday,
       unstarted: newCards(cards, states).length,

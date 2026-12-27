@@ -12,6 +12,7 @@ describe("the daily minutes dialog", () => {
         <DailyMinutes
           minutes={20}
           plan={{
+            today: Date.UTC(2026, 0, 15),
             load: dayLoad([], 0, "fsrs7"),
             started: 0,
             unstarted: 30,

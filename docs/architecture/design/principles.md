@@ -35,7 +35,7 @@ Applied today:
 - Deck screen: each row shows the whole card, with no switch to show or hide its back, and marks what study hides with the hatch alone, with no label or icon ([ADR 0175](../adr/0175-show-every-card-whole-in-a-note-s-card-list-and-mark-what-study-hides-with-one-hatch.md)); the deck name is the only title, the `muted` line under it the screen's one count of its cards, and the row above the cards the section label "카드" ([ADR 0118](../adr/0118-name-each-concept-once-write-each-role-in-one-form-hold-every-screen-to-one-set-of-visual-details-and-redraw-settings-and-the-deck-screen-by-them.md)).
 - Tabs: no line explains a long-press or a tab; 분석 has no explanatory paragraph, only each panel's heading, its figures and the lines that say what they are.
 - Every sheet: [`frames.md`](frames.md) §Sheet and dialog: a title and at most one or two sentences of body; a field shows its label once (§Form field).
-- Daily study minutes: the settings row says only "하루 학습 시간" and the minutes, the picker one sentence, its two tiles saying what the choice means rather than how it is computed.
+- Daily study minutes: the settings row says only "하루 학습 시간" and the minutes, the picker one sentence, its two tiles saying what the choice means rather than how it is computed, and one line in their place where no new card is left to start or none fits.
 
 ### Direct manipulation where it is natural
 

@@ -15,8 +15,8 @@ import { type MinutesPlan, minutesPreview } from "../study-time";
 /**
  * The daily study minutes as the account page's row, "하루 학습 시간" with the minutes and a chevron,
  * which opens the dialog that changes them: the minutes as one large number between − and +, typed
- * in place when the number is pressed, two tiles of what they mean for the new cards by [plan], and
- * "저장", after which the page is read again.
+ * in place when the number is pressed, two tiles of what they mean for the new cards by [plan], or
+ * one line where none is left or the reviews fill the minutes, and "저장", after which the page is read again.
  */
 export function DailyMinutes({ minutes, plan }: { minutes: number; plan: MinutesPlan }) {
   const [open, setOpen] = useState(false);
@@ -51,6 +51,21 @@ export function DailyMinutes({ minutes, plan }: { minutes: number; plan: Minutes
       )}
     </>
   );
+}
+
+/**
+ * The date [days] after [today], with its year from a year away, where the month and the day alone
+ * would name a nearer one.
+ */
+function dateAfter(today: number, days: number): string {
+  const date = new Date(today);
+  date.setUTCDate(date.getUTCDate() + days);
+  return new Intl.DateTimeFormat("ko-KR", {
+    year: days < 365 ? undefined : "numeric",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(date);
 }
 
 function MinutesDialog({
@@ -118,14 +133,6 @@ function MinutesDialog({
   };
 
   const { fresh, after } = minutesPreview(plan, minutes);
-  const until =
-    plan.unstarted === 0
-      ? "새 카드를 모두 시작했어요"
-      : after === null
-        ? "이 시간은 복습으로 차서 새 카드는 시작하지 않아요"
-        : after === 0
-          ? "오늘"
-          : `${String(after)}일 뒤`;
   const stepClass =
     "pressable flex size-button shrink-0 items-center justify-center rounded-full border border-outline text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-40";
 
@@ -213,16 +220,26 @@ function MinutesDialog({
           </p>
         )}
         <div role="status" aria-live="polite" aria-atomic="true">
-          <div className="grid grid-cols-2 gap-2">
-            <p className="flex flex-col gap-1 rounded-row bg-brand-tint p-4">
-              <span className="text-caption text-ink-2">하루 새 카드</span>
-              <span className="text-body-strong">약 {fresh}장</span>
+          {after === null ? (
+            <p className="text-center text-body break-keep text-ink-2">
+              {plan.unstarted === 0
+                ? "새 카드는 모두 시작했어요"
+                : "이 시간은 복습으로 차서 새 카드는 시작하지 않아요"}
             </p>
-            <p className="flex flex-col gap-1 rounded-row bg-brand-tint p-4">
-              <span className="text-caption text-ink-2">새 카드 모두 시작</span>
-              <span className="text-body-strong">{until}</span>
-            </p>
-          </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <p className="flex flex-col gap-1 rounded-row bg-brand-tint p-4">
+                <span className="text-caption text-ink-2">하루 새 카드</span>
+                <span className="text-body-strong">약 {fresh}장</span>
+              </p>
+              <p className="flex flex-col gap-1 rounded-row bg-brand-tint p-4">
+                <span className="text-caption text-ink-2">새 카드를 다 시작하는 날</span>
+                <span className="text-body-strong">
+                  {after === 0 ? "오늘" : dateAfter(plan.today, after)}
+                </span>
+              </p>
+            </div>
+          )}
         </div>
         {message && (
           <p role="alert" className="text-caption text-dont-know-text">
