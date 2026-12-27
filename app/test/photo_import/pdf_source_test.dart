@@ -4,6 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/photo_import/photo_import.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -95,6 +98,51 @@ void main() {
     final (own, file) = await picked(TargetPlatform.linux);
     await own.forget();
     expect(file.existsSync(), isTrue);
+  });
+
+  test("the copies picked are forgotten, those of an app closed since too, and "
+      "nothing else in their folder nor a file of the user's own", () async {
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    Future<SharedPreferencesWithCache> preferences() =>
+        SharedPreferencesWithCache.create(
+          cacheOptions: const SharedPreferencesWithCacheOptions(
+            allowList: photoImportStorageKeys,
+          ),
+        );
+    final temp = await Directory.systemTemp.createTemp('pdf_source');
+    addTearDown(() => temp.delete(recursive: true));
+    Future<File> write(String name) =>
+        File('${temp.path}/$name').writeAsBytes([1]);
+    final recording = await write('recording.m4a');
+    for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+      debugDefaultTargetPlatformOverride = platform;
+      final copies = [await write('one.pdf'), await write('two.pdf')];
+      for (final copy in copies) {
+        await DevicePdfSource(
+          await preferences(),
+          pick: () async => DevicePdf(copy.path, 'cells.pdf', 1),
+        ).pick();
+      }
+      final later = await preferences();
+      await DevicePdfSource(later).forget();
+      for (final copy in copies) {
+        expect(copy.existsSync(), isFalse, reason: '$platform');
+      }
+      expect(later.keys, isEmpty);
+      expect(recording.existsSync(), isTrue);
+    }
+
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    final own = await write('own.pdf');
+    final source = DevicePdfSource(
+      await preferences(),
+      pick: () async => DevicePdf(own.path, 'own.pdf', 1),
+    );
+    await source.pick();
+    await source.forget();
+    expect(own.existsSync(), isTrue);
   });
 
   test('a page the device cannot draw is not drawn', () async {

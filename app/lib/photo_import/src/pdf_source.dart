@@ -3,8 +3,13 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'photo.dart';
+
+/// Where the picker's copies of the PDFs picked lie, those that may still be on
+/// the device.
+const pickedPdfsKey = 'pickedPdfs';
 
 /// Why a PDF cannot be opened.
 enum PdfRefusal {
@@ -70,18 +75,39 @@ abstract interface class PdfPages {
 /// The device's file picker through `file_picker`, and the system's own PDF
 /// drawing behind a channel (`MainActivity.kt`, `AppDelegate.swift`).
 final class DevicePdfSource implements PdfSource {
-  const DevicePdfSource();
+  const DevicePdfSource(
+    this._preferences, {
+    @visibleForTesting this._pick = _pickFile,
+  });
+
+  /// Device storage opened to cache [pickedPdfsKey].
+  final SharedPreferencesWithCache _preferences;
+  final Future<DevicePdf?> Function() _pick;
+
+  static Future<DevicePdf?> _pickFile() async {
+    final file = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: const ['pdf'],
+    );
+    return file == null
+        ? null
+        : DevicePdf(file.path, file.name, await file.length() ?? 0);
+  }
+
+  /// The copies noted that are still there: one closed or refused is deleted.
+  Iterable<String> get _copies =>
+      (_preferences.getStringList(pickedPdfsKey) ?? const []).where(
+        (path) => File(path).existsSync(),
+      );
 
   @override
   Future<PickedPdf?> pick() async {
     try {
-      final file = await FilePicker.pickFile(
-        type: FileType.custom,
-        allowedExtensions: const ['pdf'],
-      );
-      return file == null
-          ? null
-          : DevicePdf(file.path, file.name, await file.length() ?? 0);
+      final picked = await _pick();
+      if (picked?._copy case final copy?) {
+        await _preferences.setStringList(pickedPdfsKey, [..._copies, copy]);
+      }
+      return picked;
     } on PlatformException {
       throw const PdfRefused(PdfRefusal.unreadable);
     } on IOException {
@@ -91,13 +117,22 @@ final class DevicePdfSource implements PdfSource {
 
   @override
   Future<void> forget() async {
-    try {
-      await FilePicker.clearTemporaryFiles();
-    } on PlatformException {
-      // The system clears them in its own time.
-    } on MissingPluginException {
-      // A system whose picker makes no copy.
+    for (final copy in _copies.toList()) {
+      await _delete(copy);
     }
+    final left = _copies.toList();
+    left.isEmpty
+        ? await _preferences.remove(pickedPdfsKey)
+        : await _preferences.setStringList(pickedPdfsKey, left);
+  }
+}
+
+/// Deletes the copy at [path], which may be gone already.
+Future<void> _delete(String path) async {
+  try {
+    await File(path).delete();
+  } on FileSystemException {
+    // One still there goes when the account signs out.
   }
 }
 
@@ -126,21 +161,16 @@ final class DevicePdf implements PickedPdf {
     }
   }
 
-  /// Deletes the picker's copy. Android's and iOS's pickers make one each time;
-  /// any other hands over the user's own file.
+  /// The picker's copy. Android's and iOS's pickers make one each time; any
+  /// other hands over the user's own file.
+  String? get _copy => switch (defaultTargetPlatform) {
+    TargetPlatform.android || TargetPlatform.iOS => _path,
+    _ => null,
+  };
+
   @override
   Future<void> forget() async {
-    final path = _path;
-    if (path == null) return;
-    switch (defaultTargetPlatform) {
-      case TargetPlatform.android || TargetPlatform.iOS:
-        try {
-          await File(path).delete();
-        } on FileSystemException {
-          // It is gone already, or goes when the account signs out.
-        }
-      case _:
-    }
+    if (_copy case final copy?) await _delete(copy);
   }
 
   Future<PdfPages> _open() async {

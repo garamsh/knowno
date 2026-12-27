@@ -28,7 +28,7 @@ import 'providers.dart';
 import 'source_words.dart';
 
 /// The keys the storage given to photo import must be opened to cache.
-const photoImportStorageKeys = {photoImportFormsKey};
+const photoImportStorageKeys = {photoImportFormsKey, pickedPdfsKey};
 
 /// Every deck, kept current, for the target chip.
 final _decksProvider = StreamProvider.autoDispose<List<Deck>>(

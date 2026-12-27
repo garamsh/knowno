@@ -199,7 +199,7 @@ Widget composeApp(
           newId: uuid.v7,
           client: extraction,
           photos: const DevicePhotoSource(),
-          pdfs: const DevicePdfSource(),
+          pdfs: DevicePdfSource(preferences),
           preferences: preferences,
           store: jobStore,
           decks: deckRepository,
