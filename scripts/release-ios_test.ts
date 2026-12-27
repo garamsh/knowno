@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   buildNumberOf,
   entitlementKeys,
+  NOTES_LIMIT,
+  notesIn,
   pullRequestOf,
   unpassed,
   versionOf,
@@ -69,6 +71,33 @@ Deno.test("buildNumberOf adds the offset to a positive run number and takes noth
   }
 });
 
+Deno.test("notesIn takes a tag's message without its signature, up to the limit, and refuses one with none to show", () => {
+  const none = {
+    refusal:
+      'the tag "v1.2.3" has no release notes; write what changed as its message (git tag -a)',
+  };
+  assert.deepEqual(notesIn("v1.2.3", "tag", "고쳤어요.\n\n- 하나\n- 둘\n"), {
+    notes: "고쳤어요.\n\n- 하나\n- 둘",
+  });
+  assert.deepEqual(
+    notesIn(
+      "v1.2.3",
+      "tag",
+      "고쳤어요.\n-----BEGIN PGP SIGNATURE-----\n\nabc\n-----END PGP SIGNATURE-----\n",
+    ),
+    { notes: "고쳤어요." },
+  );
+  assert.deepEqual(notesIn("v1.2.3", "commit", "feat: a thing (#7)\n"), none);
+  assert.deepEqual(notesIn("v1.2.3", "tag", "\n"), none);
+  assert.deepEqual(notesIn("v1.2.3", "tag", "v1.2.3\n"), none);
+  const full = "가".repeat(NOTES_LIMIT);
+  assert.deepEqual(notesIn("v1.2.3", "tag", `${full}\n`), { notes: full });
+  assert.deepEqual(notesIn("v1.2.3", "tag", `${full}가\n`), {
+    refusal:
+      'the release notes in the tag "v1.2.3" are 501 characters, over the 500 Google Play takes',
+  });
+});
+
 Deno.test("pullRequestOf reads the number a squash merge ends its subject with", () => {
   assert.equal(pullRequestOf("fix: draw the label (#730)"), 730);
   assert.equal(pullRequestOf("fix: see #730 later"), undefined);
@@ -123,6 +152,13 @@ async function landed(
   };
 }
 
+/** The release notes the tests' tags carry. */
+const NOTES = "학습 화면을 고쳤어요.\n\n- 저장이 빨라졌어요.";
+
+/** Tags `at`, or the repository's HEAD, with the release notes as the tag's message. */
+const tagged = (repo: string, tag: string, at = "HEAD") =>
+  git(repo, "tag", "-a", "-m", NOTES, tag, at);
+
 /** A gh that answers the pull request, its head's tree and its head's check runs. */
 function gh(
   pull: { merge: string; head: string },
@@ -159,7 +195,7 @@ const PASSED = /: releasing 1\.2\.3\n$/;
 
 Deno.test("check passes a tag on main whose pull request passed CI on the same tree", async () => {
   const { repo, sha, tree } = await landed();
-  await git(repo, "tag", "v1.2.3");
+  await tagged(repo, "v1.2.3");
   const { path } = await host({ gh: gh({ merge: sha, head: "abc" }, tree) });
   const ran = await checked(repo, path);
   assert.equal(ran.code, 0, ran.stderr);
@@ -171,7 +207,7 @@ Deno.test("check passes a tag on main whose pull request passed CI on the same t
 
 Deno.test("check refuses a tag not of the form before asking GitHub, and passes the form on the same commit", async () => {
   const { repo, sha, tree } = await landed();
-  await git(repo, "tag", "v1.2.3");
+  await tagged(repo, "v1.2.3");
   await git(repo, "tag", "v1.2.3-rc1");
   const { path, log } = await host({
     gh: gh({ merge: sha, head: "abc" }, tree),
@@ -193,7 +229,7 @@ Deno.test("check passes a -dev.N and an -rc.N tag with no other tag on the commi
   const { repo, sha, tree } = await landed(undefined, { candidate: false });
   const { path } = await host({ gh: gh({ merge: sha, head: "abc" }, tree) });
   for (const tag of ["v1.2.3-dev.1", "v1.2.3-rc.2"]) {
-    await git(repo, "tag", tag);
+    await tagged(repo, tag);
     const ran = await checked(repo, path, tag);
     assert.equal(ran.code, 0, ran.stderr);
     assert.match(ran.stdout, PASSED);
@@ -207,7 +243,7 @@ Deno.test("check refuses a tag with no suffix where no -rc.N tag of its version 
   await commit(repo, "feat: the next thing (#7)");
   await git(repo, "tag", "v1.2.3-rc.1");
   await git(repo, "update-ref", "refs/remotes/origin/main", "HEAD");
-  await git(repo, "tag", "v1.2.3", sha);
+  await tagged(repo, "v1.2.3", sha);
   // None is v1.2.3's candidate on this commit: rc.1 is on the next one.
   for (const tag of ["v1.2.3-dev.1", "v1.2.4-rc.1", "v1.2.3-rc.0"]) {
     await git(repo, "tag", tag, sha);
@@ -229,9 +265,31 @@ Deno.test("check refuses a tag with no suffix where no -rc.N tag of its version 
   assert.match(control.stdout, PASSED);
 });
 
+Deno.test("check refuses a tag with no release notes before asking GitHub, and passes it with some", async () => {
+  const { repo, sha, tree } = await landed();
+  const { path, log } = await host({
+    gh: gh({ merge: sha, head: "abc" }, tree),
+  });
+  const refusal =
+    'the tag "v1.2.3" has no release notes; write what changed as its message (git tag -a); nothing is released\n';
+  for (const args of [["v1.2.3"], ["-a", "-m", "v1.2.3", "v1.2.3"]]) {
+    await git(repo, "tag", ...args);
+    const refused = await checked(repo, path);
+    assert.equal(refused.code, 1);
+    assert.equal(refused.stderr, refusal);
+    await git(repo, "tag", "-d", "v1.2.3");
+  }
+  assert.equal(await log(), "");
+
+  await tagged(repo, "v1.2.3");
+  const control = await checked(repo, path);
+  assert.equal(control.code, 0, control.stderr);
+  assert.match(control.stdout, PASSED);
+});
+
 Deno.test("check refuses a tag on a commit main does not hold, and passes one on main", async () => {
   const { repo, sha, tree } = await landed();
-  await git(repo, "tag", "v1.2.3");
+  await tagged(repo, "v1.2.3");
   await write(repo, "README.md", "y\n");
   await commit(repo, "feat: off main (#7)");
   await git(repo, "tag", "v1.2.4");
@@ -252,9 +310,9 @@ Deno.test("check refuses a tag on a commit main does not hold, and passes one on
 
 Deno.test("check refuses a commit whose subject names no pull request, and passes one that does", async () => {
   const bare = await landed("feat: pushed straight to main");
-  await git(bare.repo, "tag", "v1.2.3");
+  await tagged(bare.repo, "v1.2.3");
   const named = await landed();
-  await git(named.repo, "tag", "v1.2.3");
+  await tagged(named.repo, "v1.2.3");
   assert.equal(bare.tree, named.tree);
   const { path } = await host({
     gh: gh({ merge: named.sha, head: "abc" }, named.tree),
@@ -273,7 +331,7 @@ Deno.test("check refuses a commit whose subject names no pull request, and passe
 
 Deno.test("check refuses where the pull request merged as another commit, and passes where it merged as the tag's", async () => {
   const { repo, sha, tree } = await landed();
-  await git(repo, "tag", "v1.2.3");
+  await tagged(repo, "v1.2.3");
   const other = await host({ gh: gh({ merge: "f00", head: "abc" }, tree) });
   const refused = await checked(repo, other.path);
   assert.equal(refused.code, 1);
@@ -287,7 +345,7 @@ Deno.test("check refuses where the pull request merged as another commit, and pa
 
 Deno.test("check refuses where the pull request's head holds another tree, and passes where it holds the tag's", async () => {
   const { repo, sha, tree } = await landed();
-  await git(repo, "tag", "v1.2.3");
+  await tagged(repo, "v1.2.3");
   const other = await host({ gh: gh({ merge: sha, head: "abc" }, "0ther") });
   const refused = await checked(repo, other.path);
   assert.equal(refused.code, 1);
@@ -304,7 +362,7 @@ Deno.test("check refuses where the pull request's head holds another tree, and p
 
 Deno.test("check refuses where a required check did not pass, and passes where both did", async () => {
   const { repo, sha, tree } = await landed();
-  await git(repo, "tag", "v1.2.3");
+  await tagged(repo, "v1.2.3");
   const failing = await host({
     gh: gh({ merge: sha, head: "abc" }, tree, "failure"),
   });
@@ -573,19 +631,23 @@ Deno.test("build removes every key a removal can, reports the one it cannot, and
   );
 });
 
-Deno.test("upload publishes the built ipa through the locked tools with the API key alone, removed after", async () => {
+Deno.test("upload publishes the built ipa through the locked tools with the API key alone, removed after, and the tag's notes for the testers", async () => {
   const { repo, tmp } = await appRepo();
+  await commit(repo, "feat: a thing (#7)");
+  await tagged(repo, "v1.2.3-rc.1");
   await write(repo, IPA, "ipa");
   const { path, log } = await host(buildTools("1.2.3", "8", "x"));
-  const ran = await program(repo, "release-ios", ["upload"], {
+  const ran = await program(repo, "release-ios", ["upload", "v1.2.3-rc.1"], {
     PATH: path,
     TMPDIR: tmp,
     ...KEY,
   });
   assert.equal(ran.code, 0, ran.stderr);
   const key = `${tmp}/release-ios/api_key.p8`;
+  const whatsNew = `${tmp}/release-ios/whats_new.txt`;
+  assert.equal(await Deno.readTextFile(whatsNew), NOTES);
   const call =
-    `app-store-connect publish --path ${IPA} --issuer-id @env:APP_STORE_CONNECT_ISSUER_ID --key-id @env:APP_STORE_CONNECT_KEY_ID --private-key @file:${key} --disable-jwt-cache`;
+    `app-store-connect publish --path ${IPA} --locale ko --whats-new @file:${whatsNew} --issuer-id @env:APP_STORE_CONNECT_ISSUER_ID --key-id @env:APP_STORE_CONNECT_KEY_ID --private-key @file:${key} --disable-jwt-cache`;
   assert.equal(
     await log(),
     `${

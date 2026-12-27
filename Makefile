@@ -126,7 +126,7 @@ release-ios:
 	scripts/run.sh release-ios build "$$RUN" $(APP_CONFIG) "$${TAG:-}"
 
 release-upload:
-	scripts/run.sh release-ios upload
+	scripts/run.sh release-ios upload "$$TAG"
 
 release-cleanup:
 	scripts/run.sh release-ios cleanup
@@ -140,11 +140,12 @@ release-android:
 	scripts/run.sh release-android build "$$RUN" $(APP_CONFIG) "$${TAG:-}"
 
 release-android-upload:
-	cd app/android && if [ -n "$${TAG:-}" ]; then \
-		./gradlew :app:publishReleaseBundle && \
-		echo "uploaded the bundle in app/build/app/outputs/bundle/release/ to Google Play's internal track"; \
+	if [ -n "$${TAG:-}" ]; then \
+		scripts/run.sh release-android listing "$$RUN" "$$TAG" && \
+		cd app/android && ./gradlew :app:publishReleaseBundle && \
+		echo "uploaded the bundle in app/build/app/outputs/bundle/release/ to Google Play's internal track, under the tag's name and notes"; \
 	else \
-		./gradlew --dry-run :app:publishReleaseBundle && \
+		cd app/android && ./gradlew --dry-run :app:publishReleaseBundle && \
 		echo "listed the tasks :app:publishReleaseBundle runs, none of them signing; no tag was given, so nothing was uploaded"; \
 	fi
 

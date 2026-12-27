@@ -3,12 +3,14 @@
 //   check <tag>               refuses unless the tag is v<major>.<minor>.<patch>, or that with -dev.N
 //                             or -rc.N, on a commit of main that a pull request landed with
 //                             ci (ubuntu) and ci (macos) passed on its tree; a tag with no suffix
-//                             also needs an -rc.N tag of its version on that commit
+//                             also needs an -rc.N tag of its version on that commit, and every tag
+//                             needs its release notes, its message
 //   build <run> <config> [tag]  fetches the App Store signing files into a signing keychain, creating
 //                             the certificate from IOS_DISTRIBUTION_CERT_PRIVATE_KEY where none
 //                             matches it, and builds the ipa; with no tag, an unsigned dry run as
 //                             0.0.0 that reads no key
-//   upload                    publishes the ipa to App Store Connect
+//   upload <tag>              publishes the ipa to App Store Connect, the tag's release notes as
+//                             TestFlight's "What to Test" in Korean
 //   cleanup                   restores the login keychain, deletes the signing keychain and removes
 //                             what the steps wrote
 // Each key file is written under TMPDIR readable by its owner alone, dropped from the environment
@@ -56,6 +58,50 @@ export function versionOf(tag: string): string | undefined {
 /** What a refusal of a tag that is not a release tag says. */
 export const notReleaseTag = (tag: string) =>
   `the tag "${tag}" is not v<major>.<minor>.<patch>, or that with -dev.N or -rc.N`;
+
+/** The most characters Google Play takes in a release's notes. */
+export const NOTES_LIMIT = 500;
+
+/**
+ * The release notes the testers of both stores read, which are the tag's message, from the type and
+ * contents git gives the tag; or why the tag has none to show. A tag with no message of its own is
+ * a commit to git, whose message is not written for testers.
+ */
+export function notesIn(
+  tag: string,
+  type: string,
+  contents: string,
+): { notes: string } | { refusal: string } {
+  const notes = type === "tag"
+    ? contents.replace(/^-----BEGIN [A-Z ]+-----$[^]*/m, "").trim()
+    : "";
+  if (notes === "" || notes === tag) {
+    return {
+      refusal:
+        `the tag "${tag}" has no release notes; write what changed as its message (git tag -a)`,
+    };
+  }
+  if (notes.length > NOTES_LIMIT) {
+    return {
+      refusal:
+        `the release notes in the tag "${tag}" are ${notes.length} characters, over the ${NOTES_LIMIT} Google Play takes`,
+    };
+  }
+  return { notes };
+}
+
+/** The release notes of a tag in this clone; fails where it has none to show. */
+export async function notesOf(tag: string): Promise<string> {
+  const shown = await read("git", [
+    "for-each-ref",
+    "--format=%(objecttype)%0a%(contents)",
+    `refs/tags/${tag}`,
+  ]);
+  const end = shown.indexOf("\n");
+  const found = notesIn(tag, shown.slice(0, end), shown.slice(end + 1));
+  if ("refusal" in found) fail(`${found.refusal}; nothing is released`);
+  return found.notes;
+}
 
 /** The build number of a workflow run, or nothing where the run number is not a positive integer. */
 export function buildNumberOf(run: string): number | undefined {
@@ -122,6 +168,8 @@ async function check(tag: string): Promise<void> {
       );
     }
   }
+
+  await notesOf(tag);
 
   const subject = (await read("git", ["log", "-1", "--format=%s", sha])).trim();
   const number = pullRequestOf(subject);
@@ -418,21 +466,31 @@ async function verify(
   );
 }
 
-async function upload(): Promise<void> {
+async function upload(tag: string): Promise<void> {
   const ipa = await theIpa();
+  const notes = await notesOf(tag);
   required("APP_STORE_CONNECT_KEY_ID");
   required("APP_STORE_CONNECT_ISSUER_ID");
+  const whatsNew = `${work()}/whats_new.txt`;
   await withSecrets(
     { [API_KEY]: "api_key.p8" },
-    (paths) =>
-      codemagic("app-store-connect", [
+    async (paths) => {
+      await Deno.writeTextFile(whatsNew, notes);
+      await codemagic("app-store-connect", [
         "publish",
         "--path",
         ipa,
+        "--locale",
+        "ko",
+        "--whats-new",
+        `@file:${whatsNew}`,
         ...apiKey(paths[API_KEY]),
-      ]),
+      ]);
+    },
   );
-  console.log(`uploaded ${ipa} to App Store Connect`);
+  console.log(
+    `uploaded ${ipa} to App Store Connect, with the release notes of ${tag}`,
+  );
 }
 
 /**
@@ -480,10 +538,10 @@ async function main(args: string[]): Promise<void> {
   if (command === "build" && (rest.length === 2 || rest.length === 3)) {
     return await build(rest[0], rest[1], rest[2] || undefined);
   }
-  if (command === "upload" && rest.length === 0) return await upload();
+  if (command === "upload" && rest.length === 1) return await upload(rest[0]);
   if (command === "cleanup" && rest.length === 0) return await cleanup();
   fail(
-    "usage: release-ios check <tag> | build <run> <config> [tag] | upload | cleanup",
+    "usage: release-ios check <tag> | build <run> <config> [tag] | upload <tag> | cleanup",
     2,
   );
 }

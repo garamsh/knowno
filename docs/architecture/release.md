@@ -17,7 +17,7 @@ The app's release, and the version numbers of the app and the cluster images: th
 
 - A release tag is `v<HIGH>.<MID>.<LOW>`, alone or with `-dev.N` or `-rc.N`, N counting from 1 with no leading zero ([ADR 0276](adr/0276-take-dev-and-rc-tags-to-testflight-alone-and-require-an-rc-tag-on-the-commit-of-a-final-tag.md)). The stores show `<HIGH>.<MID>.<LOW>` for all three.
 - A pushed release tag, or the workflow run by hand from such a tag (Actions → release → Run workflow, "Use workflow from" the tag), starts the job `release` in `.github/workflows/release.yml` on `macos-26` with Xcode 26.6 ([ADR 0192](adr/0192-build-and-upload-the-ios-app-to-testflight-from-a-version-tag-signed-through-codemagic-cli-tools.md)).
-- `make release-check` refuses every name of another form. It refuses a tag with no suffix unless an `-rc.N` tag of its version is on the same commit. An `-rc.N` tag needs no `-dev.N` tag. It also refuses any tag unless:
+- `make release-check` refuses every name of another form. It refuses a tag with no suffix unless an `-rc.N` tag of its version is on the same commit. An `-rc.N` tag needs no `-dev.N` tag. It refuses a tag with no release notes (§Release notes). It also refuses any tag unless:
   - `main` holds its commit;
   - that commit's `(#N)` subject names a pull request that merged as it;
   - that pull request's head held the same tree;
@@ -29,16 +29,22 @@ The app's release, and the version numbers of the app and the cluster images: th
   4. `xcode-project use-profiles` applies the profile, on the runner only.
   5. `flutter build ipa --release --dart-define-from-file=config/dev.json` builds the ipa. That is the configuration every build is given, which reaches `api.knowno.app`. The version is the tag's without its suffix, and the build number is the run number plus 1.
 - The ipa must hold that version and build number, pass `codesign --verify --strict` and carry every entitlement of `app/ios/Runner/Runner.entitlements`.
-- `make release-upload` runs `app-store-connect publish` on the ipa.
+- `make release-upload` runs `app-store-connect publish` on the ipa, with the tag's release notes for TestFlight. The tool uploads, waits up to 10 minutes for the build to appear, and sets the notes; it does not wait for Apple to process the build.
 - `make release-cleanup` runs in an `if: always()` step. It runs `keychain use-login`, deletes the signing keychain with `keychain delete`, and removes the steps' files.
 - The steps are `scripts/release-ios.ts`, under its grant in `scripts/grants.txt`. Its tests are `scripts/release-ios_test.ts`.
 - Codemagic CLI tools are a uv project in `tools/release/`, pinned with each file's hash by `tools/release/uv.lock`. The program runs them with `uv run --project <repository>/tools/release --locked` with the project by absolute path, since a tool runs from `app/`, as `tools/fonts/` is run, and Dependabot's `uv` entry for `/tools/release` moves them.
+
+### Release notes
+
+- A release tag is annotated, and its message is the release notes, in Korean, that testers read ([ADR 0288](adr/0288-take-a-release-s-notes-from-its-tag-s-message-for-both-stores-and-name-the-play-release-by-its-tag.md)). Google Play shows them as the release's notes in `ko-KR`, and TestFlight as "What to Test" in `ko`.
+- `make release-check` refuses a tag that is not annotated, whose message is empty or is the tag's own name, or is over 500 characters, the most Google Play takes. A signature on the tag is left out of the notes.
+- `notesOf` in `scripts/release-ios.ts` reads them, for both platforms.
 
 ### The Android release
 
 - A tag with no suffix or with `-rc.N`, in the same run, starts the job `release-android` on `ubuntu-24.04` in the environment `release` ([ADR 0266](adr/0266-sign-the-android-bundle-with-the-upload-key-and-upload-it-to-google-play-s-internal-track-from-the-version-tag-through-gradle-play-publisher-and-workload-identity-federation.md)). It runs beside the iOS job, and either fails alone.
 - A `-dev.N` tag skips the whole job, so it builds no bundle, asks Google Cloud for no token and uploads nothing to Play ([ADR 0280](adr/0280-take-rc-tags-to-google-play-s-internal-track-as-well-as-testflight.md)). The job's `if` decides this, and the provider's condition refuses such a tag a token too (§Google Cloud and Play access).
-- A final tag uploads the version name its `-rc.N` tags did, under a higher version code. Play tells builds apart by the version code alone.
+- A final tag uploads the version name its `-rc.N` tags did, under a higher version code. Play tells builds apart by the version code alone, and Play Console names each release by its tag and version code, as `1.1.3-rc.3 (77)`. Users see the version name, `1.1.3`.
 - `make release-check` refuses a tag as it does for iOS.
 - `make release-android` builds and checks the bundle, through `scripts/release-android.ts` under its grant in `scripts/grants.txt`, whose tests are `scripts/release-android_test.ts`:
   1. It writes the decoded `ANDROID_UPLOAD_KEYSTORE_BASE64` under the runner's temporary directory, mode 600, and drops the secret from the environment before any tool starts.
@@ -46,7 +52,7 @@ The app's release, and the version numbers of the app and the cluster images: th
   3. The bundle must have exactly one signer, `keytool -printcert -jarfile`'s, and its SHA-256 fingerprint must be the upload key's.
   4. The keystore is removed when the step ends. A removal that fails fails the step.
 - `google-github-actions/auth` exchanges the job's OIDC token for the service account and writes an external-account credentials file, which `GOOGLE_APPLICATION_CREDENTIALS` names. The job alone has `id-token: write`.
-- `make release-android-upload` runs `./gradlew :app:publishReleaseBundle` from `app/android/`. That task is gradle-play-publisher's, at the release `app/android/settings.gradle.kts` pins, configured in `app/android/app/build.gradle.kts`:
+- `make release-android-upload` first writes the release's name and notes under `app/android/app/src/main/play/`, where the plugin reads them and git ignores them, through `scripts/release-android.ts`. It then runs `./gradlew :app:publishReleaseBundle` from `app/android/`. That task is gradle-play-publisher's, at the release `app/android/settings.gradle.kts` pins, configured in `app/android/app/build.gradle.kts`:
   - it uploads the bundle in `app/build/app/outputs/bundle/release/` without building it (`artifactDir`);
   - it commits a draft release to the `internal` track, since Play Console shows the app itself as Draft (§In Play Console afterwards);
   - it authenticates through Application Default Credentials, which read that file.
@@ -139,7 +145,7 @@ The app's release, and the version numbers of the app and the cluster images: th
 - The job runs in no environment and reads no secret:
   - `make release-android` with no tag first runs `flutter build appbundle` with no key, which must fail with the Gradle refusal;
   - it then makes a PKCS12 key valid for one day with `keytool -genkeypair`, builds 0.0.0 signed with it, and checks the signer as a release does;
-  - `make release-android-upload` with no tag runs `./gradlew --dry-run :app:publishReleaseBundle`, which builds the upload's task graph with no key and runs none of it, so a graph that signs fails.
+  - `make release-android-upload` with no tag runs `./gradlew --dry-run :app:publishReleaseBundle`, which builds the upload's task graph with no key and runs none of it, so a graph that signs fails. It writes no name or notes.
 - It uploads nothing and reaches no Google account, so Play's acceptance and the federation are tested only by a release. It is not a required check.
 - Dependabot's `gradle` entry for `/app/android` moves gradle-play-publisher alone, and runs this dry run.
 
@@ -147,9 +153,9 @@ The app's release, and the version numbers of the app and the cluster images: th
 
 1. Land the release's changes on `main` through pull requests.
 2. Choose the number (§Version numbers of the app and the cluster images).
-3. Tag a commit of `main` and push the tag, first with `-dev.N`, then with `-rc.N`: `git tag v<HIGH>.<MID>.<LOW>-rc.1 <commit>` and `git push origin v<HIGH>.<MID>.<LOW>-rc.1`. Or run the `release` workflow by hand from that tag. A `-dev.N` tag uploads to TestFlight alone, an `-rc.N` tag to TestFlight and Play's internal track.
-4. When a release candidate passes, tag its commit `v<HIGH>.<MID>.<LOW>` and push that. It builds again, under a new build number, and reaches TestFlight and Play's internal track. On Play, roll each upload out by hand (§In Play Console afterwards).
-5. Watch each run. A refused tag uploads nothing. Delete it, fix what the refusal names, and tag again.
+3. Tag a commit of `main` and push the tag, first with `-dev.N`, then with `-rc.N`. Write what changed for testers in Korean, at most 500 characters, as its message (§Release notes): `git tag -a v<HIGH>.<MID>.<LOW>-rc.1 <commit>`, which opens an editor that drops lines starting with `#`, and `git push origin v<HIGH>.<MID>.<LOW>-rc.1`. Or run the `release` workflow by hand from that tag. A `-dev.N` tag uploads to TestFlight alone, an `-rc.N` tag to TestFlight and Play's internal track.
+4. When a release candidate passes, tag its commit `v<HIGH>.<MID>.<LOW>` the same way and push that. It builds again, under a new build number, and reaches TestFlight and Play's internal track. On Play, roll each upload out by hand (§In Play Console afterwards).
+5. Watch each run. A refused tag uploads nothing. Delete it, fix what the refusal names, and tag again. An iOS upload step that fails after its log says "Find uploaded build" has uploaded the build: write its "What to Test" in App Store Connect by hand rather than rerun it.
 6. A rerun of a failed job keeps its run number. A version whose upload succeeded needs a new run, since App Store Connect refuses a build number twice and Play refuses a version code twice. Rerun only the failed job: a rerun of all jobs uploads the platform that succeeded again, and that store refuses it.
 
 ### In App Store Connect afterwards
@@ -162,7 +168,8 @@ The app's release, and the version numbers of the app and the cluster images: th
 ### In Play Console afterwards
 
 - The build appears under Testing, Internal testing, as a draft release. Internal testers get it once someone opens the release there and rolls it out. An internal test needs no finished app setup and no review.
-- This holds while Play Console shows the app itself as Draft, when the API is reported to refuse a completed release ([ADR 0280](adr/0280-take-rc-tags-to-google-play-s-internal-track-as-well-as-testflight.md)). Once the app leaves Draft, deleting the `releaseStatus` line in `app/android/app/build.gradle.kts` makes each upload a completed release, which testers get with no step by hand.
+- Play takes a draft release while Play Console shows the app itself as Draft, and testers keep the release they have until the new one is rolled out. `v1.1.3-rc.2` (version code 76) showed both on 2026-12-27.
+- The upload is a draft release because the API is reported to refuse a completed one on an app that is Draft, which was not tried ([ADR 0280](adr/0280-take-rc-tags-to-google-play-s-internal-track-as-well-as-testflight.md)). Once the app leaves Draft, deleting the `releaseStatus` line in `app/android/app/build.gradle.kts` makes each upload a completed release, which testers get with no step by hand.
 - Promotion to closed or open testing, or to production, stays the owner's, by hand in Play Console. The service account cannot release to production.
 
 ### The one-time Android setup
@@ -249,6 +256,7 @@ All of it was done on 2026-12-27: the upload key, the Google Cloud side, the ser
 - [ADR 0272](adr/0272-number-a-version-high-mid-low-raising-low-unless-the-product-s-direction-or-structure-changes.md) records why LOW is the default and what MID and HIGH are kept for.
 - [ADR 0276](adr/0276-take-dev-and-rc-tags-to-testflight-alone-and-require-an-rc-tag-on-the-commit-of-a-final-tag.md) records why the stores show no suffix, why only a final tag needs an earlier tag, and why `-dev.N` tags stop at TestFlight.
 - [ADR 0280](adr/0280-take-rc-tags-to-google-play-s-internal-track-as-well-as-testflight.md) records why `-rc.N` tags reach Play's internal track too, why a version name may be uploaded there more than once, and why an upload is a draft release while the app is Draft.
+- [ADR 0288](adr/0288-take-a-release-s-notes-from-its-tag-s-message-for-both-stores-and-name-the-play-release-by-its-tag.md) records why a tag's message is the release notes, why a tag without one is refused rather than given a fixed sentence, and why Play Console names a release by its tag.
 - [ADR 0192](adr/0192-build-and-upload-the-ios-app-to-testflight-from-a-version-tag-signed-through-codemagic-cli-tools.md) records:
   - the documentation read, and why signing follows Flutter's Codemagic CLI tools section rather than cloud signing, fastlane match or Xcode Cloud;
   - why the keys live in an environment only `v*` tags reach, and why the dry run builds unsigned;

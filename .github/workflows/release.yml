@@ -6,7 +6,8 @@ name: release
 # deployment rule admits only tags matching v*, and reads the signing and upload keys from that
 # environment alone. make release-check refuses a tag unless it is
 # on main, landed by a pull request whose ci (ubuntu) and ci (macos) passed on the same tree, and, for
-# a tag with no suffix, unless an -rc.N tag of its version is on that commit.
+# a tag with no suffix, unless an -rc.N tag of its version is on that commit. It also refuses a tag
+# with no message, since the message is the release notes both stores' testers read (ADR 0288).
 # make release-ios signs and builds the app through Codemagic CLI tools, as Flutter's "Build and
 # release an iOS app" shows; make release-upload publishes the ipa; make release-cleanup restores
 # the login keychain and deletes the signing keychain. App Review stays the owner's, by hand.
@@ -219,4 +220,7 @@ jobs:
         with:
           workload_identity_provider: projects/${{ vars.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/${{ vars.GCP_WORKLOAD_IDENTITY_POOL }}/providers/${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: github-actions-release@knowno-515411.iam.gserviceaccount.com
+      # RUN gives the version code the release's name in Play Console ends with.
       - run: make release-android-upload
+        env:
+          RUN: ${{ github.run_number }}
