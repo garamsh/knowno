@@ -12,7 +12,7 @@ import { Profile } from "../_components/profile";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
 
-const lock = /AI 연결은 플러스부터 쓸 수 있어요/;
+const lock = "플러스에서 쓸 수 있어요";
 const buy = "플러스는 알아몰라 앱의 내 플랜에서 시작할 수 있어요.";
 const managed = "구독은 구매한 스토어에서 관리해요.";
 
@@ -82,12 +82,9 @@ describe("내 플랜 on the account page", () => {
 });
 
 describe("AI 연결 on the account page", () => {
-  it("shows MCP locked on 무료 with why, and without the server address", async () => {
+  it("shows MCP locked on 무료 in one line, without the server address", async () => {
     await profile("free");
     expect(connection().getByText(lock)).toBeVisible();
-    expect(
-      connection().getByText(/플러스는 알아몰라 앱의 내 플랜에서 시작할 수 있어요/),
-    ).toBeVisible();
     expect(connection().queryByText("서버 주소")).not.toBeInTheDocument();
     expect(screen.queryByText(/functions\/v1\/mcp/)).not.toBeInTheDocument();
   });
