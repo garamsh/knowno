@@ -34,6 +34,7 @@ export type LogOutcome =
   | "method_not_allowed"
   | "not_found"
   | "too_large"
+  | "unsupported_type"
   | "rate_limited"
   | "month_limit"
   | "busy"

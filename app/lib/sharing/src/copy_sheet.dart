@@ -6,6 +6,7 @@ import '../../design/app_section_label.dart';
 import '../../design/app_sheet.dart';
 import '../../design/theme.dart';
 import '../../l10n/app_localizations.dart';
+import 'choices.dart';
 import 'model.dart';
 import 'sharing_service.dart';
 
@@ -91,24 +92,23 @@ class _CopySheetState extends State<_CopySheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: AppSpace.s12,
             children: [
-              SegmentedButton<_Destination>(
-                showSelectedIcon: false,
-                segments: [
-                  ButtonSegment(
-                    value: _Destination.newDeck,
-                    label: Text(l10n.copyAsNewDeck),
-                  ),
-                  ButtonSegment(
+              Segments<_Destination>(
+                choices: [
+                  (title: l10n.copyAsNewDeck, value: _Destination.newDeck),
+                  (
+                    title: l10n.copyIntoExistingDeck,
                     value: _Destination.existingDeck,
-                    label: Text(l10n.copyIntoExistingDeck),
-                    enabled: decks.isNotEmpty,
                   ),
                 ],
-                selected: {_destination},
-                onSelectionChanged: _saving
+                chosen: _destination,
+                enabled: {
+                  _Destination.newDeck,
+                  if (decks.isNotEmpty) _Destination.existingDeck,
+                },
+                onChosen: _saving
                     ? null
-                    : (selected) =>
-                          setState(() => _destination = selected.single),
+                    : (destination) =>
+                          setState(() => _destination = destination),
               ),
               if (_destination == _Destination.newDeck)
                 Text(
@@ -128,27 +128,22 @@ class _CopySheetState extends State<_CopySheet> {
                   ],
                 ),
                 AppSectionLabel(l10n.copyDuplicates),
-                RadioGroup<DuplicateChoice>(
-                  groupValue: _onDuplicate,
-                  onChanged: (choice) {
-                    if (_saving || choice == null) return;
-                    setState(() => _onDuplicate = choice);
+                ChoiceRows<DuplicateChoice>(
+                  choices: [
+                    (title: l10n.duplicateSkip, value: DuplicateChoice.skip),
+                    (
+                      title: l10n.duplicateMergeBack,
+                      value: DuplicateChoice.mergeBack,
+                    ),
+                    (
+                      title: l10n.duplicateAddNew,
+                      value: DuplicateChoice.addNew,
+                    ),
+                  ],
+                  chosen: _onDuplicate,
+                  onChosen: (choice) {
+                    if (!_saving) setState(() => _onDuplicate = choice);
                   },
-                  child: Column(
-                    children: [
-                      for (final choice in DuplicateChoice.values)
-                        RadioListTile<DuplicateChoice>(
-                          value: choice,
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(switch (choice) {
-                            DuplicateChoice.skip => l10n.duplicateSkip,
-                            DuplicateChoice.mergeBack =>
-                              l10n.duplicateMergeBack,
-                            DuplicateChoice.addNew => l10n.duplicateAddNew,
-                          }, style: AppType.body),
-                        ),
-                    ],
-                  ),
                 ),
               ],
               if (error != null)

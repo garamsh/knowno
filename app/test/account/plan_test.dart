@@ -8,17 +8,18 @@ import 'package:knowno/account/src/plan.dart';
 import 'package:knowno/account/src/plan_controller.dart';
 import 'package:knowno/account/src/plus_sheet.dart';
 import 'package:knowno/account/src/purchase_store.dart';
+import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/app_list_row.dart';
 import 'package:knowno/design/app_sheet.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/design/theme_choice.dart';
 import 'package:knowno/l10n/app_localizations.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import '../contrast.dart';
+import '../find_glyph.dart';
 import '../word_breaks.dart';
 import 'fake_account_data.dart';
 import 'fake_account_service.dart';
@@ -66,6 +67,8 @@ void main() {
     Locale locale = const Locale('en'),
     String? themeMode,
     bool sells = true,
+    DateTime? now,
+    void Function()? arrange,
   }) async {
     tester.view.physicalSize = const Size(800, 3200);
     tester.view.devicePixelRatio = 1;
@@ -85,14 +88,20 @@ void main() {
     plans = FakePlanServer(standing);
     store = FakePurchaseStore(ready: sells);
     opened = [];
+    arrange?.call();
     await tester.pumpWidget(
       ProviderScope(
+        // A second pump in one test starts from nothing.
+        key: UniqueKey(),
         overrides: [
           accountServiceProvider.overrideWithValue(service),
           appVersionProvider.overrideWithValue('1.0.0'),
           accountDataProvider.overrideWithValue(FakeAccountData()),
           planServerProvider.overrideWithValue(plans),
           purchaseStoreProvider.overrideWithValue(store),
+          planClockProvider.overrideWithValue(
+            () => now ?? DateTime(2026, 12, 1),
+          ),
           themeStorageProvider.overrideWithValue(storage),
           linkOpenerProvider.overrideWithValue((uri) async {
             opened.add(uri);
@@ -129,7 +138,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder lock() => find.byIcon(LucideIcons.lock);
+  Finder lock() => findGlyph(AppGlyph.lock);
 
   testWidgets(
     'on the free plan 내 플랜 comes first with the plan, the photos used of the limit and 플러스 알아보기, in Korean',
@@ -301,11 +310,10 @@ void main() {
 
       await tapAndSettle(tester, shownText('Learn about Plus'));
       expect(find.byType(AppSheet), findsOneWidget);
-      expect(shownText('₩4,900 per month'), findsOneWidget);
 
       await tapAndSettle(tester, shownText('Start Plus'));
 
-      expect(store.bought.single.id, r'$rc_monthly');
+      expect(store.bought.single.period, PlusPeriod.month);
       expect(plans.reads, hasLength(2), reason: 'refreshed after the purchase');
       expect(find.byType(AppSheet), findsNothing);
       expect(shownText('Plus started'), findsOneWidget);
@@ -322,10 +330,16 @@ void main() {
 
       await tapAndSettle(tester, shownText('Learn about Plus'));
 
-      expect(shownText('₩4,900 per month'), findsOneWidget);
+      expect(shownText('₩7,900 per month'), findsOneWidget);
       expect(
         shownText(
-          'The subscription renews automatically each period until you cancel it. You can cancel any time in your store\'s subscription settings.',
+          '₩7,900 is charged today, then every month until you cancel.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        shownText(
+          'Cancel any time under Manage subscription in Settings. Plus stays until the period you paid for ends.',
         ),
         findsOneWidget,
       );
@@ -470,6 +484,130 @@ void main() {
   );
 
   testWidgets(
+    'more photos read than the plan allows, as after 플러스 ended, are said to be used up',
+    (tester) async {
+      PlanStanding used(int photos) => PlanStanding(
+        plan: Plan.free,
+        source: PlanSource.none,
+        photosUsed: photos,
+        photoLimit: 1,
+      );
+      await pumpScreen(tester, standing: used(30), locale: const Locale('ko'));
+      expect(shownText('사진 1장을 다 썼어요'), findsOneWidget);
+
+      await pumpScreen(tester, standing: used(1), locale: const Locale('ko'));
+      expect(shownText('사진 1/1장 사용'), findsOneWidget, reason: 'control');
+    },
+  );
+
+  testWidgets(
+    'the sheet offers a month and a year, the month chosen; choosing the year says what it comes to and buys it, in Korean',
+    (tester) async {
+      await pumpScreen(tester, locale: const Locale('ko'));
+      store.onBought = () => plans.standing = _plus;
+      await tapAndSettle(tester, shownText('플러스 알아보기'));
+
+      expect(shownText('월 ₩7,900'), findsOneWidget);
+      expect(shownText('연 ₩49,000 · 한 달 약 4,080원'), findsOneWidget);
+      const monthly = '오늘 ₩7,900이 결제되고, 해지하기 전까지 매달 자동으로 갱신돼요.';
+      const yearly = '오늘 ₩49,000이 결제되고, 해지하기 전까지 매년 자동으로 갱신돼요.';
+      expect(shownText(monthly), findsOneWidget);
+      expect(shownText(yearly), findsNothing);
+
+      await tapAndSettle(tester, shownText('연간'));
+      expect(shownText(yearly), findsOneWidget);
+      expect(shownText(monthly), findsNothing);
+
+      await tapAndSettle(tester, shownText('플러스 시작하기'));
+      expect(store.bought.single.period, PlusPeriod.year);
+    },
+  );
+
+  test('a year in won comes to its month with what is under 10 won dropped, and one in another currency to none', () {
+    int? perMonth(PlusPeriod period, double amount, String currency) =>
+        PlusPackage(
+          period: period,
+          price: '',
+          amount: amount,
+          currency: currency,
+        ).wonPerMonth;
+
+    expect(perMonth(PlusPeriod.year, 49000, 'KRW'), 4080);
+    expect(perMonth(PlusPeriod.year, 48000, 'KRW'), 4000);
+    expect(perMonth(PlusPeriod.year, 39.99, 'USD'), isNull);
+    expect(perMonth(PlusPeriod.month, 7900, 'KRW'), isNull);
+  });
+
+  testWidgets('a store with the year alone offers it, chosen', (tester) async {
+    await pumpScreen(tester);
+    store.packages = [store.packages.last];
+
+    await tapAndSettle(tester, shownText('Learn about Plus'));
+    expect(shownText('Monthly'), findsNothing);
+    await tapAndSettle(tester, shownText('Start Plus'));
+
+    expect(store.bought.single.period, PlusPeriod.year);
+  });
+
+  testWidgets(
+    'a subscription the store account already holds says that a restore moves it, and the restore does',
+    (tester) async {
+      await pumpScreen(tester, locale: const Locale('ko'));
+      store.purchase = const PurchaseAlreadyOwned();
+      store.onRestored = () => plans.standing = _plus;
+      await tapAndSettle(tester, shownText('플러스 알아보기'));
+      await tapAndSettle(tester, shownText('플러스 시작하기'));
+
+      expect(
+        shownText(
+          '이 스토어 계정에 이미 구독이 있어요. 구매 복원을 누르면 이 계정으로 옮겨지고, 쓰던 계정에서는 꺼져요.',
+        ),
+        findsOneWidget,
+      );
+      await tapAndSettle(tester, shownText('구매 복원'));
+      expect(find.byType(AppSheet), findsNothing);
+      expect(shownText('플러스'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'a free account the store says holds 플러스 has the server sync, once, and shows what it then answers',
+    (tester) async {
+      await pumpScreen(
+        tester,
+        arrange: () {
+          store.holds = true;
+          plans.onSync = () => plans.standing = _plus;
+        },
+      );
+      expect(plans.calls, ['read', 'sync', 'read']);
+      expect(shownText('Plus'), findsOneWidget);
+
+      await pumpScreen(tester, arrange: () => store.holds = true);
+      expect(plans.calls, [
+        'read',
+        'sync',
+        'read',
+      ], reason: 'a server that still answers 무료 decides, and is asked once');
+      expect(shownText('Free'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'a store plan whose renewal is past has the server sync; one before it, and one that only ends, do not',
+    (tester) async {
+      final after = DateTime(2026, 12, 10, 1);
+      await pumpScreen(tester, standing: _plus, now: after);
+      expect(plans.calls, ['read', 'sync', 'read']);
+
+      await pumpScreen(tester, standing: _plus);
+      expect(plans.calls, ['read']);
+      await pumpScreen(tester, standing: _plusEnding, now: after);
+      expect(plans.calls, ['read']);
+    },
+  );
+
+  testWidgets(
     'cancelling keeps the sheet and says nothing; a payment on hold and a failure say so and keep the sheet and its button',
     (tester) async {
       await pumpScreen(tester);
@@ -561,7 +699,7 @@ void main() {
       await pumpScreen(tester, standing: standing, sells: false);
 
       expect(shownText(_mcpServer), findsOneWidget, reason: '$standing');
-      expect(find.byIcon(LucideIcons.lock), findsNothing, reason: '$standing');
+      expect(findGlyph(AppGlyph.lock), findsNothing, reason: '$standing');
       expect(shownText('Learn about Plus'), findsNothing, reason: '$standing');
     }
   });
@@ -570,7 +708,7 @@ void main() {
     tester,
   ) async {
     await pumpScreen(tester);
-    store.package = null;
+    store.packages = const [];
 
     await tapAndSettle(tester, shownText('Learn about Plus'));
 

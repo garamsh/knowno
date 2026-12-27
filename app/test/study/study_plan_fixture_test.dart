@@ -5,12 +5,14 @@ import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/database/database.dart';
-import 'package:knowno/deck/deck.dart' show CardId;
+import 'package:knowno/deck/deck.dart' show CardId, DeckRepository;
 import 'package:knowno/study/src/model.dart';
 import 'package:knowno/study/src/queue.dart';
+import 'package:knowno/study/src/scheduler.dart' show latestModel;
 import 'package:knowno/study/src/study_repository.dart';
 import 'package:knowno/study/src/study_time.dart';
 import 'package:knowno/study/src/today.dart';
+import 'package:knowno/study/src/tomorrow.dart';
 
 import 'fixtures.dart';
 
@@ -80,6 +82,16 @@ void main() {
               ),
             );
         await _store(db, _as<List<Object?>>(history['answers']));
+        if (history['model'] == 'fsrs6') {
+          await db
+              .into(db.scheduleModels)
+              .insert(
+                ScheduleModelsCompanion.insert(
+                  since: DateTime.utc(2026),
+                  model: 6,
+                ),
+              );
+        }
       });
       tearDown(() => db.close());
 
@@ -93,13 +105,14 @@ void main() {
               reviews: _as<int>(day['reviews']),
               firstMs: _as<int>(day['firstMs']),
               firstAnswers: _as<int>(day['firstAnswers']),
-              reviewCardMs: _as<int>(day['reviewCardMs']),
               reviewCards: _as<int>(day['reviewCards']),
+              firstMisses: _as<int>(day['firstMisses']),
+              reviewMisses: _as<int>(day['reviewMisses']),
             ),
         ]);
         final pace = _as<_Json>(history['pace']);
         expect(
-          paceOf(days),
+          paceOf(days, model: latestModel(await study.scheduleModels())),
           Pace(
             reviewMs: _as<int>(pace['reviewMs']),
             firstMs: _as<int>(pace['firstMs']),
@@ -183,6 +196,13 @@ void main() {
               (card: answer.card, answer: answer.answer, at: answer.at),
           ]);
 
+          final tomorrow = await tomorrowOf(
+            DeckRepository(db, clock: () => before, newId: () => 'unused'),
+            study,
+            DateTime.parse(_as<String>(day['now'])),
+            zone,
+          );
+
           expect(
             {
               'due': read.load.due,
@@ -204,6 +224,10 @@ void main() {
               ],
               'left': plan.left,
               'total': plan.left + plan.done.length,
+              'tomorrow': {
+                'cards': tomorrow.cards,
+                'minutes': tomorrow.minutes,
+              },
             },
             {
               for (final MapEntry(:key, :value) in day.entries)

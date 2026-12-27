@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../design/app_button.dart';
+import '../../design/app_icon.dart';
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
@@ -12,7 +13,7 @@ class ListMessage extends StatelessWidget {
   const ListMessage(this.text, {super.key, this.icon, this.onRetry});
 
   final String text;
-  final IconData? icon;
+  final AppGlyph? icon;
   final VoidCallback? onRetry;
 
   @override
@@ -26,7 +27,7 @@ class ListMessage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpace.s12,
         children: [
-          if (icon != null) Icon(icon, color: colors.muted),
+          if (icon != null) AppIcon(icon, color: colors.muted),
           Text(
             keepWords(text),
             semanticsLabel: text,

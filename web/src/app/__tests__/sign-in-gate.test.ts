@@ -83,9 +83,16 @@ const isAdminRoute = (route: string) => route === "/admin" || route.startsWith("
 const adminRoutes = routes.filter(isAdminRoute);
 /**
  * Routes outside the proxy's matcher that refuse a signed-out visitor themselves: 말랑이's
- * messages and photo job polls answer 401 (`features/assistant/__tests__/assistant-server.test.ts`).
+ * messages and photo job polls answer 401 (`features/assistant/__tests__/assistant-server.test.ts`),
+ * and so do the reading of a photo and the refining of its cards
+ * (`features/decks/__tests__/photo-routes.test.ts`).
  */
-const selfGatedRoutes = ["/api/assistant", "/api/assistant/jobs/[id]"];
+const selfGatedRoutes = [
+  "/api/assistant",
+  "/api/assistant/jobs/[id]",
+  "/api/photo-cards",
+  "/api/photo-cards/refine",
+];
 const gatedRoutes = [
   ...routes.filter(
     (route) =>
@@ -327,6 +334,7 @@ describe("the admin host", () => {
       "/favicon.svg",
       "/brand/knowno-happy.svg",
       "/google/g-mark-dark.png",
+      "/pdfjs/6.5.438/cmaps/KSCms-UHC-H.bcmap",
       "/manifest.webmanifest",
     ]) {
       expect((await respond(file)).matched, file).toBe(false);

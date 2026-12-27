@@ -4,17 +4,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/design/app_choice.dart';
+import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 import 'package:knowno/study/src/daily_minutes.dart';
 import 'package:knowno/study/src/daily_minutes_sheet.dart';
+import 'package:knowno/study/src/rust/api/engine.dart' show Model;
 import 'package:knowno/study/src/study_repository.dart';
 import 'package:knowno/study/src/study_time.dart';
 
+import '../find_glyph.dart';
 import '../home/home_data.dart';
 import 'minutes_sheet.dart';
 import 'study_storage.dart';
@@ -24,7 +26,7 @@ import '../word_breaks.dart';
 MinutesPlan _plan({int due = 0, int started = 0, required int unstarted}) =>
     MinutesPlan(
       minutes: null,
-      load: DayLoad.of(const [], due: due),
+      load: DayLoad.of(const [], due: due, model: Model.fsrs7),
       started: started,
       unstarted: unstarted,
     );
@@ -72,18 +74,18 @@ void main() {
 
   group('what a choice of minutes means', () {
     test('today takes the new cards the minutes leave room for, less those started today', () {
-      // 20 min take 18 a day, of which 8 were started today.
+      // 20 min take 19 a day, of which 8 were started today.
       final (:fresh, :after) = _plan(started: 8, unstarted: 80).at(20);
-      expect(fresh, 10);
-      // 70 left after today, 18 a day: four more days.
+      expect(fresh, 11);
+      // 69 left after today, 19 a day: four more days.
       expect(after, 4);
     });
 
     test('due reviews come first, so a backlog of them leaves no new card', () {
-      // 60 due reviews at 12 s take 12 minutes.
+      // 60 due reviews at 11.2 s take over 11 minutes.
       expect(_plan(due: 60, unstarted: 50).at(10), (fresh: 0, after: null));
-      // Control: five more minutes leave room for 3 min / 16 s.
-      expect(_plan(due: 60, unstarted: 50).at(15).fresh, 11);
+      // Control: five more minutes leave room for more.
+      expect(_plan(due: 60, unstarted: 50).at(15).fresh, 14);
     });
 
     test('today takes no more than the cards left, and with none left no day is counted', () {
@@ -105,7 +107,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(AppChoiceRow),
-          matching: find.byType(Icon),
+          matching: find.byType(AppIcon),
         ),
         findsOneWidget,
         reason: 'its chevron alone',
@@ -163,10 +165,13 @@ void main() {
       await tester.pumpAndSettle();
       await waitForPicker(tester);
       IconButton step(String tooltip) => tester.widget<IconButton>(
-        find.widgetWithIcon(IconButton, switch (tooltip) {
-          '5 minutes less' => LucideIcons.minus,
-          _ => LucideIcons.plus,
-        }),
+        find.ancestor(
+          of: findGlyph(switch (tooltip) {
+            '5 minutes less' => AppGlyph.minus,
+            _ => AppGlyph.plus,
+          }),
+          matching: find.byType(IconButton),
+        ),
       );
 
       expect(find.byTooltip('5 minutes less'), findsOneWidget);
@@ -211,27 +216,32 @@ void main() {
       await tester.enterText(find.byType(TextField), '175');
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
-      FocusNode node(IconData icon) => tester
-          .widget<IconButton>(find.widgetWithIcon(IconButton, icon))
+      FocusNode node(AppGlyph glyph) => tester
+          .widget<IconButton>(
+            find.ancestor(
+              of: findGlyph(glyph),
+              matching: find.byType(IconButton),
+            ),
+          )
           .focusNode!;
-      node(LucideIcons.plus).requestFocus();
+      node(AppGlyph.plus).requestFocus();
       await tester.pump();
-      expect(node(LucideIcons.plus).hasFocus, isTrue);
+      expect(node(AppGlyph.plus).hasFocus, isTrue);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
 
       expect(shownText('180'), findsOneWidget);
-      expect(node(LucideIcons.minus).hasFocus, isTrue);
+      expect(node(AppGlyph.minus).hasFocus, isTrue);
       // Control: a step that does not reach a bound keeps the focus.
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(shownText('175'), findsOneWidget);
-      expect(node(LucideIcons.minus).hasFocus, isTrue);
+      expect(node(AppGlyph.minus).hasFocus, isTrue);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(shownText('170'), findsOneWidget);
-      expect(node(LucideIcons.minus).hasFocus, isTrue);
+      expect(node(AppGlyph.minus).hasFocus, isTrue);
     },
   );
 

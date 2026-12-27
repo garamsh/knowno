@@ -9,7 +9,7 @@ import { textContent } from "@/testing/content";
 import { loadEngine } from "../engine";
 import { type CardStates, defaultDailyMinutes } from "../queue";
 import { type StudyCard, StudySession } from "../session";
-import { cappedMs, unknownPace } from "../study-time";
+import { cappedMs, paceOf } from "../study-time";
 import { type GivenAnswer, type Model, repeatAt } from "../waiting-cards";
 
 // When a card answered today is shown again, on the shared fixture
@@ -92,6 +92,7 @@ describe("a card shown again in its day", () => {
     const study = new StudySession(
       {
         startedAt: now,
+        cardless: false,
         version: "v1",
         day,
         queue: { cards: fresh.map(card), fresh: fresh.length, backlog: false },
@@ -106,14 +107,20 @@ describe("a card shown again in its day", () => {
         extra: [],
         before,
         model,
-        pace: unknownPace,
+        pace: paceOf([], "fsrs7"),
         dailyMinutes: rest.minutes ?? defaultDailyMinutes,
+        goal: null,
         today: {
           answers: today,
           studiedMs: today.reduce((sum, { durationMs }) => sum + cappedMs(durationMs), 0),
-          answeredAnyDeck: today.length > 0,
+          met: false,
           streakBefore: 0,
+          weekBefore: [],
+          grassBefore: 0,
+          date: 0,
         },
+        elsewhere: { cards: 0, timeSpentMs: 0, left: { cards: 0, minutes: 0 } },
+        unfinished: true,
       },
       () => now,
       () => `review${String((id += 1))}`,

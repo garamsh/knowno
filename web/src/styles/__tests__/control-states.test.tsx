@@ -107,7 +107,19 @@ describe("the controls' pointer, hover and pressed states", () => {
     }
   });
 
-  it("sits the tonal button on the edge a quiet button sits on, and the primary on its own", () => {
+  it("gives no edge to a card or a group, and to a row only where it is pressed", () => {
+    /** The selectors of every rule that declares an edge. */
+    const raised = [...globalsCss.matchAll(/([^{}]*)\{\s*--edge: var\(/g)].flatMap((match) =>
+      (match[1] ?? "").split(",").map((selector) => selector.trim()),
+    );
+    expect(raised).toContain(".rounded-button.bg-surface");
+    expect(raised).toContain(".pressable.rounded-row.bg-surface");
+    expect(
+      raised.filter((selector) => /^\.rounded-(card|group|previous|row)/.test(selector)),
+    ).toEqual([]);
+  });
+
+  it("sits the tonal button on the edge a quiet button sits on, and the primary on its own, which a disabled one has none of", () => {
     /** The edge declared by the rule whose selector list holds [selector]. */
     const edgeOf = (selector: string) =>
       new RegExp(`${selector.replaceAll(".", "\\.")}[,\\s][^{]*\\{([^}]*)\\}`).exec(
@@ -119,6 +131,7 @@ describe("the controls' pointer, hover and pressed states", () => {
     expect(edgeOf(".rounded-button.bg-primary")).toContain(
       "--edge-colour: var(--color-primary-edge);",
     );
+    expect(edgeOf(".rounded-button.bg-primary:disabled")).toContain("--edge: 0px;");
   });
 
   it("dims a hovered or pressed control under a layer of its text colour, with no change of size", () => {
@@ -196,7 +209,7 @@ describe("the controls' pointer, hover and pressed states", () => {
 
     const [side, bar] = screen.getAllByRole("navigation", { name: "주 메뉴" });
     for (const menu of [side, bar]) {
-      for (const item of ["기록", "홈", "노트"]) {
+      for (const item of ["분석", "홈", "노트"]) {
         expect(pressable(within(menu as HTMLElement).getByRole("link", { name: item }))).toBe(true);
       }
     }

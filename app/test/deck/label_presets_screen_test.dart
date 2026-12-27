@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/deck/src/label_presets.dart';
 import 'package:knowno/deck/src/label_presets_screen.dart';
+import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/app_text_field.dart';
 import 'package:knowno/design/screen_skeleton.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 
+import '../find_glyph.dart';
 import '../contrast.dart';
 import '../study/study_storage.dart';
 import '../word_breaks.dart';
@@ -27,7 +28,7 @@ Future<SharedPreferencesWithCache> _open(
 }) async {
   final storage = await openStudyStorage(tester);
   if (presets.isNotEmpty) {
-    await tester.runAsync(() => saveLabelPresets(storage, presets));
+    await tester.runAsync(() => saveLabelPresets(storage, null, presets));
   }
   await tester.pumpWidget(
     ProviderScope(
@@ -75,7 +76,7 @@ final _list = find
     .first;
 
 /// The drag handle of the [index]th preset.
-Finder _handle(int index) => find.byIcon(LucideIcons.gripVertical).at(index);
+Finder _handle(int index) => findGlyph(AppGlyph.reorder).at(index);
 
 /// Chooses [action] in the menu of the preset [label].
 Future<void> _act(WidgetTester tester, String label, String action) async {
@@ -86,10 +87,55 @@ Future<void> _act(WidgetTester tester, String label, String action) async {
 }
 
 List<String> _stored(SharedPreferencesWithCache storage) => [
-  for (final preset in labelPresets(storage)) '${preset.label}:${preset.name}',
+  for (final preset in labelPresets(storage, null))
+    '${preset.label}:${preset.name}',
 ];
 
 void main() {
+  group('presets are kept by account', () {
+    const ada = 'ada', bob = 'bob';
+    List<String> of(SharedPreferencesWithCache storage, String? owner) => [
+      for (final preset in labelPresets(storage, owner)) preset.label,
+    ];
+
+    testWidgets(
+      'one account sees none of another\'s, and its own again on return, until it is deleted',
+      (tester) async {
+        final storage = await openStudyStorage(tester);
+        await saveLabelPresets(storage, ada, _seed);
+        expect(of(storage, bob), isEmpty);
+        await saveLabelPresets(storage, bob, const [LabelPreset('구')]);
+        expect(of(storage, ada), ['명', '동']);
+        expect(of(storage, bob), ['구']);
+
+        await deleteLabelPresets(storage, ada);
+        expect(of(storage, ada), isEmpty);
+        expect(of(storage, bob), ['구']);
+      },
+    );
+
+    testWidgets(
+      'those an older build kept for the device become the account\'s signed in as this build first opens, and no one\'s with none',
+      (tester) async {
+        const old = '[{"label":"명","name":"noun"}]';
+        for (final (first, adaSees) in [
+          (ada, ['명']),
+          (null, <String>[]),
+        ]) {
+          final storage = await openStudyStorage(tester);
+          await storage.setString('labelPresets', old);
+          expect(of(storage, ada), isEmpty);
+          await nameLabelPresets(storage, first);
+          // A later opening hands them to no one else.
+          await nameLabelPresets(storage, bob);
+          expect(of(storage, ada), adaSees);
+          expect(of(storage, bob), isEmpty);
+          expect(storage.getString('labelPresets'), contains('명'));
+        }
+      },
+    );
+  });
+
   testWidgets(
     'the row opens the screen, which with no stored presets lists none and offers only "Add label"',
     (tester) async {
@@ -347,6 +393,12 @@ void main() {
           // Control: at the default size the field is as wide as before.
           expect(tester.getSize(field).width, 64);
         }
+        // Clear of the group's rounded corner, where the group's rows start.
+        final group = find.ancestor(of: field, matching: find.byType(Material));
+        expect(
+          tester.getTopLeft(field).dx - tester.getTopLeft(group.first).dx,
+          16,
+        );
       },
     );
   }

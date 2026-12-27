@@ -8,6 +8,9 @@ class FakeAccountData implements AccountData {
   var pushes = 0;
   var clears = 0;
 
+  /// The account each clear was told is deleted, or null.
+  final deleted = <UserId?>[];
+
   @override
   Future<bool> push() async {
     pushes++;
@@ -15,8 +18,9 @@ class FakeAccountData implements AccountData {
   }
 
   @override
-  Future<void> clear() async {
+  Future<void> clear({UserId? deleted}) async {
     if (clearFailure case final failure?) throw failure;
     clears++;
+    this.deleted.add(deleted);
   }
 }

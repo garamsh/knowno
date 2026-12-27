@@ -27,19 +27,31 @@ export const paceHalfLife = 7;
 export const answerCapMs = 30000;
 
 /**
- * The fewest cards of a kind the window must hold for its pace to be read, and the fewest answers
- * for the pace of an answer.
+ * How many answers each default below counts as beside the user's own, so it gives way to them as
+ * they come (ADR 0335), and the fewest answers of a kind for ADR 0085's pace of an answer.
  */
 export const paceMinimum = 20;
 
-/** The time a review card is taken to need in a day while its pace is unknown, in milliseconds. */
-export const defaultReviewCardMs = 12000;
-
-/** The time a new card is taken to need on its first day while its pace is unknown, in milliseconds. */
-export const defaultNewCardMs = 16000;
-
-/** The time one answer is taken to need while its kind's pace is unknown, in milliseconds. */
+/** The time one answer is taken to need before the user's own are known, in milliseconds. */
 export const defaultAnswerMs = 10000;
+
+/**
+ * How many new cards in a hundred are taken to be missed at their first answer before the user's
+ * own are known.
+ */
+export const defaultNewMissPercent = 24;
+
+/**
+ * How many review cards in a hundred are taken to be missed at their first answer of a day before
+ * the user's own are known.
+ */
+export const defaultReviewMissPercent = 10;
+
+/** The recall, in percent, a missed card is shown again at: the engine's `RESHOW_RECALL`. */
+export const missedRecallPercent = 85;
+
+/** The recall, in percent, a known card is shown again at: the engine's desired retention. */
+export const knownRecallPercent = 90;
 
 /**
  * How many study days, today the last, the reviews are averaged over to find the time left for new
@@ -122,8 +134,9 @@ function wallClock(instant: number, timeZone: string): number {
     });
     formats.set(timeZone, format);
   }
+  const parts = format.formatToParts(instant);
   const part = (type: Intl.DateTimeFormatPartTypes) =>
-    Number(format.formatToParts(instant).find((entry) => entry.type === type)?.value);
+    Number(parts.find((entry) => entry.type === type)?.value);
   return Date.UTC(
     part("year"),
     part("month") - 1,
@@ -162,6 +175,37 @@ export function studyDayEnd(start: number, timeZone: string): number {
   return startOn(wall.getUTCFullYear(), wall.getUTCMonth(), wall.getUTCDate() + 1, timeZone);
 }
 
+/** The date of the study day starting at [start] where the user was, as `YYYY-MM-DD`. */
+export function studyDateOf(start: number, timeZone: string): string {
+  return new Date(wallClock(start, timeZone)).toISOString().slice(0, 10);
+}
+
+/**
+ * The calendar date, at midnight UTC, of the study day holding an instant in [timeZone]. A day's
+ * start and end are worked out once and every instant between them takes its date, so dating a long
+ * history costs one time-zone calculation a day studied, not one an answer.
+ */
+export function studyDates(timeZone: string): (instant: number) => number {
+  // The days worked out, in the order of their starts.
+  const days: { start: number; end: number; date: number }[] = [];
+  return (instant) => {
+    // The first day starting after the instant: the one before it is the only one to hold it.
+    let low = 0;
+    let high = days.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if ((days[middle]?.start ?? 0) <= instant) low = middle + 1;
+      else high = middle;
+    }
+    const held = days[low - 1];
+    if (held && instant < held.end) return held.date;
+    const start = studyDayStart(instant, timeZone);
+    const date = Date.parse(studyDateOf(start, timeZone));
+    days.splice(low, 0, { start, end: studyDayEnd(start, timeZone), date });
+    return date;
+  };
+}
+
 /**
  * The study day holding [now] in [timeZone], which takes [newCards] new cards, and in which the
  * user first answered each card of [firstAnswers] at its time, across every deck, in the order
@@ -192,25 +236,6 @@ export function studyDay(
     extra: new Set([...taken.slice(newCards).map(({ cardId }) => cardId), ...extraReviews]),
     waiting: new Set(waiting),
   };
-}
-
-/**
- * How many study days in a row in [timeZone] hold one of [answers]: counted back from the day
- * holding [now] when it holds one, otherwise from the day before, so a day not yet studied
- * breaks nothing until it ends.
- */
-export function streak(answers: Iterable<number>, now: number, timeZone: string): number {
-  const days = new Set<number>();
-  for (const answer of answers) days.add(studyDayStart(answer, timeZone));
-  const before = (day: number) => studyDayStart(day - 1000, timeZone);
-  let day = studyDayStart(now, timeZone);
-  if (!days.has(day)) day = before(day);
-  let count = 0;
-  while (days.has(day)) {
-    count += 1;
-    day = before(day);
-  }
-  return count;
 }
 
 /** What a session over some cards would study today, and whether its reviews are a backlog. */

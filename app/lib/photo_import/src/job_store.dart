@@ -25,8 +25,12 @@ abstract interface class ImportJobStore {
 
   Future<void> writeState(String state);
 
-  /// Forgets the state and every photo.
-  Future<void> clear();
+  /// Makes [job] the one kept here, whatever an earlier one left.
+  void claim(Object job);
+
+  /// Forgets the state and every photo; with [of], only while that is the job
+  /// kept here, since a later one's are not its to forget.
+  Future<void> clear({Object? of});
 }
 
 /// An [ImportJobStore] in [directory]: each photo a JPEG file, the state one
@@ -37,6 +41,7 @@ final class FileImportJobStore implements ImportJobStore {
   final Directory directory;
 
   var _next = 0;
+  Object? _kept;
 
   File get _state => File('${directory.path}/job.json');
 
@@ -83,7 +88,11 @@ final class FileImportJobStore implements ImportJobStore {
   }
 
   @override
-  Future<void> clear() async {
+  void claim(Object job) => _kept = job;
+
+  @override
+  Future<void> clear({Object? of}) async {
+    if (of != null && !identical(of, _kept)) return;
     if (await directory.exists()) await directory.delete(recursive: true);
   }
 }

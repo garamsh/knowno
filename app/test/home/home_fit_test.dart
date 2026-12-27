@@ -9,6 +9,7 @@ import 'package:knowno/design/app_button.dart';
 import 'package:knowno/design/mascot.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/home/home.dart';
+import 'package:knowno/design/home_scene.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 import 'package:knowno/study/study.dart';
 
@@ -154,16 +155,7 @@ void main() {
             }
             // The sky runs from the top of the screen, behind the status
             // bar.
-            final sky = find
-                .ancestor(
-                  of: mascot,
-                  matching: find.byWidgetPredicate(
-                    (widget) =>
-                        widget is DecoratedBox &&
-                        widget.decoration is ShapeDecoration,
-                  ),
-                )
-                .first;
+            final sky = find.byType(HomeScene);
             expect(tester.getRect(sky).top, 0);
 
             if (scale == 1.0) {

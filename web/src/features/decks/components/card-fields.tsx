@@ -1,9 +1,9 @@
 "use client";
 
-import { Check } from "lucide-react";
 import { useId, useState } from "react";
 import { block, type Block, type CardDraft } from "../authoring";
 import { labelShown, parseContent, type Sense } from "../card-content";
+import { AppIcon } from "@/design/app-icon";
 import { buttonClass } from "@/design/button";
 import { Sheet } from "@/design/sheet";
 import { RowMenu } from "@/design/row-menu";
@@ -20,15 +20,17 @@ type SenseDraft = { key: number; sense: Sense; meaning: string; kept: boolean };
  * its ⋯, or a note's "뒷면". "완료" hands [done] the card with the edits, a field left empty
  * keeping its text and each meaning's round check in `keptSenses`, so the card saves the kept ones
  * and the sheet opens again with the others unchecked; it is disabled while every meaning is left
- * out. Closing applies none.
+ * out. "빼기", where the card can be [leaveOut], leaves it out of what is added. Closing applies none.
  */
 export function CardEditSheet<Card extends CardDraft & { keptSenses?: boolean[] }>({
   card,
   done,
+  leaveOut,
   close,
 }: {
   card: Card;
   done: (card: Card) => void;
+  leaveOut?: () => void;
   close: () => void;
 }) {
   const senses = sensesOf(card.back);
@@ -122,6 +124,15 @@ export function CardEditSheet<Card extends CardDraft & { keptSenses?: boolean[] 
             />
           </label>
         )}
+        {leaveOut && (
+          <button
+            type="button"
+            onClick={leaveOut}
+            className={`${buttonClass("flat", "flat")} mt-1 w-full`}
+          >
+            빼기
+          </button>
+        )}
         <button
           type="button"
           disabled={!savable}
@@ -169,7 +180,7 @@ function SenseRow({
           aria-hidden
           className={`flex size-6 items-center justify-center rounded-full border ${draft.kept ? "border-ink bg-ink text-on-ink" : "border-outline"}`}
         >
-          {draft.kept && <Check className="size-4" />}
+          {draft.kept && <AppIcon name="check" className="size-4" />}
         </span>
       </button>
       <div className="min-w-0 flex-1">

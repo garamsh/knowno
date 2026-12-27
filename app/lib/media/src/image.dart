@@ -11,32 +11,10 @@ import 'model.dart';
 /// The JPEG quality a stored image is encoded at.
 const _quality = 85;
 
-/// [cropImage] or [fitImage], as [shape] asks, on a background isolate, so
-/// decoding a camera photo does not stall the frame.
-Future<PreparedImage> prepareImage(Uint8List encoded, ImageShape shape) =>
-    Isolate.run(
-      () => switch (shape) {
-        ImageShape.square => cropImage(encoded),
-        ImageShape.whole => fitImage(encoded),
-      },
-    );
-
-/// Decodes [encoded], applies its EXIF orientation, crops the centred square
-/// a tile shows, scales it to at most [maxImageSide] on a side, and encodes it
-/// as JPEG. Throws [MediaUnreadable] for bytes no decoder reads.
-PreparedImage cropImage(Uint8List encoded) {
-  final upright = _upright(encoded);
-  final side = min(upright.width, upright.height);
-  return _encoded(
-    img.copyCrop(
-      upright,
-      x: (upright.width - side) ~/ 2,
-      y: (upright.height - side) ~/ 2,
-      width: side,
-      height: side,
-    ),
-  );
-}
+/// [fitImage] on a background isolate, so decoding a camera photo does not
+/// stall the frame.
+Future<PreparedImage> prepareImage(Uint8List encoded) =>
+    Isolate.run(() => fitImage(encoded));
 
 /// Decodes [encoded], applies its EXIF orientation, scales it whole to at
 /// most [maxImageSide] on its longer side, keeping its aspect ratio, and

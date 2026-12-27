@@ -22,6 +22,7 @@ describe("the screen skeleton", () => {
     const header = slot(container, "header");
     expect(header).toContainElement(screen.getByRole("heading", { level: 1, name: "노트" }));
     expect(header).toContainElement(screen.getByRole("button", { name: "노트 메뉴" }));
+    expect(header).toHaveClass("min-h-header-button");
     expect(screen.getByRole("heading", { level: 1 })).toHaveClass("text-deck-title");
     expect(slot(container, "search")).toContainElement(screen.getByRole("searchbox"));
     expect(slot(container, "body")).toHaveTextContent("rows");
@@ -42,7 +43,7 @@ describe("the screen skeleton", () => {
       .parentElement as HTMLElement;
     const title = screen.getByRole("heading", { level: 1, name: "한국사" });
     expect(bar.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(bar).toHaveClass("min-h-tap-target", "justify-end");
+    expect(bar).toHaveClass("min-h-header-button", "justify-end");
     expect(title).toHaveClass("text-deck-name", "line-clamp-2", "break-keep");
   });
 

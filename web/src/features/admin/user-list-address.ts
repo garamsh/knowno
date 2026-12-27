@@ -2,6 +2,7 @@ import { parseUserId } from "./action-call";
 import {
   parsePlanFilter,
   parseStatusFilter,
+  parseUserSort,
   type UserListAddress,
   userPageSizes,
 } from "./user-list";
@@ -19,6 +20,8 @@ export function userListAddress(
   return {
     plan: parsePlanFilter(params.plan),
     status: parseStatusFilter(params.status),
+    sort: parseUserSort(params.sort),
+    tests: params.tests === "1",
     page: pageNumber(params.page),
     size,
     user: typeof params.user === "string" ? parseUserId(params.user) : null,

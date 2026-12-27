@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { Section } from "@/design/section";
 
@@ -122,6 +123,7 @@ export function AssistantView({
   write,
   skills,
   skill,
+  cost,
   timeZone,
 }: {
   configurations: AssistantConfiguration[];
@@ -136,6 +138,8 @@ export function AssistantView({
   skills: SkillVersion[];
   /** The card form whose skill panel is open, from the version it starts with or none; null while closed. */
   skill: { form: CardForm; from: SkillVersion | null } | null;
+  /** This month's usage and estimated cost, shown under the configurations. */
+  cost: ReactNode;
   timeZone: string;
 }) {
   const find = (of: PlanId, label: "active" | "test") =>
@@ -193,6 +197,7 @@ export function AssistantView({
           })}
         </AdminTable>
       </Section>
+      {cost}
       <div className="grid grid-cols-1 items-start gap-section-gap lg:grid-cols-[minmax(0,1fr)_--spacing(90)] lg:gap-4">
         <div className="flex min-w-0 flex-col gap-section-gap">
           {write !== null && (

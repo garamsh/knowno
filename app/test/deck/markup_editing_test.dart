@@ -47,6 +47,26 @@ void main() {
     );
   });
 
+  group('a cloze with no answer', () {
+    test('is found and left out, its hint with it, the filled ones kept', () {
+      for (final (text, without) in [
+        ('She {{c3::}}gave {{c1::me}} it', 'She gave {{c1::me}} it'),
+        ('{{c1:: }}', ''),
+        ('a {{c1::::hint}}b', 'a b'),
+      ]) {
+        expect(hasEmptyCloze(text), isTrue, reason: text);
+        expect(withoutEmptyClozes(text), without);
+      }
+    });
+
+    test('is none where the engine reads the braces as text', () {
+      for (final text in ['{{c1::a}} `{{c2::}}`', r'\{\{c1::}}', '{{c::}}']) {
+        expect(hasEmptyCloze(text), isFalse, reason: text);
+        expect(withoutEmptyClozes(text), text);
+      }
+    });
+  });
+
   group('the cloze a cursor is in', () {
     const text = 'a {{c1::bc::hint}} d {{c2::e}}';
 

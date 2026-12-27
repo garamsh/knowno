@@ -7,14 +7,14 @@
 -- at `private.ai_cost_settings`, never at nothing, and `public.admin_unpriced_models` names it. The
 -- first read of a photo by `extract-cards` is its plan's photo limit's and is no part of the sum.
 --
--- Changes one row: 스페셜's daily token budget, none until now, is 3,000,000, unless an admin set
--- it. Replaces `begin_assistant_message`, which answers `month_spent` too, `begin_refinement`, which
+-- Changes no existing row. Replaces `begin_assistant_message`, which answers `month_spent` too, `begin_refinement`, which
 -- answers the verdict `month_limit`, `next_assistant_job_step`, and `admin_assistant_cost`, which
 -- costs a refinement that read a photo as the reading model's, as the sum does.
 --
 -- Revert, run once against production before `private.revert_refinements()`, the assistant's
 -- reverts and that of the admin's costs if those are run too, the functions of the `assistant` bundle going back first:
 -- `select private.revert_ai_cost_limits();`, then `drop function private.revert_ai_cost_limits();`.
+-- Run again after that, this migration counts from then on, and what an admin set is as it starts here.
 
 -- Each plan's limits, null for none: the won a month, the web searches a month and those of one
 -- message. Who set them and when.
@@ -58,9 +58,6 @@ alter table private.ai_cost_settings enable row level security;
 revoke all on private.ai_cost_limits, private.ai_cost_settings
   from public, anon, authenticated, service_role;
 
-update private.assistant_token_budgets set daily_tokens = 3000000
-  where plan = 'special' and daily_tokens is null and set_by is null;
-
 -- Since when the month's calls count: the 1st in Asia/Seoul, or when the counting began if later.
 create function private.ai_month_start() returns timestamptz
 language sql
@@ -68,8 +65,8 @@ stable
 security definer
 set search_path = ''
 as $$
-  select greatest(date_trunc('month', now(), 'Asia/Seoul'), x.counts_from)
-  from private.ai_cost_settings as x;
+  select greatest(date_trunc('month', now(), 'Asia/Seoul'),
+    (select x.counts_from from private.ai_cost_settings as x));
 $$;
 
 -- The won [user_id]'s calls cost since `private.ai_month_start`: the one sum the limit is held to. Whatever else is to count is one more part of `calls`. A call is priced as
@@ -117,7 +114,8 @@ as $$
   ) as p on true;
 $$;
 
--- Whether [user_id] has spent the month of [plan].
+-- Whether [user_id] has spent the month of [plan]. Without the settings no call has a price, so a
+-- plan with a limit counts as spent.
 create function private.ai_cost_spent(user_id uuid, plan text) returns boolean
 language sql
 stable
@@ -127,7 +125,9 @@ as $$
   select exists (
     select from private.ai_cost_limits as l
     where l.plan = ai_cost_spent.plan
-      and private.ai_cost_month(ai_cost_spent.user_id) >= l.monthly_krw);
+      and l.monthly_krw is not null
+      and (not exists (select from private.ai_cost_settings)
+        or private.ai_cost_month(ai_cost_spent.user_id) >= l.monthly_krw));
 $$;
 
 -- The web searches of [user_id]'s messages since `private.ai_month_start`.
@@ -213,6 +213,9 @@ begin
   searches := least(config.max_searches, limits.message_searches,
     limits.monthly_searches - private.web_searches_month(begin_assistant_message.user_id));
   permitted := usable and not spent and (budget is null or charged < budget) and not running;
+  if entitled = 'special' and charged >= budget then
+    perform private.note_safety_cap(begin_assistant_message.user_id, 'assistant_tokens', budget);
+  end if;
   if permitted then
     insert into private.assistant_messages (user_id, plan, configuration_id)
       values (begin_assistant_message.user_id, entitled, config.id)
@@ -221,7 +224,10 @@ begin
   return query select entitled, config.id, config.provider, config.model,
     config.prompt_version_id, instructions, config.web_search and searches > 0,
     case when searches > 0 then searches else config.max_searches end,
-    config.reasoning_effort, usable, budget, charged, running, permitted, message, spent;
+    config.reasoning_effort, usable,
+    -- 스페셜 is shown no budget until it has reached the cap.
+    case when entitled = 'special' and charged < budget then null else budget end,
+    charged, running, permitted, message, spent;
 end;
 $$;
 
@@ -458,7 +464,7 @@ $$;
 create function public.admin_ai_cost_settings()
 returns table (
   krw_per_usd numeric, input_usd numeric, output_usd numeric, search_usd numeric,
-  cache_read_usd numeric, set_by_email text, set_at timestamptz
+  cache_read_usd numeric, counts_from timestamptz, set_by_email text, set_at timestamptz
 )
 language plpgsql
 stable
@@ -469,7 +475,7 @@ begin
   perform private.require_admin();
   return query
   select x.krw_per_usd, x.input_usd, x.output_usd, x.search_usd, x.cache_read_usd,
-    u.email::text, x.set_at
+    x.counts_from, u.email::text, x.set_at
   from private.ai_cost_settings as x
   left join auth.users as u on u.id = x.set_by;
 end;
@@ -666,8 +672,7 @@ begin
 end;
 $$;
 
--- The revert in the header: the four functions as the migrations before made them, and 스페셜's
--- budget none again unless an admin set it since.
+-- The revert in the header: the four functions as the migrations before made them.
 create function private.revert_ai_cost_limits() returns void
 language plpgsql
 set search_path = ''
@@ -734,6 +739,9 @@ begin
         where m.user_id = begin_assistant_message.user_id and m.outcome is null
           and m.created_at > now() - interval '150 seconds');
       permitted := usable and (budget is null or charged < budget) and not running;
+      if entitled = 'special' and charged >= budget then
+        perform private.note_safety_cap(begin_assistant_message.user_id, 'assistant_tokens', budget);
+      end if;
       if permitted then
         insert into private.assistant_messages (user_id, plan, configuration_id)
           values (begin_assistant_message.user_id, entitled, config.id)
@@ -741,7 +749,10 @@ begin
       end if;
       return query select entitled, config.id, config.provider, config.model,
         config.prompt_version_id, instructions, config.web_search, config.max_searches,
-        config.reasoning_effort, usable, budget, charged, running, permitted, message;
+        config.reasoning_effort, usable,
+        -- 스페셜 is shown no budget until it has reached the cap.
+        case when entitled = 'special' and charged < budget then null else budget end,
+        charged, running, permitted, message;
     end;
     $$
   $sql$;
@@ -999,8 +1010,6 @@ begin
   drop function private.ai_month_start();
   drop table private.ai_cost_settings;
   drop table private.ai_cost_limits;
-  update private.assistant_token_budgets set daily_tokens = null
-    where plan = 'special' and daily_tokens = 3000000 and set_by is null;
 end;
 $revert$;
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { type BreakdownRow, summarizeWeeks } from "../usage";
+import { type BreakdownRow, summarizeSpan } from "../usage";
 
 const haiku = "anthropic/claude-haiku-5.5"; // measured at $0.0018 a photo
 const sonnet = "anthropic/claude-sonnet-5.5"; // measured at $0.0267
@@ -21,8 +21,8 @@ const rows: BreakdownRow[] = [
   row("2026-10-05", 99, "free", haiku),
 ];
 
-describe("the photos of 이번 주", () => {
-  const usage = summarizeWeeks(rows, "2026-10-19", haiku);
+describe("the photos of a span", () => {
+  const usage = summarizeSpan(rows, "2026-10-19", 7, haiku);
 
   it("sums the last 7 UTC days, today's and the 7th day back included, each photo at its model's measured cost", () => {
     expect(usage.current).toEqual({
@@ -41,10 +41,15 @@ describe("the photos of 이번 주", () => {
   });
 
   it("counts an unrecorded photo as unpriced while Free has no model", () => {
-    expect(summarizeWeeks(rows, "2026-10-19", null).previous).toEqual({
+    expect(summarizeSpan(rows, "2026-10-19", 7, null).previous).toEqual({
       photos: 7,
       usd: 0,
       unpriced: 7,
     });
+  });
+
+  it("compares nothing where the days before are not all kept", () => {
+    expect(summarizeSpan(rows, "2026-10-19", 90, haiku).previous).toBeNull();
+    expect(summarizeSpan(rows, "2026-10-19", 45, haiku).previous).not.toBeNull();
   });
 });

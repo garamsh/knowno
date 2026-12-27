@@ -130,6 +130,68 @@ void main() {
     });
   }
 
+  testWidgets('on study\'s cards a box grows with its hint, drawn at the '
+      'caption size inside the card, and never with its answer', (
+    tester,
+  ) async {
+    const hint = 'the name of the function that adds all of the numbers';
+    Future<Size> box(String text, {double scale = 1}) async {
+      await pumpComponent(
+        tester,
+        MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+          child: Center(
+            child: WholeCardView.studied(
+              [BlankCell(ClozeContent(text))],
+              revealed: false,
+              style: AppType.back,
+              width: 240,
+            ),
+          ),
+        ),
+      );
+      final box = tester.renderObject<RenderBox>(
+        find.byKey(const Key('hatchedBlank')),
+      );
+      return MatrixUtils.transformRect(
+        box.getTransformTo(null),
+        Offset.zero & box.size,
+      ).size;
+    }
+
+    double drawnHintSize() {
+      final text = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: find.byKey(const Key('hatchedBlank')),
+          matching: find.byType(RichText),
+        ),
+      );
+      final scale = text.getTransformTo(null).getMaxScaleOnAxis();
+      return text.text.style!.fontSize! * scale;
+    }
+
+    final bare = await box('{{c1::A}} is short');
+    final hinted = await box('{{c1::A::$hint}} is short');
+    expect(drawnHintSize(), AppType.caption.fontSize);
+    expect(hinted.width, greaterThan(bare.width));
+    expect(hinted.width, lessThanOrEqualTo(240));
+    expect(hinted.height, greaterThan(bare.height));
+    // The answer's length moves nothing.
+    expect(await box('{{c1::A much longer answer::$hint}} is short'), hinted);
+    // At twice the text size the box is twice as large, its hint as well.
+    expect(
+      await box('{{c1::A}} is short', scale: 2),
+      Size(bare.width * 2, bare.height * 2),
+    );
+    await box('{{c1::A::$hint}} is short', scale: 2);
+    expect(drawnHintSize(), AppType.caption.fontSize! * 2);
+    // The measure makes room for the hint too.
+    expect(
+      boxedText(const ClozeContent('{{c1::A::$hint}}')).length,
+      greaterThan(boxedText(const ClozeContent('{{c1::A}}')).length),
+    );
+  });
+
   testWidgets('on study\'s cards a box is joined to the non-space text it '
       'touches, inside bold and italic too, and drawn as measured (#635)', (
     tester,

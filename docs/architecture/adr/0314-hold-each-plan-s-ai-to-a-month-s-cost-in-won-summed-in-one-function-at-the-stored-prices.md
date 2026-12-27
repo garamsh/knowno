@@ -11,7 +11,7 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 - Tokens do not all cost alike. Output costs several times input, a search is priced by the piece, and an admin may put another model behind a plan or its photo reads.
 - Refining cards ([ADR 0310](0310-refine-cards-by-one-request-to-the-assistant-function-that-stores-no-card-and-counts-by-set.md)) spends from the same budget as the chat. The owner wants one limit over both.
 - The prices are stored for the admin's estimate, `private.model_prices` ([ADR 0296](0296-count-the-admin-s-figures-from-stored-records-and-ask-the-provider-only-when-the-status-is-opened.md)). A model may be served before anyone enters its price.
-- 스페셜 has no daily budget.
+- 스페셜 has a daily budget of 3,000,000 tokens as its safety cap ([ADR 0308](0308-give-plus-days-and-photos-as-gifts-beside-both-grants-and-cap-the-plan-with-no-limit.md)).
 
 ## Decision
 
@@ -21,7 +21,7 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 - **A model without a price is charged at a price in the settings**, `private.ai_cost_settings`, which starts at twice what the models served on this date cost, and `admin_unpriced_models` lists the models charged so. The won a dollar is a setting too, 1,450.
 - **A user whose month is spent starts nothing**: a message and a refinement are refused, and a queued photo is skipped. What runs is finished. The refusal is `429` `month_limit`, a name of its own.
 - **Web searches have their own limits**: Free none, Pro and Max 20 a month and 1 a message, 스페셜 what its configuration says. With none left a message runs without search.
-- **스페셜 has a daily budget of 3,000,000 tokens**, and no limit in won.
+- **스페셜 keeps its daily cap alone**, and has no limit in won.
 - An admin who signed in within the last 10 minutes changes the limits, the rate and the settings' price; each change is recorded.
 
 ## Consequences

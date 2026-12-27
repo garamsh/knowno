@@ -20,7 +20,8 @@ const _qualities = [85, 70, 55, 40];
 final class JpegPhoto {
   const JpegPhoto._(this.bytes, this.width, this.height);
 
-  /// A photo prepared earlier and kept on the device, read back.
+  /// A photo prepared already: one kept on the device, read back, or a page of
+  /// a PDF the device drew.
   const JpegPhoto.stored(this.bytes, this.width, this.height);
 
   final Uint8List bytes;
@@ -33,25 +34,31 @@ final class JpegPhoto {
 Future<JpegPhoto> preparePhoto(Uint8List encoded) =>
     Isolate.run(() => downscalePhoto(encoded));
 
+/// [photo] turned [quarters] quarter turns clockwise, on a background isolate.
+Future<JpegPhoto> turnPhoto(JpegPhoto photo, int quarters) =>
+    Isolate.run(() => turnedPhoto(photo, quarters));
+
+/// [photo] turned [quarters] quarter turns clockwise, encoded as
+/// [downscalePhoto] encodes.
+JpegPhoto turnedPhoto(JpegPhoto photo, int quarters) => _made(
+  photo.bytes,
+  img.decodeJpg,
+  (decoded) => img.copyRotate(decoded, angle: 90 * quarters),
+);
+
 /// Decodes [encoded], applies its EXIF orientation, scales it so its long side
 /// is at most [maxLongSide] keeping its aspect ratio, and encodes it as JPEG
 /// under [maxPhotoBytes]. Throws [PhotoUnreadable] for bytes no decoder reads,
 /// and [PhotoRefused] when even the lowest quality is too large.
-JpegPhoto downscalePhoto(Uint8List encoded) {
-  final img.Image? decoded;
-  try {
-    decoded = img.decodeImage(encoded);
-  } on Exception catch (cause) {
-    throw PhotoUnreadable(cause);
-  }
-  if (decoded == null) {
-    throw const PhotoUnreadable('no decoder reads the image');
-  }
+JpegPhoto downscalePhoto(Uint8List encoded) =>
+    _made(encoded, img.decodeImage, _uprightAndScaled);
+
+img.Image _uprightAndScaled(img.Image decoded) {
   // The encoder would write the rest of the EXIF again. The colour profile
   // stays: the pixels are read by it.
   final upright = img.bakeOrientation(decoded)..exif = img.ExifData();
   final longSide = max(upright.width, upright.height);
-  final scaled = longSide <= maxLongSide
+  return longSide <= maxLongSide
       ? upright
       : img.copyResize(
           upright,
@@ -59,10 +66,36 @@ JpegPhoto downscalePhoto(Uint8List encoded) {
           height: upright.width < upright.height ? maxLongSide : null,
           interpolation: img.Interpolation.average,
         );
+}
+
+/// What [change] makes of [encoded], read by [decode], as JPEG. A damaged file
+/// may fail in any of the steps, some of them only once its pixels are read.
+JpegPhoto _made(
+  Uint8List encoded,
+  img.Image? Function(Uint8List) decode,
+  img.Image Function(img.Image) change,
+) {
+  try {
+    final decoded = decode(encoded);
+    if (decoded == null) {
+      throw const PhotoUnreadable('no decoder reads the image');
+    }
+    return _encoded(change(decoded));
+  } on PhotoImportFailure {
+    rethrow;
+  } on Exception catch (cause) {
+    throw PhotoUnreadable(cause);
+  } on RangeError catch (cause) {
+    throw PhotoUnreadable(cause);
+  }
+}
+
+/// [image] as JPEG at the best of [_qualities] that fits [maxPhotoBytes].
+JpegPhoto _encoded(img.Image image) {
   for (final quality in _qualities) {
-    final bytes = img.encodeJpg(scaled, quality: quality);
+    final bytes = img.encodeJpg(image, quality: quality);
     if (bytes.length <= maxPhotoBytes) {
-      return JpegPhoto._(bytes, scaled.width, scaled.height);
+      return JpegPhoto._(bytes, image.width, image.height);
     }
   }
   throw const PhotoRefused(413);

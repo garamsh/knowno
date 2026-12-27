@@ -1,7 +1,7 @@
 "use client";
 
-import { Check } from "lucide-react";
 import type { Deck } from "../library";
+import { AppIcon } from "@/design/app-icon";
 import { buttonClass } from "@/design/button";
 import { Sheet } from "@/design/sheet";
 
@@ -43,7 +43,7 @@ export function TargetSheet({
           >
             <span className="min-w-0 flex-1">{item.name}</span>
             {item.id === target && (
-              <Check aria-hidden className="size-small-icon shrink-0 text-ink" />
+              <AppIcon name="check" className="size-small-icon shrink-0 text-ink" />
             )}
           </button>
         ))}

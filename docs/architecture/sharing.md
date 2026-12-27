@@ -32,7 +32,7 @@ The `sharing` domain: publishing a deck, and browsing, previewing, copying, repo
 
 - "공개 노트 둘러보기" opens the browse screen: the one item of the 노트 tab's ⋯ ([ADR 0172](adr/0172-make-a-note-with-the-choices-of-its-customization-head-the-notes-and-a-note-with-a-tonal-action-and-a-menu-over-an-always-shown-search.md)), and the first-run home's quiet button ([`home.md`](home.md), [ADR 0067](adr/0067-start-a-deck-or-a-card-from-one-sheet-that-holds-the-photo-source-and-name-public-decks-once.md)).
 - The screen has a large title, "공개 노트", a search over name and description (ignoring case, run 300 ms after typing pauses), and a segmented "최신순" / "가져오기 많은 순".
-- Each row shows the deck's name and "{display name} · 카드 n장 · 가져오기 m회". The listing comes from `list_public_decks` ([`server-sharing.md`](server-sharing.md)), at most 100 decks; decks of users the user blocked are absent.
+- Each row shows the deck's name and "{display name} · 카드 n장 · 가져오기 m회", with no 가져오기 part where m is 0; the preview's line is the same. The listing comes from `list_public_decks` ([`server-sharing.md`](server-sharing.md)), at most 100 decks; decks of users the user blocked are absent.
 - Offline, the screen shows "인터넷에 연결되지 않았어요. 연결되면 공개 노트를 볼 수 있어요." and lists once the connection returns; a failed request shows its message with "다시 시도".
 
 ### Preview and copy
@@ -47,7 +47,7 @@ The `sharing` domain: publishing a deck, and browsing, previewing, copying, repo
   - a file several cards hold is stored once. The files of a card skipped or merged as a duplicate are deleted from the device after the transaction, and every fetched file is deleted when the transaction fails.
   - A file the owner removed, or one the network fails to bring on 3 tries, leaves its block naming a new id no file holds, which the card draws as having no photo or sound. The copy still succeeds.
   - Every copy, a re-copy of the same deck included, makes ids of its own, and it keeps its files after the owner deletes the card or the deck stops being public. The media id is part of a card's key, so a re-copy into a deck finds no photo or sound card a duplicate.
-- Any signed-in user may read, from the private `media` bucket, the image of a deck the server shows as public, and each photo and sound a live card of such a deck holds, on its front or back, and no other file of its owner's ([ADR 0112](adr/0112-store-an-audio-block-by-media-id-and-length-up-to-60-seconds-and-play-the-front-s-sound-once-as-a-study-card-appears.md)). A copy reads the cards' files this way. The browse screen and the preview draw no deck tile, so the app reads no deck image there yet.
+- Any signed-in user may read, from the private `media` bucket, the image of a deck the server shows as public, and each photo and sound a live card of such a deck holds, on its front or back, and no other file of its owner's ([ADR 0112](adr/0112-store-an-audio-block-by-media-id-and-length-up-to-60-seconds-and-play-the-front-s-sound-once-as-a-study-card-appears.md)). A copy reads the cards' files this way. The browse screen and the preview draw no cover, so the app reads no deck image there yet.
 
 ### Reporting and blocking
 

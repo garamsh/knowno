@@ -25,6 +25,7 @@ import {
   textCell,
   type WordAsk,
 } from "./card-content";
+import { withoutEmptyClozes } from "./markup-editing";
 
 /** Stored blocks accepted by the authoring boundary. */
 export type Block = { type: string; v: number; id: string; payload: Record<string, unknown> };
@@ -434,6 +435,7 @@ export function cellProblem(draft: CellDraft): string | null {
     case "text":
       return null;
     case "anki":
+      if (withoutEmptyClozes(draft.source) !== draft.source) return "빈칸에 내용을 넣어 주세요";
       return clozeNumbers(draft.source).length === 0 ? "빈칸을 하나 이상 넣어 주세요" : null;
     case "image":
       return draft.photo ? null : "사진을 골라 주세요";
@@ -564,18 +566,37 @@ export function pendingUploads(
   });
 }
 
+/** Where a card's problem is said: under the 칸 [cell], or under its row of [side] where it is a 글. */
+export type ProblemPlace = { cell: string; side?: CellSide };
+
 /**
- * What [drafts] save as, or why not: a sentence the whole card reads, or `cells` null when a 칸
- * says what it needs under itself. A 글 left empty is not saved and keeps nothing from saving.
+ * What answers [problem] in [drafts]: the empty row of the first 글 that has one on the side the
+ * card lacks, else the 칸 nearest that side, the first or the last; null where there is no 칸.
+ */
+function placeOf(problem: FrameProblem, drafts: CellDraft[]): ProblemPlace | null {
+  const side = problem === "nothing_before" ? "front" : "back";
+  const row = drafts.find((draft) => draft.kind === "text" && draft[side].trim() === "");
+  if (row) return { cell: row.id, side };
+  const nearest = problem === "nothing_before" ? drafts[0] : drafts.at(-1);
+  return nearest ? { cell: nearest.id } : null;
+}
+
+/**
+ * What [drafts] save as, or why not: a sentence the whole card reads and its place, or `cells`
+ * null when a 칸 says what it needs under itself. A 글 left empty is not saved and keeps nothing
+ * from saving.
  */
 export function builtCells(drafts: CellDraft[]): {
   cells: WrittenCell[] | null;
   message: string | null;
+  place?: ProblemPlace | null;
 } {
   if (drafts.some((draft) => cellProblem(draft))) return { cells: null, message: null };
   const cells = drafts.flatMap((draft) => builtCell(draft) ?? []);
   const problem = frameProblem(cells);
-  return problem ? { cells: null, message: frameMessages[problem] } : { cells, message: null };
+  return problem
+    ? { cells: null, message: frameMessages[problem], place: placeOf(problem, drafts) }
+    : { cells, message: null };
 }
 
 /** [spans] sorted, with [added] replacing those it overlaps. */

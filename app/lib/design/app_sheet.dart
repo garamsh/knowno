@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../l10n/app_localizations.dart';
 import 'app_button.dart';
+import 'app_icon.dart';
 import 'theme.dart';
 import 'word_break.dart';
 
@@ -22,7 +23,8 @@ Future<T?> showAppSheet<T>(
   builder: builder,
 );
 
-/// The app's sheet: a drag handle, a [title], an optional [body] in one or
+/// The app's sheet: a drag handle, or with [onClose] a close button beside
+/// the title in its place, a [title], an optional [body] in one or
 /// two sentences, optional [content], and [actions] pinned at the bottom
 /// above the keyboard, full width, with the primary one last.
 ///
@@ -36,6 +38,7 @@ class AppSheet extends StatelessWidget {
     this.body,
     this.content,
     this.actions = const [],
+    this.onClose,
   });
 
   final String title;
@@ -48,11 +51,23 @@ class AppSheet extends StatelessWidget {
   final Widget? content;
   final List<Widget> actions;
 
+  /// What the close button does; null for a sheet that has none.
+  final VoidCallback? onClose;
+
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final body = this.body;
     final content = this.content;
+    final onClose = this.onClose;
+    final heading = Semantics(
+      header: true,
+      child: Text(
+        keepWords(title),
+        semanticsLabel: title,
+        style: titleWritten ? AppType.deckName : AppType.title,
+      ),
+    );
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
@@ -68,33 +83,39 @@ class AppSheet extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(
-                child: Container(
-                  width: AppSize.handle.width,
-                  height: AppSize.handle.height,
-                  decoration: ShapeDecoration(
-                    color: colors.edge,
-                    shape: const StadiumBorder(),
+              if (onClose == null) ...[
+                Center(
+                  child: Container(
+                    width: AppSize.handle.width,
+                    height: AppSize.handle.height,
+                    decoration: ShapeDecoration(
+                      color: colors.edge,
+                      shape: const StadiumBorder(),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: AppSpace.s20),
+                const SizedBox(height: AppSpace.s20),
+              ],
               Flexible(
                 child: SingleChildScrollView(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: AppSpace.s8,
                     children: [
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          keepWords(title),
-                          semanticsLabel: title,
-                          style: titleWritten
-                              ? AppType.deckName
-                              : AppType.title,
+                      if (onClose == null)
+                        heading
+                      else
+                        Row(
+                          children: [
+                            Expanded(child: heading),
+                            IconButton(
+                              tooltip: MaterialLocalizations.of(context)
+                                  .closeButtonTooltip,
+                              onPressed: onClose,
+                              icon: const AppIcon(AppGlyph.close),
+                            ),
+                          ],
                         ),
-                      ),
                       if (body != null)
                         Text(
                           keepWords(body),

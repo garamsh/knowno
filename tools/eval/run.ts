@@ -38,8 +38,8 @@ import { OPENROUTER_URL } from "../../supabase/functions/extract-cards/providers
 import * as v9 from "../../supabase/functions/extract-cards/prompt_v9.ts";
 import * as v10 from "../../supabase/functions/extract-cards/prompt_v10.ts";
 import * as v11 from "../../supabase/functions/extract-cards/prompt_v11.ts";
+import type { Image } from "../../supabase/functions/_shared/pixels.ts";
 import type {
-  Image,
   LanguageHints,
   LanguageTag,
 } from "../../supabase/functions/extract-cards/request.ts";
