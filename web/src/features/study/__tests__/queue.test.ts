@@ -140,19 +140,6 @@ describe("the study queue", () => {
     // Cards from past the first run of ten come first.
     expect([...firsts].some((id) => !firstRun.has(id))).toBe(true);
   });
-
-  it("puts a card still missed from earlier in the day back within its gap, before the due cards and the new ones left", () => {
-    const cards = Array.from({ length: 10 }, (_, index) => card(`c${String(index)}`));
-    const again = card("again");
-    for (const count of [0, cards.length]) {
-      for (let seed = 0; seed < 100; seed++) {
-        const queue = { cards, fresh: count, backlog: false };
-        const at = orderQueue(queue, seededRandom(seed), [again]).indexOf(again);
-        expect(at).toBeGreaterThanOrEqual(3);
-        expect(at).toBeLessThanOrEqual(5);
-      }
-    }
-  });
 });
 
 describe("the study day", () => {

@@ -48,7 +48,10 @@ export async function Study({
   const named = studyDecks(decks);
   if (named.length === 0) notFound();
   const back = studyReturn(from, named);
-  const [read, today] = await Promise.all([readLibrary(named), readToday({ streak: true })]);
+  const [read, today] = await Promise.all([
+    readLibrary(named),
+    readToday({ streak: true, model: true }),
+  ]);
   if ("failure" in read) return <Failure failure={read.failure} back={back} />;
   if ("failure" in today) return <Failure failure={today.failure} back={back} />;
   if (!read.library.decks.some((deck) => named.includes(deck.id))) notFound();
@@ -90,7 +93,7 @@ export async function Study({
       sounds: { front: sounds(card.front), back: sounds(card.back) },
     }),
   }));
-  const { day, answers, states, readAt, load, streakBefore, dailyMinutes } = today.today;
+  const { day, answers, states, readAt, load, streakBefore, dailyMinutes, model } = today.today;
   // A signed address differs on every read of the same card.
   const version = createHash("sha256")
     .update(
@@ -143,6 +146,7 @@ export async function Study({
         more,
         extra: [...plan.extra],
         before,
+        model,
         pace: load.pace,
         today: {
           answers: own.map(({ cardId, answer, reviewedAt, durationMs }) => ({

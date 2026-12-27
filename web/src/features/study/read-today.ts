@@ -11,7 +11,8 @@ import { readUserId } from "@/supabase/session";
 import { parseTimeZone, timeZoneCookie } from "./time-zone";
 
 import type { Answer } from "./answer-write";
-import { readCardStates } from "./card-memories";
+import type { Model } from "./missed-cards";
+import { readCardStates, readModels } from "./card-memories";
 import {
   answerCapMs,
   type CardStates,
@@ -47,7 +48,7 @@ export type TodayAnswer = {
  * every reviewed card. `readAt` is the time before the reads, so an answer stored by then is in
  * them. With [streak], also how many study days in a
  * row before today hold an answer; with [week], the cards of each of the last seven study days,
- * counted as 기록 counts them. The day is read in the zone the browser names in its cookie, or
+ * counted as 기록 counts them; with [model], the FSRS version its account runs. The day is read in the zone the browser names in its cookie, or
  * `fallbackTimeZone` without one.
  */
 export type Today = {
@@ -60,6 +61,8 @@ export type Today = {
   /** The cards first answered today, across every deck, which today's new cards include. */
   startedToday: number;
   states: CardStates;
+  /** The model the account runs now; FSRS-7 without [model]. */
+  model: Model;
   readAt: number;
   streakBefore: number;
   /** The distinct cards answered on each of the last `weekDays` study days, today's last; empty without [week]. */
@@ -76,7 +79,7 @@ const idsPerRequest = 100;
 
 /** Reads [Today], or a server failure, or `unreadable` for a row this version cannot read. */
 export async function readToday(
-  options: { streak?: boolean; week?: boolean } = {},
+  options: { streak?: boolean; week?: boolean; model?: boolean } = {},
 ): Promise<{ today: Today } | { failure: ServerFailure | "unreadable" }> {
   const supabase = await createClient();
   const session = await readUserId(supabase);
@@ -92,7 +95,7 @@ export async function readToday(
       .select(columns, counted ? { count: "exact" } : {})
       .eq("user_id", session.userId);
 
-  const [read, before, states, window, minutes, week] = await Promise.all([
+  const [read, before, states, window, minutes, week, ran] = await Promise.all([
     selectAll((from, to, counted) =>
       reviews("id, card_id, rating, reviewed_at, duration_ms", counted)
         .gte("reviewed_at", new Date(start).toISOString())
@@ -105,6 +108,7 @@ export async function readToday(
     readStudyDays(supabase, start, timeZone),
     readDailyMinutes(supabase, session.userId),
     options.week ? readWeek(supabase, now, timeZone) : { week: [] },
+    options.model ? readModels(supabase, session.userId) : { models: [] },
   ]);
   if ("failure" in read) return read;
   if ("failure" in before) return before;
@@ -112,6 +116,7 @@ export async function readToday(
   if ("failure" in window) return window;
   if ("failure" in minutes) return minutes;
   if ("failure" in week) return week;
+  if ("failure" in ran) return ran;
   const answers: TodayAnswer[] = [];
   for (const row of read.rows) {
     const answer = parseAnswer(row);
@@ -171,6 +176,7 @@ export async function readToday(
       dailyMinutes: minutes.dailyMinutes,
       startedToday: firstAnswers.length,
       states: states.states,
+      model: ran.models.at(-1)?.model ?? "fsrs7",
       readAt: now,
       streakBefore: before.streak,
       week: week.week,

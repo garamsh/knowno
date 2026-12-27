@@ -28,6 +28,7 @@ function plan(resumed: boolean): SessionPlan {
     day: { start: start - 43_200_000, end: start + 43_200_000 },
     queue: { cards: [card("a"), card("b")], fresh: 0, backlog: false },
     relearn: [],
+    model: "fsrs6",
     resumed,
     earlier: null,
     more: [],
