@@ -1687,6 +1687,37 @@ void main() {
     );
 
     testWidgets(
+      'a page scrolled away before its turn is not drawn, and one scrolled to is',
+      (tester) async {
+        final import = await open(tester, plus);
+        final hold = Completer<void>();
+        final pdf = FakePdf(count: 300)..hold = hold;
+        await import.openPdf([pdf]);
+        expect(find.bySemanticsLabel('Page 2'), findsOneWidget);
+        expect(pdf.drawn, [(1, 480)], reason: 'the others wait for it');
+
+        final pages = tester.state<ScrollableState>(
+          find
+              .ancestor(
+                of: find.bySemanticsLabel('Page 2'),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        pages.position.jumpTo(pages.position.maxScrollExtent);
+        await import.frames();
+        expect(find.bySemanticsLabel('Page 300'), findsOneWidget);
+        hold.complete();
+        await tester.pumpAndSettle();
+
+        final drawn = [for (final (page, _) in pdf.drawn) page];
+        expect(drawn, contains(300));
+        expect(drawn.where((page) => page < 200), [1]);
+        await import.close();
+      },
+    );
+
+    testWidgets(
       'once as many are chosen as are left, no other can be, until one is left out',
       (tester) async {
         final import = await open(
