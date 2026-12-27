@@ -2166,6 +2166,11 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String planPhotosGone(int limit) {
+    return '사진 $limit장을 다 썼어요';
+  }
+
+  @override
   String get planNoLimit => '제한 없이 쓸 수 있어요';
 
   @override
@@ -2209,15 +2214,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get planLoadFailed => '플랜을 불러오지 못했어요. 눌러서 다시 시도해요.';
 
   @override
-  String get plusSheetTitle => '플러스';
+  String get plusSheetTitle => '알아몰라 플러스';
 
   @override
-  String get plusSheetBody => '사진으로 더 많은 카드를 만들고, AI 연결을 쓸 수 있어요.';
-
-  @override
-  String plusPricePerWeek(String price) {
-    return '주 $price';
-  }
+  String get plusSheetBody => '한 달에 사진 100장까지 카드로 만들고, AI 연결을 쓸 수 있어요.';
 
   @override
   String plusPricePerMonth(String price) {
@@ -2230,8 +2230,33 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get plusAutoRenew =>
-      '구독은 취소하기 전까지 매 기간 자동으로 갱신돼요. 스토어의 구독 설정에서 언제든 취소할 수 있어요.';
+  String get plusMonthly => '월간';
+
+  @override
+  String get plusYearly => '연간';
+
+  @override
+  String plusWonPerMonth(int amount) {
+    final intl.NumberFormat amountNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String amountString = amountNumberFormat.format(amount);
+
+    return '한 달 약 $amountString원';
+  }
+
+  @override
+  String plusRenewsMonthly(String price) {
+    return '오늘 $price이 결제되고, 해지하기 전까지 매달 자동으로 갱신돼요.';
+  }
+
+  @override
+  String plusRenewsYearly(String price) {
+    return '오늘 $price이 결제되고, 해지하기 전까지 매년 자동으로 갱신돼요.';
+  }
+
+  @override
+  String get plusCancel =>
+      '해지는 설정의 구독 관리에서 언제든 할 수 있고, 결제한 기간이 끝날 때까지 쓸 수 있어요.';
 
   @override
   String get plusWithdrawal =>
@@ -2248,6 +2273,10 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get plusPending => '결제 승인을 기다리고 있어요. 끝나면 플랜이 바뀌어요.';
+
+  @override
+  String get plusOwned =>
+      '이 스토어 계정에 이미 구독이 있어요. 구매 복원을 누르면 이 계정으로 옮겨지고, 쓰던 계정에서는 꺼져요.';
 
   @override
   String get plusFailed => '결제하지 못했어요. 다시 시도해 주세요.';

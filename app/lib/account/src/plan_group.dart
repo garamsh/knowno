@@ -115,7 +115,10 @@ class _PlanGroupState extends ConsumerState<PlanGroup> {
 
   String? _photos(AppLocalizations l10n, PlanStanding standing) {
     return switch ((standing.photosUsed, standing.photoLimit)) {
-      (final used?, final limit?) => l10n.planPhotosUsed(used, limit),
+      (final used?, final limit?) =>
+        used > limit
+            ? l10n.planPhotosGone(limit)
+            : l10n.planPhotosUsed(used, limit),
       (_, null) => l10n.planNoLimit,
       _ => null,
     };

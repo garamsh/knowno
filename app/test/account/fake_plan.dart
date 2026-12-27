@@ -25,10 +25,14 @@ class FakePlanServer implements PlanServer {
   final calls = <String>[];
   var syncs = 0;
 
+  /// Runs as the server syncs, so a test can move its answer with it.
+  void Function()? onSync;
+
   @override
   Future<void> sync() async {
     syncs++;
     calls.add('sync');
+    onSync?.call();
   }
 
   @override
@@ -40,7 +44,7 @@ class FakePlanServer implements PlanServer {
 }
 
 /// Stands in for the store behind [PurchaseStore], counting its calls.
-/// [package] is what the offering holds, or nothing; [purchase] is how [buy]
+/// [packages] is what the offering holds; [purchase] is how [buy]
 /// ends, and [onBought] runs as the store takes the payment, before [buy]
 /// returns, so a test can move the server's answer with it.
 class FakePurchaseStore implements PurchaseStore {
@@ -49,11 +53,21 @@ class FakePurchaseStore implements PurchaseStore {
   @override
   bool ready;
 
-  PlusPackage? package = const PlusPackage(
-    id: r'$rc_monthly',
-    price: '₩4,900',
-    period: PlusPeriod.month,
-  );
+  List<PlusPackage> packages = const [
+    PlusPackage(
+      period: PlusPeriod.month,
+      price: '₩7,900',
+      amount: 7900,
+      currency: 'KRW',
+    ),
+    PlusPackage(
+      period: PlusPeriod.year,
+      price: '₩49,000',
+      amount: 49000,
+      currency: 'KRW',
+    ),
+  ];
+  var holds = false;
   PurchaseOutcome purchase = const Purchased();
   RestoreOutcome restoreOutcome = RestoreOutcome.restored;
   Uri? management = Uri.parse('https://apps.apple.com/account/subscriptions');
@@ -74,9 +88,9 @@ class FakePurchaseStore implements PurchaseStore {
   Future<void> signOut() async => signOuts++;
 
   @override
-  Future<PlusPackage?> offer() async {
+  Future<List<PlusPackage>> offer() async {
     offers++;
-    return package;
+    return packages;
   }
 
   @override
@@ -92,6 +106,9 @@ class FakePurchaseStore implements PurchaseStore {
     if (restoreOutcome == RestoreOutcome.restored) onRestored?.call();
     return restoreOutcome;
   }
+
+  @override
+  Future<bool> holdsPlus() async => holds;
 
   @override
   Future<Uri?> managementUrl() async => management;
