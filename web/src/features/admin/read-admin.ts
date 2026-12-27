@@ -14,6 +14,7 @@ import { readUserId } from "@/supabase/session";
 import { type CardForm, parseCardForm } from "./labels";
 import type { UserListAddress } from "./user-list";
 import { type OutcomeDay } from "./outcomes";
+import { readGifts, type UserGift } from "./read-gifts";
 import type { BreakdownRow } from "./usage";
 
 /** Why an admin read failed: the server's failure, `rejected` for a caller who is not an admin, or a row this version cannot read. */
@@ -183,6 +184,10 @@ export type AdminUser = {
   admin: boolean;
   plan: UserPlan;
   suspension: Suspension | null;
+  /** What admins gave, newest first; null where the server gives no gifts. */
+  gifts: UserGift[] | null;
+  /** When this was read, by which a gift or a grant has ended. */
+  readAt: number;
   /** Every live deck of the user, public or private, newest first. */
   allDecks: UserDeck[];
   /** The next renewal, when the user takes the plan's version then in effect, as "2026-12-01". */
@@ -431,24 +436,28 @@ export async function listUsers(
 
 /** One user with their public decks, or null when no user has [id]. */
 export async function readUser(id: string): Promise<AdminRead<AdminUser | null>> {
-  const [userRead, decksRead, planRead, suspensionRead, allDecksRead] = await Promise.all([
-    call("admin_user", { user_id: id }),
-    readPublicDecks(id),
-    call("admin_user_plan", { user_id: id }),
-    call("admin_user_suspension", { user_id: id }),
-    call("admin_user_decks", { user_id: id }),
-  ]);
+  const [userRead, decksRead, planRead, suspensionRead, allDecksRead, giftsRead] =
+    await Promise.all([
+      call("admin_user", { user_id: id }),
+      readPublicDecks(id),
+      call("admin_user_plan", { user_id: id }),
+      call("admin_user_suspension", { user_id: id }),
+      call("admin_user_decks", { user_id: id }),
+      readGifts(id),
+    ]);
   if ("failure" in userRead) return userRead;
   if ("failure" in decksRead) return decksRead;
   if ("failure" in planRead) return planRead;
   if ("failure" in suspensionRead) return suspensionRead;
   if ("failure" in allDecksRead) return allDecksRead;
+  if ("failure" in giftsRead) return giftsRead;
   const suspensions = rows(suspensionRead.data, parseSuspension);
   const allDecks = rows(allDecksRead.data, parseUserDeck);
   if (!suspensions || !allDecks) return { failure: "unreadable" };
   const reports = new Map(decksRead.data.map((deck) => [deck.id, deck.reports]));
   if (Array.isArray(userRead.data) && userRead.data.length === 0) return { data: null };
-  const plan = parseUserPlan(only(planRead.data), Date.now());
+  const readAt = Date.now();
+  const plan = parseUserPlan(only(planRead.data), readAt);
   if (!plan) return { failure: "unreadable" };
   const row = only(userRead.data);
   const email = text(field(row, "email"));
@@ -474,6 +483,8 @@ export async function readUser(id: string): Promise<AdminRead<AdminUser | null>>
       cards,
       admin,
       plan,
+      gifts: giftsRead.data === "missing" ? null : giftsRead.data,
+      readAt,
       suspension: suspensions[0] ?? null,
       allDecks: allDecks.map((deck) => ({ ...deck, reports: reports.get(deck.id) ?? 0 })),
       renewal: nextRenewal(Date.now()),
