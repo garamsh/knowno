@@ -5,57 +5,13 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
+import { camel, dartPath, moved, pathData, segments } from "./paths.mjs";
+
 /** The square every cover is drawn on. */
 const box = 240;
 /** The steps the cut's shape is read at down the square, and a cover's area is measured in. */
 const steps = 20;
 const themes = ["light", "dark"];
-
-/** The points and curves of absolute M, L, H, V, C, Q and Z path data, as { command, numbers }, H and V written as L. */
-function segments(d, where) {
-  const out = [];
-  let [x, y] = [0, 0];
-  if (/[^MLHVCQZ\d\s.,-]/.test(d)) {
-    throw new Error(`${where}: path data other than absolute M, L, H, V, C, Q and Z: ${d}`);
-  }
-  for (const [, command, rest] of d.matchAll(/([MLHVCQZ])([^MLHVCQZ]*)/g)) {
-    const numbers = (rest.match(/-?(?:\d+\.?\d*|\.\d+)/g) ?? []).map(Number);
-    if (command === "Z") {
-      out.push({ command, numbers: [] });
-      continue;
-    }
-    const size = { M: 2, L: 2, H: 1, V: 1, C: 6, Q: 4 }[command];
-    for (let i = 0; i < numbers.length; i += size) {
-      let part = numbers.slice(i, i + size);
-      if (command === "H") part = [part[0], y];
-      if (command === "V") part = [x, part[0]];
-      [x, y] = part.slice(-2);
-      out.push({ command: command === "M" && i === 0 ? "M" : "HVM".includes(command) ? "L" : command, numbers: part });
-    }
-  }
-  return out;
-}
-
-/** [parts] turned and moved as an SVG [transform] of rotate(a x y) and translate(x y) says, to a hundredth. */
-function moved(parts, transform = "", where) {
-  const moves = [...transform.matchAll(/(\w+)\(([^)]*)\)/g)].map(([, name, list]) => {
-    const [a, b, c] = list.trim().split(/[\s,]+/).map(Number);
-    if (name === "translate") return ([x, y]) => [x + a, y + (b ?? 0)];
-    if (name !== "rotate") throw new Error(`${where}: ${name} is no turn or move`);
-    const [sin, cos] = [Math.sin((a * Math.PI) / 180), Math.cos((a * Math.PI) / 180)];
-    const [cx, cy] = [b ?? 0, c ?? 0];
-    return ([x, y]) => [cx + (x - cx) * cos - (y - cy) * sin, cy + (x - cx) * sin + (y - cy) * cos];
-  });
-  // The last of the list applies first.
-  const move = (point) => moves.reduceRight((at, each) => each(at), point).map((n) => Math.round(n * 100) / 100);
-  return parts.map(({ command, numbers }) => ({
-    command,
-    numbers: Array.from({ length: numbers.length / 2 }, (_, i) => move([numbers[2 * i], numbers[2 * i + 1]])).flat(),
-  }));
-}
-
-/** [parts] as SVG path data. */
-const pathData = (parts) => parts.map(({ command, numbers }) => command + numbers.join(" ")).join("");
 
 /** [parts] as closed or open runs of points, each curve in 24 straight steps. */
 function outline(parts) {
@@ -188,9 +144,6 @@ function read(folder, name, colours, parse) {
   };
 }
 
-/** [name] as the app's enum value: comb-pot as combPot. */
-const camel = (name) => name.replace(/-(\w)/g, (_, letter) => letter.toUpperCase());
-
 /** Opens a Dart file the generator lays out itself, a cover or a shape a line. */
 const dartHead = (parent) => `// Written by tools/brand/generate.mjs from tools/brand/covers/; run make brand
 // after changing one.
@@ -251,11 +204,8 @@ ${byKey("subjects").join("\n")}
 /** The app's cover drawings. */
 function dartDrawings(drawn, colours) {
   const hex = (name, theme) => `Color(0xFF${colours[name][theme].slice(1).toUpperCase()})`;
-  const call = { M: "moveTo", L: "lineTo", C: "cubicTo", Q: "quadraticBezierTo", Z: "close" };
-  const path = ({ parts }) =>
-    parts.map(({ command, numbers }) => `..${call[command]}(${numbers.join(", ")})`).join("");
   const shape = (each) =>
-    `      _Shape(Path()${path(each)}, _Ink.${camel(each.colours[0])}, _Ink.${camel(each.colours[1])}${each.width ? `, width: ${each.width}` : ""}),`;
+    `      _Shape(${dartPath(each.parts)}, _Ink.${camel(each.colours[0])}, _Ink.${camel(each.colours[1])}${each.width ? `, width: ${each.width}` : ""}),`;
   const inks = [...new Set(drawn.flatMap(({ ground, shapes }) => [ground, ...shapes.flatMap((s) => s.colours)]))].sort();
   return `${dartHead("cover_tile.dart")}
 /// The colours of the covers, light and dark.
