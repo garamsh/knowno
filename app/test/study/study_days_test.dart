@@ -167,9 +167,9 @@ void main() {
   test('the grass is counted over a year, a day before it left out', () async {
     final (:db, :study) = await _device();
     final now = DateTime.utc(2027, 2, 10, 12);
-    final first = DateTime.utc(2027, 2, 10 - (grassWindow - 1), 4);
+    final first = DateTime.utc(2027, 2, 10 - 364, 4);
     // Every day since is one that held no card, so what it adds stays.
-    for (var day = 1; day < grassWindow - 1; day++) {
+    for (var day = 1; day < 364; day++) {
       await db
           .into(db.studyGoals)
           .insert(_row(goalDay(first.add(Duration(days: day))), [0, 0, false]));
