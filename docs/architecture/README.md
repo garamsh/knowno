@@ -39,7 +39,7 @@ Current architecture of the system and the decisions behind it. This file is the
 - `server-sharing.md` — the server's side of sharing: public decks with their profiles, copies, reports and blocks, the screening of a note, the triage of reported notes, and suspensions and removals from sharing.
 - `server-admin.md` — the admin area's role, audit log and read functions in the database.
 - `server-plans.md` — the plans and their versions, 스페셜 with no photo limit for admins and those given it, how every grant renews, the store grants a purchase sets, and `my_plan()`.
-- `server-ai.md` — the server's side of photo extraction: the extraction count, the AI providers and configurations with their keys in Vault, and the prompt store.
+- `server-ai.md` — the server's side of photo extraction: the extraction count, the AI providers and configurations with their keys in Vault, the prompt store, and the reading of a photo again.
 - `server-assistant.md` — the server's side of the assistant: its prompts, configurations, daily token budget and message record, the card-form skills, the card markup as the one format, the refining of cards with its terms, and the photo jobs.
 - `server-study.md` — the study functions of the database: each user's study settings, the study day's start, the streak, the study days, the records the web and the assistant read, and each card's memory and each account's scheduling model.
 - `server-migrations.md` — the data migrations of stored rows: senses, plan versions, 스페셜, configuration prompts, card template, card frame and card markup, each with its backup and revert.
