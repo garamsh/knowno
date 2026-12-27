@@ -70,6 +70,22 @@ describe("스토어 비밀값 on 키와 비밀값", () => {
     expect(document.body.innerHTML).not.toContain(SECRET);
   });
 
+  it("opens its forms by the item's name alone, and sends a value by the form's action, never in an address", async () => {
+    admin.storeSecrets.set(API_KEY, { value: SECRET, setBy: testUser.id });
+    for (const opened of [{ secret: API_KEY }, { key: "openrouter" }] as Record<string, string>[]) {
+      const { unmount } = await keys(opened);
+      for (const link of screen.getAllByRole("link")) {
+        expect(link.getAttribute("href")).toMatch(
+          /^\/keys(\?key=(openrouter|openai|anthropic)|\?secret=knowno_store_[a-z_]+)?$/,
+        );
+      }
+      const form = screen.getByRole("form");
+      // React gives a function action this address; a form sent to a URL could carry its fields there.
+      expect(form.getAttribute("action")).toMatch(/^javascript:/);
+      unmount();
+    }
+  });
+
   it("saves a secret, answers a bad one with its rule, and never returns or renders the value", async () => {
     expect(await save(API_KEY, "short")).toEqual({
       message: "키는 빈칸 없이 8자에서 1,000자 사이여야 해요.",
