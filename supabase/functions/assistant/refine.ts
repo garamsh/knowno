@@ -4,7 +4,7 @@
  */
 
 import { SupabaseError } from "../_shared/auth.ts";
-import { imageTypeOf } from "../_shared/pixels.ts";
+import { type Image, readImage } from "../_shared/pixels.ts";
 import {
   type Answer,
   type Caller,
@@ -91,6 +91,7 @@ type Refinement = {
 type Read =
   | { readonly kind: "read"; readonly refinement: Refinement }
   | { readonly kind: "bad_request" }
+  | { readonly kind: "unsupported_type" }
   | {
     readonly kind: "too_large";
     readonly what: "cards" | "card_text" | "ask" | "material";
@@ -99,15 +100,14 @@ type Read =
 
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 
-/** The data address of the photo [base64] holds, or why it is refused. */
-function readPhoto(base64: string): string | "bad_request" | "too_large" {
+/** The photo [base64] holds, its pixels alone (ADR 0298), or why it is refused. */
+function readPhoto(
+  base64: string,
+): Image | "bad_request" | "too_large" | "unsupported_type" {
   if (base64.length % 4 !== 0 || !BASE64.test(base64)) return "bad_request";
   const padding = base64.endsWith("==") ? 2 : base64.endsWith("=") ? 1 : 0;
   if (base64.length / 4 * 3 - padding > MAX_PHOTO_BYTES) return "too_large";
-  const type = imageTypeOf(
-    Uint8Array.from(atob(base64.slice(0, 16)), (char) => char.charCodeAt(0)),
-  );
-  return type === null ? "bad_request" : `data:${type};base64,${base64}`;
+  return readImage(base64) ?? "unsupported_type";
 }
 
 function readAsk(value: unknown): Ask | null {
@@ -175,12 +175,17 @@ export function readRefinement(body: unknown): Read {
       }
       material = { kind: "text", text: given.text };
     } else if (given.kind === "photo" && typeof given.image === "string") {
-      const address = readPhoto(given.image);
-      if (address === "bad_request") return bad;
-      if (address === "too_large") {
+      const photo = readPhoto(given.image);
+      if (photo === "bad_request" || photo === "unsupported_type") {
+        return { kind: photo };
+      }
+      if (photo === "too_large") {
         return { kind: "too_large", what: "material", max: MAX_PHOTO_BYTES };
       }
-      material = { kind: "photo", address };
+      material = {
+        kind: "photo",
+        address: `data:${photo.type};base64,${photo.base64}`,
+      };
     } else return bad;
   }
   return { kind: "read", refinement: { setIds, sources, ask, material } };
@@ -375,6 +380,7 @@ export async function refineRequest(caller: Caller): Promise<Answer> {
   if ("answer" in body) return body.answer;
   const read = readRefinement(body.body);
   if (read.kind === "bad_request") return refusal(400, read.kind, entry);
+  if (read.kind === "unsupported_type") return refusal(415, read.kind, entry);
   if (read.kind === "too_large") {
     return refusal(413, read.kind, entry, { what: read.what, max: read.max });
   }
