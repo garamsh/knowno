@@ -176,8 +176,8 @@ test("draws a note's 사진 card at the thumbnail height, its row no taller than
   await expect(page.getByRole("heading", { name: "한국사", exact: true })).toBeVisible();
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 800 });
-    // The 사진 card's row: the one button holding a photo.
-    const row = page.locator("button", { has: page.locator("[data-image]") });
+    // The 사진 card's row: the one link holding a photo.
+    const row = page.locator("a", { has: page.locator("[data-image]") });
     const frame = await row.locator("[data-image]").boundingBox();
     const answers = await row.locator("[data-hatched]").boundingBox();
     const box = await row.boundingBox();
@@ -204,4 +204,88 @@ test("draws a note's 사진 card at the thumbnail height, its row no taller than
     }
     await page.emulateMedia({ colorScheme: null });
   }
+});
+
+test("comes back to a long note where it was scrolled to, from a card and from another page", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  if (!supabaseUrl || !supabaseKey || !baseURL) throw new Error("skipped above");
+  const email = `web-card-scroll-${randomUUID()}@example.com`;
+  const password = "web-card-list-password";
+  const cookies = new Map<string, string>();
+  const browserSession = createServerClient(supabaseUrl, supabaseKey, {
+    cookies: {
+      getAll: () => [...cookies].map(([name, value]) => ({ name, value })),
+      setAll: (written) => {
+        for (const { name, value } of written) cookies.set(name, value);
+      },
+    },
+  });
+  const signUp = await browserSession.auth.signUp({ email, password });
+  expect(signUp.error).toBeNull();
+  await context.addCookies([...cookies].map(([name, value]) => ({ name, value, url: baseURL })));
+  const userId = signUp.data.user?.id;
+
+  const phone = createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false } });
+  expect((await phone.auth.signInWithPassword({ email, password })).error).toBeNull();
+  const deckId = randomUUID();
+  const now = new Date().toISOString();
+  expect(
+    (
+      await phone.from("decks").insert({
+        id: deckId,
+        user_id: userId,
+        name: "긴 노트",
+        created_at: now,
+        updated_at: now,
+      })
+    ).error,
+  ).toBeNull();
+  const inserted = await phone.from("cards").insert(
+    Array.from({ length: 40 }, (_, index) => ({
+      id: randomUUID(),
+      user_id: userId,
+      deck_id: deckId,
+      front: [
+        {
+          type: "text",
+          v: 3,
+          id: randomUUID(),
+          payload: { front: `낱말 ${String(index)}`, back: "뜻" },
+        },
+      ],
+      back: [],
+      template: "free",
+      template_version: 2,
+      card_key: `낱말 ${String(index)}`,
+      source: "manual",
+      created_at: now,
+      updated_at: now,
+    })),
+  );
+  expect(inserted.error).toBeNull();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/decks/${deckId}`);
+  const row = page.getByRole("link", { name: /^낱말 20,/ });
+  await row.evaluate((element) => {
+    element.scrollIntoView({ block: "center" });
+  });
+  const scrolled = await page.evaluate(() => window.scrollY);
+  expect(scrolled).toBeGreaterThan(0);
+
+  await row.click();
+  await expect(page.getByRole("dialog", { name: "카드 편집" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrolled);
+
+  const notes = page.getByRole("navigation", { name: "주 메뉴" }).last();
+  await notes.getByRole("link", { name: "노트", exact: true }).click();
+  await expect(page).toHaveURL(`${baseURL}/decks`);
+  await page.goBack();
+  await expect(row).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrolled);
 });

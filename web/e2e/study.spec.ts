@@ -235,8 +235,8 @@ test("a signed-in user studies two cards, and the server holds their reviews and
   await deckRow.click();
   await expect(page.getByRole("heading", { name: "French", exact: true })).toBeVisible();
   // Every card shown whole, its answer read after its front, with no switch (#629).
-  await expect(page.getByRole("button", { name: "chat, 뒷면 cat", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "chien, 뒷면 dog", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "chat, 뒷면 cat", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "chien, 뒷면 dog", exact: true })).toBeVisible();
   await expect(page.getByRole("switch")).toHaveCount(0);
   await shot(page, "02-deck");
   // Enter opens the deck's session.
@@ -1419,7 +1419,25 @@ test("creates a deck and a card on mobile, warns on a duplicate and keeps saved 
   await capture(page, "authoring-direct");
   await page.getByRole("button", { name: "저장", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "apple, 뒷면 사과", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "apple, 뒷면 사과", exact: true })).toBeVisible();
+  // The open card is in the address: a reload comes back to its editor, and the back closes it.
+  await page.getByRole("link", { name: "apple, 뒷면 사과", exact: true }).click();
+  await expect(page).toHaveURL(/\?card=[0-9a-f-]+$/);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page).not.toHaveURL(/card=/);
+  // A back from a card with an edit not yet saved asks first, the card still named in the address.
+  await page.getByRole("link", { name: "apple, 뒷면 사과", exact: true }).click();
+  await page.getByRole("textbox", { name: "뒷면", exact: true }).fill("능금");
+  await page.goBack();
+  await expect(page.getByText("작성 중인 카드를 버릴까요?", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\?card=[0-9a-f-]+$/);
+  await page.getByRole("button", { name: "버리기", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page).not.toHaveURL(/card=/);
   const client = createClient(url, key, { auth: { persistSession: false } });
   expect((await client.auth.signInWithPassword({ email, password })).error).toBeNull();
   const read = await client

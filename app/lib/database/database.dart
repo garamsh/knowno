@@ -266,8 +266,8 @@ class AppDatabase extends _$AppDatabase {
   int get schemaVersion => 16;
 
   @override
-  MigrationStrategy get migration => MigrationStrategy(
-    onUpgrade: stepByStep(
+  MigrationStrategy get migration {
+    final steps = stepByStep(
       from1To2: (m, schema) async {
         await m.createTable(schema.cardStates);
       },
@@ -507,12 +507,22 @@ class AppDatabase extends _$AppDatabase {
         await m.deleteTable('card_states');
         await m.alterTable(TableMigration(schema.syncState));
       },
-    ),
-    // SQLite leaves foreign keys off per connection; deck deletion cascades only with them on.
-    beforeOpen: (details) async {
-      await customStatement('PRAGMA foreign_keys = ON');
-    },
-  );
+    );
+    return MigrationStrategy(
+      // One transaction holds the steps and the schema version they store, so
+      // an app that ends partway finds the database as it was.
+      onUpgrade: (m, from, to) async {
+        // SQLite ignores this pragma inside a transaction, and with foreign
+        // keys on a table rebuild would cascade.
+        await customStatement('PRAGMA foreign_keys = OFF');
+        await transaction(() => steps(m, from, to));
+      },
+      // SQLite leaves foreign keys off per connection; deck deletion cascades only with them on.
+      beforeOpen: (details) async {
+        await customStatement('PRAGMA foreign_keys = ON');
+      },
+    );
+  }
 }
 
 /// The stored block of [type] at version 2 with [fields], taking [owner]'s id

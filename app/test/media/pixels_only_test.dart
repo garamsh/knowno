@@ -1,0 +1,119 @@
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:knowno/media/media.dart';
+import 'package:knowno/media/src/pixels_only.dart';
+
+import 'taken_photo.dart';
+
+/// [png] with a chunk holding [exif] before its pixels, as a phone's own PNG
+/// has. The chunk's checksum is left at 0, which no reader of it checks.
+Uint8List _pngWithExif(Uint8List png, img.ExifData exif) {
+  final tiff = img.OutputBuffer();
+  exif.write(tiff);
+  final body = tiff.getBytes();
+  const afterHeader = 8 + 25;
+  return Uint8List.fromList([
+    ...png.take(afterHeader),
+    ...(ByteData(4)..setUint32(0, body.length)).buffer.asUint8List(),
+    ...'eXIf'.codeUnits,
+    ...body,
+    0, 0, 0, 0, //
+    ...png.skip(afterHeader),
+  ]);
+}
+
+void main() {
+  final encoders = <String, Uint8List Function(img.Image)>{
+    'JPEG': img.encodeJpg,
+    'PNG': (image) => _pngWithExif(img.encodePng(image), image.exif),
+    'WebP': img.encodeWebP,
+    'lossy WebP': (image) => img.encodeWebP(image, lossless: false),
+  };
+
+  for (final MapEntry(key: type, value: encode) in encoders.entries) {
+    test(
+      'a $type keeps its pixels and its colour profile and loses the rest',
+      () {
+        final taken = encode(takenPhoto());
+        expectTaken(taken);
+
+        final kept = pixelsOnly(taken);
+
+        expectPixelsOnly(kept);
+        final (before, after) = (
+          img.decodeImage(taken)!,
+          img.decodeImage(kept)!,
+        );
+        expect(after.getBytes(), before.getBytes());
+        expect(
+          after.iccProfile?.decompressed(),
+          before.iccProfile!.decompressed(),
+        );
+        expect(pixelsOnly(kept), kept, reason: 'nothing more to leave out');
+      },
+    );
+  }
+
+  test('a JPEG and a WebP name their orientation and nothing else', () {
+    for (final encode in [encoders['JPEG']!, encoders['WebP']!]) {
+      for (var orientation = 2; orientation <= 8; orientation++) {
+        final kept = pixelsOnly(encode(takenPhoto(orientation: orientation)));
+
+        expectPixelsOnly(kept, orientation: orientation);
+        final upright = img.bakeOrientation(img.decodeImage(kept)!);
+        expect((upright.width, upright.height), (64, 32));
+        expectUpright(upright, reason: 'orientation $orientation');
+      }
+    }
+  });
+
+  test('a PNG names its orientation and nothing else', () {
+    final kept = pixelsOnly(encoders['PNG']!(takenPhoto(orientation: 6)));
+
+    expectPixelsOnly(kept, orientation: 6);
+    final at = String.fromCharCodes(kept).indexOf('eXIf');
+    expect(
+      img.ExifData.fromInputBuffer(
+        img.InputBuffer(Uint8List.sublistView(kept, at + 4)),
+      ).imageIfd.orientation,
+      6,
+    );
+  });
+
+  test('what follows the end of a JPEG, and its comments, are left out', () {
+    final jpeg = pixelsOnly(img.encodeJpg(takenPhoto()));
+    const comment = [0xFF, 0xFE, 0, 8, 0x41, 0x75, 0x72, 0x6F, 0x72, 0x61];
+
+    final kept = pixelsOnly(
+      Uint8List.fromList([
+        ...jpeg.take(2),
+        ...comment,
+        ...jpeg.skip(2),
+        ...'Aurora'.codeUnits,
+      ]),
+    );
+
+    expect(kept, jpeg);
+  });
+
+  test(
+    'a file cut off inside a part is unreadable, where the whole is not',
+    () {
+      for (final encode in [encoders['PNG']!, encoders['WebP']!]) {
+        final whole = encode(takenPhoto());
+        expect(pixelsOnly(whole), isNotEmpty);
+        expect(
+          () => pixelsOnly(Uint8List.sublistView(whole, 0, whole.length ~/ 2)),
+          throwsA(isA<MediaUnreadable>()),
+        );
+      }
+      final jpeg = img.encodeJpg(takenPhoto());
+      expect(
+        () => pixelsOnly(Uint8List.sublistView(jpeg, 0, 40)),
+        throwsA(isA<MediaUnreadable>()),
+      );
+    },
+  );
+}

@@ -44,6 +44,7 @@ describe("the record page", () => {
     server.use(...postgrest.handlers);
   });
   afterEach(() => {
+    window.history.replaceState(null, "", "/");
     vi.useRealTimers();
   });
 
@@ -137,6 +138,7 @@ describe("the record page", () => {
     const mastered = screen.getByRole("region", { name: "익힌 카드" }).textContent;
     const days = screen.getByRole("region", { name: "학습한 날" }).textContent;
     await userEvent.click(within(choice).getByRole("radio", { name: "7일" }));
+    expect(window.location.search).toBe("?period=week");
     expect(retention.getByText("67%")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "익힌 카드" }).textContent).toBe(mastered);
     expect(screen.getByRole("region", { name: "학습한 날" }).textContent).toBe(days);
