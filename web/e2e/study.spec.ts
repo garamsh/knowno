@@ -991,6 +991,138 @@ async function expectStudyLayout(page: Page, width: number, answered: boolean) {
   ).toBeLessThanOrEqual(1);
 }
 
+test("a card holding a line with no space in it stays inside the screen, its mark and its end shown, and the answers' names stay on one line", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  if (!supabaseUrl || !supabaseKey || !baseURL) throw new Error("skipped above");
+  const email = `web-unspaced-${randomUUID()}@example.com`;
+  const password = "web-unspaced-password";
+  await page.goto("/login");
+  const userId = await signUpInBrowser(context, baseURL, email, password);
+  const phone = createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false } });
+  expect((await phone.auth.signInWithPassword({ email, password })).error).toBeNull();
+  const deckId = randomUUID();
+  const now = new Date().toISOString();
+  expect(
+    (
+      await phone.from("decks").insert({
+        id: deckId,
+        user_id: userId,
+        name: "긴 줄",
+        created_at: now,
+        updated_at: now,
+      })
+    ).error,
+  ).toBeNull();
+  const unspaced = "=ADD(ADD(A1:A9),ADD(B1:B9),ADD(C1:C9),ADD(D1:D9),ADD(E1:E9))";
+  const cards = [
+    {
+      front: [{ type: "text", v: 3, payload: { text: "모두 더하는 식" } }],
+      back: [{ type: "text", v: 3, payload: { text: unspaced } }],
+    },
+    {
+      front: [
+        {
+          type: "cloze",
+          v: 2,
+          payload: { text: `합은 {{c1::ADD::더하는 함수의 이름}}${unspaced}` },
+        },
+      ],
+      back: [],
+    },
+    {
+      front: [
+        {
+          type: "table",
+          v: 1,
+          payload: {
+            columns: ["숫자", "읽는 법"],
+            rows: [["1000", "천이라고 읽어요"]],
+            blanks: [{ row: 0, column: 1 }],
+            spans: [],
+          },
+        },
+      ],
+      back: [],
+    },
+    // Left for last: the finished screen takes the last answered card's place.
+    {
+      front: [{ type: "text", v: 3, payload: { text: "마지막" } }],
+      back: [{ type: "text", v: 3, payload: { text: "끝" } }],
+    },
+  ];
+  expect(
+    (
+      await phone.from("cards").insert(
+        cards.map(({ front, back }, at) => ({
+          id: randomUUID(),
+          user_id: userId,
+          deck_id: deckId,
+          front,
+          back,
+          card_key: String(at),
+          source: "manual",
+          created_at: new Date(Date.parse(now) + at).toISOString(),
+          updated_at: now,
+        })),
+      )
+    ).error,
+  ).toBeNull();
+  await page.addInitScript(() => {
+    window.localStorage.setItem("studyCoachShown", "true");
+  });
+
+  await page.goto(`/study?decks=${deckId}`);
+  const front = page.getByRole("group", { name: "앞면", exact: true });
+  await expect(front).toBeVisible();
+  const mark = page.getByTestId("grade-mark");
+  // A phone's width, a wider one's, and that one at 200%, which leaves half its CSS px.
+  const widths = [360, 390, 195];
+  const inside = async (what: string) => {
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(async () => {
+        const over = await page.evaluate(() => {
+          const { scrollWidth, clientWidth } = document.documentElement;
+          const faces = [...document.querySelectorAll("[data-card-step]")];
+          return {
+            page: scrollWidth - clientWidth,
+            faces: faces.map((face) => face.scrollWidth - face.clientWidth),
+            right: faces.map((face) => face.getBoundingClientRect().right <= clientWidth),
+          };
+        });
+        expect(over.page, `${what} at ${String(width)} px`).toBeLessThanOrEqual(0);
+        expect(over.faces.length).toBeGreaterThan(0);
+        expect(Math.max(...over.faces), `${what} at ${String(width)} px`).toBeLessThanOrEqual(0);
+        expect(over.right).not.toContain(false);
+      }).toPass({ timeout: 5_000 });
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+  };
+  await inside("the first card");
+  for (const name of ["모른다", "안다"]) {
+    const button = page.getByRole("button", { name, exact: true });
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 844 });
+      const lines = await button.evaluate((node) => {
+        const label = document.createRange();
+        label.selectNodeContents(node.firstChild ?? node);
+        return label.getClientRects().length;
+      });
+      expect(lines, `${name} at ${String(width)} px`).toBe(1);
+    }
+  }
+  for (const answered of [1, 2, 3]) {
+    await page.keyboard.press("ArrowRight");
+    await expect(mark).toBeVisible();
+    await inside(`card ${String(answered)} answered`);
+    await expect(mark).toBeInViewport({ ratio: 1 });
+    await expect(front).toBeVisible();
+  }
+});
+
 test("a card of 100, 200 and 400 characters, and one of several senses, are studied whole", async ({
   page,
   context,

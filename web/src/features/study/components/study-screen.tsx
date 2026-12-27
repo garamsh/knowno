@@ -423,11 +423,12 @@ function Session({
                   of the next one. The place holds the coach's sample in its last step; otherwise the card answered
                   last, or the day's last card from an earlier session, or while studying an
                   outline. */}
-              <div className="mb-5 grid w-full max-w-study gap-5">
+              <div className="mb-5 grid w-full max-w-study grid-cols-1 gap-5">
                 {/* One row the place's height, so a long card fits its face to it, stepping and
-                    scrolling inside its border, rather than growing an auto row the place cuts. */}
+                    scrolling inside its border, rather than growing an auto row the place cuts; one column the place's width,
+                    so a long word breaks rather than widening it. */}
                 <div
-                  className={`grid grid-rows-1 overflow-hidden ${coached ? coachedHeight : previousHeight} motion-safe:transition-opacity ${demo ? "opacity-45" : ""}`}
+                  className={`grid grid-cols-1 grid-rows-1 overflow-hidden ${coached ? coachedHeight : previousHeight} motion-safe:transition-opacity ${demo ? "opacity-45" : ""}`}
                 >
                   {coach === "redecide" ? (
                     <CoachSample touch={touch} />
