@@ -1,6 +1,6 @@
 # Server assistant
 
-The server's side of the assistant: its prompts, configurations, daily token budget and message record, the card-form skills, the card markup as the one format, and the photo jobs with their bucket and queue.
+The server's side of the assistant: its prompts, configurations, daily token budget and message record, the card-form skills, the card markup as the one format, the refining of cards with its terms, and the photo jobs with their bucket and queue.
 
 ## Current decisions
 
@@ -23,6 +23,20 @@ The server's side of the assistant: its prompts, configurations, daily token bud
 - **Revert.** `select private.revert_assistant();` and then `drop function private.revert_assistant();`, run once by the PM against production, drop every function and table the migration made, the message rows with them. After `20261105090000_assistant_tokens.sql`, its revert runs first.
 - Migration `20261105090000_assistant_tokens.sql` changes no row of an existing table: it creates `private.assistant_token_budgets`, seeded with the budgets the owner approved on 2026-11-05, Free 200,000, Pro 2,000,000, Max 6,000,000 and 스페셜 none, `private.assistant_tokens_today` and `public.assistant_effort_fits`; it replaces `begin_assistant_message`, `finish_assistant_message` and `assistant_allowance`, and the limit's admin functions with the budget's. Since it changes what a message costs, it merges with the owner's approval ([`server.md`](server.md) §Edge Function deploys, "Gate").
 - **Its revert.** `select private.revert_assistant_tokens();` and then `drop function private.revert_assistant_tokens();`, run once by the PM against production, put the five functions back as `20261104150000_assistant.sql` made them, reading the kept limits, and drop the budget table and its functions; the message rows stay.
+
+### Refining
+
+- Refining cards ([`assistant.md`](assistant.md) §Refining, [ADR 0310](adr/0310-refine-cards-by-one-request-to-the-assistant-function-that-stores-no-card-and-counts-by-set.md)) is two tables in `private`, on which no client role holds a privilege, and a column:
+  - `private.refinement_terms` — each plan's terms: `open`, whether it may refine at all, `set_limit`, the refinements of one set from 0 to 1000 or null for no limit, `notes`, whether it may refine a note's cards, which needs `open`, and who set them and when;
+  - `private.refinements` — one row per message that is a refinement, deleted with it: `set_ids`, null for a note's cards, `reads_photo`, whether its tokens are the configuration's reading model's, and `changed`, null until it ended; no text;
+  - `private.extraction_calls.set_id` — the set a photo's cards are, unique, null until the function answers them.
+- `public.open_card_set(usage_id)`, executable only by `service_role`, answers a photo's set, naming it the first time; null for a photo that made no cards or was given back.
+- `public.begin_refinement(user_id, set_ids, reads_photo)`, executable only by `service_role`, checks under the assistant's lock of the user, in order: the plan is open, a note's cards are allowed or each set is the user's own, made cards, was not given back and is at most 7 days old, and the sets' refinements are under the limit. It then begins a message through `begin_assistant_message`, so the budget, the key and the one running message hold for it too, and answers a `verdict` with the configuration that serves it.
+- `public.finish_refinement(message_id, changed, …)`, executable only by `service_role`, records the message through `finish_assistant_message` and whether a card changed. Only a refinement that changed one counts, once against every set it names.
+- `public.refinement_allowance(set_ids)`, executable by `authenticated`, answers the caller's `open`, `notes`, `set_limit` and, for sets it may refine, `used`, naming no plan.
+- The admin functions, each checking the role and recording itself as [`server-admin.md`](server-admin.md) §Admin area states: `admin_refinement_terms()`, and `admin_set_refinement_terms(plan, open, set_limit, notes)`, recorded as `set_refinement_terms` with the terms before, which answers `unchanged`, `bad_plan` or `bad_terms` recording nothing.
+- Migration `20261227090000_refinements.sql` changes no existing row: it adds the column, the tables and the functions, and seeds every plan closed, Free with 10 refinements a set and the others with no limit.
+- **Revert.** `select private.revert_refinements();` and then `drop function private.revert_refinements();`, run once by the PM against production, drop them all. It runs before `revert_card_form_skills()` and `revert_assistant()`, since `private.refinements` references a table the latter drops, and the `assistant` and `extract-cards` bundles go back first.
 
 ### Card-form skills
 
