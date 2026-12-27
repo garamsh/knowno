@@ -55,6 +55,7 @@ Map<String, Object?> encodeImportList(
                   ],
                 },
                 'included': ?row.included,
+                if (row.alsoOn.isNotEmpty) 'alsoOn': [...row.alsoOn],
                 if (row.cells case final cells?)
                   'cells': jsonDecode(encodeCells(cells, newId: newId)),
               },
@@ -113,7 +114,13 @@ ImportSection _section(Object? json, List<List<CandidateCard>> cards) {
     if (read == null) throw FormatException('not a section form', form);
     section.form = read;
     for (final row in rows) {
-      section.rows.add(_row(row, section, cards[photo]));
+      section.rows.add(
+        _row(row, section, cards[photo])
+          ..alsoOn.addAll(switch (row) {
+            {'alsoOn': final List<Object?> others} => others.whereType<int>(),
+            _ => const [],
+          }),
+      );
     }
     return section;
   }

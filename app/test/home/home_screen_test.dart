@@ -271,7 +271,7 @@ Future<_List> _open(
           newId: () => throw UnimplementedError('not called'),
         )
       : null;
-  await tester.runAsync(() async => imports?.restore());
+  await tester.runAsync(() async => imports?.openFor(testUser));
   list.imports = imports;
   final storage = await openStudyStorage(tester, minutesAsked: minutesAsked);
   // With a [photo], the device's media store and a pick that hands it out.
@@ -438,7 +438,11 @@ void main() {
         (tester) async {
           final list = await _open(tester, importing: true);
           final imports = list.imports!;
-          final job = imports.create(list.ids['Beta'], PhotoOrigin.camera);
+          final job = imports.create(
+            testUser,
+            list.ids['Beta'],
+            PhotoOrigin.camera,
+          );
           imports.attach(job);
           await job.add([() async => testPhoto]);
           await tester.pump();

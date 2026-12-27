@@ -872,11 +872,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get photoThumbnail => 'Your photo';
 
   @override
-  String get extractingTitle => 'Finding cards';
+  String get extractingTitle => 'Making your cards';
 
   @override
   String get extractingNote =>
       'Your photo is used only to make cards and isn\'t kept on the server';
+
+  @override
+  String makingShowCards(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'See $count cards now',
+      one: 'See 1 card now',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String photoCardsShared(int count, int shared) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cards',
+      one: '1 card',
+    );
+    return '$_temp0, $shared merged with another photo\'s';
+  }
 
   @override
   String readingTitle(int read, int total) {
@@ -1002,7 +1024,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String photoViewerTitle(int current, int total) {
-    return 'Photo $current of $total';
+    return 'Original photo $current of $total';
   }
 
   @override
@@ -1018,13 +1040,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get retake => 'Retake';
 
   @override
-  String get pickAnother => 'Choose again';
+  String get pickAnother => 'Choose another photo';
 
   @override
   String get retry => 'Try again';
-
-  @override
-  String get retryFailedPhotos => 'Retry failed photos';
 
   @override
   String get extractionOffline =>
@@ -1629,7 +1648,257 @@ class AppLocalizationsEn extends AppLocalizations {
   String get masteredEmpty => 'No card mastered yet.';
 
   @override
-  String get importTitleWords => 'Words found';
+  String get photoBeingRead => 'Reading the photo';
+
+  @override
+  String get photoFailed => 'Not read';
+
+  @override
+  String get sourcePhotos => 'Original photo';
+
+  @override
+  String get makingFailedTitle => 'Couldn\'t make cards';
+
+  @override
+  String get makingFailedBody => 'Please try again in a moment.';
+
+  @override
+  String get nothingToLearnTitle => 'Found nothing to learn';
+
+  @override
+  String get nothingToLearnBody => 'Choose a photo with clear writing';
+
+  @override
+  String get photoTakeFailedTitle => 'Couldn\'t get a photo';
+
+  @override
+  String get photoNotCounted => 'It didn\'t use up a photo';
+
+  @override
+  String get photoCut => 'There was a lot here, so only some cards were made';
+
+  @override
+  String unreadPlaces(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'There are $count spots we couldn\'t read',
+      one: 'There is 1 spot we couldn\'t read',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get unreadWrite => 'Type it in';
+
+  @override
+  String get unreadTitle => 'Unread spot';
+
+  @override
+  String get unreadBody => 'Makes more cards from what you type';
+
+  @override
+  String get unreadField => 'What the photo says';
+
+  @override
+  String get unreadMake => 'Make cards';
+
+  @override
+  String get refineEasier => 'Easier';
+
+  @override
+  String get refineShorter => 'Shorter';
+
+  @override
+  String get refineSplit => 'Split';
+
+  @override
+  String get refineMore => 'More';
+
+  @override
+  String get refineInWords => 'Ask';
+
+  @override
+  String get refineAskBody => 'Say what you want changed';
+
+  @override
+  String get refineAskField => 'What to change';
+
+  @override
+  String get refineAskHint => 'e.g. Add the English terms too';
+
+  @override
+  String get refineAskSend => 'Change cards';
+
+  @override
+  String get refineMoreFrom => 'Make more from';
+
+  @override
+  String get refining => 'Changing cards';
+
+  @override
+  String get refiningEasier => 'Making cards easier';
+
+  @override
+  String get refiningShorter => 'Making cards shorter';
+
+  @override
+  String get refiningSplit => 'Splitting cards';
+
+  @override
+  String get refiningMore => 'Making more cards';
+
+  @override
+  String get refineStop => 'Stop';
+
+  @override
+  String refinedEasier(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Made $count cards easier',
+      one: 'Made 1 card easier',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String refinedShorter(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Made $count cards shorter',
+      one: 'Made 1 card shorter',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String refinedSplit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Split $count cards',
+      one: 'Split 1 card',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String refinedMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Made $count more cards',
+      one: 'Made 1 more card',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String refinedChanged(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Changed $count cards',
+      one: 'Changed 1 card',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String refinedLeftOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Left out $count cards',
+      one: 'Left out 1 card',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get refinedAsAsked => 'Changed as you asked';
+
+  @override
+  String refineOvertaken(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Kept $count cards you edited meanwhile',
+      one: 'Kept 1 card you edited meanwhile',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String refineNotDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Couldn\'t change $count cards',
+      one: 'Couldn\'t change 1 card',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get refineFailed => 'Couldn\'t change them just now';
+
+  @override
+  String get refineMoreFailed => 'Couldn\'t make more just now';
+
+  @override
+  String get refineNothing => 'Nothing to change';
+
+  @override
+  String get refineNoMore => 'Found nothing more to make';
+
+  @override
+  String get refineTooLong => 'The cards are too long to change';
+
+  @override
+  String get refineSetExpired => 'These cards are too old to change';
+
+  @override
+  String get refineRateLimited => 'You have used up today\'s changes';
+
+  @override
+  String get refineUnavailable => 'Cards can\'t be changed right now';
+
+  @override
+  String get refineUsedUp => 'These cards can\'t be refined any more';
+
+  @override
+  String get refineUsedUpBody => 'Tap a card to edit it yourself';
+
+  @override
+  String importAddShort(int count) {
+    return 'Add $count';
+  }
+
+  @override
+  String get importLeftOut => 'Not added';
+
+  @override
+  String get importPutBack => 'Include';
+
+  @override
+  String get importChanged => 'Just changed';
+
+  @override
+  String get importEditHint => 'Tap to edit';
+
+  @override
+  String importTitleSoFar(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cards so far',
+      one: '1 card so far',
+    );
+    return '$_temp0';
+  }
 
   @override
   String importTitleCards(int count) {
@@ -1644,7 +1913,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String importDeck(String name) {
-    return 'Adds to the note \'$name\'';
+    return 'Adds to the note $name';
   }
 
   @override
@@ -1683,9 +1952,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importBoth => 'Both ways';
 
   @override
-  String get importBothShort => 'Both ways';
-
-  @override
   String get importFirstSense => 'First meaning only';
 
   @override
@@ -1698,12 +1964,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importShowExtras => 'Show synonyms and more';
 
   @override
-  String get importNoteForward => 'Question on the front';
-
-  @override
-  String get importNoteSwapped => 'Answer on the front';
-
-  @override
   String get importSwap => 'Swap front and back';
 
   @override
@@ -1711,16 +1971,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importKeepSection => 'Include this group';
-
-  @override
-  String importFormMenu(String topic, String form) {
-    return '$topic card form, $form';
-  }
-
-  @override
-  String importRow(String front, String back) {
-    return '$front, $back. Tap to edit';
-  }
 
   @override
   String importInclude(String front) {

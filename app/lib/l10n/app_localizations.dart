@@ -1546,7 +1546,7 @@ abstract class AppLocalizations {
   /// Title while the photo is sent for extraction.
   ///
   /// In ko, this message translates to:
-  /// **'카드를 찾고 있어요'**
+  /// **'카드를 만들고 있어요'**
   String get extractingTitle;
 
   /// Privacy note shown while cards are extracted.
@@ -1554,6 +1554,18 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'사진은 카드를 만드는 데만 쓰고 서버에 남기지 않아요'**
   String get extractingNote;
+
+  /// No description provided for @makingShowCards.
+  ///
+  /// In ko, this message translates to:
+  /// **'카드 {count}장 먼저 보기'**
+  String makingShowCards(int count);
+
+  /// No description provided for @photoCardsShared.
+  ///
+  /// In ko, this message translates to:
+  /// **'카드 {count}장, 겹친 {shared}장은 합쳤어요'**
+  String photoCardsShared(int count, int shared);
 
   /// Heading while several photos are read, announced to screen readers: how many photos are read, as the bar under it shows, of how many.
   ///
@@ -1684,7 +1696,7 @@ abstract class AppLocalizations {
   /// Heading of the full-screen photo viewer: the photo shown and how many the import holds.
   ///
   /// In ko, this message translates to:
-  /// **'사진 {current}/{total}'**
+  /// **'원본 사진 {current}/{total}'**
   String photoViewerTitle(int current, int total);
 
   /// Duplicate option: write nothing for this candidate.
@@ -1714,7 +1726,7 @@ abstract class AppLocalizations {
   /// Takes another photo from the album, on photo import's list and failure screens, when the photo came from the album.
   ///
   /// In ko, this message translates to:
-  /// **'다시 선택'**
+  /// **'다른 사진 고르기'**
   String get pickAnother;
 
   /// Button that sends the same photo again.
@@ -1722,12 +1734,6 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'다시 시도'**
   String get retry;
-
-  /// Button that sends again every photo of the import whose failure a retry can help.
-  ///
-  /// In ko, this message translates to:
-  /// **'실패한 사진 다시 시도'**
-  String get retryFailedPhotos;
 
   /// Photo import failure: the server could not be reached.
   ///
@@ -2599,11 +2605,347 @@ abstract class AppLocalizations {
   /// **'아직 익힌 카드가 없어요.'**
   String get masteredEmpty;
 
-  /// Title of the photo import list when every card is a vocabulary entry; the add button below counts the cards.
+  /// State while the one photo of an import is read, over a moving bar.
   ///
   /// In ko, this message translates to:
-  /// **'단어를 찾았어요'**
-  String get importTitleWords;
+  /// **'사진을 읽는 중'**
+  String get photoBeingRead;
+
+  /// State of a photo that failed, as a screen reader hears it in the strip of an import's photos.
+  ///
+  /// In ko, this message translates to:
+  /// **'읽지 못함'**
+  String get photoFailed;
+
+  /// Button over the cards made, and the heading of the photo it opens.
+  ///
+  /// In ko, this message translates to:
+  /// **'원본 사진'**
+  String get sourcePhotos;
+
+  /// Title when no photo of an import could be read.
+  ///
+  /// In ko, this message translates to:
+  /// **'카드를 만들지 못했어요'**
+  String get makingFailedTitle;
+
+  /// Under makingFailedTitle, followed by photoNotCounted.
+  ///
+  /// In ko, this message translates to:
+  /// **'잠시 뒤에 다시 시도해 주세요.'**
+  String get makingFailedBody;
+
+  /// Title when the photos hold nothing to make cards of.
+  ///
+  /// In ko, this message translates to:
+  /// **'배울 내용을 찾지 못했어요'**
+  String get nothingToLearnTitle;
+
+  /// Under nothingToLearnTitle, over photoNotCounted.
+  ///
+  /// In ko, this message translates to:
+  /// **'글씨가 잘 보이는 사진으로 골라 주세요'**
+  String get nothingToLearnBody;
+
+  /// Title when the camera, the album or a photo could not be opened.
+  ///
+  /// In ko, this message translates to:
+  /// **'사진을 가져오지 못했어요'**
+  String get photoTakeFailedTitle;
+
+  /// After a photo that gave no card: it does not count against the plan's photos.
+  ///
+  /// In ko, this message translates to:
+  /// **'횟수는 쓰지 않았어요'**
+  String get photoNotCounted;
+
+  /// Panel over the cards of a photo that held more than were made.
+  ///
+  /// In ko, this message translates to:
+  /// **'카드가 많아 일부만 만들었어요'**
+  String get photoCut;
+
+  /// Panel over the cards of a photo with places that could not be read.
+  ///
+  /// In ko, this message translates to:
+  /// **'못 읽은 글씨가 {count}곳 있어요'**
+  String unreadPlaces(int count);
+
+  /// Button that opens the sheet to write what an unread place says.
+  ///
+  /// In ko, this message translates to:
+  /// **'직접 적기'**
+  String get unreadWrite;
+
+  /// Title of the sheet to write what an unread place says.
+  ///
+  /// In ko, this message translates to:
+  /// **'못 읽은 글씨'**
+  String get unreadTitle;
+
+  /// Under unreadTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'적은 내용으로 카드를 더 만들어요'**
+  String get unreadBody;
+
+  /// Screen reader name of the field for an unread place's words.
+  ///
+  /// In ko, this message translates to:
+  /// **'사진에 적힌 내용'**
+  String get unreadField;
+
+  /// Final button of the unread place sheet.
+  ///
+  /// In ko, this message translates to:
+  /// **'카드 만들기'**
+  String get unreadMake;
+
+  /// Action over the made cards: make them easier.
+  ///
+  /// In ko, this message translates to:
+  /// **'더 쉽게'**
+  String get refineEasier;
+
+  /// Action over the made cards: make them shorter.
+  ///
+  /// In ko, this message translates to:
+  /// **'짧게'**
+  String get refineShorter;
+
+  /// Action over the made cards: split those holding more than one thing.
+  ///
+  /// In ko, this message translates to:
+  /// **'나누기'**
+  String get refineSplit;
+
+  /// Action over the made cards: make more of the photo.
+  ///
+  /// In ko, this message translates to:
+  /// **'더 만들기'**
+  String get refineMore;
+
+  /// Action over the made cards that opens a sheet to ask in words, and its title.
+  ///
+  /// In ko, this message translates to:
+  /// **'직접 요청'**
+  String get refineInWords;
+
+  /// Under refineInWords in its sheet.
+  ///
+  /// In ko, this message translates to:
+  /// **'카드에서 바꾸고 싶은 점을 적어 주세요'**
+  String get refineAskBody;
+
+  /// Screen reader name of the field to ask in words.
+  ///
+  /// In ko, this message translates to:
+  /// **'바꾸고 싶은 점'**
+  String get refineAskField;
+
+  /// Hint of the field to ask in words.
+  ///
+  /// In ko, this message translates to:
+  /// **'예: 영어 용어도 같이 써 줘'**
+  String get refineAskHint;
+
+  /// Final button of the sheet to ask in words.
+  ///
+  /// In ko, this message translates to:
+  /// **'카드 바꾸기'**
+  String get refineAskSend;
+
+  /// Title of the sheet that chooses which photo to make more cards of.
+  ///
+  /// In ko, this message translates to:
+  /// **'카드를 더 만들 사진'**
+  String get refineMoreFrom;
+
+  /// Title while cards are changed as asked in words.
+  ///
+  /// In ko, this message translates to:
+  /// **'바꾸는 중이에요'**
+  String get refining;
+
+  /// Title while cards are made easier.
+  ///
+  /// In ko, this message translates to:
+  /// **'쉽게 바꾸는 중이에요'**
+  String get refiningEasier;
+
+  /// Title while cards are made shorter.
+  ///
+  /// In ko, this message translates to:
+  /// **'짧게 바꾸는 중이에요'**
+  String get refiningShorter;
+
+  /// Title while cards are split.
+  ///
+  /// In ko, this message translates to:
+  /// **'나누는 중이에요'**
+  String get refiningSplit;
+
+  /// Title while more cards are made.
+  ///
+  /// In ko, this message translates to:
+  /// **'더 만드는 중이에요'**
+  String get refiningMore;
+
+  /// Stops a refinement under way.
+  ///
+  /// In ko, this message translates to:
+  /// **'그만하기'**
+  String get refineStop;
+
+  /// Title: what a refinement did, over undo.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}장을 쉽게 바꿨어요'**
+  String refinedEasier(int count);
+
+  /// Title: what a refinement did, over undo.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}장을 짧게 바꿨어요'**
+  String refinedShorter(int count);
+
+  /// Title: what a refinement did, over undo.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}장을 나눴어요'**
+  String refinedSplit(int count);
+
+  /// Title: what a refinement did, over undo.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}장을 더 만들었어요'**
+  String refinedMore(int count);
+
+  /// Title: what a refinement did, over undo.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}장을 바꿨어요'**
+  String refinedChanged(int count);
+
+  /// Title: what a refinement did, over undo.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}장을 뺐어요'**
+  String refinedLeftOut(int count);
+
+  /// What a refinement asked in words did when it changed, added and left out cards.
+  ///
+  /// In ko, this message translates to:
+  /// **'요청대로 바꿨어요'**
+  String get refinedAsAsked;
+
+  /// Under the title that says what a refinement did: cards the user edited while it ran keep the edit.
+  ///
+  /// In ko, this message translates to:
+  /// **'그동안 직접 편집한 {count}장은 그대로 뒀어요'**
+  String refineOvertaken(int count);
+
+  /// Under the title that says what a refinement did: cards that were to change and could not be.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}장은 바꾸지 못했어요'**
+  String refineNotDone(int count);
+
+  /// A refinement that failed and can be asked again, beside retry.
+  ///
+  /// In ko, this message translates to:
+  /// **'지금은 바꾸지 못했어요'**
+  String get refineFailed;
+
+  /// Making more cards failed and can be asked again, beside retry.
+  ///
+  /// In ko, this message translates to:
+  /// **'지금은 더 만들지 못했어요'**
+  String get refineMoreFailed;
+
+  /// A refinement found nothing to change.
+  ///
+  /// In ko, this message translates to:
+  /// **'바꿀 카드가 없어요'**
+  String get refineNothing;
+
+  /// Making more cards found none.
+  ///
+  /// In ko, this message translates to:
+  /// **'더 만들 내용을 찾지 못했어요'**
+  String get refineNoMore;
+
+  /// A refinement was refused as too long.
+  ///
+  /// In ko, this message translates to:
+  /// **'카드가 너무 길어 바꾸지 못했어요'**
+  String get refineTooLong;
+
+  /// A refinement was refused since the cards were made too long ago.
+  ///
+  /// In ko, this message translates to:
+  /// **'만든 지 오래된 카드라 바꿀 수 없어요'**
+  String get refineSetExpired;
+
+  /// A refinement was refused since the day's use is spent.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘 바꿀 수 있는 만큼 다 썼어요'**
+  String get refineRateLimited;
+
+  /// A refinement was refused.
+  ///
+  /// In ko, this message translates to:
+  /// **'지금은 카드를 바꿀 수 없어요'**
+  String get refineUnavailable;
+
+  /// In the actions' place once the plan's refinements are spent.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 카드들은 더 고칠 수 없어요'**
+  String get refineUsedUp;
+
+  /// Under refineUsedUp.
+  ///
+  /// In ko, this message translates to:
+  /// **'카드를 누르면 직접 편집할 수 있어요'**
+  String get refineUsedUpBody;
+
+  /// The import list button at the largest text sizes, in importAdd's place.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}장 추가'**
+  String importAddShort(int count);
+
+  /// Under a card left out of the import.
+  ///
+  /// In ko, this message translates to:
+  /// **'추가하지 않아요'**
+  String get importLeftOut;
+
+  /// Button under a card left out, which includes it.
+  ///
+  /// In ko, this message translates to:
+  /// **'넣기'**
+  String get importPutBack;
+
+  /// Screen reader words of a card the last refinement made or changed.
+  ///
+  /// In ko, this message translates to:
+  /// **'방금 바뀐 카드'**
+  String get importChanged;
+
+  /// Screen reader hint of a made card.
+  ///
+  /// In ko, this message translates to:
+  /// **'눌러서 편집해요'**
+  String get importEditHint;
+
+  /// Title of the photo import list while photos are still being read.
+  ///
+  /// In ko, this message translates to:
+  /// **'지금까지 카드 {count}장'**
+  String importTitleSoFar(int count);
 
   /// Title of the photo import list for a notes page: how many cards were made.
   ///
@@ -2614,7 +2956,7 @@ abstract class AppLocalizations {
   /// Line under the import list title naming the deck the cards go into; the name opens the deck chooser.
   ///
   /// In ko, this message translates to:
-  /// **'노트 \'{name}\'에 추가돼요'**
+  /// **'{name} 노트에 추가돼요'**
   String importDeck(String name);
 
   /// Line under the import list title while no deck is chosen: the cards go into a deck made on saving; name is newDeck, and opens the deck chooser.
@@ -2659,12 +3001,6 @@ abstract class AppLocalizations {
   /// **'양쪽 방향 모두'**
   String get importBoth;
 
-  /// Vocabulary section header's form when cards go both ways.
-  ///
-  /// In ko, this message translates to:
-  /// **'양쪽 방향'**
-  String get importBothShort;
-
   /// Menu item: keep only the first meaning on each card.
   ///
   /// In ko, this message translates to:
@@ -2689,18 +3025,6 @@ abstract class AppLocalizations {
   /// **'유의어 등 표시'**
   String get importShowExtras;
 
-  /// Note section form: the question on the front, as made.
-  ///
-  /// In ko, this message translates to:
-  /// **'앞면에 질문'**
-  String get importNoteForward;
-
-  /// Note section form: the answer on the front, the question on the back.
-  ///
-  /// In ko, this message translates to:
-  /// **'앞면에 답'**
-  String get importNoteSwapped;
-
   /// Note section menu item: swap the front and back of the section's cards.
   ///
   /// In ko, this message translates to:
@@ -2718,18 +3042,6 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'이 묶음 넣기'**
   String get importKeepSection;
-
-  /// Screen reader label of a section's form menu button.
-  ///
-  /// In ko, this message translates to:
-  /// **'{topic} 카드 모양, {form}'**
-  String importFormMenu(String topic, String form);
-
-  /// Screen reader label of an import row.
-  ///
-  /// In ko, this message translates to:
-  /// **'{front}, {back}. 눌러서 편집해요'**
-  String importRow(String front, String back);
 
   /// Screen reader label of a row's check.
   ///

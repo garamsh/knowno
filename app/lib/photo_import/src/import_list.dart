@@ -158,6 +158,10 @@ final class ImportRow {
   /// by the merge-back rule.
   String answer;
 
+  /// The other photos the same card was found on, counted from 0: it stands in
+  /// the list once, and is theirs as much as its section's.
+  final alsoOn = <int>{};
+
   /// Whether the user included the row (true) or left it out (false); null
   /// until they do either, when [ImportList.isIncluded] decides.
   bool? included;
@@ -171,6 +175,19 @@ final class ImportRow {
       cells != null ||
       kind == CardKind.note ||
       senses.any((sense) => sense.kept);
+
+  /// Whether [other], a card of another photo, is this one: the same front and
+  /// the same answer as the photo gave them, whatever the user made of them
+  /// since. A front with another answer is another card.
+  bool isSameCard(ImportRow other) =>
+      _printed == other._printed && kind == other.kind;
+
+  /// The front and the answer the row was made with, compared as cards are.
+  late final (CardKey, CardKey, CardKey) _printed = (
+    CardKey.fromFront(sources.firstOrNull?.front ?? front),
+    CardKey.fromFront(sources.isEmpty ? answer : _mergedAnswer(sources)),
+    CardKey.fromFront(plainText(sources.firstOrNull?.wholeFront ?? const [])),
+  );
 
   static String _mergedAnswer(List<CandidateCard> sources) {
     var blocks = <Content>[TextContent(sources.first.answer)];
@@ -272,8 +289,9 @@ final class ImportSection {
   /// Whether the section holds the topic's identify cards.
   final bool identify;
 
-  /// The photo the rows come from, counted from 0 in the order read.
-  final int photo;
+  /// The photo the rows come from, counted from 0 in the order picked; one
+  /// more once a photo before it is added.
+  int photo;
 
   final rows = <ImportRow>[];
 
@@ -307,10 +325,24 @@ final class ImportList {
   /// How many photos the rows come from.
   int photoCount = 0;
 
-  /// Adds the rows of another photo's [cards] after every row there is, in
-  /// sections of their own; returns those sections.
-  List<ImportSection> addPhoto(List<CandidateCard> cards) {
-    final photo = photoCount++;
+  /// Adds the rows of another photo's [cards] in sections of their own, as the
+  /// photo counted [at] from 0, or the last; returns those sections. A card
+  /// another photo already gave is not added again: its row is also this
+  /// photo's.
+  List<ImportSection> addPhoto(List<CandidateCard> cards, {int? at}) {
+    final photo = at ?? photoCount;
+    photoCount++;
+    for (final section in sections) {
+      if (section.photo >= photo) section.photo++;
+      for (final row in section.rows) {
+        final others = [
+          for (final other in row.alsoOn) other >= photo ? other + 1 : other,
+        ];
+        row.alsoOn
+          ..clear()
+          ..addAll(others);
+      }
+    }
     final added = <ImportSection>[];
     final groups = <CardKey, List<CandidateCard>>{};
     for (final card in cards) {
@@ -318,6 +350,11 @@ final class ImportList {
     }
     for (final group in groups.values) {
       final row = ImportRow(group);
+      final same = rows.where(row.isSameCard).firstOrNull;
+      if (same != null) {
+        same.alsoOn.add(photo);
+        continue;
+      }
       final identify = row.type == CardType.identify;
       var section = added
           .where(
@@ -338,9 +375,14 @@ final class ImportList {
       }
       section.rows.add(row);
     }
-    sections.addAll(added);
+    final next = sections.indexWhere((section) => section.photo > photo);
+    sections.insertAll(next < 0 ? sections.length : next, added);
     return added;
   }
+
+  /// How many cards of the photo counted [photo] stand under another photo.
+  int sharedOf(int photo) =>
+      rows.where((row) => row.alsoOn.contains(photo)).length;
 
   /// The sections of the photo counted [photo] from 0.
   Iterable<ImportSection> sectionsOf(int photo) =>
@@ -352,10 +394,6 @@ final class ImportList {
 
   Iterable<ImportRow> get rows => sections.expand((section) => section.rows);
 
-  /// Whether every row is a vocabulary entry.
-  bool get allVocabulary =>
-      rows.every((row) => row.kind == CardKind.vocabulary);
-
   ImportSection sectionOf(ImportRow row) =>
       sections.firstWhere((section) => section.rows.contains(row));
 
@@ -363,21 +401,26 @@ final class ImportList {
   /// word to its meaning unless the form turns it. A further card, such as
   /// "양쪽 다"'s reversed one, whose key the deck holds merges back when
   /// saved, as any duplicate does, and leaves the row included.
-  bool isDuplicate(ImportRow row) =>
-      existingKeys.contains(frameKey(row.cards(sectionOf(row).form).first));
+  bool isDuplicate(ImportRow row) => _isDuplicate(row, sectionOf(row));
+
+  bool _isDuplicate(ImportRow row, ImportSection section) =>
+      existingKeys.contains(frameKey(row.cards(section.form).first));
 
   /// Whether [row] is saved: as the user set it, else unless it is an
   /// identify card or the deck holds it. A row with nothing to save is not.
-  bool isIncluded(ImportRow row) =>
+  bool isIncluded(ImportRow row) => _isIncluded(row, sectionOf(row));
+
+  bool _isIncluded(ImportRow row, ImportSection section) =>
       row.savable &&
-      (row.included ?? (row.type != CardType.identify && !isDuplicate(row)));
+      (row.included ??
+          (row.type != CardType.identify && !_isDuplicate(row, section)));
 
   /// The cards to import, each as its section's form shows it. Each merges
   /// back into a card with its key, the deck's or one written before it.
   List<IncomingCard> toImport() => [
     for (final section in sections)
       for (final row in section.rows)
-        if (isIncluded(row))
+        if (_isIncluded(row, section))
           for (final cells in row.cards(section.form))
             IncomingCard.framed(cells, onDuplicate: DuplicateChoice.mergeBack),
   ];

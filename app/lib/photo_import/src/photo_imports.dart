@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../account/account.dart';
 import '../../deck/deck.dart';
 import '../../design/app_button.dart';
 import '../../design/app_sheet.dart';
@@ -54,42 +55,65 @@ final class PhotoImports extends ChangeNotifier {
   /// none.
   ImportJob? get job => _job;
 
-  /// A new job into [target], from [origin], with the forms the device
-  /// remembers; not yet the app's [job].
-  ImportJob create(DeckId? target, PhotoOrigin origin) => ImportJob(
-    target: target,
-    origin: origin,
-    client: client,
-    store: store,
-    decks: decks,
-    forms: SectionForms.parse(preferences.getString(photoImportFormsKey)),
-    refiner: refiner,
-    newId: newId,
-  );
+  UserId? _user;
 
-  /// Makes [job] the app's job.
-  void attach(ImportJob job) => _set(job);
+  /// The account signed in, whose [job] alone is shown; null while none is.
+  UserId? get user => _user;
 
-  /// Reads back the job a closed app left on the device, if any; [restored]
-  /// completes once it has.
-  Future<void> restore() async {
-    _set(
-      await ImportJob.restore(
+  /// A new job of [owner]'s into [target], from [origin], with the forms the
+  /// device remembers; not yet the app's [job].
+  ImportJob create(UserId owner, DeckId? target, PhotoOrigin origin) =>
+      ImportJob(
+        owner: owner,
+        target: target,
+        origin: origin,
         client: client,
         store: store,
         decks: decks,
         forms: SectionForms.parse(preferences.getString(photoImportFormsKey)),
         refiner: refiner,
         newId: newId,
-      ),
-    );
-    if (!_restored.isCompleted) _restored.complete();
+      );
+
+  /// Makes [job] the app's job.
+  void attach(ImportJob job) => _set(job);
+
+  /// Goes on for [user], the account signed in from now on, or null once none
+  /// is: the job of the one before stops at once and is not shown, and the one
+  /// [user] left on the device, if any, is read back; [restored] completes once
+  /// it has. A session that ends leaves the job for the same account's return.
+  Future<void> openFor(UserId? user) {
+    if (user == _user) return restored;
+    _user = user;
+    final left = _job?.leave();
+    _set(null);
+    return _restored = _restored.then((_) async {
+      await left;
+      if (user == null || user != _user) return;
+      final job = await ImportJob.restore(
+        owner: user,
+        client: client,
+        store: store,
+        decks: decks,
+        forms: SectionForms.parse(preferences.getString(photoImportFormsKey)),
+        refiner: refiner,
+        newId: newId,
+      );
+      if (job != null && user == _user) _set(job);
+    });
   }
 
-  final _restored = Completer<void>();
+  Future<void> _restored = Future.value();
 
-  /// Completes once [restore] has read back the job a closed app left.
-  Future<void> get restored => _restored.future;
+  /// Completes once the job the account left on the device is read back.
+  Future<void> get restored => _restored;
+
+  /// Forgets the job on the device with its photos and cards, as the account
+  /// that signs out has it.
+  Future<void> forget() async {
+    await openFor(null);
+    await store.clear();
+  }
 
   /// Ends [job], forgetting it and its photos on the device.
   Future<void> end(ImportJob job) async {
@@ -172,7 +196,7 @@ Future<bool> offerPhotoImportResume(
       return true;
     case false when job.list != null:
       // The list it made before stays; only the photos not in it are left out.
-      job.dropBatch();
+      job.dropUnread();
       job.resume();
       return true;
     case false:
@@ -244,9 +268,6 @@ class PhotoImportBar extends StatelessWidget {
       final l10n = AppLocalizations.of(context);
       final colors = AppColors.of(context);
       final total = job.batch.length;
-      final toRead = job.batch.any(
-        (photo) => photo.state is PhotoWaiting || photo.state is PhotoReading,
-      );
       final (String label, double? progress) = switch (job) {
         ImportJob(paused: true) => (
           l10n.importBarPaused(
@@ -254,18 +275,12 @@ class PhotoImportBar extends StatelessWidget {
           ),
           null,
         ),
-        ImportJob(reading: true) when toRead => (
+        ImportJob(reading: true) => (
           l10n.importBarReading(job.read, total),
           total == 0 ? 0.0 : job.read / total,
         ),
-        ImportJob(reading: true) => (
-          l10n.readingFailed(
-            job.batch.where((photo) => photo.state is PhotoFailed).length,
-          ),
-          null,
-        ),
         ImportJob(:final list?) => (l10n.importBarReady(list.cardCount), null),
-        _ => ('', null),
+        _ => (l10n.readingFailed(job.failed.length), null),
       };
       return AnnotatedRegion<SystemUiOverlayStyle>(
         value: Theme.of(context).brightness == Brightness.dark

@@ -107,6 +107,14 @@ final class RefineRateLimited extends RefineFailure {
   String toString() => 'RefineRateLimited';
 }
 
+/// The user's month of what models cost is used up (`429`, `month_limit`).
+final class RefineMonthLimitReached extends RefineFailure {
+  const RefineMonthLimitReached();
+
+  @override
+  String toString() => 'RefineMonthLimitReached';
+}
+
 /// An earlier refinement of the user is still under way (`429`, `busy`).
 final class RefineBusy extends RefineFailure {
   const RefineBusy();

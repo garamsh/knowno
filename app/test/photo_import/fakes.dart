@@ -17,12 +17,17 @@ import 'package:knowno/deck/deck.dart'
         plainText,
         sidesOf;
 import 'package:knowno/design/theme_choice.dart';
+import 'package:knowno/account/account.dart';
 import 'package:knowno/photo_import/photo_import.dart';
 import 'package:knowno/photo_import/src/photo.dart';
 import 'package:knowno/refinement/refinement.dart';
 
 /// A small prepared photo.
 final testPhoto = downscalePhoto(img.encodePng(img.Image(width: 8, height: 6)));
+
+/// The photo [encoded] as photo import prepares it, for a test outside this
+/// domain.
+JpegPhoto jpegOf(Uint8List encoded) => downscalePhoto(encoded);
 
 /// A small prepared photo [width] wide, which a call's photo is told apart
 /// by.
@@ -120,6 +125,9 @@ final class PendingExtraction {
   String? setId;
   List<UnreadPlace> unread = const [];
 
+  /// Whether the answer says that more of the page is not read.
+  bool cut = false;
+
   bool cancelled = false;
 }
 
@@ -158,6 +166,7 @@ final class FakeExtractionClient implements ExtractionClient {
               cursor: call.nextCursor,
               setId: call.setId,
               unread: call.unread,
+              cut: call.cut,
             ),
     );
   }
@@ -227,6 +236,9 @@ final class FakeRefineClient implements RefineClient {
     return call.answer.future;
   }
 }
+
+/// The account the tests' photo imports are of.
+const testUser = UserId('00000000-0000-4000-8000-00000000000a');
 
 /// A photo import job's store in memory, for a test that reads what a job
 /// kept, or restores it as a closed app's next open does. It fails as the

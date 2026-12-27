@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
@@ -186,7 +187,7 @@ Widget composeApp(
   )..start();
   final imports = extraction == null
       ? null
-      : (PhotoImports(
+      : PhotoImports(
           refiner: refiner,
           newId: uuid.v7,
           client: extraction,
@@ -194,7 +195,17 @@ Widget composeApp(
           preferences: preferences,
           store: jobStore,
           decks: deckRepository,
-        )..restore());
+        );
+  if (imports != null) {
+    void follow(AccountState state) => unawaited(
+      imports.openFor(switch (state) {
+        SignedIn(:final userId) => userId,
+        _ => null,
+      }),
+    );
+    follow(account.state);
+    account.stateChanges.listen(follow);
+  }
   return ProviderScope(
     overrides: [
       deckRepositoryProvider.overrideWithValue(deckRepository),
@@ -238,8 +249,20 @@ Widget composeApp(
       photoLimitOfferProvider.overrideWith(
         (ref) => ref.watch(purchaseOfferProvider),
       ),
+      cardEditingProvider.overrideWithValue(
+        (context, cells) => Navigator.of(context).push(
+          MaterialPageRoute<List<Cell>>(
+            builder: (_) => CardEditorScreen.unsaved(
+              cells: cells,
+              preview: (cells) => CardPreviewScreen(cells: cells),
+            ),
+          ),
+        ),
+      ),
       appVersionProvider.overrideWithValue(version),
-      accountDataProvider.overrideWithValue(sync),
+      accountDataProvider.overrideWithValue(
+        imports == null ? sync : AccountDataWithPhotoImport(sync, imports),
+      ),
       syncControllerProvider.overrideWithValue(sync),
       themeStorageProvider.overrideWithValue(preferences),
       deckStorageProvider.overrideWithValue(preferences),

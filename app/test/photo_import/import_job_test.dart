@@ -1,17 +1,35 @@
+import 'dart:async';
 import 'dart:convert';
-import 'dart:ui';
+import 'dart:math';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
+import 'package:flutter/widgets.dart' hide TableCell;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/database/database.dart';
+import 'package:knowno/account/account.dart';
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/photo_import/photo_import.dart';
+import 'package:knowno/photo_import/src/failure.dart';
 import 'package:knowno/photo_import/src/import_job.dart';
 import 'package:knowno/photo_import/src/import_list.dart';
 import 'package:knowno/refinement/refinement.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import 'fakes.dart';
+
+/// Device storage over memory, opened as the composition site opens it.
+Future<SharedPreferencesWithCache> _preferences() {
+  SharedPreferencesAsyncPlatform.instance =
+      InMemorySharedPreferencesAsync.empty();
+  return SharedPreferencesWithCache.create(
+    cacheOptions: const SharedPreferencesWithCacheOptions(
+      allowList: photoImportStorageKeys,
+    ),
+  );
+}
 
 /// Lets what is under way go on until it waits for the test.
 Future<void> _settle() => pumpEventQueue();
@@ -47,6 +65,7 @@ class _Jobs {
   String _newId() => 'id${_ids++}';
 
   late final job = ImportJob(
+    owner: testUser,
     target: null,
     origin: PhotoOrigin.album,
     client: client,
@@ -59,7 +78,8 @@ class _Jobs {
 
   ImportList get list => job.list!;
 
-  Future<ImportJob?> restored() => ImportJob.restore(
+  Future<ImportJob?> restored({UserId owner = testUser}) => ImportJob.restore(
+    owner: owner,
     client: client,
     store: store,
     decks: decks,
@@ -115,6 +135,117 @@ List<String> _saved(ImportList list) => [
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+
+  group('while the function has no room,', () {
+    const busy = ExtractionBusy(Duration(seconds: 10));
+
+    /// A job of [count] photos, the first three of which are sent.
+    Future<_Jobs> sent(WidgetTester tester, int count) async {
+      final jobs = _Jobs();
+      unawaited(
+        jobs.job.add([for (var i = 0; i < count; i++) () async => testPhoto]),
+      );
+      await tester.pumpFrames(const SizedBox(), const Duration(seconds: 1));
+      expect(jobs.client.calls, hasLength(min(count, photosReadAtOnce)));
+      return jobs;
+    }
+
+    Future<void> pass(WidgetTester tester, int seconds) async {
+      for (var i = 0; i < seconds * 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    testWidgets('the photo refused is sent again after the wait, before any '
+        'other, and those under way go on', (tester) async {
+      final jobs = await sent(tester, 5);
+      final calls = jobs.client.calls;
+      calls[0].answer.completeError(busy);
+      await pass(tester, 1);
+      _Jobs._answer(calls[1], {'나': '2'});
+      await pass(tester, 8);
+      expect(calls, hasLength(3), reason: 'nothing is sent during the rest');
+      expect(jobs.job.photos.first.state, isA<PhotoReading>());
+      expect(jobs.job.photos[1].state, isA<PhotoRead>());
+
+      await pass(tester, 5);
+      expect(calls, hasLength(4 + 1));
+      _Jobs._answer(calls[3], {'가': '1'});
+      await pass(tester, 1);
+      expect(jobs.job.photos.first.state, isA<PhotoRead>());
+      expect(jobs.job.failed, isEmpty);
+      await jobs.job.leave();
+    });
+
+    testWidgets('a photo refused three times in a row fails, to be tried again '
+        'by the user', (tester) async {
+      final jobs = await sent(tester, 1);
+      final calls = jobs.client.calls;
+      for (var time = 1; time <= 3; time++) {
+        expect(calls, hasLength(time));
+        calls.last.answer.completeError(busy);
+        await pass(tester, 14);
+      }
+      expect(calls, hasLength(3));
+      expect(jobs.job.failures.single, isA<ExtractionBusy>());
+
+      jobs.job.retryFailed();
+      await pass(tester, 1);
+      expect(calls, hasLength(4));
+      await jobs.job.leave();
+    });
+
+    testWidgets('a page is not read on during the rest, and goes on from where '
+        'it was', (tester) async {
+      final jobs = await sent(tester, 2);
+      final calls = jobs.client.calls;
+      calls[0].answer.completeError(busy);
+      calls[1].nextCursor = 'more';
+      _Jobs._answer(calls[1], {'나': '2'});
+      await pass(tester, 9);
+      expect(calls, hasLength(2));
+      await pass(tester, 5);
+      expect([for (final call in calls.skip(2)) call.cursor], {null, 'more'});
+      await jobs.job.leave();
+    });
+
+    testWidgets('stopping sends the photo refused no more, and keeps the cards '
+        'of a page read in part', (tester) async {
+      final jobs = await sent(tester, 5);
+      final calls = jobs.client.calls;
+      calls[1].nextCursor = 'more';
+      _Jobs._answer(calls[1], {'나': '2'});
+      await pass(tester, 1);
+      calls[0].answer.completeError(busy);
+      calls[3].answer.completeError(busy);
+      await pass(tester, 1);
+      expect(calls[3].cursor, 'more');
+      expect(jobs.job.waiting, isTrue);
+
+      jobs.job.dropWaiting();
+      await pass(tester, 20);
+      expect(calls, hasLength(4));
+      expect(jobs.job.waiting, isFalse);
+      _Jobs._answer(calls[2], {'다': '3'});
+      await pass(tester, 1);
+      expect(_saved(jobs.list), ['나=2', '다=3']);
+      expect(jobs.job.photos.first.cut, isTrue);
+      await jobs.job.leave();
+    });
+
+    testWidgets('leaving the job leaves nothing to be sent', (tester) async {
+      final jobs = await sent(tester, 2);
+      jobs.client.calls[0].answer.completeError(busy);
+      await pass(tester, 10);
+      // The rest is over, and the photo waits for its own time to be sent.
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
+      await jobs.job.leave();
+      await pass(tester, 20);
+      expect(jobs.client.calls.length, lessThanOrEqualTo(3));
+      expect(jobs.client.open, isEmpty);
+    });
+  });
 
   group('refining the list', () {
     test("sends the included cards of every photo's set, puts the answer in, "
@@ -183,7 +314,7 @@ void main() {
       final done = jobs.job.refine(const MakeShorter());
       await _settle();
       expect(jobs.refiner.calls.single.cards, hasLength(100));
-      expect(jobs.job.refining!.total, 250);
+      expect(jobs.job.refining!.waiting, hasLength(250));
 
       await jobs.answer(Refinement(changed: {0: _cells('카드 0', '짧게')}));
       expect(jobs.refiner.calls, hasLength(2), reason: 'only then the next');
@@ -406,6 +537,156 @@ void main() {
     });
   });
 
+  group('several photos', () {
+    /// [count] photos picked together, and the calls of the first three.
+    Future<_Jobs> picked(int count) async {
+      final jobs = _Jobs();
+      await jobs.job.add([
+        for (var i = 0; i < count; i++) () async => testPhoto,
+      ]);
+      await _settle();
+      return jobs;
+    }
+
+    test(
+      'go one to a request, a few at a time, the next as one ends',
+      () async {
+        final jobs = await picked(5);
+        expect(jobs.client.calls, hasLength(photosReadAtOnce));
+
+        _Jobs._answer(jobs.client.calls[1], {'나': '둘'});
+        await _settle();
+        expect(jobs.client.calls, hasLength(photosReadAtOnce + 1));
+      },
+    );
+
+    test('the cards of one read are there at once, in its place among those '
+        'read, and the count goes on to the last', () async {
+      final jobs = await picked(3);
+      final job = jobs.job;
+      _Jobs._answer(jobs.client.calls[2], {'다': '셋'});
+      await _settle();
+      expect(_saved(jobs.list), ['다=셋']);
+      expect(job.reading, isTrue);
+      expect((job.read, job.batch.length), (1, 3));
+
+      _Jobs._answer(jobs.client.calls[0], {'가': '하나'});
+      await _settle();
+      expect(_saved(jobs.list), ['가=하나', '다=셋']);
+      expect((job.read, job.batch.length), (2, 3));
+      expect(jobs.refiner.allowancesAsked, isEmpty);
+
+      _Jobs._answer(jobs.client.calls[1], {'나': '둘'});
+      await _settle();
+      expect(_saved(jobs.list), ['가=하나', '나=둘', '다=셋']);
+      expect(jobs.list.sections.map((section) => section.photo), [0, 1, 2]);
+      expect(job.listed, job.photos);
+      expect(job.reading, isFalse);
+      expect(job.batch, isEmpty);
+    });
+
+    test('one that failed leaves the rest as they are, and is read again '
+        'alone into its place', () async {
+      final jobs = await picked(3);
+      _Jobs._answer(jobs.client.calls[0], {'가': '하나'});
+      jobs.client.calls[1].answer.completeError(const ModelFailed());
+      _Jobs._answer(jobs.client.calls[2], {'다': '셋'});
+      await _settle();
+      expect(_saved(jobs.list), ['가=하나', '다=셋']);
+      expect(jobs.job.failures, [isA<ModelFailed>()]);
+      jobs.row('다').included = false;
+
+      jobs.job.retryFailed();
+      await _settle();
+      expect(jobs.client.calls, hasLength(4));
+      _Jobs._answer(jobs.client.calls[3], {'나': '둘'});
+      await _settle();
+      expect(jobs.list.rows.map((row) => row.front), ['가', '나', '다']);
+      expect(jobs.row('다').included, isFalse);
+    });
+
+    test(
+      'a stop keeps the cards read, takes those of the photos already sent as '
+      'they come, and sends no other',
+      () async {
+        final jobs = await picked(6);
+        _Jobs._answer(jobs.client.calls[0], {'가': '하나'});
+        await _settle();
+        // Control: the fourth went out in the first one's place.
+        expect(jobs.client.calls, hasLength(4));
+        expect(jobs.job.waiting, isTrue);
+
+        jobs.job.dropWaiting();
+        await _settle();
+        expect(jobs.job.waiting, isFalse);
+        expect(jobs.job.photos, hasLength(4));
+        expect(_saved(jobs.list), ['가=하나']);
+        expect(jobs.client.calls.map((call) => call.cancelled), [
+          false,
+          false,
+          false,
+          false,
+        ]);
+
+        _Jobs._answer(jobs.client.calls[1], {'나': '둘'});
+        _Jobs._answer(jobs.client.calls[2], {'다': '셋'});
+        _Jobs._answer(jobs.client.calls[3], {'라': '넷'});
+        await _settle();
+        expect(_saved(jobs.list), ['가=하나', '나=둘', '다=셋', '라=넷']);
+        expect(jobs.job.reading, isFalse);
+        expect(jobs.client.calls, hasLength(4), reason: 'none sent after');
+      },
+    );
+
+    test('leaving out what failed goes on reading the others', () async {
+      final jobs = await picked(3);
+      _Jobs._answer(jobs.client.calls[0], {'가': '하나'});
+      jobs.client.calls[1].answer.completeError(const ModelFailed());
+      await _settle();
+      jobs.job.dropFailed();
+      _Jobs._answer(jobs.client.calls[2], {'다': '셋'});
+      await _settle();
+      expect(_saved(jobs.list), ['가=하나', '다=셋']);
+      expect(jobs.job.photos, hasLength(2));
+    });
+
+    test('an app closed midway has the cards of those read, and reads only '
+        'the rest', () async {
+      final jobs = await picked(3);
+      _Jobs._answer(jobs.client.calls[1], {'나': '둘', '가': '하나'});
+      await _settle();
+      jobs.row('나').included = false;
+      jobs.job.listEdited();
+      await _settle();
+
+      final again = (await jobs.restored())!;
+      expect(again.paused, isTrue);
+      expect(_saved(again.list!), ['가=하나']);
+      final calls = jobs.client.calls.length;
+      again.resume();
+      await _settle();
+      expect(jobs.client.calls, hasLength(calls + 2));
+      _Jobs._answer(jobs.client.calls[calls], {'라': '넷'});
+      _Jobs._answer(jobs.client.calls[calls + 1], {'마': '다섯'});
+      await _settle();
+      expect(_saved(again.list!), ['라=넷', '가=하나', '마=다섯']);
+    });
+
+    test('a card of two photos stands once, is of both, and stays so in a '
+        'closed app', () async {
+      final jobs = _Jobs();
+      await jobs.read([
+        {'가': '하나', '나': '둘'},
+        {'나': '둘', '다': '셋'},
+      ]);
+      expect(_saved(jobs.list), ['가=하나', '나=둘', '다=셋']);
+      expect(jobs.row('나').alsoOn, {1});
+
+      final again = (await jobs.restored())!;
+      expect(again.list!.sharedOf(1), 1);
+    });
+  });
+
   group('a closed app', () {
     test('gets its list back as the user left it, refined cards, checks and '
         'unread places, and refines on in the same sets', () async {
@@ -509,4 +790,123 @@ void main() {
       }
     });
   });
+
+  group("a job is its account's alone", () {
+    const other = UserId('00000000-0000-4000-8000-00000000000b');
+
+    Future<PhotoImports> imports(_Jobs jobs) async => PhotoImports(
+      client: jobs.client,
+      photos: FakePhotoSource(),
+      preferences: await _preferences(),
+      store: jobs.store,
+      decks: jobs.decks,
+      refiner: jobs.refiner,
+      newId: jobs._newId,
+    );
+
+    /// The app's import with [testUser]'s job of two photos, the first read.
+    Future<(_Jobs, PhotoImports)> reading() async {
+      final jobs = _Jobs();
+      final app = await imports(jobs);
+      await app.openFor(testUser);
+      final job = app.create(testUser, null, PhotoOrigin.album);
+      app.attach(job);
+      await job.add([for (var i = 0; i < 2; i++) () async => testPhoto]);
+      await _settle();
+      _Jobs._answer(jobs.client.calls[0], {'가': '하나'});
+      await _settle();
+      expect(jobs.store.state, isNotNull);
+      return (jobs, app);
+    }
+
+    test('a session that ends stops it and hides it, and the same account has '
+        'it again', () async {
+      final (jobs, app) = await reading();
+      final gone = app.openFor(null);
+      expect(app.job, isNull);
+      await gone;
+      expect(jobs.client.calls[1].cancelled, isTrue);
+      expect(jobs.store.state, isNotNull);
+
+      await app.openFor(testUser);
+      expect(app.job!.paused, isTrue);
+      expect(_saved(app.job!.list!), ['가=하나']);
+      expect(jobs.client.calls, hasLength(2), reason: 'none sent unasked');
+    });
+
+    test('another account does not have it, nor what still arrives for it, '
+        'and it is gone from the device', () async {
+      final (jobs, app) = await reading();
+      await app.openFor(other);
+      expect(app.job, isNull);
+      expect(jobs.store.state, isNull);
+      expect(jobs.store.photos, isEmpty);
+
+      final job = app.create(other, null, PhotoOrigin.album);
+      app.attach(job);
+      await job.add([() async => testPhoto]);
+      await _settle();
+      final before = jobs.store.state;
+      _Jobs._answer(jobs.client.calls[1], {'나': '둘'});
+      await _settle();
+      expect(job.list, isNull);
+      expect(jobs.store.state, before);
+
+      _Jobs._answer(jobs.client.calls[2], {'다': '셋'});
+      await _settle();
+      expect(_saved(job.list!), ['다=셋']);
+    });
+
+    test('signing out forgets its photos and cards, a photo still being '
+        'prepared included', () async {
+      final (jobs, app) = await reading();
+      final late = Completer<JpegPhoto>();
+      await app.job!.add([() => late.future]);
+      await _settle();
+      await app.forget();
+      late.complete(testPhoto);
+      await _settle();
+      expect(app.job, isNull);
+      expect(jobs.store.state, isNull);
+      expect(jobs.store.photos, isEmpty);
+
+      await app.openFor(testUser);
+      expect(app.job, isNull);
+    });
+
+    test(
+      'signing out clears the rest of the account\'s data with it',
+      () async {
+        final (jobs, app) = await reading();
+        final synced = _Synced();
+        final data = AccountDataWithPhotoImport(synced, app);
+        expect(await data.push(), isTrue);
+        await data.clear();
+        expect(synced.cleared, isTrue);
+        expect(jobs.store.state, isNull);
+      },
+    );
+
+    test('one that names no account is no one\'s and is forgotten', () async {
+      final (jobs, app) = await reading();
+      await app.openFor(null);
+      final state = jsonDecode(jobs.store.state!) as Map<String, Object?>;
+      jobs.store.state = jsonEncode(state..remove('owner'));
+      await app.openFor(testUser);
+      expect(app.job, isNull);
+      expect(jobs.store.state, isNull);
+      expect(jobs.store.photos, isEmpty);
+    });
+  });
+}
+
+/// The account's other data on the device.
+final class _Synced implements AccountData {
+  var cleared = false;
+
+  @override
+  Future<bool> push() async => true;
+
+  @override
+  Future<void> clear() async => cleared = true;
 }

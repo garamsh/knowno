@@ -72,6 +72,17 @@ final class ExtractionUnavailable extends PhotoImportFailure {
   String toString() => 'ExtractionUnavailable';
 }
 
+/// The service had no room for the photo and read nothing of it (`503`,
+/// `busy`); it asks for a wait of [retryAfter] before the next request.
+final class ExtractionBusy extends PhotoImportFailure {
+  const ExtractionBusy(this.retryAfter);
+
+  final Duration retryAfter;
+
+  @override
+  String toString() => 'ExtractionBusy: ${retryAfter.inSeconds} s';
+}
+
 /// The model failed or answered invalidly twice (`502`).
 final class ModelFailed extends PhotoImportFailure {
   const ModelFailed();
@@ -89,7 +100,7 @@ final class SignInRequired extends PhotoImportFailure {
 }
 
 /// The service answered with a status or body the contract does not give
-/// this request: `400`, `405`, `500`, `503`, or an unreadable success.
+/// this request: `400`, `405`, `500`, another `503`, or an unreadable success.
 final class ServiceFailed extends PhotoImportFailure {
   const ServiceFailed(this.reason);
 

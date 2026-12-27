@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
+import '../../account/account.dart';
 import '../../deck/deck.dart';
 import '../../refinement/refinement.dart';
 import 'candidate_json.dart';
@@ -25,6 +26,9 @@ const maxPhotosPerImport = 50;
 
 /// The most photos read at once; the rest wait their turn.
 const photosReadAtOnce = 3;
+
+/// How often a photo the function had no room for is sent again by itself.
+const timesSentAgain = 2;
 
 /// The widest a thumbnail is decoded, in pixels, whatever it is drawn at.
 const thumbnailDecodeWidth = 192;
@@ -73,6 +77,12 @@ final class JobPhoto {
 
   PhotoState state = const PhotoWaiting();
 
+  /// Whether its cards are in the job's list.
+  bool _listed = false;
+
+  /// Whether it is of the photos read together now.
+  bool _current = true;
+
   /// The cards read off the page so far, before it is read to its end; kept
   /// through a failure, so reading it again adds to them.
   List<CandidateCard> _readSoFar = const [];
@@ -87,15 +97,44 @@ final class JobPhoto {
   List<UnreadPlace> get unread => _unread;
   List<UnreadPlace> _unread = const [];
 
+  /// Whether more of the page was left unread, which reading it again does not
+  /// change.
+  bool get cut => _cut;
+  bool _cut = false;
+
+  /// The photo's size in pixels; null until it is kept.
+  Size? get size => switch (_kept) {
+    (key: _, :final width, :final height) => Size(
+      width.toDouble(),
+      height.toDouble(),
+    ),
+    null => null,
+  };
+
   /// The cursor to read the page on from; null to read it from the start.
   String? _cursor;
 
   Completer<void>? _cancel;
+
+  /// How often in a row the function had no room for it.
+  int _busy = 0;
+
+  /// Whether it waits, still as one being read, to be sent once the job's rest
+  /// is over, and the timer that then sends it.
+  bool _held = false;
+  Timer? _sending;
+
+  /// Gives up the sending it waits for.
+  void _letGo() {
+    _held = false;
+    _sending?.cancel();
+    _sending = null;
+  }
 }
 
 /// Rows of a list being refined.
 final class RefiningRows {
-  RefiningRows._(this._result, this.waiting) : total = waiting.length;
+  RefiningRows._(this._result, this.waiting);
 
   /// What the refinement did so far.
   final ImportRefinement _result;
@@ -105,9 +144,6 @@ final class RefiningRows {
   /// The rows whose cards have no answer yet. The user may still change them,
   /// and what they make of them stands.
   final Set<ImportRow> waiting;
-
-  /// How many rows were to be refined.
-  final int total;
 
   final _cancel = Completer<void>();
 }
@@ -120,6 +156,7 @@ final class RefiningRows {
 /// again.
 final class ImportJob extends ChangeNotifier {
   ImportJob({
+    required this.owner,
     required this.target,
     required this.origin,
     required this._client,
@@ -129,6 +166,10 @@ final class ImportJob extends ChangeNotifier {
     required this._refiner,
     required this._newId,
   });
+
+  /// Whose job it is: the account that picked its photos, to whom alone it is
+  /// shown.
+  final UserId owner;
 
   final ExtractionClient _client;
 
@@ -149,13 +190,11 @@ final class ImportJob extends ChangeNotifier {
   /// Where the photos came from, which a retake goes back to.
   PhotoOrigin origin;
 
-  /// Every photo, in pick order: those in [list], then those being read.
+  /// Every photo, in pick order.
   final photos = <JobPhoto>[];
 
-  /// How many of [photos] are in [list].
-  var _listed = 0;
-
-  /// The cards of every photo read so far, once the first photos are read.
+  /// The cards of every photo read so far, once the first is read. The cards of
+  /// a photo join it as soon as it is read, in the photo's place.
   ImportList? list;
 
   /// How many photos the period's limit left when it cut the last pick, and
@@ -172,14 +211,41 @@ final class ImportJob extends ChangeNotifier {
   var _ended = false;
   var _preparing = false;
 
-  /// The photos being read: those not yet in [list].
-  List<JobPhoto> get batch => photos.sublist(_listed);
+  /// The waits the function asked for that are not over: while there is one,
+  /// the job sends nothing.
+  final _rests = <Timer>{};
+  final _random = Random();
+
+  /// The photos read together now, those of them already in [list] among them;
+  /// once none is left to read, those that failed.
+  List<JobPhoto> get batch => [
+    for (final photo in photos)
+      if (photo._current) photo,
+  ];
+
+  /// The photos [list] was made of, in its order.
+  List<JobPhoto> get listed => [
+    for (final photo in photos)
+      if (photo._listed) photo,
+  ];
 
   /// Whether photos are being read or wait to be.
-  bool get reading => batch.isNotEmpty;
+  bool get reading =>
+      photos.any((photo) => !photo._listed && photo.state is! PhotoFailed);
 
-  /// Whether every photo of the batch was left out and no list was made,
-  /// so the job holds nothing.
+  /// The photos that failed.
+  List<JobPhoto> get failed => [
+    for (final photo in photos)
+      if (photo.state is PhotoFailed) photo,
+  ];
+
+  /// Why each of [failed] was not read.
+  List<PhotoImportFailure> get failures => [
+    for (final photo in photos)
+      if (photo.state case PhotoFailed(:final failure)) failure,
+  ];
+
+  /// Whether the job holds nothing: no photo, and no list.
   bool get empty => photos.isEmpty && list == null;
 
   /// The photos of the batch read so far.
@@ -224,12 +290,6 @@ final class ImportJob extends ChangeNotifier {
     _changed();
   }
 
-  /// Reads [photo] again after a failure.
-  void retry(JobPhoto photo) {
-    photo.state = const PhotoWaiting();
-    _changed();
-  }
-
   /// Reads again, in pick order, every photo of the batch whose failure
   /// [isRetryable]; a photo read or waiting is left as it is.
   void retryFailed() {
@@ -242,18 +302,42 @@ final class ImportJob extends ChangeNotifier {
     _changed();
   }
 
-  /// Leaves [photo] out of the import.
-  void drop(JobPhoto photo) {
-    photos.remove(photo);
-    photo._cancel?.complete();
+  /// Whether a photo waits that was not sent yet, or that is to be sent again.
+  bool get waiting => photos.any((photo) => photo._held || _unsent(photo));
+
+  /// Whether [photo] waits and the function has seen nothing of it.
+  static bool _unsent(JobPhoto photo) =>
+      photo.state is PhotoWaiting && photo._cursor == null;
+
+  /// Leaves out the photos not sent yet, which then count for nothing. Those
+  /// sent are counted already: they are read on, and their cards join [list].
+  /// One the function had no room for is not sent again: it is left out, or,
+  /// where a part of its page was read, ends with those cards.
+  void dropWaiting() {
+    for (final photo in photos.where((photo) => photo._held)) {
+      photo
+        .._letGo()
+        ..state = const PhotoWaiting();
+      if (photo._cursor == null) continue;
+      photo
+        .._cursor = null
+        .._cut = true
+        ..state = PhotoRead(photo._readSoFar);
+    }
+    photos.removeWhere(_unsent);
     _changed();
   }
 
-  /// Stops reading the batch and leaves it out, keeping [list] as it was.
-  void dropBatch() {
-    _stopReading(batch);
-    photos.removeRange(_listed, photos.length);
-    limitLeft = null;
+  /// Leaves out every photo not in [list], none of which is being read: a
+  /// restored job's that the user does not resume.
+  void dropUnread() {
+    photos.removeWhere((photo) => !photo._listed);
+    _changed();
+  }
+
+  /// Leaves out the photos that failed; those being read go on.
+  void dropFailed() {
+    photos.removeWhere((photo) => photo.state is PhotoFailed);
     _changed();
   }
 
@@ -265,7 +349,6 @@ final class ImportJob extends ChangeNotifier {
   ) {
     _stopReading(photos);
     photos.clear();
-    _listed = 0;
     list = null;
     _forgetRefining();
     limitLeft = null;
@@ -305,9 +388,16 @@ final class ImportJob extends ChangeNotifier {
   /// back; null once it has, or before any. The device does not keep it.
   ImportRefinement? refined;
 
-  /// Why the last refinement ended short, whatever it had changed by then;
-  /// null when it did not.
+  /// The refinement asked for last, whatever it did; null before any, and once
+  /// one is taken back.
+  ImportRefinement? lastRefinement;
+
+  /// Why [lastRefinement] ended short, whatever it had changed by then; null
+  /// when it did not.
   RefineFailure? refineFailure;
+
+  /// Asks again for what [lastRefinement] was asked for.
+  Future<void> Function()? _askAgain;
 
   /// The photo a place was last written for by hand, with the places it had:
   /// [refined]'s, for the undo.
@@ -315,6 +405,19 @@ final class ImportJob extends ChangeNotifier {
 
   /// Whether refining is open to the user.
   bool get refineOpen => refineAllowance?.open ?? false;
+
+  /// Whether the list's cards were refined as often as the plan lets them.
+  bool get refineUsedUp =>
+      refineFailure is RefineLimitReached ||
+      refineFailure is RefineMonthLimitReached ||
+      switch (refineAllowance) {
+        (setLimit: final int limit, used: final int used, open: _, notes: _) =>
+          used >= limit,
+        _ => false,
+      };
+
+  /// Asks again for the refinement that failed last.
+  Future<void> retryRefinement() async => _askAgain?.call();
 
   /// Whether [photo]'s cards can be refined, and more made of it.
   bool canRefine(JobPhoto photo) => refineOpen && photo._sets.isNotEmpty;
@@ -324,7 +427,7 @@ final class ImportJob extends ChangeNotifier {
   List<ImportRow> get refinableRows => [
     if (list case final list?)
       for (final section in list.sections)
-        if (canRefine(photos[section.photo]))
+        if (canRefine(listed[section.photo]))
           ...section.rows.where(list.isIncluded),
   ];
 
@@ -339,6 +442,7 @@ final class ImportJob extends ChangeNotifier {
     final sent = (rows ?? refinableRows)
         .where((row) => row.savable && canRefine(_photoOf(list, row)))
         .toList();
+    _askAgain = () => refine(ask, rows: rows);
     await _refine(
       ask,
       refineBatches(sent, (row) => row.cards(list.sectionOf(row).form)),
@@ -356,6 +460,7 @@ final class ImportJob extends ChangeNotifier {
   }) async {
     final list = this.list;
     if (list == null || refining != null || !canRefine(photo)) return;
+    _askAgain = () => makeMore(photo, place: place, written: written);
     final RefineMaterial material;
     if (written case final text?) {
       material = TextMaterial(text);
@@ -363,6 +468,10 @@ final class ImportJob extends ChangeNotifier {
       try {
         material = PhotoMaterial(await _store.photo(photo._kept!.key));
       } on PhotoNotKept catch (failure) {
+        lastRefinement = ImportRefinement(
+          list,
+          const MakeMore(TextMaterial('')),
+        );
         refineFailure = RefineServiceFailed('$failure');
         notifyListeners();
         return;
@@ -397,12 +506,14 @@ final class ImportJob extends ChangeNotifier {
     refined.undo();
     if (_written case (final photo, final unread)) photo._unread = unread;
     this.refined = null;
+    lastRefinement = null;
+    refineFailure = null;
     _written = null;
     listEdited();
   }
 
   JobPhoto _photoOf(ImportList list, ImportRow row) =>
-      photos[list.sectionOf(row).photo];
+      listed[list.sectionOf(row).photo];
 
   /// Sends each of [batches] with [ask], one after another, since the function
   /// takes one at a time of a user. One that changed nothing, or that the
@@ -422,6 +533,7 @@ final class ImportJob extends ChangeNotifier {
     }
     final result = ImportRefinement(list, ask);
     final run = refining = RefiningRows._(result, rows);
+    lastRefinement = result;
     refineFailure = null;
     notifyListeners();
     RefineFailure? failure;
@@ -456,7 +568,7 @@ final class ImportJob extends ChangeNotifier {
         result.apply(
           answer,
           sent,
-          photo: photo == null ? null : photos.indexOf(photo),
+          photo: photo == null ? null : listed.indexOf(photo),
         );
         _answered(answer, result, photo, place);
       }
@@ -504,7 +616,7 @@ final class ImportJob extends ChangeNotifier {
 
   /// The newest sets of [list]'s photos, as many as a request may name.
   List<String> get _sets {
-    final sets = [for (final photo in photos.take(_listed)) ...photo._sets];
+    final sets = [for (final photo in listed) ...photo._sets];
     return sets.sublist(max(0, sets.length - maxRefineSets));
   }
 
@@ -524,23 +636,44 @@ final class ImportJob extends ChangeNotifier {
     stopRefining();
     refineAllowance = null;
     refined = null;
+    lastRefinement = null;
     refineFailure = null;
+    _askAgain = null;
     _written = null;
   }
 
-  /// Stops every read, starts no other, and forgets the job on the device.
-  Future<void> end() async {
-    _ended = true;
+  /// Stops every read and starts no other, and changes nothing from then on,
+  /// whatever still arrives. The device keeps it as it is, for [restore].
+  /// Completes once nothing more of it is written.
+  Future<void> leave() async {
+    if (_ended) return;
     _stopReading(photos);
+    for (final rest in _rests) {
+      rest.cancel();
+    }
+    _rests.clear();
     stopRefining();
-    // A write under way would otherwise land after the clear.
+    _ended = true;
     await _writing;
+    try {
+      await _putting;
+    } on PhotoNotKept {
+      // Nothing was written.
+    }
+  }
+
+  /// Leaves the job, and forgets it on the device; one left before is no
+  /// longer the device's to forget.
+  Future<void> end() async {
+    if (_ended) return;
+    await leave();
     await _store.clear();
   }
 
-  /// Cancels the reads in progress of [these].
+  /// Cancels the reads in progress of [these], and those to be sent again.
   void _stopReading(Iterable<JobPhoto> these) {
     for (final photo in these) {
+      photo._letGo();
       final cancel = photo._cancel;
       if (cancel != null && !cancel.isCompleted) cancel.complete();
     }
@@ -552,7 +685,10 @@ final class ImportJob extends ChangeNotifier {
     _keep();
     if (paused) return;
     _prepareNext();
+    _sendHeld();
     for (final photo in batch) {
+      // Those the function had no room for go first.
+      if (_rests.isNotEmpty || photos.any((photo) => photo._held)) break;
       if (batch.where((p) => p.state is PhotoReading).length >=
           photosReadAtOnce) {
         break;
@@ -563,8 +699,38 @@ final class ImportJob extends ChangeNotifier {
         unawaited(_read(photo));
       }
     }
-    unawaited(_finishBatch());
+    unawaited(_listRead());
   }
+
+  /// Sends each photo held, once no rest is left, at a time of its own within
+  /// 3 seconds, so that they do not arrive together.
+  void _sendHeld() {
+    if (_rests.isNotEmpty) return;
+    for (final photo in photos) {
+      if (!photo._held || photo._sending != null) continue;
+      photo._sending = Timer(Duration(milliseconds: _random.nextInt(3001)), () {
+        photo._sending = null;
+        // Another was refused meanwhile.
+        if (_rests.isNotEmpty) return;
+        photo._held = false;
+        unawaited(_read(photo));
+        _changed();
+      });
+    }
+  }
+
+  /// Sends nothing for [wait].
+  void _rest(Duration wait) {
+    late final Timer rest;
+    rest = Timer(wait, () {
+      _rests.remove(rest);
+      _changed();
+    });
+    _rests.add(rest);
+  }
+
+  /// The write of a photo into the store last begun.
+  Future<void>? _putting;
 
   /// Prepares the next photo picked into the store, one at a time.
   void _prepareNext() {
@@ -578,7 +744,9 @@ final class ImportJob extends ChangeNotifier {
     unawaited(() async {
       try {
         final photo = await prepare();
-        final key = await _store.putPhoto(photo.bytes);
+        if (_ended) return;
+        final putting = _putting = _store.putPhoto(photo.bytes);
+        final key = await putting;
         next
           .._kept = (key: key, width: photo.width, height: photo.height)
           .._prepare = null;
@@ -607,6 +775,11 @@ final class ImportJob extends ChangeNotifier {
       // A page the function leaves unread past a request's cards is read on
       // with its cursor, kept on the device after each answer (ADR 0138).
       do {
+        if (_rests.isNotEmpty) {
+          photo._held = true;
+          notifyListeners();
+          return;
+        }
         final read = await _client.extract(
           jpeg,
           cursor: photo._cursor,
@@ -619,11 +792,26 @@ final class ImportJob extends ChangeNotifier {
           photo._sets = [...photo._sets, set];
         }
         photo
+          .._busy = 0
           .._readSoFar = _appended(photo._readSoFar, read.cards)
+          .._cut = read.cut
           .._cursor = read.cursor;
         _keep();
       } while (photo._cursor != null && !_ended && photos.contains(photo));
       next = PhotoRead(photo._readSoFar);
+    } on ExtractionBusy catch (busy) {
+      // Nothing of the request was read, so it can be sent as it was.
+      if (_ended || !photos.contains(photo)) return;
+      _rest(busy.retryAfter);
+      if (photo._busy < timesSentAgain) {
+        photo
+          .._busy += 1
+          .._held = true;
+        notifyListeners();
+        return;
+      }
+      photo._busy = 0;
+      next = PhotoFailed(busy);
     } on PhotoImportFailure catch (failure) {
       // The function took the cursor, or no longer takes it: the photo is
       // read again from the start, keeping the cards read so far.
@@ -650,53 +838,55 @@ final class ImportJob extends ChangeNotifier {
     ];
   }
 
-  /// Once every photo of the batch is read, adds their cards to the list,
-  /// photo by photo, making it with the first.
-  Future<void> _finishBatch() async {
-    final batch = this.batch;
-    if (batch.isEmpty ||
-        batch.any((photo) => photo.state is! PhotoRead) ||
-        _finishing) {
-      return;
-    }
-    _finishing = true;
-    try {
-      final read = [
-        for (final photo in batch)
-          switch (photo.state) {
-            PhotoRead(:final cards) => cards,
-            _ => throw StateError('A finished batch holds only read photos.'),
-          },
-      ];
+  /// Puts the cards of each photo read into the list, making it with the first,
+  /// without waiting for the photos still being read. Once none is, what is
+  /// left of the batch is what failed, to be read again or left out.
+  Future<void> _listRead() async {
+    if (_listing) return;
+    bool isNew(JobPhoto photo) => photo.state is PhotoRead && !photo._listed;
+    final added = photos.any(isNew);
+    if (added) {
+      _listing = true;
       final keys = list?.existingKeys ?? await _existingKeys(target);
+      _listing = false;
       if (_ended) return;
-      final added = <ImportSection>[];
-      final ImportList made;
-      var rest = read;
-      if (list case final existing?) {
-        made = existing;
-      } else {
-        made = ImportList(read.first, keys);
-        added.addAll(made.sections);
-        rest = read.skip(1).toList();
+      for (final photo in photos.where(isNew)) {
+        if (photo.state case PhotoRead(:final cards)) _list(photo, cards, keys);
       }
-      for (final cards in rest) {
-        added.addAll(made.addPhoto(cards));
-      }
-      if (target case final deck?) {
-        forms.applyTo(made, deck, sections: added);
-      }
-      list = made;
-      _listed = photos.length;
-      limitLeft = null;
-    } finally {
-      _finishing = false;
     }
-    _changed();
-    unawaited(_readRefineAllowance());
+    if (!reading && (added || limitLeft != null)) {
+      for (final photo in photos) {
+        photo._current = !photo._listed;
+      }
+      limitLeft = null;
+      unawaited(_readRefineAllowance());
+    }
+    if (added) _changed();
   }
 
-  var _finishing = false;
+  var _listing = false;
+
+  /// Puts [cards] of [photo] into the list in the photo's place, making it
+  /// against [keys] when it is the first.
+  void _list(JobPhoto photo, List<CandidateCard> cards, Set<CardKey> keys) {
+    final ImportList made;
+    final List<ImportSection> sections;
+    if (list case final existing?) {
+      made = existing;
+      final at = photos
+          .takeWhile((other) => !identical(other, photo))
+          .where((other) => other._listed)
+          .length;
+      sections = made.addPhoto(cards, at: at);
+    } else {
+      made = list = ImportList(cards, keys);
+      sections = made.sections;
+    }
+    if (target case final deck?) {
+      forms.applyTo(made, deck, sections: sections);
+    }
+    photo._listed = true;
+  }
 
   /// The card keys [deck] holds; none for a new deck, or when they cannot be
   /// read, which [deckFailure] holds.
@@ -720,6 +910,7 @@ final class ImportJob extends ChangeNotifier {
   /// write is written once it ends, from the job as it is then, so the last
   /// state written is the latest.
   void _keep() {
+    if (_ended) return;
     if (_writing != null) {
       _keepAgain = true;
       return;
@@ -728,28 +919,31 @@ final class ImportJob extends ChangeNotifier {
       do {
         _keepAgain = false;
         await _writeState();
-      } while (_keepAgain && !_ended);
+      } while (_keepAgain);
       _writing = null;
     }();
   }
 
-  /// Writes the job's target and origin, and each kept photo with its
+  /// Writes the job's owner, target and origin, and each kept photo with its
   /// cards once read, or, before then, those read so far and its
   /// cursor; and the list with every change the user made to it. A photo not
   /// yet prepared is not kept.
   Future<void> _writeState() async {
     final state = jsonEncode({
       'version': 1,
+      'owner': owner.value,
       'target': target?.value,
       'origin': origin.name,
       'photos': [
         for (final photo in photos)
           if (photo._kept case (:final key, :final width, :final height))
             {
+              if (photo._listed) 'listed': true,
               'key': key,
               'width': width,
               'height': height,
               if (photo._sets.isNotEmpty) 'sets': photo._sets,
+              if (photo._cut) 'cut': true,
               if (photo._unread.isNotEmpty)
                 'unread': [for (final place in photo._unread) place.toJson()],
               if (photo.state case PhotoRead(:final cards))
@@ -765,7 +959,7 @@ final class ImportJob extends ChangeNotifier {
       if (list case final list?)
         'list': encodeImportList(
           list,
-          cardsOf: (photo) => switch (photos[photo].state) {
+          cardsOf: (photo) => switch (listed[photo].state) {
             PhotoRead(:final cards) => cards,
             _ => const [],
           },
@@ -782,8 +976,10 @@ final class ImportJob extends ChangeNotifier {
   /// The job [_store] keeps, as [_keep] wrote it: paused while it holds
   /// photos still to read, and with its list as the user left it, or, where the
   /// list was not kept or cannot be read, made again from the cards; null when
-  /// none is kept or it cannot be read.
+  /// none is kept or it cannot be read. One that is not [owner]'s, or names no
+  /// one, is no longer kept.
   static Future<ImportJob?> restore({
+    required UserId owner,
     required ExtractionClient client,
     required ImportJobStore store,
     required DeckRepository decks,
@@ -804,6 +1000,14 @@ final class ImportJob extends ChangeNotifier {
     } on FormatException {
       return null;
     }
+    if (json is Map<String, Object?> && json['owner'] != owner.value) {
+      try {
+        await store.clear();
+      } on Exception {
+        // It is asked for and refused again at the next open.
+      }
+      return null;
+    }
     if (json case {
       'version': 1,
       'origin': final String origin,
@@ -816,6 +1020,7 @@ final class ImportJob extends ChangeNotifier {
       };
       if (from == null) return null;
       final job = ImportJob(
+        owner: owner,
         target: target,
         origin: from,
         client: client,
@@ -853,6 +1058,8 @@ final class ImportJob extends ChangeNotifier {
               final List<Object?> sets => sets.whereType<String>().toList(),
               _ => const [],
             }
+            .._listed = photo['listed'] == true && state is PhotoRead
+            .._cut = photo['cut'] == true
             .._unread = unreadPlaces(photo['unread']);
           // A page left unread past its cards goes on from its cursor; one
           // whose cards cannot be read back is read again from the start.
@@ -872,20 +1079,19 @@ final class ImportJob extends ChangeNotifier {
         }
       }
       if (job.photos.isEmpty) return null;
-      final cards = [
-        for (final photo in job.photos)
-          if (photo.state case PhotoRead(:final cards)) cards,
-      ];
-      if (json['list'] case {'photos': final int listed}
-          when listed > 0 &&
-              listed <= job.photos.length &&
-              job.photos.take(listed).every((p) => p.state is PhotoRead)) {
+      if (job.listed.isNotEmpty) {
         job.list = decodeImportList(
           json['list'],
-          cards: cards.take(listed).toList(),
+          cards: [
+            for (final photo in job.listed)
+              if (photo.state case PhotoRead(:final cards)) cards,
+          ],
           existingKeys: await job._existingKeys(target),
         );
-        if (job.list != null) job._listed = listed;
+      }
+      for (final photo in job.photos) {
+        if (job.list == null) photo._listed = false;
+        photo._current = !photo._listed;
       }
       job.paused = job.photos.any((photo) => photo.state is! PhotoRead);
       job._changed();

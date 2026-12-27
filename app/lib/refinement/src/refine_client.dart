@@ -180,6 +180,7 @@ Refinement parseRefinement(
       _ => const RefineServiceFailed('refine_limit without its numbers'),
     },
     (429, 'rate_limited') => const RefineRateLimited(),
+    (429, 'month_limit') => const RefineMonthLimitReached(),
     (429, 'busy') => const RefineBusy(),
     (502, 'model_error') => const RefineModelFailed(),
     (503, _) => const RefineUnavailable(),

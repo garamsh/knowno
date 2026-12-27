@@ -2,6 +2,8 @@
 /// reviews and saves into a deck.
 library;
 
+export 'src/account_data_with_photo_import.dart'
+    show AccountDataWithPhotoImport;
 export 'src/extraction_client.dart'
     show
         CandidateCard,
@@ -45,6 +47,7 @@ export 'src/providers.dart'
         AddFromSpreadsheetInstead,
         PhotoImportOutcome,
         PhotoImportSaved,
+        cardEditingProvider,
         photoImportProvider,
         photoImportsProvider;
 export 'src/unread_place.dart' show UnreadPlace;

@@ -143,7 +143,7 @@ final class ImportRefinement {
       type: row.type,
       topic: row.topic,
       included: row.included,
-    );
+    )..alsoOn.addAll(row.alsoOn);
     _included[made] = made.included;
     return made;
   }

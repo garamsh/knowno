@@ -128,17 +128,20 @@ class _PhotoViewerState extends State<PhotoViewer> {
           header: true,
           liveRegion: true,
           child: Text(
-            l10n.photoViewerTitle(_page + 1, widget.photos.length),
-            style: AppType.headline.copyWith(color: colors.ink),
+            widget.photos.length == 1
+                ? l10n.sourcePhotos
+                : l10n.photoViewerTitle(_page + 1, widget.photos.length),
+            style: AppType.note.copyWith(
+              color: colors.ink,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
-        actions: [
-          IconButton(
-            tooltip: l10n.close,
-            icon: Icon(LucideIcons.x, color: colors.ink),
-            onPressed: close,
-          ),
-        ],
+        leading: IconButton(
+          tooltip: l10n.close,
+          icon: Icon(LucideIcons.x, color: colors.ink),
+          onPressed: close,
+        ),
       ),
       body: GestureDetector(
         onVerticalDragEnd: _zoomed
@@ -223,10 +226,24 @@ class _ZoomablePhotoState extends State<_ZoomablePhoto> {
       panEnabled: _zoomed,
       maxScale: 4,
       child: SizedBox.expand(
-        child: Image(
-          image: photo,
-          fit: BoxFit.contain,
-          excludeFromSemantics: true,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.gutter,
+            0,
+            AppSpace.gutter,
+            AppSpace.s20,
+          ),
+          // As large as fits, its corners rounded at its own sides.
+          child: Center(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.button),
+              child: Image(
+                image: photo,
+                fit: BoxFit.contain,
+                excludeFromSemantics: true,
+              ),
+            ),
+          ),
         ),
       ),
     );

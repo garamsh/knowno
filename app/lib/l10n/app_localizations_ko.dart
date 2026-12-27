@@ -839,10 +839,20 @@ class AppLocalizationsKo extends AppLocalizations {
   String get photoThumbnail => '찍은 사진';
 
   @override
-  String get extractingTitle => '카드를 찾고 있어요';
+  String get extractingTitle => '카드를 만들고 있어요';
 
   @override
   String get extractingNote => '사진은 카드를 만드는 데만 쓰고 서버에 남기지 않아요';
+
+  @override
+  String makingShowCards(int count) {
+    return '카드 $count장 먼저 보기';
+  }
+
+  @override
+  String photoCardsShared(int count, int shared) {
+    return '카드 $count장, 겹친 $shared장은 합쳤어요';
+  }
 
   @override
   String readingTitle(int read, int total) {
@@ -931,7 +941,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String photoViewerTitle(int current, int total) {
-    return '사진 $current/$total';
+    return '원본 사진 $current/$total';
   }
 
   @override
@@ -947,13 +957,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get retake => '다시 찍기';
 
   @override
-  String get pickAnother => '다시 선택';
+  String get pickAnother => '다른 사진 고르기';
 
   @override
   String get retry => '다시 시도';
-
-  @override
-  String get retryFailedPhotos => '실패한 사진 다시 시도';
 
   @override
   String get extractionOffline => '인터넷에 연결되지 않았어요. 연결을 확인하고 다시 시도해 주세요.';
@@ -1509,7 +1516,197 @@ class AppLocalizationsKo extends AppLocalizations {
   String get masteredEmpty => '아직 익힌 카드가 없어요.';
 
   @override
-  String get importTitleWords => '단어를 찾았어요';
+  String get photoBeingRead => '사진을 읽는 중';
+
+  @override
+  String get photoFailed => '읽지 못함';
+
+  @override
+  String get sourcePhotos => '원본 사진';
+
+  @override
+  String get makingFailedTitle => '카드를 만들지 못했어요';
+
+  @override
+  String get makingFailedBody => '잠시 뒤에 다시 시도해 주세요.';
+
+  @override
+  String get nothingToLearnTitle => '배울 내용을 찾지 못했어요';
+
+  @override
+  String get nothingToLearnBody => '글씨가 잘 보이는 사진으로 골라 주세요';
+
+  @override
+  String get photoTakeFailedTitle => '사진을 가져오지 못했어요';
+
+  @override
+  String get photoNotCounted => '횟수는 쓰지 않았어요';
+
+  @override
+  String get photoCut => '카드가 많아 일부만 만들었어요';
+
+  @override
+  String unreadPlaces(int count) {
+    return '못 읽은 글씨가 $count곳 있어요';
+  }
+
+  @override
+  String get unreadWrite => '직접 적기';
+
+  @override
+  String get unreadTitle => '못 읽은 글씨';
+
+  @override
+  String get unreadBody => '적은 내용으로 카드를 더 만들어요';
+
+  @override
+  String get unreadField => '사진에 적힌 내용';
+
+  @override
+  String get unreadMake => '카드 만들기';
+
+  @override
+  String get refineEasier => '더 쉽게';
+
+  @override
+  String get refineShorter => '짧게';
+
+  @override
+  String get refineSplit => '나누기';
+
+  @override
+  String get refineMore => '더 만들기';
+
+  @override
+  String get refineInWords => '직접 요청';
+
+  @override
+  String get refineAskBody => '카드에서 바꾸고 싶은 점을 적어 주세요';
+
+  @override
+  String get refineAskField => '바꾸고 싶은 점';
+
+  @override
+  String get refineAskHint => '예: 영어 용어도 같이 써 줘';
+
+  @override
+  String get refineAskSend => '카드 바꾸기';
+
+  @override
+  String get refineMoreFrom => '카드를 더 만들 사진';
+
+  @override
+  String get refining => '바꾸는 중이에요';
+
+  @override
+  String get refiningEasier => '쉽게 바꾸는 중이에요';
+
+  @override
+  String get refiningShorter => '짧게 바꾸는 중이에요';
+
+  @override
+  String get refiningSplit => '나누는 중이에요';
+
+  @override
+  String get refiningMore => '더 만드는 중이에요';
+
+  @override
+  String get refineStop => '그만하기';
+
+  @override
+  String refinedEasier(int count) {
+    return '$count장을 쉽게 바꿨어요';
+  }
+
+  @override
+  String refinedShorter(int count) {
+    return '$count장을 짧게 바꿨어요';
+  }
+
+  @override
+  String refinedSplit(int count) {
+    return '$count장을 나눴어요';
+  }
+
+  @override
+  String refinedMore(int count) {
+    return '$count장을 더 만들었어요';
+  }
+
+  @override
+  String refinedChanged(int count) {
+    return '$count장을 바꿨어요';
+  }
+
+  @override
+  String refinedLeftOut(int count) {
+    return '$count장을 뺐어요';
+  }
+
+  @override
+  String get refinedAsAsked => '요청대로 바꿨어요';
+
+  @override
+  String refineOvertaken(int count) {
+    return '그동안 직접 편집한 $count장은 그대로 뒀어요';
+  }
+
+  @override
+  String refineNotDone(int count) {
+    return '$count장은 바꾸지 못했어요';
+  }
+
+  @override
+  String get refineFailed => '지금은 바꾸지 못했어요';
+
+  @override
+  String get refineMoreFailed => '지금은 더 만들지 못했어요';
+
+  @override
+  String get refineNothing => '바꿀 카드가 없어요';
+
+  @override
+  String get refineNoMore => '더 만들 내용을 찾지 못했어요';
+
+  @override
+  String get refineTooLong => '카드가 너무 길어 바꾸지 못했어요';
+
+  @override
+  String get refineSetExpired => '만든 지 오래된 카드라 바꿀 수 없어요';
+
+  @override
+  String get refineRateLimited => '오늘 바꿀 수 있는 만큼 다 썼어요';
+
+  @override
+  String get refineUnavailable => '지금은 카드를 바꿀 수 없어요';
+
+  @override
+  String get refineUsedUp => '이 카드들은 더 고칠 수 없어요';
+
+  @override
+  String get refineUsedUpBody => '카드를 누르면 직접 편집할 수 있어요';
+
+  @override
+  String importAddShort(int count) {
+    return '$count장 추가';
+  }
+
+  @override
+  String get importLeftOut => '추가하지 않아요';
+
+  @override
+  String get importPutBack => '넣기';
+
+  @override
+  String get importChanged => '방금 바뀐 카드';
+
+  @override
+  String get importEditHint => '눌러서 편집해요';
+
+  @override
+  String importTitleSoFar(int count) {
+    return '지금까지 카드 $count장';
+  }
 
   @override
   String importTitleCards(int count) {
@@ -1518,7 +1715,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String importDeck(String name) {
-    return '노트 \'$name\'에 추가돼요';
+    return '$name 노트에 추가돼요';
   }
 
   @override
@@ -1551,9 +1748,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get importBoth => '양쪽 방향 모두';
 
   @override
-  String get importBothShort => '양쪽 방향';
-
-  @override
   String get importFirstSense => '첫 뜻만';
 
   @override
@@ -1566,12 +1760,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get importShowExtras => '유의어 등 표시';
 
   @override
-  String get importNoteForward => '앞면에 질문';
-
-  @override
-  String get importNoteSwapped => '앞면에 답';
-
-  @override
   String get importSwap => '앞면과 뒷면 바꾸기';
 
   @override
@@ -1579,16 +1767,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get importKeepSection => '이 묶음 넣기';
-
-  @override
-  String importFormMenu(String topic, String form) {
-    return '$topic 카드 모양, $form';
-  }
-
-  @override
-  String importRow(String front, String back) {
-    return '$front, $back. 눌러서 편집해요';
-  }
 
   @override
   String importInclude(String front) {

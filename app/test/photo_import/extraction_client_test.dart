@@ -8,6 +8,7 @@ import 'package:http/testing.dart';
 import 'package:image/image.dart' as img;
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/photo_import/photo_import.dart';
+import 'package:knowno/photo_import/src/failure.dart';
 import 'package:knowno/photo_import/src/failure_message.dart';
 import 'package:knowno/photo_import/src/photo.dart';
 
@@ -588,6 +589,7 @@ void main() {
           isA<PhotoLimitReached>(),
       (502, {'error': 'model_error'}): isA<ModelFailed>(),
       (503, {'error': 'unavailable'}): isA<ExtractionUnavailable>(),
+      (503, {'error': 'busy'}): isA<ExtractionBusy>(),
       (503, {'error': 'not_configured'}): isA<ServiceFailed>(),
       (403, {'error': 'suspended'}): isA<AccountSuspendedFailure>(),
       (403, {'error': 'forbidden'}): isA<ServiceFailed>(),
@@ -597,6 +599,36 @@ void main() {
     for (final MapEntry(key: (status, body), value: matcher) in cases.entries) {
       final client = _client((_) async => _json(status, body));
       await expectLater(_extract(client), throwsA(matcher), reason: '$body');
+    }
+  });
+
+  test('a busy refusal carries the wait asked for, 10 seconds where it names '
+      'none and 30 at most', () async {
+    for (final (header, seconds) in [
+      ('4', 4),
+      ('90', 30),
+      ('0', 10),
+      ('soon', 10),
+      (null, 10),
+    ]) {
+      final client = _client(
+        (_) async => http.Response(
+          '{"error":"busy"}',
+          503,
+          headers: {'retry-after': ?header},
+        ),
+      );
+      await expectLater(
+        _extract(client),
+        throwsA(
+          isA<ExtractionBusy>().having(
+            (busy) => busy.retryAfter,
+            'retryAfter',
+            Duration(seconds: seconds),
+          ),
+        ),
+        reason: '$header',
+      );
     }
   });
 

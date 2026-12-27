@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' show min;
 
 import 'package:http/http.dart' as http;
 
@@ -79,7 +80,8 @@ typedef ExtractionAllowance = ({int? limit, LimitPeriod period, int used});
 /// the same photo to read on; null once the page is read to its end, or
 /// when the function lets it go no further (ADR 0138). [setId] names the set the
 /// cards are of, which refining them takes; null where the function gives none,
-/// and the cards are then not refined. [unread] is what a photo's first request
+/// and the cards are then not refined. [cut] says that more of the page was left
+/// unread and will not be read, however often it is sent. [unread] is what a photo's first request
 /// could not read, the most important first; empty is no promise that the whole
 /// page was read.
 typedef Extracted = ({
@@ -87,6 +89,7 @@ typedef Extracted = ({
   String? cursor,
   String? setId,
   List<UnreadPlace> unread,
+  bool cut,
 });
 
 /// Sends a photo to `extract-cards` and returns the cards it found.
@@ -178,6 +181,7 @@ final class HttpExtractionClient implements ExtractionClient {
       response.statusCode,
       response.body,
       resumed: cursor != null,
+      retryAfter: response.headers['retry-after'],
     );
   }
 }
@@ -185,24 +189,38 @@ final class HttpExtractionClient implements ExtractionClient {
 /// The cards a `200` [body] holds with its cursor, or the failure [status]
 /// means, per the contract in `docs/architecture/ai-extraction.md`. A
 /// [resumed] request, one that sent a cursor, may answer no card: the page
-/// ended where the cursor left off.
-Extracted parseExtraction(int status, String body, {bool resumed = false}) =>
-    switch (status) {
-      200 => _parseCards(body, resumed: resumed),
-      401 => throw const SignInRequired(),
-      403 when _errorCode(body) == 'suspended' =>
-        throw const AccountSuspendedFailure(),
-      413 || 415 => throw PhotoRefused(status),
-      422 => throw NoCardsFound(unread: unreadPlaces(_fields(body)['unread'])),
-      429 => switch (_photoLimit(body)) {
-        final reached? => throw reached,
-        null => throw const ServiceFailed('HTTP 429 without a photo limit'),
-      },
-      502 => throw const ModelFailed(),
-      503 when _errorCode(body) == 'unavailable' =>
-        throw const ExtractionUnavailable(),
-      _ => throw ServiceFailed('HTTP $status'),
-    };
+/// ended where the cursor left off. [retryAfter] is the header of that name.
+Extracted parseExtraction(
+  int status,
+  String body, {
+  bool resumed = false,
+  String? retryAfter,
+}) => switch (status) {
+  200 => _parseCards(body, resumed: resumed),
+  401 => throw const SignInRequired(),
+  403 when _errorCode(body) == 'suspended' =>
+    throw const AccountSuspendedFailure(),
+  413 || 415 => throw PhotoRefused(status),
+  422 => throw NoCardsFound(unread: unreadPlaces(_fields(body)['unread'])),
+  429 => switch (_photoLimit(body)) {
+    final reached? => throw reached,
+    null => throw const ServiceFailed('HTTP 429 without a photo limit'),
+  },
+  502 => throw const ModelFailed(),
+  503 when _errorCode(body) == 'unavailable' =>
+    throw const ExtractionUnavailable(),
+  503 when _errorCode(body) == 'busy' => throw ExtractionBusy(
+    _wait(retryAfter),
+  ),
+  _ => throw ServiceFailed('HTTP $status'),
+};
+
+/// The wait a `Retry-After` of [seconds] asks for: 10 seconds where it names
+/// none, and never more than 30.
+Duration _wait(String? seconds) => switch (int.tryParse(seconds ?? '')) {
+  final asked? when asked > 0 => Duration(seconds: min(asked, 30)),
+  _ => const Duration(seconds: 10),
+};
 
 /// The `error` code a refusal's [body] names, or null when it names none.
 String? _errorCode(String body) => switch (_fields(body)['error']) {
@@ -251,19 +269,20 @@ Extracted _parseCards(String body, {required bool resumed}) {
   }
   if (decoded case {'cards': final List<Object?> cards}
       when resumed || cards.isNotEmpty) {
+    final cursor = switch (decoded) {
+      {'partial': true, 'cursor': final String cursor} when cursor.isNotEmpty =>
+        cursor,
+      _ => null,
+    };
     return (
       cards: [for (final card in cards) _parseCard(card)],
-      cursor: switch (decoded) {
-        {'partial': true, 'cursor': final String cursor}
-            when cursor.isNotEmpty =>
-          cursor,
-        _ => null,
-      },
+      cursor: cursor,
       setId: switch (decoded) {
         {'set_id': final String id} when id.isNotEmpty => id,
         _ => null,
       },
       unread: unreadPlaces(decoded['unread']),
+      cut: decoded['partial'] == true && cursor == null,
     );
   }
   throw const ServiceFailed('the success body holds no card list');

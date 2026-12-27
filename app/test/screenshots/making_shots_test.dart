@@ -1,0 +1,481 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart' hide Card;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:knowno/database/database.dart';
+import 'package:knowno/deck/deck.dart';
+import 'package:knowno/design/theme.dart';
+import 'package:knowno/l10n/app_localizations.dart';
+import 'package:knowno/photo_import/photo_import.dart';
+import 'package:knowno/refinement/refinement.dart';
+
+import '../app_fonts.dart';
+import '../photo_import/fakes.dart';
+import '../word_breaks.dart';
+
+/// Draws each state of the making of cards from photos, with no service behind
+/// it, as an image under `build/making/<theme>/`, and fails on an overflow.
+///
+/// `flutter test test/screenshots/making_shots_test.dart` draws every one.
+/// These settings of the environment change what is drawn:
+///
+/// - `MAKING_PHOTOS`: the photos to make cards of, paths split by `:`, in place
+///   of a drawn page;
+/// - `MAKING_SIZE`: the screen as `<width>x<height>x<density>` in place of
+///   `390x844x2`.
+///
+/// `--plain-name` draws one alone: `--plain-name 'light 1.0 making'`.
+void main() {
+  final environment = Platform.environment;
+  final [width, height, density] = [
+    for (final part in (environment['MAKING_SIZE'] ?? '390x844x2').split('x'))
+      double.parse(part),
+  ];
+  late List<JpegPhoto> pages;
+
+  setUpAll(() async {
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    final base = goldenFileComparator as LocalFileComparator;
+    goldenFileComparator = _Written(
+      base.basedir.resolve('making_shots_test.dart'),
+    );
+    await loadAppFonts();
+    pages = switch (environment['MAKING_PHOTOS']) {
+      final paths? => [
+        for (final path in paths.split(':'))
+          jpegOf(File(path).readAsBytesSync()),
+      ],
+      null => [_drawnPage()],
+    };
+  });
+
+  for (final (theme, scales) in [
+    (ThemeMode.light, [1.0, 2.0, 3.12]),
+    (ThemeMode.dark, [1.0]),
+  ]) {
+    for (final scale in scales) {
+      for (final MapEntry(key: name, value: play) in _states.entries) {
+        testWidgets('${theme.name} $scale $name', (tester) async {
+          tester.view
+            ..physicalSize = Size(width * density, height * density)
+            ..devicePixelRatio = density
+            ..padding = FakeViewPadding(
+              top: 44 * density,
+              bottom: 20 * density,
+            );
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.view.reset);
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final stage = await _Stage.open(tester, theme, pages);
+
+          await play(stage);
+
+          await stage.shoot(
+            '../../build/making/${theme.name}/$scale-$name.png',
+          );
+          await tester.pumpWidget(const SizedBox());
+          await tester.pump(const Duration(seconds: 1));
+        });
+      }
+    }
+  }
+}
+
+/// How each state is reached, by its image's name.
+final _states = <String, Future<void> Function(_Stage)>{
+  'making': (stage) => stage.pick(1),
+  'making-4': (stage) async {
+    await stage.pick(4);
+    await stage.read(_biology);
+    await stage.read(_words);
+  },
+  'making-4-cards': (stage) async {
+    await stage.pick(4);
+    await stage.read(_biology);
+    await stage.read(_words);
+    await stage.ask(stage.l10n.makingShowCards(16));
+  },
+  'result-8': (stage) async {
+    await stage.pick(1);
+    await stage.read(_biology);
+  },
+  'result-mixed': (stage) async {
+    await stage.pick(1);
+    await stage.read(_mixed);
+    await stage.ask(stage.l10n.refineEasier);
+    await stage.refined({2: '점진적인, 조금씩 이루어지는'});
+  },
+  'result-mixed-end': (stage) async {
+    await stage.pick(1);
+    await stage.read(_mixed);
+    await stage.tester.drag(find.byType(ListView), const Offset(0, -20000));
+    await stage.tester.pumpAndSettle();
+  },
+  'result-40': (stage) async {
+    await stage.pick(1);
+    await stage.read(_many(40));
+  },
+  'result-100-end': (stage) async {
+    await stage.pick(1);
+    await stage.read(_many(100));
+    await stage.tester.drag(find.byType(ListView), const Offset(0, -20000));
+    await stage.tester.pumpAndSettle();
+  },
+  'result-photos': (stage) async {
+    await stage.pick(3);
+    await stage.read(_biology, unread: [_note]);
+    await stage.read(_words);
+    await stage.read(_respiration);
+  },
+  'result-shared': (stage) async {
+    await stage.pick(2);
+    await stage.read(_biology);
+    await stage.read({..._respiration, '캘빈 회로가 일어나는 곳': '스트로마'});
+    await stage.tester.drag(find.byType(ListView), const Offset(0, -20000));
+    await stage.tester.pumpAndSettle();
+  },
+  'refine-before': (stage) async {
+    await stage.pick(1);
+    await stage.read(_biology);
+  },
+  'refining': (stage) async {
+    await stage.pick(1);
+    await stage.read(_biology);
+    await stage.ask(stage.l10n.refineEasier);
+    await stage.toTop();
+  },
+  'refined': (stage) async {
+    await stage.pick(1);
+    await stage.read(_biology);
+    await stage.ask(stage.l10n.refineEasier);
+    await stage.refined({
+      1: '틸라코이드 막 (엽록체 속 납작한 주머니의 막)',
+      2: 'ATP, NADPH(다음 단계에 쓰는 에너지), 산소',
+      3: '스트로마 (엽록체 안을 채운 액체)',
+    });
+    await stage.toTop();
+  },
+  'refine-failed': (stage) async {
+    await stage.pick(1);
+    await stage.read(_biology);
+    await stage.ask(stage.l10n.refineEasier);
+    stage.refiner.calls.last.answer.completeError(const RefineModelFailed());
+    await stage.tester.pumpAndSettle();
+  },
+  'refine-used-up': (stage) async {
+    stage.refiner.standing = (open: true, notes: false, setLimit: 10, used: 10);
+    await stage.pick(1);
+    await stage.read(_biology);
+  },
+  'refine-closed': (stage) async {
+    stage.refiner.standing = null;
+    await stage.pick(1);
+    await stage.read(_biology, unread: [_note]);
+  },
+  'unread': (stage) async {
+    await stage.pick(1);
+    await stage.read(_biology, unread: [_note]);
+  },
+  'unread-write': (stage) async {
+    await stage.pick(1);
+    await stage.read(_biology, unread: [_note]);
+    await stage.tap(stage.l10n.unreadWrite);
+    await stage.tester.enterText(find.byType(TextField), '엽록소는 빛을 흡수한다');
+    await stage.tester.pumpAndSettle();
+  },
+  'ask': (stage) async {
+    await stage.pick(1);
+    await stage.read(_biology);
+    await stage.ask(stage.l10n.refineInWords);
+  },
+  'cut': (stage) async {
+    await stage.pick(1);
+    await stage.read(_many(40), cut: true);
+  },
+  'left-out': (stage) async {
+    await stage.pick(1);
+    await stage.read(_biology);
+    await stage.reach(shownText('명반응이 일어나는 곳'));
+    await stage.tester.drag(shownText('명반응이 일어나는 곳'), const Offset(-300, 0));
+    await stage.tester.pumpAndSettle();
+  },
+  'source-photo': (stage) async {
+    await stage.pick(1);
+    await stage.read(_biology);
+    await stage.tap(stage.l10n.sourcePhotos);
+  },
+  'some-failed': (stage) async {
+    await stage.pick(4);
+    await stage.read(_biology);
+    await stage.read(_respiration);
+    await stage.fail(const ModelFailed());
+    await stage.fail(const ModelFailed());
+  },
+  'all-failed': (stage) async {
+    await stage.pick(1);
+    await stage.fail(const ModelFailed());
+  },
+  'nothing-to-learn': (stage) async {
+    await stage.pick(1);
+    await stage.fail(const NoCardsFound());
+  },
+};
+
+const _biology = {
+  '광합성이 일어나는 곳': '엽록체',
+  '명반응이 일어나는 곳': '틸라코이드 막',
+  '명반응에서 만들어지는 것': 'ATP, NADPH, 산소',
+  '캘빈 회로가 일어나는 곳': '스트로마',
+  '캘빈 회로에 쓰이는 기체': '이산화 탄소',
+  '광합성에 필요한 것': '빛, 물, 이산화 탄소',
+  '엽록소가 잘 흡수하는 빛': '붉은빛과 푸른빛',
+  '캘빈 회로에서 만들어지는 것': '포도당',
+};
+
+const _respiration = {
+  '세포 호흡이 일어나는 곳': '미토콘드리아',
+  '해당 과정이 일어나는 곳': '세포질',
+  'TCA 회로에서 나오는 기체': '이산화 탄소',
+};
+
+const _words = {
+  'abundant': '풍부한',
+  'reluctant': '꺼리는',
+  'inevitable': '피할 수 없는',
+  'conceal': '숨기다',
+  'gradual': '점진적인',
+  'sustain': '지속하다',
+  'vague': '모호한',
+  'endure': '견디다',
+};
+
+/// Short words, long questions and answers of several lines in one list.
+const _mixed = {
+  'vague': '모호한',
+  '광합성이 일어나는 곳': '엽록체',
+  'gradual': '점진적인',
+  '명반응과 캘빈 회로는 각각 엽록체의 어느 부분에서 일어나나요?': '명반응은 틸라코이드 막, 캘빈 회로는 스트로마',
+  'conceal': '숨기다, 감추다',
+  '세포 호흡의 세 단계':
+      '1. 해당 과정 (세포질)\n2. TCA 회로 (미토콘드리아 기질)\n3. 산화적 인산화 (미토콘드리아 내막)',
+  '포도당의 분자식': 'C6H12O6',
+  'inevitable': '피할 수 없는',
+  '식물의 잎이 초록색으로 보이는 까닭은 무엇인가요?':
+      '엽록소가 붉은빛과 푸른빛을 흡수하고 초록빛은 반사하기 때문이에요. 그래서 우리 눈에는 초록빛이 들어와요.',
+  'endure': '견디다',
+};
+
+/// [count] words, those of [_words] over and over under a number.
+Map<String, String> _many(int count) => {
+  for (var i = 0; i < count; i++)
+    '${_words.keys.elementAt(i % _words.length)}'
+        '${i < _words.length ? '' : ' ${i ~/ _words.length + 1}'}': _words
+        .values
+        .elementAt(i % _words.length),
+};
+
+/// The handwriting on the upper right of the page.
+const _note = UnreadPlace(
+  line: '오른쪽 위의 필기는 읽지 못했어요',
+  kind: '필기',
+  box: Rect.fromLTWH(0.6, 0.18, 0.26, 0.12),
+);
+
+/// A page of lines, for a run with no photo given.
+JpegPhoto _drawnPage() {
+  final page = img.Image(width: 900, height: 1200)
+    ..clear(img.ColorRgb8(246, 241, 228));
+  for (var line = 0; line < 20; line++) {
+    img.fillRect(
+      page,
+      x1: 90,
+      y1: 120 + line * 50,
+      x2: 90 + 420 + (line * 137) % 300,
+      y2: 132 + line * 50,
+      color: img.ColorRgb8(120, 126, 140),
+    );
+  }
+  return jpegOf(img.encodePng(page));
+}
+
+/// Photo import over one note, its photos and answers the test's.
+final class _Stage {
+  _Stage._(this.tester, this.pages, this._photos);
+
+  final WidgetTester tester;
+  final List<JpegPhoto> pages;
+  final client = FakeExtractionClient();
+  final refiner = FakeRefineClient();
+  final FakePhotoSource _photos;
+  final l10n = lookupAppLocalizations(const Locale('ko'));
+
+  static Future<_Stage> open(
+    WidgetTester tester,
+    ThemeMode theme,
+    List<JpegPhoto> pages,
+  ) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    var ids = 0;
+    final decks = DeckRepository(
+      db,
+      clock: () => DateTime.utc(2027),
+      newId: () => 'id${ids++}',
+    );
+    final deck = (await tester.runAsync(() => decks.createDeck('생명과학')))!;
+    final preferences = await openPreferences(tester);
+    final stage = _Stage._(tester, pages, FakePhotoSource());
+    final imports = PhotoImports(
+      client: stage.client,
+      photos: stage._photos,
+      preferences: preferences,
+      store: MemoryImportJobStore(),
+      decks: decks,
+      refiner: stage.refiner,
+      newId: () => 'cell${ids++}',
+    )..openFor(testUser);
+    WidgetsApp.debugAllowBannerOverride = false;
+    debugDisableShadows = false;
+    addTearDown(() => WidgetsApp.debugAllowBannerOverride = true);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [deckRepositoryProvider.overrideWithValue(decks)],
+        child: MaterialApp(
+          theme: lightTheme,
+          darkTheme: darkTheme,
+          themeMode: theme,
+          locale: const Locale('ko'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => importFromPhoto(
+                context,
+                imports: imports,
+                deck: deck.id,
+                origin: PhotoOrigin.album,
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    return stage;
+  }
+
+  /// Picks [count] photos and starts reading them.
+  Future<void> pick(int count) async {
+    _photos.libraryPhotos = [
+      for (var i = 0; i < count; i++) Future.value(pages[i % pages.length]),
+    ];
+    await tester.tap(find.text('open'));
+    await _frames();
+  }
+
+  /// The oldest photo being read gives [cards].
+  Future<void> read(
+    Map<String, String> cards, {
+    List<UnreadPlace> unread = const [],
+    bool cut = false,
+  }) async {
+    final call = client.open.first;
+    call
+      ..setId = 'set${client.calls.indexOf(call)}'
+      ..unread = unread
+      ..cut = cut
+      ..answer.complete([
+        for (final MapEntry(key: front, value: answer) in cards.entries)
+          CandidateCard(front: front, answer: answer, topic: '정리'),
+      ]);
+    await _frames();
+  }
+
+  Future<void> fail(PhotoImportFailure failure) async {
+    client.open.first.answer.completeError(failure);
+    await _frames();
+  }
+
+  /// Taps the refining action [label], in sight or a scroll of its bar away.
+  Future<void> ask(String label) async {
+    await tester.ensureVisible(shownText(label));
+    await tester.pump();
+    await tester.tap(shownText(label));
+    await _frames();
+  }
+
+  /// Scrolls the list until [finder] is in sight, which a large text size
+  /// puts further down.
+  Future<void> reach(Finder finder) async {
+    if (finder.evaluate().isEmpty) {
+      await tester.scrollUntilVisible(
+        finder,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+    }
+    await tester.ensureVisible(finder);
+    await tester.pump();
+  }
+
+  Future<void> tap(String label) async {
+    await reach(shownText(label));
+    await tester.tap(shownText(label));
+    await tester.pumpAndSettle();
+  }
+
+  /// Answers the refinement with new answers for the cards at their places.
+  Future<void> refined(Map<int, String> answers) async {
+    final call = refiner.calls.last;
+    call.answer.complete(
+      Refinement(
+        changed: {
+          for (final MapEntry(key: place, value: answer) in answers.entries)
+            place: [TextCell.literal(front: call.fronts[place], back: answer)],
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  /// Frames rather than a settling, which a progress bar never comes to.
+  Future<void> _frames() async {
+    for (var frame = 0; frame < 6; frame++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+  }
+
+  /// Scrolls back to the title, which a large text size lets go of.
+  Future<void> toTop() async {
+    await tester.drag(find.byType(ListView), const Offset(0, 20000));
+    await _frames();
+  }
+
+  Future<void> shoot(String path) async {
+    await tester.runAsync(() async {
+      for (final element in find.byType(Image).evaluate()) {
+        await precacheImage((element.widget as Image).image, element);
+      }
+    });
+    await _frames();
+    await expectLater(find.byType(MaterialApp).first, matchesGoldenFile(path));
+    debugDisableShadows = true;
+  }
+}
+
+/// Writes each image rather than comparing it.
+class _Written extends LocalFileComparator {
+  _Written(super.testFile);
+
+  @override
+  Future<bool> compare(List<int> imageBytes, Uri golden) async {
+    final file = File.fromUri(basedir.resolveUri(golden))
+      ..createSync(recursive: true);
+    await file.writeAsBytes(imageBytes);
+    return true;
+  }
+}

@@ -73,6 +73,46 @@ void main() {
     });
   });
 
+  group('a card of another photo', () {
+    CandidateCard note(String front, String answer) =>
+        CandidateCard(front: front, answer: answer, topic: '생물');
+
+    test('with the same front and answer is not added again, and is of both '
+        'photos', () {
+      final list = ImportList([note('가', '하나')], const {});
+      list.addPhoto([note(' 가', '하나 '), note('나', '둘')]);
+      expect(_sides(list), [('가', '하나'), ('나', '둘')]);
+      expect(list.rows.first.alsoOn, {1});
+      expect((list.sharedOf(0), list.sharedOf(1)), (0, 1));
+    });
+
+    test('with another answer is a card of its own', () {
+      final list = ImportList([note('가', '하나')], const {});
+      list.addPhoto([note('가', '둘')]);
+      expect(_sides(list), [('가', '하나'), ('가', '둘')]);
+    });
+
+    test('is compared as the photo gave it, whatever became of the first', () {
+      final list = ImportList([note('가', '하나')], const {});
+      list.rows.single
+        ..answer = '고친 답'
+        ..included = false;
+      list.addPhoto([note('가', '하나')]);
+      expect(list.rows.single.answer, '고친 답');
+      expect(list.rows.single.included, isFalse);
+    });
+
+    test('keeps its photos when one is added before them', () {
+      final list = ImportList([note('가', '하나')], const {});
+      list
+        ..addPhoto([note('가', '하나'), note('나', '둘')])
+        ..addPhoto([note('다', '셋')], at: 0);
+      expect(_sides(list), [('다', '셋'), ('가', '하나'), ('나', '둘')]);
+      expect(list.sections.map((section) => section.photo), [0, 1, 2]);
+      expect(list.sharedOf(2), 1);
+    });
+  });
+
   test('the count is one per card key, as cards of one key merge into one', () {
     final list = ImportList([
       _word('big', [(null, '크다')]),

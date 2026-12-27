@@ -9,6 +9,7 @@ export 'src/failure.dart'
         RefineFailure,
         RefineLimitReached,
         RefineModelFailed,
+        RefineMonthLimitReached,
         RefineNeedsPlan,
         RefineNotOpen,
         RefineOffline,

@@ -328,6 +328,7 @@ void main() {
           ),
           (429, {'error': 'refine_limit'}, isA<RefineServiceFailed>()),
           (429, {'error': 'rate_limited'}, isA<RefineRateLimited>()),
+          (429, {'error': 'month_limit'}, isA<RefineMonthLimitReached>()),
           (429, {'error': 'busy'}, isA<RefineBusy>()),
           (502, {'error': 'model_error'}, isA<RefineModelFailed>()),
           (503, {'error': 'unavailable'}, isA<RefineUnavailable>()),

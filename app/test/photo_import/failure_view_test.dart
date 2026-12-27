@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:knowno/design/mascot.dart';
+import 'package:knowno/design/app_button.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 import 'package:knowno/photo_import/src/failure.dart';
@@ -10,36 +10,65 @@ import 'package:knowno/photo_import/src/failure_view.dart';
 import '../word_breaks.dart';
 
 void main() {
-  for (final failure in const [ModelFailed(), NoCardsFound()]) {
-    testWidgets(
-      '$failure draws the sad mascot over its words, none of it red',
-      (tester) async {
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: lightTheme,
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            locale: const Locale('en'),
-            home: FailureView(
-              failure: failure,
-              onRetry: null,
-              onRetake: () {},
-              retakeLabel: 'Retake',
-              onOpenSettings: null,
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
+  Future<void> open(
+    WidgetTester tester,
+    PhotoImportFailure failure,
+    Locale locale,
+    List<FailureAction> actions,
+  ) => tester.pumpWidget(
+    MaterialApp(
+      theme: lightTheme,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      locale: locale,
+      home: FailureView(
+        failure: failure,
+        image: null,
+        onOpenPhoto: () {},
+        actions: actions,
+      ),
+    ),
+  );
 
-        final mascot = find.byType(Mascot);
-        expect(tester.widget<Mascot>(mascot).expression, MascotExpression.sad);
-        for (final text in tester.widgetList<Text>(find.byType(Text))) {
-          expect(text.style?.color, isNot(AppColors.light.dontKnowText));
-        }
-        expect(find.byType(Icon), findsOneWidget, reason: 'the close alone');
-      },
-    );
+  for (final failure in const [ModelFailed(), NoCardsFound()]) {
+    testWidgets('$failure says what to do and that it cost nothing, none of it '
+        'red, over its two ways on', (tester) async {
+      final taps = <String>[];
+      await open(tester, failure, const Locale('en'), [
+        (label: 'First', onTap: () => taps.add('first')),
+        (label: 'Second', onTap: () => taps.add('second')),
+      ]);
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final (title, body) = describeNoCards(l10n, failure);
+      expect(find.bySemanticsLabel(title), findsOneWidget);
+      expect(find.bySemanticsLabel(body), findsOneWidget);
+      expect(body, contains(l10n.photoNotCounted));
+      for (final text in tester.widgetList<Text>(find.byType(Text))) {
+        expect(text.style?.color, isNot(AppColors.light.dontKnowText));
+      }
+      expect(find.byType(Icon), findsOneWidget, reason: 'the close alone');
+      final buttons = tester.widgetList<AppButton>(find.byType(AppButton));
+      expect(
+        [for (final button in buttons) button.variant],
+        [AppButtonVariant.primary, AppButtonVariant.flat],
+      );
+      for (final button in buttons) {
+        button.onPressed!();
+      }
+      expect(taps, ['first', 'second']);
+    });
   }
+
+  test('a try that did cost, or was never made, says nothing of the cost', () {
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    for (final failure in const [
+      PhotoLimitReached(limit: 10, period: LimitPeriod.month),
+      PhotoAccessDenied('denied'),
+    ]) {
+      final (_, body) = describeNoCards(l10n, failure);
+      expect(body, isNot(contains(l10n.photoNotCounted)));
+    }
+  });
 
   testWidgets(
     'the refused-access message breaks only between Korean words on a phone, '
@@ -50,20 +79,11 @@ void main() {
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final semantics = tester.ensureSemantics();
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: lightTheme,
-          locale: const Locale('ko'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: FailureView(
-            failure: const PhotoAccessDenied('denied'),
-            onRetry: null,
-            onRetake: () {},
-            retakeLabel: '다시 찍기',
-            onOpenSettings: () {},
-          ),
-        ),
+      await open(
+        tester,
+        const PhotoAccessDenied('denied'),
+        const Locale('ko'),
+        const [],
       );
       final message = describePhotoImportFailure(
         lookupAppLocalizations(const Locale('ko')),

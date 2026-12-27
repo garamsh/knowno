@@ -1,6 +1,9 @@
+import 'dart:ui' show CheckedState;
+
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart' hide Card;
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -14,9 +17,12 @@ import 'package:knowno/design/round_check.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 import 'package:knowno/photo_import/photo_import.dart';
+import 'package:knowno/photo_import/src/card_tile.dart' show CardTile;
 import 'package:knowno/photo_import/src/import_job.dart' show PhotoRead;
 import 'package:knowno/photo_import/src/photo_viewer.dart' show PhotoViewer;
+import 'package:knowno/refinement/refinement.dart';
 
+import '../app_fonts.dart';
 import '../contrast.dart';
 import '../home/home_data.dart';
 
@@ -45,6 +51,9 @@ class _Import {
   final photos = FakePhotoSource();
   final client = FakeExtractionClient();
 
+  /// Refining, closed to the user until a test opens it.
+  final refiner = FakeRefineClient()..standing = null;
+
   /// Where the job is kept, which a later [open] given it restores from, as
   /// the app's next open does.
   final MemoryImportJobStore store;
@@ -56,9 +65,14 @@ class _Import {
     preferences: preferences,
     store: store,
     decks: repository,
-    refiner: null,
-    newId: () => throw UnimplementedError('not called'),
+    refiner: refiner,
+    // Only a refined card's 칸 take ids before they are saved.
+    newId: () => refiner.calls.isEmpty
+        ? throw UnimplementedError('not called')
+        : 'cell${_ids++}',
   );
+
+  var _ids = 0;
 
   /// Semantics, on for the import's life, so rows are found by what a
   /// screen reader hears.
@@ -104,6 +118,11 @@ class _Import {
       }
       return (frenchDeck, spanishDeck);
     }))!;
+    // As wide as a phone, and tall enough to draw a short list whole.
+    tester.view
+      ..physicalSize = const Size(420, 1400)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final preferences = await openPreferences(tester, const {}, refuseWrites);
     final import = _Import._(
       tester,
@@ -114,7 +133,7 @@ class _Import {
       restoring ?? MemoryImportJobStore(),
     );
     import._semantics;
-    if (restoring != null) await import.imports.restore();
+    await import.imports.openFor(testUser);
     before?.call(import);
     final target = deck == null ? frenchDeck.id : deck(import);
     await tester.pumpWidget(
@@ -308,6 +327,15 @@ class _Import {
     await tester.pumpAndSettle();
   }
 
+  /// Takes a photo that gives [cards], which refining is open for.
+  Future<void> refinable(Map<String, String> cards) async {
+    refiner.standing = (open: true, notes: false, setLimit: 10, used: 0);
+    await shoot();
+    client.calls.single.setId = 'set';
+    client.answer(cards);
+    await tester.pumpAndSettle();
+  }
+
   /// The list row showing [text], which a drag moves.
   Finder row(String text) =>
       find.ancestor(of: _shown(text), matching: find.byType(Dismissible)).first;
@@ -318,17 +346,37 @@ class _Import {
     await tester.pumpAndSettle();
   }
 
-  /// The check of the row whose front reads [front].
-  Finder check(String front) => find.bySemanticsLabel('Include $front');
+  /// The button of the row whose front reads [front] that puts it back, there
+  /// while the row is left out.
+  Finder _putBack(String front) => find.bySemanticsLabel('Include $front');
+
+  Future<void> leaveOut(String front) => swipe(front, -600);
+
+  Future<void> putBack(String front) => tap(_putBack(front));
 
   /// Whether the row whose front reads [front] is included.
-  bool included(String front) =>
-      isSemantics(isChecked: true)
-          .matches(tester.getSemantics(check(front)), {});
+  bool included(String front) {
+    expect(_shown(front), findsOneWidget);
+    return _putBack(front).evaluate().isEmpty;
+  }
 
-  /// Opens the form menu of the section titled [title].
-  Future<void> menu(String title) =>
-      tap(find.bySemanticsLabel(RegExp('^${RegExp.escape(title)} card form')));
+  /// Opens the ⋯ menu on the form of the section named [title] there.
+  Future<void> menu(String title) async {
+    await openActions();
+    await pickItem(title);
+  }
+
+  /// Whether the form of the section named [title] has [choice] checked.
+  Future<bool> formHas(String title, String choice) async {
+    await menu(title);
+    final checked = tester
+        .getSemantics(find.widgetWithText(MenuItemButton, choice))
+        .flagsCollection
+        .isChecked;
+    await tester.tapAt(Offset.zero);
+    await tester.pumpAndSettle();
+    return checked == CheckedState.isTrue;
+  }
 
   /// Picks the menu item reading [label].
   Future<void> pickItem(String label) =>
@@ -382,10 +430,9 @@ class _CountingDecks extends UnreadableDecks {
   }
 }
 
-/// What a photo's row says when the device could not keep it, as a pattern.
-final _notKept = RegExp.escape(
-  "Couldn't keep this photo on the device. Check the free space and choose it again.",
-);
+/// What is said of a photo the device could not keep.
+const _notKept =
+    "Couldn't keep this photo on the device. Check the free space and choose it again.";
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -414,7 +461,7 @@ void main() {
         expect(import.bar, 'Review 4 cards');
 
         await import.reopen();
-        expect(_shown('Words found'), findsOneWidget);
+        expect(_made, findsOneWidget);
         await import.tap(find.byTooltip('Close'));
         await import.tap(_shown('Discard'));
         expect(import.bar, isNull);
@@ -423,17 +470,16 @@ void main() {
     );
 
     testWidgets(
-      'once only failed photos are left to read, the bar says how many failed, against one still reading',
+      'once every photo failed, the bar says how many did, against one still reading',
       (tester) async {
         final import = await _Import.open(tester);
-        await import.pickSeveral(3);
+        await import.pickSeveral(2);
         await import.back();
-        await import.answerCall(0, {'chat': 'cat'});
-        import.calls(1).answer.completeError(const ModelFailed());
+        import.calls(0).answer.completeError(const ModelFailed());
         await import.frames();
         // Control: a photo still reading keeps the count.
-        expect(import.bar, 'Reading photos 1/3');
-        import.calls(2).answer.completeError(const ModelFailed());
+        expect(import.bar, 'Reading photos 0/2');
+        import.calls(1).answer.completeError(const ModelFailed());
         await import.frames();
         expect(import.bar, "Couldn't read 2 photos");
         await import.close();
@@ -474,11 +520,11 @@ void main() {
         expect(_shown('Resume reading 2 photos?'), findsOneWidget);
         await next.tap(_shown('Resume'));
         expect(next.client.calls, hasLength(2), reason: 'the unread alone');
-        expect(find.bySemanticsLabel('Read 1 of 3 photos'), findsOneWidget);
+        expect(find.bySemanticsLabel('Read 0 of 2 photos'), findsOneWidget);
         await next.answerCall(0, {'chien': 'dog'});
         await next.answerCall(1, {'oiseau': 'bird'});
         await tester.pumpAndSettle();
-        expect(_shown('Words found'), findsOneWidget);
+        expect(_made, findsOneWidget);
         expect(_shown('chat'), findsOneWidget, reason: 'read before the close');
         expect(next.client.calls, hasLength(2), reason: 'nothing resent');
         await next.close();
@@ -499,19 +545,19 @@ void main() {
         expect(import.client.calls, hasLength(3), reason: 'no user action');
         expect(import.calls(2).cursor, 'first');
         expect(import.calls(2).photo.bytes, import.calls(0).photo.bytes);
-        expect(find.bySemanticsLabel(RegExp(r'^Photo 1\nReading')), findsOne);
+        expect(find.bySemanticsLabel('Photo 1, Reading'), findsOne);
 
         await import.answerCall(2, {
           'Chat ': 'cat again',
           'chien': 'dog',
         }, cursor: 'second');
         expect(import.calls(3).cursor, 'second');
-        expect(find.bySemanticsLabel(RegExp(r'^Photo 1\nReading')), findsOne);
+        expect(find.bySemanticsLabel('Photo 1, Reading'), findsOne);
         expect(find.bySemanticsLabel('Read 1 of 2 photos'), findsOneWidget);
 
         await import.answerCall(3, {});
         await tester.pumpAndSettle();
-        expect(_shown('Words found'), findsOneWidget);
+        expect(_made, findsOneWidget);
         expect(import.client.calls, hasLength(4), reason: 'none after the end');
         expect(
           switch (import.imports.job?.photos.first.state) {
@@ -549,7 +595,7 @@ void main() {
             .answer
             .completeError(const ServiceFailed('HTTP 410 cursor_expired'));
         await import.frames();
-        expect(find.bySemanticsLabel("Couldn't read 1 photo"), findsOneWidget);
+        expect(_shown("Couldn't read 1 photo"), findsOneWidget);
         expect(import.client.calls, hasLength(3), reason: 'nothing sent on');
 
         await import.tap(_shown('Try again'));
@@ -557,7 +603,7 @@ void main() {
         expect(import.calls(3).cursor, isNull, reason: 'from the start');
         await import.answerCall(3, {'chien': 'dog'});
         await tester.pumpAndSettle();
-        expect(_shown('Words found'), findsOneWidget);
+        expect(_made, findsOneWidget);
         expect(_shown('chat'), findsOneWidget, reason: 'read before the 410');
         expect(import.imports.job?.list?.cardCount, 3);
         await import.close();
@@ -581,7 +627,7 @@ void main() {
         expect(next.calls(0).cursor, 'kept');
         await next.answerCall(0, {'chien': 'dog'});
         await tester.pumpAndSettle();
-        expect(_shown('Words found'), findsOneWidget);
+        expect(_made, findsOneWidget);
         expect(_shown('chat'), findsOneWidget, reason: 'read before the close');
         expect(next.imports.job?.list?.cardCount, 3);
         expect(next.client.usages, 0, reason: 'not counted again');
@@ -622,7 +668,7 @@ void main() {
         expect(next.bar, 'Review 2 cards');
         await next.reopen();
         expect(_shown('Resume'), findsNothing, reason: 'nothing to resume');
-        expect(_shown('Words found'), findsOneWidget);
+        expect(_made, findsOneWidget);
         expect(next.client.calls, isEmpty);
         await next.close();
       },
@@ -634,7 +680,7 @@ void main() {
         final first = await _Import.open(tester);
         await first.extract({'chat': 'cat', 'chien': 'dog'});
         await first.editFront('chat', 'le chat');
-        await first.tap(first.check('chien'));
+        await first.leaveOut('chien');
         await first.imports.job!.add([() async => testPhoto]);
         await first.frames();
         await first.close();
@@ -671,7 +717,7 @@ void main() {
         final next = await _Import.open(tester, restoring: first.store);
         expect(next.bar, 'Review 3 cards');
         await next.reopen();
-        expect(_shown('Words found'), findsOneWidget);
+        expect(_made, findsOneWidget);
         expect(next.client.calls, isEmpty, reason: 'nothing resent');
         await next.close();
       },
@@ -686,9 +732,11 @@ void main() {
         );
         await import.pickSeveral(2);
         await import.answerCall(0, {'chat': 'cat'});
+        await import.answerCall(1, {'chien': 'dog'});
+        await tester.pumpAndSettle();
         expect(import.store.heldWrites, isNotEmpty, reason: 'a write held');
 
-        await import.tap(_shown('Cancel'));
+        await import.tap(find.byTooltip('Close'));
         await import.tap(_shown('Discard'));
         await import.releaseWritesNewestFirst();
         await tester.pumpAndSettle();
@@ -700,7 +748,7 @@ void main() {
     );
 
     testWidgets(
-      'a photo the device cannot keep fails on its row, offering only to remove it, and the others go on',
+      'a photo the device cannot keep fails alone, offering only to remove it once the others are read, and the others go on',
       (tester) async {
         final import = await _Import.open(
           tester,
@@ -709,21 +757,20 @@ void main() {
         await import.pickSeveral(2);
 
         expect(import.client.calls, hasLength(1), reason: 'the first kept');
-        expect(
-          find.bySemanticsLabel(RegExp('^Photo 2\\n$_notKept')),
-          findsOneWidget,
-        );
-        expect(_shown('Try again'), findsNothing);
-        expect(_shown('Remove'), findsOneWidget);
+        expect(find.bySemanticsLabel('Photo 2, Not read'), findsOneWidget);
         await import.answerCall(0, {'chat': 'cat'});
+        await tester.pumpAndSettle();
+        expect(_shown(_notKept), findsOneWidget);
+        expect(_shown('Try again'), findsNothing);
         await import.tap(_shown('Remove'));
-        expect(_shown('Words found'), findsOneWidget);
+        expect(_shown(_notKept), findsNothing);
+        expect(_made, findsOneWidget);
         await import.close();
       },
     );
 
     testWidgets(
-      'a photo whose kept file is gone fails on its row, offering only to remove it',
+      'a photo whose kept file is gone fails alone, offering only to remove it once the others are read',
       (tester) async {
         final import = await _Import.open(
           tester,
@@ -732,15 +779,14 @@ void main() {
         await import.pickSeveral(2);
 
         expect(import.client.calls, hasLength(1), reason: 'the first read');
-        expect(
-          find.bySemanticsLabel(RegExp('^Photo 2\\n$_notKept')),
-          findsOneWidget,
-        );
-        expect(_shown('Try again'), findsNothing);
-        expect(_shown('Remove'), findsOneWidget);
+        expect(find.bySemanticsLabel('Photo 2, Not read'), findsOneWidget);
         await import.answerCall(0, {'chat': 'cat'});
+        await tester.pumpAndSettle();
+        expect(_shown(_notKept), findsOneWidget);
+        expect(_shown('Try again'), findsNothing);
         await import.tap(_shown('Remove'));
-        expect(_shown('Words found'), findsOneWidget);
+        expect(_shown(_notKept), findsNothing);
+        expect(_made, findsOneWidget);
         await import.close();
       },
     );
@@ -772,7 +818,7 @@ void main() {
           await import.answerCall(i, {'w$i': 'm$i'});
         }
         await tester.pumpAndSettle();
-        expect(_shown('Words found'), findsOneWidget);
+        expect(_made, findsOneWidget);
         await toEnd();
         expect(_shown('Add more photos'), findsOneWidget, reason: 'under 50');
 
@@ -817,7 +863,7 @@ void main() {
         await import.answerCall(2, {'oiseau': 'bird'});
         await import.answerCall(3, {'cheval': 'horse'});
         await tester.pumpAndSettle();
-        expect(_shown('Words found'), findsOneWidget);
+        expect(_made, findsOneWidget);
         await import.close();
       },
     );
@@ -825,21 +871,18 @@ void main() {
     testWidgets(
       'each photo shows its state, and the heading is read as the photo being read of all',
       (tester) async {
-        tester.view.physicalSize = const Size(1170, 2532);
-        addTearDown(tester.view.reset);
         final import = await _Import.open(tester);
         await import.pickSeveral(4);
 
         expect(find.bySemanticsLabel('Read 0 of 4 photos'), findsOneWidget);
-        expect(find.bySemanticsLabel(RegExp(r'^Photo 1\nReading')), findsOne);
-        expect(find.bySemanticsLabel(RegExp(r'^Photo 4\nWaiting')), findsOne);
+        expect(find.bySemanticsLabel('Photo 1, Reading'), findsOne);
+        expect(find.bySemanticsLabel('Photo 4, Waiting'), findsOne);
         await import.answerCall(0, {'chat': 'cat'});
-        expect(find.bySemanticsLabel(RegExp(r'^Photo 1\n1 card')), findsOne);
-        expect(find.bySemanticsLabel(RegExp(r'^Photo 4\nReading')), findsOne);
+        expect(find.bySemanticsLabel('Photo 1, 1 card'), findsOne);
+        expect(find.bySemanticsLabel('Photo 4, Reading'), findsOne);
         expect(find.bySemanticsLabel('Read 1 of 4 photos'), findsOneWidget);
-        // A photo read is ink, not the green that means 안다 alone (#454).
+        // A photo read is not the green that means 안다 alone (#454).
         final read = tester.widget<Icon>(find.byIcon(LucideIcons.check));
-        expect(read.color, AppColors.light.ink);
         expect(read.color, isNot(AppColors.light.know));
         await import.close();
       },
@@ -856,7 +899,7 @@ void main() {
             )
             .value;
 
-        // The thinking mascot reads along until a row shows a failure's red.
+        // The thinking mascot reads along.
         expect(
           tester.widget<Mascot>(find.byType(Mascot)).expression,
           MascotExpression.thinking,
@@ -866,15 +909,15 @@ void main() {
         await import.frames();
         expect(find.bySemanticsLabel('Read 0 of 3 photos'), findsOneWidget);
         expect(bar(), 0);
-        expect(find.byType(Mascot), findsNothing);
+        expect(find.bySemanticsLabel('Photo 1, Not read'), findsOneWidget);
 
         await import.answerCall(1, {'chien': 'dog'});
         expect(find.bySemanticsLabel('Read 1 of 3 photos'), findsOneWidget);
         expect(bar(), closeTo(1 / 3, 1e-9));
 
         await import.answerCall(2, {'oiseau': 'bird'});
-        expect(find.bySemanticsLabel("Couldn't read 1 photo"), findsOneWidget);
-        expect(bar(), closeTo(2 / 3, 1e-9));
+        expect(_shown("Couldn't read 1 photo"), findsOneWidget);
+        expect(find.byType(LinearProgressIndicator), findsNothing);
         await import.close();
       },
     );
@@ -889,22 +932,22 @@ void main() {
         expect(import.client.calls, hasLength(3), reason: 'the rest go on');
         await import.answerCall(1, {'chien': 'dog'});
         await import.answerCall(2, {'oiseau': 'bird'});
-        expect(find.bySemanticsLabel("Couldn't read 1 photo"), findsOneWidget);
-        expect(_shownContaining("Couldn't read the cards"), findsOneWidget);
+        expect(_shown("Couldn't read 1 photo"), findsOneWidget);
+        expect(_shown("It didn't use up a photo"), findsOneWidget);
 
         await tester.tap(_shown('Try again'));
         await import.frames();
         expect(import.client.calls, hasLength(4));
         await import.answerCall(3, {'chat': 'cat'});
         await tester.pumpAndSettle();
-        expect(_shown('Words found'), findsOneWidget);
+        expect(_made, findsOneWidget);
         expect(find.bySemanticsLabel(RegExp('^Photo 1, ')), findsOne);
         await import.close();
       },
     );
 
     testWidgets(
-      '"Retry failed photos" sends again the two photos that failed, in order, and not the one read',
+      '"Try again" sends again the two photos that failed, in order, and not the one read',
       (tester) async {
         final import = await _Import.open(tester);
         import.photos.libraryPhotos = [
@@ -916,11 +959,7 @@ void main() {
           [10, 20, 30],
           reason: 'each photo told apart by its width',
         );
-        expect(
-          _shown('Retry failed photos'),
-          findsNothing,
-          reason: 'none failed',
-        );
+        expect(_shown('Try again'), findsNothing, reason: 'none failed');
 
         import.calls(0).answer.completeError(const ModelFailed());
         await import.answerCall(1, {'chien': 'dog'});
@@ -929,18 +968,18 @@ void main() {
             .answer
             .completeError(ExtractionOffline(Exception('down')));
         await import.frames();
-        expect(find.bySemanticsLabel("Couldn't read 2 photos"), findsOneWidget);
+        expect(_shown("Couldn't read 2 photos"), findsOneWidget);
 
-        await import.tap(_shown('Retry failed photos'));
+        await import.tap(_shown('Try again'));
         expect(
           [for (final call in import.client.calls.skip(3)) call.photo.width],
           [10, 30],
         );
-        expect(_shown('Retry failed photos'), findsNothing);
+        expect(_shown('Try again'), findsNothing);
         await import.answerCall(3, {'chat': 'cat'});
         await import.answerCall(4, {'oiseau': 'bird'});
         await tester.pumpAndSettle();
-        expect(_shown('Words found'), findsOneWidget);
+        expect(_made, findsOneWidget);
         expect(import.client.calls, hasLength(5), reason: 'none sent again');
         expect(import.imports.job?.list?.cardCount, 3);
         await import.close();
@@ -948,7 +987,7 @@ void main() {
     );
 
     testWidgets(
-      '"Retry failed photos" leaves a failure no retry can help, and is not offered for it alone',
+      '"Try again" leaves a failure no retry can help, and is not offered for it alone',
       (tester) async {
         final import = await _Import.open(tester);
         import.photos.libraryPhotos = [
@@ -958,9 +997,9 @@ void main() {
         import.calls(0).answer.completeError(const NoCardsFound());
         import.calls(1).answer.completeError(const ModelFailed());
         await import.answerCall(2, {'oiseau': 'bird'});
-        expect(find.bySemanticsLabel("Couldn't read 2 photos"), findsOneWidget);
+        expect(_shown("Couldn't read 2 photos"), findsOneWidget);
 
-        await import.tap(_shown('Retry failed photos'));
+        await import.tap(_shown('Try again'));
         expect(
           [for (final call in import.client.calls.skip(3)) call.photo.width],
           [20],
@@ -968,12 +1007,15 @@ void main() {
         );
         import.calls(3).answer.completeError(const ModelFailed());
         await import.frames();
-        expect(_shown('Retry failed photos'), findsOneWidget);
+        expect(_shown('Try again'), findsOneWidget);
 
-        await import.tap(_shown('Remove').at(1));
-        expect(find.bySemanticsLabel("Couldn't read 1 photo"), findsOneWidget);
+        await import.tap(_shown('Try again'));
+        await import.answerCall(4, {'chien': 'dog'});
+        await tester.pumpAndSettle();
+        expect(_shown("Couldn't read 1 photo"), findsOneWidget);
         expect(_shownContaining('No cards found'), findsOneWidget);
-        expect(_shown('Retry failed photos'), findsNothing);
+        expect(_shown('Try again'), findsNothing);
+        expect(_shown('Remove'), findsOneWidget);
         await import.close();
       },
     );
@@ -989,8 +1031,253 @@ void main() {
 
         await tester.tap(_shown('Remove'));
         await tester.pumpAndSettle();
-        expect(_shown('Words found'), findsOneWidget);
+        expect(_made, findsOneWidget);
         expect(_shown('chien'), findsOneWidget);
+        await import.close();
+      },
+    );
+
+    testWidgets(
+      'the cards read show while others are read, and "Stop" sends no more but takes the cards of those sent',
+      (tester) async {
+        final import = await _Import.open(tester);
+        await import.pickSeveral(5);
+        await import.answerCall(0, {'chien': 'dog'});
+        await import._pumpPast(_shown('See 1 card now'));
+        expect(_shown('1 card so far'), findsOneWidget);
+        expect(_shown('chien'), findsOneWidget);
+        expect(_shown('Read 1 of 5 photos'), findsOneWidget);
+        expect(_made, findsNothing);
+
+        await import._pumpPast(_shown('Stop'));
+        expect(_shown('Read 1 of 4 photos'), findsOneWidget);
+        expect(_shown('Stop'), findsNothing, reason: 'nothing left to stop');
+        await import.answerCall(1, {'chat': 'cat'});
+        await import.answerCall(2, {'oiseau': 'bird'});
+        await import.answerCall(3, {'lion': 'lion'});
+        await tester.pumpAndSettle();
+
+        expect(_shown('Made 4 cards'), findsOneWidget);
+        expect(_shown('lion').first, findsOneWidget);
+        expect(import.client.calls, hasLength(4), reason: 'the fifth not sent');
+        expect(import.client.calls.any((call) => call.cancelled), isFalse);
+        await import.close();
+      },
+    );
+
+    for (final (scale, beside) in [
+      (1.0, true),
+      (1.5, true),
+      (2.0, false),
+      (3.12, false),
+    ]) {
+      testWidgets(
+        'at text scale $scale every card stands ${beside ? 'beside one line at one place' : 'stacked, with no line'}, and no text is cut',
+        (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final import = await _Import.open(tester);
+          tester.view.physicalSize = const Size(390, 6000);
+          await import.extractCards(const [
+            CandidateCard(front: 'vague', answer: '모호한', topic: 'Page'),
+            CandidateCard(
+              front: '명반응과 캘빈 회로는 각각 엽록체의 어느 부분에서 일어나나요?',
+              answer: '스트로마',
+              topic: 'Page',
+            ),
+            CandidateCard(
+              front: 'cell',
+              answer: '1. 해당 과정\n2. TCA 회로\n3. 산화적 인산화와 전자 전달계를 지나는 과정',
+              topic: 'Page',
+            ),
+            CandidateCard(
+              front: 'https://example.com/a/very/long/address/without/a/space',
+              answer: 'CH3CH2CH2CH2CH2CH2CH2CH2CH2CH2CH2CH2CH2CH2CH2CH2CH2COOH',
+              topic: 'Page',
+            ),
+          ]);
+
+          final tiles = find.byType(CardTile);
+          expect(tiles, findsNWidgets(4));
+          final places = <double>{};
+          for (final tile in tiles.evaluate()) {
+            final card = tester.getRect(find.byWidget(tile.widget));
+            final inTile = find.descendant(
+              of: find.byWidget(tile.widget),
+              matching: find.byType(ColoredBox),
+            );
+            for (final line in inTile.evaluate()) {
+              final rect = tester.getRect(find.byWidget(line.widget));
+              if (rect.width != 1) continue;
+              places.add(rect.left);
+              expect(card.bottom - rect.bottom, closeTo(16, 1));
+              expect(rect.top - card.top, closeTo(8, 1));
+            }
+            final texts = [
+              for (final element
+                  in find
+                      .descendant(
+                        of: find.byWidget(tile.widget),
+                        matching: find.byType(RichText),
+                      )
+                      .evaluate())
+                element.renderObject! as RenderParagraph,
+            ];
+            expect(texts, hasLength(2));
+            for (final text in texts) {
+              expect(text.didExceedMaxLines, isFalse);
+              expect(text.overflow, isNot(TextOverflow.ellipsis));
+              final rect = text.localToGlobal(Offset.zero) & text.size;
+              expect(card.contains(rect.topLeft), isTrue);
+              expect(card.contains(rect.bottomRight), isTrue);
+              // A space at a line's end may hang past it, a letter may not.
+              for (final letter in RegExp(
+                r'[^\s\u2060]',
+              ).allMatches(text.text.toPlainText())) {
+                for (final box in text.getBoxesForSelection(
+                  TextSelection(
+                    baseOffset: letter.start,
+                    extentOffset: letter.end,
+                  ),
+                )) {
+                  expect(box.right, lessThanOrEqualTo(text.size.width + 0.5));
+                }
+              }
+            }
+            final [front, back] = [
+              for (final text in texts) text.localToGlobal(Offset.zero),
+            ];
+            if (beside) {
+              final [middle, other] = [
+                for (final text in texts)
+                  text.localToGlobal(text.size.center(Offset.zero)).dy,
+              ];
+              expect(middle, moreOrLessEquals(other, epsilon: 1));
+              expect(front.dx, lessThan(places.single));
+              expect(back.dx, greaterThan(places.single));
+            } else {
+              expect(front.dx, back.dx);
+              expect(front.dy, lessThan(back.dy));
+            }
+          }
+          expect(places, hasLength(beside ? 1 : 0));
+          await import.close();
+        },
+      );
+    }
+
+    testWidgets(
+      'a refinement says in the title what it does and did, holds the cards while it runs, and is taken back beside the note',
+      (tester) async {
+        final import = await _Import.open(tester);
+        await import.refinable({'chien': 'dog', 'chat': 'cat'});
+        expect(_shown('Made 2 cards'), findsOneWidget);
+        expect(_shown('Undo'), findsNothing);
+
+        await import._pumpPast(_shown('Easier'));
+        expect(_shown('Making cards easier'), findsOneWidget);
+        expect(_shown('Made 2 cards'), findsNothing);
+        expect(
+          tester.getSemantics(_shown('Making cards easier')),
+          isSemantics(isHeader: true, isLiveRegion: true),
+        );
+        // Nothing of the list answers, nor another action.
+        await tester.tap(_shown('chien'), warnIfMissed: false);
+        await tester.drag(
+          import.row('chat'),
+          const Offset(-600, 0),
+          warnIfMissed: false,
+        );
+        await tester.tap(_shown('Shorter'), warnIfMissed: false);
+        await tester.tap(_shown('Add 2 cards'), warnIfMissed: false);
+        await import.frames();
+        expect(find.byType(AppSheet), findsNothing);
+        expect(import.included('chat'), isTrue);
+        expect(import.refiner.calls, hasLength(1));
+        expect(import.repository.addCalls, 0);
+
+        import.refiner.calls.single.answer.complete(
+          Refinement(
+            changed: {
+              0: [TextCell.literal(front: 'chien', back: 'a dog')],
+            },
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(_shown('Made 1 card easier'), findsOneWidget);
+        expect(_shown('a dog'), findsOneWidget);
+        expect(find.byType(SnackBar), findsNothing);
+        expect(
+          tester.getCenter(_shown('Undo')).dy,
+          moreOrLessEquals(
+            tester.getCenter(_shown('Adds to the note French')).dy,
+            epsilon: 1,
+          ),
+        );
+
+        await import.tap(_shown('Undo'));
+        expect(_shown('Made 2 cards'), findsOneWidget);
+        expect(_shown('Undo'), findsNothing);
+        expect(_shown('dog'), findsOneWidget);
+        await import.close();
+      },
+    );
+
+    testWidgets(
+      'a refinement that ends short says why in the title, over the cards as they were, and one that can succeed is tried again',
+      (tester) async {
+        final import = await _Import.open(tester);
+        await import.refinable({'chien': 'dog'});
+        await import._pumpPast(_shown('Split'));
+        expect(_shown('Splitting cards'), findsOneWidget);
+        await import._pumpPast(_shown('Stop'));
+        expect(_shown('Made 1 card'), findsOneWidget);
+
+        await import._pumpPast(_shown('Shorter'));
+        import.refiner.calls.last.answer.completeError(
+          const RefineModelFailed(),
+        );
+        await tester.pumpAndSettle();
+        expect(_shown("Couldn't change them just now"), findsOneWidget);
+        expect(_shown('dog'), findsOneWidget);
+
+        await import._pumpPast(_shown('Try again'));
+        expect(import.refiner.calls.last.ask, isA<MakeShorter>());
+        import.refiner.calls.last.answer.completeError(const NothingToRefine());
+        await tester.pumpAndSettle();
+        expect(_shown('Nothing to change'), findsOneWidget);
+        expect(_shown('Try again'), findsNothing);
+        await import.close();
+      },
+    );
+
+    testWidgets('of 3,000 cards only those in sight are laid out', (
+      tester,
+    ) async {
+      final import = await _Import.open(tester);
+      await import.extract({for (var i = 0; i < 3000; i++) 'word $i': '뜻 $i'});
+      expect(_shown('Made 3000 cards'), findsOneWidget);
+      expect(find.byType(CardTile).evaluate().length, inInclusiveRange(5, 60));
+      await import.close();
+    });
+
+    testWidgets(
+      'several photos have no form in their headings: ⋯ asks whose cards, and turns those alone',
+      (tester) async {
+        final import = await _Import.open(tester);
+        await import.pickSeveral(2);
+        await import.answerCall(0, {'chien': 'dog'});
+        await import.answerCall(1, {'chat': 'cat'});
+        await tester.pumpAndSettle();
+        expect(find.bySemanticsLabel('Photo 1, 1 card'), findsOne);
+
+        await import.menu('Photo 2');
+        await import.pickItem('Meaning on the front');
+        await import.tap(_shown('Add 2 cards'));
+        expect(await import.cards(import.french), [
+          ('chien', 'dog', CardSource.import),
+          ('cat', 'chat', CardSource.import),
+        ]);
         await import.close();
       },
     );
@@ -1128,7 +1415,8 @@ void main() {
             .completeError(
               const PhotoLimitReached(limit: 30, period: LimitPeriod.day),
             );
-        await import.frames();
+        await import.answerCall(1, {'chien': 'dog'});
+        await tester.pumpAndSettle();
         expect(
           _shownContaining("You've used today's 30 photos."),
           findsOneWidget,
@@ -1178,7 +1466,7 @@ void main() {
     ) async {
       final import = await _Import.open(tester);
       await import.extract({'chat': 'cat'});
-      final title = tester.widget<Text>(_shown('Words found'));
+      final title = tester.widget<Text>(_made);
       expect(title.style?.fontSize, AppType.title.fontSize);
       expect(title.style?.height, AppType.title.height);
       await import.close();
@@ -1208,7 +1496,7 @@ void main() {
       (tester) async {
         final import = await _Import.open(tester);
         await import.extract({'chat': 'cat', 'chien': 'dog'});
-        await import.tap(import.check('chien'));
+        await import.leaveOut('chien');
         expect(import.included('chien'), isFalse);
 
         import.photos.libraryPhotos = [Future.value(testPhoto)];
@@ -1222,7 +1510,10 @@ void main() {
         expect(_shown('Photo 2'), findsOneWidget);
         expect(_shown('oiseau'), findsOneWidget);
         expect(import.included('chien'), isFalse);
-        expect(find.byTooltip('Photo actions'), findsNothing);
+        await import.openActions();
+        expect(_shown('Retake'), findsNothing);
+        // Control: the menu is open, with the photos' forms.
+        expect(find.widgetWithText(MenuItemButton, 'Photo 2'), findsOneWidget);
         await import.close();
       },
     );
@@ -1230,23 +1521,23 @@ void main() {
 
   group('photo viewer', () {
     testWidgets(
-      "a reading row's thumbnail opens its photo full screen, a swipe turns to the next, and the close returns to the reading, which went on underneath",
+      "the photo being read opens full screen at a tap, a swipe turns to the next, and the close returns to the reading, which went on underneath",
       (tester) async {
         final import = await _Import.open(tester);
         await import.pickSeveral(3);
 
-        await import.tap(find.bySemanticsLabel('View photo 1'));
-        expect(find.bySemanticsLabel('Photo 1 of 3'), findsOneWidget);
+        await import.tap(find.bySemanticsLabel('Your photo'));
+        expect(find.bySemanticsLabel('Original photo 1 of 3'), findsOneWidget);
         await import.answerCall(0, {'chat': 'cat'});
         expect(import.client.calls, hasLength(3), reason: 'reading goes on');
 
         await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
         await tester.pumpAndSettle();
-        expect(find.bySemanticsLabel('Photo 2 of 3'), findsOneWidget);
+        expect(find.bySemanticsLabel('Original photo 2 of 3'), findsOneWidget);
 
-        await import.tap(find.byTooltip('Close'));
+        await import.tap(find.byTooltip('Close').last);
         expect(find.byType(PhotoViewer), findsNothing);
-        expect(find.bySemanticsLabel(RegExp(r'^Photo 1\n1 card')), findsOne);
+        expect(find.bySemanticsLabel('Photo 1, 1 card'), findsOne);
         await import.close();
       },
     );
@@ -1261,7 +1552,7 @@ void main() {
         await tester.pumpAndSettle();
 
         await import.tap(find.bySemanticsLabel('View photo 2'));
-        expect(find.bySemanticsLabel('Photo 2 of 2'), findsOneWidget);
+        expect(find.bySemanticsLabel('Original photo 2 of 2'), findsOneWidget);
         await import.back();
         expect(find.byType(PhotoViewer), findsNothing);
         expect(import.hasPopped, isFalse);
@@ -1281,7 +1572,7 @@ void main() {
       (tester) async {
         final import = await _Import.open(tester);
         await import.pickSeveral(2);
-        await import.tap(find.bySemanticsLabel('View photo 1'));
+        await import.tap(find.bySemanticsLabel('Your photo'));
 
         final centre = tester.getCenter(find.byType(PageView));
         final one = await tester.startGesture(centre - const Offset(20, 0));
@@ -1306,7 +1597,7 @@ void main() {
 
         await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
         await tester.pumpAndSettle();
-        expect(find.bySemanticsLabel('Photo 1 of 2'), findsOneWidget);
+        expect(find.bySemanticsLabel('Original photo 1 of 2'), findsOneWidget);
         await import.close();
       },
     );
@@ -1321,7 +1612,7 @@ void main() {
 
         // From the camera, "Retake" takes another with it.
         await import.extract({'a': '1'});
-        expect(_shown('Choose again'), findsNothing);
+        expect(_shown('Choose another photo'), findsNothing);
         await import.retake('Retake');
         expect((import.photos.cameraCalls, import.photos.libraryCalls), (2, 0));
         await import.close();
@@ -1329,7 +1620,7 @@ void main() {
     );
 
     testWidgets(
-      'from the album, the retake reads "Choose again" and picks from it again',
+      'from the album, the retake reads "Choose another photo" and picks from it again',
       (tester) async {
         final import = await _Import.open(tester);
         await import.pick();
@@ -1337,15 +1628,15 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(_shown('Retake'), findsNothing);
-        await import.retake('Choose again');
+        await import.retake('Choose another photo');
         expect((import.photos.cameraCalls, import.photos.libraryCalls), (0, 2));
-        expect(_shown('Finding cards'), findsOneWidget);
+        expect(_shown('Making your cards'), findsOneWidget);
         await import.close();
       },
     );
 
     testWidgets(
-      'in Korean, an album photo\'s retake reads "다시 선택" on its failure and under the list\'s ⋯ (#638)',
+      'in Korean, an album photo\'s retake reads "다른 사진 고르기" on its failure and under the list\'s ⋯ (#638)',
       (tester) async {
         final ko = lookupAppLocalizations(const Locale('ko'));
         final import = await _Import.open(
@@ -1357,16 +1648,16 @@ void main() {
 
         await import.start(PhotoOrigin.album);
         expect(_shown(ko.photoUnreadable), findsOneWidget);
-        expect(_shown('다시 선택'), findsOneWidget);
-        expect(_shown('다른 사진 고르기'), findsNothing);
+        expect(_shown('다른 사진 고르기'), findsOneWidget);
+        expect(_shown('다시 선택'), findsNothing);
 
         import.photos.libraryFailure = null;
-        await import._pumpPast(_shown('다시 선택'));
+        await import._pumpPast(_shown('다른 사진 고르기'));
         import.client.answer({'a': '1'});
         await tester.pumpAndSettle();
         await import.tap(find.byTooltip(ko.importActions));
-        expect(_shown('다시 선택'), findsOneWidget);
-        expect(_shown('다른 사진 고르기'), findsNothing);
+        expect(_shown('다른 사진 고르기'), findsOneWidget);
+        expect(_shown('다시 선택'), findsNothing);
         await import.close();
       },
     );
@@ -1383,11 +1674,11 @@ void main() {
         await (source == 'Take photo' ? import.shoot() : import.pick());
 
         expect((import.photos.cameraCalls, import.photos.libraryCalls), calls);
-        expect(_shown('Finding cards'), findsOneWidget);
+        expect(_shown('Making your cards'), findsOneWidget);
         expect(import.client.calls.single.photo.bytes, testPhoto.bytes);
         import.client.answer({'chien': 'dog'});
         await tester.pumpAndSettle();
-        expect(_shown('Words found'), findsOneWidget);
+        expect(_made, findsOneWidget);
         await import.close();
       });
     }
@@ -1424,7 +1715,7 @@ void main() {
 
     for (final (source, origin, retake) in [
       ('the camera', PhotoOrigin.camera, 'Retake'),
-      ('the album', PhotoOrigin.album, 'Choose again'),
+      ('the album', PhotoOrigin.album, 'Choose another photo'),
     ]) {
       testWidgets(
         'a refused permission behind $source says so with a way to Settings, where an unreadable photo has none',
@@ -1512,36 +1803,35 @@ void main() {
         import.client.answer({'a': '1'});
         await tester.pumpAndSettle();
         await import.openActions();
-        expect(_shown('Choose again'), findsOneWidget);
+        expect(_shown('Choose another photo'), findsOneWidget);
         await import.close();
       },
     );
   });
 
   group('extracting', () {
-    testWidgets(
-      'shows the photo, the progress, skeleton rows and the privacy note',
-      (tester) async {
-        final import = await _Import.open(tester);
+    testWidgets('shows the photo, the progress and the privacy note', (
+      tester,
+    ) async {
+      final import = await _Import.open(tester);
 
-        await import.shoot();
+      await import.shoot();
 
-        expect(_shown('Finding cards'), findsOneWidget);
-        expect(
-          tester.widget<Mascot>(find.byType(Mascot)).expression,
-          MascotExpression.thinking,
-        );
-        expect(find.bySemanticsLabel('Your photo'), findsOneWidget);
-        expect(find.byType(LinearProgressIndicator), findsOneWidget);
-        expect(
-          _shown(
-            "Your photo is used only to make cards and isn't kept on the server",
-          ),
-          findsOneWidget,
-        );
-        await import.close();
-      },
-    );
+      expect(_shown('Making your cards'), findsOneWidget);
+      expect(
+        tester.widget<Mascot>(find.byType(Mascot)).expression,
+        MascotExpression.thinking,
+      );
+      expect(find.bySemanticsLabel('Your photo'), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      expect(
+        _shown(
+          "Your photo is used only to make cards and isn't kept on the server",
+        ),
+        findsOneWidget,
+      );
+      await import.close();
+    });
 
     testWidgets('cancel aborts the request and returns to where the user was', (
       tester,
@@ -1582,32 +1872,6 @@ void main() {
         await import.close();
       },
     );
-
-    for (final (reduceMotion, moves) in [(true, false), (false, true)]) {
-      testWidgets(
-        'with reduce motion ${reduceMotion ? 'on' : 'off'}, the skeleton rows ${moves ? 'shimmer' : 'hold still'}',
-        (tester) async {
-          final import = await _Import.open(
-            tester,
-            disableAnimations: reduceMotion,
-          );
-          await import.shoot();
-          final shimmer = find.descendant(
-            of: find.byType(ListView),
-            matching: find.byType(FadeTransition),
-          );
-          expect(shimmer, findsWidgets);
-          double opacity() =>
-              tester.widget<FadeTransition>(shimmer.first).opacity.value;
-
-          final before = opacity();
-          await tester.pump(const Duration(milliseconds: 600));
-
-          expect(opacity() != before, moves);
-          await import.close();
-        },
-      );
-    }
   });
 
   group('list', () {
@@ -1655,17 +1919,15 @@ void main() {
     ];
 
     testWidgets(
-      'a word page shows the words found, the deck, each topic with its count and form, and each row checked with its senses one per line',
+      'a word page counts the cards made and shows the deck, each topic with its count, and each row included with its senses one per line',
       (tester) async {
         final import = await _Import.open(tester);
         await import.extractCards(words);
 
-        expect(_shown('Words found'), findsOneWidget);
-        expect(_shown("Adds to the note '"), findsOneWidget);
-        expect(_shown('French'), findsOneWidget);
+        expect(_shown('Made 3 cards'), findsOneWidget);
+        expect(_shown('Adds to the note French'), findsOneWidget);
         expect(_shown('최빈출 단어 2'), findsOneWidget);
         expect(_shown('빈출 숙어 1'), findsOneWidget);
-        expect(_shown('Word on the front'), findsNWidgets(2));
         expect(_shown('face'), findsOneWidget);
         expect(_shown('[동]직면하다, 마주하다\n[명]표면, 겉면'), findsOneWidget);
         expect(_shown('~뿐만 아니라'), findsOneWidget, reason: 'no label');
@@ -1688,12 +1950,11 @@ void main() {
         expect(_shown('Made 3 cards'), findsOneWidget);
         expect(_shown('모음조화 2'), findsOneWidget);
         expect(_shown('Identify · 모음조화 1'), findsOneWidget);
-        expect(_shown('Question on the front'), findsNWidgets(2));
         expect(import.included('양성모음'), isTrue);
         expect(import.included("'아름다운 꽃'의 '아'"), isFalse);
         expect(_shown('Add 2 cards'), findsOneWidget);
 
-        await import.tap(import.check("'아름다운 꽃'의 '아'"));
+        await import.putBack("'아름다운 꽃'의 '아'");
         await import.tap(_shown('Add 3 cards'));
         expect(await import.cards(import.french), [
           ('양성모음', 'ㅏ ㅗ ㅑ ㅛ', CardSource.import),
@@ -1705,16 +1966,16 @@ void main() {
     );
 
     testWidgets(
-      'a check leaves a row out and puts it back, and only the rows checked are added',
+      'a row left out is put back by its button, and only the rows included are added',
       (tester) async {
         final import = await _Import.open(tester);
         await import.extractCards(words);
 
-        await import.tap(import.check('include'));
+        await import.leaveOut('include');
         expect(import.included('include'), isFalse);
         expect(_shown('Add 2 cards'), findsOneWidget);
-        await import.tap(import.check('in addition'));
-        await import.tap(import.check('in addition'));
+        await import.leaveOut('in addition');
+        await import.putBack('in addition');
         expect(import.included('in addition'), isTrue, reason: 'put back');
 
         await import.tap(_shown('Add 2 cards'));
@@ -1738,10 +1999,10 @@ void main() {
       expect(import.included('chien'), isFalse);
       expect(_shown('chien'), findsOneWidget, reason: 'still listed');
       expect(_shown('Add 1 card'), findsOneWidget);
-      // A swipe does not put it back; its check does.
+      // A swipe does not put it back; its button does.
       await import.swipe('chien', -600);
       expect(import.included('chien'), isFalse);
-      await import.tap(import.check('chien'));
+      await import.putBack('chien');
       expect(import.included('chien'), isTrue);
       await import.close();
     });
@@ -1755,16 +2016,12 @@ void main() {
         await import.menu('빈출 숙어');
         expect(find.byType(MenuItemButton), findsNWidgets(6));
         await import.pickItem('Meaning on the front');
-        expect(
-          _shown('Meaning on the front'),
-          findsOneWidget,
-          reason: 'header',
-        );
+        expect(await import.formHas('빈출 숙어', 'Meaning on the front'), isTrue);
         expect(_shown('Add 3 cards'), findsOneWidget);
 
         await import.menu('최빈출 단어');
         await import.pickItem('Both ways');
-        expect(_shown('Both ways'), findsOneWidget, reason: 'header');
+        expect(await import.formHas('최빈출 단어', 'Both ways'), isTrue);
         expect(_shown('Add 5 cards'), findsOneWidget);
 
         await import.tap(_shown('Add 5 cards'));
@@ -1842,7 +2099,6 @@ void main() {
         findsNothing,
       );
       await import.pickItem('Swap front and back');
-      expect(_shown('Answer on the front'), findsOneWidget);
 
       await import.tap(_shown('Add 2 cards'));
       expect(await import.cards(import.french), [
@@ -1877,7 +2133,7 @@ void main() {
         final whole = import.row('인칭 대명사');
         expect(blanksUnder(whole), {'당신': true, '너': true});
         expect(
-          import.check('인칭 대명사. 구분, 높임, 낮춤. 2인칭, blank, blank'),
+          find.bySemanticsLabel(RegExp('^인칭 대명사. 구분, 높임, 낮춤. 2인칭, ')),
           findsOneWidget,
         );
         await import.tap(_shown('인칭 대명사'));
@@ -1937,7 +2193,7 @@ void main() {
     );
 
     testWidgets(
-      'a row the deck holds starts left out, marked, and merges into its card when checked',
+      'a row the deck holds starts left out, marked, and merges into its card when put back',
       (tester) async {
         final import = await _Import.open(tester, french: {'chat': 'cat'});
         await import.extract({'chat': 'talk', 'chien': 'dog'});
@@ -1946,7 +2202,7 @@ void main() {
         expect(_shown('Already in the note'), findsOneWidget);
         expect(import.included('chien'), isTrue, reason: 'control');
 
-        await import.tap(import.check('chat'));
+        await import.putBack('chat');
         await import.tap(_shown('Add 2 cards'));
         expect(await import.cards(import.french), [
           ('chat', 'cat / talk', CardSource.manual),
@@ -1963,7 +2219,7 @@ void main() {
         await import.extract({'chat': 'talk', 'chien': 'dog'});
         expect(import.included('chat'), isFalse);
 
-        await import.tap(_shown('French'));
+        await import.tap(_shown('Adds to the note French'));
         expect(_shown('Add to'), findsOneWidget);
         // Each row is a name alone; the one icon is the chosen deck's check.
         expect(
@@ -2002,11 +2258,7 @@ void main() {
     ) async {
       final import = await _Import.open(tester, deck: (_) => null);
       await import.extract({'chien': 'dog', 'chat': 'cat'});
-      expect(_shown('New note'), findsOneWidget);
-      // The line says a new deck, not a deck named "New note", as it says
-      // a chosen deck's name in quotes.
-      expect(_shown('Adds to '), findsOneWidget);
-      expect(_shown("Adds to the note '"), findsNothing);
+      expect(_shown('Adds to New note'), findsOneWidget);
       expect(await import.deckNames(), ['French', 'Spanish']);
 
       await import.tap(_shown('Add 2 cards'));
@@ -2061,28 +2313,36 @@ void main() {
         await import.tap(_shown('Add 3 cards'));
 
         await import.extractCards(words);
-        expect(_shown('Meaning on the front'), findsOneWidget, reason: '빈출 숙어');
-        expect(_shown('Word on the front'), findsOneWidget, reason: '최빈출 단어');
+        expect(await import.formHas('빈출 숙어', 'Meaning on the front'), isTrue);
+        expect(await import.formHas('최빈출 단어', 'Word on the front'), isTrue);
 
         // Saved into Spanish, a form is Spanish's alone.
         await import.menu('최빈출 단어');
         await import.pickItem('Both ways');
-        await import.tap(_shown('French'));
+        await import.tap(_shown('Adds to the note French'));
         await import.tap(_shown('Spanish'));
         await import.tap(_shown('Add 5 cards'));
 
         await import.extractCards(words);
-        expect(_shown('Both ways'), findsNothing, reason: "French's forms");
-        expect(_shown('Meaning on the front'), findsOneWidget);
-        await import.tap(_shown('French'));
+        expect(
+          await import.formHas('최빈출 단어', 'Both ways'),
+          isFalse,
+          reason: "French's forms",
+        );
+        expect(await import.formHas('빈출 숙어', 'Meaning on the front'), isTrue);
+        await import.tap(_shown('Adds to the note French'));
         await import.tap(_shown('Spanish'));
-        expect(_shown('Both ways'), findsOneWidget, reason: "Spanish's forms");
+        expect(
+          await import.formHas('최빈출 단어', 'Both ways'),
+          isTrue,
+          reason: "Spanish's forms",
+        );
         await import.close();
       },
     );
 
     testWidgets(
-      'candidates of one card key on the photo are one row with their senses, and a card with no topic goes under This page',
+      'candidates of one card key on the photo are one row with their senses, and one topic has no heading',
       (tester) async {
         final import = await _Import.open(tester);
         await import.extractCards([
@@ -2090,8 +2350,8 @@ void main() {
           word(front: 'Run', meaning: '경영하다', partOfSpeech: '[동]'),
         ]);
 
-        expect(_shown('Words found'), findsOneWidget);
-        expect(_shown('Page 1'), findsOneWidget);
+        expect(_made, findsOneWidget);
+        expect(_shown('Page 1'), findsNothing);
         expect(_shown('[동]달리다\n[동]경영하다'), findsOneWidget);
         await import.close();
       },
@@ -2103,7 +2363,7 @@ void main() {
       final import = await _Import.open(tester);
       await import.extract({'a': '1'});
 
-      await import.tap(import.check('a'));
+      await import.leaveOut('a');
 
       final button = tester.widget<FilledButton>(
         widgetWithShownText(FilledButton, 'Add 0 cards'),
@@ -2117,12 +2377,12 @@ void main() {
       (tester) async {
         final import = await _Import.open(tester);
         await import.extract({'a': '1'});
-        await import.tap(import.check('a'));
+        await import.leaveOut('a');
 
         import.photos.cameraPhoto = null;
         await import.openActions();
         await import.tap(_shown('Retake'));
-        expect(_shown('Words found'), findsOneWidget);
+        expect(_made, findsOneWidget);
         expect(import.included('a'), isFalse, reason: 'kept as it was');
         expect(import.client.calls, hasLength(1));
 
@@ -2130,7 +2390,7 @@ void main() {
         await import.retake();
         import.client.answer({'b': '2', 'c': '3'});
         await tester.pumpAndSettle();
-        expect(_shown('Words found'), findsOneWidget);
+        expect(_made, findsOneWidget);
         expect(_shown('a'), findsNothing);
         expect(await import.cards(import.french), isEmpty);
         await import.close();
@@ -2152,7 +2412,7 @@ void main() {
           'chien': 'dog',
           'cheval': 'horse',
         });
-        await import.tap(import.check('cheval'));
+        await import.leaveOut('cheval');
         await import.editFront('chien', 'chiot');
         expect(import.included('cheval'), isFalse);
         expect(_shown('chiot'), findsOneWidget);
@@ -2229,7 +2489,7 @@ void main() {
         (tester) async {
           final import = await _Import.open(tester);
           await import.extract({'chat': 'cat'});
-          await import.tap(import.check('chat'));
+          await import.leaveOut('chat');
           await import.tap(find.byTooltip('Close'));
           expect(_shown(prompt), findsNothing);
           expect(import.hasPopped, isTrue);
@@ -2237,7 +2497,7 @@ void main() {
 
           final other = await _Import.open(tester);
           await other.extract({'chat': 'cat'});
-          await other.tap(other.check('chat'));
+          await other.leaveOut('chat');
           await other.back();
           expect(other.hasPopped, isTrue);
           await other.close();
@@ -2247,8 +2507,6 @@ void main() {
       testWidgets(
         'a back while photos are added, while the first are read or while one is extracted leaves the screen and the photos go on being read',
         (tester) async {
-          tester.view.physicalSize = const Size(1170, 2532);
-          addTearDown(tester.view.reset);
           final import = await edited(tester);
           import.photos.libraryPhotos = [Future.value(testPhoto)];
           await import.tap(_shown('Add more photos'));
@@ -2268,7 +2526,7 @@ void main() {
 
           final first = await _Import.open(tester);
           await first.pickSeveral(2);
-          await tester.tap(find.byTooltip('Back'));
+          await tester.tap(find.byTooltip('Close'));
           await first.frames();
           expect(first.hasPopped, isTrue);
           expect(first.client.calls.map((call) => call.cancelled), [
@@ -2279,7 +2537,7 @@ void main() {
 
           final one = await _Import.open(tester);
           await one.shoot();
-          expect(_shown('Finding cards'), findsOneWidget);
+          expect(_shown('Making your cards'), findsOneWidget);
           await tester.binding.handlePopRoute();
           await one.frames();
           expect(one.hasPopped, isTrue);
@@ -2322,7 +2580,7 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(_shown('Words found'), findsOneWidget);
+        expect(_made, findsOneWidget);
         expect(import.included('chat'), isTrue);
         await import.close();
       },
@@ -2387,7 +2645,7 @@ void main() {
           word(front: 'stream', meaning: '강'),
           word(front: 'creek', meaning: '강'),
         ]);
-        await import.menu('Page');
+        await import.openActions();
         await import.pickItem('Both ways');
 
         expect(import.included('stream'), isTrue);
@@ -2598,7 +2856,7 @@ void main() {
       ),
       (
         const NoCardsFound(),
-        'No cards found. Try a brighter, straighter photo.',
+        "Choose a photo with clear writing\nIt didn't use up a photo",
         false,
         true,
       ),
@@ -2632,24 +2890,14 @@ void main() {
         false,
         false,
       ),
-      (
-        const ModelFailed(),
-        "Couldn't read the cards. Please try again in a moment.",
-        true,
-        true,
-      ),
+      (const ModelFailed(), _tryAgainLater, true, true),
       (
         const SignInRequired(),
         'You need to sign in. Sign in again from Settings.',
         false,
         false,
       ),
-      (
-        const ServiceFailed('HTTP 503'),
-        "Can't make cards from photos right now. Please try again in a moment.",
-        true,
-        true,
-      ),
+      (const ServiceFailed('HTTP 503'), _tryAgainLater, true, true),
     ];
     for (final (failure, message, retry, retake) in cases) {
       testWidgets(
@@ -2669,11 +2917,11 @@ void main() {
             await tester.pump();
             expect(import.client.calls, hasLength(2));
             expect(import.client.calls.last.photo.bytes, testPhoto.bytes);
-            expect(_shown('Finding cards'), findsOneWidget);
+            expect(_shown('Making your cards'), findsOneWidget);
           } else if (retake) {
             await import.retake();
             expect(import.photos.cameraCalls, 2);
-            expect(_shown('Finding cards'), findsOneWidget);
+            expect(_shown('Making your cards'), findsOneWidget);
           } else {
             // The top bar's close is the one way out.
             expect(_shown('Close'), findsNothing);
@@ -2709,7 +2957,7 @@ void main() {
           expect(import.bar, isNull);
           await import.shoot();
           expect(
-            _shown('Finding cards'),
+            _shown('Making your cards'),
             findsOneWidget,
             reason: 'a new import starts',
           );
@@ -2725,7 +2973,7 @@ void main() {
         await import.pickSeveral(2);
         import.calls(0).answer.completeError(const ModelFailed());
         await import.frames();
-        await tester.tap(find.byTooltip('Back'));
+        await tester.tap(find.byTooltip('Close'));
         await import.frames();
         expect(import.hasPopped, isTrue);
         expect(
@@ -2738,7 +2986,7 @@ void main() {
 
         for (final leave in [
           (_Import import) async {
-            await tester.tap(find.byTooltip('Back'));
+            await tester.tap(find.byTooltip('Close'));
             await import.frames();
           },
           (_Import import) => import.back(),
@@ -2753,7 +3001,7 @@ void main() {
                 const PhotoLimitReached(limit: 30, period: LimitPeriod.day),
               );
           await failed.frames();
-          expect(_shown("Couldn't read 2 photos"), findsOneWidget);
+          expect(_shown("Couldn't make cards"), findsOneWidget);
 
           await leave(failed);
 
@@ -2780,7 +3028,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(import.imports.job, isNull);
         expect(import.bar, isNull);
-        expect(_shown('Words found'), findsNothing);
+        expect(_made, findsNothing);
         expect(import.client.calls, hasLength(2), reason: 'none sent after');
         await import.close();
       },
@@ -2848,7 +3096,7 @@ void main() {
         findsOneWidget,
       );
       expect(_shown('Try again'), findsNothing);
-      await import.tap(_shown('Choose again'));
+      await import.tap(_shown('Choose another photo'));
       expect(import.photos.libraryCalls, 2);
       expect(import.client.calls, isEmpty);
       await import.close();
@@ -2895,7 +3143,7 @@ void main() {
         await import.pickSeveral(2);
         import.calls(0).answer.completeError(const ExtractionUnavailable());
         await import.frames();
-        await tester.tap(find.byTooltip('Back'));
+        await tester.tap(find.byTooltip('Close'));
         await import.frames();
         expect(import.imports.job, isNotNull, reason: 'photo 2 still read');
         import.calls(1).answer.completeError(const ExtractionUnavailable());
@@ -2945,7 +3193,7 @@ void main() {
     );
 
     testWidgets(
-      "photos added to a list that all fail as unavailable ask before the list's cards go, and keep them on a cancel",
+      'photos added to a list that all fail say why over it, and leaving them out keeps its cards',
       (tester) async {
         final import = await _Import.open(tester);
         await import.extract({'chat': 'cat'});
@@ -2956,16 +3204,15 @@ void main() {
         import.calls(1).answer.completeError(const ExtractionUnavailable());
         await import.frames();
 
-        await import.tap(_shown('Enter by hand'));
-        expect(_shown('Discard'), findsOneWidget);
-        await import.tap(_shown('Cancel'));
+        expect(
+          _shownContaining("Can't make cards from photos"),
+          findsOneWidget,
+        );
+        expect(_shown('chat'), findsOneWidget);
+        await import.tap(_shown('Remove'));
+        expect(_shown("Couldn't read 1 photo"), findsNothing);
         expect(import.hasPopped, isFalse);
         expect(import.imports.job?.list?.cardCount, 1);
-
-        await import.tap(_shown('Enter by hand'));
-        await import.tap(_shown('Discard'));
-        expect(import.popped, isA<AddByHandInstead>());
-        expect(import.imports.job, isNull);
         await import.close();
       },
     );
@@ -2992,8 +3239,11 @@ void main() {
 
           await import.pickSeveral(2);
           await check();
-          await import.tap(find.bySemanticsLabel('View photo 2'));
-          expect(find.bySemanticsLabel('Photo 2 of 2'), findsOneWidget);
+          await import.tap(find.bySemanticsLabel('Your photo'));
+          expect(
+            find.bySemanticsLabel('Original photo 1 of 2'),
+            findsOneWidget,
+          );
           await check();
           await import.close();
         },
@@ -3028,11 +3278,11 @@ void main() {
           import.calls(0).answer.completeError(const ModelFailed());
           await import.frames();
           await check();
-          await tester.tap(_shown('Remove'));
-          await import.frames();
           import.photos.libraryPhotos = [Future.value(testPhoto)];
           await import.answerCall(1, {'chien': 'dog'});
           await tester.pumpAndSettle();
+          await check();
+          await import.tap(_shown('Remove'));
           await import.tap(_shown('Add more photos'));
           await check();
           await tester.tap(_shown('Choose from album'));
@@ -3074,11 +3324,11 @@ void main() {
             'cheval': 'horse',
           });
           await tester.pumpAndSettle();
-          await import.tap(import.check('cheval'));
+          await import.leaveOut('cheval');
           expect(_shown('Already in the note'), findsOneWidget);
           expect(_shown('Add 1 card'), findsOneWidget);
           await check();
-          await import.menu('Page');
+          await import.openActions();
           expect(find.byType(MenuItemButton), findsWidgets);
           await check();
           await tester.tapAt(Offset.zero);
@@ -3087,7 +3337,7 @@ void main() {
           expect(_shown('Edit card'), findsOneWidget);
           await check();
           await import.tap(_shown('Done'));
-          await import.tap(_shown('French'));
+          await import.tap(_shown('Adds to the note French'));
           expect(_shown('Add to'), findsOneWidget);
           await check();
           await import.tap(_shown('Spanish'));
@@ -3106,31 +3356,27 @@ void main() {
     }
 
     testWidgets(
-      "a screen reader hears each row's sides and its check's state, and taps either",
+      "a screen reader hears each row's sides, opens it, and leaves it out or puts it back by an action",
       (tester) async {
         final import = await _Import.open(tester);
         await import.extract({'chien': 'dog'});
 
         expect(
           tester.getSemantics(find.bySemanticsLabel('chien, dog. Tap to edit')),
-          matchesSemantics(
-            label: 'chien, dog. Tap to edit',
-            isButton: true,
-            hasTapAction: true,
-          ),
+          isSemantics(isButton: true, hasTapAction: true),
         );
-        expect(
-          tester.getSemantics(import.check('chien')),
-          matchesSemantics(
-            label: 'Include chien',
-            hasCheckedState: true,
-            isChecked: true,
-            hasTapAction: true,
-          ),
+        tester.semantics.customAction(
+          find.semantics.byLabel('chien, dog. Tap to edit'),
+          const CustomSemanticsAction(label: 'Remove'),
         );
-        tester.semantics.tap(find.semantics.byLabel('Include chien'));
         await tester.pumpAndSettle();
         expect(import.included('chien'), isFalse);
+        tester.semantics.customAction(
+          find.semantics.byLabel('chien, dog. Not added. Tap to edit'),
+          const CustomSemanticsAction(label: 'Include chien'),
+        );
+        await tester.pumpAndSettle();
+        expect(import.included('chien'), isTrue);
         tester.semantics.tap(find.semantics.byLabel('chien, dog. Tap to edit'));
         await tester.pumpAndSettle();
         expect(_shown('Edit card'), findsOneWidget);
@@ -3138,26 +3384,91 @@ void main() {
       },
     );
   });
+
+  // Last, since the fonts loaded stay for the tests after.
+  group('over the cards, in the app\'s fonts,', () {
+    setUpAll(loadAppFonts);
+
+    testWidgets('a short last word goes to the next line with the one before', (
+      tester,
+    ) async {
+      final import = await _Import.open(tester);
+      tester.view.physicalSize = const Size(390, 844);
+      await import.extract({'광합성이 일어나는 곳': '엽록체'});
+      final (ends, plain) = lineEnds(tester, '광합성이 일어나는 곳');
+      expect(ends, hasLength(2));
+      expect(
+        plain.substring(ends.first).replaceAll('\u2060', '').trim(),
+        '일어나는\u00a0곳',
+      );
+      await import.close();
+    });
+
+    for (final (width, scale, stays) in [
+      (390.0, 1.0, true),
+      (360.0, 1.0, true),
+      (390.0, 2.0, false),
+      (360.0, 3.12, false),
+    ]) {
+      testWidgets(
+        'at $width wide and text scale $scale the title, the note and the actions ${stays ? 'stay over the list, the actions on one line' : 'scroll with the list, the actions over several lines'}',
+        (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final import = await _Import.open(tester, locale: const Locale('ko'));
+          tester.view.physicalSize = Size(width, 844);
+          await import.refinable({
+            for (var i = 0; i < 40; i++) 'word $i': '뜻 $i',
+          });
+          final actions = ['더 쉽게', '짧게', '나누기', '더 만들기', '직접 요청'];
+          Set<double> rows() => {
+            for (final action in actions) tester.getCenter(_shown(action)).dy,
+          };
+          for (final action in actions) {
+            final rect = tester.getRect(_shown(action));
+            expect(rect.left, greaterThanOrEqualTo(20));
+            expect(rect.right, lessThanOrEqualTo(width - 20));
+          }
+          expect(rows(), hasLength(stays ? 1 : greaterThan(1)));
+          if (stays) {
+            final idle = tester.getRect(_shown('직접 요청'));
+            await import._pumpPast(_shown('더 쉽게'));
+            expect(_shown('쉽게 바꾸는 중이에요'), findsOneWidget);
+            expect(tester.getRect(_shown('직접 요청')), idle);
+            await import._pumpPast(_shown('그만하기'));
+            await import._pumpPast(_shown('직접 요청'));
+            await tester.enterText(find.byType(TextField), '쉽게');
+            await import.frames();
+            await import._pumpPast(_shown('카드 바꾸기'));
+            expect(_shown('바꾸는 중이에요'), findsOneWidget);
+            expect(rows(), hasLength(1));
+            await import._pumpPast(_shown('그만하기'));
+          }
+
+          final before = tester.getTopLeft(_shown('카드 40장을 만들었어요'));
+          await tester.drag(find.byType(ListView), const Offset(0, -200));
+          await tester.pumpAndSettle();
+          final moved =
+              tester.getTopLeft(_shown('카드 40장을 만들었어요')).dy - before.dy;
+          expect(moved, stays ? 0 : lessThan(-100));
+          await import.close();
+        },
+      );
+    }
+  });
 }
 
-/// The text on screen that reads [text] once its word joiners are left out.
-Finder _shown(String text) => find.byWidgetPredicate(
+/// What a failure that trying again may get past says.
+const _tryAgainLater = "Please try again in a moment. It didn't use up a photo";
+
+/// The list's title, which counts the cards made.
+final _made = find.byWidgetPredicate(
   (widget) =>
       widget is Text &&
-      (widget.data ?? widget.textSpan?.toPlainText())?.replaceAll(
-            '\u2060',
-            '',
-          ) ==
-          text,
+      RegExp(r'^Made \d+ cards?$')
+          .hasMatch(widget.data?.replaceAll('\u2060', '') ?? ''),
 );
 
-/// The text on screen that holds [part] once the word joiners `keepWords`
-/// sets are left out.
-Finder _shownContaining(String part) => find.byWidgetPredicate(
-  (widget) =>
-      widget is Text &&
-      ((widget.data ?? widget.textSpan?.toPlainText())
-              ?.replaceAll('\u2060', '')
-              .contains(part) ??
-          false),
-);
+Finder _shown(String text) => shownText(text);
+
+Finder _shownContaining(String part) => shownTextContaining(part);

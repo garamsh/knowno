@@ -7,17 +7,17 @@ import '../../deck/deck.dart';
 import '../../design/app_list_row.dart';
 import '../../design/app_sheet.dart';
 import '../../l10n/app_localizations.dart';
-import 'extracting_view.dart';
 import 'failure.dart';
 import 'failure_message.dart';
 import 'failure_view.dart';
 import 'import_job.dart';
 import 'import_list.dart';
 import 'import_list_view.dart';
+import 'making_view.dart';
 import 'photo_imports.dart';
 import 'photo_source.dart';
+import 'photo_viewer.dart';
 import 'providers.dart';
-import 'reading_view.dart';
 
 /// The keys the storage given to photo import must be opened to cache.
 const photoImportStorageKeys = {photoImportFormsKey};
@@ -42,9 +42,14 @@ Future<PhotoImportOutcome?> importFromPhoto(
   required PhotoOrigin origin,
 }) async {
   if (imports.job != null) return openPhotoImport(context, imports);
+  final user = imports.user;
+  if (user == null) return null;
   final navigator = Navigator.of(context);
   final PhotoImportScreen screen;
-  switch (await _takePhotos(imports.photos, origin, maxPhotosPerImport)) {
+  final take = await _takePhotos(imports.photos, origin, maxPhotosPerImport);
+  // The photos are of the account that asked for them, which may have gone.
+  if (imports.user != user) return null;
+  switch (take) {
     case null:
       return null;
     case _Taken(:final failure):
@@ -56,8 +61,13 @@ Future<PhotoImportOutcome?> importFromPhoto(
         failure: failure,
       );
     case _Picked(:final picked):
-      final job = imports.create(deck, origin);
-      if (await job.add(picked) case final failure?) {
+      final job = imports.create(user, deck, origin);
+      final failure = await job.add(picked);
+      if (imports.user != user) {
+        await job.end();
+        return null;
+      }
+      if (failure != null) {
         await job.end();
         screen = PhotoImportScreen(
           imports: imports,
@@ -188,6 +198,9 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
 
   bool _saving = false;
 
+  /// Whether the user looks at the cards made so far while photos are read.
+  bool _showCards = false;
+
   @override
   void initState() {
     super.initState();
@@ -213,6 +226,7 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
       Navigator.of(context).pop();
       return;
     }
+    if (!job.reading) _showCards = false;
     setState(() {});
   }
 
@@ -226,8 +240,8 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
   /// then dismisses it, as nothing is left to read (#690).
   static bool _failed(ImportJob job) =>
       job.list == null &&
-      job.batch.isNotEmpty &&
-      job.batch.every((photo) => photo.state is PhotoFailed);
+      job.photos.isNotEmpty &&
+      job.failures.length == job.photos.length;
 
   /// Ends the job once the screen is left with it failed, by the close, the
   /// system back or the edge swipe; a job still reading goes on.
@@ -264,103 +278,103 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
             l10n.photoAlbum,
           PhotoOrigin.album => l10n.pickAnother,
         };
-    // While photo import is unavailable, the note's cards are added another
-    // way: by hand or from a spreadsheet, each leaving this screen.
-    final deck = job?.target ?? widget.deck;
-    VoidCallback? instead(
-      bool unavailable,
-      PhotoImportOutcome Function(DeckId deck) outcome,
-    ) => unavailable && deck != null ? () => _addInstead(outcome(deck)) : null;
-    if (job == null) {
-      final failure = _failure;
-      if (failure == null) return const Scaffold();
-      final unavailable = failure is ExtractionUnavailable;
+    final failure = job == null
+        ? _failure
+        : _failed(job)
+        ? sharedFailure(job.failures)
+        : null;
+    if (failure != null) {
+      final images = [
+        for (final photo in job?.photos ?? const <JobPhoto>[])
+          job?.imageOf(photo),
+      ];
       return FailureView(
         failure: failure,
-        onRetry: null,
-        onRetake: () => _retake(failure),
-        retakeLabel: retakeLabel(failure),
-        onOpenSettings: failure is PhotoAccessDenied ? _openSettings : null,
-        onLearnPlus: _learnPlus(failure),
-        onAddByHand: instead(unavailable, AddByHandInstead.new),
-        onAddFromSpreadsheet: instead(
-          unavailable,
-          AddFromSpreadsheetInstead.new,
-        ),
+        image: images.firstOrNull,
+        onOpenPhoto: () => showPhotoViewer(context, images, 0),
+        actions: _ways(l10n, failure, retakeLabel(failure)),
       );
     }
-    if (job.list == null && job.photos.length == 1) {
-      final photo = job.photos.single;
-      if (photo.state case PhotoFailed(:final failure)) {
-        final unavailable = failure is ExtractionUnavailable;
-        return FailureView(
-          failure: failure,
-          onRetry: isRetryable(failure) ? () => job.retry(photo) : null,
-          onRetake: () => _retake(failure),
-          retakeLabel: retakeLabel(failure),
-          onOpenSettings: failure is PhotoAccessDenied ? _openSettings : null,
-          onLearnPlus: _learnPlus(failure),
-          onAddByHand: instead(unavailable, AddByHandInstead.new),
-          onAddFromSpreadsheet: instead(
-            unavailable,
-            AddFromSpreadsheetInstead.new,
-          ),
-        );
-      }
-      return ExtractingView(photo: job.imageOf(photo), onCancel: _cancel);
-    }
-    if (job.reading) {
-      // Only once every photo of the batch failed so: a photo still to read
-      // or read keeps the rows' own actions.
-      final unavailable = job.batch.every(
-        (photo) => switch (photo.state) {
-          PhotoFailed(failure: ExtractionUnavailable()) => true,
-          _ => false,
-        },
-      );
-      return ReadingView(
-        job: job,
-        onBack: () => Navigator.of(context).pop(),
-        onCancel: _cancel,
-        onAddByHand: instead(unavailable, AddByHandInstead.new),
-        onAddFromSpreadsheet: instead(
-          unavailable,
-          AddFromSpreadsheetInstead.new,
-        ),
-      );
-    }
+    if (job == null) return const Scaffold();
     final list = job.list;
+    if (job.reading && (list == null || !_showCards)) {
+      return MakingView(
+        job: job,
+        onClose: () => Navigator.of(context).pop(),
+        onCancel: _cancel,
+        onShowCards: () => setState(() => _showCards = true),
+      );
+    }
     if (list == null) return const Scaffold();
     return ImportListView(
+      job: job,
       list: list,
-      photos: [for (final photo in job.photos) ?job.imageOf(photo)],
       decks: decks.value ?? const [],
       target: target,
       onTarget: (deck) => unawaited(job.chooseTarget(deck)),
       saving: _saving,
-      onChanged: job.listEdited,
-      onCancel: () => _leave(job),
+      onCancel: () =>
+          job.reading ? Navigator.of(context).pop() : unawaited(_leave(job)),
       // A retake replaces a single photo; with several, photos are added.
-      onRetake: list.photoCount == 1 ? () => _retakeList(job) : null,
+      onRetake: job.photos.length == 1 && !job.reading
+          ? () => _retakeList(job)
+          : null,
       retakeLabel: retakeLabel(null),
-      onAddPhotos: job.photos.length < maxPhotosPerImport
+      onAddPhotos: job.photos.length < maxPhotosPerImport && !job.reading
           ? () => _addPhotos(job)
           : null,
+      onEditCells: ref.watch(cardEditingProvider),
       onSave: () => _save(job, list),
     );
   }
 
-  /// The cards [job] has read and would be lost by ending it: the list's,
-  /// or those of the photos read so far.
-  int _cardsAtStake(ImportJob job) =>
-      job.list?.cardCount ??
-      job.batch.fold(
-        0,
-        (count, photo) => switch (photo.state) {
-          PhotoRead(:final cards) => count + cards.length,
-          _ => count,
-        },
-      );
+  /// What can be done about [failure], the best way first, two at most.
+  List<FailureAction> _ways(
+    AppLocalizations l10n,
+    PhotoImportFailure failure,
+    String retakeLabel,
+  ) {
+    final job = _job;
+    // The note's cards are added another way, leaving this screen.
+    final deck = job?.target ?? widget.deck;
+    final byHand = deck == null
+        ? null
+        : (
+            label: l10n.createManually,
+            onTap: () => _addInstead(AddByHandInstead(deck)),
+          );
+    final retake = isRetakeable(failure)
+        ? (label: retakeLabel, onTap: () => _retake(failure))
+        : null;
+    final learnPlus = _learnPlus(failure);
+    return switch (failure) {
+      ExtractionUnavailable() => [
+        ?byHand,
+        if (deck != null)
+          (
+            label: l10n.spreadsheetPick,
+            onTap: () => _addInstead(AddFromSpreadsheetInstead(deck)),
+          ),
+      ],
+      PhotoLimitReached() => [
+        if (learnPlus != null) (label: l10n.planLearnPlus, onTap: learnPlus),
+        ?byHand,
+      ],
+      PhotoAccessDenied() => [
+        (label: l10n.openSettings, onTap: _openSettings),
+        ?retake,
+      ],
+      NoCardsFound() => [?retake, ?byHand],
+      _ => [
+        if (job != null && isRetryable(failure))
+          (label: l10n.retry, onTap: job.retryFailed),
+        ?retake,
+      ],
+    };
+  }
+
+  /// The cards [job] has read and would be lost by ending it.
+  int _cardsAtStake(ImportJob job) => job.list?.cardCount ?? 0;
 
   /// Ends [job] and closes the screen, once the user confirms discarding the
   /// cards it holds.
@@ -384,13 +398,15 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
     if (mounted) Navigator.of(context).pop(outcome);
   }
 
-  /// Stops reading: photos being added to a list are left out and the list
-  /// shows again; the first photos end the job, as [_leave] does.
+  /// Sends no more photos: those not sent yet are left out, and the list
+  /// shows, which those being read still join; with none read, the job ends,
+  /// as [_leave] does.
   Future<void> _cancel() async {
     final job = _job;
     if (job == null) return;
     if (job.list != null) {
-      job.dropBatch();
+      setState(() => _showCards = true);
+      job.dropWaiting();
       return;
     }
     await _leave(job);
@@ -438,12 +454,13 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
           _failure = failure;
         });
       case _Picked(:final picked):
-        if (!mounted) return;
+        final user = widget.imports.user;
+        if (!mounted || user == null) return;
         if (job != null) {
           await job.replace(picked, from);
           return;
         }
-        final next = widget.imports.create(widget.deck, from);
+        final next = widget.imports.create(user, widget.deck, from);
         await next.add(picked);
         if (!mounted) return;
         widget.imports.attach(next);

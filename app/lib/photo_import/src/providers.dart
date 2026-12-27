@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../deck/deck.dart';
+import 'import_list_view.dart';
 import 'photo_imports.dart';
 import 'photo_source.dart';
 
@@ -60,3 +61,8 @@ final photoImportsProvider = Provider<PhotoImports?>((ref) => null);
 final photoLimitOfferProvider = Provider<Future<void> Function(BuildContext)?>(
   (ref) => null,
 );
+
+/// Edits a made card that stands as its 칸 over a context, in the card editor,
+/// which is another domain's screen; null where the app has none. The
+/// composition site overrides it.
+final cardEditingProvider = Provider<CardEditing?>((ref) => null);

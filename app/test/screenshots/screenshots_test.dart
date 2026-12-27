@@ -2308,7 +2308,7 @@ void main() {
                         decks: repository,
                         refiner: null,
                         newId: () => throw UnimplementedError('not called'),
-                      ),
+                      )..openFor(testUser),
                       deck: deck.id,
                       origin: PhotoOrigin.camera,
                     ),
@@ -2378,14 +2378,15 @@ void main() {
       ]);
       await tester.pumpAndSettle();
       await shot(tester, '22a-photo-list');
-      await tap(tester, find.bySemanticsLabel(RegExp('^최빈출 단어 카드 모양')));
+      await tap(tester, find.byTooltip(ko.importActions));
+      await tap(tester, widgetWithShownText(MenuItemButton, '최빈출 단어'));
       await shot(tester, '22b-photo-list-menu');
       await largest(tester, '22b-photo-list-menu');
       await tap(tester, widgetWithShownText(MenuItemButton, ko.importBoth));
       await tap(tester, shownText('face'));
       await shot(tester, '22c-photo-edit');
       await tap(tester, shownText(ko.editDone));
-      await tap(tester, shownText('영단어 기본'));
+      await tap(tester, shownText(ko.importDeck('영단어 기본')));
       await shot(tester, '21-photo-deck-sheet');
       await dismissSheet(tester);
 
@@ -2649,7 +2650,7 @@ void main() {
                         decks: repository,
                         refiner: null,
                         newId: () => throw UnimplementedError('not called'),
-                      ),
+                      )..openFor(testUser),
                       deck: deck.id,
                       origin: PhotoOrigin.album,
                     ),
@@ -2679,6 +2680,9 @@ void main() {
       client.calls[1].answer.completeError(const ModelFailed());
       await frames();
       await shot(tester, '26-photo-reading');
+      await tester.tap(shownText(ko.makingShowCards(2)));
+      await frames();
+      await shot(tester, '26d-photo-reading-list');
 
       client.calls[2].answer.complete([
         word(front: 'strategy', meaning: '전략, 계획', partOfSpeech: '[명]'),
@@ -2781,7 +2785,7 @@ void main() {
       final decks = (await tester.runAsync(
         () => container.read(deckRepositoryProvider).watchDecks().first,
       ))!;
-      final job = imports.create(decks.single.id, PhotoOrigin.album);
+      final job = imports.create(testUser, decks.single.id, PhotoOrigin.album);
       imports.attach(job);
       await job.add([for (var i = 0; i < 3; i++) () async => testPhoto]);
       await frames();
@@ -2852,7 +2856,7 @@ void main() {
               decks: repository,
               refiner: null,
               newId: () => throw UnimplementedError('not called'),
-            ),
+            )..openFor(testUser),
             deck: deck.id,
             origin: origin,
           ),
@@ -2930,6 +2934,7 @@ void main() {
         })
         ..state = jsonEncode({
           'version': 1,
+          'owner': testUser.value,
           'target': null,
           'origin': 'album',
           'photos': [
