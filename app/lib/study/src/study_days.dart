@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../../database/database.dart';
+import '../../design/home_grass.dart' show fullGrass;
 import 'queue.dart';
 import 'study_goals.dart';
 import 'study_repository.dart';
@@ -101,6 +102,55 @@ int bestStreakOf(List<DayState> days) {
     }
   }
   return best;
+}
+
+/// How many days a day short of its goal takes from the grass on 홈.
+const _grassLost = 3;
+
+/// How many study days the grass is counted over, today's included: a year's.
+const grassWindow = 365;
+
+/// How many days the grass on 홈 has grown by over [days], oldest first and
+/// all gone by, from 0 to [fullGrass] (ADR 0342): a day met adds one, one
+/// short of its goal or missed takes [_grassLost], and one that held no card
+/// changes nothing.
+int grassOver(List<DayState> days) => days.fold(
+  0,
+  (grass, day) => switch (day) {
+    DayMet() => min(fullGrass, grass + 1),
+    DayRest() => grass,
+    DayPartly() || DayMissed() => max(0, grass - _grassLost),
+  },
+);
+
+/// The grass of [before], the days before today, with [today]: a day not over
+/// yet takes nothing.
+int grassWith(int before, DayState today) =>
+    today is DayMet ? min(fullGrass, before + 1) : before;
+
+/// The grass of the days before the one holding [now], over [grassWindow].
+Future<int> readGrassBefore(
+  StudyRepository repository,
+  DateTime now, {
+  UtcOffsetAt offsetAt = localOffsetAt,
+}) async {
+  final today = studyDateOf(studyDayStart(now, offsetAt), offsetAt);
+  DateTime ago(int days) =>
+      DateTime.utc(today.year, today.month, today.day - days);
+  final first = ago(grassWindow - 1);
+  return grassOver(
+    dayStates(
+      goals: await repository.goals(),
+      answered: {
+        for (final at in await repository.answerMinutesSince(
+          studyDayOn(first, offsetAt),
+        ))
+          studyDateOf(studyDayStart(at, offsetAt), offsetAt),
+      },
+      first: first,
+      today: ago(1),
+    ),
+  );
 }
 
 /// The states of the study days up to the one holding [now], oldest first and

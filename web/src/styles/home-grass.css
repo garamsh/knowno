@@ -1,0 +1,43 @@
+/* Written by tools/brand/generate.mjs from tools/brand/home-grass/; run make brand after changing it. */
+
+:root {
+  --home-meadow-1: #9edc84;
+  --home-meadow-2: #b2e598;
+  --home-meadow-3: #c3edaa;
+  --home-grass-1: #2c9553;
+  --home-grass-2: #48b05c;
+  --home-grass-3: #7ccb6b;
+  --home-grass-soft: #95d680;
+  --home-grass-line: #23784a;
+  --home-flower-w: #ffffff;
+  --home-flower-y: #f2b84b;
+  --home-flower-p: #ffb9ac;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --home-meadow-1: #235640;
+    --home-meadow-2: #1c4635;
+    --home-meadow-3: #17392c;
+    --home-grass-1: #2f7f51;
+    --home-grass-2: #419d61;
+    --home-grass-3: #63b673;
+    --home-grass-soft: #2a5e45;
+    --home-grass-line: #1d5638;
+    --home-flower-w: #e6ecff;
+    --home-flower-y: #dfaa48;
+    --home-flower-p: #e8a196;
+  }
+}
+:root[data-theme="dark"] {
+  --home-meadow-1: #235640;
+  --home-meadow-2: #1c4635;
+  --home-meadow-3: #17392c;
+  --home-grass-1: #2f7f51;
+  --home-grass-2: #419d61;
+  --home-grass-3: #63b673;
+  --home-grass-soft: #2a5e45;
+  --home-grass-line: #1d5638;
+  --home-flower-w: #e6ecff;
+  --home-flower-y: #dfaa48;
+  --home-flower-p: #e8a196;
+}

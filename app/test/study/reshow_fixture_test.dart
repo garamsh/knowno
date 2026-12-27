@@ -191,7 +191,7 @@ void main() {
     await store([for (var i = 10; i < 60; i++) 'c$i']);
     await study.setDailyMinutes(5, at: DateTime.utc(2026, 9));
     now = DateTime.utc(2026, 10, 14, 8);
-    final session = await open();
+    var session = await open();
 
     // The day's first card is missed, then known, which holds it for nearly
     // an hour.
@@ -203,7 +203,8 @@ void main() {
     session.answer(Answer.know);
     expect(session.state, isA<SessionComplete>());
 
-    session.studyOn();
+    await session.settled;
+    session = await open();
     final missed = current(session);
     session.answer(Answer.dontKnow);
     final shown = <String?>[];

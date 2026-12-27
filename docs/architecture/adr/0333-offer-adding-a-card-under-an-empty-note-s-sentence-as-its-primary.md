@@ -1,6 +1,6 @@
 # ADR 0333: Offer adding a card under an empty note's sentence, as its primary
 
-> Status: accepted
+> Status: accepted; the sleepy mascot and the button across the column superseded by ADR-0348
 > Date: 2026-12-27
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

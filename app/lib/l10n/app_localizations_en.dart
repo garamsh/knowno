@@ -603,33 +603,61 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t save your study time on this device. Please try again.';
 
   @override
-  String get studyComplete => 'Done for today';
+  String get finishGoal => 'You met\ntoday\'s goal';
 
   @override
-  String get nothingToStudyToday => 'No cards to study today';
+  String get finishDecks => 'This note\nis done';
 
   @override
-  String completionSummary(int cards, int minutes, int days) {
+  String get finishExtra => 'You studied some more';
+
+  @override
+  String finishSummary(int cards, int minutes) {
     String _temp0 = intl.Intl.pluralLogic(
       cards,
       locale: localeName,
       other: '$cards cards',
       one: '1 card',
     );
-    return '$_temp0 · $minutes min · $days-day streak';
+    String _temp1 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes min',
+      zero: 'under a minute',
+    );
+    return '$_temp0 in $_temp1';
   }
 
   @override
-  String get studyOnQuestion => 'Study some more?';
+  String finishTomorrow(int cards, int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      cards,
+      locale: localeName,
+      other: '$cards cards',
+      one: '1 card',
+    );
+    return 'Tomorrow: $_temp0, about $minutes min';
+  }
 
   @override
-  String get studyOn => 'Keep going';
+  String get finishGrew => 'The grass grew a little today';
 
   @override
-  String get noCardsLeft => 'No more cards to study';
+  String finishLeft(int cards) {
+    String _temp0 = intl.Intl.pluralLogic(
+      cards,
+      locale: localeName,
+      other: '$cards cards',
+      one: '1 card',
+    );
+    return '$_temp0 left today';
+  }
 
   @override
-  String get stopStudying => 'Stop';
+  String get finishGoOn => 'Keep studying';
+
+  @override
+  String get nothingToStudyToday => 'No cards to study today';
 
   @override
   String get studyDone => 'Done';
@@ -770,7 +798,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchCards => 'Search cards';
 
   @override
-  String get noMatches => 'No card matches. Try other words.';
+  String noCardMatches(String search) {
+    return 'No card matches ‘$search’';
+  }
 
   @override
   String get saveAndNext => 'Save and next card';
@@ -1050,12 +1080,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String dailyLimitReachedOf(int limit) {
-    return 'You\'ve used today\'s $limit photos. Try again tomorrow.';
+    String _temp0 = intl.Intl.pluralLogic(
+      limit,
+      locale: localeName,
+      other: '$limit pages',
+      one: '1 page',
+    );
+    return 'You\'ve used all $_temp0 for today. You can use more tomorrow.';
   }
 
   @override
   String monthlyLimitReachedOf(int limit) {
-    return 'You\'ve used this month\'s $limit photos. Try again on the 1st of next month.';
+    String _temp0 = intl.Intl.pluralLogic(
+      limit,
+      locale: localeName,
+      other: '$limit pages',
+      one: '1 page',
+    );
+    return 'You\'ve used all $_temp0 for this month. You can use more on the 1st of next month.';
   }
 
   @override
@@ -1120,10 +1162,11 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp1 = intl.Intl.pluralLogic(
       copies,
       locale: localeName,
-      other: 'copied $copies times',
-      one: 'copied once',
+      other: ' · copied $copies times',
+      one: ' · copied once',
+      zero: '',
     );
-    return '$owner · $_temp0 · $_temp1';
+    return '$owner · $_temp0$_temp1';
   }
 
   @override
@@ -1410,7 +1453,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchDecks => 'Search notes';
 
   @override
-  String get noDeckMatches => 'No note matches. Try other words.';
+  String noDeckMatches(String search) {
+    return 'No note matches ‘$search’';
+  }
+
+  @override
+  String get searchOtherWords => 'Try other words';
+
+  @override
+  String get clearSearch => 'Clear search';
 
   @override
   String deckMastered(int cards, String count) {

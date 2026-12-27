@@ -35,6 +35,14 @@ vi.mock("@/features/study/study-goals", async (original) => ({
   },
 }));
 
+/** What a page leaves for once its response is sent, which each test runs itself. */
+const later = vi.hoisted((): (() => unknown)[] => []);
+vi.mock("next/server", async (original) => ({
+  ...(await original<object>()),
+  connection: () => Promise.resolve(),
+  after: (task: () => unknown) => later.push(task),
+}));
+
 beforeAll(async () => {
   await loadEngine();
 }, 30_000);
@@ -47,6 +55,7 @@ describe("the days' goals", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(start);
     first.day = "2026-01-01";
+    later.length = 0;
     setRequestCookies(await signedInCookies());
     postgrest = new FakePostgrest();
     server.use(...postgrest.handlers);
@@ -131,16 +140,27 @@ describe("the days' goals", () => {
     await press("{ArrowRight}");
   }
 
+  /** The finished screen shows a streak of [streak] and, day by day, the week 홈 shows, over its grass. */
+  async function matchesHome(streak: number) {
+    const shown = () => within(screen.getByRole("region", { name: `${String(streak)}일 연속` }));
+    const week = await waitFor(() => shown().getByRole("img").getAttribute("aria-label"));
+    // No grass draws nothing.
+    const grass = () => document.querySelector("[data-grass]")?.getAttribute("data-grass") ?? "0";
+    // Each of the days in a row met grew it.
+    expect(grass()).toBe(String(streak));
+    cleanup();
+    await render(Today, {});
+    expect(shown().getByRole("img")).toHaveAccessibleName(week ?? "");
+    expect(grass()).toBe(String(streak));
+  }
+
   it("are finished up to 06:59 by a session open since the day before", async () => {
     await finish(3 * hour - minute);
     // The same answer finishes the 16th too.
     await waitFor(() => {
       expect(days()).toEqual({ "2026-01-15": [2, 2, true], "2026-01-16": [1, 1, true] });
-      expect(screen.getByRole("dialog")).toHaveAccessibleDescription(/ · 2일 연속$/);
     });
-    cleanup();
-    await render(Today, {});
-    expect(screen.getByRole("heading", { name: "2일 연속" })).toBeVisible();
+    await matchesHome(2);
   });
 
   it.each([
@@ -151,22 +171,23 @@ describe("the days' goals", () => {
     await waitFor(() => {
       expect(days()).toEqual({ "2026-01-15": [2, 1, false], "2026-01-16": [1, 1, true] });
     });
-    // The answer finished its own day, over every deck: the sheet counts it as 홈 does.
-    await waitFor(() => {
-      expect(screen.getByRole("dialog")).toHaveAccessibleDescription(/ · 1일 연속$/);
-    });
-    cleanup();
-    await render(Today, {});
-    expect(screen.getByRole("heading", { name: "1일 연속" })).toBeVisible();
+    // The answer finished its own day, over every deck.
+    expect(await screen.findByRole("heading", { name: "오늘 목표를 채웠어요" })).toBeVisible();
+    await matchesHome(1);
   });
 
   it("count an answer given too late over every deck of its own day", async () => {
-    seedDeck(postgrest, "es", ["gato"]);
+    // The day the session opened in has nothing in es, and the answer's own has one card.
+    seedStudied("es", start - 5 * day, start + day);
     await finish(16 * hour);
+    // The note is done and that day is not, which 홈 tells too.
+    expect(await screen.findByText("오늘 1장 남았어요")).toBeVisible();
+    expect(screen.getByRole("heading", { name: "이 노트는 다 했어요" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "이어서 학습" })).toHaveFocus();
     await waitFor(() => {
-      expect(days()).toEqual({ "2026-01-15": [3, 1, false], "2026-01-16": [2, 1, false] });
-      expect(screen.getByRole("dialog")).toHaveAccessibleDescription(/ · 0일 연속$/);
+      expect(days()).toMatchObject({ "2026-01-15": [2, 1, false], "2026-01-16": [2, 1, false] });
     });
+    await matchesHome(0);
   });
 
   it("stay met when an answer is changed after them", async () => {
@@ -230,6 +251,153 @@ describe("the days' goals", () => {
     cleanup();
     await render(Today, {});
     expect(saves()).toBe(before);
+  });
+
+  it("take in what a build that keeps no goal finished, once 홈 opens the same day", async () => {
+    seedDeck(postgrest, "fr", ["chat", "chien"]);
+    await open("fr");
+    await press("{ArrowRight}");
+    expect(days()).toEqual({ "2026-01-15": [2, 1, false] });
+    // The other card, on a build that keeps no goal: an answer and its memory alone.
+    const known = postgrest.rows.reviews[0]?.card_id;
+    const left = known === uuidOf("fr-0") ? "fr-1" : "fr-0";
+    const at = start + 60_000;
+    postgrest.seed("reviews", reviewRow("0192a6f0-0000-7000-8000-000000000002", left, at, 1000));
+    postgrest.seed(
+      "card_memories",
+      memoryRow(left, { stability: 3, difficulty: 5, lastReview: at, due: at + 3 * day }),
+    );
+    cleanup();
+    vi.setSystemTime(start + 120_000);
+    await render(Today, {});
+    expect(days()).toEqual({ "2026-01-15": [2, 2, true] });
+    expect(screen.getByRole("heading", { name: "1일 연속" })).toBeVisible();
+  });
+
+  describe("not met on a past day", () => {
+    /** Runs what the pages left for after their responses. */
+    async function respond() {
+      for (const task of later.splice(0)) await task();
+    }
+
+    /** The start of the study day [days] before `start`'s, 04:00 in Seoul. */
+    const dayStart = (days: number) => studyDayStart(start - days * day, "Asia/Seoul");
+    let ids = 0;
+
+    /** Seeds an answer to [card], "Know" unless [rating] says otherwise. */
+    function answered(card: string, at: number, rating = "good") {
+      ids += 1;
+      const id = `0192a6f0-0000-7000-8000-${String(ids).padStart(12, "0")}`;
+      postgrest.seed("reviews", { ...reviewRow(id, card, at, 1000), rating });
+    }
+
+    /** Seeds the goal kept [days] days ago. */
+    function kept(days: number, goal: number, finished: number, met = false) {
+      postgrest.seed("study_goals", {
+        day: new Date(start - days * day).toISOString().slice(0, 10),
+        goal,
+        finished,
+        met,
+        updated_at: new Date(dayStart(days) + hour).toISOString(),
+      });
+    }
+
+    it("are met once the page is sent, where an older build finished them, and shown by the next", async () => {
+      seedStudied("fr", dayStart(1) + hour, start + 9 * day);
+      answered("es-old", dayStart(1) + 2 * hour);
+      kept(1, 2, 1);
+
+      await render(Today, {});
+      expect(screen.getByRole("heading", { name: "0일 연속" })).toBeVisible();
+      expect(days()).toEqual({ "2026-01-14": [2, 1, false] });
+      await respond();
+      expect(days()).toEqual({ "2026-01-14": [2, 2, true] });
+
+      cleanup();
+      await render(Today, {});
+      expect(screen.getByRole("heading", { name: "1일 연속" })).toBeVisible();
+      // With no day left not met, the answers are not read again.
+      expect(later).toEqual([]);
+    });
+
+    it("are met from the study page too", async () => {
+      seedDeck(postgrest, "es", ["gato"]);
+      answered("a", dayStart(1));
+      kept(1, 1, 0);
+      await open("es");
+      await respond();
+      expect(days()).toEqual({ "2026-01-14": [1, 1, true] });
+    });
+
+    it("stay so short of the goal, counting each card once, by its own day's Know alone", async () => {
+      seedDeck(postgrest, "es", ["gato"]);
+      kept(2, 2, 1);
+      kept(1, 2, 1);
+      // The 13th: one card twice, one missed, and one a second before the day started.
+      answered("a", dayStart(2));
+      answered("a", dayStart(2) + hour);
+      answered("b", dayStart(2) + hour, "again");
+      answered("c", dayStart(2) - 1000);
+      // The 14th: one card, and one as the day after it started.
+      answered("a", dayStart(1) + hour);
+      answered("b", dayStart(0));
+      await render(Today, {});
+      expect(later).toHaveLength(1);
+      await respond();
+      expect(days()).toMatchObject({ "2026-01-13": [2, 1, false], "2026-01-14": [2, 1, false] });
+
+      // Control: one more card a second before 04:00 meets the 14th alone.
+      answered("c", dayStart(0) - 1000);
+      cleanup();
+      await render(Today, {});
+      await respond();
+      expect(days()).toMatchObject({ "2026-01-13": [2, 1, false], "2026-01-14": [2, 2, true] });
+    });
+
+    it("are looked for over 14 days", async () => {
+      seedDeck(postgrest, "es", ["gato"]);
+      for (const days of [15, 14]) {
+        kept(days, 1, 0);
+        answered("a", dayStart(days) + hour);
+      }
+      await render(Today, {});
+      await respond();
+      expect(days()).toMatchObject({ "2025-12-31": [1, 0, false], "2026-01-01": [1, 1, true] });
+    });
+
+    it("never make a met day one that is not, whatever its answers come to", async () => {
+      seedDeck(postgrest, "es", ["gato"]);
+      // Met, with fewer answers than its goal.
+      kept(2, 5, 5, true);
+      answered("a", dayStart(2) + hour);
+      kept(1, 3, 1);
+      answered("a", dayStart(1) + hour);
+      await render(Today, {});
+      // Another device meets the 14th between the page's read and what follows it.
+      const row = postgrest.rows.study_goals.find((row) => row.day === "2026-01-14");
+      if (row) Object.assign(row, { finished: 3, met: true });
+      await respond();
+      expect(days()).toMatchObject({ "2026-01-13": [5, 5, true], "2026-01-14": [3, 3, true] });
+    });
+
+    it("stay so where the answers cannot be read, and are tried again by the next page", async () => {
+      seedDeck(postgrest, "es", ["gato"]);
+      kept(1, 1, 0);
+      answered("a", dayStart(1) + hour);
+      await render(Today, {});
+      const recover = postgrest.fail("reviews", 500);
+      const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      await respond();
+      expect(logged).toHaveBeenCalledOnce();
+      logged.mockRestore();
+      expect(days()).toEqual({ "2026-01-14": [1, 0, false] });
+
+      recover();
+      cleanup();
+      await render(Today, {});
+      await respond();
+      expect(days()).toEqual({ "2026-01-14": [1, 1, true] });
+    });
   });
 
   it("keep each past day that held no card, up to the first that held one", async () => {
@@ -305,9 +473,9 @@ describe("the days' goals", () => {
     await open("fr");
     await press("{ArrowRight}");
     // The session's cards are done, and the day's are not.
-    expect(await screen.findByRole("dialog")).toHaveAccessibleDescription(/ · 0일 연속$/);
+    expect(await screen.findByRole("heading", { name: "0일 연속" })).toBeVisible();
     await open("es");
     await press("{ArrowRight}");
-    expect(await screen.findByRole("dialog")).toHaveAccessibleDescription(/ · 1일 연속$/);
+    expect(await screen.findByRole("heading", { name: "1일 연속" })).toBeVisible();
   });
 });

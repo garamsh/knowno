@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../../design/app_button.dart';
 import '../../design/app_icon.dart';
 import '../../design/bottom_actions.dart';
+import '../../design/empty_state.dart';
 import '../../design/theme.dart';
-import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
 import 'failure.dart';
 import 'failure_message.dart';
@@ -42,7 +42,6 @@ class FailureView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final colors = AppColors.of(context);
     final (title, body) = describeNoCards(
       l10n,
       failure,
@@ -70,44 +69,17 @@ class FailureView extends StatelessWidget {
         child: CustomScrollView(
           slivers: [
             SliverPadding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpace.s24,
-                vertical: AppSpace.s12,
-              ),
-              sliver: SliverFillRemaining(
-                hasScrollBody: false,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (image != null) ...[
-                      _FailedPhoto(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.s20),
+              sliver: SliverEmptyState(
+                title: title,
+                line: body,
+                picture: image == null
+                    ? null
+                    : _FailedPhoto(
                         image: image,
                         label: pdf ? l10n.sourcePdf : l10n.photoThumbnail,
                         onTap: onOpenPhoto,
                       ),
-                      const SizedBox(height: AppSpace.s20),
-                    ],
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        keepWords(title),
-                        semanticsLabel: title,
-                        textAlign: TextAlign.center,
-                        style: AppType.title.copyWith(color: colors.ink),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpace.s4),
-                    Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        keepWords(body),
-                        semanticsLabel: body,
-                        textAlign: TextAlign.center,
-                        style: AppType.body.copyWith(color: colors.muted),
-                      ),
-                    ),
-                  ],
-                ),
               ),
             ),
           ],

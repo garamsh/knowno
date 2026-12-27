@@ -11,11 +11,15 @@ class AppSearchField extends StatelessWidget {
   const AppSearchField({
     super.key,
     required this.hint,
+    this.controller,
     required this.onChanged,
     this.onSubmitted,
   });
 
   final String hint;
+
+  /// Holds what is typed, for a screen that clears it.
+  final TextEditingController? controller;
   final ValueChanged<String> onChanged;
   final ValueChanged<String>? onSubmitted;
 
@@ -31,6 +35,7 @@ class AppSearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AppTextField(
     hint: hint,
+    controller: controller,
     prefixIcon: const Padding(
       padding: EdgeInsetsDirectional.only(start: _iconStart, end: _iconEnd),
       child: AppIcon(AppGlyph.search, size: _iconSize),

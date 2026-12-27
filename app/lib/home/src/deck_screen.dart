@@ -8,10 +8,9 @@ import '../../design/app_button.dart';
 import '../../design/app_list_row.dart';
 import '../../design/app_search_field.dart';
 import '../../design/app_sheet.dart';
-import '../../design/mascot.dart';
+import '../../design/empty_state.dart';
 import '../../design/screen_skeleton.dart';
 import '../../design/theme.dart';
-import '../../design/word_break.dart';
 import 'above_menu.dart';
 import 'add_card_sheet.dart';
 import 'list_header.dart';
@@ -41,8 +40,7 @@ class DeckScreen extends ConsumerStatefulWidget {
 }
 
 class _DeckScreenState extends ConsumerState<DeckScreen> {
-  /// The card search, kept as typed.
-  var _query = '';
+  final _search = TextEditingController();
 
   @override
   void initState() {
@@ -54,6 +52,12 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
         if (mounted) unawaited(_addCard());
       });
     }
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
   }
 
   @override
@@ -123,7 +127,8 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
       search: cards.hasValue && !empty
           ? AppSearchField(
               hint: l10n.searchCards,
-              onChanged: (query) => setState(() => _query = query),
+              controller: _search,
+              onChanged: (_) => setState(() {}),
             )
           : null,
       body: switch (cards) {
@@ -132,7 +137,7 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
             SliverToBoxAdapter(child: AiHiddenNotice(deck: widget.deck.id)),
           // While searching, the matches start under the search field; with
           // no card, the empty line is the screen's content.
-          if (_query.trim().isEmpty && !empty)
+          if (_search.text.trim().isEmpty && !empty)
             SliverPadding(
               padding: const EdgeInsets.only(bottom: AppSpace.s16),
               sliver: SliverToBoxAdapter(
@@ -150,33 +155,10 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
               ),
             ),
           if (value.isEmpty)
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpace.s24),
-              sliver: SliverToBoxAdapter(
-                child: Column(
-                  spacing: AppSpace.s16,
-                  children: [
-                    const Mascot(
-                      expression: MascotExpression.sleepy,
-                      size: AppSize.mascotMedium,
-                    ),
-                    Text(
-                      keepWords(l10n.noCards),
-                      semanticsLabel: l10n.noCards,
-                      textAlign: TextAlign.center,
-                      style: AppType.body.copyWith(color: colors.muted),
-                    ),
-                    SizedBox(
-                      width: double.infinity,
-                      child: AppButton(
-                        label: l10n.newCard,
-                        size: AppButtonSize.cta,
-                        onPressed: _addCard,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            SliverEmptyState(
+              first: true,
+              title: l10n.noCards,
+              action: (label: l10n.newCard, onPressed: _addCard),
             )
           else
             ..._cardList(l10n, value, visibility: current.visibility),
@@ -205,14 +187,14 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
 
   /// The pinned row of the cards' count and how many are mastered, then, as
   /// one group, a row for each card whose studied text holds the search,
-  /// ignoring case, each card whole. Every 칸 is searched, revealed, since
-  /// none is hidden from study.
+  /// ignoring case, each card whole; with none, that alone. Every 칸 is
+  /// searched, revealed, since none is hidden from study.
   List<Widget> _cardList(
     AppLocalizations l10n,
     List<Card> cards, {
     required DeckVisibility visibility,
   }) {
-    final query = _query.trim().toLowerCase();
+    final query = _search.text.trim().toLowerCase();
     // Reading every card's text takes long enough to drop frames in a large
     // deck, so it is read only for a search.
     final rows = [
@@ -224,6 +206,18 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
             ))
           card,
     ];
+    if (rows.isEmpty) {
+      return [
+        SliverEmptyState(
+          title: l10n.noCardMatches(_search.text.trim()),
+          line: l10n.searchOtherWords,
+          action: (
+            label: l10n.clearSearch,
+            onPressed: () => setState(_search.clear),
+          ),
+        ),
+      ];
+    }
     return [
       PinnedHeaderSliver(
         child: _CardListHeader(
@@ -234,32 +228,18 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
       ),
       SliverPadding(
         padding: const EdgeInsets.only(bottom: AppSpace.s16),
-        sliver: rows.isEmpty
-            ? SliverPadding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpace.s32),
-                sliver: SliverToBoxAdapter(
-                  child: Text(
-                    keepWords(l10n.noMatches),
-                    semanticsLabel: l10n.noMatches,
-                    textAlign: TextAlign.center,
-                    style: AppType.body.copyWith(
-                      color: AppColors.of(context).muted,
-                    ),
-                  ),
-                ),
-              )
-            : SliverAppGroup(
-                children: [
-                  for (final card in rows)
-                    CardBackRow(
-                      key: ValueKey(card.id),
-                      front: card.front,
-                      back: card.back,
-                      cells: card.cells,
-                      onOpen: () => _open(card),
-                    ),
-                ],
+        sliver: SliverAppGroup(
+          children: [
+            for (final card in rows)
+              CardBackRow(
+                key: ValueKey(card.id),
+                front: card.front,
+                back: card.back,
+                cells: card.cells,
+                onOpen: () => _open(card),
               ),
+          ],
+        ),
       ),
     ];
   }

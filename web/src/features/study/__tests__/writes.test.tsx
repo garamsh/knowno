@@ -28,6 +28,9 @@ const noAnswerToday = {
   studiedMs: 0,
   met: false,
   streakBefore: 0,
+  weekBefore: [],
+  grassBefore: 0,
+  date: 0,
 };
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
@@ -384,12 +387,19 @@ describe("a study session's writes", () => {
     const before = { lastReview: earlier.at, due: start - day };
     render(
       <StudyScreen
+        every="/study"
         loading={null}
         plan={{
           startedAt: start,
+          cardless: false,
           version: "v1",
           day: { start: start - day / 2, end: start + day / 2 },
-          queue: { cards: [card], fresh: 0, backlog: false },
+          // A new card after it, so that its answer does not end the session.
+          queue: {
+            cards: [card, { ...card, id: uuidOf("next") as CardId }],
+            fresh: 1,
+            backlog: false,
+          },
           relearn: [],
           known: [],
           history: {},
@@ -400,9 +410,11 @@ describe("a study session's writes", () => {
           extra: [],
           before: { [card.id]: before },
           pace: paceOf([], "fsrs7"),
-          goal: null,
           dailyMinutes: 20,
+          goal: null,
           today: noAnswerToday,
+          elsewhere: { cards: 0, timeSpentMs: 0, left: { cards: 0, minutes: 0 } },
+          unfinished: true,
         }}
       />,
     );
@@ -446,9 +458,11 @@ describe("a study session's writes", () => {
 
     render(
       <StudyScreen
+        every="/study"
         loading={null}
         plan={{
           startedAt: start,
+          cardless: false,
           version: "v1",
           day: { start: start - day / 2, end: start + day / 2 },
           queue: { cards: [card], fresh: 0, backlog: false },
@@ -462,9 +476,11 @@ describe("a study session's writes", () => {
           extra: [],
           before: {},
           pace: paceOf([], "fsrs7"),
-          goal: null,
           dailyMinutes: 20,
+          goal: null,
           today: noAnswerToday,
+          elsewhere: { cards: 0, timeSpentMs: 0, left: { cards: 0, minutes: 0 } },
+          unfinished: true,
         }}
       />,
     );
@@ -485,9 +501,11 @@ describe("a study session's writes", () => {
   it("schedules a new card's first answer from that answer alone", async () => {
     render(
       <StudyScreen
+        every="/study"
         loading={null}
         plan={{
           startedAt: start,
+          cardless: false,
           version: "v1",
           day: { start: start - day / 2, end: start + day / 2 },
           queue: { cards: [card], fresh: 0, backlog: false },
@@ -501,9 +519,11 @@ describe("a study session's writes", () => {
           extra: [],
           before: {},
           pace: paceOf([], "fsrs7"),
-          goal: null,
           dailyMinutes: 20,
+          goal: null,
           today: noAnswerToday,
+          elsewhere: { cards: 0, timeSpentMs: 0, left: { cards: 0, minutes: 0 } },
+          unfinished: true,
         }}
       />,
     );
@@ -528,12 +548,19 @@ describe("a study session's writes", () => {
     const before = { lastReview: earlier.at, due: start - day };
     render(
       <StudyScreen
+        every="/study"
         loading={null}
         plan={{
           startedAt: start,
+          cardless: false,
           version: "v1",
           day: { start: start - day / 2, end: start + day / 2 },
-          queue: { cards: [card], fresh: 0, backlog: false },
+          // A new card after it, so that its answer does not end the session.
+          queue: {
+            cards: [card, { ...card, id: uuidOf("next") as CardId }],
+            fresh: 1,
+            backlog: false,
+          },
           relearn: [],
           known: [],
           history: {},
@@ -544,9 +571,11 @@ describe("a study session's writes", () => {
           extra: [],
           before: { [card.id]: before },
           pace: paceOf([], "fsrs7"),
-          goal: null,
           dailyMinutes: 20,
+          goal: null,
           today: noAnswerToday,
+          elsewhere: { cards: 0, timeSpentMs: 0, left: { cards: 0, minutes: 0 } },
+          unfinished: true,
         }}
       />,
     );

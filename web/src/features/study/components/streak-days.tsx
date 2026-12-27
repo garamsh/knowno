@@ -1,8 +1,9 @@
 import { FittedLine } from "@/design/fitted-line";
-import type { DayState } from "@/features/study";
+import { grassClear, grassDays } from "@/design/home-grass-clear";
+import type { DayState } from "../study-days";
 
 /** A study day's calendar date, at midnight UTC, and how it stands towards its goal. */
-type WeekDay = { date: number; state: DayState };
+export type WeekDay = { date: number; state: DayState };
 
 /** What a screen reader reads for the day [name] in [state]. */
 function read(name: string, state: DayState): string {
@@ -25,10 +26,11 @@ export function StreakDays({ streak, week }: { streak: number; week: WeekDay[] }
   const last = week.length - 1;
   return (
     <section aria-labelledby="streak-title" className="flex w-full flex-col items-center gap-2">
-      <h2 id="streak-title" className="text-title">
+      <h2 id="streak-title" {...grassClear} className="text-title">
         <span className="text-streak-number">{streak}</span>일 연속
       </h2>
       <div
+        {...grassDays}
         role="img"
         aria-label={week
           .map(({ date, state }, index) => read(index === last ? "오늘" : long.format(date), state))

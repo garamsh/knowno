@@ -18,7 +18,6 @@ import 'package:knowno/home/src/above_menu.dart';
 import 'package:knowno/home/src/deck_screen.dart';
 import 'package:knowno/home/src/home_screen.dart';
 import 'package:knowno/home/src/home_tab.dart';
-import 'package:knowno/home/src/streak_days.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 import 'package:knowno/photo_import/photo_import.dart';
 import 'package:knowno/study/study.dart';
@@ -786,11 +785,21 @@ void main() {
         expect(shownText('Beta'), findsNothing);
         await tester.enterText(find.byType(EditableText), 'zebra');
         await tester.pumpAndSettle();
-        expect(shownText('No note matches. Try other words.'), findsOneWidget);
-        // Control: an empty search keeps every deck.
-        await tester.enterText(find.byType(EditableText), '');
+        expect(shownText('No note matches ‘zebra’'), findsOneWidget);
+        expect(shownText('Try other words'), findsOneWidget);
+        expect(find.byType(Mascot), findsNothing);
+        // Its one action empties the field, which keeps every deck.
+        await tester.tap(shownText('Clear search'));
         await tester.pumpAndSettle();
         expect(find.byType(DeckRow), findsNWidgets(3));
+        expect(
+          tester
+              .widget<EditableText>(find.byType(EditableText))
+              .controller
+              .text,
+          isEmpty,
+        );
+        expect(shownText('Clear search'), findsNothing);
         await list.close();
       },
     );

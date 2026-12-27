@@ -179,14 +179,14 @@ abstract final class AppSize {
   /// How high a pull-down menu floats, which sets its shadow.
   static const menuElevation = 12.0;
 
+  /// The shadow under a notice, light enough to end above what is under it.
+  static const noticeElevation = 2.0;
+
   /// The stacked lockup's width on the sign-in screen.
   static const stackedLockupWidth = 150.0;
 
   /// The mascot on 홈's hill, in every state and on every screen (#742).
   static const mascotHero = 140.0;
-
-  /// The mascot over a card's or a screen's words.
-  static const mascotMedium = 96.0;
 
   /// The mascot beside words: the backlog card's, or a photo being read.
   static const mascotGuide = 64.0;
@@ -283,6 +283,15 @@ abstract final class AppType {
     fontFamilyFallback: _displayFallback,
     fontSize: 44,
     height: 68 / 44,
+    fontWeight: FontWeight.w400,
+  );
+
+  /// What a session finished, in two lines on the sky: 40/50, Jua.
+  static const heroTitle = TextStyle(
+    fontFamily: appDisplayFontFamily,
+    fontFamilyFallback: _displayFallback,
+    fontSize: 40,
+    height: 50 / 40,
     fontWeight: FontWeight.w400,
   );
 
@@ -596,6 +605,10 @@ final class AppColors extends ThemeExtension<AppColors> {
     required this.ground,
     required this.surface,
     required this.raised,
+    required this.notice,
+    required this.noticeLine,
+    required this.noticeButton,
+    required this.onNoticeButton,
     required this.ink,
     required this.onInk,
     required this.primary,
@@ -609,7 +622,6 @@ final class AppColors extends ThemeExtension<AppColors> {
     required this.outline,
     required this.line,
     required this.lineOnTint,
-    required this.accentOnInk,
     required this.brandTint,
     required this.hatch,
     required this.hatchStripe,
@@ -663,6 +675,10 @@ final class AppColors extends ThemeExtension<AppColors> {
     ground: Color(0xFFEEF3FF),
     surface: Color(0xFFFFFFFF),
     raised: Color(0xFFFFFFFF),
+    notice: Color(0xFFFFFFFF),
+    noticeLine: Color(0xFFC9D6FB),
+    noticeButton: Color(0xFFDCE5FD),
+    onNoticeButton: Color(0xFF2547D0),
     ink: Color(0xFF13224A),
     onInk: Color(0xFFFFFFFF),
     primary: Color(0xFF2547D0),
@@ -676,7 +692,6 @@ final class AppColors extends ThemeExtension<AppColors> {
     outline: Color(0xFFC9D6FB),
     line: Color(0xFFC9D6FB),
     lineOnTint: Color(0xFFA9BCF3),
-    accentOnInk: Color(0xFFC9D6FB),
     brandTint: Color(0xFFDCE5FD),
     hatch: Color(0xFFEEF3FF),
     hatchStripe: Color(0xFFDCE5FD),
@@ -730,6 +745,10 @@ final class AppColors extends ThemeExtension<AppColors> {
     ground: Color(0xFF111A2E),
     surface: Color(0xFF232F4E),
     raised: Color(0xFF2E3B60),
+    notice: Color(0xFF34405F),
+    noticeLine: Color(0xFF5A6A95),
+    noticeButton: Color(0xFF4B5A85),
+    onNoticeButton: Color(0xFFDCE8FF),
     ink: Color(0xFFEEF2FF),
     onInk: Color(0xFF0D1424),
     primary: Color(0xFF8AB4FF),
@@ -743,7 +762,6 @@ final class AppColors extends ThemeExtension<AppColors> {
     outline: Color(0xFF34405F),
     line: Color(0xFF4A587D),
     lineOnTint: Color(0xFF6377A6),
-    accentOnInk: Color(0xFF172E94),
     brandTint: Color(0xFF34405F),
     hatch: Color(0xFF2B3757),
     hatchStripe: Color(0xFF354262),
@@ -800,6 +818,14 @@ final class AppColors extends ThemeExtension<AppColors> {
   /// A surface raised over [surface], such as a study card in the dark theme.
   final Color raised;
 
+  /// A notice, a snack bar: its fill, under [ink], and its hairline edge.
+  final Color notice;
+  final Color noticeLine;
+
+  /// A notice's action, a tonal button on it, and the word on that button.
+  final Color noticeButton;
+  final Color onNoticeButton;
+
   /// Primary text, and the quiet fills: a bar, a selection, an avatar.
   final Color ink;
 
@@ -842,9 +868,6 @@ final class AppColors extends ThemeExtension<AppColors> {
 
   /// [line] on [brandTint], the fill of a card just changed.
   final Color lineOnTint;
-
-  /// An action's words on [ink], the fill of a bar that says what was done.
-  final Color accentOnInk;
 
   /// A quiet tint of the ground: a chip, an avatar's circle, a filled blank.
   final Color brandTint;
@@ -983,6 +1006,10 @@ final class AppColors extends ThemeExtension<AppColors> {
     Color? ground,
     Color? surface,
     Color? raised,
+    Color? notice,
+    Color? noticeLine,
+    Color? noticeButton,
+    Color? onNoticeButton,
     Color? ink,
     Color? onInk,
     Color? primary,
@@ -996,7 +1023,6 @@ final class AppColors extends ThemeExtension<AppColors> {
     Color? outline,
     Color? line,
     Color? lineOnTint,
-    Color? accentOnInk,
     Color? brandTint,
     Color? hatch,
     Color? hatchStripe,
@@ -1046,6 +1072,10 @@ final class AppColors extends ThemeExtension<AppColors> {
     ground: ground ?? this.ground,
     surface: surface ?? this.surface,
     raised: raised ?? this.raised,
+    notice: notice ?? this.notice,
+    noticeLine: noticeLine ?? this.noticeLine,
+    noticeButton: noticeButton ?? this.noticeButton,
+    onNoticeButton: onNoticeButton ?? this.onNoticeButton,
     ink: ink ?? this.ink,
     onInk: onInk ?? this.onInk,
     primary: primary ?? this.primary,
@@ -1059,7 +1089,6 @@ final class AppColors extends ThemeExtension<AppColors> {
     outline: outline ?? this.outline,
     line: line ?? this.line,
     lineOnTint: lineOnTint ?? this.lineOnTint,
-    accentOnInk: accentOnInk ?? this.accentOnInk,
     brandTint: brandTint ?? this.brandTint,
     hatch: hatch ?? this.hatch,
     hatchStripe: hatchStripe ?? this.hatchStripe,
@@ -1115,6 +1144,10 @@ final class AppColors extends ThemeExtension<AppColors> {
       ground: mix(ground, other.ground),
       surface: mix(surface, other.surface),
       raised: mix(raised, other.raised),
+      notice: mix(notice, other.notice),
+      noticeLine: mix(noticeLine, other.noticeLine),
+      noticeButton: mix(noticeButton, other.noticeButton),
+      onNoticeButton: mix(onNoticeButton, other.onNoticeButton),
       ink: mix(ink, other.ink),
       onInk: mix(onInk, other.onInk),
       primary: mix(primary, other.primary),
@@ -1128,7 +1161,6 @@ final class AppColors extends ThemeExtension<AppColors> {
       outline: mix(outline, other.outline),
       line: mix(line, other.line),
       lineOnTint: mix(lineOnTint, other.lineOnTint),
-      accentOnInk: mix(accentOnInk, other.accentOnInk),
       brandTint: mix(brandTint, other.brandTint),
       hatch: mix(hatch, other.hatch),
       hatchStripe: mix(hatchStripe, other.hatchStripe),
@@ -1325,8 +1357,12 @@ ThemeData _theme(Brightness brightness, AppColors colors) {
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      shape: control,
-      contentTextStyle: AppType.secondary.copyWith(color: colors.onInk),
+      elevation: AppSize.noticeElevation,
+      backgroundColor: colors.notice,
+      shape: control.copyWith(side: BorderSide(color: colors.noticeLine)),
+      contentTextStyle: AppType.secondary.copyWith(color: colors.ink),
+      actionTextColor: colors.onNoticeButton,
+      actionBackgroundColor: colors.noticeButton,
     ),
     popupMenuTheme: PopupMenuThemeData(
       color: colors.surface,
