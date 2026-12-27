@@ -297,6 +297,21 @@ Deno.test("a card repeats an earlier one by its facts, not by its sentence", () 
       "우심실의 역할은? / 폐로 혈액을 내보낸다.",
       "좌심실의 역할과 특징은? / 온몸으로 혈액을 내보내며, 심장 벽이 가장 두껍다.",
     ],
+    [
+      true,
+      "세종이 음악을 정리하도록 맡긴 사람의 이름은? / 박연",
+      "세종 때 궁중 음악을 다듬은 사람은? / 박연이에요.",
+    ],
+    [
+      false,
+      "공급자의 수가 늘어나면 공급은 어떻게 되나요? / 늘어나요.",
+      "공급 법칙이란? / 가격이 오르면 공급량이 늘어나는 현상이에요.",
+    ],
+    [
+      false,
+      "보완재의 가격이 오르면 해당 상품의 수요는 어떻게 되나요? / 줄어요.",
+      "가격이 오르면 수요량은 어떻게 되나요? / 줄어요. 이를 수요 법칙이라고 해요.",
+    ],
   ];
   for (const [again, card, other] of cases) {
     assert.equal(saysAgain(card, other), again, card);

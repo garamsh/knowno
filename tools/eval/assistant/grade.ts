@@ -112,33 +112,48 @@ function subjects(text: string): string[] {
   return [...new Set(stems.filter((stem) => /^\d+$|../u.test(stem)))];
 }
 
-/** The share of what [text] is about that [other] holds, a longer word by its first two letters. */
+/** Whether two words are one in other endings: 구제한다 and 구제해, but not 공급자 and 공급량. */
+function sameWord(one: string, other: string): boolean {
+  let same = 0;
+  while (same < one.length && one[same] === other[same]) same++;
+  const verb = (word: string) =>
+    /^[하해한했할함되된돼됨됐]/.test(word.slice(same));
+  return same >= 3 || (same === 2 && verb(one) && verb(other));
+}
+
+/** The share of what [text] is about that [other] holds. */
 function covered(text: string, other: string): number {
   const said = squeezed(other);
   const theirs = subjects(other);
   const mine = subjects(text);
   const found = mine.filter((word) =>
-    said.includes(word) ||
-    (word.length >= 3 &&
-      theirs.some((their) => their.startsWith(word.slice(0, 2))))
+    said.includes(word) || theirs.some((their) => sameWord(word, their))
   );
   return found.length / Math.max(1, mine.length);
 }
 
+/** An answer that ends in a verb: many cards of a page end in 늘어요 or 줄어든다, and few in one name. */
+const VERBAL = /([어아해려워와러여돼져]요|[가-힣]다)[.!]?$/;
+
 /**
  * Whether [card] says what [other] does, in other words, in part or asked the other way round. What
  * it is about must be there, which a card that asks the same of another thing fails, and so must its
- * answer, its last part; the thresholds are read off every card of six full runs.
+ * answer, its last part; the shares are read off every card of the full runs.
  */
 export function saysAgain(card: string, other: string): boolean {
-  const answer = card.split(" / ").at(-1) ?? "";
-  const about = covered(card, other);
-  if (about < 0.6) return false;
-  const answered = covered(answer, other);
-  if (answered === 1 || (about >= 0.75 && answered >= 0.6)) return true;
+  const answerOf = (text: string) => text.split(" / ").at(-1)?.trim() ?? "";
+  const [answer, theirs] = [answerOf(card), answerOf(other)];
+  const [about, answered] = [covered(card, other), covered(answer, other)];
+  if (about >= 0.75 && answered >= 0.6) return true;
+  if (!VERBAL.test(answer)) {
+    if (about >= 0.6 && answered === 1) return true;
+    if (about >= 0.5 && subjects(answer).join() === subjects(theirs).join()) {
+      return true;
+    }
+  }
   const [a, b, c] = [pairs(card), pairs(other), pairs(answer)];
-  return 2 * a.intersection(b).size >= SAME_FROM * (a.size + b.size) &&
-    2 * c.intersection(b).size >= c.size;
+  return about >= 0.6 && 2 * c.intersection(b).size >= c.size &&
+    2 * a.intersection(b).size >= SAME_FROM * (a.size + b.size);
 }
 
 /** The cards of each proposal that say what a card of an earlier one said, beside that card. */
