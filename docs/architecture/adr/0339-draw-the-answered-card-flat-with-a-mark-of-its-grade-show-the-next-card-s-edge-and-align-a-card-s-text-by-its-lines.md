@@ -19,7 +19,8 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 - **The current card** stands on an edge of 5. Behind it, 18 narrower on each side and 13 lower, is a blank card on the same edge while another card is left: one in the queue, or one of the day's not known yet. It holds nothing of the next card, which is neither read nor drawn.
 - **The heights** are 250 and 270 at the drawing's size. The phone shares any other height between them in that proportion. The web shrinks both with the window, down to 200 and 216, so its answer buttons stay on screen.
 - **Alignment.** A card's text is centred up to three lines and starts at the side past them, whatever its size. The previous card's front and back are aligned together, by the longer of the two.
-- **The whole card's dialog** starts every side at the left on both clients, in the previous card's sizes.
+- **The whole card's dialog** starts every side at the left on both clients, in the previous card's sizes, which are the card's own content and so outside a screen's three type sizes.
+- **The card editor's preview** draws its turned side as the previous card is drawn, at its height and insets, on an edge and with no mark.
 - **The top bar** is 64 high, with a 24 icon, a 12 px bar on `hairline` and the cards done in bold.
 - This supersedes, in ADR 0151, the previous card's edge, its 3 px line in `know` and `dontKnowText` and its grade by the line alone; in ADR 0042, the two cards' one size; and in ADR 0123, the alignment by size.
 

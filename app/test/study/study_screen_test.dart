@@ -1391,18 +1391,22 @@ void main() {
       'in ${mode.name} each previous card shows its grade by its line and the mark at its corner on the surface, Know green and Don\'t know red, which a re-decide changes, on no edge, with no word or chip, and its label names it first',
       (tester) async {
         final study = await _open(tester, ['a', 'b', 'c'], themeMode: mode);
-        BoxDecoration faceOf(Finder card) =>
-            tester
-                    .widget<DecoratedBox>(
-                      find
-                          .descendant(
-                            of: card,
-                            matching: find.byType(DecoratedBox),
-                          )
-                          .first,
-                    )
-                    .decoration
-                as BoxDecoration;
+        // The surface and the line on it, the outer box first.
+        ({BoxDecoration surface, DecoratedBox line}) faceOf(Finder card) {
+          final boxes = tester
+              .widgetList<DecoratedBox>(
+                find.descendant(of: card, matching: find.byType(DecoratedBox)),
+              )
+              .take(2)
+              .toList();
+          return (
+            surface: boxes.first.decoration as BoxDecoration,
+            line: boxes.last,
+          );
+        }
+
+        Border lineOf(Finder card) =>
+            (faceOf(card).line.decoration as BoxDecoration).border! as Border;
 
         for (final (name, answer, line) in [
           ('a', 'Know', colors.knowLine),
@@ -1415,11 +1419,17 @@ void main() {
             '$_justSeen$answer. Front: $name front. Back: $name back',
           );
           final face = faceOf(card);
-          expect(face.color, colors.surface, reason: name);
-          final border = face.border! as Border;
+          expect(face.surface.color, colors.surface, reason: name);
+          // Over the text, so a long card's fade does not cover it.
+          expect(
+            face.line.position,
+            DecorationPosition.foreground,
+            reason: name,
+          );
+          final border = lineOf(card);
           expect(border.top.color, line, reason: name);
           expect(border.top.width, 2.5, reason: name);
-          expect(face.boxShadow, isNull, reason: name);
+          expect(face.surface.boxShadow, isNull, reason: name);
           final mark = find.descendant(
             of: card,
             matching: find.byType(GradeMark),
@@ -1474,10 +1484,7 @@ void main() {
           const Offset(200, 0),
         );
         await tester.pumpAndSettle();
-        expect(
-          (faceOf(_previous('b front')).border! as Border).top.color,
-          colors.knowLine,
-        );
+        expect(lineOf(_previous('b front')).top.color, colors.knowLine);
       },
     );
   }

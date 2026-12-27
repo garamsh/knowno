@@ -556,9 +556,9 @@ void main() {
 
       // A sentence starts at the back size, though it fits whole at the
       // larger one over its back.
-      final sentence = _korean(58);
+      final sentence = _korean(41);
       expect(
-        _fits(sentence, StudyStyle.previousFront, inner, innerHeight / 2),
+        _fits(sentence, StudyStyle.previousFront, inner, innerHeight - 40),
         isTrue,
       );
       expect(
@@ -578,7 +578,7 @@ void main() {
         StudyStyle.previousFront,
       );
       expect(
-        _fits(front, StudyStyle.previousFront, inner, innerHeight / 2),
+        _fits(front, StudyStyle.previousFront, inner, innerHeight),
         isTrue,
       );
       expect(

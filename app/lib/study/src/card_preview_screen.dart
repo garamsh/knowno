@@ -85,59 +85,67 @@ class _CardPreviewScreenState extends State<CardPreviewScreen>
       ),
       body: SafeArea(
         child: LayoutBuilder(
-          builder: (context, constraints) => Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: StudyStyle.cardMargin,
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  height: StudyStyle.cardHeights(constraints.maxHeight).current,
-                  child: Semantics(
-                    button: true,
-                    onTapHint: hint,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: _flip,
-                      child: AnimatedBuilder(
-                        animation: _turn,
-                        builder: (context, _) {
-                          final angle = _turn.value * pi;
-                          final answered = _turn.value >= 0.5;
-                          return Transform(
-                            alignment: Alignment.center,
-                            // Perspective, then the turn; the far side is
-                            // turned once more so it does not read mirrored.
-                            transform: Matrix4.identity()
-                              ..setEntry(3, 2, 0.001)
-                              ..rotateY(answered ? angle - pi : angle),
-                            child: answered
-                                ? GradedCard(
-                                    cells: cells,
-                                    front: front,
-                                    back: back,
-                                    answer: null,
-                                  )
-                                : CardFace(cells: cells, front: front),
-                          );
-                        },
+          builder: (context, constraints) {
+            final heights = StudyStyle.cardHeights(constraints.maxHeight);
+            return Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: StudyStyle.cardMargin,
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    height: heights.current,
+                    child: Semantics(
+                      button: true,
+                      onTapHint: hint,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _flip,
+                        child: AnimatedBuilder(
+                          animation: _turn,
+                          builder: (context, _) {
+                            final angle = _turn.value * pi;
+                            final answered = _turn.value >= 0.5;
+                            return Transform(
+                              alignment: Alignment.center,
+                              // Perspective, then the turn; the far side is
+                              // turned once more so it does not read mirrored.
+                              transform: Matrix4.identity()
+                                ..setEntry(3, 2, 0.001)
+                                ..rotateY(answered ? angle - pi : angle),
+                              child: answered
+                                  ? Center(
+                                      child: SizedBox(
+                                        height: heights.previous,
+                                        child: GradedCard(
+                                          cells: cells,
+                                          front: front,
+                                          back: back,
+                                          answer: null,
+                                        ),
+                                      ),
+                                    )
+                                  : CardFace(cells: cells, front: front),
+                            );
+                          },
+                        ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(height: AppSpace.s20),
-                ExcludeSemantics(
-                  child: Text(
-                    keepWords(hint),
-                    textAlign: TextAlign.center,
-                    style: AppType.caption.copyWith(color: colors.muted),
+                  const SizedBox(height: AppSpace.s20),
+                  ExcludeSemantics(
+                    child: Text(
+                      keepWords(hint),
+                      textAlign: TextAlign.center,
+                      style: AppType.caption.copyWith(color: colors.muted),
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ),
+                ],
+              ),
+            );
+          },
         ),
       ),
     );

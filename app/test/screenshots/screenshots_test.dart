@@ -114,6 +114,7 @@ const _uncounted = {
   'EarlierCardView',
   'PreviousCardDemo',
   'CardFace',
+  'WholeCardSides',
   'GradedCard',
   'GoogleSignInButton',
 };

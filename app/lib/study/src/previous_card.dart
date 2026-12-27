@@ -398,40 +398,47 @@ class GradedCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: colors.surface,
           borderRadius: BorderRadius.circular(StudyStyle.previousRadius),
-          border: Border.all(color: line, width: StudyStyle.previousLine),
           boxShadow: answer == null ? StudyStyle.currentShadow(colors) : null,
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(
-            StudyStyle.previousRadius - StudyStyle.previousLine,
+        // The line is over the text and its fade, so neither covers it.
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(StudyStyle.previousRadius),
+            border: Border.all(color: line, width: StudyStyle.previousLine),
           ),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              _WithFooter(
-                footer: footer,
-                child: CardScroll(
-                  padding: StudyStyle.cardPadding,
-                  sides: answer == null ? null : StudyStyle.markedPadding,
-                  builder: (context, width, height) => isDrawnWhole(cells)
-                      ? SteppedWholeCardView(
-                          cells,
-                          revealed: true,
-                          style: StudyStyle.frontStart(length)
-                              .copyWith(color: colors.ink),
-                          width: width,
-                          height: height,
-                        )
-                      : _sides(context, colors, length, width, height),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(
+              StudyStyle.previousRadius - StudyStyle.previousLine,
+            ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                _WithFooter(
+                  footer: footer,
+                  child: CardScroll(
+                    padding: StudyStyle.cardPadding,
+                    sides: StudyStyle.markedPadding,
+                    builder: (context, width, height) => isDrawnWhole(cells)
+                        ? SteppedWholeCardView(
+                            cells,
+                            revealed: true,
+                            style: StudyStyle.frontStart(length)
+                                .copyWith(color: colors.ink),
+                            width: width,
+                            height: height,
+                          )
+                        : _sides(context, colors, length, width, height),
+                  ),
                 ),
-              ),
-              if (answer case final answer?)
-                Positioned(
-                  top: StudyStyle.markTop - StudyStyle.previousLine,
-                  right: StudyStyle.markRight - StudyStyle.previousLine,
-                  child: GradeMark(answer: answer, color: line),
-                ),
-            ],
+                if (answer case final answer?)
+                  Positioned(
+                    top: StudyStyle.markTop,
+                    right: StudyStyle.markRight,
+                    child: GradeMark(answer: answer, color: line),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -581,21 +588,34 @@ void _showWholeCard(BuildContext context, Card card) {
       title: l10n.wholeCard,
       content: isDrawnWhole(cells)
           ? WholeCardView.studied(cells, revealed: true, style: AppType.body)
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                AppSectionLabel(l10n.cardFront),
-                ContentView(
-                  card.front,
-                  style: StudyStyle.previousFrontStart(faceLength(cells)),
-                ),
-                const Divider(height: AppSpace.s32),
-                AppSectionLabel(l10n.cardBack),
-                ContentView(card.back, style: StudyStyle.previousBack),
-              ],
-            ),
+          : WholeCardSides(card, length: faceLength(cells)),
     ),
   );
+}
+
+/// Both sides of [card] whole in the whole card's sheet, each under its name,
+/// at the previous card's sizes for a front [length] characters long
+/// (ADR 0339).
+class WholeCardSides extends StatelessWidget {
+  const WholeCardSides(this.card, {super.key, required this.length});
+
+  final Card card;
+  final int length;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppSectionLabel(l10n.cardFront),
+        ContentView(card.front, style: StudyStyle.previousFrontStart(length)),
+        const Divider(height: AppSpace.s32),
+        AppSectionLabel(l10n.cardBack),
+        ContentView(card.back, style: StudyStyle.previousBack),
+      ],
+    );
+  }
 }
 
 /// [child] over [footer] at its foot, inset as the card's face is; [child]
