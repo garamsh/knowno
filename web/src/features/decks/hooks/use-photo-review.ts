@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { readCardKeys } from "../actions";
-import { frameKey } from "../authoring";
+import { type Block, frameKey } from "../authoring";
 import { parseCells } from "../card-content";
 import type { Candidate } from "../photo-candidates";
 import {
@@ -13,6 +13,15 @@ import {
   type Section,
   type SectionForm,
 } from "../section-form";
+
+const keys = new WeakMap<Block[], string>();
+
+/** The card key of [blocks], read once of the same ones. */
+function keyOf(blocks: Block[]): string {
+  const key = keys.get(blocks) ?? frameKey(parseCells(blocks) ?? []);
+  keys.set(blocks, key);
+  return key;
+}
 
 /**
  * The review of the read photos' [sections] before saving: the deck the cards go into, from
@@ -54,7 +63,7 @@ export function usePhotoReview(deckId: string, sections: Section[]) {
   /** Whether the chosen deck holds [card]'s first card in its form, as the phone's `isDuplicate`. */
   function inDeck(card: Candidate, section: Section): boolean {
     const [first] = cardsOf(card, formOf(section));
-    return !!first && !!held[target]?.has(frameKey(parseCells(first.blocks) ?? []));
+    return !!first && !!held[target]?.has(keyOf(first.blocks));
   }
   /** Whether [card] is saved: as the user set it, else unless it is an identify card or in the deck. */
   function included(card: Candidate, section: Section): boolean {
@@ -67,7 +76,7 @@ export function usePhotoReview(deckId: string, sections: Section[]) {
       .flatMap((card) => cardsOf(card, formOf(section))),
   );
   // One per card key, as the phone's `cardCount`: cards of one key merge into one.
-  const cardCount = new Set(toSave.map((card) => frameKey(parseCells(card.blocks) ?? []))).size;
+  const cardCount = new Set(toSave.map((card) => keyOf(card.blocks))).size;
   /** Chooses the deck the cards go into, taking that deck's remembered forms where it has them. */
   function chooseTarget(next: string) {
     setForms(

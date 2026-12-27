@@ -93,16 +93,20 @@ void main() {
   const cards = {'Chat': 'cat', 'Chien': 'dog', 'Hund': 'DOG'};
 
   testWidgets(
-    'a deck with no card offers Add card in the header as a deck with cards does, with no foot bar, no search and no Study this note',
+    'a deck with no card offers Add card in the header as a deck with cards does and as the primary under its sentence, with no foot bar, no search and no Study this note',
     (tester) async {
-      AppButton button(String label) =>
-          tester.widget<AppButton>(widgetWithShownText(AppButton, label));
+      List<AppButtonVariant> variants(String label) => [
+        for (final button in tester.widgetList<AppButton>(
+          widgetWithShownText(AppButton, label),
+        ))
+          button.variant,
+      ];
       // Control: a deck with a card offers Study this note and the search.
       var screens = await DeckScreens.open(tester, cards: {'Chat': 'cat'});
       await screens.push((deck) => DeckScreen(deck: deck));
       expect(_studyButton, findsOneWidget);
       expect(widgetWithShownText(AppTextField, 'Search cards'), findsOneWidget);
-      expect(button('Add card').variant, AppButtonVariant.tonal);
+      expect(variants('Add card'), [AppButtonVariant.tonal]);
       await screens.close();
 
       screens = await DeckScreens.open(tester);
@@ -110,7 +114,10 @@ void main() {
       expect(shownText('No cards yet'), findsOneWidget);
       expect(_studyButton, findsNothing);
       expect(find.byType(AppTextField), findsNothing);
-      expect(button('Add card').variant, AppButtonVariant.tonal);
+      expect(
+        variants('Add card'),
+        unorderedEquals([AppButtonVariant.tonal, AppButtonVariant.primary]),
+      );
       expect(
         find.descendant(
           of: find.byType(AppBar),
@@ -119,7 +126,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.byType(BottomActions), findsNothing);
-      await screens.tap(widgetWithShownText(AppButton, 'Add card'));
+      await screens.tap(widgetWithShownText(AppButton, 'Add card').first);
       expect(shownText('Enter by hand'), findsOneWidget);
       await screens.close();
     },
@@ -747,7 +754,7 @@ void main() {
       final screens = await DeckScreens.open(tester, photoImport: true);
       await screens.push((deck) => DeckScreen(deck: deck));
 
-      await screens.tap(shownText('Add card'));
+      await screens.tap(shownText('Add card').first);
 
       final sheet = find.byType(BottomSheet);
       Finder within(Finder finder) =>
@@ -810,7 +817,7 @@ void main() {
           clock: () => DateTime.utc(2026, 12, 31, 15),
         );
         await screens.push((deck) => DeckScreen(deck: deck));
-        await screens.tap(shownText('Add card'));
+        await screens.tap(shownText('Add card').first);
         for (final line in says) {
           expect(shownText(line), findsOneWidget, reason: line);
         }
@@ -904,7 +911,7 @@ void main() {
       final screens = await DeckScreens.open(tester);
       await screens.push((deck) => DeckScreen(deck: deck));
 
-      await screens.tap(shownText('Add card'));
+      await screens.tap(shownText('Add card').first);
 
       expect(shownText('Photos'), findsNothing);
       expect(shownText('Excel or CSV file'), findsOneWidget);
@@ -925,7 +932,7 @@ void main() {
       );
       await screens.push((deck) => DeckScreen(deck: deck));
 
-      await screens.tap(shownText('Add card'));
+      await screens.tap(shownText('Add card').first);
       await screens.tap(shownText('Excel or CSV file'));
       expect(shownText('Add cards from a file'), findsOneWidget);
       await screens.tap(shownText('Choose file'));
@@ -957,13 +964,13 @@ void main() {
       final screens = await DeckScreens.open(tester, photoImport: true);
       await screens.push((deck) => DeckScreen(deck: deck));
 
-      await screens.tap(shownText('Add card'));
+      await screens.tap(shownText('Add card').first);
       await screens.tap(shownText('Photos'));
       expect(find.text('photo import'), findsOneWidget);
       expect(screens.photoImports, [screens.deck.id]);
       screens.navigator.currentState!.pop();
       await tester.pumpAndSettle();
-      await screens.tap(shownText('Add card'));
+      await screens.tap(shownText('Add card').first);
       await screens.tap(shownText('Enter by hand'));
       expect(find.widgetWithText(AppBar, 'New card'), findsOneWidget);
       await screens.close();
@@ -980,7 +987,7 @@ void main() {
       await screens.push((deck) => DeckScreen(deck: deck));
 
       Future<void> saveInto(Deck deck) async {
-        await screens.tap(shownText('Add card'));
+        await screens.tap(shownText('Add card').first);
         await screens.tap(shownText('Photos'));
         screens.navigator.currentState!.pop(PhotoImportSaved(deck));
         await tester.pumpAndSettle();
@@ -1011,7 +1018,7 @@ void main() {
       await screens.push((deck) => DeckScreen(deck: deck));
 
       Future<void> leaveFor(PhotoImportOutcome outcome) async {
-        await screens.tap(shownText('Add card'));
+        await screens.tap(shownText('Add card').first);
         await screens.tap(shownText('Photos'));
         screens.navigator.currentState!.pop(outcome);
         await tester.pumpAndSettle();
@@ -1093,7 +1100,7 @@ void main() {
       expect(shownText('Delete "Français"?'), findsOneWidget);
       await screens.tap(shownText('Cancel'));
 
-      await screens.tap(shownText('Add card'));
+      await screens.tap(shownText('Add card').first);
       await screens.tap(shownText('Enter by hand'));
       expect(shownText('Français'), findsOneWidget, reason: "the editor's");
       expect(shownText('French'), findsNothing);
@@ -1171,8 +1178,15 @@ void main() {
         expect(lineEnds(tester, line).$1, hasLength(1));
         // A screen reader reads it as written, without the joiners.
         expect(find.bySemanticsLabel(line), findsOneWidget);
-        // Adding a card is the screen's one action, said by its button alone.
-        expect(shownText('카드 추가'), findsOneWidget);
+        // Adding a card is the screen's one action: the header's button, and
+        // the primary under the line.
+        final add = shownText('카드 추가');
+        expect(add, findsNWidgets(2));
+        expect([
+          for (var index = 0; index < 2; index++)
+            tester.getTopLeft(add.at(index)).dy >
+                tester.getBottomLeft(shownText(line)).dy,
+        ], unorderedEquals([false, true]));
         // The mascot dozes over it, above the words.
         final mascot = find.byType(Mascot);
         expect(

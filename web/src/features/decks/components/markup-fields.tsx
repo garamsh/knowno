@@ -4,7 +4,14 @@ import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "re
 
 import { type CellDraft, type Span } from "../authoring";
 import { type PastePart, splitPaste } from "../markdown-paste";
-import { clozeAt, continueList, type Edit, hideSelection, removeCloze } from "../markup-editing";
+import {
+  clozeAt,
+  continueList,
+  type Edit,
+  hideSelection,
+  removeCloze,
+  withoutEmptyClozes,
+} from "../markup-editing";
 import { hasFormatting, parse } from "@/design/markup-engine";
 import { MarkupRuns, MarkupText } from "@/design/markup-text";
 import { chip, type Draft, Field } from "./editor-field";
@@ -48,10 +55,11 @@ function useSelectAfter(input: RefObject<HTMLTextAreaElement | null>) {
 /**
  * [text] as the engine reads it, drawn under its field while it holds a mark, a list, a line break
  * or a cloze, and nothing while it reads as written (the phone's `MarkupPreview`). A cloze is drawn
- * as study draws it, a blank on the tint with its hint, or its answer where it has none.
+ * as study draws it, a blank on the tint with its hint, or its answer where it has none, and one
+ * with no answer typed yet is left out.
  */
 export function MarkupPreview({ text, clozes = false }: { text: string; clozes?: boolean }) {
-  const document = parse(text);
+  const document = parse(clozes ? withoutEmptyClozes(text) : text);
   if (!hasFormatting(document)) return null;
   return (
     <div role="group" aria-label="미리 보기" className="px-4 pb-2 text-body text-ink">

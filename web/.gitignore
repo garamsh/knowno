@@ -9,6 +9,9 @@
 # next.js
 /.next/
 
+# copied from pdfjs-dist by next.config.ts
+/public/pdfjs/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

@@ -599,7 +599,7 @@ void main() {
             (tester) async {
               await showNotes(tester);
               await tapAndSettle(tester, shownText('French'));
-              await tapAndSettle(tester, shownText('Add card'));
+              await tapAndSettle(tester, shownText('Add card').first);
               await tapAndSettle(tester, shownText('Enter by hand'));
             },
             () => find.byType(CardEditorScreen),
@@ -633,7 +633,7 @@ void main() {
         );
         await pumpApp(tester, account);
         await createAndOpenDeck(tester);
-        await tapAndSettle(tester, shownText('Add card'));
+        await tapAndSettle(tester, shownText('Add card').first);
         // With photo import, Add card asks how.
         await tapAndSettle(tester, shownText('Enter by hand'));
         // A new card's two Text blocks, the front's and the back's.
