@@ -79,9 +79,7 @@ export function AnalysisView(props: AnalysisViewProps) {
       {analysis.judged ? <SuggestionPanel {...props} /> : <Learning />}
       <div className="flex flex-col gap-3.5 lg:flex-row lg:items-stretch">
         <div className="flex min-w-0 flex-1 flex-col gap-3.5 [&>:last-child]:grow">
-          {stuck.length > 0 && (
-            <Stuck notes={stuck} covers={props.covers} href={props.stuckHref} />
-          )}
+          {stuck.length > 0 && <Stuck notes={stuck} covers={props.covers} href={props.stuckHref} />}
           {props.wrong.length > 0 && <Wrong missed={props.wrong} />}
           <Remembered analysis={analysis} studyHref={props.studyHref} />
         </div>
@@ -246,9 +244,7 @@ function MissedList({ missed }: { missed: WrongRow[] }) {
     <ul className="divide-y divide-hairline">
       {missed.map(({ id, front, back, days }) => (
         <li key={id} className="flex min-h-12 items-center gap-3 py-2">
-          <p className="w-30 shrink-0 self-center text-body break-words text-ink">
-            {front}
-          </p>
+          <p className="w-30 shrink-0 self-center text-body break-words text-ink">{front}</p>
           <p className="min-w-0 flex-1 self-stretch border-l border-outline pl-4 text-body break-words text-ink">
             {back}
           </p>
@@ -382,8 +378,7 @@ function Upcoming({ days }: { days: UpcomingDay[] }) {
 function Studied({ analysis, today, streak, bestStreak }: AnalysisViewProps) {
   const [calendar, setCalendar] = useState(false);
   const last = analysis.lastWeekTimeMs;
-  const difference =
-    last === null ? null : wholeMinutes(analysis.weekTimeMs) - wholeMinutes(last);
+  const difference = last === null ? null : wholeMinutes(analysis.weekTimeMs) - wholeMinutes(last);
   return (
     <Panel
       glyph="sprout"

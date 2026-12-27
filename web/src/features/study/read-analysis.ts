@@ -25,6 +25,7 @@ import { type DeckProgress, deckProgress, progressOf } from "./overview";
 import { type CardStates, studyDateOf, studyDayStart } from "./queue";
 import { calendarDate } from "./stats";
 import { bestStreakOf, dayStates, parseGoal, streakOf } from "./study-days";
+import type { DayGoal } from "./study-goals";
 import { parseTimeZone, timeZoneCookie } from "./time-zone";
 
 /** A note the 분석 page names, with its cards counted. */
@@ -111,9 +112,7 @@ export async function readAnalysis(): Promise<
 
   const today = studyDateOf(studyDayStart(now, timeZone), timeZone);
   const studied = new Set(
-    answers.map(({ reviewedAt }) =>
-      studyDateOf(studyDayStart(reviewedAt, timeZone), timeZone),
-    ),
+    answers.map(({ reviewedAt }) => studyDateOf(studyDayStart(reviewedAt, timeZone), timeZone)),
   );
   const first = [today, ...studied, ...goals.goals.keys()].sort()[0] ?? today;
   const days = dayStates(goals.goals, studied, first, today);
@@ -137,7 +136,10 @@ export async function readAnalysis(): Promise<
 }
 
 /** The stored goals of the signed-in user by study day. */
-async function readGoals(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
+async function readGoals(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+): Promise<{ goals: Map<string, DayGoal> } | { failure: ServerFailure | "unreadable" }> {
   const read = await selectAll((from, to, counted) =>
     supabase
       .from("study_goals")
@@ -169,7 +171,14 @@ async function readWrong(
     wrong: analysis.wrong.flatMap(({ cardId, days }) => {
       const card = content.get(cardId);
       return card
-        ? [{ id: cardId, front: describeContent(card.front), back: describeContent(card.back), days }]
+        ? [
+            {
+              id: cardId,
+              front: describeContent(card.front),
+              back: describeContent(card.back),
+              days,
+            },
+          ]
         : [];
     }),
   };

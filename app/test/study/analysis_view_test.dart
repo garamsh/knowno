@@ -191,6 +191,35 @@ void main() {
     expect(_words('Cards you often miss'), findsOneWidget);
   });
 
+  testWidgets('the streak ends at a day whose goal was not met', (tester) async {
+    final seed = (await tester.runAsync(
+      () => _seed({
+        'a': [
+          for (var day = 13; day <= 15; day++)
+            ('good', DateTime.utc(2026, 10, day, 6)),
+        ],
+      }),
+    ))!;
+    await tester.runAsync(
+      () => seed.$1
+          .into(seed.$1.studyGoals)
+          .insert(
+            StudyGoalsCompanion.insert(
+              day: '2026-10-14',
+              goal: 2,
+              finished: 1,
+              met: false,
+              updatedAt: _now,
+            ),
+          ),
+    );
+    await _pump(tester, seed);
+
+    // Three days in a row hold an answer; only today counts.
+    expect(find.text('1 day'), findsOneWidget);
+    expect(find.text('3 days'), findsNothing);
+  });
+
   testWidgets('too few reviews show that it is still learning', (tester) async {
     final seed = (await tester.runAsync(() => _seed({'a': _answers(3)})))!;
     await _pump(tester, seed);

@@ -34,7 +34,8 @@ describe("the heatmap's shades", () => {
   it.each(["light", "dark"] as const)("are 1.3:1 apart step by step in the %s theme", (theme) => {
     const steps = [0, 1, 2, 3].map(
       (step) =>
-        new RegExp(`--color-heat-${String(step)}:\\s*(#[0-9a-f]{6})`).exec(themes[theme])?.[1] ?? "",
+        new RegExp(`--color-heat-${String(step)}:\\s*(#[0-9a-f]{6})`).exec(themes[theme])?.[1] ??
+        "",
     );
     expect(steps).not.toContain("");
     for (const [index, step] of steps.slice(1).entries()) {

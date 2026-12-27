@@ -1,6 +1,6 @@
 import type { CardId } from "@/features/decks";
 
-import { studyDayEnd, studyDayStart } from "./queue";
+import { studyDayStart } from "./queue";
 
 // The study days and the streaks, as app/lib/study/src/stats.dart computes them on the phone. The server's study_record_days groups the answers by study day as
 // [recordDays] does (ADR 0047).

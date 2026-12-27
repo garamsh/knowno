@@ -2,12 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { CardId } from "@/features/decks";
 
-import {
-  heatLevel,
-  type RecordAnswer,
-  recordDays,
-  studyDayCounts,
-} from "../stats";
+import { heatLevel, type RecordAnswer, recordDays, studyDayCounts } from "../stats";
 
 // The fixed histories of app/test/study/stats_test.dart, with the same instants and figures, so
 // both clients count the study days and streaks alike.

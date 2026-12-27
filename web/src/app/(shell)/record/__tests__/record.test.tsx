@@ -90,6 +90,26 @@ describe("the 분석 page", () => {
     expect(studied).not.toHaveTextContent("가장 길게");
   });
 
+  it("ends the streak at a day whose goal was not met", async () => {
+    postgrest.seed("decks", deckRow("deck", "French"));
+    postgrest.seed("cards", cardRow("a", "deck", "chat"));
+    postgrest.seed("reviews", ...[0, 1, 2].map((ago) => answer(`a${String(ago)}`, "a", ago * day)));
+    // Two days before the 15th of January.
+    postgrest.seed("study_goals", {
+      day: "2026-01-13",
+      goal: 2,
+      finished: 1,
+      met: false,
+      updated_at: new Date(start).toISOString(),
+    });
+    await render(RecordContent, {});
+
+    // Three days in a row hold an answer; today and yesterday count.
+    const studied = screen.getByRole("region", { name: "공부한 날" });
+    expect(studied).toHaveTextContent("2일");
+    expect(studied).not.toHaveTextContent("3일");
+  });
+
   it("opens a calendar of the study days, month by month, after the first week", async () => {
     postgrest.seed("decks", deckRow("deck", "French"));
     postgrest.seed("cards", cardRow("a", "deck", "chat"));
@@ -97,7 +117,9 @@ describe("the 분석 page", () => {
     await render(RecordContent, {});
 
     const studied = screen.getByRole("region", { name: "공부한 날" });
-    expect(within(studied).getByRole("img", { name: "최근 26주 동안 2일 공부했어요" })).toBeVisible();
+    expect(
+      within(studied).getByRole("img", { name: "최근 26주 동안 2일 공부했어요" }),
+    ).toBeVisible();
     await userEvent.click(within(studied).getByRole("button", { name: "달력 보기" }));
     const calendar = screen.getByRole("dialog", { name: "공부한 날" });
     await userEvent.click(within(calendar).getByRole("button", { name: "1월 14일 1장" }));
