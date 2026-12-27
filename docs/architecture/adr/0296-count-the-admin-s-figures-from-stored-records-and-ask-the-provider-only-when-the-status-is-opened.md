@@ -27,6 +27,7 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 - The assistant's estimate reads high where a provider discounts cached input, which is not stored.
 - A call refused or broken before it was counted is in no list.
 - The status shows only the present.
+- The functions' speed was measured on 1,000,000 answers and 10,000 users with no plan grant and 10 photos a user; thousands of granted or heavy users were not measured.
 
 ## Signs
 
