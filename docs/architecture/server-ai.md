@@ -1,6 +1,6 @@
 # Server AI
 
-The server's side of photo extraction: the extraction count, the AI providers and configurations each plan is served by with their keys in Vault, and the prompt store with the record of each counted photo.
+The server's side of photo extraction: the extraction count, the AI providers and configurations each plan is served by with their keys in Vault, the prompt store with the record of each counted photo, and the reading of a photo again.
 
 ## Current decisions
 
@@ -72,8 +72,23 @@ The server's side of photo extraction: the extraction count, the AI providers an
   - it records `activate_prompt` on `prompt` `2`, with the version before and no test label cleared, as `migration (owner delegated to PM, 2026-10-19)` with no admin id.
   - It changes no version: activating version 1 in the admin area serves prompt v8 again.
 
+### Reading again
+
+- What lets a user have a photo read again ([`ai-extraction.md`](ai-extraction.md) §Reading again, [ADR 0315](adr/0315-read-a-photo-again-with-a-stronger-model-when-its-user-asks-once-within-a-day-known-by-a-keyed-mark-of-it.md)) is four tables in `private`, on which no client role holds a privilege:
+  - `private.photo_marks` — a counted photo's 32-byte mark and when it was kept, deleted with its `extraction_usage` row. `private.purge_photo_marks()`, run at 15 minutes past each hour by the cron job `purge-photo-marks`, deletes those 24 hours old, and every reader passes over one that old;
+  - `private.reread_terms` — each plan's `open`, `month_limit` and `day_limit`, null for no limit, who set them and when;
+  - `private.reread_model` — one row, the provider and model that read again;
+  - `private.rereads` — each photo read again: its usage row, user, plan, provider, model and prompt version, and once it ended its outcome, cards, tokens and milliseconds; no image, card or text.
+- `private.reread_plan(user_id)` and `private.reread_photos(user_id, set_ids)` hold the rules, for both callers: the limits, counted from the 1st and from midnight in Asia/Seoul over the reads that made cards; the month's cost ([`server-assistant.md`](server-assistant.md) §Month's cost); a key and a price for the model; and a photo of a live set, with a mark of the last 24 hours, not read again before and begun fewer than 3 times.
+- `public.mark_photo(usage_id, mark)`, `public.begin_reread(user_id, set_id, mark)` and `public.finish_reread(...)` are executable only by `service_role`. `mark_photo` keeps nothing for a user whose plan is not open. `begin_reread` holds the user's assistant lock and answers a `verdict`, `started` or why not; `finish_reread` records a read once and answers how many are left this month.
+- `public.reread_allowance(set_ids)`, executable by `authenticated`, answers the caller's `open`, `left_month` and, of up to 50 sets, those `done` and those `available`, naming no plan.
+- The admin functions, each checking the role and a change recording itself with what was before ([`server-admin.md`](server-admin.md) §Admin area): `admin_reread_terms()`, `admin_set_reread_terms(plan, open, month_limit, day_limit)`, `admin_reread_model()`, and `admin_set_reread_model(provider, model)`, which needs a recent sign-in and answers `unpriced` for a model with no price.
+- Migration `20261227094000_rereads.sql` changes no existing row. It adds the price of the model it starts with, unless it has one, seeds every plan closed, and replaces `private.ai_cost_month` and `public.admin_assistant_cost` with the reads added, so an admin's cost by model has them too. It needs `20261227070000_admin_costs.sql`, `20261227090000_refinements.sql` and `20261227093000_ai_cost_limits.sql`.
+- **Revert.** `select private.revert_rereads();` and then `drop function private.revert_rereads();`, run once by the PM against production, drop them all but the price and put the two functions back. The `extract-cards` bundle goes back first, and `private.revert_ai_cost_limits()`, if it is run too, comes after.
+
 ## Rationale
 
+- [ADR 0315](adr/0315-read-a-photo-again-with-a-stronger-model-when-its-user-asks-once-within-a-day-known-by-a-keyed-mark-of-it.md) records why a photo is read again only when its user asks, once within a day, and why it is known by a keyed mark rather than kept.
 - [ADR 0013](adr/0013-extract-cards-function-and-eval.md) records why the extraction count is a table written through one locked function.
 - [ADR 0162](adr/0162-choose-each-plan-s-ai-provider-in-admin-keep-provider-keys-in-vault-and-apply-a-configuration-only-after-a-check-call-and-an-admin-s-trial.md) records why each plan's provider and model are an AI configuration saved after a check call, tried by admins and applied to everyone, why provider keys live in Vault and are saved through the function, the OpenRouter transition and its end, the cost of Vault, and the lossless removal of the version's model; issue #598 records the owner's decisions.
 - [ADR 0182](adr/0182-make-each-plan-s-ai-configuration-its-provider-model-and-prompt-version-with-one-draft-tried-and-applied-as-a-unit-in-one-admin-ai-section.md) records why a configuration holds its prompt version, why a plan has one draft, and why the move appends configurations, backs up both label tables and keeps the earlier extract-cards bundle working; issue #650 records the owner's direction and the PM's decision.

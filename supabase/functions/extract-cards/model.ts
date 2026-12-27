@@ -24,6 +24,11 @@ import {
 // Bounds one call's cost; a reply cut off at it keeps the cards it completed (ADR 0135).
 export const MAX_OUTPUT_TOKENS = 16384;
 /**
+ * Bounds what reading a photo again costs (ADR 0315); it is not read on, so a reply cut off at it
+ * is the whole answer.
+ */
+export const REREAD_MAX_OUTPUT_TOKENS = 6000;
+/**
  * How long one model call may take, its reply's body included, before it is abandoned as a model
  * error: four times the p90 of 15.6 s measured on 2026-10-28, under the Edge Function's 150 s
  * request idle timeout and wall clock (ADR 0124).
