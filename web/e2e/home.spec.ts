@@ -1213,3 +1213,44 @@ test("tells on 홈's sky what a session finished: a note alone, with the way on 
   await expect(page.getByText(/^내일은 \d+장, 약 \d+분이에요$/)).toBeVisible();
   await capture(page, "finish-goal");
 });
+
+test("a session finished and left for 홈 asks the next cards when 홈 opens it again (#1167)", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error("skipped without local stack");
+  const { userId, db } = await signUp(context, baseURL, "again");
+  const time = new Date(Date.now() - 86_400_000).toISOString();
+  const words = ["w0", "w1", "w2", "w3", "w4", "w5"];
+  await addDeck(db, userId, { id: randomUUID(), name: "영단어", color: "blue", words }, time);
+  // Five minutes take four new cards at the pace while too few answers are stored.
+  const settings = await db.rpc("save_study_settings", { daily_minutes: 5, updated_at: time });
+  expect(settings.error).toBeNull();
+  await page.addInitScript(() => {
+    window.localStorage.setItem("studyCoachShown", "true");
+  });
+
+  await page.goto("/");
+  await page.getByRole("link", { name: "시작", exact: true }).click();
+  const front = page.getByRole("group", { name: "앞면", exact: true });
+  const asked = new Set<string>();
+  for (let count = 0; count < 4; count += 1) {
+    await expect(front).toBeVisible();
+    const word = await front.innerText();
+    asked.add(word);
+    await untilReacted(
+      () => page.keyboard.press("ArrowRight"),
+      async () => (await front.count()) === 0 || (await front.innerText()) !== word,
+    );
+  }
+  expect(asked.size).toBe(4);
+  await expect(page.getByRole("heading", { name: "오늘 목표를 채웠어요" })).toBeVisible();
+
+  await page.getByRole("link", { name: "완료", exact: true }).click();
+  await expect(page).toHaveURL("/");
+  // The router keeps the page just left, and shows it again.
+  await page.getByRole("link", { name: "학습하기", exact: true }).click();
+  await expect(front).toBeVisible();
+  expect(asked).not.toContain(await front.innerText());
+});

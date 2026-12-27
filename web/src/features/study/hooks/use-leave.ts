@@ -10,6 +10,10 @@ import type { WriteQueue } from "../write-queue";
 /** Where a leave goes: a link's address, or the entry before this page, as the browser's back. */
 type Destination = { href: string; replace?: boolean } | "previous";
 
+/** Whether a click on a link opens it in another tab or window, so this page stays. */
+export const opensElsewhere = (event: MouseEvent) =>
+  event.ctrlKey || event.metaKey || event.shiftKey || event.altKey;
+
 /**
  * Leaving the study page while [writes] holds answers not saved: [exit] sends them before a link
  * out is followed and [exitBack] before the browser's back leaves, and [leaving] holds where it was going while the screen asks, which [stay]
@@ -50,8 +54,7 @@ export function useLeave(writes: WriteQueue, unsaved: boolean) {
    */
   function exit(event: MouseEvent<HTMLAnchorElement>, href: string, replace = false) {
     if (writes.getStatus().pending === 0) {
-      const elsewhere = event.ctrlKey || event.metaKey || event.shiftKey || event.altKey;
-      if (!holdsBack || elsewhere) return;
+      if (!holdsBack || opensElsewhere(event)) return;
     }
     event.preventDefault();
     if (exiting.current) return;

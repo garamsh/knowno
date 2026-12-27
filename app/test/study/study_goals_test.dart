@@ -370,6 +370,23 @@ void main() {
       expect(streak(second), 2);
     });
 
+    test('leaves what the new day has left unknown while its first answer is '
+        'not stored', () async {
+      final device = _Device()..now = DateTime.utc(2026, 10, 14, 22);
+      final session = await device.session(await device.deck('French', 2));
+      session.answer(Answer.know);
+      await session.settled;
+      device
+        ..now = DateTime.utc(2026, 10, 15, 20)
+        ..scheduler.refuses = true;
+      session.answer(Answer.know);
+      await session.settled;
+
+      expect(device.failures, hasLength(1));
+      final finish = (session.state as SessionComplete).finish;
+      expect((finish.kind, finish.left), (FinishKind.decks, null));
+    });
+
     test('stores no goal for an answer that was not stored', () async {
       final device = _Device();
       final session = await device.session(await device.deck('French', 1));

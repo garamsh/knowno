@@ -2323,6 +2323,23 @@ void main() {
     );
   }
 
+  testWidgets('going back from the finished screen closes it, and every answer '
+      'is still written', (tester) async {
+    final study = await _open(tester, ['a', 'b']);
+    await study.know();
+    await study.know();
+    expect(find.byType(FinishView), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(StudyScreen), findsNothing);
+    final reviews = await tester.runAsync(
+      () => study.db.select(study.db.reviews).get(),
+    );
+    expect(reviews, hasLength(2));
+  });
+
   group('the coach', () {
     /// The horizontal offsets of the text reading [text] from [place] over
     /// one cycle of the coach's demonstration, and whether [seen] showed in
