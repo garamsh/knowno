@@ -40,7 +40,7 @@ The colours are cobalt ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-
 | `dayRing` | `#4A69DC` | `#7D9FEE` | the ring of a day not met on 홈, 4.35:1 on the ground light and 6.66:1 dark |
 | `dayText` | `#26325C` | `#D5DEF5` | the weekdays on 홈, 11.16:1 on the ground light and 12.88:1 dark |
 | `streakNumber` | `#2140C0` | `#9CC0FF` | the count in "n일 연속" on 홈, 7.39:1 on the ground light and 9.41:1 dark |
-| `heroButton` | white | `#8AB4FF` | a button or chip on the hero, under `onHeroButton` (`#2547D0` light, `#0D1424` dark), on `onHeroEdge` (`#C9D6FB` light, `#4A78D6` dark) |
+| `heroButton` | white | white | a button or chip on the hero, under `onHeroButton` (`#2547D0`), on `onHeroEdge` (`#C9D6FB`), alike in both themes ([ADR 0327](../adr/0327-fill-home-s-sky-with-a-scene-whose-parts-each-keep-their-own-place.md)) |
 
 - Every modal's barrier is `scrim` alone: the phone's `bottomSheetTheme.modalBarrierColor`, the web's `backdrop:bg-scrim` on `Sheet` and `AuthoringScreen`. `theme_test.dart` and the web's `class-rules.ts` refuse any other barrier or `backdrop:` colour (issue #717).
 - `accent` is the current tab's label, a count, the progress bars' fill, a chart's today bar, a selected ring, a quiet button's label on a coloured ground and the on switch.
@@ -70,6 +70,7 @@ The colours are cobalt ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-
 | deckName | 28 / 36 / 800, −0.8 | a title a user wrote: the deck name on its screen, a sheet's title holding a name |
 | figure | 38 / 46, Jua, tabular digits | a large count |
 | heroFigure | 58 / 68, Jua | today's count on 홈's hero ([ADR 0150](../adr/0150-open-on-a-home-of-today-on-the-hero-with-the-notes-in-a-drawer-keep-the-menu-on-a-note-and-make-a-note-on-a-full-screen.md)) |
+| heroWords | 44 / 68, Jua | "다 했어요" in the count's place on 홈's hero, clear of the cloud beside it ([ADR 0327](../adr/0327-fill-home-s-sky-with-a-scene-whose-parts-each-keep-their-own-place.md)) |
 | headline | 20 / 28, Jua | a section's title, a figure's unit |
 | body | 16 / 24 / 500 | running text, field text |
 | bodyStrong | 16 / 24 / 700 | a row's title, a photo group's header, the record tab's target, a card row's front |
@@ -87,7 +88,7 @@ The colours are cobalt ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-
 ### Scales
 
 - **Spacing**, `AppSpace`: `s4` to `s40` (4, 8, 12, 16, 20, 24, 28, 32, 40); the screen gutter `gutter` (20), the gap between rows `rowGap` (12), between sections `sectionGap` (28). On the web, Tailwind's 4 px steps (`5` is 20).
-- **Radii**, `AppRadius` and the web's `rounded-*` ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-solid-surfaces-on-hard-edges-jua-for-what-we-write-and-pretendard-for-what-a-user-wrote.md)): `panel` 40, `sheet` 32, `card`, `previous` and `group` 28, `button` 24, `row` 22, `field` 18, `chip` and `menu` 16.
+- **Radii**, `AppRadius` and the web's `rounded-*` ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-solid-surfaces-on-hard-edges-jua-for-what-we-write-and-pretendard-for-what-a-user-wrote.md)): `panel` 40, `sheet` 32, `card`, `previous` and `group` 28, `button` 24, `row` 22, `field` 18, `chip` and `menu` 16, `cover` 14, a note's cover inside a row.
 - **Heights**, `AppSize`: `cta` and `button` 64 ([ADR 0145](../adr/0145-redraw-the-screens-for-the-coral-mascot-rounder-with-one-current-tab-two-chart-colours-and-one-way-out-of-an-empty-state.md)), `field` 50, `search` 48, `tapTarget` 44 at least, `tabBar` 66, `deckTile` 46, `listedPhoto` 96 ([ADR 0175](../adr/0175-show-every-card-whole-in-a-note-s-card-list-and-mark-what-study-hides-with-one-hatch.md)), `checkIcon` 14, `coachDot` 6 and `coachDotCurrent` 16 long, `menuElevation` 12; the brand's `stackedLockupWidth` 150 and the mascot's `mascotHero` 140, 홈's on the hill ([ADR 0193](../adr/0193-make-home-one-screen-of-sky-over-ground-with-the-mascot-on-a-hill-the-streak-s-days-and-one-action.md)), and `mascotMedium` 96. The coach's mascot (56), hand (44) and touch ring (40) are `StudyStyle`'s ([ADR 0166](../adr/0166-draw-no-mascot-during-a-study-session-let-it-present-the-coach-with-a-back-and-a-next-and-a-tilted-hand-and-fill-an-empty-day-s-bar.md)).
 - **Edges**, `AppShadow` ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-solid-surfaces-on-hard-edges-jua-for-what-we-write-and-pretendard-for-what-a-user-wrote.md)): a hard offset with no blur, its heights `AppSize`'s: `edgeCard` 6 for a card, a group and a quiet button, `edgeButton` 7 for a primary, `edgeRow` 5 for a row and the tab bar, in `edge` or the object's own darker colour; `edgePressed` 2 is what a press leaves.
 

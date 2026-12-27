@@ -4,7 +4,8 @@
 // ExtraBold (app/assets/fonts/): the SVGs of web/public/, the PNGs of app/assets/brand/ and
 // web/public/, and the parts each client's Mascot moves, as Dart for the app and SVG markup for the
 // web, and the study coach's hand, coach-hand.svg, as the paths each client draws in its theme's
-// colours. A lockup holds one name: 알아몰라 on the web and for a Korean phone, knowno for any other.
+// colours, a note's covers, which covers.mjs describes, the icons, which icons.mjs does, and 홈's scene, which
+// home-scene.mjs does. A lockup holds one name: 알아몰라 on the web and for a Korean phone, knowno for any other.
 // `make brand` runs it, then the launcher icon and splash generators over its output. With --check it writes nothing and fails on a file that
 // differs from what it would write: an SVG or a source file by any byte, a PNG by a mean difference
 // per channel of 1 in 255 or more, since librsvg's anti-aliasing differs a little between platforms.
@@ -13,8 +14,13 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { coverFiles } from "./covers.mjs";
+import { homeSceneFiles } from "./home-scene.mjs";
+import { iconFiles } from "./icons.mjs";
+
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
-const sharp = createRequire(join(root, "web/package.json"))("sharp");
+const web = createRequire(join(root, "web/package.json"));
+const sharp = web("sharp");
 
 const ink = "#3B2118";
 const cobalt = "#2547D0";
@@ -358,8 +364,11 @@ export const coachHand = {
 };
 `;
 
-/** The source files each client's Mascot draws its parts from, and the coach's hand. */
+/** The source files each client's Mascot draws its parts from, the coach's hand, a note's covers (covers.mjs), the icons (icons.mjs) and 홈's scene (home-scene.mjs). */
 const sources = {
+  ...(await coverFiles(root, parse, web("prettier"))),
+  ...(await iconFiles(root, parse, web("prettier"))),
+  ...(await homeSceneFiles(root, parse, web("prettier"))),
   "app/lib/design/mascot_drawings.dart": dartParts,
   "web/src/design/mascot-drawings.ts": webParts,
   "app/lib/study/src/coach_hand_drawing.dart": dartHand,
@@ -457,7 +466,7 @@ async function check() {
     process.exit(1);
   }
   console.log(
-    `checked ${Object.keys(vectors).length} SVGs, ${rasters.length} PNGs and ${Object.keys(sources).length} source files, the tables in tools/brand/generate.mjs, against the drawings in tools/brand/`,
+    `checked ${Object.keys(vectors).length} SVGs, ${rasters.length} PNGs and ${Object.keys(sources).length} source files, the tables in tools/brand/generate.mjs, against the drawings in tools/brand/, tools/brand/covers/, tools/brand/icons/ and tools/brand/home-scene/`,
   );
 }
 

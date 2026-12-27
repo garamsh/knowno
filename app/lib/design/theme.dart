@@ -71,6 +71,9 @@ abstract final class AppRadius {
   /// A chip, and a label before a meaning.
   static const chip = 16.0;
 
+  /// A note's cover, inside a row.
+  static const cover = 14.0;
+
   /// A field.
   static const field = 18.0;
 
@@ -214,6 +217,16 @@ abstract final class AppType {
     fontFamilyFallback: _displayFallback,
     fontSize: 58,
     height: 68 / 58,
+    fontWeight: FontWeight.w400,
+  );
+
+  /// Words in a figure's place on 홈's hero, "다 했어요": 44/68, Jua, on the
+  /// count's line, narrow enough for the clouds beside them.
+  static const heroWords = TextStyle(
+    fontFamily: appDisplayFontFamily,
+    fontFamilyFallback: _displayFallback,
+    fontSize: 44,
+    height: 68 / 44,
     fontWeight: FontWeight.w400,
   );
 
@@ -633,9 +646,9 @@ final class AppColors extends ThemeExtension<AppColors> {
     hatchStripe: Color(0xFF354262),
     hero: Color(0xFF1A2F78),
     onHero: Color(0xFFFFFFFF),
-    onHeroEdge: Color(0xFF4A78D6),
-    heroButton: Color(0xFF8AB4FF),
-    onHeroButton: Color(0xFF0D1424),
+    onHeroEdge: Color(0xFFC9D6FB),
+    heroButton: Color(0xFFFFFFFF),
+    onHeroButton: Color(0xFF2547D0),
     bar: Color(0xFF2C3A60),
     scrim: Color(0x99000000),
     brand: Color(0xFF1A2F78),

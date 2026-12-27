@@ -1,0 +1,13 @@
+[
+  {"name": "kana fronts are Japanese", "cards": [{"front": "ありがとう", "back": "고마워요"}, {"front": "水 (みず)", "back": "물"}, {"front": "カメラ", "back": "카메라"}, {"front": "三", "back": "셋"}], "cover": "daruma"},
+  {"name": "English over Korean is English", "cards": [{"front": "run into", "back": "우연히 만나다"}, {"front": "give up", "back": "포기하다"}, {"front": "How are you?", "back": "어떻게 지내?"}, {"front": "apple", "back": "사과"}], "cover": "teapot"},
+  {"name": "formulas are mathematics", "cards": [{"front": "합의 제곱", "back": "(a + b)^2 = a^2 + 2ab + b^2"}, {"front": "근의 공식", "back": "x = (-b ± √(b^2 - 4ac)) / 2a"}, {"front": "원의 넓이", "back": "S = pi*r^2"}, {"front": "집합", "back": "모임"}], "cover": "abacus"},
+  {"name": "three cards say nothing", "cards": [{"front": "run into", "back": "우연히 만나다"}, {"front": "give up", "back": "포기하다"}, {"front": "How are you?", "back": "어떻게 지내?"}], "cover": null},
+  {"name": "half is not more than half", "cards": [{"front": "run into", "back": "우연히 만나다"}, {"front": "give up", "back": "포기하다"}, {"front": "사과", "back": "apple"}, {"front": "배", "back": "pear"}], "cover": null},
+  {"name": "Korean on both sides says nothing", "cards": [{"front": "수도", "back": "서울"}, {"front": "산", "back": "한라산"}, {"front": "강", "back": "한강"}, {"front": "섬", "back": "제주도"}], "cover": null},
+  {"name": "Spanish articles are not English", "cards": [{"front": "el gato", "back": "고양이"}, {"front": "perro", "back": "개"}, {"front": "la casa", "back": "집"}, {"front": "comer", "back": "먹다"}], "cover": null},
+  {"name": "French accents are not English", "cards": [{"front": "bonjour", "back": "안녕"}, {"front": "été", "back": "여름"}, {"front": "merci", "back": "고마워"}, {"front": "chat", "back": "고양이"}], "cover": null},
+  {"name": "element symbols are not English", "cards": [{"front": "H", "back": "수소"}, {"front": "He", "back": "헬륨"}, {"front": "Li", "back": "리튬"}, {"front": "Be", "back": "베릴륨"}], "cover": null},
+  {"name": "a reaction is not mathematics", "cards": [{"front": "물", "back": "2H2 + O2 → 2H2O"}, {"front": "소금", "back": "Na + Cl → NaCl"}, {"front": "a", "back": "1"}, {"front": "b", "back": "2"}], "cover": null},
+  {"name": "spreadsheet functions are not mathematics", "cards": [{"front": "합계", "back": "=SUM(A1:A9)"}, {"front": "평균", "back": "=AVERAGE(B1:B9)"}, {"front": "개수", "back": "=COUNT(C1:C9)"}, {"front": "최대", "back": "=MAX(D1:D9)"}], "cover": null}
+]

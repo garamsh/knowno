@@ -189,6 +189,7 @@ describe("the web theme's radius tokens", () => {
       "button",
       "card",
       "chip",
+      "cover",
       "field",
       "group",
       "panel",
@@ -251,7 +252,7 @@ function cssType(): Map<string, TypeStyle> {
 describe("the web theme's type tokens", () => {
   it("are the styles of app/lib/design/theme.dart's AppType: size, line height, weight and tracking", () => {
     // Control: both sides read every style, the front's tracking among them.
-    expect(dartType().size).toBe(20);
+    expect(dartType().size).toBe(21);
     expect(dartType().get("front")).toEqual({
       size: 42,
       lineHeight: 46,
