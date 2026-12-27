@@ -171,7 +171,8 @@ as $$
   ) as p on true;
 $$;
 
--- `public.admin_assistant_cost` as 20261227070000_admin_costs.sql made it, with the photos read again.
+-- `public.admin_assistant_cost` as 20261227093000_ai_cost_limits.sql made it, with the photos read
+-- again.
 create or replace function public.admin_assistant_cost(days integer default null)
 returns table (
   provider text,
@@ -209,8 +210,9 @@ begin
   ), used as (
     select m.configuration_id, m.created_at, coalesce(m.model_calls, 0) as calls,
       m.input_tokens, m.output_tokens, m.web_search_requests as searches,
-      m.cache_read_tokens as cache_read, false as reading
+      m.cache_read_tokens as cache_read, coalesce(r.reads_photo, false) as reading
     from private.assistant_messages as m
+    left join private.refinements as r on r.message_id = m.id
     where m.created_at >= since
     union all
     select s.configuration_id, s.created_at, 1, s.input_tokens, s.output_tokens, 0,
@@ -608,8 +610,8 @@ grant execute on function public.reread_allowance(uuid[]), public.admin_reread_t
   public.admin_set_reread_model(text, text)
   to authenticated;
 
--- The revert the header names: the two functions as the migrations before made them, and what this
--- one made dropped, but the price.
+-- The revert the header names: the two functions as the migration before made them, and what this one
+-- made dropped, but the price.
 create function private.revert_rereads() returns void
 language plpgsql
 set search_path = ''
@@ -708,8 +710,9 @@ begin
       ), used as (
         select m.configuration_id, m.created_at, coalesce(m.model_calls, 0) as calls,
           m.input_tokens, m.output_tokens, m.web_search_requests as searches,
-          m.cache_read_tokens as cache_read, false as reading
+          m.cache_read_tokens as cache_read, coalesce(r.reads_photo, false) as reading
         from private.assistant_messages as m
+        left join private.refinements as r on r.message_id = m.id
         where m.created_at >= since
         union all
         select s.configuration_id, s.created_at, 1, s.input_tokens, s.output_tokens, 0,

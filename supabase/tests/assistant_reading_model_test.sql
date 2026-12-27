@@ -142,8 +142,11 @@ insert into private.provider_keys (provider, secret_id, last_four)
   values ('anthropic', gen_random_uuid(), '2222');
 select is(pg_temp.activate('special'), 'activated', 'control: with the key it is');
 
--- The revert, after those of the month's cost and of the refinements, which read the reading model.
+-- The revert, after those of the photos read again, of the month's cost and of the refinements, which
+-- read the reading model.
 
+select private.revert_rereads();
+drop function private.revert_rereads();
 select private.revert_ai_cost_limits();
 drop function private.revert_ai_cost_limits();
 select private.revert_refinements();

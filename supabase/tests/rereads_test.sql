@@ -3,7 +3,7 @@
 -- month's and the day's limits; its cost in the month's; the marks deleted after a day; the admin
 -- functions, the privileges and the revert.
 begin;
-select plan(70);
+select plan(72);
 
 -- A is an admin, so on 스페셜; B is on Free, C on Pro.
 insert into auth.users (id, email, created_at) values
@@ -292,12 +292,16 @@ create temp table today as select count(*) as calls from private.rereads
   where model = 'anthropic/claude-sonnet-5.6' and created_at >= date_trunc('day', now(), 'UTC');
 grant select on today to public;
 select pg_temp.sign_in('a');
+create temp table figure as select * from public.admin_assistant_cost();
 select results_eq(
   $$select calls, output_tokens, cost_usd from public.admin_assistant_cost(1)
     where model = 'anthropic/claude-sonnet-5.6'$$,
   $$select calls, 14000::bigint, 0.14 from today$$,
   'an admin''s cost of the models has the reads too');
 reset role;
+select is((select sum(cost_usd) * 1450 from figure),
+  (select sum(private.ai_cost_month(pg_temp.id_of(who))) from unnest(array['a', 'b', 'c']) as who),
+  'and is what the users'' months cost together');
 select is((select verdict from pg_temp.start('b', 'two')), 'month_limit',
   'past the month''s cost none starts');
 select is(pg_temp.answered('b', false), '', 'nor is offered');
@@ -376,6 +380,9 @@ select is(private.ai_cost_month(pg_temp.id_of('a')), 0::numeric, 'the month''s s
 select pg_temp.sign_in('a');
 select lives_ok($$select * from public.admin_assistant_cost()$$, 'and so does the admin''s');
 reset role;
+
+select ok((select prosrc like '%reads_photo%' and prosrc not like '%rereads%' from pg_proc
+  where proname = 'admin_assistant_cost'), 'which is as the migration before made it');
 
 select * from finish();
 rollback;
