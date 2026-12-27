@@ -1,29 +1,27 @@
 import Link from "next/link";
 
-import { Chip } from "@/design/chip";
-
-import { formatDate } from "../format";
+import { recentDay, shortDate } from "../format";
 import { labelOf, planLabels } from "../labels";
 import type { UserPage } from "../read-admin";
 import { type UserListAddress, usersHref } from "../user-list";
 import { Empty } from "./admin-section";
 import { AdminTable, CellLabel, cellClass, Pager, rowClass } from "./admin-table";
+import { Tag } from "./admin-ui";
 
 const head = [
-  { label: "이메일" },
-  { label: "가입" },
-  { label: "마지막 학습", detail: true },
-  { label: "노트", align: "end", detail: true },
-  { label: "카드", align: "end", detail: true },
-  { label: "요금제", align: "center" },
-  { label: "상태", align: "center" },
+  { label: "이메일", width: "28%" },
+  { label: "가입", width: "11%" },
+  { label: "마지막 학습", width: "13%" },
+  { label: "요금제", width: "12%" },
+  { label: "노트", align: "end", width: "10%" },
+  { label: "카드", align: "end", width: "12%" },
+  { label: "상태", width: "14%" },
 ] as const;
 
 /**
  * A page of the users' list as a table (ADR 0181), newest sign-up first: each user's email, which
- * opens its details beside the list, its sign-up, last study, notes, cards, plan and state, then
- * the pager. While a user is shown beside it, the table leaves out the last study, notes and
- * cards, which the user's details hold, so the email keeps its room.
+ * opens its details beside the list, its sign-up, last study, plan, notes, cards and state, then
+ * the pager.
  */
 export function UserTable({
   page,
@@ -34,7 +32,6 @@ export function UserTable({
   address: UserListAddress;
   timeZone: string;
 }) {
-  const brief = address.user !== null;
   if (page.users.length === 0) {
     const filtered = address.query !== "" || address.plan !== null || address.status !== null;
     return (
@@ -46,66 +43,69 @@ export function UserTable({
     );
   }
   return (
-    <div className="flex flex-col gap-3">
-      <AdminTable
-        label="사용자 목록"
-        head={brief ? head.filter((column) => !("detail" in column)) : head}
-      >
-        {page.users.map((user) => {
-          const current = user.id === address.user;
-          return (
-            <tr key={user.id} className={rowClass({ current, linked: true })}>
-              <td className={`${cellClass({ lead: true })} lg:w-full lg:max-w-0 lg:min-w-48`}>
-                <Link
-                  href={usersHref({ ...address, user: user.id })}
-                  aria-current={current ? "true" : undefined}
-                  className="block truncate text-body-strong after:absolute after:inset-0 focus-visible:outline-none after:focus-visible:outline-2 after:focus-visible:-outline-offset-2 after:focus-visible:outline-ink"
+    <div className="flex flex-col gap-3.5">
+      <div className="lg:[&_table]:table-fixed">
+        <AdminTable label="사용자 목록" head={head}>
+          {page.users.map((user) => {
+            const current = user.id === address.user;
+            const studied =
+              user.lastAnswerAt === null ? "없음" : recentDay(user.lastAnswerAt, timeZone);
+            return (
+              <tr key={user.id} className={rowClass({ current, linked: true })}>
+                <td className={cellClass({ lead: true })}>
+                  <Link
+                    href={usersHref({ ...address, user: user.id })}
+                    aria-current={current ? "true" : undefined}
+                    className="block truncate after:absolute after:inset-0 focus-visible:outline-none after:focus-visible:outline-2 after:focus-visible:-outline-offset-2 after:focus-visible:outline-ink"
+                  >
+                    {user.email}
+                  </Link>
+                </td>
+                <td className={`${cellClass()} whitespace-nowrap lg:text-muted`}>
+                  <CellLabel>가입</CellLabel>
+                  {shortDate(user.createdAt, timeZone)}
+                </td>
+                <td
+                  className={`${cellClass()} whitespace-nowrap ${studied === "오늘" ? "" : "lg:text-muted"}`}
                 >
-                  {user.email}
-                </Link>
-              </td>
-              <td className={`${cellClass()} whitespace-nowrap`}>
-                <CellLabel>가입</CellLabel>
-                {formatDate(user.createdAt, timeZone)}
-              </td>
-              {!brief && (
-                <>
-                  <td className={`${cellClass()} whitespace-nowrap`}>
-                    <CellLabel>마지막 학습</CellLabel>
-                    {user.lastAnswerAt === null ? "없음" : formatDate(user.lastAnswerAt, timeZone)}
-                  </td>
-                  <td className={cellClass({ align: "end" })}>
-                    <CellLabel>노트</CellLabel>
-                    {user.decks.toLocaleString("ko-KR")}
-                  </td>
-                  <td className={cellClass({ align: "end" })}>
-                    <CellLabel>카드</CellLabel>
-                    {user.cards.toLocaleString("ko-KR")}
-                  </td>
-                </>
-              )}
-              <td className={cellClass({ align: "center" })}>
-                <CellLabel>요금제</CellLabel>
-                {user.plan === null ? (
-                  "없음"
-                ) : (
-                  <Chip tone="brand">{labelOf(planLabels, user.plan)}</Chip>
-                )}
-              </td>
-              {/* Empty, and so not drawn below 1024 px, for a user who is neither. */}
-              <td className={cellClass({ align: "center" })}>
-                {(user.admin || user.suspended) && (
+                  <CellLabel>마지막 학습</CellLabel>
+                  {studied}
+                </td>
+                <td className={cellClass()}>
+                  <CellLabel>요금제</CellLabel>
+                  {user.plan === null ? (
+                    "없음"
+                  ) : user.plan === "free" ? (
+                    labelOf(planLabels, user.plan)
+                  ) : (
+                    <Tag tone={user.plan === "special" ? "ok" : "accent"}>
+                      {labelOf(planLabels, user.plan)}
+                    </Tag>
+                  )}
+                </td>
+                <td className={cellClass({ align: "end" })}>
+                  <CellLabel>노트</CellLabel>
+                  {user.decks.toLocaleString("ko-KR")}
+                </td>
+                <td className={cellClass({ align: "end" })}>
+                  <CellLabel>카드</CellLabel>
+                  {user.cards.toLocaleString("ko-KR")}
+                </td>
+                <td className={cellClass()}>
                   <span className="inline-flex items-center gap-1">
                     <CellLabel>상태</CellLabel>
-                    {user.admin && <Chip tone="brand">관리자</Chip>}
-                    {user.suspended && <Chip tone="amber">정지됨</Chip>}
+                    {user.admin && <Tag tone="accent">관리자</Tag>}
+                    {user.suspended && <Tag tone="bad">정지됨</Tag>}
+                    {!user.admin && !user.suspended && (
+                      <span className="text-caption text-muted">이용 중</span>
+                    )}
                   </span>
-                )}
-              </td>
-            </tr>
-          );
-        })}
-      </AdminTable>
+                </td>
+              </tr>
+            );
+          })}
+        </AdminTable>
+      </div>
       <Pager
         label="사용자 페이지"
         page={address.page}

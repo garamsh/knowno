@@ -88,7 +88,7 @@ export function UserFilters({ address }: { address: UserListAddress }) {
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div role="search" className="min-w-60 flex-1">
+      <div role="search" className="w-80 max-w-full max-sm:w-full">
         <SearchField
           label="이메일로 찾기"
           value={query}

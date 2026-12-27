@@ -1,7 +1,8 @@
-import { notFound } from "next/navigation";
+import Form from "next/form";
+import { notFound, redirect } from "next/navigation";
+import type { ReactNode } from "react";
 
 import { SearchField } from "@/design/search-field";
-import { Section } from "@/design/section";
 import { parseDeckId } from "@/features/decks";
 
 import {
@@ -9,6 +10,9 @@ import {
   type AdminFailure,
   AdminList,
   adminTimeZone,
+  aiHref,
+  type AiSpan,
+  aiSpans,
   AiView,
   AssistantView,
   AuditLog,
@@ -63,16 +67,27 @@ import {
   readWeekActivity,
   summarizeOutcomes,
   summarizeWeeks,
-  TodoView,
   UserFilters,
   type UserListAddress,
   userPageSizes,
   UserTable,
   UserView,
+  OverviewView,
+  PageBody,
+  PageHeader,
+  Segmented,
+  Tabs,
+  ProviderKeys,
+  SidePanel,
+  shortTime,
+  failureRate,
+  photosByDay,
   usersHref,
-  ViewSwitch,
   weekUsageDays,
 } from "@/features/admin";
+
+/** How many UTC days the daily charts draw. */
+const chartDays = 14;
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -105,81 +120,136 @@ function versionId(value: string | string[] | undefined): number | null {
   return typeof value === "string" && /^[1-9]\d{0,15}$/.test(value) ? Number(value) : null;
 }
 
+/** The time of a read. */
+function now(): number {
+  return Date.now();
+}
+
 /** Today's UTC day, the day the extraction reads count by. */
 function utcToday(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-export async function TodoContent() {
-  const [reports, failures, week, breakdown, configurations, held, timeZone] = await Promise.all([
+/** 개요: the week's figures, what waits, the newest log entries and the reading's cost. */
+export async function OverviewContent() {
+  const [
+    reports,
+    notes,
+    appeals,
+    failures,
+    week,
+    breakdown,
+    configurations,
+    assistant,
+    held,
+    audit,
+    timeZone,
+  ] = await Promise.all([
     readOpenReports(),
+    readNotes("reported", ""),
+    readTriageAppeals(),
     readExtractionOutcomes(7),
     readWeekActivity(),
     readExtractionBreakdown(weekUsageDays),
     readAiConfigurations(),
+    readAssistantConfigurations(),
     readScreeningReview(),
+    readAuditLog(),
     adminTimeZone(),
   ]);
-  if ("failure" in reports) return <AdminFailureMessage failure={reports.failure} />;
-  if ("failure" in held) return <AdminFailureMessage failure={held.failure} />;
-  if ("failure" in failures) return <AdminFailureMessage failure={failures.failure} />;
-  if ("failure" in week) return <AdminFailureMessage failure={week.failure} />;
-  if ("failure" in breakdown) return <AdminFailureMessage failure={breakdown.failure} />;
-  if ("failure" in configurations) {
-    return <AdminFailureMessage failure={configurations.failure} />;
-  }
+  const page = (note: string | undefined, children: ReactNode) => (
+    <>
+      <PageHeader title="개요">
+        {note !== undefined && <p className="text-caption text-muted">{note}</p>}
+      </PageHeader>
+      <PageBody>{children}</PageBody>
+    </>
+  );
+  const failed = (failure: AdminFailure) =>
+    page(undefined, <AdminFailureMessage failure={failure} />);
+  if ("failure" in reports) return failed(reports.failure);
+  if ("failure" in notes) return failed(notes.failure);
+  if ("failure" in appeals) return failed(appeals.failure);
+  if ("failure" in held) return failed(held.failure);
+  if ("failure" in failures) return failed(failures.failure);
+  if ("failure" in week) return failed(week.failure);
+  if ("failure" in breakdown) return failed(breakdown.failure);
+  if ("failure" in configurations) return failed(configurations.failure);
+  if ("failure" in assistant) return failed(assistant.failure);
+  if ("failure" in audit) return failed(audit.failure);
   // A photo counted before calls were recorded is costed at the model serving Free now.
   const free =
     configurations.data.find((c) => c.plan === "free" && c.label === "active")?.model ?? null;
   const today = utcToday();
-  return (
-    <TodoView
+  const asOf = now();
+  // The notes a `sexual` report names come first, as 신고 lists them.
+  const severe = (note: (typeof notes.data)[number]) => (note.reasons.includes("sexual") ? 0 : 1);
+  return page(
+    `${shortTime(asOf, timeZone)} 기준`,
+    <OverviewView
+      asOf={asOf}
       reports={reports.data}
-      failures={summarizeOutcomes(failures.data, today, 7).total}
+      notes={notes.data.toSorted((a, b) => severe(a) - severe(b))}
+      appeals={appeals.data}
+      held={held.data.length}
       drafts={configurations.data.filter((c) => c.label === "test").map((c) => c.plan)}
+      assistantDrafts={assistant.data.filter((c) => c.label === "test").map((c) => c.plan)}
       week={week.data}
       usage={summarizeWeeks(breakdown.data, today, free)}
-      held={held.data}
+      photos={photosByDay(breakdown.data, today, chartDays)}
+      failures={summarizeOutcomes(failures.data, today, 7).total}
+      entries={audit.data}
       timeZone={timeZone}
-    />
+    />,
   );
 }
 
 /**
- * A view of 노트: one of the lists, 검토 중 (the held notes), 금칙어 (the banned words), 처리한 것
- * (what the AI did, with its sample and appeals) or AI 설정 (the triage's switches, ADR 0244).
+ * A view of 신고 or 공개 노트: one of the lists, 검토 중 (the held notes), 금칙어 (the banned
+ * words), 처리한 것 (what the AI did, with its sample and appeals) or AI 설정 (the triage's
+ * switches, ADR 0244).
  */
 type Tab = NoteView | "held" | "terms" | "triage" | "triage-settings";
 
-const noteViews: readonly { view: Tab; label: string; empty: string }[] = [
+/** The page a view is on. */
+type NoteSection = "reports" | "decks";
+
+const noteViews: readonly { view: Tab; section: NoteSection; label: string; empty: string }[] = [
   {
     view: "reported",
+    section: "reports",
     label: "신고된 노트",
     empty: "처리할 신고가 없어요. 새 신고가 들어오면 여기에 보여요.",
   },
   {
-    view: "public",
-    label: "모든 공개 노트",
-    empty: "공개된 노트가 없어요. 사용자가 노트를 공개하면 여기에 보여요.",
-  },
-  { view: "hidden", label: "숨긴 노트", empty: "숨긴 노트가 없어요." },
-  {
     view: "held",
+    section: "reports",
     label: "검토 중",
     empty: "검토 중인 노트가 없어요. 공개 전 점검에서 걸린 노트가 여기에 보여요.",
   },
-  { view: "terms", label: "금칙어", empty: "" },
-  { view: "triage", label: "AI가 처리한 것", empty: "" },
-  { view: "triage-settings", label: "신고 AI 설정", empty: "" },
+  { view: "triage", section: "reports", label: "AI가 처리한 것", empty: "" },
+  { view: "triage-settings", section: "reports", label: "신고 AI 설정", empty: "" },
+  {
+    view: "public",
+    section: "decks",
+    label: "모든 공개 노트",
+    empty: "공개된 노트가 없어요. 사용자가 노트를 공개하면 여기에 보여요.",
+  },
+  { view: "hidden", section: "decks", label: "숨긴 노트", empty: "숨긴 노트가 없어요." },
+  { view: "terms", section: "decks", label: "금칙어", empty: "" },
 ];
 
-/** The 노트 section's address for [view] and [search]; the reported view is the section's own. */
+/** The first view of each page, which its bare address shows. */
+const firstViews: Record<NoteSection, Tab> = { reports: "reported", decks: "public" };
+
+/** The address of [view], on its page, with [search]. */
 function notesHref(view: Tab, search: string): string {
+  const section = noteViews.find((known) => known.view === view)?.section ?? "decks";
   const params = new URLSearchParams();
-  if (view !== "reported") params.set("view", view);
+  if (view !== firstViews[section]) params.set("view", view);
   if (search !== "") params.set("q", search);
   const query = params.toString();
-  return query === "" ? "/decks" : `/decks?${query}`;
+  return query === "" ? `/${section}` : `/${section}?${query}`;
 }
 
 /** 처리한 것: the AI's actions, its sample and the appeals, or why one could not be read. */
@@ -236,10 +306,19 @@ function TriageSettings({
   );
 }
 
-export async function NotesContent({ searchParams }: { searchParams: SearchParams }) {
+export async function NotesContent({
+  section,
+  searchParams,
+}: {
+  section: NoteSection;
+  searchParams: SearchParams;
+}) {
   const params = await searchParams;
   const search = searchText(params.q);
-  const shown = noteViews.find(({ view }) => view === params.view) ?? noteViews[0];
+  const named = noteViews.find(({ view }) => view === params.view);
+  // An address from before 신고 had a page of its own names a view of the other page.
+  if (named !== undefined && named.section !== section) redirect(notesHref(named.view, search));
+  const shown = named ?? noteViews.find(({ view }) => view === firstViews[section]);
   if (shown === undefined) return null;
   const listed =
     shown.view === "reported" || shown.view === "public" || shown.view === "hidden"
@@ -261,66 +340,71 @@ export async function NotesContent({ searchParams }: { searchParams: SearchParam
         : null,
       adminTimeZone(),
     ]);
-  /** A tab's name, with the count of what waits in it where the tab has one. */
-  const named = (view: Tab, label: string) => {
-    if (view === "reported" && !("failure" in reports)) {
-      return `${label} ${String(reports.data.notes)}`;
-    }
+  /** The count of what waits in a tab, where the tab has one. */
+  const waiting = (view: Tab) => {
+    if (view === "reported" && !("failure" in reports)) return reports.data.notes;
     const held = review ?? queue;
-    if (view === "held" && held !== null && !("failure" in held)) {
-      return `${label} ${String(held.data.length)}`;
-    }
-    return label;
+    if (view === "held" && held !== null && !("failure" in held)) return held.data.length;
+    return undefined;
   };
   return (
     <>
-      <ViewSwitch
-        label="노트 보기"
-        views={noteViews.map(({ view, label }) => ({
-          href: notesHref(view, search),
-          label: named(view, label),
-          current: view === shown.view,
-        }))}
+      <Tabs
+        label={section === "reports" ? "신고 보기" : "노트 보기"}
+        choices={noteViews
+          .filter((known) => known.section === section)
+          .map(({ view, label }) => ({
+            href: notesHref(view, search),
+            label,
+            count: waiting(view),
+            current: view === shown.view,
+          }))}
       />
-      {review !== null &&
-        ("failure" in review ? (
-          <AdminFailureMessage failure={review.failure} />
-        ) : (
-          <ScreeningQueue notes={review.data} empty={shown.empty} timeZone={timeZone} />
-        ))}
-      {terms !== null &&
-        ("failure" in terms ? (
-          <AdminFailureMessage failure={terms.failure} />
-        ) : (
-          <ScreeningTermsView terms={terms.data} timeZone={timeZone} />
-        ))}
-      {acted !== null && <TriageActions reads={acted} timeZone={timeZone} />}
-      {configured !== null && <TriageSettings reads={configured} timeZone={timeZone} />}
-      {read !== null && (
-        <>
-          <form role="search" action="/decks">
-            {shown.view !== "reported" && <input type="hidden" name="view" value={shown.view} />}
-            <SearchField
-              label="노트 이름이나 만든 사람 이메일로 검색"
-              name="q"
-              defaultValue={search}
-            />
-          </form>
-          {!("failure" in read) && verdicts !== null && "failure" in verdicts && (
-            <AdminFailureMessage failure={verdicts.failure} />
-          )}
-          {"failure" in read ? (
-            <AdminFailureMessage failure={read.failure} />
+      <PageBody>
+        {review !== null &&
+          ("failure" in review ? (
+            <AdminFailureMessage failure={review.failure} />
           ) : (
-            <NoteList
-              timeZone={timeZone}
-              triage={verdicts === null || "failure" in verdicts ? [] : verdicts.data}
-              notes={read.data}
-              empty={search === "" ? shown.empty : "찾는 노트가 없어요. 다른 단어로 검색해 보세요."}
-            />
-          )}
-        </>
-      )}
+            <ScreeningQueue notes={review.data} empty={shown.empty} timeZone={timeZone} />
+          ))}
+        {terms !== null &&
+          ("failure" in terms ? (
+            <AdminFailureMessage failure={terms.failure} />
+          ) : (
+            <ScreeningTermsView terms={terms.data} timeZone={timeZone} />
+          ))}
+        {acted !== null && <TriageActions reads={acted} timeZone={timeZone} />}
+        {configured !== null && <TriageSettings reads={configured} timeZone={timeZone} />}
+        {read !== null && (
+          <>
+            <Form role="search" action={`/${section}`} replace className="w-80 max-w-full">
+              {shown.view !== firstViews[section] && (
+                <input type="hidden" name="view" value={shown.view} />
+              )}
+              <SearchField
+                label="노트 이름이나 만든 사람 이메일로 검색"
+                name="q"
+                defaultValue={search}
+              />
+            </Form>
+            {!("failure" in read) && verdicts !== null && "failure" in verdicts && (
+              <AdminFailureMessage failure={verdicts.failure} />
+            )}
+            {"failure" in read ? (
+              <AdminFailureMessage failure={read.failure} />
+            ) : (
+              <NoteList
+                timeZone={timeZone}
+                triage={verdicts === null || "failure" in verdicts ? [] : verdicts.data}
+                notes={read.data}
+                empty={
+                  search === "" ? shown.empty : "찾는 노트가 없어요. 다른 단어로 검색해 보세요."
+                }
+              />
+            )}
+          </>
+        )}
+      </PageBody>
     </>
   );
 }
@@ -330,7 +414,13 @@ export async function DeckContent({ params }: { params: Promise<{ id: string }> 
   const deckId = parseDeckId(id);
   if (deckId === null) notFound();
   const [read, timeZone] = await Promise.all([readDeck(deckId), adminTimeZone()]);
-  if ("failure" in read) return <AdminFailureMessage failure={read.failure} />;
+  if ("failure" in read) {
+    return (
+      <PageBody>
+        <AdminFailureMessage failure={read.failure} />
+      </PageBody>
+    );
+  }
   if (read.data === null) notFound();
   return <DeckView deck={read.data} timeZone={timeZone} />;
 }
@@ -359,39 +449,34 @@ export async function UsersContent({ searchParams }: { searchParams: SearchParam
     adminTimeZone(),
   ]);
   const user = selected !== null && !("failure" in selected) ? selected.data : null;
-  const close = { ...address, user: null };
+  const close = usersHref({ ...address, user: null });
   return (
-    <>
-      <UserFilters address={address} />
-      <div
-        className={
-          user === null
-            ? "flex flex-col"
-            : "grid items-start gap-section-gap lg:grid-cols-[minmax(0,1fr)_--spacing(90)] lg:gap-4"
-        }
-      >
-        {/* Below 1024 px the user shown takes the list's place, as a page of its own would. */}
-        <div className={user === null ? "contents" : "max-lg:hidden"}>
-          {"failure" in list ? (
-            <AdminFailureMessage failure={list.failure} />
-          ) : (
-            <UserTable page={list.data} address={address} timeZone={timeZone} />
-          )}
+    <div className="flex min-w-0 flex-1 flex-col">
+      <PageHeader
+        title="사용자"
+        note={"failure" in list ? undefined : `${list.data.total.toLocaleString("ko-KR")}명`}
+      />
+      <div className="flex min-w-0 flex-1 items-stretch">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <PageBody list>
+            <UserFilters address={address} />
+            {selected !== null && "failure" in selected && (
+              <AdminFailureMessage failure={selected.failure} />
+            )}
+            {"failure" in list ? (
+              <AdminFailureMessage failure={list.failure} />
+            ) : (
+              <UserTable page={list.data} address={address} timeZone={timeZone} />
+            )}
+          </PageBody>
         </div>
-        {selected !== null && "failure" in selected && (
-          <AdminFailureMessage failure={selected.failure} />
-        )}
         {user !== null && (
-          // Pinned beside a long list, it scrolls on its own, so its foot is never out of reach.
-          <aside
-            aria-label={user.email}
-            className="min-w-0 lg:sticky lg:top-8 lg:-mx-1 lg:max-h-[calc(100dvh_-_--spacing(16))] lg:overflow-y-auto lg:px-1 lg:pb-2"
-          >
-            <UserView user={user} timeZone={timeZone} panel={{ close: usersHref(close) }} />
-          </aside>
+          <SidePanel label={user.email} close={close}>
+            <UserView user={user} timeZone={timeZone} panel={{ close }} />
+          </SidePanel>
         )}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -400,35 +485,86 @@ export async function UserContent({ params }: { params: Promise<{ id: string }> 
   const userId = parseUserId(id);
   if (userId === null) notFound();
   const [read, timeZone] = await Promise.all([readUser(userId), adminTimeZone()]);
-  if ("failure" in read) return <AdminFailureMessage failure={read.failure} />;
+  if ("failure" in read) {
+    return (
+      <PageBody>
+        <AdminFailureMessage failure={read.failure} />
+      </PageBody>
+    );
+  }
   if (read.data === null) notFound();
   return <UserView user={read.data} timeZone={timeZone} />;
 }
 
 /**
- * AI: each plan's configuration, the panel of the plan the address names, or else of the first plan
- * with a draft, or else Free's, the keys, the prompt versions and the results; with `write` in the
- * address, the new version's form, from the version it names or else the plan's active one.
+ * 사진 읽기: each plan's configuration, the panel of the plan the address names, or else of the
+ * first plan with a draft, or else Free's, the prompt versions, the results over the span the
+ * address names and the last [chartDays] days' photos and failure rate. With `view=prompts` or
+ * `write` in the address the 프롬프트 tab, `write` opening the new version's form from the version
+ * it names or else the plan's active one.
  */
 export async function AiContent({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
-  const [configurations, versions, week, month, keys, timeZone] = await Promise.all([
+  // The keys have a page of their own, where an older address now leads.
+  const key = parseProvider(params.key);
+  if (key !== null) redirect(`/keys?key=${key}`);
+  const span: AiSpan = aiSpans.find((known) => String(known) === params.span) ?? aiSpans[0];
+  const view =
+    params.view === "prompts" || typeof params.write === "string" ? "prompts" : "results";
+  const address = { view, span } as const;
+  const [configurations, versions, results, breakdown, outcomes, timeZone] = await Promise.all([
     readAiConfigurations(),
     readPromptVersions(),
-    readConfigurationResults(7),
-    readConfigurationResults(30),
-    readProviderKeys(),
+    readConfigurationResults(span),
+    readExtractionBreakdown(Math.max(span, chartDays)),
+    readExtractionOutcomes(chartDays),
     adminTimeZone(),
   ]);
-  const failed = (failure: AdminFailure) => <AdminFailureMessage failure={failure} />;
+  const chosen = parsePlanId(params.plan);
+  const header = (
+    <>
+      <PageHeader title="사진 읽기">
+        {view === "results" && (
+          <Segmented
+            label="기간"
+            choices={aiSpans.map((days) => ({
+              href: aiHref({ view, span: days }, { plan: chosen ?? undefined }),
+              label: `${String(days)}일`,
+              current: days === span,
+            }))}
+          />
+        )}
+      </PageHeader>
+      <Tabs
+        label="사진 읽기 보기"
+        choices={(
+          [
+            ["results", "구성과 결과"],
+            ["prompts", "프롬프트"],
+          ] as const
+        ).map(([tab, label]) => ({
+          href: aiHref({ view: tab, span }),
+          label,
+          current: tab === view,
+        }))}
+      />
+    </>
+  );
+  const failed = (failure: AdminFailure) => (
+    <>
+      {header}
+      <PageBody>
+        <AdminFailureMessage failure={failure} />
+      </PageBody>
+    </>
+  );
   if ("failure" in configurations) return failed(configurations.failure);
   if ("failure" in versions) return failed(versions.failure);
-  if ("failure" in week) return failed(week.failure);
-  if ("failure" in month) return failed(month.failure);
-  if ("failure" in keys) return failed(keys.failure);
+  if ("failure" in results) return failed(results.failure);
+  if ("failure" in breakdown) return failed(breakdown.failure);
+  if ("failure" in outcomes) return failed(outcomes.failure);
   // The server lists the configurations in the plans' order, so the first draft is the first plan's.
-  const plan =
-    parsePlanId(params.plan) ?? configurations.data.find((c) => c.label === "test")?.plan ?? "free";
+  const plan = chosen ?? configurations.data.find((c) => c.label === "test")?.plan ?? "free";
   const active = configurations.data.find((c) => c.plan === plan && c.label === "active");
   const draft = configurations.data.find((c) => c.plan === plan && c.label === "test");
   const compared =
@@ -446,26 +582,42 @@ export async function AiContent({ searchParams }: { searchParams: SearchParams }
   }
   const text = (read: typeof before) => (read === null || "failure" in read ? null : read.data);
   const [from, to, written] = [text(before), text(after), text(start)];
+  const today = utcToday();
+  const spanDays = new Set(photosByDay([], today, span).map(({ day }) => day));
+  const planPhotos: Record<PlanId, number> = { free: 0, pro: 0, max: 0, special: 0 };
+  for (const row of breakdown.data) {
+    if (row.plan !== null && spanDays.has(row.day)) planPhotos[row.plan] += row.photos;
+  }
   return (
-    <AiView
-      configurations={configurations.data}
-      versions={versions.data}
-      week={week.data}
-      month={month.data}
-      keys={keys.data}
-      plan={plan}
-      diff={from !== null && to !== null ? { before: from.text, after: to.text } : null}
-      editing={parseProvider(params.key)}
-      write={
-        typeof params.write === "string"
-          ? {
-              text: written?.text ?? "",
-              basis: written === null ? "빈 프롬프트" : `버전 ${String(written.id)}`,
-            }
-          : null
-      }
-      timeZone={timeZone}
-    />
+    <>
+      {header}
+      <PageBody>
+        <AiView
+          configurations={configurations.data}
+          versions={versions.data}
+          results={results.data}
+          photos={photosByDay(breakdown.data, today, chartDays)}
+          planPhotos={planPhotos}
+          rates={summarizeOutcomes(outcomes.data, today, chartDays).days.map(({ day, counts }) => ({
+            day,
+            value: Math.round((failureRate(counts) ?? 0) * 1000) / 10,
+          }))}
+          plan={plan}
+          chosen={chosen !== null}
+          address={address}
+          diff={from !== null && to !== null ? { before: from.text, after: to.text } : null}
+          write={
+            typeof params.write === "string"
+              ? {
+                  text: written?.text ?? "",
+                  basis: written === null ? "빈 프롬프트" : `버전 ${String(written.id)}`,
+                }
+              : null
+          }
+          timeZone={timeZone}
+        />
+      </PageBody>
+    </>
   );
 }
 
@@ -543,24 +695,49 @@ async function readPlanMembers(): Promise<Record<PlanId, number | null>> {
 
 export async function PlansContent({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
-  const [read, configurations, members, secrets, timeZone] = await Promise.all([
+  // The store secrets are on 키와 비밀값 now, where an older address leads.
+  const secret = parseStoreSecretName(params.secret);
+  if (secret !== null) redirect(`/keys?secret=${secret}`);
+  const [read, configurations, members, timeZone] = await Promise.all([
     readPlanVersions(),
     readAiConfigurations(),
     readPlanMembers(),
-    readStoreSecrets(),
     adminTimeZone(),
   ]);
   if ("failure" in read) return <AdminFailureMessage failure={read.failure} />;
   if ("failure" in configurations) {
     return <AdminFailureMessage failure={configurations.failure} />;
   }
+  return (
+    <PlansView
+      versions={read.data}
+      configurations={configurations.data}
+      members={members}
+      timeZone={timeZone}
+    />
+  );
+}
+
+/** 키와 비밀값: the providers' keys and the store's secrets, the form of the one named open. */
+export async function KeysContent({ searchParams }: { searchParams: SearchParams }) {
+  const params = await searchParams;
+  const [keys, configurations, secrets, timeZone] = await Promise.all([
+    readProviderKeys(),
+    readAiConfigurations(),
+    readStoreSecrets(),
+    adminTimeZone(),
+  ]);
+  if ("failure" in keys) return <AdminFailureMessage failure={keys.failure} />;
+  if ("failure" in configurations) {
+    return <AdminFailureMessage failure={configurations.failure} />;
+  }
   if ("failure" in secrets) return <AdminFailureMessage failure={secrets.failure} />;
   return (
-    <>
-      <PlansView
-        versions={read.data}
+    <div className="grid grid-cols-1 items-start gap-4.5 xl:grid-cols-2">
+      <ProviderKeys
+        keys={keys.data}
         configurations={configurations.data}
-        members={members}
+        editing={parseProvider(params.key)}
         timeZone={timeZone}
       />
       <StoreSecretsView
@@ -568,32 +745,28 @@ export async function PlansContent({ searchParams }: { searchParams: SearchParam
         editing={parseStoreSecretName(params.secret)}
         timeZone={timeZone}
       />
-    </>
+    </div>
   );
 }
 
-/** 관리자: the form to grant the role, the admins, and the latest 100 admin writes. */
+/** 관리자: the form to grant the role and the admins. */
 export async function AdminsContent() {
-  const [admins, audit, timeZone] = await Promise.all([
-    readAdmins(),
-    readAuditLog(),
-    adminTimeZone(),
-  ]);
+  const [admins, timeZone] = await Promise.all([readAdmins(), adminTimeZone()]);
   return (
-    <>
+    <div className="flex max-w-160 flex-col gap-4.5">
       <GrantAdminForm />
       {"failure" in admins ? (
         <AdminFailureMessage failure={admins.failure} />
       ) : (
         <AdminList admins={admins.data} timeZone={timeZone} />
       )}
-      <Section label="작업 기록" note="최근 100건">
-        {"failure" in audit ? (
-          <AdminFailureMessage failure={audit.failure} />
-        ) : (
-          <AuditLog entries={audit.data} timeZone={timeZone} />
-        )}
-      </Section>
-    </>
+    </div>
   );
+}
+
+/** 작업 기록: the latest 100 admin writes. */
+export async function LogContent() {
+  const [audit, timeZone] = await Promise.all([readAuditLog(), adminTimeZone()]);
+  if ("failure" in audit) return <AdminFailureMessage failure={audit.failure} />;
+  return <AuditLog entries={audit.data} timeZone={timeZone} />;
 }
