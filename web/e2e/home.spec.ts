@@ -679,7 +679,7 @@ test("draws 홈 as one screen with the owner's 481 cards over four notes on a 19
           const box = (part: string) =>
             document.querySelector(`[data-scene] [data-part="${part}"]`)?.getBoundingClientRect();
           const scene = document.querySelector("[data-scene]")?.getBoundingClientRect();
-          const [mountain, first, last] = [box("mid"), box("tree-1"), box("tree-4")];
+          const [mountain, first, last] = [box("mid"), box("tree-2"), box("tree-4")];
           if (!scene || !mountain || !first || !last) return "not all drawn";
           // The outer trees stand in at most their own width, and a mountain runs off the side.
           if (first.left - scene.left > first.width) return "the first tree is off its side";
