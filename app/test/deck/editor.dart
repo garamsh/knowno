@@ -23,7 +23,7 @@ Future<void> storeLabelPresets(
   final storage = ProviderScope.containerOf(
     tester.element(find.byType(CardEditorScreen)),
   ).read(deckStorageProvider);
-  await tester.runAsync(() => saveLabelPresets(storage, presets));
+  await tester.runAsync(() => saveLabelPresets(storage, null, presets));
 }
 
 /// The card's column of 칸.
