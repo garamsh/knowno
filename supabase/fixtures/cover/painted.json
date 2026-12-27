@@ -1,0 +1,12 @@
+[
+  {"name": "no card", "days": [], "painted": 0},
+  {"name": "no card studied", "days": [null, null, null], "painted": 0},
+  {"name": "a card due when it was reviewed is the least", "days": [0, null, null, null, null, null, null, null, null, null], "painted": 0.08},
+  {"name": "a due time before the review counts as none", "days": [-3, 21], "painted": 0.5},
+  {"name": "one short interval among many is the least", "days": [1, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null], "painted": 0.08},
+  {"name": "the mean of the cards' shares", "days": [10.5, 21, null, 5.25], "painted": 0.4375},
+  {"name": "an interval past 21 days counts as 21", "days": [210, null], "painted": 0.5},
+  {"name": "a second short of the last card is the most", "days": [21, 21, 20.99998842592593], "painted": 0.92},
+  {"name": "nearly every card mastered is the most", "days": [30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, null], "painted": 0.92},
+  {"name": "every card mastered is all", "days": [21, 40], "painted": 1}
+]

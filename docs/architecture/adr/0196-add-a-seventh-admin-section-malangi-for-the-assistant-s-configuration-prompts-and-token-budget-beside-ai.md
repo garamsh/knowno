@@ -1,6 +1,6 @@
 # ADR 0196: Add a seventh admin section, 말랑이, for the assistant's configuration, prompts and token budget, beside AI
 
-> Status: accepted
+> Status: accepted; its seven sections superseded by ADR-0281
 > Date: 2026-11-05
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.
