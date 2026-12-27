@@ -2,21 +2,22 @@ import { Fragment, type ReactNode } from "react";
 
 import { buttonClass } from "@/design/button";
 
-/** One group of rows, as `design/frames.md` §Group and section draws a list: the surface, split by hairlines. */
-export const group = "flex flex-col divide-y divide-hairline rounded-group bg-surface";
+/** One group of rows: a bordered surface, split by hairlines. */
+export const group =
+  "flex flex-col divide-y divide-hairline overflow-hidden rounded-group bg-surface";
 
 /** A row inside a [group]. */
-export const row = "flex flex-col gap-1 px-4 py-3";
+export const row = "flex flex-col gap-1 px-4 py-2.5";
 
 /** A row inside a [group] that opens a page: the whole row is the link, pressed as one. */
 export const linkRow =
-  "pressable flex min-h-13 items-center justify-between gap-3 px-4 py-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink";
+  "pressable flex min-h-10 items-center justify-between gap-3 px-4 py-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink";
 
 /** A line of a form inside a [group]: its label at the start, its field at the end. */
-export const formLine = "flex min-h-button items-center justify-between gap-3 px-4";
+export const formLine = "flex min-h-11 items-center justify-between gap-3 px-4";
 
-/** A field on a [formLine]: a [field] a tap target high, its value at the end. */
-export const formInput = "h-tap-target min-w-0 px-2 text-right";
+/** A field on a [formLine]: a [field] a control high, its value at the end. */
+export const formInput = "h-8.5 min-w-0 px-2 text-right";
 
 /**
  * The admin area's buttons by role, each the one button (`@/design/button`) at the start of its
@@ -25,39 +26,30 @@ export const formInput = "h-tap-target min-w-0 px-2 text-right";
  * §One primary action per screen).
  */
 export const button = {
-  primary: `${buttonClass("primary")} self-start`,
-  secondary: `${buttonClass("secondary")} self-start`,
-  destructive: `${buttonClass("destructive")} self-start`,
-  destructiveFinal: `${buttonClass("destructiveFinal")} self-start`,
-  /** An action in a row or a card: on the surface, a tap target high, in the label type. */
+  primary: `${buttonClass("primary", "header")} self-start`,
+  secondary: `${buttonClass("secondary", "header")} self-start`,
+  destructive: `${buttonClass("destructive", "header")} self-start`,
+  destructiveFinal: `${buttonClass("destructiveFinal", "header")} self-start`,
+  /** An action in a row or a card. */
   row: `${buttonClass("secondary", "header")} w-fit self-start`,
-  /** A destructive action in a row or a menu: red text, a tap target high. */
+  /** A destructive action in a row or a menu: red text. */
   rowDestructive: `${buttonClass("destructive", "header")} w-fit self-start`,
 } as const;
-
-/** A card of 처리할 일: one solid surface on its edge, holding a figure and one action. */
-export const card = "flex flex-col gap-2 rounded-group bg-surface p-5";
-
-/**
- * A link of the menu or of a section's view switch: the current one in `accent` on the brand
- * tint, the others `ink-2`, as design/components.md §Material widgets draws the current menu item.
- */
-export function switchLink(current: boolean): string {
-  return `pressable flex min-h-tap-target items-center rounded-button px-3 text-label whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
-    current ? "bg-brand-tint text-accent" : "text-ink-2"
-  }`;
-}
 
 /** A field inside a group: no border until it is focused, then a 1.5 px ink outline. */
 export const field =
   "min-w-0 rounded-field bg-transparent text-body text-ink placeholder:text-muted focus:outline-[1.5px] focus:outline-ink";
 
-/**
- * A filter over a list, a native select on the ground: `search` high inside its outline, as the
- * search beside it.
- */
+/** A filter over a list, a native select in an outline a control high. */
 export const filter =
-  "h-search min-w-0 rounded-field border border-outline bg-surface px-3 text-label text-ink focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ink";
+  "h-8.5 min-w-0 rounded-field border border-outline bg-surface px-2.75 text-body text-ink focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ink";
+
+/** A field's name over its control. */
+export const stacked = "flex flex-col gap-1.5 text-caption text-muted";
+
+/** A control as wide as its form: a text field or a select in an outline. */
+export const control =
+  "h-8.5 w-full min-w-0 rounded-field border border-outline bg-surface px-2.75 text-body text-ink focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ink";
 
 /** A fact: its term, its value, and a [detail] on a smaller muted line under the value. */
 export type Fact = readonly [term: string, value: string, detail?: string];
@@ -72,7 +64,7 @@ export function Facts({ facts, children }: { facts: readonly Fact[]; children?: 
     <div className={group}>
       <dl className="flex flex-col divide-y divide-hairline">
         {facts.map(([term, value, detail]) => (
-          <div key={term} className="flex items-baseline justify-between gap-3 px-4 py-3">
+          <div key={term} className="flex items-baseline justify-between gap-3 px-4 py-2.5">
             <dt className="shrink-0 text-body text-ink-2">{term}</dt>
             <dd className="flex min-w-0 flex-col items-end text-right text-body text-ink tabular-nums">
               <span>

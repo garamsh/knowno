@@ -1,5 +1,7 @@
 import { Suspense } from "react";
 
+import { PageBody, PageHeader } from "@/features/admin";
+
 import { AdminSkeleton } from "../_components/admin-skeleton";
 import { AssistantContent } from "../_components/content";
 
@@ -7,10 +9,12 @@ import { AssistantContent } from "../_components/content";
 export default function Page({ searchParams }: PageProps<"/admin/assistant">) {
   return (
     <>
-      <h1 className="text-display">말랑이</h1>
-      <Suspense fallback={<AdminSkeleton />}>
-        <AssistantContent searchParams={searchParams} />
-      </Suspense>
+      <PageHeader title="말랑이" />
+      <PageBody>
+        <Suspense fallback={<AdminSkeleton />}>
+          <AssistantContent searchParams={searchParams} />
+        </Suspense>
+      </PageBody>
     </>
   );
 }

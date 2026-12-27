@@ -117,7 +117,7 @@ test("an admin sees a held note's findings with the words marked, lets one go pu
 
   const page = await context.newPage();
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto(`${admin}/decks?view=held`);
+  await page.goto(`${admin}/reports?view=held`);
   const queue = page.getByRole("list", { name: "검토 중인 노트" });
   const first = queue
     .getByRole("listitem")
@@ -146,7 +146,7 @@ test("an admin sees a held note's findings with the words marked, lets one go pu
     publication: "refused",
   });
 
-  await page.goto(`${admin}/audit`);
+  await page.goto(`${admin}/log`);
   await expect(page.getByText("검토 중인 노트 공개 허용").first()).toBeVisible();
   await expect(page.getByText("검토 중인 노트 숨김 유지").first()).toBeVisible();
 });

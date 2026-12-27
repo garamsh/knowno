@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 
 import { LegalDocument, type LegalSection } from "@/features/legal";
 
-export const metadata: Metadata = { title: "이용약관 · 알아몰라" };
+import { listed } from "../../site";
+
+export const metadata: Metadata = { title: "이용약관 · 알아몰라", ...listed("/terms") };
 
 const contact = "sauce@garam.sh";
 

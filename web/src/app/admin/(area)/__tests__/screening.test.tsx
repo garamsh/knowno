@@ -10,7 +10,7 @@ import { render } from "@/testing/render";
 import { signedInCookies } from "@/testing/session";
 import { testRouter } from "@/testing/router";
 
-import { NotesContent, TodoContent } from "../_components/content";
+import { NotesContent, OverviewContent } from "../_components/content";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
 vi.mock("next/navigation", async (importOriginal) => ({
@@ -83,8 +83,10 @@ beforeEach(async () => {
   setRequestCookies([...(await signedInCookies()), { name: "smartman-tz", value: "UTC" }]);
 });
 
-const held = () => render(NotesContent, { searchParams: Promise.resolve({ view: "held" }) });
-const terms = () => render(NotesContent, { searchParams: Promise.resolve({ view: "terms" }) });
+const held = () =>
+  render(NotesContent, { section: "reports", searchParams: Promise.resolve({ view: "held" }) });
+const terms = () =>
+  render(NotesContent, { section: "decks", searchParams: Promise.resolve({ view: "terms" }) });
 
 /** The held note named [name], as its list item. */
 const item = (name: string) => {
@@ -173,10 +175,10 @@ describe("노트's 검토 중", () => {
   });
 });
 
-describe("처리할 일's 검토 중인 노트", () => {
-  it("shows the held notes with their findings and decisions, and nothing when none is held", async () => {
-    await render(TodoContent, {});
-    const section = screen.getByRole("region", { name: "검토 중인 노트" });
+describe("검토 중인 노트", () => {
+  it("shows the held notes with their findings and decisions, counted on 개요 with the way to them", async () => {
+    await held();
+    const section = screen.getByRole("list", { name: "검토 중인 노트" });
     expect(within(section).getByRole("link", { name: "Memo" })).toHaveAttribute(
       "href",
       `/decks/${memo}`,
@@ -185,9 +187,17 @@ describe("처리할 일's 검토 중인 노트", () => {
     expect(section.querySelector("mark")).toHaveTextContent("010-1234-5678");
 
     cleanup();
+    await render(OverviewContent, {});
+    const waiting = screen.getByText("공개 전 점검에서 걸린 노트 2개").closest("li");
+    expect(within(waiting as HTMLElement).getByRole("link", { name: "검토" })).toHaveAttribute(
+      "href",
+      "/reports?view=held",
+    );
+
+    cleanup();
     admin.holds.length = 0;
-    await render(TodoContent, {});
-    expect(screen.queryByRole("region", { name: "검토 중인 노트" })).not.toBeInTheDocument();
+    await render(OverviewContent, {});
+    expect(screen.queryByText(/공개 전 점검에서 걸린 노트/)).not.toBeInTheDocument();
   });
 });
 

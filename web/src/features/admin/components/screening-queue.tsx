@@ -1,11 +1,10 @@
 import Link from "next/link";
 
-import { Chip } from "@/design/chip";
-
 import { formatDate } from "../format";
 import { findingLabels, holdLabels, labelOf, placeLabels } from "../labels";
 import type { ReviewedHold, ScreeningFinding } from "../read-screening";
 import { Email, Empty, group } from "./admin-section";
+import { Tag } from "./admin-ui";
 import { ScreeningActions } from "./screening-actions";
 
 /** A finding: its category and where, then the passage with the flagged words marked. */
@@ -39,8 +38,8 @@ function Held({ note, timeZone }: { note: ReviewedHold; timeZone: string }) {
         >
           {note.name}
         </Link>
-        <Chip tone="amber">검토 중</Chip>
-        {note.reports > 0 && <Chip tone="amber">신고 {note.reports}</Chip>}
+        <Tag tone="warn">검토 중</Tag>
+        {note.reports > 0 && <Tag tone="warn">신고 {note.reports}</Tag>}
       </div>
       <p className="text-caption text-ink-2">
         <Email email={note.owner.email} /> · {formatDate(note.updatedAt, timeZone)}

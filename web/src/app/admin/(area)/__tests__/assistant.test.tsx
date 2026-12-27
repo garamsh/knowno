@@ -18,7 +18,7 @@ import { redirectTarget } from "@/testing/redirect";
 import { render } from "@/testing/render";
 import { signedInCookies } from "@/testing/session";
 
-import { AdminsContent, AssistantContent } from "../_components/content";
+import { LogContent, AssistantContent } from "../_components/content";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
 vi.mock("next/navigation", async (importOriginal) => ({
@@ -135,6 +135,17 @@ beforeEach(async () => {
   await signIn();
 });
 
+/** Each entry under the audit log's header row: what was done, on what, and what changed. */
+const logEntries = (rows: HTMLElement[]) =>
+  rows.slice(1).map((row) =>
+    within(row)
+      .getAllByRole("cell")
+      .slice(1, 4)
+      .map((cell) => cell.textContent)
+      .filter(Boolean)
+      .join(" · "),
+  );
+
 describe("말랑이's plans", () => {
   it("lists each plan's active configuration with its web search, reasoning and daily token budget, and its draft", async () => {
     seedDraft();
@@ -146,7 +157,7 @@ describe("말랑이's plans", () => {
       `${plan}제공자 OpenRouter모델 anthropic/claude-haiku-5.5프롬프트 v1웹 검색 ${search}추론 없음하루 토큰 ${budget}초안 ${draft}${action}`;
     expect(rows.map((entry) => entry.textContent)).toEqual([
       cells("무료", "끔", "200,000", "—", "바꾸기"),
-      cells("플러스", "메시지당 3회", "2,000,000", "테스트 중", "초안 보기"),
+      cells("플러스", "메시지당 3회", "2,000,000", "시험 중", "초안 보기"),
       cells("프로", "메시지당 3회", "6,000,000", "—", "바꾸기"),
       cells("스페셜", "메시지당 3회", "제한 없음", "—", "바꾸기"),
     ]);
@@ -164,9 +175,7 @@ describe("말랑이's plans", () => {
   it("opens the first plan with a draft, names what it changes, shows its prompt's lines, and starts the form from it", async () => {
     seedDraft();
     await assistant();
-    const panel = within(
-      screen.getByRole("region", { name: "플러스 · 초안 (관리자만 테스트 중)" }),
-    );
+    const panel = within(screen.getByRole("region", { name: "플러스 · 초안 (관리자만 시험 중)" }));
     expect(
       panel.getByRole("heading", {
         name: "제공자·모델 그대로 · 프롬프트 v1 → v2 · 웹 검색 메시지당 3회 → 끔 · 추론 없음 → 낮음",
@@ -287,9 +296,7 @@ describe("an assistant draft: saved after the assistant's check, applied to ever
     seedDraft();
     const user = userEvent.setup();
     await assistant();
-    const panel = within(
-      screen.getByRole("region", { name: "플러스 · 초안 (관리자만 테스트 중)" }),
-    );
+    const panel = within(screen.getByRole("region", { name: "플러스 · 초안 (관리자만 시험 중)" }));
     await user.click(panel.getByRole("button", { name: "모두에게 적용" }));
     await user.click(panel.getByRole("button", { name: "취소" }));
     expect(admin.calls.some((call) => call.startsWith("admin_activate_assistant"))).toBe(false);
@@ -313,18 +320,18 @@ describe("an assistant draft: saved after the assistant's check, applied to ever
     });
     expect(await clearAssistantTest("max")).toEqual({
       changed: true,
-      message: "테스트를 끝냈어요. 관리자도 사용 중인 설정을 써요.",
+      message: "시험을 끝냈어요. 관리자도 사용 중인 설정을 써요.",
     });
     expect(await clearAssistantTest("max")).toEqual({
       changed: false,
-      message: "테스트 중인 설정이 없어요.",
+      message: "시험 중인 설정이 없어요.",
     });
     expect(await activateAssistantConfiguration("gold")).toMatchObject({ changed: false });
 
-    await render(AdminsContent, {});
-    const log = within(screen.getByRole("list", { name: "작업 기록" }));
-    expect(log.getAllByRole("listitem").map((entry) => entry.firstChild?.textContent)).toEqual([
-      "말랑이 설정 테스트 끝 · 프로",
+    await render(LogContent, {});
+    const log = within(screen.getByRole("table", { name: "작업 기록" }));
+    expect(logEntries(log.getAllByRole("row"))).toEqual([
+      "말랑이 설정 시험 끝 · 프로",
       "말랑이 설정 적용 · 플러스",
     ]);
     expect(log.getByRole("link", { name: "플러스" })).toHaveAttribute(
@@ -341,11 +348,11 @@ describe("말랑이's prompt versions", () => {
     const versions = within(screen.getByRole("list", { name: "프롬프트 버전" }));
     // Each row holds the version, its labels and its day, so a substring is right.
     expect(versions.getAllByRole("link").map((link) => link.textContent)).toEqual([
-      expect.stringMatching(/^v2 · 초안에서 사용 · .*asks first$/),
-      expect.stringMatching(/^v1 · 사용 중 · .*first$/),
+      expect.stringMatching(/^v2초안에서 사용asks first/),
+      expect.stringMatching(/^v1사용 중first/),
     ]);
     expect(versions.getAllByRole("link")[1]).toHaveAttribute("href", "/assistant?plan=pro&write=1");
-    expect(screen.getByRole("link", { name: "새 버전 쓰기" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "새 버전" })).toHaveAttribute(
       "href",
       "/assistant?plan=pro&write=",
     );
@@ -396,7 +403,7 @@ describe("말랑이's prompt versions", () => {
     expect(admin.assistantConfigurations.map((entry) => entry.prompt_version_id)).toEqual([
       1, 1, 1, 1,
     ]);
-    await render(AdminsContent, {});
+    await render(LogContent, {});
     expect(screen.getByRole("link", { name: "버전 3" })).toHaveAttribute("href", "/assistant");
   });
 });
@@ -423,7 +430,7 @@ describe("a plan's daily token budget", () => {
     await assistant({ plan: "pro" });
     const changed = within(screen.getByRole("region", { name: "플러스 · 하루 토큰 예산" }));
     expect(changed.getByText("하루 3,000,000토큰")).toBeInTheDocument();
-    expect(changed.getByText(`2026-11-05 11:00 · ${testUser.email}`)).toBeInTheDocument();
+    expect(changed.getByText(`2026.11.05 11:00 · ${testUser.email}`)).toBeInTheDocument();
 
     const set = (fields: Record<string, string>) =>
       setAssistantTokenBudget({ message: null }, form({ plan: "max", ...fields }));
@@ -453,11 +460,9 @@ describe("a plan's daily token budget", () => {
     expect(admin.assistantTokenBudgets.get("max")).toBeNull();
 
     await signIn();
-    await render(AdminsContent, {});
+    await render(LogContent, {});
     expect(
-      within(screen.getByRole("list", { name: "작업 기록" }))
-        .getAllByRole("listitem")
-        .map((entry) => entry.firstChild?.textContent),
+      logEntries(within(screen.getByRole("table", { name: "작업 기록" })).getAllByRole("row")),
     ).toEqual([
       "말랑이 하루 토큰 예산 · 프로 · 제한 없음",
       "말랑이 하루 토큰 예산 · 프로 · 하루 1,000,000,000토큰",
