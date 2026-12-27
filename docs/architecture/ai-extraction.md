@@ -72,7 +72,7 @@ The `extract-cards` Edge Function that turns a photo of study material into cand
 ### Web client
 
 - The web's `decks` feature reads the same signed-in allowance, a null limit as no limit, so a batch is never cut and no note shows, and calls the existing function through an authenticated Server Action with the current user session; it changes no model, plan, quota or function configuration. Returned cards remain candidates until the user reviews and explicitly adds them ([`web-decks.md`](web-decks.md), [ADR 0122](adr/0122-create-decks-and-reviewed-cards-on-the-web.md)).
-- Browser imports accept any image the browser decodes, prepare it as the app does, upright, at most 2048 px and JPEG, under a 3 MiB upload, and stay in the current browser tab: the import reads on across the tab's pages, study included, under the same bar and leaving rules as the app's, and closing or reloading the tab ends it ([`web-decks.md`](web-decks.md), #506, [ADR 0183](adr/0183-keep-a-photo-import-reading-over-every-screen-with-one-bar-at-the-top-on-both-clients.md)). Verification substitutes extraction responses; no test calls a paid model.
+- Browser imports accept any image the browser decodes, prepare it as the app does, upright, at most 2048 px and JPEG, under a 3 MiB upload, and stay in the current browser tab: the import reads on across the tab's pages, study included, under the same bar and leaving rules as the app's, and closing or reloading the tab, signing out or signing in as another user ends it ([`web-decks.md`](web-decks.md), #506, [ADR 0183](adr/0183-keep-a-photo-import-reading-over-every-screen-with-one-bar-at-the-top-on-both-clients.md)). Verification substitutes extraction responses; no test calls a paid model.
 
 ### Model call
 
@@ -130,7 +130,7 @@ The `extract-cards` Edge Function that turns a photo of study material into cand
 
 - Each plan version's limit of extractions per user, counted in `public.extraction_usage` over its period in Asia/Seoul ([`server-plans.md`](server-plans.md) §Plans, [ADR 0097](adr/0097-give-each-plan-versions-of-its-terms-with-a-start-free-10-a-month-pro-100-a-day-and-max-unlimited-to-1000-a-day-each-grant-taking-the-latest-at-its-monthly-renewal.md)):
   - Free, 10 a calendar month, from the 1st at 00:00;
-  - Pro, 100 a calendar month (seeded at 100 a day; an admin's later version changed it);
+  - Pro, 100 a calendar month, by the version an admin entered in production; the migrations seed 100 a day;
   - Max, unlimited with a fair-use cap of 1,000 a day.
   - 스페셜, no limit at all, Max's fair-use cap included ([ADR 0177](adr/0177-make-unlimited-use-the-plan-special-that-no-user-sees-put-every-admin-on-it-and-move-each-unlimited-grant-onto-it.md), [`server-plans.md`](server-plans.md) §Plans): every admin, and a user an admin gave it to until its end, on 스페셜's model. The server decides it in `begin_extraction`, which still records each such photo, so spend stays counted, and answers no `photo_limit`; the function answers such a user as any other, its answer naming no plan. A 스페셜 that has ended leaves the user on Free. Neither client can give it, and nothing a user reads names it.
 - A photo counts when its call is about to start: the count is taken before the model is called, and a photo never sent is never counted.
@@ -411,7 +411,6 @@ The `extract-cards` Edge Function that turns a photo of study material into cand
 
 ## Open questions
 
-- How the web's photo read meets the retry: it aborts at 90 s (`web/src/features/decks/read-photo.ts`), so a retry after a first call timed out at 60 s ends after the web has shown a failure, the photo counted and its cards lost (ADR 0130).
 - On Android, the system may end the app while the photo picker is open; the picked photo is then lost and the user picks again. `image_picker`'s `retrieveLostData` could recover it.
 - Whether prompt v11 puts more of a page's items on cards than v9 without stating what the material does not say ([ADR 0311](adr/0311-name-the-places-of-a-photo-not-read-in-the-call-that-makes-its-cards.md)): the eval has not run v11 over its samples.
 - Whether OpenAI accepts the schema with `unread`: no call has sent it one. Claude Haiku 5.5 and Claude Sonnet 5.6 accepted it through OpenRouter on 2026-12-27.
