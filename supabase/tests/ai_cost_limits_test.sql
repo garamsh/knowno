@@ -3,7 +3,7 @@
 -- spent lets no message, refinement or photo read begin; the web searches; one message and three
 -- photo reads at a time; the admin functions; and a revert that changes 스페셜's budget alone.
 begin;
-select plan(51);
+select plan(54);
 
 -- A is an admin, so on 스페셜; B is on Free, C on Pro and D on Max.
 insert into auth.users (id, email, created_at) values
@@ -257,6 +257,35 @@ select results_eq($$select allowed, web_search from pg_temp.start('c')$$, $$valu
   'and after it a message begins without search');
 delete from private.assistant_messages;
 
+-- The admin's figure of the same calls, of one user and every model priced: a message, one that
+-- failed, a refinement of cards alone, one beside a photo and a photo of the chat.
+
+insert into private.model_prices
+  (provider, model, input_usd, output_usd, search_usd, cache_read_usd, starts_at) values
+  ('openrouter', 'vendor/talks', 1, 5, 10, 0.1, now() - interval '1 hour'),
+  ('openrouter', 'vendor/reads', 2, 20, 0, 0.5, now() - interval '1 hour');
+select pg_temp.spend('b', 100000, 50000, 10000, 2);
+select pg_temp.spend('b', 20000, 0, 0, 0, now(), 'model_error');
+insert into private.refinements (message_id, reads_photo) values
+  (pg_temp.spend('b', 30000, 10000, 4000), false), (pg_temp.spend('b', 40000, 10000, 6000), true);
+insert into private.assistant_job_steps (user_id, position, plan, configuration_id, outcome,
+    input_tokens, output_tokens, reasoning_tokens, latency_ms)
+  values (pg_temp.id_of('b'), 1, 'free', pg_temp.config_of('b'), 'ok', 5000, 1000, 0, 1);
+select pg_temp.sign_in('a');
+create temp table figure as select * from public.admin_assistant_cost();
+reset role;
+select results_eq(
+  $$select model, calls, input_tokens, output_tokens, cost_usd from figure
+    where calls > 0 order by model$$,
+  $$values ('vendor/reads', 2::bigint, 45000::bigint, 7000::bigint, 0.215),
+    ('vendor/talks', 3::bigint, 150000::bigint, 14000::bigint, 0.186)$$,
+  'the admin reads each call under the model that made it, a refinement beside a photo too');
+select is((select sum(cost_usd) * 1450 from figure), private.ai_cost_month(pg_temp.id_of('b')),
+  'and together they cost what the user''s month does');
+delete from private.assistant_messages;
+delete from private.assistant_job_steps;
+delete from private.model_prices where model = 'vendor/reads';
+
 -- The admin functions.
 
 select pg_temp.sign_in('b');
@@ -320,6 +349,9 @@ select results_eq(
   $$values ('private.assistant_token_budgets', 'special', '3000000'),
     ('private.assistant_token_budgets', 'special', null)$$,
   'the revert changes one row, 스페셜''s daily budget, and no other');
+
+select ok((select prosrc not like '%reads_photo%' from pg_proc where proname = 'admin_assistant_cost'),
+  'and the admin''s figure is as it was');
 
 select * from finish();
 rollback;
