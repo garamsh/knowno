@@ -16,6 +16,12 @@ export function encodeUpload(canvas: HTMLCanvasElement): File | null {
   return null;
 }
 
+/** Gives back the memory of [canvas] at once: Safari allows a page only so much of it. */
+export function releaseCanvas(canvas: HTMLCanvasElement) {
+  canvas.width = 0;
+  canvas.height = 0;
+}
+
 /**
  * Prepares any chosen photo as the phone's `downscalePhoto` does: decoded upright by its EXIF
  * orientation, scaled to at most [maxLongSide] on its long side, and JPEG-encoded under
@@ -32,9 +38,9 @@ export async function downscalePhoto(
   } catch {
     return "unreadable";
   }
+  const canvas = document.createElement("canvas");
   try {
     const ratio = Math.min(1, maxLongSide / Math.max(image.width, image.height));
-    const canvas = document.createElement("canvas");
     const width = Math.max(1, Math.round(image.width * ratio));
     const height = Math.max(1, Math.round(image.height * ratio));
     const onItsSide = turns % 2 === 1;
@@ -54,5 +60,6 @@ export async function downscalePhoto(
     return encodeUpload(canvas) ?? "refused";
   } finally {
     image.close();
+    releaseCanvas(canvas);
   }
 }

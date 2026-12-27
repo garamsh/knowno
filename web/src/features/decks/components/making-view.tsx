@@ -55,7 +55,7 @@ export function MakingView({
   const ofPdf = areOfPdf(photos);
   const status = several
     ? describeProgress(photos, read)
-    : `${ofPdf ? "파일을" : "사진을"} 읽는 중`;
+    : `${ofPdf && shown ? nameOf(shown, 0) : "사진"}을 읽는 중`;
   return (
     <MakingScreen
       title={makingTitle}

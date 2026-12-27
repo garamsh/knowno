@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 
 import type { Photo } from "../hooks/use-photo-reading";
 import { describeNoCards, type PhotoFailure } from "../photo-failure";
-import { areOfPdf, nameOf } from "../photo-name";
+import { nameOf } from "../photo-name";
 import { MakingScreen } from "./making-screen";
 import { LargePhoto } from "./photo-strip";
 
@@ -14,18 +14,24 @@ import { LargePhoto } from "./photo-strip";
  */
 export function NoCardsView({
   failure,
+  ofPdf,
+  uncounted,
   photo,
   openPhoto,
   actions,
   close,
 }: {
   failure: PhotoFailure;
+  /** Whether what was read were pages of a PDF. */
+  ofPdf: boolean;
+  /** Whether the service counted none of them. */
+  uncounted: boolean;
   photo: Photo | undefined;
   openPhoto: (photo: string) => void;
   actions: ReactNode;
   close: () => void;
 }) {
-  const { title, body } = describeNoCards(failure, photo !== undefined && areOfPdf([photo]));
+  const { title, body } = describeNoCards(failure, { ofPdf, uncounted });
   return (
     <MakingScreen
       title={title}

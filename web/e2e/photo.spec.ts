@@ -120,6 +120,34 @@ function withOrientation6(jpeg: Buffer): Buffer {
   return Buffer.concat([jpeg.subarray(0, 2), app1, exif, jpeg.subarray(2)]);
 }
 
+/** A PDF of [pages], each with its number and a blue block on A4, as its bytes are written by hand. */
+function pdfOf(pages: number): Buffer {
+  const kids = Array.from({ length: pages }, (_, at) => 4 + at * 2);
+  const objects = [
+    "<</Type/Catalog/Pages 2 0 R>>",
+    `<</Type/Pages/Count ${String(pages)}/Kids[${kids.map((id) => `${String(id)} 0 R`).join(" ")}]>>`,
+    "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
+    ...kids.flatMap((id, at) => {
+      const drawn = `BT /F1 72 Tf 100 600 Td (Page ${String(at + 1)}) Tj ET 0 0 1 rg 100 200 300 200 re f`;
+      return [
+        `<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents ${String(id + 1)} 0 R/Resources<</Font<</F1 3 0 R>>>>>>`,
+        `<</Length ${String(drawn.length)}>>stream\n${drawn}\nendstream`,
+      ];
+    }),
+  ];
+  let file = "%PDF-1.4\n";
+  const table = objects.map((object, at) => {
+    const offset = String(file.length).padStart(10, "0");
+    file += `${String(at + 1)} 0 obj${object}\nendobj\n`;
+    return `${offset} 00000 n \n`;
+  });
+  const size = String(objects.length + 1);
+  const start = String(file.length);
+  file += `xref\n0 ${size}\n0000000000 65535 f \n${table.join("")}`;
+  file += `trailer<</Size ${size}/Root 1 0 R>>\nstartxref\n${start}\n%%EOF`;
+  return Buffer.from(file, "latin1");
+}
+
 /** A note card of the function's answer. */
 const note = (front: string, answer: string) => ({
   kind: "note",
@@ -571,4 +599,88 @@ test("reads on while the user studies, its bar heading each page and covering no
     page.getByRole("heading", { name: "카드 2장을 만들었어요", exact: true }),
   ).toBeVisible();
   await capture(page, "background-import");
+});
+
+test("opens a PDF in the page itself, and saves the cards of the pages picked", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  if (!url || !key || !baseURL) throw new Error("skipped without local stack");
+  test.setTimeout(90_000);
+  const jar = new Map<string, string>();
+  const auth = createServerClient(url, key, {
+    cookies: {
+      getAll: () => [...jar].map(([name, value]) => ({ name, value })),
+      setAll: (cookies) => {
+        for (const { name, value } of cookies) jar.set(name, value);
+      },
+    },
+  });
+  const email = `web-photo-pdf-${randomUUID()}@example.com`;
+  const password = "web-photo-test-password";
+  const signup = await auth.auth.signUp({ email, password });
+  expect(signup.error).toBeNull();
+  const userId = signup.data.user?.id;
+  if (!userId) throw new Error("sign-up returned no fixture user");
+  await context.addCookies([...jar].map(([name, value]) => ({ name, value, url: baseURL })));
+
+  // The service here takes no PDF, so what it lets be picked is written into its answer.
+  let offered = 0;
+  await page.route("**/*", async (route) => {
+    if (!route.request().headers()["next-action"]) return route.fallback();
+    const response = await route.fetch();
+    const body = await response.text();
+    if (!body.includes('"pdf":null')) return route.fulfill({ response, body });
+    offered += 1;
+    return route.fulfill({
+      response,
+      body: body.replace('"pdf":null', '"pdf":{"pages":3,"maxMb":10}'),
+    });
+  });
+  const strangers: string[] = [];
+  page.on("request", (request) => {
+    if (/pdfjs|\.pdf/u.test(request.url()) && !request.url().startsWith(baseURL))
+      strangers.push(request.url());
+  });
+  const sent: Buffer[] = [];
+  await answerPhotos(page, (photo) => {
+    sent.push(photo);
+    return cardsOf(note(`질문 ${String(sent.length)}`, "답"));
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/decks");
+  await addByHand(page, "노트 메뉴");
+  await page.getByRole("textbox", { name: "노트 이름", exact: true }).fill("교재");
+  await page.getByRole("button", { name: "저장하고 카드 추가", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "카드 추가", exact: true })).toBeVisible();
+  await page
+    .getByLabel("PDF 파일", { exact: true })
+    .setInputFiles({ name: "book.pdf", mimeType: "application/pdf", buffer: pdfOf(5) });
+  expect(offered).toBeGreaterThan(0);
+  await expect(page.getByText("book.pdf, 5쪽", { exact: true })).toBeVisible();
+  // Each page near the screen is drawn: its picture stands in its place.
+  const second = page.getByRole("checkbox", { name: "2쪽", exact: true });
+  await expect(page.locator('[data-page="2"] span[style*="blob:"]')).toBeVisible();
+  await second.check({ force: true });
+  await page.getByRole("checkbox", { name: "4쪽", exact: true }).check({ force: true });
+  await capture(page, "pdf-pages");
+  await page.getByRole("button", { name: "2쪽으로 카드 만들기", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "카드 2장을 만들었어요", exact: true }),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "4쪽, 카드 1장", exact: true })).toBeVisible();
+  await capture(page, "pdf-list");
+  expect(sent).toHaveLength(2);
+  for (const photo of sent) expect(jpegSize(photo)?.height).toBe(2048);
+  expect(strangers).toEqual([]);
+
+  await page.getByRole("button", { name: "카드 2장 추가", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const client = createClient(url, key, { auth: { persistSession: false } });
+  expect((await client.auth.signInWithPassword({ email, password })).error).toBeNull();
+  const read = await client.from("cards").select("card_key").eq("user_id", userId);
+  expect(read.error).toBeNull();
+  expect(read.data?.map((card) => String(card.card_key)).sort()).toEqual(["질문 1", "질문 2"]);
 });

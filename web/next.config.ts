@@ -1,4 +1,4 @@
-import { cpSync } from "node:fs";
+import { cpSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 
 import type { NextConfig } from "next";
@@ -30,12 +30,18 @@ const nextConfig: NextConfig = {
 
 /**
  * Puts the files PDF.js reads by address while it draws a page (src/design/open-pdf.ts) under
- * public/pdfjs, from the installed package, so they are of its version: its worker, the tables of
- * East Asian text, the standard fonts and the decoders of scanned images.
+ * public/pdfjs/<version>, from the installed package: its worker, the tables of East Asian text, the
+ * standard fonts and the decoders of scanned images. A tab opened before a new version was deployed
+ * so never takes that version's files.
  */
 function servePdfjs() {
   const from = path.join(import.meta.dirname, "node_modules/pdfjs-dist");
-  const to = path.join(import.meta.dirname, "public/pdfjs");
+  const { version } = JSON.parse(readFileSync(path.join(from, "package.json"), "utf8")) as {
+    version: string;
+  };
+  const served = path.join(import.meta.dirname, "public/pdfjs");
+  const to = path.join(served, version);
+  rmSync(served, { recursive: true, force: true });
   for (const folder of ["cmaps", "standard_fonts", "wasm", "iccs"])
     cpSync(path.join(from, folder), path.join(to, folder), { recursive: true });
   cpSync(path.join(from, "legacy/build/pdf.worker.min.mjs"), path.join(to, "pdf.worker.min.mjs"));

@@ -48,7 +48,7 @@ export function RereadOffer({
     <div className="mx-auto flex w-full max-w-making shrink-0 flex-col gap-3 pt-4">
       <p className="text-center text-note break-keep whitespace-pre-line text-ink-2">
         {can
-          ? `글씨를 잘못 읽었다면 ${photo.page === undefined ? "사진을" : "쪽을"}\n다시 읽어 카드를 새로 만들어요`
+          ? `글씨를 잘못 읽었다면 ${photo.page === undefined ? "사진을" : "이 쪽을"}\n다시 읽어 카드를 새로 만들어요`
           : `이번 달 다시 읽기를 다 썼어요\n${nextMonthStart(new Date())}에 다시 쓸 수 있어요`}
       </p>
       <button
@@ -70,7 +70,7 @@ export function tellReread(
 ): Told | null {
   if (rereading)
     return {
-      title: `${noun === "쪽" ? "쪽을" : "사진을"} 다시 읽는 중이에요`,
+      title: `${noun === "쪽" ? "PDF를" : "사진을"} 다시 읽는 중이에요`,
       notes: [],
       action: null,
     };

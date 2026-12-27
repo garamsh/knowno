@@ -4,9 +4,9 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 
 import { cardsRead, type Photo } from "../hooks/use-photo-reading";
 import type { Candidate } from "../photo-candidates";
-import { describeFailure, isRetryable, sharedFailure } from "../photo-failure";
+import { describeFailure, isRetryable, notCounted, sharedFailure } from "../photo-failure";
 import { cardsOf, type Section, type SectionForm } from "../section-form";
-import { describeUnread, nameOf } from "../photo-name";
+import { areOfPdf, describeUnread, nameOf } from "../photo-name";
 import type { UnreadPlace } from "../unread-place";
 import { MadeCard } from "./made-card";
 import { type PanelAction, PhotoPanel, PhotoPile, PlacePhoto } from "./photo-panel";
@@ -27,6 +27,7 @@ export function topicOf({ identify, topic }: Section): string {
 export function MadeList({
   groups,
   failed,
+  uncounted,
   retryFailed,
   dropFailed,
   formOf,
@@ -42,6 +43,8 @@ export function MadeList({
 }: {
   groups: PhotoGroup[];
   failed: Photo[];
+  /** Whether the service counted none of [failed]. */
+  uncounted: boolean;
   retryFailed: () => void;
   dropFailed: () => void;
   formOf: (section: Section) => SectionForm;
@@ -62,7 +65,9 @@ export function MadeList({
   const several = groups.length > 1;
   return (
     <div className="@container flex min-w-0 flex-col pt-3">
-      {failed.length > 0 && <FailedPanel photos={failed} retry={retryFailed} drop={dropFailed} />}
+      {failed.length > 0 && (
+        <FailedPanel photos={failed} uncounted={uncounted} retry={retryFailed} drop={dropFailed} />
+      )}
       {groups.map(({ photo, sections }, at) => {
         const [place] = photo.unread;
         const expanded = !several || !collapsed.has(photo.id);
@@ -144,10 +149,12 @@ export function MadeList({
 /** The photos that gave no card, with why where one reason is all theirs. */
 function FailedPanel({
   photos,
+  uncounted,
   retry,
   drop,
 }: {
   photos: Photo[];
+  uncounted: boolean;
   retry: () => void;
   drop: () => void;
 }) {
@@ -159,8 +166,10 @@ function FailedPanel({
       message={describeUnread(photos)}
       note={
         shared.kind === "model" || shared.kind === "service"
-          ? "횟수는 쓰지 않았어요"
-          : describeFailure(shared)
+          ? uncounted
+            ? notCounted
+            : undefined
+          : describeFailure(shared, areOfPdf(photos))
       }
       actions={[
         ...(failures.some(isRetryable) ? [{ label: "다시 시도", press: retry }] : []),

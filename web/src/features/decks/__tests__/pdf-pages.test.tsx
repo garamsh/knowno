@@ -13,6 +13,7 @@ import { server } from "@/testing/mocks/server";
 import { setRequestCookies } from "@/testing/next-headers";
 import { servePhotoCards } from "@/testing/photos";
 import { render } from "@/testing/render";
+import { testRouter } from "@/testing/router";
 import { signedInCookies } from "@/testing/session";
 import { AuthoringButton } from "../components/authoring-button";
 import { parseDeckId } from "../library";
@@ -145,6 +146,14 @@ const button = (name: string) => screen.getByRole("button", { name });
 const heading = (name: string) => screen.findByRole("heading", { name });
 
 describe("PDF 파일", () => {
+  it("keeps its place in the rows until the service has said whether it is offered", async () => {
+    allow(plus);
+    await openSheet();
+    const rows = () => button("직접 입력").parentElement?.children.length;
+    expect(rows(), "before the answer").toBe(3);
+    await screen.findByLabelText("PDF 파일");
+    expect(rows()).toBe(3);
+  });
   it.each([
     ["is closed", { ...plus, pdf_open: false }],
     ["says nothing of PDFs", { photo_limit: 100, used: 4 }],
@@ -209,8 +218,9 @@ describe("쪽 고르기", () => {
     await openSheet();
     await pick(pdfFile());
     await page(1);
-    see([2, 1]);
     await waitFor(() => {
+      // Told again until the page is watched, which is a moment after it is drawn.
+      see([2, 1]);
       expect(drawn.map(([number]) => number)).toEqual([1, 2]);
     });
     see([2, 3]);
@@ -252,19 +262,129 @@ describe("쪽 고르기", () => {
     await heading("카드 1장을 만들었어요");
     expect(sent).toEqual([5]);
   });
-  it("says which page cannot be drawn, sending none", async () => {
+  it("names every page that cannot be drawn and picks them no more, sending none", async () => {
     allow(plus);
-    opens(pdfOf(3, [2]));
+    opens(pdfOf(4, [2, 3]));
+    await openSheet();
+    await pick(pdfFile());
+    for (const number of [1, 2, 3]) await userEvent.click(await page(number));
+    await userEvent.click(button("3쪽으로 카드 만들기"));
+    expect(
+      await screen.findByText("2, 3쪽은 열 수 없어요. 다른 쪽을 골라 주세요"),
+    ).toBeInTheDocument();
+    expect(sent).toEqual([]);
+    expect(await page(1)).toBeChecked();
+    expect(await page(2)).not.toBeChecked();
+    expect(await page(4), "another can be picked in their place").toBeEnabled();
+    await userEvent.click(button("1쪽으로 카드 만들기"));
+    await heading("카드 1장을 만들었어요");
+  });
+  it("is one group by its name, which says once every page that can be is picked", async () => {
+    allow({ ...plus, pick_pdf_pages: 2 });
+    opens(pdfOf(3));
     await openSheet();
     await pick(pdfFile());
     await userEvent.click(await page(1));
-    await userEvent.click(await page(2));
-    await userEvent.click(button("2쪽으로 카드 만들기"));
+    const pages = screen.getByRole("group", { name: "카드를 만들 쪽" });
+    expect(within(pages).getAllByRole("checkbox")).toHaveLength(3);
+    expect(screen.queryByText("2쪽을 모두 골랐어요")).not.toBeInTheDocument();
+    await userEvent.click(await page(3));
+    expect(screen.getByText("2쪽을 모두 골랐어요")).toBeInTheDocument();
+  });
+  it("closes as 플러스 알아보기 opens 내 플랜", async () => {
+    allow(free, "free");
+    opens(pdfOf(2));
+    await openSheet();
+    await pick(pdfFile());
+    await userEvent.click(await screen.findByRole("link", { name: "플러스 알아보기" }));
+    await waitFor(() => {
+      expect(testRouter.push.mock.calls).toEqual([["/account"]]);
+    });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(closed).toBe(1);
+  });
+  it("sends nothing once PDFs were closed as the pages were picked, saying so", async () => {
+    allow(plus);
+    opens(pdfOf(3));
+    await openSheet();
+    await pick(pdfFile());
+    await userEvent.click(await page(1));
+    allow({ ...plus, pdf_open: false });
+    await userEvent.click(button("1쪽으로 카드 만들기"));
     expect(
-      await screen.findByText("2쪽은 열 수 없어요. 다른 쪽을 골라 주세요"),
+      await screen.findByText(
+        "지금은 PDF로 카드를 만들 수 없어요. 직접 입력이나 엑셀·CSV로 추가해 주세요.",
+      ),
     ).toBeInTheDocument();
     expect(sent).toEqual([]);
-    expect(button("2쪽으로 카드 만들기")).toBeEnabled();
+  });
+  it("counts in 쪽 what is read of more pages than are left", async () => {
+    allow(plus);
+    opens(pdfOf(3));
+    await openSheet();
+    await pick(pdfFile());
+    for (const number of [1, 2, 3]) await userEvent.click(await page(number));
+    allow({ ...plus, used: 98 });
+    server.use(
+      http.post(
+        `${supabaseUrl}/functions/v1/extract-cards`,
+        () => new Promise<never>(() => undefined),
+      ),
+    );
+    await userEvent.click(button("3쪽으로 카드 만들기"));
+    expect(
+      await screen.findByText("이번 달 2쪽 더 만들 수 있어요. 처음 2쪽만 읽어요."),
+    ).toBeInTheDocument();
+  });
+  it("is read naming the one page picked", async () => {
+    allow(plus);
+    opens(pdfOf(3));
+    server.use(
+      http.post(
+        `${supabaseUrl}/functions/v1/extract-cards`,
+        () => new Promise<never>(() => undefined),
+      ),
+    );
+    await openSheet();
+    await pick(pdfFile());
+    await userEvent.click(await page(2));
+    await userEvent.click(button("1쪽으로 카드 만들기"));
+    expect(await screen.findByText("2쪽을 읽는 중")).toBeInTheDocument();
+  });
+  it("tells of a page the service refuses as a page", async () => {
+    allow(plus);
+    opens(pdfOf(3));
+    server.use(
+      http.post(`${supabaseUrl}/functions/v1/extract-cards`, () =>
+        HttpResponse.json({}, { status: 413 }),
+      ),
+    );
+    await openSheet();
+    await pick(pdfFile());
+    await userEvent.click(await page(1));
+    await userEvent.click(button("1쪽으로 카드 만들기"));
+    expect(
+      await screen.findByText("이 쪽은 보낼 수 없어요. 다른 쪽을 골라 주세요."),
+    ).toBeInTheDocument();
+  });
+  it("is gone back to from the list of one page's cards, asking before they go", async () => {
+    allow(plus);
+    opens(pdfOf(3), pdfOf(3));
+    await openSheet();
+    await pick(pdfFile());
+    await userEvent.click(await page(1));
+    await userEvent.click(button("1쪽으로 카드 만들기"));
+    await heading("카드 1장을 만들었어요");
+    await userEvent.click(button("PDF 작업"));
+    await userEvent.click(screen.getByRole("menuitem", { name: "다른 쪽 고르기" }));
+    expect(
+      await screen.findByText("찾은 카드 1장이 사라져요. 다시 읽으면 한도가 다시 쓰여요."),
+    ).toBeInTheDocument();
+    await userEvent.click(button("버리기"));
+    await userEvent.click(await page(3));
+    await userEvent.click(button("1쪽으로 카드 만들기"));
+    await heading("카드 1장을 만들었어요");
+    expect(sent).toEqual([1, 3]);
   });
   it("is gone back to where a page held nothing to learn", async () => {
     allow(plus);

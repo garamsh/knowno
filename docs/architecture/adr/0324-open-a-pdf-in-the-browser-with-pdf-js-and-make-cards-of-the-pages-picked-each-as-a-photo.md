@@ -23,13 +23,14 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 - Whether PDFs are taken, how large a file may be and how many pages can be picked at once are the service's to say. Where it does not say, the web offers none.
 - The file's size is looked at before it is read. A locked file, a damaged one and a reader that could not be loaded are told apart.
 - Pages are drawn one at a time: small, as they come near the screen, and at the size of a photo once cards are asked for.
-- PDF.js, in its `legacy` build, is loaded as the first PDF is opened. The files it reads by address are copied from the installed package into `public/pdfjs/`, which the repository ignores, as `next.config.ts` is read for a build or `next dev`.
+- PDF.js, in its `legacy` build, is loaded as the first PDF is opened. The files it reads by address are copied from the installed package into `public/pdfjs/<version>/`, which the repository ignores, as `next.config.ts` is read for a build or `next dev`.
 
 ## Consequences
 
 - The image of the web grows by about 5 MB. A user who opens no PDF loads none of it.
 - Text whose font the file does not hold is drawn in a font of the device, and can look unlike the original.
-- The pages picked are all drawn before the first is sent, and the button counts them.
+- The pages picked are all drawn before the first is sent, and the button counts them. Where some cannot be drawn, none is sent, and they are named together.
+- A tab opened before a deployment that moved PDF.js finds none of its version's files, and says so of the file until it is loaded again.
 
 ## Signs the decision was wrong
 

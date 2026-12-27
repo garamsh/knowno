@@ -33,7 +33,7 @@ export function PhotoViewer({
   const noun = page === undefined ? "사진" : "쪽";
   const title =
     page !== undefined
-      ? `원본 ${String(page)}쪽`
+      ? `원본 PDF ${String(page)}쪽`
       : urls.length > 1
         ? `원본 사진 ${String(at + 1)}/${String(urls.length)}`
         : "원본 사진";

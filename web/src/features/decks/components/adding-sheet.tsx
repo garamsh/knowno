@@ -11,6 +11,9 @@ import { type Allowance, describeAllowance, describeUsedUp } from "../photo-allo
 import { PdfSource } from "./pdf-source";
 import { PhotoSourceButton } from "./photo-source";
 
+/** Whether "PDF 파일" was offered the last time it was known, so that its place is kept until it is. */
+let pdfOffered = true;
+
 /**
  * "카드 추가": the ways to add a card, "사진" first with what is left of the period's photos, or, with
  * none left, when there are some again and, on 무료, "플러스 알아보기". An import under way,
@@ -30,13 +33,18 @@ export function AddingSheet({
   open: (screen: "photos" | "manual" | "file") => void;
   close: () => void;
 }) {
-  const [allowance, setAllowance] = useState<Allowance | null>(null);
+  // Undefined until the service has answered, or could not.
+  const [read, setRead] = useState<Allowance | null>();
+  const allowance = read ?? null;
+  const [keepPlace] = useState(() => pdfOffered);
   useEffect(() => {
     let current = true;
     void readAllowance()
       .catch(() => null)
-      .then((read) => {
-        if (current) setAllowance(read);
+      .then((answer) => {
+        if (!current) return;
+        if (answer) pdfOffered = answer.pdf !== null;
+        setRead(answer);
       });
     return () => {
       current = false;
@@ -103,6 +111,9 @@ export function AddingSheet({
               <FileText aria-hidden className="size-6 shrink-0 text-ink-2" />
               PDF 파일
             </PdfSource>
+          )}
+          {read === undefined && keepPlace && !importing && (
+            <div aria-hidden className="min-h-cta" />
           )}
           {(
             [

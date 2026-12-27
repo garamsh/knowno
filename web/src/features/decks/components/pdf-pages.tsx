@@ -1,7 +1,6 @@
 "use client";
 
 import { Check } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { buttonClass } from "@/design/button";
@@ -85,9 +84,8 @@ export function PdfPages({
     const free = allowance?.kind === "limited" && allowance.free;
     const { title, body } = describeRefusal(refusal, file, allowance?.pdf?.maxMb ?? 0, free);
     return (
-      <Sheet title={title} close={close}>
-        <p className="mb-5 text-note break-keep text-muted">{body}</p>
-        <div className="flex flex-col gap-3 pb-2">
+      <Sheet title={title} description={body} close={close}>
+        <div className="flex flex-col gap-3 pt-5 pb-2">
           <PdfSource
             className={`${buttonClass("primary", "cta")} w-full focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink`}
             pick={(next) => {
@@ -99,9 +97,7 @@ export function PdfPages({
             다른 파일 고르기
           </PdfSource>
           {refusal === "tooLarge" && free && (
-            <Link href="/account" className={buttonClass("flat", "flat")}>
-              플러스 알아보기
-            </Link>
+            <PlusLink close={close} className={buttonClass("flat", "flat")} />
           )}
         </div>
       </Sheet>
@@ -156,30 +152,37 @@ function PagePicker({
     else if (picked.includes(page)) setPicked(picked.filter((other) => other !== page));
     else setPicked([...picked, page].sort((a, b) => a - b));
   }
-  /** Draws the pages picked as they are sent, one after another. */
+  /**
+   * Draws the pages picked as they are sent, one after another. Where some cannot be, they are named
+   * together and picked no more, and none is sent.
+   */
   async function draw(from: OpenPdf) {
     setMessage("");
     const photos: ChosenPhoto[] = [];
-    for (const page of picked) {
-      setDrawing(photos.length + 1);
+    const not: number[] = [];
+    for (const [at, page] of picked.entries()) {
+      setDrawing(at + 1);
       const upload = await from.draw(page, maxLongSide);
       if (left.current) return;
-      if (!upload) {
-        setDrawing(null);
-        setMessage(`${String(page)}쪽은 열 수 없어요. 다른 쪽을 골라 주세요`);
-        return;
-      }
-      photos.push({ file: upload, upload, page });
+      if (upload) photos.push({ file: upload, upload, page });
+      else not.push(page);
+    }
+    if (not.length) {
+      setDrawing(null);
+      setPicked(picked.filter((page) => !not.includes(page)));
+      setMessage(`${not.join(", ")}쪽은 열 수 없어요. 다른 쪽을 골라 주세요`);
+      return;
     }
     make(photos);
   }
   const line = describePages(allowance);
+  const full = room > 1 && picked.length >= room;
   return (
     <MakingScreen
       title="쪽 고르기"
       lines={
         <div className="mt-1 mb-4 text-note break-keep text-muted">
-          <p className="wrap-anywhere">
+          <p aria-live="polite" className="wrap-anywhere">
             {pdf ? `${file.name}, ${String(pdf.pages)}쪽` : `${file.name} 여는 중`}
           </p>
           {line && <p>{line}</p>}
@@ -188,13 +191,18 @@ function PagePicker({
       close={close}
       actions={
         <div className="px-gutter lg:px-0">
+          <p role="status" className="sr-only">
+            {drawing !== null
+              ? `준비하는 중 ${String(drawing)}/${count}`
+              : full && `${count}쪽을 모두 골랐어요`}
+          </p>
           <div aria-live="polite">
             {message && <p className="pb-3 text-note break-keep text-dont-know-text">{message}</p>}
           </div>
           {free && (
             <p className="flex flex-wrap items-center justify-center gap-x-3 text-note text-muted">
               여러 쪽은 플러스에서
-              <PlusLink />
+              <PlusLink close={close} />
             </p>
           )}
           <button
@@ -215,11 +223,15 @@ function PagePicker({
       }
     >
       {pdf && (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-3 px-0.5 pt-0.5 lg:grid-cols-5">
+        <ul
+          role={room === 1 ? "radiogroup" : "group"}
+          aria-label="카드를 만들 쪽"
+          className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-3 px-0.5 pt-0.5 lg:grid-cols-5"
+        >
           {Array.from({ length: pdf.pages }, (_, at) => at + 1).map((page) => {
             const url = small.urls.get(page);
             return (
-              <li key={page} ref={small.watch} data-page={page}>
+              <li key={page} role="presentation" ref={small.watch} data-page={page}>
                 <label className="pressable relative flex aspect-3/4 cursor-pointer flex-col justify-end overflow-hidden rounded-field bg-surface bg-cover bg-top p-2 outline-accent has-checked:outline-3 has-focus-visible:outline-3 has-focus-visible:outline-ink has-disabled:cursor-default has-disabled:opacity-40">
                   {url && (
                     <span
@@ -233,11 +245,7 @@ function PagePicker({
                     name="page"
                     aria-label={`${String(page)}쪽`}
                     checked={picked.includes(page)}
-                    disabled={
-                      drawing !== null ||
-                      room === 0 ||
-                      (room > 1 && picked.length >= room && !picked.includes(page))
-                    }
+                    disabled={drawing !== null || room === 0 || (full && !picked.includes(page))}
                     onChange={() => {
                       toggle(page);
                     }}

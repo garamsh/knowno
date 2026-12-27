@@ -19,6 +19,8 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 ## Decision
 
 - Picked photos are gathered on a screen of their own, "사진 n장", where each can be turned and taken out, several put in order, and more added. Nothing is sent before "카드 만들기".
+- Leaving that screen with several photos asks first. A photo the browser cannot show is taken out as it is picked, with the reason, and a file picked twice is held once.
+- Photos added to a list of cards already made, and the one taken in place of its only photo, are sent at once, without that screen: the user has seen what the reading does by then, and the list is what they work on.
 - How many can be gathered is the smaller of what the service says can be picked at once and what is left. Where the service does not say, 10 at once.
 - A photo is turned from the file as picked, and what is shown is what is sent.
 - The order is changed by dragging, and by two buttons that move the photo shown.

@@ -36,11 +36,13 @@ export function SectionMenu({
   noun,
   sections,
   retake,
+  disabled,
 }: {
   /** What the sections are of: photos, or pages of a PDF. */
-  noun: "사진" | "쪽";
+  noun: "사진" | "PDF";
   sections: MenuSection[];
   retake?: { label: string; pick: () => void };
+  disabled: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -124,6 +126,7 @@ export function SectionMenu({
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         aria-label={`${noun} 작업`}
+        disabled={disabled}
         onClick={() => {
           setOpen(!open);
           setChosen(null);

@@ -5,6 +5,8 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { v7 } from "uuid";
 
 import { buttonClass } from "@/design/button";
+import { Confirm } from "@/design/confirm";
+import { canShow } from "@/design/can-show";
 import { readAllowance } from "../actions";
 import { preparePhoto } from "../extract-photo";
 import { useDragOrder } from "../hooks/use-drag-order";
@@ -21,12 +23,32 @@ import { PhotoViewer } from "./photo-viewer";
 /** A photo gathered: turned by [turns] quarters from its [file], as [upload] then holds it. */
 type Gathered = ChosenPhoto & { id: string; url: string; turns: number };
 
-const gathered = (file: File): Gathered => ({
-  id: v7(),
-  file,
-  url: URL.createObjectURL(file),
-  turns: 0,
-});
+/** The first [room] of [files] to gather beside [held], a file picked twice taken once. */
+function gathered(
+  files: File[],
+  held: Gathered[],
+  room: number,
+): { more: Gathered[]; cut: boolean } {
+  const known = new Set(held.map(({ file }) => sameness(file)));
+  const fresh = files.filter((file) => {
+    const key = sameness(file);
+    return !known.has(key) && known.add(key);
+  });
+  return {
+    more: fresh.slice(0, Math.max(0, room)).map((file) => ({
+      id: v7(),
+      file,
+      url: URL.createObjectURL(file),
+      turns: 0,
+    })),
+    cut: fresh.length > room,
+  };
+}
+
+/** What two picks of one file share. */
+function sameness({ name, size, lastModified }: File): string {
+  return [name, size, lastModified].join("/");
+}
 
 /** Where a photo stands before any is read. */
 const waiting = { kind: "waiting" } as const;
@@ -46,17 +68,19 @@ export function PhotoGathering({
   make: (photos: ChosenPhoto[], owner: string | null) => void;
   close: () => void;
 }) {
-  const [photos, setPhotos] = useState(() => files.slice(0, defaultPick).map(gathered));
+  const [first] = useState(() => gathered(files, [], defaultPick));
+  const [photos, setPhotos] = useState(first.more);
   const latest = useRef(photos);
   const [shown, setShown] = useState(photos[0]?.id);
   // Undefined until the service has answered, or could not.
   const [allowance, setAllowance] = useState<Allowance | null>();
-  const [message, setMessage] = useState(files.length > defaultPick ? keptOnly(defaultPick) : "");
+  const [message, setMessage] = useState(first.cut ? keptOnly(defaultPick) : "");
   // Where the photo last moved stands, for a screen reader.
   const [place, setPlace] = useState("");
   const [turning, setTurning] = useState(false);
   const [adding, setAdding] = useState(false);
   const [viewing, setViewing] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
   const { hidden, claim, id: ownerId } = useImportOwner(close);
   const room = roomIn(allowance ?? null);
 
@@ -82,6 +106,26 @@ export function PhotoGathering({
       setMessage(keptOnly(most));
     }
   });
+  /** Closes, once the user agrees that the photos go where several are gathered. */
+  function leave() {
+    if (latest.current.length > 1) setDiscarding(true);
+    else close();
+  }
+  /** Leaves out those of [added] the browser cannot show, or, with no other, says so of the one. */
+  async function check(added: Gathered[]) {
+    const shows = await Promise.all(added.map(({ url }) => canShow(url)));
+    const bad = new Set(added.filter((_, at) => !shows[at]).map(({ id }) => id));
+    const kept = latest.current.filter(({ id }) => !bad.has(id));
+    if (kept.length === latest.current.length) return;
+    setMessage(describeFailure({ kind: "unreadable" }));
+    if (kept.length) change(kept);
+  }
+  const checkFirst = useEffectEvent(() => {
+    void check(latest.current);
+  });
+  useEffect(() => {
+    checkFirst();
+  }, []);
   // The photos are the user's who picked them, before any is sent.
   const own = useEffectEvent(() => {
     void claim();
@@ -150,11 +194,12 @@ export function PhotoGathering({
   }
   function add(chosen: File[]) {
     setAdding(false);
-    const more = chosen.slice(0, Math.max(0, room - latest.current.length)).map(gathered);
-    setMessage(more.length < chosen.length ? keptOnly(room) : "");
+    const { more, cut } = gathered(chosen, latest.current, room - latest.current.length);
+    setMessage(cut ? keptOnly(room) : "");
     if (!more.length) return;
     change([...latest.current, ...more]);
     setShown(more[0]?.id);
+    void check(more);
   }
 
   if (hidden || !large) return null;
@@ -180,7 +225,7 @@ export function PhotoGathering({
         </div>
       }
       beside={picture}
-      close={close}
+      close={leave}
       actions={
         <div className="px-gutter lg:px-0">
           <button
@@ -277,7 +322,7 @@ export function PhotoGathering({
           {!moreAtOnce && allowance?.kind === "limited" && allowance.free && (
             <p className="text-note break-keep text-muted">
               여러 장은 플러스에서 만들 수 있어요
-              <PlusLink />
+              <PlusLink close={close} />
             </p>
           )}
         </div>
@@ -301,6 +346,18 @@ export function PhotoGathering({
           }}
           close={() => {
             setViewing(false);
+          }}
+        />
+      )}
+      {discarding && (
+        <Confirm
+          title="고른 사진을 버릴까요?"
+          consequence={`사진 ${String(photos.length)}장을 다시 골라야 해요`}
+          confirmLabel="버리기"
+          destructive
+          onConfirm={close}
+          close={() => {
+            setDiscarding(false);
           }}
         />
       )}

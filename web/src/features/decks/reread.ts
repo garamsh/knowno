@@ -87,12 +87,12 @@ export function describeRereadFailure(
     case "expired":
       return "만든 지 하루가 지난 카드라 다시 읽을 수 없어요";
     case "noCards":
-      return "다시 읽었지만 배울 내용을 찾지 못했어요";
+      return "다시 읽었지만 카드를 찾지 못했어요";
     case "monthUsed":
       return "이번 달 다시 읽기를 다 썼어요";
     case "dayUsed":
       return "오늘 다시 읽기를 다 썼어요";
     case "refused":
-      return `이 ${noun}은 다시 읽을 수 없어요`;
+      return `이 ${noun}은 이제 다시 읽을 수 없어요`;
   }
 }

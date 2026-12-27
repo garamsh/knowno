@@ -1,4 +1,4 @@
-import { encodeUpload } from "./prepare-photo";
+import { encodeUpload, releaseCanvas } from "./prepare-photo";
 
 /** A PDF open in the browser. */
 export type OpenPdf = {
@@ -19,7 +19,7 @@ export type PdfRefusal = "locked" | "broken" | "unavailable";
 /**
  * Opens [file] in the browser with PDF.js, loaded as the first is opened; nothing of it is sent.
  * Its build for older browsers is used, since the other needs ones of this year. What it reads by
- * address is this site's own, under `/pdfjs/` (next.config.ts).
+ * address is this site's own and of its own version, under `/pdfjs/` (next.config.ts).
  */
 export async function openPdf(file: Blob): Promise<OpenPdf | PdfRefusal> {
   let pdfjs: typeof import("pdfjs-dist/legacy/build/pdf.mjs");
@@ -30,7 +30,8 @@ export async function openPdf(file: Blob): Promise<OpenPdf | PdfRefusal> {
   } catch {
     return "unavailable";
   }
-  const served = (path: string) => new URL(`/pdfjs/${path}`, window.location.href).href;
+  const { version } = pdfjs;
+  const served = (path: string) => new URL(`/pdfjs/${version}/${path}`, window.location.href).href;
   pdfjs.GlobalWorkerOptions.workerSrc = served("pdf.worker.min.mjs");
   const opening = pdfjs.getDocument({
     data,
@@ -41,18 +42,22 @@ export async function openPdf(file: Blob): Promise<OpenPdf | PdfRefusal> {
   });
   try {
     const pdf = await opening.promise;
+    if (pdf.numPages === 0) {
+      void opening.destroy();
+      return "broken";
+    }
     let last: Promise<unknown> = Promise.resolve();
     return {
       pages: pdf.numPages,
       draw: (number, longSide) => {
         const drawn = last.then(async () => {
+          const canvas = document.createElement("canvas");
           try {
             const page = await pdf.getPage(number);
             const whole = page.getViewport({ scale: 1 });
             const viewport = page.getViewport({
               scale: longSide / Math.max(whole.width, whole.height),
             });
-            const canvas = document.createElement("canvas");
             canvas.width = Math.max(1, Math.round(viewport.width));
             canvas.height = Math.max(1, Math.round(viewport.height));
             await page.render({ canvas, viewport }).promise;
@@ -60,6 +65,8 @@ export async function openPdf(file: Blob): Promise<OpenPdf | PdfRefusal> {
             return encodeUpload(canvas);
           } catch {
             return null;
+          } finally {
+            releaseCanvas(canvas);
           }
         });
         last = drawn;

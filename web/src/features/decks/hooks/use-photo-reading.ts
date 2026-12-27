@@ -6,7 +6,7 @@ import { readAllowance } from "../actions";
 import { preparePhoto, readPhoto } from "../extract-photo";
 import { type MadeCards, withPhoto } from "../made-cards";
 import { describeFailure, isRetryable, type PhotoFailure } from "../photo-failure";
-import { roomIn } from "../photo-allowance";
+import { type Allowance, roomIn } from "../photo-allowance";
 import { appendCandidates, type Candidate } from "../photo-candidates";
 import { areOfPdf } from "../photo-name";
 import type { UnreadPlace } from "../unread-place";
@@ -71,6 +71,13 @@ export function usePhotoReading(
   const [batch, setBatch] = useState<string[]>(() => photos.map((photo) => photo.id));
   const [jobFailure, setJobFailure] = useState<PhotoFailure | null>(null);
   const [note, setNote] = useState("");
+  // Whether the service counted no photo that failed; false until it has said so.
+  const [uncounted, setUncounted] = useState(false);
+  // What was left as the photos were first sent, and how many were read since.
+  const before = useRef<{ allowance: Allowance | null; read: number }>({
+    allowance: null,
+    read: 0,
+  });
   const [showing, setShowing] = useState(false);
   const reads = useRef(new Map<string, AbortController>());
   const closed = useRef(false);
@@ -161,6 +168,7 @@ export function usePhotoReading(
     if (!cards?.length) return false;
     update(id, { state: { kind: "read", cards: [] }, readSoFar: undefined, cut: true });
     changeCards((lists) => withPhoto(lists, id, cards));
+    before.current.read += 1;
     return true;
   }
   /**
@@ -194,13 +202,29 @@ export function usePhotoReading(
           } else {
             update(next.id, { state: { kind: "read", cards: [] }, readSoFar: undefined });
             changeCards((lists) => withPhoto(lists, next.id, result));
+            before.current.read += 1;
           }
         })
         .finally(() => {
           reads.current.delete(next.id);
           pump();
+          void askCounted();
         });
     }
+  }
+  /**
+   * Once none is being read, asks the service whether the photos that failed were counted: what is
+   * left says so. A count that cannot be told is taken for one.
+   */
+  async function askCounted() {
+    const settled = () => !photosRef.current.some(isUnderWay);
+    if (!settled() || !photosRef.current.some(({ state }) => state.kind === "failed")) return;
+    const first = before.current;
+    if (first.allowance?.kind !== "limited") return;
+    const { remaining } = first.allowance;
+    const now = await readAllowance().catch(() => null);
+    if (closed.current || !settled() || before.current !== first) return;
+    setUncounted(now?.kind === "limited" && now.remaining >= remaining - first.read);
   }
   /**
    * Whether the waiting photos may be sent, the import being known to be the signed-in user's;
@@ -257,29 +281,36 @@ export function usePhotoReading(
   async function startBatch(added: Photo[], toList: boolean) {
     say("");
     setNote("");
+    setUncounted(false);
     if (!(await claim())) return;
     // Where the allowance cannot be read every photo is sent, and a refusal shows on its photo.
     const allowance = await readAllowance().catch(() => null);
     if (closed.current) return;
-    const room = roomIn(allowance, areOfPdf(added));
+    const ofPdf = areOfPdf(added);
+    const room = roomIn(allowance, ofPdf);
+    // Photos that failed before, or that are read now, may be counted already, which what is left
+    // does not tell.
+    const others = photosRef.current.filter(({ id }) => !added.some((photo) => photo.id === id));
+    if (!others.some((photo) => photo.state.kind === "failed" || isUnderWay(photo)))
+      before.current = { allowance, read: 0 };
     if (allowance && room < added.length) {
       const left = new Set(added.slice(room).map((photo) => photo.id));
       remove((photo) => !left.has(photo.id));
-      if (allowance.kind === "limited" && allowance.remaining === 0) {
-        const failure: PhotoFailure = {
-          kind: "limit",
-          limit: allowance.limit,
-          period: allowance.period,
-        };
-        if (toList) say(describeFailure(failure));
+      if (room === 0) {
+        // With some left the service takes none of these now, as a PDF's pages once it closed them.
+        const failure: PhotoFailure =
+          allowance.kind === "limited" && allowance.remaining === 0
+            ? { kind: "limit", limit: allowance.limit, period: allowance.period }
+            : { kind: "unavailable" };
+        if (toList) say(describeFailure(failure, ofPdf));
         else setJobFailure(failure);
         return;
       }
-      const count = String(room);
+      const count = `${String(room)}${ofPdf ? "쪽" : "장"}`;
       setNote(
         allowance.kind === "limited" && room === allowance.remaining
-          ? `${allowance.period === "day" ? "오늘" : "이번 달"} ${count}장 더 만들 수 있어요. 처음 ${count}장만 읽어요.`
-          : `한 번에 ${count}장까지 만들 수 있어요. 처음 ${count}장만 읽어요.`,
+          ? `${allowance.period === "day" ? "오늘" : "이번 달"} ${count} 더 만들 수 있어요. 처음 ${count}만 읽어요.`
+          : `한 번에 ${count}까지 만들 수 있어요. 처음 ${count}만 읽어요.`,
       );
     }
     pump();
@@ -323,6 +354,7 @@ export function usePhotoReading(
     const again = photosRef.current.filter(
       ({ state }) => state.kind === "failed" && isRetryable(state.failure),
     );
+    setUncounted(false);
     if (!photosRef.current.some((photo) => isUnderWay(photo)))
       setBatch(again.map((photo) => photo.id));
     for (const photo of again) update(photo.id, { state: { kind: "waiting" } });
@@ -339,6 +371,14 @@ export function usePhotoReading(
     for (const { id } of photosRef.current.filter(isResting))
       if (keepSoFar(id)) reads.current.get(id)?.abort();
     remove((photo) => photo.state.kind !== "waiting" && !isResting(photo));
+  }
+  /** Ends the photos read in part with the cards they have; whether there were any. */
+  function keepPartlyRead(): boolean {
+    const partly = photosRef.current.filter(
+      ({ state, readSoFar }) => state.kind === "reading" && readSoFar?.length,
+    );
+    for (const { id } of partly) if (keepSoFar(id)) reads.current.get(id)?.abort();
+    return partly.length > 0;
   }
   function changeCandidate(card: Candidate) {
     changeCards((lists) =>
@@ -364,6 +404,8 @@ export function usePhotoReading(
     addBatch,
     replace,
     retryFailed,
+    uncounted,
+    keepPartlyRead,
     /** Null while no photo waits to be sent. */
     stopSending: photos.some((photo) => photo.state.kind === "waiting" || isResting(photo))
       ? stopSending
