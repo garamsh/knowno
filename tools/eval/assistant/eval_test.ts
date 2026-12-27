@@ -275,6 +275,18 @@ Deno.test("a card said again in a later draft, one of an unread part and one tha
   );
 });
 
+Deno.test("a card that gives a term to a rival is found, against its own, both and neither", () => {
+  const wrong = (front: string) =>
+    failed({
+      ask: "may",
+      belongs: [{ term: "비단", to: "가람", rivals: "나루|다솔" }],
+    }, [said({ proposals: [draft([front, "비단"])] })]);
+  assert.deepEqual(wrong("나루에서 온 것은?"), ["딸린 것이 맞음"]);
+  assert.deepEqual(wrong("가람에서 온 것은?"), []);
+  assert.deepEqual(wrong("가람에서 나루로 간 것은?"), []);
+  assert.deepEqual(wrong("상인이 나른 것은?"), []);
+});
+
 Deno.test("a card repeats an earlier one by its facts, not by its sentence", () => {
   const cases: [boolean, string, string][] = [
     [
@@ -403,7 +415,7 @@ Deno.test("a photo conversation runs through the function to a graded result, an
 });
 
 Deno.test("the prompts of the migrations and the draft are found, and every candidate is listed", () => {
-  for (const name of ["v1", "v2", "v4"]) {
+  for (const name of ["v1", "v2", "v5"]) {
     assert.match(promptText(name), /말랑이/);
   }
   const tags = CANDIDATES.map(({ tag }) => tag);

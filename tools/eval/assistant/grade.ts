@@ -256,6 +256,18 @@ export function grade(expect: Expect, run: Judged): Check[] {
     );
     check("없어야 할 것이 없음", found.length === 0, found.join(", "));
   }
+  if (expect.belongs !== undefined) {
+    const wrong = all.filter(({ text }) =>
+      expect.belongs?.some(({ term, to, rivals }) =>
+        holds(text, term) && holds(text, rivals) && !holds(text, to)
+      )
+    );
+    check(
+      "딸린 것이 맞음",
+      wrong.length === 0,
+      wrong.map(({ text }) => text).join(" | "),
+    );
+  }
   if (expect.cards !== undefined) {
     const [least, most] = expect.cards;
     const count = new Set(made.map(({ text }) => squeezed(text))).size;

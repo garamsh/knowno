@@ -24,6 +24,12 @@ export type Expect = {
   readonly factsMin?: number;
   /** Terms no card may hold. */
   readonly avoid?: readonly string[];
+  /** Terms and what each is of: a card that holds one with a rival of its own and not with it is wrong. */
+  readonly belongs?: readonly {
+    readonly term: string;
+    readonly to: string;
+    readonly rivals: string;
+  }[];
   /** The fewest and the most cards over the conversation, or none at all with [0, 0]. */
   readonly cards?: readonly [number, number];
   /** The most cards of the first proposal, where samples come first. */

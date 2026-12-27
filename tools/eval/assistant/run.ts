@@ -5,7 +5,7 @@
  *
  *   deno run --allow-read --allow-write=<out>,<ledger> --allow-net=openrouter.ai \
  *     tools/eval/assistant/run.ts --out <dir> --ledger <file> --cap <usd> --key-file <file> \
- *     --candidates haiku,luna --prompts v1,v4 [--cases <id>,<id> | --screen] [--more <cases.json>] \
+ *     --candidates haiku,luna --prompts v1,v5 [--cases <id>,<id> | --screen] [--more <cases.json>] \
  *     [--lanes <n>] [--krw <won a dollar>] [--fake]
  *
  * A run writes `<out>/results.json`, `<out>/summary.md` and a transcript per conversation. The ledger

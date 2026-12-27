@@ -286,12 +286,72 @@ def market() -> Image.Image:
     return s.image
 
 
+def arrow(s: Sheet, start: tuple, bend: tuple, end: tuple) -> None:
+    """An arrow drawn from [start] over [bend] to [end]."""
+    points = [
+        tuple((1 - t) ** 2 * a + 2 * (1 - t) * t * b + t**2 * c for a, b, c in zip(start, bend, end))
+        for t in np.linspace(0, 1, 40)
+    ]
+    s.draw.line(points, fill=(60, 90, 150), width=5)
+    angle = np.arctan2(end[1] - points[-4][1], end[0] - points[-4][0])
+    s.draw.polygon(
+        [end] + [(end[0] - 26 * np.cos(angle + d), end[1] - 26 * np.sin(angle + d)) for d in (0.45, -0.45)],
+        fill=(60, 90, 150),
+    )
+
+
+def crossing() -> Image.Image:
+    """A page whose map alone tells from where each thing went: the labels name no country."""
+    s = Sheet()
+    s.draw.rectangle((0, 0, 1240, 100), fill=(205, 225, 200))
+    s.text(50, 26, "09  삼국과 가야의 문화가 바다를 건너다", 44)
+    s.text(50, 135, "1) 고분에 남은 문화", 34)
+    for i, (text, mark) in enumerate([
+        ("고구려 : 굴식 돌방무덤에 벽화를 그렸다", "굴식 돌방무덤"),
+        ("백제 : 무령왕릉은 벽돌무덤이며 중국 남조의 영향을 받았다", "벽돌무덤"),
+        ("신라 : 돌무지덧널무덤에서 금관이 나왔다", "돌무지덧널무덤"),
+        ("가야 : 철을 덩이쇠로 만들어 화폐처럼 썼다", "덩이쇠"),
+    ]):
+        s.line(70, 195 + i * 56, text, 30, circle=mark)
+    s.text(50, 450, "2) 바다를 건너간 문화", 34)
+    s.draw.rectangle((60, 510, 1180, 1500), outline=(110, 110, 110), width=3)
+    s.draw.line(
+        [(330, 560), (300, 680), (360, 800), (300, 930), (330, 1080), (420, 1190), (560, 1200), (640, 1110), (650, 960), (600, 800), (640, 660), (720, 560)],
+        fill=(120, 120, 120), width=4,
+    )
+    s.draw.line([(900, 1450), (850, 1330), (930, 1240), (1080, 1200), (1170, 1120)], fill=(120, 120, 120), width=4)
+    places = {"고": (450, 660), "백": (390, 960), "신": (580, 960), "가": (500, 1110), "왜": (1010, 1350)}
+    for start, bend, tip in (
+        ("고", (1130, 640), (1030, 1305)),
+        ("신", (800, 960), (985, 1310)),
+        ("가", (720, 1200), (965, 1340)),
+        ("백", (420, 1420), (965, 1365)),
+    ):
+        arrow(s, places[start], bend, tip)
+    for name, (x, y) in places.items():
+        s.draw.ellipse((x - 36, y - 36, x + 36, y + 36), fill=(250, 235, 190), outline=(90, 90, 90), width=3)
+        s.text(x - 18, y - 21, name, 36)
+    for x, y, title, more in (
+        (790, 570, "담징", "7C 종이와 먹의 제조법"),
+        (670, 850, "배를 만드는 기술", "저수지를 쌓는 기술"),
+        (670, 1075, "토기", "스에키에 영향"),
+        (430, 1385, "왕인", "4C 천자문과 논어"),
+    ):
+        s.text(x, y, title, 30)
+        s.text(x, y + 40, more, 25)
+    s.text(430, 1520, "삼국과 가야 문화의 전파", 26)
+    s.draw.rectangle((50, 1600, 1190, 1700), outline=(130, 170, 120), width=3)
+    s.text(75, 1630, "확인  01 무령왕릉은 돌무지덧널무덤이다. ( O / X )", 27)
+    return s.image
+
+
 PAGES = {
     "blood": (blood, 90),
     "rocks": (rocks, 0),
     "redox": (redox, 0),
     "joseon": (joseon, 0),
     "market": (market, 0),
+    "crossing": (crossing, 0),
 }
 LIGHT = generate.Distortion(perspective=0.02, rotation=3, shadow=0.7, blur=0.8, noise=5, quality=80)
 
