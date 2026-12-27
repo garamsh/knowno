@@ -22,6 +22,12 @@ export function endTest(): void {
   current = null;
 }
 
+/** The name of the test whose work calls this, once that test has ended; null while it runs. */
+function endedTest(): string | null {
+  const test = owner.getStore();
+  return test?.ended ? test.name : null;
+}
+
 /**
  * Throws when called from the work of a test that has ended. Vitest stops waiting for a test that
  * times out but cannot stop its body, which then goes on rendering, clearing the page and pressing
@@ -29,10 +35,31 @@ export function endTest(): void {
  * such a body stops at its next step instead.
  */
 export function assertTestRunning(): void {
-  const test = owner.getStore();
-  if (test?.ended) {
+  const name = endedTest();
+  if (name !== null) {
     throw new Error(
-      `the test "${test.name}" has ended, but its body went on; stopped before it reached the next test's page`,
+      `the test "${name}" has ended, but its body went on; stopped before it reached the next test's page`,
     );
   }
+}
+
+const lateWrites: string[] = [];
+
+/**
+ * Notes [request] when the work of a test that has ended sends it to write a table's rows, as an
+ * answer that test did not wait to see saved: the next test's fake server answers it and stores
+ * its row. A late read, or a function called by `rpc`, changes no table's rows and is left alone.
+ * Called at the start of every request (`setup.ts`).
+ */
+export function noteLateWrite(request: Request): void {
+  const name = endedTest();
+  if (name === null || request.method === "GET" || request.method === "HEAD") return;
+  const { pathname } = new URL(request.url);
+  if (!/^\/rest\/v1\/[^/]+$/.test(pathname)) return;
+  lateWrites.push(`${request.method} ${pathname}, sent by the test "${name}"`);
+}
+
+/** The writes [noteLateWrite] noted since the last call, none left noted. */
+export function takeLateWrites(): string[] {
+  return lateWrites.splice(0);
 }
