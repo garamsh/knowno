@@ -43,12 +43,14 @@ enum AppGlyph {
   right,
   rotate,
   search,
+  send,
   senses,
   shorter,
   sound,
   soundBlock,
   spreadsheet,
   sprout,
+  stop,
   swipeUp,
   table,
   taller,
@@ -218,6 +220,10 @@ List<_IconShape> _shapesOf(AppGlyph glyph) => switch (glyph) {
   AppGlyph.search => [
     _IconShape(Path()..moveTo(10.6, 3.4)..cubicTo(14.9, 3.4, 17.7, 6.3, 17.7, 10.6)..cubicTo(17.7, 14.9, 14.9, 17.7, 10.6, 17.7)..cubicTo(6.3, 17.7, 3.4, 14.9, 3.4, 10.6)..cubicTo(3.4, 6.3, 6.3, 3.4, 10.6, 3.4)..close()..moveTo(16.2, 16.2)..lineTo(20.6, 20.6), width: 2.6),
   ],
+  AppGlyph.send => [
+    _IconShape(Path()..moveTo(4.4, 4.6)..lineTo(20.8, 12)..lineTo(4.4, 19.4)..lineTo(5.6, 14.1)..lineTo(12.6, 12)..lineTo(5.6, 9.9)..close()),
+    _IconShape(Path()..moveTo(4.4, 4.6)..lineTo(20.8, 12)..lineTo(4.4, 19.4)..lineTo(5.6, 14.1)..lineTo(12.6, 12)..lineTo(5.6, 9.9)..close(), width: 2),
+  ],
   AppGlyph.senses => [
     _IconShape(Path()..moveTo(2, 5.4)..arcToPoint(const Offset(6.8, 5.4), radius: const Radius.circular(2.4), largeArc: true, clockwise: false)..arcToPoint(const Offset(2, 5.4), radius: const Radius.circular(2.4), largeArc: true, clockwise: false)..close(), ink: _IconInk.coral),
     _IconShape(Path()..moveTo(2, 12)..arcToPoint(const Offset(6.8, 12), radius: const Radius.circular(2.4), largeArc: true, clockwise: false)..arcToPoint(const Offset(2, 12), radius: const Radius.circular(2.4), largeArc: true, clockwise: false)..close(), ink: _IconInk.yellow),
@@ -244,6 +250,9 @@ List<_IconShape> _shapesOf(AppGlyph glyph) => switch (glyph) {
     _IconShape(Path()..moveTo(11.6, 13.4)..cubicTo(6.6, 13.6, 2.6, 11, 2.2, 6.6)..cubicTo(2, 4.8, 3.2, 3.8, 5, 4)..cubicTo(9.4, 4.4, 12, 8, 11.6, 13.4)..close(), ink: _IconInk.leaf),
     _IconShape(Path()..moveTo(13, 11.4)..cubicTo(12.8, 7, 15.4, 3.6, 19.6, 3)..cubicTo(21.4, 2.8, 22.4, 3.8, 22.2, 5.6)..cubicTo(21.6, 9.6, 18, 12, 13, 11.4)..close(), ink: _IconInk.leaf),
     _IconShape(Path()..moveTo(5.4, 21)..lineTo(18.6, 21), ink: _IconInk.clay, width: 2.6),
+  ],
+  AppGlyph.stop => [
+    _IconShape(Path()..moveTo(8.4, 5)..quadraticBezierTo(12, 4.7, 15.6, 5)..cubicTo(17.47, 5, 19, 6.53, 19, 8.4)..quadraticBezierTo(19.3, 12, 19, 15.6)..cubicTo(19, 17.47, 17.47, 19, 15.6, 19)..quadraticBezierTo(12, 19.3, 8.4, 19)..cubicTo(6.53, 19, 5, 17.47, 5, 15.6)..quadraticBezierTo(4.7, 12, 5, 8.4)..cubicTo(5, 6.53, 6.53, 5, 8.4, 5)..close()),
   ],
   AppGlyph.swipeUp => [
     _IconShape(Path()..moveTo(12, 20.2)..lineTo(12, 4.4)..moveTo(5.4, 10.8)..lineTo(12, 4.2)..lineTo(18.6, 10.8), width: 2.6),
