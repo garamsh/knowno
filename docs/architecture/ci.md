@@ -36,6 +36,26 @@ A pull request that is ready is one of three:
 - **The label `full-ci`** is for a change of that kind its paths do not show. Adding it starts a new run.
 - **The required checks on `dev`**, `ci (ubuntu)` and `ci (macos)`, pass where every selected target passed or none was selected, and their summary lists the targets left to the whole set.
 
+### Runner lanes
+
+The checks use at most 14 runners at once. Each of their jobs is in one of 14 job-level concurrency groups, the lanes, with `queue: max`: a lane runs one job at a time across every run, and holds up to 100 waiting, past which GitHub cancels the newly queued. A job added to the checks takes one of these lanes. The whole set on `dev` waits in the same ones. The jobs that deploy or release are in none.
+
+| Lane | Jobs |
+|---|---|
+| `lane-gate` | `changes`, `moved` |
+| `lane-verdict` | `lint-repo`, `ci (ubuntu)`, `ci (macos)`, `ci (full)` |
+| `lane-lint-even`, `lane-lint-odd` | `lint-code` |
+| `lane-app-even`, `lane-app-odd` | `test-app` |
+| `lane-db-even`, `lane-db-odd` | `test-db` |
+| `lane-sync` | `test-sync` |
+| `lane-web-unit` | `test-web-unit`, `test-web-e2e-changed` |
+| `lane-web-e2e` | `test-web-e2e`, `migration-preview` |
+| `lane-engine-web` | `build-engine-web` |
+| `lane-android` | `build-apk`, the release dry run for Android |
+| `lane-ios` | `build-ios`, the release dry run for iOS |
+
+A pull request whose number is even takes the `-even` lane, any other the `-odd` one, as does a run of the whole set.
+
 ### The whole set, on `dev`
 
 - `.github/workflows/ci-full.yml` calls `ci.yml` to run every target, and `ci (full)` reports the run. It runs every four hours on `dev`, and only where `dev` has moved past the last commit the set passed on. One scheduled run goes at a time and is never cancelled. A push to `dev` or to `main` starts none.
