@@ -343,6 +343,14 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
       // A retake replaces a single photo; with several, photos are added.
       onRetake: list.photoCount == 1 ? () => _retakeList(job) : null,
       retakeLabel: retakeLabel(null),
+      onReport: switch (ref.watch(cardReportProvider)) {
+        final report? when list.cardCount > 0 => () => report(context, [
+          for (final section in list.sections)
+            for (final row in section.rows)
+              if (row.savable) sidesOf(row.cards(section.form).first),
+        ]),
+        _ => null,
+      },
       onAddPhotos: job.photos.length < maxPhotosPerImport
           ? () => _addPhotos(job)
           : null,

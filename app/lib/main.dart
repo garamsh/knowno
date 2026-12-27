@@ -111,7 +111,7 @@ Future<void> main() async {
 /// without [sharing] the app offers no sharing. Decks' images are kept in
 /// [mediaDirectory] and stored through [mediaServer]. The account screen names
 /// the app's [version]. Chats with 말랑이 go through [assistant], whose
-/// absence hides every way into the chat, and are kept in [preferences] until
+/// absence hides the past conversation too, and are kept in [preferences] until
 /// the account signs out. The plan is read from [plans], and 플러스 is bought
 /// through [purchases]; without them the app reads no plan and says purchases
 /// are not ready. Sync starts at once, and starts no run by itself while
@@ -223,6 +223,9 @@ Widget composeApp(
       ),
       photoLimitOfferProvider.overrideWith(
         (ref) => ref.watch(purchaseOfferProvider),
+      ),
+      cardReportProvider.overrideWith(
+        (ref) => ref.watch(sharingServiceProvider)?.reportMadeCard,
       ),
       appVersionProvider.overrideWithValue(version),
       accountDataProvider.overrideWithValue(

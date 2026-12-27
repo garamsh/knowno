@@ -124,6 +124,19 @@ class FakeSharingServer implements SharingServer {
     return ReportOutcome.reported;
   }
 
+  /// The made cards reported, as the reason and each side's words.
+  final cardReports = <(ReportReason, String, String)>[];
+
+  @override
+  Future<void> reportCard(
+    ReportReason reason, {
+    required List<Content> front,
+    required List<Content> back,
+  }) async {
+    _answer();
+    cardReports.add((reason, plainText(front), plainText(back)));
+  }
+
   @override
   Future<AiHidden?> aiHidden(DeckId deck) async {
     _answer();

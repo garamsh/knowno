@@ -23,7 +23,7 @@ The `extract-cards` Edge Function that turns a photo of study material into cand
 ### Contract
 
 - `POST` with the user's access token as `Authorization: Bearer`, and a JSON body:
-  - `image` — one JPEG, PNG or WebP image, base64-encoded, at most 6 MiB decoded. The type is read from the image's leading bytes; a declared type is ignored.
+  - `image` — one JPEG, PNG or WebP image, base64-encoded, at most 6 MiB decoded. The type is read from the image's leading bytes; a declared type is ignored. The provider is sent its pixels, their colours and its orientation alone, by `supabase/functions/_shared/pixels.ts` ([ADR 0298](adr/0298-let-a-picture-leave-as-its-pixels-their-colours-and-its-orientation-alone.md)).
   - `unread` — optional, `true` to be answered the places of the photo that could not be read.
   - `languages` — optional `front` and `back` BCP 47 tags, the deck's languages, passed to the model as hints.
   - `cursor` — optional, the `cursor` of an earlier answer for the same photo, sent back with the same image to go on reading it ([ADR 0138](adr/0138-read-a-photo-to-the-end-of-its-page-by-reading-a-cut-reply-on-in-the-request-and-going-on-with-a-cursor-the-photo-counted-once.md)). Such a request is not counted, is read by the model and prompt version of the photo's first read, and answers only the cards after those read, none of them at the page's end.
@@ -56,7 +56,7 @@ The `extract-cards` Edge Function that turns a photo of study material into cand
 | 405 | `method_not_allowed` | a method other than `POST` |
 | 408 | `timeout` | the self-hosted router received nothing of the body for 30 s, or not all of it in 120 s ([`server.md`](server.md)) |
 | 413 | `too_large` | the image is over 6 MiB decoded, or the body is larger than such an image could make it |
-| 415 | `unsupported_type` | the image is not JPEG, PNG or WebP |
+| 415 | `unsupported_type` | the image is not JPEG, PNG or WebP, or its file is damaged |
 | 422 | `no_cards` | the model found no card on the page |
 | 410 | `cursor_expired` | the `cursor` is unknown, already taken, past its 10 minutes, or another user's ([ADR 0138](adr/0138-read-a-photo-to-the-end-of-its-page-by-reading-a-cut-reply-on-in-the-request-and-going-on-with-a-cursor-the-photo-counted-once.md)) |
 | 429 | `rate_limited` | the user has made the extractions its plan version allows in its period; the body also holds `photo_limit`, that limit, and `period`, `month` or `day` in Asia/Seoul ([ADR 0097](adr/0097-give-each-plan-versions-of-its-terms-with-a-start-free-10-a-month-pro-100-a-day-and-max-unlimited-to-1000-a-day-each-grant-taking-the-latest-at-its-monthly-renewal.md)) |
@@ -72,7 +72,7 @@ The `extract-cards` Edge Function that turns a photo of study material into cand
 ### Web client
 
 - The web's `decks` feature reads the same signed-in allowance, a null limit as no limit, so a batch is never cut and no note shows, and calls the existing function through an authenticated Server Action with the current user session; it changes no model, plan, quota or function configuration. Returned cards remain candidates until the user reviews and explicitly adds them ([`web-decks.md`](web-decks.md), [ADR 0122](adr/0122-create-decks-and-reviewed-cards-on-the-web.md)).
-- Browser imports accept any image the browser decodes, prepare it as the app does, upright, at most 2048 px and JPEG, under a 3 MiB upload, and stay in the current browser tab: the import reads on across the tab's pages, study included, under the same bar and leaving rules as the app's, and closing or reloading the tab ends it ([`web-decks.md`](web-decks.md), #506, [ADR 0183](adr/0183-keep-a-photo-import-reading-over-every-screen-with-one-bar-at-the-top-on-both-clients.md)). Verification substitutes extraction responses; no test calls a paid model.
+- Browser imports accept any image the browser decodes, prepare it as the app does, upright, at most 2048 px and JPEG, under a 3 MiB upload, and stay in the current browser tab: the import reads on across the tab's pages, study included, under the same bar and leaving rules as the app's, and closing or reloading the tab, signing out or signing in as another user ends it ([`web-decks.md`](web-decks.md), #506, [ADR 0183](adr/0183-keep-a-photo-import-reading-over-every-screen-with-one-bar-at-the-top-on-both-clients.md)). Verification substitutes extraction responses; no test calls a paid model.
 
 ### Model call
 
@@ -130,7 +130,7 @@ The `extract-cards` Edge Function that turns a photo of study material into cand
 
 - Each plan version's limit of extractions per user, counted in `public.extraction_usage` over its period in Asia/Seoul ([`server-plans.md`](server-plans.md) §Plans, [ADR 0097](adr/0097-give-each-plan-versions-of-its-terms-with-a-start-free-10-a-month-pro-100-a-day-and-max-unlimited-to-1000-a-day-each-grant-taking-the-latest-at-its-monthly-renewal.md)):
   - Free, 10 a calendar month, from the 1st at 00:00;
-  - Pro, 100 a calendar month (seeded at 100 a day; an admin's later version changed it);
+  - Pro, 100 a calendar month, by the version an admin entered in production; the migrations seed 100 a day;
   - Max, unlimited with a fair-use cap of 1,000 a day.
   - 스페셜, no limit at all, Max's fair-use cap included ([ADR 0177](adr/0177-make-unlimited-use-the-plan-special-that-no-user-sees-put-every-admin-on-it-and-move-each-unlimited-grant-onto-it.md), [`server-plans.md`](server-plans.md) §Plans): every admin, and a user an admin gave it to until its end, on 스페셜's model. The server decides it in `begin_extraction`, which still records each such photo, so spend stays counted, and answers no `photo_limit`; the function answers such a user as any other, its answer naming no plan. A 스페셜 that has ended leaves the user on Free. Neither client can give it, and nothing a user reads names it.
 - A photo counts when its call is about to start: the count is taken before the model is called, and a photo never sent is never counted.
@@ -300,7 +300,7 @@ The `extract-cards` Edge Function that turns a photo of study material into cand
   - there is no OS background task: reading pauses while the OS suspends the app, and a request that fails meanwhile shows on its photo with what its failure offers.
 - **Photo viewer** — a photo's thumbnail on a reading row or a photo group's header, a button a screen reader hears as "사진 i 크게 보기", opens the import's photos full screen on that one, over what was on screen, which goes on underneath. It shows the prepared photos the import holds and reads or sends nothing. Headed "사진 i/n" with a named close, it turns between the photos in pick order by a swipe across, zooms up to four times by a pinch, pans by a drag once zoomed, and closes by the close, the system back or a swipe down.
 - **The list** ([ADR 0065](adr/0065-import-a-photo-s-cards-from-one-list-of-sections-each-with-its-form-menu-row-checks-and-an-edit-sheet.md)), as the canvas board "후보 D. iOS 기본 목록 + 묶음 메뉴" draws it:
-  - × at the top left, named "닫기", closes the screen, writing nothing; while the list holds one photo, ⋯ at the top right, named "사진 작업", holds the retake, "다시 찍기" for a camera photo and "다시 선택" for an album one (#638), which takes another photo from the same source, a cancel keeping the list and a photo replacing it; the bar holds no words ([ADR 0120](adr/0120-state-today-s-progress-once-put-every-study-button-in-its-card-name-the-record-plainly-and-draw-photo-import-s-bar-checks-and-moves-as-the-other-screens-do.md));
+  - × at the top left, named "닫기", closes the screen, writing nothing; ⋯ at the top right, named "사진 작업", holds, while the list holds one photo, the retake, "다시 찍기" for a camera photo and "다시 선택" for an album one (#638), which takes another photo from the same source, a cancel keeping the list and a photo replacing it, and, while `cardReportProvider` is given and a row would save a card, "만든 카드 신고하기", which hands it the first card of every such row, rows left out too ([`sharing.md`](sharing.md) §Reporting and blocking), and is not drawn when it would hold nothing; the bar holds no words ([ADR 0120](adr/0120-state-today-s-progress-once-put-every-study-button-in-its-card-name-the-record-plainly-and-draw-photo-import-s-bar-checks-and-moves-as-the-other-screens-do.md));
   - while the list would save a card, × and the retake first ask "찾은 카드를 버릴까요?" through `showAppConfirm`, saying the n cards are lost and that reading the photos again counts against today's limit again; its cancel keeps the list as it was. With every row left out they act at once. "취소" while the first photos are read asks the same once a photo's cards are read. The system back (Android's back, iOS's edge swipe) asks nothing: it leaves the screen and keeps the job;
   - the title "단어를 찾았어요" when every row is vocabulary, with no count, since the add button counts the cards and a word is not one, else "카드 n장을 만들었어요", n the rows once candidates of one card key are combined; under it "노트 '<name>'에 추가돼요", or, while no deck is chosen, "새 노트에 추가돼요" with no quotes, so it reads as a new deck and not one named 새 노트 ([ADR 0118](adr/0118-name-each-concept-once-write-each-role-in-one-form-hold-every-screen-to-one-set-of-visual-details-and-redraw-settings-and-the-deck-screen-by-them.md)); the name opens a sheet of every deck and "새 노트", the chosen one's check in ink. The deck's card keys are read once the cards arrive, a failure to read them showing in a snack bar with no row marked as held;
   - one inset grouped section per topic, its header the topic and its row count, and on the right its form, which opens its menu;
@@ -411,7 +411,6 @@ The `extract-cards` Edge Function that turns a photo of study material into cand
 
 ## Open questions
 
-- How the web's photo read meets the retry: it aborts at 90 s (`web/src/features/decks/read-photo.ts`), so a retry after a first call timed out at 60 s ends after the web has shown a failure, the photo counted and its cards lost (ADR 0130).
 - On Android, the system may end the app while the photo picker is open; the picked photo is then lost and the user picks again. `image_picker`'s `retrieveLostData` could recover it.
 - Whether prompt v11 puts more of a page's items on cards than v9 without stating what the material does not say ([ADR 0311](adr/0311-name-the-places-of-a-photo-not-read-in-the-call-that-makes-its-cards.md)): the eval has not run v11 over its samples.
 - Whether OpenAI accepts the schema with `unread`: no call has sent it one. Claude Haiku 5.5 and Claude Sonnet 5.6 accepted it through OpenRouter on 2026-12-27.

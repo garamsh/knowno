@@ -1064,6 +1064,21 @@ class AppLocalizationsKo extends AppLocalizations {
   String get reportDeck => '노트 신고';
 
   @override
+  String get reportCardMenu => '만든 카드 신고하기';
+
+  @override
+  String get reportCardPick => '신고할 카드';
+
+  @override
+  String get reportCardNext => '다음';
+
+  @override
+  String get reportCardReason => '신고 이유';
+
+  @override
+  String get reportCardSent => '고른 카드의 내용도 함께 보내요';
+
+  @override
   String get reportConfirm => '신고';
 
   @override
@@ -1082,10 +1097,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get reportCopyright => '저작권 침해';
 
   @override
+  String get reportWrong => '틀린 내용';
+
+  @override
   String get reportOther => '기타';
 
   @override
-  String get reportSexual => '미성년자·성적인 내용';
+  String get reportSexual => '성적인 내용, 아동 안전';
 
   @override
   String get reported => '신고했어요. 검토할게요.';
@@ -1938,6 +1956,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get assistantName => '말랑이';
 
   @override
+  String get assistantPast => '지난 대화';
+
+  @override
   String get assistantEmpty => '무엇을 외워 볼까요?';
 
   @override
@@ -2081,7 +2102,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get assistantUnreachable => '연결하지 못했어요. 연결을 확인하고 다시 시도해 주세요.';
 
   @override
-  String get assistantCommitRefused => '카드를 추가하지 못했어요. 말랑이에게 다시 만들어 달라고 해 주세요.';
+  String get assistantCommitRefused => '카드를 추가하지 못했어요.';
 
   @override
   String get assistantCommitSignIn => '로그인이 끝나 카드를 추가하지 못했어요. 다시 로그인해 주세요.';
@@ -2166,6 +2187,11 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String planPhotosGone(int limit) {
+    return '사진 $limit장을 다 썼어요';
+  }
+
+  @override
   String get planNoLimit => '제한 없이 쓸 수 있어요';
 
   @override
@@ -2209,15 +2235,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get planLoadFailed => '플랜을 불러오지 못했어요. 눌러서 다시 시도해요.';
 
   @override
-  String get plusSheetTitle => '플러스';
+  String get plusSheetTitle => '알아몰라 플러스';
 
   @override
-  String get plusSheetBody => '사진으로 더 많은 카드를 만들고, AI 연결을 쓸 수 있어요.';
-
-  @override
-  String plusPricePerWeek(String price) {
-    return '주 $price';
-  }
+  String get plusSheetBody => '한 달에 사진 100장까지 카드로 만들고, AI 연결을 쓸 수 있어요.';
 
   @override
   String plusPricePerMonth(String price) {
@@ -2230,8 +2251,33 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get plusAutoRenew =>
-      '구독은 취소하기 전까지 매 기간 자동으로 갱신돼요. 스토어의 구독 설정에서 언제든 취소할 수 있어요.';
+  String get plusMonthly => '월간';
+
+  @override
+  String get plusYearly => '연간';
+
+  @override
+  String plusWonPerMonth(int amount) {
+    final intl.NumberFormat amountNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String amountString = amountNumberFormat.format(amount);
+
+    return '한 달 약 $amountString원';
+  }
+
+  @override
+  String plusRenewsMonthly(String price) {
+    return '오늘 $price이 결제되고, 해지하기 전까지 매달 자동으로 갱신돼요.';
+  }
+
+  @override
+  String plusRenewsYearly(String price) {
+    return '오늘 $price이 결제되고, 해지하기 전까지 매년 자동으로 갱신돼요.';
+  }
+
+  @override
+  String get plusCancel =>
+      '해지는 설정의 구독 관리에서 언제든 할 수 있고, 결제한 기간이 끝날 때까지 쓸 수 있어요.';
 
   @override
   String get plusWithdrawal =>
@@ -2248,6 +2294,10 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get plusPending => '결제 승인을 기다리고 있어요. 끝나면 플랜이 바뀌어요.';
+
+  @override
+  String get plusOwned =>
+      '이 스토어 계정에 이미 구독이 있어요. 구매 복원을 누르면 이 계정으로 옮겨지고, 쓰던 계정에서는 꺼져요.';
 
   @override
   String get plusFailed => '결제하지 못했어요. 다시 시도해 주세요.';

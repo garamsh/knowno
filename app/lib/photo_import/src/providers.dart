@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../deck/deck.dart';
+import 'import_list.dart';
 import 'photo_imports.dart';
 import 'photo_source.dart';
 
@@ -59,4 +60,15 @@ final photoImportsProvider = Provider<PhotoImports?>((ref) => null);
 /// higher one are never offered it. The composition site overrides it.
 final photoLimitOfferProvider = Provider<Future<void> Function(BuildContext)?>(
   (ref) => null,
+);
+
+/// Reports one of the cards a model made, asked for over a context among
+/// them, or null while the app cannot report one, which hides the menu item.
+/// The composition site overrides it.
+final cardReportProvider = Provider<ReportMadeCards?>((ref) => null);
+
+/// Asks over [context] which of [cards] is reported and why, and reports it.
+typedef ReportMadeCards = Future<void> Function(
+  BuildContext context,
+  List<CardSides> cards,
 );

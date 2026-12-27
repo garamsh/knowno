@@ -52,8 +52,9 @@ The `sharing` domain: publishing a deck, and browsing, previewing, copying, repo
 ### Reporting and blocking
 
 - The preview's menu offers "노트 신고" and "이 사용자 차단".
-- "노트 신고" asks in a sheet, "신고 이유", for a reason, inappropriate, minors or sexual content, spam, copyright or other, with "신고" as its one action and no cancel, and files it once; a second report of the same deck says "이미 신고한 노트예요". Minors or sexual content is sent as `sexual`, which the server judges at once ([`server-sharing.md`](server-sharing.md) §Report triage); the app treats it as any other choice, and reads no report reason back from the server.
+- "노트 신고" asks in a sheet, "신고 이유", for a reason, inappropriate, sexual content or child safety, spam, copyright or other, with "신고" as its one action and no cancel, and files it once; a second report of the same deck says "이미 신고한 노트예요". Sexual content or child safety is sent as `sexual`, which the server judges at once ([`server-sharing.md`](server-sharing.md) §Report triage); the app treats it as any other choice, and reads no report reason back from the server.
 - "이 사용자 차단" asks for confirmation, then blocks the owner and returns to the browse screen, which lists again without the owner's decks.
+- **A card a model made** is reported through `SharingService.reportMadeCard`, which `main.dart` hands to `photo_import` as `cardReportProvider`, absent while the app has no sharing service. It asks in a sheet, "신고할 카드", which of the cards, skipped for a single one, then for the reason in the same sheet as a deck's, with 틀린 내용 (`wrong`) in spam's place, saying "고른 카드의 내용도 함께 보내요", and sends that card's two sides with the reason ([`server-sharing.md`](server-sharing.md)). Nothing is read back, and the card need not be saved. The web asks the same from its own import list ([`web-decks.md`](web-decks.md)).
 
 ### Moderation
 

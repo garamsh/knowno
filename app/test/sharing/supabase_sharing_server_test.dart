@@ -78,6 +78,26 @@ void main() {
     }
   });
 
+  test('a card report sends both sides as the cards hold them', () async {
+    final sent = <http.Request>[];
+    final server = SupabaseSharingServer(
+      _clientAnswering(sent, (_) => http.Response('', 201)),
+    );
+
+    await server.reportCard(
+      ReportReason.copyright,
+      front: [const TextContent('perro')],
+      back: [const TextContent('dog')],
+    );
+
+    expect(sent.single.url.path, endsWith('/card_reports'));
+    expect(jsonDecode(sent.single.body), {
+      'reason': 'copyright',
+      'front': jsonDecode(encodeContent(const [TextContent('perro')])),
+      'back': jsonDecode(encodeContent(const [TextContent('dog')])),
+    });
+  });
+
   group("the owner's view of an AI action", () {
     Future<AiHidden?> read(Object state) {
       final sent = <http.Request>[];

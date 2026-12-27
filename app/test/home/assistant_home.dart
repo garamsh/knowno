@@ -63,7 +63,8 @@ final class OpenedHome {
 
 /// 홈 over a database holding [decks], or the cards of a `hero_states.dart`
 /// state named [heroState], and, with [client], the assistant over
-/// [stored] chat; the first note's id is the first deck's.
+/// [stored] chat, its chat [offered], or as the app has
+/// it where that is null; the first note's id is the first deck's.
 Future<OpenedHome> openHome(
   WidgetTester tester, {
   List<String> decks = const [],
@@ -78,6 +79,7 @@ Future<OpenedHome> openHome(
   DateTime Function()? clock,
   bool reduceMotion = false,
   String? heroState,
+  bool? offered = true,
 }) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
@@ -136,6 +138,8 @@ Future<OpenedHome> openHome(
         syncControllerProvider.overrideWithValue(sync),
         appVersionProvider.overrideWithValue('1.0.0'),
         themeStorageProvider.overrideWithValue(themePreferences),
+        if (offered != null)
+          assistantOfferedProvider.overrideWithValue(offered),
         assistantClientProvider.overrideWithValue(client),
         assistantStorageProvider.overrideWithValue(assistantStorage),
         assistantPhotoSourceProvider.overrideWithValue(photoSource),

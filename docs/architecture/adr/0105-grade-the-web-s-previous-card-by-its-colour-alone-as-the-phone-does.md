@@ -1,6 +1,6 @@
 # ADR 0105: Grade the web's previous card by its colour alone, as the phone does
 
-> Status: accepted
+> Status: accepted; its previous card's grade fill and line superseded by ADR-0151
 > Date: 2026-10-26
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

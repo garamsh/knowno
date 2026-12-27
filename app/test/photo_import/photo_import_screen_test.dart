@@ -80,6 +80,7 @@ class _Import {
     MemoryImportJobStore? restoring,
     void Function(_Import import)? before,
     Future<void> Function(BuildContext context)? limitOffer,
+    ReportMadeCards? report,
   }) async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
@@ -120,6 +121,7 @@ class _Import {
         overrides: [
           deckRepositoryProvider.overrideWithValue(repository),
           photoLimitOfferProvider.overrideWithValue(limitOffer),
+          cardReportProvider.overrideWithValue(report),
         ],
         child: MaterialApp(
           theme: lightTheme,
@@ -1174,6 +1176,30 @@ void main() {
         await tester.tapAt(Offset.zero);
         await tester.pumpAndSettle();
         expect(_shown('Add more photos'), findsOneWidget);
+        await import.close();
+      },
+    );
+
+    testWidgets(
+      'the ⋯ of a list reports one of its cards, handing over every row, a row left out too',
+      (tester) async {
+        final reported = <List<String>>[];
+        final import = await _Import.open(
+          tester,
+          report: (_, cards) async => reported.add([
+            for (final card in cards)
+              '${plainText(card.front)}/${plainText(card.back)}',
+          ]),
+        );
+        await import.extract({'chat': 'cat', 'chien': 'dog'});
+        await import.tap(import.check('chien'));
+
+        await import.openActions();
+        await import.tap(_shown('Report a card'));
+
+        expect(reported, [
+          ['chat/cat', 'chien/dog'],
+        ]);
         await import.close();
       },
     );

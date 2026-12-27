@@ -1,8 +1,20 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { type ChatLine, ChatBubble, readOwner, ReadyBubble } from "@/features/assistant";
-import { type Deck, type LibraryFailure, ReadFailure, readDeckList } from "@/features/decks";
+import {
+  type ChatLine,
+  ChatBubble,
+  chatOffered,
+  readOwner,
+  ReadyBubble,
+} from "@/features/assistant";
+import {
+  type Deck,
+  FirstNoteButton,
+  type LibraryFailure,
+  ReadFailure,
+  readDeckList,
+} from "@/features/decks";
 import {
   countDay,
   dayPlanOf,
@@ -25,6 +37,8 @@ import {
   homeSky,
   homeWords,
 } from "./home-frame";
+import { HomeScene } from "./home-scene";
+import { sceneClear } from "./home-scene-clear";
 import { ProfileButton, readInitial } from "./profile-button";
 import { SkyThemeColor } from "./sky-theme-color";
 import { StreakDays } from "./streak-days";
@@ -39,7 +53,7 @@ const noon = (start: number) => start + 12 * 3_600_000;
  * left, "오늘", their count and minutes and 시작 under the thinking mascot; in a backlog that
  * leaves no room for a new card, the backlog's words and 시작; with the day done, "오늘", "다 했어요" and the cards done today, or the
  * next review where none was due, under the sleepy mascot, and 학습하기; with notes but no card, how
- * to start, and no streak; with no note, how to start with 말랑이. A day that cannot be counted puts why in
+ * to start, and no streak; with no note, how to start. A day that cannot be counted puts why in
  * the streak's place over 시작. With a failed read of the notes, why. From 1024 px the side
  * menu's lockup draws the app's name, so 홈's is read and not drawn.
  */
@@ -68,9 +82,13 @@ export async function Today() {
         line="other"
         words={<Title>첫 노트를 만들어 볼까요?</Title>}
         actions={
-          <Link href="/assistant" className={`${buttonClass("primary", "cta")} w-full`}>
-            말랑이와 첫 노트 만들기
-          </Link>
+          chatOffered ? (
+            <Link href="/assistant" className={`${buttonClass("primary", "cta")} w-full`}>
+              말랑이와 첫 노트 만들기
+            </Link>
+          ) : (
+            <FirstNoteButton />
+          )
         }
       />
     );
@@ -138,7 +156,7 @@ export async function Today() {
         line="done"
         words={
           <>
-            <Figure>다 했어요</Figure>
+            <Figure words>다 했어요</Figure>
             {/* The cards done today, or, where none was due, the next review. */}
             <Line>
               {studied > 0
@@ -186,18 +204,22 @@ export async function Today() {
 /** The sky's heading in the title's size. */
 function Title({ children }: { children: ReactNode }) {
   return (
-    <h2 id="hero-title" className="text-title break-keep">
+    <h2 id="hero-title" {...sceneClear} className="text-title break-keep">
       {children}
     </h2>
   );
 }
 
-/** The sky's heading: "오늘" over a large figure, today's count or that the day is done. */
-function Figure({ children }: { children: ReactNode }) {
+/** The sky's heading: "오늘" over today's count, a large figure, or [words] in its place, that the day is done. */
+function Figure({ words = false, children }: { words?: boolean; children: ReactNode }) {
   return (
-    <h2 id="hero-title" className="flex flex-col items-center">
+    <h2 id="hero-title" {...sceneClear} className="flex flex-col items-center">
       <span className="text-label">오늘</span>{" "}
-      <span className="font-display text-hero-figure tabular-nums break-keep">{children}</span>
+      <span
+        className={`font-display tabular-nums break-keep ${words ? "text-hero-words" : "text-hero-figure"}`}
+      >
+        {children}
+      </span>
     </h2>
   );
 }
@@ -205,7 +227,7 @@ function Figure({ children }: { children: ReactNode }) {
 /** The sky's line under its heading. */
 function Line({ id, children }: { id?: string; children: ReactNode }) {
   return (
-    <p id={id} className="text-body-strong break-keep">
+    <p id={id} {...sceneClear} className="text-body-strong break-keep">
       {children}
     </p>
   );
@@ -229,26 +251,12 @@ function AddCards({ decks }: { decks: Deck[] }) {
   );
 }
 
-/** The hill at the sky's foot: the ground rising to a crest at its centre, a quadratic curve. */
-function Hill() {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 100 32"
-      preserveAspectRatio="none"
-      className="absolute inset-x-0 bottom-0 h-8 w-full fill-ground"
-    >
-      {/* A quadratic's peak is half its control point's height. */}
-      <path d="M0 32Q50-32 100 32Z" />
-    </svg>
-  );
-}
-
 /**
  * 홈's one screen (`home-frame.ts`): the sky, under "알아몰라" and, below 1024 px, the profile
- * button with the account's [initial], holding [words] over the hill, the [mascot] in that
- * expression on its crest, the link to 말랑이's chat with what it has ready for [owner], the account
- * signed in, over its head, or the day's offer of [line]; on the ground [ground], the streak or why the day cannot be read, centred over the [actions].
+ * button with the account's [initial], holding [words] over the scene (`home-scene.tsx`), the
+ * [mascot] in that expression on its crest, and, where the web offers the chat, the link to it with
+ * what it has ready for [owner], the account signed in, over its head, or the day's offer of [line];
+ * on the ground [ground], the streak or why the day cannot be read, centred over the [actions].
  */
 function Home({
   initial,
@@ -267,36 +275,48 @@ function Home({
   ground?: ReactNode;
   actions: ReactNode;
 }) {
+  // A block, so that what the scene keeps clear of is the mascot's whole box.
+  const figure = (
+    <span {...sceneClear} className="block">
+      <Mascot expression={mascot} className={homeMascot} />
+    </span>
+  );
   return (
     <div className={homeFrame}>
       <SkyThemeColor />
       <section aria-labelledby="hero-title" className={homeSky}>
+        <HomeScene />
         <div className="flex items-center justify-between gap-3 lg:sr-only">
-          <h1 className="text-title">알아몰라</h1>
-          <span className="lg:hidden">
+          <h1 {...sceneClear} className="text-title">
+            알아몰라
+          </h1>
+          <span {...sceneClear} className="lg:hidden">
             <ProfileButton initial={initial} onHero />
           </span>
         </div>
         <div className={homeWords}>{words}</div>
-        <Hill />
         <div className={homeMascotRoom}>
-          {/* The mascot is 말랑이, the assistant's entry on 홈 (#722), its bubble over its head. */}
-          <Link
-            href="/assistant"
-            className="relative flex flex-col items-center gap-1 rounded-row focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-hero"
-          >
-            <span className="sr-only">말랑이와 대화하기</span>
-            <ReadyBubble
-              owner={owner}
-              className="rounded-row bg-surface px-3 py-2 text-center text-secondary break-keep text-ink"
-            />
-            <ChatBubble
-              line={line}
-              owner={owner}
-              className="absolute bottom-full left-1/2 mb-1 w-max max-w-64 -translate-x-1/2 rounded-row bg-surface px-3 py-2 text-center text-secondary break-keep text-ink"
-            />
-            <Mascot expression={mascot} className={homeMascot} />
-          </Link>
+          {chatOffered ? (
+            // The mascot is 말랑이, the assistant's entry on 홈 (#722), its bubble over its head.
+            <Link
+              href="/assistant"
+              className="relative flex flex-col items-center gap-1 rounded-row focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-hero"
+            >
+              <span className="sr-only">말랑이와 대화하기</span>
+              <ReadyBubble
+                owner={owner}
+                className="rounded-row bg-surface px-3 py-2 text-center text-secondary break-keep text-ink"
+              />
+              <ChatBubble
+                line={line}
+                owner={owner}
+                className="absolute bottom-full left-1/2 mb-1 w-max max-w-64 -translate-x-1/2 rounded-row bg-surface px-3 py-2 text-center text-secondary break-keep text-ink"
+              />
+              {figure}
+            </Link>
+          ) : (
+            figure
+          )}
         </div>
       </section>
       <div className={homeGround}>

@@ -1161,6 +1161,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reportDeck => 'Report note';
 
   @override
+  String get reportCardMenu => 'Report a card';
+
+  @override
+  String get reportCardPick => 'Which card?';
+
+  @override
+  String get reportCardNext => 'Next';
+
+  @override
+  String get reportCardReason => 'Why are you reporting this card?';
+
+  @override
+  String get reportCardSent =>
+      'What the chosen card says is sent with your report.';
+
+  @override
   String get reportConfirm => 'Report';
 
   @override
@@ -1179,10 +1195,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reportCopyright => 'Copyright infringement';
 
   @override
+  String get reportWrong => 'Wrong content';
+
+  @override
   String get reportOther => 'Other';
 
   @override
-  String get reportSexual => 'Minors or sexual content';
+  String get reportSexual => 'Sexual content or child safety';
 
   @override
   String get reported => 'Reported. We\'ll review it.';
@@ -2107,6 +2126,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get assistantName => 'Malangi';
 
   @override
+  String get assistantPast => 'Past chat';
+
+  @override
   String get assistantEmpty => 'What shall we memorise?';
 
   @override
@@ -2295,8 +2317,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not connect. Check the connection and try again.';
 
   @override
-  String get assistantCommitRefused =>
-      'Could not add the cards. Ask Malangi to make them again.';
+  String get assistantCommitRefused => 'Could not add the cards.';
 
   @override
   String get assistantCommitSignIn =>
@@ -2396,6 +2417,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String planPhotosGone(int limit) {
+    String _temp0 = intl.Intl.pluralLogic(
+      limit,
+      locale: localeName,
+      other: '$limit photos',
+      one: '1 photo',
+    );
+    return 'All $_temp0 used';
+  }
+
+  @override
   String get planNoLimit => 'No limit';
 
   @override
@@ -2440,16 +2472,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get planLoadFailed => 'Couldn\'t load your plan. Tap to try again.';
 
   @override
-  String get plusSheetTitle => 'Plus';
+  String get plusSheetTitle => '알아몰라 Plus';
 
   @override
   String get plusSheetBody =>
-      'Make more cards from photos and use AI connections.';
-
-  @override
-  String plusPricePerWeek(String price) {
-    return '$price per week';
-  }
+      'Make cards from up to 100 photos a month and use AI connections.';
 
   @override
   String plusPricePerMonth(String price) {
@@ -2462,8 +2489,33 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get plusAutoRenew =>
-      'The subscription renews automatically each period until you cancel it. You can cancel any time in your store\'s subscription settings.';
+  String get plusMonthly => 'Monthly';
+
+  @override
+  String get plusYearly => 'Yearly';
+
+  @override
+  String plusWonPerMonth(int amount) {
+    final intl.NumberFormat amountNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String amountString = amountNumberFormat.format(amount);
+
+    return 'about ₩$amountString a month';
+  }
+
+  @override
+  String plusRenewsMonthly(String price) {
+    return '$price is charged today, then every month until you cancel.';
+  }
+
+  @override
+  String plusRenewsYearly(String price) {
+    return '$price is charged today, then every year until you cancel.';
+  }
+
+  @override
+  String get plusCancel =>
+      'Cancel any time under Manage subscription in Settings. Plus stays until the period you paid for ends.';
 
   @override
   String get plusWithdrawal =>
@@ -2483,6 +2535,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get plusPending =>
       'Waiting for the payment to be approved. Your plan changes when it is.';
+
+  @override
+  String get plusOwned =>
+      'This store account already has a subscription. Restore purchases moves it to this account and turns it off on the account that had it.';
 
   @override
   String get plusFailed => 'Couldn\'t complete the payment. Please try again.';

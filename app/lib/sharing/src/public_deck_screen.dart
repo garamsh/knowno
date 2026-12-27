@@ -13,6 +13,7 @@ import 'failure_message.dart';
 import 'list_message.dart';
 import 'copy_sheet.dart';
 import 'model.dart';
+import 'report_sheet.dart';
 import 'sharing_service.dart';
 import '../../design/word_break.dart';
 
@@ -162,7 +163,8 @@ class _PublicDeckScreenState extends State<PublicDeckScreen> {
     final l10n = AppLocalizations.of(context);
     final reason = await showAppSheet<ReportReason>(
       context,
-      builder: (_) => const _ReportSheet(),
+      builder: (_) =>
+          ReportSheet(title: l10n.reportTitle, reasons: ReportReason.forNote),
     );
     if (reason == null) return;
     final message = await describing(l10n, () async {
@@ -195,56 +197,5 @@ class _PublicDeckScreenState extends State<PublicDeckScreen> {
     });
     messenger.showSnackBar(SnackBar(content: Text(message)));
     if (blocked) navigator.pop(true);
-  }
-}
-
-/// Asks why the deck is reported; pops with the reason, or nothing when
-/// dismissed.
-class _ReportSheet extends StatefulWidget {
-  const _ReportSheet();
-
-  @override
-  State<_ReportSheet> createState() => _ReportSheetState();
-}
-
-class _ReportSheetState extends State<_ReportSheet> {
-  ReportReason? _reason;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final reason = _reason;
-    return AppSheet(
-      title: l10n.reportTitle,
-      content: RadioGroup<ReportReason>(
-        groupValue: reason,
-        onChanged: (value) => setState(() => _reason = value),
-        child: Column(
-          children: [
-            for (final option in ReportReason.values)
-              RadioListTile<ReportReason>(
-                value: option,
-                contentPadding: EdgeInsets.zero,
-                title: Text(switch (option) {
-                  ReportReason.inappropriate => l10n.reportInappropriate,
-                  ReportReason.sexual => l10n.reportSexual,
-                  ReportReason.spam => l10n.reportSpam,
-                  ReportReason.copyright => l10n.reportCopyright,
-                  ReportReason.other => l10n.reportOther,
-                }, style: AppType.body),
-              ),
-          ],
-        ),
-      ),
-      actions: [
-        AppButton(
-          label: l10n.reportConfirm,
-          size: AppButtonSize.cta,
-          onPressed: reason == null
-              ? null
-              : () => Navigator.of(context).pop(reason),
-        ),
-      ],
-    );
   }
 }
