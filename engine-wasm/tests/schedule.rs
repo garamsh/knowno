@@ -3,7 +3,7 @@
 
 use knowno_engine_wasm::{
     Answer, FuzzedReviewRecord, MemoryParts, Model, ModelChange, Outcome, ReviewRecord, Schedule,
-    memory_retrievability, reshow_at, schedule,
+    memory_retrievability, repeat_at, schedule,
 };
 use serde::Deserialize;
 use tsify::{Ts, Tsify};
@@ -185,19 +185,25 @@ fn a_missed_card_is_shown_again_the_same_day_under_fsrs_7_alone() {
         panic!("a reviewed card has a schedule");
     };
     let at = |answers: &[ReviewRecord], model| {
-        reshow_at(
+        repeat_at(
             Some(ts(memory)),
             answers.iter().copied().map(ts).collect(),
+            5 * DAY,
+            6 * DAY,
             ts(model),
         )
-        .expect("reshowAt throws nothing")
+        .expect("repeatAt throws nothing")
         .to_rust()
         .expect("the outcome deserializes")
     };
     let Outcome::Ok(Some(shown)) = at(&[missed], Model::Fsrs7) else {
         panic!("a missed card has a time under FSRS-7");
     };
-    assert!(shown > missed.at && shown < missed.at + DAY, "{shown}");
+    assert!(
+        shown.at > missed.at && shown.at < missed.at + DAY,
+        "{shown:?}"
+    );
+    assert!(!shown.known && !shown.early);
     assert_eq!(at(&[missed], Model::Fsrs6), Outcome::Ok(None));
     let earlier = ReviewRecord { at: -1, ..missed };
     assert!(matches!(at(&[earlier], Model::Fsrs7), Outcome::Error(_)));
