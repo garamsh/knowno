@@ -116,18 +116,18 @@ void main() {
     expect(cards.map((card) => plainText(card.front)), ['chat']);
   }, skip: skip);
 
-  test("a deck's appearance set on A reaches B, and a deck without one stays without", () async {
+  test("a deck's cover chosen on A reaches B, and a deck without one stays without", () async {
     final french = await a.deck.createDeck('French');
     final spanish = await a.deck.createDeck('Spanish');
-    await a.deck.setAppearance(french.id, DeckIcon.book, DeckColor.violet);
+    await a.deck.setCover(french.id, Cover.fan);
 
     await a.sync(account);
     await b.sync(account);
 
     final onB = await b.deck.getDeck(french.id);
-    expect((onB.icon, onB.color), (DeckIcon.book, DeckColor.violet));
+    expect(onB.icon, chosenCoverKey(Cover.fan));
     final plain = await b.deck.getDeck(spanish.id);
-    expect((plain.icon, plain.color), (null, null));
+    expect(plain.icon, isNull);
   }, skip: skip);
 
   test("a deck's image set on A reaches B as its media id, and so does its removal", () async {
@@ -621,5 +621,30 @@ void main() {
     await b.sync(account);
     expect(await b.study.dailyMinutes(), 15);
     expect(await a.study.dailyMinutes(), 15);
+  }, skip: skip);
+
+  test("a study day's goal is left out by the server before the first day it keeps, and holds back no answer", () async {
+    firstGoalDay = DateTime.utc(2026, 10);
+    addTearDown(() => firstGoalDay = DateTime.utc(2027, 1, 4));
+    final deck = await shared();
+    final card = await addCard(a, deck, 'chat');
+    await a.answer(card.id, 'good');
+    await storeGoal(
+      a.db,
+      DayGoal(
+        date: DateTime.utc(2026, 10, 15),
+        done: 1,
+        left: 0,
+        answered: true,
+      ),
+      at: a.now,
+    );
+
+    await a.sync(account);
+    await b.sync(account);
+
+    expect(await b.stateOf(card.id), isNotNull);
+    expect(await a.store.unsyncedStudyGoals(), hasLength(1));
+    expect(await b.db.select(b.db.studyGoals).get(), isEmpty);
   }, skip: skip);
 }

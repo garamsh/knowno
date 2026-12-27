@@ -76,6 +76,39 @@ TextEditingValue removeCloze(TextEditingValue value, ClozeAt at) =>
       selection: TextSelection.collapsed(offset: at.start + at.answer.length),
     );
 
+/// A cloze as [hideSelection] opens one, with no answer typed into it, a hint
+/// after it or not.
+final _emptyCloze = RegExp(r'\{\{c[1-9]\d{0,8}::\s*(?:::(?:(?!\}\}).)*)?\}\}');
+
+/// The empty clozes of [text]. The engine reads one as text, so it decides
+/// which are clozes: those in whose place it reads one that holds an answer.
+Iterable<Match> _emptyClozes(String text) => _emptyCloze
+    .allMatches(text)
+    .where(
+      (match) => markupEngine
+          .clozeNumbers(
+            text.replaceRange(match.start, match.end, '{{c$_unused::x}}'),
+          )
+          .contains(_unused),
+    );
+
+/// The largest number a cloze takes, which no text's own clozes reach.
+const _unused = 999999999;
+
+/// Whether [text] holds a cloze with no answer.
+bool hasEmptyCloze(String text) => _emptyClozes(text).isNotEmpty;
+
+/// [text] without its clozes that hold no answer.
+String withoutEmptyClozes(String text) {
+  final kept = StringBuffer();
+  var at = 0;
+  for (final match in _emptyClozes(text)) {
+    kept.write(text.substring(at, match.start));
+    at = match.end;
+  }
+  return (kept..write(text.substring(at))).toString();
+}
+
 /// Continues a list as a line is broken: a newline typed at the end of an
 /// item, `- text` or `1. text`, starts the next item, and one typed in an
 /// empty item ends the list. Anything else is left as typed.
@@ -158,6 +191,7 @@ final class PasteToBlocks extends TextInputFormatter {
 
 /// A text's markup as the engine reads it, drawn under its field while it
 /// holds a mark, a list or a line break; nothing while it reads as written.
+/// With [cloze], a cloze with no answer is left out.
 class MarkupPreview extends StatelessWidget {
   const MarkupPreview(this.controller, {super.key, this.cloze});
 
@@ -170,7 +204,9 @@ class MarkupPreview extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: controller,
     builder: (context, _) {
-      final blocks = markupEngine.parse(controller.text);
+      final blocks = markupEngine.parse(
+        cloze == null ? controller.text : withoutEmptyClozes(controller.text),
+      );
       if (!hasFormatting(blocks)) return const SizedBox.shrink();
       final l10n = AppLocalizations.of(context);
       return Semantics(

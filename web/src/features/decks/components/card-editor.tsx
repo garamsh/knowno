@@ -20,6 +20,7 @@ import { Sheet } from "@/design/sheet";
 import { useMarkupReady } from "@/design/use-markup-ready";
 import { AuthoringScreen, pairClass } from "./authoring-sheet";
 import { CellFields } from "./cell-fields";
+import { DeleteCard } from "./delete-card";
 import { cellSection, firstField } from "./editing";
 import { SideText } from "./side-text";
 import { WholeCells } from "./whole-card";
@@ -55,7 +56,9 @@ function ReadOnlyCard({ card, close }: { card: Card; close: () => void }) {
     <AuthoringScreen title="카드 편집" close={close}>
       <div className="flex flex-col gap-2 rounded-group bg-surface p-4">
         {holdsBlank(card.cells) ? (
-          <WholeCells cells={card.cells} revealed />
+          <div className="text-center">
+            <WholeCells cells={card.cells} revealed />
+          </div>
         ) : (
           <>
             <span className="text-body-strong break-words">
@@ -70,6 +73,7 @@ function ReadOnlyCard({ card, close }: { card: Card; close: () => void }) {
       <p className="mt-4 text-body text-ink-2">
         새 버전의 앱에서 만든 카드라 이 버전에서는 편집할 수 없어요. 앱을 업데이트해 주세요.
       </p>
+      <DeleteCard id={card.id} close={close} />
     </AuthoringScreen>
   );
 }
@@ -232,6 +236,7 @@ function EditableCard({ deck, card, close }: { deck: Deck; card?: Card; close: (
           {card ? "그래도 저장" : "그래도 추가"}
         </button>
       )}
+      {card && <DeleteCard id={card.id} disabled={pending} close={close} />}
       {adding && (
         <Sheet
           title="칸 추가"

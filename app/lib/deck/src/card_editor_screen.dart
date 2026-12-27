@@ -35,13 +35,25 @@ import 'undo_snack_bar.dart';
 class CardEditorScreen extends ConsumerStatefulWidget {
   const CardEditorScreen({
     super.key,
-    required this.deck,
+    required Deck this.deck,
     this.card,
     required this.preview,
-  });
+  }) : cells = null;
 
-  final Deck deck;
+  /// Edits the card of [cells], which no deck holds yet: "저장" writes nothing
+  /// and closes the editor with the card's 칸 as a `List<Cell>`. It adds no 사진
+  /// and no 소리, whose files only a saved card keeps.
+  const CardEditorScreen.unsaved({
+    super.key,
+    required List<Cell> this.cells,
+    required this.preview,
+  }) : deck = null,
+       card = null;
+
+  /// The deck the card is saved in; null for a card of [cells].
+  final Deck? deck;
   final Card? card;
+  final List<Cell>? cells;
 
   /// The screen that shows [cells] as study draws them, which the caller
   /// takes from `study` (ADR 0168).
@@ -61,10 +73,12 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
   /// The 칸 the card opens as: null for a card of a template or version this
   /// build does not know or holding a side block it cannot read, which the
   /// editor shows read-only and never writes (ADR 0106).
-  late final _opened = switch (widget.card) {
-    final card? => cellsOf(card),
-    null => const <Cell>[TextCell()],
-  };
+  late final _opened =
+      widget.cells ??
+      switch (widget.card) {
+        final card? => cellsOf(card),
+        null => const <Cell>[TextCell()],
+      };
 
   /// The card's 칸.
   late final _blocks = [
@@ -83,7 +97,7 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
   /// saved.
   final _cardProblemKey = GlobalKey();
 
-  bool get _isNew => widget.card == null;
+  bool get _isNew => widget.card == null && widget.cells == null;
 
   /// Whether anything was typed or chosen since the editor opened or last
   /// saved; leaving then asks first (issue #309).
@@ -171,7 +185,7 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
     try {
       final bytes = await download(url);
       if (bytes == null) throw const MediaUnreadable('not an image');
-      final picked = await prepareImage(bytes, ImageShape.whole);
+      final picked = await prepareImage(bytes);
       final media = await store.addImage(picked);
       if (!mounted) {
         await store.release(media);
@@ -223,14 +237,19 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
       _revealProblem();
       return;
     }
-    final repository = ref.read(deckRepositoryProvider);
+    final deck = widget.deck;
     final card = widget.card;
     final cells = _cells;
+    if (deck == null) {
+      Navigator.of(context).pop(cells);
+      return;
+    }
+    final repository = ref.read(deckRepositoryProvider);
     final (:front, :back) = sidesOf(cells);
     await reportingFailure(context, () async {
       final result = card == null
           ? await repository.addCard(
-              widget.deck.id,
+              deck.id,
               front: front,
               back: back,
               cells: cells,
@@ -266,7 +285,7 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
           });
           _focusFront();
         case (DuplicateFront(:final existing), _):
-          await _resolveDuplicate(existing, after);
+          await _resolveDuplicate(deck, existing, after);
       }
     });
   }
@@ -287,7 +306,11 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
     }
   });
 
-  Future<void> _resolveDuplicate(Card existing, _AfterSave after) async {
+  Future<void> _resolveDuplicate(
+    Deck deck,
+    Card existing,
+    _AfterSave after,
+  ) async {
     final choice = await showAppSheet<_DuplicateChoice>(
       context,
       builder: (_) => _DuplicateSheet(existing: existing, isNew: _isNew),
@@ -301,7 +324,7 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
         await Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => CardEditorScreen(
-              deck: widget.deck,
+              deck: deck,
               card: existing,
               preview: widget.preview,
             ),
@@ -349,9 +372,13 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final presets = labelPresets(ref.read(deckStorageProvider));
+    final presets = labelPresets(
+      ref.read(deckStorageProvider),
+      ref.read(labelOwnerProvider),
+    );
     final l10n = AppLocalizations.of(context);
     final colors = AppColors.of(context);
+    final deck = widget.deck;
     final card = widget.card;
     if (card != null && _opened == null) {
       return _ReadOnlyCard(card: card, onDelete: _delete);
@@ -402,21 +429,23 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
                         children: [
                           // The deck, in the form rather than the top bar, where a
                           // long name pushed the title out (issue #310).
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpace.s4,
-                            ),
-                            child: Text(
-                              widget.deck.name,
-                              semanticsLabel: l10n.cardDeck(widget.deck.name),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppType.caption.copyWith(
-                                color: colors.muted,
+                          if (deck != null) ...[
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpace.s4,
+                              ),
+                              child: Text(
+                                deck.name,
+                                semanticsLabel: l10n.cardDeck(deck.name),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppType.caption.copyWith(
+                                  color: colors.muted,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(height: AppSpace.s20),
+                            const SizedBox(height: AppSpace.s20),
+                          ],
                           BlockList(
                             blocks: _blocks,
                             showErrors: _showRequired,
@@ -426,7 +455,14 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
                             errorKey: _cardProblemKey,
                             onChanged: _change,
                             onMediaStored: _mediaStored,
-                            onPasteImage: _pasteImage,
+                            onPasteImage: deck == null ? null : _pasteImage,
+                            types: [
+                              for (final type in BlockType.values)
+                                if (deck != null ||
+                                    type != BlockType.image &&
+                                        type != BlockType.audio)
+                                  type,
+                            ],
                           ),
                           if (card != null) ...[
                             const SizedBox(height: AppSpace.sectionGap),

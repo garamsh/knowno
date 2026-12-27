@@ -5,16 +5,15 @@ import { useEffect, useId, useRef, useState, useTransition } from "react";
 
 import { ankiNotes } from "../anki-export";
 import { decorateDeck, deleteDeck, publishDeck, renameDeck, unpublishDeck } from "../actions";
-import { parseDeckIcon } from "../deck-icon";
-import { deckColor } from "../deck-tint";
+import { type Cover, coverOf } from "../cover";
 import { type Card, type Deck, isOffered } from "../library";
 import { leaveThen } from "@/design/use-back-entry";
 import { characters, maxDescriptionLength, parseDisplayName } from "../publishing";
 import { buttonClass } from "@/design/button";
 import { Confirm } from "@/design/confirm";
 import { Sheet } from "@/design/sheet";
-import { DeckAppearanceFields, type Look, lookedTile, setPhoto } from "./deck-appearance";
-import { DeckTile } from "./deck-tile";
+import { CoverChoices } from "./cover-choices";
+import { NoteCover } from "./note-cover";
 import { raised, RowMenu } from "@/design/row-menu";
 
 /** The user's display name as the page read it, or `unread` where it could not be. */
@@ -218,52 +217,36 @@ function RenameSheet({ deck, close, done }: { deck: Deck; close: () => void; don
 }
 
 /**
- * "노트 꾸미기", as the phone's sheet: the tile previewing the choice at twice its size over the
- * choices 새 노트 offers (`DeckAppearanceFields`), over "저장", which stores them (ADR 0159). A
- * failure is said under the photo's buttons and the note stays as it was.
+ * 노트 꾸미기, as the phone's: the covers 새 노트 offers, the one pressed stored, which closes the
+ * sheet. A note with a photo of before the covers shows it over them, and the cover chosen takes
+ * its place.
  */
 function DecorateSheet({ deck, close, done }: { deck: Deck; close: () => void; done: () => void }) {
-  const [look, setLook] = useState<Look>({
-    icon: parseDeckIcon(deck.icon) ?? "layers",
-    color: deckColor(deck),
-    photo: deck.imageUrl ? { kind: "stored" } : { kind: "none" },
-  });
   const [problem, setProblem] = useState("");
   const [pending, start] = useTransition();
-  function save() {
-    const form = new FormData();
-    form.set("deck", deck.id);
-    form.set("icon", look.icon);
-    form.set("color", look.color ?? "");
-    setPhoto(form, look.photo);
+  const photo = deck.imageUrl !== undefined;
+  function store(cover: Cover) {
     setProblem("");
     start(async () => {
-      const result = await decorateDeck(form);
+      const result = await decorateDeck(deck.id, cover);
       if (result.saved) done();
       else setProblem(result.message);
     });
   }
   return (
-    <Sheet title="노트 꾸미기" close={close}>
-      <div className="flex flex-col gap-4 pb-2">
-        <div className="flex justify-center">
-          <DeckTile
-            deck={lookedTile(look, deck.imageUrl)}
-            size="size-[calc(var(--spacing-deck-tile)*2)]"
-          />
-        </div>
-        <DeckAppearanceFields
-          look={look}
-          change={(next) => {
-            setLook(next);
-            setProblem("");
-          }}
-          busy={pending}
-          problem={problem}
-        />
-        <button type="button" disabled={pending} onClick={save} className={primary}>
-          저장
-        </button>
+    <Sheet
+      title="노트 꾸미기"
+      description={photo ? "표지를 고르면 지금 사진은 지워져요" : "외운 만큼 색이 칠해져요"}
+      close={close}
+    >
+      <div className="flex flex-col gap-4 pt-4 pb-2">
+        {photo && (
+          <div className="flex justify-center">
+            <NoteCover deck={deck} painted={1} size="size-cover-preview" />
+          </div>
+        )}
+        {problem && <Problem>{problem}</Problem>}
+        <CoverChoices selected={photo ? null : coverOf(deck)} choose={store} disabled={pending} />
       </div>
     </Sheet>
   );
@@ -460,13 +443,17 @@ function DeleteSheet({
       pending={pending}
       onConfirm={() => {
         start(async () => {
-          const result = await deleteDeck(deck.id);
-          if (result.deleted)
-            leaveThen(() => {
-              close();
-              router.push("/decks");
-            });
-          else setProblem(result.message);
+          try {
+            const result = await deleteDeck(deck.id);
+            if (result.deleted)
+              leaveThen(() => {
+                close();
+                router.push("/decks");
+              });
+            else setProblem(result.message);
+          } catch {
+            setProblem("노트를 삭제하지 못했어요. 다시 시도해 주세요.");
+          }
         });
       }}
       close={close}

@@ -11,8 +11,9 @@ import 'sync_store.dart';
 
 /// One sync run for the signed-in account: claim the database, read the
 /// horizon, pull the models the account runs and every table, rebuilding one
-/// the horizon has passed, and the study settings, compute the memories that
-/// changed, then push what is unsynced and purge the local tombstones.
+/// the horizon has passed, compute the memories that changed, settle the past
+/// study days' goals, pull the study settings, then push what is unsynced and
+/// purge the local tombstones.
 class Synchronizer {
   Synchronizer(this._store, this._server, {this.pageSize = 500}) {
     final decks = PushQueue<DeckRow>(
@@ -34,9 +35,25 @@ class Synchronizer {
         drop: (keys) => _store.drop(SyncedTable.cards, keys),
       ),
     );
+    // The days the server took of the last request: it leaves out one that has
+    // begun in no time zone, which then stays unsynced (ADR 0331).
+    var taken = const <String>{};
     _queues = [
       decks,
       cards,
+      // Before the answers: another device that pulled a day's answers without
+      // its goal would take the day for one that was met.
+      PushQueue<StudyGoalRow>(
+        unsynced: _store.unsyncedStudyGoals,
+        send: (owner, rows) async =>
+            taken = await _server.pushStudyGoals(owner, rows),
+        acknowledge: (rows) => _store.acknowledgeStudyGoals([
+          for (final row in rows)
+            if (taken.contains(row.day)) row,
+        ]),
+        keyOf: (row) => row.day,
+        pageSize: pageSize,
+      ),
       PushQueue<ReviewRow>(
         unsynced: _store.unsyncedReviews,
         send: _server.pushReviews,
@@ -94,6 +111,7 @@ class Synchronizer {
     await _store.applyScheduleModels(await _server.pullScheduleModels(account));
     await _pull(account, horizon);
     await _store.refoldStale();
+    await _store.settleStudyGoals();
     // The study settings are one row a user, pulled whole each run.
     await _store.applyStudySettings(await _server.pullStudySettings(account));
     var complete = true;
@@ -130,6 +148,15 @@ class Synchronizer {
           (after, limit) => _server.pullCards(account, after, limit),
           _store.applyCards,
           (row) => row.id,
+        ),
+        // Before the answers, as they are pushed.
+        await _pullTable(
+          SyncedTable.studyGoals,
+          cursors.studyGoalsRevision,
+          horizon,
+          (after, limit) => _server.pullStudyGoals(account, after, limit),
+          _store.applyStudyGoals,
+          (row) => row.day,
         ),
         await _pullTable(
           SyncedTable.reviews,

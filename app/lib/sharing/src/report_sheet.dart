@@ -106,13 +106,13 @@ class _MadeCardSheetState extends State<MadeCardSheet> {
                 value: i,
                 contentPadding: EdgeInsets.zero,
                 title: Text(
-                  keepWords(plainText(card.front)),
+                  keepWords(describeContent(l10n, card.front)),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: AppType.body.copyWith(color: colors.ink),
                 ),
                 subtitle: Text(
-                  keepWords(plainText(card.back)),
+                  keepWords(describeContent(l10n, card.back)),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: AppType.body.copyWith(color: colors.muted),

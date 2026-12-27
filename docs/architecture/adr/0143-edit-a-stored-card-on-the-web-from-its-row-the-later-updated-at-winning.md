@@ -1,6 +1,6 @@
 # ADR 0143: Edit a stored card on the web from its row, the later `updated_at` winning
 
-> Status: accepted
+> Status: accepted; its "No delete" superseded by ADR-0332
 > Date: 2026-11-02
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

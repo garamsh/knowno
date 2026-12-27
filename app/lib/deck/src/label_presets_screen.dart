@@ -49,7 +49,11 @@ class PartOfSpeechPresetsScreen extends ConsumerStatefulWidget {
 
 class _PartOfSpeechPresetsScreenState
     extends ConsumerState<PartOfSpeechPresetsScreen> {
-  late List<LabelPreset> _presets = labelPresets(ref.read(deckStorageProvider));
+  late final _owner = ref.read(labelOwnerProvider);
+  late List<LabelPreset> _presets = labelPresets(
+    ref.read(deckStorageProvider),
+    _owner,
+  );
 
   /// The preset being edited, by its place, or null.
   int? _editing;
@@ -73,7 +77,7 @@ class _PartOfSpeechPresetsScreenState
     setState(() => _presets = presets);
     await reportingFailure(
       context,
-      () => saveLabelPresets(ref.read(deckStorageProvider), presets),
+      () => saveLabelPresets(ref.read(deckStorageProvider), _owner, presets),
     );
   }
 
@@ -339,7 +343,8 @@ class _PresetRow extends StatelessWidget {
 }
 
 /// The preset being edited: its label and its name, and "완료". An empty
-/// label says so under it.
+/// label says so under it. Its text starts where the group's rows' text does,
+/// clear of the group's rounded corners.
 class _EditingRow extends StatelessWidget {
   const _EditingRow({
     required this.label,
@@ -375,7 +380,10 @@ class _EditingRow extends StatelessWidget {
       onPressed: onDone,
     );
     return Padding(
-      padding: const EdgeInsets.all(groupInset),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.s16,
+        vertical: AppSpace.s12,
+      ),
       child: _labelFits(context)
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.start,

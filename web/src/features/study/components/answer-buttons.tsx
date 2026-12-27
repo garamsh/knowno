@@ -1,5 +1,6 @@
 "use client";
 
+import { AppIcon } from "@/design/app-icon";
 import { buttonSize } from "@/design/button";
 
 import type { Answer } from "../answer-write";
@@ -45,8 +46,9 @@ export function AnswerButtons({
       <button
         type="button"
         onClick={onGuide}
-        className="pressable min-h-tap-target shrink-0 rounded-button px-2 text-caption text-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        className="pressable flex min-h-tap-target shrink-0 items-center gap-2 rounded-button px-2 text-offer text-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
       >
+        <AppIcon name="question" className="size-4.5" />
         안내 다시 보기
       </button>
       <button

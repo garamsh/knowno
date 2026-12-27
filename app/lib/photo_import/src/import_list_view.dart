@@ -5,40 +5,67 @@ import '../../deck/deck.dart';
 import '../../design/app_button.dart';
 import '../../design/app_choice.dart';
 import '../../design/app_menu.dart';
-import '../../design/round_check.dart';
+import '../../design/faded_end.dart';
 import '../../design/theme.dart';
-import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
+import '../../refinement/refinement.dart';
 import 'card_edit_sheet.dart';
+import 'card_tile.dart';
+import 'failure.dart';
+import 'failure_message.dart';
+import 'import_job.dart';
 import 'import_list.dart';
+import 'list_header.dart';
+import 'photo_panel.dart';
 import 'photo_viewer.dart';
+import 'reread_footer.dart';
+import 'source_photos_link.dart';
+import 'source_words.dart';
+import 'unread_place.dart';
 
-/// The cards made from the photo, as one list in sections by topic: each row
-/// included or left out by its check or a swipe left, and edited in a sheet
-/// on a tap; each section's cards take the form its menu sets. The button
-/// adds every included row's cards.
+/// The least height, in the units of the text size, that leaves the list room
+/// under a header that stays in sight.
+const _listRoom = 480.0;
+
+/// Edits a card that stands as its 칸; resolves to them, or to null when the
+/// user changed nothing.
+typedef CardEditing = Future<List<Cell>?> Function(
+  BuildContext context,
+  List<Cell> cells,
+);
+
+/// The cards made, over the button that adds them to the note.
+///
+/// The title counts them, or says what a refinement does or did; under it the
+/// note they go into, a tap away from another, and the refining actions, all in
+/// sight over the list while it has the room ([_listRoom]). What of the photos was not read comes first, then
+/// each card, every one drawn one way ([cardLayoutOf]), with several topics
+/// or photos under a heading each. A tap edits a card; a swipe left leaves it
+/// out. While a refinement or a second reading is under way the cards stand
+/// dimmed and still.
 class ImportListView extends StatefulWidget {
   const ImportListView({
     super.key,
+    required this.job,
     required this.list,
-    required this.photos,
     required this.decks,
     required this.target,
     required this.onTarget,
     required this.saving,
-    required this.onChanged,
     required this.onCancel,
     required this.onRetake,
     required this.retakeLabel,
     required this.onReport,
     required this.onAddPhotos,
+    required this.onEditCells,
     required this.onSave,
+    required this.now,
   });
 
-  final ImportList list;
+  final ImportJob job;
 
-  /// The photos the rows come from, in the list's order.
-  final List<ImageProvider> photos;
+  /// [job]'s list.
+  final ImportList list;
   final List<Deck> decks;
 
   /// The deck the cards go into; null for a new deck.
@@ -49,90 +76,287 @@ class ImportListView extends StatefulWidget {
 
   final bool saving;
 
-  /// Called after [list] changed in place.
-  final VoidCallback onChanged;
-
   final VoidCallback onCancel;
 
-  /// Takes another photo in place of the one there is; null with several.
+  /// Chooses other photos in place of the one there is; null with several.
   final VoidCallback? onRetake;
 
-  /// What the retake is called: "다시 찍기", or "다시 선택" for a photo
-  /// from the album.
+  /// What [onRetake] is called.
   final String retakeLabel;
 
-  /// Reports one of the cards; null where the app cannot.
+  /// Reports one of the cards; null where none can be.
   final VoidCallback? onReport;
 
   /// Adds more photos to the import; null once it holds as many as it can.
   final VoidCallback? onAddPhotos;
 
+  /// Edits a card that stands as its 칸; null where nothing can.
+  final CardEditing? onEditCells;
+
   final VoidCallback onSave;
+
+  /// The time, for when a used-up limit ends.
+  final DateTime Function() now;
 
   @override
   State<ImportListView> createState() => _ImportListViewState();
 }
 
 class _ImportListViewState extends State<ImportListView> {
+  ImportJob get _job => widget.job;
   ImportList get _list => widget.list;
 
   /// The photos whose groups are collapsed, counted from 0.
   final _collapsed = <int>{};
 
+  /// What the user wrote of each unread place, and asked in words, so that a
+  /// sheet opened again after a failure holds it.
+  final _written = <UnreadPlace, String>{};
+  var _asked = '';
+
   void _change(VoidCallback change) {
     setState(change);
-    widget.onChanged();
+    _job.listEdited();
   }
 
-  /// Opens [row]'s edit sheet. The row keeps the state it had, so an edit
-  /// whose front the deck holds is not left out: it merges back when saved.
-  Future<void> _edit(ImportRow row) async {
+  /// Opens [row] for editing. The row keeps the state it had, so an edit whose
+  /// front the deck holds is not left out: it merges back when saved.
+  Future<void> _edit(ImportRow row, SectionForm form) async {
     final included = _list.isIncluded(row);
-    if (await showCardEditSheet(context, row)) {
-      _change(() => row.included ??= included);
+    if (row.cells == null && row.wholeFront == null) {
+      if (await showCardEditSheet(
+        context,
+        row,
+        onLeaveOut: included ? () => _include(row, false) : null,
+      )) {
+        _change(() => row.included ??= included);
+      }
+      return;
+    }
+    final cells = await widget.onEditCells?.call(
+      context,
+      row.cards(form).first,
+    );
+    if (cells == null || !mounted) return;
+    _change(() {
+      row.cells = cells;
+      row.included ??= included;
+    });
+  }
+
+  void _include(ImportRow row, bool include) =>
+      _change(() => row.included = include);
+
+  List<ImageProvider?> get _images => [
+    for (final photo in _job.listed) _job.imageOf(photo),
+  ];
+
+  SourceWords get _words =>
+      SourceWords.of(AppLocalizations.of(context), _job.listed);
+
+  Future<void> _askInWords() async {
+    final asked = await showAskSheet(
+      context,
+      draft: _asked,
+      onDraft: (draft) => _asked = draft,
+    );
+    if (asked != null) await _job.refine(InWords(asked));
+  }
+
+  /// Makes more cards of the one photo, or of the one the user chooses.
+  Future<void> _more() async {
+    final photos = [
+      for (final (i, photo) in _job.listed.indexed)
+        if (_job.canRefine(photo)) (i, photo),
+    ];
+    final photo = photos.length == 1
+        ? photos.single.$2
+        : (await showAppChoice<JobPhoto>(
+            context,
+            title: _words.moreFrom,
+            options: [
+              for (final (i, photo) in photos)
+                (title: _words.name(i), value: photo),
+            ],
+          ))?.value;
+    if (photo != null) await _job.makeMore(photo);
+  }
+
+  /// Opens the photos full screen on the one counted [index], each over the way
+  /// to read it again.
+  Future<void> _openPhoto(int index) => showPhotoViewer(
+    context,
+    _images,
+    index,
+    words: _words,
+    footer: (index) => RereadFooter(
+      job: _job,
+      photo: _job.listed[index],
+      words: _words,
+      now: widget.now,
+    ),
+  );
+
+  Future<void> _writePlace(int index) async {
+    final photo = _job.listed[index];
+    final place = photo.unread.first;
+    final image = _job.imageOf(photo);
+    if (image == null) return;
+    final written = await showWritePlaceSheet(
+      context,
+      photo: photo,
+      image: image,
+      place: place,
+      words: _words,
+      index: index,
+      draft: _written[place] ?? '',
+      onDraft: (draft) => _written[place] = draft,
+      onOpenPhoto: () =>
+          showPhotoViewer(context, _images, index, words: _words),
+    );
+    if (written != null) {
+      await _job.makeMore(photo, place: place, written: written);
     }
   }
 
-  /// A section's header and its rows.
-  List<Widget> _section(ImportSection section) {
-    final colors = AppColors.of(context);
+  /// What of the photo counted [index] was not read, and that it held more
+  /// cards than were made.
+  List<Widget> _panelsOf(int index) {
+    final l10n = AppLocalizations.of(context);
+    final photo = _job.listed[index];
+    final image = _job.imageOf(photo);
     return [
-      const SizedBox(height: AppSpace.s20),
-      _SectionHeader(
-        list: _list,
-        section: section,
-        onChanged: () => _change(() {}),
-      ),
-      const SizedBox(height: AppSpace.s8),
-      DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.field),
+      if (photo.cut)
+        PhotoPanel(
+          picture: PhotoPile(images: [image]),
+          message: l10n.photoCut,
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.field),
-          child: Column(
-            children: [
-              for (final (i, row) in section.rows.indexed)
-                _RowTile(
-                  key: ObjectKey(row),
-                  sides: sidesOf(row.cards(section.form).first),
-                  wholeFront: row.wholeFront,
-                  included: _list.isIncluded(row),
-                  inDeck: _list.isDuplicate(row),
-                  first: i == 0,
-                  onCheck: row.savable
-                      ? () =>
-                            _change(() => row.included = !_list.isIncluded(row))
-                      : null,
-                  onExclude: () => _change(() => row.included = false),
-                  // A table or cloze row cannot be edited yet.
-                  onEdit: row.wholeFront == null ? () => _edit(row) : null,
-                ),
-            ],
+      if (photo.unread.isNotEmpty && image != null)
+        PhotoPanel(
+          picture: PlacePhoto(
+            photo: photo,
+            image: image,
+            place: photo.unread.first,
+            width: AppSize.placePhoto.width,
+            height: AppSize.placePhoto.height,
+            label: _words.view(index),
+            onTap: () => _openPhoto(index),
+          ),
+          message: l10n.unreadPlaces(photo.unread.length),
+          actions: [
+            if (_job.canReread(photo))
+              (
+                label: l10n.reread,
+                onTap: _job.changing || _job.reading
+                    ? null
+                    : () => _job.rereadPhoto(photo),
+              ),
+            if (_job.canRefine(photo) && !_job.refineUsedUp)
+              (
+                label: l10n.unreadWrite,
+                onTap: _job.changing ? null : () => _writePlace(index),
+              ),
+          ],
+        ),
+    ].map(_belowPanel).toList();
+  }
+
+  static Widget _belowPanel(Widget panel) => Padding(
+    padding: const EdgeInsets.only(bottom: AppSpace.s12),
+    child: panel,
+  );
+
+  /// The photos that gave no card, with why where one reason is all theirs.
+  Widget? get _failedPanel {
+    final failures = _job.failures;
+    if (failures.isEmpty) return null;
+    final l10n = AppLocalizations.of(context);
+    final shared = sharedFailure(failures);
+    return _belowPanel(
+      PhotoPanel(
+        picture: PhotoPile(
+          images: [for (final photo in _job.failed) _job.imageOf(photo)],
+        ),
+        message: SourceWords.of(l10n, _job.failed).notRead(failures.length),
+        note: switch (describeNoCards(l10n, shared, pdf: _job.pdf)) {
+          (final title, _)
+              when title == l10n.makingFailedTitle &&
+                  isRetryable(shared) &&
+                  shared is! NoAnswerInTime =>
+            l10n.photoNotCounted,
+          _ => describePhotoImportFailure(l10n, shared, pdf: _job.pdf),
+        },
+        actions: [
+          if (failures.any(isRetryable))
+            (label: l10n.retry, onTap: _job.retryFailed),
+          (label: l10n.photoDrop, onTap: _job.dropFailed),
+        ],
+      ),
+    );
+  }
+
+  /// The section chosen in the ⋯ menu, whose form it shows until it closes;
+  /// null while it shows them all.
+  ImportSection? _menuSection;
+
+  /// The form of the one of [sections] chosen, or of the only one; with several
+  /// and none chosen, each by its photo and its topic, where more than one has
+  /// them.
+  List<Widget> _formMenu(AppLocalizations l10n, List<ImportSection> sections) {
+    final chosen = sections.length == 1 ? sections.single : _menuSection;
+    if (chosen != null && sections.contains(chosen)) {
+      return _formItems(context, _list, chosen, () => _change(() {}));
+    }
+    return [
+      for (final section in sections)
+        MenuItemButton(
+          closeOnActivate: false,
+          onPressed: () => setState(() => _menuSection = section),
+          leadingIcon: const SizedBox(width: AppSize.smallIcon),
+          child: Text(
+            [
+              if (_list.photoCount > 1) _words.name(section.photo),
+              if (_list.photoCount == 1 ||
+                  _list.sectionsOf(section.photo).length > 1)
+                _topicOf(l10n, section),
+            ].join(', '),
           ),
         ),
-      ),
+    ];
+  }
+
+  /// A section's topic, where [titled], and its cards.
+  List<Widget> _section(
+    ImportSection section, {
+    required bool titled,
+    required CardLayout layout,
+  }) {
+    final changed = _job.refined;
+    return [
+      if (titled) _TopicLine(section: section),
+      for (final row in section.rows)
+        // Made as it scrolls into view, so a long list costs no more.
+        Builder(
+          key: ObjectKey(row),
+          builder: (_) => CardTile(
+            key: ObjectKey(row),
+            sides: sidesOf(row.cards(section.form).first),
+            wholeFront: row.wholeFront,
+            layout: layout,
+            included: _list.isIncluded(row, section),
+            inDeck: _list.isDuplicate(row, section),
+            changed:
+                changed != null &&
+                (changed.changed.contains(row) || changed.added.contains(row)),
+            onInclude: row.savable ? (include) => _include(row, include) : null,
+            onEdit:
+                (row.cells == null && row.wholeFront == null) ||
+                    widget.onEditCells != null
+                ? () => _edit(row, section.form)
+                : null,
+          ),
+        ),
+      const SizedBox(height: AppSpace.s8),
     ];
   }
 
@@ -140,132 +364,188 @@ class _ImportListViewState extends State<ImportListView> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = AppColors.of(context);
-    final count = _list.cardCount;
-    final rows = _list.rows.length;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final sections = _list.sections;
+    final actions = [
+      if (widget.onRetake case final onRetake?) (widget.retakeLabel, onRetake),
+      if (widget.onReport case final onReport?) (l10n.reportCardMenu, onReport),
+    ];
+    final menu = [
+      ..._formMenu(l10n, sections),
+      if (actions.isNotEmpty && _menuSection == null) ...[
+        _menuRule(colors),
+        for (final (label, onPressed) in actions)
+          MenuItemButton(
+            onPressed: onPressed,
+            leadingIcon: const SizedBox(width: AppSize.smallIcon),
+            child: Text(label),
+          ),
+      ],
+    ];
     return Scaffold(
-      // × closes, as every other screen's top bar does; the retake waits in
-      // ⋯, so the bar holds no words.
       appBar: AppBar(
         leading: IconButton(
           tooltip: l10n.close,
           icon: const Icon(LucideIcons.x),
-          onPressed: widget.onCancel,
+          onPressed: widget.saving ? null : widget.onCancel,
         ),
+        toolbarHeight: AppButton.barHeight(context),
         actions: [
-          if (widget.onRetake != null || widget.onReport != null)
-            PopupMenuButton<VoidCallback>(
-              tooltip: l10n.importActions,
-              icon: const Icon(LucideIcons.ellipsisVertical),
-              onSelected: (action) => action(),
-              itemBuilder: (_) => [
-                if (widget.onRetake case final onRetake?)
-                  PopupMenuItem(
-                    value: onRetake,
-                    child: Text(widget.retakeLabel),
-                  ),
-                if (widget.onReport case final onReport?)
-                  PopupMenuItem(
-                    value: onReport,
-                    child: Text(l10n.reportCardMenu),
-                  ),
-              ],
+          SourcePhotosLink(
+            icon: _job.pdf ? LucideIcons.fileText : LucideIcons.image,
+            label: _words.source,
+            onTap: widget.saving ? null : () => _openPhoto(0),
+          ),
+          AppMenu(
+            items: menu,
+            onClose: () => setState(() => _menuSection = null),
+            builder: (context, controller, _) => IconButton(
+              tooltip: _words.actions,
+              icon: const Icon(LucideIcons.ellipsis),
+              onPressed: widget.saving
+                  ? null
+                  : () => controller.isOpen
+                        ? controller.close()
+                        : controller.open(),
             ),
+          ),
         ],
       ),
-      body: Stack(
-        children: [
-          ListView(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpace.gutter,
-              0,
-              AppSpace.gutter,
-              AppSize.cta + AppSize.cta + AppSpace.s40,
-            ),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          // A sheet's keyboard over the list takes none of its room.
+          final room = constraints.maxHeight + keyboard;
+          final stays =
+              room >= MediaQuery.textScalerOf(context).scale(_listRoom);
+          final layout = cardLayoutOf(
+            context,
+            constraints.maxWidth - 2 * AppSpace.gutter,
+          );
+          final header = ListHeader(
+            job: _job,
+            cards: _list.rows.length,
+            deck: widget.target?.name,
+            stays: stays,
+            saving: widget.saving,
+            onDeck: () => _chooseTarget(context),
+            onAsk: _job.refine,
+            onMore: _more,
+            onInWords: _askInWords,
+          );
+          final held = _job.changing || widget.saving;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  _list.allVocabulary
-                      ? l10n.importTitleWords
-                      : l10n.importTitleCards(rows),
-                  style: AppType.title.copyWith(color: colors.ink),
-                ),
-              ),
-              _DeckLine(
-                name: widget.target?.name,
-                onTap: () => _chooseTarget(context),
-              ),
-              if (_list.photoCount <= 1)
-                for (final section in _list.sections) ..._section(section)
-              else
-                for (var photo = 0; photo < _list.photoCount; photo++) ...[
-                  const SizedBox(height: AppSpace.s28),
-                  _PhotoHeader(
-                    number: photo + 1,
-                    photos: widget.photos,
-                    rows: _list
-                        .sectionsOf(photo)
-                        .fold(
-                          0,
-                          (count, section) => count + section.rows.length,
-                        ),
-                    expanded: !_collapsed.contains(photo),
-                    onToggle: () => setState(
-                      () => _collapsed.contains(photo)
-                          ? _collapsed.remove(photo)
-                          : _collapsed.add(photo),
-                    ),
+              if (stays)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpace.gutter,
                   ),
-                  if (!_collapsed.contains(photo))
-                    for (final section in _list.sectionsOf(photo))
-                      ..._section(section),
-                ],
-              if (widget.onAddPhotos case final onAddPhotos?) ...[
-                const SizedBox(height: AppSpace.s24),
-                AppButton(
-                  label: AppLocalizations.of(context).addPhotos,
-                  icon: LucideIcons.imagePlus,
-                  variant: AppButtonVariant.secondary,
-                  onPressed: onAddPhotos,
+                  child: header,
                 ),
-              ],
-            ],
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [colors.ground.withValues(alpha: 0), colors.ground],
-                  stops: const [0, 0.3],
+              Expanded(
+                child: FadedEnd(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpace.gutter,
+                      0,
+                      AppSpace.gutter,
+                      AppSpace.s28,
+                    ),
+                    children: [
+                      if (!stays) header,
+                      for (final child in _children(l10n, layout))
+                        _Held(key: child.key, held: held, child: child),
+                    ],
+                  ),
                 ),
               ),
-              child: SafeArea(
+              SafeArea(
                 top: false,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(
                     AppSpace.gutter,
-                    AppSpace.s24,
+                    AppSpace.s12,
                     AppSpace.gutter,
                     AppSpace.s16,
                   ),
-                  child: AppButton(
-                    label: l10n.importAdd(count),
-                    size: AppButtonSize.cta,
-                    loading: widget.saving,
-                    onPressed: count == 0 ? null : widget.onSave,
-                  ),
+                  child: _addButton(l10n),
                 ),
               ),
-            ),
-          ),
-        ],
+            ],
+          );
+        },
       ),
     );
+  }
+
+  Widget _addButton(AppLocalizations l10n) {
+    final count = _list.cardCount;
+    return AppButton(
+      // The largest text sizes leave the whole label no room on one line.
+      label: MediaQuery.textScalerOf(context).scale(1) >= 2.5
+          ? l10n.importAddShort(count)
+          : l10n.importAdd(count),
+      size: AppButtonSize.cta,
+      loading: widget.saving,
+      // The cards a refinement still holds would be saved as they were, and
+      // those of a photo still being read not at all.
+      onPressed: count == 0 || _job.changing || _job.reading
+          ? null
+          : widget.onSave,
+    );
+  }
+
+  List<Widget> _children(AppLocalizations l10n, CardLayout layout) {
+    final (words, images) = (_words, _images);
+    return [
+      ?_failedPanel,
+      if (_list.photoCount <= 1) ...[
+        ..._panelsOf(0),
+        for (final section in _list.sections)
+          ..._section(
+            section,
+            titled: _list.sections.length > 1,
+            layout: layout,
+          ),
+      ] else
+        for (var photo = 0; photo < _list.photoCount; photo++) ...[
+          _PhotoHeader(
+            index: photo,
+            words: words,
+            photos: images,
+            onPhoto: () => _openPhoto(photo),
+            rows: _list
+                .sectionsOf(photo)
+                .fold(0, (count, section) => count + section.rows.length),
+            shared: _list.sharedOf(photo),
+            expanded: !_collapsed.contains(photo),
+            onToggle: () => setState(
+              () => _collapsed.contains(photo)
+                  ? _collapsed.remove(photo)
+                  : _collapsed.add(photo),
+            ),
+          ),
+          const SizedBox(height: AppSpace.s8),
+          ..._panelsOf(photo),
+          if (!_collapsed.contains(photo))
+            for (final section in _list.sectionsOf(photo))
+              ..._section(
+                section,
+                titled: _list.sectionsOf(photo).length > 1,
+                layout: layout,
+              ),
+        ],
+      if (widget.onAddPhotos case final onAddPhotos?) ...[
+        const SizedBox(height: AppSpace.s8),
+        AppButton(
+          label: l10n.addPhotos,
+          icon: LucideIcons.imagePlus,
+          variant: AppButtonVariant.flat,
+          onPressed: onAddPhotos,
+        ),
+      ],
+    ];
   }
 
   Future<void> _chooseTarget(BuildContext context) async {
@@ -283,422 +563,188 @@ class _ImportListViewState extends State<ImportListView> {
   }
 }
 
-/// "노트 '`name`'에 추가돼요", or "새 노트에 추가돼요" while no deck is chosen, the
-/// name a button that opens the deck chooser.
-class _DeckLine extends StatelessWidget {
-  const _DeckLine({required this.name, required this.onTap});
+/// [child] of the list, dimmed and out of reach while [held]; the list still
+/// scrolls.
+class _Held extends StatelessWidget {
+  const _Held({super.key, required this.held, required this.child});
 
-  /// The chosen deck's name, or null for a new deck made on saving.
-  final String? name;
-  final VoidCallback onTap;
+  final bool held;
+  final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final colors = AppColors.of(context);
-    // The localized line, split around the name it holds.
-    const marker = '\u0000';
-    final name = this.name;
-    final [
-      before,
-      after,
-    ] = (name == null ? l10n.importNewDeck(marker) : l10n.importDeck(marker))
-        .split(marker);
-    final style = AppType.bodyStrong.copyWith(color: colors.muted);
-    return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        if (before.isNotEmpty) Text(before, style: style),
-        TextButton(
-          onPressed: onTap,
-          style: TextButton.styleFrom(
-            padding: EdgeInsets.zero,
-            minimumSize: const Size(0, AppSize.tapTarget),
-            tapTargetSize: MaterialTapTargetSize.padded,
-            foregroundColor: colors.ink,
-            textStyle: AppType.bodyStrong.copyWith(
-              fontWeight: FontWeight.w600,
-              decoration: TextDecoration.underline,
-            ),
-          ),
-          child: Text(name ?? l10n.newDeck),
-        ),
-        if (after.isNotEmpty) Text(after, style: style),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => IgnorePointer(
+    ignoring: held,
+    child: Opacity(opacity: held ? AppFade.held : 1, child: child),
+  );
 }
 
-/// A section's topic and row count, and the menu of its cards' form.
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({
-    required this.list,
-    required this.section,
-    required this.onChanged,
-  });
+/// The heavier rule between a menu's groups.
+Widget _menuRule(AppColors colors) => Divider(
+  height: AppSpace.s4,
+  thickness: AppSpace.s4,
+  color: colors.hairline,
+);
 
-  final ImportList list;
+/// The menu of [section]'s form and of its rows as one, which calls [onChanged]
+/// after a change.
+List<Widget> _formItems(
+  BuildContext context,
+  ImportList list,
+  ImportSection section,
+  VoidCallback onChanged,
+) {
+  final l10n = AppLocalizations.of(context);
+  final colors = AppColors.of(context);
+  final form = section.form;
+  void set(SectionForm next) {
+    section.form = next;
+    onChanged();
+  }
+
+  /// A menu item that does [onTap]: a choice, read as checked or not, when
+  /// [checked] is given, else a plain action.
+  Widget item(String label, {bool? checked, required VoidCallback onTap}) {
+    final button = MenuItemButton(
+      onPressed: onTap,
+      leadingIcon: SizedBox(
+        width: AppSize.smallIcon,
+        child: checked == true
+            ? const Icon(LucideIcons.check, size: AppSize.smallIcon)
+            : null,
+      ),
+      child: Text(label),
+    );
+    // One node, so a screen reader hears a choice's state with its label.
+    return checked == null
+        ? button
+        : MergeSemantics(
+            child: Semantics(checked: checked, child: button),
+          );
+  }
+
+  final separator = _menuRule(colors);
+  final anyIncluded = section.rows.any((row) => list.isIncluded(row, section));
+  final pronunciations = section.rows.any((row) => row.pronunciation != null);
+  final extras = section.rows.any((row) => row.extras.isNotEmpty);
+  return [
+    if (form case final VocabularyForm vocabulary) ...[
+      for (final (direction, label) in [
+        (Direction.forward, l10n.importForward),
+        (Direction.backward, l10n.importBackward),
+        (Direction.both, l10n.importBoth),
+      ])
+        item(
+          label,
+          checked: vocabulary.direction == direction,
+          onTap: () => set(vocabulary.copyWith(direction: direction)),
+        ),
+      separator,
+      item(
+        l10n.importFirstSense,
+        checked: vocabulary.firstSenseOnly,
+        onTap: () => set(
+          vocabulary.copyWith(firstSenseOnly: !vocabulary.firstSenseOnly),
+        ),
+      ),
+      item(
+        l10n.importShowPos,
+        checked: vocabulary.showPos,
+        onTap: () => set(vocabulary.copyWith(showPos: !vocabulary.showPos)),
+      ),
+      if (pronunciations)
+        item(
+          l10n.importShowPronunciation,
+          checked: vocabulary.showPronunciation,
+          onTap: () => set(
+            vocabulary.copyWith(
+              showPronunciation: !vocabulary.showPronunciation,
+            ),
+          ),
+        ),
+      if (extras)
+        item(
+          l10n.importShowExtras,
+          checked: vocabulary.showExtras,
+          onTap: () =>
+              set(vocabulary.copyWith(showExtras: !vocabulary.showExtras)),
+        ),
+    ],
+    if (form case NoteForm(:final swapped)
+        when section.rows.any((row) => row.wholeFront == null))
+      item(
+        l10n.importSwap,
+        checked: swapped,
+        onTap: () => set(NoteForm(swapped: !swapped)),
+      ),
+    separator,
+    item(
+      anyIncluded ? l10n.importDropSection : l10n.importKeepSection,
+      onTap: () {
+        list.toggleSection(section);
+        onChanged();
+      },
+    ),
+  ];
+}
+
+/// The topic and row count of a section, over its cards, where one photo's
+/// stand under several.
+class _TopicLine extends StatelessWidget {
+  const _TopicLine({required this.section});
+
   final ImportSection section;
 
-  /// Called after the section's form or rows changed.
-  final VoidCallback onChanged;
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final colors = AppColors.of(context);
-    final topic = section.topic;
-    final title = section.identify ? l10n.importIdentifySection(topic) : topic;
-    final form = section.form;
-    final formLabel = switch (form) {
-      VocabularyForm(direction: Direction.forward) => l10n.importForward,
-      VocabularyForm(direction: Direction.backward) => l10n.importBackward,
-      VocabularyForm(direction: Direction.both) => l10n.importBothShort,
-      NoteForm(swapped: false) => l10n.importNoteForward,
-      NoteForm(swapped: true) => l10n.importNoteSwapped,
-    };
-    void set(SectionForm next) {
-      section.form = next;
-      onChanged();
-    }
-
-    /// A menu item that does [onTap]: a choice, read as checked or not, when
-    /// [checked] is given, else a plain action.
-    Widget item(String label, {bool? checked, required VoidCallback onTap}) {
-      final button = MenuItemButton(
-        onPressed: onTap,
-        leadingIcon: SizedBox(
-          width: AppSize.smallIcon,
-          child: checked == true
-              ? const Icon(LucideIcons.check, size: AppSize.smallIcon)
-              : null,
-        ),
-        child: Text(label),
-      );
-      // One node, so a screen reader hears a choice's state with its label.
-      return checked == null
-          ? button
-          : MergeSemantics(
-              child: Semantics(checked: checked, child: button),
-            );
-    }
-
-    // The heavier rule between a menu's groups.
-    final separator = Divider(
-      height: AppSpace.s4,
-      thickness: AppSpace.s4,
-      color: colors.hairline,
-    );
-    final anyIncluded = section.rows.any(list.isIncluded);
-    final pronunciations = section.rows.any((row) => row.pronunciation != null);
-    final extras = section.rows.any((row) => row.extras.isNotEmpty);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.only(
-              left: AppSpace.s4,
-              bottom: AppSpace.s12,
-            ),
-            child: Text(
-              l10n.importSection(title, section.rows.length),
-              style: AppType.caption.copyWith(color: colors.muted),
-            ),
-          ),
-        ),
-        AppMenu(
-          items: [
-            if (form case final VocabularyForm vocabulary) ...[
-              for (final (direction, label) in [
-                (Direction.forward, l10n.importForward),
-                (Direction.backward, l10n.importBackward),
-                (Direction.both, l10n.importBoth),
-              ])
-                item(
-                  label,
-                  checked: vocabulary.direction == direction,
-                  onTap: () => set(vocabulary.copyWith(direction: direction)),
-                ),
-              separator,
-              item(
-                l10n.importFirstSense,
-                checked: vocabulary.firstSenseOnly,
-                onTap: () => set(
-                  vocabulary.copyWith(
-                    firstSenseOnly: !vocabulary.firstSenseOnly,
-                  ),
-                ),
-              ),
-              item(
-                l10n.importShowPos,
-                checked: vocabulary.showPos,
-                onTap: () =>
-                    set(vocabulary.copyWith(showPos: !vocabulary.showPos)),
-              ),
-              if (pronunciations)
-                item(
-                  l10n.importShowPronunciation,
-                  checked: vocabulary.showPronunciation,
-                  onTap: () => set(
-                    vocabulary.copyWith(
-                      showPronunciation: !vocabulary.showPronunciation,
-                    ),
-                  ),
-                ),
-              if (extras)
-                item(
-                  l10n.importShowExtras,
-                  checked: vocabulary.showExtras,
-                  onTap: () => set(
-                    vocabulary.copyWith(showExtras: !vocabulary.showExtras),
-                  ),
-                ),
-            ],
-            if (form case NoteForm(:final swapped)
-                when section.rows.any((row) => row.wholeFront == null))
-              item(
-                l10n.importSwap,
-                checked: swapped,
-                onTap: () => set(NoteForm(swapped: !swapped)),
-              ),
-            separator,
-            item(
-              anyIncluded ? l10n.importDropSection : l10n.importKeepSection,
-              onTap: () {
-                list.toggleSection(section);
-                onChanged();
-              },
-            ),
-          ],
-          builder: (context, controller, _) => Semantics(
-            container: true,
-            button: true,
-            label: l10n.importFormMenu(title, formLabel),
-            excludeSemantics: true,
-            child: TextButton(
-              onPressed: () =>
-                  controller.isOpen ? controller.close() : controller.open(),
-              style: TextButton.styleFrom(
-                foregroundColor: colors.ink,
-                minimumSize: const Size(AppSize.tapTarget, AppSize.tapTarget),
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.s4),
-                textStyle: AppType.caption.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: AppSpace.s4,
-                children: [
-                  Text(formLabel),
-                  const Icon(LucideIcons.chevronDown, size: AppSpace.s12),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.s4,
+        AppSpace.s12,
+        AppSpace.s4,
+        AppSpace.s12,
+      ),
+      child: Text(
+        l10n.importSection(_topicOf(l10n, section), section.rows.length),
+        style: AppType.note.copyWith(color: AppColors.of(context).muted),
+      ),
     );
   }
 }
 
-/// One row: its check, its front at 44% and its back one line per sense, or
-/// a table or cloze card's front with its blanks filled, "이미 노트에 있어요"
-/// under it when the deck holds it. A tap edits it, but for a table or cloze
-/// card, and a swipe left leaves it out.
-class _RowTile extends StatelessWidget {
-  const _RowTile({
-    super.key,
-    required this.sides,
-    required this.wholeFront,
-    required this.included,
-    required this.inDeck,
-    required this.first,
-    required this.onCheck,
-    required this.onExclude,
-    required this.onEdit,
-  });
-
-  final CardSides sides;
-
-  /// A table or cloze card's front, drawn whole in place of [sides].
-  final List<Content>? wholeFront;
-
-  final bool included;
-  final bool inDeck;
-
-  /// Whether it is the section's first row, with no separator above it.
-  final bool first;
-
-  /// Includes or leaves out the row; null while it has nothing to save.
-  final VoidCallback? onCheck;
-
-  final VoidCallback onExclude;
-
-  /// Opens the edit sheet; null for a row that cannot be edited.
-  final VoidCallback? onEdit;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final colors = AppColors.of(context);
-    final onCheck = this.onCheck;
-    final wholeFront = this.wholeFront;
-    final spokenFront = wholeFront == null
-        ? describeContent(l10n, sides.front)
-        : spokenContent(l10n, wholeFront, revealed: false);
-    final tile = DecoratedBox(
-      decoration: BoxDecoration(
-        border: first
-            ? null
-            : Border(top: BorderSide(color: colors.hairline, width: 0.5)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Semantics(
-            container: true,
-            checked: included,
-            label: l10n.importInclude(spokenFront),
-            excludeSemantics: true,
-            onTap: onCheck,
-            child: InkResponse(
-              onTap: onCheck,
-              radius: AppSize.tapTarget / 2,
-              child: SizedBox(
-                width: AppSize.tapTarget + AppSpace.s4,
-                height: AppSize.tapTarget + AppSpace.s4,
-                child: Center(child: RoundCheck(on: included)),
-              ),
-            ),
-          ),
-          Expanded(
-            child: Semantics(
-              container: true,
-              button: onEdit != null,
-              label: wholeFront == null
-                  ? l10n.importRow(
-                      spokenFront,
-                      describeContent(l10n, sides.back),
-                    )
-                  : spokenContent(l10n, wholeFront, revealed: true),
-              excludeSemantics: true,
-              onTap: onEdit,
-              child: InkWell(
-                onTap: onEdit,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    0,
-                    AppSpace.s12,
-                    AppSpace.s16,
-                    AppSpace.s12,
-                  ),
-                  child: LayoutBuilder(
-                    builder: (context, constraints) => Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: AppSpace.s4,
-                      children: [
-                        if (wholeFront != null)
-                          WholeCardView(
-                            wholeFront,
-                            revealed: true,
-                            style: AppType.bodyStrong.copyWith(
-                              color: included ? colors.ink : colors.muted,
-                            ),
-                          )
-                        else
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            spacing: AppSpace.s12,
-                            children: [
-                              SizedBox(
-                                width: constraints.maxWidth * 0.44,
-                                child: Text.rich(
-                                  contentSpan(
-                                    l10n,
-                                    sides.front,
-                                    wrap: keepWords,
-                                  ),
-                                  style: AppType.bodyStrong.copyWith(
-                                    color: included ? colors.ink : colors.muted,
-                                  ),
-                                ),
-                              ),
-                              Expanded(
-                                child: Text.rich(
-                                  contentSpan(
-                                    l10n,
-                                    sides.back,
-                                    wrap: keepWords,
-                                  ),
-                                  style: AppType.secondary.copyWith(
-                                    color: included
-                                        ? colors.ink2
-                                        : colors.muted,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        if (inDeck)
-                          Text(
-                            l10n.importInDeck,
-                            style: AppType.caption.copyWith(
-                              color: colors.muted,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-    return Dismissible(
-      key: key ?? UniqueKey(),
-      direction: included ? DismissDirection.endToStart : DismissDirection.none,
-      confirmDismiss: (_) async {
-        onExclude();
-        return false;
-      },
-      background: ColoredBox(
-        color: colors.dontKnowText,
-        child: Align(
-          alignment: Alignment.centerRight,
-          child: Padding(
-            padding: const EdgeInsets.only(right: AppSpace.gutter),
-            child: Text(
-              l10n.importRemove,
-              style: AppType.label.copyWith(color: colors.onDontKnowText),
-            ),
-          ),
-        ),
-      ),
-      child: Material(type: MaterialType.transparency, child: tile),
-    );
-  }
-}
+/// What the cards of [section] are about, and that they are to be told apart
+/// where they are.
+String _topicOf(AppLocalizations l10n, ImportSection section) =>
+    section.identify
+    ? l10n.importIdentifySection(section.topic)
+    : section.topic;
 
 /// One photo's group: its thumbnail, "사진 n" as a heading and its card
 /// count, and a chevron; a tap collapses or expands the photo's sections.
 class _PhotoHeader extends StatelessWidget {
   const _PhotoHeader({
-    required this.number,
+    required this.index,
+    required this.words,
     required this.photos,
+    required this.onPhoto,
     required this.rows,
+    required this.shared,
     required this.expanded,
     required this.onToggle,
   });
 
-  final int number;
+  final int index;
 
-  /// Every photo of the import in pick order; this group's is [number]'s.
-  final List<ImageProvider> photos;
+  /// What [photos] are called.
+  final SourceWords words;
+
+  /// Every photo of the import in pick order; this group's is [index]'s.
+  final List<ImageProvider?> photos;
+  final VoidCallback onPhoto;
   final int rows;
+
+  /// How many more of its cards stand under another photo.
+  final int shared;
   final bool expanded;
   final VoidCallback onToggle;
 
@@ -706,18 +752,23 @@ class _PhotoHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = AppColors.of(context);
+    final cards = shared == 0
+        ? l10n.cardCount(rows)
+        : l10n.photoCardsShared(rows, shared);
     final header = Semantics(
       header: true,
       button: true,
       expanded: expanded,
-      label: '${l10n.photoNumber(number)}, ${l10n.cardCount(rows)}',
+      label: '${words.name(index)}, $cards',
       excludeSemantics: true,
       onTap: onToggle,
       child: InkWell(
         onTap: onToggle,
         borderRadius: BorderRadius.circular(AppRadius.field),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppSize.tapTarget),
+          constraints: const BoxConstraints(
+            minHeight: AppSize.tapTarget + AppSpace.s4,
+          ),
           child: Row(
             spacing: AppSpace.s12,
             children: [
@@ -726,12 +777,12 @@ class _PhotoHeader extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      l10n.photoNumber(number),
+                      words.name(index),
                       style: AppType.bodyStrong.copyWith(color: colors.ink),
                     ),
                     Text(
-                      l10n.cardCount(rows),
-                      style: AppType.secondary.copyWith(color: colors.ink2),
+                      cards,
+                      style: AppType.note.copyWith(color: colors.ink2),
                     ),
                   ],
                 ),
@@ -751,7 +802,9 @@ class _PhotoHeader extends StatelessWidget {
       children: [
         PhotoThumbnail(
           photos: photos,
-          index: number - 1,
+          index: index,
+          words: words,
+          onTap: onPhoto,
           width: 48,
           height: 56,
         ),

@@ -274,13 +274,14 @@ describe("the record page", () => {
     expect(screen.getByText("0일 연속 · 최고 0일")).toBeInTheDocument();
   });
 
-  it("reads in three requests sent together, and only the signed-in user's rows", async () => {
+  it("reads in four requests sent together, and only the signed-in user's rows", async () => {
     seedHistory();
     postgrest.seed("reviews", { ...answer("x1", "a", 2 * day), user_id: otherUser.id });
     await render(RecordContent, {});
 
     expect(postgrest.requests.toSorted()).toEqual([
       "GET schedule_models",
+      "GET study_goals",
       "POST rpc/study_record_days",
       "POST rpc/study_record_memories",
     ]);

@@ -608,8 +608,8 @@ String boxedText(ClozeContent cloze) => markupPlain(
 
 /// A whole card's 칸 as the current card and the card preview draw them: in
 /// the largest of [cardSteps] from [style] at which its text fits a box
-/// [width] wide and [height] high, start-aligned at the last, past which the
-/// face scrolls ([CardScroll], ADR 0123).
+/// [width] wide and [height] high, past the last of which the face scrolls
+/// ([CardScroll], ADR 0123), centred up to [centredLines] (ADR 0339).
 class SteppedWholeCardView extends StatelessWidget {
   const SteppedWholeCardView(
     this.cells, {
@@ -638,7 +638,7 @@ class SteppedWholeCardView extends StatelessWidget {
           _ => describeContent(l10n, [block]),
         },
     ].join(' ');
-    final stepped = steppedStyle(
+    final (style: stepped, :align) = steppedStyle(
       TextSpan(text: keepWords(plain)),
       plain,
       steps: cardSteps(style),
@@ -653,7 +653,7 @@ class SteppedWholeCardView extends StatelessWidget {
       style: stepped,
       minFontSize: stepped.fontSize,
       width: width,
-      textAlign: cardAlign(stepped),
+      textAlign: align,
     );
   }
 }

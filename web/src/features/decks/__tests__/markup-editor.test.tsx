@@ -234,6 +234,22 @@ describe("a paste of Markdown", () => {
 });
 
 describe("a 빈칸 문장 of Anki's syntax", () => {
+  it("leaves a blank with no text out of the preview until it is typed", async () => {
+    await newCard();
+    await add("빈칸 문장");
+    const text = screen.getByRole("textbox", { name: "문장" });
+    await userEvent.click(text);
+    await userEvent.paste("{{c1::Paris}} is big");
+    select(text, 16, 16);
+    await userEvent.click(screen.getByRole("button", { name: "가리기" }));
+
+    expect(text).toHaveValue("{{c1::Paris}} is{{c2::}} big");
+    const preview = screen.getByRole("group", { name: "미리 보기" });
+    expect(preview).toHaveTextContent("Paris is big");
+    await userEvent.keyboard("t");
+    expect(preview).toHaveTextContent("Paris ist big");
+  });
+
   it("wraps the selection in the next free number under 가리기, and says it needs a cloze until it has one", async () => {
     await newCard();
     await add("빈칸 문장");

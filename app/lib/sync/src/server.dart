@@ -46,6 +46,16 @@ abstract interface class SyncServer {
   Future<void> pushCards(UserId owner, List<CardRow> rows);
   Future<void> pushCardMemories(UserId owner, List<CardMemoryRow> rows);
 
+  Future<List<Pulled<StudyGoalRow>>> pullStudyGoals(
+    UserId owner,
+    int after,
+    int limit,
+  );
+
+  /// Merges [rows] into [owner]'s study goals, and answers the days the server
+  /// took: one that has begun in no time zone is left out, and refuses none.
+  Future<Set<String>> pushStudyGoals(UserId owner, List<StudyGoalRow> rows);
+
   /// [owner]'s study settings, or null while [owner] has set none.
   Future<StudySettingsRow?> pullStudySettings(UserId owner);
 

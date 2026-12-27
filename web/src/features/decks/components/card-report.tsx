@@ -6,7 +6,7 @@ import { type ReactNode, useState } from "react";
 import { buttonClass } from "@/design/button";
 import { Sheet } from "@/design/sheet";
 import type { CellsDraft } from "../authoring";
-import { parseCells, plainText, sidesOf } from "../card-content";
+import { describeContent, parseCells, sidesOf } from "../card-content";
 import { reportReasons } from "../report-reason";
 
 /**
@@ -39,8 +39,8 @@ export function CardReport({
                   setPicked(item);
                 }}
               >
-                <span className="line-clamp-2">{plainText(front)}</span>
-                <span className="line-clamp-2 text-muted">{plainText(back)}</span>
+                <span className="line-clamp-2">{describeContent(front)}</span>
+                <span className="line-clamp-2 text-muted">{describeContent(back)}</span>
               </Choice>
             );
           })}

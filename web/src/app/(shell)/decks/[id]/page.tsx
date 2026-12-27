@@ -23,8 +23,8 @@ export async function generateMetadata({ params }: PageProps<"/decks/[id]">): Pr
 }
 
 /**
- * One note: its name, its study link and its cards; `?adding=1`, which 새 노트's "저장하고 카드
- * 추가" opens, opens its 카드 추가 sheet.
+ * One note: its name, its study link and its cards; `#adding`, which 홈's "카드 추가" and a
+ * photo import's other ways open, opens its 카드 추가 sheet.
  */
 export default function DeckPage({ params }: PageProps<"/decks/[id]">) {
   return (

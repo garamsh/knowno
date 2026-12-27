@@ -9,6 +9,7 @@ import '../../deck/deck.dart';
 import 'study_coach.dart';
 import '../../design/app_button.dart';
 import '../../design/app_chip.dart';
+import '../../design/app_icon.dart';
 import '../../design/theme.dart';
 import '../../l10n/app_localizations.dart';
 import 'rust/api/engine.dart';
@@ -39,6 +40,7 @@ class CurrentCard extends StatefulWidget {
     this.demo,
     this.demoProgress = 0,
     this.coach,
+    this.next = false,
   });
 
   final Card card;
@@ -54,6 +56,10 @@ class CurrentCard extends StatefulWidget {
   final Answer? demo;
   final double demoProgress;
   final Widget? coach;
+
+  /// Whether another card is left after this one, which shows its blank edge
+  /// behind it (ADR 0339).
+  final bool next;
 
   @override
   State<CurrentCard> createState() => _CurrentCardState();
@@ -179,30 +185,69 @@ class _CurrentCardState extends State<CurrentCard>
               onHorizontalDragUpdate: _onDragUpdate,
               onHorizontalDragEnd: _onDragEnd,
               onHorizontalDragCancel: _springBack,
-              child: AnimatedBuilder(
-                animation: _drag,
-                builder: (context, child) => Transform.translate(
-                  offset: Offset(_drag.value, 0),
-                  child: Transform.rotate(
-                    angle: _drag.value * StudyStyle.tiltPerPixel,
-                    child: _DragFeedback(offset: _drag.value, child: child!),
+              child: Stack(
+                clipBehavior: Clip.none,
+                fit: StackFit.expand,
+                children: [
+                  if (widget.next)
+                    const Positioned(
+                      left: StudyStyle.nextInset,
+                      right: StudyStyle.nextInset,
+                      top: StudyStyle.nextDrop,
+                      bottom: -StudyStyle.nextDrop,
+                      child: _NextCard(key: Key('nextCard')),
+                    ),
+                  AnimatedBuilder(
+                    animation: _drag,
+                    builder: (context, child) => Transform.translate(
+                      offset: Offset(_drag.value, 0),
+                      child: Transform.rotate(
+                        angle: _drag.value * StudyStyle.tiltPerPixel,
+                        child: _DragFeedback(
+                          offset: _drag.value,
+                          child: child!,
+                        ),
+                      ),
+                    ),
+                    child: switch (widget.demo) {
+                      final answer? => _Demo(
+                        answer: answer,
+                        progress: widget.demoProgress,
+                        child: CardFace.of(widget.card),
+                      ),
+                      null => CardFace.of(widget.card),
+                    },
                   ),
-                ),
-                child: switch (widget.demo) {
-                  final answer? => _Demo(
-                    answer: answer,
-                    progress: widget.demoProgress,
-                    child: CardFace.of(widget.card),
-                  ),
-                  null => CardFace.of(widget.card),
-                },
+                ],
               ),
             ),
           ),
         ),
-        const SizedBox(height: StudyStyle.guideGap),
+        SizedBox(
+          height: widget.coach == null
+              ? StudyStyle.guideGap
+              : StudyStyle.coachGap,
+        ),
         widget.coach ?? _GuideButton(onGuide: widget.onGuide),
       ],
+    );
+  }
+}
+
+/// The card after the current one, behind it: a blank card on its edge. What it
+/// holds is neither read nor drawn.
+class _NextCard extends StatelessWidget {
+  const _NextCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(StudyStyle.cardRadius),
+        boxShadow: StudyStyle.currentShadow(colors),
+      ),
     );
   }
 }
@@ -317,6 +362,7 @@ class _GuideButton extends StatelessWidget {
     return Center(
       child: AppButton(
         label: l10n.studyCoachReplay,
+        glyph: AppGlyph.question,
         variant: AppButtonVariant.faint,
         onPressed: onGuide,
       ),

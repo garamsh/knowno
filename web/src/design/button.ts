@@ -31,7 +31,8 @@ export type ButtonSize = "regular" | "cta" | "header" | "flat" | "panel" | "row"
 const noEdge = "[--edge-colour:transparent] [--edge:0px]";
 
 const fills: Record<ButtonVariant, string> = {
-  primary: "bg-primary text-on-primary outline-ink",
+  primary:
+    "bg-primary text-on-primary outline-ink disabled:bg-brand-tint disabled:text-muted disabled:opacity-100",
   onHero: "bg-hero-button text-on-hero-button outline-on-hero",
   secondary: "bg-surface text-ink outline-ink",
   tonal: "bg-brand-tint text-accent outline-ink",

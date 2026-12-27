@@ -21,10 +21,18 @@ export { TriageSettingsView } from "./components/triage-settings-view";
 export { ScreeningQueue } from "./components/screening-queue";
 export { ScreeningTermsView } from "./components/screening-terms-view";
 export { OverviewView } from "./components/overview-view";
+export { ServiceStatus, ServiceStatusSkeleton } from "./components/service-status";
+export { FailureList, failuresHref } from "./components/failure-list";
+export { AssistantCost } from "./components/assistant-cost";
+export { summarizeActivity } from "./activity";
+export { totalAssistant } from "./costs";
+export { readProviderStatus } from "./read-status";
 export { Card, PageBody, PageHeader, Segmented, Tabs, Tag } from "./components/admin-ui";
 export { failureRate, summarizeOutcomes } from "./outcomes";
-export { photosByDay, summarizeWeeks, weekUsageDays } from "./usage";
+export { breakdownDays, photosByDay, summarizeSpan } from "./usage";
 export { PlansView } from "./components/plans-view";
+export { RereadSettings } from "./components/reread-settings";
+export { readRereadSettings } from "./read-rereads";
 export { StoreSecretsView } from "./components/store-secrets-view";
 export { PromptForm } from "./components/prompt-form";
 export { NoteSearch } from "./components/note-search";
@@ -60,7 +68,11 @@ export {
   readPromptVersion,
   readPromptVersions,
   readUser,
-  readWeekActivity,
+  readAssistantCost,
+  readDailyActivity,
+  readFailures,
+  readJobStatus,
+  readTriageCost,
   listUsers,
   readUserPage,
 } from "./read-admin";

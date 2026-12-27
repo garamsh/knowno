@@ -1,17 +1,24 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Image as PhotoIcon } from "lucide-react";
 import { v7 } from "uuid";
 import { createDeck, savePhotoCards } from "../actions";
-import { reportCard } from "../report-card";
 import { isRetakeable, isRetryable, sharedFailure } from "../photo-failure";
-import type { CellsDraft } from "../authoring";
+import { describeProgress, nameOf } from "../photo-name";
 import type { Candidate } from "../photo-candidates";
 import type { Deck } from "../library";
+import type { CellsDraft } from "../authoring";
+import { reportCard } from "../report-card";
 import { cardsOf, isWhole, rememberForms, type Section, sectionsOf } from "../section-form";
-import { cardsRead, maxPhotos, type Photo, usePhotoReading } from "../hooks/use-photo-reading";
+import {
+  cardsRead,
+  type ChosenPhoto,
+  maxPhotos,
+  type Photo,
+  usePhotoReading,
+} from "../hooks/use-photo-reading";
 import { usePhotoReview } from "../hooks/use-photo-review";
 import { useImportOwner } from "../hooks/use-import-owner";
 import { useRefinement } from "../hooks/use-refinement";
@@ -42,6 +49,8 @@ import { type Told, ToldAction } from "./told";
 import { SectionMenu } from "./section-menu";
 import { WordsSheet } from "./words-sheet";
 
+const pagesLabel = "다른 쪽 고르기";
+
 /**
  * A browser-bound photo job drawn as the phone's photo import: the photos while cards are made of
  * them, or why none was, then the list of cards made, whose cards go into [deck] or a new deck.
@@ -53,24 +62,30 @@ import { WordsSheet } from "./words-sheet";
 export function PhotoImport({
   deck,
   camera,
-  files,
+  chosen,
+  firstOwner,
   shown,
   open,
   hide,
   close,
+  pickPages,
   addInstead,
 }: {
   deck: Deck;
   camera: boolean;
-  files: File[];
+  chosen: ChosenPhoto[];
+  /** The user [chosen] is of already; null where the server could not say. */
+  firstOwner: string | null;
   shown: boolean;
   open: () => void;
   hide: () => void;
   close: () => void;
+  /** Goes back to the pages of the PDF [chosen] came of; null for photos. */
+  pickPages: (() => void) | null;
   addInstead: (way: "manual" | "file") => void;
 }) {
   const [message, setMessage] = useState("");
-  const owner = useImportOwner(close);
+  const owner = useImportOwner(close, firstOwner);
   const { hidden, confirm } = owner;
   const {
     photos,
@@ -84,12 +99,14 @@ export function PhotoImport({
     addBatch,
     replace,
     retryFailed,
+    uncounted,
+    keepPartlyRead,
     stopSending,
     update,
     readCards,
     changeCards,
     changeCandidate,
-  } = usePhotoReading(files, setMessage, owner);
+  } = usePhotoReading(chosen, setMessage, owner);
   const [name, setName] = useState("");
   const [naming, setNaming] = useState(false);
   const [choosing, setChoosing] = useState(false);
@@ -110,6 +127,15 @@ export function PhotoImport({
   const retakeInput = useRef<HTMLInputElement>(null);
   const [pending, start] = useTransition();
   const busy = useRef(false);
+  // Whether the import ended, as on signing out, which a save under way neither goes on after nor
+  // takes for its own to close.
+  const ended = useRef(false);
+  useEffect(() => {
+    ended.current = false;
+    return () => {
+      ended.current = true;
+    };
+  }, []);
   const newDeckId = useRef(v7());
   const [created, setCreated] = useState(false);
   const router = useRouter();
@@ -172,11 +198,16 @@ export function PhotoImport({
     else then();
   }
   function leave() {
+    // The cards being saved are neither lost nor left: the save closes the import itself.
+    if (busy.current) return;
     discardThen(close);
   }
-  /** Sends no more photos and shows the cards there are, which those being read still join. */
+  /**
+   * Sends no more photos and shows the cards there are, which those being read still join. With none
+   * read whole, those read in part end there.
+   */
   function cancel() {
-    if (!read.length) {
+    if (!read.length && !keepPartlyRead()) {
       close();
       return;
     }
@@ -194,11 +225,9 @@ export function PhotoImport({
     const include = !section.cards.some((card) => included(card, section));
     for (const card of section.cards) changeCandidate({ ...card, selected: include });
   }
-  // Each card to be saved, as its section's form first writes it.
+  // Each card made, one left out too, as its section's form first writes it.
   const made = sections.flatMap((section) =>
-    section.cards
-      .filter((card) => included(card, section))
-      .flatMap((card) => cardsOf(card, formOf(section)).slice(0, 1)),
+    section.cards.flatMap((card) => cardsOf(card, formOf(section)).slice(0, 1)),
   );
   function sendReport(reason: string, card: CellsDraft) {
     setReporting(false);
@@ -237,12 +266,14 @@ export function PhotoImport({
         }
         setNaming(false);
         for (let offset = 0; offset < toSave.length; offset += 25) {
+          if (ended.current) return;
           const result = await savePhotoCards(deckId, toSave.slice(offset, offset + 25));
           if (!result.saved) {
             setMessage(result.message);
             return;
           }
         }
+        if (ended.current) return;
         rememberForms(
           deckId,
           Object.fromEntries(sections.map((section) => [section.key, formOf(section)])),
@@ -267,14 +298,16 @@ export function PhotoImport({
         )
       : null);
   const retakeLabel = camera ? "다시 찍기" : "다른 사진 고르기";
+  const noun = pickPages ? "쪽" : "사진";
+  const source = pickPages ? "PDF" : "사진";
 
   if (hidden) return null;
   if (!shown) {
     const done = batch.filter((photo) => photo.state.kind === "read").length;
     const label = reading
-      ? `사진 읽는 중 ${String(done)}/${String(batch.length)}`
+      ? `${source} 읽는 중 ${String(done)}/${String(batch.length)}`
       : failure
-        ? "사진을 읽지 못했어요"
+        ? `${pickPages ? "PDF를" : "사진을"} 읽지 못했어요`
         : `카드 ${String(cardCount)}장 확인하기`;
     return (
       <ImportBar
@@ -301,6 +334,7 @@ export function PhotoImport({
     <PhotoViewer
       urls={photos.map((photo) => photo.url)}
       at={photos.findIndex((photo) => photo.id === viewed)}
+      page={photos.find((photo) => photo.id === viewed)?.page}
       turn={(at) => {
         setViewed(photos[at]?.id ?? null);
       }}
@@ -317,7 +351,13 @@ export function PhotoImport({
       ...(isRetryable(failure) && photos.length
         ? [{ label: "다시 시도", press: retryFailed }]
         : []),
-      ...(isRetakeable(failure) ? [{ label: retakeLabel, press: "pick" as const }] : []),
+      ...(isRetakeable(failure)
+        ? [
+            pickPages
+              ? { label: pagesLabel, press: pickPages }
+              : { label: retakeLabel, press: "pick" as const },
+          ]
+        : []),
       ...(["noCards", "limit", "unavailable"].includes(failure.kind)
         ? [
             {
@@ -343,6 +383,8 @@ export function PhotoImport({
       <>
         <NoCardsView
           failure={failure}
+          ofPdf={pickPages !== null}
+          uncounted={uncounted}
           photo={photos[0]}
           openPhoto={setViewed}
           close={close}
@@ -395,13 +437,13 @@ export function PhotoImport({
 
   const large = read.find((photo) => photo.id === beside) ?? read[0];
   const several = read.length > 1;
-  // While its cards are being changed the list waits too.
-  const held = refinement.refining !== null || reread.rereading;
+  // While its cards are being changed or saved the list waits too.
+  const held = refinement.refining !== null || reread.rereading || pending;
   const told: Told | null = reading
     ? null
     : reread.rereading || reread.failure
-      ? tellReread(reread)
-      : (tellRefinement(refinement) ?? tellReread(reread));
+      ? tellReread(reread, noun)
+      : (tellRefinement(refinement) ?? tellReread(reread, noun));
   const readCount = batch.filter((photo) => photo.state.kind === "read").length;
   const makeMore = () => {
     const [only, ...others] = refinablePhotos;
@@ -432,6 +474,7 @@ export function PhotoImport({
             <button
               type="button"
               aria-haspopup="dialog"
+              disabled={pending}
               onClick={() => {
                 setChoosing(true);
               }}
@@ -442,12 +485,12 @@ export function PhotoImport({
               </span>
               <ChevronDown aria-hidden className="size-4 shrink-0" />
             </button>
-            {told && <ToldAction told={told} />}
+            {told && <ToldAction told={told} disabled={pending} />}
           </div>
           {!reading && refinablePhotos.length > 0 && (
             <RefineRow
               refinement={refinement}
-              held={held || pending}
+              held={held}
               cards={refinable.length > 0}
               ask={(kind) => {
                 refinement.refine({ kind }, refinable);
@@ -470,14 +513,16 @@ export function PhotoImport({
             className="pressable flex min-h-tap-target items-center gap-2 rounded-field px-2 text-note font-semibold outline-ink focus-visible:outline-2 lg:hidden"
           >
             <PhotoIcon aria-hidden className="size-small-icon shrink-0" />
-            <span className="max-[15rem]:sr-only">원본 사진</span>
+            <span className="max-[15rem]:sr-only">원본 {source}</span>
           </button>
           <SectionMenu
+            noun={source}
+            disabled={pending}
             sections={groups.flatMap((group, at) =>
               group.sections.map((section) => ({
                 id: section.id,
                 title: [
-                  ...(several ? [`사진 ${String(at + 1)}`] : []),
+                  ...(several ? [nameOf(group.photo, at)] : []),
                   ...(!several || group.sections.length > 1 ? [topicOf(section)] : []),
                 ].join(", "),
                 form: formOf(section),
@@ -496,9 +541,9 @@ export function PhotoImport({
             retake={
               photos.length === 1 && !reading
                 ? {
-                    label: retakeLabel,
+                    label: pickPages ? pagesLabel : retakeLabel,
                     pick: () => {
-                      discardThen(() => retakeInput.current?.click());
+                      discardThen(pickPages ?? (() => retakeInput.current?.click()));
                     },
                   }
                 : undefined
@@ -518,7 +563,7 @@ export function PhotoImport({
           <>
             <LargePhoto
               url={large.url}
-              label={`사진 ${String(read.indexOf(large) + 1)} 크게 보기`}
+              label={`${nameOf(large, read.indexOf(large))} 크게 보기`}
               open={() => {
                 setViewed(large.id);
               }}
@@ -540,12 +585,7 @@ export function PhotoImport({
       }
       actions={
         <div className="px-gutter lg:px-0">
-          {reading && (
-            <ReadingBar
-              label={`사진 ${String(batch.length)}장 중 ${String(readCount)}장 읽음`}
-              stop={stopSending}
-            />
-          )}
+          {reading && <ReadingBar label={describeProgress(batch, readCount)} stop={stopSending} />}
           <button
             type="button"
             disabled={pending || working || toSave.length === 0}
@@ -565,6 +605,7 @@ export function PhotoImport({
         </div>
       }
       close={reading ? hide : leave}
+      held={pending}
     >
       <input
         ref={retakeInput}
@@ -584,6 +625,7 @@ export function PhotoImport({
         <MadeList
           groups={groups}
           failed={failed}
+          uncounted={uncounted}
           retryFailed={retryFailed}
           dropFailed={() => {
             remove((photo) => photo.state.kind !== "failed");
@@ -620,7 +662,7 @@ export function PhotoImport({
               ? [
                   {
                     label: "직접 적기",
-                    disabled: working,
+                    disabled: working || pending,
                     press: () => {
                       setWriting({ photo, place });
                     },
@@ -629,7 +671,7 @@ export function PhotoImport({
               : []),
           ]}
         />
-        {!reading && photos.length < maxPhotos && (
+        {!reading && !pickPages && photos.length < maxPhotos && (
           <div className="flex pt-3">
             <PhotoPicker
               label="사진 더 추가"
@@ -670,7 +712,7 @@ export function PhotoImport({
         <WordsSheet
           title="못 읽은 글씨"
           body="적은 내용으로 카드를 더 만들어요"
-          label="사진에 적힌 내용"
+          label={`${source}에 적힌 내용`}
           action="카드 만들기"
           maxLength={maxMaterialChars}
           draft={written.get(writing.place) ?? ""}
@@ -681,7 +723,10 @@ export function PhotoImport({
             <PlacePhoto
               url={writing.photo.url}
               place={writing.place}
-              label={`사진 ${String(read.findIndex(({ id }) => id === writing.photo.id) + 1)} 크게 보기`}
+              label={`${nameOf(
+                writing.photo,
+                read.findIndex(({ id }) => id === writing.photo.id),
+              )} 크게 보기`}
               className="h-37.5 w-full"
               open={() => {
                 setViewed(writing.photo.id);
@@ -699,7 +744,7 @@ export function PhotoImport({
       )}
       {choosingMore && (
         <Sheet
-          title="카드를 더 만들 사진"
+          title={`카드를 더 만들 ${noun}`}
           close={() => {
             setChoosingMore(false);
           }}
@@ -715,7 +760,7 @@ export function PhotoImport({
                   }}
                   className="pressable min-h-button w-full px-4 py-3 text-left text-body"
                 >
-                  사진 {read.indexOf(photo) + 1}
+                  {nameOf(photo, read.indexOf(photo))}
                 </button>
               </li>
             ))}
@@ -791,7 +836,7 @@ export function PhotoImport({
       {discarding && (
         <Confirm
           title="찾은 카드를 버릴까요?"
-          consequence={`찾은 카드 ${String(found)}장이 사라져요. 다시 읽으면 오늘 사진 한도가 다시 쓰여요.`}
+          consequence={`찾은 카드 ${String(found)}장이 사라져요. 다시 읽으면 ${pickPages ? "" : "오늘 사진 "}한도가 다시 쓰여요.`}
           confirmLabel="버리기"
           destructive
           onConfirm={() => {

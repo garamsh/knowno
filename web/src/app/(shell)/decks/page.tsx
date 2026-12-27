@@ -19,12 +19,17 @@ export default function NotesPage() {
             placeholder
             title={<SkeletonLine text="text-deck-title" width="w-20" />}
             topLevel
-            actions={<span className="size-tap-target shrink-0 rounded-chip bg-surface" />}
+            actions={
+              <span className="flex items-center gap-3">
+                <span className="size-header-button shrink-0 rounded-field bg-surface" />
+                <span className="size-header-button shrink-0 rounded-field bg-surface" />
+              </span>
+            }
             search={<span className="block h-search rounded-field bg-surface" />}
           >
             <div className="flex flex-col gap-3">
-              <span className="h-19 rounded-row bg-surface" />
-              <span className="h-19 rounded-row bg-surface" />
+              <span className="h-20 rounded-row bg-surface" />
+              <span className="h-20 rounded-row bg-surface" />
             </div>
           </ScreenSkeleton>
         </Skeleton>

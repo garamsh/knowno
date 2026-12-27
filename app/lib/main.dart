@@ -24,6 +24,7 @@ import 'home/home.dart';
 import 'l10n/app_localizations.dart';
 import 'media/media.dart';
 import 'photo_import/photo_import.dart';
+import 'refinement/refinement.dart';
 import 'sharing/sharing.dart';
 import 'study/study.dart';
 import 'sync/sync.dart';
@@ -65,6 +66,10 @@ Future<void> main() async {
           functionUrl: extractCardsUrl(client.rest.url),
           accessToken: () async => client.auth.currentSession?.accessToken,
           readAllowance: () => client.rpc<Object?>('extraction_allowance'),
+          readRereadAllowance: (sets) => client.rpc<Object?>(
+            'reread_allowance',
+            params: {'set_ids': sets},
+          ),
         ),
         null => null,
       },
@@ -86,6 +91,19 @@ Future<void> main() async {
         null => null,
       },
       purchases: connectPurchases(accountDefines()),
+      refiner: switch (account.client) {
+        final client? => HttpRefineClient(
+          http.Client(),
+          functionUrl: refineUrl(client.rest.url),
+          accessToken: () async => client.auth.currentSession?.accessToken,
+          readAllowance: (sets) => client.rpc<Object?>(
+            'refinement_allowance',
+            params: {'set_ids': sets},
+          ),
+          newId: const Uuid().v7,
+        ),
+        null => null,
+      },
       assistant: switch (account.client) {
         final client? => HttpAssistantClient(
           http.Client(),
@@ -112,10 +130,11 @@ Future<void> main() async {
 /// [mediaDirectory] and stored through [mediaServer]. The account screen names
 /// the app's [version]. Chats with 말랑이 go through [assistant], whose
 /// absence hides the past conversation too, and are kept in [preferences] until
-/// the account signs out. The plan is read from [plans], and 플러스 is bought
-/// through [purchases]; without them the app reads no plan and says purchases
-/// are not ready. Sync starts at once, and starts no run by itself while
-/// [serverWait] is above zero.
+/// the account signs out. Cards a photo import made are refined through
+/// [refiner], whose absence offers no refining. The plan is read from [plans],
+/// and 플러스 is bought through [purchases]; without them the app reads no plan
+/// and says purchases are not ready. Sync starts at once, and starts no run by
+/// itself while [serverWait] is above zero.
 Widget composeApp(
   QueryExecutor executor,
   Scheduler scheduler,
@@ -131,6 +150,7 @@ Widget composeApp(
   String version, {
   Duration Function()? serverWait,
   AssistantClient? assistant,
+  RefineClient? refiner,
   PlanServer? plans,
   PurchaseStore? purchases,
 }) {
@@ -150,10 +170,27 @@ Widget composeApp(
     media: media,
   );
   final studyRepository = StudyRepository(database, newId: uuid.v7);
-  final syncStore = SyncStore(database, scheduler, clock: DateTime.now);
-  if (account.state is! SignedIn) {
-    unawaited(setAsideUnnamedConversation(preferences));
-  }
+  final pdfs = DevicePdfSource(preferences);
+  final syncStore = SyncStore(
+    database,
+    scheduler,
+    clock: DateTime.now,
+    // The theme and the like are the device's, and stay. The labels are kept
+    // nowhere else, so they wait for their account's return.
+    clearRest: ({deleted}) async {
+      if (deleted != null) await deleteLabelPresets(preferences, deleted.value);
+      await preferences.remove(photoImportFormsKey);
+      media.clear();
+      // Last, so a file that cannot be deleted leaves nothing else behind.
+      await pdfs.forget();
+    },
+  );
+  final signedIn = switch (account.state) {
+    SignedIn(:final userId) => userId.value,
+    _ => null,
+  };
+  if (signedIn == null) unawaited(setAsideUnnamedConversation(preferences));
+  unawaited(nameLabelPresets(preferences, signedIn));
   final sync = SyncController(
     account: account,
     synchronizer: Synchronizer(syncStore, server),
@@ -174,13 +211,26 @@ Widget composeApp(
   )..start();
   final imports = extraction == null
       ? null
-      : (PhotoImports(
+      : PhotoImports(
+          refiner: refiner,
+          newId: uuid.v7,
           client: extraction,
           photos: const DevicePhotoSource(),
+          pdfs: pdfs,
           preferences: preferences,
           store: jobStore,
           decks: deckRepository,
-        )..restore());
+        );
+  if (imports != null) {
+    void follow(AccountState state) => unawaited(
+      imports.openFor(switch (state) {
+        SignedIn(:final userId) => userId,
+        _ => null,
+      }),
+    );
+    follow(account.state);
+    account.stateChanges.listen(follow);
+  }
   return ProviderScope(
     overrides: [
       deckRepositoryProvider.overrideWithValue(deckRepository),
@@ -198,12 +248,14 @@ Widget composeApp(
       photoImportProvider.overrideWithValue(
         imports == null
             ? null
-            : (context, deck, origin) => importFromPhoto(
-                context,
-                imports: imports,
-                deck: deck,
-                origin: origin,
-              ),
+            : (context, deck) =>
+                  importFromPhoto(context, imports: imports, deck: deck),
+      ),
+      pdfImportProvider.overrideWithValue(
+        imports == null
+            ? null
+            : (context, deck) =>
+                  importFromPdf(context, imports: imports, deck: deck),
       ),
       photoImportsProvider.overrideWithValue(imports),
       studyRepositoryProvider.overrideWithValue(studyRepository),
@@ -227,13 +279,37 @@ Widget composeApp(
       cardReportProvider.overrideWith(
         (ref) => ref.watch(sharingServiceProvider)?.reportMadeCard,
       ),
-      appVersionProvider.overrideWithValue(version),
-      accountDataProvider.overrideWithValue(
-        AccountDataWithConversation(sync, preferences),
+      cardEditingProvider.overrideWithValue(
+        (context, cells) => Navigator.of(context).push(
+          MaterialPageRoute<List<Cell>>(
+            builder: (_) => CardEditorScreen.unsaved(
+              cells: cells,
+              preview: (cells) => CardPreviewScreen(cells: cells),
+            ),
+          ),
+        ),
       ),
+      appVersionProvider.overrideWithValue(version),
+      accountDataProvider.overrideWithValue(switch (AccountDataWithConversation(
+        sync,
+        preferences,
+      )) {
+        final data when imports != null => AccountDataWithPhotoImport(
+          data,
+          imports,
+        ),
+        final data => data,
+      }),
       syncControllerProvider.overrideWithValue(sync),
       themeStorageProvider.overrideWithValue(preferences),
       deckStorageProvider.overrideWithValue(preferences),
+      labelOwnerProvider.overrideWith(
+        (ref) => ref.watch(
+          accountStateProvider.select(
+            (account) => account is SignedIn ? account.userId.value : null,
+          ),
+        ),
+      ),
       assistantClientProvider.overrideWithValue(assistant),
       assistantStorageProvider.overrideWithValue(preferences),
       assistantPhotoSourceProvider.overrideWithValue(const DevicePhotoSource()),
