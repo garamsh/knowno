@@ -25,7 +25,7 @@ type Job = { status: string; instructions: string; photos: Photo[] };
 const json = (value: unknown, status = 200, headers = {}) =>
   Response.json(value, { status, headers });
 
-/** Whether [row] passes PostgREST's filters of [params]: `eq`, `in` and `is.null` on its columns. */
+/** Whether [row] passes PostgREST's filters of [params]: `eq`, `lt`, `in` and `is.null` on its columns. */
 function matches(row: Row, params: URLSearchParams): boolean {
   for (const [key, filter] of params) {
     if (["select", "order", "limit", "offset"].includes(key)) continue;
@@ -36,6 +36,8 @@ function matches(row: Row, params: URLSearchParams): boolean {
       if (value !== null) return false;
     } else if (filter.startsWith("eq.")) {
       if (String(value) !== filter.slice(3)) return false;
+    } else if (filter.startsWith("lt.")) {
+      if (String(value) >= filter.slice(3)) return false;
     } else if (filter.startsWith("in.(")) {
       if (!filter.slice(4, -1).split(",").includes(String(value))) return false;
     } else throw new Error(`the eval's Supabase has no filter ${filter}`);
