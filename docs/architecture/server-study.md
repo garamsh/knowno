@@ -19,7 +19,7 @@ The study functions the database serves: each user's study settings, each study 
   - A day the merge leaves as it was is not written, so its `revision` stays.
   - `private.keeps_study_goal(day, sent_at)` leaves out a day before 2027-01-04, the day the privacy policy that names these rows takes effect, and a day that has begun in no time zone, judged at UTC+14, so a clock set wrong refuses no request. The function answers the days it took.
 - The app writes a day with each answer and syncs it ([`sync.md`](sync.md)), and the web with each answer ([`web-study.md`](web-study.md)).
-- Migration `20261227099000_study_goals.sql` creates the table, its policy and the two functions, and changes no row. Its header says how to revert it.
+- Migration `20261227076000_study_goals.sql` creates the table, its policy and the two functions, and changes no row. Its header says how to revert it.
 
 ### Study day start
 

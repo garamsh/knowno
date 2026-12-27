@@ -1,0 +1,13 @@
+{
+  "about": "Pictures of four colours made with sharp 0.35, drawn 64 px wide and 32 high, each with a Display P3 profile and with Exif and XMP that hold \"Halcyon\"; turned.jpg is progressive and has bytes after its end. preview.jpg is upright.jpg with a JFIF segment that holds a preview and with two reserved segments, and unpadded.webp is upright.webp with its pixels last and without their padding byte. animated.webp has the pixels of upright.webp in two frames, each with another part that holds \"Halcyon\". `turned` ones are stored on their side under orientation 6. `stored` is the SHA-256 of the bytes the app and the functions keep of each.",
+  "stored": {
+    "turned.jpg": "d2c3cba6aae779ad3b5d928c6fc12c004b034aa4bc35a28006c5a485c043fadf",
+    "upright.jpg": "3afb180e8652e16d24355841bf3804ae634e8665f65c6783de8f3a1454b13d72",
+    "preview.jpg": "aa670301604495485671de1fef1d28edf92d0401dcc73d52c16a47d9820f8318",
+    "turned.png": "65b8e50e22138257ee481887884d373c874a297376be4409d392e89a640420cf",
+    "turned.webp": "2edee4a6599cce042be5c2b3145cc9b26d1586b2ab5cbca9200e555a19b23600",
+    "upright.webp": "96ab38379de219a84a5dedf5545c0df9a23a11d18032d23e5c6d2e05e0ddbc38",
+    "unpadded.webp": "96ab38379de219a84a5dedf5545c0df9a23a11d18032d23e5c6d2e05e0ddbc38",
+    "animated.webp": "c80ddb1c7428aba781b26ef20678cc9c007d064d6ec558df0ce703ec16f3c633"
+  }
+}

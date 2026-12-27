@@ -39,6 +39,7 @@ function plan(resumed: boolean): SessionPlan {
     pace: paceOf([], "fsrs7"),
     dailyMinutes: 20,
     goal: null,
+    dailyMinutes: 20,
     today: {
       answers: resumed
         ? [{ cardId: "done" as CardId, answer: "know", reviewedAt: start - 1000, durationMs: 0 }]

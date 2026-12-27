@@ -13,8 +13,13 @@ import {
 } from "../_shared/auth.ts";
 import { same } from "../_shared/same.ts";
 import type { Config } from "./config.ts";
-import { read, RevenueCatError } from "./revenuecat.ts";
-import { apply, begin, secrets } from "./store.ts";
+import {
+  type Entitlement,
+  read,
+  RevenueCatError,
+  sameEntitlement,
+} from "./revenuecat.ts";
+import { type Applied, apply, begin, secrets } from "./store.ts";
 
 /** How a request ended; a refusal's body carries the same code. */
 export type Outcome =
@@ -34,7 +39,6 @@ export type LogEntry = { readonly outcome: Outcome; readonly result?: string };
 export type HandlerDeps = {
   readonly config: Config;
   readonly fetch: typeof fetch;
-  readonly now: () => number;
   readonly log: (entry: LogEntry) => void;
 };
 
@@ -81,7 +85,14 @@ function usersOf(body: unknown): string[] {
         ? event.transferred_to
         : [],
     ]
-    : ["app_user_id" in event ? event.app_user_id : null];
+    // A purchase made before the user was named is an anonymous id's, the user's among its others.
+    : [
+      "app_user_id" in event ? event.app_user_id : null,
+      "original_app_user_id" in event ? event.original_app_user_id : null,
+      ..."aliases" in event && Array.isArray(event.aliases)
+        ? event.aliases
+        : [],
+    ];
   const ids = named.filter((id): id is string =>
     typeof id === "string" && UUID.test(id)
   ).map((id) => id.toLowerCase());
@@ -145,9 +156,17 @@ async function handle(request: Request, deps: HandlerDeps): Promise<Result> {
   }
 }
 
+/** How many entitlements one call applies for a user before it leaves the rest to a retry. */
+const ROUNDS = 3;
+
 /**
- * Reads every user's current entitlements before applying any, so one failed read changes no grant
- * and answers non-200, then applies each.
+ * Reads every user's current entitlements, applies them all, then reads them all again, and goes on
+ * with those whose read differs from what was applied. A failed first read changes no grant; a later
+ * one fails only once every user has been applied, so no user of a transfer waits on another's read.
+ * Either answers non-200, and RevenueCat retries.
+ *
+ * Two calls for one user may apply in another order than they read; the last to apply reads after
+ * it, so an older read never stays. Answers each user's last change, or `unchanged`.
  */
 async function converge(
   userIds: readonly string[],
@@ -155,28 +174,48 @@ async function converge(
   deps: HandlerDeps,
   supabase: SupabaseDeps,
 ): Promise<Result> {
-  const entitlements = [];
+  let pending = new Map<string, Entitlement>();
   for (const userId of userIds) {
-    entitlements.push(await read(userId, apiKey, deps.now(), deps.fetch));
+    pending.set(userId, await read(userId, apiKey, deps.fetch));
   }
-  const results: string[] = [];
-  for (const [i, userId] of userIds.entries()) {
-    const entitlement = entitlements[i];
-    const result = entitlement.plan === null
-      ? await apply(userId, null, null, false, supabase)
-      : await apply(
-        userId,
-        entitlement.plan,
-        entitlement.endsAt,
-        entitlement.renews,
-        supabase,
-      );
-    if (result !== "no_user") results.push(result);
+  const results = new Map<string, Applied>();
+  for (let round = 0; round < ROUNDS && pending.size > 0; round++) {
+    for (const [userId, entitlement] of pending) {
+      const applied = await applyTo(userId, entitlement, supabase);
+      if (applied === "no_user") pending.delete(userId);
+      else if (applied !== "unchanged" || !results.has(userId)) {
+        results.set(userId, applied);
+      }
+    }
+    const changed = new Map<string, Entitlement>();
+    for (const [userId, entitlement] of pending) {
+      const latest = await read(userId, apiKey, deps.fetch);
+      if (!sameEntitlement(latest, entitlement)) changed.set(userId, latest);
+    }
+    pending = changed;
   }
-  return results.length === 0
+  if (pending.size > 0) {
+    throw new RevenueCatError("RevenueCat's answer kept changing");
+  }
+  return results.size === 0
     ? { outcome: "no_user" }
-    : { outcome: "applied", result: results.join(",") };
+    : { outcome: "applied", result: [...results.values()].join(",") };
 }
+
+const applyTo = (
+  userId: string,
+  entitlement: Entitlement,
+  supabase: SupabaseDeps,
+): Promise<Applied> =>
+  entitlement.plan === null
+    ? apply(userId, null, null, false, supabase)
+    : apply(
+      userId,
+      entitlement.plan,
+      entitlement.endsAt,
+      entitlement.renews,
+      supabase,
+    );
 
 /**
  * The sync route: the signed-in caller's own entitlements, read and applied as a webhook for them
