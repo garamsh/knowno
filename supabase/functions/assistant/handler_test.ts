@@ -863,6 +863,7 @@ Deno.test("each route answers only its method and logs its name, a path that is 
   const routes = [
     ["/assistant", "POST", "message"],
     ["/assistant/commit", "POST", "commit"],
+    ["/assistant/refine", "POST", "refine"],
     ["/assistant/settings/configuration", "POST", "settings"],
     ["/assistant/jobs/work", "POST", "work"],
     [`/assistant/jobs/${JOB_ID}`, "GET", "job"],

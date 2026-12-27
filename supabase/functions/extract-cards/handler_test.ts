@@ -84,6 +84,10 @@ type Fake = {
   /** The bodies give_back_extraction was called with, and the status it answers with. */
   giveBacks: Record<string, unknown>[];
   giveBackStatus: number;
+  /** The bodies open_card_set was called with, and what it answers, null for a set it names none. */
+  opened: Record<string, unknown>[];
+  setId: string | null;
+  setStatus: number;
   /**
    * The row resume_extraction answers for `TOKEN`, the cards and continuing calls the photo has had,
    * or none when the cursor is refused.
@@ -149,6 +153,14 @@ function fakeFetch(fake: Fake): typeof fetch {
       fake.giveBacks.push(JSON.parse(String(init?.body)));
       return Promise.resolve(
         new Response(null, { status: fake.giveBackStatus }),
+      );
+    }
+    if (url === `${SUPABASE_URL}/rest/v1/rpc/open_card_set`) {
+      // The set is of a photo whose outcome is recorded.
+      assert.ok(fake.finishes.length + fake.resumedRecords.length > 0);
+      fake.opened.push(JSON.parse(String(init?.body)));
+      return Promise.resolve(
+        Response.json(fake.setId, { status: fake.setStatus }),
       );
     }
     if (url === `${SUPABASE_URL}/rest/v1/rpc/resume_extraction`) {
@@ -284,6 +296,8 @@ async function run(
     finishStatus?: number;
     giveBackStatus?: number;
     resume?: Fake["resume"];
+    setId?: string | null;
+    setStatus?: number;
     vault?: Fake["vault"];
     /** Where the request is sent; the function's own address unless a test names a route. */
     url?: string;
@@ -307,6 +321,9 @@ async function run(
     finishStatus: options.finishStatus ?? 204,
     giveBacks: [],
     giveBackStatus: options.giveBackStatus ?? 204,
+    opened: [],
+    setId: options.setId ?? null,
+    setStatus: options.setStatus ?? 200,
     resume: options.resume ?? null,
     resumes: [],
     resumedRecords: [],
@@ -1776,5 +1793,40 @@ Deno.test("an admin's trial names its configuration to begin_extraction, and a m
     });
     assert.equal(refused.status, 400, String(configuration_id));
     assert.equal(usageCalls(refused).length, 0);
+  }
+});
+
+Deno.test("cards answered name their set, the same for a page read on, and an answer without cards none", async () => {
+  const setId = "00000000-0000-4000-8000-0000000000e1";
+  const first = await run({ replies: [cardsReply(twoCards)], setId });
+  assert.equal(first.status, 200);
+  assert.equal(first.body.set_id, setId);
+  assert.deepEqual(first.fake.opened, [{ usage_id: USAGE_ID }]);
+  const on = await run({
+    body: {
+      image: image(JPEG),
+      cursor: encodeCursor({
+        token: cursorToken(TOKEN)!,
+        fronts: ["apple"],
+      }),
+    },
+    resume: { cards_read: 2, continuations: 1 },
+    replies: [cardsReply([]), cardsReply([])],
+    setId,
+  });
+  assert.equal(on.status, 200);
+  assert.equal(on.body.set_id, setId);
+  assert.deepEqual(on.fake.opened, [{ usage_id: USAGE_ID }]);
+  const none = await run({ replies: [cardsReply([])], setId });
+  assert.equal(none.status, 422);
+  assert.deepEqual(none.fake.opened, []);
+});
+
+Deno.test("cards are answered without a set when the database names none or fails", async () => {
+  for (const failing of [{ setId: null }, { setId: "x", setStatus: 500 }]) {
+    const r = await run({ replies: [cardsReply(twoCards)], ...failing });
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body.cards, twoAnswered);
+    assert.ok(!Object.hasOwn(r.body, "set_id"));
   }
 });

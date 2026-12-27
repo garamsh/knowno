@@ -476,3 +476,28 @@ export async function giveBackExtraction(
   ).catch(() => null);
   return response?.ok ?? false;
 }
+
+/**
+ * The id of the set of cards the photo of [usageId] made (ADR 0310), which a refinement of them
+ * names; null when it could not be given, which never decides the photo's answer.
+ */
+export async function openCardSet(
+  usageId: number,
+  deps: SupabaseDeps,
+): Promise<string | null> {
+  const response = await deps.fetch(`${deps.url}/rest/v1/rpc/open_card_set`, {
+    method: "POST",
+    headers: {
+      apikey: deps.serviceRoleKey,
+      Authorization: `Bearer ${deps.serviceRoleKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ usage_id: usageId }),
+  }).catch(() => null);
+  if (response === null || !response.ok) {
+    await response?.body?.cancel();
+    return null;
+  }
+  const id: unknown = await response.json().catch(() => null);
+  return typeof id === "string" ? id : null;
+}

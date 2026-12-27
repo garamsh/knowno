@@ -34,6 +34,7 @@ import {
   beginExtraction,
   finishExtraction,
   giveBackExtraction,
+  openCardSet,
   type Period,
   type Plan,
   recordResumed,
@@ -154,6 +155,8 @@ type Result = {
   readonly limit?: { readonly photos: number; readonly period: Period };
   readonly attempts: readonly Attempt[];
   readonly cards?: readonly Card[];
+  /** The set the cards are of, null when it could not be named. */
+  readonly setId?: string | null;
   /** Whether the page was left unread past the answered cards, so the photo was read in part. */
   readonly partial?: boolean;
   /** Where a later request goes on reading the photo, when it may. */
@@ -197,6 +200,7 @@ export function createHandler(
       ? {
         cards: result.cards,
         partial: result.partial ?? false,
+        ...(typeof result.setId === "string" ? { set_id: result.setId } : {}),
         ...(result.cursor === undefined
           ? {}
           : { cursor: encodeCursor(result.cursor) }),
@@ -362,6 +366,7 @@ async function handle(
         outcome: "ok",
         ...served,
         cards,
+        setId: await openCardSet(start.usageId, supabase),
         partial,
         ...offered(token, recorded, cards.map((card) => card.front)),
         dropped,
@@ -438,6 +443,7 @@ async function resume(
     outcome: "ok",
     ...served,
     cards: on.cards,
+    setId: await openCardSet(resumed.usageId, supabase),
     partial: !on.done,
     ...offered(token, recorded, [
       ...cursor.fronts,
