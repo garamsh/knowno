@@ -36,7 +36,7 @@ The server's side of the assistant: its prompts, configurations, daily token bud
 - `public.refinement_allowance(set_ids)`, executable by `authenticated`, answers the caller's `open`, `notes`, `set_limit` and, for sets it may refine, `used`, naming no plan.
 - The admin functions, each checking the role and recording itself as [`server-admin.md`](server-admin.md) §Admin area states: `admin_refinement_terms()`, and `admin_set_refinement_terms(plan, open, set_limit, notes)`, recorded as `set_refinement_terms` with the terms before, which answers `unchanged`, `bad_plan` or `bad_terms` recording nothing.
 - Migration `20261227090000_refinements.sql` changes no existing row: it adds the column, the tables and the functions, and seeds every plan closed, Free with 10 refinements a set and the others with no limit.
-- **Revert.** `select private.revert_refinements();` and then `drop function private.revert_refinements();`, run once by the PM against production, drop them all. It runs before `revert_card_form_skills()` and `revert_assistant()`, since `private.refinements` references a table the latter drops, and the `assistant` and `extract-cards` bundles go back first.
+- **Revert.** `select private.revert_refinements();` and then `drop function private.revert_refinements();`, run once by the PM against production, drop them all. It runs before `revert_assistant_reading_model()`, whose columns `begin_refinement` reads, and before `revert_card_form_skills()` and `revert_assistant()`, since `private.refinements` references a table the last drops, and the `assistant` and `extract-cards` bundles go back first.
 
 ### Card-form skills
 

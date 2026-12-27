@@ -9,8 +9,9 @@
 --
 -- Changes no row: the new column is null on every call recorded before it. Additive.
 --
--- Revert, run once against production before `private.revert_assistant()` if that is run too:
--- `select private.revert_refinements();`, then `drop function private.revert_refinements();`.
+-- Revert, run once against production before `private.revert_assistant_reading_model()` and
+-- `private.revert_assistant()` if those are run too: `select private.revert_refinements();`, then
+-- `drop function private.revert_refinements();`.
 
 alter table private.extraction_calls add column set_id uuid;
 
