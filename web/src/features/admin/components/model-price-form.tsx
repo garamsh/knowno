@@ -3,12 +3,11 @@
 import { useActionState } from "react";
 
 import { buttonClass } from "@/design/button";
-import { signOut, type SignOutState } from "@/features/account/actions";
-
 import type { AiFormState } from "../ai-settings";
 import type { ModelPrice } from "../read-admin";
 import { setModelPrice } from "../set-model-price";
-import { button, field, formInput, formLine, group } from "./admin-section";
+import { field, formInput, formLine, group } from "./admin-section";
+import { ReauthButton } from "./reauth-button";
 
 const prices = [
   ["input", "입력, 100만 토큰", "inputUsd"],
@@ -33,9 +32,6 @@ export function ModelPriceForm({
   const [state, action, pending] = useActionState<AiFormState, FormData>(setModelPrice, {
     message: null,
     reauth: false,
-  });
-  const [signedOut, signOutAction, signingOut] = useActionState<SignOutState>(signOut, {
-    error: null,
   });
   return (
     <form action={action} aria-label={`${model} 단가`} className="flex flex-col gap-3 pt-2">
@@ -62,18 +58,7 @@ export function ModelPriceForm({
       <p role="status" className="px-1 text-caption text-muted empty:hidden">
         {state.message}
       </p>
-      {state.reauth && (
-        <button
-          type="submit"
-          formAction={signOutAction}
-          formNoValidate
-          disabled={signingOut}
-          className={button.secondary}
-        >
-          다시 로그인
-        </button>
-      )}
-      <p className="text-caption text-muted empty:hidden">{signedOut.error}</p>
+      {state.reauth && <ReauthButton />}
       <button type="submit" disabled={pending} className={`${buttonClass("primary", "cta")} mt-2`}>
         단가 저장
       </button>

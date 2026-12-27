@@ -4,13 +4,13 @@ import { type SubmitEvent, startTransition, useActionState, useRef, useState } f
 
 import { buttonClass } from "@/design/button";
 import { Confirm } from "@/design/confirm";
-import { signOut, type SignOutState } from "@/features/account/actions";
 
 import { providerLabels } from "../labels";
 import type { RereadModel, RereadTerms } from "../read-rereads";
 import { setRereadModel, type RereadModelState } from "../set-reread-model";
 import { setRereadTerms, type RereadTermsState } from "../set-reread-terms";
-import { button, field, formInput, formLine, group } from "./admin-section";
+import { field, formInput, formLine, group } from "./admin-section";
+import { ReauthButton } from "./reauth-button";
 import { ModelPriceForm } from "./model-price-form";
 
 const limits = [
@@ -105,9 +105,6 @@ export function RereadModelForm({ current }: { current: RereadModel }) {
     reauth: false,
     unpriced: null,
   });
-  const [signedOut, signOutAction, signingOut] = useActionState<SignOutState>(signOut, {
-    error: null,
-  });
   // The model typed stays after a refusal, though React resets a form its action ran.
   const [provider, setProvider] = useState<string>(current.provider);
   const [model, setModel] = useState(current.model);
@@ -151,18 +148,7 @@ export function RereadModelForm({ current }: { current: RereadModel }) {
         <p role="status" className="px-1 text-caption text-muted empty:hidden">
           {state.message}
         </p>
-        {state.reauth && (
-          <button
-            type="submit"
-            formAction={signOutAction}
-            formNoValidate
-            disabled={signingOut}
-            className={button.secondary}
-          >
-            다시 로그인
-          </button>
-        )}
-        <p className="text-caption text-muted empty:hidden">{signedOut.error}</p>
+        {state.reauth && <ReauthButton />}
         <button
           type="submit"
           disabled={pending}

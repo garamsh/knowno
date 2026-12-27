@@ -47,9 +47,9 @@ export function describeAllowance(allowance: Allowance | null): string | null {
   if (allowance.kind === "unlimited") return pick;
   const { remaining, limit, period } = allowance;
   const when = period === "day" ? "오늘" : "이번 달";
-  return allowance.pick === 1 || limit === 1
-    ? `${when} ${String(remaining)}번 남았어요`
-    : `${pick}, ${when} ${String(remaining)}장 남았어요`;
+  if (allowance.pick > 1 && limit > 1) return `${pick}, ${when} ${String(remaining)}장 남았어요`;
+  const turns = `${when} ${String(remaining)}번 남았어요`;
+  return allowance.pick === 1 && remaining > 1 ? `한 번에 1장, ${turns}` : turns;
 }
 
 /** That none is left, and from when some are again; null while some are or it is not known. */

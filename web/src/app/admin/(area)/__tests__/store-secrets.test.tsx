@@ -1,4 +1,5 @@
 import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { clearStoreSecret, saveStoreSecret } from "@/features/admin/actions";
@@ -137,5 +138,17 @@ describe("스토어 비밀값 on 키와 비밀값", () => {
       message: "지울 값이 없어요.",
     });
     expect((await clearStoreSecret("other")).changed).toBe(false);
+  });
+
+  it("offers a new sign-in under a removal the server refused for a stale one", async () => {
+    admin.storeSecrets.set(API_KEY, { value: "an-api-key-1234", setBy: testUser.id });
+    admin.recentSignIn = false;
+    const user = userEvent.setup();
+    await keys({ secret: API_KEY });
+    expect(screen.queryByRole("button", { name: "다시 로그인" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "값 삭제" }));
+    await user.click(screen.getByRole("button", { name: "삭제" }));
+    expect(await screen.findByRole("button", { name: "다시 로그인" })).toBeInTheDocument();
+    expect(admin.storeSecrets.has(API_KEY)).toBe(true);
   });
 });

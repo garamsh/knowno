@@ -17,7 +17,7 @@ export async function revokeGift(giftId: number): Promise<ActionResult> {
       refresh();
       return { changed: false, message: "이미 끝났거나 거둔 선물이에요." };
     case "reauth":
-      return { changed: false, message: "보안을 위해 다시 로그인한 뒤 거둬 주세요." };
+      return { changed: false, message: "보안을 위해 다시 로그인한 뒤 거둬 주세요.", reauth: true };
     default:
       return { changed: false, message: failureMessages.unreadable };
   }

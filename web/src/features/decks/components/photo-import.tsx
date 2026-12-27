@@ -8,6 +8,8 @@ import { isRetakeable, isRetryable, sharedFailure } from "../photo-failure";
 import { describeProgress, nameOf } from "../photo-name";
 import type { Candidate } from "../photo-candidates";
 import type { Deck } from "../library";
+import type { CellsDraft } from "../authoring";
+import { reportCard } from "../report-card";
 import { cardsOf, isWhole, rememberForms, type Section, sectionsOf } from "../section-form";
 import {
   cardsRead,
@@ -28,6 +30,7 @@ import { buttonClass } from "@/design/button";
 import { Confirm } from "@/design/confirm";
 import { Sheet } from "@/design/sheet";
 import { CardEditSheet } from "./card-fields";
+import { CardReport } from "./card-report";
 import { ImportBar } from "./import-bar";
 import { NewTargetSheet, TargetSheet } from "./import-target";
 import { MadeCardEditor } from "./made-card-editor";
@@ -119,6 +122,8 @@ export function PhotoImport({
   // What the user wrote, so that a sheet opened again after a failure holds it.
   const [asked, setAsked] = useState("");
   const [written, setWritten] = useState<ReadonlyMap<UnreadPlace, string>>(new Map());
+  const [reporting, setReporting] = useState(false);
+  const [reported, setReported] = useState("");
   const retakeInput = useRef<HTMLInputElement>(null);
   const [pending, start] = useTransition();
   const busy = useRef(false);
@@ -219,6 +224,22 @@ export function PhotoImport({
   function toggleSection(section: Section) {
     const include = !section.cards.some((card) => included(card, section));
     for (const card of section.cards) changeCandidate({ ...card, selected: include });
+  }
+  // Each card made, one left out too, as its section's form first writes it.
+  const made = sections.flatMap((section) =>
+    section.cards.flatMap((card) => cardsOf(card, formOf(section)).slice(0, 1)),
+  );
+  function sendReport(reason: string, card: CellsDraft) {
+    setReporting(false);
+    setReported("");
+    void (async () => {
+      if (!(await confirm())) return;
+      try {
+        setReported(await reportCard(reason, card.blocks));
+      } catch {
+        setReported("인터넷에 연결되지 않았어요. 연결을 확인하고 다시 시도해 주세요.");
+      }
+    })();
   }
   /** Adds the cards; a new deck is named first, in its own sheet, as the phone's save asks. */
   function add() {
@@ -527,6 +548,13 @@ export function PhotoImport({
                   }
                 : undefined
             }
+            report={
+              made.length
+                ? () => {
+                    setReporting(true);
+                  }
+                : undefined
+            }
           />
         </>
       }
@@ -566,6 +594,9 @@ export function PhotoImport({
           >
             {pending ? "저장 중" : `카드 ${String(cardCount)}장 추가`}
           </button>
+          <p role="status" className="text-center text-note break-keep text-ink-2 not-empty:pt-3">
+            {reported}
+          </p>
           {message && !naming && (
             <p role="alert" className="pt-3 text-note break-keep text-dont-know-text">
               {message}
@@ -747,6 +778,15 @@ export function PhotoImport({
           }}
           close={() => {
             setChoosing(false);
+          }}
+        />
+      )}
+      {reporting && (
+        <CardReport
+          cards={made}
+          send={sendReport}
+          close={() => {
+            setReporting(false);
           }}
         />
       )}

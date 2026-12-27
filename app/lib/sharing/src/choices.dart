@@ -99,11 +99,15 @@ class ChoiceRows<T> extends StatelessWidget {
     required this.choices,
     required this.chosen,
     required this.onChosen,
+    this.subtitleOf,
   });
 
   final List<Choice<T>> choices;
   final T? chosen;
   final ValueChanged<T> onChosen;
+
+  /// What stands under a value's title, if anything does.
+  final String Function(T value)? subtitleOf;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -112,6 +116,7 @@ class ChoiceRows<T> extends StatelessWidget {
       for (final (:title, :value) in choices)
         AppListRow(
           title: title,
+          subtitle: subtitleOf?.call(value),
           selected: value == chosen,
           trailing: value == chosen
               ? AppIcon(AppGlyph.check, color: AppColors.of(context).ink)

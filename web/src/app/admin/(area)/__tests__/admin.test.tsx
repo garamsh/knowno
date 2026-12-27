@@ -21,7 +21,7 @@ import { readUser } from "@/features/admin";
 import { FakeAdmin } from "@/testing/mocks/admin";
 import { otherUser, supabaseUrl, testUser } from "@/testing/mocks/handlers";
 import { server } from "@/testing/mocks/server";
-import { setRequestCookies, setRequestHeaders } from "@/testing/next-headers";
+import { currentCookies, setRequestCookies, setRequestHeaders } from "@/testing/next-headers";
 import { testRouter } from "@/testing/router";
 import { render } from "@/testing/render";
 import { signedInCookies } from "@/testing/session";
@@ -495,11 +495,65 @@ describe("노트", () => {
     });
   });
 
+  it("lists each reported card with its two sides, reporter and reason, and says when there are none", async () => {
+    await notes({ view: "cards" });
+    expect(screen.getByText(/신고된 카드가 없어요/)).toBeInTheDocument();
+
+    cleanup();
+    admin.cardReports = [
+      {
+        report_id: "e0000000-0000-4000-8000-000000000001",
+        reporter_id: otherUser.id,
+        reporter_email: otherUser.email,
+        reason: "inappropriate",
+        front: [{ type: "text", v: 3, payload: { text: "chat" } }],
+        back: [{ type: "text", v: 3, payload: { text: "고양이" } }],
+        created_at: "2026-10-18T01:00:00Z",
+      },
+    ];
+    await notes({ view: "cards" });
+    const table = within(screen.getByRole("table", { name: "신고된 카드 목록" }));
+    const [, row] = table.getAllByRole("row");
+    expect(row).toHaveTextContent("chat");
+    expect(row).toHaveTextContent("고양이");
+    expect(row).toHaveTextContent(otherUser.email);
+    expect(row).toHaveTextContent("부적절한 내용");
+  });
+
+  it("shows a reported card it cannot read as such, beside the others", async () => {
+    const report = {
+      reporter_id: otherUser.id,
+      reporter_email: otherUser.email,
+      reason: "spam",
+      back: [],
+      created_at: "2026-10-18T01:00:00Z",
+    };
+    admin.cardReports = [
+      {
+        ...report,
+        report_id: "e0000000-0000-4000-8000-000000000002",
+        front: ["not a block"],
+      },
+      {
+        ...report,
+        report_id: "e0000000-0000-4000-8000-000000000003",
+        front: [{ type: "text", v: 3, payload: { text: "chat" } }],
+      },
+    ];
+    await notes({ view: "cards" });
+    const table = within(screen.getByRole("table", { name: "신고된 카드 목록" }));
+    const [, unread, read] = table.getAllByRole("row");
+    expect(unread).toHaveTextContent("내용을 읽을 수 없음");
+    expect(unread).toHaveTextContent(otherUser.email);
+    expect(read).toHaveTextContent("chat");
+  });
+
   it("opens on the reported notes others still see, with the count in the switch, each name opening its cards, and two fixed actions and ⋯ on each", async () => {
     await notes();
     const views = within(screen.getByRole("navigation", { name: "신고 보기" }));
     expect(views.getAllByRole("link").map((link) => link.textContent)).toEqual([
       "신고된 노트 1",
+      "신고된 카드",
       "검토 중 0",
       "AI가 처리한 것",
       "신고 AI 설정",
@@ -2106,15 +2160,30 @@ describe("a user's gifts", () => {
       );
   }
 
-  it("shows the last day before giving, gives with a new number each time, and takes it back", async () => {
+  /** Opens the sheet again after a gift closed it, on the page the test already drew. */
+  async function reopen(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole("button", { name: "지급하기" }));
+    return within(screen.getByRole("dialog", { name: "지급하기" }));
+  }
+
+  it("shows the last day before giving, closes once given, and gives with a new number each time", async () => {
     const opened = await open();
     const { user, sheet } = opened;
     expect(sheet.queryByText(/밤 12시\(서울\)까지예요/)).not.toBeInTheDocument();
     await fill(opened, "7");
     expect(sheet.getByText(/밤 12시\(서울\)까지예요/)).toBeInTheDocument();
-    await user.click(sheet.getByRole("button", { name: "지급" }));
-    expect(await sheet.findByText("지급했어요.")).toBeInTheDocument();
-    await user.click(sheet.getByRole("button", { name: "지급" }));
+    await user.dblClick(sheet.getByRole("button", { name: "지급" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(screen.getByText("지급했어요.")).toHaveAttribute("role", "status");
+    // The page is read again, which is what lists the gift.
+    expect(refresh).toHaveBeenCalled();
+    expect(requests()).toHaveLength(1);
+    const again = await reopen(user);
+    expect(screen.queryByText("지급했어요.")).not.toBeInTheDocument();
+    await fill({ user, sheet: again }, "7");
+    await user.click(again.getByRole("button", { name: "지급" }));
     await waitFor(() => {
       expect(requests()).toHaveLength(2);
     });
@@ -2146,8 +2215,12 @@ describe("a user's gifts", () => {
     await fill(opened, "3");
     await user.click(sheet.getByRole("button", { name: "지급" }));
     expect(await sheet.findByText(/서버에 연결할 수 없어요/)).toBeInTheDocument();
+    // The sheet stays with what was typed.
+    expect(sheet.getByRole("spinbutton")).toHaveValue(3);
+    expect(sheet.getByRole("textbox", { name: "이유 (관리자만 봐요)" })).toHaveValue("늦은 답");
     await user.click(sheet.getByRole("button", { name: "지급" }));
-    expect(await sheet.findByText("지급했어요.")).toBeInTheDocument();
+    expect(await screen.findByText("지급했어요.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     const [first, second] = requests();
     expect(second).toBe(first);
   });
@@ -2167,8 +2240,54 @@ describe("a user's gifts", () => {
     ).toBeInTheDocument();
     await user.click(sheet.getByRole("radio", { name: "사진 몇 장" }));
     await user.click(sheet.getByRole("button", { name: "지급" }));
-    expect(await sheet.findByText("지급했어요.")).toBeInTheDocument();
+    expect(await screen.findByText("지급했어요.")).toBeInTheDocument();
     expect(admin.gifts).toMatchObject([{ kind: "photos", amount: 3 }]);
+  });
+
+  it("offers a new sign-in for a stale one, keeping this page's address and nothing typed", async () => {
+    const page = `/users/${otherUser.id}`;
+    // jsdom gives the server's Supabase client a browser's channel, which would carry this
+    // sign-out to the clients of the tests after it.
+    vi.stubGlobal("BroadcastChannel", undefined);
+    const opened = await open();
+    const { user, sheet } = opened;
+    await fill(opened, "3");
+    admin.recentSignIn = false;
+    await user.click(sheet.getByRole("button", { name: "지급" }));
+    expect(
+      await sheet.findByText("보안을 위해 다시 로그인한 뒤 지급해 주세요."),
+    ).toBeInTheDocument();
+    expect(sheet.getByRole("spinbutton")).toHaveValue(3);
+    // Signing out fails, so the page stays; the cookies Supabase Auth was asked under are read.
+    let kept: ReturnType<typeof currentCookies> = [];
+    server.use(
+      http.post(`${supabaseUrl}/auth/v1/logout`, () => {
+        kept = currentCookies();
+        return new HttpResponse(null, { status: 503 });
+      }),
+    );
+    // Set now: an earlier test's closed sheet goes back in the history late, moving the address.
+    window.history.replaceState(null, "", page);
+    await user.click(sheet.getByRole("button", { name: "다시 로그인" }));
+    expect(await sheet.findByText(/^로그아웃하지 못했어요/)).toBeInTheDocument();
+    expect(kept.find(({ name }) => name === "knowno-admin-return")?.value).toBe(page);
+    expect(sheet.getByRole("spinbutton")).toHaveValue(3);
+    vi.unstubAllGlobals();
+  });
+
+  it("offers a new sign-in under a take-back the server refused for a stale one", async () => {
+    const opened = await open();
+    const { user, sheet } = opened;
+    await fill(opened, "3");
+    await user.click(sheet.getByRole("button", { name: "지급" }));
+    await screen.findByText("지급했어요.");
+    cleanup();
+    await render(UserContent, { params: Promise.resolve({ id: otherUser.id }) });
+    admin.recentSignIn = false;
+    const drawn = within(screen.getByRole("region", { name: "선물" }));
+    await user.click(drawn.getByRole("button", { name: "거두기" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "거두기" }));
+    expect(await drawn.findByRole("button", { name: "다시 로그인" })).toBeInTheDocument();
   });
 
   it("shows no gifts where the server gives none", async () => {

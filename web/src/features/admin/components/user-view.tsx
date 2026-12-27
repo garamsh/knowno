@@ -10,7 +10,7 @@ import { setTestAccounts } from "../set-test-accounts";
 import { ConfirmAction } from "./confirm-action";
 import { Email, type Fact, Parts } from "./admin-section";
 import { Meter, PageBody, PageHeader, Tag } from "./admin-ui";
-import { GiftForm } from "./gift-form";
+import { GiftSheet } from "./gift-sheet";
 import { GrantPlanForm } from "./grant-plan-form";
 import { SheetButton } from "./sheet-button";
 import { SheetConfirm } from "./sheet-confirm";
@@ -192,12 +192,12 @@ export function UserView({
   const given = gifts !== null && (
     <Part label="선물">
       <div className="px-5 pb-1.5">
-        <SheetButton label="지급하기" title="지급하기" description={user.email}>
-          <GiftForm
-            userId={user.id}
-            plusEndsAt={plusEnds.length === 0 ? null : Math.max(...plusEnds)}
-          />
-        </SheetButton>
+        <GiftSheet
+          key={user.id}
+          userId={user.id}
+          email={user.email}
+          plusEndsAt={plusEnds.length === 0 ? null : Math.max(...plusEnds)}
+        />
       </div>
       <UserGifts gifts={gifts} email={user.email} timeZone={timeZone} now={readAt} />
     </Part>

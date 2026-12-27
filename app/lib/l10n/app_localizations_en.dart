@@ -1214,6 +1214,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reportDeck => 'Report note';
 
   @override
+  String get reportCardMenu => 'Report a card';
+
+  @override
+  String get reportCardPick => 'Which card?';
+
+  @override
+  String get reportCardNext => 'Next';
+
+  @override
+  String get reportCardReason => 'Why are you reporting this card?';
+
+  @override
+  String get reportCardSent =>
+      'What the chosen card says is sent with your report.';
+
+  @override
   String get reportConfirm => 'Report';
 
   @override
@@ -1232,10 +1248,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reportCopyright => 'Copyright infringement';
 
   @override
+  String get reportWrong => 'Wrong content';
+
+  @override
   String get reportOther => 'Other';
 
   @override
-  String get reportSexual => 'Minors or sexual content';
+  String get reportSexual => 'Sexual content or child safety';
 
   @override
   String get reported => 'Reported. We\'ll review it.';
@@ -2892,6 +2911,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String photosAtOnce(int count) {
     return 'Up to $count at a time';
   }
+
+  @override
+  String get photoOneAtOnce => '1 at a time';
 
   @override
   String photoTurnsLeftMonth(int count) {

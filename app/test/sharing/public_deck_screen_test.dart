@@ -331,7 +331,7 @@ void main() {
   });
 
   for (final (label, reason) in [
-    ('Minors or sexual content', ReportReason.sexual),
+    ('Sexual content or child safety', ReportReason.sexual),
     ('Spam', ReportReason.spam),
   ]) {
     testWidgets('the report choice "$label" is sent as $reason', (
@@ -340,6 +340,7 @@ void main() {
       final app = await _openSpanish(tester);
 
       await app.deckMenu('Report note');
+      expect(shownText('Wrong content'), findsNothing);
       await app.tapText(label);
       await app.tap(widgetWithShownText(FilledButton, 'Report'));
 

@@ -549,6 +549,17 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
           ? () => _retakeList(job)
           : null,
       retakeLabel: _retakeLabel(l10n),
+      onReport: switch (ref.watch(cardReportProvider)) {
+        final report? when list.rows.any((row) => row.savable) => () => report(
+          context,
+          [
+            for (final section in list.sections)
+              for (final row in section.rows)
+                if (row.savable) sidesOf(row.cards(section.form).first),
+          ],
+        ),
+        _ => null,
+      },
       onAddPhotos:
           job.photos.length < maxPhotosPerImport &&
               !job.reading &&

@@ -279,7 +279,7 @@ class _AudioBlockFieldsState extends ConsumerState<AudioBlockFields> {
   Widget _button(String label, _Work work, {required bool enabled}) =>
       AppButton(
         label: label,
-        variant: AppButtonVariant.secondary,
+        variant: AppButtonVariant.tonal,
         loading: work == _Work.pick && _working == work,
         onPressed: !enabled || _busy
             ? null
@@ -324,8 +324,8 @@ class _AudioBlockFieldsState extends ConsumerState<AudioBlockFields> {
           ),
           AppButton(
             label: l10n.audioStopRecording,
-            // Outlined: the bottom bar holds the screen's one primary fill.
-            variant: AppButtonVariant.secondary,
+            // Not the primary: the bottom bar holds the screen's one primary fill.
+            variant: AppButtonVariant.tonal,
             onPressed: _stopRecording,
           ),
         ] else if (audio != null) ...[
@@ -335,7 +335,7 @@ class _AudioBlockFieldsState extends ConsumerState<AudioBlockFields> {
           _button(l10n.audioPickAnother, _Work.pick, enabled: true),
           AppButton(
             label: l10n.audioRemove,
-            variant: AppButtonVariant.secondary,
+            variant: AppButtonVariant.tonal,
             onPressed: _busy ? null : _remove,
           ),
         ] else
