@@ -1,8 +1,8 @@
 // The release workflow's steps for the iOS app (docs/architecture/release.md, ADR 0192), through
 // Codemagic CLI tools as Flutter's "Build and release an iOS app" shows them:
 //   check <tag>               refuses unless the tag is v<major>.<minor>.<patch>, or that with -dev.N
-//                             or -rc.N, on a commit of main that the whole check set passed on
-//                             (full-run.ts); a tag with no suffix
+//                             or -rc.N, on a commit of main, or for -dev.N of dev, that the whole
+//                             check set passed on (full-run.ts); a tag with no suffix
 //                             also needs an -rc.N tag of its version on that commit, and every tag
 //                             needs its release notes, its message
 //   build <run> <config> [tag]  fetches the App Store signing files into a signing keychain, creating
@@ -130,14 +130,15 @@ async function check(tag: string): Promise<void> {
   const sha =
     (await read("git", ["rev-parse", "--verify", `refs/tags/${tag}^{commit}`]))
       .trim();
-  const onMain = await status("git", [
+  const branch = tag.startsWith(`v${version}-dev.`) ? "dev" : "main";
+  const held = await status("git", [
     "merge-base",
     "--is-ancestor",
     sha,
-    "refs/remotes/origin/main",
+    `refs/remotes/origin/${branch}`,
   ]);
-  if (onMain !== 0) {
-    fail(`${tag} is ${sha}, which is not on main; nothing is released`);
+  if (held !== 0) {
+    fail(`${tag} is ${sha}, which is not on ${branch}; nothing is released`);
   }
   if (tag === `v${version}`) {
     const here = (await read("git", ["tag", "--points-at", sha])).split("\n");
@@ -156,7 +157,7 @@ async function check(tag: string): Promise<void> {
   const refusal = await fullRunRefusal(repo, sha);
   if (refusal !== undefined) fail(`${refusal}; nothing is released`);
   console.log(
-    `${tag} is ${sha} on main, where the whole check set passed: releasing ${version}`,
+    `${tag} is ${sha} on ${branch}, where the whole check set passed: releasing ${version}`,
   );
 }
 

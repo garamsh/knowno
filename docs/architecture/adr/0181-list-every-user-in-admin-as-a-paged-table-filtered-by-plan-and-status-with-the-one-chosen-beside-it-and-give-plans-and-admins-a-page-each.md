@@ -1,6 +1,6 @@
 # ADR 0181: List every user in admin as a paged table filtered by plan and status, with the one chosen beside it, and give 요금제 and 관리자 a page each
 
-> Status: accepted
+> Status: accepted; its user panel's width and place below 1024 px and its log on 관리자 superseded by ADR-0281; its `q` in the users' address superseded by ADR-0295
 > Date: 2026-11-04
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

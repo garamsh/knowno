@@ -1,8 +1,9 @@
-// The record of a run of the whole check set on a commit, which a release tag and a promoted image
-// both need (docs/architecture/ci.md).
-import { read } from "./process.ts";
+// The record of a run of the whole check set on a commit, which a release tag, a promoted image and
+// a move of main all need (docs/architecture/ci.md). Run as a program, `full-run <commit>` in
+// GitHub Actions, it exits 0 where the set passed on the commit, which ci-full.yml skips by.
+import { entry, fail, read } from "./process.ts";
 
-/** The check ci.yml reports a run of the whole set under, on main and run by hand. */
+/** The check ci-full.yml reports a run of the whole set under, run on dev and by hand. */
 const FULL_CHECK = "ci (full)";
 
 /** The GitHub Actions app, so that no other app's check of that name counts. */
@@ -37,5 +38,17 @@ export async function fullRunRefusal(
   ) as { check_runs: CheckRun[] };
   const result = latestResult(check_runs);
   if (result === "success") return undefined;
-  return `${FULL_CHECK} did not pass on ${sha}: ${result}. Where main's run skipped the commit, run the whole set on it as docs/architecture/ci.md shows`;
+  return `${FULL_CHECK} did not pass on ${sha}: ${result}. Where no run reached the commit, run the whole set on it as docs/architecture/ci.md shows`;
 }
+
+async function main([sha]: string[]): Promise<void> {
+  const repository = Deno.env.get("GITHUB_REPOSITORY");
+  if (!sha || !repository) {
+    fail("usage: full-run <commit>, with GITHUB_REPOSITORY set", 2);
+  }
+  const refusal = await fullRunRefusal(repository, sha);
+  if (refusal !== undefined) fail(refusal);
+  console.log(`ci (full) passed on ${sha}`);
+}
+
+if (import.meta.main) await entry(main);
