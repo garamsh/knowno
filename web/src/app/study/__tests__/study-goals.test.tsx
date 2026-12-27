@@ -244,6 +244,27 @@ describe("the days' goals", () => {
     expect(saves()).toBe(before);
   });
 
+  it("take in what a build that keeps no goal finished, once 홈 opens the same day", async () => {
+    seedDeck(postgrest, "fr", ["chat", "chien"]);
+    await open("fr");
+    await press("{ArrowRight}");
+    expect(days()).toEqual({ "2026-01-15": [2, 1, false] });
+    // The other card, on a build that keeps no goal: an answer and its memory alone.
+    const known = postgrest.rows.reviews[0]?.card_id;
+    const left = known === uuidOf("fr-0") ? "fr-1" : "fr-0";
+    const at = start + 60_000;
+    postgrest.seed("reviews", reviewRow("0192a6f0-0000-7000-8000-000000000002", left, at, 1000));
+    postgrest.seed(
+      "card_memories",
+      memoryRow(left, { stability: 3, difficulty: 5, lastReview: at, due: at + 3 * day }),
+    );
+    cleanup();
+    vi.setSystemTime(start + 120_000);
+    await render(Today, {});
+    expect(days()).toEqual({ "2026-01-15": [2, 2, true] });
+    expect(screen.getByRole("heading", { name: "1일 연속" })).toBeVisible();
+  });
+
   it("keep each past day that held no card, up to the first that held one", async () => {
     // Answered on the 10th and due on the 13th, which was missed, as the 14th was.
     seedStudied("fr", start - 5 * day, start - 2 * day);

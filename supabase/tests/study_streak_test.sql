@@ -11,7 +11,7 @@ select each.number::int as n, each.item as item,
 from jsonb_array_elements(current_setting('knowno.study_streaks')::jsonb)
   with ordinality as each (item, number);
 
-select plan(19 + (select count(*)::int from streaks));
+select plan(21 + (select count(*)::int from streaks));
 
 -- One user per case, so each case reads only its own answers.
 insert into auth.users (id, email) values
@@ -105,6 +105,74 @@ select is(
 select is(
   pg_temp.streak_of('00000000-0000-4000-8000-000000000008', 'America/Los_Angeles', '2026-11-01 20:00Z'),
   0, '03:59 PDT on 31 October counts for 30 October, so 31 October has no answer');
+
+-- With no goal kept the function counts as the one before goals were kept, whose body in
+-- 20261019230000_drop_review_state_tombstones.sql this is: a user a zone, whose days are
+-- answered at 04:00, noon, 23:30 and 03:59:59 the next morning by turns but for each ninth, and who
+-- asks four times a day from before the autumn's changes of offset to past the first day a goal is
+-- kept.
+create function pg_temp.streak_by_answers(time_zone text, before timestamptz)
+returns integer
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  with recursive days (day_start, streak) as (
+    select (date_trunc('day', (streak_by_answers.before at time zone streak_by_answers.time_zone)
+        - make_interval(hours => public.study_day_start_hour()))
+        + make_interval(hours => public.study_day_start_hour()) - interval '1 day')
+        at time zone streak_by_answers.time_zone,
+      0
+    union all
+    select ((d.day_start at time zone streak_by_answers.time_zone) - interval '1 day')
+        at time zone streak_by_answers.time_zone,
+      d.streak + 1
+    from days as d
+    where (
+      select max(r.reviewed_at) from public.reviews as r
+      where r.user_id = (select auth.uid())
+        and r.reviewed_at < ((d.day_start at time zone streak_by_answers.time_zone) + interval '1 day')
+          at time zone streak_by_answers.time_zone
+    ) >= d.day_start
+  )
+  select max(streak) from days
+$$;
+
+create temp table zones as
+select n, zone, ('00000000-0000-4000-a000-' || lpad(n::text, 12, '0'))::uuid as who
+from unnest(array['UTC', 'Asia/Seoul', 'America/Los_Angeles', 'Asia/Kathmandu', 'Australia/Lord_Howe'])
+  with ordinality as each (zone, n);
+insert into auth.users (id, email) select who, 'zone-' || n || '@example.com' from zones;
+select pg_temp.answer(z.who, (date '2026-09-28' + d
+  + (array['04:00', '12:00', '23:30', '27:59:59']::interval[])[1 + d % 4]) at time zone z.zone)
+from zones as z, generate_series(0, 115) as d
+where d % 9 <> 0;
+
+-- What both functions count for [who], signed in, at each time asked.
+create function pg_temp.both_streaks(who uuid, zone text)
+returns table (at timestamptz, by_goal integer, by_answers integer)
+language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', who, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  return query
+    select asked.at, public.study_streak_before(zone, asked.at),
+      pg_temp.streak_by_answers(zone, asked.at)
+    from generate_series(0, 115) as d
+    cross join unnest(array['00:30', '03:59:59', '04:00', '20:00']::time[]) as t
+    cross join lateral (select (date '2026-09-28' + d + t) at time zone zone as at) as asked;
+  reset role;
+end;
+$$;
+create temp table counted as
+select z.zone, b.* from zones as z cross join lateral pg_temp.both_streaks(z.who, z.zone) as b;
+select is_empty('select * from counted where by_goal is distinct from by_answers',
+  'with no goal kept every streak is what it was, in each zone and on each side of 04:00');
+select results_eq(
+  'select count(distinct zone)::int, min(by_answers), max(by_answers) >= 7 from counted',
+  $$values (5, 0, true)$$, 'control: the streaks compared run from none to a week and more');
 
 -- The days whose goal is kept, one user a case, each answered at noon.
 insert into auth.users (id, email)
