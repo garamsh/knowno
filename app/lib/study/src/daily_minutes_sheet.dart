@@ -11,7 +11,6 @@ import '../../design/app_choice.dart';
 import '../../design/app_icon.dart';
 import '../../design/bottom_actions.dart';
 import '../../design/app_sheet.dart';
-import '../../design/screen_skeleton.dart' show ScreenTitle;
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
@@ -336,18 +335,16 @@ class _DailyMinutesPickerState extends ConsumerState<DailyMinutesPicker> {
         );
         if (!widget.first) {
           return Scaffold(
-            appBar: AppBar(),
+            appBar: AppBar(title: Text(l10n.dailyMinutesTitle)),
             // A list, so the tiles scroll above the keypad.
             body: ListView(
               padding: const EdgeInsets.fromLTRB(
                 AppSpace.gutter,
-                0,
+                AppSpace.s8,
                 AppSpace.gutter,
                 AppSpace.s24,
               ),
               children: [
-                ScreenTitle(l10n.dailyMinutesTitle),
-                const SizedBox(height: AppSpace.s16),
                 Text(
                   l10n.dailyMinutesBody,
                   style: AppType.secondary.copyWith(
