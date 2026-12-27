@@ -189,6 +189,7 @@ describe("the web theme's radius tokens", () => {
       "button",
       "card",
       "chip",
+      "cover",
       "field",
       "group",
       "panel",

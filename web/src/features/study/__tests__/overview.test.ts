@@ -9,7 +9,9 @@ import type { CardId } from "@/features/decks";
 import {
   deckProgress,
   chartDays,
+  leastPainted,
   masteredIntervalDays,
+  mostPainted,
   progressOf,
   nextReviewOf,
 } from "../overview";
@@ -37,7 +39,27 @@ describe("a card's progress", () => {
         [id("a")]: { lastReview: at, due: at + 30 * day },
         [id("b")]: { lastReview: at, due: at + 2 * day },
       }),
-    ).toEqual({ mastered: 1, learning: 1, fresh: 1 });
+    ).toMatchObject({ mastered: 1, learning: 1, fresh: 1 });
+  });
+
+  // supabase/fixtures/cover/painted.json, which app/test/study/overview_test.dart reads too.
+  it.each(
+    JSON.parse(
+      readFileSync(
+        path.join(import.meta.dirname, "../../../../../supabase/fixtures/cover/painted.json"),
+        "utf8",
+      ),
+    ) as { name: string; days: (number | null)[]; painted: number }[],
+  )("paints a cover by its cards' intervals: $name", ({ days, painted }) => {
+    const states = Object.fromEntries(
+      days.flatMap((days, i) =>
+        days === null
+          ? []
+          : [[id(String(i)), { lastReview: now, due: now + Math.round(days * day) }]],
+      ),
+    );
+    const cards = days.map((_, i) => ({ id: id(String(i)) }));
+    expect(deckProgress(cards, states).painted).toBeCloseTo(painted, 9);
   });
 });
 
@@ -96,5 +118,7 @@ describe("the overview's constants", () => {
     expect(/^const masteredInterval = Duration\(days: (\d+)\);$/m.exec(dart)?.[1]).toBe(
       String(masteredIntervalDays),
     );
+    expect(/^const leastPainted = ([\d.]+);$/m.exec(dart)?.[1]).toBe(String(leastPainted));
+    expect(/^const mostPainted = ([\d.]+);$/m.exec(dart)?.[1]).toBe(String(mostPainted));
   });
 });

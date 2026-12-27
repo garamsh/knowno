@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/study/src/model.dart';
@@ -74,6 +77,33 @@ void main() {
         (1, 1, 2, 4),
       );
     });
+
+    // supabase/fixtures/cover/painted.json, which
+    // web/src/features/study/__tests__/overview.test.ts reads too.
+    for (final row in (jsonDecode(
+      File('../supabase/fixtures/cover/painted.json').readAsStringSync(),
+    ) as List).cast<Map<String, Object?>>()) {
+      test('paints a cover by its cards\' intervals: ${row['name']}', () {
+        final days = (row['days'] as List).cast<num?>();
+        expect(
+          DeckProgress.of(
+            [
+              for (var i = 0; i < days.length; i++)
+                textCard('$i', createdAt: _now),
+            ],
+            {
+              for (final (i, days) in days.indexed)
+                if (days != null)
+                  CardId('$i'): _state(
+                    _now,
+                    Duration(milliseconds: (days * 86400000).round()),
+                  ),
+            },
+          ).painted,
+          closeTo(row['painted'] as num, 1e-9),
+        );
+      });
+    }
   });
 
   group('next review', () {

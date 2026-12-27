@@ -83,6 +83,9 @@ abstract final class AppRadius {
   /// A small photo standing alone.
   static const smallPhoto = 12.0;
 
+  /// A note's cover, inside a row.
+  static const cover = 14.0;
+
   /// A field.
   static const field = 18.0;
 

@@ -1,6 +1,12 @@
 import { strict as assert } from "node:assert";
 
-import { createRouter, VERIFY_JWT } from "./router.ts";
+import { MAX_REQUEST_BYTES } from "../functions/assistant/message.ts";
+import {
+  createRouter,
+  MAX_BODY_BYTES,
+  type RouterDeps,
+  VERIFY_JWT,
+} from "./router.ts";
 
 const SECRET = "a-test-secret-of-at-least-32-characters";
 const NOW = 1_800_000_000_000;
@@ -45,6 +51,10 @@ function router(...published: unknown[]) {
       return Promise.resolve(Response.json({ keys }));
     },
     now: () => NOW,
+    bodyBytesAtOnce: 100,
+    bodyIdleMs: 1000,
+    bodyMs: 5000,
+    withBody: (request, body) => new Request(request, { body }),
     serve: (name, request) => {
       served.push(`${name} ${new URL(request.url).pathname}`);
       return Promise.resolve(new Response("served"));
@@ -150,4 +160,271 @@ Deno.test("an ES256 token is verified with the published key of its id, fetched 
   const recovering = router("not a list", [{ ...jwk, kid: "one" }]);
   assert.equal(await recovering.send("/assistant", await sign("one")), 401);
   assert.equal(await recovering.send("/assistant", await sign("one")), 200);
+});
+
+/** A router that holds [atOnce] bytes, whose function answers each request when `answer` is called. */
+function holding(
+  atOnce: number,
+  serve?: RouterDeps["serve"],
+  bodyIdleMs = 1000,
+  bodyMs = 5000,
+) {
+  const waiting: (() => void)[] = [];
+  let reached = 0;
+  const handle = createRouter({
+    jwtSecret: SECRET,
+    jwksUrl: "http://auth.test/jwks.json",
+    fetch: () => Promise.resolve(Response.json({ keys: [] })),
+    now: () => NOW,
+    bodyBytesAtOnce: atOnce,
+    bodyIdleMs,
+    bodyMs,
+    withBody: (request, body) => new Request(request, { body }),
+    serve: serve ?? (() => {
+      reached++;
+      return new Promise((done) =>
+        waiting.push(() => done(new Response("served")))
+      );
+    }),
+  });
+  const post = (length: number, headers: Record<string, string> = {}) => {
+    const request = new Request("http://functions.test/mcp", {
+      method: "POST",
+      headers: { "Content-Length": String(length), ...headers },
+      body: new Uint8Array(length),
+    });
+    return { request, response: handle(request) };
+  };
+  const answer = () => waiting.splice(0).forEach((done) => done());
+  return { handle, post, answer, reached: () => reached };
+}
+
+Deno.test("a body past what is held at once is refused unread, until another is answered", async () => {
+  const { post, answer, reached } = holding(100);
+  const first = post(60);
+  const second = post(60);
+
+  const refused = await second.response;
+  assert.equal(refused.status, 503);
+  assert.equal(refused.headers.get("Retry-After"), "10");
+  assert.equal(second.request.bodyUsed, false);
+  await refused.body?.cancel();
+  assert.equal(reached(), 1);
+
+  answer();
+  await (await first.response).body?.cancel();
+  const third = post(60);
+  answer();
+  assert.equal((await third.response).status, 200);
+});
+
+Deno.test("a request with no body is served while bodies fill what is held", async () => {
+  const { handle, post, answer } = holding(100);
+  const full = post(100);
+  const probe = handle(new Request("http://functions.test/mcp"));
+  await Promise.resolve();
+  await new Promise((done) => setTimeout(done, 0));
+  answer();
+
+  assert.equal((await probe).status, 200);
+  await (await full.response).body?.cancel();
+});
+
+Deno.test("a function that throws gives its body's room back", async () => {
+  let calls = 0;
+  const { post } = holding(100, () => {
+    if (calls++ === 0) return Promise.reject(new Error("the worker died"));
+    return Promise.resolve(new Response("served"));
+  });
+
+  await assert.rejects(post(100).response, /the worker died/);
+  assert.equal((await post(100).response).status, 200);
+});
+
+Deno.test("a body that does not say its length takes the largest one's room and is cut past it", async () => {
+  const read: number[] = [];
+  const { handle } = holding(MAX_BODY_BYTES, async (_name, request) => {
+    read.push((await request.arrayBuffer()).byteLength);
+    return new Response("served");
+  });
+  const send = (length: number, headers: Record<string, string>) =>
+    handle(
+      new Request("http://functions.test/mcp", {
+        method: "POST",
+        headers,
+        body: new ReadableStream({
+          start(controller) {
+            controller.enqueue(new Uint8Array(length));
+            controller.close();
+          },
+        }),
+      }),
+    );
+
+  // A Content-Length beside a chunked body says nothing of it.
+  const chunked = { "Transfer-Encoding": "chunked", "Content-Length": "1" };
+  for (const headers of [{} as Record<string, string>, chunked]) {
+    assert.equal((await send(5, headers)).status, 200);
+    await assert.rejects(send(MAX_BODY_BYTES + 1, headers), /is past/);
+  }
+  assert.deepEqual(read, [5, 5]);
+
+  const small = holding(MAX_BODY_BYTES - 1);
+  assert.equal(
+    (await small.handle(
+      new Request("http://functions.test/mcp", {
+        method: "POST",
+        body: new ReadableStream({ start: (c) => c.close() }),
+      }),
+    )).status,
+    503,
+  );
+});
+
+Deno.test("a body past the largest one is too large, not to be sent again", async () => {
+  const { handle, reached } = holding(MAX_BODY_BYTES * 2);
+  const response = await handle(
+    new Request("http://functions.test/mcp", {
+      method: "POST",
+      headers: { "Content-Length": String(MAX_BODY_BYTES + 1) },
+      body: "x",
+    }),
+  );
+
+  assert.equal(response.status, 413);
+  await response.body?.cancel();
+  assert.equal(reached(), 0);
+});
+
+Deno.test("a body that stops arriving is answered 408 and gives its room back", async () => {
+  const { handle, post } = holding(MAX_BODY_BYTES, async (_name, request) => {
+    await request.arrayBuffer();
+    return new Response("served");
+  }, 100);
+  const send = (body: ReadableStream) =>
+    handle(
+      new Request("http://functions.test/mcp", { method: "POST", body }),
+    );
+
+  const silent = await send(new ReadableStream());
+  assert.equal(silent.status, 408);
+  await silent.body?.cancel();
+  assert.equal((await post(10).response).status, 200);
+
+  // Each part arrives within the wait, though the whole takes longer than it.
+  let parts = 0;
+  const slow = await send(
+    new ReadableStream({
+      async pull(controller) {
+        await new Promise((done) => setTimeout(done, 40));
+        controller.enqueue(new Uint8Array(1));
+        if (++parts === 5) controller.close();
+      },
+    }),
+  );
+  assert.equal(slow.status, 200);
+});
+
+Deno.test("a body still arriving when its time is up is answered 408", async () => {
+  const { handle, post } = holding(
+    MAX_BODY_BYTES,
+    async (_name, request) => {
+      await request.arrayBuffer();
+      return new Response("served");
+    },
+    100,
+    200,
+  );
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const endless = await handle(
+    new Request("http://functions.test/mcp", {
+      method: "POST",
+      body: new ReadableStream({
+        start(controller) {
+          timer = setInterval(
+            () => controller.enqueue(new Uint8Array(1)),
+            20,
+          );
+        },
+        cancel: () => clearInterval(timer),
+      }),
+    }),
+  );
+
+  assert.equal(endless.status, 408);
+  await endless.body?.cancel();
+  assert.equal((await post(10).response).status, 200);
+});
+
+/** A router that holds 100 bytes, whose function streams an answer the test ends. */
+function streamed() {
+  const open: ReadableStreamDefaultController<Uint8Array>[] = [];
+  let cancelled = 0;
+  const { post } = holding(100, () =>
+    Promise.resolve(
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start: (controller) => void open.push(controller),
+          cancel: () => void cancelled++,
+        }),
+        { headers: { "Content-Type": "text/event-stream; charset=utf-8" } },
+      ),
+    ));
+  return { post, open, cancelled: () => cancelled };
+}
+
+/** The status a full-size request gets now, its answer dropped. */
+async function full(post: ReturnType<typeof holding>["post"]) {
+  const response = await post(100).response;
+  await response.body?.cancel();
+  return response.status;
+}
+
+Deno.test("a streamed answer keeps its body's room until it ends", async () => {
+  const { post, open } = streamed();
+  const first = await post(100).response;
+
+  assert.equal(await full(post), 503);
+  open[0].enqueue(new TextEncoder().encode("data: 1\n\n"));
+  open[0].close();
+  assert.equal(await first.text(), "data: 1\n\n");
+  assert.equal(await full(post), 200);
+});
+
+Deno.test("a streamed answer that is cancelled or fails gives its room back", async () => {
+  const { post, open, cancelled } = streamed();
+
+  await (await post(100).response).body?.cancel();
+  assert.equal(cancelled(), 1);
+
+  const failing = await post(100).response;
+  assert.equal(failing.status, 200);
+  open[1].error(new Error("the worker died"));
+  await assert.rejects(failing.text(), /the worker died/);
+  assert.equal(await full(post), 200);
+});
+
+Deno.test("assistant takes a body as large as its own limit, past other functions'", async () => {
+  const { handle } = holding(
+    96 * 1024 * 1024,
+    () => Promise.resolve(new Response("served")),
+  );
+  const status = async (name: string, length: number) => {
+    const response = await handle(
+      new Request(`http://functions.test/${name}`, {
+        method: "POST",
+        headers: {
+          "Content-Length": String(length),
+          "Authorization": `Bearer ${await hs256({ exp: NOW / 1000 + 60 })}`,
+        },
+        body: new Uint8Array(1),
+      }),
+    );
+    await response.body?.cancel();
+    return response.status;
+  };
+
+  assert.equal(await status("assistant", MAX_REQUEST_BYTES), 200);
+  assert.equal(await status("assistant", 32 * 1024 * 1024 + 1), 413);
+  assert.equal(await status("mcp", MAX_REQUEST_BYTES), 413);
 });
