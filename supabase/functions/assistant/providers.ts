@@ -25,7 +25,7 @@ export type ToolSpec = {
 
 /**
  * A turn of the conversation, its text already composed; a photo job's read sends a user turn with
- * the https address of the photo it reads.
+ * the address of the photo it reads: an https one, or a data address holding it.
  */
 export type Turn = {
   readonly role: "user" | "assistant";
@@ -813,6 +813,14 @@ function thinkingOff(model: string): { type: "disabled" | "between_tools" } {
   };
 }
 
+/** An image's source by its address: a data address is sent as its bytes, any other fetched. */
+function anthropicSource(address: string) {
+  const data = address.match(/^data:([^;,]+);base64,(.*)$/s);
+  return data === null
+    ? { type: "url", url: address }
+    : { type: "base64", media_type: data[1], data: data[2] };
+}
+
 const anthropic: Adapter = {
   url: ANTHROPIC_URL,
   headers: (apiKey) => ({
@@ -825,7 +833,7 @@ const anthropic: Adapter = {
       turn.photo === undefined ? { role: turn.role, content: turn.text } : {
         role: turn.role,
         content: [
-          { type: "image", source: { type: "url", url: turn.photo } },
+          { type: "image", source: anthropicSource(turn.photo) },
           { type: "text", text: turn.text },
         ],
       }

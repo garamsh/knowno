@@ -22,6 +22,7 @@ import {
   STEP_LIMIT_MS,
   WORK_LIMIT_MS,
 } from "./worker.ts";
+import { LYING_RULE, turned } from "./upright.ts";
 import { type Config, readConfig } from "./config.ts";
 import {
   ADAPTERS,
@@ -98,6 +99,8 @@ type Fake = {
   signDown: boolean;
   /** The bodies Storage was asked to sign addresses with, and the waits the worker asked for. */
   signed: Row[];
+  /** The bytes of every uploaded photo, null for a Storage that does not give them. */
+  photo: Uint8Array | null;
   waited: number[];
   /** `begin_assistant_message` answers no row, as for a plan with no configuration, while set. */
   unconfigured: boolean;
@@ -122,6 +125,12 @@ type FakeJob = {
     reading: string | null;
   }[];
 };
+
+/** The start of a JPEG: its marker, a JFIF segment, and the image data's marker. */
+// deno-fmt-ignore
+const JPEG = Uint8Array.of(
+  0xff, 0xd8, 0xff, 0xe0, 0, 6, 0x4a, 0x46, 0x49, 0x46, 0xff, 0xda, 1, 2,
+);
 
 function seed(): Fake {
   return {
@@ -204,6 +213,7 @@ function seed(): Fake {
     queueDown: false,
     signDown: false,
     signed: [],
+    photo: JPEG,
     waited: [],
     unconfigured: false,
     kicks: 0,
@@ -399,6 +409,11 @@ function photoStorage(fake: Fake, url: URL, method: string, body: Row) {
       })
       : Response.json({ error: "not_found" }, { status: 400 });
   }
+  if (signed !== undefined) {
+    return fake.photo === null
+      ? Response.json({}, { status: 500 })
+      : new Response(fake.photo.slice());
+  }
   if (
     url.pathname === "/storage/v1/object/assistant-photos" &&
     method === "DELETE"
@@ -526,7 +541,8 @@ function fakeFetch(fake: Fake): typeof fetch {
     }
     const stored = photoStorage(fake, url, method, body);
     if (stored !== null) {
-      assert.equal(bearer, "service-role-key");
+      // A signed address holds its own right to the photo.
+      if (method !== "GET") assert.equal(bearer, "service-role-key");
       return stored;
     }
     const rpc = url.pathname.match(/^\/rest\/v1\/rpc\/(.+)$/)?.[1];
@@ -3307,7 +3323,7 @@ Deno.test("the worker reads each queued photo with one call of the job's model, 
   assert.equal(fake.requests.length, 2, "one call a photo");
   for (const request of fake.requests) {
     assert.equal(request.model, fake.configuration.model);
-    assert.equal(request.instructions, READING_PROMPT);
+    assert.equal(request.instructions, `${READING_PROMPT}\n\n${LYING_RULE}`);
     assert.deepEqual(request.tools, []);
     const [image, text] = input(request)[0]!.content as Row[];
     const n = String(text!.text).match(/This is photo (\d+)/)![1];
@@ -3338,6 +3354,75 @@ Deno.test("the worker reads each queued photo with one call of the job's model, 
   const user = await runWorker(refused, { token: "ada-token" });
   assert.equal(user.status, 401);
   assert.equal(refused.requests.length, 0, "a user's token runs no work");
+});
+
+/** Reads one photo with the model answering [answers] in turn; the reading, the requests and the log. */
+async function readOf(answers: string[], photo: Uint8Array | null = JPEG) {
+  const fake = seed();
+  fake.photo = photo;
+  const id = jobOf(fake, ADA, [photoOf(1)]);
+  fake.replies.push(...answers.map((answer) => says(answer)));
+  const run = await runWorker(fake);
+  assert.equal(fake.replies.length, 0, "setup: every answer was asked for");
+  const sent = fake.requests.map((request) =>
+    String((input(request)[0]!.content as Row[])[0]!.image_url)
+  );
+  return {
+    reading: fake.jobs.get(id)!.photos[0]!.reading,
+    /** What each call was shown: the photo as sent, or its Exif orientation. */
+    shown: sent.map((address) =>
+      address.startsWith("data:")
+        ? atob(address.split(",")[1]!).charCodeAt(2 + 4 + 6 + 8 + 2 + 9)
+        : "as sent"
+    ),
+    plain: fake.requests.at(-1)!.instructions === READING_PROMPT,
+    charged: fake.charged,
+    calls: run.logs.find((entry) => entry.user_id !== null)!.model_calls,
+  };
+}
+
+Deno.test("a photo read as lying on its side is read again turned, each answer added to the turn before, against one upright or unsure read once", async () => {
+  for (const said of ["Top edge: top\n\n", "**Top edge:** unsure\n", ""]) {
+    const once = await readOf([`${said}# 1단원`]);
+    assert.equal(once.reading, "# 1단원");
+    assert.deepEqual(once.shown, ["as sent"]);
+  }
+  const right = await readOf(["Top edge: right", "Top edge: top\n# 1단원"]);
+  assert.equal(right.reading, "# 1단원");
+  assert.deepEqual(right.shown, ["as sent", 8]);
+  assert.equal(right.calls, 2);
+  assert.equal(right.charged, 240, "both calls are charged");
+  // A page whose top points left, first taken for right: turned that way it stands on its head.
+  const left = await readOf([
+    "Top edge: right",
+    "Top edge: bottom",
+    "Top edge: top\n# 1단원",
+  ]);
+  assert.equal(left.reading, "# 1단원");
+  assert.deepEqual(left.shown, ["as sent", 8, 6]);
+  const head = await readOf(["Top edge: bottom", "Top edge: top\n# 1단원"]);
+  assert.deepEqual(head.shown, ["as sent", 3]);
+});
+
+Deno.test("a photo that never reads as upright once turned, or cannot be turned, is read as it was sent", async () => {
+  const tagged = turned(JPEG, 1)!;
+  const cases: [string, string[], Uint8Array | null, unknown[]][] = [
+    ["never upright", ["right", "right", "right"], JPEG, ["as sent", 8, 3]],
+    ["back where it began", ["right", "left"], JPEG, ["as sent", 8]],
+    ["unsure once turned", ["right", "unsure"], JPEG, ["as sent", 8]],
+    ["no JPEG", ["right"], new Uint8Array(20), ["as sent"]],
+    ["Exif of its own", ["right"], tagged, ["as sent"]],
+    ["not given", ["right"], null, ["as sent"]],
+  ];
+  for (const [name, said, photo, shown] of cases) {
+    const read = await readOf(
+      [...said.map((edge) => `Top edge: ${edge}`), "# 1단원"],
+      photo,
+    );
+    assert.equal(read.reading, "# 1단원", name);
+    assert.deepEqual(read.shown, [...shown, "as sent"], name);
+    assert.ok(read.plain, `${name}: the last call does not ask how it lies`);
+  }
 });
 
 Deno.test("a photo read records the cache tokens its call read and wrote", async () => {

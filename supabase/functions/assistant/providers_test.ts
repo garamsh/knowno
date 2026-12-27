@@ -662,6 +662,24 @@ Deno.test("a turn with a photo sends its address in each provider's image form b
   ]);
 });
 
+Deno.test("a photo at a data address is sent to Anthropic as its bytes, against one it fetches", () => {
+  const source = (photo: string) => {
+    const [turn] = ADAPTERS.anthropic.history([
+      { role: "user", text: "Read.", photo },
+    ]) as { content: { source: unknown }[] }[];
+    return turn!.content[0]!.source;
+  };
+  assert.deepEqual(source("data:image/jpeg;base64,/9j/"), {
+    type: "base64",
+    media_type: "image/jpeg",
+    data: "/9j/",
+  });
+  assert.deepEqual(source("https://x.test/1"), {
+    type: "url",
+    url: "https://x.test/1",
+  });
+});
+
 Deno.test("OpenAI is sent no tools field for a call of no tools, against one with tools", () => {
   const none = ADAPTERS.openai.body({
     configuration: configuration({ provider: "openai" }),
