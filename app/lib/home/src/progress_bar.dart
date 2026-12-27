@@ -2,7 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
-import 'theme.dart';
+import '../../design/theme.dart';
 
 /// Cards on one rounded bar, parted by how far they are learned: the mastered
 /// in the accent, the learning in `progressLearning` and the new in
