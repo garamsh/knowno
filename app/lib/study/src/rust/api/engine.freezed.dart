@@ -466,4 +466,358 @@ as double,
 
 }
 
+/// @nodoc
+mixin _$MemoryParts {
+
+/// Days until retrievability falls to 0.9.
+ double get stability;/// Difficulty, from 1 to 10.
+ double get difficulty;/// Time of the card's last review.
+ PlatformInt64 get lastReview;
+/// Create a copy of MemoryParts
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$MemoryPartsCopyWith<MemoryParts> get copyWith => _$MemoryPartsCopyWithImpl<MemoryParts>(this as MemoryParts, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as MemoryParts;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is MemoryParts&&(identical(other.stability, _this.stability) || other.stability == _this.stability)&&(identical(other.difficulty, _this.difficulty) || other.difficulty == _this.difficulty)&&(identical(other.lastReview, _this.lastReview) || other.lastReview == _this.lastReview));
+}
+
+
+@override
+int get hashCode {
+  final _this = this as MemoryParts;
+  return Object.hash(runtimeType,_this.stability,_this.difficulty,_this.lastReview);
+}
+
+@override
+String toString() {
+  final _this = this as MemoryParts;
+  return 'MemoryParts(stability: ${_this.stability}, difficulty: ${_this.difficulty}, lastReview: ${_this.lastReview})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $MemoryPartsCopyWith<$Res>  {
+  factory $MemoryPartsCopyWith(MemoryParts value, $Res Function(MemoryParts) _then) = _$MemoryPartsCopyWithImpl;
+@useResult
+$Res call({
+ double stability, double difficulty, PlatformInt64 lastReview
+});
+
+
+
+
+}
+/// @nodoc
+class _$MemoryPartsCopyWithImpl<$Res>
+    implements $MemoryPartsCopyWith<$Res> {
+  _$MemoryPartsCopyWithImpl(this._self, this._then);
+
+  final MemoryParts _self;
+  final $Res Function(MemoryParts) _then;
+
+/// Create a copy of MemoryParts
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? stability = null,Object? difficulty = null,Object? lastReview = null,}) {
+  return _then(_self.copyWith(
+stability: null == stability ? _self.stability : stability // ignore: cast_nullable_to_non_nullable
+as double,difficulty: null == difficulty ? _self.difficulty : difficulty // ignore: cast_nullable_to_non_nullable
+as double,lastReview: null == lastReview ? _self.lastReview : lastReview // ignore: cast_nullable_to_non_nullable
+as PlatformInt64,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [MemoryParts].
+extension MemoryPartsPatterns on MemoryParts {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( MemoryParts_Fsrs6 value)?  fsrs6,TResult Function( MemoryParts_Fsrs7 value)?  fsrs7,required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case MemoryParts_Fsrs6() when fsrs6 != null:
+return fsrs6(_that);case MemoryParts_Fsrs7() when fsrs7 != null:
+return fsrs7(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( MemoryParts_Fsrs6 value)  fsrs6,required TResult Function( MemoryParts_Fsrs7 value)  fsrs7,}){
+final _that = this;
+switch (_that) {
+case MemoryParts_Fsrs6():
+return fsrs6(_that);case MemoryParts_Fsrs7():
+return fsrs7(_that);}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( MemoryParts_Fsrs6 value)?  fsrs6,TResult? Function( MemoryParts_Fsrs7 value)?  fsrs7,}){
+final _that = this;
+switch (_that) {
+case MemoryParts_Fsrs6() when fsrs6 != null:
+return fsrs6(_that);case MemoryParts_Fsrs7() when fsrs7 != null:
+return fsrs7(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( double stability,  double difficulty,  PlatformInt64 lastReview)?  fsrs6,TResult Function( double stability,  double stabilityFast,  double difficulty,  PlatformInt64 lastReview)?  fsrs7,required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case MemoryParts_Fsrs6() when fsrs6 != null:
+return fsrs6(_that.stability,_that.difficulty,_that.lastReview);case MemoryParts_Fsrs7() when fsrs7 != null:
+return fsrs7(_that.stability,_that.stabilityFast,_that.difficulty,_that.lastReview);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( double stability,  double difficulty,  PlatformInt64 lastReview)  fsrs6,required TResult Function( double stability,  double stabilityFast,  double difficulty,  PlatformInt64 lastReview)  fsrs7,}) {final _that = this;
+switch (_that) {
+case MemoryParts_Fsrs6():
+return fsrs6(_that.stability,_that.difficulty,_that.lastReview);case MemoryParts_Fsrs7():
+return fsrs7(_that.stability,_that.stabilityFast,_that.difficulty,_that.lastReview);}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( double stability,  double difficulty,  PlatformInt64 lastReview)?  fsrs6,TResult? Function( double stability,  double stabilityFast,  double difficulty,  PlatformInt64 lastReview)?  fsrs7,}) {final _that = this;
+switch (_that) {
+case MemoryParts_Fsrs6() when fsrs6 != null:
+return fsrs6(_that.stability,_that.difficulty,_that.lastReview);case MemoryParts_Fsrs7() when fsrs7 != null:
+return fsrs7(_that.stability,_that.stabilityFast,_that.difficulty,_that.lastReview);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class MemoryParts_Fsrs6 extends MemoryParts {
+  const MemoryParts_Fsrs6({required this.stability, required this.difficulty, required this.lastReview}): super._();
+  
+
+/// Days until retrievability falls to 0.9.
+@override final  double stability;
+/// Difficulty, from 1 to 10.
+@override final  double difficulty;
+/// Time of the card's last review.
+@override final  PlatformInt64 lastReview;
+
+/// Create a copy of MemoryParts
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$MemoryParts_Fsrs6CopyWith<MemoryParts_Fsrs6> get copyWith => _$MemoryParts_Fsrs6CopyWithImpl<MemoryParts_Fsrs6>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is MemoryParts_Fsrs6&&(identical(other.stability, stability) || other.stability == stability)&&(identical(other.difficulty, difficulty) || other.difficulty == difficulty)&&(identical(other.lastReview, lastReview) || other.lastReview == lastReview));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,stability,difficulty,lastReview);
+}
+
+@override
+String toString() {
+    return 'MemoryParts.fsrs6(stability: $stability, difficulty: $difficulty, lastReview: $lastReview)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $MemoryParts_Fsrs6CopyWith<$Res> implements $MemoryPartsCopyWith<$Res> {
+  factory $MemoryParts_Fsrs6CopyWith(MemoryParts_Fsrs6 value, $Res Function(MemoryParts_Fsrs6) _then) = _$MemoryParts_Fsrs6CopyWithImpl;
+@override @useResult
+$Res call({
+ double stability, double difficulty, PlatformInt64 lastReview
+});
+
+
+
+
+}
+/// @nodoc
+class _$MemoryParts_Fsrs6CopyWithImpl<$Res>
+    implements $MemoryParts_Fsrs6CopyWith<$Res> {
+  _$MemoryParts_Fsrs6CopyWithImpl(this._self, this._then);
+
+  final MemoryParts_Fsrs6 _self;
+  final $Res Function(MemoryParts_Fsrs6) _then;
+
+/// Create a copy of MemoryParts
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? stability = null,Object? difficulty = null,Object? lastReview = null,}) {
+  return _then(MemoryParts_Fsrs6(
+stability: null == stability ? _self.stability : stability // ignore: cast_nullable_to_non_nullable
+as double,difficulty: null == difficulty ? _self.difficulty : difficulty // ignore: cast_nullable_to_non_nullable
+as double,lastReview: null == lastReview ? _self.lastReview : lastReview // ignore: cast_nullable_to_non_nullable
+as PlatformInt64,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class MemoryParts_Fsrs7 extends MemoryParts {
+  const MemoryParts_Fsrs7({required this.stability, required this.stabilityFast, required this.difficulty, required this.lastReview}): super._();
+  
+
+/// The slow stability, in days.
+@override final  double stability;
+/// The fast stability, in days.
+ final  double stabilityFast;
+/// Difficulty, from 1 to 10.
+@override final  double difficulty;
+/// Time of the card's last review.
+@override final  PlatformInt64 lastReview;
+
+/// Create a copy of MemoryParts
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$MemoryParts_Fsrs7CopyWith<MemoryParts_Fsrs7> get copyWith => _$MemoryParts_Fsrs7CopyWithImpl<MemoryParts_Fsrs7>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is MemoryParts_Fsrs7&&(identical(other.stability, stability) || other.stability == stability)&&(identical(other.stabilityFast, stabilityFast) || other.stabilityFast == stabilityFast)&&(identical(other.difficulty, difficulty) || other.difficulty == difficulty)&&(identical(other.lastReview, lastReview) || other.lastReview == lastReview));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,stability,stabilityFast,difficulty,lastReview);
+}
+
+@override
+String toString() {
+    return 'MemoryParts.fsrs7(stability: $stability, stabilityFast: $stabilityFast, difficulty: $difficulty, lastReview: $lastReview)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $MemoryParts_Fsrs7CopyWith<$Res> implements $MemoryPartsCopyWith<$Res> {
+  factory $MemoryParts_Fsrs7CopyWith(MemoryParts_Fsrs7 value, $Res Function(MemoryParts_Fsrs7) _then) = _$MemoryParts_Fsrs7CopyWithImpl;
+@override @useResult
+$Res call({
+ double stability, double stabilityFast, double difficulty, PlatformInt64 lastReview
+});
+
+
+
+
+}
+/// @nodoc
+class _$MemoryParts_Fsrs7CopyWithImpl<$Res>
+    implements $MemoryParts_Fsrs7CopyWith<$Res> {
+  _$MemoryParts_Fsrs7CopyWithImpl(this._self, this._then);
+
+  final MemoryParts_Fsrs7 _self;
+  final $Res Function(MemoryParts_Fsrs7) _then;
+
+/// Create a copy of MemoryParts
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? stability = null,Object? stabilityFast = null,Object? difficulty = null,Object? lastReview = null,}) {
+  return _then(MemoryParts_Fsrs7(
+stability: null == stability ? _self.stability : stability // ignore: cast_nullable_to_non_nullable
+as double,stabilityFast: null == stabilityFast ? _self.stabilityFast : stabilityFast // ignore: cast_nullable_to_non_nullable
+as double,difficulty: null == difficulty ? _self.difficulty : difficulty // ignore: cast_nullable_to_non_nullable
+as double,lastReview: null == lastReview ? _self.lastReview : lastReview // ignore: cast_nullable_to_non_nullable
+as PlatformInt64,
+  ));
+}
+
+
+}
+
 // dart format on

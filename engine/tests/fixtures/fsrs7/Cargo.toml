@@ -1,0 +1,10 @@
+[package]
+name = "fsrs7_reference"
+version = "0.1.0"
+edition = "2024"
+description = "Writes ../reference-fsrs7.json: fsrs-rs 7.0.0 run over fixed and seeded histories."
+publish = false
+
+[dependencies]
+fsrs = "=7.0.0"
+serde_json = "1.0.154"
