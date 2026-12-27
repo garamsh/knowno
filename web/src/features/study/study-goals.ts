@@ -1,0 +1,41 @@
+/**
+ * The first study day whose goal is kept, the day the privacy policy that names it takes effect;
+ * the server keeps none before it either (ADR 0331).
+ */
+export const firstGoalDay = "2027-01-04";
+
+/**
+ * What a study day asked of the user (ADR 0331): its date where the user was, the cards its plan
+ * held, how many of them are finished, and whether that finished the day.
+ */
+export type DayGoal = { day: string; goal: number; finished: number; met: boolean };
+
+/**
+ * The goal of a [day] with an answer in it, with [done] cards of its plan done and [left] left:
+ * with none left it is met, even where the cards were deleted.
+ */
+export function goalOf(day: string, done: number, left: number): DayGoal {
+  return { day, goal: done + left, finished: done, met: left === 0 };
+}
+
+/** A [day] that held no card. */
+export function restDay(day: string): DayGoal {
+  return { day, goal: 0, finished: 0, met: false };
+}
+
+/**
+ * How the day's goal over every deck stands as a session goes on: the cards of the day's plan when
+ * the session opened, and those of them done, less the ones its own decks had done by then.
+ */
+export type SessionGoal = { day: string; done: number; total: number };
+
+/** The day's goal with [done] cards done of the session's own decks. */
+export function goalWith(goal: SessionGoal, done: number): DayGoal {
+  const finished = Math.max(0, Math.min(goal.total, goal.done + done));
+  return goalOf(goal.day, finished, goal.total - finished);
+}
+
+/** [goal] as `save_study_goals` takes it, edited at [editedAt]. */
+export function goalRow(goal: DayGoal, editedAt: number) {
+  return { ...goal, updated_at: new Date(editedAt).toISOString() };
+}

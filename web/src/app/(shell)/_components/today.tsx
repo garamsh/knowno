@@ -6,6 +6,7 @@ import { type Deck, type LibraryFailure, ReadFailure, readDeckList } from "@/fea
 import {
   countDay,
   dayPlanOf,
+  keepGoals,
   nextReviewOf,
   readToday,
   readyServerEngine,
@@ -114,6 +115,8 @@ export async function Today() {
   if ("failure" in engine) return counted(engine.failure);
   const { day, states, load, answers, streakBefore, timeZone, week } = today.today;
   const plan = dayPlanOf(cards, states, day, answers);
+  // A goal not kept now is kept by the next page that reads the day.
+  await keepGoals(today.today, cards, plan);
   const count = countDay(plan, states);
   const total = count.review + count.fresh;
   const streak = streakBefore + (answers.length > 0 ? 1 : 0);

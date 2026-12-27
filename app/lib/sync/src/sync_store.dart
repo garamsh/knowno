@@ -12,7 +12,8 @@ import 'server.dart';
 enum SyncedTable {
   decks('decks', 'id', 'decks_revision'),
   cards('cards', 'id', 'cards_revision'),
-  reviews('reviews', 'id', 'reviews_revision');
+  reviews('reviews', 'id', 'reviews_revision'),
+  studyGoals('study_goals', 'day', 'study_goals_revision');
 
   const SyncedTable(this._name, this._key, this._cursor);
 
@@ -85,12 +86,18 @@ class SyncStore {
     await _db.delete(_db.decks).go();
     await _db.delete(_db.syncState).go();
     await _db.delete(_db.studySettings).go();
+    await _db.delete(_db.studyGoals).go();
     await _db.delete(_db.mediaUploads).go();
     await _db.delete(_db.mediaDeletions).go();
   }
 
   /// Whether any row is waiting to be pushed, or any media file waiting to
   /// be uploaded or deleted.
+  ///
+  /// A study goal does not count: it changes with an answer or a card, which
+  /// do, or in a sync run itself, and one the server leaves out, from a clock
+  /// that was ahead, would otherwise hold back [purge] and ask at every
+  /// sign-out until its day came.
   Future<bool> hasUnsynced() => _guard(() async {
     for (final queue in <ResultSetImplementation<dynamic, dynamic>>[
       _db.mediaUploads,
@@ -174,6 +181,44 @@ class SyncStore {
     changesCard: (local, remote) =>
         local == null || local.rating != remote.rating ? remote.cardId : null,
   );
+
+  /// Merges a [page] of the server's study goals into the device's, as the
+  /// server merges a pushed one, and moves the cursor as the other tables'
+  /// does. A day the merge leaves other than the server's stays unsynced.
+  Future<bool> applyStudyGoals(
+    List<Pulled<StudyGoalRow>> page, {
+    required bool moveCursor,
+  }) => _guard(
+    () => _db.transaction(() async {
+      for (final (:row, revision: _) in page) {
+        final mine = await _studyGoal(row.day);
+        final merged = mine == null ? row : mergeStudyGoals(row, mine);
+        final kept = merged.copyWith(dirty: false) == row
+            ? row
+            : merged.copyWith(dirty: true);
+        if (kept != mine) {
+          await _db.into(_db.studyGoals).insertOnConflictUpdate(kept);
+        }
+      }
+      if (moveCursor && page.isNotEmpty) {
+        await _db
+            .update(_db.syncState)
+            .write(
+              SyncStateCompanion(studyGoalsRevision: Value(page.last.revision)),
+            );
+      }
+      return true;
+    }),
+  );
+
+  Future<StudyGoalRow?> _studyGoal(String day) => (_db.select(
+    _db.studyGoals,
+  )..where((row) => row.day.equals(day))).getSingleOrNull();
+
+  /// Settles the study days before today from what the pull brought
+  /// ([settlePastGoals]).
+  Future<void> settleStudyGoals() =>
+      _guard(() => settlePastGoals(_db, now: _clock()));
 
   /// Stores [pulled], every model the account has run. Where they are not the
   /// ones on the device, each memory was computed under others, and is left
@@ -339,6 +384,7 @@ class SyncStore {
     SyncedTable.decks => _db.decks,
     SyncedTable.cards => _db.cards,
     SyncedTable.reviews => _db.reviews,
+    SyncedTable.studyGoals => _db.studyGoals,
   };
 
   /// Stores the memory [card]'s reviews lead to, unsynced, where it differs
@@ -393,6 +439,10 @@ class SyncStore {
 
   Future<List<CardMemoryRow>> unsyncedCardMemories() => _guard(
     () => (_db.select(_db.cardMemories)..where((row) => row.dirty)).get(),
+  );
+
+  Future<List<StudyGoalRow>> unsyncedStudyGoals() => _guard(
+    () => (_db.select(_db.studyGoals)..where((row) => row.dirty)).get(),
   );
 
   /// Deletes the memories of [cards].
@@ -456,6 +506,14 @@ class SyncStore {
     )..where((card) => card.id.equals(row.id))).getSingleOrNull(),
     clean: (row) =>
         _db.into(_db.cards).insertOnConflictUpdate(row.copyWith(dirty: false)),
+  );
+
+  Future<void> acknowledgeStudyGoals(List<StudyGoalRow> pushed) => _acknowledge(
+    pushed,
+    current: (row) => _studyGoal(row.day),
+    clean: (row) => _db
+        .into(_db.studyGoals)
+        .insertOnConflictUpdate(row.copyWith(dirty: false)),
   );
 
   Future<void> acknowledgeReviews(List<ReviewRow> pushed) => _acknowledge(

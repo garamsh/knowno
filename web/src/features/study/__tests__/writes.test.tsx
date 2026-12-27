@@ -397,6 +397,7 @@ describe("a study session's writes", () => {
           extra: [],
           before: { [card.id]: before },
           pace: unknownPace,
+          goal: null,
           today: noAnswerToday,
         }}
       />,
@@ -455,6 +456,7 @@ describe("a study session's writes", () => {
           extra: [],
           before: {},
           pace: unknownPace,
+          goal: null,
           today: noAnswerToday,
         }}
       />,
@@ -490,6 +492,7 @@ describe("a study session's writes", () => {
           extra: [],
           before: {},
           pace: unknownPace,
+          goal: null,
           today: noAnswerToday,
         }}
       />,
@@ -529,6 +532,7 @@ describe("a study session's writes", () => {
           extra: [],
           before: { [card.id]: before },
           pace: unknownPace,
+          goal: null,
           today: noAnswerToday,
         }}
       />,

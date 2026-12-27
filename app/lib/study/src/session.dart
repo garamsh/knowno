@@ -10,6 +10,7 @@ import 'model.dart';
 import 'queue.dart';
 import 'rust/api/engine.dart';
 import 'scheduler.dart';
+import 'study_goals.dart';
 import 'study_repository.dart';
 import 'study_time.dart';
 import 'today.dart';
@@ -296,6 +297,9 @@ class StudySession extends ChangeNotifier {
   /// The study day the session opened in, which today's list reads.
   late StudyDay _day;
 
+  /// How the day's goal over every deck stands as the session goes on.
+  late SessionGoal _goal;
+
   /// The time of every stored answer given since [_openedDay], in any deck,
   /// for the streak.
   var _storedTimes = const <DateTime>[];
@@ -324,24 +328,12 @@ class StudySession extends ChangeNotifier {
           changed: answered.answer != answered.first,
         ),
     ];
-    final today = todayOf(_dayCards, _before, [
-      for (final stored in _storedToday)
-        (card: stored.card, answer: stored.answer, at: stored.at),
-      // The session's own answers count in the day it opened in, whatever
-      // their time, so a session open across 04:00 goes on counting.
-      for (final answered in _answers)
-        (
-          card: answered.card.id,
-          answer: answered.answer,
-          at: _inDay(answered.review.reviewedAt),
-        ),
-    ], _day);
     final answered = {
       for (final stored in _storedToday) stored.card,
       for (final answered in _answers) answered.card.id,
     };
     final progress = SessionProgress(
-      today.values.where((place) => place == Today.done).length,
+      _doneToday,
       _dayCards.length,
       extra: _extraCards.where(answered.contains).length,
     );
@@ -363,6 +355,20 @@ class StudySession extends ChangeNotifier {
       earlier: earlier,
     );
   }
+
+  /// How many of the day's cards are done, as today's list places them.
+  int get _doneToday => todayOf(_dayCards, _before, [
+    for (final stored in _storedToday)
+      (card: stored.card, answer: stored.answer, at: stored.at),
+    // The session's own answers count in the day it opened in, whatever
+    // their time, so a session open across 04:00 goes on counting.
+    for (final answered in _answers)
+      (
+        card: answered.card.id,
+        answer: answered.answer,
+        at: _inDay(answered.review.reviewedAt),
+      ),
+  ], _day).values.where((place) => place == Today.done).length;
 
   /// Today's study day over the session's decks, [cards] of their cards
   /// answered in it.
@@ -562,8 +568,9 @@ class StudySession extends ChangeNotifier {
 
   Future<void> _load(DeckSelection decks, DeckRepository cards) async {
     try {
-      final (read, states) = await readCards(decks, cards, _repository);
       final now = _clock();
+      await _repository.settleGoals(now, _offsetAt);
+      final (read, states) = await readCards(decks, cards, _repository);
       final start = studyDayStart(now, _offsetAt);
       final (:day, :load, started: _, dailyMinutes: _) = await readStudyDay(
         _repository,
@@ -596,6 +603,10 @@ class StudySession extends ChangeNotifier {
         for (final stored in _storedToday)
           (card: stored.card, answer: stored.answer, at: stored.at),
       ]);
+      final every = await cards.everyDeck();
+      final whole = every == null || setEquals(every.ids, decks.ids)
+          ? plan
+          : await _planOver(every, cards, storedSince);
       _queue.addAll(orderQueue(plan.selected, _random));
       _models = await _repository.scheduleModels();
       plan.relearn.forEach(_putBack);
@@ -605,6 +616,11 @@ class StudySession extends ChangeNotifier {
         for (final card in [..._queue, ..._missed.cards]) card.id,
       ]);
       _extraCards.addAll(plan.extra);
+      _goal = SessionGoal(
+        date: studyDateOf(start, _offsetAt),
+        done: whole.done.length - _doneToday,
+        total: whole.done.length + whole.left,
+      );
       final taken = {
         for (final card in [..._queue, ..._missed.cards]) card.id,
       };
@@ -636,6 +652,22 @@ class StudySession extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
+  /// The day's plan over [decks], the decks of the account, with the [stored]
+  /// answers of the day.
+  Future<DayPlan> _planOver(
+    DeckSelection decks,
+    DeckRepository cards,
+    List<StoredAnswer> stored,
+  ) async {
+    final (read, states) = await readDatedCards(decks, cards, _repository);
+    final ids = {for (final card in read) card.id};
+    return dayPlanOf(read, states, _day, [
+      for (final answer in stored)
+        if (ids.contains(answer.card))
+          (card: answer.card, answer: answer.answer, at: answer.at),
+    ]);
+  }
+
   /// Stops notifying listeners. Writes already queued still run.
   @override
   void dispose() {
@@ -646,15 +678,22 @@ class StudySession extends ChangeNotifier {
   /// Queues the rescheduling of [card] behind every earlier write to the
   /// repository, this session's and any closed one's: its written answers in
   /// this session, as they stand now, stored with the state all its answers
-  /// lead to.
+  /// lead to and the day's goal as they leave it.
   void _write(CardId card) {
     final history = [
       for (final answered in _answers)
         if (answered.card.id == card) answered.review,
     ];
+    final goal = _goal.at(_doneToday);
     _writes = _repository.queueWrite(() async {
       try {
-        await _repository.record(card, history, _scheduler.fold, at: _clock());
+        await _repository.record(
+          card,
+          history,
+          _scheduler.fold,
+          at: _clock(),
+          goal: goal,
+        );
       } on StudyFailure catch (failure) {
         _onFailure(failure);
       }

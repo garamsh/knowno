@@ -162,6 +162,11 @@ export function studyDayEnd(start: number, timeZone: string): number {
   return startOn(wall.getUTCFullYear(), wall.getUTCMonth(), wall.getUTCDate() + 1, timeZone);
 }
 
+/** The date of the study day starting at [start] where the user was, as `YYYY-MM-DD`. */
+export function studyDateOf(start: number, timeZone: string): string {
+  return new Date(wallClock(start, timeZone)).toISOString().slice(0, 10);
+}
+
 /**
  * The study day holding [now] in [timeZone], which takes [newCards] new cards, and in which the
  * user first answered each card of [firstAnswers] at its time, across every deck, in the order

@@ -12,7 +12,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/account/account.dart';
 import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
-import 'package:knowno/study/study.dart';
+import 'package:knowno/study/src/study_goals.dart';
+import 'package:knowno/study/study.dart' hide mergeStudyGoals, settlePastGoals;
 import 'package:knowno/sync/sync.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
@@ -621,5 +622,29 @@ void main() {
     await b.sync(account);
     expect(await b.study.dailyMinutes(), 15);
     expect(await a.study.dailyMinutes(), 15);
+  }, skip: skip);
+
+  test("a study day's goal is left out by the server before the first day it keeps, and holds back no answer", () async {
+    firstGoalDay = DateTime.utc(2026, 10);
+    addTearDown(() => firstGoalDay = DateTime.utc(2027, 1, 4));
+    final deck = await shared();
+    final card = await addCard(a, deck, 'chat');
+    await a.answer(card.id, 'good');
+    await a.study.saveGoal(
+      DayGoal(
+        date: DateTime.utc(2026, 10, 15),
+        done: 1,
+        left: 0,
+        answered: true,
+      ),
+      at: a.now,
+    );
+
+    await a.sync(account);
+    await b.sync(account);
+
+    expect(await b.stateOf(card.id), isNotNull);
+    expect(await a.store.unsyncedStudyGoals(), hasLength(1));
+    expect(await b.db.select(b.db.studyGoals).get(), isEmpty);
   }, skip: skip);
 }

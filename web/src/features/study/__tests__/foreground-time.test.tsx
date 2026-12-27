@@ -41,6 +41,7 @@ const plan: SessionPlan = {
   extra: [],
   before: {},
   pace: unknownPace,
+  goal: null,
   today: {
     answers: [],
     answeredAnyDeck: false,

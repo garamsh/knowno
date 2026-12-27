@@ -277,6 +277,21 @@ async function readStudyDays(
   return { days };
 }
 
+/**
+ * How many new cards the study day starting at [start] has room for with no review due in it, at
+ * the user's [dailyMinutes] and the pace of the study days before it.
+ */
+export async function newCardsOn(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  start: number,
+  timeZone: string,
+  dailyMinutes: number,
+): Promise<{ cards: number } | { failure: ServerFailure | "unreadable" }> {
+  const window = await readStudyDays(supabase, start, timeZone);
+  if ("failure" in window) return window;
+  return { cards: dailyNewCards(dayLoad(window.days, 0), dailyMinutes) };
+}
+
 /** [value] when it is a whole number at least zero, or null. */
 function count(value: unknown): number | null {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;

@@ -8,7 +8,8 @@ import '../../deck/deck.dart';
 import 'card_memory.dart';
 import 'failure.dart';
 import 'model.dart';
-import 'queue.dart' show defaultDailyMinutes;
+import 'queue.dart' show UtcOffsetAt, defaultDailyMinutes;
+import 'study_goals.dart';
 
 /// Reads and writes the study domain's tables: card memories, reviews and the
 /// study settings, and reads the models the account has run.
@@ -123,6 +124,9 @@ class StudyRepository {
   /// which is how a toggled answer is rewritten; one a sync pulled meanwhile
   /// is counted too.
   ///
+  /// The day's [goal], which the answer changed, is stored with them
+  /// ([storeGoal]), so no answer is stored without it.
+  ///
   /// Throws the [SchedulingFailure] of reviews the engine refuses, and then
   /// stores nothing.
   Future<void> record(
@@ -130,6 +134,7 @@ class StudyRepository {
     List<Review> reviews,
     Fold fold, {
     required DateTime at,
+    DayGoal? goal,
   }) async {
     try {
       await _db.transaction(() async {
@@ -150,6 +155,7 @@ class StudyRepository {
               );
         }
         await storeMemory(_db, card.value, fold, at: at);
+        if (goal != null) await storeGoal(_db, goal, at: at);
       });
     } on StudyFailure {
       rethrow;
@@ -300,6 +306,16 @@ class StudyRepository {
       Error.throwWithStackTrace(SettingNotSaved(cause), stackTrace);
     }
   }
+
+  /// Settles the study days before the one holding [now] ([settlePastGoals]),
+  /// ahead of the day's first answer, which changes what they are counted from.
+  Future<void> settleGoals(DateTime now, UtcOffsetAt offsetAt) =>
+      _read(() => settlePastGoals(_db, now: now, offsetAt: offsetAt));
+
+  /// Stores [goal] as [storeGoal] does. A failed write throws
+  /// [StudyStorageFailure].
+  Future<void> saveGoal(DayGoal goal, {required DateTime at}) =>
+      _read(() => _db.transaction(() => storeGoal(_db, goal, at: at)));
 
   /// Every review, oldest first, whether or not its card is
   /// live.

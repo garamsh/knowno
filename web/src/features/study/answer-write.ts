@@ -1,5 +1,7 @@
 import type { CardId } from "@/features/decks";
 
+import type { DayGoal } from "./study-goals";
+
 /** The app's two answers: "안다" and "모른다". */
 export type Answer = "know" | "dontKnow";
 
@@ -16,13 +18,15 @@ export type SessionReview = {
 
 /**
  * What the server is asked to store for one answer or toggle: its card, and its review as it
- * stands, edited at [editedAt]. The server computes the card's memory (ADR 0287).
+ * stands, edited at [editedAt]. The server computes the card's memory (ADR 0287). With it goes the
+ * day's goal as the write leaves it, none on a day whose goal is not kept (ADR 0331).
  */
 export type AnswerWrite = {
   cardId: CardId;
   review: SessionReview;
   change: "answer" | "toggle";
   editedAt: number;
+  goal?: DayGoal;
 };
 
 /** Whether a write reached the server: once stored, the server's time then; when not, the sentence the user reads. */

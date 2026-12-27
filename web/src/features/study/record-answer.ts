@@ -13,6 +13,7 @@ import {
   type WriteResult,
 } from "./answer-write";
 import { refreshMemory } from "./card-memories";
+import { type DayGoal, goalRow } from "./study-goals";
 
 /**
  * Stores an answer or a toggle as the phone's sync would push it: an answer inserts its review,
@@ -20,6 +21,8 @@ import { refreshMemory } from "./card-memories";
  * review already stored, so a retried write is safe. The card's memory is then computed from every
  * answer stored for it; the answer counts as saved without it, since the next page that reads the
  * memories computes it again. Beside the memory goes the state installed apps read (ADR 0287).
+ * The day's goal, which the answer changed, is stored first: a phone that read the answer without
+ * it would take the day for one that was met (ADR 0331). Neither is stored twice by a retry.
  * Each row is the signed-in user's, edited at the write's time; the server sets its revision.
  * It returns the server's time then, which pages read before it compare.
  *
@@ -37,6 +40,14 @@ export async function recordAnswer(input: AnswerWrite): Promise<WriteResult> {
 
   const { review } = answer;
   const editedAt = iso(answer.editedAt);
+  if (answer.goal) {
+    const goalWrite = await supabase
+      .rpc("save_study_goals", { goals: [goalRow(answer.goal, answer.editedAt)] })
+      .abortSignal(AbortSignal.timeout(requestTimeoutMs));
+    if (goalWrite.error) {
+      return refuse(classifyFailure(goalWrite.error, goalWrite.status), goalWrite.error.code);
+    }
+  }
   const reviews = supabase.from("reviews");
   const reviewWrite =
     answer.change === "answer"
@@ -85,9 +96,25 @@ function parseAnswer(input: unknown): AnswerWrite | null {
   const review = parseReview(field(input, "review"));
   const change = field(input, "change");
   const editedAt = field(input, "editedAt");
-  if (!cardId || !review || !isTime(editedAt)) return null;
+  // A tab opened before ADR 0331 sends none.
+  const sent = field(input, "goal");
+  const goal = sent === undefined ? undefined : parseGoal(sent);
+  if (goal === null) return null;
+  if (!cardId || !review || !isWhole(editedAt)) return null;
   if (change !== "answer" && change !== "toggle") return null;
-  return { cardId, review, change, editedAt };
+  return { cardId, review, change, editedAt, ...(goal && { goal }) };
+}
+
+function parseGoal(value: unknown): DayGoal | null {
+  const day = field(value, "day");
+  const goal = field(value, "goal");
+  const finished = field(value, "finished");
+  const met = field(value, "met");
+  if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  if (!isWhole(goal) || !isWhole(finished) || finished > goal || typeof met !== "boolean") {
+    return null;
+  }
+  return { day, goal, finished, met };
 }
 
 function parseReview(value: unknown): SessionReview | null {
@@ -97,12 +124,12 @@ function parseReview(value: unknown): SessionReview | null {
   const durationMs = field(value, "durationMs");
   const fuzzFactor = field(value, "fuzzFactor");
   if (typeof id !== "string" || (answer !== "know" && answer !== "dontKnow")) return null;
-  if (!isTime(reviewedAt) || !isTime(durationMs)) return null;
+  if (!isWhole(reviewedAt) || !isWhole(durationMs)) return null;
   if (typeof fuzzFactor !== "number" || !(fuzzFactor >= 0 && fuzzFactor < 1)) return null;
   return { id, answer, reviewedAt, durationMs, fuzzFactor };
 }
 
-/** A whole, non-negative number of milliseconds. */
-function isTime(value: unknown): value is number {
+/** A whole number of milliseconds or of cards, zero at least. */
+function isWhole(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }

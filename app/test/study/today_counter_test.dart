@@ -16,6 +16,8 @@ import 'package:knowno/study/src/scheduler.dart';
 import 'package:knowno/study/src/study_repository.dart';
 import 'package:knowno/study/src/study_screen.dart';
 import 'package:knowno/study/src/today_counter.dart';
+import 'package:knowno/study/src/study_goals.dart';
+import 'package:knowno/study/src/queue.dart';
 
 import 'fixtures.dart';
 import 'study_storage.dart';
@@ -86,7 +88,14 @@ class _UnreadableStates implements StudyRepository {
     List<Review> reviews,
     Fold fold, {
     required DateTime at,
+    DayGoal? goal,
   }) => throw UnimplementedError();
+
+  @override
+  Future<void> settleGoals(DateTime now, UtcOffsetAt offsetAt) async {}
+
+  @override
+  Future<void> saveGoal(DayGoal goal, {required DateTime at}) async {}
 
   @override
   Future<int?> dailyMinutes() => throw UnimplementedError();

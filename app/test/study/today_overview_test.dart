@@ -11,9 +11,12 @@ import 'package:knowno/l10n/app_localizations.dart';
 import 'package:knowno/study/src/model.dart';
 import 'package:knowno/study/src/providers.dart';
 import 'package:knowno/study/src/scheduler.dart';
+import 'package:knowno/study/src/rust/api/engine.dart';
 import 'package:knowno/study/src/stats.dart';
+import 'package:knowno/study/src/study_goals.dart';
 import 'package:knowno/study/src/study_repository.dart';
 import 'package:knowno/study/src/today_overview.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'study_storage.dart';
 
@@ -90,35 +93,14 @@ void main() {
       final storage = await openStudyStorage(tester);
 
       TodayOverview? read;
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            deckRepositoryProvider.overrideWithValue(cards),
-            studyRepositoryProvider.overrideWithValue(study),
-            schedulerProvider.overrideWithValue(_Scheduler()),
-            studyClockProvider.overrideWithValue(() => _now),
-            studyZoneProvider.overrideWithValue((_) => Duration.zero),
-            studyRandomProvider.overrideWithValue((_) => Random(0)),
-            studyStorageProvider.overrideWithValue(storage),
-            deckStorageProvider.overrideWithValue(storage),
-          ],
-          child: MaterialApp(
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: TodayOverviewReader(
-              decks: DeckSelection(deck),
-              builder: (context, overview) {
-                if (overview is TodayOverview) read = overview;
-                return const SizedBox();
-              },
-            ),
-          ),
-        ),
+      await _pumpReader(
+        tester,
+        cards: cards,
+        study: study,
+        deck: deck,
+        storage: storage,
+        onRead: (overview) => read = overview,
       );
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 200)),
-      );
-      await tester.pumpAndSettle();
       final stats = (await tester.runAsync(
         () => readStats(
           DeckSelection(deck),
@@ -142,4 +124,131 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     },
   );
+
+  testWidgets(
+    "today's goal follows a card deleted after the last answer, and has none "
+    'before the first',
+    (tester) async {
+      firstGoalDay = DateTime.utc(2026, 10);
+      addTearDown(() => firstGoalDay = DateTime.utc(2027, 1, 4));
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      var ids = 0;
+      final cards = DeckRepository(
+        db,
+        clock: () => _now,
+        newId: () => 'id${ids++}',
+      );
+      final study = StudyRepository(db, newId: () => 'review${ids++}');
+      final storage = await openStudyStorage(tester);
+      late DeckId deck;
+      final card = <CardId>[];
+      await tester.runAsync(() async {
+        deck = (await cards.createDeck('Deck')).id;
+        for (final front in ['a', 'b']) {
+          final saved = await cards.addCard(
+            deck,
+            front: [TextContent(front)],
+            back: [TextContent(front)],
+          );
+          card.add((saved as CardSaved).card.id);
+        }
+      });
+      Future<List<(String, int, int, bool)>> days() async => [
+        for (final row in (await tester.runAsync(
+          () => db.select(db.studyGoals).get(),
+        ))!)
+          (row.day, row.goal, row.finished, row.met),
+      ];
+
+      await _pumpReader(
+        tester,
+        cards: cards,
+        study: study,
+        deck: deck,
+        storage: storage,
+      );
+      expect(await days(), isEmpty);
+
+      await tester.runAsync(
+        () => study.record(
+          card[0],
+          [
+            Review(
+              id: study.newReviewId(),
+              cardId: card[0],
+              answer: Answer.know,
+              reviewedAt: _now,
+              duration: const Duration(seconds: 2),
+              fuzzFactor: FuzzFactor.draw(Random(0)),
+            ),
+          ],
+          (_, _) async => CardState(
+            stability: 1,
+            difficulty: 5,
+            lastReview: _now,
+            due: _now.add(const Duration(days: 2)),
+          ),
+          at: _now,
+        ),
+      );
+      await _settle(tester);
+      expect(await days(), [('2026-10-15', 2, 1, false)]);
+
+      await tester.runAsync(() => cards.deleteCard(card[1]));
+      await _settle(tester);
+      expect(await days(), [('2026-10-15', 1, 1, true)]);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    },
+  );
+}
+
+/// Draws a [TodayOverviewReader] over [deck] and waits for its read, which
+/// [onRead] takes.
+Future<void> _pumpReader(
+  WidgetTester tester, {
+  required DeckRepository cards,
+  required StudyRepository study,
+  required DeckId deck,
+  required SharedPreferencesWithCache storage,
+  void Function(TodayOverview overview)? onRead,
+}) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        deckRepositoryProvider.overrideWithValue(cards),
+        studyRepositoryProvider.overrideWithValue(study),
+        schedulerProvider.overrideWithValue(_Scheduler()),
+        studyClockProvider.overrideWithValue(() => _now),
+        studyZoneProvider.overrideWithValue((_) => Duration.zero),
+        studyRandomProvider.overrideWithValue((_) => Random(0)),
+        studyStorageProvider.overrideWithValue(storage),
+        deckStorageProvider.overrideWithValue(storage),
+      ],
+      child: MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: TodayOverviewReader(
+          decks: DeckSelection(deck),
+          builder: (context, overview) {
+            if (overview is TodayOverview) onRead?.call(overview);
+            return const SizedBox();
+          },
+        ),
+      ),
+    ),
+  );
+  await _settle(tester);
+}
+
+/// Lets the reads and writes under way in [tester]'s real time end.
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 2; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+    await tester.pumpAndSettle();
+  }
 }

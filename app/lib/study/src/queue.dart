@@ -108,6 +108,20 @@ DateTime studyDayStart(DateTime now, [UtcOffsetAt offsetAt = localOffsetAt]) {
       : _startOn(date, offsetAt);
 }
 
+/// The date of the study day starting at [dayStart], where the user was, as a
+/// UTC midnight.
+DateTime studyDateOf(
+  DateTime dayStart, [
+  UtcOffsetAt offsetAt = localOffsetAt,
+]) {
+  final wall = dayStart.toUtc().add(offsetAt(dayStart));
+  return DateTime.utc(wall.year, wall.month, wall.day);
+}
+
+/// When the study day of [date] starts, in the time zone [offsetAt] gives.
+DateTime studyDayOn(DateTime date, [UtcOffsetAt offsetAt = localOffsetAt]) =>
+    _startOn(date, offsetAt);
+
 /// The [studyDayStartHour] o'clock of the calendar [date] in the time zone
 /// [offsetAt] gives, read again at the instant it names so that a change of
 /// offset between [date]'s midnight and then is applied.

@@ -44,6 +44,19 @@ final class UnavailableSyncServer implements SyncServer {
   Future<void> pushDecks(UserId owner, List<DeckRow> rows) async => _refuse();
 
   @override
+  Future<List<Pulled<StudyGoalRow>>> pullStudyGoals(
+    UserId owner,
+    int after,
+    int limit,
+  ) async => _refuse();
+
+  @override
+  Future<Set<String>> pushStudyGoals(
+    UserId owner,
+    List<StudyGoalRow> rows,
+  ) async => _refuse();
+
+  @override
   Future<StudySettingsRow?> pullStudySettings(UserId owner) async => _refuse();
 
   @override

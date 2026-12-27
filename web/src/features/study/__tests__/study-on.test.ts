@@ -44,6 +44,7 @@ function session(
     extra: extra as CardId[],
     before: {},
     pace: unknownPace,
+    goal: null,
     today: {
       answers: Array.from({ length: stored }, (_, index) => ({
         cardId: `stored${String(index)}` as CardId,
@@ -163,6 +164,7 @@ describe("today's list in the session", () => {
       extra: [],
       before: {},
       pace: unknownPace,
+      goal: null,
       today: {
         answers: relearn.map((front) => ({
           cardId: front as CardId,

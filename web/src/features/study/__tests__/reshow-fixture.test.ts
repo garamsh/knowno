@@ -78,6 +78,7 @@ describe("a missed card shown again", () => {
         before,
         model: "fsrs7",
         pace: unknownPace,
+        goal: null,
         today: {
           answers: missed.map(({ card: name, lastReview }) => ({
             cardId: name as CardId,

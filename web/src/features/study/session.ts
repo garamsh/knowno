@@ -6,6 +6,7 @@ import type { Answer, AnswerWrite, SessionReview } from "./answer-write";
 import { MissedCards, type Model, reshowAt } from "./missed-cards";
 import { type CardStates, orderQueue, reinsert, type SelectedQueue } from "./queue";
 import { type Random, seededRandom } from "./random";
+import { type DayGoal, goalWith, type SessionGoal } from "./study-goals";
 import { type Pace, sessionMinutes } from "./study-time";
 import { todayOf } from "./today-list";
 
@@ -80,6 +81,8 @@ export type SessionPlan = {
   /** The FSRS version the account runs, which sets when a missed card is shown again. */
   model: Model;
   pace: Pace;
+  /** The day's goal over every deck, or null on a day whose goal is not kept (ADR 0331). */
+  goal: SessionGoal | null;
   today: {
     /** The answers stored today for the decks' cards before the session opened. */
     answers: { cardId: CardId; answer: Answer; reviewedAt: number; durationMs: number }[];
@@ -263,7 +266,12 @@ export class StudySession {
     this.bringMissed(now);
     this.show(now);
     this.snapshot = this.build();
-    return { cardId: card.id, review, change: "answer", editedAt: now };
+    return { cardId: card.id, review, change: "answer", editedAt: now, ...this.dayGoal() };
+  }
+
+  /** The day's goal as the session's answers leave it, for the write that changed it. */
+  private dayGoal(): { goal?: DayGoal } {
+    return this.plan.goal ? { goal: goalWith(this.plan.goal, this.snapshot.done) } : {};
   }
 
   /**
@@ -354,7 +362,13 @@ export class StudySession {
     if (isLast) this.toggleQueued(card, answer, now);
     else if (this.missed.has(card.id)) this.putBack(card);
     this.snapshot = this.build();
-    return { cardId: card.id, review: answered.review, change: "toggle", editedAt: now };
+    return {
+      cardId: card.id,
+      review: answered.review,
+      change: "toggle",
+      editedAt: now,
+      ...this.dayGoal(),
+    };
   }
 
   /**

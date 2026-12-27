@@ -35,6 +35,7 @@ import 'package:knowno/study/src/study_repository.dart';
 import 'package:knowno/study/src/study_screen.dart';
 import 'package:knowno/study/src/study_style.dart';
 import 'package:knowno/study/src/today_overview.dart';
+import 'package:knowno/study/src/study_goals.dart';
 
 import '../contrast.dart';
 import '../deck/two_sides.dart';
@@ -113,10 +114,17 @@ class _StalledRepository implements StudyRepository {
     List<Review> reviews,
     Fold fold, {
     required DateTime at,
+    DayGoal? goal,
   }) {
     records.add(card);
     return Completer<void>().future;
   }
+
+  @override
+  Future<void> settleGoals(DateTime now, UtcOffsetAt offsetAt) async {}
+
+  @override
+  Future<void> saveGoal(DayGoal goal, {required DateTime at}) async {}
 
   @override
   Future<int?> dailyMinutes() async => defaultDailyMinutes;

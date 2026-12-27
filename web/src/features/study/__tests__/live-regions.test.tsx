@@ -35,6 +35,7 @@ function plan(resumed: boolean): SessionPlan {
     extra: [],
     before: {},
     pace: unknownPace,
+    goal: null,
     today: {
       answers: resumed
         ? [{ cardId: "done" as CardId, answer: "know", reviewedAt: start - 1000, durationMs: 0 }]

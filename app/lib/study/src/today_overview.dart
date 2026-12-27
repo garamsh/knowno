@@ -9,6 +9,7 @@ import 'overview.dart';
 import 'providers.dart';
 import 'queue.dart';
 import 'stats.dart' show heatmapDays, studyDayCounts;
+import 'study_goals.dart';
 import 'study_rereads.dart';
 import 'today_counter.dart';
 
@@ -109,6 +110,20 @@ class _TodayOverviewReaderState extends ConsumerState<TodayOverviewReader>
       weekStart = studyDayBefore(weekStart, zone);
     }
     final recent = await repository.answersSince(weekStart);
+    // A session keeps the day's goal with each answer; this keeps what changes
+    // it apart from one: a pull, a card added or deleted, and an answer given
+    // after 04:00 in a session of the day before.
+    if (recent.lastOrNull case final last? when !last.at.isBefore(start)) {
+      await repository.saveGoal(
+        DayGoal(
+          date: studyDateOf(start, zone),
+          done: today.plan.done.length,
+          left: today.plan.left,
+          answered: true,
+        ),
+        at: now,
+      );
+    }
     final days = <DateTime>[start];
     while (days.length < chartDays) {
       days.add(studyDayEnd(days.last, zone));
@@ -127,11 +142,7 @@ class _TodayOverviewReaderState extends ConsumerState<TodayOverviewReader>
         offsetAt: zone,
       ),
       nextReview: nextReviewOf(today.states.values, today.day, offsetAt: zone),
-      days: [
-        for (final day in days)
-          if (day.toUtc().add(zone(day)) case final wall)
-            DateTime.utc(wall.year, wall.month, wall.day),
-      ],
+      days: [for (final day in days) studyDateOf(day, zone)],
       week: studyDayCounts(
         recent,
         now,
