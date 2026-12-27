@@ -1,6 +1,6 @@
 # ADR 0099: Answer study cards by swipe alone and grade the previous card by its colour alone, on the phone
 
-> Status: accepted
+> Status: accepted; its previous card's `knowCard`/`dontKnowCard` fill and line superseded by ADR-0151
 > Date: 2026-10-26
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

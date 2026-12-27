@@ -1,6 +1,6 @@
 # ADR 0214: Sign in with an email code on the phone in a screen opened over the sign-in screen, with three failures added to the account failures
 
-> Status: accepted
+> Status: accepted; its email font superseded by ADR-0264
 > Date: 2026-11-09
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

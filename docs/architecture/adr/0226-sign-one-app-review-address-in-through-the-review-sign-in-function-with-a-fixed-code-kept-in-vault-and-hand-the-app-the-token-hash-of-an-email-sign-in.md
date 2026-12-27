@@ -1,6 +1,6 @@
 # ADR 0226: Sign one App Review address in through the `review-sign-in` function with a fixed code kept in Vault, and hand the app the token hash of an email sign-in
 
-> Status: accepted
+> Status: accepted; its hex example of a review code superseded by ADR-0228
 > Date: 2026-11-10
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.
