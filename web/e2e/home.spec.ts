@@ -1158,12 +1158,36 @@ test("tells on 홈's sky what a session finished: a note alone, with the way on 
   const time = new Date(Date.now() - 86_400_000).toISOString();
   const studied = { id: randomUUID(), name: "영단어 기본", color: "blue", words: ["ephemeral"] };
   await addDeck(db, userId, studied, time);
-  await addDeck(
-    db,
-    userId,
-    { id: randomUUID(), name: "한국사 연표", color: "amber", words: ["고려", "조선"] },
-    time,
-  );
+  const other = { id: randomUUID(), name: "한국사 연표", color: "amber", words: ["고려", "조선"] };
+  await addDeck(db, userId, other, time);
+  // One card known yesterday and due tomorrow: those met today come back days later.
+  const later = { id: randomUUID(), name: "회화 표현", color: "green", words: ["내일 볼 카드"] };
+  await addDeck(db, userId, later, time);
+  const due = await db.from("cards").select("id").eq("deck_id", later.id).single();
+  if (!due.data) throw new Error(`the card due tomorrow is not stored: ${due.error.message}`);
+  const review = {
+    id: randomUUID(),
+    card_id: due.data.id as string,
+    user_id: userId,
+    rating: "good",
+    reviewed_at: time,
+    duration_ms: 3000,
+    updated_at: time,
+  };
+  expect((await db.from("reviews").insert(review)).error).toBeNull();
+  const memory = await db.from("card_memories").insert({
+    user_id: userId,
+    card_id: due.data.id as string,
+    model: 7,
+    stability: 1,
+    stability_fast: 1,
+    difficulty: 5,
+    last_review: time,
+    due: new Date(Date.now() + 86_400_000).toISOString(),
+    review_count: 1,
+    updated_at: time,
+  });
+  expect(memory.error).toBeNull();
   await page.addInitScript(() => {
     window.localStorage.setItem("studyCoachShown", "true");
   });
@@ -1172,6 +1196,7 @@ test("tells on 홈's sky what a session finished: a note alone, with the way on 
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "오늘 3장", exact: true })).toBeVisible();
   const mascot = page.locator(".size-mascot-hero").first();
+  await untilMascotSettled(mascot);
   const standing = await mascot.boundingBox();
 
   await page.goto(`/study?decks=${studied.id}&from=deck`);
@@ -1183,11 +1208,18 @@ test("tells on 홈's sky what a session finished: a note alone, with the way on 
   );
   await expect(page.getByText("오늘 2장 남았어요")).toBeVisible();
   // The mascot stands where 홈 has it.
+  await untilMascotSettled(mascot);
   expect(await mascot.boundingBox()).toEqual(standing);
   await capture(page, "finish-note");
 
   await page.getByRole("link", { name: "이어서 학습" }).click();
-  await expect(page).toHaveURL(`${baseURL}/study`);
+  // A session over every note, in the finished one's place.
+  await expect(page).toHaveURL(
+    ({ pathname, searchParams }) =>
+      pathname === "/study" &&
+      searchParams.get("from") === null &&
+      [studied.id, other.id].every((id) => searchParams.get("decks")?.split(",").includes(id)),
+  );
   await expect(front).toHaveText(/^(고려|조선)$/);
   const first = (await front.textContent()) ?? "";
   await untilReacted(
