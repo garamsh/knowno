@@ -1619,7 +1619,7 @@ describe("the study page", () => {
         expect(previousCard()).toHaveAccessibleName(label(front, answer));
         const face = within(previousCard()).getByRole("button", { name: "카드 전체 보기" });
         expect(lineOf().split(" ")).toEqual(
-          expect.arrayContaining(["border-[2.5px]", "bg-surface", line]),
+          expect.arrayContaining(["border-[2.5px]", "bg-surface", "shadow-none", line]),
         );
         // The mark alone, with no word of the grade and nothing for a screen reader, which reads the
         // grade once, in the card's name.

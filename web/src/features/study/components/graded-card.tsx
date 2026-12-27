@@ -85,7 +85,7 @@ export function GradedFace({
   return (
     <span
       ref={frame}
-      className={`relative flex size-full overflow-hidden rounded-previous border-[2.5px] bg-surface ${grades[answer].line} ${className}`}
+      className={`relative flex size-full overflow-hidden rounded-previous border-[2.5px] bg-surface shadow-none ${grades[answer].line} ${className}`}
     >
       <span
         ref={box}
