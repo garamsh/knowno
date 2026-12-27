@@ -100,8 +100,12 @@ const changedCard = {
   type: "object",
   description:
     "The card's id and its new blocks, in the form propose_deck's cards take; a block to keep is sent as list_cards returned it.",
-  properties: { id: { type: "string", format: "uuid" } },
-  required: ["id"],
+  properties: {
+    id: { type: "string", format: "uuid" },
+    // Named apart from its form, or a model sends the id alone.
+    blocks: { type: "array", minItems: 1, items: { type: "object" } },
+  },
+  required: ["id", "blocks"],
 };
 
 const groupsField = (card: unknown) => ({

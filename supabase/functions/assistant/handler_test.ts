@@ -1719,8 +1719,7 @@ Deno.test("a card's form is written out for the model once, in propose_deck", as
   await send(fake);
   const tools = fake.requests[0]!.tools as Row[];
   const written = tools.filter((tool) =>
-    JSON.stringify(tool.parameters).includes('"senses"') &&
-    JSON.stringify(tool.parameters).includes('"blocks"')
+    JSON.stringify(tool.parameters).includes('"meaning"')
   );
   assert.deepEqual(written.map((tool) => tool.name), ["propose_deck"]);
 });
