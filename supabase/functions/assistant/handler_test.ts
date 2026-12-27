@@ -2602,6 +2602,66 @@ Deno.test("an admin's draft is saved after its check call answers, with every se
   assert.equal(run.logs[0]!.outcome, "saved");
 });
 
+Deno.test("a draft's reading model is checked by a call of its own and saved beside the conversation's, against a draft that names none", async () => {
+  const fake = seed();
+  const reading = {
+    provider: "openrouter",
+    model: "google/reader",
+    reasoning_effort: "none",
+  };
+  fake.replies.push(says("네"), says("네"));
+  const run = await draftRequest(fake, { ...DRAFT, reading });
+  assert.equal(run.status, 200);
+  assert.deepEqual(
+    fake.requests.map((request) => [
+      request.model,
+      (request.tools as Row[]).length > 0,
+    ]),
+    [["anthropic/claude-sonnet-5.5", true], ["google/reader", false]],
+  );
+  assert.equal(fake.saved[0]!.model, "anthropic/claude-sonnet-5.5");
+  assert.equal(fake.saved[0]!.reading_provider, "openrouter");
+  assert.equal(fake.saved[0]!.reading_model, "google/reader");
+  assert.equal(fake.saved[0]!.reading_effort, "none");
+
+  fake.replies.push(says("네"));
+  assert.equal((await draftRequest(fake, DRAFT)).status, 200);
+  assert.ok(!("reading_model" in fake.saved[1]!), "it is kept as it was");
+});
+
+Deno.test("a draft whose reading model is malformed, cannot run at its effort or fails its check call saves nothing", async () => {
+  const cases: [unknown, (() => Response)[], string][] = [
+    ["google/reader", [], "bad_request"],
+    [{ provider: "openrouter", model: "google/reader" }, [], "bad_request"],
+    [
+      {
+        provider: "anthropic",
+        model: "claude-opus-5-5",
+        reasoning_effort: "none",
+      },
+      [],
+      "effort_unsupported",
+    ],
+    [
+      {
+        provider: "openrouter",
+        model: "google/gone",
+        reasoning_effort: "none",
+      },
+      [says("네"), () => Response.json({}, { status: 404 })],
+      "model_not_found",
+    ],
+  ];
+  for (const [reading, replies, error] of cases) {
+    const fake = seed();
+    fake.replies.push(...replies);
+    const run = await draftRequest(fake, { ...DRAFT, reading });
+    assert.deepEqual(run.json, { error });
+    assert.equal(fake.requests.length, replies.length);
+    assert.deepEqual(fake.saved, []);
+  }
+});
+
 Deno.test("a draft from a user who is not an admin is refused before any call, against an admin's", async () => {
   const fake = seed();
   const run = await draftRequest(fake, DRAFT, "grace-token");

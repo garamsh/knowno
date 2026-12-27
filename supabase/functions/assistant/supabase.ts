@@ -231,30 +231,36 @@ export async function isAdmin(
   return true;
 }
 
-/** An assistant configuration an admin saves as a plan's draft. */
-export type Draft = {
-  readonly plan: string;
+/** A model and how it is called: its provider and how much it reasons. */
+export type Model = {
   readonly provider: Provider;
   readonly model: string;
+  readonly effort: Effort;
+};
+
+/** An assistant configuration an admin saves as a plan's draft: its conversation's model and the rest. */
+export type Draft = Model & {
+  readonly plan: string;
   /** Undefined keeps the draft's prompt, or else the active configuration's. */
   readonly promptVersionId: number | undefined;
   readonly webSearch: boolean;
   readonly maxSearches: number;
-  readonly effort: Effort;
+  /** The model that reads the chat's photos; undefined keeps the draft's, or else the active one's. */
+  readonly reading: Model | undefined;
 };
 
 /**
- * Whether [draft]'s model can run at its effort, by Anthropic's per-model thinking table
+ * Whether [model] can run at its effort, by Anthropic's per-model thinking table
  * (`public.assistant_effort_fits`), as the database holds every configuration to it.
  */
 export async function effortFits(
-  draft: Draft,
+  model: Model,
   deps: SupabaseDeps,
 ): Promise<boolean> {
   const fits = await rpc("assistant_effort_fits", {
-    provider: draft.provider,
-    model: draft.model,
-    effort: draft.effort,
+    provider: model.provider,
+    model: model.model,
+    effort: model.effort,
   }, deps);
   if (typeof fits !== "boolean") {
     throw new SupabaseError("assistant_effort_fits answered no boolean");
@@ -265,7 +271,7 @@ export async function effortFits(
 /**
  * Saves [draft] as its plan's one draft for [adminId], through
  * `public.save_assistant_configuration`, answering the configuration's id; null when the database
- * holds no such prompt or the model cannot run at the effort.
+ * holds no such prompt or a model cannot run at its effort.
  */
 export async function saveConfiguration(
   adminId: UserId,
@@ -283,6 +289,11 @@ export async function saveConfiguration(
     web_search: draft.webSearch,
     max_searches: draft.maxSearches,
     reasoning_effort: draft.effort,
+    ...(draft.reading === undefined ? {} : {
+      reading_provider: draft.reading.provider,
+      reading_model: draft.reading.model,
+      reading_effort: draft.reading.effort,
+    }),
   }, deps);
   if (id === null) return null;
   if (!isCount(id)) {
