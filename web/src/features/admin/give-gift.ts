@@ -10,7 +10,14 @@ import { giftLimits } from "./gift-terms";
  * attempt is a new request; one that got no answer is sent again under the same number, which the
  * server gives once.
  */
-export type GiveGiftState = { message: string; settled: boolean };
+export type GiveGiftState = {
+  message: string;
+  settled: boolean;
+  /** Whether the gift was given. */
+  given?: boolean;
+  /** Whether the server asks for a new sign-in first. */
+  reauth?: boolean;
+};
 
 /** The sentence each of the server's answers reads as. */
 const answers: Record<string, string> = {
@@ -60,5 +67,10 @@ export async function giveGift(form: FormData): Promise<GiveGiftState> {
   const answer = typeof result.data === "string" ? answers[result.data] : undefined;
   if (answer === undefined) return refusedHere(failureMessages.unreadable);
   if (result.data === "given") refresh();
-  return { message: answer, settled: true };
+  return {
+    message: answer,
+    settled: true,
+    given: result.data === "given",
+    reauth: result.data === "reauth",
+  };
 }

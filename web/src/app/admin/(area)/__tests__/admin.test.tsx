@@ -41,6 +41,10 @@ import {
 } from "../_components/content";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
+
+// The real one ends in a redirect; `sign-in-again.test.ts` runs it.
+const signInAgain = vi.hoisted(() => vi.fn(() => Promise.resolve({ error: null })));
+vi.mock("@/features/admin/sign-in-again", () => ({ signInAgain }));
 // The admin host's path the menus read; `/decks` unless a test moves it.
 const pathname = vi.hoisted(() => ({ current: "/decks" }));
 vi.mock("next/navigation", async (importOriginal) => ({
@@ -2106,15 +2110,30 @@ describe("a user's gifts", () => {
       );
   }
 
-  it("shows the last day before giving, gives with a new number each time, and takes it back", async () => {
+  /** Opens the sheet again after a gift closed it, on the page the test already drew. */
+  async function reopen(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole("button", { name: "지급하기" }));
+    return within(screen.getByRole("dialog", { name: "지급하기" }));
+  }
+
+  it("shows the last day before giving, closes once given, and gives with a new number each time", async () => {
     const opened = await open();
     const { user, sheet } = opened;
     expect(sheet.queryByText(/밤 12시\(서울\)까지예요/)).not.toBeInTheDocument();
     await fill(opened, "7");
     expect(sheet.getByText(/밤 12시\(서울\)까지예요/)).toBeInTheDocument();
-    await user.click(sheet.getByRole("button", { name: "지급" }));
-    expect(await sheet.findByText("지급했어요.")).toBeInTheDocument();
-    await user.click(sheet.getByRole("button", { name: "지급" }));
+    await user.dblClick(sheet.getByRole("button", { name: "지급" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(screen.getByText("지급했어요.")).toHaveAttribute("role", "status");
+    // The page is read again, which is what lists the gift.
+    expect(refresh).toHaveBeenCalled();
+    expect(requests()).toHaveLength(1);
+    const again = await reopen(user);
+    expect(screen.queryByText("지급했어요.")).not.toBeInTheDocument();
+    await fill({ user, sheet: again }, "7");
+    await user.click(again.getByRole("button", { name: "지급" }));
     await waitFor(() => {
       expect(requests()).toHaveLength(2);
     });
@@ -2146,8 +2165,12 @@ describe("a user's gifts", () => {
     await fill(opened, "3");
     await user.click(sheet.getByRole("button", { name: "지급" }));
     expect(await sheet.findByText(/서버에 연결할 수 없어요/)).toBeInTheDocument();
+    // The sheet stays with what was typed.
+    expect(sheet.getByRole("spinbutton")).toHaveValue(3);
+    expect(sheet.getByRole("textbox", { name: "이유 (관리자만 봐요)" })).toHaveValue("늦은 답");
     await user.click(sheet.getByRole("button", { name: "지급" }));
-    expect(await sheet.findByText("지급했어요.")).toBeInTheDocument();
+    expect(await screen.findByText("지급했어요.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     const [first, second] = requests();
     expect(second).toBe(first);
   });
@@ -2167,8 +2190,41 @@ describe("a user's gifts", () => {
     ).toBeInTheDocument();
     await user.click(sheet.getByRole("radio", { name: "사진 몇 장" }));
     await user.click(sheet.getByRole("button", { name: "지급" }));
-    expect(await sheet.findByText("지급했어요.")).toBeInTheDocument();
+    expect(await screen.findByText("지급했어요.")).toBeInTheDocument();
     expect(admin.gifts).toMatchObject([{ kind: "photos", amount: 3 }]);
+  });
+
+  it("offers a new sign-in for a stale one, keeping this page's address and nothing typed", async () => {
+    const page = `/users/${otherUser.id}`;
+    window.history.replaceState(null, "", page);
+    const opened = await open();
+    const { user, sheet } = opened;
+    await fill(opened, "3");
+    admin.recentSignIn = false;
+    await user.click(sheet.getByRole("button", { name: "지급" }));
+    expect(
+      await sheet.findByText("보안을 위해 다시 로그인한 뒤 지급해 주세요."),
+    ).toBeInTheDocument();
+    expect(sheet.getByRole("spinbutton")).toHaveValue(3);
+    await user.click(sheet.getByRole("button", { name: "다시 로그인" }));
+    await waitFor(() => {
+      expect(signInAgain).toHaveBeenCalledWith({ error: null }, page);
+    });
+  });
+
+  it("offers a new sign-in under a take-back the server refused for a stale one", async () => {
+    const opened = await open();
+    const { user, sheet } = opened;
+    await fill(opened, "3");
+    await user.click(sheet.getByRole("button", { name: "지급" }));
+    await screen.findByText("지급했어요.");
+    cleanup();
+    await render(UserContent, { params: Promise.resolve({ id: otherUser.id }) });
+    admin.recentSignIn = false;
+    const drawn = within(screen.getByRole("region", { name: "선물" }));
+    await user.click(drawn.getByRole("button", { name: "거두기" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "거두기" }));
+    expect(await drawn.findByRole("button", { name: "다시 로그인" })).toBeInTheDocument();
   });
 
   it("shows no gifts where the server gives none", async () => {

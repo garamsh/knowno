@@ -7,6 +7,7 @@ import { NextRequest } from "next/server";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { config, proxy } from "@/proxy";
+import { adminReturnPath } from "@/supabase/admin-return";
 import { supabaseUnreachable } from "@/testing/mocks/handlers";
 import { server } from "@/testing/mocks/server";
 import { signedInCookies } from "@/testing/session";
@@ -193,6 +194,61 @@ describe("the admin host", () => {
   let signedIn: Cookie[];
   beforeAll(async () => {
     signedIn = await signedInCookies();
+  });
+
+  /** The cookie the admin's "다시 로그인" keeps its page in. */
+  const returnCookie = "knowno-admin-return";
+
+  it("opens the page an admin left to sign in again, once sign-in lands on /", async () => {
+    // As for /login below, the server's own address, which Next.js sends as a relative path.
+    const own = new NextRequest(served).nextUrl.origin;
+    for (const left of [
+      "/users/0f8fad5b-d9cb-469f-a165-70867728950e",
+      "/users?user=0f8fad5b-d9cb-469f-a165-70867728950e&sort=studied",
+      "/keys?secret=knowno_store_api_key",
+      "/reports?view=settings",
+    ]) {
+      const cookies = [...signedIn, { name: returnCookie, value: left }];
+      const { response } = await respond("/", cookies, adminHost);
+      expect(response?.headers.get("location"), left).toBe(`${own}${left}`);
+      expect(response?.cookies.get(returnCookie)?.value, left).toBe("");
+    }
+    // Signed out, it waits for the sign-in.
+    const waiting = [{ name: returnCookie, value: "/keys" }];
+    expect((await visit("/", waiting, adminHost)).location).toBe(`${own}/login`);
+    // Control: another page than / stays where it is.
+    const { response } = await respond("/plans", [...signedIn, ...waiting], adminHost);
+    expect(response?.headers.get("location")).toBeNull();
+    // The service's host does not read it.
+    expect((await visit("/", [...signedIn, ...waiting])).location).toBeNull();
+  });
+
+  it("returns to no address but the admin pages that ask for a sign-in", async () => {
+    for (const value of [
+      "https://example.com/users",
+      "//example.com/users",
+      "/\\example.com",
+      `${service}/users`,
+      `${adminHost}/users`,
+      "/oauth/consent?authorization_id=abc",
+      "/decks",
+      "/login",
+      "/admin/users",
+      "/users/../oauth/consent",
+      "/users/not-an-id",
+      "/users?user=someone@example.com",
+      "/users?q=%40",
+      "/keys?next=//example.com",
+      "/keys#x",
+      "keys",
+      `/keys?key=${"a".repeat(300)}`,
+    ]) {
+      expect(adminReturnPath(value), value).toBeNull();
+      const cookies = [...signedIn, { name: returnCookie, value }];
+      const { response } = await respond("/", cookies, adminHost);
+      expect(response?.headers.get("location"), value).toBeNull();
+    }
+    expect(adminReturnPath(undefined)).toBeNull();
   });
 
   it("moves every admin route of the service's host, signed in or out, permanently to the same path there", async () => {

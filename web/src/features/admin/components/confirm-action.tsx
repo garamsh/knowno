@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 
 import type { ActionResult } from "../action-call";
 import { button } from "./admin-section";
+import { ReauthButton } from "./reauth-button";
 
 /**
  * An admin action behind a confirmation: [label] asks [question], with "취소" to leave it and,
@@ -38,7 +39,7 @@ export function ConfirmAction({
     }
 )) {
   const [confirming, setConfirming] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [outcome, setOutcome] = useState<ActionResult | null>(null);
   const [pending, startTransition] = useTransition();
   const confirmRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -75,7 +76,7 @@ export function ConfirmAction({
                   // After an await a state update is no longer part of the transition, so it
                   // would show the sentence before the page the action refreshed arrives.
                   startTransition(() => {
-                    setMessage(result.message);
+                    setOutcome(result);
                     setConfirming(false);
                   });
                 });
@@ -91,7 +92,7 @@ export function ConfirmAction({
           type="button"
           disabled={disabled}
           onClick={() => {
-            setMessage(null);
+            setOutcome(null);
             setConfirming(true);
           }}
           className={primary ? button.primary : compact ? button.row : button.secondary}
@@ -100,8 +101,9 @@ export function ConfirmAction({
         </button>
       )}
       <p role="status" className="text-caption text-muted empty:hidden">
-        {message}
+        {outcome?.message}
       </p>
+      {outcome?.reauth && <ReauthButton />}
     </div>
   );
 }

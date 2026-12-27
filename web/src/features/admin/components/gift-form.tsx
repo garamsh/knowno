@@ -11,11 +11,15 @@ import {
   lastGiftDay,
   offersNextMonth,
 } from "../gift-terms";
-import { giveGift } from "../give-gift";
+import { giveGift, type GiveGiftState } from "../give-gift";
 import { field, formInput, formLine, group } from "./admin-section";
+import { ReauthButton } from "./reauth-button";
 
 /** A call that never reached the web server, which may have given. */
-const unanswered = { message: "하지 못했어요. 잠시 후 다시 시도해 주세요.", settled: false };
+const unanswered: GiveGiftState = {
+  message: "하지 못했어요. 잠시 후 다시 시도해 주세요.",
+  settled: false,
+};
 
 const kinds: readonly (readonly [GiftKind, string])[] = [
   ["plus", "플러스 며칠"],
@@ -24,15 +28,24 @@ const kinds: readonly (readonly [GiftKind, string])[] = [
 
 /**
  * Gives a user days of Plus or photos, the content of the sheet 지급하기 opens: the last day shows
- * before it is given. [plusEndsAt] is where the Plus gifts the user holds end.
+ * before it is given. [plusEndsAt] is where the Plus gifts the user holds end. A gift given
+ * answers [onGiven] with its sentence; every other answer shows here, over the values typed.
  */
-export function GiftForm({ userId, plusEndsAt }: { userId: string; plusEndsAt: number | null }) {
+export function GiftForm({
+  userId,
+  plusEndsAt,
+  onGiven,
+}: {
+  userId: string;
+  plusEndsAt: number | null;
+  onGiven: (message: string) => void;
+}) {
   const [kind, setKind] = useState<GiftKind>("plus");
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
   const [nextMonth, setNextMonth] = useState(false);
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
-  const [message, setMessage] = useState<string | null>(null);
+  const [answer, setAnswer] = useState<{ message: string; reauth?: boolean } | null>(null);
   const [pending, startTransition] = useTransition();
   // The sheet opens in the browser, never in the server's render.
   const [now] = useState(() => Date.now());
@@ -53,8 +66,16 @@ export function GiftForm({ userId, plusEndsAt }: { userId: string; plusEndsAt: n
         const form = new FormData(event.currentTarget);
         startTransition(async () => {
           const state = await giveGift(form).catch(() => unanswered);
-          setMessage(state.message);
-          if (state.settled) setRequestId(crypto.randomUUID());
+          // After an await a state update is no longer part of the transition: inside one, the
+          // sheet closes with the list the action refreshed, and the button waits until then.
+          startTransition(() => {
+            if (state.given) {
+              onGiven(state.message);
+              return;
+            }
+            setAnswer(state);
+            if (state.settled) setRequestId(crypto.randomUUID());
+          });
         });
       }}
     >
@@ -131,8 +152,9 @@ export function GiftForm({ userId, plusEndsAt }: { userId: string; plusEndsAt: n
         <p className="px-1 text-caption text-muted">{giftDayLabel(until)} 밤 12시(서울)까지예요.</p>
       )}
       <p role="status" className="px-1 text-caption text-muted empty:hidden">
-        {message}
+        {answer?.message}
       </p>
+      {answer?.reauth && <ReauthButton />}
       <button type="submit" disabled={pending} className={`${buttonClass("primary", "cta")} mt-2`}>
         지급
       </button>
