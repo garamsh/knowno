@@ -257,6 +257,19 @@ describe("the terms of service, for the paid plan", () => {
   });
 });
 
+describe("the privacy policy, on RevenueCat and the country", () => {
+  it("says RevenueCat may guess the country from the IP address", async () => {
+    await render(PrivacyPage, {});
+
+    expect(screen.getByRole("region", { name: "개인정보 처리의 위탁" })).toHaveTextContent(
+      "RevenueCat은 IP 주소로 나라를 짐작할 수 있어요.",
+    );
+    expect(screen.getByRole("region", { name: "시행일과 변경" })).toHaveTextContent(
+      "RevenueCat이 IP 주소로 나라를 짐작할 수 있다는 것을 더했어요.",
+    );
+  });
+});
+
 describe("the privacy policy", () => {
   it("names RevenueCat as a processor with what it receives, and Apple and Google as the sellers collecting their own data", async () => {
     await render(PrivacyPage, {});
