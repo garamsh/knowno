@@ -132,12 +132,15 @@ String? restoreMessage(AppLocalizations l10n, PlanView view) => switch (view) {
   PlanLoading() || PlanUnknown() => null,
 };
 
-/// Opens the purchase sheet for the photo import's limit, or null while the
-/// plan is not the free one: an admin, a 무제한 holder, a paid plan and an
-/// unknown plan are never offered a purchase.
+/// Opens the purchase sheet, or null where there is nothing to offer: a build
+/// whose store cannot sell, and an admin, a 무제한 holder, a paid plan or an
+/// unknown plan. Everything that leads to a purchase asks here.
 final purchaseOfferProvider = Provider<Future<void> Function(BuildContext)?>((
   ref,
 ) {
   final plan = ref.watch(planProvider);
-  return plan is PlanKnown && plan.standing.canBuy ? showPlusSheet : null;
+  final sells = ref.watch(purchaseStoreProvider).ready;
+  return sells && plan is PlanKnown && plan.standing.canBuy
+      ? showPlusSheet
+      : null;
 });

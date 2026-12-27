@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart' hide Card;
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../deck/deck.dart'
     show
-        Card,
         CardId,
+        DatedCard,
         DeckFailure,
         DeckSelection,
         deckRepositoryProvider,
@@ -68,10 +68,10 @@ final class TodayUnavailable extends TodayCount {
 /// A failed read throws the [DeckFailure] or `StudyFailure` that reports it.
 Future<
   ({
-    List<Card> cards,
+    List<DatedCard> cards,
     Map<CardId, CardState> states,
     StudyDay day,
-    DayPlan plan,
+    DayPlan<DatedCard> plan,
     TodayCounted count,
     DayLoad load,
     int started,
@@ -79,16 +79,14 @@ Future<
 >
 readToday(DeckSelection decks, WidgetRef ref) async {
   final repository = ref.read(studyRepositoryProvider);
-  final (cards, states) = await readCards(
+  final (cards, states) = await readDatedCards(
     decks,
     ref.read(deckRepositoryProvider),
     repository,
   );
-  final (:day, :load, :started, dailyMinutes: _) = await readStudyDay(
-    repository,
-    ref.read(studyClockProvider)(),
-    ref.read(studyZoneProvider),
-  );
+  final (:day, :load, :started, dailyMinutes: _) = await ref
+      .read(studyDayReaderProvider)
+      .read();
   final ids = {for (final card in cards) card.id};
   final plan = dayPlanOf(cards, states, day, [
     for (final answer in await repository.answersSince(day.start))
