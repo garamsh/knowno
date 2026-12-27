@@ -7,8 +7,9 @@ import {
   FileText,
   Flag,
   History,
-  KeyRound,
-  LayoutGrid,
+  Key,
+  LayoutDashboard,
+  LogOut,
   MessageSquare,
   Shield,
   Users,
@@ -23,8 +24,8 @@ import { buttonClass } from "@/design/button";
 import { useModalDialog } from "@/design/sheet";
 import { leaveThen } from "@/design/use-back-entry";
 
+import { opensElsewhere } from "../opens-elsewhere";
 import { AdminBrand } from "./admin-brand";
-import { Email } from "./admin-section";
 
 const under = (href: string) => (path: string) => path === href || path.startsWith(`${href}/`);
 
@@ -36,7 +37,7 @@ const groups = [
   {
     label: null,
     sections: [
-      { href: "/", label: "개요", icon: LayoutGrid, current: (path: string) => path === "/" },
+      { href: "/", label: "개요", icon: LayoutDashboard, current: (path: string) => path === "/" },
     ],
   },
   {
@@ -58,7 +59,7 @@ const groups = [
     label: "설정",
     sections: [
       { href: "/plans", label: "요금제", icon: CreditCard, current: under("/plans") },
-      { href: "/keys", label: "키와 비밀값", icon: KeyRound, current: under("/keys") },
+      { href: "/keys", label: "키와 비밀값", icon: Key, current: under("/keys") },
       { href: "/admins", label: "관리자", icon: Shield, current: under("/admins") },
       { href: "/log", label: "작업 기록", icon: History, current: under("/log") },
     ],
@@ -242,7 +243,7 @@ function Sections({
       {group.label === null ? (
         <div aria-hidden className="h-3.5" />
       ) : (
-        <p aria-hidden className="mt-5 mb-1 px-2.5 text-micro text-muted">
+        <p aria-hidden className="mt-5 mb-1 px-2.5 text-micro leading-5 text-muted">
           {group.label}
         </p>
       )}
@@ -256,6 +257,7 @@ function Sections({
                 onClick={
                   onNavigate &&
                   ((event) => {
+                    if (opensElsewhere(event)) return;
                     event.preventDefault();
                     onNavigate(href);
                   })
@@ -265,7 +267,11 @@ function Sections({
                   selected ? "bg-accent/12 text-ink" : "text-ink-2"
                 }`}
               >
-                <Icon aria-hidden className={`size-4 ${selected ? "text-accent" : ""}`} />
+                <Icon
+                  aria-hidden
+                  className={`size-4 ${selected ? "text-accent" : ""}`}
+                  strokeWidth={1.7}
+                />
                 {label}
                 {href === "/reports" && openReports !== null && openReports > 0 && (
                   <span className="ml-auto rounded-sm bg-bad/10 px-1.5 text-micro font-semibold text-bad">
@@ -284,8 +290,9 @@ function Sections({
 }
 
 /**
- * The menu's foot: the account's email, "서비스 열기" in a new tab, and 로그아웃, which ends this
- * host's session alone and opens its sign-in; [leave] closes the full-screen menu first.
+ * The menu's foot, one line: the account's email, then icons for "서비스 열기" in a new tab and
+ * for 로그아웃, which ends this host's session alone and opens its sign-in; [leave] closes the
+ * full-screen menu first.
  */
 function Foot({
   email,
@@ -294,41 +301,45 @@ function Foot({
   leave,
 }: Account & { signOut: SignOut; leave?: Leave }) {
   return (
-    <div className="mt-auto flex flex-col gap-1 border-t border-hairline pt-3">
-      <p className="px-2 text-caption break-words text-muted">
-        <Email email={email} />
-      </p>
-      {serviceUrl !== null && (
-        <a
-          href={serviceUrl}
-          target="_blank"
-          rel="noopener"
-          className={`${buttonClass("text", "header")} justify-start gap-1.5 self-start`}
+    <div className="mt-auto border-t border-hairline pt-3">
+      <div className="flex h-5 items-center">
+        <p title={email} className="min-w-0 flex-1 truncate px-2 text-caption text-muted">
+          {email}
+        </p>
+        {serviceUrl !== null && (
+          <a
+            href={serviceUrl}
+            target="_blank"
+            rel="noopener"
+            title="서비스 열기"
+            aria-label="서비스 열기, 새 탭"
+            className={footIcon}
+          >
+            <ExternalLink aria-hidden className="size-4" strokeWidth={1.7} />
+          </a>
+        )}
+        <form
+          action={action}
+          onSubmit={(event) => {
+            if (!leave) return;
+            event.preventDefault();
+            leave(() => {
+              startTransition(action);
+            });
+          }}
         >
-          서비스 열기
-          <ExternalLink aria-hidden className="size-4" strokeWidth={2.2} />
-          <span className="sr-only">, 새 탭</span>
-        </a>
-      )}
-      <form
-        action={action}
-        onSubmit={(event) => {
-          if (!leave) return;
-          event.preventDefault();
-          leave(() => {
-            startTransition(action);
-          });
-        }}
-      >
-        <button
-          type="submit"
-          disabled={pending}
-          aria-busy={pending}
-          className={`${buttonClass("text", "header")} justify-start`}
-        >
-          로그아웃
-        </button>
-      </form>
+          <button
+            type="submit"
+            disabled={pending}
+            aria-busy={pending}
+            title="로그아웃"
+            aria-label="로그아웃"
+            className={footIcon}
+          >
+            <LogOut aria-hidden className="size-4" strokeWidth={1.7} />
+          </button>
+        </form>
+      </div>
       {state.error && (
         <p role="alert" className="px-1 text-caption text-dont-know-text">
           {state.error}
@@ -337,3 +348,5 @@ function Foot({
     </div>
   );
 }
+
+const footIcon = `pressable flex size-tap-target shrink-0 items-center justify-center rounded-button text-muted ${focus}`;

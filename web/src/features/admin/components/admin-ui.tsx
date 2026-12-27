@@ -25,9 +25,13 @@ export function PageHeader({
   );
 }
 
-/** The space under a [PageHeader]: the page's cards, a gap apart. */
-export function PageBody({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col gap-4.5 px-4 py-4 lg:px-7 lg:py-5.5">{children}</div>;
+/**
+ * The space under a [PageHeader]: the page's cards, a gap apart, or, for a [list] under its
+ * filters, the tighter space the design draws them in.
+ */
+export function PageBody({ children, list = false }: { children: ReactNode; list?: boolean }) {
+  const space = list ? "gap-3.5 lg:px-6 lg:py-4.5" : "gap-4.5 lg:px-7 lg:py-5.5";
+  return <div className={`flex flex-col px-4 py-4 ${space}`}>{children}</div>;
 }
 
 /**
@@ -91,7 +95,10 @@ export function Tag({ tone = "neutral", children }: { tone?: TagTone; children: 
 /** One choice of a [Segmented] or a [Tabs]: the address it opens and whether it is shown. */
 export type Choice = { href: string; label: string; count?: number; current: boolean };
 
-/** Two or three ways to see the same page, side by side in one outline. */
+/**
+ * Two or three ways to see the same page, side by side in one outline; a choice takes the
+ * address's place and adds nothing to the history.
+ */
 export function Segmented({ label, choices }: { label: string; choices: readonly Choice[] }) {
   return (
     <nav aria-label={label}>
@@ -100,6 +107,7 @@ export function Segmented({ label, choices }: { label: string; choices: readonly
           <li key={choice.href} className="flex">
             <Link
               href={choice.href}
+              replace
               aria-current={choice.current ? "page" : undefined}
               className={`flex items-center px-3 whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink ${
                 choice.current ? "bg-accent/12 font-semibold text-ink" : "text-ink-2"

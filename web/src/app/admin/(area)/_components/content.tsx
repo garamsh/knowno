@@ -1,3 +1,4 @@
+import Form from "next/form";
 import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
@@ -158,7 +159,9 @@ export async function OverviewContent() {
   ]);
   const page = (note: string | undefined, children: ReactNode) => (
     <>
-      <PageHeader title="개요" note={note} />
+      <PageHeader title="개요">
+        {note !== undefined && <p className="text-caption text-muted">{note}</p>}
+      </PageHeader>
       <PageBody>{children}</PageBody>
     </>
   );
@@ -374,7 +377,7 @@ export async function NotesContent({
         {configured !== null && <TriageSettings reads={configured} timeZone={timeZone} />}
         {read !== null && (
           <>
-            <form role="search" action={`/${section}`} className="w-80 max-w-full">
+            <Form role="search" action={`/${section}`} replace className="w-80 max-w-full">
               {shown.view !== firstViews[section] && (
                 <input type="hidden" name="view" value={shown.view} />
               )}
@@ -383,7 +386,7 @@ export async function NotesContent({
                 name="q"
                 defaultValue={search}
               />
-            </form>
+            </Form>
             {!("failure" in read) && verdicts !== null && "failure" in verdicts && (
               <AdminFailureMessage failure={verdicts.failure} />
             )}
@@ -448,29 +451,31 @@ export async function UsersContent({ searchParams }: { searchParams: SearchParam
   const user = selected !== null && !("failure" in selected) ? selected.data : null;
   const close = usersHref({ ...address, user: null });
   return (
-    <div className="flex min-w-0 flex-1 items-stretch">
-      <div className="flex min-w-0 flex-1 flex-col">
-        <PageHeader
-          title="사용자"
-          note={"failure" in list ? undefined : `${list.data.total.toLocaleString("ko-KR")}명`}
-        />
-        <PageBody>
-          <UserFilters address={address} />
-          {selected !== null && "failure" in selected && (
-            <AdminFailureMessage failure={selected.failure} />
-          )}
-          {"failure" in list ? (
-            <AdminFailureMessage failure={list.failure} />
-          ) : (
-            <UserTable page={list.data} address={address} timeZone={timeZone} />
-          )}
-        </PageBody>
+    <div className="flex min-w-0 flex-1 flex-col">
+      <PageHeader
+        title="사용자"
+        note={"failure" in list ? undefined : `${list.data.total.toLocaleString("ko-KR")}명`}
+      />
+      <div className="flex min-w-0 flex-1 items-stretch">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <PageBody list>
+            <UserFilters address={address} />
+            {selected !== null && "failure" in selected && (
+              <AdminFailureMessage failure={selected.failure} />
+            )}
+            {"failure" in list ? (
+              <AdminFailureMessage failure={list.failure} />
+            ) : (
+              <UserTable page={list.data} address={address} timeZone={timeZone} />
+            )}
+          </PageBody>
+        </div>
+        {user !== null && (
+          <SidePanel label={user.email} close={close}>
+            <UserView user={user} timeZone={timeZone} panel={{ close }} />
+          </SidePanel>
+        )}
       </div>
-      {user !== null && (
-        <SidePanel label={user.email} close={close}>
-          <UserView user={user} timeZone={timeZone} panel={{ close }} />
-        </SidePanel>
-      )}
     </div>
   );
 }

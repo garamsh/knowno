@@ -5,7 +5,7 @@ import { CloseOnEscape } from "./close-on-escape";
 
 /**
  * A page's right column about what is chosen in it, named [label] and closed by [close]: from
- * 1536 px a column beside the page, below it a layer over the page from the right, above a scrim
+ * 1536 px a column beside the page under its heading bar, below it a layer over the page from the right, above a scrim
  * that closes it, as the Escape key does.
  */
 export function SidePanel({
@@ -29,7 +29,7 @@ export function SidePanel({
         aria-label={label}
         tabIndex={-1}
         data-over-page
-        className="fixed inset-y-0 right-0 z-30 flex w-115 max-w-full flex-col overflow-y-auto border-l border-hairline bg-side focus:outline-none 2xl:sticky 2xl:top-0 2xl:z-auto 2xl:h-dvh 2xl:shrink-0"
+        className="fixed inset-y-0 right-0 z-30 flex w-115 max-w-full flex-col overflow-y-auto border-l border-hairline bg-side focus:outline-none 2xl:sticky 2xl:top-0 2xl:z-auto 2xl:h-[calc(100dvh-3.5rem)] 2xl:shrink-0"
       >
         <CloseOnEscape href={close} />
         {children}

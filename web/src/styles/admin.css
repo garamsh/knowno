@@ -35,6 +35,8 @@ body:has([data-admin]) {
 
   /* Pretendard draws what the service writes in Jua. */
   --font-jua: var(--font-pretendard);
+  /* globals.css resolves this on the root, where Jua still stands. */
+  --font-display: var(--font-pretendard), ui-sans-serif, system-ui, sans-serif;
 
   --radius-sheet: 8px;
   --radius-card: 8px;
@@ -116,4 +118,15 @@ body:has([data-admin]) label.text-section {
   color: var(--color-ink);
   font-size: var(--text-body);
   font-weight: 600;
+}
+
+/* The search, its mark and insets as the design draws them. */
+body:has([data-admin]) [role="search"] > label {
+  gap: 7px;
+  padding-inline: 11px;
+}
+body:has([data-admin]) [role="search"] svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.7;
 }

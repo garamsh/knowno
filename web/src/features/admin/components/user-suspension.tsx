@@ -41,26 +41,28 @@ export function SuspensionActions({
     "이용 정지하면 로그인, 사진으로 카드 만들기, 동기화가 막혀요. 데이터는 그대로 남아요.";
   return (
     <div className="flex flex-col items-start gap-1.5">
-      {suspension === null ? (
-        <SheetConfirm
-          look="destructive"
-          label="이용 정지"
-          question={`${email}의 이용을 정지할까요?`}
-          consequence={blocks}
-          reasonLabel="정지하는 이유"
-          confirmLabel="정지"
-          action={suspendUser.bind(null, userId)}
-        />
-      ) : (
-        <SheetConfirm
-          look="text"
-          label="정지 해제"
-          question={`${email}의 정지를 풀까요?`}
-          consequence={lifts}
-          confirmLabel="정지 해제"
-          action={unsuspendUser.bind(null, userId)}
-        />
-      )}
+      <div className="self-end">
+        {suspension === null ? (
+          <SheetConfirm
+            look="destructive"
+            label="이용 정지"
+            question={`${email}의 이용을 정지할까요?`}
+            consequence={blocks}
+            reasonLabel="정지하는 이유"
+            confirmLabel="정지"
+            action={suspendUser.bind(null, userId)}
+          />
+        ) : (
+          <SheetConfirm
+            look="text"
+            label="정지 해제"
+            question={`${email}의 정지를 풀까요?`}
+            consequence={lifts}
+            confirmLabel="정지 해제"
+            action={unsuspendUser.bind(null, userId)}
+          />
+        )}
+      </div>
       <p className="text-caption text-muted">{suspension === null ? blocks : lifts}</p>
     </div>
   );

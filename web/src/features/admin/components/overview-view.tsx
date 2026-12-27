@@ -51,9 +51,9 @@ function Kpi({
 }) {
   return (
     <div className="flex min-w-0 flex-col bg-surface px-4.5 pt-3.75 pb-3.5 max-md:last:col-span-2">
-      <dt className="text-caption text-muted">{label}</dt>
+      <dt className="text-caption leading-5 text-muted">{label}</dt>
       <dd className={`mt-0.75 text-figure ${alarm ? "text-bad" : "text-ink"}`}>{value}</dd>
-      <dd className="mt-0.25 flex flex-wrap gap-1 text-caption text-muted">
+      <dd className="mt-0.25 flex flex-wrap gap-1 text-caption leading-5 text-muted">
         {delta !== null && (
           <span className={delta.startsWith("+") ? "text-ok" : delta === "0%" ? "" : "text-bad"}>
             {delta}

@@ -104,7 +104,8 @@ export function UserView({
               {entitlement === null ? "없음" : planLabels[entitlement.plan]}
             </Tag>
             {tags}
-            <span className="ml-auto flex items-center">
+            {/* The 34 px button stands in a 20 px line, as the design draws this row. */}
+            <span className="-my-1.75 ml-auto flex items-center">
               <SheetButton label="요금제 바꾸기" title="요금제 바꾸기" description={user.email}>
                 <GrantPlanForm userId={user.id} />
               </SheetButton>
