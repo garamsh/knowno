@@ -13,6 +13,8 @@ import 'package:knowno/photo_import/photo_import.dart';
 import 'package:knowno/photo_import/src/failure.dart';
 import 'package:knowno/photo_import/src/import_job.dart';
 import 'package:knowno/photo_import/src/import_list.dart';
+import 'package:knowno/photo_import/src/photo_imports.dart'
+    show photoImportFormsKey;
 import 'package:knowno/refinement/refinement.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -1211,10 +1213,13 @@ void main() {
       final late = Completer<JpegPhoto>();
       await app.job!.add([() => late.future]);
       await _settle();
+      await app.preferences.setString(photoImportFormsKey, '{"deck":{}}');
       await app.forget();
       late.complete(testPhoto);
       await _settle();
       expect(app.job, isNull);
+      expect(app.preferences.getString(photoImportFormsKey), isNull);
+      expect((app.pdfs as FakePdfSource).forgotten, 1);
       expect(jobs.store.state, isNull);
       expect(jobs.store.photos, isEmpty);
 

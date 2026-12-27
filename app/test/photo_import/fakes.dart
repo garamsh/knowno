@@ -113,8 +113,14 @@ final class FakePdfSource implements PdfSource {
 
   final List<FakePdf> picks;
 
+  /// How often every file picked was forgotten.
+  int forgotten = 0;
+
   @override
   Future<PickedPdf?> pick() async => picks.isEmpty ? null : picks.removeAt(0);
+
+  @override
+  Future<void> forget() async => forgotten++;
 }
 
 /// A PDF of [count] pages, open once it is opened: the page numbered n draws
@@ -153,6 +159,7 @@ final class FakePdf implements PickedPdf, PdfPages {
 
   int opened = 0;
   int closed = 0;
+  int forgotten = 0;
 
   @override
   Future<PdfPages> open() async {
@@ -171,6 +178,9 @@ final class FakePdf implements PickedPdf, PdfPages {
 
   @override
   Future<void> close() async => closed++;
+
+  @override
+  Future<void> forget() async => forgotten++;
 }
 
 /// One extraction the test answers.

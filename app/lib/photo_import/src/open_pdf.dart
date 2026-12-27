@@ -44,6 +44,7 @@ Future<OpenPdf?> pickPdf(
         final pages = await picked.open();
         return OpenPdf(picked.name, pages);
       }
+      await picked.forget();
       said = _tooLarge(l10n, picked.bytes, most, allowance!);
       if (!allowance.single) offer = null;
     } on PdfRefused catch (refused) {

@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/photo_import/photo_import.dart';
@@ -32,7 +35,8 @@ void main() {
     final pages = await file.open();
     expect(pages.count, 24);
     final page = await pages.draw(3, longSide: 2048);
-    expect((page.bytes, page.width, page.height), ([1, 2], 1448, 2048));
+    expect(page.bytes, [1, 2]);
+    expect((page.width, page.height), (1448, 2048));
     await pages.close();
     expect(calls.map((call) => call.$1), ['open', 'draw', 'close']);
     expect(calls[0].$2, {'path': '/tmp/cells.pdf'});
@@ -60,6 +64,37 @@ void main() {
       await refusal(const DevicePdf(null, 'cells.pdf', 5)),
       PdfRefusal.unreadable,
     );
+  });
+
+  test("the picker's copy of a file is deleted once it is refused, and a "
+      'file that opens or that is the user\'s own is not', () async {
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final temp = await Directory.systemTemp.createTemp('pdf_source');
+    addTearDown(() => temp.delete(recursive: true));
+    Future<(DevicePdf, File)> picked(TargetPlatform platform) async {
+      debugDefaultTargetPlatformOverride = platform;
+      final copy = await File('${temp.path}/cells.pdf').writeAsBytes([1]);
+      return (DevicePdf(copy.path, 'cells.pdf', 1), copy);
+    }
+
+    for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+      answer((_) async => throw PlatformException(code: 'password'));
+      final (refused, copy) = await picked(platform);
+      await expectLater(refused.open(), throwsA(isA<PdfRefused>()));
+      expect(copy.existsSync(), isFalse, reason: '$platform, refused');
+
+      final (large, unopened) = await picked(platform);
+      await large.forget();
+      expect(unopened.existsSync(), isFalse, reason: '$platform, too large');
+
+      answer((_) async => {'file': 1, 'pages': 2});
+      final (opened, open) = await picked(platform);
+      await opened.open();
+      expect(open.existsSync(), isTrue, reason: '$platform, open');
+    }
+    final (own, file) = await picked(TargetPlatform.linux);
+    await own.forget();
+    expect(file.existsSync(), isTrue);
   });
 
   test('a page the device cannot draw is not drawn', () async {

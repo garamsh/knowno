@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'photo.dart';
@@ -33,6 +34,9 @@ final class PageNotDrawn implements Exception {
 abstract interface class PdfSource {
   /// The file picked; null when the picker is cancelled. Throws [PdfRefused].
   Future<PickedPdf?> pick();
+
+  /// Forgets every file picked that the device still keeps for the app.
+  Future<void> forget();
 }
 
 /// A PDF picked and not opened yet, so one too large is told by its [bytes]
@@ -43,8 +47,11 @@ abstract interface class PickedPdf {
   /// The file's size.
   int get bytes;
 
-  /// Opens the file. Throws [PdfRefused].
+  /// Opens the file. Throws [PdfRefused], and then the file is forgotten.
   Future<PdfPages> open();
+
+  /// Forgets the file, which is not opened.
+  Future<void> forget();
 }
 
 /// An open PDF, whose pages the device draws; the file itself goes nowhere.
@@ -81,6 +88,17 @@ final class DevicePdfSource implements PdfSource {
       throw const PdfRefused(PdfRefusal.unreadable);
     }
   }
+
+  @override
+  Future<void> forget() async {
+    try {
+      await FilePicker.clearTemporaryFiles();
+    } on PlatformException {
+      // The system clears them in its own time.
+    } on MissingPluginException {
+      // A system whose picker makes no copy.
+    }
+  }
 }
 
 const _channel = MethodChannel('app.knowno/pdf');
@@ -100,6 +118,32 @@ final class DevicePdf implements PickedPdf {
 
   @override
   Future<PdfPages> open() async {
+    try {
+      return await _open();
+    } on PdfRefused {
+      await forget();
+      rethrow;
+    }
+  }
+
+  /// Deletes the picker's copy. Android's and iOS's pickers make one each time;
+  /// any other hands over the user's own file.
+  @override
+  Future<void> forget() async {
+    final path = _path;
+    if (path == null) return;
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.android || TargetPlatform.iOS:
+        try {
+          await File(path).delete();
+        } on FileSystemException {
+          // It is gone already, or goes when the account signs out.
+        }
+      case _:
+    }
+  }
+
+  Future<PdfPages> _open() async {
     final path = _path;
     if (path == null) throw const PdfRefused(PdfRefusal.unreadable);
     try {

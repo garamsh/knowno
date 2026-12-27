@@ -1856,7 +1856,7 @@ void main() {
         ]);
         expect(_shown('This file is too large'), findsOneWidget);
         expect(_shown("It's 21 MB. You can open up to 20 MB"), findsOneWidget);
-        expect(large.opened, 0);
+        expect((large.opened, large.forgotten), (0, 1));
         await import.tap(_shown('Choose another file'));
         expect(_shown('This PDF has a password'), findsOneWidget);
         await import.tap(_shown('Choose another file'));
