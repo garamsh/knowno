@@ -139,24 +139,51 @@ class Reviews extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
-/// A reviewed card's scheduling state, owned by the study domain. A card that
-/// was never reviewed has no row.
-@DataClassName('CardStateRow')
+/// A reviewed card's memory and due time, owned by the study domain: what the
+/// engine computes from all its reviews and [ScheduleModels], so it is only
+/// ever computed again, never merged. A card never reviewed has no row.
+@DataClassName('CardMemoryRow')
 @TableIndex.sql(
-  'CREATE INDEX card_states_unsynced ON card_states (card_id) WHERE "dirty"',
+  'CREATE INDEX card_memories_unsynced ON card_memories (card_id) '
+  'WHERE "dirty"',
 )
-class CardStates extends Table {
+class CardMemories extends Table {
   TextColumn get cardId =>
       text().references(Cards, #id, onDelete: KeyAction.cascade)();
+
+  /// The version of FSRS that computed the row.
+  IntColumn get model =>
+      integer().check(const CustomExpression('model IN (6, 7)'))();
   RealColumn get stability => real()();
+
+  /// FSRS-7's fast stability; null in a row of FSRS-6, which has one.
+  RealColumn get stabilityFast => real().nullable().check(
+    const CustomExpression('(stability_fast IS NOT NULL) = (model = 7)'),
+  )();
   RealColumn get difficulty => real()();
   DateTimeColumn get lastReview => dateTime().map(const StoredTime())();
   DateTimeColumn get due => dateTime().map(const StoredTime())();
+
+  /// How many reviews the row was computed from; 0 in one to compute again.
+  IntColumn get reviewCount =>
+      integer().check(const CustomExpression('review_count >= 0'))();
   DateTimeColumn get updatedAt => dateTime().map(const StoredTime())();
   BoolColumn get dirty => boolean().withDefault(const Constant(true))();
 
   @override
   Set<Column<Object>> get primaryKey => {cardId};
+}
+
+/// The versions of FSRS the account has run, each since a time, owned by the
+/// study domain. Only the server changes them; no row means FSRS-7.
+@DataClassName('ScheduleModelRow')
+class ScheduleModels extends Table {
+  DateTimeColumn get since => dateTime().map(const StoredTime())();
+  IntColumn get model =>
+      integer().check(const CustomExpression('model IN (6, 7)'))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {since};
 }
 
 /// Which account the local database belongs to, and how far each synced table
@@ -169,7 +196,6 @@ class SyncState extends Table {
   IntColumn get decksRevision => integer()();
   IntColumn get cardsRevision => integer()();
   IntColumn get reviewsRevision => integer()();
-  IntColumn get cardStatesRevision => integer()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -225,7 +251,8 @@ class MediaDeletions extends Table {
     Decks,
     Cards,
     Reviews,
-    CardStates,
+    CardMemories,
+    ScheduleModels,
     SyncState,
     StudySettings,
     MediaUploads,
@@ -236,7 +263,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 15;
+  int get schemaVersion => 16;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -454,6 +481,31 @@ class AppDatabase extends _$AppDatabase {
         await m.database.customStatement(
           "UPDATE decks SET publication = 'public' WHERE visibility = 'public'",
         );
+      },
+      // A card's state becomes its memory, and is no longer pulled. Each row
+      // is kept, so the cards due stay due, with a review count of 0, so the
+      // next sync computes it again from the reviews. A device with studied
+      // cards or an account ran FSRS-6 and goes on with it until the server
+      // says what the account runs, so an answer given offline is scheduled
+      // as before.
+      from15To16: (m, schema) async {
+        await m.createTable(schema.cardMemories);
+        await m.create(schema.cardMemoriesUnsynced);
+        await m.createTable(schema.scheduleModels);
+        await m.database.customStatement(
+          'INSERT INTO card_memories (card_id, model, stability, difficulty, '
+          'last_review, due, review_count, updated_at, dirty) '
+          'SELECT card_id, 6, stability, difficulty, last_review, due, 0, '
+          'updated_at, 0 FROM card_states',
+        );
+        await m.database.customStatement(
+          'INSERT INTO schedule_models (since, model) '
+          "SELECT '1970-01-01T00:00:00.000Z', 6 "
+          'WHERE EXISTS (SELECT 1 FROM card_states) '
+          'OR EXISTS (SELECT 1 FROM sync_state)',
+        );
+        await m.deleteTable('card_states');
+        await m.alterTable(TableMigration(schema.syncState));
       },
     ),
     // SQLite leaves foreign keys off per connection; deck deletion cascades only with them on.

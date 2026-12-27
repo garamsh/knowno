@@ -9,44 +9,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'engine.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `fuzz`, `scheduled`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`, `try_from`, `try_from`
-
-/// Reviews a new card for the first time, its interval fuzzed by `fuzz_factor`, a value in
-/// `[0, 1)`, or not fuzzed when it is `None`.
-Future<Scheduled> reviewNewCard({
-  required Answer answer,
-  required PlatformInt64 at,
-  double? fuzzFactor,
-}) => RustLib.instance.api.crateApiEngineReviewNewCard(
-  answer: answer,
-  at: at,
-  fuzzFactor: fuzzFactor,
-);
-
-/// Reviews a card whose state the app persisted as `state`, its interval fuzzed by
-/// `fuzz_factor`, a value in `[0, 1)`, or not fuzzed when it is `None`.
-Future<Scheduled> reviewCard({
-  required MemoryStateParts state,
-  required Answer answer,
-  required PlatformInt64 at,
-  double? fuzzFactor,
-}) => RustLib.instance.api.crateApiEngineReviewCard(
-  state: state,
-  answer: answer,
-  at: at,
-  fuzzFactor: fuzzFactor,
-);
-
-/// Replays a history, in the order the reviews happened, into the card's state; `None` when empty.
-Future<MemoryStateParts?> replay({required List<ReviewRecord> history}) =>
-    RustLib.instance.api.crateApiEngineReplay(history: history);
-
-/// Probability of recall at `at` of a card whose state the app persisted as `state`.
-Future<double> retrievability({
-  required MemoryStateParts state,
-  required PlatformInt64 at,
-}) => RustLib.instance.api.crateApiEngineRetrievability(state: state, at: at);
+// These functions are ignored because they are not marked as `pub`: `fuzz`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`, `try_from`
 
 /// Schedules a card from all its reviews, in the order they happened, under the models its account
 /// has run; `None` when it has none. Without a change the account runs FSRS-7.
@@ -59,13 +23,10 @@ Future<Schedule?> schedule({
 );
 
 /// Probability of recall at `at` of a card whose memory the app persisted as `memory`.
-Future<double> memoryRetrievability({
+Future<double> retrievability({
   required MemoryParts memory,
   required PlatformInt64 at,
-}) => RustLib.instance.api.crateApiEngineMemoryRetrievability(
-  memory: memory,
-  at: at,
-);
+}) => RustLib.instance.api.crateApiEngineRetrievability(memory: memory, at: at);
 
 /// Where each card stands in the list of the study day from `day_start`, inclusive, to
 /// `day_end`, exclusive, in the order given. Dart calls it synchronously.
@@ -185,37 +146,6 @@ sealed class MemoryParts with _$MemoryParts {
   }) = MemoryParts_Fsrs7;
 }
 
-/// The parts of a card's memory state that the app persists.
-class MemoryStateParts {
-  /// Days until retrievability falls to 0.9.
-  final double stability;
-
-  /// Difficulty, from 1 to 10.
-  final double difficulty;
-
-  /// Time of the review that produced this state.
-  final PlatformInt64 lastReview;
-
-  const MemoryStateParts({
-    required this.stability,
-    required this.difficulty,
-    required this.lastReview,
-  });
-
-  @override
-  int get hashCode =>
-      stability.hashCode ^ difficulty.hashCode ^ lastReview.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is MemoryStateParts &&
-          runtimeType == other.runtimeType &&
-          stability == other.stability &&
-          difficulty == other.difficulty &&
-          lastReview == other.lastReview;
-}
-
 /// A version of the FSRS memory model.
 enum Model {
   /// FSRS-6.
@@ -300,28 +230,6 @@ class Schedule {
       other is Schedule &&
           runtimeType == other.runtimeType &&
           memory == other.memory &&
-          due == other.due;
-}
-
-/// A card's state after a review, and when it is next due.
-class Scheduled {
-  /// The new memory state.
-  final MemoryStateParts state;
-
-  /// When the card is next due.
-  final PlatformInt64 due;
-
-  const Scheduled({required this.state, required this.due});
-
-  @override
-  int get hashCode => state.hashCode ^ due.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is Scheduled &&
-          runtimeType == other.runtimeType &&
-          state == other.state &&
           due == other.due;
 }
 

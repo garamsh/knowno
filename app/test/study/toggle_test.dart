@@ -14,29 +14,28 @@ import 'fixtures.dart';
 /// Schedules every review one day out, at once.
 class _InstantScheduler implements Scheduler {
   @override
-  Future<CardState?> fold(List<ReviewRow> reviews) =>
-      throw UnimplementedError('sessions do not fold');
-
-  @override
-  Future<List<CardState>> history(List<ReviewRow> reviews) =>
-      throw UnimplementedError('sessions do not fold');
+  Future<List<CardState>> history(
+    List<ReviewRow> reviews,
+    List<ScheduleModelRow> models,
+  ) => throw UnimplementedError('sessions read no history');
 
   @override
   Future<double> retrievability(CardState state, DateTime at) =>
       throw UnimplementedError('sessions read no recall');
 
   @override
-  Future<CardState> review(
-    CardState? state,
-    Answer answer,
-    DateTime at, {
-    required FuzzFactor fuzz,
-  }) async => CardState(
-    stability: 1,
-    difficulty: 5,
-    lastReview: at,
-    due: at.add(const Duration(days: 1)),
-  );
+  Future<CardState?> fold(
+    List<ReviewRow> reviews,
+    List<ScheduleModelRow> models,
+  ) async {
+    final last = latestOf(reviews);
+    return CardState(
+      stability: 1,
+      difficulty: 5,
+      lastReview: last.reviewedAt,
+      due: last.reviewedAt.add(const Duration(days: 1)),
+    );
+  }
 }
 
 /// A session over a new deck holding a card for each of [names], in order.

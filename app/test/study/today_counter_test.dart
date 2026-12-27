@@ -7,6 +7,7 @@ import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/l10n/app_localizations.dart';
+import 'package:knowno/study/src/card_memory.dart';
 import 'package:knowno/study/src/failure.dart';
 import 'package:knowno/study/src/model.dart';
 import 'package:knowno/study/src/providers.dart';
@@ -22,29 +23,28 @@ import 'study_storage.dart';
 /// Schedules every review one day out, at once.
 class _InstantScheduler implements Scheduler {
   @override
-  Future<CardState?> fold(List<ReviewRow> reviews) =>
-      throw UnimplementedError('sessions do not fold');
-
-  @override
-  Future<List<CardState>> history(List<ReviewRow> reviews) =>
-      throw UnimplementedError('sessions do not fold');
+  Future<List<CardState>> history(
+    List<ReviewRow> reviews,
+    List<ScheduleModelRow> models,
+  ) => throw UnimplementedError('sessions read no history');
 
   @override
   Future<double> retrievability(CardState state, DateTime at) =>
       throw UnimplementedError('sessions read no recall');
 
   @override
-  Future<CardState> review(
-    CardState? state,
-    Answer answer,
-    DateTime at, {
-    required FuzzFactor fuzz,
-  }) async => CardState(
-    stability: 1,
-    difficulty: 5,
-    lastReview: at,
-    due: at.add(const Duration(days: 1)),
-  );
+  Future<CardState?> fold(
+    List<ReviewRow> reviews,
+    List<ScheduleModelRow> models,
+  ) async {
+    final last = latestOf(reviews);
+    return CardState(
+      stability: 1,
+      difficulty: 5,
+      lastReview: last.reviewedAt,
+      due: last.reviewedAt.add(const Duration(days: 1)),
+    );
+  }
 }
 
 /// Fails every read of the stored states.
@@ -67,7 +67,7 @@ class _UnreadableStates implements StudyRepository {
   Future<void> record(
     CardId card,
     List<Review> reviews,
-    CardState state, {
+    Fold fold, {
     required DateTime at,
   }) => throw UnimplementedError();
 
@@ -98,6 +98,9 @@ class _UnreadableStates implements StudyRepository {
   @override
   Future<DateTime?> latestAnswerBefore(DateTime end) =>
       throw UnimplementedError();
+
+  @override
+  Future<List<ScheduleModelRow>> scheduleModels() => throw UnimplementedError();
 
   @override
   Future<List<ReviewRow>> reviews() => throw UnimplementedError();
@@ -185,7 +188,7 @@ class _Decks {
             fuzzFactor: FuzzFactor.draw(FirstDraw()),
           ),
       ],
-      state,
+      (_, _) async => state,
       at: DateTime.utc(2026, 9, 1),
     );
   }

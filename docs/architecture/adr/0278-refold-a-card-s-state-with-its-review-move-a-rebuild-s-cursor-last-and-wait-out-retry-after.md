@@ -1,6 +1,6 @@
 # ADR 0278: Refold a card's state with its review, move a rebuild's cursor last, and wait out Retry-After
 
-> Status: accepted
+> Status: accepted; its comparison of card states and its one refold of an account superseded by ADR-0285
 > Date: 2026-12-27
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

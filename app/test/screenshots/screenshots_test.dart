@@ -535,7 +535,6 @@ void main() {
               ...photoImportStorageKeys,
               ...studyStorageKeys,
               ...deckStorageKeys,
-              ...syncStorageKeys,
             },
           ),
         ),
@@ -1007,7 +1006,6 @@ void main() {
               ...photoImportStorageKeys,
               ...studyStorageKeys,
               ...deckStorageKeys,
-              ...syncStorageKeys,
             },
           ),
         ),
@@ -2197,13 +2195,6 @@ void main() {
                 : Answer.know;
             final time = at.add(Duration(minutes: index));
             final fuzz = FuzzFactor.draw(random);
-            final state = await scheduler.review(
-              states[card],
-              answer,
-              time,
-              fuzz: fuzz,
-            );
-            states[card] = state;
             await study.record(
               card,
               [
@@ -2216,9 +2207,10 @@ void main() {
                   fuzzFactor: fuzz,
                 ),
               ],
-              state,
+              scheduler.fold,
               at: time,
             );
+            states.addAll(await study.statesOf([card]));
           }
         }
       });
@@ -2711,7 +2703,6 @@ void main() {
               ...photoImportStorageKeys,
               ...studyStorageKeys,
               ...deckStorageKeys,
-              ...syncStorageKeys,
             },
           ),
         ),
@@ -2922,7 +2913,6 @@ void main() {
               ...photoImportStorageKeys,
               ...studyStorageKeys,
               ...deckStorageKeys,
-              ...syncStorageKeys,
             },
           ),
         ),

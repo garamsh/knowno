@@ -28,7 +28,10 @@ class _FixedScheduler extends Fake implements Scheduler {
   final bool refuse;
 
   @override
-  Future<List<CardState>> history(List<ReviewRow> reviews) async => [
+  Future<List<CardState>> history(
+    List<ReviewRow> reviews,
+    List<ScheduleModelRow> models,
+  ) async => [
     for (final review in reviews)
       CardState(
         stability: 1,
@@ -92,10 +95,13 @@ Future<(AppDatabase, DeckRepository, DeckId)> _seed(
     }
     if (given.isNotEmpty) {
       await db
-          .into(db.cardStates)
+          .into(db.cardMemories)
           .insert(
-            CardStatesCompanion.insert(
+            CardMemoriesCompanion.insert(
               cardId: card.value,
+
+              model: 6,
+              reviewCount: 1,
               stability: 5,
               difficulty: (recall[name] ?? 0.9) * 10,
               lastReview: given.last.$2,
