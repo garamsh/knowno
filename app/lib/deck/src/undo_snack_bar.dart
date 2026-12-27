@@ -73,7 +73,7 @@ class UndoBarRoom extends InheritedWidget {
 
 /// An undo bar's message and its [action]: beside it as Material draws a
 /// bar's action while both fit on one line at the text size, and under it,
-/// at its end, otherwise. Material decides by the label at text scale 1.0,
+/// across the bar, otherwise. Material decides by the label at text scale 1.0,
 /// so at a large text size it keeps the action beside a squeezed message.
 /// It hides its bar after [undoDuration] unheld, or as soon as [endOn]
 /// notifies.
@@ -261,12 +261,10 @@ class _UndoMessageState extends State<_UndoMessage> {
           padding: const EdgeInsetsDirectional.fromSTEB(0, _line, _start, 0),
           child: said,
         ),
+        // As wide as the bar, so a large text size has a button to match.
         Padding(
-          padding: const EdgeInsets.only(bottom: _line),
-          child: Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: action,
-          ),
+          padding: const EdgeInsets.only(bottom: _actionMargin),
+          child: action,
         ),
       ],
     );
