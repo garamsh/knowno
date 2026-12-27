@@ -1,0 +1,70 @@
+/* Written by tools/brand/generate.mjs from tools/brand/covers/; run make brand after changing one. */
+
+:root {
+  --covers: url("/brand/covers-light.svg");
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --covers: url("/brand/covers-dark.svg");
+  }
+}
+:root[data-theme="dark"] {
+  --covers: url("/brand/covers-dark.svg");
+}
+
+/* How far the cut is moved, a share of the cover's width: registered, so that it can be animated. */
+@property --cover-line {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 0%;
+}
+
+.cover,
+.cover-painted {
+  background-image: var(--covers);
+  background-size: 2700% 200%;
+  background-position: var(--cover-column) 0;
+}
+
+.cover-painted {
+  background-position-y: 100%;
+  clip-path: polygon(
+    -200% 0,
+    calc(49.083% + var(--cover-line)) 0%,
+    calc(48.958% + var(--cover-line)) 5%,
+    calc(49.042% + var(--cover-line)) 10%,
+    calc(49.333% + var(--cover-line)) 15%,
+    calc(49.708% + var(--cover-line)) 20%,
+    calc(50.125% + var(--cover-line)) 25%,
+    calc(50.458% + var(--cover-line)) 30%,
+    calc(50.625% + var(--cover-line)) 35%,
+    calc(50.542% + var(--cover-line)) 40%,
+    calc(50.083% + var(--cover-line)) 45%,
+    calc(49.458% + var(--cover-line)) 50%,
+    calc(49.167% + var(--cover-line)) 55%,
+    calc(49.208% + var(--cover-line)) 60%,
+    calc(49.417% + var(--cover-line)) 65%,
+    calc(49.708% + var(--cover-line)) 70%,
+    calc(50.042% + var(--cover-line)) 75%,
+    calc(50.292% + var(--cover-line)) 80%,
+    calc(50.458% + var(--cover-line)) 85%,
+    calc(50.458% + var(--cover-line)) 90%,
+    calc(50.333% + var(--cover-line)) 95%,
+    calc(50% + var(--cover-line)) 100%,
+    -200% 100%
+  );
+}
+
+.cover-spread {
+  animation: cover-spread 500ms ease-out;
+}
+@keyframes cover-spread {
+  from {
+    --cover-line: var(--cover-from);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cover-spread {
+    animation: none;
+  }
+}

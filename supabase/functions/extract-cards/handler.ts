@@ -304,7 +304,8 @@ async function handle(
   const plan = start.plan;
   const promptVersion = start.prompt.versionId;
   const apiKey = await deps.keys.get(start.provider);
-  // Only a key removed since begin_extraction read it; the photo stays counted with no outcome.
+  // Only a key removed since begin_extraction read it; with no outcome, the photo stops counting
+  // after 5 minutes (ADR 0309).
   if (apiKey === null) {
     return {
       ...refused("unavailable", userId),
