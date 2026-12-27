@@ -9,7 +9,7 @@ Which checks run before a merge and which after it, how `main` moves, who answer
 
 ### What runs when
 
-A draft pull request runs no check, and `ci (ubuntu)` and `ci (macos)` fail on it rather than being skipped, since GitHub counts a skipped check as passed. Marking it ready for review starts the run. `migration-preview` skips a draft the same way, and so do the release workflow's dry runs.
+A draft pull request runs no check. Turning a pull request into a draft fails `ci (ubuntu)` and `ci (macos)` rather than skipping them, since GitHub counts a skipped check as passed. Every other event of a draft reports `ci (ubuntu, draft)` and `ci (macos, draft)`, which nothing requires, so the required checks have no result and a run cancelled by the draft's end leaves no failed one ([ADR 0345](adr/0345-report-a-draft-s-push-under-check-names-nothing-requires.md)). Marking it ready for review starts the run. `migration-preview` skips a draft the same way, and so do the release workflow's dry runs.
 
 A pull request that is ready is one of three:
 
