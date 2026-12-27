@@ -1,6 +1,6 @@
 # ADR 0014: Run the database tests on a throwaway local stack of their own, never on the shared one
 
-> Status: accepted
+> Status: accepted; the port range of its "Port" decision superseded by ADR-0294
 > Date: 2026-10-15
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.
