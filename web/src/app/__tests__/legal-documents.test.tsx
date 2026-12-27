@@ -134,6 +134,21 @@ describe("the privacy policy, on who receives what AI fixing and pasting send", 
   });
 });
 
+describe("the privacy policy, on not counting a photo twice", () => {
+  it("says the value computed from a photo is kept a day", async () => {
+    await render(PrivacyPage, {});
+
+    expect(
+      screen.getByRole("region", { name: "수집하는 개인정보 항목과 수집 방법" }),
+    ).toHaveTextContent(
+      "같은 사진을 두 번 세지 않으려고, 사진에서 계산한 값을 하루 동안 두었다가 지워요. 이 값으로 사진을 되살릴 수는 없어요. 백업에는 60일쯤 남을 수 있어요.",
+    );
+    expect(screen.getByRole("region", { name: "시행일과 변경" })).toHaveTextContent(
+      "같은 사진을 두 번 세지 않으려고 사진에서 계산한 값을 하루 동안 둔다는 것을 더했어요.",
+    );
+  });
+});
+
 describe("the terms of service", () => {
   it("states that the amounts differ by plan and the app tells them, naming no number", async () => {
     await render(TermsPage, {});
