@@ -147,10 +147,18 @@ const heading = (name: string) => screen.findByRole("heading", { name });
 
 describe("PDF 파일", () => {
   it("keeps its place in the rows until the service has said whether it is offered", async () => {
+    const { promise, resolve } = Promise.withResolvers<null>();
     allow(plus);
+    server.use(
+      // Once it lets go, the request goes on to the answer above.
+      http.post(`${supabaseUrl}/rest/v1/rpc/extraction_allowance`, async () => {
+        await promise;
+      }),
+    );
     await openSheet();
     const rows = () => button("직접 입력").parentElement?.children.length;
     expect(rows(), "before the answer").toBe(3);
+    resolve(null);
     await screen.findByLabelText("PDF 파일");
     expect(rows()).toBe(3);
   });
