@@ -47,11 +47,13 @@ import 'study_storage.dart';
 /// Schedules every review one day out, at once.
 class _InstantScheduler implements Scheduler {
   @override
-  DateTime? reshowAt(
+  DayRepeat? repeatAt(
     CardState? before,
-    List<({Answer answer, DateTime at})> answers,
-    List<ScheduleModelRow> models,
-  ) => null;
+    List<GivenAnswer> answers,
+    List<ScheduleModelRow> models, {
+    required DateTime dayStart,
+    required DateTime dayEnd,
+  }) => null;
 
   @override
   Future<List<CardState>> history(
@@ -106,6 +108,10 @@ class _StalledRepository implements StudyRepository {
 
   @override
   Future<Map<CardId, CardState>> statesIn(DeckSelection decks) async => {};
+
+  @override
+  Future<Map<CardId, List<GivenAnswer>>> answersTo(List<CardId> cards) async =>
+      {};
 
   @override
   Future<void> record(
@@ -778,7 +784,7 @@ void main() {
       await study.swipe(-(StudyStyle.commitDistance + 10));
       expect(study.current, 'c front');
       expect(_label(tester, _previous('b front')), _gradedAs("Don't know"));
-      // Done counts the cards whose latest answer today is "Know".
+      // Done counts the cards with a "Know" today.
       expect(shownText('1/3'), findsOneWidget);
     },
   );
@@ -1816,7 +1822,7 @@ void main() {
   );
 
   testWidgets(
-    "a session reopened the same day counts the day's cards from today's list, done being those answered Know last today",
+    "a session reopened the same day counts the day's cards from today's list, done being those answered Know today",
     (tester) async {
       final study = await _open(tester, ['a', 'b', 'c', 'd', 'e', 'f']);
       expect(shownText('0/6'), findsOneWidget);

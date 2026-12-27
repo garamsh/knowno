@@ -4,7 +4,7 @@ import '../../database/database.dart';
 import 'failure.dart';
 import 'model.dart';
 import 'rust/api/engine.dart';
-import 'rust/api/engine.dart' as engine show reshowAt, retrievability, schedule;
+import 'rust/api/engine.dart' as engine show repeatAt, retrievability, schedule;
 import 'rust/frb_generated.dart';
 
 /// Schedules reviews with the Rust engine.
@@ -46,21 +46,23 @@ class Scheduler {
     ];
   }
 
-  /// When a card missed at the last of [answers] is shown again the same day:
-  /// once its recall falls to the level the engine sets. [before] is its state
-  /// before them, null for a new card, and [answers], each with its time, are
-  /// those given since, in the order given; with none, [before] holds the miss.
+  /// When a card is shown again in the study day from [dayStart], inclusive, to
+  /// [dayEnd], exclusive, after [answers], those given since [before], its state
+  /// before them, in the order given. [before] is null for a new card, and when
+  /// [answers] are every answer to the card.
   ///
-  /// Null when the account's latest of [models] is FSRS-6, which counts whole
-  /// days. The engine counts time in whole seconds, so each time is truncated.
-  /// An answer the device dated before the one ahead of it, its clock set back,
-  /// is taken at once after that one, and the wait still counts from its own
-  /// time.
-  DateTime? reshowAt(
+  /// Null when it is not shown again in the day, and when the account's latest
+  /// of [models] is FSRS-6, which counts whole days. The engine counts time in
+  /// whole seconds, so each time is truncated. An answer the device dated before
+  /// the one ahead of it, its clock set back, is taken at once after that one,
+  /// and the wait still counts from its own time.
+  DayRepeat? repeatAt(
     CardState? before,
-    List<({Answer answer, DateTime at})> answers,
-    List<ScheduleModelRow> models,
-  ) {
+    List<GivenAnswer> answers,
+    List<ScheduleModelRow> models, {
+    required DateTime dayStart,
+    required DateTime dayEnd,
+  }) {
     var last = before == null ? null : _toSeconds(before.lastReview);
     final reviews = <ReviewRecord>[];
     for (final (:answer, :at) in answers) {
@@ -68,19 +70,27 @@ class Scheduler {
       last = last == null ? seconds : max(last, seconds);
       reviews.add(ReviewRecord(answer: answer, at: last));
     }
-    final int? shown;
+    if (last == null || answers.isEmpty) return null;
+    final Repeat? repeat;
     try {
-      shown = engine.reshowAt(
+      repeat = engine.repeatAt(
         before: before == null ? null : _parts(before),
         answers: reviews,
+        // The last answer counts in the day whatever its time: a session goes on
+        // in the day it opened in, and its clock may be set back.
+        dayStart: min(_toSeconds(dayStart), last),
+        dayEnd: max(_toSeconds(dayEnd), last + 1),
         model: _latest(models),
       );
     } on EngineError catch (cause, stackTrace) {
       Error.throwWithStackTrace(SchedulingFailure(cause), stackTrace);
     }
-    if (shown == null || last == null) return null;
-    final missed = answers.isEmpty ? last : _toSeconds(answers.last.at);
-    return _fromSeconds(missed + shown - last);
+    if (repeat == null) return null;
+    return (
+      at: _fromSeconds(_toSeconds(answers.last.at) + repeat.at - last),
+      known: repeat.known,
+      early: repeat.early,
+    );
   }
 
   /// The probability of recall at [at] of a card in [state]. The engine
