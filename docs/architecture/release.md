@@ -31,7 +31,7 @@ The app's release, and the version numbers of the app and the cluster images: th
 - The ipa must hold that version and build number, pass `codesign --verify --strict` and carry every entitlement of `app/ios/Runner/Runner.entitlements`.
 - `make release-upload` runs `app-store-connect publish` on the ipa.
 - `make release-cleanup` runs in an `if: always()` step. It runs `keychain use-login`, deletes the signing keychain with `keychain delete`, and removes the steps' files.
-- The job `testflight` then runs on `ubuntu-24.04`, so waiting for Apple holds no macOS runner ([ADR 0289](adr/0289-follow-a-testflight-build-in-a-job-of-its-own-on-ubuntu-until-apple-has-processed-it-and-set-its-notes-there.md)). `make release-processed` looks once a minute, for 40 minutes, for the build of the tag's version and the run's build number:
+- The job `testflight` then runs on `ubuntu-24.04`, so waiting for Apple holds no macOS runner ([ADR 0293](adr/0293-follow-a-testflight-build-in-a-job-of-its-own-on-ubuntu-until-apple-has-processed-it-and-set-its-notes-there.md)). `make release-processed` looks once a minute, for 40 minutes, for the build of the tag's version and the run's build number:
   - it sets the tag's release notes as the build's "What to Test" once App Store Connect lists it;
   - it passes once Apple has processed the build as `VALID`;
   - it fails as "Apple did not accept the build" on `INVALID` or `FAILED`, as "TestFlight is still processing" where Apple has not finished, and as "TestFlight has no release notes" where only the notes failed;
@@ -263,7 +263,7 @@ All of it was done on 2026-12-27: the upload key, the Google Cloud side, the ser
 - [ADR 0276](adr/0276-take-dev-and-rc-tags-to-testflight-alone-and-require-an-rc-tag-on-the-commit-of-a-final-tag.md) records why the stores show no suffix, why only a final tag needs an earlier tag, and why `-dev.N` tags stop at TestFlight.
 - [ADR 0280](adr/0280-take-rc-tags-to-google-play-s-internal-track-as-well-as-testflight.md) records why `-rc.N` tags reach Play's internal track too, why a version name may be uploaded there more than once, and why an upload is a draft release while the app is Draft.
 - [ADR 0288](adr/0288-take-a-release-s-notes-from-its-tag-s-message-for-both-stores-and-name-the-play-release-by-its-tag.md) records why a tag's message is the release notes, why a tag without one is refused rather than given a fixed sentence, and why Play Console names a release by its tag.
-- [ADR 0289](adr/0289-follow-a-testflight-build-in-a-job-of-its-own-on-ubuntu-until-apple-has-processed-it-and-set-its-notes-there.md) records why a build is followed on Ubuntu in a job of its own, why a wait that runs out fails, and why the notes are set before Apple has finished.
+- [ADR 0293](adr/0293-follow-a-testflight-build-in-a-job-of-its-own-on-ubuntu-until-apple-has-processed-it-and-set-its-notes-there.md) records why a build is followed on Ubuntu in a job of its own, why a wait that runs out fails, and why the notes are set before Apple has finished.
 - [ADR 0192](adr/0192-build-and-upload-the-ios-app-to-testflight-from-a-version-tag-signed-through-codemagic-cli-tools.md) records:
   - the documentation read, and why signing follows Flutter's Codemagic CLI tools section rather than cloud signing, fastlane match or Xcode Cloud;
   - why the keys live in an environment only `v*` tags reach, and why the dry run builds unsigned;

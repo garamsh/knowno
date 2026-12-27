@@ -11,7 +11,7 @@ name: release
 # make release-ios signs and builds the app through Codemagic CLI tools, as Flutter's "Build and
 # release an iOS app" shows; make release-upload publishes the ipa; make release-cleanup restores
 # the login keychain and deletes the signing keychain. The job `testflight` then waits for Apple to
-# process the build and sets its release notes (ADR 0289). App Review stays the owner's, by hand.
+# process the build and sets its release notes (ADR 0293). App Review stays the owner's, by hand.
 #
 # A pull request that changes what the release runs gets the job `dry-run`. It runs in no
 # environment and reads no secret: it installs the locked tools and builds the app unsigned as 0.0.0.
