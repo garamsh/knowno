@@ -4,8 +4,9 @@ import 'app_raised.dart';
 import 'theme.dart';
 import 'word_break.dart';
 
-/// A row of a list: a rounded surface on its edge, tappable when [onTap] or
-/// [onLongPress] is given, with the row gap below it. [child] fills it.
+/// A row of a list: a rounded surface with the row gap below it, tappable and
+/// on its edge when [onTap] or [onLongPress] is given, and flat otherwise: an
+/// edge says that the thing is pressed (ADR 0349). [child] fills it.
 class AppRowSurface extends StatelessWidget {
   const AppRowSurface({
     super.key,
@@ -31,31 +32,33 @@ class AppRowSurface extends StatelessWidget {
     }
     final radius = BorderRadius.circular(AppRadius.row);
     final colors = AppColors.of(context);
+    final pressable = onTap != null || onLongPress != null;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.rowGap),
       child: AppRaised(
-        edge: colors.edge,
+        edge: pressable ? colors.edge : null,
         height: AppSize.edgeRow,
         radius: AppRadius.row,
         builder: (context, states) => Material(
           color: colors.surface,
           borderRadius: radius,
-          child: onTap == null && onLongPress == null
-              ? child
-              : InkWell(
+          child: pressable
+              ? InkWell(
                   statesController: states,
                   borderRadius: radius,
                   onTap: onTap,
                   onLongPress: onLongPress,
                   child: child,
-                ),
+                )
+              : child,
         ),
       ),
     );
   }
 }
 
-/// Rows drawn as one group: one surface on its edge, split by hairlines.
+/// Rows drawn as one group: one flat surface split by hairlines, which holds
+/// its rows and is not pressed itself.
 /// A row inside it, an [AppRowSurface] or an [AppListRow], draws no surface
 /// and no gap of its own. [SliverAppGroup] draws the same over a long list.
 class AppGroup extends StatelessWidget {
@@ -91,8 +94,8 @@ class SliverAppGroup extends StatelessWidget {
 }
 
 /// One row of a group: its share of the surface, rounded at the group's
-/// ends, under a hairline but for the first, the last drawing the group's
-/// edge. A row pressed inside a group dims and does not move.
+/// ends, under a hairline but for the first. A row pressed inside a group
+/// dims and does not move.
 class _GroupItem extends StatelessWidget {
   const _GroupItem({
     required this.index,
@@ -112,28 +115,22 @@ class _GroupItem extends StatelessWidget {
       top: index == 0 ? corner : Radius.zero,
       bottom: index == count - 1 ? corner : Radius.zero,
     );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        boxShadow: index == count - 1 ? AppShadow.card(colors) : null,
-      ),
-      child: Material(
-        color: colors.surface,
-        clipBehavior: Clip.antiAlias,
-        borderRadius: radius,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (index > 0)
-              Divider(
-                height: 1,
-                thickness: 1,
-                indent: AppSpace.s16,
-                color: colors.hairline,
-              ),
-            _InGroup(child: child),
-          ],
-        ),
+    return Material(
+      color: colors.surface,
+      clipBehavior: Clip.antiAlias,
+      borderRadius: radius,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (index > 0)
+            Divider(
+              height: 1,
+              thickness: 1,
+              indent: AppSpace.s16,
+              color: colors.hairline,
+            ),
+          _InGroup(child: child),
+        ],
       ),
     );
   }

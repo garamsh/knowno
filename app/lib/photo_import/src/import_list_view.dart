@@ -4,8 +4,10 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../deck/deck.dart';
 import '../../design/app_button.dart';
 import '../../design/app_choice.dart';
+import '../../design/app_icon.dart';
 import '../../design/app_menu.dart';
 import '../../design/faded_end.dart';
+import '../../design/raised_icon_button.dart';
 import '../../design/theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../refinement/refinement.dart';
@@ -391,9 +393,9 @@ class _ImportListViewState extends State<ImportListView> {
           AppMenu(
             items: menu,
             onClose: () => setState(() => _menuSection = null),
-            builder: (context, controller, _) => IconButton(
+            builder: (context, controller, _) => RaisedIconButton(
               tooltip: _words.actions,
-              icon: const Icon(LucideIcons.ellipsis),
+              icon: AppGlyph.more,
               onPressed: widget.saving
                   ? null
                   : () => controller.isOpen

@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../design/app_button.dart';
 import '../../design/bottom_actions.dart';
 import '../../design/app_sheet.dart';
+import '../../design/screen_skeleton.dart';
 import '../../design/theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../media/media.dart';
@@ -394,7 +395,6 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
             icon: const Icon(LucideIcons.x),
             onPressed: () => Navigator.of(context).maybePop(),
           ),
-          title: Text(_isNew ? l10n.newCardTitle : l10n.editCard),
           actions: [
             AppButton(
               label: l10n.previewCard,
@@ -423,10 +423,19 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
                     // A column, not a lazy list, so every block is built and its
                     // error shows wherever it scrolls.
                     body: SingleChildScrollView(
-                      padding: const EdgeInsets.all(AppSpace.gutter),
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpace.gutter,
+                        0,
+                        AppSpace.gutter,
+                        AppSpace.gutter,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          ScreenTitle(
+                            _isNew ? l10n.newCardTitle : l10n.editCard,
+                          ),
+                          const SizedBox(height: AppSpace.s8),
                           // The deck, in the form rather than the top bar, where a
                           // long name pushed the title out (issue #310).
                           if (deck != null) ...[
@@ -595,11 +604,17 @@ class _ReadOnlyCard extends StatelessWidget {
           icon: const Icon(LucideIcons.x),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
-        title: Text(l10n.editCard),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(AppSpace.gutter),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.gutter,
+          0,
+          AppSpace.gutter,
+          AppSpace.gutter,
+        ),
         children: [
+          ScreenTitle(l10n.editCard),
+          const SizedBox(height: AppSpace.s16),
           CardPreview(front: card.front, back: card.back),
           const SizedBox(height: AppSpace.s24),
           Text(

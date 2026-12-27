@@ -82,7 +82,7 @@ export function RowMenu({
             const step = event.key === "ArrowDown" ? 1 : -1;
             enabled[(at + step + enabled.length) % enabled.length]?.focus();
           }}
-          className="absolute top-full right-0 z-10 flex min-w-32 flex-col divide-y divide-hairline overflow-hidden rounded-group bg-raised shadow-raised"
+          className="absolute top-full right-0 z-10 flex min-w-32 flex-col divide-y divide-hairline overflow-hidden rounded-chip bg-raised shadow-raised"
         >
           {items.map((item) => (
             <button
