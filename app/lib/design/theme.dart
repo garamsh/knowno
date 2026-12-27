@@ -1391,7 +1391,7 @@ ThemeData _theme(Brightness brightness, AppColors colors) {
         textStyle: WidgetStatePropertyAll(AppType.body),
         minimumSize: const WidgetStatePropertyAll(Size(0, AppSize.tapTarget)),
         padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: AppSpace.s16),
+          EdgeInsets.symmetric(horizontal: AppSpace.s16, vertical: AppSpace.s8),
         ),
       ),
     ),

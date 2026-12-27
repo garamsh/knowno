@@ -448,7 +448,7 @@ class _Header extends StatelessWidget {
             items: [
               MenuItemButton(
                 onPressed: onClear,
-                child: Text(l10n.assistantClear),
+                child: AppMenuLabel(l10n.assistantClear),
               ),
             ],
             builder: (context, controller, _) => IconButton(
