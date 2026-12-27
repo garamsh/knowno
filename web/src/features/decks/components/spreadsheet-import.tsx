@@ -276,7 +276,6 @@ export function SpreadsheetImport({ deck, close }: { deck: Deck; close: () => vo
   return (
     <AuthoringScreen
       title="카드 확인"
-      heading="body"
       close={leave}
       actions={
         cards.length > 0 && (

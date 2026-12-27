@@ -7,7 +7,7 @@ import { setRequestCookies } from "@/testing/next-headers";
 import { signedInCookies } from "@/testing/session";
 
 import { loadEngine } from "../engine";
-import { readRecord } from "../read-record";
+import { readAnalysis } from "../read-analysis";
 import { readToday } from "../read-today";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
@@ -48,12 +48,15 @@ describe("readToday's week", () => {
     );
 
     const read = await readToday({ week: true });
-    const record = await readRecord();
-    if (!("today" in read) || !("record" in record)) throw new Error("both reads succeed");
+    const analysis = await readAnalysis();
+    if (!("today" in read) || !("read" in analysis)) throw new Error("both reads succeed");
 
     expect(read.today.week.map((week) => week.cards)).toEqual([1, 0, 0, 0, 0, 1, 2]);
-    // The same answers read by 기록 give the same seven days.
-    expect(read.today.week).toEqual(record.record.studyDays.slice(-7));
+    // The same answers read by 분석 give the same seven days.
+    const { studied } = analysis.read.analysis;
+    expect(read.today.week.map(({ date }) => studied.get(date)?.cards ?? 0)).toEqual(
+      read.today.week.map(({ cards }) => cards),
+    );
     // Control: without the week asked for, none is read.
     const plain = await readToday();
     if (!("today" in plain)) throw new Error("the read succeeds");

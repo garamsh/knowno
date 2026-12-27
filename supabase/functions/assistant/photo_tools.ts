@@ -218,7 +218,7 @@ function whatWasRead(
       `Not read: ${
         unread.map((photo) => `photo ${photo.position} (${photo.status})`)
           .join(", ")
-      }. A skipped photo ran out of today's tokens.`,
+      }. A skipped photo was left unread because the user's allowance ran out.`,
     ]),
     ...(next === null ? [] : [
       `Photos ${next} to ${last} are read too and not given here. Before making cards of the rest, or of anything not above, call read_photo_job with from ${next}.`,
@@ -272,7 +272,7 @@ export async function readPhotoJob(
       next_from: next,
       note: job.status === "running"
         ? "Some photos are still being read: tell the user, and read the job again once it is done."
-        : "A photo cut true was read only in part. Failed or skipped photos were not read; skipped ones ran out of today's tokens.",
+        : "A photo cut true was read only in part. Failed or skipped photos were not read; skipped ones because the user's allowance ran out.",
     },
     isError: false,
     shown: null,

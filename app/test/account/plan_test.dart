@@ -8,17 +8,18 @@ import 'package:knowno/account/src/plan.dart';
 import 'package:knowno/account/src/plan_controller.dart';
 import 'package:knowno/account/src/plus_sheet.dart';
 import 'package:knowno/account/src/purchase_store.dart';
+import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/app_list_row.dart';
 import 'package:knowno/design/app_sheet.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/design/theme_choice.dart';
 import 'package:knowno/l10n/app_localizations.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import '../contrast.dart';
+import '../find_glyph.dart';
 import '../word_breaks.dart';
 import 'fake_account_data.dart';
 import 'fake_account_service.dart';
@@ -137,7 +138,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder lock() => find.byIcon(LucideIcons.lock);
+  Finder lock() => findGlyph(AppGlyph.lock);
 
   testWidgets(
     'on the free plan 내 플랜 comes first with the plan, the photos used of the limit and 플러스 알아보기, in Korean',
@@ -188,7 +189,7 @@ void main() {
 
       expect(shownText('Available until 12/10/2026'), findsOneWidget);
       expect(shownText('12/100 photos used'), findsOneWidget);
-      expect(find.textContaining('Renews'), findsNothing);
+      expect(shownTextContaining('Renews'), findsNothing);
       expect(shownText('Manage subscription'), findsOneWidget);
     },
   );
@@ -215,7 +216,7 @@ void main() {
     );
 
     expect(shownText('Plus'), findsOneWidget);
-    expect(find.textContaining('Available until'), findsNothing);
+    expect(shownTextContaining('Available until'), findsNothing);
   });
 
   test('the plan is named 무료, 플러스 and 프로', () {
@@ -698,7 +699,7 @@ void main() {
       await pumpScreen(tester, standing: standing, sells: false);
 
       expect(shownText(_mcpServer), findsOneWidget, reason: '$standing');
-      expect(find.byIcon(LucideIcons.lock), findsNothing, reason: '$standing');
+      expect(findGlyph(AppGlyph.lock), findsNothing, reason: '$standing');
       expect(shownText('Learn about Plus'), findsNothing, reason: '$standing');
     }
   });
@@ -749,21 +750,21 @@ void main() {
   }
 
   testWidgets(
-    'on the free plan AI 연결 is locked and each row opens the purchase sheet, the address withheld',
+    'on the free plan AI 연결 is one locked row that opens the purchase sheet, with no address and no way to connect',
     (tester) async {
       await pumpScreen(tester);
 
       expect(shownText('AI connection'), findsOneWidget);
-      expect(lock(), findsNWidgets(3));
-      expect(shownText(_mcpServer), findsNothing);
-      expect(shownText('Available with Plus'), findsOneWidget);
-      for (final row in ['Claude', 'ChatGPT', 'Server address']) {
-        await tapAndSettle(tester, shownText(row));
-        expect(find.byType(PlusSheet), findsOneWidget, reason: row);
-        await tester.tapAt(const Offset(10, 10));
-        await tester.pumpAndSettle();
-        expect(find.byType(PlusSheet), findsNothing, reason: row);
+      expect(lock(), findsOneWidget);
+      for (final open in [_mcpServer, 'Server address', 'Claude', 'ChatGPT']) {
+        expect(shownText(open), findsNothing, reason: open);
       }
+      expect(
+        shownTextContaining('can read, add, change and delete'),
+        findsNothing,
+      );
+      await tapAndSettle(tester, shownText('Available with Plus'));
+      expect(find.byType(PlusSheet), findsOneWidget);
     },
   );
 
@@ -824,7 +825,7 @@ void main() {
       );
       expect(shownText('Free'), findsOneWidget);
       expect(shownText('Learn about Plus'), findsOneWidget);
-      expect(lock(), findsNWidgets(3));
+      expect(lock(), findsOneWidget);
     },
   );
 

@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, Image as PhotoIcon } from "lucide-react";
 import { v7 } from "uuid";
 import { createDeck, savePhotoCards } from "../actions";
 import { isRetakeable, isRetryable, sharedFailure } from "../photo-failure";
@@ -25,6 +24,7 @@ import { useRefinement } from "../hooks/use-refinement";
 import { useReread } from "../hooks/use-reread";
 import { maxAskChars, maxMaterialChars } from "../refinement";
 import type { UnreadPlace } from "../unread-place";
+import { AppIcon } from "@/design/app-icon";
 import { leaveThen } from "@/design/use-back-entry";
 import { buttonClass } from "@/design/button";
 import { Confirm } from "@/design/confirm";
@@ -483,7 +483,7 @@ export function PhotoImport({
               <span className="min-w-0 wrap-anywhere">
                 {target === "new" ? "새 노트에 추가돼요" : `${deck.name} 노트에 추가돼요`}
               </span>
-              <ChevronDown aria-hidden className="size-4 shrink-0" />
+              <AppIcon name="chevron-down" className="size-4" />
             </button>
             {told && <ToldAction told={told} disabled={pending} />}
           </div>
@@ -512,7 +512,7 @@ export function PhotoImport({
             }}
             className="pressable flex min-h-tap-target items-center gap-2 rounded-field px-2 text-note font-semibold outline-ink focus-visible:outline-2 lg:hidden"
           >
-            <PhotoIcon aria-hidden className="size-small-icon shrink-0" />
+            <AppIcon name="photo" className="size-small-icon" oneColour />
             <span className="max-[15rem]:sr-only">원본 {source}</span>
           </button>
           <SectionMenu

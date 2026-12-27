@@ -1,9 +1,9 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../design/app_button.dart';
+import '../../design/app_icon.dart';
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
@@ -147,10 +147,10 @@ class ListHeader extends StatelessWidget {
   /// The way to stop what is under way, and to try again or take back what is
   /// done.
   List<Widget> _wayBack(AppLocalizations l10n) {
-    AppButton action(String label, VoidCallback onPressed, {IconData? icon}) =>
+    AppButton action(String label, VoidCallback onPressed, {AppGlyph? glyph}) =>
         AppButton(
           label: label,
-          icon: icon,
+          glyph: glyph,
           variant: AppButtonVariant.accentText,
           onPressed: saving ? null : onPressed,
         );
@@ -175,9 +175,9 @@ class ListHeader extends StatelessWidget {
           !identical(refined, job.lastRefinement))
         action(l10n.retry, job.retryRefinement),
       if (refined != null)
-        action(l10n.undo, job.undoRefinement, icon: LucideIcons.undo2)
+        action(l10n.undo, job.undoRefinement, glyph: AppGlyph.undo)
       else if (job.reread != null)
-        action(l10n.undo, job.undoReread, icon: LucideIcons.undo2),
+        action(l10n.undo, job.undoReread, glyph: AppGlyph.undo),
     ];
   }
 }
@@ -223,8 +223,8 @@ class _DeckLine extends StatelessWidget {
                       style: AppType.note.copyWith(color: colors.muted),
                     ),
                   ),
-                  Icon(
-                    LucideIcons.chevronDown,
+                  AppIcon(
+                    AppGlyph.chevronDown,
                     size: AppSize.smallIcon,
                     color: colors.muted,
                   ),

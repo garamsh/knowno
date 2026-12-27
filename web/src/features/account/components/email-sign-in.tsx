@@ -1,8 +1,8 @@
 "use client";
 
-import { LoaderCircle } from "lucide-react";
 import { useActionState, useEffect, useState } from "react";
 
+import { AppIcon } from "@/design/app-icon";
 import { buttonClass } from "@/design/button";
 
 import { sendEmailCode, verifyEmailCode } from "../actions";
@@ -10,13 +10,13 @@ import { codeLength, type SendCodeState } from "../email-sign-in";
 import type { VerifyCodeState } from "../verify-email-code";
 
 const field =
-  "min-h-field w-full rounded-field border border-outline bg-surface px-4 py-3 text-body text-ink placeholder:text-muted focus:outline-2 focus:outline-ink";
+  "min-h-field w-full rounded-field border border-outline bg-surface px-4 py-3 text-body text-ink placeholder:text-muted focus:outline-2 focus:outline-accent";
 
 // The entry button, one of the sign-in group's three 48 high buttons beside Google's and Apple's
-// (ADR 0265): the body type on the page's ground with a thin outline and no press edge, which the
+// (ADR 0265): the body type on the page's ground with Google's own stroke (ADR 0352) and no press edge, which the
 // transparent fill leaves out, since the edge is drawn for a `bg-surface` button.
 const entryButton =
-  "pressable flex min-h-google-height w-full max-w-sign-in items-center justify-center self-center rounded-button border border-outline bg-transparent px-5 text-center text-body break-keep text-ink not-disabled:cursor-pointer outline-offset-2 focus-visible:outline-2 focus-visible:outline-ink disabled:opacity-50";
+  "pressable flex min-h-google-height w-full max-w-sign-in items-center justify-center self-center rounded-button border border-google-stroke bg-transparent px-5 text-center text-body break-keep text-ink not-disabled:cursor-pointer outline-offset-2 focus-visible:outline-2 focus-visible:outline-ink disabled:opacity-50";
 
 // The server's render hands back the initial state it is given, so each is one object: a new one
 // every render would be taken for a change, and the render would not end.
@@ -97,7 +97,7 @@ export function EmailSignIn() {
           className={`${buttonClass("primary")} gap-2`}
         >
           코드 받기
-          {sending && <LoaderCircle aria-hidden className="size-5 motion-safe:animate-spin" />}
+          {sending && <AppIcon name="reading" className="size-5" />}
         </button>
         {sent.message !== null && (
           <p role="alert" className="text-caption text-dont-know-text">
@@ -132,7 +132,7 @@ export function EmailSignIn() {
           className={`${buttonClass("primary")} gap-2`}
         >
           로그인
-          {verifying && <LoaderCircle aria-hidden className="size-5 motion-safe:animate-spin" />}
+          {verifying && <AppIcon name="reading" className="size-5" />}
         </button>
         {verified.message !== null && (
           <p role="alert" className="text-caption text-dont-know-text">

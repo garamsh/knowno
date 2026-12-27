@@ -342,7 +342,7 @@ void main() {
       await tester.tap(shownText(ko.tabRecord));
       for (
         var tries = 0;
-        tries < 20000 && shownText(ko.retentionTitle).evaluate().isEmpty;
+        tries < 20000 && shownText(ko.analysisStudiedTitle).evaluate().isEmpty;
         tries++
       ) {
         await tester.runAsync(
@@ -350,7 +350,7 @@ void main() {
         );
         await tester.pump();
       }
-      expect(shownText(ko.retentionTitle), findsOneWidget);
+      expect(shownText(ko.analysisStudiedTitle), findsOneWidget);
       await tester.pumpAndSettle();
     }
 
@@ -2297,14 +2297,6 @@ void main() {
       await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
       await tester.pumpAndSettle();
       await shot(tester, '16f-record-history-scrolled');
-      // The recall bands' tiles at the largest text size.
-      tester.platformDispatcher.textScaleFactorTestValue = 3.12;
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(shownText(ko.recallTitle));
-      await tester.pumpAndSettle();
-      await shot(tester, '16g-record-recall-largest-text');
-      tester.platformDispatcher.clearTextScaleFactorTestValue();
-      await tester.pumpAndSettle();
       await unmount(tester);
     });
 
@@ -3149,6 +3141,12 @@ void main() {
       await largest(tester, '28b-notes-menu');
       await tap(tester, shownText(ko.browsePublicDecks));
       await shot(tester, '29-browse');
+      await tester.enterText(find.byType(TextField), '아이슬란드어');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      await shot(tester, '29b-browse-no-match');
+      await largest(tester, '29b-browse-no-match');
+      await tap(tester, shownText(ko.clearSearch));
       await tap(tester, shownText('스페인어 동물'));
       await shot(tester, '30-public-deck');
       await largest(tester, '30-public-deck');

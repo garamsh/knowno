@@ -181,6 +181,8 @@ describe("말랑이's chat", () => {
         .map((button) => button.textContent)
         .slice(1),
     ).toEqual(["글", "빈칸 문장", "표", "섞어서"]);
+    // The group is white, where a white button does not show.
+    expect(within(group).getByRole("button", { name: "표" })).toHaveClass("bg-brand-tint");
     await userEvent.click(within(group).getByRole("button", { name: "표" }));
     expect(await screen.findByText("바꿨어요")).toBeInTheDocument();
     expect(requests[1]?.messages.at(-1)).toEqual({

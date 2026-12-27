@@ -1,7 +1,6 @@
 "use client";
 
-import { Undo2 } from "lucide-react";
-
+import { AppIcon } from "@/design/app-icon";
 import { buttonClass } from "@/design/button";
 
 /**
@@ -30,7 +29,7 @@ export function ToldAction({ told, disabled }: { told: Told; disabled: boolean }
         onClick={action.press}
         className={`${undoes ? "-ml-1.5" : "-ml-1"} ${buttonClass("accentText", "row")}`}
       >
-        {undoes && <Undo2 aria-hidden className="size-small-icon shrink-0" />}
+        {undoes && <AppIcon name="undo" className="size-small-icon" />}
         {action.label}
       </button>
     )

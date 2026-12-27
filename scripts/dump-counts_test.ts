@@ -43,7 +43,7 @@ Deno.test("post-restore.sql holds each storage policy, queue and cron job as the
     const [head, count] of [
       [/create policy \w+ on storage\.objects/, 9],
       [/select pgmq\.create\(/, 1],
-      [/select cron\.schedule\(/, 6],
+      [/select cron\.schedule\(/, 7],
     ] as const
   ) {
     const defined = statements(applied, head);

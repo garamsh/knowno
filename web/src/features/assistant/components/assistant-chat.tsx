@@ -1,6 +1,5 @@
 "use client";
 
-import { ArrowUp, ChevronLeft, ImagePlus, Square, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -14,6 +13,7 @@ import {
   useState,
 } from "react";
 
+import { AppIcon } from "@/design/app-icon";
 import type { MascotExpression } from "@/design/brand";
 import { buttonClass } from "@/design/button";
 import { Confirm } from "@/design/confirm";
@@ -179,6 +179,7 @@ export function AssistantChat({
 
   const last = lastMessage(turns);
   const canSend = (draft.trim() !== "" || staged.length > 0) && !busy;
+  const attachOff = busy || staged.length >= maxPhotos;
 
   // A run of 말랑이's turns shows its profile and name once, on its first item; a message the chat
   // sent itself does not end a run (ADR 0250).
@@ -508,7 +509,7 @@ export function AssistantChat({
                             className="pressable absolute -top-3 -right-3 flex size-tap-target items-center justify-center"
                           >
                             <span className="flex size-6 items-center justify-center rounded-full bg-ink text-on-ink">
-                              <X aria-hidden className="size-4" />
+                              <AppIcon name="close" className="size-4" />
                             </span>
                           </button>
                         </li>
@@ -519,13 +520,13 @@ export function AssistantChat({
               )}
               <div className="flex items-end gap-2">
                 <label className="pressable flex size-tap-target shrink-0 cursor-pointer items-center justify-center rounded-button text-ink focus-within:outline-2 focus-within:outline-ink">
-                  <ImagePlus aria-hidden className="size-5" />
+                  <AppIcon name="photo-add" className="size-5" oneColour={attachOff} />
                   <input
                     type="file"
                     aria-label="사진 첨부"
                     accept="image/jpeg,image/png,image/webp"
                     multiple
-                    disabled={busy || staged.length >= maxPhotos}
+                    disabled={attachOff}
                     onChange={(event) => {
                       const chosen = Array.from(event.currentTarget.files ?? []);
                       event.currentTarget.value = "";
@@ -566,7 +567,7 @@ export function AssistantChat({
                     onClick={chat.stop}
                     className="pressable flex size-tap-target shrink-0 items-center justify-center rounded-button bg-ink text-on-ink"
                   >
-                    <Square aria-hidden className="size-4" />
+                    <AppIcon name="stop" className="size-4" />
                   </button>
                 ) : (
                   <button
@@ -575,7 +576,7 @@ export function AssistantChat({
                     disabled={!canSend}
                     className="pressable flex size-tap-target shrink-0 items-center justify-center rounded-button bg-primary text-on-primary disabled:opacity-50"
                   >
-                    <ArrowUp aria-hidden className="size-5" />
+                    <AppIcon name="send" className="size-5" />
                   </button>
                 )}
               </div>
@@ -680,7 +681,7 @@ function ChatFrame({
           onClick={onBack}
           className="pressable flex size-tap-target shrink-0 items-center justify-center rounded-button"
         >
-          <ChevronLeft aria-hidden className="size-6" />
+          <AppIcon name="back" className="size-6" />
         </Link>
         <div className="flex min-w-0 flex-1 flex-col items-center text-center">
           <h1 className="text-body-strong">{past ? "지난 대화" : "말랑이"}</h1>

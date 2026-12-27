@@ -7,10 +7,10 @@ import 'package:flutter/material.dart' hide Card;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/design/app_button.dart';
+import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/home/src/add_card_sheet.dart';
 import 'package:knowno/l10n/app_localizations.dart';
@@ -18,6 +18,7 @@ import 'package:knowno/photo_import/photo_import.dart';
 import 'package:knowno/refinement/refinement.dart';
 import 'package:knowno/sharing/sharing.dart';
 
+import '../find_glyph.dart';
 import '../app_fonts.dart';
 import '../photo_import/fakes.dart';
 import '../sharing/fakes.dart';
@@ -128,7 +129,7 @@ final _states = <String, Future<void> Function(_Stage)>{
   },
   'gather-more': (stage) async {
     await stage.gather(2, allowance: _plus(4));
-    await stage.press(find.byIcon(LucideIcons.plus));
+    await stage.press(findGlyph(AppGlyph.plus));
   },
   'gather-free': (stage) => stage.gather(1, allowance: _free(0)),
   'pages-4': (stage) => stage.choosePages(_plus(4), [2, 3, 4, 5]),
@@ -582,7 +583,7 @@ final class _Stage {
     ];
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n.photoAlbum));
+    await tester.tap(shownText(l10n.photoAlbum));
     await tester.pumpAndSettle();
   }
 

@@ -51,6 +51,7 @@ Future<void> _show(
           grass: 0,
           grew: grew,
           left: (cards: 0, minutes: 0),
+          metFrom: null,
         ),
         onDone: () {},
         onGoOn: () {},

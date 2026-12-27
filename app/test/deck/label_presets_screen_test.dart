@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/deck/src/label_presets.dart';
 import 'package:knowno/deck/src/label_presets_screen.dart';
+import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/app_text_field.dart';
 import 'package:knowno/design/screen_skeleton.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 
+import '../find_glyph.dart';
 import '../contrast.dart';
 import '../study/study_storage.dart';
 import '../word_breaks.dart';
@@ -43,7 +44,7 @@ Future<SharedPreferencesWithCache> _open(
       ),
     ),
   );
-  await tester.tap(find.text('Labels'));
+  await tester.tap(shownText('Labels'));
   await tester.pumpAndSettle();
   return storage;
 }
@@ -75,7 +76,7 @@ final _list = find
     .first;
 
 /// The drag handle of the [index]th preset.
-Finder _handle(int index) => find.byIcon(LucideIcons.gripVertical).at(index);
+Finder _handle(int index) => findGlyph(AppGlyph.reorder).at(index);
 
 /// Chooses [action] in the menu of the preset [label].
 Future<void> _act(WidgetTester tester, String label, String action) async {

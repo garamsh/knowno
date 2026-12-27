@@ -112,7 +112,7 @@ export async function Today() {
       }
       ground={
         <div className="w-full rounded-row bg-surface p-4">
-          <ReadFailure failure={failure} />
+          <ReadFailure failure={failure} onSurface />
         </div>
       }
       actions={<EnterLink href={href} label="시작" />}

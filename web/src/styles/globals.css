@@ -48,13 +48,11 @@
   --color-know-line: #1d8a54;
   --color-dont-know-line: #d4483a;
   --color-shadow: #13224a;
-  --color-chart-quiet: #6f86d9;
-  --color-recall-strong: #1e9e6a;
-  --color-recall-fair: #f5b731;
-  --color-recall-fading: #e8516a;
-  --color-heat-0: #e3e9f8;
-  --color-heat-1: #aabef3;
-  --color-heat-2: #7d98ea;
+  --color-progress-learning: #a9bdf7;
+  --color-progress-new: #dce5fd;
+  --color-heat-0: #e9eefb;
+  --color-heat-1: #c3d1fb;
+  --color-heat-2: #7f9bef;
   --color-heat-3: #2547d0;
   --color-tint-amber: #ffe9a8;
   --color-tint-green: #bff0dc;
@@ -517,13 +515,11 @@
     --color-know-line: #55b784;
     --color-dont-know-line: #ff9c8c;
     --color-shadow: #000000;
-    --color-chart-quiet: #6890e2;
-    --color-recall-strong: #4fd69c;
-    --color-recall-fair: #f7c64f;
-    --color-recall-fading: #ff7f96;
-    --color-heat-0: #2c3858;
-    --color-heat-1: #365292;
-    --color-heat-2: #5578c9;
+    --color-progress-learning: #5571b8;
+    --color-progress-new: #46557f;
+    --color-heat-0: #2c3859;
+    --color-heat-1: #3e5490;
+    --color-heat-2: #5f82cf;
     --color-heat-3: #8ab4ff;
     --color-tint-amber: #4a3b1e;
     --color-tint-green: #1f5a44;
@@ -589,13 +585,11 @@
   --color-know-line: #55b784;
   --color-dont-know-line: #ff9c8c;
   --color-shadow: #000000;
-  --color-chart-quiet: #6890e2;
-  --color-recall-strong: #4fd69c;
-  --color-recall-fair: #f7c64f;
-  --color-recall-fading: #ff7f96;
-  --color-heat-0: #2c3858;
-  --color-heat-1: #365292;
-  --color-heat-2: #5578c9;
+  --color-progress-learning: #5571b8;
+  --color-progress-new: #46557f;
+  --color-heat-0: #2c3859;
+  --color-heat-1: #3e5490;
+  --color-heat-2: #5f82cf;
   --color-heat-3: #8ab4ff;
   --color-tint-amber: #4a3b1e;
   --color-tint-green: #1f5a44;
@@ -832,5 +826,68 @@
   }
   to {
     transform: rotate(1.5deg);
+  }
+}
+
+/* Today met as a session finishes (ADR 0351), as the phone draws it: its circle fills for 500 ms,
+   its check comes over it for 200 ms with the new count, the grass grows from the day before's for
+   800 ms, and then the lines under them show. Under reduce motion all are as they end. */
+.met-count-before {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .met-fill {
+    animation: met-fill 500ms ease-in-out;
+  }
+  .met-check {
+    animation: met-hidden 200ms linear 500ms backwards;
+  }
+  .met-line {
+    animation: met-hidden 200ms linear 1500ms backwards;
+  }
+  .grass-grows {
+    animation: grass-grows 800ms ease-in-out 700ms backwards;
+  }
+  .grass-shade-grows {
+    animation: grass-shade-grows 800ms ease-in-out 700ms backwards;
+  }
+  .met-count {
+    animation: met-hidden 500ms step-end;
+  }
+  .met-count-before {
+    animation: met-shown 500ms step-end;
+  }
+  .met-name {
+    animation: met-name 500ms step-end;
+  }
+}
+@keyframes met-fill {
+  from {
+    transform: translateY(var(--met-from));
+  }
+}
+@keyframes met-hidden {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes met-shown {
+  from {
+    opacity: 1;
+  }
+}
+@keyframes met-name {
+  from {
+    color: var(--color-today-text);
+  }
+}
+@keyframes grass-grows {
+  from {
+    transform: scale(var(--grass-from));
+  }
+}
+@keyframes grass-shade-grows {
+  from {
+    color: var(--grass-from);
   }
 }

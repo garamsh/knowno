@@ -132,6 +132,7 @@ describe("what a choice of minutes means", () => {
     due = 0,
     ...fields
   }: Partial<MinutesPlan> & { due?: number; unstarted: number }): MinutesPlan => ({
+    today: Date.UTC(2026, 0, 15),
     load: dayLoad([], due, "fsrs7"),
     started: 0,
     ...fields,

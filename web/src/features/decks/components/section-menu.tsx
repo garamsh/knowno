@@ -1,7 +1,7 @@
 "use client";
 
-import { Check, Ellipsis } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { AppIcon } from "@/design/app-icon";
 import type { Direction, SectionForm } from "../section-form";
 
 /** What a press of an item does, after which the menu closes unless it [stays] to show more. */
@@ -139,7 +139,7 @@ export function SectionMenu({
         }}
         className="pressable flex size-tap-target items-center justify-center rounded-chip text-ink outline-ink focus-visible:outline-2"
       >
-        <Ellipsis aria-hidden className="size-6" />
+        <AppIcon name="more" />
       </button>
       {open && (
         <div
@@ -167,7 +167,7 @@ export function SectionMenu({
                 >
                   <span aria-hidden className="flex size-small-icon shrink-0 items-center">
                     {item.role !== "menuitem" && item.checked && (
-                      <Check className="size-small-icon" />
+                      <AppIcon name="check" className="size-small-icon" />
                     )}
                   </span>
                   {item.label}

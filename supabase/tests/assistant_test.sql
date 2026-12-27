@@ -11,6 +11,13 @@ select plan(97);
 -- below do not allow; assistant_study_record_test.sql tests them and their revert.
 select private.revert_assistant_study_record();
 drop function private.revert_assistant_study_record();
+-- The month's cost holds them back and gives 스페셜 a budget; ai_cost_limits_test.sql tests it and its
+-- revert.
+select private.revert_ai_cost_limits();
+drop function private.revert_ai_cost_limits();
+-- The refinements are messages of the assistant; refinements_test.sql tests them and their revert.
+select private.revert_refinements();
+drop function private.revert_refinements();
 
 delete from private.admin_audit;
 -- The card-form skills' migration gives each plan a draft sending prompt v2, which

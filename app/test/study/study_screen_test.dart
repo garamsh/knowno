@@ -7,7 +7,7 @@ import 'package:flutter/material.dart' hide Card;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:knowno/design/app_icon.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
@@ -42,6 +42,7 @@ import 'package:knowno/study/src/study_goals.dart';
 import '../contrast.dart';
 import '../deck/two_sides.dart';
 import '../deck/whole_cards.dart';
+import '../find_glyph.dart';
 import '../media/fakes.dart';
 import '../word_breaks.dart';
 import 'fixtures.dart';
@@ -173,7 +174,7 @@ class _StalledRepository implements StudyRepository {
   Future<List<ScheduleModelRow>> scheduleModels() async => [];
 
   @override
-  Future<List<ReviewRow>> reviews() async => [];
+  Future<List<StoredAnswer>> allAnswers() async => [];
 }
 
 /// Schedules as [_InstantScheduler] does, and keeps every answer it is asked
@@ -606,7 +607,7 @@ void main() {
         findsNothing,
       );
       expect(
-        find.descendant(of: _face, matching: find.byType(Icon)),
+        find.descendant(of: _face, matching: find.byType(AppIcon)),
         findsNothing,
       );
       // The replay is the one button under the card, centred, at a tap
@@ -631,7 +632,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(PreviousPlaceholder),
-          matching: find.byIcon(LucideIcons.arrowUp),
+          matching: findGlyph(AppGlyph.swipeUp),
         ),
         findsOneWidget,
       );
@@ -1524,7 +1525,7 @@ void main() {
             reason: name,
           );
           expect(
-            find.descendant(of: card, matching: find.byType(Icon)),
+            find.descendant(of: card, matching: find.byType(AppIcon)),
             findsNothing,
             reason: name,
           );

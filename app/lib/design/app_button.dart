@@ -56,6 +56,11 @@ enum AppButtonVariant {
   /// underlined [AppType.caption] at w600 in [AppColors.ink2], inset
   /// [AppSpace.s4] at its sides so it sits in a line of text.
   link,
+
+  /// A link at the end of a panel's heading or line, such as "공부하기" on
+  /// 분석: an [AppColors.accent] label in [AppType.label] with a chevron
+  /// after it, touched over a tap target.
+  onward,
 }
 
 /// How tall a button is.
@@ -86,16 +91,13 @@ class AppButton extends StatelessWidget {
     this.loadingLabel,
     this.working = false,
     this.dense = false,
-    this.icon,
     this.glyph,
-  }) : assert(icon == null || glyph == null, 'one icon before the label');
+  });
 
   final String label;
 
-  /// An icon before the label.
-  final IconData? icon;
-
-  /// An icon of our own before the label, in place of [icon].
+  /// An icon before the label, in the label's colour on a filled button and on
+  /// one that cannot be pressed.
   final AppGlyph? glyph;
 
   /// Null disables the button.
@@ -140,6 +142,7 @@ class AppButton extends StatelessWidget {
             AppButtonVariant.accentText ||
             AppButtonVariant.faint ||
             AppButtonVariant.link ||
+            AppButtonVariant.onward ||
             AppButtonVariant.destructive,
         _,
       ) =>
@@ -172,6 +175,7 @@ class AppButton extends StatelessWidget {
       ),
       (AppButtonVariant.accentText, _) => (small, EdgeInsets.zero),
       (AppButtonVariant.faint, _) => (AppType.offer, null),
+      (AppButtonVariant.onward, _) => (AppType.label, EdgeInsets.zero),
       (AppButtonVariant.link, _) => (
         AppType.caption.copyWith(
           fontWeight: FontWeight.w600,
@@ -198,6 +202,7 @@ class AppButton extends StatelessWidget {
       AppButtonVariant.destructive => (colors.surface, colors.dontKnowText),
       AppButtonVariant.faint => (colors.surface, colors.muted),
       AppButtonVariant.link => (colors.surface, colors.ink2),
+      AppButtonVariant.onward => (colors.surface, colors.accent),
     };
     // An accent button that cannot be pressed keeps its colours, faint unless
     // what it started is under way.
@@ -216,7 +221,14 @@ class AppButton extends StatelessWidget {
       AppButtonVariant.accentText ||
       AppButtonVariant.faint ||
       AppButtonVariant.link ||
+      AppButtonVariant.onward ||
       AppButtonVariant.destructive => true,
+      _ => false,
+    };
+    final filled = switch (variant) {
+      AppButtonVariant.primary ||
+      AppButtonVariant.onHero ||
+      AppButtonVariant.destructiveFinal => true,
       _ => false,
     };
     final mark = working
@@ -226,10 +238,17 @@ class AppButton extends StatelessWidget {
               child: CircularProgressIndicator(strokeWidth: 2, color: onFill),
             ),
           )
-        : switch ((icon, glyph)) {
-            (null, null) => null,
-            (_, final glyph?) => AppIcon(glyph, size: AppSize.smallIcon),
-            (final icon, null) => Icon(icon, size: AppSize.smallIcon),
+        : switch (glyph) {
+            null => null,
+            final glyph => Builder(
+              builder: (context) => AppIcon(
+                glyph,
+                size: AppSize.smallIcon,
+                color: pressed == null || filled
+                    ? IconTheme.of(context).color
+                    : null,
+              ),
+            ),
           };
     // A faint button's row keeps one tap target's height.
     final oneLine = variant == AppButtonVariant.faint;
@@ -255,6 +274,13 @@ class AppButton extends StatelessWidget {
         : Padding(
             padding: EdgeInsets.symmetric(vertical: quiet ? 0 : AppSpace.s8),
             child: switch (mark) {
+              null when variant == AppButtonVariant.onward => Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(child: text),
+                  AppIcon(AppGlyph.chevronRight, size: 16, color: onFill),
+                ],
+              ),
               null => text,
               final mark => Row(
                 mainAxisSize: MainAxisSize.min,
@@ -321,7 +347,8 @@ class AppButton extends StatelessWidget {
         AppButtonVariant.text ||
         AppButtonVariant.accentText ||
         AppButtonVariant.faint ||
-        AppButtonVariant.link => TextButton(
+        AppButtonVariant.link ||
+        AppButtonVariant.onward => TextButton(
           style: TextButton.styleFrom(
             minimumSize: minimumSize,
             textStyle: textStyle,

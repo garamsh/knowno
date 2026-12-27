@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../design/app_button.dart';
 import '../../design/app_chip.dart';
+import '../../design/app_icon.dart';
 import '../../design/app_list_row.dart';
 import '../../design/round_check.dart';
 import '../../design/theme.dart';
@@ -108,7 +108,7 @@ class ProposalView extends StatelessWidget {
               if (added.skipped > 0) l10n.assistantCardsSkipped(added.skipped),
               if (added.refused > 0) l10n.assistantCardsRefused(added.refused),
             ].join(' · '),
-            trailing: Icon(LucideIcons.chevronRight, color: colors.muted),
+            trailing: AppIcon(AppGlyph.chevronRight, color: colors.muted),
             onTap: () => onOpenNote(added.deckId),
           ),
       ],
@@ -238,7 +238,7 @@ class _GroupViewState extends State<_GroupView> {
         else
           AppListRow(
             title: l10n.assistantGroupCount(group.cards.length, form),
-            trailing: Icon(LucideIcons.chevronRight, color: colors.muted),
+            trailing: AppIcon(AppGlyph.chevronRight, color: colors.muted),
             onTap: () => setState(() => _open = true),
           ),
       ],

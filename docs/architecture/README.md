@@ -39,7 +39,7 @@ Current architecture of the system and the decisions behind it. This file is the
 - `server-sharing.md` — the server's side of sharing: public decks with their profiles, copies, reports and blocks, the screening of a note, the triage of reported notes, and suspensions and removals from sharing.
 - `server-admin.md` — the admin area's role, audit log and read functions in the database.
 - `server-plans.md` — the plans and their versions, 스페셜 with no photo limit for admins and those given it, how every grant renews, the store grants a purchase sets, and `my_plan()`.
-- `server-ai.md` — the server's side of photo extraction: the extraction count, the AI providers and configurations with their keys in Vault, and the prompt store.
+- `server-ai.md` — the server's side of photo extraction: the extraction count, the AI providers and configurations with their keys in Vault, the prompt store, and the reading of a photo again.
 - `server-assistant.md` — the server's side of the assistant: its prompts, configurations, daily token budget and message record, the card-form skills, the card markup as the one format, and the photo jobs.
 - `server-study.md` — the study functions of the database: each user's study settings, each study day's goal, the study day's start, the streak, the study days, the records the web and the assistant read, and each card's memory and each account's scheduling model.
 - `server-migrations.md` — the data migrations of stored rows: senses, plan versions, 스페셜, configuration prompts, card template, card frame and card markup, each with its backup and revert.
@@ -55,7 +55,7 @@ Current architecture of the system and the decisions behind it. This file is the
 - `web.md` — the web app in `web/`: its Next.js stack and packages, the rules that keep it portable, its deploy, its image, the session and the proxy with the admin host it routes, its responsive shell with the failure pages and the loading skeletons, the server reads every feature makes, its theme and the user's choice of it, icons, and its checks, with the foundations', the shell's and the end-to-end tests.
 - `web-account.md` — the web's `account` feature: the sign-in page with Google's and Apple's buttons, the code exchange, the account page and sign-out.
 - `web-decks.md` — the web's `decks` feature: the deck list, a deck's page, the first run with no deck, the card content blocks and how a side is drawn.
-- `web-study.md` — the web's `study` feature: the 오늘 page, the study page and its session, the 기록 page, the study day and its time zone, the queue and today's list, the engine in the browser and on the server, and the answers' writes.
+- `web-study.md` — the web's `study` feature: the 오늘 page, the study page and its session, the 분석 page, the study day and its time zone, the queue and today's list, the engine in the browser and on the server, and the answers' writes.
 - `web-assistant.md` — the web's `assistant` feature: 말랑이's chat, not offered, and "지난 대화" in its place, the conversation kept in the browser, the route and the action it reaches the function through, its states, and its entry on 홈 where it is offered.
 - `web-admin.md` — the web's `admin` feature: the admin area at `admin.knowno.app`, its host, sign-in, shell, gate, sections, actions and reads.
 - `web-legal.md` — the web's `legal` feature: the terms of service and the privacy policy at `/terms` and `/privacy`, and the links to them.

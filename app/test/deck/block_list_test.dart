@@ -1,7 +1,6 @@
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/material.dart' hide Card;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/app_chip.dart';
@@ -11,6 +10,7 @@ import 'package:knowno/study/study.dart' show CardPreviewScreen;
 import 'package:knowno/deck/src/editor_group.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 
+import '../find_glyph.dart';
 import '../home/deck_screens.dart';
 import '../word_breaks.dart';
 import 'editor.dart';
@@ -82,16 +82,12 @@ void main() {
         findsOneWidget,
       );
       final rows = [
-        ('Text', LucideIcons.type, 'Write a front and a back'),
-        ('Word', LucideIcons.bookA, 'A word and its meanings'),
-        (
-          'Cloze sentence',
-          LucideIcons.textCursorInput,
-          'Hide words in a sentence',
-        ),
-        ('Table', LucideIcons.table, 'Choose cells to hide'),
-        ('Photo', LucideIcons.image, 'Draw what to hide over a photo'),
-        ('Sound', LucideIcons.audioLines, 'Record or add a file'),
+        ('Text', AppGlyph.text, 'Write a front and a back'),
+        ('Word', AppGlyph.senses, 'A word and its meanings'),
+        ('Cloze sentence', AppGlyph.cloze, 'Hide words in a sentence'),
+        ('Table', AppGlyph.table, 'Choose cells to hide'),
+        ('Photo', AppGlyph.photo, 'Draw what to hide over a photo'),
+        ('Sound', AppGlyph.soundBlock, 'Record or add a file'),
       ];
       final tops = [
         for (final (type, _, _) in rows)
@@ -112,10 +108,10 @@ void main() {
         expect(row, findsOneWidget, reason: '$type is one row');
         expect(
           [
-            for (final drawn in tester.widgetList<Icon>(
-              find.descendant(of: row, matching: find.byType(Icon)),
+            for (final drawn in tester.widgetList<AppIcon>(
+              find.descendant(of: row, matching: find.byType(AppIcon)),
             ))
-              drawn.icon,
+              drawn.glyph,
           ],
           [icon],
           reason: '$type has its one icon',
@@ -127,7 +123,7 @@ void main() {
         );
         expect(
           tester
-              .getCenter(find.descendant(of: row, matching: find.byIcon(icon)))
+              .getCenter(find.descendant(of: row, matching: findGlyph(icon)))
               .dx,
           lessThan(
             tester
@@ -223,18 +219,46 @@ void main() {
     const before = 'Add something to show on the front';
     const added = 'Add a back or a blank';
 
+    /// [message] stands right under the [row]th field, over the next one's,
+    /// and that field has the focus.
+    void expectSaidUnder(
+      WidgetTester tester,
+      String message, {
+      required int row,
+    }) {
+      final said = tester.getRect(shownText(message));
+      final field = tester.getRect(blockField(row));
+      expect(said.top, greaterThanOrEqualTo(field.top));
+      expect(said.top - field.bottom, lessThan(16));
+      if (row == 0) {
+        expect(
+          said.bottom,
+          lessThanOrEqualTo(tester.getRect(blockField(1)).top),
+        );
+      }
+      final text = find.descendant(
+        of: blockField(row),
+        matching: find.byType(EditableText),
+        matchRoot: true,
+      );
+      expect(tester.widget<EditableText>(text).focusNode.hasFocus, isTrue);
+      expect(said.left, tester.getRect(text).left, reason: 'under its text');
+    }
+
     testWidgets(
-      'that shows nothing before the reveal is refused under the column, with nothing else said, and saves once it does',
+      'that shows nothing before the reveal is refused under the empty front, which takes the focus, with nothing else said, and saves once it does',
       (tester) async {
         final screens = await openNew(tester);
         await tapVisible(screens, shownText('Save'));
         expect(shownText(before), findsOneWidget, reason: 'an empty 글');
         expect(shownText(added), findsNothing);
+        expectSaidUnder(tester, before, row: 0);
         expect(await screens.cards(), isEmpty);
 
         await typeBlock(tester, 'a back alone', 1);
         await tapVisible(screens, shownText('Save'));
         expect(shownText(before), findsOneWidget, reason: 'a back alone');
+        expectSaidUnder(tester, before, row: 0);
         expect(await screens.cards(), isEmpty);
 
         await actOnBlock(screens, 1, 'Delete');
@@ -254,13 +278,14 @@ void main() {
     );
 
     testWidgets(
-      'that adds nothing by the reveal is refused under the column, and a blank counts for both',
+      'that adds nothing by the reveal is refused under the empty back, which takes the focus, and a blank counts for both',
       (tester) async {
         final screens = await openNew(tester);
         await typeBlock(tester, 'Chat');
         await tapVisible(screens, shownText('Save'));
         expect(shownText(added), findsOneWidget);
         expect(shownText(before), findsNothing);
+        expectSaidUnder(tester, added, row: 1);
         expect(await screens.cards(), isEmpty);
 
         await replaceFirstBlock(screens, 'Cloze sentence');
@@ -293,6 +318,20 @@ void main() {
         ], reason: 'the empty 글 is dropped');
       },
     );
+
+    testWidgets('with no empty 글 is refused under the last 칸', (tester) async {
+      final screens = await openNew(tester);
+      await replaceFirstBlock(screens, 'Word');
+      await tapVisible(screens, shownText('Save'));
+      await typeInto(tester, labelledField('Meaning'), 'a meaning');
+      await tapVisible(screens, shownText('Save'));
+      final said = find.ancestor(
+        of: shownText(before),
+        matching: find.byType(EditorGroup),
+      );
+      expect(said, findsOneWidget, reason: 'inside the 단어');
+      expect(await screens.cards(), isEmpty);
+    });
 
     testWidgets('no line speaks of an empty back beside a blank', (
       tester,

@@ -1,8 +1,8 @@
 "use client";
 
-import { Camera, Image as AlbumIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { AppIcon } from "@/design/app-icon";
 import { Sheet } from "@/design/sheet";
 import { useWide } from "@/design/use-wide";
 
@@ -93,14 +93,14 @@ export function PhotoSourceSheet({
     <Sheet title={title} close={close}>
       <div className="mb-2 divide-y divide-hairline overflow-hidden rounded-group bg-surface">
         {[
-          { label: "사진 찍기", camera: true, Icon: Camera },
-          { label: "앨범에서 고르기", camera: false, Icon: AlbumIcon },
-        ].map(({ label, camera, Icon }) => (
+          { label: "사진 찍기", camera: true, icon: "camera" as const },
+          { label: "앨범에서 고르기", camera: false, icon: "photo" as const },
+        ].map(({ label, camera, icon }) => (
           <label
             key={label}
             className="pressable flex min-h-cta w-full cursor-pointer items-center gap-4 px-4 text-left text-body-strong focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ink"
           >
-            <Icon aria-hidden className="size-6 shrink-0 text-ink-2" />
+            <AppIcon name={icon} className="size-6 text-ink-2" oneColour />
             {label}
             <PhotoInput label={label} camera={camera} multiple={multiple} pick={pick} />
           </label>

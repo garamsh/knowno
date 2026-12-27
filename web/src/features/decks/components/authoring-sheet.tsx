@@ -1,7 +1,7 @@
 "use client";
 
-import { X } from "lucide-react";
 import { type ReactNode, useId } from "react";
+import { AppIcon } from "@/design/app-icon";
 import { useModalDialog } from "@/design/sheet";
 
 /** A pair of buttons on one line at a phone's width: the first sized to its label. */
@@ -9,21 +9,18 @@ export const pairClass = "grid grid-cols-[auto_minmax(0,1fr)] gap-3";
 
 /**
  * An authoring flow's screen, as the phone pushes one (ADR 0158): below 1024 px the whole page,
- * its title bar led by "닫기", over the scrolling [children] and the
- * [actions] fixed at its foot; from 1024 px the same in a dialog. The [title] is in the bar, or
- * heads the scrolling content where the phone's screen draws it there ([heading] "body").
+ * a bar of "닫기", over the scrolling [title] and [children] and the
+ * [actions] fixed at its foot; from 1024 px the same in a dialog.
  */
 export function AuthoringScreen({
   title,
   children,
   actions,
-  heading = "bar",
   close,
 }: {
   title: string;
   children: ReactNode;
   actions?: ReactNode;
-  heading?: "bar" | "body";
   close: () => void;
 }) {
   const dialog = useModalDialog(close);
@@ -42,20 +39,13 @@ export function AuthoringScreen({
             onClick={close}
             className="pressable flex size-tap-target shrink-0 items-center justify-center rounded-button"
           >
-            <X aria-hidden className="size-6" />
+            <AppIcon name="close" className="size-6" />
           </button>
-          {heading === "bar" && (
-            <h2 id={titleId} className="min-w-0 text-title break-keep">
-              {title}
-            </h2>
-          )}
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-gutter pt-2 pb-4">
-          {heading === "body" && (
-            <h2 id={titleId} className="text-title break-keep">
-              {title}
-            </h2>
-          )}
+          <h2 id={titleId} className="text-title break-keep">
+            {title}
+          </h2>
           {children}
         </div>
         {actions && <div className="shrink-0 px-gutter pt-2 pb-4">{actions}</div>}

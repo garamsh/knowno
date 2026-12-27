@@ -304,7 +304,7 @@ void main() {
         await tapVisible(screens, find.byTooltip(ko.blockMenu(1)));
         await screens.tap(find.text(ko.deleteBlock).last);
         await tapVisible(screens, find.bySemanticsLabel(ko.addBlock));
-        await screens.tap(find.text(ko.blockSenses).last);
+        await screens.tap(shownText(ko.blockSenses).last);
         await storeLabelPresets(tester, const [
           LabelPreset('명', '명사'),
           LabelPreset('동', '동사'),
@@ -875,8 +875,17 @@ void main() {
           of: find.byType(BottomSheet),
           matching: find.byType(AppButton),
         );
-        // Control: the finder reaches the sheet's actions.
-        expect(actions, findsNWidgets(2));
+        // The existing card's is the primary, last as in every sheet.
+        expect(
+          [
+            for (final action in tester.widgetList<AppButton>(actions))
+              (action.label, action.variant),
+          ],
+          [
+            ('Add anyway', AppButtonVariant.secondary),
+            ('Open existing card', AppButtonVariant.primary),
+          ],
+        );
         expect(
           find.descendant(
             of: find.byType(BottomSheet),

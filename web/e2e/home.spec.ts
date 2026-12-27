@@ -7,6 +7,7 @@ import { createClient } from "@supabase/supabase-js";
 
 import { expectScreenAtWidths, expectSheetAtWidths } from "./authoring-screen";
 import { addByHand } from "./add-by-hand";
+import { entryIndex } from "./entry-index";
 import { untilReacted } from "./until-reacted";
 
 // The local stack scripts/test-web.ts starts, whose URL and publishable key the app was built with.
@@ -520,6 +521,9 @@ test("answers the browser's back on an authoring screen as the phone's back, and
     await expect(editor).toBeVisible();
   };
 
+  // Where the note stands in the history: a screen or a sheet over it holds an entry of its own.
+  const noteAt = await entryIndex(page);
+
   // Untouched, the back closes the screen and stays on the note, focus back on 카드 추가.
   await openEditor();
   await page.goBack();
@@ -542,6 +546,7 @@ test("answers the browser's back on an authoring screen as the phone's back, and
   await page.goBack();
   await question.getByRole("button", { name: "버리기", exact: true }).click();
   await expect(editor).toBeHidden();
+  await expect.poll(() => entryIndex(page)).toBe(noteAt);
   await page.goBack();
   await expect(page).toHaveURL(`${baseURL}/`);
   await page.goForward();
@@ -566,6 +571,7 @@ test("answers the browser's back on an authoring screen as the phone's back, and
   expect(new URL(page.url()).pathname).toBe(`/decks/${deckId}`);
 
   // Every entry the screens held is gone, so the next back leaves the note for 홈.
+  await expect.poll(() => entryIndex(page)).toBe(noteAt);
   await page.goBack();
   await expect(page).toHaveURL(`${baseURL}/`);
 
@@ -1097,7 +1103,7 @@ function drawnNames(page: Page): Promise<number> {
   );
 }
 
-test("draws 알아몰라 once on 홈 from 1024 px, the side menu's lockup, and starts the lockup, 기록, 홈, 노트 and 설정 on one left edge with their labels on one x", async ({
+test("draws 알아몰라 once on 홈 from 1024 px, the side menu's lockup, and starts the lockup, 분석, 홈, 노트 and 설정 on one left edge with their labels on one x", async ({
   page,
   context,
   baseURL,
@@ -1145,7 +1151,7 @@ test("draws 알아몰라 once on 홈 from 1024 px, the side menu's lockup, and s
       ready: page.getByRole("heading", { name: "오늘 1장", exact: true }),
     },
     { name: "notes", path: "/decks", ready: page.getByRole("region", { name: "노트 목록" }) },
-    { name: "record", path: "/record", ready: page.getByRole("radiogroup", { name: "기간" }) },
+    { name: "record", path: "/record", ready: page.getByText("아직 공부한 기록이 없어요") },
     {
       name: "settings",
       path: "/account",
@@ -1180,11 +1186,11 @@ test("draws 알아몰라 once on 홈 from 1024 px, the side menu's lockup, and s
 
   expect(names).toEqual({ "홈 at 1024": 1, "홈 at 1280": 1 });
   for (const [at, { lockup, boxes }] of Object.entries(edges)) {
-    // Setup: the lockup and each of 기록, 홈, 노트 and 설정 are drawn.
+    // Setup: the lockup and each of 분석, 홈, 노트 and 설정 are drawn.
     expect(
       boxes.map(({ label }) => label),
       at,
-    ).toEqual(["기록", "홈", "노트", "설정"]);
+    ).toEqual(["분석", "홈", "노트", "설정"]);
     expect(lockup, at).not.toBeNull();
     const starts: Record<string, number | null> = { 알아몰라: lockup };
     const labels: Record<string, number | null> = {};

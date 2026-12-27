@@ -127,6 +127,40 @@ DateTime studyDateOf(
   return DateTime.utc(wall.year, wall.month, wall.day);
 }
 
+/// The calendar date, at midnight UTC, of the study day holding an instant, in
+/// the time zone [offsetAt] gives. A day's start and end are worked out once
+/// and every instant between them takes its date, so dating a long history
+/// costs one time-zone calculation a day studied, not one an answer.
+DateTime Function(DateTime) studyDates([UtcOffsetAt offsetAt = localOffsetAt]) {
+  // The days worked out, in the order of their starts.
+  final days = <({DateTime start, DateTime end, DateTime date})>[];
+  return (instant) {
+    // The first day starting after the instant: the one before it is the only
+    // one to hold it.
+    var low = 0;
+    var high = days.length;
+    while (low < high) {
+      final middle = (low + high) >> 1;
+      if (days[middle].start.isAfter(instant)) {
+        high = middle;
+      } else {
+        low = middle + 1;
+      }
+    }
+    if (low > 0 && instant.isBefore(days[low - 1].end)) {
+      return days[low - 1].date;
+    }
+    final start = studyDayStart(instant, offsetAt);
+    final date = studyDateOf(start, offsetAt);
+    days.insert(low, (
+      start: start,
+      end: studyDayEnd(start, offsetAt),
+      date: date,
+    ));
+    return date;
+  };
+}
+
 /// When the study day of [date] starts, in the time zone [offsetAt] gives.
 DateTime studyDayOn(DateTime date, [UtcOffsetAt offsetAt = localOffsetAt]) =>
     _startOn(date, offsetAt);

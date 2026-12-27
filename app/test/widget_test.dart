@@ -505,10 +505,7 @@ void main() {
     await pumpApp(tester, sharing: FakeSharingServer());
     await tester.tap(shownText('Browse public notes'));
     await tester.pumpAndSettle();
-    expect(
-      shownText('No public notes yet. Publish one of yours to be the first.'),
-      findsOneWidget,
-    );
+    expect(shownText('No public notes yet'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
     await createDeckAndOpen(tester, 'French');
@@ -549,10 +546,7 @@ void main() {
       expect(shownText('Create a note'), findsOneWidget);
       await tester.tap(shownText('Browse public notes'));
       await tester.pumpAndSettle();
-      expect(
-        shownText('No public notes yet. Publish one of yours to be the first.'),
-        findsOneWidget,
-      );
+      expect(shownText('No public notes yet'), findsOneWidget);
       await unmountApp(tester);
     },
   );
@@ -829,15 +823,15 @@ void main() {
   );
 
   testWidgets(
-    "the first-run daily minutes step waits for 홈: none over the deck screen or on 기록 when a deck gets its first card, then once on 홈",
+    "the first-run daily minutes step waits for 홈: none over the deck screen or on 분석 when a deck gets its first card, then once on 홈",
     (tester) async {
       await pumpApp(tester, minutesAsked: false);
       await createDeckAndOpen(tester, 'French');
       await addCard(tester, 'Chat', 'cat');
       expect(find.byType(BottomSheet), findsNothing);
 
-      // On 기록, 홈 behind it now has a card.
-      await showTab(tester, 'Record');
+      // On 분석, 홈 behind it now has a card.
+      await showTab(tester, 'Analysis');
       expect(find.byType(BottomSheet), findsNothing);
       // 노트 again shows the deck it opened, over its first screen.
       await showNotes(tester);
@@ -1013,7 +1007,7 @@ void main() {
     ('dark', Brightness.light),
   ]) {
     testWidgets(
-      "in the $mode theme the status bar's glyphs are light over 홈's sky and ${onGround.name} over the 기록 tab's ground",
+      "in the $mode theme the status bar's glyphs are light over 홈's sky and ${onGround.name} over the 분석 tab's ground",
       (tester) async {
         Brightness? glyphs() =>
             SystemChrome.latestStyle?.statusBarIconBrightness;
@@ -1024,7 +1018,7 @@ void main() {
         await showTab(tester, 'Home');
         expect(shownText('Start'), findsOneWidget);
         expect(glyphs(), Brightness.light);
-        await showTab(tester, 'Record');
+        await showTab(tester, 'Analysis');
         expect(glyphs(), onGround);
         await showTab(tester, 'Home');
         expect(glyphs(), Brightness.light);
@@ -1065,14 +1059,14 @@ void main() {
         await tester.tap(shownText('Create'));
         await tester.pumpAndSettle();
         // The new deck, empty, then the 노트 tab, 홈 showing how to start,
-        // and the 기록 tab.
+        // and the 분석 tab.
         await meetsGuidelines();
         await tester.pageBack();
         await tester.pumpAndSettle();
         await meetsGuidelines();
         await showTab(tester, 'Home');
         await meetsGuidelines();
-        await showTab(tester, 'Record');
+        await showTab(tester, 'Analysis');
         await meetsGuidelines();
         await showNotes(tester);
         await tester.tap(shownText('French'));

@@ -2,7 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import 'app_icon.dart';
 
 /// The family of the bundled Pretendard, declared in `pubspec.yaml`: body
 /// text, and everything a user wrote, in any style.
@@ -642,10 +643,8 @@ final class AppColors extends ThemeExtension<AppColors> {
     required this.knowLine,
     required this.dontKnowLine,
     required this.shadow,
-    required this.chartQuiet,
-    required this.recallStrong,
-    required this.recallFair,
-    required this.recallFading,
+    required this.progressLearning,
+    required this.progressNew,
     required this.heat0,
     required this.heat1,
     required this.heat2,
@@ -712,13 +711,11 @@ final class AppColors extends ThemeExtension<AppColors> {
     knowLine: Color(0xFF1D8A54),
     dontKnowLine: Color(0xFFD4483A),
     shadow: Color(0xFF13224A),
-    chartQuiet: Color(0xFF6F86D9),
-    recallStrong: Color(0xFF1E9E6A),
-    recallFair: Color(0xFFF5B731),
-    recallFading: Color(0xFFE8516A),
-    heat0: Color(0xFFE3E9F8),
-    heat1: Color(0xFFAABEF3),
-    heat2: Color(0xFF7D98EA),
+    progressLearning: Color(0xFFA9BDF7),
+    progressNew: Color(0xFFDCE5FD),
+    heat0: Color(0xFFE9EEFB),
+    heat1: Color(0xFFC3D1FB),
+    heat2: Color(0xFF7F9BEF),
     heat3: Color(0xFF2547D0),
     tintAmber: Color(0xFFFFE9A8),
     tintGreen: Color(0xFFBFF0DC),
@@ -782,13 +779,11 @@ final class AppColors extends ThemeExtension<AppColors> {
     knowLine: Color(0xFF55B784),
     dontKnowLine: Color(0xFFFF9C8C),
     shadow: Color(0xFF000000),
-    chartQuiet: Color(0xFF6890E2),
-    recallStrong: Color(0xFF4FD69C),
-    recallFair: Color(0xFFF7C64F),
-    recallFading: Color(0xFFFF7F96),
-    heat0: Color(0xFF2C3858),
-    heat1: Color(0xFF365292),
-    heat2: Color(0xFF5578C9),
+    progressLearning: Color(0xFF5571B8),
+    progressNew: Color(0xFF46557F),
+    heat0: Color(0xFF2C3859),
+    heat1: Color(0xFF3E5490),
+    heat2: Color(0xFF5F82CF),
     heat3: Color(0xFF8AB4FF),
     tintAmber: Color(0xFF4A3B1E),
     tintGreen: Color(0xFF1F5A44),
@@ -929,15 +924,10 @@ final class AppColors extends ThemeExtension<AppColors> {
   /// The colour of every shadow, before its opacity.
   final Color shadow;
 
-  /// A mark with no count of its own: a deck's learning share. 3:1 on
-  /// [surface], where [edge] is not (ADR 0147).
-  final Color chartQuiet;
-
-  /// The recall bands, 좋음, 보통 and 곧 잊음, told apart by hue, each
-  /// beside its count in ink, which carries a band under 3:1 (ADR 0147).
-  final Color recallStrong;
-  final Color recallFair;
-  final Color recallFading;
+  /// A progress bar's learning and new parts, lighter than [accent], its
+  /// mastered part; the counts are told in words too (ADR 0318).
+  final Color progressLearning;
+  final Color progressNew;
 
   /// The study days' four cobalt steps, from a day without a card to the
   /// busiest third, each 1.5:1 from the next; [heat1] is also a past week's
@@ -1043,10 +1033,8 @@ final class AppColors extends ThemeExtension<AppColors> {
     Color? knowLine,
     Color? dontKnowLine,
     Color? shadow,
-    Color? chartQuiet,
-    Color? recallStrong,
-    Color? recallFair,
-    Color? recallFading,
+    Color? progressLearning,
+    Color? progressNew,
     Color? heat0,
     Color? heat1,
     Color? heat2,
@@ -1109,10 +1097,8 @@ final class AppColors extends ThemeExtension<AppColors> {
     knowLine: knowLine ?? this.knowLine,
     dontKnowLine: dontKnowLine ?? this.dontKnowLine,
     shadow: shadow ?? this.shadow,
-    chartQuiet: chartQuiet ?? this.chartQuiet,
-    recallStrong: recallStrong ?? this.recallStrong,
-    recallFair: recallFair ?? this.recallFair,
-    recallFading: recallFading ?? this.recallFading,
+    progressLearning: progressLearning ?? this.progressLearning,
+    progressNew: progressNew ?? this.progressNew,
     heat0: heat0 ?? this.heat0,
     heat1: heat1 ?? this.heat1,
     heat2: heat2 ?? this.heat2,
@@ -1181,10 +1167,8 @@ final class AppColors extends ThemeExtension<AppColors> {
       knowLine: mix(knowLine, other.knowLine),
       dontKnowLine: mix(dontKnowLine, other.dontKnowLine),
       shadow: mix(shadow, other.shadow),
-      chartQuiet: mix(chartQuiet, other.chartQuiet),
-      recallStrong: mix(recallStrong, other.recallStrong),
-      recallFair: mix(recallFair, other.recallFair),
-      recallFading: mix(recallFading, other.recallFading),
+      progressLearning: mix(progressLearning, other.progressLearning),
+      progressNew: mix(progressNew, other.progressNew),
       heat0: mix(heat0, other.heat0),
       heat1: mix(heat1, other.heat1),
       heat2: mix(heat2, other.heat2),
@@ -1259,8 +1243,8 @@ ThemeData _theme(Brightness brightness, AppColors colors) {
     highlightColor: colors.pressed,
     // Stroke icons in place of Material's back and close glyphs.
     actionIconTheme: ActionIconThemeData(
-      backButtonIconBuilder: (_) => const Icon(LucideIcons.chevronLeft),
-      closeButtonIconBuilder: (_) => const Icon(LucideIcons.x),
+      backButtonIconBuilder: (_) => const AppIcon(AppGlyph.back),
+      closeButtonIconBuilder: (_) => const AppIcon(AppGlyph.close),
     ),
     appBarTheme: AppBarTheme(
       backgroundColor: colors.ground,
@@ -1324,18 +1308,6 @@ ThemeData _theme(Brightness brightness, AppColors colors) {
       ),
       clipBehavior: Clip.antiAlias,
     ),
-    segmentedButtonTheme: SegmentedButtonThemeData(
-      style: SegmentedButton.styleFrom(
-        minimumSize: const Size(AppSize.tapTarget, AppSize.button),
-        textStyle: AppType.label,
-        foregroundColor: colors.ink,
-        selectedForegroundColor: colors.onPrimary,
-        selectedBackgroundColor: colors.primary,
-        backgroundColor: colors.surface,
-        side: BorderSide(color: colors.outline),
-        shape: control,
-      ),
-    ),
     // On, the accent track; off, a muted thumb and outline, each at least
     // 3:1 on the ground.
     switchTheme: SwitchThemeData(
@@ -1391,7 +1363,7 @@ ThemeData _theme(Brightness brightness, AppColors colors) {
         textStyle: WidgetStatePropertyAll(AppType.body),
         minimumSize: const WidgetStatePropertyAll(Size(0, AppSize.tapTarget)),
         padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: AppSpace.s16),
+          EdgeInsets.symmetric(horizontal: AppSpace.s16, vertical: AppSpace.s8),
         ),
       ),
     ),

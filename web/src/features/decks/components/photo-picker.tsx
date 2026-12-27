@@ -1,7 +1,6 @@
 "use client";
 
-import { ImagePlus } from "lucide-react";
-
+import { AppIcon } from "@/design/app-icon";
 import { buttonClass, type ButtonSize, type ButtonVariant } from "@/design/button";
 
 /** A file picker drawn as a button: any image, which the browser then prepares as JPEG. */
@@ -24,7 +23,7 @@ export function PhotoPicker({
 }) {
   return (
     <label className={`${buttonClass(...look)} w-full`}>
-      {icon && <ImagePlus aria-hidden className="size-small-icon" />}
+      {icon && <AppIcon name="photo-add" className="size-small-icon" oneColour={disabled} />}
       {label}
       <input
         type="file"

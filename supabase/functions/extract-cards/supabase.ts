@@ -476,3 +476,188 @@ export async function giveBackExtraction(
   ).catch(() => null);
   return response?.ok ?? false;
 }
+
+/**
+ * The id of the set of cards the photo of [usageId] made (ADR 0310), which a refinement of them
+ * names; null when it could not be given, which never decides the photo's answer.
+ */
+export async function openCardSet(
+  usageId: number,
+  deps: SupabaseDeps,
+): Promise<string | null> {
+  const response = await deps.fetch(`${deps.url}/rest/v1/rpc/open_card_set`, {
+    method: "POST",
+    headers: {
+      apikey: deps.serviceRoleKey,
+      Authorization: `Bearer ${deps.serviceRoleKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ usage_id: usageId }),
+  }).catch(() => null);
+  if (response === null || !response.ok) {
+    await response?.body?.cancel();
+    return null;
+  }
+  const id: unknown = await response.json().catch(() => null);
+  return typeof id === "string" ? id : null;
+}
+
+/**
+ * Keeps [mark] as the photo's of [usageId] through `public.mark_photo` (ADR 0315), which keeps
+ * none for a plan not open, answering whether the call succeeded. A photo without one cannot be read
+ * again, which never decides the photo's answer.
+ */
+export async function markPhoto(
+  usageId: number,
+  mark: Uint8Array,
+  deps: SupabaseDeps,
+): Promise<boolean> {
+  const response = await deps.fetch(`${deps.url}/rest/v1/rpc/mark_photo`, {
+    method: "POST",
+    headers: {
+      apikey: deps.serviceRoleKey,
+      Authorization: `Bearer ${deps.serviceRoleKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ usage_id: usageId, mark: bytea(mark) }),
+  }).catch(() => null);
+  await response?.body?.cancel();
+  return response?.ok ?? false;
+}
+
+/** [bytes] as Postgres reads a `bytea`. */
+function bytea(bytes: Uint8Array): string {
+  return `\\x${
+    Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")
+  }`;
+}
+
+const REREAD_REFUSALS = [
+  "not_open",
+  "set_not_found",
+  "reread_done",
+  "reread_expired",
+  "other_photo",
+  "month_limit",
+  "unavailable",
+  "busy",
+] as const;
+
+/**
+ * Whether a photo may be read again: by the model, provider and prompt that then serve it, recorded
+ * as [rereadId]; refused at a limit of its period; refused for the reason named; or nothing, when
+ * the plan has no terms or no prompt, or the model is none the function would call.
+ */
+export type RereadStart =
+  | {
+    readonly kind: "started";
+    readonly rereadId: number;
+    readonly plan: Plan;
+    readonly provider: Provider;
+    readonly model: ModelId;
+    readonly prompt: Prompt;
+  }
+  | {
+    readonly kind: "reread_limit";
+    readonly plan: Plan;
+    readonly rereadLimit: number;
+    readonly period: Period;
+  }
+  | {
+    readonly kind: (typeof REREAD_REFUSALS)[number];
+    readonly plan: Plan;
+  }
+  | { readonly kind: "not_configured" };
+
+/**
+ * Begins reading the photo of [setId] again through `public.begin_reread` (ADR 0315), [mark] being
+ * that of the photo sent.
+ */
+export async function beginReread(
+  userId: UserId,
+  setId: string,
+  mark: Uint8Array,
+  deps: SupabaseDeps,
+): Promise<RereadStart> {
+  const rows = await serviceCall("begin_reread", {
+    user_id: userId,
+    set_id: setId,
+    mark: bytea(mark),
+  }, deps);
+  if (!Array.isArray(rows)) {
+    throw new SupabaseError("begin_reread answered no rows");
+  }
+  if (rows.length === 0) return { kind: "not_configured" };
+  const row: unknown = rows[0];
+  if (typeof row !== "object" || row === null) {
+    throw new SupabaseError("begin_reread answered a row that is not one");
+  }
+  const {
+    verdict,
+    plan: planName,
+    reread_limit: rereadLimit,
+    period,
+    reread_id: rereadId,
+    provider: providerName,
+    model,
+    prompt_version_id: versionId,
+    prompt,
+  } = row as Record<string, unknown>;
+  const plan = parsePlan(planName);
+  if (plan === null) {
+    throw new SupabaseError("begin_reread answered an unknown plan");
+  }
+  const refusal = REREAD_REFUSALS.find((known) => known === verdict);
+  if (refusal !== undefined) return { kind: refusal, plan };
+  if (
+    verdict === "reread_limit" && isCount(rereadLimit) &&
+    (period === "month" || period === "day")
+  ) {
+    return { kind: verdict, plan, rereadLimit, period };
+  }
+  const provider = parseProvider(providerName);
+  if (
+    verdict !== "started" || provider === null || !isCount(rereadId) ||
+    !isCount(versionId) || typeof prompt !== "string"
+  ) {
+    throw new SupabaseError("begin_reread answered a row it should not");
+  }
+  const id = typeof model === "string" ? modelId(provider, model) : null;
+  return id === null ? { kind: "not_configured" } : {
+    kind: "started",
+    rereadId,
+    plan,
+    provider,
+    model: id,
+    prompt: { versionId, text: prompt },
+  };
+}
+
+/** How a photo read again ended: its outcome, the cards answered, and the call's tokens and time. */
+export type RereadFinish = {
+  readonly outcome: Finish["outcome"];
+  readonly cardsReturned: number;
+  readonly inputTokens: number | null;
+  readonly outputTokens: number | null;
+  readonly latencyMs: number;
+};
+
+/**
+ * Records [finish] on the read [rereadId] through `public.finish_reread`, answering how many more
+ * the user may have this month, null for no limit; or `unrecorded`, which never decides the answer.
+ */
+export async function finishReread(
+  rereadId: number,
+  finish: RereadFinish,
+  deps: SupabaseDeps,
+): Promise<number | null | "unrecorded"> {
+  const left = await serviceCall("finish_reread", {
+    reread_id: rereadId,
+    outcome: finish.outcome,
+    cards_returned: finish.cardsReturned,
+    input_tokens: finish.inputTokens,
+    output_tokens: finish.outputTokens,
+    latency_ms: Math.round(finish.latencyMs),
+  }, deps).catch(() => "unrecorded");
+  return left === null || isCount(left) ? left : "unrecorded";
+}

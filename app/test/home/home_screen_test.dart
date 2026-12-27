@@ -6,7 +6,6 @@ import 'package:flutter/material.dart' hide Card;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:knowno/account/account.dart';
 import 'package:knowno/database/database.dart' hide DeckRow;
 import 'package:knowno/deck/deck.dart';
@@ -24,6 +23,7 @@ import 'package:knowno/photo_import/photo_import.dart';
 import 'package:knowno/study/study.dart';
 
 import '../contrast.dart';
+import '../find_glyph.dart';
 import '../photo_import/fakes.dart';
 import 'home_data.dart';
 import '../study/minutes_sheet.dart';
@@ -310,11 +310,11 @@ void main() {
 
   group('tabs', () {
     testWidgets(
-      'opens on 홈 between 기록 and 노트, the bar switches tabs, back from another tab returns to 홈, and 홈\'s profile button at the top right holds the account\'s initial',
+      'opens on 홈 between 분석 and 노트, the bar switches tabs, back from another tab returns to 홈, and 홈\'s profile button at the top right holds the account\'s initial',
       (tester) async {
         final list = await _open(tester, fresh: {'Alpha': 1});
         expect(shownText('1 card'), findsOneWidget);
-        final record = list.tab('Record');
+        final record = list.tab('Analysis');
         final home = list.tab('Home');
         final notes = list.tab('Notes');
         expect(
@@ -332,7 +332,7 @@ void main() {
 
         await tester.tap(record);
         await tester.pumpAndSettle();
-        expect(shownText('Correct in reviews'), findsOneWidget);
+        expect(shownText('Nothing studied yet'), findsOneWidget);
         expect(await tester.binding.handlePopRoute(), isTrue);
         await tester.pumpAndSettle();
         expect(shownText('1 card'), findsOneWidget);
@@ -484,7 +484,7 @@ void main() {
           tester.getRect(shownText('Start')).top,
           greaterThan(tester.getRect(find.byType(Mascot).first).bottom),
         );
-        // No week chart and no other chart: they are 기록's.
+        // No week chart and no other chart: they are 분석's.
         expect(find.textContaining('Last 7 days'), findsNothing);
         expect(find.textContaining('Retention'), findsNothing);
 
@@ -1062,8 +1062,8 @@ void main() {
         expect(tile('New cards a day'), findsOneWidget);
         expect(tile('About 19'), findsOneWidget);
         // 19 today, the other 3 tomorrow.
-        expect(tile('All new cards started'), findsOneWidget);
-        expect(tile('In 1 day'), findsOneWidget);
+        expect(tile('Day every new card is started'), findsOneWidget);
+        expect(tile('Oct 16'), findsOneWidget);
 
         // The number opens the keypad in its place; the tiles follow what is
         // typed before it is committed.
@@ -1074,7 +1074,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(tile('About 9'), findsOneWidget);
         // 9 today, then 9 and 4.
-        expect(tile('In 2 days'), findsOneWidget);
+        expect(tile('Oct 17'), findsOneWidget);
 
         // Outside 5 to 180: a line says so and saving waits for a fix.
         await tester.enterText(find.byType(TextField), '200');
@@ -1107,7 +1107,10 @@ void main() {
         expect(
           tester
               .widget<IconButton>(
-                find.widgetWithIcon(IconButton, LucideIcons.minus),
+                find.ancestor(
+                  of: findGlyph(AppGlyph.minus),
+                  matching: find.byType(IconButton),
+                ),
               )
               .onPressed,
           isNull,
@@ -1171,7 +1174,7 @@ void main() {
         expect(shownText('3 cards'), findsOneWidget);
 
         // Shown once: back on the tab, it does not show again.
-        await list.tap('Record');
+        await list.tap('Analysis');
         await list.tap('Home');
         expect(find.byType(BottomSheet), findsNothing);
         await list.close();

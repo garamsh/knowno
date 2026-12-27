@@ -6,7 +6,7 @@ import { FakePostgrest } from "@/testing/mocks/postgrest";
 import { testUser } from "@/testing/mocks/handlers";
 import { testRouter } from "@/testing/router";
 import { server } from "@/testing/mocks/server";
-import { cardRow, deckRow, start } from "@/testing/library";
+import { cardRow, day, deckRow, memoryRow, reviewRow, start, uuidOf } from "@/testing/library";
 import { layOutLines, zoomOf } from "@/testing/line-widths";
 import { setRequestCookies } from "@/testing/next-headers";
 import { render } from "@/testing/render";
@@ -82,8 +82,8 @@ describe("the daily study minutes", () => {
     expect(tiles).toHaveAttribute("aria-live", "polite");
     // The region holds both tiles, so each tile's title and value is matched as part of its text.
     expect(tiles).toHaveTextContent("하루 새 카드약 19장");
-    // 19 today, the other 131 at 19 a day.
-    expect(tiles).toHaveTextContent("새 카드 모두 시작7일 뒤");
+    // 19 on January 15, the other 131 at 19 a day: seven more days.
+    expect(tiles).toHaveTextContent("새 카드를 다 시작하는 날1월 22일");
     // No presets and no custom mode.
     expect(dialog.queryByRole("button", { name: "10분" })).not.toBeInTheDocument();
     expect(dialog.queryByRole("button", { name: "직접 정하기" })).not.toBeInTheDocument();
@@ -93,9 +93,9 @@ describe("the daily study minutes", () => {
     expect(input()).toHaveAttribute("inputmode", "numeric");
     await user.clear(input());
     await user.type(input(), "10");
-    // The tiles follow the number before it is committed: 9 today, the other 141 at 9 a day.
+    // The tiles follow the number before it is committed: 9 today, the other 141 at 9 a day: 16 more days.
     expect(tiles).toHaveTextContent("약 9장");
-    expect(tiles).toHaveTextContent("16일 뒤");
+    expect(tiles).toHaveTextContent("새 카드를 다 시작하는 날1월 31일");
 
     await user.clear(input());
     await user.type(input(), "200");
@@ -140,6 +140,59 @@ describe("the daily study minutes", () => {
     await render(Today, {});
     expect(document.getElementById("hero-title")).toHaveTextContent("오늘 4장");
     expect(document.getElementById("hero-time")).toHaveTextContent("약 2분");
+  });
+
+  it("say in one line that every new card is started, with no tile, where none is left", async () => {
+    seedNew(0);
+    await render(Profile, {});
+
+    const { tiles } = await openDialog(userEvent.setup());
+    expect(tiles.textContent).toBe("새 카드는 모두 시작했어요");
+  });
+
+  it("say in one line that the reviews fill the minutes, with no tile, where no new card fits", async () => {
+    postgrest.seed("decks", deckRow("d-fr", "French"));
+    for (let index = 0; index < 90; index++) {
+      const id = `card-${String(index)}`;
+      postgrest.seed("cards", cardRow(id, "d-fr", id));
+      if (index >= 60) continue;
+      postgrest.seed("reviews", reviewRow(uuidOf(`r-${id}`), id, start - 4 * day, 3000));
+      postgrest.seed(
+        "card_memories",
+        memoryRow(id, { stability: 3, difficulty: 5, lastReview: start - 4 * day, due: start }),
+      );
+    }
+    await render(Profile, {});
+    const user = userEvent.setup();
+    const { tiles, number, input } = await openDialog(user);
+
+    await user.click(number(20));
+    await user.clear(input());
+    await user.type(input(), "5{Enter}");
+    expect(tiles.textContent).toBe("이 시간은 복습으로 차서 새 카드는 시작하지 않아요");
+    // Control: with time left after the reviews the tiles are back.
+    await user.click(number(5));
+    await user.clear(input());
+    await user.type(input(), "60{Enter}");
+    expect(tiles).toHaveTextContent("새 카드를 다 시작하는 날오늘");
+  });
+
+  it("name the year of a date a year away or more", async () => {
+    seedNew(1600);
+    await render(Profile, {});
+    const user = userEvent.setup();
+    const { tiles, number, input } = await openDialog(user);
+
+    await user.click(number(20));
+    await user.clear(input());
+    await user.type(input(), "5{Enter}");
+    // 4 today, the other 1596 at 4 a day: 399 more days.
+    expect(tiles).toHaveTextContent("새 카드를 다 시작하는 날2027년 2월 18일");
+    // Control: in under a year the month and the day are enough.
+    await user.click(number(5));
+    await user.clear(input());
+    await user.type(input(), "20{Enter}");
+    expect(tiles).toHaveTextContent("새 카드를 다 시작하는 날4월 9일");
   });
 
   it("keep the number and its unit on one line, shrunk between the steps only where wider", async () => {
