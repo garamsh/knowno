@@ -20,7 +20,7 @@ function card(id: string, cells: Cell[]): Card {
 function row(cells: Cell[]): HTMLElement {
   render(<CardGrid deck={deck} cards={[card("c", cells)]} />);
   // A row's name carries its whole card, so the one row is found by what every row's name holds.
-  return within(screen.getByRole("region", { name: "카드" })).getByRole("button", {
+  return within(screen.getByRole("region", { name: "카드" })).getByRole("link", {
     name: /, 뒷면 /,
   });
 }
@@ -39,9 +39,7 @@ describe("a note's card list row (#629)", () => {
     );
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
     expect(screen.queryByText("뒷면 보기")).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "조선의 최고 법전은?, 뒷면 경국대전" }),
-    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "조선의 최고 법전은?, 뒷면 경국대전" })).toBeVisible();
   });
 
   it("shows a 글's front, then its back in a hatched box", () => {

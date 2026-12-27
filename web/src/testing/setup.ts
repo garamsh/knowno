@@ -91,6 +91,10 @@ afterEach(() => {
   server.resetHandlers();
   for (const call of Object.values(testRouter)) call.mockClear();
   cleanup();
+  // A screen writes its state into the address (`design/use-address.ts`), which outlives the screen.
+  if (typeof window !== "undefined") {
+    window.history.replaceState(null, "", window.location.pathname);
+  }
   // This test fails, whatever it asserted, by the name of the one that did not wait for its write.
   const late = takeLateWrites();
   if (late.length > 0) {

@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { type ReactNode, useState } from "react";
+import { type ReactNode } from "react";
 
 import { Chip } from "@/design/chip";
 import { ScreenSkeleton } from "@/design/screen-skeleton";
 import { SearchField } from "@/design/search-field";
+import { useAddressValue } from "@/design/use-address";
 
 import { type Deck, publicationWord } from "../library";
 import { DeckTile } from "./deck-tile";
@@ -41,7 +42,7 @@ export function DeckList({
   notice?: ReactNode;
   actions?: ReactNode;
 }) {
-  const [search, setSearch] = useState("");
+  const [search, setSearch, writeSearch] = useAddressValue("q");
   const needle = search.trim().toLocaleLowerCase();
   const shown = needle
     ? rows.filter((row) => row.deck.name.toLocaleLowerCase().includes(needle))
@@ -113,6 +114,7 @@ export function DeckList({
             onChange={(event) => {
               setSearch(event.target.value);
             }}
+            onBlur={writeSearch}
           />
         )
       }
