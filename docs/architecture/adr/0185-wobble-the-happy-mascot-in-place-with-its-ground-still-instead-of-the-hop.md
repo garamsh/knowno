@@ -1,6 +1,6 @@
 # ADR 0185: Wobble the happy mascot in place with its ground still, instead of the hop
 
-> Status: accepted
+> Status: superseded by ADR-0336
 > Date: 2026-11-04
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.
