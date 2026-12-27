@@ -96,8 +96,12 @@ export function sinceJob(
   };
 }
 
+/** Held against each card as it is made, for a card that names whose, where or when by a guess. */
+const AS_READ =
+  "Check each card against what was read before you propose it: a country, a person, what someone was or a date that the reading does not give for that very fact stays out of the question and the answer alike.";
+
 /**
- * What the app adds before the user's latest words, once they answered the question about their
+ * What the app adds after the user's latest words, once they answered the question about their
  * photos: that the cards to come are the sample, or, with the sample shown, what the rest is. As
  * rules of the prompt alone they were outweighed by a page full of facts. The user's own words, in
  * place of an option, may name a part they want whole, which only the model can tell.
@@ -108,12 +112,13 @@ function stageOf(incoming: Incoming): string | null {
   const { asked, drafts } = sinceJob(incoming, job);
   if (asked === null || drafts > 1) return null;
   if (drafts === 1) {
-    return "The cards shown so far are a sample. If the user now wants to go on, the rest is every fact read of the photos that no card holds yet, from every section and table, the parts they did not pick first too, in one proposal. Leave out what the page itself crosses out or marks as not needed. Of what could not be read, say nothing again.";
+    return `The cards shown so far are a sample. If the user now wants to go on, the rest is every fact read of the photos that no card holds yet, from every section and table, the parts they did not pick first too, in one proposal. Leave out what the page itself crosses out or marks as not needed. Of what could not be read, say nothing again. ${AS_READ}`;
   }
   const said = incoming.turns.at(-1)?.parts.at(-1);
-  return said?.kind === "said" && asked.options.includes(said.text.trim())
+  const next = said?.kind === "said" && asked.options.includes(said.text.trim())
     ? "The user picked an option of your question, and has seen no card of these photos yet. Propose the sample now, asking nothing first: 3 to 5 cards in all, counted over every group, however much the option covers. The rest comes once the user has seen these."
     : "The user answered your question in their own words. Where these name what they want, a part, an amount or all of something, make exactly that, whole and at once, however many cards it takes; where they fill in what could not be read, it goes on a card now. Only where they name nothing, as a plain yes does, propose a sample of 3 to 5 cards in all.";
+  return `${next} ${AS_READ}`;
 }
 
 /** The shape of an IANA name, Area/Location or UTC, which leaves out an offset such as +05:00. */

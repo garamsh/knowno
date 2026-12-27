@@ -70,6 +70,7 @@ Write down what the page teaches, faithfully and completely, in Markdown:
 - keep its headings and sections, such as a unit or a chapter, as headings;
 - lists as lists, and tables as Markdown tables with their rows and columns;
 - each word or term with its meaning, example or note as the page gives them;
+- every map and diagram, however small and also where the text beside it seems to say the same, under a heading of its own and in sentences: for each arrow, from where to where it goes and what it carries; for each label, what it belongs to;
 - handwriting, highlights and marks the learner made, noted as such;
 - a part you cannot read as [?], never as a guess.
 Write only what the photo holds: do not make cards, summarise, translate or add facts.
