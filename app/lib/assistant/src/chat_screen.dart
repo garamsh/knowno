@@ -35,6 +35,11 @@ typedef OpenNote = Future<void> Function(BuildContext context, String deckId);
 /// checks, and at the foot the open proposal's "n장 추가" over the message
 /// field. A note it added opens through [openNote] over the chat, so back
 /// returns to the same turns, scroll and draft.
+///
+/// While the app does not offer the chat ([assistantOfferedProvider]), it is
+/// "지난 대화": the turns as they were, each proposal not added with its
+/// "n장 추가" under it, and "대화 지우기", which closes the screen; nothing in
+/// it sends a message.
 class AssistantChatScreen extends ConsumerStatefulWidget {
   const AssistantChatScreen({super.key, required this.openNote});
 
@@ -51,10 +56,15 @@ class _AssistantChatScreenState extends ConsumerState<AssistantChatScreen> {
     text: ref.read(assistantProvider).conversation.draft,
   );
 
+  late final _past = !ref.read(assistantOfferedProvider);
+
+  /// The proposal last asked to be added, whose failure is told by it.
+  String? _adding;
+
   @override
   void initState() {
     super.initState();
-    unawaited(_chat.refreshAllowance());
+    if (!_past) unawaited(_chat.refreshAllowance());
   }
 
   @override
@@ -130,8 +140,33 @@ class _AssistantChatScreenState extends ConsumerState<AssistantChatScreen> {
       confirmLabel: l10n.assistantClearConfirm,
     );
     if (!confirmed || !mounted) return;
+    if (_past) Navigator.of(context).pop();
     _chat.clear();
     _text.clear();
+  }
+
+  /// The way to add [shown], a proposal of [turn]'s, under it: in "지난 대화",
+  /// where no field at the foot leads to one proposal; null once it is added
+  /// or a later turn shows it again.
+  Widget? _addPast(ChatState chat, AssistantTurn turn, ShownProposal shown) {
+    final id = shown.proposal.id;
+    if (!_past ||
+        shown.added != null ||
+        !chat.conversation.showsLast(turn, id)) {
+      return null;
+    }
+    final asked = _adding == id;
+    return _AddProposal(
+      shown: shown,
+      loading: asked && chat.committing,
+      failure: asked ? chat.commitFailure : null,
+      onAdd: chat.committing
+          ? null
+          : () {
+              setState(() => _adding = id);
+              unawaited(_chat.commit(turn.id, shown));
+            },
+    );
   }
 
   @override
@@ -144,7 +179,7 @@ class _AssistantChatScreenState extends ConsumerState<AssistantChatScreen> {
     final lastReply = turns.whereType<AssistantTurn>().lastOrNull;
     // The open proposal: the last one shown, not yet added, once its reply
     // has ended.
-    final open = lastReply?.ending == null
+    final open = _past || lastReply?.ending == null
         ? null
         : lastReply!.proposals.where((one) => one.added == null).lastOrNull;
     final status = chat.status;
@@ -158,7 +193,7 @@ class _AssistantChatScreenState extends ConsumerState<AssistantChatScreen> {
           break;
         case UserTurn() || ContextTurn():
           inRun = false;
-        case AssistantTurn() when _drawsAnything(turn):
+        case AssistantTurn() when _drawsAnything(turn, past: _past):
           if (!inRun) starts.add(turn.id);
           inRun = true;
         case AssistantTurn():
@@ -187,7 +222,7 @@ class _AssistantChatScreenState extends ConsumerState<AssistantChatScreen> {
     MascotExpression faceOf(String profile) =>
         profile == lastProfile ? face : MascotExpression.thinking;
     final items = <Widget>[
-      if (last == null)
+      if (last == null && !_past)
         _EmptyChat(face: faceOf(_emptyProfile), text: l10n.assistantEmpty),
       for (final turn in turns)
         switch (turn) {
@@ -199,13 +234,16 @@ class _AssistantChatScreenState extends ConsumerState<AssistantChatScreen> {
           // job's own line says so.
           UserTurn(auto: true) => const SizedBox.shrink(),
           UserTurn() => _UserBubble(turn: turn),
-          AssistantTurn() when !_drawsAnything(turn) => const SizedBox.shrink(),
+          AssistantTurn() when !_drawsAnything(turn, past: _past) =>
+            const SizedBox.shrink(),
           AssistantTurn() => _ReplyView(
             key: ValueKey(turn.id),
             turn: turn,
             isLast: identical(turn, last),
             busy: chat.busy,
             face: starts.contains(turn.id) ? faceOf(turn.id) : null,
+            past: _past,
+            addOf: (one) => _addPast(chat, turn, one),
             onSend: _send,
             onCheck: (proposalId, groupId, ids) =>
                 _chat.check(turn.id, proposalId, groupId, ids),
@@ -239,6 +277,7 @@ class _AssistantChatScreenState extends ConsumerState<AssistantChatScreen> {
         child: Column(
           children: [
             _Header(
+              title: _past ? l10n.assistantPast : l10n.assistantName,
               share: chat.allowance?.leftShare,
               onClear: turns.isNotEmpty && !chat.busy ? _clear : null,
             ),
@@ -256,56 +295,43 @@ class _AssistantChatScreenState extends ConsumerState<AssistantChatScreen> {
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpace.gutter,
-                AppSpace.s8,
-                AppSpace.gutter,
-                AppSpace.s16,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: AppSpace.s8,
-                children: [
-                  if (open != null && !chat.busy) ...[
-                    if (chat.commitFailure case final failure?)
-                      Text(
-                        switch (failure) {
-                          CommitFailure.refused => l10n.assistantCommitRefused,
-                          CommitFailure.signIn => l10n.assistantCommitSignIn,
-                          CommitFailure.failed => l10n.assistantCommitFailed,
-                        },
-                        style: AppType.secondary.copyWith(
-                          color: colors.dontKnowText,
-                        ),
+            if (!_past)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpace.gutter,
+                  AppSpace.s8,
+                  AppSpace.gutter,
+                  AppSpace.s16,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: AppSpace.s8,
+                  children: [
+                    if (open != null && !chat.busy)
+                      _AddProposal(
+                        shown: open,
+                        loading: chat.committing,
+                        failure: chat.commitFailure,
+                        onAdd: () =>
+                            unawaited(_chat.commit(lastReply!.id, open)),
                       ),
-                    AppButton(
-                      label: open.proposal.kind == ProposalKind.changes
-                          ? l10n.assistantChange(open.checkedCount)
-                          : l10n.assistantAdd(open.checkedCount),
-                      size: AppButtonSize.cta,
-                      loading: chat.committing,
-                      onPressed: open.checkedCount == 0
-                          ? null
-                          : () => unawaited(_chat.commit(lastReply!.id, open)),
-                    ),
+                    if (!spent)
+                      _MessageField(
+                        controller: _text,
+                        status: chat.status,
+                        staged: _staged,
+                        onAttach:
+                            ref.watch(assistantPhotoSourceProvider) == null
+                            ? null
+                            : _attach,
+                        onRemove: (at) => setState(() => _staged.removeAt(at)),
+                        onChanged: _chat.setDraft,
+                        onSend: _submit,
+                        onStop: _chat.stop,
+                      ),
                   ],
-                  if (!spent)
-                    _MessageField(
-                      controller: _text,
-                      status: chat.status,
-                      staged: _staged,
-                      onAttach: ref.watch(assistantPhotoSourceProvider) == null
-                          ? null
-                          : _attach,
-                      onRemove: (at) => setState(() => _staged.removeAt(at)),
-                      onChanged: _chat.setDraft,
-                      onSend: _submit,
-                      onStop: _chat.stop,
-                    ),
-                ],
+                ),
               ),
-            ),
           ],
         ),
       ),
@@ -330,11 +356,58 @@ MascotExpression _faceOf(ChatState chat, Turn? last) {
   return MascotExpression.thinking;
 }
 
-/// The bar of the way back, "말랑이" with the day's [share] left under it,
+/// "n장 추가", or "n장 바꾸기", for the cards checked in [shown], under why the
+/// last try failed.
+class _AddProposal extends StatelessWidget {
+  const _AddProposal({
+    required this.shown,
+    required this.loading,
+    required this.failure,
+    required this.onAdd,
+  });
+
+  final ShownProposal shown;
+  final bool loading;
+  final CommitFailure? failure;
+  final VoidCallback? onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpace.s8,
+      children: [
+        if (failure case final failure?)
+          Text(
+            switch (failure) {
+              CommitFailure.refused => l10n.assistantCommitRefused,
+              CommitFailure.signIn => l10n.assistantCommitSignIn,
+              CommitFailure.failed => l10n.assistantCommitFailed,
+            },
+            style: AppType.secondary.copyWith(
+              color: AppColors.of(context).dontKnowText,
+            ),
+          ),
+        AppButton(
+          label: shown.proposal.kind == ProposalKind.changes
+              ? l10n.assistantChange(shown.checkedCount)
+              : l10n.assistantAdd(shown.checkedCount),
+          size: AppButtonSize.cta,
+          loading: loading,
+          onPressed: shown.checkedCount == 0 ? null : onAdd,
+        ),
+      ],
+    );
+  }
+}
+
+/// The bar of the way back, [title] with the day's [share] left under it,
 /// centred, and ⋯ with "대화 지우기" while [onClear] is given.
 class _Header extends StatelessWidget {
-  const _Header({required this.share, this.onClear});
+  const _Header({required this.title, required this.share, this.onClear});
 
+  final String title;
   final int? share;
   final VoidCallback? onClear;
 
@@ -357,7 +430,7 @@ class _Header extends StatelessWidget {
                 Semantics(
                   header: true,
                   child: Text(
-                    l10n.assistantName,
+                    title,
                     style: AppType.bodyStrong.copyWith(color: colors.ink),
                   ),
                 ),
@@ -398,14 +471,20 @@ const _typingProfile = 'typing';
 const _refusalProfile = 'refusal';
 
 /// Whether [turn] draws any of its content: its text, job, sources,
-/// proposals, question or an ending to tell.
-bool _drawsAnything(AssistantTurn turn) =>
+/// proposals, question or an ending to tell. The [past] chat tells no ending
+/// and follows no job.
+bool _drawsAnything(AssistantTurn turn, {required bool past}) =>
     turn.text.isNotEmpty ||
-    turn.job != null ||
+    _jobDrawn(turn, past: past) != null ||
     turn.citations.isNotEmpty ||
     turn.proposals.isNotEmpty ||
     turn.choice != null ||
-    (turn.ending != null && turn.ending != Ending.ok);
+    (!past && turn.ending != null && turn.ending != Ending.ok);
+
+/// The photo job [turn] draws: none still reading in the [past] chat, which
+/// asks after none.
+JobProgress? _jobDrawn(AssistantTurn turn, {required bool past}) =>
+    past && turn.job?.state == JobState.running ? null : turn.job;
 
 /// 말랑이's profile: its mascot in [face] on a rounded square of light coral.
 class _Profile extends StatelessWidget {
@@ -732,7 +811,8 @@ class _ReplyBubble extends StatelessWidget {
   }
 }
 
-/// 말랑이's turn: its text, sources, proposals, question and how it ended.
+/// 말랑이's turn: its text, sources, proposals, question and how it ended. In
+/// the [past] chat it offers nothing that would send a message.
 class _ReplyView extends StatelessWidget {
   const _ReplyView({
     super.key,
@@ -740,6 +820,8 @@ class _ReplyView extends StatelessWidget {
     required this.isLast,
     required this.busy,
     required this.face,
+    required this.past,
+    required this.addOf,
     required this.onSend,
     required this.onCheck,
     required this.onOpenNote,
@@ -754,6 +836,10 @@ class _ReplyView extends StatelessWidget {
   /// The face of the profile this turn begins a run with; null for a later
   /// turn of the run.
   final MascotExpression? face;
+  final bool past;
+
+  /// What adds a proposal, drawn under it; null for none.
+  final Widget? Function(ShownProposal shown) addOf;
   final ValueChanged<String> onSend;
   final void Function(String proposalId, String groupId, List<String> ids)
   onCheck;
@@ -781,7 +867,7 @@ class _ReplyView extends StatelessWidget {
                 onLink: (uri) => _openLink(context, uri),
               ),
             ),
-          if (turn.job case final job?)
+          if (_jobDrawn(turn, past: past) case final job?)
             _JobView(job: job, onCancel: onCancelJob),
           if (turn.citations.isNotEmpty)
             Semantics(
@@ -795,17 +881,25 @@ class _ReplyView extends StatelessWidget {
                 ],
               ),
             ),
-          for (final one in turn.proposals)
+          for (final (one, add) in [
+            for (final one in turn.proposals) (one, addOf(one)),
+          ]) ...[
             ProposalView(
               key: ValueKey(one.proposal.id),
               shown: one,
               disabled: busy || ending == null,
-              onCheck: (groupId, ids) => onCheck(one.proposal.id, groupId, ids),
-              onRemake: (group, form) => onSend(
-                l10n.assistantRemake(group.title, formName(l10n, form)),
-              ),
+              onCheck: past && add == null
+                  ? null
+                  : (groupId, ids) => onCheck(one.proposal.id, groupId, ids),
+              onRemake: past
+                  ? null
+                  : (group, form) => onSend(
+                      l10n.assistantRemake(group.title, formName(l10n, form)),
+                    ),
               onOpenNote: onOpenNote,
             ),
+            ?add,
+          ],
           if (choice != null)
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -816,7 +910,7 @@ class _ReplyView extends StatelessWidget {
                   semanticsLabel: choice.prompt,
                   style: AppType.bodyStrong.copyWith(color: colors.ink),
                 ),
-                if (isLast && !busy)
+                if (isLast && !busy && !past)
                   Wrap(
                     spacing: AppSpace.s8,
                     runSpacing: AppSpace.s8,
@@ -830,7 +924,7 @@ class _ReplyView extends StatelessWidget {
                   ),
               ],
             ),
-          if (ending != null && ending != Ending.ok)
+          if (!past && ending != null && ending != Ending.ok)
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

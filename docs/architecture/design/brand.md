@@ -25,7 +25,7 @@ The brand on the phone and the web: the name, the marks and how they are generat
 ### Mascot
 
 - The mascot is `Mascot` in `app/lib/design/mascot.dart` and in `web/src/design/brand.tsx`, one of four `MascotExpression`s, on no ground of its own, hidden from screen readers, carrying no badge ([ADR 0141](../adr/0141-polish-the-coral-mascot-make-coral-the-primary-action-and-place-its-expressions-on-both-clients.md), [ADR 0116](../adr/0116-draw-an-icon-only-where-it-says-what-the-words-beside-it-do-not-or-follows-the-platform.md)).
-- 홈's mascot is the way into the chat on both clients, a button on the phone and a link on the web, named "말랑이와 대화하기", with a speech bubble over it while cards are ready and, once a day, a line of the day's state ([ADR 0248](../adr/0248-meet-malangi-on-home-alone-offer-the-chat-once-a-day-in-a-bubble-over-the-mascot-and-open-it-naming-no-note.md), [`home.md`](../home.md), [`web-assistant.md`](../web-assistant.md)).
+- Where a client offers the chat, which neither does ([ADR 0313](../adr/0313-put-the-chat-away-and-keep-what-was-said-for-one-release.md)), 홈's mascot is the way into it, a button on the phone and a link on the web, named "말랑이와 대화하기", with a speech bubble over it while cards are ready and, once a day, a line of the day's state ([ADR 0248](../adr/0248-meet-malangi-on-home-alone-offer-the-chat-once-a-day-in-a-bubble-over-the-mascot-and-open-it-naming-no-note.md), [`home.md`](../home.md), [`web-assistant.md`](../web-assistant.md)).
 - A screen draws at most one, never inside a study card and never beside an error's red, sized so the words stay the hero.
 - Each expression's moments, the same on both clients:
 
