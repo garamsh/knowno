@@ -716,6 +716,23 @@ void main() {
       expect(jobs.client.calls, hasLength(calls));
     });
 
+    test('an allowance that cannot be read later leaves what was read, and a '
+        'photo read again is offered no more', () async {
+      final jobs = _Jobs();
+      allow(jobs, {'set0', 'set1'});
+      await jobs.read([
+        {'가': '1'},
+        {'나': '2'},
+      ]);
+      final [first, second] = jobs.job.photos;
+      jobs.client.rereads = null;
+      await reread(jobs, 0, {'다': '3'});
+      expect(jobs.job.canReread(first), isFalse);
+      expect(jobs.job.canReread(second), isTrue);
+      jobs.job.undoReread();
+      expect(jobs.job.canReread(first), isFalse);
+    });
+
     test('nothing is offered while it is closed or cannot be read, and the '
         'month used up is told apart', () async {
       for (final (rereads, usedUp) in [

@@ -126,8 +126,9 @@ final class JobPhoto {
     return PhotoRead(_readSoFar);
   }
 
-  /// Whether the function said it reads the photo no more after its first time.
-  bool _rereadRefused = false;
+  /// Whether the function reads the photo no more: it was read again, or that was
+  /// refused for good.
+  bool _rereadOver = false;
 
   /// How often in a row the function had no room for it.
   int _busy = 0;
@@ -473,7 +474,7 @@ final class ImportJob extends ChangeNotifier {
   bool canReread(JobPhoto photo) => switch (rereadAllowance) {
     final allowance? =>
       allowance.open &&
-          !photo._rereadRefused &&
+          !photo._rereadOver &&
           allowance.available.contains(photo._sets.lastOrNull),
     null => false,
   };
@@ -482,7 +483,7 @@ final class ImportJob extends ChangeNotifier {
   bool rereadsUsedUp(JobPhoto photo) => switch (rereadAllowance) {
     (:final open, leftMonth: 0, :final done, available: _) =>
       open &&
-          !photo._rereadRefused &&
+          !photo._rereadOver &&
           photo._sets.isNotEmpty &&
           !done.contains(photo._sets.last),
     _ => false,
@@ -521,9 +522,10 @@ final class ImportJob extends ChangeNotifier {
     _rereading = null;
     if (read != null) {
       _replace(list, photo, read);
+      photo._rereadOver = true;
     } else if (failure != null) {
       rereadFailure = (photo: photo, failure: failure);
-      photo._rereadRefused = failure is RereadRefused;
+      photo._rereadOver = failure is RereadRefused;
     }
     _listChanged();
     if (read != null ||
@@ -591,14 +593,15 @@ final class ImportJob extends ChangeNotifier {
     _listChanged();
   }
 
-  /// Reads which photos of [list] may be read again.
+  /// Reads which photos of [list] may be read again; what was read last stays
+  /// where it cannot be read.
   Future<void> _readRereadAllowance() async {
     final sets = [for (final photo in listed) ?photo._sets.lastOrNull];
     if (list == null || sets.isEmpty || _ended) return;
     final allowance = await _client.rereadAllowance(
       sets.sublist(max(0, sets.length - maxRereadSets)),
     );
-    if (_ended) return;
+    if (_ended || allowance == null) return;
     rereadAllowance = allowance;
     notifyListeners();
   }
