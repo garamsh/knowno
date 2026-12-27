@@ -64,6 +64,7 @@ The colours are cobalt ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-
 | deckName | 28 / 36 / 800, −0.8 | a title a user wrote: the deck name on its screen, a sheet's title holding a name |
 | figure | 38 / 46, Jua, tabular digits | a large count |
 | heroFigure | 58 / 68, Jua | today's count on 홈's hero ([ADR 0150](../adr/0150-open-on-a-home-of-today-on-the-hero-with-the-notes-in-a-drawer-keep-the-menu-on-a-note-and-make-a-note-on-a-full-screen.md)) |
+| heroWords | 44 / 68, Jua | "다 했어요" in the count's place on 홈's hero, clear of the cloud beside it ([ADR 0327](../adr/0327-fill-home-s-sky-with-a-scene-whose-parts-each-keep-their-own-place.md)) |
 | headline | 20 / 28, Jua | a section's title, a figure's unit |
 | body | 16 / 24 / 500 | running text, field text |
 | bodyStrong | 16 / 24 / 700 | a row's title, a photo group's header, the record tab's target, a card row's front |
