@@ -38,7 +38,8 @@ The brand on the phone and the web: the name, the marks and how they are generat
   | thinking, the mark itself | photos being read, beside how far the reading is | 52 |
   | thinking | 홈 on the hill, while cards are left, in a backlog, while no deck holds a card, before the first deck and while the count cannot be read ([ADR 0193](../adr/0193-make-home-one-screen-of-sky-over-ground-with-the-mascot-on-a-hill-the-streak-s-days-and-one-action.md)) | 140 |
   | thinking | study's coach, at the left of its speech bubble while the coach shows ([ADR 0166](../adr/0166-draw-no-mascot-during-a-study-session-let-it-present-the-coach-with-a-back-and-a-next-and-a-tilted-hand-and-fill-an-empty-day-s-bar.md)) | 56 |
-  | sleepy | study with nothing today, and an empty deck | 96 |
+  | sleepy | study with nothing today | 96 |
+  | thinking | the 노트 tab and page before the first deck, and an empty deck ([ADR 0348](../adr/0348-say-what-is-missing-in-one-sentence-over-one-action-in-the-middle-of-the-screen.md)) | 132 |
   | sleepy | 홈 on the hill once the day's cards are done ([ADR 0193](../adr/0193-make-home-one-screen-of-sky-over-ground-with-the-mascot-on-a-hill-the-streak-s-days-and-one-action.md)) | 140 |
   | happy | what a session finished, on 홈's hill ([ADR 0343](../adr/0343-tell-on-home-s-own-sky-what-a-session-finished-the-day-its-note-or-cards-past-the-day.md)) | 140 |
   | thinking | on the web only, the character 36 px into the window's edge while the page scrolls ([ADR 0205](../adr/0205-draw-malangi-at-the-edge-of-the-notes-a-note-and-the-record-on-the-web-name-the-note-a-chat-opens-from-add-by-hand-from-the-menu-and-attach-photos-to-a-message.md)); both clients draw none since [ADR 0248](../adr/0248-meet-malangi-on-home-alone-offer-the-chat-once-a-day-in-a-bubble-over-the-mascot-and-open-it-naming-no-note.md) | 72 |

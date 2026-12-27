@@ -798,7 +798,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchCards => 'Search cards';
 
   @override
-  String get noMatches => 'No card matches. Try other words.';
+  String noCardMatches(String search) {
+    return 'No card matches ‘$search’';
+  }
 
   @override
   String get saveAndNext => 'Save and next card';
@@ -1451,7 +1453,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchDecks => 'Search notes';
 
   @override
-  String get noDeckMatches => 'No note matches. Try other words.';
+  String noDeckMatches(String search) {
+    return 'No note matches ‘$search’';
+  }
+
+  @override
+  String get searchOtherWords => 'Try other words';
+
+  @override
+  String get clearSearch => 'Clear search';
 
   @override
   String deckMastered(int cards, String count) {

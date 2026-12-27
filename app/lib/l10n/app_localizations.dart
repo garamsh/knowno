@@ -1363,11 +1363,11 @@ abstract class AppLocalizations {
   /// **'카드 검색'**
   String get searchCards;
 
-  /// Shown when no card matches the card list search.
+  /// A deck when no card holds the search.
   ///
   /// In ko, this message translates to:
-  /// **'찾는 카드가 없어요. 다른 단어로 검색해 보세요.'**
-  String get noMatches;
+  /// **'‘{search}’ 카드가 없어요'**
+  String noCardMatches(String search);
 
   /// Editor button that saves the card and opens an empty editor for the next one.
   ///
@@ -2284,8 +2284,20 @@ abstract class AppLocalizations {
   /// The decks tab when no deck name holds the search.
   ///
   /// In ko, this message translates to:
-  /// **'찾는 노트가 없어요. 다른 단어로 검색해 보세요.'**
-  String get noDeckMatches;
+  /// **'‘{search}’ 노트가 없어요'**
+  String noDeckMatches(String search);
+
+  /// Under a search that found nothing.
+  ///
+  /// In ko, this message translates to:
+  /// **'다른 낱말로 찾아 보세요'**
+  String get searchOtherWords;
+
+  /// The button under a search that found nothing, which empties the search field.
+  ///
+  /// In ko, this message translates to:
+  /// **'검색 지우기'**
+  String get clearSearch;
 
   /// Under a deck row's name: how many of its cards are mastered (interval of 21 days or more). The count is deckProgressCount, drawn in bold.
   ///
