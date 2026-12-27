@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { pgTapCounts } from "./test-db.ts";
 import { DOCKER, reservationsLeft, SUPABASE } from "./stacks_testing.ts";
-import { host, program, repository, write } from "./testing.ts";
+import { host, program, repository, run, tempDir, write } from "./testing.ts";
 
 async function fixture(): Promise<{ repo: string; tmp: string }> {
   const repo = await repository();
@@ -12,7 +12,7 @@ async function fixture(): Promise<{ repo: string; tmp: string }> {
   await write(repo, "supabase/fixtures/study-day/plan.json", "[2]\n");
   await write(repo, "supabase/fixtures/study-goals/merge.json", "[3]\n");
   await write(repo, "supabase/restore/privileges.sql", "select 2;\n");
-  return { repo, tmp: await Deno.makeTempDir() };
+  return { repo, tmp: await tempDir() };
 }
 
 Deno.test("runs the pgTAP tests on a stack of its own, counts them, then stops it and frees its port", async () => {
@@ -53,7 +53,9 @@ Deno.test("runs the pgTAP tests on a stack of its own, counts them, then stops i
 
 Deno.test("skips a port something listens on and one another run reserved", async () => {
   const { repo, tmp } = await fixture();
-  await Deno.mkdir(`${tmp}/knowno-test-db/24401`, { recursive: true });
+  // The other run's TMPDIR is its own: what the two share is where they reserve.
+  const shared = await tempDir();
+  await Deno.mkdir(`${shared}/knowno-test-db/24401`, { recursive: true });
   let listener: Deno.Listener | undefined;
   try {
     listener = Deno.listen({ hostname: "127.0.0.1", port: 24400 });
@@ -62,14 +64,38 @@ Deno.test("skips a port something listens on and one another run reserved", asyn
   }
   try {
     const { path, log } = await host({ docker: DOCKER, supabase: SUPABASE });
-    const ran = await program(repo, "test-db", [], { PATH: path, TMPDIR: tmp });
+    const ran = await program(repo, "test-db", [], {
+      PATH: path,
+      TMPDIR: tmp,
+      KNOWNO_RESERVATIONS: `${shared}/knowno-test-db`,
+    });
     assert.equal(ran.code, 0, ran.stderr);
     const port = Number((await log()).match(/^env knowno_test_(\d+)/m)?.[1]);
     assert.ok(port > 24401 && port <= 24499, `took ${port}`);
-    assert.deepEqual(await reservationsLeft(tmp), ["24401"]);
+    assert.deepEqual(await reservationsLeft(shared), ["24401"]);
   } finally {
     listener?.close();
   }
+});
+
+Deno.test("reserves in one directory whatever TMPDIR is", async () => {
+  const { repo, tmp } = await fixture();
+  // Docker does not answer, so the run reserves nothing: the test writes nothing outside its own.
+  const { path } = await host({
+    docker: `echo "$KNOWNO_RESERVATIONS" >>"$(dirname "$0")/named"; exit 1`,
+    supabase: SUPABASE,
+  });
+  for (const TMPDIR of [tmp, await tempDir()]) {
+    const ran = await run(repo, ["sh", "scripts/run.sh", "test-db"], {
+      PATH: path,
+      TMPDIR,
+    });
+    assert.equal(ran.code, 0, ran.stderr);
+  }
+  assert.equal(
+    await Deno.readTextFile(`${path}/named`),
+    "/tmp/knowno-test-db\n/tmp/knowno-test-db\n",
+  );
 });
 
 Deno.test("fails on a run with no pgTAP test, and on a failing run, stopping the stack each time", async () => {
@@ -147,6 +173,7 @@ Deno.test("stops the stack and exits 130 on an interrupt", async () => {
       "CI",
       `PATH=${path}`,
       `TMPDIR=${tmp}`,
+      `KNOWNO_RESERVATIONS=${tmp}/knowno-test-db`,
       "START_PAUSE=20",
       "sh",
       "scripts/run.sh",

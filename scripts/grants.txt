@@ -1,5 +1,5 @@
 # Each program's grant, the narrowest it works with, which scripts/run.sh passes to deno run (ADR 0146);
-# <tmp> is the temporary directory by its real path.
+# <tmp> is the temporary directory by its real path, <reservations> where the stacks reserve ports.
 check-functions-declared: --allow-read=supabase/functions,supabase/config.toml
 check-generated: --allow-run=which,git,flutter_rust_bridge_codegen,dart,flutter,cargo,wasm-bindgen,uv,diff --allow-read=app,engine-wasm/pkg,engine-wasm/Cargo.lock,engine-wasm/target/generate,<tmp> --allow-write=engine-wasm/pkg,engine-wasm/target/generate,<tmp> --allow-env=CI,CARGO_HOME,HOME
 check-ios-client-id: --allow-read=app/config/dev.json,app/ios/Runner/Info.plist
@@ -9,15 +9,15 @@ check-secrets: --allow-run=git --allow-read=.
 deno: --allow-run=git,deno --allow-read=<tmp> --allow-write=<tmp>
 dump-counts: --allow-read
 full-run: --allow-run=gh --allow-env=GITHUB_REPOSITORY
-migration-preview: --allow-run=which,realpath,git,docker,supabase,tar --allow-read=<tmp>,supabase --allow-write=<tmp> --allow-net=127.0.0.1 --allow-env=TMPDIR
+migration-preview: --allow-run=which,realpath,git,docker,supabase,tar --allow-read=<tmp>,supabase --allow-write=<tmp>,<reservations> --allow-net=127.0.0.1 --allow-env=TMPDIR,KNOWNO_RESERVATIONS
 promote-images: --allow-run=gh,regctl --allow-env=GITHUB_REPOSITORY
 promote-main: --allow-run=gh
 push-image: --allow-run=regctl
 release-android: --allow-run=flutter,git,keytool --allow-read=<tmp>,app/build/app/outputs/bundle/release,app/android/app/src/main/play --allow-write=<tmp>,app/build/app/outputs/bundle/release,app/android/app/src/main/play --allow-env=TMPDIR,ANDROID_UPLOAD_KEYSTORE,ANDROID_UPLOAD_KEYSTORE_BASE64,ANDROID_UPLOAD_KEYSTORE_PASSWORD,ANDROID_UPLOAD_KEY_ALIAS,ANDROID_UPLOAD_KEY_PASSWORD
 release-ios: --allow-run=git,gh,flutter,uv,unzip,plutil,codesign --allow-read=<tmp>,app/build/ios/ipa,app/build/ios/archive,app/ios/Runner/Runner.entitlements --allow-write=<tmp>,app/build/ios/ipa,app/build/ios/archive --allow-env=TMPDIR,GITHUB_REPOSITORY,APP_STORE_CONNECT_KEY_P8,APP_STORE_CONNECT_KEY_ID,APP_STORE_CONNECT_ISSUER_ID,IOS_DISTRIBUTION_CERT_PRIVATE_KEY
-test-db: --allow-run=which,docker,supabase --allow-read=supabase/card-frame-dry-run.sql,supabase/fixtures/card-frame/conversion.json,supabase/fixtures/study-day/plan.json,supabase/fixtures/study-goals/merge.json,supabase/restore/privileges.sql --allow-write=<tmp> --allow-net=127.0.0.1 --allow-env=CI,TMPDIR
-test-migration-preview: --allow-run=which,git,docker,deno --allow-read=<tmp>,scripts,supabase --allow-write=<tmp> --allow-env=CI,TMPDIR
-test-sync: --allow-run=which,docker,supabase,flutter --allow-write=<tmp> --allow-net=127.0.0.1 --allow-env=CI,TMPDIR
-test-web: --allow-run=which,git,docker,supabase,npx,node,curl,cp,rm --allow-read=<tmp> --allow-write=<tmp> --allow-net=127.0.0.1 --allow-env=CI,TMPDIR
+test-db: --allow-run=which,docker,supabase --allow-read=supabase/card-frame-dry-run.sql,supabase/fixtures/card-frame/conversion.json,supabase/fixtures/study-day/plan.json,supabase/fixtures/study-goals/merge.json,supabase/restore/privileges.sql --allow-write=<tmp>,<reservations> --allow-net=127.0.0.1 --allow-env=CI,TMPDIR,KNOWNO_RESERVATIONS
+test-migration-preview: --allow-run=which,git,docker,deno --allow-read=<tmp>,scripts,supabase --allow-write=<tmp> --allow-env=CI,TMPDIR,KNOWNO_RESERVATIONS
+test-sync: --allow-run=which,docker,supabase,flutter --allow-write=<tmp>,<reservations> --allow-net=127.0.0.1 --allow-env=CI,TMPDIR,KNOWNO_RESERVATIONS
+test-web: --allow-run=which,git,docker,supabase,npx,node,curl,cp,rm --allow-read=<tmp> --allow-write=<tmp>,<reservations> --allow-net=127.0.0.1 --allow-env=CI,TMPDIR,KNOWNO_RESERVATIONS
 wasm-bindgen: --allow-run=which,cargo,wasm-bindgen,node --allow-read=engine-wasm/Cargo.lock,engine-wasm/target/generate --allow-write=engine-wasm/pkg,engine-wasm/target/generate --allow-env=CI,CARGO_HOME,HOME
 web: --allow-run=which,git,node,npm,npx,grep,docker,curl --allow-net=127.0.0.1 --allow-read=web/.nvmrc,web/package-lock.json,web/node_modules/.package-lock.json,web/Dockerfile,app/config/dev.json --allow-env=CI,NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
