@@ -193,6 +193,19 @@ describe("the terms of service, on who may join and how", () => {
   });
 });
 
+describe("the privacy policy, on compensation", () => {
+  it("lists finding who to compensate among the purposes and the change", async () => {
+    await render(PrivacyPage, {});
+
+    expect(screen.getByRole("region", { name: "개인정보의 이용 목적" })).toHaveTextContent(
+      "서비스에 문제가 생겼을 때, 이용 기록으로 그때 쓰던 사람을 찾아 보상해요.",
+    );
+    expect(screen.getByRole("region", { name: "시행일과 변경" })).toHaveTextContent(
+      "서비스에 문제가 생겼을 때의 보상에 이용 기록을 쓴다는 목적을 더했어요.",
+    );
+  });
+});
+
 describe("the terms of service, for the paid plan", () => {
   it("says 플러스 renews automatically until cancelled, and where it is cancelled", async () => {
     await render(TermsPage, {});
