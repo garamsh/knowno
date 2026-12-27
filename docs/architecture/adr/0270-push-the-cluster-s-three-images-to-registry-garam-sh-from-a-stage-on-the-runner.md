@@ -1,6 +1,6 @@
 # ADR 0270: Push the cluster's three images to registry.garam.sh from a stage on the runner
 
-> Status: accepted; its version tag superseded by ADR-0275
+> Status: accepted; its version tag superseded by ADR-0275; its build without a credential and its cache superseded for the web image by ADR-0286
 > Date: 2026-12-26
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

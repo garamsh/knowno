@@ -64,6 +64,83 @@ pub struct ReviewRecord {
     pub at: i64,
 }
 
+/// A version of the FSRS memory model.
+#[derive(Tsify, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum Model {
+    /// FSRS-6.
+    Fsrs6,
+    /// FSRS-7.
+    Fsrs7,
+}
+
+/// The model an account runs from a time on, until its next change.
+#[derive(Tsify, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[tsify(large_number_types_as_bigints)]
+pub struct ModelChange {
+    /// When the model came into force.
+    pub since: i64,
+    /// The model.
+    pub model: Model,
+}
+
+/// One review in a card's history, with the draw its interval was fuzzed by.
+#[derive(Tsify, Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+#[tsify(large_number_types_as_bigints, missing_as_null)]
+pub struct FuzzedReviewRecord {
+    /// The answer given.
+    pub answer: Answer,
+    /// When it was given.
+    pub at: i64,
+    /// The draw, in `[0, 1)`; `null` when the interval was not fuzzed.
+    pub fuzz_factor: Option<f64>,
+}
+
+/// The parts of a card's memory that a caller persists, by the model that computed it, told
+/// apart by `model`.
+#[derive(Tsify, Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
+#[serde(
+    tag = "model",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+#[tsify(large_number_types_as_bigints)]
+pub enum MemoryParts {
+    /// Computed by FSRS-6.
+    Fsrs6 {
+        /// Days until retrievability falls to 0.9.
+        stability: f64,
+        /// Difficulty, from 1 to 10.
+        difficulty: f64,
+        /// Time of the card's last review.
+        last_review: i64,
+    },
+    /// Computed by FSRS-7.
+    Fsrs7 {
+        /// The slow stability, in days.
+        stability: f64,
+        /// The fast stability, in days.
+        stability_fast: f64,
+        /// Difficulty, from 1 to 10.
+        difficulty: f64,
+        /// Time of the card's last review.
+        last_review: i64,
+    },
+}
+
+/// A reviewed card's memory, and when it is next due.
+#[derive(Tsify, Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+#[tsify(large_number_types_as_bigints)]
+pub struct Schedule {
+    /// The memory's parts.
+    pub memory: MemoryParts,
+    /// When the card is next due.
+    pub due: i64,
+}
+
 /// A card as today's list reads it: when it is due, absent for a card never reviewed, and its
 /// reviews, in any order, those outside the study day included or not.
 #[derive(Tsify, Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -93,7 +170,7 @@ pub enum Today {
 #[derive(Tsify, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum Quantity {
-    /// Stability: at least 0.001 days.
+    /// Stability: at least 0.001 days in FSRS-6; from 0.0001 to 36500 in FSRS-7.
     Stability,
     /// Difficulty: from 1 to 10.
     Difficulty,
@@ -199,6 +276,42 @@ pub fn retrievability(state: Ts<MemoryStateParts>, at: i64) -> Result<Ts<Outcome
     let state = state.to_rust()?;
     let recall = engine::MemoryState::try_from(state)
         .and_then(|state| state.retrievability(engine::Timestamp(at)));
+    Ok(outcome(recall).into_ts()?)
+}
+
+/// Schedules a card from all its reviews, in the order they happened, under the models its account
+/// has run; `null` when it has none. Without a change the account runs FSRS-7.
+#[wasm_bindgen(unchecked_return_type = "Outcome<Schedule | null>")]
+pub fn schedule(
+    history: Vec<Ts<FuzzedReviewRecord>>,
+    changes: Vec<Ts<ModelChange>>,
+) -> Result<Ts<Outcome<Option<Schedule>>>, JsError> {
+    let history = history
+        .into_iter()
+        .map(|record| record.to_rust())
+        .collect::<Result<Vec<_>, _>>()?;
+    let changes = changes
+        .into_iter()
+        .map(|change| change.to_rust().map(engine::ModelChange::from))
+        .collect::<Result<Vec<_>, _>>()?;
+    let schedule = history
+        .into_iter()
+        .map(engine::FuzzedReview::try_from)
+        .collect::<Result<Vec<_>, _>>()
+        .and_then(|history| engine::schedule(&history, &changes))
+        .map(|schedule| schedule.map(Schedule::from));
+    Ok(outcome(schedule).into_ts()?)
+}
+
+/// Probability of recall at `at` of a card whose memory the caller persisted as `memory`.
+#[wasm_bindgen(js_name = memoryRetrievability, unchecked_return_type = "Outcome<number>")]
+pub fn memory_retrievability(
+    memory: Ts<MemoryParts>,
+    at: i64,
+) -> Result<Ts<Outcome<f64>>, JsError> {
+    let memory = memory.to_rust()?;
+    let recall = engine::Memory::try_from(memory)
+        .and_then(|memory| memory.retrievability(engine::Timestamp(at)));
     Ok(outcome(recall).into_ts()?)
 }
 
@@ -471,6 +584,96 @@ impl From<engine::MemoryState> for MemoryStateParts {
             stability: state.stability(),
             difficulty: state.difficulty(),
             last_review: state.last_review().0,
+        }
+    }
+}
+
+impl From<Model> for engine::Model {
+    fn from(model: Model) -> Self {
+        match model {
+            Model::Fsrs6 => engine::Model::Fsrs6,
+            Model::Fsrs7 => engine::Model::Fsrs7,
+        }
+    }
+}
+
+impl From<ModelChange> for engine::ModelChange {
+    fn from(change: ModelChange) -> Self {
+        engine::ModelChange {
+            since: engine::Timestamp(change.since),
+            model: change.model.into(),
+        }
+    }
+}
+
+impl TryFrom<FuzzedReviewRecord> for engine::FuzzedReview {
+    type Error = engine::Error;
+
+    fn try_from(record: FuzzedReviewRecord) -> Result<Self, engine::Error> {
+        Ok(engine::FuzzedReview {
+            review: engine::Review {
+                rating: record.answer.into(),
+                at: engine::Timestamp(record.at),
+            },
+            fuzz: fuzz(record.fuzz_factor)?,
+        })
+    }
+}
+
+impl TryFrom<MemoryParts> for engine::Memory {
+    type Error = engine::Error;
+
+    fn try_from(parts: MemoryParts) -> Result<Self, engine::Error> {
+        match parts {
+            MemoryParts::Fsrs6 {
+                stability,
+                difficulty,
+                last_review,
+            } => engine::MemoryState::from_parts(
+                stability,
+                difficulty,
+                engine::Timestamp(last_review),
+            )
+            .map(engine::Memory::Fsrs6),
+            MemoryParts::Fsrs7 {
+                stability,
+                stability_fast,
+                difficulty,
+                last_review,
+            } => engine::Fsrs7State::from_parts(
+                stability,
+                stability_fast,
+                difficulty,
+                engine::Timestamp(last_review),
+            )
+            .map(engine::Memory::Fsrs7),
+        }
+    }
+}
+
+impl From<engine::Memory> for MemoryParts {
+    fn from(memory: engine::Memory) -> Self {
+        match memory {
+            engine::Memory::Fsrs6(state) => MemoryParts::Fsrs6 {
+                stability: state.stability(),
+                difficulty: state.difficulty(),
+                last_review: state.last_review().0,
+            },
+            engine::Memory::Fsrs7(state) => MemoryParts::Fsrs7 {
+                stability: state.stability(),
+                stability_fast: state.stability_fast(),
+                difficulty: state.difficulty(),
+                last_review: state.last_review().0,
+            },
+        }
+    }
+}
+
+impl From<engine::Schedule> for Schedule {
+    fn from(schedule: engine::Schedule) -> Self {
+        Schedule {
+            memory: schedule.memory.into(),
+            due: schedule.due.0,
         }
     }
 }

@@ -19,7 +19,9 @@ COPY --from=deps /repo/web/node_modules ./node_modules
 ARG NEXT_PUBLIC_SUPABASE_URL
 ARG NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN npm run build
+# A deployed build is given the key its Server Actions' addresses come from, so they stay the same
+# between deploys; without it, as on a pull request or a machine, each build has its own.
+RUN --mount=type=secret,id=server_actions_key,env=NEXT_SERVER_ACTIONS_ENCRYPTION_KEY npm run build
 
 FROM node:24.22.0-trixie-slim@sha256:a6155384446670e9719bdc4fd0ebe4d4b29fb32a8d6aa523da3547a6cfbcf22c AS runtime
 WORKDIR /app

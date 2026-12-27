@@ -1,5 +1,5 @@
-//! FSRS-6 scheduling: a card's memory state and next due time from its review history, and
-//! today's list: the cards a study day still holds, from its reviews.
+//! FSRS-6 and FSRS-7 scheduling: a card's memory state and next due time from its review history,
+//! and today's list: the cards a study day still holds, from its reviews.
 //!
 //! Card text markup, a Markdown subset and Anki's cloze syntax, is parsed by [`parse_markup`].
 //!
@@ -12,12 +12,15 @@
 use std::fmt;
 
 mod fsrs;
+mod fsrs7;
 mod markup;
+mod schedule;
 mod today;
 
 pub use markup::{
     Block, Cloze, Document, Inline, List, ListItem, SubList, escape_literal, parse_markup,
 };
+pub use schedule::{Fsrs7State, FuzzedReview, Memory, Model, ModelChange, Schedule, schedule};
 pub use today::{StudyDay, Today, today};
 
 const SECONDS_PER_DAY: i64 = 86_400;
@@ -48,7 +51,7 @@ pub enum Error {
 /// A floating-point quantity the engine takes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Quantity {
-    /// Stability: at least 0.001 days.
+    /// Stability: at least 0.001 days in FSRS-6; from 0.0001 to 36500 in FSRS-7.
     Stability,
     /// Difficulty: from 1 to 10.
     Difficulty,
@@ -129,15 +132,20 @@ impl From<Answer> for Rating {
 pub struct Timestamp(pub i64);
 
 impl Timestamp {
-    /// Whole days from `earlier` to `self`; refused when `self` is before `earlier`.
-    fn days_since(self, earlier: Timestamp) -> Result<i64, Error> {
+    /// Seconds from `earlier` to `self`; refused when `self` is before `earlier`.
+    fn seconds_since(self, earlier: Timestamp) -> Result<i64, Error> {
         if self < earlier {
             return Err(Error::ReviewBeforeLastReview {
                 last_review: earlier,
                 review: self,
             });
         }
-        Ok(self.0.saturating_sub(earlier.0) / SECONDS_PER_DAY)
+        Ok(self.0.saturating_sub(earlier.0))
+    }
+
+    /// Whole days from `earlier` to `self`; refused when `self` is before `earlier`.
+    fn days_since(self, earlier: Timestamp) -> Result<i64, Error> {
+        Ok(self.seconds_since(earlier)? / SECONDS_PER_DAY)
     }
 
     fn plus_days(self, days: u32) -> Timestamp {
@@ -154,7 +162,7 @@ pub struct Review {
     pub at: Timestamp,
 }
 
-/// A card's memory state after at least one review.
+/// A card's FSRS-6 memory state after at least one review.
 ///
 /// The engine produces it from [`review`] or [`replay`], and [`MemoryState::from_parts`]
 /// rebuilds it from the parts a caller persisted. A state rebuilt from the parts of
@@ -252,7 +260,8 @@ fn check(quantity: Quantity, value: f64, min: f64, max: f64) -> Result<(), Error
     }
 }
 
-/// Reviews a card, or a new card when `state` is `None`, and returns its new state and due time.
+/// Reviews a card, or a new card when `state` is `None`, by FSRS-6, and returns its new state and
+/// due time.
 ///
 /// With a `fuzz` factor, an interval of at least 2.5 days is spread as py-fsrs fuzzes it;
 /// without one, the interval is not fuzzed. The state is the same either way.
@@ -294,7 +303,8 @@ pub fn review(
     Ok((next, now.plus_days(days)))
 }
 
-/// Replays a history, in the order the reviews happened, into the card's state; `None` when empty.
+/// Replays a history, in the order the reviews happened, into the card's FSRS-6 state;
+/// `None` when empty.
 ///
 /// Fuzz moves only due times, never a state, so the history carries no fuzz factor.
 pub fn replay(history: &[Review]) -> Result<Option<MemoryState>, Error> {

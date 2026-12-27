@@ -7,6 +7,12 @@ import 'package:knowno/study/src/rust/api/engine.dart';
 /// The engine's own reference values, written by `engine/tests/fixtures/generate.py`.
 const _fixtures = '../engine/tests/fixtures/reference.json';
 
+/// FSRS-7's reference values, written by `engine/tests/fixtures/fsrs7/`.
+const _fsrs7Fixtures = '../engine/tests/fixtures/reference-fsrs7.json';
+
+/// The relative tolerance `engine/tests/reference_fsrs7.rs` holds FSRS-7 to.
+const _fsrs7RelativeTolerance = 2e-3;
+
 /// The relative tolerance `engine/tests/reference.rs` holds the engine to.
 const _relativeTolerance = 1e-9;
 
@@ -97,6 +103,61 @@ void main() {
     final plain = await reviewCard(state: state, answer: Answer.know, at: at);
     expect(plain.due, isNot(step['due']));
   });
+
+  test(
+    "scheduling a history returns the last step of fsrs-rs's reference, by the "
+    'model in force',
+    () async {
+      final fixtures = jsonDecode(
+        File(_fsrs7Fixtures).readAsStringSync(),
+      ) as Map<String, dynamic>;
+      expect(fixtures['generator'], 'fsrs-rs 7.0.0');
+      final reviews =
+          ((fixtures['sequences'] as List<dynamic>).singleWhere(
+                (sequence) =>
+                    (sequence as Map<String, dynamic>)['name'] ==
+                    'lapse-and-recover',
+              ) as Map<String, dynamic>)['reviews']
+              as List<dynamic>;
+      final history = [
+        for (final review in reviews.cast<Map<String, dynamic>>())
+          FuzzedReviewRecord(
+            answer: review['rating'] == 1 ? Answer.dontKnow : Answer.know,
+            at: review['at'] as int,
+          ),
+      ];
+      final step = reviews.last as Map<String, dynamic>;
+      // Rating 3 is the "Know" button.
+      expect(step['rating'], 3);
+      final at = step['at'] as int;
+
+      final scheduled = await schedule(history: history, changes: []);
+
+      final memory = scheduled!.memory as MemoryParts_Fsrs7;
+      Matcher near(String part) {
+        final value = step[part] as num;
+        return closeTo(value, value * _fsrs7RelativeTolerance);
+      }
+
+      expect(memory.stability, near('stability'));
+      expect(memory.stabilityFast, near('stability_fast'));
+      expect(memory.difficulty, near('difficulty'));
+      expect(memory.lastReview, at);
+      const day = 86400;
+      expect(scheduled.due, at + (step['interval'] as num).round() * day);
+      expect(
+        await memoryRetrievability(memory: memory, at: scheduled.due),
+        closeTo(0.9, 0.02),
+      );
+
+      // Control: moved to FSRS-6 after its last review, the card keeps its due time.
+      final changes = [ModelChange(since: at + 1, model: Model.fsrs6)];
+      final moved = await schedule(history: history, changes: changes);
+      expect(moved!.memory, isA<MemoryParts_Fsrs6>());
+      expect(moved.due, scheduled.due);
+      expect(await schedule(history: [], changes: changes), isNull);
+    },
+  );
 
   test(
     'a review dated before the last one arrives as a typed engine error',

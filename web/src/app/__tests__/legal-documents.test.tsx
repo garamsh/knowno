@@ -149,7 +149,8 @@ describe("the privacy policy", () => {
 
     const processors = within(screen.getByRole("region", { name: "개인정보 처리의 위탁" }));
     expect(processors.getByText(/^RevenueCat: .*구독 상태/)).toBeInTheDocument();
-    expect(processors.queryByText(/^Apple:/)).not.toBeInTheDocument();
+    // Apple is a processor for its sign-in alone, not for a purchase.
+    expect(processors.getByText(/^Apple: /)).not.toHaveTextContent(/구매|결제/);
     const sharing = within(screen.getByRole("region", { name: "개인정보의 제3자 제공" }));
     expect(
       sharing.getByText(/\(App Store 또는 Google Play\)가 판매자로서 결제와 환불을 처리하고/),
@@ -314,6 +315,66 @@ describe("the privacy policy", () => {
         "카드와 노트에 붙인 사진과 음성을 서버(AWS)에 저장한다는 것을 더했어요. 새로 모으는 것이 아니라 글에 빠져 있던 내용이에요.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("says what Apple sign-in receives, and names Apple as a processor with its country abroad", async () => {
+    await render(PrivacyPage, {});
+
+    const items = within(
+      screen.getByRole("region", { name: "수집하는 개인정보 항목과 수집 방법" }),
+    );
+    expect(
+      items.getByText(
+        "Apple 로그인: iOS 앱과 웹에서 Apple 로그인을 하면 Apple이 전달하는 이메일 주소와 Apple 계정 식별자를 받아요. 이름은 처음 로그인할 때 Apple이 전달하면 받아 저장해요. “나의 이메일 가리기”를 고르면 실제 주소 대신 Apple이 만든 전달용 주소를 받아요. 프로필 사진과 비밀번호는 받지 않아요.",
+      ),
+    ).toBeInTheDocument();
+    expect(items.getByText(/Google 로그인이나 Apple 로그인을 하거나/)).toBeInTheDocument();
+    const processors = within(screen.getByRole("region", { name: "개인정보 처리의 위탁" }));
+    expect(
+      processors.getByText(
+        "Apple: Apple 계정으로 로그인. 그리고 계정을 삭제할 때 Apple 로그인 연결 해제",
+      ),
+    ).toBeInTheDocument();
+    const overseas = within(screen.getByRole("region", { name: "개인정보의 국외 이전" }));
+    expect(
+      overseas.getByText(
+        "Apple(apple.com): 미국 회사예요. Apple 로그인을 할 때 이메일 주소, 이름과 Apple 계정 식별자가 로그인을 위해 오가고, 보관은 Apple의 정책을 따라요. iOS 앱에서 계정을 삭제할 때는 Apple 로그인 연결을 끊으려고 Apple이 준 일회용 확인 코드를 Apple에 보내요.",
+      ),
+    ).toBeInTheDocument();
+    // A paragraph holds more than the sentence asserted, so this matches by presence.
+    expect(
+      overseas.getByText(/Apple 로그인을 쓰지 않으면 로그인 정보가 Apple과 오가지 않아요[.]$/),
+    ).toBeInTheDocument();
+  });
+
+  it("says what Google may handle at its sign-in, and that the service's use is counted", async () => {
+    await render(PrivacyPage, {});
+
+    const items = within(
+      screen.getByRole("region", { name: "수집하는 개인정보 항목과 수집 방법" }),
+    );
+    // The row holds more than the sentence asserted, so this matches by presence.
+    expect(
+      items.getByText(
+        /^로그인: .*Google 로그인을 할 때 Google의 로그인 화면과 라이브러리가 전화번호, 기기 식별자, IP 주소로 추정한 대략적인 위치 같은 정보를 처리할 수 있고, Google의 개인정보처리방침을 따라요[.]$/,
+      ),
+    ).toBeInTheDocument();
+    const purposes = within(screen.getByRole("region", { name: "개인정보의 이용 목적" }));
+    expect(
+      purposes.getByText(
+        "가입한 사람 수와 학습한 사람 수를 세어 서비스가 얼마나 쓰이는지 확인해요.",
+      ),
+    ).toBeInTheDocument();
+    const changes = within(screen.getByRole("region", { name: "시행일과 변경" }));
+    for (const added of [
+      "Apple 로그인으로 받는 정보와 Apple을 더했어요.",
+      "가입한 사람 수와 학습한 사람 수를 센다는 이용 목적을 더했어요.",
+      "Google 로그인을 할 때 Google이 처리할 수 있는 정보를 더했어요.",
+    ]) {
+      expect(
+        changes.getByText(`${added} 새로 모으는 것이 아니라 글에 빠져 있던 내용이에요.`),
+      ).toBeInTheDocument();
+    }
   });
 
   it("says until when the earlier policy applies and what changes from it", async () => {

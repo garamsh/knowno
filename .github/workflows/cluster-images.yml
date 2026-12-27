@@ -101,27 +101,41 @@ jobs:
           chmod +x "$RUNNER_TEMP/regctl-bin/regctl"
           echo "$RUNNER_TEMP/regctl-bin" >> "$GITHUB_PATH"
       # The stage: a registry on the runner that the build pushes to, so the build holds no
-      # credential. The builder shares the runner's network to reach it.
+      # registry credential. The builder shares the runner's network to reach it.
       - run: >-
           docker run --detach --rm --name stage --publish 127.0.0.1:5000:5000
           mirror.gcr.io/library/registry:3@sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
           driver-opts: network=host
+      # The web image keeps its Server Actions' addresses between deploys, which takes one key for
+      # every build (web/Dockerfile). A key of 32 bytes in base64 is `openssl rand -base64 32`.
+      - if: matrix.image == 'web'
+        env:
+          KEY: ${{ secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY }}
+        run: |
+          test -n "$KEY" ||
+            { echo '::error::the secret NEXT_SERVER_ACTIONS_ENCRYPTION_KEY of the environment cluster-images is unset'; exit 1; }
+          test "$(printf %s "$KEY" | base64 --decode 2>/dev/null | wc -c)" -eq 32 ||
+            { echo '::error::the secret NEXT_SERVER_ACTIONS_ENCRYPTION_KEY is not 32 bytes in base64'; exit 1; }
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         id: build
+        env:
+          SERVER_ACTIONS_KEY: ${{ matrix.image == 'web' && secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY || '' }}
         with:
           context: .
           file: ${{ matrix.image == 'web' && 'web/Dockerfile' || format('supabase/{0}.Dockerfile', matrix.image) }}
           platforms: linux/amd64
           build-args: ${{ matrix.image == 'web' && env.WEB_BUILD_ARGS || '' }}
+          secret-envs: ${{ matrix.image == 'web' && 'server_actions_key=SERVER_ACTIONS_KEY' || '' }}
           # One manifest per image, as garamsh/garam-landing publishes.
           provenance: false
           sbom: false
           push: true
           tags: localhost:5000/knowno/${{ matrix.image }}:build
-          cache-from: type=gha,scope=${{ matrix.image }}
-          cache-to: type=gha,scope=${{ matrix.image }},mode=max
+          # The web image's build takes a secret, so its layers are not cached.
+          cache-from: ${{ matrix.image != 'web' && format('type=gha,scope={0}', matrix.image) || '' }}
+          cache-to: ${{ matrix.image != 'web' && format('type=gha,scope={0},mode=max', matrix.image) || '' }}
       # The login comes after the build, so no build step runs while the runner holds the
       # credential. An unset registry would send the password to Docker Hub, so it fails first.
       - env:
