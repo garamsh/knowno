@@ -35,8 +35,6 @@ const ids = (cards: readonly TestCard[]) => cards.map((each) => each.id as strin
 
 /** A state due at [due] after an interval of [days] days. */
 const dueAfter = (due: number, days: number): CardState => ({
-  stability: days,
-  difficulty: 5,
   lastReview: due - days * day,
   due,
 });

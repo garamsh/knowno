@@ -275,16 +275,12 @@ void main() {
               fuzzFactor: FuzzFactor.draw(FirstDraw()),
             ),
         ];
-        CardState? state;
-        for (final review in reviews) {
-          state = await scheduler.review(
-            state,
-            review.answer,
-            review.reviewedAt,
-            fuzz: review.fuzzFactor,
-          );
-        }
-        await repository.record(card, reviews, state!, at: answers.last.$2);
+        await repository.record(
+          card,
+          reviews,
+          scheduler.fold,
+          at: answers.last.$2,
+        );
       }
 
       final tenth = DateTime.utc(2026, 10, 10, 9);

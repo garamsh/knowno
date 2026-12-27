@@ -15,7 +15,10 @@ import '../word_breaks.dart';
 /// Recalls each state at its difficulty over ten.
 class _RecallScheduler extends Fake implements Scheduler {
   @override
-  Future<List<CardState>> history(List<ReviewRow> reviews) async => [];
+  Future<List<CardState>> history(
+    List<ReviewRow> reviews,
+    List<ScheduleModelRow> models,
+  ) async => [];
 
   @override
   Future<double> retrievability(CardState state, DateTime at) async =>
@@ -46,10 +49,13 @@ Future<void> _pump(WidgetTester tester, Locale locale) async {
       DuplicateFront() => fail('the setup saved a duplicate'),
     };
     await db
-        .into(db.cardStates)
+        .into(db.cardMemories)
         .insert(
-          CardStatesCompanion.insert(
+          CardMemoriesCompanion.insert(
             cardId: card.value,
+
+            model: 6,
+            reviewCount: 1,
             stability: 5,
             difficulty: recall * 10,
             lastReview: at,
