@@ -6,28 +6,11 @@ import { useReducedMotion } from "@/design/brand";
 
 import {
   checkedCount,
-  claimedEvent,
-  conversationKey,
   ownConversation,
   readyProposal,
+  storedText,
+  subscribeToStored,
 } from "../conversation";
-
-function subscribe(changed: () => void) {
-  window.addEventListener("storage", changed);
-  window.addEventListener(claimedEvent, changed);
-  return () => {
-    window.removeEventListener("storage", changed);
-    window.removeEventListener(claimedEvent, changed);
-  };
-}
-
-function storedText(): string | null {
-  try {
-    return window.localStorage.getItem(conversationKey);
-  } catch {
-    return null;
-  }
-}
 
 /**
  * How many cards 말랑이 has ready to add: those checked in the proposal not yet added, read from
@@ -35,7 +18,7 @@ function storedText(): string | null {
  * keeps no chat.
  */
 export function useReadyCards(owner: string | null): number {
-  const stored = useSyncExternalStore(subscribe, storedText, () => null);
+  const stored = useSyncExternalStore(subscribeToStored, storedText, () => null);
   const ready = owner === null ? null : readyProposal(ownConversation(stored, owner));
   return ready && ready.proposal.kind === "cards" ? checkedCount(ready) : 0;
 }

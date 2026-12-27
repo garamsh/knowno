@@ -41,6 +41,14 @@ beforeAll(async () => {
 vi.mock("next/headers", () => import("@/testing/next-headers"));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
+// 홈's ways into the chat, which the web does not offer, are drawn in the tests that say so.
+const chat = vi.hoisted(() => ({ offered: false }));
+vi.mock("@/features/assistant/offered", () => ({
+  get chatOffered() {
+    return chat.offered;
+  },
+}));
+
 const due = { stability: 3, difficulty: 5, lastReview: start - 4 * day, due: start - day };
 const notDue = { stability: 30, difficulty: 5, lastReview: start - day, due: start + 9 * day };
 
@@ -54,6 +62,7 @@ describe("홈 and the 노트 page", () => {
     server.use(...postgrest.handlers);
   });
   afterEach(() => {
+    chat.offered = false;
     vi.useRealTimers();
   });
 
@@ -779,19 +788,31 @@ describe("홈 and the 노트 page", () => {
     expect(sky).toHaveClass("bg-hero");
     expect(sky.querySelector('img[src*="knowno-thinking"]')).not.toBeNull();
     expect(screen.queryByRole("region", { name: /일 연속$/ })).not.toBeInTheDocument();
-    // The links are the profile button, which opens 설정, the mascot and the one action, both
-    // 말랑이's chat (#722).
+    // The one link is the profile button, which opens 설정: the mascot leads nowhere.
+    expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+      "/account",
+    ]);
+    // The page's one way on, in the primary fill, opens 새 노트.
+    const create = screen.getByRole("button", { name: "새 노트 만들기" });
+    expect(create).toHaveClass("bg-primary");
+    await userEvent.click(create);
+    expect(screen.getByRole("textbox", { name: "노트 이름" })).toBeInTheDocument();
+    cleanup();
+
+    // Where the chat is offered, the mascot and the first note are 말랑이's (#722).
+    chat.offered = true;
+    await render(Today, {});
     expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
       "/account",
       "/assistant",
       "/assistant",
     ]);
-    // The first note is made with 말랑이, the page's one way on, in the primary fill.
     expect(screen.getByRole("link", { name: "말랑이와 첫 노트 만들기" })).toHaveClass("bg-primary");
     expect(screen.queryByRole("button", { name: "새 노트 만들기" })).not.toBeInTheDocument();
   });
 
   it("makes the mascot 말랑이's entry, its bubble saying how many cards it has ready while a proposal waits", async () => {
+    chat.offered = true;
     postgrest.seed("decks", deckRow("d-fr", "French"));
     postgrest.seed("cards", cardRow("c-chat", "d-fr", "chat"));
     postgrest.seed("card_memories", memoryRow("c-chat", due));
@@ -847,6 +868,13 @@ describe("홈 and the 노트 page", () => {
     ).toBeInTheDocument();
     cleanup();
 
+    // Where the chat is not offered, nothing says cards are ready.
+    chat.offered = false;
+    await render(Today, {});
+    expect(screen.queryByText(/만들어 뒀어요/)).not.toBeInTheDocument();
+    cleanup();
+    chat.offered = true;
+
     // Control: once added, nothing is ready.
     store({ deck: { id: "d1", name: "영단어" }, count: 12 });
     await render(Today, {});
@@ -855,6 +883,7 @@ describe("홈 and the 노트 page", () => {
   });
 
   it("offers 말랑이's chat over the mascot once a day, its line by 홈's state, inside the link that opens the chat", async () => {
+    chat.offered = true;
     window.localStorage.clear();
     const offered = async (words: string) => {
       const bubble = await screen.findByText(words, undefined, { timeout: 3000 });

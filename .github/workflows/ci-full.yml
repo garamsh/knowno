@@ -1,0 +1,65 @@
+name: ci-full
+
+# The whole check set, and `ci (full)`, the record of it that a release tag, a promoted image and
+# main itself need (docs/architecture/ci.md, ADR 0338). Every four hours it runs on dev, the default
+# branch, where dev has moved past the last commit the set passed on; by hand it runs on the commit
+# of the branch it is given. The jobs are ci.yml's, called. `ci (full)` is in this file alone: a job
+# skipped on a pull request would report a check of that name as passed on the pull request's head,
+# which main's protection would take.
+on:
+  schedule:
+    - cron: '17 */4 * * *'
+  workflow_dispatch:
+
+permissions: read-all
+
+# One run at a time and none cancelled in progress; a run by hand is in a group of its own commit, so
+# nothing replaces it.
+concurrency:
+  group: ci-full-${{ github.event_name == 'schedule' && 'schedule' || github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  moved:
+    concurrency: { group: lane-gate, queue: max, cancel-in-progress: false }
+    name: has dev moved
+    runs-on: ubuntu-24.04
+    outputs:
+      run: ${{ steps.moved.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version-file: scripts/.deno-version
+      # A commit the set already passed on is not run again on a schedule. Where that cannot be read,
+      # the set runs.
+      - id: moved
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && scripts/run.sh full-run "$GITHUB_SHA"; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "dev has not moved past $GITHUB_SHA, where ci (full) passed" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  set:
+    needs: moved
+    if: needs.moved.outputs.run == 'true'
+    uses: ./.github/workflows/ci.yml
+
+  full:
+    concurrency: { group: lane-verdict, queue: max, cancel-in-progress: false }
+    name: ci (full)
+    needs: [moved, set]
+    if: ${{ always() && needs.moved.outputs.run != 'false' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          RESULT: ${{ needs.set.result }}
+        run: |
+          echo "the whole set: $RESULT" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$RESULT" = success
