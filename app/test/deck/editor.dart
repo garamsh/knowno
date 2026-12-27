@@ -29,6 +29,19 @@ Future<void> storeLabelPresets(
 /// The card's column of 칸.
 final blockList = find.byType(BlockList);
 
+/// Expects every filled button in the column to be tonal: a 칸 is white, where
+/// a secondary one shows its edge alone.
+void expectButtonsShowOnSurface(WidgetTester tester) {
+  final variants = {
+    for (final button in tester.widgetList<AppButton>(
+      find.descendant(of: blockList, matching: find.byType(AppButton)),
+    ))
+      button.variant,
+  };
+  expect(variants, contains(AppButtonVariant.tonal));
+  expect(variants, isNot(contains(AppButtonVariant.secondary)));
+}
+
 /// The [index]th text field of the column: a new card's 앞면 is the first and
 /// its 뒷면 the second.
 Finder blockField([int index = 0]) =>

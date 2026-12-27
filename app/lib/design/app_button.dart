@@ -21,8 +21,9 @@ enum AppButtonVariant {
   secondary,
 
   /// A list screen's own action beside its title, which is not the screen's
-  /// primary: the [AppColors.brandTint] fill under an [AppColors.accent]
-  /// label on its [AppColors.edge].
+  /// primary, or an action on the surface, where [secondary] does not show:
+  /// the [AppColors.brandTint] fill under an [AppColors.accent] label on its
+  /// [AppColors.edge].
   tonal,
 
   /// A quiet action on the ground with no edge, where the screen's one

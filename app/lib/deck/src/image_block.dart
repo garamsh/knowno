@@ -426,7 +426,7 @@ class _ImageBlockFieldsState extends ConsumerState<ImageBlockFields> {
   /// pick is stored.
   Widget _pickButton(String label, ImageOrigin origin) => AppButton(
     label: label,
-    variant: AppButtonVariant.secondary,
+    variant: AppButtonVariant.tonal,
     loading: _picking == origin,
     onPressed: _busy ? null : () => _pick(origin),
   );
@@ -485,7 +485,7 @@ class _ImageBlockFieldsState extends ConsumerState<ImageBlockFields> {
         ),
         AppButton(
           label: l10n.imageAddBox,
-          variant: AppButtonVariant.secondary,
+          variant: AppButtonVariant.tonal,
           onPressed: () => _addBox(
             () => _draft.add(
               x: _newBox.x,
@@ -502,7 +502,7 @@ class _ImageBlockFieldsState extends ConsumerState<ImageBlockFields> {
         _pickButton(l10n.imageRetake, ImageOrigin.camera),
         AppButton(
           label: l10n.imageRemove,
-          variant: AppButtonVariant.secondary,
+          variant: AppButtonVariant.tonal,
           onPressed: _busy
               ? null
               : () => _removeNow(_draft.clear, l10n.deletedImage),
@@ -779,7 +779,7 @@ class _ImageBlockFieldsState extends ConsumerState<ImageBlockFields> {
         ),
         AppButton(
           label: l10n.imageBoxDelete,
-          variant: AppButtonVariant.secondary,
+          variant: AppButtonVariant.tonal,
           onPressed: () =>
               _removeNow(() => _draft.remove(index), l10n.deletedBox),
         ),
