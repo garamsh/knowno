@@ -17,7 +17,7 @@ This supersedes the ways into the chat that [ADR 0248](0248-meet-malangi-on-home
 
 ## Consequences
 
-A user makes cards by hand, from a photo, from a file or through a connected AI. The switch and the code behind it are carried, tested, by both clients until the owner decides to bring the chat back or to delete it. An app of an earlier version still opens the chat, so the function goes on answering. "지난 대화" and what is left in it go with the release after.
+A user makes cards by hand, from a photo, from a file or through a connected AI. The switch and the code behind it are carried, tested, by both clients until the owner decides to bring the chat back or to delete it. An app of an earlier version still opens the chat, so the function goes on answering. "지난 대화" adds cards through the function's commit, which asks no model: messages can be refused, by taking the plans' configuration or key away, and the cards are still added, but not once the function itself is removed. "지난 대화" and what is left in it go with the release after.
 
 ## Signs the decision was wrong
 
