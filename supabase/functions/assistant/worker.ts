@@ -19,7 +19,6 @@ import {
   finishStep,
   MAX_READING,
   nextStep,
-  photoUrl,
   type Step,
   type StepOutcome,
   type StepUsage,
@@ -37,6 +36,12 @@ import {
   sseEvents,
   StreamError,
 } from "./providers.ts";
+import {
+  dropCopy,
+  pixelsAt,
+  type ShownPhoto,
+  shownPhoto,
+} from "./shown_photo.ts";
 import {
   jpegAddress,
   liesAs,
@@ -277,25 +282,6 @@ async function readOnce(
   };
 }
 
-/** The bytes of the photo at [address], null when they cannot be had or are too many to send. */
-async function photoAt(
-  address: string,
-  deps: WorkerDeps,
-): Promise<Uint8Array | null> {
-  try {
-    const response = await deps.supabase.fetch(address);
-    if (!response.ok) {
-      await response.body?.cancel();
-      return null;
-    }
-    const photo = new Uint8Array(await response.arrayBuffer());
-    return photo.length > MAX_TURNED_BYTES ? null : photo;
-  } catch (error) {
-    if (!fetchFailed(error)) throw error;
-    return null;
-  }
-}
-
 /**
  * Reads [step]'s photo with the model it names. A photo the model says lies on its side is turned and
  * asked for again, up to `MAX_TURNS_TRIED` times, each answer added to the turn before: a model that
@@ -304,19 +290,54 @@ async function photoAt(
  * the page.
  */
 async function read(step: Step, deps: WorkerDeps): Promise<Read> {
+  const started = deps.now();
   let apiKey;
-  let address;
+  let photo;
   try {
     apiKey = await deps.keys.get(step.provider);
     if (apiKey === null) return NOT_SENT;
-    address = await photoUrl(step.userId, step.photoId, deps.supabase);
+    photo = await shownPhoto(
+      step,
+      deps,
+      () => deps.now() - started >= STEP_LIMIT_MS,
+    );
   } catch (error) {
     if (!(error instanceof SupabaseError)) throw error;
     return NOT_SENT;
   }
-  if (address === null) return { ...NOT_SENT, outcome: "unreadable" };
-  const key = apiKey;
-  const started = deps.now();
+  if (photo === null) return { ...NOT_SENT, outcome: "unreadable" };
+  try {
+    return await readShown(step, photo, apiKey, started, deps);
+  } finally {
+    if (photo.copied) await forgetCopy(step, started, deps);
+  }
+}
+
+/**
+ * Deletes the copy of [step]'s photo, now read. One Storage does not delete is logged and goes with
+ * the job's photos, or with the uploads no job names once it is 24 hours old.
+ */
+async function forgetCopy(
+  step: Step,
+  started: number,
+  deps: WorkerDeps,
+): Promise<void> {
+  try {
+    await dropCopy(step, deps.supabase);
+  } catch (error) {
+    if (!(error instanceof SupabaseError)) throw error;
+    unavailable(deps, started);
+  }
+}
+
+/** Reads [step]'s photo at [address], turning it as `read` says, within the step's time from [started]. */
+async function readShown(
+  step: Step,
+  { address }: ShownPhoto,
+  key: string,
+  started: number,
+  deps: WorkerDeps,
+): Promise<Read> {
   let calls = 0;
   let usage = NOTHING;
   const attempt = async (photo: string, prompt: string) => {
@@ -347,8 +368,9 @@ async function read(step: Step, deps: WorkerDeps): Promise<Read> {
     }
     if (lies === null || lies === "unsure") break;
     quarters = (quarters + QUARTERS[lies]) % 4;
-    photo ??= await photoAt(address, deps);
-    const set = photo === null || quarters === 0
+    photo ??= await pixelsAt(address, deps);
+    const set = photo === null || photo.length > MAX_TURNED_BYTES ||
+        quarters === 0
       ? null
       : turned(photo, quarters);
     if (set === null) break;

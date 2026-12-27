@@ -36,16 +36,21 @@ export async function deleteUser(
 }
 
 /**
- * The private buckets holding a user's files in a folder named by its id: its media (ADR 0107) and
- * the photos it sent 말랑이 (ADR 0198).
+ * The folders of private buckets holding a user's files, each by its bucket and what stands before
+ * the user's id: its media (ADR 0107), the photos it sent 말랑이 (ADR 0198) and the copies made of
+ * them (ADR 0346).
  */
-const BUCKETS = ["media", "assistant-photos"] as const;
-type Bucket = (typeof BUCKETS)[number];
+const FOLDERS = [
+  { bucket: "media", under: "" },
+  { bucket: "assistant-photos", under: "" },
+  { bucket: "assistant-photos", under: "pixels/" },
+] as const;
+type Bucket = (typeof FOLDERS)[number]["bucket"];
 /** How many objects one listing returns, and so one delete removes. */
 const MEDIA_PAGE = 1000;
 
 /**
- * Deletes every object in the user's folder of each bucket, a page at a time, through the Storage
+ * Deletes every object in each of the user's folders, a page at a time, through the Storage
  * API: the database refuses a direct delete, which would leave the bytes behind. Throws
  * [SupabaseError] when Storage cannot be reached, refuses, or deletes none of a listed page.
  */
@@ -53,12 +58,13 @@ export async function deleteMedia(
   userId: UserId,
   deps: SupabaseDeps,
 ): Promise<void> {
-  for (const bucket of BUCKETS) {
+  for (const { bucket, under } of FOLDERS) {
+    const folder = `${under}${userId}`;
     for (;;) {
-      const names = await listMedia(bucket, userId, deps);
+      const names = await listMedia(bucket, folder, deps);
       if (names.length === 0) break;
       const deleted = await storage(deps, `object/${bucket}`, "DELETE", {
-        prefixes: names.map((name) => `${userId}/${name}`),
+        prefixes: names.map((name) => `${folder}/${name}`),
       });
       if (!Array.isArray(deleted) || deleted.length === 0) {
         throw new SupabaseError("storage deleted none of the listed media");
@@ -67,14 +73,14 @@ export async function deleteMedia(
   }
 }
 
-/** The names, relative to the user's folder of [bucket], of up to [MEDIA_PAGE] of its objects. */
+/** The names, relative to [folder] of [bucket], of up to [MEDIA_PAGE] of its objects. */
 async function listMedia(
   bucket: Bucket,
-  userId: UserId,
+  folder: string,
   deps: SupabaseDeps,
 ): Promise<string[]> {
   const listed = await storage(deps, `object/list/${bucket}`, "POST", {
-    prefix: userId,
+    prefix: folder,
     limit: MEDIA_PAGE,
     offset: 0,
   });

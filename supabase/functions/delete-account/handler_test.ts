@@ -352,13 +352,19 @@ Deno.test("the user's media objects are deleted page by page before the user, an
   );
 });
 
-Deno.test("the user's chat photos are deleted before the user, and no one else's", async () => {
+Deno.test("the user's chat photos and the copies made of them are deleted before the user, and no one else's", async () => {
   const own = `${ADA}/e0000000-0000-4000-8000-000000000001`;
   const other = `${GRACE}/e0000000-0000-4000-8000-000000000002`;
-  const r = await run({ photos: [own, other] });
+  const r = await run({
+    photos: [own, other, `pixels/${own}`, `pixels/${other}`],
+  });
   assert.equal(r.status, 204);
-  assert.deepEqual([...r.fake.photos], [other], "only Grace's photo is left");
-  const photoDelete = r.fake.calls.findIndex((c) =>
+  assert.deepEqual(
+    [...r.fake.photos],
+    [other, `pixels/${other}`],
+    "only Grace's photo and its copy are left",
+  );
+  const photoDelete = r.fake.calls.findLastIndex((c) =>
     c.method === "DELETE" &&
     c.url.endsWith("/storage/v1/object/assistant-photos")
   );

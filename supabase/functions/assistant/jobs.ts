@@ -12,8 +12,17 @@ import {
 import { type Provider, PROVIDERS } from "../_shared/keys.ts";
 import { type Effort, EFFORTS, rpc } from "./supabase.ts";
 
-/** The private bucket holding the chat's photos under `{user id}/{photo id}`. */
+/**
+ * The private bucket holding the chat's photos under `{user id}/{photo id}`, and under `pixels/` the
+ * copies made of them (ADR 0346), where the bucket's policies let no user read, write or delete.
+ */
 export const PHOTO_BUCKET = "assistant-photos";
+/** The name in the bucket of [userId]'s photo [photoId], as its owner uploaded it. */
+export const uploadName = (userId: UserId, photoId: string) =>
+  `${userId}/${photoId}`;
+/** The name in the bucket of the copy of [userId]'s photo [photoId]. */
+export const copyName = (userId: UserId, photoId: string) =>
+  `pixels/${userId}/${photoId}`;
 /** The most photos one job reads, as `start_assistant_job` holds it. */
 export const MAX_JOB_PHOTOS = 50;
 /** The longest reading a photo keeps, as the table holds it. */
@@ -328,9 +337,11 @@ async function storage(
   path: string,
   method: string,
   body: unknown,
+  signal?: AbortSignal,
 ): Promise<Response> {
   return await deps.fetch(`${deps.url}/storage/v1/${path}`, {
     method,
+    signal,
     headers: {
       apikey: deps.serviceRoleKey,
       Authorization: `Bearer ${deps.serviceRoleKey}`,
@@ -343,19 +354,20 @@ async function storage(
 }
 
 /**
- * An https address the provider fetches [userId]'s photo [photoId] at for `PHOTO_URL_SECONDS`, or
- * null when Storage holds no such photo.
+ * An https address the bucket's object [name] is fetched at for `PHOTO_URL_SECONDS`, or null when
+ * Storage holds no such object.
  */
 export async function photoUrl(
-  userId: UserId,
-  photoId: string,
+  name: string,
   deps: SupabaseDeps,
+  signal?: AbortSignal,
 ): Promise<string | null> {
   const response = await storage(
     deps,
-    `object/sign/${PHOTO_BUCKET}/${userId}/${photoId}`,
+    `object/sign/${PHOTO_BUCKET}/${name}`,
     "POST",
     { expiresIn: PHOTO_URL_SECONDS },
+    signal,
   );
   // Storage answers a missing object 400 or 404, by its version.
   if (response.status === 400 || response.status === 404) {
@@ -373,6 +385,36 @@ export async function photoUrl(
   return `${deps.url}/storage/v1${signed.signedURL}`;
 }
 
+/** Stores [bytes], an image of [type], as the bucket's object [name], over one already there. */
+export async function storeObject(
+  name: string,
+  bytes: Uint8Array<ArrayBuffer>,
+  type: string,
+  deps: SupabaseDeps,
+  signal: AbortSignal,
+): Promise<void> {
+  const response = await deps.fetch(
+    `${deps.url}/storage/v1/object/${PHOTO_BUCKET}/${name}`,
+    {
+      method: "POST",
+      signal,
+      headers: {
+        apikey: deps.serviceRoleKey,
+        Authorization: `Bearer ${deps.serviceRoleKey}`,
+        "Content-Type": type,
+        "x-upsert": "true",
+      },
+      body: bytes,
+    },
+  ).catch((cause: unknown) => {
+    throw new SupabaseError("storage could not be reached", { cause });
+  });
+  await response.body?.cancel();
+  if (!response.ok) {
+    throw new SupabaseError(`storage answered ${response.status}`);
+  }
+}
+
 /** Deletes the bucket's objects named [names]; one already gone is no failure. */
 export async function deleteObjects(
   names: readonly string[],
@@ -388,13 +430,16 @@ export async function deleteObjects(
   }
 }
 
-/** Deletes [userId]'s photos [photoIds] from the bucket; one already gone is no failure. */
+/** Deletes [userId]'s photos [photoIds] and their copies; one already gone is no failure. */
 export function deletePhotos(
   userId: UserId,
   photoIds: readonly string[],
   deps: SupabaseDeps,
 ): Promise<void> {
-  return deleteObjects(photoIds.map((id) => `${userId}/${id}`), deps);
+  return deleteObjects(
+    photoIds.flatMap((id) => [uploadName(userId, id), copyName(userId, id)]),
+    deps,
+  );
 }
 
 /**
@@ -434,8 +479,8 @@ export async function unclearedJobs(deps: SupabaseDeps): Promise<Uncleared[]> {
 }
 
 /**
- * The names, `{user id}/{photo id}`, of at most 100 objects of the bucket older than 24 hours that
- * no job photo names (`public.assistant_unread_photos`).
+ * The names of at most 100 objects of the bucket older than 24 hours that no job photo names, every
+ * copy that old among them, since a job names an upload alone (`public.assistant_unread_photos`).
  */
 export async function unreadPhotos(deps: SupabaseDeps): Promise<string[]> {
   const rows = await rpc("assistant_unread_photos", {}, deps);
