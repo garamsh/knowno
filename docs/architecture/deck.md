@@ -20,7 +20,7 @@ The `deck` domain: decks, the cards inside them, card content, the card key, the
   - `showNameSheet`, the sheet that asks for a deck's name, which `home/` and photo import use to name a deck;
   - the failures: `DeckFailure`, `StorageFailure`, `UnreadableCard`, `DeckDeleted`, `describeFailure`, the message a user reads for one, `describeProviderError`, the same for an error a provider holds, and `reportingFailure`, which shows an action's failure in a snack bar;
   - `deckRepositoryProvider`, and the reads kept current over it: `decksProvider`, `cardCountsProvider`, `deckProvider` and `cardsProvider`.
-- The `study` domain reads a deck's cards through `DeckRepository.listCards`, oldest first.
+- The `study` domain reads a deck's cards through `DeckRepository.listCards`, oldest first, and, to count them, through `DeckRepository.listDatedCards`, which leaves their content unread: `DatedCard` is a card's id and creation time.
 
 ### Model
 
