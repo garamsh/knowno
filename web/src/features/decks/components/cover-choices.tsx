@@ -26,7 +26,7 @@ export function CoverChoices({
         {covers.map((cover) => (
           <label
             key={cover}
-            className="cursor-pointer rounded-field border-2 border-transparent p-0.5 has-checked:border-accent has-focus-visible:outline-2 has-focus-visible:outline-ink"
+            className="relative cursor-pointer rounded-field border-2 border-transparent p-0.5 has-checked:border-accent has-focus-visible:outline-2 has-focus-visible:outline-ink"
           >
             <input
               type="radio"
