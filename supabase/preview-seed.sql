@@ -42,6 +42,9 @@ insert into public.decks (id, user_id, name, created_at, updated_at, deleted_at,
   ('5eed0000-0000-4000-8000-0000000000d5', '5eed0000-0000-4000-8000-0000000000a1', '광합성', now() - interval '12 days',
    now() - interval '12 days', null, 'private', null, null, 'leaf', 'green', null);
 
+-- The public deck used by enough people for its number to be shown.
+insert into public.deck_user_counts (deck_id, users) values ('5eed0000-0000-4000-8000-0000000000d3', 12);
+
 -- One card of each block type, a templated card, an imported card, a copy, and a tombstone.
 insert into public.cards (id, user_id, deck_id, front, back, card_key, source, created_at, updated_at, deleted_at,
                           origin_deck_id, template, template_version) values
