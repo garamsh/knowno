@@ -2084,12 +2084,12 @@ class ReviewsCompanion extends UpdateCompanion<ReviewRow> {
   }
 }
 
-class $CardStatesTable extends CardStates
-    with TableInfo<$CardStatesTable, CardStateRow> {
+class $CardMemoriesTable extends CardMemories
+    with TableInfo<$CardMemoriesTable, CardMemoryRow> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
-  $CardStatesTable(this.attachedDatabase, [this._alias]);
+  $CardMemoriesTable(this.attachedDatabase, [this._alias]);
   static const VerificationMeta _cardIdMeta = const VerificationMeta('cardId');
   @override
   late final GeneratedColumn<String> cardId = GeneratedColumn<String>(
@@ -2102,6 +2102,16 @@ class $CardStatesTable extends CardStates
       'REFERENCES cards (id) ON DELETE CASCADE',
     ),
   );
+  static const VerificationMeta _modelMeta = const VerificationMeta('model');
+  @override
+  late final GeneratedColumn<int> model = GeneratedColumn<int>(
+    'model',
+    aliasedName,
+    false,
+    check: () => const CustomExpression('model IN (6, 7)'),
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
   static const VerificationMeta _stabilityMeta = const VerificationMeta(
     'stability',
   );
@@ -2112,6 +2122,19 @@ class $CardStatesTable extends CardStates
     false,
     type: DriftSqlType.double,
     requiredDuringInsert: true,
+  );
+  static const VerificationMeta _stabilityFastMeta = const VerificationMeta(
+    'stabilityFast',
+  );
+  @override
+  late final GeneratedColumn<double> stabilityFast = GeneratedColumn<double>(
+    'stability_fast',
+    aliasedName,
+    true,
+    check: () =>
+        const CustomExpression('(stability_fast IS NOT NULL) = (model = 7)'),
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
   );
   static const VerificationMeta _difficultyMeta = const VerificationMeta(
     'difficulty',
@@ -2132,7 +2155,7 @@ class $CardStatesTable extends CardStates
         false,
         type: DriftSqlType.dateTime,
         requiredDuringInsert: true,
-      ).withConverter<DateTime>($CardStatesTable.$converterlastReview);
+      ).withConverter<DateTime>($CardMemoriesTable.$converterlastReview);
   @override
   late final GeneratedColumnWithTypeConverter<DateTime, DateTime> due =
       GeneratedColumn<DateTime>(
@@ -2141,7 +2164,19 @@ class $CardStatesTable extends CardStates
         false,
         type: DriftSqlType.dateTime,
         requiredDuringInsert: true,
-      ).withConverter<DateTime>($CardStatesTable.$converterdue);
+      ).withConverter<DateTime>($CardMemoriesTable.$converterdue);
+  static const VerificationMeta _reviewCountMeta = const VerificationMeta(
+    'reviewCount',
+  );
+  @override
+  late final GeneratedColumn<int> reviewCount = GeneratedColumn<int>(
+    'review_count',
+    aliasedName,
+    false,
+    check: () => const CustomExpression('review_count >= 0'),
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
   @override
   late final GeneratedColumnWithTypeConverter<DateTime, DateTime> updatedAt =
       GeneratedColumn<DateTime>(
@@ -2150,7 +2185,7 @@ class $CardStatesTable extends CardStates
         false,
         type: DriftSqlType.dateTime,
         requiredDuringInsert: true,
-      ).withConverter<DateTime>($CardStatesTable.$converterupdatedAt);
+      ).withConverter<DateTime>($CardMemoriesTable.$converterupdatedAt);
   static const VerificationMeta _dirtyMeta = const VerificationMeta('dirty');
   @override
   late final GeneratedColumn<bool> dirty = GeneratedColumn<bool>(
@@ -2167,10 +2202,13 @@ class $CardStatesTable extends CardStates
   @override
   List<GeneratedColumn> get $columns => [
     cardId,
+    model,
     stability,
+    stabilityFast,
     difficulty,
     lastReview,
     due,
+    reviewCount,
     updatedAt,
     dirty,
   ];
@@ -2178,10 +2216,10 @@ class $CardStatesTable extends CardStates
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
-  static const String $name = 'card_states';
+  static const String $name = 'card_memories';
   @override
   VerificationContext validateIntegrity(
-    Insertable<CardStateRow> instance, {
+    Insertable<CardMemoryRow> instance, {
     bool isInserting = false,
   }) {
     final context = VerificationContext();
@@ -2194,6 +2232,14 @@ class $CardStatesTable extends CardStates
     } else if (isInserting) {
       context.missing(_cardIdMeta);
     }
+    if (data.containsKey('model')) {
+      context.handle(
+        _modelMeta,
+        model.isAcceptableOrUnknown(data['model']!, _modelMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_modelMeta);
+    }
     if (data.containsKey('stability')) {
       context.handle(
         _stabilityMeta,
@@ -2202,6 +2248,15 @@ class $CardStatesTable extends CardStates
     } else if (isInserting) {
       context.missing(_stabilityMeta);
     }
+    if (data.containsKey('stability_fast')) {
+      context.handle(
+        _stabilityFastMeta,
+        stabilityFast.isAcceptableOrUnknown(
+          data['stability_fast']!,
+          _stabilityFastMeta,
+        ),
+      );
+    }
     if (data.containsKey('difficulty')) {
       context.handle(
         _difficultyMeta,
@@ -2209,6 +2264,17 @@ class $CardStatesTable extends CardStates
       );
     } else if (isInserting) {
       context.missing(_difficultyMeta);
+    }
+    if (data.containsKey('review_count')) {
+      context.handle(
+        _reviewCountMeta,
+        reviewCount.isAcceptableOrUnknown(
+          data['review_count']!,
+          _reviewCountMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_reviewCountMeta);
     }
     if (data.containsKey('dirty')) {
       context.handle(
@@ -2222,34 +2288,46 @@ class $CardStatesTable extends CardStates
   @override
   Set<GeneratedColumn> get $primaryKey => {cardId};
   @override
-  CardStateRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+  CardMemoryRow map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return CardStateRow(
+    return CardMemoryRow(
       cardId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}card_id'],
+      )!,
+      model: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}model'],
       )!,
       stability: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}stability'],
       )!,
+      stabilityFast: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}stability_fast'],
+      ),
       difficulty: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}difficulty'],
       )!,
-      lastReview: $CardStatesTable.$converterlastReview.fromSql(
+      lastReview: $CardMemoriesTable.$converterlastReview.fromSql(
         attachedDatabase.typeMapping.read(
           DriftSqlType.dateTime,
           data['${effectivePrefix}last_review'],
         )!,
       ),
-      due: $CardStatesTable.$converterdue.fromSql(
+      due: $CardMemoriesTable.$converterdue.fromSql(
         attachedDatabase.typeMapping.read(
           DriftSqlType.dateTime,
           data['${effectivePrefix}due'],
         )!,
       ),
-      updatedAt: $CardStatesTable.$converterupdatedAt.fromSql(
+      reviewCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}review_count'],
+      )!,
+      updatedAt: $CardMemoriesTable.$converterupdatedAt.fromSql(
         attachedDatabase.typeMapping.read(
           DriftSqlType.dateTime,
           data['${effectivePrefix}updated_at'],
@@ -2263,8 +2341,8 @@ class $CardStatesTable extends CardStates
   }
 
   @override
-  $CardStatesTable createAlias(String alias) {
-    return $CardStatesTable(attachedDatabase, alias);
+  $CardMemoriesTable createAlias(String alias) {
+    return $CardMemoriesTable(attachedDatabase, alias);
   }
 
   static TypeConverter<DateTime, DateTime> $converterlastReview =
@@ -2274,20 +2352,32 @@ class $CardStatesTable extends CardStates
       const StoredTime();
 }
 
-class CardStateRow extends DataClass implements Insertable<CardStateRow> {
+class CardMemoryRow extends DataClass implements Insertable<CardMemoryRow> {
   final String cardId;
+
+  /// The version of FSRS that computed the row.
+  final int model;
   final double stability;
+
+  /// FSRS-7's fast stability; null in a row of FSRS-6, which has one.
+  final double? stabilityFast;
   final double difficulty;
   final DateTime lastReview;
   final DateTime due;
+
+  /// How many reviews the row was computed from; 0 in one to compute again.
+  final int reviewCount;
   final DateTime updatedAt;
   final bool dirty;
-  const CardStateRow({
+  const CardMemoryRow({
     required this.cardId,
+    required this.model,
     required this.stability,
+    this.stabilityFast,
     required this.difficulty,
     required this.lastReview,
     required this.due,
+    required this.reviewCount,
     required this.updatedAt,
     required this.dirty,
   });
@@ -2295,50 +2385,63 @@ class CardStateRow extends DataClass implements Insertable<CardStateRow> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['card_id'] = Variable<String>(cardId);
+    map['model'] = Variable<int>(model);
     map['stability'] = Variable<double>(stability);
+    if (!nullToAbsent || stabilityFast != null) {
+      map['stability_fast'] = Variable<double>(stabilityFast);
+    }
     map['difficulty'] = Variable<double>(difficulty);
     {
       map['last_review'] = Variable<DateTime>(
-        $CardStatesTable.$converterlastReview.toSql(lastReview),
+        $CardMemoriesTable.$converterlastReview.toSql(lastReview),
       );
     }
     {
       map['due'] = Variable<DateTime>(
-        $CardStatesTable.$converterdue.toSql(due),
+        $CardMemoriesTable.$converterdue.toSql(due),
       );
     }
+    map['review_count'] = Variable<int>(reviewCount);
     {
       map['updated_at'] = Variable<DateTime>(
-        $CardStatesTable.$converterupdatedAt.toSql(updatedAt),
+        $CardMemoriesTable.$converterupdatedAt.toSql(updatedAt),
       );
     }
     map['dirty'] = Variable<bool>(dirty);
     return map;
   }
 
-  CardStatesCompanion toCompanion(bool nullToAbsent) {
-    return CardStatesCompanion(
+  CardMemoriesCompanion toCompanion(bool nullToAbsent) {
+    return CardMemoriesCompanion(
       cardId: Value(cardId),
+      model: Value(model),
       stability: Value(stability),
+      stabilityFast: stabilityFast == null && nullToAbsent
+          ? const Value.absent()
+          : Value(stabilityFast),
       difficulty: Value(difficulty),
       lastReview: Value(lastReview),
       due: Value(due),
+      reviewCount: Value(reviewCount),
       updatedAt: Value(updatedAt),
       dirty: Value(dirty),
     );
   }
 
-  factory CardStateRow.fromJson(
+  factory CardMemoryRow.fromJson(
     Map<String, dynamic> json, {
     ValueSerializer? serializer,
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return CardStateRow(
+    return CardMemoryRow(
       cardId: serializer.fromJson<String>(json['cardId']),
+      model: serializer.fromJson<int>(json['model']),
       stability: serializer.fromJson<double>(json['stability']),
+      stabilityFast: serializer.fromJson<double?>(json['stabilityFast']),
       difficulty: serializer.fromJson<double>(json['difficulty']),
       lastReview: serializer.fromJson<DateTime>(json['lastReview']),
       due: serializer.fromJson<DateTime>(json['due']),
+      reviewCount: serializer.fromJson<int>(json['reviewCount']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       dirty: serializer.fromJson<bool>(json['dirty']),
     );
@@ -2348,36 +2451,51 @@ class CardStateRow extends DataClass implements Insertable<CardStateRow> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'cardId': serializer.toJson<String>(cardId),
+      'model': serializer.toJson<int>(model),
       'stability': serializer.toJson<double>(stability),
+      'stabilityFast': serializer.toJson<double?>(stabilityFast),
       'difficulty': serializer.toJson<double>(difficulty),
       'lastReview': serializer.toJson<DateTime>(lastReview),
       'due': serializer.toJson<DateTime>(due),
+      'reviewCount': serializer.toJson<int>(reviewCount),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'dirty': serializer.toJson<bool>(dirty),
     };
   }
 
-  CardStateRow copyWith({
+  CardMemoryRow copyWith({
     String? cardId,
+    int? model,
     double? stability,
+    Value<double?> stabilityFast = const Value.absent(),
     double? difficulty,
     DateTime? lastReview,
     DateTime? due,
+    int? reviewCount,
     DateTime? updatedAt,
     bool? dirty,
-  }) => CardStateRow(
+  }) => CardMemoryRow(
     cardId: cardId ?? this.cardId,
+    model: model ?? this.model,
     stability: stability ?? this.stability,
+    stabilityFast: stabilityFast.present
+        ? stabilityFast.value
+        : this.stabilityFast,
     difficulty: difficulty ?? this.difficulty,
     lastReview: lastReview ?? this.lastReview,
     due: due ?? this.due,
+    reviewCount: reviewCount ?? this.reviewCount,
     updatedAt: updatedAt ?? this.updatedAt,
     dirty: dirty ?? this.dirty,
   );
-  CardStateRow copyWithCompanion(CardStatesCompanion data) {
-    return CardStateRow(
+  CardMemoryRow copyWithCompanion(CardMemoriesCompanion data) {
+    return CardMemoryRow(
       cardId: data.cardId.present ? data.cardId.value : this.cardId,
+      model: data.model.present ? data.model.value : this.model,
       stability: data.stability.present ? data.stability.value : this.stability,
+      stabilityFast: data.stabilityFast.present
+          ? data.stabilityFast.value
+          : this.stabilityFast,
       difficulty: data.difficulty.present
           ? data.difficulty.value
           : this.difficulty,
@@ -2385,6 +2503,9 @@ class CardStateRow extends DataClass implements Insertable<CardStateRow> {
           ? data.lastReview.value
           : this.lastReview,
       due: data.due.present ? data.due.value : this.due,
+      reviewCount: data.reviewCount.present
+          ? data.reviewCount.value
+          : this.reviewCount,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       dirty: data.dirty.present ? data.dirty.value : this.dirty,
     );
@@ -2392,12 +2513,15 @@ class CardStateRow extends DataClass implements Insertable<CardStateRow> {
 
   @override
   String toString() {
-    return (StringBuffer('CardStateRow(')
+    return (StringBuffer('CardMemoryRow(')
           ..write('cardId: $cardId, ')
+          ..write('model: $model, ')
           ..write('stability: $stability, ')
+          ..write('stabilityFast: $stabilityFast, ')
           ..write('difficulty: $difficulty, ')
           ..write('lastReview: $lastReview, ')
           ..write('due: $due, ')
+          ..write('reviewCount: $reviewCount, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('dirty: $dirty')
           ..write(')'))
@@ -2407,98 +2531,127 @@ class CardStateRow extends DataClass implements Insertable<CardStateRow> {
   @override
   int get hashCode => Object.hash(
     cardId,
+    model,
     stability,
+    stabilityFast,
     difficulty,
     lastReview,
     due,
+    reviewCount,
     updatedAt,
     dirty,
   );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is CardStateRow &&
+      (other is CardMemoryRow &&
           other.cardId == this.cardId &&
+          other.model == this.model &&
           other.stability == this.stability &&
+          other.stabilityFast == this.stabilityFast &&
           other.difficulty == this.difficulty &&
           other.lastReview == this.lastReview &&
           other.due == this.due &&
+          other.reviewCount == this.reviewCount &&
           other.updatedAt == this.updatedAt &&
           other.dirty == this.dirty);
 }
 
-class CardStatesCompanion extends UpdateCompanion<CardStateRow> {
+class CardMemoriesCompanion extends UpdateCompanion<CardMemoryRow> {
   final Value<String> cardId;
+  final Value<int> model;
   final Value<double> stability;
+  final Value<double?> stabilityFast;
   final Value<double> difficulty;
   final Value<DateTime> lastReview;
   final Value<DateTime> due;
+  final Value<int> reviewCount;
   final Value<DateTime> updatedAt;
   final Value<bool> dirty;
   final Value<int> rowid;
-  const CardStatesCompanion({
+  const CardMemoriesCompanion({
     this.cardId = const Value.absent(),
+    this.model = const Value.absent(),
     this.stability = const Value.absent(),
+    this.stabilityFast = const Value.absent(),
     this.difficulty = const Value.absent(),
     this.lastReview = const Value.absent(),
     this.due = const Value.absent(),
+    this.reviewCount = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.dirty = const Value.absent(),
     this.rowid = const Value.absent(),
   });
-  CardStatesCompanion.insert({
+  CardMemoriesCompanion.insert({
     required String cardId,
+    required int model,
     required double stability,
+    this.stabilityFast = const Value.absent(),
     required double difficulty,
     required DateTime lastReview,
     required DateTime due,
+    required int reviewCount,
     required DateTime updatedAt,
     this.dirty = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : cardId = Value(cardId),
+       model = Value(model),
        stability = Value(stability),
        difficulty = Value(difficulty),
        lastReview = Value(lastReview),
        due = Value(due),
+       reviewCount = Value(reviewCount),
        updatedAt = Value(updatedAt);
-  static Insertable<CardStateRow> custom({
+  static Insertable<CardMemoryRow> custom({
     Expression<String>? cardId,
+    Expression<int>? model,
     Expression<double>? stability,
+    Expression<double>? stabilityFast,
     Expression<double>? difficulty,
     Expression<DateTime>? lastReview,
     Expression<DateTime>? due,
+    Expression<int>? reviewCount,
     Expression<DateTime>? updatedAt,
     Expression<bool>? dirty,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (cardId != null) 'card_id': cardId,
+      if (model != null) 'model': model,
       if (stability != null) 'stability': stability,
+      if (stabilityFast != null) 'stability_fast': stabilityFast,
       if (difficulty != null) 'difficulty': difficulty,
       if (lastReview != null) 'last_review': lastReview,
       if (due != null) 'due': due,
+      if (reviewCount != null) 'review_count': reviewCount,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (dirty != null) 'dirty': dirty,
       if (rowid != null) 'rowid': rowid,
     });
   }
 
-  CardStatesCompanion copyWith({
+  CardMemoriesCompanion copyWith({
     Value<String>? cardId,
+    Value<int>? model,
     Value<double>? stability,
+    Value<double?>? stabilityFast,
     Value<double>? difficulty,
     Value<DateTime>? lastReview,
     Value<DateTime>? due,
+    Value<int>? reviewCount,
     Value<DateTime>? updatedAt,
     Value<bool>? dirty,
     Value<int>? rowid,
   }) {
-    return CardStatesCompanion(
+    return CardMemoriesCompanion(
       cardId: cardId ?? this.cardId,
+      model: model ?? this.model,
       stability: stability ?? this.stability,
+      stabilityFast: stabilityFast ?? this.stabilityFast,
       difficulty: difficulty ?? this.difficulty,
       lastReview: lastReview ?? this.lastReview,
       due: due ?? this.due,
+      reviewCount: reviewCount ?? this.reviewCount,
       updatedAt: updatedAt ?? this.updatedAt,
       dirty: dirty ?? this.dirty,
       rowid: rowid ?? this.rowid,
@@ -2511,25 +2664,34 @@ class CardStatesCompanion extends UpdateCompanion<CardStateRow> {
     if (cardId.present) {
       map['card_id'] = Variable<String>(cardId.value);
     }
+    if (model.present) {
+      map['model'] = Variable<int>(model.value);
+    }
     if (stability.present) {
       map['stability'] = Variable<double>(stability.value);
+    }
+    if (stabilityFast.present) {
+      map['stability_fast'] = Variable<double>(stabilityFast.value);
     }
     if (difficulty.present) {
       map['difficulty'] = Variable<double>(difficulty.value);
     }
     if (lastReview.present) {
       map['last_review'] = Variable<DateTime>(
-        $CardStatesTable.$converterlastReview.toSql(lastReview.value),
+        $CardMemoriesTable.$converterlastReview.toSql(lastReview.value),
       );
     }
     if (due.present) {
       map['due'] = Variable<DateTime>(
-        $CardStatesTable.$converterdue.toSql(due.value),
+        $CardMemoriesTable.$converterdue.toSql(due.value),
       );
+    }
+    if (reviewCount.present) {
+      map['review_count'] = Variable<int>(reviewCount.value);
     }
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(
-        $CardStatesTable.$converterupdatedAt.toSql(updatedAt.value),
+        $CardMemoriesTable.$converterupdatedAt.toSql(updatedAt.value),
       );
     }
     if (dirty.present) {
@@ -2543,14 +2705,229 @@ class CardStatesCompanion extends UpdateCompanion<CardStateRow> {
 
   @override
   String toString() {
-    return (StringBuffer('CardStatesCompanion(')
+    return (StringBuffer('CardMemoriesCompanion(')
           ..write('cardId: $cardId, ')
+          ..write('model: $model, ')
           ..write('stability: $stability, ')
+          ..write('stabilityFast: $stabilityFast, ')
           ..write('difficulty: $difficulty, ')
           ..write('lastReview: $lastReview, ')
           ..write('due: $due, ')
+          ..write('reviewCount: $reviewCount, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('dirty: $dirty, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ScheduleModelsTable extends ScheduleModels
+    with TableInfo<$ScheduleModelsTable, ScheduleModelRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ScheduleModelsTable(this.attachedDatabase, [this._alias]);
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, DateTime> since =
+      GeneratedColumn<DateTime>(
+        'since',
+        aliasedName,
+        false,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($ScheduleModelsTable.$convertersince);
+  static const VerificationMeta _modelMeta = const VerificationMeta('model');
+  @override
+  late final GeneratedColumn<int> model = GeneratedColumn<int>(
+    'model',
+    aliasedName,
+    false,
+    check: () => const CustomExpression('model IN (6, 7)'),
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [since, model];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'schedule_models';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ScheduleModelRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('model')) {
+      context.handle(
+        _modelMeta,
+        model.isAcceptableOrUnknown(data['model']!, _modelMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_modelMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {since};
+  @override
+  ScheduleModelRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ScheduleModelRow(
+      since: $ScheduleModelsTable.$convertersince.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime,
+          data['${effectivePrefix}since'],
+        )!,
+      ),
+      model: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}model'],
+      )!,
+    );
+  }
+
+  @override
+  $ScheduleModelsTable createAlias(String alias) {
+    return $ScheduleModelsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<DateTime, DateTime> $convertersince = const StoredTime();
+}
+
+class ScheduleModelRow extends DataClass
+    implements Insertable<ScheduleModelRow> {
+  final DateTime since;
+  final int model;
+  const ScheduleModelRow({required this.since, required this.model});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    {
+      map['since'] = Variable<DateTime>(
+        $ScheduleModelsTable.$convertersince.toSql(since),
+      );
+    }
+    map['model'] = Variable<int>(model);
+    return map;
+  }
+
+  ScheduleModelsCompanion toCompanion(bool nullToAbsent) {
+    return ScheduleModelsCompanion(since: Value(since), model: Value(model));
+  }
+
+  factory ScheduleModelRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ScheduleModelRow(
+      since: serializer.fromJson<DateTime>(json['since']),
+      model: serializer.fromJson<int>(json['model']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'since': serializer.toJson<DateTime>(since),
+      'model': serializer.toJson<int>(model),
+    };
+  }
+
+  ScheduleModelRow copyWith({DateTime? since, int? model}) =>
+      ScheduleModelRow(since: since ?? this.since, model: model ?? this.model);
+  ScheduleModelRow copyWithCompanion(ScheduleModelsCompanion data) {
+    return ScheduleModelRow(
+      since: data.since.present ? data.since.value : this.since,
+      model: data.model.present ? data.model.value : this.model,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ScheduleModelRow(')
+          ..write('since: $since, ')
+          ..write('model: $model')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(since, model);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ScheduleModelRow &&
+          other.since == this.since &&
+          other.model == this.model);
+}
+
+class ScheduleModelsCompanion extends UpdateCompanion<ScheduleModelRow> {
+  final Value<DateTime> since;
+  final Value<int> model;
+  final Value<int> rowid;
+  const ScheduleModelsCompanion({
+    this.since = const Value.absent(),
+    this.model = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ScheduleModelsCompanion.insert({
+    required DateTime since,
+    required int model,
+    this.rowid = const Value.absent(),
+  }) : since = Value(since),
+       model = Value(model);
+  static Insertable<ScheduleModelRow> custom({
+    Expression<DateTime>? since,
+    Expression<int>? model,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (since != null) 'since': since,
+      if (model != null) 'model': model,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ScheduleModelsCompanion copyWith({
+    Value<DateTime>? since,
+    Value<int>? model,
+    Value<int>? rowid,
+  }) {
+    return ScheduleModelsCompanion(
+      since: since ?? this.since,
+      model: model ?? this.model,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (since.present) {
+      map['since'] = Variable<DateTime>(
+        $ScheduleModelsTable.$convertersince.toSql(since.value),
+      );
+    }
+    if (model.present) {
+      map['model'] = Variable<int>(model.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ScheduleModelsCompanion(')
+          ..write('since: $since, ')
+          ..write('model: $model, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2615,16 +2992,6 @@ class $SyncStateTable extends SyncState
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _cardStatesRevisionMeta =
-      const VerificationMeta('cardStatesRevision');
-  @override
-  late final GeneratedColumn<int> cardStatesRevision = GeneratedColumn<int>(
-    'card_states_revision',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: true,
-  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2632,7 +2999,6 @@ class $SyncStateTable extends SyncState
     decksRevision,
     cardsRevision,
     reviewsRevision,
-    cardStatesRevision,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2690,17 +3056,6 @@ class $SyncStateTable extends SyncState
     } else if (isInserting) {
       context.missing(_reviewsRevisionMeta);
     }
-    if (data.containsKey('card_states_revision')) {
-      context.handle(
-        _cardStatesRevisionMeta,
-        cardStatesRevision.isAcceptableOrUnknown(
-          data['card_states_revision']!,
-          _cardStatesRevisionMeta,
-        ),
-      );
-    } else if (isInserting) {
-      context.missing(_cardStatesRevisionMeta);
-    }
     return context;
   }
 
@@ -2730,10 +3085,6 @@ class $SyncStateTable extends SyncState
         DriftSqlType.int,
         data['${effectivePrefix}reviews_revision'],
       )!,
-      cardStatesRevision: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}card_states_revision'],
-      )!,
     );
   }
 
@@ -2749,14 +3100,12 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
   final int decksRevision;
   final int cardsRevision;
   final int reviewsRevision;
-  final int cardStatesRevision;
   const SyncStateRow({
     required this.id,
     required this.owner,
     required this.decksRevision,
     required this.cardsRevision,
     required this.reviewsRevision,
-    required this.cardStatesRevision,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2766,7 +3115,6 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
     map['decks_revision'] = Variable<int>(decksRevision);
     map['cards_revision'] = Variable<int>(cardsRevision);
     map['reviews_revision'] = Variable<int>(reviewsRevision);
-    map['card_states_revision'] = Variable<int>(cardStatesRevision);
     return map;
   }
 
@@ -2777,7 +3125,6 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
       decksRevision: Value(decksRevision),
       cardsRevision: Value(cardsRevision),
       reviewsRevision: Value(reviewsRevision),
-      cardStatesRevision: Value(cardStatesRevision),
     );
   }
 
@@ -2792,7 +3139,6 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
       decksRevision: serializer.fromJson<int>(json['decksRevision']),
       cardsRevision: serializer.fromJson<int>(json['cardsRevision']),
       reviewsRevision: serializer.fromJson<int>(json['reviewsRevision']),
-      cardStatesRevision: serializer.fromJson<int>(json['cardStatesRevision']),
     );
   }
   @override
@@ -2804,7 +3150,6 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
       'decksRevision': serializer.toJson<int>(decksRevision),
       'cardsRevision': serializer.toJson<int>(cardsRevision),
       'reviewsRevision': serializer.toJson<int>(reviewsRevision),
-      'cardStatesRevision': serializer.toJson<int>(cardStatesRevision),
     };
   }
 
@@ -2814,14 +3159,12 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
     int? decksRevision,
     int? cardsRevision,
     int? reviewsRevision,
-    int? cardStatesRevision,
   }) => SyncStateRow(
     id: id ?? this.id,
     owner: owner ?? this.owner,
     decksRevision: decksRevision ?? this.decksRevision,
     cardsRevision: cardsRevision ?? this.cardsRevision,
     reviewsRevision: reviewsRevision ?? this.reviewsRevision,
-    cardStatesRevision: cardStatesRevision ?? this.cardStatesRevision,
   );
   SyncStateRow copyWithCompanion(SyncStateCompanion data) {
     return SyncStateRow(
@@ -2836,9 +3179,6 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
       reviewsRevision: data.reviewsRevision.present
           ? data.reviewsRevision.value
           : this.reviewsRevision,
-      cardStatesRevision: data.cardStatesRevision.present
-          ? data.cardStatesRevision.value
-          : this.cardStatesRevision,
     );
   }
 
@@ -2849,21 +3189,14 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
           ..write('owner: $owner, ')
           ..write('decksRevision: $decksRevision, ')
           ..write('cardsRevision: $cardsRevision, ')
-          ..write('reviewsRevision: $reviewsRevision, ')
-          ..write('cardStatesRevision: $cardStatesRevision')
+          ..write('reviewsRevision: $reviewsRevision')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
-    id,
-    owner,
-    decksRevision,
-    cardsRevision,
-    reviewsRevision,
-    cardStatesRevision,
-  );
+  int get hashCode =>
+      Object.hash(id, owner, decksRevision, cardsRevision, reviewsRevision);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2872,8 +3205,7 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
           other.owner == this.owner &&
           other.decksRevision == this.decksRevision &&
           other.cardsRevision == this.cardsRevision &&
-          other.reviewsRevision == this.reviewsRevision &&
-          other.cardStatesRevision == this.cardStatesRevision);
+          other.reviewsRevision == this.reviewsRevision);
 }
 
 class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
@@ -2882,14 +3214,12 @@ class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
   final Value<int> decksRevision;
   final Value<int> cardsRevision;
   final Value<int> reviewsRevision;
-  final Value<int> cardStatesRevision;
   const SyncStateCompanion({
     this.id = const Value.absent(),
     this.owner = const Value.absent(),
     this.decksRevision = const Value.absent(),
     this.cardsRevision = const Value.absent(),
     this.reviewsRevision = const Value.absent(),
-    this.cardStatesRevision = const Value.absent(),
   });
   SyncStateCompanion.insert({
     this.id = const Value.absent(),
@@ -2897,19 +3227,16 @@ class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
     required int decksRevision,
     required int cardsRevision,
     required int reviewsRevision,
-    required int cardStatesRevision,
   }) : owner = Value(owner),
        decksRevision = Value(decksRevision),
        cardsRevision = Value(cardsRevision),
-       reviewsRevision = Value(reviewsRevision),
-       cardStatesRevision = Value(cardStatesRevision);
+       reviewsRevision = Value(reviewsRevision);
   static Insertable<SyncStateRow> custom({
     Expression<int>? id,
     Expression<String>? owner,
     Expression<int>? decksRevision,
     Expression<int>? cardsRevision,
     Expression<int>? reviewsRevision,
-    Expression<int>? cardStatesRevision,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -2917,8 +3244,6 @@ class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
       if (decksRevision != null) 'decks_revision': decksRevision,
       if (cardsRevision != null) 'cards_revision': cardsRevision,
       if (reviewsRevision != null) 'reviews_revision': reviewsRevision,
-      if (cardStatesRevision != null)
-        'card_states_revision': cardStatesRevision,
     });
   }
 
@@ -2928,7 +3253,6 @@ class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
     Value<int>? decksRevision,
     Value<int>? cardsRevision,
     Value<int>? reviewsRevision,
-    Value<int>? cardStatesRevision,
   }) {
     return SyncStateCompanion(
       id: id ?? this.id,
@@ -2936,7 +3260,6 @@ class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
       decksRevision: decksRevision ?? this.decksRevision,
       cardsRevision: cardsRevision ?? this.cardsRevision,
       reviewsRevision: reviewsRevision ?? this.reviewsRevision,
-      cardStatesRevision: cardStatesRevision ?? this.cardStatesRevision,
     );
   }
 
@@ -2958,9 +3281,6 @@ class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
     if (reviewsRevision.present) {
       map['reviews_revision'] = Variable<int>(reviewsRevision.value);
     }
-    if (cardStatesRevision.present) {
-      map['card_states_revision'] = Variable<int>(cardStatesRevision.value);
-    }
     return map;
   }
 
@@ -2971,8 +3291,7 @@ class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
           ..write('owner: $owner, ')
           ..write('decksRevision: $decksRevision, ')
           ..write('cardsRevision: $cardsRevision, ')
-          ..write('reviewsRevision: $reviewsRevision, ')
-          ..write('cardStatesRevision: $cardStatesRevision')
+          ..write('reviewsRevision: $reviewsRevision')
           ..write(')'))
         .toString();
   }
@@ -3852,7 +4171,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $DecksTable decks = $DecksTable(this);
   late final $CardsTable cards = $CardsTable(this);
   late final $ReviewsTable reviews = $ReviewsTable(this);
-  late final $CardStatesTable cardStates = $CardStatesTable(this);
+  late final $CardMemoriesTable cardMemories = $CardMemoriesTable(this);
+  late final $ScheduleModelsTable scheduleModels = $ScheduleModelsTable(this);
   late final $SyncStateTable syncState = $SyncStateTable(this);
   late final $StudySettingsTable studySettings = $StudySettingsTable(this);
   late final $MediaUploadsTable mediaUploads = $MediaUploadsTable(this);
@@ -3885,9 +4205,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'reviews_unsynced',
     'CREATE INDEX reviews_unsynced ON reviews (id) WHERE dirty',
   );
-  late final Index cardStatesUnsynced = Index(
-    'card_states_unsynced',
-    'CREATE INDEX card_states_unsynced ON card_states (card_id) WHERE dirty',
+  late final Index cardMemoriesUnsynced = Index(
+    'card_memories_unsynced',
+    'CREATE INDEX card_memories_unsynced ON card_memories (card_id) WHERE dirty',
   );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -3897,7 +4217,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     decks,
     cards,
     reviews,
-    cardStates,
+    cardMemories,
+    scheduleModels,
     syncState,
     studySettings,
     mediaUploads,
@@ -3909,7 +4230,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     reviewsCardIdReviewedAt,
     reviewsReviewedAt,
     reviewsUnsynced,
-    cardStatesUnsynced,
+    cardMemoriesUnsynced,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -3932,7 +4253,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         'cards',
         limitUpdateKind: UpdateKind.delete,
       ),
-      result: [TableUpdate('card_states', kind: UpdateKind.delete)],
+      result: [TableUpdate('card_memories', kind: UpdateKind.delete)],
     ),
   ]);
   @override
@@ -4477,19 +4798,19 @@ final class $$CardsTableReferences
     );
   }
 
-  static MultiTypedResultKey<$CardStatesTable, List<CardStateRow>>
-  _cardStatesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
-    db.cardStates,
-    aliasName: 'cards__id__card_states__card_id',
+  static MultiTypedResultKey<$CardMemoriesTable, List<CardMemoryRow>>
+  _cardMemoriesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.cardMemories,
+    aliasName: 'cards__id__card_memories__card_id',
   );
 
-  $$CardStatesTableProcessedTableManager get cardStatesRefs {
-    final manager = $$CardStatesTableTableManager(
+  $$CardMemoriesTableProcessedTableManager get cardMemoriesRefs {
+    final manager = $$CardMemoriesTableTableManager(
       $_db,
-      $_db.cardStates,
+      $_db.cardMemories,
     ).filter((f) => f.cardId.id.sqlEquals($_itemColumn<String>('id')!));
 
-    final cache = $_typedResult.readTableOrNull(_cardStatesRefsTable($_db));
+    final cache = $_typedResult.readTableOrNull(_cardMemoriesRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -4615,22 +4936,22 @@ class $$CardsTableFilterComposer extends Composer<_$AppDatabase, $CardsTable> {
     return f(composer);
   }
 
-  Expression<bool> cardStatesRefs(
-    Expression<bool> Function($$CardStatesTableFilterComposer f) f,
+  Expression<bool> cardMemoriesRefs(
+    Expression<bool> Function($$CardMemoriesTableFilterComposer f) f,
   ) {
-    final $$CardStatesTableFilterComposer composer = $composerBuilder(
+    final $$CardMemoriesTableFilterComposer composer = $composerBuilder(
       composer: this,
       getCurrentColumn: (t) => t.id,
-      referencedTable: $db.cardStates,
+      referencedTable: $db.cardMemories,
       getReferencedColumn: (t) => t.cardId,
       builder:
           (
             joinBuilder, {
             $addJoinBuilderToRootComposer,
             $removeJoinBuilderFromRootComposer,
-          }) => $$CardStatesTableFilterComposer(
+          }) => $$CardMemoriesTableFilterComposer(
             $db: $db,
-            $table: $db.cardStates,
+            $table: $db.cardMemories,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -4831,22 +5152,22 @@ class $$CardsTableAnnotationComposer
     return f(composer);
   }
 
-  Expression<T> cardStatesRefs<T extends Object>(
-    Expression<T> Function($$CardStatesTableAnnotationComposer a) f,
+  Expression<T> cardMemoriesRefs<T extends Object>(
+    Expression<T> Function($$CardMemoriesTableAnnotationComposer a) f,
   ) {
-    final $$CardStatesTableAnnotationComposer composer = $composerBuilder(
+    final $$CardMemoriesTableAnnotationComposer composer = $composerBuilder(
       composer: this,
       getCurrentColumn: (t) => t.id,
-      referencedTable: $db.cardStates,
+      referencedTable: $db.cardMemories,
       getReferencedColumn: (t) => t.cardId,
       builder:
           (
             joinBuilder, {
             $addJoinBuilderToRootComposer,
             $removeJoinBuilderFromRootComposer,
-          }) => $$CardStatesTableAnnotationComposer(
+          }) => $$CardMemoriesTableAnnotationComposer(
             $db: $db,
-            $table: $db.cardStates,
+            $table: $db.cardMemories,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -4873,7 +5194,7 @@ class $$CardsTableTableManager
           PrefetchHooks Function({
             bool deckId,
             bool reviewsRefs,
-            bool cardStatesRefs,
+            bool cardMemoriesRefs,
           })
         > {
   $$CardsTableTableManager(_$AppDatabase db, $CardsTable table)
@@ -4960,12 +5281,16 @@ class $$CardsTableTableManager
               )
               .toList(),
           prefetchHooksCallback:
-              ({deckId = false, reviewsRefs = false, cardStatesRefs = false}) {
+              ({
+                deckId = false,
+                reviewsRefs = false,
+                cardMemoriesRefs = false,
+              }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (reviewsRefs) db.reviews,
-                    if (cardStatesRefs) db.cardStates,
+                    if (cardMemoriesRefs) db.cardMemories,
                   ],
                   addJoins:
                       <
@@ -5015,22 +5340,22 @@ class $$CardsTableTableManager
                           referencedColumn: 'card_id',
                           typedResults: items,
                         ),
-                      if (cardStatesRefs)
+                      if (cardMemoriesRefs)
                         await $_getPrefetchedDataByColumns<
                           CardRow,
                           $CardsTable,
-                          CardStateRow,
-                          $CardStatesTable
+                          CardMemoryRow,
+                          $CardMemoriesTable
                         >(
                           currentTable: table,
                           referencedTable: $$CardsTableReferences
-                              ._cardStatesRefsTable(db),
+                              ._cardMemoriesRefsTable(db),
                           managerFromTypedResult: (p0) =>
                               $$CardsTableReferences(
                                 db,
                                 table,
                                 p0,
-                              ).cardStatesRefs,
+                              ).cardMemoriesRefs,
                           currentColumn: 'id',
                           referencedColumn: 'card_id',
                           typedResults: items,
@@ -5058,7 +5383,7 @@ typedef $$CardsTableProcessedTableManager =
       PrefetchHooks Function({
         bool deckId,
         bool reviewsRefs,
-        bool cardStatesRefs,
+        bool cardMemoriesRefs,
       })
     >;
 typedef $$ReviewsTableCreateCompanionBuilder = ReviewsCompanion Function({
@@ -5441,33 +5766,41 @@ typedef $$ReviewsTableProcessedTableManager =
       ReviewRow,
       PrefetchHooks Function({bool cardId})
     >;
-typedef $$CardStatesTableCreateCompanionBuilder = CardStatesCompanion Function({
-  required String cardId,
-  required double stability,
-  required double difficulty,
-  required DateTime lastReview,
-  required DateTime due,
-  required DateTime updatedAt,
-  Value<bool> dirty,
-  Value<int> rowid,
-});
-typedef $$CardStatesTableUpdateCompanionBuilder = CardStatesCompanion Function({
-  Value<String> cardId,
-  Value<double> stability,
-  Value<double> difficulty,
-  Value<DateTime> lastReview,
-  Value<DateTime> due,
-  Value<DateTime> updatedAt,
-  Value<bool> dirty,
-  Value<int> rowid,
-});
+typedef $$CardMemoriesTableCreateCompanionBuilder =
+    CardMemoriesCompanion Function({
+      required String cardId,
+      required int model,
+      required double stability,
+      Value<double?> stabilityFast,
+      required double difficulty,
+      required DateTime lastReview,
+      required DateTime due,
+      required int reviewCount,
+      required DateTime updatedAt,
+      Value<bool> dirty,
+      Value<int> rowid,
+    });
+typedef $$CardMemoriesTableUpdateCompanionBuilder =
+    CardMemoriesCompanion Function({
+      Value<String> cardId,
+      Value<int> model,
+      Value<double> stability,
+      Value<double?> stabilityFast,
+      Value<double> difficulty,
+      Value<DateTime> lastReview,
+      Value<DateTime> due,
+      Value<int> reviewCount,
+      Value<DateTime> updatedAt,
+      Value<bool> dirty,
+      Value<int> rowid,
+    });
 
-final class $$CardStatesTableReferences
-    extends BaseReferences<_$AppDatabase, $CardStatesTable, CardStateRow> {
-  $$CardStatesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+final class $$CardMemoriesTableReferences
+    extends BaseReferences<_$AppDatabase, $CardMemoriesTable, CardMemoryRow> {
+  $$CardMemoriesTableReferences(super.$_db, super.$_table, super.$_typedResult);
 
   static $CardsTable _cardIdTable(_$AppDatabase db) =>
-      db.cards.createAlias('card_states__card_id__cards__id');
+      db.cards.createAlias('card_memories__card_id__cards__id');
 
   $$CardsTableProcessedTableManager get cardId {
     final $_column = $_itemColumn<String>('card_id')!;
@@ -5484,17 +5817,27 @@ final class $$CardStatesTableReferences
   }
 }
 
-class $$CardStatesTableFilterComposer
-    extends Composer<_$AppDatabase, $CardStatesTable> {
-  $$CardStatesTableFilterComposer({
+class $$CardMemoriesTableFilterComposer
+    extends Composer<_$AppDatabase, $CardMemoriesTable> {
+  $$CardMemoriesTableFilterComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnFilters<int> get model => $composableBuilder(
+    column: $table.model,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<double> get stability => $composableBuilder(
     column: $table.stability,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get stabilityFast => $composableBuilder(
+    column: $table.stabilityFast,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5514,6 +5857,11 @@ class $$CardStatesTableFilterComposer
         column: $table.due,
         builder: (column) => ColumnWithTypeConverterFilters(column),
       );
+
+  ColumnFilters<int> get reviewCount => $composableBuilder(
+    column: $table.reviewCount,
+    builder: (column) => ColumnFilters(column),
+  );
 
   ColumnWithTypeConverterFilters<DateTime, DateTime, DateTime> get updatedAt =>
       $composableBuilder(
@@ -5550,17 +5898,27 @@ class $$CardStatesTableFilterComposer
   }
 }
 
-class $$CardStatesTableOrderingComposer
-    extends Composer<_$AppDatabase, $CardStatesTable> {
-  $$CardStatesTableOrderingComposer({
+class $$CardMemoriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $CardMemoriesTable> {
+  $$CardMemoriesTableOrderingComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnOrderings<int> get model => $composableBuilder(
+    column: $table.model,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<double> get stability => $composableBuilder(
     column: $table.stability,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get stabilityFast => $composableBuilder(
+    column: $table.stabilityFast,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -5576,6 +5934,11 @@ class $$CardStatesTableOrderingComposer
 
   ColumnOrderings<DateTime> get due => $composableBuilder(
     column: $table.due,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get reviewCount => $composableBuilder(
+    column: $table.reviewCount,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -5613,17 +5976,25 @@ class $$CardStatesTableOrderingComposer
   }
 }
 
-class $$CardStatesTableAnnotationComposer
-    extends Composer<_$AppDatabase, $CardStatesTable> {
-  $$CardStatesTableAnnotationComposer({
+class $$CardMemoriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CardMemoriesTable> {
+  $$CardMemoriesTableAnnotationComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  GeneratedColumn<int> get model =>
+      $composableBuilder(column: $table.model, builder: (column) => column);
+
   GeneratedColumn<double> get stability =>
       $composableBuilder(column: $table.stability, builder: (column) => column);
+
+  GeneratedColumn<double> get stabilityFast => $composableBuilder(
+    column: $table.stabilityFast,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<double> get difficulty => $composableBuilder(
     column: $table.difficulty,
@@ -5638,6 +6009,11 @@ class $$CardStatesTableAnnotationComposer
 
   GeneratedColumnWithTypeConverter<DateTime, DateTime> get due =>
       $composableBuilder(column: $table.due, builder: (column) => column);
+
+  GeneratedColumn<int> get reviewCount => $composableBuilder(
+    column: $table.reviewCount,
+    builder: (column) => column,
+  );
 
   GeneratedColumnWithTypeConverter<DateTime, DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
@@ -5669,48 +6045,54 @@ class $$CardStatesTableAnnotationComposer
   }
 }
 
-class $$CardStatesTableTableManager
+class $$CardMemoriesTableTableManager
     extends
         RootTableManager<
           _$AppDatabase,
-          $CardStatesTable,
-          CardStateRow,
-          $$CardStatesTableFilterComposer,
-          $$CardStatesTableOrderingComposer,
-          $$CardStatesTableAnnotationComposer,
-          $$CardStatesTableCreateCompanionBuilder,
-          $$CardStatesTableUpdateCompanionBuilder,
-          (CardStateRow, $$CardStatesTableReferences),
-          CardStateRow,
+          $CardMemoriesTable,
+          CardMemoryRow,
+          $$CardMemoriesTableFilterComposer,
+          $$CardMemoriesTableOrderingComposer,
+          $$CardMemoriesTableAnnotationComposer,
+          $$CardMemoriesTableCreateCompanionBuilder,
+          $$CardMemoriesTableUpdateCompanionBuilder,
+          (CardMemoryRow, $$CardMemoriesTableReferences),
+          CardMemoryRow,
           PrefetchHooks Function({bool cardId})
         > {
-  $$CardStatesTableTableManager(_$AppDatabase db, $CardStatesTable table)
+  $$CardMemoriesTableTableManager(_$AppDatabase db, $CardMemoriesTable table)
     : super(
         TableManagerState(
           db: db,
           table: table,
           createFilteringComposer: () =>
-              $$CardStatesTableFilterComposer($db: db, $table: table),
+              $$CardMemoriesTableFilterComposer($db: db, $table: table),
           createOrderingComposer: () =>
-              $$CardStatesTableOrderingComposer($db: db, $table: table),
+              $$CardMemoriesTableOrderingComposer($db: db, $table: table),
           createComputedFieldComposer: () =>
-              $$CardStatesTableAnnotationComposer($db: db, $table: table),
+              $$CardMemoriesTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 Value<String> cardId = const Value.absent(),
+                Value<int> model = const Value.absent(),
                 Value<double> stability = const Value.absent(),
+                Value<double?> stabilityFast = const Value.absent(),
                 Value<double> difficulty = const Value.absent(),
                 Value<DateTime> lastReview = const Value.absent(),
                 Value<DateTime> due = const Value.absent(),
+                Value<int> reviewCount = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<bool> dirty = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
-              }) => CardStatesCompanion(
+              }) => CardMemoriesCompanion(
                 cardId: cardId,
+                model: model,
                 stability: stability,
+                stabilityFast: stabilityFast,
                 difficulty: difficulty,
                 lastReview: lastReview,
                 due: due,
+                reviewCount: reviewCount,
                 updatedAt: updatedAt,
                 dirty: dirty,
                 rowid: rowid,
@@ -5718,19 +6100,25 @@ class $$CardStatesTableTableManager
           createCompanionCallback:
               ({
                 required String cardId,
+                required int model,
                 required double stability,
+                Value<double?> stabilityFast = const Value.absent(),
                 required double difficulty,
                 required DateTime lastReview,
                 required DateTime due,
+                required int reviewCount,
                 required DateTime updatedAt,
                 Value<bool> dirty = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
-              }) => CardStatesCompanion.insert(
+              }) => CardMemoriesCompanion.insert(
                 cardId: cardId,
+                model: model,
                 stability: stability,
+                stabilityFast: stabilityFast,
                 difficulty: difficulty,
                 lastReview: lastReview,
                 due: due,
+                reviewCount: reviewCount,
                 updatedAt: updatedAt,
                 dirty: dirty,
                 rowid: rowid,
@@ -5738,8 +6126,8 @@ class $$CardStatesTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<$CardStatesTable, CardStateRow>(table),
-                  $$CardStatesTableReferences(db, table, e),
+                  e.readTable<$CardMemoriesTable, CardMemoryRow>(table),
+                  $$CardMemoriesTableReferences(db, table, e),
                 ),
               )
               .toList(),
@@ -5767,9 +6155,9 @@ class $$CardStatesTableTableManager
                       state = state.withJoin(
                         currentTable: table,
                         currentColumn: table.cardId,
-                        referencedTable: $$CardStatesTableReferences
+                        referencedTable: $$CardMemoriesTableReferences
                             ._cardIdTable(db),
-                        referencedColumn: $$CardStatesTableReferences
+                        referencedColumn: $$CardMemoriesTableReferences
                             ._cardIdTable(db)
                             .id,
                       ) as T;
@@ -5786,19 +6174,178 @@ class $$CardStatesTableTableManager
       );
 }
 
-typedef $$CardStatesTableProcessedTableManager =
+typedef $$CardMemoriesTableProcessedTableManager =
     ProcessedTableManager<
       _$AppDatabase,
-      $CardStatesTable,
-      CardStateRow,
-      $$CardStatesTableFilterComposer,
-      $$CardStatesTableOrderingComposer,
-      $$CardStatesTableAnnotationComposer,
-      $$CardStatesTableCreateCompanionBuilder,
-      $$CardStatesTableUpdateCompanionBuilder,
-      (CardStateRow, $$CardStatesTableReferences),
-      CardStateRow,
+      $CardMemoriesTable,
+      CardMemoryRow,
+      $$CardMemoriesTableFilterComposer,
+      $$CardMemoriesTableOrderingComposer,
+      $$CardMemoriesTableAnnotationComposer,
+      $$CardMemoriesTableCreateCompanionBuilder,
+      $$CardMemoriesTableUpdateCompanionBuilder,
+      (CardMemoryRow, $$CardMemoriesTableReferences),
+      CardMemoryRow,
       PrefetchHooks Function({bool cardId})
+    >;
+typedef $$ScheduleModelsTableCreateCompanionBuilder =
+    ScheduleModelsCompanion Function({
+      required DateTime since,
+      required int model,
+      Value<int> rowid,
+    });
+typedef $$ScheduleModelsTableUpdateCompanionBuilder =
+    ScheduleModelsCompanion Function({
+      Value<DateTime> since,
+      Value<int> model,
+      Value<int> rowid,
+    });
+
+class $$ScheduleModelsTableFilterComposer
+    extends Composer<_$AppDatabase, $ScheduleModelsTable> {
+  $$ScheduleModelsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnWithTypeConverterFilters<DateTime, DateTime, DateTime> get since =>
+      $composableBuilder(
+        column: $table.since,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<int> get model => $composableBuilder(
+    column: $table.model,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ScheduleModelsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ScheduleModelsTable> {
+  $$ScheduleModelsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<DateTime> get since => $composableBuilder(
+    column: $table.since,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get model => $composableBuilder(
+    column: $table.model,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ScheduleModelsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ScheduleModelsTable> {
+  $$ScheduleModelsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumnWithTypeConverter<DateTime, DateTime> get since =>
+      $composableBuilder(column: $table.since, builder: (column) => column);
+
+  GeneratedColumn<int> get model =>
+      $composableBuilder(column: $table.model, builder: (column) => column);
+}
+
+class $$ScheduleModelsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ScheduleModelsTable,
+          ScheduleModelRow,
+          $$ScheduleModelsTableFilterComposer,
+          $$ScheduleModelsTableOrderingComposer,
+          $$ScheduleModelsTableAnnotationComposer,
+          $$ScheduleModelsTableCreateCompanionBuilder,
+          $$ScheduleModelsTableUpdateCompanionBuilder,
+          (
+            ScheduleModelRow,
+            BaseReferences<
+              _$AppDatabase,
+              $ScheduleModelsTable,
+              ScheduleModelRow
+            >,
+          ),
+          ScheduleModelRow,
+          PrefetchHooks Function()
+        > {
+  $$ScheduleModelsTableTableManager(
+    _$AppDatabase db,
+    $ScheduleModelsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ScheduleModelsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ScheduleModelsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ScheduleModelsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<DateTime> since = const Value.absent(),
+                Value<int> model = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ScheduleModelsCompanion(
+                since: since,
+                model: model,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required DateTime since,
+                required int model,
+                Value<int> rowid = const Value.absent(),
+              }) => ScheduleModelsCompanion.insert(
+                since: since,
+                model: model,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ScheduleModelsTable, ScheduleModelRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $ScheduleModelsTable,
+                    ScheduleModelRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ScheduleModelsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ScheduleModelsTable,
+      ScheduleModelRow,
+      $$ScheduleModelsTableFilterComposer,
+      $$ScheduleModelsTableOrderingComposer,
+      $$ScheduleModelsTableAnnotationComposer,
+      $$ScheduleModelsTableCreateCompanionBuilder,
+      $$ScheduleModelsTableUpdateCompanionBuilder,
+      (
+        ScheduleModelRow,
+        BaseReferences<_$AppDatabase, $ScheduleModelsTable, ScheduleModelRow>,
+      ),
+      ScheduleModelRow,
+      PrefetchHooks Function()
     >;
 typedef $$SyncStateTableCreateCompanionBuilder = SyncStateCompanion Function({
   Value<int> id,
@@ -5806,7 +6353,6 @@ typedef $$SyncStateTableCreateCompanionBuilder = SyncStateCompanion Function({
   required int decksRevision,
   required int cardsRevision,
   required int reviewsRevision,
-  required int cardStatesRevision,
 });
 typedef $$SyncStateTableUpdateCompanionBuilder = SyncStateCompanion Function({
   Value<int> id,
@@ -5814,7 +6360,6 @@ typedef $$SyncStateTableUpdateCompanionBuilder = SyncStateCompanion Function({
   Value<int> decksRevision,
   Value<int> cardsRevision,
   Value<int> reviewsRevision,
-  Value<int> cardStatesRevision,
 });
 
 class $$SyncStateTableFilterComposer
@@ -5848,11 +6393,6 @@ class $$SyncStateTableFilterComposer
 
   ColumnFilters<int> get reviewsRevision => $composableBuilder(
     column: $table.reviewsRevision,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<int> get cardStatesRevision => $composableBuilder(
-    column: $table.cardStatesRevision,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -5890,11 +6430,6 @@ class $$SyncStateTableOrderingComposer
     column: $table.reviewsRevision,
     builder: (column) => ColumnOrderings(column),
   );
-
-  ColumnOrderings<int> get cardStatesRevision => $composableBuilder(
-    column: $table.cardStatesRevision,
-    builder: (column) => ColumnOrderings(column),
-  );
 }
 
 class $$SyncStateTableAnnotationComposer
@@ -5924,11 +6459,6 @@ class $$SyncStateTableAnnotationComposer
 
   GeneratedColumn<int> get reviewsRevision => $composableBuilder(
     column: $table.reviewsRevision,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<int> get cardStatesRevision => $composableBuilder(
-    column: $table.cardStatesRevision,
     builder: (column) => column,
   );
 }
@@ -5969,14 +6499,12 @@ class $$SyncStateTableTableManager
                 Value<int> decksRevision = const Value.absent(),
                 Value<int> cardsRevision = const Value.absent(),
                 Value<int> reviewsRevision = const Value.absent(),
-                Value<int> cardStatesRevision = const Value.absent(),
               }) => SyncStateCompanion(
                 id: id,
                 owner: owner,
                 decksRevision: decksRevision,
                 cardsRevision: cardsRevision,
                 reviewsRevision: reviewsRevision,
-                cardStatesRevision: cardStatesRevision,
               ),
           createCompanionCallback:
               ({
@@ -5985,14 +6513,12 @@ class $$SyncStateTableTableManager
                 required int decksRevision,
                 required int cardsRevision,
                 required int reviewsRevision,
-                required int cardStatesRevision,
               }) => SyncStateCompanion.insert(
                 id: id,
                 owner: owner,
                 decksRevision: decksRevision,
                 cardsRevision: cardsRevision,
                 reviewsRevision: reviewsRevision,
-                cardStatesRevision: cardStatesRevision,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -6583,8 +7109,10 @@ class $AppDatabaseManager {
       $$CardsTableTableManager(_db, _db.cards);
   $$ReviewsTableTableManager get reviews =>
       $$ReviewsTableTableManager(_db, _db.reviews);
-  $$CardStatesTableTableManager get cardStates =>
-      $$CardStatesTableTableManager(_db, _db.cardStates);
+  $$CardMemoriesTableTableManager get cardMemories =>
+      $$CardMemoriesTableTableManager(_db, _db.cardMemories);
+  $$ScheduleModelsTableTableManager get scheduleModels =>
+      $$ScheduleModelsTableTableManager(_db, _db.scheduleModels);
   $$SyncStateTableTableManager get syncState =>
       $$SyncStateTableTableManager(_db, _db.syncState);
   $$StudySettingsTableTableManager get studySettings =>

@@ -1,6 +1,6 @@
 # ADR 0005: Queue a session from due then new cards, re-show a "Don't know" after three cards, and store each card's state parts in `card_states`
 
-> Status: accepted; its previous-card correction superseded by ADR-0007; its queue order, re-show gap and single-deck entry point superseded by ADR-0009
+> Status: accepted; its previous-card correction superseded by ADR-0007; its queue order, re-show gap and single-deck entry point superseded by ADR-0009; its state stored in `card_states` on the device superseded by ADR-0285
 > Date: 2026-10-14
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

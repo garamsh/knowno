@@ -6,20 +6,15 @@ import '../../account/account.dart';
 import '../../database/database.dart';
 import 'failure.dart';
 import 'push_queue.dart';
-import 'refolded_accounts.dart';
 import 'server.dart';
 import 'sync_store.dart';
 
 /// One sync run for the signed-in account: claim the database, read the
-/// horizon, pull every table, rebuilding one the horizon has passed, and the
-/// study settings, then push what is unsynced and purge the local tombstones.
+/// horizon, pull the models the account runs and every table, rebuilding one
+/// the horizon has passed, and the study settings, compute the memories that
+/// changed, then push what is unsynced and purge the local tombstones.
 class Synchronizer {
-  Synchronizer(
-    this._store,
-    this._server, {
-    this._refolded,
-    this.pageSize = 500,
-  }) {
+  Synchronizer(this._store, this._server, {this.pageSize = 500}) {
     final decks = PushQueue<DeckRow>(
       unsynced: _store.unsyncedDecks,
       send: _server.pushDecks,
@@ -39,18 +34,6 @@ class Synchronizer {
         drop: (keys) => _store.drop(SyncedTable.cards, keys),
       ),
     );
-    _cardStates = PushQueue<CardStateRow>(
-      unsynced: _store.unsyncedCardStates,
-      send: _server.pushCardStates,
-      acknowledge: _store.acknowledgeCardStates,
-      keyOf: (row) => row.cardId,
-      pageSize: pageSize,
-      parent: (
-        queue: cards,
-        keyOf: (row) => row.cardId,
-        drop: (keys) => _store.drop(SyncedTable.cardStates, keys),
-      ),
-    );
     _queues = [
       decks,
       cards,
@@ -66,7 +49,18 @@ class Synchronizer {
           drop: (keys) => _store.drop(SyncedTable.reviews, keys),
         ),
       ),
-      _cardStates,
+      PushQueue<CardMemoryRow>(
+        unsynced: _store.unsyncedCardMemories,
+        send: _server.pushCardMemories,
+        acknowledge: _store.acknowledgeCardMemories,
+        keyOf: (row) => row.cardId,
+        pageSize: pageSize,
+        parent: (
+          queue: cards,
+          keyOf: (row) => row.cardId,
+          drop: _store.dropCardMemories,
+        ),
+      ),
       PushQueue<StudySettingsRow>(
         unsynced: () async => [?await _store.unsyncedStudySettings()],
         send: (owner, rows) => _server.pushStudySettings(owner, rows.single),
@@ -80,12 +74,8 @@ class Synchronizer {
   final SyncStore _store;
   final SyncServer _server;
 
-  /// The accounts already refolded; without it no run refolds one.
-  final RefoldedAccounts? _refolded;
-
   /// What a run pushes, each table after the one its rows reference.
   late final List<PushQueue<DataClass>> _queues;
-  late final PushQueue<CardStateRow> _cardStates;
 
   /// The most rows one pull request asks for, and one push request sends; a
   /// push request is bounded in bytes too, by [PushQueue.maxRequestBytes].
@@ -100,54 +90,19 @@ class Synchronizer {
     await _store.claim(account);
     // Read before the pull starts, so the watermark covers what it returns.
     final horizon = await _server.horizon();
+    // Before the reviews, whose memories are computed under them.
+    await _store.applyScheduleModels(await _server.pullScheduleModels(account));
     await _pull(account, horizon);
+    await _store.refoldStale();
     // The study settings are one row a user, pulled whole each run.
     await _store.applyStudySettings(await _server.pullStudySettings(account));
     var complete = true;
     for (final queue in _queues) {
       complete = await queue.push(account) && complete;
     }
-    if (_refolded case final refolded? when !refolded.contains(account)) {
-      complete = await _refoldOnce(account, horizon, refolded) && complete;
-    }
     await _store.purge();
     return complete;
   }
-
-  /// Refolds every card's state, for those an earlier build left without a
-  /// review, and records it once each was looked at; false when the server
-  /// refused a state it changed.
-  ///
-  /// Only a device holding every review may: none of its own waits to be
-  /// pushed, and the reviews are pulled again after the states, since a review
-  /// reaches the server before the state it leads to. Otherwise a later run
-  /// does it.
-  Future<bool> _refoldOnce(
-    UserId account,
-    Horizon horizon,
-    RefoldedAccounts refolded,
-  ) async {
-    if ((await _store.unsyncedReviews()).isNotEmpty) return true;
-    final cursors = await _store.cursors();
-    if (!await _pullReviews(account, cursors, horizon)) return true;
-    final all = await _store.refoldAll();
-    final taken = await _cardStates.push(account);
-    if (all) await refolded.add(account);
-    return taken;
-  }
-
-  Future<bool> _pullReviews(
-    UserId account,
-    SyncStateRow cursors,
-    Horizon horizon,
-  ) => _pullTable(
-    SyncedTable.reviews,
-    cursors.reviewsRevision,
-    horizon,
-    (after, limit) => _server.pullReviews(account, after, limit),
-    _store.applyReviews,
-    (row) => row.id,
-  );
 
   /// Sends every row the server refused again on the next run.
   void retryRefused() {
@@ -176,14 +131,13 @@ class Synchronizer {
           _store.applyCards,
           (row) => row.id,
         ),
-        await _pullReviews(account, cursors, horizon),
         await _pullTable(
-          SyncedTable.cardStates,
-          cursors.cardStatesRevision,
+          SyncedTable.reviews,
+          cursors.reviewsRevision,
           horizon,
-          (after, limit) => _server.pullCardStates(account, after, limit),
-          _store.applyCardStates,
-          (row) => row.cardId,
+          (after, limit) => _server.pullReviews(account, after, limit),
+          _store.applyReviews,
+          (row) => row.id,
         ),
       ].every((table) => table);
       if (complete) return;

@@ -70,7 +70,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 2095027434;
+  int get rustContentHash => 1800140205;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -95,35 +95,13 @@ abstract class RustLibApi extends BaseApi {
 
   Future<void> crateApiEngineInitApp();
 
-  Future<double> crateApiEngineMemoryRetrievability({
-    required MemoryParts memory,
-    required PlatformInt64 at,
-  });
-
   List<MarkupBlock> crateApiMarkupParseMarkup({required String text});
 
   String crateApiMarkupPlainText({required String text});
 
-  Future<MemoryStateParts?> crateApiEngineReplay({
-    required List<ReviewRecord> history,
-  });
-
   Future<double> crateApiEngineRetrievability({
-    required MemoryStateParts state,
+    required MemoryParts memory,
     required PlatformInt64 at,
-  });
-
-  Future<Scheduled> crateApiEngineReviewCard({
-    required MemoryStateParts state,
-    required Answer answer,
-    required PlatformInt64 at,
-    double? fuzzFactor,
-  });
-
-  Future<Scheduled> crateApiEngineReviewNewCard({
-    required Answer answer,
-    required PlatformInt64 at,
-    double? fuzzFactor,
   });
 
   Future<Schedule?> crateApiEngineSchedule({
@@ -272,48 +250,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "init_app", argNames: []);
 
   @override
-  Future<double> crateApiEngineMemoryRetrievability({
-    required MemoryParts memory,
-    required PlatformInt64 at,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_box_autoadd_memory_parts(memory, serializer);
-          sse_encode_i_64(at, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 6,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_f_64,
-          decodeErrorData: sse_decode_engine_error,
-        ),
-        constMeta: kCrateApiEngineMemoryRetrievabilityConstMeta,
-        argValues: [memory, at],
-        apiImpl: this,
-      ),
-    );
-  }
-
-  TaskConstMeta get kCrateApiEngineMemoryRetrievabilityConstMeta =>
-      const TaskConstMeta(
-        debugName: "memory_retrievability",
-        argNames: ["memory", "at"],
-      );
-
-  @override
   List<MarkupBlock> crateApiMarkupParseMarkup({required String text}) {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(text, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 7)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 6)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_markup_block,
@@ -336,7 +279,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(text, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 8)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 7)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -353,50 +296,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "plain_text", argNames: ["text"]);
 
   @override
-  Future<MemoryStateParts?> crateApiEngineReplay({
-    required List<ReviewRecord> history,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_list_review_record(history, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 9,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_opt_box_autoadd_memory_state_parts,
-          decodeErrorData: sse_decode_engine_error,
-        ),
-        constMeta: kCrateApiEngineReplayConstMeta,
-        argValues: [history],
-        apiImpl: this,
-      ),
-    );
-  }
-
-  TaskConstMeta get kCrateApiEngineReplayConstMeta =>
-      const TaskConstMeta(debugName: "replay", argNames: ["history"]);
-
-  @override
   Future<double> crateApiEngineRetrievability({
-    required MemoryStateParts state,
+    required MemoryParts memory,
     required PlatformInt64 at,
   }) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_box_autoadd_memory_state_parts(state, serializer);
+          sse_encode_box_autoadd_memory_parts(memory, serializer);
           sse_encode_i_64(at, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 10,
+            funcId: 8,
             port: port_,
           );
         },
@@ -405,7 +318,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_engine_error,
         ),
         constMeta: kCrateApiEngineRetrievabilityConstMeta,
-        argValues: [state, at],
+        argValues: [memory, at],
         apiImpl: this,
       ),
     );
@@ -414,82 +327,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiEngineRetrievabilityConstMeta =>
       const TaskConstMeta(
         debugName: "retrievability",
-        argNames: ["state", "at"],
-      );
-
-  @override
-  Future<Scheduled> crateApiEngineReviewCard({
-    required MemoryStateParts state,
-    required Answer answer,
-    required PlatformInt64 at,
-    double? fuzzFactor,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_box_autoadd_memory_state_parts(state, serializer);
-          sse_encode_answer(answer, serializer);
-          sse_encode_i_64(at, serializer);
-          sse_encode_opt_box_autoadd_f_64(fuzzFactor, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 11,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_scheduled,
-          decodeErrorData: sse_decode_engine_error,
-        ),
-        constMeta: kCrateApiEngineReviewCardConstMeta,
-        argValues: [state, answer, at, fuzzFactor],
-        apiImpl: this,
-      ),
-    );
-  }
-
-  TaskConstMeta get kCrateApiEngineReviewCardConstMeta => const TaskConstMeta(
-    debugName: "review_card",
-    argNames: ["state", "answer", "at", "fuzzFactor"],
-  );
-
-  @override
-  Future<Scheduled> crateApiEngineReviewNewCard({
-    required Answer answer,
-    required PlatformInt64 at,
-    double? fuzzFactor,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_answer(answer, serializer);
-          sse_encode_i_64(at, serializer);
-          sse_encode_opt_box_autoadd_f_64(fuzzFactor, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 12,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_scheduled,
-          decodeErrorData: sse_decode_engine_error,
-        ),
-        constMeta: kCrateApiEngineReviewNewCardConstMeta,
-        argValues: [answer, at, fuzzFactor],
-        apiImpl: this,
-      ),
-    );
-  }
-
-  TaskConstMeta get kCrateApiEngineReviewNewCardConstMeta =>
-      const TaskConstMeta(
-        debugName: "review_new_card",
-        argNames: ["answer", "at", "fuzzFactor"],
+        argNames: ["memory", "at"],
       );
 
   @override
@@ -506,7 +344,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 13,
+            funcId: 9,
             port: port_,
           );
         },
@@ -539,7 +377,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_list_today_card(cards, serializer);
           sse_encode_i_64(dayStart, serializer);
           sse_encode_i_64(dayEnd, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 14)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 10)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_today,
@@ -591,12 +429,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   MemoryParts dco_decode_box_autoadd_memory_parts(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_memory_parts(raw);
-  }
-
-  @protected
-  MemoryStateParts dco_decode_box_autoadd_memory_state_parts(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return dco_decode_memory_state_parts(raw);
   }
 
   @protected
@@ -827,19 +659,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  MemoryStateParts dco_decode_memory_state_parts(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
-    return MemoryStateParts(
-      stability: dco_decode_f_64(arr[0]),
-      difficulty: dco_decode_f_64(arr[1]),
-      lastReview: dco_decode_i_64(arr[2]),
-    );
-  }
-
-  @protected
   Model dco_decode_model(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return Model.values[raw as int];
@@ -876,12 +695,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  MemoryStateParts? dco_decode_opt_box_autoadd_memory_state_parts(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw == null ? null : dco_decode_box_autoadd_memory_state_parts(raw);
-  }
-
-  @protected
   Schedule? dco_decode_opt_box_autoadd_schedule(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_schedule(raw);
@@ -913,18 +726,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
     return Schedule(
       memory: dco_decode_memory_parts(arr[0]),
-      due: dco_decode_i_64(arr[1]),
-    );
-  }
-
-  @protected
-  Scheduled dco_decode_scheduled(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 2)
-      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
-    return Scheduled(
-      state: dco_decode_memory_state_parts(arr[0]),
       due: dco_decode_i_64(arr[1]),
     );
   }
@@ -1003,14 +804,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_memory_parts(deserializer));
-  }
-
-  @protected
-  MemoryStateParts sse_decode_box_autoadd_memory_state_parts(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return (sse_decode_memory_state_parts(deserializer));
   }
 
   @protected
@@ -1329,19 +1122,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  MemoryStateParts sse_decode_memory_state_parts(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_stability = sse_decode_f_64(deserializer);
-    var var_difficulty = sse_decode_f_64(deserializer);
-    var var_lastReview = sse_decode_i_64(deserializer);
-    return MemoryStateParts(
-      stability: var_stability,
-      difficulty: var_difficulty,
-      lastReview: var_lastReview,
-    );
-  }
-
-  @protected
   Model sse_decode_model(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_i_32(deserializer);
@@ -1390,19 +1170,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  MemoryStateParts? sse_decode_opt_box_autoadd_memory_state_parts(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    if (sse_decode_bool(deserializer)) {
-      return (sse_decode_box_autoadd_memory_state_parts(deserializer));
-    } else {
-      return null;
-    }
-  }
-
-  @protected
   Schedule? sse_decode_opt_box_autoadd_schedule(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -1434,14 +1201,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_memory = sse_decode_memory_parts(deserializer);
     var var_due = sse_decode_i_64(deserializer);
     return Schedule(memory: var_memory, due: var_due);
-  }
-
-  @protected
-  Scheduled sse_decode_scheduled(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_state = sse_decode_memory_state_parts(deserializer);
-    var var_due = sse_decode_i_64(deserializer);
-    return Scheduled(state: var_state, due: var_due);
   }
 
   @protected
@@ -1516,15 +1275,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_memory_parts(self, serializer);
-  }
-
-  @protected
-  void sse_encode_box_autoadd_memory_state_parts(
-    MemoryStateParts self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_memory_state_parts(self, serializer);
   }
 
   @protected
@@ -1821,17 +1571,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  void sse_encode_memory_state_parts(
-    MemoryStateParts self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_f_64(self.stability, serializer);
-    sse_encode_f_64(self.difficulty, serializer);
-    sse_encode_i_64(self.lastReview, serializer);
-  }
-
-  @protected
   void sse_encode_model(Model self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.index, serializer);
@@ -1878,19 +1617,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  void sse_encode_opt_box_autoadd_memory_state_parts(
-    MemoryStateParts? self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    sse_encode_bool(self != null, serializer);
-    if (self != null) {
-      sse_encode_box_autoadd_memory_state_parts(self, serializer);
-    }
-  }
-
-  @protected
   void sse_encode_opt_box_autoadd_schedule(
     Schedule? self,
     SseSerializer serializer,
@@ -1920,13 +1646,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_schedule(Schedule self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_memory_parts(self.memory, serializer);
-    sse_encode_i_64(self.due, serializer);
-  }
-
-  @protected
-  void sse_encode_scheduled(Scheduled self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_memory_state_parts(self.state, serializer);
     sse_encode_i_64(self.due, serializer);
   }
 

@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CardId } from "@/features/decks";
-import { cardRow, reviewRow, stateRow, uuidOf } from "@/testing/library";
+import { cardRow, reviewRow, memoryRow, uuidOf } from "@/testing/library";
 import { testUser } from "@/testing/mocks/handlers";
 import { FakePostgrest } from "@/testing/mocks/postgrest";
 import { server } from "@/testing/mocks/server";
@@ -93,14 +93,19 @@ describe.each(histories)("$name", ({ timeZone, answers, days, pace, cases }) => 
     for (const [name, lastReview, due, deleted] of day.cards) {
       postgrest.seed("cards", cardRow(name, "deck", name, 0, deleted));
       if (lastReview === null || due === null) continue;
+      const answered = postgrest.rows.reviews.filter((row) => row.card_id === uuidOf(name)).length;
       postgrest.seed(
-        "card_states",
-        stateRow(name, {
-          stability: 1,
-          difficulty: 5,
-          lastReview: Date.parse(lastReview),
-          due: Date.parse(due),
-        }),
+        "card_memories",
+        memoryRow(
+          name,
+          {
+            stability: 1,
+            difficulty: 5,
+            lastReview: Date.parse(lastReview),
+            due: Date.parse(due),
+          },
+          Math.max(1, answered),
+        ),
       );
     }
     if (day.minutes !== null) {

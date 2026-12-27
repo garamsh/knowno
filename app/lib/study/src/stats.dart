@@ -348,6 +348,7 @@ Future<StudyStats> readStats(
 }) async {
   final (live, states) = await readCards(decks, cards, repository);
   final reviews = await repository.reviews();
+  final models = await repository.scheduleModels();
   final answers = [
     for (final row in reviews)
       (
@@ -372,7 +373,7 @@ Future<StudyStats> readStats(
         await scheduler.retrievability(state, now),
     ]),
     mastered: masteredByWeek(
-      [for (final rows in byCard.values) await scheduler.history(rows)],
+      [for (final rows in byCard.values) await scheduler.history(rows, models)],
       now,
       offsetAt: offsetAt,
     ),

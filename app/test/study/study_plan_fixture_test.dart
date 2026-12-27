@@ -134,16 +134,22 @@ void main() {
                 deletedAt: Value(card.length > 3 ? before : null),
               ),
           ];
+          final answers = <String, int>{};
+          for (final answer in await db.select(db.reviews).get()) {
+            answers.update(answer.cardId, (n) => n + 1, ifAbsent: () => 1);
+          }
           await db.batch((batch) {
             batch.insertAll(db.cards, stored);
-            batch.insertAll(db.cardStates, [
+            batch.insertAll(db.cardMemories, [
               for (final MapEntry(key: card, value: state) in states.entries)
-                CardStatesCompanion.insert(
+                CardMemoriesCompanion.insert(
                   cardId: card.value,
+                  model: 6,
                   stability: state.stability,
                   difficulty: state.difficulty,
                   lastReview: state.lastReview,
                   due: state.due,
+                  reviewCount: answers[card.value] ?? 0,
                   updatedAt: state.lastReview,
                 ),
             ]);

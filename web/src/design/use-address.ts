@@ -22,13 +22,17 @@ function read(name: string): string {
   return new URLSearchParams(window.location.search).get(name) ?? "";
 }
 
-/** Puts [value] under [name] in the current history entry's address, or takes [name] out for "". */
-function write(name: string, value: string): void {
+/**
+ * Puts [value] under [name] in the current history entry's address, or takes [name] out for "";
+ * with [push], in a new entry of its own.
+ */
+function write(name: string, value: string, push = false): void {
   const address = new URL(window.location.href);
   if (value) address.searchParams.set(name, value);
   else address.searchParams.delete(name);
   if (address.href === window.location.href) return;
-  window.history.replaceState(null, "", address);
+  if (push) window.history.pushState(null, "", address);
+  else window.history.replaceState(null, "", address);
   for (const listener of listeners) listener();
 }
 
@@ -54,6 +58,27 @@ export function useAddressValue(name: string): [string, (value: string) => void]
     [name],
   );
   return [value, set];
+}
+
+/**
+ * Which of [choices] is shown, under [name] in the address, and its setter, for a view that changes
+ * what the screen holds: each choice made is a history entry, so the back returns to the one before
+ * it. [fallback] is shown, and left out of the address, where it holds none of them.
+ */
+export function useAddressChoice<Choice extends string>(
+  name: string,
+  choices: readonly Choice[],
+  fallback: Choice,
+): [Choice, (choice: Choice) => void] {
+  const value = useRead(name);
+  const choice = choices.find((candidate) => candidate === value) ?? fallback;
+  const choose = useCallback(
+    (next: Choice) => {
+      write(name, next === fallback ? "" : next, true);
+    },
+    [name, fallback],
+  );
+  return [choice, choose];
 }
 
 /**

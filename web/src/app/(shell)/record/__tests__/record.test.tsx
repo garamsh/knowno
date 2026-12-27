@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { otherUser } from "@/testing/mocks/handlers";
 import { FakePostgrest } from "@/testing/mocks/postgrest";
 import { server } from "@/testing/mocks/server";
-import { cardRow, day, deckRow, reviewRow, start, stateRow } from "@/testing/library";
+import { cardRow, day, deckRow, reviewRow, start, memoryRow } from "@/testing/library";
 import { layOutLines, zoomOf } from "@/testing/line-widths";
 import { setRequestCookies } from "@/testing/next-headers";
 import { render } from "@/testing/render";
@@ -23,7 +23,7 @@ function answer(id: string, card: string, ago: number, know = true) {
 
 /** A stored state reviewed [ago] before [start] with an interval of [interval]. */
 const state = (card: string, ago: number, interval: number) =>
-  stateRow(card, {
+  memoryRow(card, {
     stability: 5,
     difficulty: 5,
     lastReview: start - ago,
@@ -44,6 +44,7 @@ describe("the record page", () => {
     server.use(...postgrest.handlers);
   });
   afterEach(() => {
+    window.history.replaceState(null, "", "/");
     vi.useRealTimers();
   });
 
@@ -77,7 +78,7 @@ describe("the record page", () => {
       answer("d2", "d", 40 * day, false),
     );
     postgrest.seed(
-      "card_states",
+      "card_memories",
       state("a", 3 * day, 12 * day),
       state("b", 3 * day, day),
       state("c", day, 3 * day),
@@ -137,6 +138,7 @@ describe("the record page", () => {
     const mastered = screen.getByRole("region", { name: "익힌 카드" }).textContent;
     const days = screen.getByRole("region", { name: "학습한 날" }).textContent;
     await userEvent.click(within(choice).getByRole("radio", { name: "7일" }));
+    expect(window.location.search).toBe("?period=week");
     expect(retention.getByText("67%")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "익힌 카드" }).textContent).toBe(mastered);
     expect(screen.getByRole("region", { name: "학습한 날" }).textContent).toBe(days);
@@ -272,17 +274,40 @@ describe("the record page", () => {
     expect(screen.getByText("0일 연속 · 최고 0일")).toBeInTheDocument();
   });
 
-  it("reads in two requests sent together, and only the signed-in user's rows", async () => {
+  it("reads in three requests sent together, and only the signed-in user's rows", async () => {
     seedHistory();
     postgrest.seed("reviews", { ...answer("x1", "a", 2 * day), user_id: otherUser.id });
     await render(RecordContent, {});
 
     expect(postgrest.requests.toSorted()).toEqual([
-      "POST rpc/study_record_cards",
+      "GET schedule_models",
       "POST rpc/study_record_days",
+      "POST rpc/study_record_memories",
     ]);
     // Another user's answer 2 days back is not a study day of this user's.
     expect(label("최근 12주")).toMatch(/^최근 12주 동안 7일 학습했어요/);
+  });
+
+  it("counts every card past the most one request answers", async () => {
+    const cards = Array.from({ length: 1001 }, (_, index) => `many${String(index)}`);
+    postgrest.seed("decks", deckRow("deck", "French"));
+    postgrest.seed("cards", ...cards.map((card) => cardRow(card, "deck", card)));
+    postgrest.seed("reviews", ...cards.map((card) => answer(`of ${card}`, card, day)));
+    await render(RecordContent, {});
+
+    expect(label("[\\d,]+장 중")).toMatch(/^1,?001장 중/);
+  });
+
+  it("leaves a card whose answers the engine refuses out of the recall bands and shows the others", async () => {
+    postgrest.seed("decks", deckRow("deck", "French"));
+    postgrest.seed("cards", cardRow("a", "deck", "chat"), cardRow("b", "deck", "chien"));
+    postgrest.seed("reviews", answer("a1", "a", day), {
+      ...answer("b1", "b", day),
+      fuzz_factor: 2,
+    });
+    await render(RecordContent, {});
+
+    expect(label("\\d+장 중")).toMatch(/^1장 중/);
   });
 
   it("shows why it could not read the record", async () => {

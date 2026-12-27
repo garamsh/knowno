@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { useBackEntry } from "../use-back-entry";
-import { useAddressItem, useAddressValue, useArrival } from "../use-address";
+import { useAddressChoice, useAddressItem, useAddressValue, useArrival } from "../use-address";
 
 const items = [{ id: "a" }, { id: "b" }];
 
@@ -161,5 +161,45 @@ describe("a screen's state in its address", () => {
     view.rerender(<Arrival />);
     expect(opened).toEqual(["1"]);
     expect(address()).toBe("/screen");
+  });
+});
+
+function Views() {
+  const [view, choose] = useAddressChoice("view", ["list", "grid"], "list");
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        choose(view === "list" ? "grid" : "list");
+      }}
+    >
+      {view}
+    </button>
+  );
+}
+
+describe("a view chosen on a screen", () => {
+  beforeEach(() => {
+    window.history.pushState(null, "", "/screen");
+  });
+
+  it("is a history entry, which a back returns from, and a reload comes to it", async () => {
+    render(<Views />);
+    const length = window.history.length;
+    await userEvent.setup().click(screen.getByRole("button", { name: "list" }));
+    expect(address()).toBe("/screen?view=grid");
+    expect(window.history.length).toBe(length + 1);
+    cleanup();
+    render(<Views />);
+    expect(screen.getByRole("button", { name: "grid" })).toBeInTheDocument();
+    await back();
+    expect(address()).toBe("/screen");
+    expect(screen.getByRole("button", { name: "list" })).toBeInTheDocument();
+  });
+
+  it("is the first one where the address names none of them", () => {
+    window.history.replaceState(null, "", "/screen?view=map");
+    render(<Views />);
+    expect(screen.getByRole("button", { name: "list" })).toBeInTheDocument();
   });
 });

@@ -74,10 +74,8 @@ export const backlogBucketSize = 10;
 /** A day, in milliseconds. */
 const day = 86_400_000;
 
-/** A reviewed card's stored scheduling state. Times are milliseconds since the epoch. */
+/** When a reviewed card was last reviewed and is next due, in milliseconds since the epoch. */
 export type CardState = {
-  stability: number;
-  difficulty: number;
   lastReview: number;
   due: number;
 };

@@ -11,6 +11,7 @@ import { readUserId } from "@/supabase/session";
 import { parseTimeZone, timeZoneCookie } from "./time-zone";
 
 import type { Answer } from "./answer-write";
+import { readCardStates } from "./card-memories";
 import {
   answerCapMs,
   type CardStates,
@@ -23,7 +24,6 @@ import {
   studyDayStart,
   studyDayWindow,
 } from "./queue";
-import { readCardStates } from "./read-states";
 import { type StudyDayCount, studyDayCounts } from "./stats";
 import { dailyNewCards, type DayLoad, dayLoad, type StudyDayTotal } from "./study-time";
 
@@ -95,7 +95,7 @@ export async function readToday(
         .abortSignal(AbortSignal.timeout(requestTimeoutMs)),
     ),
     options.streak ? readStreakBefore(supabase, start, timeZone) : { streak: 0 },
-    readCardStates(),
+    readCardStates(supabase, session.userId),
     readStudyDays(supabase, start, timeZone),
     readDailyMinutes(supabase, session.userId),
     options.week ? readWeek(supabase, now, timeZone) : { week: [] },

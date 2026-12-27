@@ -4,11 +4,19 @@
 //                               checks that the upload key signed it; with no tag, a dry run as 0.0.0
 //                               that first shows a build with no key failing, then signs with a key
 //                               made for the run
+//   listing <run> <tag>         writes the release's name in Play Console, the tag and its version
+//                               code, and its release notes, the tag's message, where Gradle's
+//                               upload reads them
 // The keystore is written under TMPDIR readable by its owner alone, dropped from the environment
 // before any tool starts, and removed when the step ends. Gradle uploads the bundle
 // (make release-android-upload).
 import { attached, entry, fail, merged, read } from "./process.ts";
-import { buildNumberOf, notReleaseTag, versionOf } from "./release-ios.ts";
+import {
+  buildNumberOf,
+  notesOf,
+  notReleaseTag,
+  versionOf,
+} from "./release-ios.ts";
 
 /** The variables app/android/app/build.gradle.kts signs the release with. */
 export const UPLOAD_KEY = [
@@ -23,6 +31,12 @@ const KEYSTORE_BASE64 = "ANDROID_UPLOAD_KEYSTORE_BASE64";
 
 /** Where flutter build appbundle writes the bundle, relative to the repository; Gradle uploads from it. */
 export const BUNDLE_DIR = "app/build/app/outputs/bundle/release";
+
+/**
+ * Where gradle-play-publisher reads a release's name and notes, relative to the repository. It is
+ * written by a release alone and ignored by git.
+ */
+export const LISTING_DIR = "app/android/app/src/main/play";
 
 /** What the Gradle build says when it refuses to sign the release with no upload key. */
 const REFUSAL = "The release build signs only with the upload key";
@@ -236,12 +250,43 @@ async function dryRun(config: string, number: number): Promise<void> {
   );
 }
 
+/**
+ * Writes the name Play Console shows for the release, as `1.2.3-rc.1 (8)`, and the notes its testers
+ * read in Korean, for the internal track.
+ */
+async function listing(run: string, tag: string): Promise<void> {
+  const number = buildNumberOf(run);
+  if (number === undefined) {
+    fail(`the run number "${run}" is not a positive integer`);
+  }
+  if (versionOf(tag) === undefined) fail(notReleaseTag(tag));
+  const name = `${tag.slice(1)} (${number})`;
+  const notes = await notesOf(tag);
+  await removeIfPresent(LISTING_DIR);
+  for (
+    const [dir, text] of [
+      ["release-names", name],
+      ["release-notes/ko-KR", notes],
+    ]
+  ) {
+    await Deno.mkdir(`${LISTING_DIR}/${dir}`, { recursive: true });
+    await Deno.writeTextFile(`${LISTING_DIR}/${dir}/internal.txt`, text);
+  }
+  console.log(`wrote the release's name and notes in Google Play: ${name}`);
+}
+
 async function main(args: string[]): Promise<void> {
   const [command, ...rest] = args;
   if (command === "build" && (rest.length === 2 || rest.length === 3)) {
     return await build(rest[0], rest[1], rest[2] || undefined);
   }
-  fail("usage: release-android build <run> <config> [tag]", 2);
+  if (command === "listing" && rest.length === 2) {
+    return await listing(rest[0], rest[1]);
+  }
+  fail(
+    "usage: release-android build <run> <config> [tag] | listing <run> <tag>",
+    2,
+  );
 }
 
 if (import.meta.main) await entry(main);

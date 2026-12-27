@@ -3,7 +3,16 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadEngine } from "@/features/study";
 
-import { cardRow, day, deckRow, reviewRow, side, start, stateRow, uuidOf } from "@/testing/library";
+import {
+  cardRow,
+  day,
+  deckRow,
+  reviewRow,
+  side,
+  start,
+  memoryRow,
+  uuidOf,
+} from "@/testing/library";
 import { FakePostgrest } from "@/testing/mocks/postgrest";
 import { supabaseUnreachable } from "@/testing/mocks/handlers";
 import { server } from "@/testing/mocks/server";
@@ -67,9 +76,14 @@ describe("the deck page", () => {
       cardRow("c-gone", "d-fr", "maison", day, true),
     );
     postgrest.seed(
-      "card_states",
-      stateRow("c-chien", { stability: 3, difficulty: 5, lastReview: start - 4 * day, due: start }),
-      stateRow("c-later", { stability: 9, difficulty: 5, lastReview: start, due: start + day }),
+      "card_memories",
+      memoryRow("c-chien", {
+        stability: 3,
+        difficulty: 5,
+        lastReview: start - 4 * day,
+        due: start,
+      }),
+      memoryRow("c-later", { stability: 9, difficulty: 5, lastReview: start, due: start + day }),
     );
   });
   afterEach(() => {
@@ -245,8 +259,8 @@ describe("the deck page", () => {
     postgrest.seed("decks", deckRow("d-done", "Done"));
     postgrest.seed("cards", cardRow("c-done", "d-done", "fini"));
     postgrest.seed(
-      "card_states",
-      stateRow("c-done", {
+      "card_memories",
+      memoryRow("c-done", {
         stability: 9,
         difficulty: 5,
         lastReview: start - day,
@@ -353,8 +367,8 @@ describe("the deck page", () => {
   it("states its cards and those mastered once, over the cards, with no bar, and a deck with no card neither nor its study link", async () => {
     // One card past 21 days between its last review and its due day: mastered.
     postgrest.seed(
-      "card_states",
-      stateRow("c-chat", {
+      "card_memories",
+      memoryRow("c-chat", {
         stability: 40,
         difficulty: 5,
         lastReview: start,
@@ -391,9 +405,9 @@ describe("the deck page", () => {
     const overdue = ["un", "deux", "trois", "quatre"];
     postgrest.seed("cards", ...overdue.map((front) => cardRow(`c-${front}`, "d-fr", front)));
     postgrest.seed(
-      "card_states",
+      "card_memories",
       ...overdue.map((front) =>
-        stateRow(`c-${front}`, {
+        memoryRow(`c-${front}`, {
           stability: 30,
           difficulty: 5,
           lastReview: start - 31 * day,

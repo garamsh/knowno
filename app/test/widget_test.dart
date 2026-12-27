@@ -28,6 +28,7 @@ import 'package:knowno/sync/sync.dart';
 import 'contrast.dart';
 import 'account/fake_account_service.dart';
 import 'photo_import/fakes.dart';
+import 'settle_until.dart';
 import 'sharing/fakes.dart';
 import 'study/minutes_sheet.dart';
 import 'sync/fake_sync_server.dart';
@@ -108,7 +109,6 @@ void main() {
             ...photoImportStorageKeys,
             ...studyStorageKeys,
             ...deckStorageKeys,
-            ...syncStorageKeys,
           },
         ),
       ),
@@ -365,10 +365,15 @@ void main() {
         expect(barText(tester), 'Reading photos 1/3');
         client.calls[1].answer.complete([word(front: 'eye', meaning: '눈')]);
         client.calls[2].answer.complete([word(front: 'ear', meaning: '귀')]);
-        await tester.pumpAndSettle();
+        // Its cards are compared with the deck's, read once the answer above
+        // is stored.
+        await settleUntil(
+          tester,
+          'the photos to be read',
+          () => barText(tester) == 'Review 3 cards',
+        );
 
         // Reading ends with no dialog and no screen opened.
-        expect(barText(tester), 'Review 3 cards');
         expect(find.byType(StudyScreen), findsOneWidget);
         expect(find.byType(Dialog), findsNothing);
         expect(shownText('1/2'), findsOneWidget);
@@ -826,19 +831,20 @@ void main() {
       );
       await tester.pumpAndSettle();
       // The deck page reads its count again when the session closes, so wait
-      // until the answer's review row is stored: its write runs on real time,
-      // and its continuations on frames.
-      for (var tries = 0; ; tries++) {
-        final rows = await tester.runAsync(
-          () => executor.runSelect('SELECT COUNT(*) AS n FROM reviews', []),
-        );
-        if (rows!.single['n'] == 1) break;
-        if (tries == 100) fail('the answer was never stored');
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 10)),
-        );
-        await tester.pump();
-      }
+      // until the answer's review row is stored. The write schedules the card
+      // on real time and goes on with frames, and a count asked meanwhile is
+      // answered after it, so the count is not awaited between frames.
+      var stored = false;
+      Future<void>? asked;
+      await settleUntil(tester, 'the answer to be stored', () {
+        asked ??= executor
+            .runSelect('SELECT COUNT(*) AS n FROM reviews', [])
+            .then((rows) {
+              stored = rows.single['n'] == 1;
+              asked = null;
+            });
+        return stored;
+      });
       await tester.tap(shownText('Done'));
       await tester.pumpAndSettle();
 

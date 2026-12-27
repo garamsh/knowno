@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 
 import { encodePhoto } from "../encode-photo";
 import type { TrialCard } from "../trial";
@@ -24,6 +24,7 @@ export function PhotoForm({
 }) {
   const [pending, startTransition] = useTransition();
   const id = useId();
+  const [chosen, setChosen] = useState<string | null>(null);
   return (
     <form
       className="flex flex-col gap-2"
@@ -45,16 +46,29 @@ export function PhotoForm({
         });
       }}
     >
-      <label htmlFor={id} className="sr-only">
-        사진
-      </label>
-      <input
-        id={id}
-        name="photo"
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        className="min-w-0 text-caption text-ink-2 file:mr-3 file:rounded-button file:border file:border-outline file:bg-surface file:px-3 file:py-2 file:text-body file:text-ink"
-      />
+      {/* The browser names its own file button in its language, so the input hides behind ours. */}
+      <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+        <input
+          id={id}
+          name="photo"
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          aria-label="사진 고르기"
+          onChange={(event) => {
+            setChosen(event.target.files?.[0]?.name ?? null);
+          }}
+          className="peer sr-only"
+        />
+        <label
+          htmlFor={id}
+          className={`${button.row} cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-ink`}
+        >
+          사진 고르기
+        </label>
+        <span className="min-w-0 text-caption break-words text-muted">
+          {chosen ?? "고른 사진이 없어요"}
+        </span>
+      </div>
       <button type="submit" disabled={pending} className={`${button.row} self-start`}>
         {pending ? pendingLabel : "시험하기"}
       </button>

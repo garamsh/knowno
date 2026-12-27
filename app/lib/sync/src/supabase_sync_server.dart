@@ -56,11 +56,16 @@ final class SupabaseSyncServer implements SyncServer {
   ) => _pull('reviews', owner, after, limit, _decodeReview);
 
   @override
-  Future<List<Pulled<CardStateRow>>> pullCardStates(
-    UserId owner,
-    int after,
-    int limit,
-  ) => _pull('card_states', owner, after, limit, _decodeCardState);
+  Future<List<ScheduleModelRow>> pullScheduleModels(UserId owner) =>
+      _request(() async {
+        final rows = await _client
+            .from('schedule_models')
+            .select('since, model')
+            .eq('user_id', owner.value)
+            .order('since', ascending: true)
+            .retry(enabled: false);
+        return [for (final row in rows) _decodeScheduleModel(_Fields(row))];
+      });
 
   /// Filters on [owner] as well as row-level security does, since the
   /// policies also let the session read other users' public decks and cards.
@@ -149,17 +154,20 @@ final class SupabaseSyncServer implements SyncServer {
   );
 
   @override
-  Future<void> pushCardStates(UserId owner, List<CardStateRow> rows) =>
+  Future<void> pushCardMemories(UserId owner, List<CardMemoryRow> rows) =>
       _request(
-        () => _client.from('card_states').upsert([
+        () => _client.from('card_memories').upsert([
           for (final row in rows)
             {
               'user_id': owner.value,
               'card_id': row.cardId,
+              'model': row.model,
               'stability': row.stability,
+              'stability_fast': row.stabilityFast,
               'difficulty': row.difficulty,
               'last_review': _time(row.lastReview),
               'due': _time(row.due),
+              'review_count': row.reviewCount,
               'updated_at': _time(row.updatedAt),
             },
         ], onConflict: 'user_id,card_id'),
@@ -344,15 +352,8 @@ ReviewRow _decodeReview(_Fields row) => ReviewRow(
   dirty: false,
 );
 
-CardStateRow _decodeCardState(_Fields row) => CardStateRow(
-  cardId: row.string('card_id'),
-  stability: row.number('stability'),
-  difficulty: row.number('difficulty'),
-  lastReview: row.time('last_review'),
-  due: row.time('due'),
-  updatedAt: row.time('updated_at'),
-  dirty: false,
-);
+ScheduleModelRow _decodeScheduleModel(_Fields row) =>
+    ScheduleModelRow(since: row.time('since'), model: row.integer('model'));
 
 /// A row PostgREST returned, read field by field; a field of the wrong type
 /// throws [FormatException].

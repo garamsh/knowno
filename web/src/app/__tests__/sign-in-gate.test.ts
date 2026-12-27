@@ -333,6 +333,18 @@ describe("the admin host", () => {
     }
   });
 
+  it("leaves a crawler's robots.txt and sitemap.xml to everyone, on both hosts", async () => {
+    for (const origin of [service, adminHost]) {
+      for (const file of ["/robots.txt", "/sitemap.xml"]) {
+        expect((await respond(file, [], origin)).matched, `${origin}${file}`).toBe(false);
+      }
+    }
+    // Control: only those two at the root are left out.
+    for (const path of ["/decks/robots.txt", "/admin/sitemap.xml", "/robots.txt/x", "/other.txt"]) {
+      expect((await respond(path)).matched, path).toBe(true);
+    }
+  });
+
   it("hands every admin page the service's origin, which 서비스 열기 opens", async () => {
     const { response } = await respond("/users", signedIn, adminHost);
     expect(response?.headers.get("x-middleware-request-x-knowno-service-origin")).toBe(service);
