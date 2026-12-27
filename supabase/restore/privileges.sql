@@ -245,7 +245,7 @@ values
   ('function resume_extraction(uuid, uuid)', 'service_role', 'execute'),
   ('function review_sign_in_begin(text)', 'service_role', 'execute'),
   ('function save_ai_configuration(uuid, text, text, text, bigint)', 'service_role', 'execute'),
-  ('function save_assistant_configuration(uuid, text, text, text, bigint, boolean, integer, text)', 'service_role', 'execute'),
+  ('function save_assistant_configuration(uuid, text, text, text, bigint, boolean, integer, text, text, text, text)', 'service_role', 'execute'),
   ('function save_provider_key(uuid, text, text)', 'service_role', 'execute'),
   ('function save_study_settings(integer, timestamp with time zone)', 'authenticated', 'execute'),
   ('function save_study_settings(integer, timestamp with time zone)', 'service_role', 'execute'),

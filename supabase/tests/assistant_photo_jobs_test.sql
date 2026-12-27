@@ -504,7 +504,10 @@ select results_eq(
   $$values (array[pg_temp.job(2)], 7::bigint)$$,
   'once recorded, a job begun over 7 days ago is deleted with its photos, and its steps stay with no job');
 
--- The cache tokens' revert runs before them (assistant_cache_tokens_test.sql tests it).
+-- The reading model's and the cache tokens' reverts run before them
+-- (assistant_reading_model_test.sql and assistant_cache_tokens_test.sql test them).
+select private.revert_assistant_reading_model();
+drop function private.revert_assistant_reading_model();
 select private.revert_assistant_cache_tokens();
 drop function private.revert_assistant_cache_tokens();
 
