@@ -26,8 +26,8 @@ Deno.test("runs the stack tests with the stack's URL, key and container, on two 
   const env = (await log()).match(/^env knowno_sync_(\d+) (\d+) (\d+)$/m);
   assert.ok(env !== null, await log());
   assert.ok(
-    Number(env[2]) >= 54400 && Number(env[2]) <= 54499 &&
-      Number(env[3]) >= 54500 && Number(env[3]) <= 54599,
+    Number(env[2]) >= 24400 && Number(env[2]) <= 24499 &&
+      Number(env[3]) >= 24500 && Number(env[3]) <= 24599,
   );
   const calls = await log();
   assert.ok(
@@ -38,7 +38,7 @@ Deno.test("runs the stack tests with the stack's URL, key and container, on two 
   );
   assert.ok(
     calls.includes(
-      `flutter env http://127.0.0.1:54500 local-key supabase_db_knowno_sync_${
+      `flutter env http://127.0.0.1:24500 local-key supabase_db_knowno_sync_${
         env[1]
       }\n`,
     ),

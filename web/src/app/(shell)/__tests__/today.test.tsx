@@ -810,6 +810,7 @@ describe("홈 and the 노트 page", () => {
         "knowno.assistant",
         JSON.stringify({
           version: 1,
+          owner: testUser.id,
           draft: "",
           turns: [
             {

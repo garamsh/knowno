@@ -8,7 +8,7 @@ const ENV =
 export const SUPABASE = `${RECORD}
 case "$1 \${2:-}" in
 "start "*) ${ENV}; [ -z "\${START_PAUSE:-}" ] || sleep "$START_PAUSE" ;;
-"status "*) [ -n "\${NO_ENDPOINT:-}" ] || { echo 'API_URL="http://127.0.0.1:54500"'; echo 'PUBLISHABLE_KEY="local-key"'; } ;;
+"status "*) [ -n "\${NO_ENDPOINT:-}" ] || { echo 'API_URL="http://127.0.0.1:24500"'; echo 'PUBLISHABLE_KEY="local-key"'; } ;;
 "test db") printf '%s\\n' "\${PGTAP:-Files=2, Tests=7,  1 wallclock secs}"; exit "\${PGTAP_EXIT:-0}" ;;
 "stop "*)
   count="$(dirname "$0")/stops"; echo x >>"$count"

@@ -1,8 +1,8 @@
-// Runs make lint, format, test or build over the Next.js app in web/. Where node is not installed it
+// Runs make lint, format, test or build over the Next.js app in web/, or installs its packages. Where node is not installed it
 // skips the step and says why, or fails where CI is set (skip.ts). It installs web/'s locked
 // packages when they are missing or older than web/package-lock.json, and builds with the public
 // Supabase values of app/config/dev.json unless NEXT_PUBLIC_SUPABASE_* are already set. Where Docker
-// answers, test runs the e2e specs against the image and build builds it.
+// answers, e2e runs the e2e specs against the image and build builds it.
 import {
   attached,
   entry,
@@ -198,6 +198,9 @@ async function test(env: Env): Promise<void> {
   console.log(
     "ran the tests vitest selects in web/: src/**/__tests__/*.test.{ts,tsx}",
   );
+}
+
+async function e2e(env: Env): Promise<void> {
   if (!(await dockerAnswers())) {
     skip(
       "the e2e specs in web/e2e/: they run against the image, and docker or docker buildx does not answer",
@@ -250,12 +253,14 @@ async function main([task]: string[]): Promise<void> {
     fail(`web/ runs on Node ${want} (web/.nvmrc); this host's node is ${have}`);
   }
   await installPackages();
+  if (task === "install") return;
   const env = await publicEnv();
   if (task === "lint") return await lint(env, want);
   if (task === "format") return await format(env);
   if (task === "test") return await test(env);
+  if (task === "e2e") return await e2e(env);
   if (task === "build") return await build(env);
-  fail("usage: scripts/run.sh web lint|format|test|build", 2);
+  fail("usage: scripts/run.sh web install|lint|format|test|e2e|build", 2);
 }
 
 if (import.meta.main) await entry(main);

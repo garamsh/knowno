@@ -55,7 +55,7 @@ Deno.test("runs every spec against the app built for its stack, then stops the s
   });
   assert.equal(ran.code, 0, ran.stderr);
   const id = (await log()).match(/^env (knowno_web_\d+) /m)?.[1];
-  assert.match(ran.stdout, /^the web app answers on port 546\d\d$/m);
+  assert.match(ran.stdout, /^the web app answers on port 246\d\d$/m);
   assert.ok(
     ran.stdout.endsWith(
       `ran 2 web e2e tests in 2 specs against the web app built for the stack ${id}, selected by: ${SCOPE}\n`,
@@ -79,7 +79,7 @@ Deno.test("runs every spec against the app built for its stack, then stops the s
   // Its sign-in code arrives by mail, so Mailpit runs, on a port of the stack's own that the specs
   // are given as a URL.
   assert.ok(!start.split(",").includes("mailpit"), start);
-  const mail = calls.match(/^mail (547\d\d)$/m)?.[1];
+  const mail = calls.match(/^mail (247\d\d)$/m)?.[1];
   assert.ok(mail, calls);
   assert.ok(calls.includes(`mail-url http://127.0.0.1:${mail}\n`), calls);
 });
@@ -94,7 +94,7 @@ Deno.test("tries the next port when the server finds its port taken", async () =
   assert.equal(ran.code, 0, ran.stderr);
   assert.match(
     ran.stdout,
-    /^port (546\d\d) was taken after it was reserved; trying the next free port\nthe web app answers on port 546\d\d$/m,
+    /^port (246\d\d) was taken after it was reserved; trying the next free port\nthe web app answers on port 246\d\d$/m,
   );
 });
 

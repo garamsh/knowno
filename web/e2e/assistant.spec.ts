@@ -255,6 +255,7 @@ test("goes from a note 말랑이 wrote back to the same chat, its scroll and dra
     },
     JSON.stringify({
       version: 1,
+      owner: userId,
       draft: "",
       // The note's shortcut mid-list, so the place kept is not the list's end.
       turns: [...many.slice(0, 12), reply("added", "3장을 넣었어요.", [added]), ...many.slice(12)],
@@ -288,7 +289,12 @@ test("goes from a note 말랑이 wrote back to the same chat, its scroll and dra
     (stored) => {
       window.localStorage.setItem("knowno.assistant", stored);
     },
-    JSON.stringify({ version: 1, draft: "", turns: [reply("ready", "만들어 뒀어요.", [ready])] }),
+    JSON.stringify({
+      version: 1,
+      owner: userId,
+      draft: "",
+      turns: [reply("ready", "만들어 뒀어요.", [ready])],
+    }),
   );
   await page.goto("/");
   await expect(

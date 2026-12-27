@@ -17,7 +17,7 @@ import {
   succeeds,
 } from "./process.ts";
 import { skip } from "./skip.ts";
-import { dockerReady, Stack, WITH_MAIL } from "./stack.ts";
+import { dockerReady, PORTS, Stack, WITH_MAIL } from "./stack.ts";
 
 const SCOPE = ["web/e2e/*.spec.ts"];
 const SERVER_ATTEMPTS = 5;
@@ -139,10 +139,10 @@ async function main(args: string[]): Promise<void> {
     return;
   }
   const stack = new Stack("the web e2e stack");
-  const dbPort = await stack.reserve(54400, 54499);
-  const apiPort = await stack.reserve(54500, 54599);
+  const dbPort = await stack.reserve(...PORTS.database);
+  const apiPort = await stack.reserve(...PORTS.api);
   // Mailpit's port is the stack's own as well, so stacks run together do not meet on config.toml's.
-  const mailPort = await stack.reserve(54700, 54799);
+  const mailPort = await stack.reserve(...PORTS.mail);
   stack.env.SUPABASE_PROJECT_ID = `knowno_web_${dbPort}`;
   stack.env.SUPABASE_DB_PORT = `${dbPort}`;
   stack.env.SUPABASE_API_PORT = `${apiPort}`;
@@ -172,12 +172,12 @@ async function main(args: string[]): Promise<void> {
     await attached("rm", ["-rf", "web/.next/standalone/public"]);
     await attached("cp", ["-R", "web/public", "web/.next/standalone/public"]);
     // The server's port is reserved once the build is done, just before the server listens on it.
-    // The reservation sees only a listener, and a port can be held without one, as the local port
-    // of an outgoing connection, which Linux takes from 32768-60999 (#158). The server then exits
-    // with EADDRINUSE, and the next free port is reserved and tried, five times at most.
+    // The reservation sees only a listener, and a port can be held without one or be taken in
+    // between (#158). The server then exits with EADDRINUSE, and the next free port is reserved and
+    // tried, five times at most.
     let base = "";
     for (let attempt = 1; attempt <= SERVER_ATTEMPTS; attempt++) {
-      const webPort = await stack.reserve(54600, 54699);
+      const webPort = await stack.reserve(...PORTS.web);
       base = `http://localhost:${webPort}`;
       server = await serve(webPort, serverLog, base);
       if (server.running) {

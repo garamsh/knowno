@@ -38,6 +38,18 @@ async function listening(port: number): Promise<boolean> {
   }
 }
 
+/**
+ * The ports the stacks and the web app they are tested with are published on, first and last. They
+ * lie below 32768, where Linux starts taking the local ports of outgoing connections: such a port is
+ * held with nothing listening on it, so `reserve` cannot see that it is taken (ADR 0294).
+ */
+export const PORTS = {
+  database: [24400, 24499],
+  api: [24500, 24599],
+  web: [24600, 24699],
+  mail: [24700, 24799],
+} as const;
+
 const STOP_ATTEMPTS = 10;
 const STOP_PAUSE_MS = 2000;
 

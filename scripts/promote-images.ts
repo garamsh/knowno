@@ -2,6 +2,7 @@
 // .github/workflows/promote-cluster-images.yml (docs/architecture/cluster-images.md). Nothing is
 // built: regctl tags the digest that `<version>-rc.1` names. `find` reads from GitHub which images
 // the run of that number pushed, and holds no registry credential; `attach` tags them.
+import { fullRunRefusal } from "./full-run.ts";
 import { entry, fail, read } from "./process.ts";
 import { digestOf, done } from "./registry.ts";
 
@@ -23,17 +24,23 @@ async function listed(path: string, jq: string): Promise<string[]> {
   return output.split("\n").filter((line) => line !== "");
 }
 
-/** The images the cluster-images run of this number pushed; every one of its pushes succeeded. */
+/**
+ * The images the cluster-images run of this number pushed; every one of its pushes succeeded, and the
+ * whole check set passed on its commit.
+ */
 async function find(version: string): Promise<void> {
   const number = runNumberOf(version);
   const repository = Deno.env.get("GITHUB_REPOSITORY") ||
     fail("GITHUB_REPOSITORY is unset");
   const actions = `repos/${repository}/actions`;
-  const [run] = await listed(
+  const [found] = await listed(
     `${actions}/workflows/cluster-images.yml/runs?branch=main&event=push&per_page=100`,
-    `.workflow_runs[] | select(.run_number == ${number}) | .id`,
+    `.workflow_runs[] | select(.run_number == ${number}) | "\\(.id)\\t\\(.head_sha)"`,
   );
-  if (run === undefined) fail(`cluster-images has no run ${number} on main`);
+  if (found === undefined) fail(`cluster-images has no run ${number} on main`);
+  const [run, sha] = found.split("\t");
+  const refusal = await fullRunRefusal(repository, sha);
+  if (refusal !== undefined) fail(`${refusal}; nothing is tagged`);
 
   const jobs = await listed(
     `${actions}/runs/${run}/jobs?filter=latest&per_page=100`,

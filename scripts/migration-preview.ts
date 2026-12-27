@@ -21,7 +21,7 @@ import {
   read,
   succeeds,
 } from "./process.ts";
-import { DATABASE_ONLY, Stack } from "./stack.ts";
+import { DATABASE_ONLY, PORTS, Stack } from "./stack.ts";
 
 export type Column = {
   column: string;
@@ -191,7 +191,7 @@ async function main(args: string[]): Promise<void> {
   }
 
   const stack = new Stack("the migration preview stack");
-  const port = await stack.reserve(54400, 54499);
+  const port = await stack.reserve(...PORTS.database);
   stack.env.SUPABASE_PROJECT_ID = `knowno_preview_${port}`;
   stack.env.SUPABASE_DB_PORT = `${port}`;
   const work = await Deno.makeTempDir({ prefix: "migration-preview." });
