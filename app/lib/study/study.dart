@@ -9,7 +9,8 @@ export 'src/card_memory.dart' show storeMemory;
 export 'src/daily_minutes_sheet.dart' show DailyMinutesRow, FirstDailyMinutes;
 export 'src/markup_engine.dart' show BridgeMarkupEngine;
 export 'src/failure.dart' show SchedulingFailure;
-export 'src/model.dart' show CardState, FuzzFactor, Review;
+export 'src/model.dart'
+    show CardState, DayRepeat, FuzzFactor, GivenAnswer, Review;
 export 'src/providers.dart'
     show
         autoplayAudioKey,

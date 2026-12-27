@@ -42,6 +42,8 @@ const plan: SessionPlan = {
   day: { start: start - 43_200_000, end: start + 43_200_000 },
   queue: { cards: [card], fresh: 0, backlog: false },
   relearn: [],
+  known: [],
+  history: {},
   model: "fsrs6",
   resumed: false,
   earlier: null,
@@ -49,7 +51,8 @@ const plan: SessionPlan = {
   extra: [],
   before: {},
   pace: unknownPace,
-  today: { answers: [], answeredAnyDeck: false, streakBefore: 0 },
+  dailyMinutes: 20,
+  today: { answers: [], studiedMs: 0, answeredAnyDeck: false, streakBefore: 0 },
 };
 
 describe("the study screen's engine", () => {

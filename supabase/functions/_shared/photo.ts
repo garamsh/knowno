@@ -1,8 +1,18 @@
 /**
  * A photo fetched from an https URL for `add_cards` (ADR 0144): the URL is untrusted, so each hop
  * is checked for a public address before it is requested, and the bytes decide the type and size.
- * The file is stored as it came; nothing decodes or re-encodes it.
+ * The file is stored with its pixels, their colours and its orientation alone (ADR 0298); nothing
+ * decodes or re-encodes it.
  */
+
+import {
+  exifOrientation,
+  IMAGE_TYPES,
+  type ImageType,
+  imageTypeOf,
+  opens,
+  pixelsOnly,
+} from "./pixels.ts";
 
 /** The address lookup and clock a fetch uses, which a test replaces. */
 export type PhotoDeps = {
@@ -12,9 +22,6 @@ export type PhotoDeps = {
   /** A signal that aborts after [ms]. */
   readonly timeout: (ms: number) => AbortSignal;
 };
-
-const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
-type ImageType = (typeof IMAGE_TYPES)[number];
 
 /** A fetched photo, ready to store. */
 export type Photo = {
@@ -155,20 +162,6 @@ async function cappedBody(
   return bytes;
 }
 
-const opens = (bytes: Uint8Array, at: number, ascii: string) =>
-  [...ascii].every((char, index) => bytes[at + index] === char.charCodeAt(0));
-
-/** The image type [bytes] open with, or null for any other file. */
-export function imageTypeOf(bytes: Uint8Array): ImageType | null {
-  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
-    return "image/jpeg";
-  }
-  if (bytes[0] === 0x89 && opens(bytes, 1, "PNG\r\n\x1a\n")) return "image/png";
-  return opens(bytes, 0, "RIFF") && opens(bytes, 8, "WEBP")
-    ? "image/webp"
-    : null;
-}
-
 type Size = { readonly width: number; readonly height: number };
 
 const u16 = (bytes: Uint8Array, at: number) => (bytes[at] << 8) | bytes[at + 1];
@@ -206,25 +199,6 @@ function webpSize(bytes: Uint8Array): Size | null {
     };
   }
   return null;
-}
-
-/** The orientation an Exif block at [at] names, 1 when it names none. */
-function exifOrientation(bytes: Uint8Array, at: number): number {
-  const little = opens(bytes, at, "II");
-  const read16 = (offset: number) =>
-    little ? u16le(bytes, offset) : u16(bytes, offset);
-  const read32 = (offset: number) =>
-    little
-      ? read16(offset) + read16(offset + 2) * 65536
-      : read16(offset) * 65536 + read16(offset + 2);
-  const entries = at + read32(at + 4);
-  const count = read16(entries);
-  for (let index = 0; index < count; index++) {
-    const entry = entries + 2 + index * 12;
-    if (entry + 12 > bytes.length) break;
-    if (read16(entry) === 0x0112) return read16(entry + 8);
-  }
-  return 1;
 }
 
 /** A JPEG's size as drawn: a client applies its Exif orientation, 5 to 8 turning it a quarter. */
@@ -277,15 +251,16 @@ async function readPhoto(response: Response): Promise<Photo | string> {
     await response.body?.cancel();
     return "The photo's address did not answer with a JPEG, PNG or WebP image: use a url of the image file itself, not a page.";
   }
-  const bytes = await cappedBody(response);
-  if (bytes === null) return tooLarge;
-  const mimeType = imageTypeOf(bytes);
+  const file = await cappedBody(response);
+  if (file === null) return tooLarge;
+  const mimeType = imageTypeOf(file);
   if (mimeType === null || mimeType !== header) {
     return "The photo's bytes are not the JPEG, PNG or WebP image its address says: use a url of the image file itself.";
   }
-  const size = imageSizeOf(bytes, mimeType);
-  if (size === null) {
-    return "The photo's file states no size, so it cannot be used: use another image.";
+  const bytes = pixelsOnly(file, mimeType);
+  const size = bytes && imageSizeOf(bytes, mimeType);
+  if (bytes === null || size === null) {
+    return "The photo's file is damaged or states no size, so it cannot be used: use another image.";
   }
   return { bytes, mimeType, ...size };
 }

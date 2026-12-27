@@ -43,9 +43,9 @@ const REPORT: Report = {
   ],
   schemas: ["public", "private"],
   base: "abc",
-  how: "where HEAD left origin/main",
-  seeded: "main's supabase/preview-seed.sql",
-  main: 38,
+  how: "where HEAD left origin/dev",
+  seeded: "dev's supabase/preview-seed.sql",
+  dev: 38,
   new: ["29990101000000_n.sql"],
   edited: ["20260101000000_e.sql"],
 };
@@ -55,11 +55,11 @@ Deno.test("markdown writes the report as the jq program did", () => {
     markdown(REPORT),
     `# Migration preview
 
-Applied main's 38 migrations at \`abc\` (where HEAD left origin/main), loaded main's supabase/preview-seed.sql, then applied the 1 migrations this branch adds:
+Applied dev's 38 migrations at \`abc\` (where HEAD left origin/dev), loaded dev's supabase/preview-seed.sql, then applied the 1 migrations this branch adds:
 
 - \`29990101000000_n.sql\`
 
-These migrations main has were changed here and not applied again, as production would not apply them again:
+These migrations dev has were changed here and not applied again, as production would not apply them again:
 
 - \`20260101000000_e.sql\`
 
@@ -105,8 +105,8 @@ Deno.test("pretty prints as jq does, and parseReport refuses a report without ta
 
 async function base(): Promise<string> {
   const repo = await repository();
-  await commit(repo, "main");
-  await git(repo, "update-ref", "refs/remotes/origin/main", "HEAD");
+  await commit(repo, "dev");
+  await git(repo, "update-ref", "refs/remotes/origin/dev", "HEAD");
   return repo;
 }
 

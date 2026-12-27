@@ -4,16 +4,17 @@ import assert from "node:assert/strict";
 import {
   fetchPhoto,
   imageSizeOf,
-  imageTypeOf,
   isPublicAddress,
   MAX_PHOTO_BYTES,
   type PhotoDeps,
 } from "./photo.ts";
+import { imageTypeOf, pixelsOnly } from "./pixels.ts";
 
 /** The first bytes of a PNG of [width] by [height]. */
 function png(width: number, height: number): Uint8Array<ArrayBuffer> {
   const bytes = new Uint8Array(33);
   bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
+  bytes[11] = 13;
   bytes.set([...new TextEncoder().encode("IHDR")], 12);
   new DataView(bytes.buffer).setUint32(16, width);
   new DataView(bytes.buffer).setUint32(20, height);
@@ -279,6 +280,9 @@ Deno.test("three redirects are followed and a fourth is refused", async () => {
 Deno.test("a file over the cap is refused by its header without reading it, and by its stream when the header lies", async () => {
   const over = new Uint8Array(MAX_PHOTO_BYTES + 1);
   over.set(png(1, 1));
+  // One part of pixels fills the file up to the cap.
+  new DataView(over.buffer).setUint32(33, MAX_PHOTO_BYTES - 33 - 12);
+  over.set(new TextEncoder().encode("IDAT"), 37);
   const declared = network({
     [OK]: () =>
       new Response(new ReadableStream(), {
@@ -355,6 +359,24 @@ Deno.test("types are read from the opening bytes", () => {
   const wave = riffWebp("VP8 ", []);
   wave.set(new TextEncoder().encode("WAVE"), 8);
   assert.equal(imageTypeOf(wave), null);
+});
+
+Deno.test("a fetched photo is its pixels and orientation alone, sized as drawn", async () => {
+  const taken = jpeg(640, 480, 6);
+  const comment = [0xff, 0xfe, 0, 9, ...new TextEncoder().encode("Halcyon")];
+  const file = new Uint8Array([
+    ...taken.subarray(0, 2),
+    ...comment,
+    ...taken.subarray(2),
+  ]);
+  const { deps } = network({ [OK]: image(file, "image/jpeg") });
+
+  const photo = await fetchPhoto(OK, deps);
+
+  assert.ok(typeof photo !== "string");
+  assert.deepEqual(photo.bytes, pixelsOnly(taken, "image/jpeg"));
+  assert.ok(photo.bytes.length < file.length);
+  assert.deepEqual([photo.width, photo.height], [480, 640]);
 });
 
 Deno.test("a JPEG's size is read as drawn, a quarter turn of Exif swapping it", () => {
