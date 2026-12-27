@@ -232,6 +232,44 @@ void main() {
       await jobs.job.leave();
     });
 
+    testWidgets('stopping while the last photo waits to be sent again leaves '
+        'the cards of the others to be refined', (tester) async {
+      final jobs = await sent(tester, 2);
+      final calls = jobs.client.calls;
+      calls[0].setId = 'set0';
+      _Jobs._answer(calls[0], {'가': '1'});
+      await pass(tester, 1);
+      calls[1].answer.completeError(busy);
+      await pass(tester, 1);
+      expect(jobs.job.refineOpen, isFalse, reason: 'one is still read');
+
+      jobs.job.dropWaiting();
+      await pass(tester, 1);
+      expect(jobs.job.photos, hasLength(1));
+      expect(jobs.job.batch, isEmpty);
+      expect(jobs.job.refineOpen, isTrue);
+      await jobs.job.leave();
+    });
+
+    testWidgets('a page read in part ends with its cards once it was refused '
+        'three times in a row', (tester) async {
+      final jobs = await sent(tester, 1);
+      final calls = jobs.client.calls;
+      calls.last.nextCursor = 'more';
+      _Jobs._answer(calls.last, {'가': '1'});
+      await pass(tester, 1);
+      for (var time = 1; time <= 3; time++) {
+        expect(calls, hasLength(1 + time));
+        calls.last.answer.completeError(busy);
+        await pass(tester, 14);
+      }
+      expect(calls, hasLength(4));
+      expect(jobs.job.failed, isEmpty);
+      expect(_saved(jobs.list), ['가=1']);
+      expect(jobs.job.photos.single.cut, isTrue);
+      await jobs.job.leave();
+    });
+
     testWidgets('leaving the job leaves nothing to be sent', (tester) async {
       final jobs = await sent(tester, 2);
       jobs.client.calls[0].answer.completeError(busy);
@@ -843,6 +881,39 @@ void main() {
       expect(jobs.list.rows.map((row) => row.front), ['가', '나', '다']);
       expect(jobs.row('다').included, isFalse);
     });
+
+    for (final failsLast in [true, false]) {
+      test(
+        'one that failed ${failsLast ? 'last' : 'first'} leaves the cards of '
+        'the other to be refined and read again',
+        () async {
+          final jobs = _Jobs();
+          jobs.client.rereads = (
+            open: true,
+            leftMonth: 3,
+            done: const {},
+            available: {'set0'},
+          );
+          final job = jobs.job;
+          await job.add([for (var i = 0; i < 2; i++) () async => testPhoto]);
+          await _settle();
+          void fail() =>
+              jobs.client.calls[1].answer.completeError(const ModelFailed());
+          if (!failsLast) fail();
+          await _settle();
+          jobs.client.calls[0].setId = 'set0';
+          _Jobs._answer(jobs.client.calls[0], {'가': '하나'});
+          await _settle();
+          if (failsLast) fail();
+          await _settle();
+
+          expect(job.reading, isFalse);
+          expect(job.batch, [job.photos[1]], reason: 'what is left to read');
+          expect(job.canRefine(job.photos[0]), isTrue);
+          expect(job.canReread(job.photos[0]), isTrue);
+        },
+      );
+    }
 
     test(
       'a stop keeps the cards read, takes those of the photos already sent as '

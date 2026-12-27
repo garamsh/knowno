@@ -1024,7 +1024,11 @@ final class ImportJob extends ChangeNotifier {
         if (photo.state case PhotoRead(:final cards)) _list(photo, cards, keys);
       }
     }
-    if (!reading && (added || limitLeft != null)) {
+    final settled =
+        !reading &&
+        (limitLeft != null ||
+            photos.any((photo) => photo._listed && photo._current));
+    if (settled) {
       for (final photo in photos) {
         photo._current = !photo._listed;
       }
@@ -1032,7 +1036,11 @@ final class ImportJob extends ChangeNotifier {
       unawaited(_readRefineAllowance());
       unawaited(_readRereadAllowance());
     }
-    if (added) _changed();
+    if (added) {
+      _changed();
+    } else if (settled) {
+      notifyListeners();
+    }
   }
 
   var _listing = false;
