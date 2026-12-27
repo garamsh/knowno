@@ -15,17 +15,18 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 
 ## Decision
 
-- **Each plan has a limit in won a month**, from the 1st in Asia/Seoul, in `private.ai_cost_limits`: Free 200, Pro 1,900, Max and 스페셜 none. It holds beside the day's budget, not in its place.
-- **One function sums it**, `private.ai_cost_month(user_id)`: the chat, the photos the chat reads, the refinements and the web searches, a failed call too, each at its own model's price at its time. Whatever else is to count is added there. The first read of a photo by `extract-cards` is held by the plan's photo limit and is not in the sum.
+- **Each plan has a limit in won a month**, the calendar month in Asia/Seoul and not one from the day a user pays, in `private.ai_cost_limits`: Free 200, Pro 1,900, Max and 스페셜 none. It holds beside the day's budget, not in its place.
+- **One function sums it**, `private.ai_cost_month(user_id)`: the chat, the photos the chat reads, the refinements and the web searches, a failed call too, each at its own model's price at its time. Whatever else is to count is added there. The reads of a photo by `extract-cards` are not in the sum: the plan's photo limit holds them, and their own share, 1,000 won a month, comes with migration `20261227096000`, past which a photo is read but not read on.
+- **Nothing before the migration counts.** `counts_from` in the settings is when it ran, and the sum and the searches of a month begin at the 1st or then, whichever is later.
 - **A model without a price is charged at a price in the settings**, `private.ai_cost_settings`, which starts at twice what the models served on this date cost, and `admin_unpriced_models` lists the models charged so. The won a dollar is a setting too, 1,450.
 - **A user whose month is spent starts nothing**: a message and a refinement are refused, and a queued photo is skipped. What runs is finished. The refusal is `429` `month_limit`, a name of its own.
 - **Web searches have their own limits**: Free none, Pro and Max 20 a month and 1 a message, 스페셜 what its configuration says. With none left a message runs without search.
 - **스페셜 has a daily budget of 3,000,000 tokens**, and no limit in won.
-- An admin changes the limits, the rate and the settings' price; each change is recorded.
+- An admin who signed in within the last 10 minutes changes the limits, the rate and the settings' price; each change is recorded.
 
 ## Consequences
 
-- A change of the rate or of the settings' price changes the sum of the month so far, since the sum is made from the records each time. A new price in `private.model_prices` applies from its time, but a model's first price also applies to the calls before it.
+- A change of the rate or of the settings' price costs what the month has used already anew, since the sum is made from the records each time: a user may be held back, or let on, by it. A new price in `private.model_prices` applies from its time, but a model's first price also applies to the calls before it.
 - A figure is an estimate, as the admin's is: the provider's bill is not read.
 - An unpriced model costs a user more of the limit than it costs the service, until its price is entered.
 - An app that does not know `month_limit` shows it as the day's limit.
