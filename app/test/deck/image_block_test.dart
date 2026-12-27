@@ -476,6 +476,7 @@ void main() {
         await tapVisible(tester, shownText('Add blank'));
         expect(_target('Blank 1'), findsOneWidget);
         expect(_target('Blank 2'), findsOneWidget);
+        expectButtonsShowOnSurface(tester);
 
         // The second box, selected as it is added.
         await tapVisible(tester, find.byTooltip('Move right'));

@@ -50,7 +50,20 @@ enum BrowseSort {
 }
 
 /// Why a user reports a public deck.
-enum ReportReason { inappropriate, sexual, spam, copyright, other }
+enum ReportReason {
+  inappropriate,
+  sexual,
+  spam,
+  wrong,
+  copyright,
+  other;
+
+  /// What a public note is reported for.
+  static const forNote = [inappropriate, sexual, spam, copyright, other];
+
+  /// What a card a model made is reported for.
+  static const forMadeCard = [inappropriate, sexual, wrong, copyright, other];
+}
 
 /// What an AI hid a note as, by the key the server gives.
 enum TriageCategory { spam, ad }

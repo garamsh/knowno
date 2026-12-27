@@ -6,11 +6,14 @@ import { call, failureMessages, parseUserId } from "./action-call";
 import { giftLimits } from "./gift-terms";
 
 /**
- * What the gift form shows after an attempt. [settled] says the server answered, so the next
- * attempt is a new request; one that got no answer is sent again under the same number, which the
- * server gives once.
+ * What the gift form shows after an attempt. An `unsettled` one got no answer about the gift, so it
+ * is sent again under the same number, which the server gives once; after any other answer the
+ * next attempt is a new request. `reauth` asks the admin to sign in again.
  */
-export type GiveGiftState = { message: string; settled: boolean };
+export type GiveGiftState = {
+  message: string;
+  outcome: "given" | "reauth" | "refused" | "unsettled";
+};
 
 /** The sentence each of the server's answers reads as. */
 const answers: Record<string, string> = {
@@ -31,7 +34,7 @@ export async function giveGift(form: FormData): Promise<GiveGiftState> {
   const kind = form.get("kind");
   const amount = Number(form.get("amount"));
   const reason = form.get("reason");
-  const refusedHere = (message: string) => ({ message, settled: false });
+  const refusedHere = (message: string): GiveGiftState => ({ message, outcome: "unsettled" });
   if (userId === null || requestId === null || (kind !== "plus" && kind !== "photos")) {
     return refusedHere(failureMessages.malformed);
   }
@@ -55,10 +58,12 @@ export async function giveGift(form: FormData): Promise<GiveGiftState> {
   });
   if ("failure" in result) {
     // A refusal of the caller gave nothing; any other failure may have given.
-    return { message: failureMessages[result.failure], settled: result.failure === "rejected" };
+    const outcome = result.failure === "rejected" ? "refused" : "unsettled";
+    return { message: failureMessages[result.failure], outcome };
   }
   const answer = typeof result.data === "string" ? answers[result.data] : undefined;
   if (answer === undefined) return refusedHere(failureMessages.unreadable);
   if (result.data === "given") refresh();
-  return { message: answer, settled: true };
+  const outcome = result.data === "given" || result.data === "reauth" ? result.data : "refused";
+  return { message: answer, outcome };
 }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart' hide Card;
 import '../../account/account.dart';
 import '../../deck/deck.dart';
 import '../../design/app_notice.dart';
+import '../../design/app_sheet.dart';
 import '../../l10n/app_localizations.dart';
 import 'browse_screen.dart';
 import 'failure.dart';
@@ -10,6 +11,7 @@ import 'failure_message.dart';
 import 'model.dart';
 import 'publish_sheet.dart';
 import 'reachability.dart';
+import 'report_sheet.dart';
 import 'server.dart';
 
 /// How a copy saves into the user's decks.
@@ -70,6 +72,38 @@ class SharingService {
     required void Function(CardId card) openCard,
   }) =>
       showPublishSheet(context, sharing: this, deck: deck, openCard: openCard);
+
+  /// Asks which of [cards], made by a model, is reported and why, and sends
+  /// that card's two sides with the reason, reporting how it went to the user
+  /// itself. A single card is not asked for.
+  Future<void> reportMadeCard(
+    BuildContext context,
+    List<MadeCard> cards,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = AppLocalizations.of(context);
+    final card = cards.length == 1
+        ? cards.single
+        : await showAppSheet<MadeCard>(
+            context,
+            builder: (_) => MadeCardSheet(cards: cards),
+          );
+    if (card == null || !context.mounted) return;
+    final reason = await showAppSheet<ReportReason>(
+      context,
+      builder: (_) => ReportSheet(
+        title: l10n.reportCardReason,
+        body: l10n.reportCardSent,
+        reasons: ReportReason.forMadeCard,
+      ),
+    );
+    if (reason == null) return;
+    final message = await describing(l10n, () async {
+      await server.reportCard(reason, front: card.front, back: card.back);
+      return l10n.reported;
+    });
+    messenger.showSnackBar(AppNotice(message));
+  }
 
   /// The cards of [deck], which a finding names by id.
   Future<List<Card>> cardsOf(DeckId deck) => decks.listCards(deck);

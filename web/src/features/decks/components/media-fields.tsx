@@ -18,8 +18,8 @@ type Draft<K extends CellDraft["kind"]> = Extract<CellDraft, { kind: K }>;
 /** A 칸's change: its next draft, or how to make it from the draft as it is by then. */
 export type CellChange = (next: CellDraft | ((current: CellDraft) => CellDraft)) => void;
 
-/** The secondary button (`@/design/button`) the width it is given. */
-const secondary = `${buttonClass("secondary")} w-full`;
+/** The tonal button (`@/design/button`), since a 칸 is white, the width it is given. */
+const tonal = `${buttonClass("tonal")} w-full`;
 
 /** The editor's photo is at most this tall, so the tools under it stay near, as the phone's. */
 const editorMaxHeight = "480px";
@@ -89,10 +89,7 @@ export function PhotoFields({ draft, change }: { draft: Draft<"image">; change: 
   const pickers = (labels: readonly [string, string], stacked = false) => (
     <div className={stacked ? "flex flex-col gap-2" : "grid grid-cols-2 gap-2"}>
       {labels.map((label, camera) => (
-        <label
-          key={label}
-          className={`${secondary} ${busy ? "pointer-events-none opacity-40" : ""}`}
-        >
+        <label key={label} className={`${tonal} ${busy ? "pointer-events-none opacity-40" : ""}`}>
           {label}
           <input
             aria-label={label}
@@ -148,7 +145,7 @@ export function PhotoFields({ draft, change }: { draft: Draft<"image">; change: 
           changeBoxes(withBox(boxes, newBox));
           setSelected(boxes.length);
         }}
-        className={secondary}
+        className={tonal}
       >
         빈칸 추가
       </button>
@@ -187,7 +184,7 @@ export function PhotoFields({ draft, change }: { draft: Draft<"image">; change: 
             back: () => firstField(section()),
           });
         }}
-        className={secondary}
+        className={tonal}
       >
         사진 삭제
       </button>
@@ -437,7 +434,7 @@ function BoxTools({
           </button>
         ))}
       </div>
-      <button type="button" onClick={remove} className={secondary}>
+      <button type="button" onClick={remove} className={tonal}>
         빈칸 삭제
       </button>
     </div>
@@ -591,7 +588,7 @@ export function SoundFields({
   }
 
   const fileButton = (label: string) => (
-    <label className={`${secondary} ${busy ? "pointer-events-none opacity-40" : ""}`}>
+    <label className={`${tonal} ${busy ? "pointer-events-none opacity-40" : ""}`}>
       {label}
       <input
         aria-label={label}
@@ -619,7 +616,7 @@ export function SoundFields({
         onClick={() => {
           void record();
         }}
-        className={secondary}
+        className={tonal}
       >
         {label}
       </button>
@@ -631,7 +628,7 @@ export function SoundFields({
           <p className="text-center text-body-strong">
             녹음 중 {audioLength(recorded * 1000)} / {audioLength(maxSoundMs)}
           </p>
-          <button type="button" data-record onClick={stop} className={secondary}>
+          <button type="button" data-record onClick={stop} className={tonal}>
             녹음 끝내기
           </button>
         </>
@@ -653,7 +650,7 @@ export function SoundFields({
                 back: () => firstField(cellSection(draft.id)),
               });
             }}
-            className={secondary}
+            className={tonal}
           >
             소리 삭제
           </button>

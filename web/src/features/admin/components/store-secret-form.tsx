@@ -2,11 +2,10 @@
 
 import { useActionState } from "react";
 
-import { signOut, type SignOutState } from "@/features/account/actions";
-
 import type { AiFormState } from "../ai-settings";
 import { saveStoreSecret } from "../save-store-secret";
 import { button, field, formInput, formLine, group } from "./admin-section";
+import { ReauthButton } from "./reauth-button";
 
 const input = `${field} ${formInput} flex-1`;
 
@@ -27,9 +26,6 @@ export function StoreSecretForm({
   const [state, action, pending] = useActionState<AiFormState, FormData>(saveStoreSecret, {
     message: null,
     reauth: false,
-  });
-  const [signedOut, signOutAction, signingOut] = useActionState<SignOutState>(signOut, {
-    error: null,
   });
   return (
     <form action={action} aria-label={`${label} 값`} className="flex flex-col gap-2">
@@ -53,18 +49,7 @@ export function StoreSecretForm({
       <p role="status" className="text-caption text-muted empty:hidden">
         {state.message}
       </p>
-      {state.reauth && (
-        <button
-          type="submit"
-          formAction={signOutAction}
-          formNoValidate
-          disabled={signingOut}
-          className={`${button.secondary} self-start`}
-        >
-          다시 로그인
-        </button>
-      )}
-      <p className="text-caption text-muted empty:hidden">{signedOut.error}</p>
+      {state.reauth && <ReauthButton />}
     </form>
   );
 }

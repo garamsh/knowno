@@ -32,6 +32,8 @@ describe("what is left of the photos", () => {
     ["플러스", plus, 10, "한 번에 10장까지, 이번 달 96장 남았어요"],
     ["플러스 near its end", { ...plus, remaining: 4 }, 4, "한 번에 10장까지, 이번 달 4장 남았어요"],
     ["무료", free, 1, "이번 달 1번 남았어요"],
+    ["one at once", { ...free, remaining: 9, limit: 10 }, 1, "한 번에 1장, 이번 달 9번 남았어요"],
+    ["one at once, one left", { ...free, limit: 10 }, 1, "이번 달 1번 남았어요"],
     ["a day's limit", { ...plus, period: "day" }, 10, "한 번에 10장까지, 오늘 96장 남았어요"],
     ["no limit", { kind: "unlimited", pick: 10, pdf: null }, 10, "한 번에 10장까지"],
     ["an allowance that could not be read", null, 10, null],

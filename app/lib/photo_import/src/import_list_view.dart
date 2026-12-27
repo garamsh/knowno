@@ -56,6 +56,7 @@ class ImportListView extends StatefulWidget {
     required this.onCancel,
     required this.onRetake,
     required this.retakeLabel,
+    required this.onReport,
     required this.onAddPhotos,
     required this.onEditCells,
     required this.onSave,
@@ -83,6 +84,9 @@ class ImportListView extends StatefulWidget {
 
   /// What [onRetake] is called.
   final String retakeLabel;
+
+  /// Reports one of the cards; null where none can be.
+  final VoidCallback? onReport;
 
   /// Adds more photos to the import; null once it holds as many as it can.
   final VoidCallback? onAddPhotos;
@@ -361,21 +365,31 @@ class _ImportListViewState extends State<ImportListView> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = AppColors.of(context);
-    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final sections = _list.sections;
-    final onRetake = widget.onRetake;
+    final actions = [
+      if (widget.onRetake case final onRetake?) (widget.retakeLabel, onRetake),
+      if (widget.onReport case final onReport?) (l10n.reportCardMenu, onReport),
+    ];
+    final room =
+        MediaQuery.sizeOf(context).height -
+        MediaQuery.paddingOf(context).top -
+        AppButton.barHeight(context);
+    final stays = room >= MediaQuery.textScalerOf(context).scale(_listRoom);
     final menu = [
       ..._formMenu(l10n, sections),
-      if (onRetake != null && _menuSection == null) ...[
+      if (actions.isNotEmpty && _menuSection == null) ...[
         _menuRule(colors),
-        MenuItemButton(
-          onPressed: onRetake,
-          leadingIcon: const SizedBox(width: AppSize.smallIcon),
-          child: AppMenuLabel(widget.retakeLabel),
-        ),
+        for (final (label, onPressed) in actions)
+          MenuItemButton(
+            onPressed: onPressed,
+            leadingIcon: const SizedBox(width: AppSize.smallIcon),
+            child: AppMenuLabel(label),
+          ),
       ],
     ];
     return Scaffold(
+      // A sheet's keyboard over the list takes none of its room.
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         leading: IconButton(
           tooltip: l10n.close,
@@ -412,10 +426,6 @@ class _ImportListViewState extends State<ImportListView> {
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {
-          // A sheet's keyboard over the list takes none of its room.
-          final room = constraints.maxHeight + keyboard;
-          final stays =
-              room >= MediaQuery.textScalerOf(context).scale(_listRoom);
           final layout = cardLayoutOf(
             context,
             constraints.maxWidth - 2 * AppSpace.gutter,
@@ -459,21 +469,22 @@ class _ImportListViewState extends State<ImportListView> {
                   ),
                 ),
               ),
-              SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpace.gutter,
-                    AppSpace.s12,
-                    AppSpace.gutter,
-                    AppSpace.s16,
-                  ),
-                  child: _addButton(l10n),
-                ),
-              ),
             ],
           );
         },
+      ),
+      // Its place keeps a notice over the button, not on it.
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.gutter,
+            AppSpace.s12,
+            AppSpace.gutter,
+            AppSpace.s16,
+          ),
+          child: _addButton(l10n),
+        ),
       ),
     );
   }

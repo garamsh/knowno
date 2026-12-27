@@ -351,6 +351,8 @@ begin
   return extract(epoch from clock_timestamp() - started);
 end;
 $$;
+-- Each call is timed on statistics of the rows it reads, as production's are.
+analyze public.cards, private.card_frame_backup;
 select pg_temp.seconds('select private.migrate_card_frame()') as migrate_seconds \gset
 select diag('migrating 5,000 cards took ' || :'migrate_seconds' || ' s');
 select is((select count(*) from public.cards
@@ -362,6 +364,7 @@ select is(
   (select setting from pg_roles, unnest(rolconfig) as setting where rolname = 'authenticated'
     and setting like 'statement_timeout=%'),
   'statement_timeout=8s', 'authenticated''s statement timeout is the 8 s above');
+analyze public.cards, private.card_frame_backup;
 select pg_temp.seconds('select private.revert_card_frame()') as revert_seconds \gset
 select diag('reverting 5,000 cards took ' || :'revert_seconds' || ' s');
 select cmp_ok(:'revert_seconds'::double precision, '<', 8::double precision,

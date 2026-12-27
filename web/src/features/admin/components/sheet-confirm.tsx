@@ -8,6 +8,7 @@ import { Confirm } from "@/design/confirm";
 
 import type { ActionResult } from "../action-call";
 import { actionRow, button, field } from "./admin-section";
+import { ReauthButton } from "./reauth-button";
 
 /**
  * An admin action asked first in the shared `Confirm` sheet: [label] opens [question] over
@@ -35,7 +36,7 @@ export function SheetConfirm({
 }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
+  const [result, setResult] = useState<Omit<ActionResult, "changed"> | null>(null);
   const [pending, startTransition] = useTransition();
   const id = useId();
   const looks = {
@@ -48,7 +49,7 @@ export function SheetConfirm({
       <button
         type="button"
         onClick={() => {
-          setMessage(null);
+          setResult(null);
           setReason("");
           setOpen(true);
         }}
@@ -58,8 +59,9 @@ export function SheetConfirm({
         {look === "row" && <ChevronRight aria-hidden className="size-5 shrink-0 text-muted" />}
       </button>
       <p role="status" className="px-1 text-caption text-muted empty:hidden">
-        {message}
+        {result?.message}
       </p>
+      {result?.reauth && <ReauthButton />}
       {open && (
         <Confirm
           title={question}
@@ -71,9 +73,11 @@ export function SheetConfirm({
           onConfirm={() => {
             startTransition(async () => {
               try {
-                setMessage((await action(reason)).message);
+                setResult(await action(reason));
               } catch {
-                setMessage("서버에 연결할 수 없어요. 연결을 확인하고 다시 시도해 주세요.");
+                setResult({
+                  message: "서버에 연결할 수 없어요. 연결을 확인하고 다시 시도해 주세요.",
+                });
               }
               setOpen(false);
             });
