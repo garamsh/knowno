@@ -74,11 +74,16 @@ async function capture(page: Page, name: string) {
     await page.setViewportSize({ width, height });
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
-      // What reaches past the viewport's right edge, named by its tag and classes.
+      // What reaches past the viewport's right edge, named by its tag and classes. 홈's scene is
+      // left out but for its own box, which cuts the mountains drawn past the sky's sides.
       expect(
         await page.evaluate(() =>
           [...document.querySelectorAll<HTMLElement>("body *")]
-            .filter((element) => element.getBoundingClientRect().right > window.innerWidth + 0.5)
+            .filter(
+              (element) =>
+                !element.parentElement?.closest("[data-scene]") &&
+                element.getBoundingClientRect().right > window.innerWidth + 0.5,
+            )
             .map((element) => `${element.tagName} ${element.className}`),
         ),
         `${name} at ${String(width)} scrolls sideways`,
@@ -178,6 +183,24 @@ async function untilMascotSettled(mascot: Locator): Promise<void> {
       ),
     )
     .toBe(true);
+}
+
+/** Waits until every animation on [page] that ends has: 홈's clouds and trees fade in once placed. */
+async function untilFadedIn(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter(
+              (animation) =>
+                animation.effect?.getTiming().iterations !== Infinity &&
+                animation.playState !== "finished",
+            ).length,
+      ),
+    )
+    .toBe(0);
 }
 
 /** How many lines [button]'s label takes. */
@@ -576,10 +599,12 @@ test("draws 홈 as one screen with the owner's 481 cards over four notes on a 19
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
       const at = `at ${String(width)} × ${String(height)} in ${colorScheme}`;
-      if (directory)
+      if (directory) {
+        await untilFadedIn(page);
         await page.screenshot({
           path: `${directory}/${colorScheme}/web-home-owner-${String(height)}.png`,
         });
+      }
       const [panel, button, drawn, streak, tabBar] = await Promise.all([
         sky.boundingBox(),
         start.boundingBox(),
@@ -615,8 +640,10 @@ test("draws 홈 as one screen with the owner's 481 cards over four notes on a 19
   await page.setViewportSize({ width: 1280, height: 800 });
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
-    if (directory)
+    if (directory) {
+      await untilFadedIn(page);
       await page.screenshot({ path: `${directory}/${colorScheme}/web-home-owner-1280.png` });
+    }
   }
   const [panel, button, column, dots] = await Promise.all([
     sky.boundingBox(),

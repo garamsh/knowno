@@ -220,6 +220,16 @@ abstract final class AppType {
     fontWeight: FontWeight.w400,
   );
 
+  /// Words in a figure's place on 홈's hero, "다 했어요": 44/68, Jua, on the
+  /// count's line, narrow enough for the clouds beside them.
+  static const heroWords = TextStyle(
+    fontFamily: appDisplayFontFamily,
+    fontFamilyFallback: _displayFallback,
+    fontSize: 44,
+    height: 68 / 44,
+    fontWeight: FontWeight.w400,
+  );
+
   /// A section's title and a figure's unit: 20/28, Jua.
   static const headline = TextStyle(
     fontFamily: appDisplayFontFamily,
