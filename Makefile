@@ -1,4 +1,4 @@
-.PHONY: lint format test build ci lint-repo lint-code bridge test-app design-shots test-db test-sync test-web build-ios build-apk build-engine-web preview-migrations brand release-check release-ios release-upload release-cleanup release-android release-android-upload
+.PHONY: lint format test build ci lint-repo lint-code bridge test-app design-shots test-db test-sync test-web build-ios build-apk build-engine-web preview-migrations brand release-check release-ios release-upload release-processed release-cleanup release-android release-android-upload
 
 # lint and test are each the sum of their parts, run in this order. CI runs the parts as parallel
 # jobs; lint-repo reads only the repository's files and needs no toolchain, so CI runs it on every
@@ -126,7 +126,11 @@ release-ios:
 	scripts/run.sh release-ios build "$$RUN" $(APP_CONFIG) "$${TAG:-}"
 
 release-upload:
-	scripts/run.sh release-ios upload "$$TAG"
+	scripts/run.sh release-ios upload
+
+# Reads TAG, RUN and the App Store Connect key, and waits 40 minutes at most.
+release-processed:
+	scripts/run.sh release-ios processed "$$RUN" "$$TAG" 40
 
 release-cleanup:
 	scripts/run.sh release-ios cleanup

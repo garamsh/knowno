@@ -1,8 +1,11 @@
 // scripts/release-ios.ts against stubs of gh, uv, keychain, app-store-connect, xcode-project, flutter, unzip, plutil and codesign.
 import assert from "node:assert/strict";
 import {
+  type Build,
+  buildIn,
   buildNumberOf,
   entitlementKeys,
+  followed,
   NOTES_LIMIT,
   notesIn,
   pullRequestOf,
@@ -631,64 +634,181 @@ Deno.test("build removes every key a removal can, reports the one it cannot, and
   );
 });
 
-/** Runs upload over a built ipa and a tag with notes; `asc` is added to the app-store-connect stub. */
-async function uploaded(asc = "") {
+Deno.test("upload publishes the built ipa through the locked tools with the API key alone, removed after", async () => {
   const { repo, tmp } = await appRepo();
-  await commit(repo, "feat: a thing (#7)");
-  await tagged(repo, "v1.2.3-rc.1");
   await write(repo, IPA, "ipa");
-  const stubs = buildTools("1.2.3", "8", "x");
-  const { path, log } = await host({
-    ...stubs,
-    "app-store-connect": `${stubs["app-store-connect"]}\n${asc}`,
-  });
-  const ran = await program(repo, "release-ios", ["upload", "v1.2.3-rc.1"], {
+  const { path, log } = await host(buildTools("1.2.3", "8", "x"));
+  const ran = await program(repo, "release-ios", ["upload"], {
     PATH: path,
     TMPDIR: tmp,
     ...KEY,
   });
-  return { ran, repo, tmp, calls: await log() };
-}
-
-Deno.test("upload publishes the built ipa through the locked tools with the API key alone, then sets the tag's notes without uploading again, and removes the key", async () => {
-  const { ran, repo, tmp, calls } = await uploaded("exit 0");
   assert.equal(ran.code, 0, ran.stderr);
   const key = `${tmp}/release-ios/api_key.p8`;
-  const whatsNew = `${tmp}/release-ios/whats_new.txt`;
-  assert.equal(await Deno.readTextFile(whatsNew), NOTES);
-  const publish =
+  const call =
     `app-store-connect publish --path ${IPA} --issuer-id @env:APP_STORE_CONNECT_ISSUER_ID --key-id @env:APP_STORE_CONNECT_KEY_ID --private-key @file:${key} --disable-jwt-cache`;
-  const notes =
-    `${publish} --skip-package-upload --locale ko --whats-new @file:${whatsNew}`;
   assert.equal(
-    calls,
-    [publish, notes].map((call) =>
-      `${
-        tools(repo)
-      } ${call}\n${call}\napi key mode -rw-------, holds secret\nkeys in env: no no\n`
-    ).join(""),
+    await log(),
+    `${
+      tools(repo)
+    } ${call}\n${call}\napi key mode -rw-------, holds secret\nkeys in env: no no\n`,
   );
-  assert.doesNotMatch(ran.stdout, /::warning/);
   assert.equal(await exists(key), false);
 });
 
-Deno.test("upload passes with a warning where only the notes fail, and fails without trying them where the upload does", async () => {
-  const notes = await uploaded(
-    'case " $* " in *" --skip-package-upload "*) exit 3 ;; esac',
-  );
-  assert.equal(notes.ran.code, 0, notes.ran.stderr);
-  assert.match(
-    notes.ran.stdout,
-    /^::warning title=TestFlight has no release notes::the build is uploaded, but setting its "What to Test" exited 3; /m,
-  );
-  assert.equal(
-    await exists(`${notes.tmp}/release-ios/api_key.p8`),
-    false,
-  );
+const EXPIRES = "2027-03-27T00:00:00-07:00";
+const build = (state: string): Build => ({
+  id: "b-1",
+  state,
+  expires: EXPIRES,
+});
 
-  const upload = await uploaded("exit 4");
-  assert.equal(upload.ran.code, 4);
-  assert.doesNotMatch(upload.calls, /--skip-package-upload/);
+/** What `builds list --json` of Codemagic CLI tools 0.70.2 prints for a build, the keys read. */
+const listing = (state: string) =>
+  JSON.stringify([{
+    type: "builds",
+    id: "b-1",
+    attributes: {
+      expired: false,
+      processingState: state,
+      version: "8",
+      expirationDate: EXPIRES,
+    },
+  }]);
+
+Deno.test("buildIn reads the build listed, and nothing where none is", () => {
+  assert.deepEqual(buildIn(listing("VALID")), build("VALID"));
+  assert.equal(buildIn("[]\n"), undefined);
+});
+
+/** Follows a build that `looks` shows in turn, the last of them for good. */
+async function following(
+  looks: (Build | undefined)[],
+  limit: number,
+): Promise<{ last?: Build; told: string[] }> {
+  const told: string[] = [];
+  const last = await followed(
+    () => Promise.resolve(looks.length > 1 ? looks.shift() : looks[0]),
+    {
+      listed: ({ id }) => {
+        told.push(`listed ${id}`);
+        return Promise.resolve();
+      },
+      changed: ({ state }) => told.push(state),
+      limit,
+      every: 1,
+    },
+  );
+  return { last, told };
+}
+
+Deno.test("followed waits for a build to be listed and processed, telling each state once and its listing once", async () => {
+  const processing = build("PROCESSING");
+  for (const end of ["VALID", "INVALID", "FAILED"]) {
+    const { last, told } = await following(
+      [undefined, undefined, processing, processing, build(end)],
+      10_000,
+    );
+    assert.deepEqual(last, build(end));
+    assert.deepEqual(told, ["PROCESSING", "listed b-1", end]);
+  }
+});
+
+Deno.test("followed gives up at its limit with the build as last seen, or with none", async () => {
+  const processing = build("PROCESSING");
+  assert.deepEqual((await following([processing], 5)).last, processing);
+  assert.equal((await following([undefined], 5)).last, undefined);
+});
+
+/**
+ * Runs processed on a tag with notes, waiting no longer than its first look, where App Store Connect
+ * lists `builds` and setting the notes exits `notes`.
+ */
+async function processed(builds: string, notes = 0) {
+  const { repo, tmp } = await appRepo();
+  await commit(repo, "feat: a thing (#7)");
+  await tagged(repo, "v1.2.3-rc.1");
+  const { path, log } = await host({
+    uv: UV,
+    "app-store-connect": `${RECORD}
+${ASC_ARGS}
+${keyLine("api key", "$api")}
+${ENV_LINE}
+echo "Found it" >&2
+case "$1 $2" in
+  "apps list") echo '[{"type":"apps","id":"42"}]' ;;
+  "builds list") echo '${builds}' ;;
+  *) echo "set"; [ ${notes} = 0 ] || { echo "the notes are refused" >&2; exit ${notes}; } ;;
+esac`,
+  });
+  const ran = await program(
+    repo,
+    "release-ios",
+    ["processed", "7", "v1.2.3-rc.1", "0"],
+    { PATH: path, TMPDIR: tmp, ...KEY },
+  );
+  assert.equal(await exists(`${tmp}/release-ios/api_key.p8`), false);
+  return { ran, tmp, calls: await log() };
+}
+
+Deno.test("processed passes a valid build of the tag's version and run, sets the tag's notes on it, uploads nothing and logs only its number, state and expiry", async () => {
+  const { ran, tmp, calls } = await processed(listing("VALID"));
+  assert.equal(ran.code, 0, ran.stderr);
+  assert.equal(ran.stderr, "");
+  assert.equal(
+    ran.stdout,
+    `1.2.3 (8): VALID, expires ${EXPIRES}\nTestFlight has 1.2.3 (8) with the release notes of v1.2.3-rc.1\n`,
+  );
+  const whatsNew = `${tmp}/release-ios/whats_new.txt`;
+  assert.equal(await Deno.readTextFile(whatsNew), NOTES);
+  const key =
+    `--issuer-id @env:APP_STORE_CONNECT_ISSUER_ID --key-id @env:APP_STORE_CONNECT_KEY_ID --private-key @file:${tmp}/release-ios/api_key.p8 --disable-jwt-cache`;
+  assert.deepEqual(linesOf(calls, "app-store-connect"), [
+    `app-store-connect apps list --bundle-id-identifier app.knowno --strict-match-identifier --json ${key}`,
+    `app-store-connect builds list --app-id 42 --pre-release-version 1.2.3 --build-version-number 8 --platform IOS --json ${key}`,
+    `app-store-connect builds add-beta-test-info b-1 --locale ko --whats-new @file:${whatsNew} ${key}`,
+  ]);
+  assert.deepEqual(
+    new Set(linesOf(calls, "api key")),
+    new Set(["api key mode -rw-------, holds secret"]),
+  );
+  assert.deepEqual(
+    new Set(linesOf(calls, "keys in env")),
+    new Set(["keys in env: no no"]),
+  );
+});
+
+Deno.test("processed fails a build Apple did not accept, and tells one still processing or not listed from it", async () => {
+  for (const state of ["INVALID", "FAILED"]) {
+    const { ran } = await processed(listing(state));
+    assert.equal(ran.code, 1);
+    assert.equal(
+      ran.stderr,
+      `::error title=Apple did not accept the build::1.2.3 (8) is ${state}; Apple's email and App Store Connect say why\n`,
+    );
+  }
+  for (
+    const [builds, is] of [
+      [listing("PROCESSING"), "still processing"],
+      ["[]", "not listed yet"],
+    ]
+  ) {
+    const { ran } = await processed(builds);
+    assert.equal(ran.code, 1);
+    assert.equal(
+      ran.stderr,
+      `::error title=TestFlight is still processing::1.2.3 (8) is ${is} after 0 minutes, which is no refusal; rerun this job alone to look again\n`,
+    );
+  }
+});
+
+Deno.test("processed fails a valid build whose notes could not be set, with the tool's reason", async () => {
+  const { ran } = await processed(listing("VALID"), 3);
+  assert.equal(ran.code, 1);
+  assert.match(
+    ran.stderr,
+    /^Found it\nthe notes are refused\n::error title=TestFlight has no release notes::1\.2\.3 \(8\) is VALID, /,
+  );
 });
 
 Deno.test("cleanup restores the login keychain, deletes the signing keychain and removes the work directory, and fails when the restore fails", async () => {

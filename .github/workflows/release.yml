@@ -10,7 +10,8 @@ name: release
 # with no message, since the message is the release notes both stores' testers read (ADR 0288).
 # make release-ios signs and builds the app through Codemagic CLI tools, as Flutter's "Build and
 # release an iOS app" shows; make release-upload publishes the ipa; make release-cleanup restores
-# the login keychain and deletes the signing keychain. App Review stays the owner's, by hand.
+# the login keychain and deletes the signing keychain. The job `testflight` then waits for Apple to
+# process the build and sets its release notes (ADR 0289). App Review stays the owner's, by hand.
 #
 # A pull request that changes what the release runs gets the job `dry-run`. It runs in no
 # environment and reads no secret: it installs the locked tools and builds the app unsigned as 0.0.0.
@@ -148,6 +149,34 @@ jobs:
         run: make release-cleanup
         env:
           TMPDIR: ${{ runner.temp }}
+
+  # Apple processes a build for minutes after its upload. This job waits for that on Ubuntu, so no
+  # macOS runner does, and sets the build's release notes. It uploads nothing: rerun it alone where
+  # it fails.
+  testflight:
+    name: release TestFlight processing
+    needs: release
+    runs-on: ubuntu-24.04
+    environment: release
+    timeout-minutes: 60
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      # The release notes are the tag's message, read from the clone.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - *deno
+      - *uv
+      # The build number is the run number plus one, which a rerun keeps.
+      - run: make release-processed
+        env:
+          RUN: ${{ github.run_number }}
+          TMPDIR: ${{ runner.temp }}
+          APP_STORE_CONNECT_KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
 
   dry-run-android:
     name: release dry run android
