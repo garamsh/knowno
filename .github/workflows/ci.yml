@@ -23,6 +23,10 @@ concurrency:
 # set; the required checks, `ci (ubuntu)` and `ci (macos)`, report those. A verdict fails when a job
 # it waits on failed, was cancelled or was skipped with a target selected for it.
 #
+# At most 14 runners are used at once: each job of these checks is in one of 14 concurrency groups, the
+# lanes, which run one job at a time and queue the rest (queue: max). A job added to these checks
+# takes one of the lanes. docs/architecture/ci.md lists them. Deploy and release jobs are in none.
+#
 # A draft pull request runs no check. Its two required checks fail instead of being skipped, since
 # GitHub counts a skipped check as passed, and the skipped one would stay the commit's latest from
 # the draft's end until the new run's verdicts exist.
@@ -45,6 +49,7 @@ env:
 
 jobs:
   changes:
+    concurrency: { group: lane-gate, queue: max, cancel-in-progress: false }
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     outputs:
@@ -148,6 +153,7 @@ jobs:
               - 'scripts/web.ts'
 
   lint-repo:
+    concurrency: { group: lane-verdict, queue: max, cancel-in-progress: false }
     name: make lint-repo
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
@@ -163,6 +169,19 @@ jobs:
     name: make ${{ matrix.target }}
     needs: changes
     if: needs.changes.outputs.targets != '[]'
+    # A target's lane; the three that run longest and most often have two each, split by whether the
+    # pull request's number is even.
+    concurrency:
+      group: >-
+        lane-${{ fromJSON('{"lint-code":"lint","test-app":"app","test-db":"db","test-sync":"sync",
+        "test-web-unit":"web-unit","test-web-e2e-changed":"web-unit","test-web-e2e":"web-e2e",
+        "build-engine-web":"engine-web","build-apk":"android"}')[matrix.target] }}${{
+        contains(fromJSON('["lint-code","test-app","test-db"]'), matrix.target) &&
+        ((endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '2') ||
+        endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '6') ||
+        endsWith(github.event.pull_request.number, '8')) && '-even' || '-odd') || '' }}
+      queue: max
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     strategy:
       # Every part reports, whichever fails first.
@@ -290,6 +309,7 @@ jobs:
           key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
 
   ios:
+    concurrency: { group: lane-ios, queue: max, cancel-in-progress: false }
     name: make build BUILD=ios
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.targets || '[]'), 'build-ios')
@@ -310,6 +330,7 @@ jobs:
       - run: make build BUILD=ios
 
   ubuntu:
+    concurrency: { group: lane-verdict, queue: max, cancel-in-progress: false }
     name: ci (ubuntu)
     needs: [changes, lint-repo, checks]
     if: ${{ always() && github.event_name == 'pull_request' }}
@@ -344,6 +365,7 @@ jobs:
           fi
 
   macos:
+    concurrency: { group: lane-verdict, queue: max, cancel-in-progress: false }
     name: ci (macos)
     needs: [changes, ios]
     if: ${{ always() && github.event_name == 'pull_request' }}
