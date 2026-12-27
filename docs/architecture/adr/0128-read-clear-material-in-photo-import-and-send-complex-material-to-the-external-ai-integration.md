@@ -1,6 +1,6 @@
 # ADR 0128: Read clear material in photo import, and send complex material to the external-AI integration
 
-> Status: accepted
+> Status: accepted; its scope of clear material and its leaving of complex material to the external-AI integration superseded by ADR-0311
 > Date: 2026-11-01
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.
