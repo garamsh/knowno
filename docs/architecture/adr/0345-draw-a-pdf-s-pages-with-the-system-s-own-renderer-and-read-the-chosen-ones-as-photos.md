@@ -1,4 +1,4 @@
-# ADR 0318: Draw a PDF's pages with the system's own renderer and read the chosen ones as photos
+# ADR 0345: Draw a PDF's pages with the system's own renderer and read the chosen ones as photos
 
 > Status: accepted
 > Date: 2026-12-27
