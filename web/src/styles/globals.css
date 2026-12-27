@@ -165,6 +165,8 @@
   --spacing-search: 48px;
   --spacing-tap-target: 44px;
   --spacing-cover: 56px;
+  --spacing-cover-preview: 96px;
+  --spacing-cover-choice: 62px;
   --spacing-header-button: 48px;
   --spacing-flat-button: 56px;
   --spacing-bar: 48px;
@@ -617,6 +619,9 @@
   .rounded-button.bg-primary {
     --edge: var(--spacing-edge-button);
     --edge-colour: var(--color-primary-edge);
+  }
+  .rounded-button.bg-primary:disabled {
+    --edge: 0px;
   }
   .rounded-button.bg-hero-button {
     --edge: var(--spacing-edge-button);

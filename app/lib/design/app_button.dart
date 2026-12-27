@@ -223,6 +223,8 @@ class AppButton extends StatelessWidget {
             padding: padding,
             backgroundColor: fill,
             foregroundColor: onFill,
+            disabledBackgroundColor: colors.brandTint,
+            disabledForegroundColor: colors.muted,
           ),
           onPressed: pressed,
           child: child,

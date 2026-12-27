@@ -4,45 +4,40 @@ import { type Cover, coverNames, covers } from "../cover";
 import { CoverTile } from "./cover-tile";
 
 /**
- * The covers a note can have, as the phone's `CoverChoices` and 노트 꾸미기 and 새 노트 offer them:
- * "표지", every one painted whole, [selected] ringed, a choice handing its cover to [pick].
+ * The covers a note can have, four to a row, or as many as fit, and painted whole, as 새 노트 and 노트 꾸미기 offer
+ * them in a sheet and the phone's `CoverChoices` does: [selected], where one is, ringed, and a
+ * press handing its cover to [choose].
  */
 export function CoverChoices({
   selected,
-  pick,
-  disabled,
+  choose,
+  disabled = false,
 }: {
-  selected: Cover;
-  pick: (cover: Cover) => void;
-  disabled: boolean;
+  selected: Cover | null;
+  choose: (cover: Cover) => void;
+  disabled?: boolean;
 }) {
   return (
-    <fieldset
-      disabled={disabled}
-      className="flex flex-col gap-3 rounded-group bg-surface px-4 py-4"
+    <div
+      role="group"
+      aria-label="표지"
+      className="grid grid-cols-[repeat(auto-fill,minmax(max(calc(var(--spacing-cover-choice)+--spacing(2)),25%),1fr))] justify-items-center gap-y-3"
     >
-      <legend className="float-left text-caption text-muted">표지</legend>
-      <div className="clear-left grid grid-cols-[repeat(auto-fill,minmax(64px,1fr))] justify-items-center gap-2">
-        {covers.map((cover) => (
-          <label
-            key={cover}
-            className="relative cursor-pointer rounded-field border-2 border-transparent p-0.5 has-checked:border-accent has-focus-visible:outline-2 has-focus-visible:outline-ink"
-          >
-            <input
-              type="radio"
-              name="cover"
-              value={cover}
-              aria-label={coverNames[cover]}
-              checked={selected === cover}
-              onChange={() => {
-                pick(cover);
-              }}
-              className="sr-only"
-            />
-            <CoverTile cover={cover} painted={1} size="size-cover" />
-          </label>
-        ))}
-      </div>
-    </fieldset>
+      {covers.map((cover) => (
+        <button
+          type="button"
+          key={cover}
+          aria-label={coverNames[cover]}
+          aria-pressed={selected === cover}
+          disabled={disabled}
+          onClick={() => {
+            choose(cover);
+          }}
+          className="cursor-pointer rounded-field p-0.5 outline-3 outline-transparent focus-visible:outline-ink aria-pressed:outline-accent aria-pressed:focus-visible:outline-ink"
+        >
+          <CoverTile cover={cover} painted={1} size="size-cover-choice" />
+        </button>
+      ))}
+    </div>
   );
 }

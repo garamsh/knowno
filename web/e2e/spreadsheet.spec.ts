@@ -87,8 +87,11 @@ test("adds a deck's cards from a small .xlsx after review, and the server holds 
   await page.goto("/decks");
   await addByHand(page, "노트 메뉴");
   await page.getByRole("textbox", { name: "노트 이름", exact: true }).fill("엑셀 단어");
-  await page.getByRole("button", { name: "저장하고 카드 추가", exact: true }).click();
-  // The new note opens with its 카드 추가 sheet up.
+  await page.getByRole("button", { name: "만들기", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "엑셀 단어", exact: true }),
+  ).toBeVisible();
+  await addByHand(page);
   await expect(page.getByRole("dialog", { name: "카드 추가", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "엑셀·CSV 파일", exact: true }).click();
   await expect(
