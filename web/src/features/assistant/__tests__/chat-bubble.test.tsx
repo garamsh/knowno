@@ -24,7 +24,8 @@ function reduceMotion(reduce: boolean) {
   );
 }
 
-const draw = (line: ChatLine = "cards") => render(<ChatBubble line={line} className="bubble" />);
+const draw = (line: ChatLine = "cards") =>
+  render(<ChatBubble owner="user-ada" line={line} className="bubble" />);
 const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const bubble = () => screen.queryByText(/./);
 
@@ -33,6 +34,7 @@ const readyProposal = () => {
     "knowno.assistant",
     JSON.stringify({
       version: 1,
+      owner: "user-ada",
       draft: "",
       turns: [
         {
