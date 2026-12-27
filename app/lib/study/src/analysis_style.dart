@@ -27,6 +27,9 @@ abstract final class AnalysisStyle {
   /// How far below the suggestion's panel its mascot is cut off.
   static const mascotCut = 9.0;
 
+  /// The suggestion's least height.
+  static const suggestionMin = 96.0;
+
   /// A stuck note's cover, and its bar's height.
   static const cover = 44.0;
   static const bar = 10.0;

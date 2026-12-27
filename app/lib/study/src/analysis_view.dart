@@ -216,7 +216,11 @@ class _Suggestion extends StatelessWidget {
                 size: AnalysisStyle.mascot,
               ),
             ),
-            Padding(
+            Container(
+              // Tall enough that a single line leaves the mascot its head.
+              constraints: const BoxConstraints(
+                minHeight: AnalysisStyle.suggestionMin,
+              ),
               padding: const EdgeInsets.fromLTRB(
                 AnalysisStyle.panelPadding,
                 AnalysisStyle.panelPadding,
@@ -226,6 +230,8 @@ class _Suggestion extends StatelessWidget {
               child: SizedBox(
                 width: double.infinity,
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: AppSpace.s4,
                   children: [
