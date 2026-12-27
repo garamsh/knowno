@@ -2,7 +2,7 @@
 -- content policy asks for a report inside the app). `deck_reports` cannot hold it: the card belongs
 -- to no note yet.
 --
--- Adds `public.card_reports`, which keeps the reason and that one card's front and back and no picture, its
+-- Adds `public.card_reports`, which keeps the reason and that one card's front and back (the app sends no picture), its
 -- reporter-only insert policy, the daily cap trigger and `admin_card_reports`. A signed-in user
 -- inserts its own report and reads none; a suspended one inserts nothing. A report goes with its
 -- reporter's account. The cap is `private.triage_settings.reporter_daily_cap`, counted apart from
@@ -16,7 +16,7 @@
 create table public.card_reports (
   id uuid primary key default gen_random_uuid(),
   reporter_id uuid not null default auth.uid() references auth.users on delete cascade,
-  reason text not null check (reason in ('inappropriate', 'sexual', 'spam', 'copyright', 'other')),
+  reason text not null check (reason in ('inappropriate', 'sexual', 'wrong', 'copyright', 'other')),
   front jsonb not null check (jsonb_typeof(front) = 'array'),
   back jsonb not null check (jsonb_typeof(back) = 'array'),
   created_at timestamptz not null default now(),

@@ -1,6 +1,6 @@
 -- Card reports: insert-only by their reporter, one card's two sides, capped by the day, read by admins.
 begin;
-select plan(11);
+select plan(13);
 
 insert into auth.users (id, email) values
   ('00000000-0000-4000-8000-00000000000a', 'a@example.com'),
@@ -19,24 +19,27 @@ select lives_ok(
   'B reports a card');
 select throws_ok(
   $$insert into public.card_reports (reporter_id, reason, front, back)
-    values ('00000000-0000-4000-8000-00000000000a', 'spam', '[]', '[]')$$,
+    values ('00000000-0000-4000-8000-00000000000a', 'other', '[]', '[]')$$,
   '42501', null, 'B cannot report in A''s name');
 select throws_ok(
   $$insert into public.card_reports (reason, front, back) values ('boring', '[]', '[]')$$,
-  '23514', null, 'a reason outside a note report''s five is refused');
+  '23514', null, 'a reason no report has is refused');
 select throws_ok(
-  $$insert into public.card_reports (reason, front, back) values ('spam', '{}', '[]')$$,
+  $$insert into public.card_reports (reason, front, back) values ('spam', '[]', '[]')$$,
+  '23514', null, 'spam is a reason of a note report alone');
+select throws_ok(
+  $$insert into public.card_reports (reason, front, back) values ('other', '{}', '[]')$$,
   '23514', null, 'each side is a list');
 select throws_ok(
   $$insert into public.card_reports (reason, front, back)
-    values ('spam', jsonb_build_array(repeat('x', 10000)), jsonb_build_array(repeat('y', 10000)))$$,
+    values ('other', jsonb_build_array(repeat('x', 10000)), jsonb_build_array(repeat('y', 10000)))$$,
   '23514', null, 'a card past the size cap is refused');
 select throws_ok(
   $$select * from public.card_reports$$,
   '42501', null, 'B cannot read reports back');
 select lives_ok(
-  $$insert into public.card_reports (reason, front, back) values ('other', '[]', '[]')$$,
-  'B reports a second card');
+  $$insert into public.card_reports (reason, front, back) values ('wrong', '[]', '[]')$$,
+  'B reports a second card as wrong');
 select throws_ok(
   $$insert into public.card_reports (reason, front, back) values ('other', '[]', '[]')$$,
   '53400', null, 'the report past the daily cap is refused');
@@ -52,8 +55,14 @@ select throws_ok(
 set local request.jwt.claims to '{"sub":"00000000-0000-4000-8000-00000000000a","role":"authenticated"}';
 select results_eq(
   $$select reporter_email, reason from public.admin_card_reports() order by reason$$,
-  $$values ('b@example.com', 'inappropriate'), ('b@example.com', 'other')$$,
+  $$values ('b@example.com', 'inappropriate'), ('b@example.com', 'wrong')$$,
   'an admin lists the reports with their reporter');
+
+reset role;
+select throws_ok(
+  $$insert into public.deck_reports (deck_id, reporter_id, reason)
+    values (gen_random_uuid(), '00000000-0000-4000-8000-00000000000b', 'wrong')$$,
+  '23514', null, 'a note report does not take a made card''s reason');
 
 select * from finish();
 rollback;
