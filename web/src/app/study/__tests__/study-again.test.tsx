@@ -134,13 +134,14 @@ describe("the study page returned to", () => {
       ...Array.from({ length: 40 }, (_, index) => cardRow(`new${String(index)}`, "d1", "new", 0)),
     );
     await show();
-    expect(progress()).toBe("41장 중 0장 끝냄");
+    // The default 20 minutes take 18 of the 41 new cards.
+    expect(progress()).toBe("18장 중 0장 끝냄");
 
     leave();
-    // Five minutes at 10 s a card, the pace while too few answers are stored.
+    // Five minutes take four new cards at the pace while too few answers are stored.
     postgrest.studySettings.set(testUser.id, { daily_minutes: 5, updated_at: iso(now) });
     await show();
-    expect(progress()).toBe("30장 중 0장 끝냄");
+    expect(progress()).toBe("4장 중 0장 끝냄");
 
     leave();
     postgrest.rows.cards = postgrest.rows.cards.slice(0, 1);

@@ -1,7 +1,7 @@
 -- The study days: study_days_before returns the caller's latest study days before a time, from
--- 04:00 to 04:00 in the zone named, each with its reviews' and first answers' time and number,
--- every answer counted up to the cap; it reads only the caller's live answers and runs as the
--- caller.
+-- 04:00 to 04:00 in the zone named, each with its reviews', first answers' and review cards' time
+-- and number, every answer counted up to the cap; it reads only the caller's live answers and runs
+-- as the caller.
 begin;
 select plan(14);
 
@@ -44,8 +44,8 @@ begin
   perform set_config('request.jwt.claims',
     json_build_object('sub', who, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  select array_agg(format('%s %s/%s %s/%s', d.day_start, d.review_ms, d.reviews, d.first_ms,
-      d.first_answers) order by d.day_start)
+  select array_agg(format('%s %s/%s %s/%s %s/%s', d.day_start, d.review_ms, d.reviews, d.first_ms,
+      d.first_answers, d.review_card_ms, d.review_cards) order by d.day_start)
     into result
     from public.study_days_before(time_zone, before, days, cap_ms) as d;
   reset role;
@@ -63,17 +63,17 @@ select pg_temp.answer('00000000-0000-4000-8000-000000000001', 'b', '2026-10-12 1
 select pg_temp.answer('00000000-0000-4000-8000-000000000001', 'b', '2026-10-14 05:00Z');
 select is(
   pg_temp.days_of('00000000-0000-4000-8000-000000000001', 'UTC', '2026-10-14 04:00Z', 30),
-  array['2026-10-08 04:00:00+00 0/0 6000/1', '2026-10-10 04:00:00+00 4000/1 0/0',
-    '2026-10-12 04:00:00+00 0/0 30000/1'],
-  'each study day before today, oldest first, rests left out, a review and a first answer apart, the 10-minute answer counted as 30 s');
+  array['2026-10-08 04:00:00+00 0/0 6000/1 0/0', '2026-10-10 04:00:00+00 4000/1 0/0 4000/1',
+    '2026-10-12 04:00:00+00 0/0 30000/1 0/0'],
+  'each study day before today, oldest first, rests left out, a review and a first answer apart, a card answered before the day a review card, the 10-minute answer counted as 30 s');
 select is(
   pg_temp.days_of('00000000-0000-4000-8000-000000000001', 'UTC', '2026-10-14 04:00Z', 2),
-  array['2026-10-10 04:00:00+00 4000/1 0/0', '2026-10-12 04:00:00+00 0/0 30000/1'],
+  array['2026-10-10 04:00:00+00 4000/1 0/0 4000/1', '2026-10-12 04:00:00+00 0/0 30000/1 0/0'],
   'only the latest so many study days, however many days of rest lie between them');
 select is(
   pg_temp.days_of('00000000-0000-4000-8000-000000000001', 'UTC', '2026-10-14 04:00Z', 30, 1000000),
-  array['2026-10-08 04:00:00+00 0/0 6000/1', '2026-10-10 04:00:00+00 4000/1 0/0',
-    '2026-10-12 04:00:00+00 0/0 600000/1'],
+  array['2026-10-08 04:00:00+00 0/0 6000/1 0/0', '2026-10-10 04:00:00+00 4000/1 0/0 4000/1',
+    '2026-10-12 04:00:00+00 0/0 600000/1 0/0'],
   'control: under a higher cap the stored 10 minutes count whole');
 
 -- The same two latest study days, and longer history before them on another card: the window
@@ -97,7 +97,7 @@ select pg_temp.answer('00000000-0000-4000-8000-000000000003', 'a', '2026-10-14 1
 select pg_temp.answer('00000000-0000-4000-8000-000000000003', 'b', '2026-10-14 19:00Z');
 select is(
   pg_temp.days_of('00000000-0000-4000-8000-000000000003', 'Asia/Seoul', '2026-10-15 19:00Z', 30),
-  array['2026-10-13 19:00:00+00 0/0 6000/1', '2026-10-14 19:00:00+00 0/0 6000/1'],
+  array['2026-10-13 19:00:00+00 0/0 6000/1 0/0', '2026-10-14 19:00:00+00 0/0 6000/1 0/0'],
   'an answer at 03:59 in Seoul belongs to the day before, one at 04:00 to its own');
 
 -- A card's first answer and its second the same day.
@@ -105,11 +105,11 @@ select pg_temp.answer('00000000-0000-4000-8000-000000000004', 'a', '2026-10-11 1
 select pg_temp.answer('00000000-0000-4000-8000-000000000004', 'a', '2026-10-11 12:01Z', 4000);
 select is(
   pg_temp.days_of('00000000-0000-4000-8000-000000000004', 'UTC', '2026-10-14 04:00Z', 30),
-  array['2026-10-11 04:00:00+00 4000/1 6000/1'],
-  'a card''s first answer is a first answer, and its next a review');
+  array['2026-10-11 04:00:00+00 4000/1 6000/1 0/0'],
+  'a card''s first answer is a first answer, and its next a review, though not of a review card');
 select is(
   pg_temp.days_of('00000000-0000-4000-8000-000000000004', 'UTC', '2026-10-11 12:01Z', 30),
-  array['2026-10-11 04:00:00+00 0/0 6000/1'],
+  array['2026-10-11 04:00:00+00 0/0 6000/1 0/0'],
   'answers at or after the time given are left out');
 select is(
   pg_temp.days_of('00000000-0000-4000-8000-000000000004', 'UTC', '2026-10-10 04:00Z', 30),
