@@ -88,10 +88,11 @@ export function detailOf({ detail }: AuditEntry): string {
   if ("daily_tokens" in detail) said.push(tokenBudgetLabel(detail.daily_tokens));
   if (typeof enabled === "boolean") said.push(enabled ? "켜기" : "끄기");
   if (detail.applies_to_all === true) said.push("기존 사용자도 적용");
-  const { input_usd, output_usd, search_usd } = detail;
+  const { input_usd, cache_read_usd, output_usd, search_usd } = detail;
   if (typeof input_usd === "number" && typeof output_usd === "number") {
     said.push(`입력 $${String(input_usd)}`, `출력 $${String(output_usd)}`);
   }
+  if (typeof cache_read_usd === "number") said.push(`캐시 읽기 $${String(cache_read_usd)}`);
   if (typeof search_usd === "number") said.push(`검색 $${String(search_usd)}`);
   return said.join(" · ");
 }

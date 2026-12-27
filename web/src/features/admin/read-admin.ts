@@ -133,7 +133,14 @@ export type Failure = {
 export const failurePageSize = 50;
 
 /** A price of one assistant model, in dollars: per million tokens and per thousand web searches. */
-export type ModelPrice = { inputUsd: number; outputUsd: number; searchUsd: number; setAt: number };
+export type ModelPrice = {
+  inputUsd: number;
+  /** Per million input tokens read from the provider's prompt cache. */
+  cacheReadUsd: number;
+  outputUsd: number;
+  searchUsd: number;
+  setAt: number;
+};
 
 /** What one assistant model used over a span, and its estimated cost. */
 export type ModelCost = {
@@ -1014,9 +1021,11 @@ export async function readAssistantCost(days: number | null): Promise<AdminRead<
     const inputUsd = dollars(field(row, "input_usd"));
     const outputUsd = dollars(field(row, "output_usd"));
     const searchUsd = dollars(field(row, "search_usd"));
+    const cacheReadUsd = dollars(field(row, "cache_read_usd"));
     if (setAt === null || usd === null) return null;
-    if (inputUsd === null || outputUsd === null || searchUsd === null) return null;
-    return { ...used, usd, price: { inputUsd, outputUsd, searchUsd, setAt } };
+    if (inputUsd === null || outputUsd === null || searchUsd === null || cacheReadUsd === null)
+      return null;
+    return { ...used, usd, price: { inputUsd, cacheReadUsd, outputUsd, searchUsd, setAt } };
   });
 }
 

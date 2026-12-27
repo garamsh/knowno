@@ -34,8 +34,10 @@ export async function setModelPrice(_previous: AiFormState, form: FormData): Pro
   if (typeof provider !== "string" || typeof model !== "string") {
     return { message: failureMessages.malformed, reauth: false };
   }
-  const [input, output, search] = ["input", "output", "search"].map((name) => price(form, name));
-  if (input == null || output == null || search == null) {
+  const [input, output, search, cacheRead] = ["input", "output", "search", "cacheRead"].map(
+    (name) => price(form, name),
+  );
+  if (input == null || output == null || search == null || cacheRead == null) {
     return badPrice;
   }
   const result = await call("admin_set_model_price", {
@@ -44,6 +46,7 @@ export async function setModelPrice(_previous: AiFormState, form: FormData): Pro
     input_usd: input,
     output_usd: output,
     search_usd: search,
+    cache_read_usd: cacheRead,
   });
   if ("failure" in result) return { message: failureMessages[result.failure], reauth: false };
   const outcome = typeof result.data === "string" ? outcomes[result.data] : undefined;

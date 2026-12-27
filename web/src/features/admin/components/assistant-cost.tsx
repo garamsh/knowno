@@ -28,7 +28,7 @@ export function AssistantCost({ costs, timeZone }: { costs: ModelCost[]; timeZon
   return (
     <Section
       label="이번 달 사용량과 예상 비용"
-      note="UTC 달력의 이번 달이에요. 예상 비용은 캐시 할인은 넣지 않은 값이에요."
+      note="UTC 달력의 이번 달이에요. 예상 비용에는 캐시에 쓸 때 더 붙는 값이 빠져 있어요."
     >
       {costs.length === 0 ? (
         <Empty>사용 중인 모델도, 이번 달 사용한 기록도 없어요.</Empty>

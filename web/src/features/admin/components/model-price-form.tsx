@@ -12,6 +12,7 @@ import { button, field, formInput, formLine, group } from "./admin-section";
 
 const prices = [
   ["input", "입력, 100만 토큰", "inputUsd"],
+  ["cacheRead", "캐시에서 읽은 입력, 100만 토큰", "cacheReadUsd"],
   ["output", "출력, 100만 토큰", "outputUsd"],
   ["search", "웹 검색, 1,000번", "searchUsd"],
 ] as const;

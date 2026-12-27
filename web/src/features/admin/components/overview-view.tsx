@@ -367,7 +367,7 @@ export function OverviewView({
               </div>
               <dd className="text-caption text-muted">{parts(month)}</dd>
               <dd className="text-caption text-muted">
-                UTC 달력 기준이고, 캐시 할인은 넣지 않은 값이에요.
+                UTC 달력 기준이고, 캐시에 쓸 때 더 붙는 값은 빠져 있어요.
               </dd>
             </div>
           </dl>

@@ -352,6 +352,7 @@ describe("개요", () => {
         input_usd: 1,
         output_usd: 2,
         search_usd: 3,
+        cache_read_usd: 0.1,
         priced_at: "2026-10-19T00:00:00Z",
       },
       { ...used, model: "vendor/unpriced", web_searches: 0, cost_usd: null, priced_at: null },
@@ -364,7 +365,7 @@ describe("개요", () => {
     // The footnote holds more than the sentence, so a part of it is matched.
     expect(screen.getByText(/vendor\/unpriced\)은 합계에서 빠졌어요/)).toBeInTheDocument();
     expect(
-      screen.getByText("UTC 달력 기준이고, 캐시 할인은 넣지 않은 값이에요."),
+      screen.getByText("UTC 달력 기준이고, 캐시에 쓸 때 더 붙는 값은 빠져 있어요."),
     ).toBeInTheDocument();
   });
 
@@ -1298,13 +1299,14 @@ describe("말랑이's cost", () => {
 
     await user.click(table.getByRole("button", { name: "단가 입력" }));
     const form = within(screen.getByRole("form", { name: "vendor/unpriced 단가" }));
-    await user.type(form.getByRole("spinbutton", { name: /입력/ }), "1.5");
+    await user.type(form.getByRole("spinbutton", { name: /^입력/ }), "1.5");
+    await user.type(form.getByRole("spinbutton", { name: /캐시/ }), "0.15");
     await user.type(form.getByRole("spinbutton", { name: /출력/ }), "6");
     await user.type(form.getByRole("spinbutton", { name: /웹 검색/ }), "10");
     await user.click(form.getByRole("button", { name: "단가 저장" }));
     expect(await form.findByText("단가를 저장했어요.")).toBeInTheDocument();
     expect(admin.calls).toContain(
-      'admin_set_model_price {"provider":"openrouter","model":"vendor/unpriced","input_usd":1.5,"output_usd":6,"search_usd":10}',
+      'admin_set_model_price {"provider":"openrouter","model":"vendor/unpriced","input_usd":1.5,"output_usd":6,"search_usd":10,"cache_read_usd":0.15}',
     );
   });
 });
