@@ -5,6 +5,7 @@ import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 
 import { addByHand } from "./add-by-hand";
+import { putOnPlus } from "./database";
 
 // The local stack scripts/test-web.ts starts, whose URL and publishable key the app was built with.
 const url = process.env.E2E_SUPABASE_URL;
@@ -199,6 +200,7 @@ test("normalises each photo, tells of a 502 over the cards of the rest, retries 
   expect(signup.error).toBeNull();
   const userId = signup.data.user?.id;
   if (!userId) throw new Error("sign-up returned no fixture user");
+  putOnPlus(userId);
   await context.addCookies([...jar].map(([name, value]) => ({ name, value, url: baseURL })));
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -513,6 +515,9 @@ test("reads on while the user studies, its bar heading each page and covering no
     password: "web-photo-test-password",
   });
   expect(signup.error).toBeNull();
+  const userId = signup.data.user?.id;
+  if (!userId) throw new Error("sign-up returned no fixture user");
+  putOnPlus(userId);
   await context.addCookies([...jar].map(([name, value]) => ({ name, value, url: baseURL })));
 
   await page.setViewportSize({ width: 390, height: 844 });
