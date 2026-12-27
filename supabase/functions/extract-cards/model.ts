@@ -12,7 +12,8 @@ import {
   parseReply,
 } from "./cards.ts";
 import { ADAPTERS, type ModelRequest, type Provider } from "./providers.ts";
-import type { Image, LanguageHints } from "./request.ts";
+import type { Image } from "../_shared/pixels.ts";
+import type { LanguageHints } from "./request.ts";
 import {
   parseUnread,
   type Unread,

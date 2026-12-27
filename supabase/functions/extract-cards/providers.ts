@@ -5,7 +5,8 @@
 
 import type { ModelId, ReplyForm, Usage } from "./model.ts";
 import { userPrompt } from "./prompt_v8.ts";
-import type { Image, LanguageHints } from "./request.ts";
+import type { Image } from "../_shared/pixels.ts";
+import type { LanguageHints } from "./request.ts";
 
 export const PROVIDERS = ["openrouter", "openai", "anthropic"] as const;
 export type Provider = (typeof PROVIDERS)[number];

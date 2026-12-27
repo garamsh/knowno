@@ -803,27 +803,61 @@ Deno.test("more adds cards from the material alone, none that repeats a front, a
   assert.equal(fake.asked[0]!.turn.material, material.text);
 });
 
-const JPEG = btoa("\xff\xd8\xff\xe0" + "A".repeat(20));
+/** A JPEG of `size` bytes, its one part a scan. */
+const jpeg = (size = 64) =>
+  btoa("\xff\xd8\xff\xda\0\x02" + "A".repeat(size - 8) + "\xff\xd9");
 
 Deno.test("more reads the photo sent again, with the plan's reading model asked for", async () => {
   const fake = fakeOf(answer({ add: [made("새 질문", "답")] }));
   const { status } = await refine(
     fake,
-    more({ kind: "photo", image: JPEG }, LIGHT),
+    more({ kind: "photo", image: jpeg() }, LIGHT),
   );
   assert.equal(status, 200);
   assert.equal(fake.begun[0]!.reads_photo, true);
   assert.ok(
     JSON.stringify(fake.asked[0]!.request).includes(
-      `data:image/jpeg;base64,${JPEG}`,
+      `data:image/jpeg;base64,${jpeg()}`,
     ),
   );
   // A call that fails is charged an image's tokens and never its bytes.
-  const big = btoa("\xff\xd8\xff\xe0" + "A".repeat(3_000_000));
+  const big = jpeg(3_000_000);
   const failing = fakeOf(() => ({ broken: "no json" }));
   await refine(failing, more({ kind: "photo", image: big }, LIGHT));
   const charged = Number(failing.finished[0]!.input_tokens);
   assert.ok(charged > 4784 && charged < 10_000, `${charged} tokens`);
+});
+
+Deno.test("a photo is sent as its pixels alone, and one that is no whole picture is refused with 415 and not sent", async () => {
+  const [start, scan] = ["\xff\xd8", "\xff\xda\0\x02A\xff\xd9"];
+  const comment = "\xff\xfe\0\x09Halcyon";
+  const fake = fakeOf(answer({ add: [made("새 질문", "답")] }));
+  const sent = await refine(
+    fake,
+    more({ kind: "photo", image: btoa(start + comment + scan) }, LIGHT),
+  );
+  assert.equal(sent.status, 200);
+  const asked = JSON.stringify(fake.asked[0]!.request);
+  assert.ok(asked.includes(`data:image/jpeg;base64,${btoa(start + scan)}"`));
+
+  const refused = [
+    ["a GIF", btoa("GIF89a")],
+    ["a JPEG cut off", btoa(start + comment.slice(0, -4))],
+    ["no bytes", ""],
+  ];
+  for (const [what, image] of refused) {
+    const fake = fakeOf(answer({ add: [] }));
+    const { status, json } = await refine(
+      fake,
+      more({ kind: "photo", image }, LIGHT),
+    );
+    assert.deepEqual(
+      [status, json],
+      [415, { error: "unsupported_type" }],
+      what,
+    );
+    assert.deepEqual([fake.begun.length, fake.asked.length], [0, 0], what);
+  }
 });
 
 Deno.test("what is no request is a 400, and nothing is begun", async () => {
@@ -844,10 +878,7 @@ Deno.test("what is no request is a 400, and nothing is begun", async () => {
     ["more of a note", { ...more(text, LIGHT), set_ids: undefined }],
     ["more without material", more(undefined, LIGHT)],
     ["blank material", more({ kind: "text", text: " " }, LIGHT)],
-    [
-      "a photo of no type",
-      more({ kind: "photo", image: btoa("GIF89a") }, LIGHT),
-    ],
+    ["a photo not in base64", more({ kind: "photo", image: "a" }, LIGHT)],
   ];
   for (const [what, body] of bad) {
     const fake = fakeOf(answer({ cards: [] }));
@@ -860,7 +891,7 @@ Deno.test("what is no request is a 400, and nothing is begun", async () => {
 Deno.test("what is over a limit is refused with it, and what is at it is taken", async () => {
   const photo = (bytes: number) => ({
     kind: "photo",
-    image: btoa("\xff\xd8\xff\xe0" + "A".repeat(bytes - 4)),
+    image: jpeg(bytes),
   });
   const long = (over: number) => {
     // Ten cards whose words are [LIMITS.change.text] characters and [over] more.

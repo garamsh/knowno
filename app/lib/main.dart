@@ -111,7 +111,7 @@ Future<void> main() async {
 /// without [sharing] the app offers no sharing. Decks' images are kept in
 /// [mediaDirectory] and stored through [mediaServer]. The account screen names
 /// the app's [version]. Chats with 말랑이 go through [assistant], whose
-/// absence hides every way into the chat, and are kept in [preferences] until
+/// absence hides the past conversation too, and are kept in [preferences] until
 /// the account signs out. The plan is read from [plans], and 플러스 is bought
 /// through [purchases]; without them the app reads no plan and says purchases
 /// are not ready. Sync starts at once, and starts no run by itself while
@@ -150,10 +150,26 @@ Widget composeApp(
     media: media,
   );
   final studyRepository = StudyRepository(database, newId: uuid.v7);
-  final syncStore = SyncStore(database, scheduler, clock: DateTime.now);
-  if (account.state is! SignedIn) {
-    unawaited(setAsideUnnamedConversation(preferences));
-  }
+  final syncStore = SyncStore(
+    database,
+    scheduler,
+    clock: DateTime.now,
+    // The theme and the like are the device's, and stay. The labels are kept
+    // nowhere else, so they wait for their account's return.
+    clearRest: ({deleted}) async {
+      if (deleted != null) await deleteLabelPresets(preferences, deleted.value);
+      for (final key in photoImportStorageKeys) {
+        await preferences.remove(key);
+      }
+      media.clear();
+    },
+  );
+  final signedIn = switch (account.state) {
+    SignedIn(:final userId) => userId.value,
+    _ => null,
+  };
+  if (signedIn == null) unawaited(setAsideUnnamedConversation(preferences));
+  unawaited(nameLabelPresets(preferences, signedIn));
   final sync = SyncController(
     account: account,
     synchronizer: Synchronizer(syncStore, server),
@@ -231,6 +247,13 @@ Widget composeApp(
       syncControllerProvider.overrideWithValue(sync),
       themeStorageProvider.overrideWithValue(preferences),
       deckStorageProvider.overrideWithValue(preferences),
+      labelOwnerProvider.overrideWith(
+        (ref) => ref.watch(
+          accountStateProvider.select(
+            (account) => account is SignedIn ? account.userId.value : null,
+          ),
+        ),
+      ),
       assistantClientProvider.overrideWithValue(assistant),
       assistantStorageProvider.overrideWithValue(preferences),
       assistantPhotoSourceProvider.overrideWithValue(const DevicePhotoSource()),

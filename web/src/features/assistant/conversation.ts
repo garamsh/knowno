@@ -211,6 +211,18 @@ export function lastMessage(turns: readonly Turn[]): UserTurn | AssistantTurn | 
   return turns.findLast((turn): turn is UserTurn | AssistantTurn => turn.role !== "context");
 }
 
+/**
+ * Whether [turn] is the last to show the proposal [id]: one shown again, a group remade, stands in
+ * place of the one before it.
+ */
+export function showsLast(turns: readonly Turn[], turn: AssistantTurn, id: string): boolean {
+  return (
+    turns.findLast(
+      (one) => one.role === "assistant" && one.proposals.some((shown) => shown.proposal.id === id),
+    ) === turn
+  );
+}
+
 /** The reply whose photo job is still reading, the latest, or undefined. */
 export function runningJob(turns: readonly Turn[]): AssistantTurn | undefined {
   return turns.findLast(
@@ -357,6 +369,25 @@ function ownerOf(text: string): string | null {
 /** [text] read as [owner]'s stored conversation: the empty one where it does not name [owner]. */
 export function ownConversation(text: string | null, owner: string): Conversation {
   return text !== null && ownerOf(text) === owner ? parseConversation(text) : emptyConversation;
+}
+
+/** What this browser keeps as the conversation, or null where it keeps none or cannot be read. */
+export function storedText(): string | null {
+  try {
+    return window.localStorage.getItem(storageKey);
+  } catch {
+    return null;
+  }
+}
+
+/** Calls [changed] when another tab, or an account's claim, changes what [storedText] reads. */
+export function subscribeToStored(changed: () => void) {
+  window.addEventListener("storage", changed);
+  window.addEventListener(claimedEvent, changed);
+  return () => {
+    window.removeEventListener("storage", changed);
+    window.removeEventListener(claimedEvent, changed);
+  };
 }
 
 /** The conversation this browser keeps for [owner], or the empty one where storage cannot be read. */

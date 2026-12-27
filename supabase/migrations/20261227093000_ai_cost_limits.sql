@@ -7,8 +7,7 @@
 -- at `private.ai_cost_settings`, never at nothing, and `public.admin_unpriced_models` names it. The
 -- first read of a photo by `extract-cards` is its plan's photo limit's and is no part of the sum.
 --
--- Changes one row: 스페셜's daily token budget, none until now, is 3,000,000, unless an admin set
--- it. Replaces `begin_assistant_message`, which answers `month_spent` too, `begin_refinement`, which
+-- Changes no existing row. Replaces `begin_assistant_message`, which answers `month_spent` too, `begin_refinement`, which
 -- answers the verdict `month_limit`, `next_assistant_job_step`, and `admin_assistant_cost`, which
 -- costs a refinement that read a photo as the reading model's, as the sum does.
 --
@@ -58,9 +57,6 @@ alter table private.ai_cost_limits enable row level security;
 alter table private.ai_cost_settings enable row level security;
 revoke all on private.ai_cost_limits, private.ai_cost_settings
   from public, anon, authenticated, service_role;
-
-update private.assistant_token_budgets set daily_tokens = 3000000
-  where plan = 'special' and daily_tokens is null and set_by is null;
 
 -- Since when the month's calls count: the 1st in Asia/Seoul, or when the counting began if later.
 create function private.ai_month_start() returns timestamptz
@@ -217,6 +213,9 @@ begin
   searches := least(config.max_searches, limits.message_searches,
     limits.monthly_searches - private.web_searches_month(begin_assistant_message.user_id));
   permitted := usable and not spent and (budget is null or charged < budget) and not running;
+  if entitled = 'special' and charged >= budget then
+    perform private.note_safety_cap(begin_assistant_message.user_id, 'assistant_tokens', budget);
+  end if;
   if permitted then
     insert into private.assistant_messages (user_id, plan, configuration_id)
       values (begin_assistant_message.user_id, entitled, config.id)
@@ -225,7 +224,10 @@ begin
   return query select entitled, config.id, config.provider, config.model,
     config.prompt_version_id, instructions, config.web_search and searches > 0,
     case when searches > 0 then searches else config.max_searches end,
-    config.reasoning_effort, usable, budget, charged, running, permitted, message, spent;
+    config.reasoning_effort, usable,
+    -- 스페셜 is shown no budget until it has reached the cap.
+    case when entitled = 'special' and charged < budget then null else budget end,
+    charged, running, permitted, message, spent;
 end;
 $$;
 
@@ -670,8 +672,7 @@ begin
 end;
 $$;
 
--- The revert in the header: the four functions as the migrations before made them, and 스페셜's
--- budget none again unless an admin set it since.
+-- The revert in the header: the four functions as the migrations before made them.
 create function private.revert_ai_cost_limits() returns void
 language plpgsql
 set search_path = ''
@@ -738,6 +739,9 @@ begin
         where m.user_id = begin_assistant_message.user_id and m.outcome is null
           and m.created_at > now() - interval '150 seconds');
       permitted := usable and (budget is null or charged < budget) and not running;
+      if entitled = 'special' and charged >= budget then
+        perform private.note_safety_cap(begin_assistant_message.user_id, 'assistant_tokens', budget);
+      end if;
       if permitted then
         insert into private.assistant_messages (user_id, plan, configuration_id)
           values (begin_assistant_message.user_id, entitled, config.id)
@@ -745,7 +749,10 @@ begin
       end if;
       return query select entitled, config.id, config.provider, config.model,
         config.prompt_version_id, instructions, config.web_search, config.max_searches,
-        config.reasoning_effort, usable, budget, charged, running, permitted, message;
+        config.reasoning_effort, usable,
+        -- 스페셜 is shown no budget until it has reached the cap.
+        case when entitled = 'special' and charged < budget then null else budget end,
+        charged, running, permitted, message;
     end;
     $$
   $sql$;
@@ -1003,8 +1010,6 @@ begin
   drop function private.ai_month_start();
   drop table private.ai_cost_settings;
   drop table private.ai_cost_limits;
-  update private.assistant_token_budgets set daily_tokens = null
-    where plan = 'special' and daily_tokens = 3000000 and set_by is null;
 end;
 $revert$;
 

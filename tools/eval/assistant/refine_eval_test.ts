@@ -202,7 +202,8 @@ Deno.test("every case reaches the model through the function, in the calls the p
         return new Date(0);
       }),
       fakeRefiner,
-      () => "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBD",
+      // A JPEG whose one part is a scan.
+      () => btoa("\xff\xd8\xff\xda\0\x02A\xff\xd9"),
     );
   let calls = 0;
   for (const one of CASES) {

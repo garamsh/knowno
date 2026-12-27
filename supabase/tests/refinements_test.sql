@@ -3,7 +3,7 @@
 -- message of the assistant and counted against its sets only once it changed a card; the terms,
 -- the allowance, the privileges and the revert.
 begin;
-select plan(59);
+select plan(60);
 
 -- A is an admin, B and C are on Free, D on Max, whose terms a test account is given.
 insert into auth.users (id, email, created_at) values
@@ -20,14 +20,15 @@ create function pg_temp.id_of(who text) returns uuid language sql immutable as $
   select ('00000000-0000-4000-8000-00000000000' || who)::uuid;
 $$;
 
-create function pg_temp.sign_in(who text) returns void language plpgsql as $$
+create function pg_temp.sign_in(who text, ago integer default 0) returns void language plpgsql as $$
 begin
   perform set_config('role', 'authenticated', true);
   perform set_config('request.jwt.claims',
-    format('{"sub":"%s","role":"authenticated"}', pg_temp.id_of(who)), true);
+    format('{"sub":"%s","role":"authenticated","amr":[{"method":"oauth","timestamp":%s}]}',
+      pg_temp.id_of(who), floor(extract(epoch from now())) - ago), true);
 end;
 $$;
-grant execute on function pg_temp.id_of(text), pg_temp.sign_in(text) to public;
+grant execute on function pg_temp.id_of(text), pg_temp.sign_in(text, integer) to public;
 
 -- A photo of [who] taken [age] ago whose call ended as [outcome], and its usage row.
 create function pg_temp.photo(who text, outcome text, age interval default '0') returns bigint
@@ -140,6 +141,9 @@ select pg_temp.sign_in('b');
 select throws_ok($$select public.admin_set_refinement_terms('free', true, 10, false)$$, '42501',
   null, 'a user who is no admin sets no terms');
 select throws_ok($$select * from public.admin_refinement_terms()$$, '42501', null, 'nor reads them');
+select pg_temp.sign_in('a', 660);
+select is(public.admin_set_refinement_terms('max', true, null, true), 'reauth',
+  'an admin who signed in over 10 minutes ago sets none');
 select pg_temp.sign_in('a');
 select is(public.admin_set_refinement_terms('gold', true, 10, false), 'bad_plan',
   'a plan with no terms is refused');

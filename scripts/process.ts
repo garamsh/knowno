@@ -263,7 +263,10 @@ export async function fed(
   return text.decode(stdout);
 }
 
-/** A program's grant in scripts/grants.txt, as scripts/run.sh passes it, `<tmp>` being `tmp`. */
+/**
+ * A program's grant in scripts/grants.txt, as scripts/run.sh passes it, `<tmp>` being `tmp` and
+ * `<reservations>` the directory run.sh named. A place left unfilled ends the program.
+ */
 export async function grantOf(
   program: string,
   tmp: string,
@@ -271,5 +274,11 @@ export async function grantOf(
   const grants = await Deno.readTextFile("scripts/grants.txt");
   const line = grants.split("\n").find((l) => l.startsWith(`${program}: `));
   if (line === undefined) fail(`scripts/grants.txt names no ${program}`);
-  return line.slice(program.length + 2).replaceAll("<tmp>", tmp).split(" ");
+  const reservations = Deno.env.get("KNOWNO_RESERVATIONS") ||
+    "<reservations>";
+  const grant = line.slice(program.length + 2)
+    .replaceAll("<tmp>", tmp).replaceAll("<reservations>", reservations);
+  const left = grant.match(/<[^>]*>/);
+  if (left) fail(`the grant of ${program} has nothing for ${left[0]}`);
+  return grant.split(" ");
 }

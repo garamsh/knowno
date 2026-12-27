@@ -62,6 +62,14 @@ final class CardState {
       'lastReview: $lastReview, due: $due)';
 }
 
+/// An answer and when it was given.
+typedef GivenAnswer = ({Answer answer, DateTime at});
+
+/// When a card answered in a study day is shown again in it: at [at], whether
+/// it was [known] in the day, and whether it was shown [early] in it, before
+/// the time an earlier "Know" of the day set.
+typedef DayRepeat = ({DateTime at, bool known, bool early});
+
 /// An answer as stored, read back for the study day's counts.
 typedef StoredAnswer = ({
   CardId card,
@@ -70,11 +78,12 @@ typedef StoredAnswer = ({
   Duration duration,
 });
 
-/// An answer as the study time and the pace read it: its card, when it was
-/// given, how long the card was on screen, and when the card was first
+/// An answer as the study time and the pace read it: its card, what it was, when
+/// it was given, how long the card was on screen, and when the card was first
 /// answered.
 typedef TimedAnswer = ({
   CardId card,
+  Answer answer,
   DateTime at,
   Duration duration,
   DateTime firstAt,

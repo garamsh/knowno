@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { env, type Hosts, hosts } from "@/env";
+import { consentCookie } from "@/supabase/consent-cookie";
 import { readSession } from "@/supabase/session";
 
 /** The paths a signed-out visitor may open on the service's host; `/api` is outside the matcher. */
@@ -162,9 +163,7 @@ function toLogin(request: NextRequest, response: NextResponse) {
   return redirect;
 }
 
-/** The cookie holding the id of the consent a signed-out visitor was sent from to `/login`. */
-const consentCookie = "smartman-oauth-consent";
-/** As long as Supabase Auth keeps an authorization open: ten minutes. */
+/** How long the consent cookie is kept, as long as Supabase Auth keeps an authorization open: ten minutes. */
 const consentCookieSeconds = 600;
 /** The form of Supabase Auth's authorization ids, the only value the cookie may carry. */
 const AUTHORIZATION_ID = /^[A-Za-z0-9_-]{1,128}$/;

@@ -235,8 +235,9 @@ end;
 $$;
 
 -- Sets [plan]'s terms, a null [set_limit] for no limit, and records them with those before: 'set';
--- 'unchanged' for the terms it has, 'bad_plan' for a plan that has none, and 'bad_terms' for a limit
--- outside 0 to 1000, a switch left null, or notes open while refining is not, each recording nothing.
+-- 'reauth' without a sign-in within the last 10 minutes, 'unchanged' for the terms it has, 'bad_plan'
+-- for a plan that has none, and 'bad_terms' for a limit outside 0 to 1000, a switch left null, or
+-- notes open while refining is not, each recording nothing.
 create function public.admin_set_refinement_terms(
   plan text, open boolean, set_limit integer, notes boolean
 ) returns text
@@ -248,6 +249,9 @@ declare
   caller uuid := private.require_admin();
   before private.refinement_terms;
 begin
+  if not private.signed_in_recently() then
+    return 'reauth';
+  end if;
   select t.* into before from private.refinement_terms as t
     where t.plan = admin_set_refinement_terms.plan
     for update;
