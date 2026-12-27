@@ -1,4 +1,4 @@
--- What the list of public decks shows and orders by: a deck's subject, icon, colour and photo,
+-- What the list of public decks shows and orders by: a deck's subject, icon and colour,
 -- whether its owner is the service's own account, and how many people use it, from 10 up. No row
 -- changes, so no device pulls a deck again; `copy_count` and `copied` stay for the apps before this.
 
@@ -83,7 +83,6 @@ create function public.list_public_decks(
   copy_count integer,
   published_at timestamptz,
   subject text,
-  image_media_id uuid,
   icon text,
   color text,
   official boolean,
@@ -102,7 +101,7 @@ begin
   select d.id, d.user_id, d.name, d.description, p.display_name,
     (select count(*) from public.cards as c
       where c.user_id = d.user_id and c.deck_id = d.id and c.deleted_at is null),
-    d.copy_count, d.published_at, d.subject, d.image_media_id, d.icon, d.color,
+    d.copy_count, d.published_at, d.subject, d.icon, d.color,
     p.official, u.users
   from public.decks as d
   join public.profiles as p on p.user_id = d.user_id

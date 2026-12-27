@@ -1,4 +1,4 @@
-# ADR 0317: Count the people who use a public note each hour, and show the number from ten
+# ADR 0344: Count the people who use a public note each hour, and show the number from ten
 
 > Status: accepted
 > Date: 2026-12-27
@@ -21,7 +21,7 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 
 - A person uses a note when they copied it, are not its owner, and hold a live card of it. `private.count_deck_users()` counts them once an hour into `public.deck_user_counts`, which holds rows from ten up alone.
 - `list_public_decks` answers the number, and takes the sort `used`: by the number from ten up, and every other note newest first after them.
-- It also answers the note's subject, icon, colour and photo, and whether its owner is the service's own account. `decks.subject` is one of six keywords or null. `profiles.official` is written by the server alone.
+- It also answers the note's subject, icon and colour, and whether its owner is the service's own account. `decks.subject` is one of six keywords or null. `profiles.official` is written by the server alone.
 
 ## Consequences
 

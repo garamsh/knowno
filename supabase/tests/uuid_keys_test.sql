@@ -32,7 +32,7 @@ select fk_ok('public', 'deck_copies', 'deck_id', 'public', 'decks', 'id', 'a cop
 select is(
   pg_get_function_result('public.list_public_decks(text, text, integer, integer, text)'::regprocedure),
   'TABLE(id uuid, user_id uuid, name text, description text, display_name text, card_count bigint, '
-    || 'copy_count integer, published_at timestamp with time zone, subject text, image_media_id uuid, '
+    || 'copy_count integer, published_at timestamp with time zone, subject text, '
     || 'icon text, color text, official boolean, users integer)',
   'list_public_decks returns uuid ids');
 select has_function('public', 'record_deck_copy', array['uuid'], 'record_deck_copy takes a uuid');
