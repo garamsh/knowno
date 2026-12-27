@@ -19,7 +19,7 @@ export async function activateAssistantConfiguration(plan: string): Promise<Acti
       refresh();
       return { changed: true, message: "모든 사용자에게 적용했어요." };
     case "no_test":
-      return { changed: false, message: "테스트 중인 설정이 없어요." };
+      return { changed: false, message: "시험 중인 설정이 없어요." };
     case "no_key":
       return { changed: false, message: "이 제공자의 키가 없어 적용할 수 없어요." };
     default:

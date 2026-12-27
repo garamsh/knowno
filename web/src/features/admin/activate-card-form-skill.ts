@@ -19,7 +19,7 @@ export async function activateCardFormSkill(form: string): Promise<ActionResult>
       refresh();
       return { changed: true, message: "모든 사용자에게 적용했어요." };
     case "no_test":
-      return { changed: false, message: "테스트 중인 스킬이 없어요." };
+      return { changed: false, message: "시험 중인 스킬이 없어요." };
     default:
       return refused("unreadable");
   }

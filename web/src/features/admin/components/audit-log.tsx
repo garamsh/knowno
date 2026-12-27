@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { formatTime } from "../format";
+import { shortTime } from "../format";
 import {
   actionLabels,
   cardFormLabels,
@@ -11,10 +11,11 @@ import {
   tokenBudgetLabel,
 } from "../labels";
 import type { AuditEntry } from "../read-admin";
-import { Empty, group } from "./admin-section";
+import { Empty } from "./admin-section";
+import { AdminTable, cellClass, rowClass } from "./admin-table";
 
 /** What an entry acted on: the deck's name or the user's email it recorded, linked where it can be opened. */
-function Target({ entry }: { entry: AuditEntry }) {
+export function Target({ entry }: { entry: AuditEntry }) {
   const name = entry.detail.name;
   const email = entry.detail.email;
   const words =
@@ -42,15 +43,17 @@ function Target({ entry }: { entry: AuditEntry }) {
           ? "/plans"
           : entry.targetKind === "plan"
             ? `${entry.action.includes("assistant") ? "/assistant" : "/ai"}?${new URLSearchParams({ plan: entry.targetId }).toString()}`
-            : entry.targetKind === "provider" || entry.targetKind === "prompt"
-              ? "/ai"
-              : entry.targetKind === "assistant_prompt"
-                ? "/assistant"
-                : entry.targetKind === "card_form"
-                  ? `/assistant?${new URLSearchParams({ skill: entry.targetId }).toString()}`
-                  : entry.targetKind === "switch"
-                    ? "/assistant"
-                    : null;
+            : entry.targetKind === "provider"
+              ? "/keys"
+              : entry.targetKind === "prompt"
+                ? "/ai?view=prompts"
+                : entry.targetKind === "assistant_prompt"
+                  ? "/assistant"
+                  : entry.targetKind === "card_form"
+                    ? `/assistant?${new URLSearchParams({ skill: entry.targetId }).toString()}`
+                    : entry.targetKind === "switch"
+                      ? "/assistant"
+                      : null;
   return href === null ? (
     <span>{words}</span>
   ) : (
@@ -63,44 +66,56 @@ function Target({ entry }: { entry: AuditEntry }) {
   );
 }
 
-/** The audit log, newest first: when, who, what and on what. */
+/** What an entry changed, beside its target: its count, reason, plan, terms or configuration. */
+export function detailOf({ detail }: AuditEntry): string {
+  const { reports, reason, plan, model, daily_limit, quota, amount, provider, enabled } = detail;
+  const said: string[] = [];
+  if (typeof reports === "number") said.push(`${String(reports)}건`);
+  if (typeof reason === "string") said.push(reason);
+  if (typeof plan === "string") said.push(labelOf(planLabels, plan));
+  if (typeof model === "string" && typeof daily_limit === "number") {
+    said.push(model, `하루 ${String(daily_limit)}장`);
+  }
+  if (typeof quota === "string" && typeof amount === "number") {
+    if (typeof model === "string") said.push(model);
+    said.push(termsLabel(quota, amount));
+  }
+  if (typeof provider === "string" && typeof model === "string") {
+    said.push(labelOf(providerLabels, provider), model);
+  }
+  if ("daily_tokens" in detail) said.push(tokenBudgetLabel(detail.daily_tokens));
+  if (typeof enabled === "boolean") said.push(enabled ? "켜기" : "끄기");
+  if (detail.applies_to_all === true) said.push("기존 사용자도 적용");
+  return said.join(" · ");
+}
+
+/** The audit log, newest first: when, what, on what, and who. */
 export function AuditLog({ entries, timeZone }: { entries: AuditEntry[]; timeZone: string }) {
   if (entries.length === 0) {
     return <Empty>기록된 작업이 없어요. 관리자가 작업하면 여기에 남아요.</Empty>;
   }
   return (
-    <ul aria-label="작업 기록" className={group}>
+    <AdminTable
+      label="작업 기록"
+      head={[
+        { label: "시각", width: "11%" },
+        { label: "작업", width: "17%" },
+        { label: "대상", width: "24%" },
+        { label: "내용" },
+        { label: "관리자", width: "18%" },
+      ]}
+    >
       {entries.map((entry) => (
-        <li key={entry.id} className="flex flex-col gap-1 px-4 py-3">
-          <span className="text-body-strong">
-            {labelOf(actionLabels, entry.action)} · <Target entry={entry} />
-            {typeof entry.detail.reports === "number" ? ` · ${String(entry.detail.reports)}건` : ""}
-            {typeof entry.detail.reason === "string" ? ` · ${entry.detail.reason}` : ""}
-            {typeof entry.detail.plan === "string"
-              ? ` · ${labelOf(planLabels, entry.detail.plan)}`
-              : ""}
-            {typeof entry.detail.model === "string" && typeof entry.detail.daily_limit === "number"
-              ? ` · ${entry.detail.model} · 하루 ${String(entry.detail.daily_limit)}장`
-              : ""}
-            {typeof entry.detail.quota === "string" && typeof entry.detail.amount === "number"
-              ? `${typeof entry.detail.model === "string" ? ` · ${entry.detail.model}` : ""} · ${termsLabel(entry.detail.quota, entry.detail.amount)}`
-              : ""}
-            {typeof entry.detail.provider === "string" && typeof entry.detail.model === "string"
-              ? ` · ${labelOf(providerLabels, entry.detail.provider)} · ${entry.detail.model}`
-              : ""}
-            {"daily_tokens" in entry.detail
-              ? ` · ${tokenBudgetLabel(entry.detail.daily_tokens)}`
-              : ""}
-            {typeof entry.detail.enabled === "boolean"
-              ? ` · ${entry.detail.enabled ? "켜기" : "끄기"}`
-              : ""}
-            {entry.detail.applies_to_all === true ? " · 기존 사용자도 적용" : ""}
-          </span>
-          <span className="text-caption text-muted">
-            {formatTime(entry.at, timeZone)} · {entry.adminEmail}
-          </span>
-        </li>
+        <tr key={entry.id} className={rowClass()}>
+          <td className={`${cellClass()} text-muted`}>{shortTime(entry.at, timeZone)}</td>
+          <td className={cellClass({ lead: true })}>{labelOf(actionLabels, entry.action)}</td>
+          <td className={`${cellClass()} break-words`}>
+            <Target entry={entry} />
+          </td>
+          <td className={`${cellClass()} break-words text-muted`}>{detailOf(entry)}</td>
+          <td className={`${cellClass()} break-all text-muted`}>{entry.adminEmail}</td>
+        </tr>
       ))}
-    </ul>
+    </AdminTable>
   );
 }

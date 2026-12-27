@@ -53,7 +53,7 @@ export function SkillList({
                     <span className="text-caption text-ink-2 break-words">{active.summary}</span>
                   )}
                 </span>
-                {draft !== null && <Chip>{`v${String(draft.id)} 테스트 중`}</Chip>}
+                {draft !== null && <Chip>{`v${String(draft.id)} 시험 중`}</Chip>}
               </Link>
             </li>
           );
@@ -65,7 +65,7 @@ export function SkillList({
 
 /**
  * One form's panel: its draft against the version in use, the summary and the lines its guide
- * changes, collapsed, 테스트 끝내기 and 모두에게 적용, each asked first, then the form for a new
+ * changes, collapsed, 시험 끝내기 and 모두에게 적용, each asked first, then the form for a new
  * version, from [from], else the draft, else the version in use, and the form's versions, each
  * opening the form from it at [fromHref].
  */
@@ -89,7 +89,7 @@ export function SkillPanel({
   const versions = skills.filter((skill) => skill.form === form);
   return (
     <Section
-      label={draft === null ? `${name} · 사용 중인 스킬` : `${name} · 초안 (관리자만 테스트 중)`}
+      label={draft === null ? `${name} · 사용 중인 스킬` : `${name} · 초안 (관리자만 시험 중)`}
     >
       <div className={group}>
         <div className={row}>
@@ -120,8 +120,8 @@ export function SkillPanel({
         {draft !== null && (
           <div className="flex flex-wrap items-start gap-2 px-4 py-3">
             <ConfirmAction
-              label="테스트 끝내기"
-              question="테스트를 끝낼까요? 관리자도 사용 중인 스킬을 쓰게 돼요."
+              label="시험 끝내기"
+              question="시험을 끝낼까요? 관리자도 사용 중인 스킬을 쓰게 돼요."
               confirmLabel="끝내기"
               action={clearCardFormSkillTest.bind(null, form)}
             />

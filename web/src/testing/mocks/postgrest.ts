@@ -2,20 +2,40 @@ import { http, HttpResponse } from "msw";
 
 import type { CardId } from "@/features/decks";
 import { recordDays, streak, studyDayStart } from "@/features/study";
+import { pageSize } from "@/supabase/select-all";
 
 import { bearerUser, supabaseUrl, testUser } from "./handlers";
 
 type Row = Record<string, unknown>;
-type Table = "decks" | "cards" | "reviews" | "card_states" | "media" | "profiles";
+type Table =
+  | "decks"
+  | "cards"
+  | "reviews"
+  | "card_memories"
+  | "card_states"
+  | "schedule_models"
+  | "media"
+  | "profiles";
 
-const tables: readonly Table[] = ["decks", "cards", "reviews", "card_states", "media", "profiles"];
+const tables: readonly Table[] = [
+  "decks",
+  "cards",
+  "reviews",
+  "card_memories",
+  "card_states",
+  "schedule_models",
+  "media",
+  "profiles",
+];
 
 /** The columns each table's primary key holds, as server.md lists them. */
 const keys: Record<Table, readonly string[]> = {
   decks: ["id"],
   cards: ["id"],
   reviews: ["id"],
+  card_memories: ["user_id", "card_id"],
   card_states: ["user_id", "card_id"],
+  schedule_models: ["user_id", "since"],
   media: ["user_id", "id"],
   profiles: ["user_id"],
 };
@@ -25,7 +45,9 @@ const updatable: Record<Table, readonly string[] | null> = {
   decks: null,
   cards: null,
   reviews: ["rating", "updated_at"],
+  card_memories: null,
   card_states: null,
+  schedule_models: [],
   media: [],
   profiles: ["display_name"],
 };
@@ -48,6 +70,19 @@ const columns: Record<Table, readonly string[] | null> = {
     "updated_at",
     "revision",
   ],
+  card_memories: [
+    "user_id",
+    "card_id",
+    "model",
+    "stability",
+    "stability_fast",
+    "difficulty",
+    "last_review",
+    "due",
+    "review_count",
+    "updated_at",
+    "revision",
+  ],
   card_states: [
     "user_id",
     "card_id",
@@ -58,6 +93,7 @@ const columns: Record<Table, readonly string[] | null> = {
     "updated_at",
     "revision",
   ],
+  schedule_models: ["user_id", "since", "model"],
   media: ["user_id", "id", "kind", "mime_type", "byte_size", "sha256", "created_at"],
   profiles: ["user_id", "display_name", "created_at"],
 };
@@ -112,6 +148,8 @@ function passes(row: Row, column: string, filter: string): boolean {
       const list = operand.replace(/^\(|\)$/g, "").split(",");
       return list.map((item) => item.replace(/^"|"$/g, "")).includes(String(value));
     }
+    case "gt":
+      return typeof value === "number" && value > Number(operand);
     case "lt":
       return typeof value === "string" && Date.parse(value) < Date.parse(operand);
     case "gte":
@@ -175,7 +213,10 @@ function ordered(rows: Row[], order: string | null): Row[] {
   if (order === null) return rows;
   const [column = "", direction] = order.split(".");
   const sign = direction === "desc" ? -1 : 1;
-  const key = (row: Row) => String(row[column]);
+  const key = (row: Row) => {
+    const value = row[column];
+    return typeof value === "number" ? value : String(value);
+  };
   return rows.toSorted((a, b) => sign * (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
 }
 
@@ -186,11 +227,36 @@ function returned(request: Request, rows: Row[]): Response {
     : new HttpResponse(null, { status: 204 });
 }
 
+/**
+ * The page of [rows] the request's `offset` and `limit` name, no more than the server's
+ * `max_rows`, with how many there are when it asks for the count.
+ */
+function paged(request: Request, rows: Row[]): Response {
+  const { searchParams } = new URL(request.url);
+  const offset = Number(searchParams.get("offset") ?? 0);
+  const limit = Math.min(Number(searchParams.get("limit") ?? Infinity), pageSize);
+  const page = rows.slice(offset, offset + limit);
+  if (!request.headers.get("prefer")?.includes("count=exact")) return HttpResponse.json(page);
+  const range = page.length > 0 ? `${String(offset)}-${String(offset + page.length - 1)}` : "*";
+  return HttpResponse.json(page, {
+    headers: { "content-range": `${range}/${String(rows.length)}` },
+  });
+}
+
+/** [answers] as the server's study functions aggregate a card's. */
+function columnsOf(answers: Row[]): Row {
+  return {
+    ratings: answers.map((row) => row.rating),
+    reviewed_at: answers.map((row) => row.reviewed_at),
+    fuzz_factors: answers.map((row) => row.fuzz_factor ?? null),
+  };
+}
+
 /** A request that waits until the test releases it. */
 type Held = { release: () => void; released: Promise<void> };
 
 /**
- * PostgREST over the four sync tables, `media` and `profiles`, in memory, for a session Supabase
+ * PostgREST over the synced tables, `card_memories`, `schedule_models`, `media` and `profiles`, in memory, for a session Supabase
  * Auth knows: what a test
  * seeds is what the app reads, and what the app writes lands in [rows]. A row a test seeds
  * for another user stands in for one row-level security lets every user read, as another
@@ -202,7 +268,8 @@ type Held = { release: () => void; released: Promise<void> };
  * reviews with the web's own `streak`, as the server counts the same days, and
  * `study_days_before` with the web's own `studyDayStart`, as the server groups the same days;
  * `study_record_days` with the web's own `recordDays`, as the server counts the same days; and
- * `study_record_cards` from the seeded decks, cards, states and reviews, as the server joins them.
+ * `study_record_memories` from the seeded decks, cards, memories and reviews, as the server joins
+ * them; and `stale_card_memories` by the server's rule, a page at a time.
  * It holds each user's `study_settings` row, which a user reads only its own of, and answers
  * `save_study_settings` as the server does: the later edit wins.
  */
@@ -211,7 +278,9 @@ export class FakePostgrest {
     decks: [],
     cards: [],
     reviews: [],
+    card_memories: [],
     card_states: [],
+    schedule_models: [],
     media: [],
     profiles: [],
   };
@@ -256,6 +325,24 @@ export class FakePostgrest {
   private stamp(row: Row): Row {
     this.revision += 1;
     return { ...row, revision: this.revision };
+  }
+
+  /** [userId]'s live cards with an answer, in card id order, with their answers, oldest first, and memory. */
+  private answered(userId: string): { card: Row; answers: Row[]; memory: Row | undefined }[] {
+    const own = (row: Row) => row.user_id === userId;
+    return this.rows.cards
+      .filter((row) => own(row) && row.deleted_at == null)
+      .toSorted((a, b) => (String(a.id) < String(b.id) ? -1 : 1))
+      .map((card) => ({
+        card,
+        answers: this.rows.reviews
+          .filter((row) => own(row) && row.card_id === card.id)
+          .toSorted(
+            (a, b) => Date.parse(String(a.reviewed_at)) - Date.parse(String(b.reviewed_at)),
+          ),
+        memory: this.rows.card_memories.find((row) => own(row) && row.card_id === card.id),
+      }))
+      .filter(({ answers }) => answers.length > 0);
   }
 
   private keyOf(table: Table, row: Row): string {
@@ -434,44 +521,66 @@ export class FakePostgrest {
         })),
       );
     }),
-    http.post(`${supabaseUrl}/rest/v1/rpc/study_record_cards`, async ({ request }) => {
+    http.post(`${supabaseUrl}/rest/v1/rpc/study_record_memories`, async ({ request }) => {
       const refused = await this.gate("reviews");
       if (refused) return refused;
       const user = bearerUser(request.headers.get("authorization"));
       if (!user) {
         return HttpResponse.json({ code: "42501", message: "permission denied" }, { status: 401 });
       }
-      this.requests.push("POST rpc/study_record_cards");
-      const own = (row: Row) => row.user_id === user.id && row.deleted_at == null;
-      const decks = new Set(this.rows.decks.filter(own).map((row) => String(row.id)));
-      const cards = this.rows.cards
-        .filter((row) => own(row) && decks.has(String(row.deck_id)))
-        .map((row) => String(row.id))
-        .sort();
-      const rows = cards.flatMap((card) => {
-        const answers = this.rows.reviews
-          .filter((row) => row.user_id === user.id && String(row.card_id) === card)
-          .toSorted(
-            (a, b) => Date.parse(String(a.reviewed_at)) - Date.parse(String(b.reviewed_at)),
-          );
-        if (answers.length === 0) return [];
-        const state = this.rows.card_states.find(
-          (row) => row.user_id === user.id && String(row.card_id) === card,
-        );
-        return [
-          {
-            card_id: card,
-            stability: state?.stability ?? null,
-            difficulty: state?.difficulty ?? null,
-            last_review: state?.last_review ?? null,
-            due: state?.due ?? null,
-            ratings: answers.map((row) => row.rating),
-            reviewed_at: answers.map((row) => row.reviewed_at),
-            fuzz_factors: answers.map((row) => row.fuzz_factor ?? null),
-          },
-        ];
-      });
-      return HttpResponse.json(rows);
+      this.requests.push("POST rpc/study_record_memories");
+      const decks = new Set(
+        this.rows.decks
+          .filter((row) => row.user_id === user.id && row.deleted_at == null)
+          .map((row) => String(row.id)),
+      );
+      const rows = this.answered(user.id).flatMap(({ card, answers, memory }) =>
+        decks.has(String(card.deck_id))
+          ? [
+              {
+                card_id: card.id,
+                model: memory?.model ?? null,
+                stability: memory?.stability ?? null,
+                stability_fast: memory?.stability_fast ?? null,
+                difficulty: memory?.difficulty ?? null,
+                last_review: memory?.last_review ?? null,
+                due: memory?.due ?? null,
+                ...columnsOf(answers),
+              },
+            ]
+          : [],
+      );
+      return paged(request, rows);
+    }),
+    http.post(`${supabaseUrl}/rest/v1/rpc/stale_card_memories`, async ({ request }) => {
+      const refused = await this.gate("card_memories");
+      if (refused) return refused;
+      const user = bearerUser(request.headers.get("authorization"));
+      if (!user) {
+        return HttpResponse.json({ code: "42501", message: "permission denied" }, { status: 401 });
+      }
+      this.requests.push("POST rpc/stale_card_memories");
+      const { max_cards: max, after_card_id: after } = (await request.json()) as {
+        max_cards: number;
+        after_card_id: string | null;
+      };
+      const model = this.rows.schedule_models
+        .filter((row) => row.user_id === user.id)
+        .toSorted((a, b) => Date.parse(String(a.since)) - Date.parse(String(b.since)))
+        .at(-1)?.model;
+      const stale = this.answered(user.id).filter(
+        ({ card, answers, memory }) =>
+          (after === null || String(card.id) > after) &&
+          (!memory ||
+            memory.model !== (model ?? 7) ||
+            memory.review_count !== answers.length ||
+            answers.some((row) => Number(row.revision) > Number(memory.revision))),
+      );
+      return HttpResponse.json(
+        stale
+          .slice(0, Math.min(Math.max(max, 1), 500))
+          .map(({ card, answers }) => ({ card_id: card.id, ...columnsOf(answers) })),
+      );
     }),
     http.get(`${supabaseUrl}/rest/v1/:table`, async ({ request, params }) => {
       const { table } = params;
@@ -488,18 +597,11 @@ export class FakePostgrest {
       this.selected.push(`${table}: ${url.searchParams.get("select") ?? "*"}`);
       const malformed = malformedUuid(url.searchParams);
       if (malformed) return malformed;
-      const offset = Number(url.searchParams.get("offset") ?? 0);
-      const limit = Number(url.searchParams.get("limit") ?? Infinity);
       const rows = ordered(
         matching(this.embedded(table, url.searchParams), url.searchParams),
         url.searchParams.get("order"),
       );
-      const page = rows.slice(offset, offset + limit);
-      if (!request.headers.get("prefer")?.includes("count=exact")) return HttpResponse.json(page);
-      const range = page.length > 0 ? `${String(offset)}-${String(offset + page.length - 1)}` : "*";
-      return HttpResponse.json(page, {
-        headers: { "content-range": `${range}/${String(rows.length)}` },
-      });
+      return paged(request, rows);
     }),
     http.post(`${supabaseUrl}/rest/v1/:table`, async ({ request, params }) => {
       const { table } = params;

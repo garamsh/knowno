@@ -62,18 +62,26 @@ export function cardRow(id: string, deckId: string, front: string, age = day, de
   };
 }
 
-/** A stored card state of [uuidOf] [cardId], last reviewed at [lastReview] and due at [due]. */
-export function stateRow(
+/**
+ * A stored memory of [uuidOf] [cardId] over [reviews] answers, last reviewed at [lastReview] and due
+ * at [due]. Seeded after the card's answers it covers them, so the pages read it as it is; seeded
+ * before them, or over another number of them, it is stale and computed again.
+ */
+export function memoryRow(
   cardId: string,
   state: { stability: number; difficulty: number; lastReview: number; due: number },
+  reviews = 1,
 ) {
   return {
     user_id: testUser.id,
     card_id: uuidOf(cardId),
+    model: 7,
     stability: state.stability,
+    stability_fast: state.stability,
     difficulty: state.difficulty,
     last_review: iso(state.lastReview),
     due: iso(state.due),
+    review_count: reviews,
     updated_at: iso(state.lastReview),
   };
 }
