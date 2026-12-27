@@ -23,6 +23,10 @@
   --color-line: #c9d6fb;
   --color-line-on-tint: #a9bcf3;
   --color-accent-on-ink: #c9d6fb;
+  --color-notice: #ffffff;
+  --color-notice-line: #c9d6fb;
+  --color-notice-button: #dce5fd;
+  --color-on-notice-button: #2547d0;
   --color-brand-tint: #dce5fd;
   --color-hatch: #eef3ff;
   --color-hatch-stripe: #dce5fd;
@@ -383,6 +387,8 @@
   /* AppShadow: a card and a row on their edges, hard offsets with no blur. */
   --shadow-card: 0 var(--spacing-edge-card) 0 var(--color-edge);
   --shadow-row: 0 var(--spacing-edge-row) 0 var(--color-edge);
+  /* What floats over the page, a menu or a notice, and is no solid object on an edge. */
+  --shadow-raised: 0 4px 16px color-mix(in srgb, var(--color-shadow) 18%, transparent);
 }
 
 /* Tailwind's dark: variant follows the same choice as the colours. */
@@ -477,6 +483,10 @@
     --color-line: #4a587d;
     --color-line-on-tint: #6377a6;
     --color-accent-on-ink: #172e94;
+    --color-notice: #34405f;
+    --color-notice-line: #5a6a95;
+    --color-notice-button: #4b5a85;
+    --color-on-notice-button: #dce8ff;
     --color-brand-tint: #34405f;
     --color-hatch: #2b3757;
     --color-hatch-stripe: #354262;
@@ -538,6 +548,10 @@
   --color-line: #4a587d;
   --color-line-on-tint: #6377a6;
   --color-accent-on-ink: #172e94;
+  --color-notice: #34405f;
+  --color-notice-line: #5a6a95;
+  --color-notice-button: #4b5a85;
+  --color-on-notice-button: #dce8ff;
   --color-brand-tint: #34405f;
   --color-hatch: #2b3757;
   --color-hatch-stripe: #354262;

@@ -11,6 +11,7 @@ import { leaveThen } from "@/design/use-back-entry";
 import { characters, maxDescriptionLength, parseDisplayName } from "../publishing";
 import { buttonClass } from "@/design/button";
 import { Confirm } from "@/design/confirm";
+import { Notice } from "@/design/notice";
 import { Sheet } from "@/design/sheet";
 import { CoverChoices } from "./cover-choices";
 import { NoteCover } from "./note-cover";
@@ -134,13 +135,8 @@ export function NoteSettings({
       )}
       {sheet === "delete" && <DeleteSheet deck={deck} cardCount={cardCount} close={close} />}
       {snack && (
-        <div className="pointer-events-none fixed inset-x-gutter bottom-[calc(76px+env(safe-area-inset-bottom))] z-20 flex justify-center lg:bottom-6">
-          <p
-            role="status"
-            className="max-w-list rounded-button bg-ink px-4 py-3 text-secondary text-on-ink shadow-raised"
-          >
-            {snack}
-          </p>
+        <div className="pointer-events-none fixed inset-x-gutter bottom-[calc(var(--spacing-tab-bar)+max(1rem,env(safe-area-inset-bottom))+0.5rem)] z-20 flex justify-center lg:bottom-6">
+          <Notice said={snack} />
         </div>
       )}
     </>
