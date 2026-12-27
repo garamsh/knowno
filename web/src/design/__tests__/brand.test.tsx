@@ -1,4 +1,4 @@
-import { act, render } from "@testing-library/react";
+import { act, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Mascot, type MascotExpression } from "@/design/brand";
@@ -307,5 +307,102 @@ describe("Mascot", () => {
     expect(vi.getTimerCount()).toBe(0);
     expect(observers.every((o) => o.disconnected)).toBe(true);
     expect(resizers.every((o) => o.disconnected)).toBe(true);
+  });
+});
+
+describe("a Mascot that plays", () => {
+  /** Shows one 140 px across at the page's top left, inside a button that counts its clicks. */
+  function open(expression: MascotExpression = "thinking", width = 140) {
+    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance"] });
+    const clicked = vi.fn();
+    const view = render(
+      <button type="button" onClick={clicked}>
+        <Mascot plays expression={expression} className="size-mascot-hero" />
+      </button>,
+    );
+    show(width);
+    const drawing = moving();
+    if (drawing) {
+      drawing.getBoundingClientRect = () =>
+        ({ left: 0, top: 0, width: 140, height: 140 }) as DOMRect;
+    }
+    return { ...view, clicked, drawing };
+  }
+  const run = (ms: number) => {
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+  };
+  const style = (name: string, element: Element | null = moving()) =>
+    Number.parseFloat((element as SVGElement).style.getPropertyValue(name));
+
+  it("looks at the pointer anywhere on the page, and back once it has stood a while, asking for no frame after", () => {
+    open();
+    expect(vi.getTimerCount()).toBe(0);
+    fireEvent.pointerMove(document.body, { clientX: 400, clientY: 60 });
+    run(400);
+    const eye = document.querySelector(".mascot .eye");
+    expect(style("--look-x", eye)).toBeGreaterThan(5);
+    run(6000);
+    expect(Math.abs(style("--look-x", eye))).toBeLessThan(0.1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("gives under a press, smiling, and hops once it lifts, and the click goes through", () => {
+    const { drawing, clicked } = open();
+    if (!drawing) throw new Error("the mascot moves");
+    expect(drawing.getAttribute("data-mood")).toBe("still");
+    fireEvent.pointerDown(drawing, { clientX: 70, clientY: 70 });
+    run(300);
+    expect(drawing.getAttribute("data-mood")).toBe("smiling");
+    expect(style("--play-height")).toBeLessThan(0.9);
+    fireEvent.pointerUp(document.body);
+    fireEvent.click(drawing);
+    run(100);
+    expect(style("--play-rise")).toBeLessThan(-50);
+    expect(clicked).toHaveBeenCalledOnce();
+  });
+
+  it("does not hop where a scroll takes the press away, nor give under a press beside it", () => {
+    const { drawing } = open();
+    if (!drawing) throw new Error("the mascot moves");
+    fireEvent.pointerDown(drawing, { clientX: 70, clientY: 70 });
+    fireEvent.pointerCancel(document.body);
+    run(100);
+    expect(style("--play-rise")).toBe(0);
+    run(4000);
+    fireEvent.pointerDown(document.body, { clientX: 400, clientY: 70 });
+    run(300);
+    expect(drawing.getAttribute("data-mood")).toBe("still");
+    expect(style("--play-height")).toBeCloseTo(1, 2);
+  });
+
+  it("stands under an open dialog", () => {
+    open();
+    const dialog = document.body.appendChild(document.createElement("dialog"));
+    dialog.setAttribute("open", "");
+    fireEvent.pointerMove(document.body, { clientX: 400, clientY: 60 });
+    expect(vi.getTimerCount()).toBe(0);
+    dialog.remove();
+  });
+
+  it("is not played with where it is not the thinking one, is small, or motion is reduced, and lets go when it goes", () => {
+    const { unmount } = open("sleepy");
+    expect(moving()?.hasAttribute("data-mood")).toBe(false);
+    fireEvent.pointerMove(document.body, { clientX: 400, clientY: 60 });
+    expect(vi.getTimerCount()).toBe(0);
+    unmount();
+
+    observers.length = 0;
+    const small = open("thinking", 100);
+    expect(moving()?.hasAttribute("data-mood")).toBe(false);
+    small.unmount();
+
+    observers.length = 0;
+    const played = open();
+    fireEvent.pointerMove(document.body, { clientX: 400, clientY: 60 });
+    expect(vi.getTimerCount()).toBe(1);
+    played.unmount();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

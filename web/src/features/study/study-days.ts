@@ -10,6 +10,24 @@ import { type DayPlan, leftOf } from "./today-list";
  */
 export type DayState = "met" | { finished: number; goal: number } | "rest" | "missed";
 
+/** A study day's calendar date, at midnight UTC, and how it stands towards its goal. */
+export type StudiedDay = { date: number; state: DayState };
+
+/**
+ * Study days in a row whose goal was met, today's included once it is, and how each of the last seven
+ * stands, today's last, both as 홈 shows them.
+ */
+export type CountedDays = {
+  streak: number;
+  week: StudiedDay[];
+  /** How many days the grass on 홈 has grown by, today's included once its goal is met, and whether that is one more. */
+  grass: number;
+  grew: boolean;
+};
+
+/** [CountedDays], and the cards today has left over every deck, with the whole minutes they take. */
+export type CountedToday = CountedDays & { left: { cards: number; minutes: number } };
+
 /** How the day with the stored [goal], or none, stands, [answered] or not. */
 export function dayStateOf(goal: DayGoal | undefined, answered: boolean): DayState {
   if (goal?.met) return "met";

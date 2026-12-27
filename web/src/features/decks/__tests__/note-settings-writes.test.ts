@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-
 import { http, HttpResponse } from "msw";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -47,28 +45,6 @@ function storedMedia(id: string, owner = testUser.id) {
   storage.seed(`${owner}/${id}`);
 }
 
-/** A photo 노트 꾸미기 prepared: a JPEG's bytes. */
-const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
-const digest = createHash("sha256").update(jpeg).digest("hex");
-
-/** 노트 꾸미기's form for deck [deck], with [image] and its fields. */
-function decoration(
-  deck: string,
-  image: "keep" | "remove" | { bytes: Uint8Array<ArrayBuffer>; sha256: string },
-  { icon = "book", color = "sand" } = {},
-) {
-  const form = new FormData();
-  form.set("deck", uuidOf(deck));
-  form.set("icon", icon);
-  form.set("color", color);
-  if (typeof image === "string") form.set("image", image);
-  else {
-    form.set("image", new Blob([image.bytes], { type: "image/jpeg" }), "image.jpg");
-    form.set("sha256", image.sha256);
-  }
-  return form;
-}
-
 /** A card side holding a photo of media [id]. */
 const photoSide = (id: string) => [
   { type: "image", v: 1, id: "b1", payload: { media: id, width: 10, height: 10, boxes: [] } },
@@ -95,143 +71,48 @@ describe("이름 바꾸기", () => {
 });
 
 describe("노트 꾸미기", () => {
-  it("stores the icon and colour, and no colour as none", async () => {
+  it("stores the cover chosen as the owner's, and refuses one this version does not know", async () => {
     db.seed("decks", deckRow("deck", "Deck"));
-    expect(
-      await decorateDeck(decoration("deck", "keep", { icon: "star", color: "violet" })),
-    ).toEqual({
-      saved: true,
-    });
-    expect(db.rows.decks[0]).toMatchObject({ icon: "star", color: "violet", image_media_id: null });
-    expect(await decorateDeck(decoration("deck", "keep", { color: "" }))).toEqual({ saved: true });
-    expect(db.rows.decks[0]).toMatchObject({ icon: "book", color: null });
-  });
-
-  it("refuses an icon or a colour this version does not know against a known pair", async () => {
-    db.seed("decks", deckRow("deck", "Deck"));
-    expect(await decorateDeck(decoration("deck", "keep", { icon: "rocket" }))).toMatchObject({
-      saved: false,
-    });
-    expect(await decorateDeck(decoration("deck", "keep", { color: "teal" }))).toMatchObject({
-      saved: false,
-    });
+    expect(await decorateDeck(uuidOf("deck"), "rocket", false)).toMatchObject({ saved: false });
     expect(db.requests.filter((request) => request.startsWith("PATCH"))).toEqual([]);
-    expect(await decorateDeck(decoration("deck", "keep", { color: "amber" }))).toEqual({
-      saved: true,
-    });
+    expect(await decorateDeck(uuidOf("deck"), "snail", false)).toEqual({ saved: true });
+    expect(db.rows.decks[0]).toMatchObject({ icon: "cover:snail" });
   });
 
-  it("stores a new photo as its media row, then its file, then the note, then releases the photo it replaces", async () => {
-    const old = uuidOf("old-photo");
-    db.seed("decks", { ...deckRow("deck", "Deck"), image_media_id: old });
-    storedMedia(old);
-    db.requests.length = 0;
-
-    expect(await decorateDeck(decoration("deck", { bytes: jpeg, sha256: digest }))).toEqual({
-      saved: true,
+  it("writes nothing where nothing was chosen, and refuses a deleted note and a foreign one", async () => {
+    db.seed("decks", deckRow("deck", "Deck"), deckRow("gone", "Gone", true), {
+      ...deckRow("foreign", "Foreign"),
+      user_id: otherUser.id,
     });
-
-    const next = String(db.rows.decks[0]?.image_media_id);
-    expect(next).not.toBe(old);
-    expect(db.rows.media).toEqual([
-      expect.objectContaining({
-        user_id: testUser.id,
-        id: next,
-        kind: "image",
-        mime_type: "image/jpeg",
-        byte_size: jpeg.byteLength,
-        sha256: digest,
-      }),
-    ]);
-    expect(storage.objects.get(`${testUser.id}/${next}`)?.bytes).toEqual(jpeg);
-    expect(storage.objects.has(`${testUser.id}/${old}`)).toBe(false);
-    expect(
-      db.requests.filter((request) => request !== "GET cards" && request !== "GET decks"),
-    ).toEqual([
-      "POST media",
-      "POST storage upload",
-      "PATCH decks",
-      "DELETE storage remove",
-      "DELETE media",
-    ]);
+    expect(await decorateDeck(uuidOf("deck"), null, false)).toEqual({ saved: true });
+    for (const deck of ["gone", "foreign"])
+      expect(await decorateDeck(uuidOf(deck), "snail", false)).toMatchObject({ saved: false });
+    expect(db.requests.filter((request) => request.startsWith("PATCH"))).toEqual([]);
   });
 
-  it("keeps a replaced photo another live note still holds, against one no note holds released", async () => {
+  it("lets a photo go and releases it, unless another live note or card holds it, the cover kept", async () => {
     const shared = uuidOf("shared");
+    const onCard = uuidOf("on-card");
     db.seed(
       "decks",
-      { ...deckRow("deck", "Deck"), image_media_id: shared },
+      { ...deckRow("deck", "Deck"), image_media_id: shared, icon: "book" },
       { ...deckRow("copy", "Copy"), image_media_id: shared },
-      { ...deckRow("card-deck", "Cards") },
+      { ...deckRow("card-deck", "Cards"), image_media_id: onCard },
     );
-    const onCard = uuidOf("on-card");
     db.seed("cards", { ...cardRow("card", "card-deck", "photo"), front: photoSide(onCard) });
-    db.rows.decks[2] = { ...db.rows.decks[2], image_media_id: onCard };
     storedMedia(shared);
     storedMedia(onCard);
 
-    expect(await decorateDeck(decoration("deck", "remove"))).toEqual({ saved: true });
-    expect(await decorateDeck(decoration("card-deck", "remove"))).toEqual({ saved: true });
+    expect(await decorateDeck(uuidOf("deck"), null, true)).toEqual({ saved: true });
+    expect(await decorateDeck(uuidOf("card-deck"), null, true)).toEqual({ saved: true });
+    expect(db.rows.decks[0]).toMatchObject({ image_media_id: null, icon: "book" });
     expect(storage.objects.has(`${testUser.id}/${shared}`)).toBe(true);
     expect(storage.objects.has(`${testUser.id}/${onCard}`)).toBe(true);
 
     // Control: once the copy lets it go too, nothing holds it, and it is released.
-    expect(await decorateDeck(decoration("copy", "remove"))).toEqual({ saved: true });
+    expect(await decorateDeck(uuidOf("copy"), null, true)).toEqual({ saved: true });
     expect(storage.objects.has(`${testUser.id}/${shared}`)).toBe(false);
     expect(db.rows.media.map((row) => row.id)).toEqual([onCard]);
-  });
-
-  it("leaves the note and its photo as they were when the upload fails, and says so", async () => {
-    const old = uuidOf("old-photo");
-    db.seed("decks", { ...deckRow("deck", "Deck"), image_media_id: old, icon: "layers" });
-    storedMedia(old);
-    const release = storage.fail("upload");
-
-    expect(await decorateDeck(decoration("deck", { bytes: jpeg, sha256: digest }))).toEqual({
-      saved: false,
-      message: "사진을 저장하지 못했어요. 노트는 그대로예요. 다시 시도해 주세요.",
-    });
-    expect(db.rows.decks[0]).toMatchObject({ image_media_id: old, icon: "layers" });
-    expect(storage.objects.has(`${testUser.id}/${old}`)).toBe(true);
-    // The new photo's row, which nothing names, goes with its failed upload.
-    expect(db.rows.media.map((row) => row.id)).toEqual([old]);
-
-    // Control: the same save once Storage takes the file.
-    release();
-    expect(await decorateDeck(decoration("deck", { bytes: jpeg, sha256: digest }))).toEqual({
-      saved: true,
-    });
-    expect(db.rows.decks[0]?.image_media_id).not.toBe(old);
-  });
-
-  it("keeps the new photo when releasing the old one fails, leaving the old file in place", async () => {
-    const old = uuidOf("old-photo");
-    db.seed("decks", { ...deckRow("deck", "Deck"), image_media_id: old });
-    storedMedia(old);
-    storage.fail("remove");
-
-    expect(await decorateDeck(decoration("deck", { bytes: jpeg, sha256: digest }))).toEqual({
-      saved: true,
-    });
-    expect(db.rows.decks[0]?.image_media_id).not.toBe(old);
-    expect(storage.objects.has(`${testUser.id}/${old}`)).toBe(true);
-    expect(db.rows.media.map((row) => row.id)).toContain(old);
-  });
-
-  it("refuses a photo whose digest is not its bytes', or that is not a JPEG, against the same photo whole", async () => {
-    db.seed("decks", deckRow("deck", "Deck"));
-    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
-    for (const image of [
-      { bytes: jpeg, sha256: "f".repeat(64) },
-      { bytes: png, sha256: createHash("sha256").update(png).digest("hex") },
-    ])
-      expect(await decorateDeck(decoration("deck", image))).toMatchObject({ saved: false });
-    expect(db.rows.media).toEqual([]);
-    expect(storage.objects.size).toBe(0);
-    expect(await decorateDeck(decoration("deck", { bytes: jpeg, sha256: digest }))).toEqual({
-      saved: true,
-    });
-    expect(storage.objects.size).toBe(1);
   });
 });
 

@@ -103,7 +103,7 @@ Future<void> storeState(
   int days = 3,
 }) => db
     .into(db.cardMemories)
-    .insert(
+    .insertOnConflictUpdate(
       CardMemoriesCompanion.insert(
         cardId: card.value,
 

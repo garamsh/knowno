@@ -9,7 +9,7 @@ Which checks run before a merge and which after it, how `main` moves, who answer
 
 ### What runs when
 
-A draft pull request runs no check, and `ci (ubuntu)` and `ci (macos)` fail on it rather than being skipped, since GitHub counts a skipped check as passed. Marking it ready for review starts the run. `migration-preview` skips a draft the same way, and so do the release workflow's dry runs.
+A draft pull request runs no check. Turning a pull request into a draft fails `ci (ubuntu)` and `ci (macos)` rather than skipping them, since GitHub counts a skipped check as passed. Every other event of a draft reports `ci (ubuntu, draft)` and `ci (macos, draft)`, which nothing requires, so the required checks have no result and a run cancelled by the draft's end leaves no failed one ([ADR 0347](adr/0347-report-a-draft-s-push-under-check-names-nothing-requires.md)). Marking it ready for review starts the run. `migration-preview` skips a draft the same way, and so do the release workflow's dry runs.
 
 A pull request that is ready is one of three:
 
@@ -38,12 +38,10 @@ A pull request that is ready is one of three:
 
 ### Runner lanes
 
-The checks use at most 14 runners at once. Each of their jobs is in one of 14 job-level concurrency groups, the lanes, with `queue: max`: a lane runs one job at a time across every run, and holds up to 100 waiting, past which GitHub cancels the newly queued. A job added to the checks takes one of these lanes. The whole set on `dev` waits in the same ones. The jobs that deploy or release are in none.
+The long jobs of the checks use at most 12 runners at once, and the short ones are apart. Each test and build is in one of 12 job-level concurrency groups, the lanes, with `queue: max`: a lane runs one job at a time across every run, and holds up to 100 waiting, past which GitHub cancels the newly queued. A long job added to the checks takes one of these lanes. The whole set on `dev` waits in the same ones. `changes`, `moved`, `lint-repo` and the verdicts (`ci (ubuntu)`, `ci (macos)`, `ci (full)`) are in none, so that one of them waiting for a runner holds no other run; neither are the jobs that deploy or release.
 
 | Lane | Jobs |
 |---|---|
-| `lane-gate` | `changes`, `moved` |
-| `lane-verdict` | `lint-repo`, `ci (ubuntu)`, `ci (macos)`, `ci (full)` |
 | `lane-lint-even`, `lane-lint-odd` | `lint-code` |
 | `lane-app-even`, `lane-app-odd` | `test-app` |
 | `lane-db-even`, `lane-db-odd` | `test-db` |
@@ -58,7 +56,7 @@ A pull request whose number is even takes the `-even` lane, any other the `-odd`
 
 ### The whole set, on `dev`
 
-- `.github/workflows/ci-full.yml` calls `ci.yml` to run every target, and `ci (full)` reports the run. It runs every four hours on `dev`, and only where `dev` has moved past the last commit the set passed on. One scheduled run goes at a time and is never cancelled. A push to `dev` or to `main` starts none.
+- `.github/workflows/ci-full.yml` calls `ci.yml` to run every target, and `ci (full)` reports the run; where the set passed, that job also writes a commit status of the same name on the commit. It runs every four hours on `dev`, and only where `dev` has moved past the last commit the set passed on. One scheduled run goes at a time and is never cancelled. A push to `dev` or to `main` starts none.
 - `ci (full)` is a job of `ci-full.yml` alone: a job of that name skipped on a pull request would report it as passed on the pull request's head, which is what `main`'s protection asks for.
 - A run of the whole set on `dev` saves the caches every pull request restores.
 - GitHub runs a schedule from the default branch alone, and disables it in a public repository after 60 days without activity.
@@ -68,8 +66,8 @@ A pull request whose number is even takes the `-even` lane, any other the `-odd`
 
 ### Moving `main`
 
-- `make promote-main COMMIT=<commit>` (`scripts/promote-main.ts`) moves `main` to a commit that is on `dev`, is ahead of `main` and has a passed `ci (full)`. It runs on the `gh` of the person running it: a push by a workflow's `GITHUB_TOKEN` starts no workflow, so `cluster-images` would not run.
-- `main`'s protection asks for `ci (full)` alone and no pull request, and refuses a force push. The commit that passed is the one that lands, so nothing runs on `main` again.
+- `make promote-main COMMIT=<commit>` (`scripts/promote-main.ts`) moves `main` to a commit that is on `dev`, is ahead of `main` and has a passed `ci (full)`, check and commit status both. It runs on the `gh` of the person running it: a push by a workflow's `GITHUB_TOKEN` starts no workflow, so `cluster-images` would not run.
+- `main`'s protection asks for `ci (full)` alone and no pull request, and refuses a force push. It reads the commit status: GitHub does not count the check of a job in a run that `schedule` or `workflow_dispatch` started toward a required status check ([ADR 0338's errata](adr/0338-develop-on-dev-fast-forward-main-to-a-passed-commit-and-run-the-whole-set-every-four-hours.md#errata)). The commit that passed is the one that lands, so nothing runs on `main` again.
 
 ### What a release needs
 
@@ -77,7 +75,7 @@ A pull request whose number is even takes the `-even` lane, any other the `-odd`
 - A commit no run reached has none, since one run covers every merge since the last. Run the whole set on it from a branch at that commit, then delete the branch; a tag already on the commit serves as well:
   - `git push origin <commit>:refs/heads/full-run`
   - `gh workflow run ci-full.yml --ref full-run`
-- A commit from before ADR 0338 has no `ci-full.yml`, so it cannot be given a `ci (full)` this way.
+- A commit from before ADR 0338 has no `ci-full.yml`, so it cannot be given a `ci (full)` this way. A commit whose `ci-full.yml` writes no commit status cannot be given the status, so `main` cannot move to it.
 
 ## Rationale
 

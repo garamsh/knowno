@@ -3,37 +3,34 @@
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { v7 } from "uuid";
-import { createDeck, decorateDeck } from "../actions";
+import { createDeck } from "../actions";
 import { leaveThen } from "@/design/use-back-entry";
 import { buttonClass } from "@/design/button";
+import { type Cover, coverOf } from "../cover";
 import { AuthoringScreen, pairClass } from "./authoring-sheet";
-import { DeckAppearanceFields, type Look, lookedTile, setPhoto } from "./deck-appearance";
-import { DeckTile } from "./deck-tile";
+import { CoverChoices } from "./cover-choices";
+import { CoverTile } from "./cover-tile";
 
 /**
- * 새 노트, the shape of 새 카드 (ADR 0150), as the phone's: the tile the note will get, at twice its
- * size, over its name as typed; "노트 이름" in a group, focused, with its hint; and 노트 꾸미기's
- * choices (`DeckAppearanceFields`), blue first; over "저장", which opens the new note, and
- * "저장하고 카드 추가", which opens it with its 카드 추가 sheet up. An icon or a photo chosen is
- * stored as 노트 꾸미기 stores it, once the note is made; a retry keeps the note's id, so it makes
- * no second note.
+ * 새 노트, the shape of 새 카드 (ADR 0150), as the phone's: the cover the note will get, at twice its
+ * size, over its name as typed; "노트 이름" in a group, focused, with its hint; and the covers to
+ * choose (`CoverChoices`), the one the name says ringed until one is chosen; over "저장", which
+ * opens the new note, and "저장하고 카드 추가", which opens it with its 카드 추가 sheet up. Only a
+ * cover chosen is stored; a retry keeps the note's id, so it makes no second note.
  */
 export function NewNote({ close }: { close: () => void }) {
   const [name, setName] = useState("");
-  const [look, setLook] = useState<Look>({
-    icon: "layers",
-    color: "blue",
-    photo: { kind: "none" },
-  });
+  const [chosen, setChosen] = useState<Cover | null>(null);
   const [message, setMessage] = useState("");
   const [pending, start] = useTransition();
-  const id = useRef(v7());
+  const [id] = useState(() => v7());
   const busy = useRef(false);
   const router = useRouter();
   const formId = useId();
   const nameId = useId();
   const nameField = useRef<HTMLInputElement>(null);
   const typed = name.trim();
+  const cover = chosen ?? coverOf({ id, name: typed });
   // After the dialog opens, whose focusing steps would move an autofocus away.
   useEffect(() => {
     nameField.current?.focus();
@@ -43,26 +40,14 @@ export function NewNote({ close }: { close: () => void }) {
     busy.current = true;
     start(async () => {
       try {
-        const result = await createDeck(id.current, name, look.color);
+        const result = await createDeck(id, name, chosen ?? undefined);
         if (!result.saved) {
           setMessage(result.message);
           return;
         }
-        if (look.icon !== "layers" || look.photo.kind === "picked") {
-          const form = new FormData();
-          form.set("deck", result.deckId);
-          form.set("icon", look.icon);
-          form.set("color", look.color ?? "");
-          setPhoto(form, look.photo);
-          const decorated = await decorateDeck(form);
-          if (!decorated.saved) {
-            setMessage(decorated.message);
-            return;
-          }
-        }
         leaveThen(() => {
           close();
-          router.push(`/decks/${result.deckId}${adding ? "?adding=1" : ""}`);
+          router.push(`/decks/${result.deckId}${adding ? "#adding" : ""}`);
         });
       } catch {
         setMessage("노트를 만들지 못했어요. 다시 시도해 주세요.");
@@ -107,7 +92,7 @@ export function NewNote({ close }: { close: () => void }) {
         className="flex flex-col gap-3"
       >
         <div aria-hidden className="flex flex-col items-center gap-2 pt-1 pb-1">
-          <DeckTile deck={lookedTile(look)} size="size-[calc(var(--spacing-deck-tile)*2)]" />
+          <CoverTile cover={cover} painted={1} size="size-[calc(var(--spacing-cover)*2)]" />
           <span
             className={`max-w-full text-center text-body-strong break-words ${typed ? "text-ink" : "text-muted"}`}
           >
@@ -131,13 +116,13 @@ export function NewNote({ close }: { close: () => void }) {
             className="min-h-field w-full rounded-field bg-ground px-4 text-body text-ink placeholder:text-muted focus:outline-2 focus:outline-ink"
           />
         </div>
-        <DeckAppearanceFields
-          look={look}
-          change={(next) => {
-            setLook(next);
+        <CoverChoices
+          selected={cover}
+          pick={(next) => {
+            setChosen(next);
             setMessage("");
           }}
-          busy={pending}
+          disabled={pending}
         />
         {message && (
           <p role="alert" className="text-caption text-dont-know-text">

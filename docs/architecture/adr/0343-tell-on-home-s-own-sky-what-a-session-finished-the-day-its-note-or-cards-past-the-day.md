@@ -20,6 +20,7 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
   - the day's goal over every deck: "오늘 목표를 채웠어요", the whole day's cards and minutes over every deck, and what tomorrow is expected to take;
   - the session's own decks while others have cards left today: "이 노트는 다 했어요", the session's cards and minutes, and the cards left today with their minutes;
   - cards past the goal, or on a day that held none: "더 공부했어요", with the session's cards and minutes.
+- A session left open past the day it opened in is told by today, as 홈 would: while today has cards left, in any deck, "이 노트는 다 했어요" and what today has left; only with none left, one of the other two.
 - The happy mascot stands on the hill, and the streak and its seven days stand on the ground, where 홈 has them.
 - "완료" leaves, and is the primary. While other decks have cards left, "이어서 학습" beside it is the primary, and opens a session over every deck in this one's place.
 - Tomorrow is read once the answers are stored. Its line is left out where it cannot be read, and where it holds no card.

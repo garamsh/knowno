@@ -58,6 +58,15 @@ class _FinishViewState extends ConsumerState<FinishView> {
     if (widget.finish.kind == FinishKind.goal) unawaited(_readTomorrow());
   }
 
+  @override
+  void didUpdateWidget(FinishView old) {
+    super.didUpdateWidget(old);
+    if (widget.finish.kind == FinishKind.goal &&
+        old.finish.kind != FinishKind.goal) {
+      unawaited(_readTomorrow());
+    }
+  }
+
   /// Reads what tomorrow takes once the session's answers are stored. The
   /// screen says nothing of a tomorrow it cannot read.
   Future<void> _readTomorrow() async {
@@ -81,12 +90,11 @@ class _FinishViewState extends ConsumerState<FinishView> {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
-    final SessionFinish(:kind) = widget.finish;
+    final SessionFinish(:kind, :left) = widget.finish;
+    final goesOn = kind == FinishKind.decks && left != null;
     final done = AppButton(
       label: l10n.studyDone,
-      variant: kind == FinishKind.decks
-          ? AppButtonVariant.secondary
-          : AppButtonVariant.primary,
+      variant: goesOn ? AppButtonVariant.secondary : AppButtonVariant.primary,
       size: AppButtonSize.cta,
       onPressed: widget.onDone,
     );
@@ -118,7 +126,7 @@ class _FinishViewState extends ConsumerState<FinishView> {
         ),
         bottomNavigationBar: BottomActions(
           secondary: done,
-          primary: kind == FinishKind.decks
+          primary: goesOn
               ? AppButton(
                   label: l10n.finishGoOn,
                   size: AppButtonSize.cta,
@@ -212,7 +220,7 @@ class _FinishViewState extends ConsumerState<FinishView> {
     final tomorrow = _tomorrow;
     final grown = kind == FinishKind.goal && grew ? l10n.finishGrew : null;
     final (strong, line) = switch (kind) {
-      FinishKind.decks => (
+      FinishKind.decks when left != null => (
         l10n.finishLeft(left.cards),
         l10n.homeMinutes(left.minutes),
       ),
@@ -244,7 +252,9 @@ class _FinishViewState extends ConsumerState<FinishView> {
           children: [
             Expanded(
               child: Center(
-                child: StreakDays(streak: streak, week: week),
+                child: left == null
+                    ? null
+                    : StreakDays(streak: streak, week: week),
               ),
             ),
             ConstrainedBox(

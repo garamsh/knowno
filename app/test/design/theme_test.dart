@@ -270,8 +270,6 @@ void main() {
         if (!path.startsWith('lib/design/')) path: count,
     };
     expect(shapes, {
-      // RaisedIconButton, a round icon button (home.md).
-      'lib/home/src/above_menu.dart': 1,
       // 기록's period choice, the PM's call in #645.
       'lib/study/src/stats_view.dart': 2,
       // Study's notice in the bar's place, a pill on the hero.
@@ -321,7 +319,7 @@ void main() {
 
   test('no screen builds a search field of its own, so every search is '
       'AppSearchField', () {
-    final search = RegExp(r'\b(?:LucideIcons|Icons)\.search\w*');
+    final search = RegExp(r'\b(?:LucideIcons|Icons|AppGlyph)\.search\w*');
     final sources = _appSources();
     // Controls: the expression finds Material's magnifiers and
     // AppSearchField's own, and not the search's height.
@@ -336,6 +334,7 @@ void main() {
     expect([
       for (final MapEntry(key: path, value: source) in sources.entries)
         if (path != 'lib/design/app_search_field.dart' &&
+            path != _iconDrawings &&
             search.hasMatch(source))
           path,
     ], isEmpty);
@@ -480,16 +479,6 @@ void main() {
         (colors.onDontKnowText, colors.dontKnowText),
         (colors.dontKnowText, colors.surface),
         (colors.dontKnowText, colors.ground),
-        // A deck tile's icon on each colour of the deck palette.
-        for (final fill in [
-          colors.deckBlue,
-          colors.deckSky,
-          colors.deckPeach,
-          colors.deckAmber,
-          colors.deckSlate,
-          colors.deckSand,
-        ])
-          (colors.ink, fill),
         // The answers' words on the green and red tints behind a dragged
         // card.
         (colors.onKnowTint, colors.tintGreen),
@@ -506,6 +495,13 @@ void main() {
       for (final (mark, ground) in [
         (colors.know, colors.ground),
         (colors.dontKnowText, colors.ground),
+        // A previous card's line, and its mark on the surface inside it.
+        for (final under in [colors.surface, colors.ground]) ...[
+          (colors.knowLine, under),
+          (colors.dontKnowLine, under),
+        ],
+        // Study's progress on its track.
+        (colors.accent, colors.hairline),
       ]) {
         expect(
           contrast(mark, ground),

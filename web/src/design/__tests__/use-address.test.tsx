@@ -8,7 +8,7 @@ import {
   useAddressChoice,
   useAddressItem,
   useAddressValue,
-  useArrival,
+  useFragmentArrival,
 } from "../use-address";
 
 const items = [{ id: "a" }, { id: "b" }];
@@ -200,19 +200,20 @@ describe("a screen's state in its address", () => {
     expect(address()).toBe("/screen");
   });
 
-  it("hands an arrival's value on once and takes it out of the address", () => {
-    const opened: string[] = [];
+  it("opens once on arrival with its fragment and takes the fragment out of the address", () => {
+    let opened = 0;
     function Arrival() {
-      useArrival("adding", (value) => {
-        opened.push(value);
+      useFragmentArrival("adding", () => {
+        opened += 1;
       });
       return null;
     }
-    window.history.replaceState(null, "", "/screen?adding=1");
+    window.history.replaceState(null, "", "/screen?q=a#adding");
     const view = render(<Arrival />);
     view.rerender(<Arrival />);
-    expect(opened).toEqual(["1"]);
-    expect(address()).toBe("/screen");
+    expect(opened).toBe(1);
+    expect(window.location.hash).toBe("");
+    expect(window.location.search).toBe("?q=a");
   });
 });
 

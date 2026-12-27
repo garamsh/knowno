@@ -52,6 +52,7 @@ final class SessionStudying extends SessionState {
     this.current,
     this.previous,
     this.progress, {
+    required this.more,
     this.earlier,
   });
 
@@ -60,6 +61,10 @@ final class SessionStudying extends SessionState {
   /// Oldest first.
   final List<PreviousCard> previous;
   final SessionProgress progress;
+
+  /// Whether another card is left after [current]: one in the queue, or one of
+  /// the day's not known yet.
+  final bool more;
 
   /// Before the session's first answer, the day's last answer given in an
   /// earlier session; otherwise null.
@@ -190,20 +195,25 @@ final class SessionFinish {
   final int cards;
   final Duration timeSpent;
 
-  /// The days in a row whose goal was met, today's included once it is.
+  /// Study days in a row whose goal was met, as 홈 counts them. After an answer
+  /// given once the day the session opened in was over, that is what is stored,
+  /// so it is right once the answer is ([StudySession.settled]).
   final int streak;
 
   /// How each of the last [chartDays] study days stands, as 홈 draws them,
   /// today's last.
   final List<({DateTime date, DayState state})> week;
 
+  /// The cards left today, and the whole minutes they take. After an answer
+  /// given once the day the session opened in was over, they are the new day's
+  /// over every deck; null until that answer is stored and they are counted,
+  /// when [streak], [week] and [grass] are not known either.
+  final ({int cards, int minutes})? left;
+
   /// How many days the grass on 홈 has grown by, today's included once its goal
-  /// is met, and whether that is one more.
+  /// is met, and whether that is one more; none while [left] is null.
   final int grass;
   final bool grew;
-
-  /// The cards other decks have left today, and the whole minutes they take.
-  final ({int cards, int minutes}) left;
 }
 
 /// An answer given in this session and the [review] that records it.
@@ -248,10 +258,11 @@ class StudySession extends ChangeNotifier {
     required this._random,
     required this._onFailure,
     this._offsetAt = localOffsetAt,
-  }) {
+  }) : _cards = cards {
     _load(decks, cards);
   }
 
+  final DeckRepository _cards;
   final StudyRepository _repository;
   final Random _random;
   final Scheduler _scheduler;
@@ -336,6 +347,23 @@ class StudySession extends ChangeNotifier {
   /// The grass on 홈 of those days.
   var _grassBefore = 0;
 
+  /// The states of the study days up to the one holding now, [date], oldest
+  /// first, as 홈 counts the streak from them and draws them, once an answer
+  /// given after the day the session opened in is stored; null until then.
+  ({
+    DateTime date,
+    List<DayState> states,
+    int grassBefore,
+    ({int cards, int minutes}) left,
+  })?
+  _daysNow;
+
+  /// Whether an answer was given or changed after the day the session opened in.
+  var _answeredLate = false;
+
+  /// Whether the day the session opened in is over.
+  bool get dayOver => !_clock().isBefore(_day.end);
+
   /// Whether the day the session opened in was met, which it stays once it is
   /// ([DayMet]).
   var _met = false;
@@ -379,12 +407,18 @@ class StudySession extends ChangeNotifier {
       _queue.first,
       previous,
       progress,
+      more:
+          _queue.length > 1 ||
+          _today.entries.any(
+            (place) =>
+                place.value != Today.done && place.key != _queue.first.id,
+          ),
       earlier: _answers.isEmpty ? _earlier : null,
     );
   }
 
-  /// How many of the day's cards are done, as today's list places them.
-  int get _doneToday => todayOf(_dayCards, _before, [
+  /// Today's list: where each of the day's cards stands.
+  Map<CardId, Today> get _today => todayOf(_dayCards, _before, [
     for (final stored in _storedToday)
       (card: stored.card, answer: stored.answer, at: stored.at),
     // The session's own answers count in the day it opened in, whatever
@@ -395,11 +429,18 @@ class StudySession extends ChangeNotifier {
         answer: answered.answer,
         at: _inDay(answered.review.reviewedAt),
       ),
-  ], _day).values.where((place) => place == Today.done).length;
+  ], _day);
+
+  /// How many of the day's cards are done.
+  int get _doneToday =>
+      _today.values.where((place) => place == Today.done).length;
 
   /// What the session finished, once no card of its own is left.
   SessionFinish _finish() {
-    final kind = _elsewhere.cards > 0
+    final now = _daysNow;
+    final left = _answeredLate ? now?.left : _elsewhere;
+    // Its own cards are done, whatever the day has left.
+    final kind = left == null || left.cards > 0
         ? FinishKind.decks
         : _unfinished || _answers.isEmpty
         ? FinishKind.goal
@@ -416,9 +457,11 @@ class StudySession extends ChangeNotifier {
         : goal.goal > 0
         ? DayPartly(finished: goal.finished, goal: goal.goal)
         : const DayRest();
-    final shown = [..._daysBefore, today];
+    final shown = now?.states ?? [..._daysBefore, today];
+    final date = now?.date ?? goal.date;
     final week = shown.sublist(shown.length - chartDays);
-    final grass = grassWith(_grassBefore, today);
+    final grassBefore = now?.grassBefore ?? _grassBefore;
+    final grass = left == null ? 0 : grassWith(grassBefore, shown.last);
     return SessionFinish(
       kind: kind,
       cards: {
@@ -432,22 +475,22 @@ class StudySession extends ChangeNotifier {
       streak: streakOf([
         ...shown,
         // Past the day's end it can no longer be met.
-        if (!_clock().isBefore(_day.end)) const DayMissed(),
+        if (now == null && dayOver) const DayMissed(),
       ]),
       week: [
         for (final (index, state) in week.indexed)
           (
             date: DateTime.utc(
-              goal.date.year,
-              goal.date.month,
-              goal.date.day - (week.length - 1 - index),
+              date.year,
+              date.month,
+              date.day - (week.length - 1 - index),
             ),
             state: state,
           ),
       ],
       grass: grass,
-      grew: grass > _grassBefore,
-      left: _elsewhere,
+      grew: grass > grassBefore,
+      left: left,
     );
   }
 
@@ -486,8 +529,9 @@ class StudySession extends ChangeNotifier {
     _bringWaiting(now);
     _show(now);
     _meet();
-    notifyListeners();
+    // Before the listeners, which may wait for it ([settled]).
     _write(card.id);
+    notifyListeners();
   }
 
   /// Stops the clock of the card on screen while the app is out of the
@@ -599,8 +643,8 @@ class StudySession extends ChangeNotifier {
         .any((later) => later.card.id == card.id);
     _toggleQueued(card, answered.answer, isLast);
     _meet();
-    notifyListeners();
     _write(card.id);
+    notifyListeners();
   }
 
   /// Changes the answer at [position] to [answer], as [toggle] does; an
@@ -689,7 +733,7 @@ class StudySession extends ChangeNotifier {
         fresh: wholeFresh,
       ) = every == null || setEquals(every.ids, decks.ids)
           ? own
-          : await _planOver(every, cards, storedSince);
+          : await _planOver(_repository, every, _day, storedSince);
       _queue.addAll(orderQueue(plan.selected, _random));
       _models = await _repository.scheduleModels();
       plan.relearn.forEach(_putBack);
@@ -754,16 +798,18 @@ class StudySession extends ChangeNotifier {
   static int _freshIn(DayPlan plan, Map<CardId, CardState> states) =>
       plan.selected.cards.where((card) => !states.containsKey(card.id)).length;
 
-  /// The day's plan over [decks], the decks of the account, with the [stored]
-  /// answers of the day, and how many of the cards it has left are new.
+  /// The plan of [day] over [decks], the decks of the account, with the
+  /// [stored] answers of the day, and how many of the cards it has left are
+  /// new.
   Future<({DayPlan plan, int fresh})> _planOver(
+    StudyRepository repository,
     DeckSelection decks,
-    DeckRepository cards,
+    StudyDay day,
     List<StoredAnswer> stored,
   ) async {
-    final (read, states) = await readDatedCards(decks, cards, _repository);
+    final (read, states) = await readDatedCards(decks, _cards, repository);
     final ids = {for (final card in read) card.id};
-    final plan = dayPlanOf(read, states, _day, [
+    final plan = dayPlanOf(read, states, day, [
       for (final answer in stored)
         if (ids.contains(answer.card))
           (card: answer.card, answer: answer.answer, at: answer.at),
@@ -778,9 +824,47 @@ class StudySession extends ChangeNotifier {
     super.dispose();
   }
 
+  /// The plan of the study day holding [now] over every deck, from what
+  /// [repository] reads, and the whole minutes the cards it has left take; null
+  /// while the day holds no answer.
+  Future<({DateTime date, DayPlan plan, int minutes})?> _dayOn(
+    StudyRepository repository,
+    DateTime now,
+  ) async {
+    final (:day, :load, started: _, dailyMinutes: _) = await readStudyDay(
+      repository,
+      now,
+      _offsetAt,
+    );
+    final stored = await repository.answersSince(day.start);
+    if (stored.isEmpty) return null;
+    final every = await _cards.everyDeck();
+    if (every == null) return null;
+    final (:plan, :fresh) = await _planOver(repository, every, day, stored);
+    return (
+      date: studyDateOf(day.start, _offsetAt),
+      plan: plan,
+      minutes: load.pace.minutes(reviews: plan.left - fresh, fresh: fresh),
+    );
+  }
+
+  /// The goal of the study day holding [now], as [_dayOn] reads it.
+  Future<DayGoal?> _goalOn(StudyRepository repository, DateTime now) async =>
+      switch (await _dayOn(repository, now)) {
+        (:final date, :final plan, minutes: _) => DayGoal(
+          date: date,
+          done: plan.done.length,
+          left: plan.left,
+          answered: true,
+        ),
+        null => null,
+      };
+
   /// Meets the day once its goal is, before the listeners read the streak. A
-  /// day whose goal is not kept is met by its first answer.
+  /// day whose goal is not kept is met by its first answer. An answer too long
+  /// after the day meets it no more ([stillFinishes]).
   void _meet() {
+    if (!stillFinishes(_day.end, _clock())) return;
     final goal = _goal.at(_doneToday);
     _met = _met || goal.met || !keepsGoal(goal.date);
   }
@@ -788,13 +872,22 @@ class StudySession extends ChangeNotifier {
   /// Queues the rescheduling of [card] behind every earlier write to the
   /// repository, this session's and any closed one's: its written answers in
   /// this session, as they stand now, stored with the state all its answers
-  /// lead to and the day's goal as they leave it.
+  /// lead to and the day's goal as they leave it: of the day the session opened
+  /// in, while the answer still finishes it ([stillFinishes]), and once that
+  /// day is over, of the day it is given in. The streak is then read from what
+  /// is stored.
   void _write(CardId card) {
     final history = [
       for (final answered in _answers)
         if (answered.card.id == card) answered.review,
     ];
-    final goal = _goal.at(_doneToday);
+    final now = _clock();
+    final opened = stillFinishes(_day.end, now) ? _goal.at(_doneToday) : null;
+    final over = dayOver;
+    if (over) {
+      _answeredLate = true;
+      _daysNow = null;
+    }
     _writes = _repository.queueWrite(() async {
       try {
         await _repository.record(
@@ -802,11 +895,43 @@ class StudySession extends ChangeNotifier {
           history,
           _scheduler.fold,
           at: _clock(),
-          goal: goal,
+          goals: (repository) async => [
+            ?opened,
+            if (over) ?await _goalOn(repository, now),
+          ],
         );
       } on StudyFailure catch (failure) {
         _onFailure(failure);
       }
     });
+    if (over) _writes = _writes.then((_) => _readDaysNow(now));
+  }
+
+  /// Reads the study days, and what today has left, as they are stored at
+  /// [now]. Where they cannot be read, they stay unknown.
+  Future<void> _readDaysNow(DateTime now) async {
+    try {
+      final today = await _dayOn(_repository, now);
+      _daysNow = (
+        date: studyDateOf(studyDayStart(now, _offsetAt), _offsetAt),
+        states: await readRecentDays(
+          _repository,
+          now,
+          offsetAt: _offsetAt,
+          atLeast: chartDays,
+        ),
+        grassBefore: await readGrassBefore(
+          _repository,
+          now,
+          offsetAt: _offsetAt,
+        ),
+        left: (cards: today?.plan.left ?? 0, minutes: today?.minutes ?? 0),
+      );
+    } on DeckFailure {
+      return;
+    } on StudyFailure {
+      return;
+    }
+    if (!_disposed) notifyListeners();
   }
 }

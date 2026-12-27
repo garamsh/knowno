@@ -181,7 +181,7 @@ describe("the deck page", () => {
       cleanup();
       await open(name);
       const settings = screen.getByRole("button", { name: "노트 설정" });
-      expect(settings).toHaveClass("size-tap-target", "shadow-row", "bg-surface");
+      expect(settings).toHaveClass("size-header-button", "shadow-row", "bg-surface");
       expect(settings.closest("header")).toBe(
         screen.getByRole("heading", { level: 1, name: title }).closest("header"),
       );
@@ -200,10 +200,10 @@ describe("the deck page", () => {
     expect(screen.queryByRole("dialog", { name: "카드 추가" })).not.toBeInTheDocument();
     cleanup();
 
-    window.history.replaceState(null, "", `/decks/${uuidOf("d-fr")}?adding=1`);
+    window.history.replaceState(null, "", `/decks/${uuidOf("d-fr")}#adding`);
     await open("d-fr");
     // The address keeps no trace of it, so a reload or a back does not open the sheet again.
-    expect(window.location.search).toBe("");
+    expect(window.location.hash).toBe("");
     const sheet = within(screen.getByRole("dialog", { name: "카드 추가" }));
     // Its rows are their names alone, the four ways the web has.
     expect(

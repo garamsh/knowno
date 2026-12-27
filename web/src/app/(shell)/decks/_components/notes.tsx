@@ -3,7 +3,7 @@ import { DeckList, NotesMenu, ReadFailure, readDeckList } from "@/features/decks
 import { countDay, dayPlanOf, deckProgress, readToday, readyServerEngine } from "@/features/study";
 
 /**
- * The 노트 page, read on the server, as the phone's 노트 tab (ADR 0165): "노트" with "+ 새 노트" and its ⋯,
+ * The 노트 page, read on the server, as the phone's 노트 tab (ADR 0165): "노트" with "새 노트" and its ⋯,
  * then the notes under their search field, each row carrying the note's count for today and its
  * progress. A day that cannot be counted leaves the rows their card counts and puts why above
  * them; a failed read of the notes says why under the title.
@@ -48,8 +48,15 @@ export async function Notes() {
   const rows = decks.map((deck) => {
     const own = cards.filter((card) => card.deckId === deck.id);
     const left = countDay(dayPlanOf(own, states, day, answers), states);
-    const { mastered, learning } = deckProgress(own, states);
-    return { deck, cards: own.length, today: left.review + left.fresh, mastered, learning };
+    const { mastered, learning, painted } = deckProgress(own, states);
+    return {
+      deck,
+      cards: own.length,
+      today: left.review + left.fresh,
+      mastered,
+      learning,
+      painted,
+    };
   });
   return <DeckList rows={rows} actions={actions} />;
 }

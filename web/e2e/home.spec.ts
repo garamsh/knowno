@@ -43,12 +43,6 @@ async function signUp(context: BrowserContext, baseURL: string, name: string) {
   return { userId, db };
 }
 
-/** A one-pixel PNG, the photo 새 노트 picks. */
-const png = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==",
-  "base64",
-);
-
 const text = (id: string, front: string, back = "") => ({
   type: "text",
   v: 3,
@@ -349,32 +343,24 @@ test("draws the first-run home, 홈 with its streak, the 노트 page, a note, it
   expect(
     await fieldHeight(page.getByRole("searchbox", { name: "노트 검색" }).locator("xpath=..")),
   ).toBe(48);
-  // The bar runs to the row's inner end, where the "오늘 n" chip ends too, as the phone's row does:
-  // the row is padded 12 at its end. Saved with the shots, in px, when E2E_SCREENSHOTS names a directory.
-  const measures: Record<string, { bar: number; chip: number; inner: number }[]> = {};
+  // "오늘 n" ends at the row's inner end, as the phone's row does: the row is padded 16 at its end.
+  // Saved with the shots, in px, when E2E_SCREENSHOTS names a directory.
+  const measures: Record<string, { today: number; inner: number }[]> = {};
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     const rows = page.getByRole("region", { name: "노트 목록" }).getByRole("link");
-    const found: { bar: number; chip: number; inner: number }[] = [];
+    const found: { today: number; inner: number }[] = [];
     for (let at = 0; at < (await rows.count()); at++) {
       const row = rows.nth(at);
-      const [box, bar, chip] = await Promise.all([
+      const [box, today] = await Promise.all([
         row.boundingBox(),
-        row.locator(".bg-edge").boundingBox(),
         row.getByText(/^오늘 \d+$/).boundingBox(),
       ]);
-      if (!box || !bar || !chip) throw new Error("the row draws its bar and its chip");
-      found.push({
-        bar: bar.x + bar.width,
-        chip: chip.x + chip.width,
-        inner: box.x + box.width - 12,
-      });
+      if (!box || !today) throw new Error("the row draws its count of today");
+      found.push({ today: today.x + today.width, inner: box.x + box.width - 16 });
     }
     expect(found.length).toBeGreaterThan(0);
-    for (const { bar, chip, inner } of found) {
-      expect(bar).toBeCloseTo(inner, 0);
-      expect(chip).toBeCloseTo(inner, 0);
-    }
+    for (const { today, inner } of found) expect(today).toBeCloseTo(inner, 0);
     measures[String(width)] = found;
   }
   if (process.env.E2E_SCREENSHOTS)
@@ -417,23 +403,18 @@ test("draws the first-run home, 홈 with its streak, the 노트 page, a note, it
     expect(await labelLines(note.getByRole("button", { name: label, exact: true })), label).toBe(1);
   }
   await expectScreenAtWidths(page, note);
-  // The radio is visually hidden inside its swatch, which takes the pointer.
-  await note.getByRole("radio", { name: "모래" }).check({ force: true });
-  await capture(page, "new-note");
-  // A photo folds the icon and the colour, and the note is made with it.
+  // The radio is visually hidden inside its cover, which takes the pointer.
   await note
-    .getByLabel("앨범에서 고르기")
-    .setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
-  await expect(note.getByRole("button", { name: "사진 삭제", exact: true })).toBeVisible();
-  await expect(note.getByRole("group", { name: "색" })).toHaveCount(0);
-  await capture(page, "new-note-photo");
-  // 저장하고 카드 추가 opens the new note with its 카드 추가 sheet up, its colour and photo stored.
+    .locator("label")
+    .filter({ has: page.getByRole("radio", { name: "달팽이" }) })
+    .click();
+  await expect(note.getByRole("radio", { name: "달팽이" })).toBeChecked();
+  await capture(page, "new-note");
+  // 저장하고 카드 추가 opens the new note with its 카드 추가 sheet up, its cover stored.
   await note.getByRole("button", { name: "저장하고 카드 추가", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "카드 추가" })).toBeVisible();
-  const stored = await db.from("decks").select("name,color,image_media_id").eq("name", "토익 900");
-  expect(stored.data).toEqual([
-    { name: "토익 900", color: "sand", image_media_id: expect.any(String) as unknown },
-  ]);
+  const stored = await db.from("decks").select("name,icon").eq("name", "토익 900");
+  expect(stored.data).toEqual([{ name: "토익 900", icon: "cover:snail" }]);
 });
 
 test("answers the browser's back on an authoring screen as the phone's back, and leaves 새 노트 for its note", async ({

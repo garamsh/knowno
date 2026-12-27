@@ -74,11 +74,12 @@ export function FinishView({
   doneLink: RefObject<HTMLAnchorElement | null>;
   children: ReactNode;
 }) {
-  const { kind, cards, timeSpentMs, streak, week, grass, grew, left } = finish;
+  const { kind, cards, timeSpentMs, days, left } = finish;
+  const goesOn = kind === "decks" && left !== null;
   const goOn = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
     (goOn.current ?? doneLink.current)?.focus();
-  }, [doneLink]);
+  }, [doneLink, goesOn]);
 
   const [tomorrow, setTomorrow] = useState<{ cards: number; minutes: number } | null>(null);
   const reads = kind === "goal" && saved;
@@ -97,18 +98,17 @@ export function FinishView({
     };
   }, [reads]);
 
-  const line =
-    kind === "decks"
-      ? `약 ${String(left.minutes)}분이면 끝나요`
-      : tomorrow && tomorrow.cards > 0
-        ? `내일은 ${String(tomorrow.cards)}장, 약 ${String(tomorrow.minutes)}분이에요`
-        : null;
+  const line = goesOn
+    ? `약 ${String(left.minutes)}분이면 끝나요`
+    : tomorrow && tomorrow.cards > 0
+      ? `내일은 ${String(tomorrow.cards)}장, 약 ${String(tomorrow.minutes)}분이에요`
+      : null;
   const described = "finish-title finish-summary";
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-content flex-col px-gutter lg:px-8 lg:pt-8 lg:pb-12">
       <SkyThemeColor />
       <section aria-labelledby="finish-title" className={homeSky}>
-        <HomeScene grass={grass} />
+        <HomeScene grass={days?.grass ?? 0} />
         <div className={homeWords}>
           <h1 id="finish-title" {...sceneClear} className="font-display text-hero-title break-keep">
             {titles[kind]}
@@ -127,18 +127,18 @@ export function FinishView({
       </section>
       {/* 홈's ground, the lines and the actions in its action's and the tab bar's place. */}
       <div className={homeGroundRoom}>
-        <HomeGrass days={grass} className="-inset-x-gutter bottom-0 lg:inset-x-0" />
+        <HomeGrass days={days?.grass ?? 0} className="-inset-x-gutter bottom-0 lg:inset-x-0" />
         <div className="flex min-h-[42dvh] flex-col gap-3 pr-[max(0px,calc(env(safe-area-inset-right)-var(--spacing-gutter)))] pb-[calc(1rem+env(safe-area-inset-bottom))] pl-[max(0px,calc(env(safe-area-inset-left)-var(--spacing-gutter)))] lg:mx-auto lg:min-h-[calc(42dvh-5rem)] lg:w-full lg:max-w-sm">
           <div className="flex flex-1 items-center justify-center">
-            <StreakDays streak={streak} week={week} />
+            {days && <StreakDays streak={days.streak} week={days.week} />}
           </div>
           <div className="flex min-h-21 flex-col items-center gap-1 text-center break-keep lg:min-h-12">
-            {kind === "decks" && (
+            {goesOn && (
               <p {...grassClear} className="text-body-strong">
                 오늘 {left.cards}장 남았어요
               </p>
             )}
-            {kind === "goal" && grew && (
+            {kind === "goal" && days?.grew && (
               <p {...grassClear} className="text-body-strong">
                 오늘만큼 풀이 자랐어요
               </p>
@@ -155,15 +155,15 @@ export function FinishView({
               ref={doneLink}
               href={back}
               prefetch={false}
-              aria-describedby={kind === "decks" ? undefined : described}
+              aria-describedby={goesOn ? undefined : described}
               onClick={(event) => {
                 exit(event, back);
               }}
-              className={`${buttonClass(kind === "decks" ? "secondary" : "primary", "cta")} grow`}
+              className={`${buttonClass(goesOn ? "secondary" : "primary", "cta")} grow`}
             >
               완료
             </Link>
-            {kind === "decks" && (
+            {goesOn && (
               <Link
                 ref={goOn}
                 href={every}

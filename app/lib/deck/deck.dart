@@ -82,7 +82,8 @@ export 'src/content.dart'
         encodeContent,
         decodeSense,
         plainText;
-export 'src/card_text.dart' show CardScroll, cardSteps, steppedStyle;
+export 'src/card_text.dart'
+    show CardScroll, cardAlign, cardLines, cardSteps, steppedStyle;
 export 'src/content_view.dart'
     show CardFit, ContentView, ShrinkFit, StepFit, contentSpan, sensesSpan;
 export 'src/cover.dart'
@@ -97,13 +98,19 @@ export 'src/cover_tile.dart' show CoverTile;
 export 'src/deck_repository.dart'
     show CardSaved, DeckRepository, DuplicateFront, SaveCardResult;
 export 'src/deck_row.dart'
-    show DeckLook, DeckRow, DeckTile, publicationLabel, publicationWhy;
+    show DeckRow, NoteCover, publicationLabel, publicationWhy;
 export 'src/failure.dart'
     show DeckDeleted, DeckFailure, StorageFailure, UnreadableCard;
 export 'src/failure_message.dart'
     show describeFailure, describeProviderError, reportingFailure;
 export 'src/name_sheet.dart' show showNameSheet;
-export 'src/label_presets.dart' show deckStorageKeys, deckStorageProvider;
+export 'src/label_presets.dart'
+    show
+        deckStorageKeys,
+        deckStorageProvider,
+        deleteLabelPresets,
+        labelOwnerProvider,
+        nameLabelPresets;
 export 'src/label_presets_screen.dart' show PartOfSpeechPresetsRow;
 export 'src/model.dart'
     show
@@ -113,8 +120,6 @@ export 'src/model.dart'
         CheckingDeck,
         DatedCard,
         Deck,
-        DeckColor,
-        DeckIcon,
         DeckId,
         DeckPublication,
         DeckSelection,

@@ -14,10 +14,7 @@ function show(finish: Partial<SessionFinish>) {
         kind: "extra",
         cards: 2,
         timeSpentMs: 0,
-        streak: 0,
-        week: [],
-        grass: 0,
-        grew: false,
+        days: { streak: 0, week: [], grass: 0, grew: false },
         left: { cards: 0, minutes: 0 },
         ...finish,
       }}
@@ -50,7 +47,7 @@ describe("FinishView", () => {
     ["extra", true, 0],
     ["decks", true, 0],
   ] as const)("after %s, the grass grown %s, says so %i times", (kind, grew, times) => {
-    show({ kind, grew });
+    show({ kind, days: { streak: 0, week: [], grass: 0, grew } });
     expect(screen.queryAllByText("오늘만큼 풀이 자랐어요")).toHaveLength(times);
   });
 });

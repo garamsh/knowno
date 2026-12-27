@@ -19,6 +19,14 @@ DateTime firstGoalDay = DateTime.utc(2027, 1, 4);
 /// Whether the goal of the study day of [date] is kept.
 bool keepsGoal(DateTime date) => !date.isBefore(firstGoalDay);
 
+/// How long after its study day ended a session still finishes it: until 07:00.
+const _finishedLate = Duration(hours: 3);
+
+/// Whether an answer given at [now] still finishes the study day that ended at
+/// [end], in a session opened in it.
+bool stillFinishes(DateTime end, DateTime now) =>
+    now.isBefore(end.add(_finishedLate));
+
 /// How many study days back [settlePastGoals] looks for a day that two
 /// devices finished between them.
 const _settledDays = 14;
@@ -154,25 +162,26 @@ Future<void> _meetSharedDays(
           .get();
   for (final row in open) {
     final date = DateTime.parse('${row.day}T00:00:00Z');
-    final known = await db
-        .customSelect(
-          'SELECT count(DISTINCT card_id) AS known FROM reviews '
-          "WHERE rating = 'good' AND reviewed_at >= ? AND reviewed_at < ?",
-          variables: [
-            Variable<DateTime>(storedTime(studyDayOn(date, offsetAt))),
-            Variable<DateTime>(storedTime(studyDayOn(_next(date), offsetAt))),
-          ],
-          readsFrom: {db.reviews},
-        )
-        .getSingle();
-    if (known.read<int>('known') < row.goal) continue;
-    await db.transaction(
-      () => storeGoal(
+    // Counted where it is stored, so a day cleared since is not stored again.
+    await db.transaction(() async {
+      final known = await db
+          .customSelect(
+            'SELECT count(DISTINCT card_id) AS known FROM reviews '
+            "WHERE rating = 'good' AND reviewed_at >= ? AND reviewed_at < ?",
+            variables: [
+              Variable<DateTime>(storedTime(studyDayOn(date, offsetAt))),
+              Variable<DateTime>(storedTime(studyDayOn(_next(date), offsetAt))),
+            ],
+            readsFrom: {db.reviews},
+          )
+          .getSingle();
+      if (known.read<int>('known') < row.goal) return;
+      await storeGoal(
         db,
         DayGoal(date: date, done: row.goal, left: 0, answered: true),
         at: now,
-      ),
-    );
+      );
+    });
   }
 }
 
@@ -240,7 +249,18 @@ Future<void> _storeRestDays(
       );
       if (dayPlanOf(there, states, day, const []).left > 0) return;
     }
-    await db.transaction(() => storeGoal(db, DayGoal.rest(date), at: now));
+    await db.transaction(() async {
+      // Signing out may have cleared the days this one follows since.
+      final follows = await db
+          .customSelect(
+            'SELECT EXISTS (SELECT 1 FROM reviews) '
+            'OR EXISTS (SELECT 1 FROM study_goals) AS follows',
+            readsFrom: {db.reviews, db.studyGoals},
+          )
+          .getSingle();
+      if (!follows.read<bool>('follows')) return;
+      await storeGoal(db, DayGoal.rest(date), at: now);
+    });
   }
 }
 
