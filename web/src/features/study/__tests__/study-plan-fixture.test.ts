@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CardId } from "@/features/decks";
-import { cardRow, reviewRow, memoryRow, uuidOf } from "@/testing/library";
+import { cardRow, deckRow, reviewRow, memoryRow, uuidOf } from "@/testing/library";
 import { testUser } from "@/testing/mocks/handlers";
 import { FakePostgrest } from "@/testing/mocks/postgrest";
 import { server } from "@/testing/mocks/server";
@@ -12,8 +12,10 @@ import { setRequestCookies } from "@/testing/next-headers";
 import { signedInCookies } from "@/testing/session";
 
 import { loadEngine } from "../engine";
+import { orderQueue } from "../queue";
+import type { Random } from "../random";
 import { readToday } from "../read-today";
-import { dailyNewCards, paceOf, type StudyDayTotal } from "../study-time";
+import { dailyNewCards, dailyReviews, paceOf, type StudyDayTotal } from "../study-time";
 import { timeZoneCookie } from "../time-zone";
 import { dayPlanOf, leftOf } from "../today-list";
 
@@ -39,9 +41,14 @@ type FixtureDay = {
   due: number;
   newCards: number;
   newCardsLeft: number;
+  reviews: number;
+  /** The due cards that wait for a later day, earliest due first. */
+  waiting: string[];
   extra: string[];
   backlog: boolean;
   studies: string[];
+  /** The cards a session shows, in order, when each random draw is 0. */
+  order: string[];
   /** The cards left today, and those with the cards done. */
   left: number;
   total: number;
@@ -56,6 +63,9 @@ type FixtureHistory = {
   pace: { reviewMs: number; firstMs: number };
   cases: FixtureDay[];
 };
+
+/** A source whose every draw is 0. */
+const firstDraw: Random = { nextInt: () => 0, nextDouble: () => 0 };
 
 const root = path.join(import.meta.dirname, "../../../../..");
 const histories = JSON.parse(
@@ -77,6 +87,7 @@ describe.each(histories)("$name", ({ timeZone, answers, days, pace, cases }) => 
     setRequestCookies([...(await signedInCookies()), { name: timeZoneCookie, value: timeZone }]);
     postgrest = new FakePostgrest();
     server.use(...postgrest.handlers);
+    postgrest.seed("decks", deckRow("deck", "French"));
     postgrest.seed("reviews", ...rows(answers));
   });
   afterEach(() => {
@@ -126,18 +137,24 @@ describe.each(histories)("$name", ({ timeZone, answers, days, pace, cases }) => 
       due: load.due,
       newCards: dailyNewCards(load, dailyMinutes),
       newCardsLeft: studyDay.newCardsLeft,
+      reviews: dailyReviews(load, dailyMinutes),
+      waiting: plan.selected.waiting.map(({ name }) => name),
       extra: cards.filter(({ id }) => studyDay.extra.has(id)).map(({ name }) => name),
       backlog: plan.selected.backlog,
       studies: plan.selected.cards.map(({ name }) => name),
+      order: orderQueue(plan.selected, firstDraw, plan.relearn).map(({ name }) => name),
       left,
       total: left + plan.done.size,
     }).toEqual({
       due: day.due,
       newCards: day.newCards,
       newCardsLeft: day.newCardsLeft,
+      reviews: day.reviews,
+      waiting: day.waiting,
       extra: day.extra,
       backlog: day.backlog,
       studies: day.studies,
+      order: day.order,
       left: day.left,
       total: day.total,
     });

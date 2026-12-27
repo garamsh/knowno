@@ -91,10 +91,15 @@ export type StudyDay = {
   /** How many new cards the day still takes: its new cards less those first answered in it. */
   newCardsLeft: number;
   /**
-   * The cards first answered in the day past its new cards: studied on past the day's plan, they
-   * are counted apart from it, never in its goal (ADR 0087).
+   * The cards answered in the day past its new cards and its reviews: studied on past the day's
+   * plan, they are counted apart from it, never in its goal (ADR 0087).
    */
   extra: ReadonlySet<CardId>;
+  /**
+   * The due cards the day has no room for, across every deck. They keep their due time, so a later
+   * day takes them before any due after them (ADR 0289).
+   */
+  waiting: ReadonlySet<CardId>;
 };
 
 const formats = new Map<string, Intl.DateTimeFormat>();
@@ -159,13 +164,18 @@ export function studyDayEnd(start: number, timeZone: string): number {
  * The study day holding [now] in [timeZone], which takes [newCards] new cards, and in which the
  * user first answered each card of [firstAnswers] at its time, across every deck, in the order
  * given. The day's new cards are those first answered in it in the order answered, up to
- * [newCards]; any first answered after them is `extra` (ADR 0087).
+ * [newCards]; any first answered after them is `extra` (ADR 0087), with the [extraReviews]. The due
+ * cards in [waiting] wait for a later day.
  */
 export function studyDay(
   now: number,
   firstAnswers: Iterable<{ cardId: CardId; at: number }>,
   timeZone: string,
   newCards: number,
+  {
+    extraReviews = [],
+    waiting = [],
+  }: { extraReviews?: readonly CardId[]; waiting?: readonly CardId[] } = {},
 ): StudyDay {
   const start = studyDayStart(now, timeZone);
   const end = studyDayEnd(start, timeZone);
@@ -177,7 +187,8 @@ export function studyDay(
     start,
     end,
     newCardsLeft: Math.max(0, newCards - taken.length),
-    extra: new Set(taken.slice(newCards).map(({ cardId }) => cardId)),
+    extra: new Set([...taken.slice(newCards).map(({ cardId }) => cardId), ...extraReviews]),
+    waiting: new Set(waiting),
   };
 }
 
@@ -204,10 +215,15 @@ export function streak(answers: Iterable<number>, now: number, timeZone: string)
 export type TodayCount = { review: number; fresh: number; backlog: boolean };
 
 /**
- * The cards a session studies: every due card, then as many new ones as the day has left, oldest
- * first. In a backlog the due cards come earliest due first.
+ * The cards a session studies: the due cards the day takes, then as many new ones as it has left,
+ * oldest first. In a backlog the due cards come earliest due first.
  */
-export type SelectedQueue<C> = { cards: C[]; backlog: boolean };
+export type SelectedQueue<C> = {
+  cards: C[];
+  /** How many of `cards`, the last ones, are new. */
+  fresh: number;
+  backlog: boolean;
+};
 
 type Queueable = { id: CardId; createdAt: number };
 
@@ -223,16 +239,17 @@ export function dailyLoad(states: Iterable<CardState>): number {
 
 /**
  * The cards a session in [day] studies, from [cards] and their stored [states]; a card is due
- * when it falls due before [day] ends. It takes every due card, then as many cards with no state
- * as [day] has left, oldest first by creation time, ties in the order given. The cards are in
- * backlog when more than [backlogDays] of `dailyLoad` are due: the due cards then come earliest
- * due first, ties in the order given.
+ * when it falls due before [day] ends. It takes every due card but those `StudyDay.waiting`, then as
+ * many cards with no state as [day] has left, oldest first by creation time, ties in the order
+ * given. The cards are in backlog when more than [backlogDays] of `dailyLoad` are due, waiting or
+ * not: the due cards then come earliest due first, ties in the order given. `waiting` holds the due
+ * cards that wait, earliest due first.
  */
 export function selectQueue<C extends Queueable>(
   cards: readonly C[],
   states: CardStates,
   day: StudyDay,
-): SelectedQueue<C> {
+): SelectedQueue<C> & { waiting: C[] } {
   const due: { card: C; due: number }[] = [];
   const reviewed: CardState[] = [];
   for (const card of cards) {
@@ -242,14 +259,18 @@ export function selectQueue<C extends Queueable>(
     if (state.due < day.end) due.push({ card, due: state.due });
   }
   // Array.prototype.sort is stable, so equal times keep the order given.
+  const earliest = [...due].sort((a, b) => a.due - b.due);
   const backlog = due.length > backlogDays * dailyLoad(reviewed);
-  if (backlog) due.sort((a, b) => a.due - b.due);
+  const fresh = newCards(cards, states).slice(0, day.newCardsLeft);
+  const waits = ({ card }: { card: C }) => day.waiting.has(card.id);
   return {
     cards: [
-      ...due.map((entry) => entry.card),
-      ...newCards(cards, states).slice(0, day.newCardsLeft),
+      ...(backlog ? earliest : due).filter((entry) => !waits(entry)).map(({ card }) => card),
+      ...fresh,
     ],
+    fresh: fresh.length,
     backlog,
+    waiting: earliest.filter(waits).map(({ card }) => card),
   };
 }
 
@@ -263,21 +284,32 @@ export function newCards<C extends Queueable>(cards: readonly C[], states: CardS
 }
 
 /**
- * [queue]'s cards in an order drawn from [random]. In a backlog, each run of
- * [backlogBucketSize] consecutive cards is shuffled in its place, so earlier due cards still
- * come first and new cards last. Otherwise every order is equally likely: the due cards shuffled, with each new
- * card at a random place among them. Each draw picks the next card from those of its run not
- * yet placed, the first of them on a draw of 0.
+ * The cards a session opens with, in an order drawn from [random]: [queue]'s due cards, then its
+ * new ones, oldest first; and the [relearn] cards, still on "모른다" from earlier in the day, each
+ * put back as a re-show is (`reinsert`). A card due therefore comes before every new one, and a
+ * card missed comes back among whichever is being shown (ADR 0290).
+ *
+ * Every order of the due cards is equally likely, but in a backlog, where each run of
+ * [backlogBucketSize] consecutive ones is shuffled in its place, so earlier due cards still come
+ * first. Each draw picks the next card from those of its run not yet placed, the first of them on
+ * a draw of 0.
  */
-export function orderQueue<C>(queue: SelectedQueue<C>, random: Random): C[] {
-  const run = queue.backlog ? backlogBucketSize : Math.max(queue.cards.length, 1);
+export function orderQueue<C>(
+  queue: SelectedQueue<C>,
+  random: Random,
+  relearn: readonly C[] = [],
+): C[] {
+  const due = queue.cards.slice(0, queue.cards.length - queue.fresh);
+  const run = queue.backlog ? backlogBucketSize : Math.max(due.length, 1);
   const ordered: C[] = [];
-  for (let start = 0; start < queue.cards.length; start += run) {
-    const remaining = queue.cards.slice(start, start + run);
+  for (let start = 0; start < due.length; start += run) {
+    const remaining = due.slice(start, start + run);
     while (remaining.length > 0) {
       ordered.push(...remaining.splice(random.nextInt(remaining.length), 1));
     }
   }
+  ordered.push(...queue.cards.slice(due.length));
+  for (const card of relearn) reinsert(ordered, card, random);
   return ordered;
 }
 

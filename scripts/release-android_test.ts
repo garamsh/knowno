@@ -1,9 +1,17 @@
 // scripts/release-android.ts against stubs of flutter and keytool.
 import assert from "node:assert/strict";
-import { decoded, fingerprints } from "./release-android.ts";
+import { decoded, fingerprints, LISTING_DIR } from "./release-android.ts";
 
 const BUNDLE = "app/build/app/outputs/bundle/release/app.aab";
-import { host, program, RECORD, repository } from "./testing.ts";
+import {
+  commit,
+  git,
+  host,
+  program,
+  RECORD,
+  repository,
+  write,
+} from "./testing.ts";
 
 const fp = (byte: string) => Array(32).fill(byte).join(":");
 const UPLOAD = fp("AB");
@@ -214,4 +222,46 @@ Deno.test("build with no tag fails where a build with no key succeeds, and passe
   const refuses = await host(tools());
   const control = await built(repo, refuses.path, tmp, undefined, {});
   assert.equal(control.code, 0, control.stderr);
+});
+
+Deno.test("listing writes the tag with its version code as the release's name and the tag's message as its Korean notes, in place of an earlier release's", async () => {
+  const { repo, tmp } = await appRepo();
+  await write(repo, "README.md", "x\n");
+  await commit(repo, "feat: a thing (#7)");
+  const notes = "학습 화면을 고쳤어요.\n\n- 저장이 빨라졌어요.";
+  await git(repo, "tag", "-a", "-m", notes, "v1.2.3-rc.1");
+  await write(repo, `${LISTING_DIR}/release-notes/en-US/internal.txt`, "old");
+  const { path } = await host({});
+  const ran = await program(
+    repo,
+    "release-android",
+    ["listing", "7", "v1.2.3-rc.1"],
+    { PATH: path, TMPDIR: tmp },
+  );
+  assert.equal(ran.code, 0, ran.stderr);
+  const text = (file: string) =>
+    Deno.readTextFile(`${repo}/${LISTING_DIR}/${file}/internal.txt`);
+  assert.equal(await text("release-names"), "1.2.3-rc.1 (8)");
+  assert.equal(await text("release-notes/ko-KR"), notes);
+  assert.equal(
+    await exists(`${repo}/${LISTING_DIR}/release-notes/en-US`),
+    false,
+  );
+});
+
+Deno.test("listing refuses a tag with no release notes and writes nothing", async () => {
+  const { repo, tmp } = await appRepo();
+  await write(repo, "README.md", "x\n");
+  await commit(repo, "feat: a thing (#7)");
+  await git(repo, "tag", "v1.2.3");
+  const { path } = await host({});
+  const ran = await program(
+    repo,
+    "release-android",
+    ["listing", "7", "v1.2.3"],
+    { PATH: path, TMPDIR: tmp },
+  );
+  assert.equal(ran.code, 1);
+  assert.match(ran.stderr, /^the tag "v1\.2\.3" has no release notes; /);
+  assert.equal(await exists(`${repo}/${LISTING_DIR}`), false);
 });

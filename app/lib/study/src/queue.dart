@@ -122,17 +122,20 @@ final class StudyDay {
     required this.end,
     required this.newCardsLeft,
     required this.extra,
+    this.waiting = const {},
   });
 
   /// The study day holding [now], which takes [newCards] new cards, and in
   /// which the user first answered each card of [firstAnswers] at its time,
   /// across every deck, in the order given. The day's new cards are those
   /// first answered in it in the order answered, up to [newCards]; any first
-  /// answered after them is [extra] (ADR 0087).
+  /// answered after them is [extra] (ADR 0087), with the [extraReviews].
   factory StudyDay.at(
     DateTime now, {
     required Map<CardId, DateTime> firstAnswers,
     required int newCards,
+    Iterable<CardId> extraReviews = const [],
+    Set<CardId> waiting = const {},
     UtcOffsetAt offsetAt = localOffsetAt,
   }) {
     final start = studyDayStart(now, offsetAt);
@@ -152,7 +155,11 @@ final class StudyDay {
       start: start,
       end: end,
       newCardsLeft: max(0, newCards - taken.length),
-      extra: {for (final first in taken.skip(newCards)) first.card},
+      extra: {
+        for (final first in taken.skip(newCards)) first.card,
+        ...extraReviews,
+      },
+      waiting: waiting,
     );
   }
 
@@ -165,9 +172,13 @@ final class StudyDay {
   /// first answered in it, never below zero.
   final int newCardsLeft;
 
-  /// The cards first answered in the day past its new cards: studied on past
-  /// the day's plan, they are counted apart from it, never in its goal.
+  /// The cards answered in the day past its new cards and its reviews: studied
+  /// on past the day's plan, they are counted apart from it, never in its goal.
   final Set<CardId> extra;
+
+  /// The due cards the day has no room for, across every deck. They keep their
+  /// due time, so a later day takes them before any due after them (ADR 0289).
+  final Set<CardId> waiting;
 
   /// Whether a card due at [due] is due by the end of this day.
   bool holds(DateTime due) => due.isBefore(end);
@@ -175,11 +186,23 @@ final class StudyDay {
 
 /// The cards a session studies, as [selectQueue] selects them.
 final class SelectedQueue {
-  const SelectedQueue(this.cards, {required this.backlog});
+  const SelectedQueue(
+    this.cards, {
+    required this.fresh,
+    required this.backlog,
+    this.waiting = const [],
+  });
 
-  /// Every due card, then as many new ones as the day has left, oldest
+  /// The due cards the day takes, then as many new ones as it has left, oldest
   /// first. In a backlog the due cards come earliest due first.
   final List<Card> cards;
+
+  /// How many of [cards], the last ones, are new.
+  final int fresh;
+
+  /// The due cards that wait for a later day ([StudyDay.waiting]), earliest
+  /// due first.
+  final List<Card> waiting;
 
   /// Whether the decks are in backlog.
   final bool backlog;
@@ -201,10 +224,10 @@ double dailyLoad(Iterable<CardState> states) {
 /// The cards a session in [day] studies, from [cards] and the stored [states]
 /// of those reviewed. A card is due when it falls due before [day] ends.
 ///
-/// It takes every due card, then as many cards with no state as [day] has
-/// left, oldest first by creation time. The cards are in backlog when more
-/// than [backlogDays] of [dailyLoad] are due: the due cards then come earliest
-/// due first, ties in the order read.
+/// It takes every due card but those [StudyDay.waiting], then as many cards
+/// with no state as [day] has left, oldest first by creation time. The cards
+/// are in backlog when more than [backlogDays] of [dailyLoad] are due, waiting
+/// or not: the due cards then come earliest due first, ties in the order read.
 SelectedQueue selectQueue(
   List<Card> cards,
   Map<CardId, CardState> states,
@@ -220,18 +243,27 @@ SelectedQueue selectQueue(
       due.add((position: position, card: card, due: state.due));
     }
   }
-  final backlog = due.length > backlogDays * dailyLoad(reviewed);
-  if (backlog) {
-    // List.sort is not stable, so equal due times keep the order read.
-    due.sort((a, b) {
+  final earliest = List.of(due)
+    ..sort((a, b) {
+      // List.sort is not stable, so equal due times keep the order read.
       final byDue = a.due.compareTo(b.due);
       return byDue != 0 ? byDue : a.position.compareTo(b.position);
     });
-  }
-  return SelectedQueue([
-    for (final entry in due) entry.card,
-    ...newCards(cards, states).take(day.newCardsLeft),
-  ], backlog: backlog);
+  final backlog = due.length > backlogDays * dailyLoad(reviewed);
+  final fresh = newCards(cards, states).take(day.newCardsLeft).toList();
+  return SelectedQueue(
+    [
+      for (final entry in backlog ? earliest : due)
+        if (!day.waiting.contains(entry.card.id)) entry.card,
+      ...fresh,
+    ],
+    fresh: fresh.length,
+    backlog: backlog,
+    waiting: [
+      for (final entry in earliest)
+        if (day.waiting.contains(entry.card.id)) entry.card,
+    ],
+  );
 }
 
 /// The cards of [cards] with no stored state in [states], oldest first by
@@ -249,28 +281,36 @@ List<Card> newCards(List<Card> cards, Map<CardId, CardState> states) {
   return [for (final entry in fresh) entry.card];
 }
 
-/// [queue]'s cards in an order drawn from [random].
+/// The cards a session opens with, in an order drawn from [random]: [queue]'s
+/// due cards, then its new ones, oldest first; and the [relearn] cards, still
+/// on "Don't know" from earlier in the day, each put back as a re-show is
+/// ([reinsert]). A card due therefore comes before every new one, and a card
+/// missed comes back among whichever is being shown (ADR 0290).
 ///
-/// In backlog, each run of [backlogBucketSize] consecutive cards is shuffled
-/// in its place, so earlier due cards still come first and new cards last.
-/// Otherwise every order
-/// is equally likely: the due cards shuffled, with each new card at a random
-/// place among them.
-///
-/// Each draw picks the card for the next place from those of its run not yet
-/// placed, the first of them on a draw of 0, so an all-zero [random] keeps
-/// [queue]'s order.
-List<Card> orderQueue(SelectedQueue queue, Random random) {
+/// Every order of the due cards is equally likely, but in backlog, where each
+/// run of [backlogBucketSize] consecutive ones is shuffled in its place, so
+/// earlier due cards still come first. Each draw picks the card for the next
+/// place from those of its run not yet placed, the first of them on a draw of
+/// 0, so an all-zero [random] keeps [queue]'s order.
+List<Card> orderQueue(
+  SelectedQueue queue,
+  Random random, {
+  List<Card> relearn = const [],
+}) {
   final ordered = List.of(queue.cards);
-  final run = queue.backlog ? backlogBucketSize : max(ordered.length, 1);
-  for (var start = 0; start < ordered.length; start += run) {
-    final end = min(start + run, ordered.length);
+  final due = ordered.length - queue.fresh;
+  final run = queue.backlog ? backlogBucketSize : max(due, 1);
+  for (var start = 0; start < due; start += run) {
+    final end = min(start + run, due);
     for (var place = start; place < end - 1; place++) {
       final pick = place + random.nextInt(end - place);
       final card = ordered[pick];
       ordered[pick] = ordered[place];
       ordered[place] = card;
     }
+  }
+  for (final card in relearn) {
+    reinsert(ordered, card, random);
   }
   return ordered;
 }

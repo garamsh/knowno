@@ -1,6 +1,6 @@
 # ADR 0025: Order a review backlog earliest due first in shuffled runs of ten, and pause new cards while more than three days of reviews are due
 
-> Status: accepted; its due cards at or before now superseded by ADR-0033, and its pause of new cards and their sentence by ADR-0283
+> Status: accepted; its due cards at or before now superseded by ADR-0033, its pause of new cards and their sentence by ADR-0283, and its every due card in a session by ADR-0289
 > Date: 2026-10-15
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

@@ -103,12 +103,15 @@ DayPlan dayPlanOf(
       if (!day.extra.contains(card.id)) card,
   ];
   final selected = selectQueue(planned, states, day);
-  final chosen = {for (final card in selected.cards) card.id};
+  final placed = {
+    for (final card in selected.cards) card.id,
+    for (final card in selected.waiting) card.id,
+  };
   return DayPlan(
     selected: selected,
     relearn: [
       for (final card in planned)
-        if (places[card.id] == Today.left && !chosen.contains(card.id)) card,
+        if (places[card.id] == Today.left && !placed.contains(card.id)) card,
     ],
     done: {
       for (final MapEntry(:key, :value) in places.entries)
