@@ -6,7 +6,7 @@ import type { CardId, DeckId } from "@/features/decks";
 
 import { StudyScreen } from "../components/study-screen";
 import type { SessionPlan, StudyCard } from "../session";
-import { unknownPace } from "../study-time";
+import { paceOf } from "../study-time";
 import { textContent } from "@/testing/content";
 
 // The engine's first load fails, as a dropped connection would fail its fetch; a retry loads it.
@@ -50,7 +50,7 @@ const plan: SessionPlan = {
   more: [],
   extra: [],
   before: {},
-  pace: unknownPace,
+  pace: paceOf([], "fsrs7"),
   goal: null,
   dailyMinutes: 20,
   today: { answers: [], studiedMs: 0, met: false, streakBefore: 0 },

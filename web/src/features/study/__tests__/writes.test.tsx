@@ -19,7 +19,7 @@ import { loadEngine } from "../engine";
 import init, { schedule } from "@/design/engine-wasm/knowno_engine_wasm.js";
 import type { AnswerWrite } from "../answer-write";
 import type { StudyCard } from "../session";
-import { unknownPace } from "../study-time";
+import { paceOf } from "../study-time";
 import { textContent } from "@/testing/content";
 
 /** A day with no answer stored in it before the session. */
@@ -399,7 +399,7 @@ describe("a study session's writes", () => {
           more: [],
           extra: [],
           before: { [card.id]: before },
-          pace: unknownPace,
+          pace: paceOf([], "fsrs7"),
           goal: null,
           dailyMinutes: 20,
           today: noAnswerToday,
@@ -461,7 +461,7 @@ describe("a study session's writes", () => {
           more: [],
           extra: [],
           before: {},
-          pace: unknownPace,
+          pace: paceOf([], "fsrs7"),
           goal: null,
           dailyMinutes: 20,
           today: noAnswerToday,
@@ -500,7 +500,7 @@ describe("a study session's writes", () => {
           more: [],
           extra: [],
           before: {},
-          pace: unknownPace,
+          pace: paceOf([], "fsrs7"),
           goal: null,
           dailyMinutes: 20,
           today: noAnswerToday,
@@ -543,7 +543,7 @@ describe("a study session's writes", () => {
           more: [],
           extra: [],
           before: { [card.id]: before },
-          pace: unknownPace,
+          pace: paceOf([], "fsrs7"),
           goal: null,
           dailyMinutes: 20,
           today: noAnswerToday,

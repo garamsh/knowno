@@ -334,6 +334,8 @@ export class FakePostgrest {
   readonly refusals = new Map<string, { refusal: string; findings: unknown[] }>();
   /** Every request answered, as `<method> <table>`. */
   readonly requests: string[] = [];
+  /** Whether `study_days_before` counts missed cards, as a server does from ADR 0335 on. */
+  countsMisses = true;
   /** The columns each read selected, as `<table>: <select>`. */
   readonly selected: string[] = [];
   private revision = 0;
@@ -535,7 +537,9 @@ export class FakePostgrest {
           card: String(row.card_id),
           at: Date.parse(String(row.reviewed_at)),
           ms: Number(row.duration_ms),
-        }));
+          missed: row.rating === "again" ? 1 : 0,
+        }))
+        .sort((a, b) => a.at - b.at);
       const before = Date.parse(body.before);
       const totals = new Map<number, Row>();
       const reviewCards = new Map<number, Set<string>>();
@@ -549,18 +553,23 @@ export class FakePostgrest {
           first_answers: 0,
           review_card_ms: 0,
           review_cards: 0,
+          ...(this.countsMisses ? { first_misses: 0, review_misses: 0 } : {}),
         };
         const first = !live.some(({ card, at }) => card === answer.card && at < answer.at);
         const ms = Math.min(answer.ms, body.cap_ms);
         if (first) {
           total.first_ms = Number(total.first_ms) + ms;
           total.first_answers = Number(total.first_answers) + 1;
+          if (this.countsMisses) total.first_misses = Number(total.first_misses) + answer.missed;
         } else {
           total.review_ms = Number(total.review_ms) + ms;
           total.reviews = Number(total.reviews) + 1;
         }
         if (live.some(({ card, at }) => card === answer.card && at < day)) {
           const cards = reviewCards.get(day) ?? new Set();
+          if (this.countsMisses && !cards.has(answer.card)) {
+            total.review_misses = Number(total.review_misses) + answer.missed;
+          }
           reviewCards.set(day, cards.add(answer.card));
           total.review_card_ms = Number(total.review_card_ms) + ms;
           total.review_cards = cards.size;

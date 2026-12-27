@@ -2,38 +2,50 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { ChevronDown, Image as PhotoIcon } from "lucide-react";
 import { v7 } from "uuid";
 import { createDeck, savePhotoCards } from "../actions";
-import { isRetakeable, isRetryable } from "../photo-failure";
+import { isRetakeable, isRetryable, sharedFailure } from "../photo-failure";
 import type { Candidate } from "../photo-candidates";
 import type { Deck } from "../library";
-import { rememberForms, type Section, sectionsOf } from "../section-form";
-import { maxPhotos, usePhotoReading } from "../hooks/use-photo-reading";
+import { cardsOf, isWhole, rememberForms, type Section, sectionsOf } from "../section-form";
+import { cardsRead, maxPhotos, type Photo, usePhotoReading } from "../hooks/use-photo-reading";
 import { usePhotoReview } from "../hooks/use-photo-review";
+import { useImportOwner } from "../hooks/use-import-owner";
+import { useRefinement } from "../hooks/use-refinement";
+import { useReread } from "../hooks/use-reread";
+import { maxAskChars, maxMaterialChars } from "../refinement";
+import type { UnreadPlace } from "../unread-place";
 import { leaveThen } from "@/design/use-back-entry";
 import { buttonClass } from "@/design/button";
 import { Confirm } from "@/design/confirm";
-import { AuthoringScreen } from "./authoring-sheet";
+import { Sheet } from "@/design/sheet";
 import { CardEditSheet } from "./card-fields";
 import { ImportBar } from "./import-bar";
-import { ImportList } from "./import-list";
 import { NewTargetSheet, TargetSheet } from "./import-target";
-import {
-  CancelBar,
-  PhotoPicker,
-  ReadingFailure,
-  ReadingList,
-  SingleReading,
-} from "./photo-reading";
-import { RowMenu } from "@/design/row-menu";
+import { MadeCardEditor } from "./made-card-editor";
+import { MadeList, type PhotoGroup, topicOf } from "./made-list";
+import { MakingScreen } from "./making-screen";
+import { countCards, MakingView } from "./making-view";
+import { NoCardsView } from "./no-cards-view";
+import { PlacePhoto } from "./photo-panel";
+import { PhotoPicker } from "./photo-picker";
+import { LargePhoto, PhotoStrip } from "./photo-strip";
+import { PhotoViewer } from "./photo-viewer";
+import { ReadingBar } from "./reading-bar";
+import { RefineRow, tellRefinement } from "./refine-row";
+import { RereadOffer, tellReread } from "./reread-offer";
+import { type Told, ToldAction } from "./told";
+import { SectionMenu } from "./section-menu";
+import { WordsSheet } from "./words-sheet";
 
 /**
- * A browser-bound photo job drawn as the phone's photo import: one photo at 카드를 찾고 있어요 or
- * its failure, several at 사진 n장 중 k장 읽음 with a row per photo, then the list to review, whose
- * cards go into [deck] or a new deck. While photo import is unavailable, [addInstead] leaves it for
- * adding [deck]'s cards by hand or from a spreadsheet. It reads on while not [shown], drawn then as
- * the bar at the top of the page, which [open] shows it from; its close and the browser's back
- * [hide] it while photos are left to read, and [close] ends it (ADR 0183).
+ * A browser-bound photo job drawn as the phone's photo import: the photos while cards are made of
+ * them, or why none was, then the list of cards made, whose cards go into [deck] or a new deck.
+ * Where no card can come of a photo, [addInstead] leaves it for adding [deck]'s cards by hand or
+ * from a spreadsheet. It reads on while not [shown], drawn then as the bar at the top of the page,
+ * which [open] shows it from; its close and the browser's back [hide] it while photos are left to
+ * read, and [close] ends it (ADR 0183), as signing out or in as another user does.
  */
 export function PhotoImport({
   deck,
@@ -55,25 +67,41 @@ export function PhotoImport({
   addInstead: (way: "manual" | "file") => void;
 }) {
   const [message, setMessage] = useState("");
+  const owner = useImportOwner(close);
+  const { hidden, confirm } = owner;
   const {
     photos,
+    batch,
+    reading,
     jobFailure,
     note,
-    listOpen,
+    showing,
+    showCards,
     remove,
     addBatch,
     replace,
-    retake,
-    retry,
     retryFailed,
+    stopSending,
+    update,
+    readCards,
+    changeCards,
     changeCandidate,
-  } = usePhotoReading(files, setMessage);
+  } = usePhotoReading(files, setMessage, owner);
   const [name, setName] = useState("");
   const [naming, setNaming] = useState(false);
   const [choosing, setChoosing] = useState(false);
-  const [editing, setEditing] = useState<Candidate | null>(null);
+  const [editing, setEditing] = useState<{ card: Candidate; section: Section } | null>(null);
   // What 버리기 goes on to do once the found cards may go; null while nothing asks.
   const [discarding, setDiscarding] = useState<(() => void) | null>(null);
+  // The photo shown whole, the one beside the list, and the sheets of the refining.
+  const [viewed, setViewed] = useState<string | null>(null);
+  const [beside, setBeside] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [choosingMore, setChoosingMore] = useState(false);
+  const [writing, setWriting] = useState<{ photo: Photo; place: UnreadPlace } | null>(null);
+  // What the user wrote, so that a sheet opened again after a failure holds it.
+  const [asked, setAsked] = useState("");
+  const [written, setWritten] = useState<ReadonlyMap<UnreadPlace, string>>(new Map());
   const retakeInput = useRef<HTMLInputElement>(null);
   const [pending, start] = useTransition();
   const busy = useRef(false);
@@ -81,18 +109,14 @@ export function PhotoImport({
   const [created, setCreated] = useState(false);
   const router = useRouter();
 
-  const unfinished = photos.some((photo) => photo.state.kind !== "read");
-
   const read = photos.filter((photo) => photo.state.kind === "read");
-  const candidates = read.flatMap((photo) =>
-    photo.state.kind === "read" ? photo.state.cards : [],
-  );
-  const groups = read.map((photo) => ({
-    id: photo.id,
-    url: photo.url,
-    sections: sectionsOf(photo.id, photo.state.kind === "read" ? photo.state.cards : []),
+  const failed = photos.filter((photo) => photo.state.kind === "failed");
+  const groups: PhotoGroup[] = read.map((photo) => ({
+    photo,
+    sections: sectionsOf(photo.id, cardsRead(photo)),
   }));
   const sections = groups.flatMap((group) => group.sections);
+  const found = countCards(read);
   const {
     target,
     chooseTarget,
@@ -105,17 +129,60 @@ export function PhotoImport({
     collapsed,
     toggleGroup,
   } = usePhotoReview(deck.id, sections);
+  const refinement = useRefinement(
+    read,
+    {
+      read: readCards,
+      change: changeCards,
+      cardsOf: (card, photo) => {
+        const section = sectionsOf(photo, [card])[0];
+        return section ? cardsOf(card, formOf(section)) : [];
+      },
+    },
+    (photo, unread) => {
+      update(photo, { unread });
+    },
+    owner,
+  );
+  const reread = useReread(
+    read,
+    { read: readCards, change: changeCards },
+    (photo, told) => {
+      update(photo, told);
+    },
+    refinement.forget,
+    owner,
+  );
+  // While any of these runs the others wait, and no card is added.
+  const working = reading || refinement.refining !== null || reread.rereading;
+  const refinable = groups
+    .filter(({ photo }) => refinement.canRefine(photo))
+    .flatMap((group) => group.sections)
+    .flatMap((section) => section.cards.filter((card) => included(card, section)))
+    .map((card) => card.id);
+  const refinablePhotos = read.filter((photo) => refinement.canRefine(photo));
   // Does [then] at once, or once the user agrees that the found cards go.
   function discardThen(then: () => void) {
-    if (candidates.length) setDiscarding(() => then);
+    if (found) setDiscarding(() => then);
     else then();
   }
   function leave() {
     discardThen(close);
   }
+  /** Sends no more photos and shows the cards there are, which those being read still join. */
   function cancel() {
-    if (listOpen) remove((photo) => photo.state.kind === "read");
-    else leave();
+    if (!read.length) {
+      close();
+      return;
+    }
+    showCards();
+    stopSending?.();
+  }
+  function retake(chosen: File[]) {
+    refinement.forget();
+    reread.forget();
+    setBeside(null);
+    replace(chosen);
   }
   /** Includes every card of [section], or leaves every one out when any is included. */
   function toggleSection(section: Section) {
@@ -132,6 +199,7 @@ export function PhotoImport({
     busy.current = true;
     start(async () => {
       try {
+        if (!(await confirm())) return;
         let deckId = target;
         if (target === "new") {
           deckId = newDeckId.current;
@@ -168,153 +236,302 @@ export function PhotoImport({
     });
   }
 
-  const source = camera ? "사진 찍기" : "앨범에서 고르기";
-  const single = !listOpen && photos.length === 1 ? photos[0] : undefined;
-  const singleFailure = single?.state.kind === "failed" ? single.state.failure : null;
-  const failure = jobFailure ?? singleFailure;
-  // Unavailable for the one photo, or for every photo of the batch, as the phone's: the photos
-  // chosen first, or those added to an open list and not read.
-  const batch = listOpen ? photos.filter((photo) => photo.state.kind !== "read") : photos;
-  const unavailable = failure
-    ? failure.kind === "unavailable"
-    : batch.length > 0 &&
-      batch.every(
-        (photo) => photo.state.kind === "failed" && photo.state.failure.kind === "unavailable",
-      );
-  const insteadBar = unavailable && (
-    <div className="flex gap-3">
-      {(["file", "manual"] as const).map((way) => (
-        <button
-          key={way}
-          type="button"
-          onClick={() => {
-            discardThen(() => {
-              addInstead(way);
-            });
-          }}
-          className={`${buttonClass(way === "manual" ? "primary" : "secondary", "cta")} flex-1`}
-        >
-          {way === "manual" ? "직접 입력" : "엑셀·CSV 파일"}
-        </button>
-      ))}
-    </div>
-  );
-  // The phone's ⋯ on a list read from one photo: its retake, asking first once cards are found.
-  const retakeMenu = listOpen && !unfinished && photos.length === 1 && (
-    <RowMenu
-      label="사진 작업"
-      trigger="pressable flex size-tap-target shrink-0 items-center justify-center rounded-button text-ink focus-visible:outline-2 focus-visible:outline-ink"
-      items={[
-        {
-          label: camera ? "다시 찍기" : "다시 선택",
-          pick: () => {
-            discardThen(() => retakeInput.current?.click());
-          },
-        },
-      ]}
-    />
-  );
-  const failed = photos.filter((photo) => photo.state.kind === "failed").length;
-  const waiting = photos.some(
-    (photo) => photo.state.kind === "waiting" || photo.state.kind === "reading",
-  );
-  // A job with only failed photos, and no list, is dismissed on leaving, as nothing is left to
-  // read (#690); any other with photos left to read is left reading.
-  const dismissed =
-    jobFailure !== null ||
-    (!listOpen && photos.length > 0 && photos.every((photo) => photo.state.kind === "failed"));
-  const readingTitle =
-    waiting || failed === 0
-      ? `사진 ${String(photos.length)}장 중 ${String(read.length)}장 읽음`
-      : `사진 ${String(failed)}장을 읽지 못했어요`;
-  const vocabulary =
-    candidates.length > 0 && candidates.every((card) => card.kind === "vocabulary");
-  const title = failure
-    ? source
-    : single
-      ? "카드를 찾고 있어요"
-      : unfinished || photos.length === 0
-        ? readingTitle
-        : vocabulary
-          ? "단어를 찾았어요"
-          : `카드 ${String(candidates.length)}장을 만들었어요`;
+  const failure =
+    jobFailure ??
+    (photos.length > 0 && failed.length === photos.length
+      ? sharedFailure(
+          failed.flatMap(({ state }) => (state.kind === "failed" ? [state.failure] : [])),
+        )
+      : null);
+  const retakeLabel = camera ? "다시 찍기" : "다른 사진 고르기";
 
-  const actions = insteadBar ? (
-    insteadBar
-  ) : failure ? (
-    (isRetakeable(failure) || (single && isRetryable(failure))) && (
-      <div className="flex gap-3">
-        {isRetakeable(failure) && (
-          <PhotoPicker
-            label={camera ? "다시 찍기" : "다시 선택"}
-            camera={camera}
-            multiple={false}
-            primary={!(single && isRetryable(failure))}
-            pick={replace}
-          />
-        )}
-        {single && isRetryable(failure) && (
-          <button
-            type="button"
-            onClick={() => {
-              retry(single);
-            }}
-            className={`${buttonClass("primary", "cta")} flex-1`}
-          >
-            다시 시도
-          </button>
-        )}
-      </div>
-    )
-  ) : single ? (
-    <CancelBar cancel={cancel} />
-  ) : unfinished ? (
-    <CancelBar
-      cancel={cancel}
-      retryFailed={
-        photos.some((photo) => photo.state.kind === "failed" && isRetryable(photo.state.failure))
-          ? retryFailed
-          : undefined
-      }
-    />
-  ) : (
-    <button
-      type="button"
-      disabled={pending || toSave.length === 0}
-      onClick={add}
-      className={`${buttonClass("primary", "cta")} w-full`}
-    >
-      {pending ? "저장 중" : `카드 ${String(cardCount)}장 추가`}
-    </button>
-  );
-
+  if (hidden) return null;
   if (!shown) {
-    const label = waiting
-      ? `사진 읽는 중 ${String(read.length)}/${String(photos.length)}`
-      : jobFailure
+    const done = batch.filter((photo) => photo.state.kind === "read").length;
+    const label = reading
+      ? `사진 읽는 중 ${String(done)}/${String(batch.length)}`
+      : failure
         ? "사진을 읽지 못했어요"
-        : unfinished
-          ? `사진 ${String(failed)}장을 읽지 못했어요`
-          : `카드 ${String(cardCount)}장 확인하기`;
+        : `카드 ${String(cardCount)}장 확인하기`;
     return (
       <ImportBar
         label={label}
-        progress={waiting && photos.length ? read.length / photos.length : null}
+        progress={reading && batch.length ? done / batch.length : null}
         open={open}
       />
     );
   }
 
+  const viewedPhoto = read.find((photo) => photo.id === viewed);
+  const viewerFoot = viewedPhoto && !(reading && !showing) && (
+    <RereadOffer
+      reread={reread}
+      photo={viewedPhoto}
+      disabled={working || pending}
+      press={() => {
+        setViewed(null);
+        reread.reread(viewedPhoto);
+      }}
+    />
+  );
+  const viewer = viewed !== null && photos.some((photo) => photo.id === viewed) && (
+    <PhotoViewer
+      urls={photos.map((photo) => photo.url)}
+      at={photos.findIndex((photo) => photo.id === viewed)}
+      turn={(at) => {
+        setViewed(photos[at]?.id ?? null);
+      }}
+      foot={viewerFoot}
+      close={() => {
+        setViewed(null);
+      }}
+    />
+  );
+
+  if (failure) {
+    // The best way first, which is the screen's one raised button.
+    const ways: { label: string; press: (() => void) | "pick" }[] = [
+      ...(isRetryable(failure) && photos.length
+        ? [{ label: "다시 시도", press: retryFailed }]
+        : []),
+      ...(isRetakeable(failure) ? [{ label: retakeLabel, press: "pick" as const }] : []),
+      ...(["noCards", "limit", "unavailable"].includes(failure.kind)
+        ? [
+            {
+              label: "직접 입력",
+              press: () => {
+                addInstead("manual");
+              },
+            },
+          ]
+        : []),
+      ...(failure.kind === "unavailable"
+        ? [
+            {
+              label: "엑셀·CSV 파일",
+              press: () => {
+                addInstead("file");
+              },
+            },
+          ]
+        : []),
+    ];
+    return (
+      <>
+        <NoCardsView
+          failure={failure}
+          photo={photos[0]}
+          openPhoto={setViewed}
+          close={close}
+          actions={
+            ways.length > 0 &&
+            ways.map(({ label, press }, at) =>
+              press === "pick" ? (
+                <PhotoPicker
+                  key={label}
+                  label={label}
+                  camera={camera}
+                  multiple={!camera}
+                  look={at === 0 ? ["primary", "cta"] : ["flat", "flat"]}
+                  pick={retake}
+                />
+              ) : (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={press}
+                  className={at === 0 ? buttonClass("primary", "cta") : buttonClass("flat", "flat")}
+                >
+                  {label}
+                </button>
+              ),
+            )
+          }
+        />
+        {viewer}
+      </>
+    );
+  }
+
+  if (!read.length || (reading && !showing))
+    return (
+      <>
+        <MakingView
+          photos={batch}
+          several={photos.length > 1}
+          note={note}
+          cards={found}
+          showCards={showCards}
+          cancel={read.length && !stopSending ? null : cancel}
+          openPhoto={setViewed}
+          close={hide}
+        />
+        {viewer}
+      </>
+    );
+
+  const large = read.find((photo) => photo.id === beside) ?? read[0];
+  const several = read.length > 1;
+  // While its cards are being changed the list waits too.
+  const held = refinement.refining !== null || reread.rereading;
+  const told: Told | null = reading
+    ? null
+    : reread.rereading || reread.failure
+      ? tellReread(reread)
+      : (tellRefinement(refinement) ?? tellReread(reread));
+  const readCount = batch.filter((photo) => photo.state.kind === "read").length;
+  const makeMore = () => {
+    const [only, ...others] = refinablePhotos;
+    if (only && !others.length) refinement.makeMore(only);
+    else setChoosingMore(true);
+  };
+  const edited = editing && cardsOf(editing.card, formOf(editing.section))[0];
+  const applyEdit = (card: Candidate) => {
+    changeCandidate(card);
+    setEditing(null);
+  };
+  const leaveOut =
+    editing && included(editing.card, editing.section)
+      ? () => {
+          applyEdit({ ...editing.card, selected: false });
+        }
+      : undefined;
   return (
-    <AuthoringScreen
-      title={title}
-      // The phone heads each of these screens' content, and its failure screen has no title.
-      // The phone heads these screens' content: one photo's title in the row beside its
-      // thumbnail, which the screen draws itself, and its failure screen has no title.
-      heading={failure || single ? "none" : "body"}
-      menu={retakeMenu}
-      actions={actions}
-      close={unfinished && !dismissed ? hide : leave}
+    <MakingScreen
+      title={
+        told?.title ??
+        (reading ? `지금까지 카드 ${String(found)}장` : `카드 ${String(found)}장을 만들었어요`)
+      }
+      notes={told?.notes ?? []}
+      lines={
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-x-3">
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => {
+                setChoosing(true);
+              }}
+              className="pressable -mx-1 flex min-h-tap-target max-w-full items-center gap-1 rounded-field px-1 text-left text-note text-ink-2 outline-ink focus-visible:outline-2"
+            >
+              <span className="min-w-0 wrap-anywhere">
+                {target === "new" ? "새 노트에 추가돼요" : `${deck.name} 노트에 추가돼요`}
+              </span>
+              <ChevronDown aria-hidden className="size-4 shrink-0" />
+            </button>
+            {told && <ToldAction told={told} />}
+          </div>
+          {!reading && refinablePhotos.length > 0 && (
+            <RefineRow
+              refinement={refinement}
+              held={held || pending}
+              cards={refinable.length > 0}
+              ask={(kind) => {
+                refinement.refine({ kind }, refinable);
+              }}
+              more={makeMore}
+              inWords={() => {
+                setAsking(true);
+              }}
+            />
+          )}
+        </>
+      }
+      bar={
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setViewed(large?.id ?? null);
+            }}
+            className="pressable flex min-h-tap-target items-center gap-2 rounded-field px-2 text-note font-semibold outline-ink focus-visible:outline-2 lg:hidden"
+          >
+            <PhotoIcon aria-hidden className="size-small-icon shrink-0" />
+            <span className="max-[15rem]:sr-only">원본 사진</span>
+          </button>
+          <SectionMenu
+            sections={groups.flatMap((group, at) =>
+              group.sections.map((section) => ({
+                id: section.id,
+                title: [
+                  ...(several ? [`사진 ${String(at + 1)}`] : []),
+                  ...(!several || group.sections.length > 1 ? [topicOf(section)] : []),
+                ].join(", "),
+                form: formOf(section),
+                pronunciations: section.cards.some((card) => card.pronunciation !== null),
+                extras: section.cards.some((card) => card.extras.length > 0),
+                swappable: section.cards.some((card) => !card.cells && !isWhole(card)),
+                anyIncluded: section.cards.some((card) => included(card, section)),
+                change: (form) => {
+                  changeForm(section, form);
+                },
+                toggle: () => {
+                  toggleSection(section);
+                },
+              })),
+            )}
+            retake={
+              photos.length === 1 && !reading
+                ? {
+                    label: retakeLabel,
+                    pick: () => {
+                      discardThen(() => retakeInput.current?.click());
+                    },
+                  }
+                : undefined
+            }
+          />
+        </>
+      }
+      beside={
+        large && (
+          <>
+            <LargePhoto
+              url={large.url}
+              label={`사진 ${String(read.indexOf(large) + 1)} 크게 보기`}
+              open={() => {
+                setViewed(large.id);
+              }}
+            />
+            {several && <PhotoStrip photos={read} shown={large.id} show={setBeside} />}
+            {large.unread.length === 0 && (
+              <RereadOffer
+                reread={reread}
+                photo={large}
+                disabled={working || pending}
+                beside
+                press={() => {
+                  reread.reread(large);
+                }}
+              />
+            )}
+          </>
+        )
+      }
+      actions={
+        <div className="px-gutter lg:px-0">
+          {reading && (
+            <ReadingBar
+              label={`사진 ${String(batch.length)}장 중 ${String(readCount)}장 읽음`}
+              stop={stopSending}
+            />
+          )}
+          <button
+            type="button"
+            disabled={pending || working || toSave.length === 0}
+            onClick={add}
+            className={`${buttonClass("primary", "cta")} w-full`}
+          >
+            {pending ? "저장 중" : `카드 ${String(cardCount)}장 추가`}
+          </button>
+          {message && !naming && (
+            <p role="alert" className="pt-3 text-note break-keep text-dont-know-text">
+              {message}
+            </p>
+          )}
+        </div>
+      }
+      close={reading ? hide : leave}
     >
       <input
         ref={retakeInput}
@@ -326,73 +543,151 @@ export function PhotoImport({
         onChange={(event) => {
           const chosen = Array.from(event.currentTarget.files ?? []);
           event.currentTarget.value = "";
-          if (!chosen.length) return;
-          retake(chosen);
+          if (chosen.length) retake(chosen);
         }}
         className="sr-only"
       />
-      {failure ? (
-        <ReadingFailure failure={failure} note={jobFailure ? "" : note} />
-      ) : single ? (
-        <SingleReading photo={single} title={title} note={note} />
-      ) : unfinished ? (
-        <ReadingList
-          photos={photos}
-          read={read.length}
-          waiting={waiting}
+      <div inert={held} className={held ? "opacity-50" : ""}>
+        <MadeList
+          groups={groups}
           failed={failed}
-          title={readingTitle}
-          note={note}
-          retry={retry}
-          drop={(photo) => {
-            // With every photo left out, the screen closes.
-            if (!remove((item) => item.id !== photo.id).length) close();
+          retryFailed={retryFailed}
+          dropFailed={() => {
+            remove((photo) => photo.state.kind !== "failed");
+          }}
+          formOf={formOf}
+          collapsed={collapsed}
+          toggleGroup={toggleGroup}
+          included={included}
+          inDeck={inDeck}
+          changed={({ id }) =>
+            !!refinement.refined &&
+            (refinement.refined.changed.has(id) || refinement.refined.added.has(id))
+          }
+          include={(card) => {
+            changeCandidate({ ...card, selected: true });
+          }}
+          edit={(card, section) => {
+            setEditing({ card, section });
+          }}
+          openPhoto={setViewed}
+          placeActions={(photo, place) => [
+            ...(reread.can(photo)
+              ? [
+                  {
+                    label: "다시 읽기",
+                    disabled: working || pending,
+                    press: () => {
+                      reread.reread(photo);
+                    },
+                  },
+                ]
+              : []),
+            ...(refinement.canRefine(photo) && !refinement.usedUp
+              ? [
+                  {
+                    label: "직접 적기",
+                    disabled: working,
+                    press: () => {
+                      setWriting({ photo, place });
+                    },
+                  },
+                ]
+              : []),
+          ]}
+        />
+        {!reading && photos.length < maxPhotos && (
+          <div className="flex pt-3">
+            <PhotoPicker
+              label="사진 더 추가"
+              icon
+              camera={false}
+              multiple
+              look={["flat", "flat"]}
+              disabled={pending || working}
+              pick={(chosen) => {
+                reread.forget();
+                void addBatch(chosen);
+              }}
+            />
+          </div>
+        )}
+      </div>
+      {viewer}
+      {asking && (
+        <WordsSheet
+          title="직접 요청"
+          body="카드에서 바꾸고 싶은 점을 적어 주세요"
+          label="바꾸고 싶은 점"
+          hint="예: 영어 용어도 같이 써 줘"
+          action="카드 바꾸기"
+          maxLength={maxAskChars}
+          draft={asked}
+          keep={setAsked}
+          done={(text) => {
+            setAsking(false);
+            refinement.refine({ kind: "text", text }, refinable);
+          }}
+          close={() => {
+            setAsking(false);
           }}
         />
-      ) : (
-        <div className="flex min-w-0 flex-col">
-          <ImportList
-            groups={groups}
-            deckName={target === "new" ? null : deck.name}
-            chooseDeck={() => {
-              setChoosing(true);
-            }}
-            formOf={formOf}
-            changeForm={changeForm}
-            collapsed={collapsed}
-            toggleGroup={toggleGroup}
-            included={included}
-            inDeck={inDeck}
-            toggleCard={(card, section) => {
-              changeCandidate({ ...card, selected: !included(card, section) });
-            }}
-            toggleSection={toggleSection}
-            edit={(card, section) => {
-              // An edit keeps the row as it was, so an edited duplicate is not left out.
-              setEditing({ ...structuredClone(card), selected: included(card, section) });
-            }}
-          />
-          {photos.length < maxPhotos && (
-            <div className="flex pt-6">
-              <PhotoPicker
-                label="사진 더 추가"
-                icon
-                camera={false}
-                multiple
-                primary={false}
-                disabled={pending}
-                pick={(chosen) => {
-                  void addBatch(chosen);
-                }}
-              />
-            </div>
-          )}
-          {message && !naming && (
-            <p role="alert" className="pt-4 text-caption break-keep text-dont-know-text">
-              {message}
-            </p>
-          )}
-        </div>
+      )}
+      {writing && (
+        <WordsSheet
+          title="못 읽은 글씨"
+          body="적은 내용으로 카드를 더 만들어요"
+          label="사진에 적힌 내용"
+          action="카드 만들기"
+          maxLength={maxMaterialChars}
+          draft={written.get(writing.place) ?? ""}
+          keep={(draft) => {
+            setWritten(new Map(written).set(writing.place, draft));
+          }}
+          picture={
+            <PlacePhoto
+              url={writing.photo.url}
+              place={writing.place}
+              label={`사진 ${String(read.findIndex(({ id }) => id === writing.photo.id) + 1)} 크게 보기`}
+              className="h-37.5 w-full"
+              open={() => {
+                setViewed(writing.photo.id);
+              }}
+            />
+          }
+          done={(text) => {
+            setWriting(null);
+            refinement.makeMore(writing.photo, { place: writing.place, text });
+          }}
+          close={() => {
+            setWriting(null);
+          }}
+        />
+      )}
+      {choosingMore && (
+        <Sheet
+          title="카드를 더 만들 사진"
+          close={() => {
+            setChoosingMore(false);
+          }}
+        >
+          <ul className="divide-y divide-hairline overflow-hidden rounded-group bg-surface">
+            {refinablePhotos.map((photo) => (
+              <li key={photo.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChoosingMore(false);
+                    refinement.makeMore(photo);
+                  }}
+                  className="pressable min-h-button w-full px-4 py-3 text-left text-body"
+                >
+                  사진 {read.indexOf(photo) + 1}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Sheet>
       )}
       {choosing && (
         <TargetSheet
@@ -420,22 +715,41 @@ export function PhotoImport({
           }}
         />
       )}
-      {editing && (
-        <CardEditSheet
-          card={editing}
-          done={(card) => {
-            changeCandidate(card);
-            setEditing(null);
-          }}
-          close={() => {
-            setEditing(null);
-          }}
-        />
-      )}
+      {editing &&
+        edited &&
+        (editing.card.cells || isWhole(editing.card) ? (
+          <MadeCardEditor
+            blocks={edited.blocks}
+            done={(cells) => {
+              applyEdit({
+                ...editing.card,
+                cells,
+                selected: included(editing.card, editing.section),
+              });
+            }}
+            leaveOut={leaveOut}
+            close={() => {
+              setEditing(null);
+            }}
+          />
+        ) : (
+          <CardEditSheet
+            // An edit keeps the card as it was, so an edited duplicate is not left out.
+            card={{
+              ...structuredClone(editing.card),
+              selected: included(editing.card, editing.section),
+            }}
+            done={applyEdit}
+            leaveOut={leaveOut}
+            close={() => {
+              setEditing(null);
+            }}
+          />
+        ))}
       {discarding && (
         <Confirm
           title="찾은 카드를 버릴까요?"
-          consequence={`찾은 카드 ${String(candidates.length)}장이 사라져요. 다시 읽으면 오늘 사진 한도가 다시 쓰여요.`}
+          consequence={`찾은 카드 ${String(found)}장이 사라져요. 다시 읽으면 오늘 사진 한도가 다시 쓰여요.`}
           confirmLabel="버리기"
           destructive
           onConfirm={() => {
@@ -447,6 +761,6 @@ export function PhotoImport({
           }}
         />
       )}
-    </AuthoringScreen>
+    </MakingScreen>
   );
 }

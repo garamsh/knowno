@@ -118,7 +118,7 @@ describe("홈 and the 노트 page", () => {
 
   it("counts the new cards left today across every deck, in the time zone the browser's cookie names", async () => {
     postgrest.seed("decks", deckRow("d-a", "Alpha"), deckRow("d-b", "Beta"));
-    // 5 minutes take 4 new cards a day at the pace while too few answers are stored.
+    // 5 minutes take 4 new cards a day at the pace while no answers are stored.
     postgrest.studySettings.set(testUser.id, {
       daily_minutes: 5,
       updated_at: new Date(start).toISOString(),
@@ -134,7 +134,7 @@ describe("홈 and the 노트 page", () => {
     // before that study day; 07:00 in Los Angeles, inside the study day there.
     const answeredAt = start - 18 * 3_600_000;
     postgrest.seed("card_memories", memoryRow("b-answered", { ...notDue, lastReview: answeredAt }));
-    postgrest.seed("reviews", reviewRow("r1", "b-answered", answeredAt, 1_000));
+    postgrest.seed("reviews", reviewRow("r1", "b-answered", answeredAt, 20_000));
 
     // Without the cookie the day is read in Seoul.
     await renderBoth();
@@ -176,7 +176,7 @@ describe("홈 and the 노트 page", () => {
     expect(screen.queryByRole("heading", { name: title })).not.toBeInTheDocument();
     cleanup();
 
-    // Of 33 reviews at 12 s, 115% of 5 minutes take 28.
+    // Of 33 reviews at 11.2 s, 115% of 5 minutes take 30.
     postgrest.studySettings.set(testUser.id, {
       daily_minutes: 5,
       updated_at: new Date(start).toISOString(),
@@ -192,7 +192,7 @@ describe("홈 and the 노트 page", () => {
     expect(backlog).toHaveClass("bg-hero", "text-on-hero");
     expect(backlog.querySelector('img[src*="knowno-thinking"]')).not.toBeNull();
     expect(
-      hero.getByText("밀린 복습 28장을 급한 것부터 해요. 새 카드는 잠시 쉬어요."),
+      hero.getByText("밀린 복습 30장을 급한 것부터 해요. 새 카드는 잠시 쉬어요."),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "시작" })).toHaveAttribute(
       "href",
@@ -254,23 +254,21 @@ describe("홈 and the 노트 page", () => {
     );
     // Twenty cards first answered two days ago in 90 s, which counts 30, and reviewed yesterday in
     // 24 s.
-    const history = (reviews: number) =>
-      Array.from({ length: 20 }, (_, index) => [
-        reviewRow(`first-${String(index)}`, `h-${String(index)}`, start - 2 * day, 90_000),
-        ...(index < reviews
-          ? [reviewRow(`review-${String(index)}`, `h-${String(index)}`, start - day, 24_000)]
-          : []),
-      ]).flat();
-    // Control: with 19 review cards their pace is unknown, 12 s: 3 at 12 s and 4 at 30 s.
-    postgrest.seed("reviews", ...history(19));
+    const history = Array.from({ length: 20 }, (_, index) => [
+      reviewRow(`first-${String(index)}`, `h-${String(index)}`, start - 2 * day, 90_000),
+      reviewRow(`review-${String(index)}`, `h-${String(index)}`, start - day, 24_000),
+    ]).flat();
+    // Control: with no answer stored, 3 at 11.2 s and 4 at 15.5 s.
     await renderBoth();
-    expect(todayLine()).toBe("오늘 7장 · 약 3분이면 끝나요");
+    expect(todayLine()).toBe("오늘 7장 · 약 2분이면 끝나요");
     cleanup();
 
-    // The twentieth review: 3 at 24 s and 4 at 30 s.
-    postgrest.seed("reviews", ...history(20).slice(-1));
+    // Twenty answers of each kind, half the pace with the default's twenty: a first answer of 20 s,
+    // a later one of 17, and half the default's misses, so 3 at 18 s and 4 at 24.7 s. Counted at
+    // 90 s, the first answers would make it five minutes.
+    postgrest.seed("reviews", ...history);
     await renderBoth();
-    expect(todayLine()).toBe("오늘 7장 · 약 4분이면 끝나요");
+    expect(todayLine()).toBe("오늘 7장 · 약 3분이면 끝나요");
   });
 
   it("reads the day's new cards as the day stood when it started, so answering its reviews leaves them", async () => {
@@ -283,7 +281,7 @@ describe("홈 and the 노트 page", () => {
         cardRow(`new-${String(index)}`, "d-fr", `new ${String(index)}`),
       ),
     );
-    // 5 minutes: 300 s / (about 45 s a new card + 4 reviews at 12 s) is short of the deck's ten.
+    // 5 minutes: 300 s / (about 45 s a new card + 4 reviews at 11 s) is short of the deck's ten.
     postgrest.studySettings.set(testUser.id, {
       daily_minutes: 5,
       updated_at: new Date(start).toISOString(),
@@ -387,7 +385,7 @@ describe("홈 and the 노트 page", () => {
       ...deckRow("d-other", "Other"),
       user_id: otherUser.id,
     });
-    const fronts = ["un", "deux", "trois"];
+    const fronts = ["un", "deux", "trois", "quatre", "cinq"];
     postgrest.seed(
       "cards",
       ...fronts.map((front) => cardRow(`fr-${front}`, "d-fr", front)),
@@ -419,17 +417,17 @@ describe("홈 and the 노트 page", () => {
       })),
     );
 
-    // Three reviews at the unknown pace, 12 s each.
+    // Five reviews at the default pace, 11.2 s each.
     await renderBoth();
-    expect(rowNames()).toEqual(["French, 카드 3장, 오늘 3"]);
-    expect(todayLine()).toBe("오늘 3장 · 약 1분이면 끝나요");
+    expect(rowNames()).toEqual(["French, 카드 5장, 오늘 5"]);
+    expect(todayLine()).toBe("오늘 5장 · 약 1분이면 끝나요");
     cleanup();
 
-    // The other user's next request reads theirs, and nothing of the first user's: 3 at 25 s.
+    // The other user's next request reads theirs, and nothing of the first user's: 5 at 18.5 s.
     setRequestCookies(await signedInCookies(otherUser));
     await renderBoth();
-    expect(rowNames()).toEqual(["Other, 카드 3장, 오늘 3"]);
-    expect(todayLine()).toBe("오늘 3장 · 약 2분이면 끝나요");
+    expect(rowNames()).toEqual(["Other, 카드 5장, 오늘 5"]);
+    expect(todayLine()).toBe("오늘 5장 · 약 2분이면 끝나요");
   });
 
   it("carries no account content: neither the email nor 로그아웃", async () => {
@@ -454,8 +452,8 @@ describe("홈 and the 노트 page", () => {
 
     await renderNotes();
 
-    // New cards are capped at the day's: 18 at 20 minutes, with no answer stored.
-    expect(rowNames()).toEqual(["Big, 카드 1001장, 오늘 18"]);
+    // New cards are capped at the day's: 19 at 20 minutes, with no answer stored.
+    expect(rowNames()).toEqual(["Big, 카드 1001장, 오늘 19"]);
     expect(postgrest.requests.filter((request) => request === "GET cards")).toHaveLength(2);
   });
 
@@ -471,7 +469,7 @@ describe("홈 and the 노트 page", () => {
     await renderNotes();
 
     // Control: every card is read.
-    expect(rowNames()).toEqual(["Big, 카드 2000장, 오늘 18"]);
+    expect(rowNames()).toEqual(["Big, 카드 2000장, 오늘 19"]);
     expect(postgrest.requests.filter((request) => request === "GET cards")).toHaveLength(2);
   });
 

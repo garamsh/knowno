@@ -80,7 +80,7 @@ class Scheduler {
         // in the day it opened in, and its clock may be set back.
         dayStart: min(_toSeconds(dayStart), last),
         dayEnd: max(_toSeconds(dayEnd), last + 1),
-        model: _latest(models),
+        model: latestModel(models),
       );
     } on EngineError catch (cause, stackTrace) {
       Error.throwWithStackTrace(SchedulingFailure(cause), stackTrace);
@@ -175,7 +175,8 @@ Model _model(ScheduleModelRow row) => switch (row.model) {
 };
 
 /// The model the account runs now: the latest of [models], or FSRS-7 with none.
-Model _latest(List<ScheduleModelRow> models) => models.isEmpty
+/// The model of the account's latest of [models], FSRS-7 with none.
+Model latestModel(List<ScheduleModelRow> models) => models.isEmpty
     ? Model.fsrs7
     : _model(models.reduce((a, b) => b.since.isBefore(a.since) ? a : b));
 

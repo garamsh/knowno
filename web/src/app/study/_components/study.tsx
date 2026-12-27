@@ -57,7 +57,7 @@ export async function Study({
   const [read, whole, today] = await Promise.all([
     readLibrary(named),
     readDeckList(),
-    readToday({ streak: true, model: true }),
+    readToday({ streak: true }),
   ]);
   if ("failure" in read) return <Failure failure={read.failure} back={back} />;
   if ("failure" in whole) return <Failure failure={whole.failure} back={back} />;

@@ -42,3 +42,7 @@ This supersedes ADR 0306's run of the whole set on the default branch after each
 - A failure of a target left out of pull requests keeps reaching `dev`.
 - Releases wait for runs by hand.
 - `main` is moved by hand, around `make promote-main`.
+
+## Errata
+
+- 2026-12-27: the decision assumed that the passed check `ci (full)` of a run started by `schedule` or `workflow_dispatch` satisfies `main`'s protection. It does not: GitHub counts a job's check toward a required status check only where `push`, `pull_request`, `pull_request_review`, `pull_request_target`, `deployment` or `deployment_status` started the run ([Troubleshooting required status checks](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks)), and a fast-forward of a protected branch to such a commit was refused with `Required status check "ci (full)" is expected`. The decision stands: the job now also writes a commit status of the same name, which protection counts.

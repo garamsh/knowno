@@ -37,6 +37,7 @@ class StudyRepository {
       _db.cardMemories,
       _db.reviews,
       _db.studySettings,
+      _db.scheduleModels,
     ]),
   );
 
@@ -221,12 +222,12 @@ class StudyRepository {
       _read(() async {
         final rows = await _db
             .customSelect(
-              'SELECT r.card_id, r.reviewed_at, r.duration_ms, ('
+              'SELECT r.card_id, r.rating, r.reviewed_at, r.duration_ms, ('
               'SELECT min(e.reviewed_at) FROM reviews AS e '
               'WHERE e.card_id = r.card_id'
               ') AS first_at FROM reviews AS r '
               'WHERE r.reviewed_at >= ? '
-              'AND r.reviewed_at < ? ORDER BY r.reviewed_at',
+              'AND r.reviewed_at < ? ORDER BY r.reviewed_at, r.id',
               variables: [
                 Variable<DateTime>(storedTime(from)),
                 Variable<DateTime>(storedTime(to)),
@@ -238,6 +239,7 @@ class StudyRepository {
           for (final row in rows)
             (
               card: CardId(row.read<String>('card_id')),
+              answer: answerOf(row.read<String>('rating')),
               at: row.read<DateTime>('reviewed_at'),
               duration: Duration(milliseconds: row.read<int>('duration_ms')),
               firstAt: row.read<DateTime>('first_at'),

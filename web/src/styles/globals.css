@@ -2,6 +2,7 @@
 @import "./admin.css";
 @import "./covers.css";
 @import "./icons.css";
+@import "./home-scene.css";
 
 /* The tokens of app/lib/design/theme.dart (docs/architecture/design/theme.md), light first. */
 @theme {
@@ -19,6 +20,9 @@
   --color-muted: #44527a;
   --color-hairline: #dce5fd;
   --color-outline: #c9d6fb;
+  --color-line: #c9d6fb;
+  --color-line-on-tint: #a9bcf3;
+  --color-accent-on-ink: #c9d6fb;
   --color-brand-tint: #dce5fd;
   --color-hatch: #eef3ff;
   --color-hatch-stripe: #dce5fd;
@@ -104,6 +108,9 @@
   --text-hero-figure: 58px;
   --text-hero-figure--line-height: 68px;
   --text-hero-figure--font-weight: 800;
+  --text-hero-words: 44px;
+  --text-hero-words--line-height: 68px;
+  --text-hero-words--font-weight: 800;
   --text-headline: 20px;
   --text-headline--line-height: 28px;
   --text-headline--font-weight: 800;
@@ -119,6 +126,9 @@
   --text-button: 23px;
   --text-button--line-height: 28px;
   --text-button--font-weight: 800;
+  --text-note: 15px;
+  --text-note--line-height: 22px;
+  --text-note--font-weight: 500;
   --text-secondary: 13px;
   --text-secondary--line-height: 18px;
   --text-secondary--font-weight: 400;
@@ -165,6 +175,10 @@
   --spacing-field: 50px;
   --spacing-search: 48px;
   --spacing-tap-target: 44px;
+  --spacing-flat-button: 56px;
+  --spacing-bar: 48px;
+  --spacing-card-row: 52px;
+  --spacing-large-photo-min: 240px;
   --spacing-deck-tile: 46px;
   --spacing-listed-photo: 96px;
   --spacing-small-icon: 18px;
@@ -191,6 +205,9 @@
   --container-list: 560px;
   --container-study: 720px;
   --container-content: 1040px;
+  /* The making of cards: one column while they are made, and the photo beside the cards made. */
+  --container-making: 600px;
+  --container-made: 1200px;
   /* Both sign-in buttons: the widest Apple's script draws its button (appleid.auth.js 1.5.7). */
   --container-sign-in: 375px;
 
@@ -373,6 +390,17 @@
   }
 }
 
+/*
+ * A window short for its text, as at a large browser zoom, where what stands over a scrolling list
+ * would leave it no room; and one of a few lines.
+ */
+@custom-variant short {
+  @media (max-height: 32rem), (max-height: 40rem) and (max-width: 19rem) {
+    @slot;
+  }
+}
+@custom-variant tiny (@media (max-height: 20rem));
+
 @theme inline {
   --font-sans: var(--font-pretendard), ui-sans-serif, system-ui, sans-serif;
   /* Jua, then Pretendard ExtraBold for a character it lacks: the styles below ask for 800. */
@@ -439,14 +467,17 @@
     --color-muted: #b3bedc;
     --color-hairline: #34405f;
     --color-outline: #34405f;
+    --color-line: #4a587d;
+    --color-line-on-tint: #6377a6;
+    --color-accent-on-ink: #172e94;
     --color-brand-tint: #34405f;
     --color-hatch: #2b3757;
     --color-hatch-stripe: #354262;
     --color-hero: #1a2f78;
     --color-on-hero: #ffffff;
-    --color-on-hero-edge: #4a78d6;
-    --color-hero-button: #8ab4ff;
-    --color-on-hero-button: #0d1424;
+    --color-on-hero-edge: #c9d6fb;
+    --color-hero-button: #ffffff;
+    --color-on-hero-button: #2547d0;
     --color-bar: #2c3a60;
     --color-scrim: #00000099;
     --color-brand: #1a2f78;
@@ -507,14 +538,17 @@
   --color-muted: #b3bedc;
   --color-hairline: #34405f;
   --color-outline: #34405f;
+  --color-line: #4a587d;
+  --color-line-on-tint: #6377a6;
+  --color-accent-on-ink: #172e94;
   --color-brand-tint: #34405f;
   --color-hatch: #2b3757;
   --color-hatch-stripe: #354262;
   --color-hero: #1a2f78;
   --color-on-hero: #ffffff;
-  --color-on-hero-edge: #4a78d6;
-  --color-hero-button: #8ab4ff;
-  --color-on-hero-button: #0d1424;
+  --color-on-hero-edge: #c9d6fb;
+  --color-hero-button: #ffffff;
+  --color-on-hero-button: #2547d0;
   --color-bar: #2c3a60;
   --color-scrim: #00000099;
   --color-brand: #1a2f78;
@@ -778,5 +812,45 @@
   100% {
     opacity: 0;
     transform: translate(10px, -40px);
+  }
+}
+
+/* 홈's scene (ADR 0327): each cloud and tree fades in once it has its place, and then drifts 10 px
+   to either side or leans 1.5 degrees about its foot, out and back over its own --scene-period
+   from the middle, as a sine does. Under reduce motion they stand in the middle. */
+@media (prefers-reduced-motion: no-preference) {
+  .scene-cloud,
+  .scene-tree {
+    animation:
+      scene-in 300ms ease-out,
+      var(--scene-move) calc(var(--scene-period) / 2) cubic-bezier(0.37, 0, 0.63, 1)
+        calc(var(--scene-period) / -4) infinite alternate;
+  }
+  .scene-cloud {
+    --scene-move: scene-drift;
+  }
+  .scene-tree {
+    --scene-move: scene-lean;
+  }
+}
+@keyframes scene-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes scene-drift {
+  from {
+    transform: translateX(-10px);
+  }
+  to {
+    transform: translateX(10px);
+  }
+}
+@keyframes scene-lean {
+  from {
+    transform: rotate(-1.5deg);
+  }
+  to {
+    transform: rotate(1.5deg);
   }
 }

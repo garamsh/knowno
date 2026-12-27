@@ -15,20 +15,45 @@ import 'package:knowno/study/src/study_time.dart';
 import 'fixtures.dart';
 
 /// A study day of [reviews] review cards at [reviewMs] each and [firsts] new
-/// cards at [firstMs] each, every card answered once.
+/// cards at [firstMs] each, every card answered once, with [firstMisses] and
+/// [reviewMisses] of them missed.
 StudyDayTotal _day({
   int reviews = 20,
   int reviewMs = 4000,
   int firsts = 20,
   int firstMs = 8000,
+  int firstMisses = 0,
+  int reviewMisses = 0,
 }) => (
   reviewMs: reviews * reviewMs,
   reviews: reviews,
   firstMs: firsts * firstMs,
   firstAnswers: firsts,
-  reviewCardMs: reviews * reviewMs,
   reviewCards: reviews,
+  firstMisses: firstMisses,
+  reviewMisses: reviewMisses,
 );
+
+Pace _pace(List<StudyDayTotal> days) => paceOf(days, model: Model.fsrs7);
+
+DayLoad _load(List<StudyDayTotal> days, {required int due}) =>
+    DayLoad.of(days, due: due, model: Model.fsrs7);
+
+/// The time of one answer over [days] by ADR 0085: the mean, each day weighted.
+int _answerMs(
+  List<StudyDayTotal> days,
+  int Function(StudyDayTotal) ms,
+  int Function(StudyDayTotal) n,
+) {
+  var time = 0.0;
+  var number = 0.0;
+  for (final (index, day) in days.indexed) {
+    final weight = pow(0.5, (days.length - 1 - index) / paceHalfLife);
+    time += weight * ms(day);
+    number += weight * n(day);
+  }
+  return days.isEmpty ? defaultAnswerMs : (time / number).round();
+}
 
 /// UTC as the device's time zone.
 Duration _utc(DateTime _) => Duration.zero;
@@ -58,27 +83,36 @@ void main() {
   // The figures themselves are held to the shared fixture, in
   // study_plan_fixture_test.dart.
   group('the figure', () {
-    test('a card counts with every answer to it: a new card with its re-shows of the day, a review card with its own', () {
-      // 20 new cards and 20 review cards, each answered at 6 s then at 3 s.
-      const day = (
-        reviewMs: 20 * 3000 + 20 * 9000,
-        reviews: 60,
-        firstMs: 20 * 6000,
-        firstAnswers: 20,
-        reviewCardMs: 20 * 9000,
-        reviewCards: 20,
-      );
+    test('a card is expected to take the answers the user\'s misses bring, at the user\'s own times, a new card and a review apart', () {
+      // 980 of each kind with the 20 the defaults count as: a first answer
+      // takes 8.04 s and a later one 4.12 s; 49.2% of the review cards are
+      // missed, and 10.28% of the new.
+      final days = [
+        _day(reviews: 980, firsts: 980, reviewMisses: 490, firstMisses: 98),
+      ];
 
-      expect(paceOf([day]), const Pace(reviewMs: 9000, firstMs: 9000));
+      // 4.12 s x (1 + 0.492 / 0.85), and
+      // 8.04 s + 4.12 s x 0.1028 x (1 / 0.85 + 1 + 0.1 / 0.85).
+      expect(_pace(days), const Pace(reviewMs: 6505, firstMs: 9012));
+      // Under FSRS-6 a new card known after a miss does not come once more.
+      expect(
+        paceOf(days, model: Model.fsrs6),
+        const Pace(reviewMs: 6505, firstMs: 8538),
+      );
+      // Control: with none missed each takes little more than its one answer.
+      expect(
+        _pace([_day(reviews: 980, firsts: 980)]),
+        const Pace(reviewMs: 4130, firstMs: 8085),
+      );
     });
 
-    test('the default is 20 minutes, the minutes run from 5 to 180 in steps of 5, and with no history the first day takes 18 new cards', () {
+    test('the default is 20 minutes, the minutes run from 5 to 180 in steps of 5, and with no history the first day takes 19 new cards', () {
       expect(defaultDailyMinutes, 20);
       expect((minDailyMinutes, maxDailyMinutes), (5, 180));
       expect(dailyMinuteStep, 5);
-      expect(paceOf(const []), Pace.unknown);
-      final load = DayLoad.of(const [], due: 0);
-      expect(load.newCards(defaultDailyMinutes), 18);
+      expect(_pace(const []), const Pace(reviewMs: 11176, firstMs: 15506));
+      final load = _load(const [], due: 0);
+      expect(load.newCards(defaultDailyMinutes), 19);
     });
 
     test('a day finished by ADR 0085\'s figure is finished by this one, whatever the history', () {
@@ -96,15 +130,18 @@ void main() {
         ];
         final due = random.nextInt(120);
         final minutes = 5 + random.nextInt(30);
-        // Every card answered once, so a card's pace is an answer's.
-        final pace = days.isEmpty
-            ? const Pace(reviewMs: defaultAnswerMs, firstMs: defaultAnswerMs)
-            : paceOf(days);
-        final before = max(
-          0,
-          (minutes * 60000 - due * pace.reviewMs) ~/ pace.firstMs,
+        final review = _answerMs(
+          days,
+          (day) => day.reviewMs,
+          (day) => day.reviews,
         );
-        final load = DayLoad.of(days, due: due);
+        final first = _answerMs(
+          days,
+          (day) => day.firstMs,
+          (day) => day.firstAnswers,
+        );
+        final before = max(0, (minutes * 60000 - due * review) ~/ first);
+        final load = _load(days, due: due);
         final day = StudyDay.at(
           _now,
           firstAnswers: {
@@ -149,30 +186,33 @@ void main() {
           ...List.filled(7, _day(reviews: 10)),
         ];
 
-        // Nearer the week's 4 s than the month's 8.
-        expect(paceOf(days).reviewMs, lessThan(6000));
+        // Nearer the 4.4 s of a month like the week than the 8.2 s of one like
+        // the month.
+        expect(_pace(days).reviewMs, 6194);
       },
     );
 
-    test('a kind with fewer than 20 cards in the window is taken at its unknown pace', () {
-      final days = [_day(reviews: 19, firsts: 20)];
+    test(
+      'the pace moves from the defaults to the user\'s own as the answers come',
+      () {
+        int after(int count) =>
+            _pace([_day(reviews: count, firsts: count)]).reviewMs;
 
-      expect(
-        paceOf(days),
-        const Pace(reviewMs: defaultReviewCardMs, firstMs: 8000),
-      );
-    });
+        // 11.2 s with no answer, half way at as many as the defaults count as,
+        // then the user's 4 s.
+        expect([0, 20, 980, 100000].map(after), [11176, 7412, 4130, 4001]);
+      },
+    );
 
     test('a day takes one review at least, however long a card takes', () {
-      expect(DayLoad.of([_day(reviewMs: 100000)], due: 9).reviews(5), 3);
-      expect(DayLoad.of([_day(reviewMs: 400000)], due: 9).reviews(5), 1);
+      expect(_load([_day(reviewMs: 100000)], due: 9).reviews(5), 5);
+      expect(_load([_day(reviewMs: 800000)], due: 9).reviews(5), 1);
     });
 
-    test('a card takes at least a millisecond, so answers of no time still give a day its cards', () {
-      final load = DayLoad.of([_day(reviewMs: 0, firstMs: 0)], due: 0);
+    test('answers of no time still give a day its cards', () {
+      final load = _load([_day(reviewMs: 0, firstMs: 0)], due: 0);
 
-      expect(load.pace, const Pace(reviewMs: 1, firstMs: 1));
-      expect(load.newCards(5), 60000);
+      expect(load.newCards(5), 10);
     });
   });
 
@@ -290,8 +330,8 @@ void main() {
         _utc,
       );
       expect(window, hasLength(30));
-      // 20 min / (12 s a new card, answered twice, + 4 reviews at 12 s).
-      expect(day.newCardsLeft, 20);
+      // 20 min / (8 s a new card + 4 reviews at 7.8 s).
+      expect(day.newCardsLeft, 30);
 
       // Ten earlier study days of 25 s answers, before the window: the longer
       // history another device holds, of a card with no state, so only the

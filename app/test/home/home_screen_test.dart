@@ -480,19 +480,15 @@ void main() {
           due: {'Alpha': 1, 'Beta': 3},
         );
         final colors = AppColors.of(tester.element(find.byType(HomeTab)));
-        final sky = tester.widget<DecoratedBox>(
+        final sky = tester.widget<ColoredBox>(
           find
               .ancestor(
                 of: shownText('7 cards'),
-                matching: find.byWidgetPredicate(
-                  (widget) =>
-                      widget is DecoratedBox &&
-                      widget.decoration is ShapeDecoration,
-                ),
+                matching: find.byType(ColoredBox),
               )
               .first,
         );
-        expect((sky.decoration as ShapeDecoration).color, colors.hero);
+        expect(sky.color, colors.hero);
         expect(shownText('Today'), findsWidgets);
         expect(
           tester.getRect(shownText('Today').first).bottom,
@@ -607,17 +603,17 @@ void main() {
     testWidgets(
       'in a backlog that fills the day the hero says so and Start studies every deck',
       (tester) async {
-        // Of 120 reviews at 12 s, 115% of the 20 minutes take 115.
+        // Of 130 reviews at 11.2 s, 115% of the 20 minutes take 123.
         final list = await _open(
           tester,
           fresh: {'Gamma': 1},
-          due: {'Alpha': 70, 'Beta': 50},
+          due: {'Alpha': 80, 'Beta': 50},
           dueDays: 30,
         );
         expect(shownText('Pick up where you left off'), findsOneWidget);
         expect(
           shownText(
-            '115 overdue reviews, most urgent first. New cards wait for now.',
+            '123 overdue reviews, most urgent first. New cards wait for now.',
           ),
           findsOneWidget,
         );
@@ -1057,8 +1053,8 @@ void main() {
           // Wide enough for the sheet's tiles in the test font.
           screen: const Size(800, 844),
         );
-        // 20 minutes at the unknown pace: 18 new cards.
-        expect(shownText('18 cards'), findsOneWidget);
+        // 20 minutes at the default pace: 19 new cards.
+        expect(shownText('19 cards'), findsOneWidget);
         await _openMinutes(tester);
         AppButton save() =>
             tester.widget<AppButton>(widgetWithShownText(AppButton, 'Save'));
@@ -1076,8 +1072,8 @@ void main() {
         final number = find.bySemanticsLabel('20 minutes a day, tap to type');
         expect(number, findsOneWidget);
         expect(tile('New cards a day'), findsOneWidget);
-        expect(tile('About 18'), findsOneWidget);
-        // 18 today, the other 4 tomorrow.
+        expect(tile('About 19'), findsOneWidget);
+        // 19 today, the other 3 tomorrow.
         expect(tile('All new cards started'), findsOneWidget);
         expect(tile('In 1 day'), findsOneWidget);
 

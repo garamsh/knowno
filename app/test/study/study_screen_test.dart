@@ -327,9 +327,9 @@ Future<_Study> _open(
   final seeding = StudyRepository(db, newId: () => 'seed${ids++}');
   final deck = (await tester.runAsync(() async {
     final deck = await deckRepository.createDeck('French');
-    // 32 minutes at the pace while too few answers are stored: [_quota] new
+    // 31 minutes at the pace while no answer is stored: [_quota] new
     // cards a day.
-    await seeding.setDailyMinutes(32, at: created);
+    await seeding.setDailyMinutes(31, at: created);
     // Cards of another deck answered today, which take the day's new cards.
     if (answeredElsewhere > 0) {
       final other = await deckRepository.createDeck('Spanish');

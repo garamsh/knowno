@@ -633,6 +633,37 @@ void main() {
       await a.sync(_grace);
       expect(await a.deckNames(), ['Grace\'s']);
     });
+
+    test('what the device keeps beside the rows is cleared for another account and at sign-out, and not for the owner\'s own runs', () async {
+      final cleared = <UserId?>[];
+      Exception? failure;
+      final store = SyncStore(
+        a.db,
+        scheduler,
+        clock: () => a.now,
+        clearRest: ({deleted}) async {
+          cleared.add(deleted);
+          if (failure case final failure?) throw failure;
+        },
+      );
+      await store.claim(_ada);
+      await store.claim(_ada);
+      expect(cleared, isEmpty);
+
+      await store.claim(_grace);
+      expect(cleared, [null]);
+
+      // The rows go even where the rest cannot.
+      await a.deck.createDeck('Grace\'s');
+      failure = Exception('disk');
+      await expectLater(
+        store.clear(deleted: _grace),
+        throwsA(isA<SyncFailed>()),
+      );
+      expect(cleared, [null, _grace]);
+      expect(await a.deckNames(), isEmpty);
+      expect(await store.owner(), isNull);
+    });
   });
 
   group('study goals', () {
