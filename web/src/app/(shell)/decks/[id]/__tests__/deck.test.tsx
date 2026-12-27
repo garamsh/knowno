@@ -360,7 +360,7 @@ describe("the deck page", () => {
     await open("d-empty");
     expect(screen.getByRole("region", { name: "아직 카드가 없어요" })).toBeInTheDocument();
     // An empty note is its name, one sentence and one action: it draws no caption.
-    expect(typeSizesOf(document.body)).toEqual([16, 26, 28]);
+    expect(typeSizesOf(document.body)).toEqual([16, 28]);
   });
 
   it("keeps a heading above a failed read, with 다시 시도", async () => {
@@ -447,7 +447,7 @@ describe("the deck page", () => {
     // It stands alone: nothing counts or studies the cards the search left out.
     expect(screen.queryByRole("heading", { name: "카드 3" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /^이 노트 학습/ })).not.toBeInTheDocument();
-    expect(typeSizesOf(document.body)).toEqual([16, 26, 28]);
+    expect(typeSizesOf(document.body)).toEqual([16, 28]);
     await user.click(screen.getByRole("button", { name: "검색 지우기" }));
     expect(searchBox()).toHaveValue("");
     expect(searchBox()).toHaveFocus();

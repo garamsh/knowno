@@ -31,7 +31,7 @@ export function EmptyState({
     >
       {first && <Mascot expression="thinking" className="mb-4.5 size-33" />}
       <div role={first ? undefined : "status"}>
-        <h2 id={id} className="text-title break-words break-keep">
+        <h2 id={id} className="text-deck-title break-words break-keep">
           {title}
         </h2>
         {line && <p className="mt-1.5 text-body break-keep text-muted">{line}</p>}

@@ -78,7 +78,7 @@ class SliverEmptyState extends StatelessWidget {
                     keepWords(title),
                     semanticsLabel: title,
                     textAlign: TextAlign.center,
-                    style: AppType.title.copyWith(color: colors.ink),
+                    style: AppType.deckTitle.copyWith(color: colors.ink),
                   ),
                 ),
                 if (line != null) ...[
