@@ -1075,12 +1075,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String dailyLimitReachedOf(int limit) {
-    return 'You\'ve used today\'s $limit photos. Try again tomorrow.';
+    String _temp0 = intl.Intl.pluralLogic(
+      limit,
+      locale: localeName,
+      other: '$limit pages',
+      one: '1 page',
+    );
+    return 'You\'ve used all $_temp0 for today. You can use more tomorrow.';
   }
 
   @override
   String monthlyLimitReachedOf(int limit) {
-    return 'You\'ve used this month\'s $limit photos. Try again on the 1st of next month.';
+    String _temp0 = intl.Intl.pluralLogic(
+      limit,
+      locale: localeName,
+      other: '$limit pages',
+      one: '1 page',
+    );
+    return 'You\'ve used all $_temp0 for this month. You can use more on the 1st of next month.';
   }
 
   @override
@@ -1145,10 +1157,11 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp1 = intl.Intl.pluralLogic(
       copies,
       locale: localeName,
-      other: 'copied $copies times',
-      one: 'copied once',
+      other: ' · copied $copies times',
+      one: ' · copied once',
+      zero: '',
     );
-    return '$owner · $_temp0 · $_temp1';
+    return '$owner · $_temp0$_temp1';
   }
 
   @override

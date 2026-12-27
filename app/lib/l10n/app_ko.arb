@@ -622,9 +622,9 @@
   "@noCardsFound": {"description": "Photo import failure: the model found no card on the page."},
   "accountSuspended": "이 계정은 이용이 정지됐어요. 문의는 sauce@garam.sh로 보내 주세요.",
   "@accountSuspended": {"description": "Shown when a suspended account tries to sign in or make cards from a photo."},
-  "dailyLimitReachedOf": "오늘 사진으로 만들 수 있는 {limit}장을 다 썼어요. 내일 다시 시도해 주세요.",
+  "dailyLimitReachedOf": "오늘 {limit}장을 다 썼어요. 내일 다시 쓸 수 있어요.",
   "@dailyLimitReachedOf": {"description": "Photo import failure: the user's plan's daily extraction limit, which the server states, was reached.", "placeholders": {"limit": {"type": "int"}}},
-  "monthlyLimitReachedOf": "이번 달 사진으로 만들 수 있는 {limit}장을 다 썼어요. 다음 달 1일에 다시 시도해 주세요.",
+  "monthlyLimitReachedOf": "이번 달 {limit}장을 다 썼어요. 다음 달 1일에 다시 쓸 수 있어요.",
   "@monthlyLimitReachedOf": {"description": "Photo import failure: the user's plan's monthly extraction limit, which the server states, was reached; it resets on the 1st at 00:00 Korean time.", "placeholders": {"limit": {"type": "int"}}},
   "modelFailed": "카드를 읽지 못했어요. 잠시 후 다시 시도해 주세요.",
   "@modelFailed": {"description": "Photo import failure: the model failed."},
@@ -656,7 +656,7 @@
   "@sortNewest": {"description": "Browse sort: most recently published first."},
   "sortMostCopied": "가져오기 많은 순",
   "@sortMostCopied": {"description": "Browse sort: most copied first."},
-  "publicDeckLine": "{owner} · 카드 {cards}장 · 가져오기 {copies}회",
+  "publicDeckLine": "{owner} · 카드 {cards}장{copies, plural, =0{} other{ · 가져오기 {copies}회}}",
   "@publicDeckLine": {
     "description": "A public deck's owner display name, card count and copy count.",
     "placeholders": {"owner": {"type": "String"}, "cards": {"type": "int"}, "copies": {"type": "int"}}
