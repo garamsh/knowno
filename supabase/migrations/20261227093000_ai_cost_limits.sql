@@ -3,7 +3,7 @@
 -- and a message.
 --
 -- `private.ai_cost_month` is the one sum, of what the calls recorded since the 1st of the month in
--- Asia/Seoul used, a failed one too, at `private.model_prices`. A model without a price is charged
+-- Asia/Seoul, and none before this migration ran, used, a failed one too, at `private.model_prices`. A model without a price is charged
 -- at `private.ai_cost_settings`, never at nothing, and `public.admin_unpriced_models` names it. The
 -- first read of a photo by `extract-cards` is its plan's photo limit's and is no part of the sum.
 --
@@ -15,6 +15,7 @@
 -- Revert, run once against production before `private.revert_refinements()`, the assistant's
 -- reverts and that of the admin's costs if those are run too, the functions of the `assistant` bundle going back first:
 -- `select private.revert_ai_cost_limits();`, then `drop function private.revert_ai_cost_limits();`.
+-- Run again after that, this migration counts from then on, and what an admin set is as it starts here.
 
 -- Each plan's limits, null for none: the won a month, the web searches a month and those of one
 -- message. Who set them and when.
@@ -32,7 +33,7 @@ create index ai_cost_limits_set_by on private.ai_cost_limits (set_by);
 insert into private.ai_cost_limits (plan, monthly_krw, monthly_searches, message_searches) values
   ('free', 200, 0, 1), ('pro', 1900, 20, 1), ('max', null, 20, 1), ('special', null, null, null);
 
--- What every sum is made with, one row: the won a dollar, and the price of a model that has none in
+-- What every sum is made with, one row: the won a dollar, when the counting began, and the price of a model that has none in
 -- `private.model_prices`, in the units that table has. It starts at twice what the models that serve
 -- the plans cost on 2026-12-27.
 create table private.ai_cost_settings (
@@ -42,6 +43,7 @@ create table private.ai_cost_settings (
   output_usd numeric not null check (output_usd between 0 and 10000),
   search_usd numeric not null check (search_usd between 0 and 10000),
   cache_read_usd numeric not null check (cache_read_usd between 0 and 10000),
+  counts_from timestamptz not null default now(),
   set_by uuid references auth.users on delete set null,
   set_at timestamptz not null default now()
 );
@@ -60,8 +62,18 @@ revoke all on private.ai_cost_limits, private.ai_cost_settings
 update private.assistant_token_budgets set daily_tokens = 3000000
   where plan = 'special' and daily_tokens is null and set_by is null;
 
--- The won [user_id]'s calls cost since the 1st of the month in Asia/Seoul: the one sum the limit is
--- held to. Whatever else is to count is one more part of `calls`. A call is priced as
+-- Since when the month's calls count: the 1st in Asia/Seoul, or when the counting began if later.
+create function private.ai_month_start() returns timestamptz
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select greatest(date_trunc('month', now(), 'Asia/Seoul'),
+    (select x.counts_from from private.ai_cost_settings as x));
+$$;
+
+-- The won [user_id]'s calls cost since `private.ai_month_start`: the one sum the limit is held to. Whatever else is to count is one more part of `calls`. A call is priced as
 -- `public.admin_assistant_cost` prices it: at the price in effect when it was made, or at the
 -- model's first when it was made before any.
 create function private.ai_cost_month(user_id uuid) returns numeric
@@ -77,13 +89,13 @@ as $$
     from private.assistant_messages as m
     left join private.refinements as r on r.message_id = m.id
     where m.user_id = ai_cost_month.user_id and m.outcome is not null
-      and m.created_at >= date_trunc('month', now(), 'Asia/Seoul')
+      and m.created_at >= private.ai_month_start()
     union all
     select s.created_at, s.input_tokens, s.output_tokens, s.cache_read_tokens, 0,
       s.configuration_id, true
     from private.assistant_job_steps as s
     where s.user_id = ai_cost_month.user_id and s.outcome is not null
-      and s.created_at >= date_trunc('month', now(), 'Asia/Seoul')
+      and s.created_at >= private.ai_month_start()
   )
   select coalesce(sum((
     (u.input_tokens - least(u.cache_read_tokens, u.input_tokens))
@@ -106,7 +118,8 @@ as $$
   ) as p on true;
 $$;
 
--- Whether [user_id] has spent the month of [plan].
+-- Whether [user_id] has spent the month of [plan]. Without the settings no call has a price, so a
+-- plan with a limit counts as spent.
 create function private.ai_cost_spent(user_id uuid, plan text) returns boolean
 language sql
 stable
@@ -116,10 +129,12 @@ as $$
   select exists (
     select from private.ai_cost_limits as l
     where l.plan = ai_cost_spent.plan
-      and private.ai_cost_month(ai_cost_spent.user_id) >= l.monthly_krw);
+      and l.monthly_krw is not null
+      and (not exists (select from private.ai_cost_settings)
+        or private.ai_cost_month(ai_cost_spent.user_id) >= l.monthly_krw));
 $$;
 
--- The web searches of [user_id]'s messages since the 1st of the month in Asia/Seoul.
+-- The web searches of [user_id]'s messages since `private.ai_month_start`.
 create function private.web_searches_month(user_id uuid) returns integer
 language sql
 stable
@@ -129,10 +144,10 @@ as $$
   select coalesce(sum(m.web_search_requests), 0)::integer
   from private.assistant_messages as m
   where m.user_id = web_searches_month.user_id
-    and m.created_at >= date_trunc('month', now(), 'Asia/Seoul');
+    and m.created_at >= private.ai_month_start();
 $$;
 
-revoke all on function private.ai_cost_month(uuid), private.ai_cost_spent(uuid, text),
+revoke all on function private.ai_month_start(), private.ai_cost_month(uuid), private.ai_cost_spent(uuid, text),
   private.web_searches_month(uuid)
   from public, anon, authenticated, service_role;
 
@@ -391,8 +406,8 @@ begin
 end;
 $$;
 
--- Sets [plan]'s limits, null for none, and records them with those before: 'set'; 'unchanged' for
--- the limits it has, 'bad_plan' for a plan that has none, and 'bad_limits' outside 0 to 10,000,000
+-- Sets [plan]'s limits, null for none, and records them with those before: 'set'; 'reauth' without
+-- a sign-in within the last 10 minutes, 'unchanged' for the limits it has, 'bad_plan' for a plan that has none, and 'bad_limits' outside 0 to 10,000,000
 -- won, 0 to 100,000 searches a month or 0 to 10 a message, each recording nothing.
 create function public.admin_set_ai_cost_limits(
   plan text, monthly_krw integer, monthly_searches integer, message_searches integer
@@ -405,6 +420,9 @@ declare
   caller uuid := private.require_admin();
   before private.ai_cost_limits;
 begin
+  if not private.signed_in_recently() then
+    return 'reauth';
+  end if;
   select l.* into before from private.ai_cost_limits as l
     where l.plan = admin_set_ai_cost_limits.plan
     for update;
@@ -444,7 +462,7 @@ $$;
 create function public.admin_ai_cost_settings()
 returns table (
   krw_per_usd numeric, input_usd numeric, output_usd numeric, search_usd numeric,
-  cache_read_usd numeric, set_by_email text, set_at timestamptz
+  cache_read_usd numeric, counts_from timestamptz, set_by_email text, set_at timestamptz
 )
 language plpgsql
 stable
@@ -455,13 +473,14 @@ begin
   perform private.require_admin();
   return query
   select x.krw_per_usd, x.input_usd, x.output_usd, x.search_usd, x.cache_read_usd,
-    u.email::text, x.set_at
+    x.counts_from, u.email::text, x.set_at
   from private.ai_cost_settings as x
   left join auth.users as u on u.id = x.set_by;
 end;
 $$;
 
--- Sets them and records them with those before: 'set'; 'unchanged' for those it has, and
+-- Sets them and records them with those before: 'set'; 'reauth' without a sign-in within the last
+-- 10 minutes, 'unchanged' for those it has, and
 -- 'bad_settings' for one missing, a rate outside 1 to 100,000 or a price outside 0 to 10,000, each
 -- recording nothing.
 create function public.admin_set_ai_cost_settings(
@@ -479,6 +498,9 @@ declare
     admin_set_ai_cost_settings.output_usd, admin_set_ai_cost_settings.search_usd,
     admin_set_ai_cost_settings.cache_read_usd];
 begin
+  if not private.signed_in_recently() then
+    return 'reauth';
+  end if;
   if admin_set_ai_cost_settings.krw_per_usd is null
     or admin_set_ai_cost_settings.krw_per_usd not between 1 and 100000
     or exists (select from unnest(prices) as p where p is null or p not between 0 and 10000)
@@ -978,6 +1000,7 @@ begin
   drop function private.web_searches_month(uuid);
   drop function private.ai_cost_spent(uuid, text);
   drop function private.ai_cost_month(uuid);
+  drop function private.ai_month_start();
   drop table private.ai_cost_settings;
   drop table private.ai_cost_limits;
   update private.assistant_token_budgets set daily_tokens = null

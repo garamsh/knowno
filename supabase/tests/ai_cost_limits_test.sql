@@ -1,9 +1,10 @@
 -- What a user's AI may cost in a month (ADR 0314): one sum in won over the messages, the photo reads
--- and the refinements, each at its own model's price or, without one, at the settings'; a month
--- spent lets no message, refinement or photo read begin; the web searches; one message and three
--- photo reads at a time; the admin functions; and a revert that changes 스페셜's budget alone.
+-- and the refinements, each at its own model's price or, without one, at the settings', and none from
+-- before the counting began; a month spent lets no message, refinement or photo read begin; the web
+-- searches; one message and three photo reads at a time; the admin functions; and a revert that
+-- changes 스페셜's budget alone.
 begin;
-select plan(54);
+select plan(64);
 
 -- A is an admin, so on 스페셜; B is on Free, C on Pro and D on Max.
 insert into auth.users (id, email, created_at) values
@@ -37,11 +38,12 @@ create function pg_temp.id_of(who text) returns uuid language sql immutable as $
   select ('00000000-0000-4000-8000-00000000000' || who)::uuid;
 $$;
 
-create function pg_temp.sign_in(who text) returns void language plpgsql as $$
+create function pg_temp.sign_in(who text, ago integer default 0) returns void language plpgsql as $$
 begin
   perform set_config('role', 'authenticated', true);
   perform set_config('request.jwt.claims',
-    format('{"sub":"%s","role":"authenticated"}', pg_temp.id_of(who)), true);
+    format('{"sub":"%s","role":"authenticated","amr":[{"method":"oauth","timestamp":%s}]}',
+      pg_temp.id_of(who), floor(extract(epoch from now())) - ago), true);
 end;
 $$;
 
@@ -130,6 +132,29 @@ select results_eq(
   $$values ('free', 200000::bigint), ('max', 6000000), ('pro', 2000000), ('special', 3000000)$$,
   '스페셜 has a daily budget, and the others'' are as they were');
 
+-- What was used before the counting began counts nowhere: 2,030 won, 30 searches and a photo read of
+-- C, on Pro.
+
+select pg_temp.spend('c', 0, 0, 1400000, 30, x.counts_from - interval '1 microsecond')
+  from private.ai_cost_settings as x;
+insert into private.assistant_job_steps (user_id, position, plan, configuration_id, outcome,
+    input_tokens, output_tokens, reasoning_tokens, latency_ms, created_at)
+  select pg_temp.id_of('c'), 1, 'pro', pg_temp.config_of('c'), 'ok', 0, 10000, 0, 1,
+    x.counts_from - interval '1 microsecond' from private.ai_cost_settings as x;
+select is(pg_temp.won('c'), 0::numeric, 'a call before the counting began costs nothing of the month');
+select results_eq($$select allowed, month_spent, web_search from pg_temp.start('c')$$,
+  $$values (true, false, true)$$, 'and holds back no message and no search');
+delete from private.assistant_messages where outcome is null;
+update private.ai_cost_settings set counts_from = counts_from - interval '1 microsecond';
+select is(pg_temp.won('c'), 2653.500, 'control: calls at the moment it began are counted');
+select results_eq($$select allowed, month_spent from pg_temp.start('c')$$, $$values (false, true)$$,
+  'and hold the next message back');
+delete from private.assistant_messages;
+delete from private.assistant_job_steps;
+-- A later month: the counting began in the one before.
+update private.ai_cost_settings
+  set counts_from = date_trunc('month', now(), 'Asia/Seoul') - interval '10 days';
+
 -- The sum. 50,000 tokens sent new, 50,000 from the cache, 100,000 written and 2 searches.
 
 select is(pg_temp.won('b'), 0::numeric, 'a user of no call has spent nothing');
@@ -161,7 +186,7 @@ select is(pg_temp.won('b'), 100.775, 'a call at the month''s first moment in Seo
 update private.assistant_messages
   set created_at = date_trunc('month', now(), 'Asia/Seoul') - interval '1 microsecond'
   where id = (select id from call);
-select is(pg_temp.won('b'), 0::numeric, 'and one just before it does not');
+select is(pg_temp.won('b'), 0::numeric, 'and one just before it does not, after the counting began too');
 select is(pg_temp.won('c'), 0::numeric, 'nor does another user''s');
 update private.assistant_messages set created_at = now() where id = (select id from call);
 
@@ -257,6 +282,21 @@ select results_eq($$select allowed, web_search from pg_temp.start('c')$$, $$valu
   'and after it a message begins without search');
 delete from private.assistant_messages;
 
+-- Without the settings, which price every call and say when the counting began.
+
+create temp table settings as select * from private.ai_cost_settings;
+delete from private.ai_cost_settings;
+select pg_temp.spend('d', 0, 0, 0, 20, date_trunc('month', now(), 'Asia/Seoul'));
+select results_eq(
+  $$select who, s.allowed, s.month_spent, s.web_search from unnest(array['a', 'c', 'd']) as who,
+    lateral pg_temp.start(who) as s order by who$$,
+  $$values ('a', true, false, true), ('c', false, true, true), ('d', true, false, false)$$,
+  'a plan with a limit in won begins nothing, and the searches count from the 1st');
+insert into private.ai_cost_settings select * from settings;
+select results_eq($$select s.allowed, s.month_spent from pg_temp.start('c') as s$$,
+  $$values (true, false)$$, 'and with them it begins again');
+delete from private.assistant_messages;
+
 -- The admin's figure of the same calls, of one user and every model priced: a message, one that
 -- failed, a refinement of cards alone, one beside a photo and a photo of the chat.
 
@@ -299,6 +339,12 @@ select throws_ok($$select public.admin_set_ai_cost_settings(1, 0, 0, 0, 0)$$, '4
   'nor the prices');
 select throws_ok($$select * from public.admin_unpriced_models()$$, '42501', null,
   'nor asks which model has none');
+select pg_temp.sign_in('a', 660);
+select is(public.admin_set_ai_cost_limits('free', 250, 0, 1), 'reauth',
+  'an admin who signed in over 10 minutes ago sets no limits');
+select is(public.admin_set_ai_cost_settings(1500, 0.2, 1, 14, 0.02), 'reauth', 'nor the prices');
+select is((select count(*) from public.admin_ai_cost_limits() where set_by_email is not null),
+  0::bigint, 'and neither was changed');
 select pg_temp.sign_in('a');
 select results_eq(
   $$select public.admin_set_ai_cost_limits(plan, krw, month, message) from (values
@@ -319,6 +365,8 @@ select results_eq($$select krw_per_usd, output_usd from public.admin_ai_cost_set
 select results_eq($$select * from public.admin_unpriced_models()$$,
   $$values ('openrouter', 'vendor/reads', array['free', 'max', 'pro', 'special'])$$,
   'the reading model has no price, and the one that has is not named');
+select is((select counts_from from public.admin_ai_cost_settings()),
+  date_trunc('month', now(), 'Asia/Seoul') - interval '10 days', 'with when the counting began');
 reset role;
 select results_eq(
   $$select action, detail ->> 'monthly_krw_before', detail ->> 'krw_per_usd_before'
