@@ -358,6 +358,16 @@ describe("the photos before cards are made of them", () => {
     await heading("사진 2장");
     expect(screen.getByText("처음 2장만 담았어요")).toBeInTheDocument();
   });
+  it.each([
+    ["the plan takes one at once", 9, 1, "한 번에 1장만 담을 수 있어요", "처음 1장만 담았어요"],
+    ["one is left", 1, 10, "처음 1장만 담았어요", "한 번에 1장만 담을 수 있어요"],
+  ])("are cut to one as %s, which is said", async (_, left, pick, said, other) => {
+    allow(10, 10 - left, "month", { pick_photos: pick });
+    await gather(3);
+    await heading("사진 1장");
+    expect(screen.getByText(said)).toBeInTheDocument();
+    expect(screen.queryByText(other)).not.toBeInTheDocument();
+  });
   it("are one on 무료, which is told of 플러스", async () => {
     allow(1, 0, "month", { pick_photos: 1 });
     server.use(myPlan(planRow("free")));

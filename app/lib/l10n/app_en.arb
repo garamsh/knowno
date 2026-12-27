@@ -719,6 +719,7 @@
   "photosFrom": "Photos",
   "gatherTitle": "{count, plural, =1{1 photo} other{{count} photos}}",
   "photosAtOnce": "Up to {count} at a time",
+  "photoOneAtOnce": "1 at a time",
   "photoTurnsLeftMonth": "{count} left this month",
   "photoTurnsLeftToday": "{count} left today",
   "photosLeftMonth": "{count} left this month",

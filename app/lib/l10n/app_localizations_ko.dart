@@ -2555,6 +2555,9 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get photoOneAtOnce => '한 번에 1장';
+
+  @override
   String photoTurnsLeftMonth(int count) {
     return '이번 달 $count번 남았어요';
   }

@@ -4320,6 +4320,12 @@ abstract class AppLocalizations {
   /// **'한 번에 {count}장까지'**
   String photosAtOnce(int count);
 
+  /// Before photoTurnsLeftMonth or photoTurnsLeftToday, on a plan that takes one photo at a time with several left.
+  ///
+  /// In ko, this message translates to:
+  /// **'한 번에 1장'**
+  String get photoOneAtOnce;
+
   /// Under the add sheet's and gatherTitle's title, on a plan that makes cards of one photo at a time.
   ///
   /// In ko, this message translates to:

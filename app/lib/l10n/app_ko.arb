@@ -1521,6 +1521,8 @@
   "@gatherTitle": {"description": "Title of the screen that gathers photos before cards are made of them.", "placeholders": {"count": {"type": "int"}}},
   "photosAtOnce": "한 번에 {count}장까지",
   "@photosAtOnce": {"description": "Under gatherTitle: the most photos one import takes in one pick.", "placeholders": {"count": {"type": "int"}}},
+  "photoOneAtOnce": "한 번에 1장",
+  "@photoOneAtOnce": {"description": "Before photoTurnsLeftMonth or photoTurnsLeftToday, on a plan that takes one photo at a time with several left."},
   "photoTurnsLeftMonth": "이번 달 {count}번 남았어요",
   "@photoTurnsLeftMonth": {"description": "Under the add sheet's and gatherTitle's title, on a plan that makes cards of one photo at a time.", "placeholders": {"count": {"type": "int"}}},
   "photoTurnsLeftToday": "오늘 {count}번 남았어요",
