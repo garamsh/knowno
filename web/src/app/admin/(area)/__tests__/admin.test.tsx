@@ -495,11 +495,65 @@ describe("노트", () => {
     });
   });
 
+  it("lists each reported card with its two sides, reporter and reason, and says when there are none", async () => {
+    await notes({ view: "cards" });
+    expect(screen.getByText(/신고된 카드가 없어요/)).toBeInTheDocument();
+
+    cleanup();
+    admin.cardReports = [
+      {
+        report_id: "e0000000-0000-4000-8000-000000000001",
+        reporter_id: otherUser.id,
+        reporter_email: otherUser.email,
+        reason: "inappropriate",
+        front: [{ type: "text", v: 3, payload: { text: "chat" } }],
+        back: [{ type: "text", v: 3, payload: { text: "고양이" } }],
+        created_at: "2026-10-18T01:00:00Z",
+      },
+    ];
+    await notes({ view: "cards" });
+    const table = within(screen.getByRole("table", { name: "신고된 카드 목록" }));
+    const [, row] = table.getAllByRole("row");
+    expect(row).toHaveTextContent("chat");
+    expect(row).toHaveTextContent("고양이");
+    expect(row).toHaveTextContent(otherUser.email);
+    expect(row).toHaveTextContent("부적절한 내용");
+  });
+
+  it("shows a reported card it cannot read as such, beside the others", async () => {
+    const report = {
+      reporter_id: otherUser.id,
+      reporter_email: otherUser.email,
+      reason: "spam",
+      back: [],
+      created_at: "2026-10-18T01:00:00Z",
+    };
+    admin.cardReports = [
+      {
+        ...report,
+        report_id: "e0000000-0000-4000-8000-000000000002",
+        front: ["not a block"],
+      },
+      {
+        ...report,
+        report_id: "e0000000-0000-4000-8000-000000000003",
+        front: [{ type: "text", v: 3, payload: { text: "chat" } }],
+      },
+    ];
+    await notes({ view: "cards" });
+    const table = within(screen.getByRole("table", { name: "신고된 카드 목록" }));
+    const [, unread, read] = table.getAllByRole("row");
+    expect(unread).toHaveTextContent("내용을 읽을 수 없음");
+    expect(unread).toHaveTextContent(otherUser.email);
+    expect(read).toHaveTextContent("chat");
+  });
+
   it("opens on the reported notes others still see, with the count in the switch, each name opening its cards, and two fixed actions and ⋯ on each", async () => {
     await notes();
     const views = within(screen.getByRole("navigation", { name: "신고 보기" }));
     expect(views.getAllByRole("link").map((link) => link.textContent)).toEqual([
       "신고된 노트 1",
+      "신고된 카드",
       "검토 중 0",
       "AI가 처리한 것",
       "신고 AI 설정",

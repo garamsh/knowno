@@ -116,7 +116,7 @@ abstract class AppLocalizations {
   /// **'노트 설정'**
   String get deckActions;
 
-  /// Screen-reader name of the ⋯ menu in the photo import list's top bar, which holds the retake.
+  /// Screen-reader name of the ⋯ menu in the photo import list's top bar, which holds the retake and the card report.
   ///
   /// In ko, this message translates to:
   /// **'사진 작업'**
@@ -1927,6 +1927,36 @@ abstract class AppLocalizations {
   /// **'노트 신고'**
   String get reportDeck;
 
+  /// Menu item in the photo import list that reports one of the cards a model made.
+  ///
+  /// In ko, this message translates to:
+  /// **'만든 카드 신고하기'**
+  String get reportCardMenu;
+
+  /// Title of the sheet that asks which made card is reported.
+  ///
+  /// In ko, this message translates to:
+  /// **'신고할 카드'**
+  String get reportCardPick;
+
+  /// Button that moves from the picked card to the reason.
+  ///
+  /// In ko, this message translates to:
+  /// **'다음'**
+  String get reportCardNext;
+
+  /// Title of the sheet that asks why a made card is reported.
+  ///
+  /// In ko, this message translates to:
+  /// **'신고 이유'**
+  String get reportCardReason;
+
+  /// What a card report sends with the reason.
+  ///
+  /// In ko, this message translates to:
+  /// **'고른 카드의 내용도 함께 보내요'**
+  String get reportCardSent;
+
   /// The report sheet's final button, which sends the report.
   ///
   /// In ko, this message translates to:
@@ -1963,6 +1993,12 @@ abstract class AppLocalizations {
   /// **'저작권 침해'**
   String get reportCopyright;
 
+  /// Report reason of a card a model made.
+  ///
+  /// In ko, this message translates to:
+  /// **'틀린 내용'**
+  String get reportWrong;
+
   /// Report reason.
   ///
   /// In ko, this message translates to:
@@ -1972,7 +2008,7 @@ abstract class AppLocalizations {
   /// Report reason.
   ///
   /// In ko, this message translates to:
-  /// **'미성년자·성적인 내용'**
+  /// **'성적인 내용, 아동 안전'**
   String get reportSexual;
 
   /// After a report was filed.

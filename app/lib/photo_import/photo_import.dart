@@ -72,7 +72,9 @@ export 'src/providers.dart'
         PhotoImport,
         PhotoImportOutcome,
         PhotoImportSaved,
+        ReportMadeCards,
         cardEditingProvider,
+        cardReportProvider,
         pdfImportProvider,
         photoImportProvider,
         photoImportsProvider;

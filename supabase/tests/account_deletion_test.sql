@@ -47,6 +47,9 @@ insert into public.media (id, user_id, kind, mime_type, byte_size, sha256) value
 insert into public.deck_reports (deck_id, reporter_id, reason) values
   ('d0000000-0000-4000-8000-00000000000b', '00000000-0000-4000-8000-00000000000a', 'spam'),
   ('d0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-00000000000b', 'spam');
+update private.triage_settings set card_reports_from = now() - interval '1 day';
+insert into public.card_reports (reporter_id, reason, front, back) values
+  ('00000000-0000-4000-8000-00000000000a', 'other', '[]', '[]');
 insert into public.user_blocks (blocker_id, blocked_id) values
   ('00000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-00000000000b'),
   ('00000000-0000-4000-8000-00000000000b', '00000000-0000-4000-8000-00000000000a');
@@ -85,7 +88,7 @@ $$;
 
 select results_eq(
   $$select tablename::text collate "default" from pg_tables where schemaname = 'public' order by 1$$,
-  array['card_memories', 'card_states', 'cards', 'deck_copies', 'deck_reports', 'decks',
+  array['card_memories', 'card_reports', 'card_states', 'cards', 'deck_copies', 'deck_reports', 'decks',
     'extraction_usage', 'media', 'profiles', 'reviews', 'schedule_models', 'study_goals',
     'study_settings', 'user_blocks'],
   'these are every table in public, so a new table fails here until this test covers it');
@@ -98,7 +101,7 @@ select is_empty(
 
 select results_eq(
   $$select pg_temp.columns_holding('00000000-0000-4000-8000-00000000000a')$$,
-  array['card_memories.user_id', 'card_states.user_id', 'cards.user_id', 'deck_copies.user_id', 'deck_reports.reporter_id',
+  array['card_memories.user_id', 'card_reports.reporter_id', 'card_states.user_id', 'cards.user_id', 'deck_copies.user_id', 'deck_reports.reporter_id',
     'decks.user_id', 'extraction_usage.user_id', 'media.user_id', 'profiles.user_id', 'reviews.user_id',
     'schedule_models.user_id', 'study_goals.user_id', 'study_settings.user_id', 'user_blocks.blocked_id',
     'user_blocks.blocker_id'],

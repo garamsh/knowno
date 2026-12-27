@@ -12,12 +12,12 @@ import '../../design/raised_icon_button.dart';
 import '../../design/screen_skeleton.dart';
 import '../../design/theme.dart';
 import '../../l10n/app_localizations.dart';
-import 'choices.dart';
 import 'failure.dart';
 import 'failure_message.dart';
 import 'list_message.dart';
 import 'copy_sheet.dart';
 import 'model.dart';
+import 'report_sheet.dart';
 import 'sharing_service.dart';
 import '../../design/word_break.dart';
 
@@ -166,7 +166,8 @@ class _PublicDeckScreenState extends State<PublicDeckScreen> {
     final l10n = AppLocalizations.of(context);
     final reason = await showAppSheet<ReportReason>(
       context,
-      builder: (_) => const _ReportSheet(),
+      builder: (_) =>
+          ReportSheet(title: l10n.reportTitle, reasons: ReportReason.forNote),
     );
     if (reason == null) return;
     final message = await describing(l10n, () async {
@@ -199,47 +200,5 @@ class _PublicDeckScreenState extends State<PublicDeckScreen> {
     });
     messenger.showSnackBar(AppNotice(message));
     if (blocked) navigator.pop(true);
-  }
-}
-
-/// Asks why the deck is reported; pops with the reason, or nothing when
-/// dismissed.
-class _ReportSheet extends StatefulWidget {
-  const _ReportSheet();
-
-  @override
-  State<_ReportSheet> createState() => _ReportSheetState();
-}
-
-class _ReportSheetState extends State<_ReportSheet> {
-  ReportReason? _reason;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final reason = _reason;
-    return AppSheet(
-      title: l10n.reportTitle,
-      content: ChoiceRows<ReportReason>(
-        choices: [
-          (title: l10n.reportInappropriate, value: ReportReason.inappropriate),
-          (title: l10n.reportSexual, value: ReportReason.sexual),
-          (title: l10n.reportSpam, value: ReportReason.spam),
-          (title: l10n.reportCopyright, value: ReportReason.copyright),
-          (title: l10n.reportOther, value: ReportReason.other),
-        ],
-        chosen: reason,
-        onChosen: (value) => setState(() => _reason = value),
-      ),
-      actions: [
-        AppButton(
-          label: l10n.reportConfirm,
-          size: AppButtonSize.cta,
-          onPressed: reason == null
-              ? null
-              : () => Navigator.of(context).pop(reason),
-        ),
-      ],
-    );
   }
 }

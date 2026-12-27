@@ -60,6 +60,7 @@ grant execute on function pg_temp.sign_in(text) to public;
 create function pg_temp.calls() returns setof text language sql as $$
   values
     ($q$select * from public.admin_overview(now(), now())$q$),
+    ($q$select * from public.admin_card_reports()$q$),
     ($q$select * from public.admin_extractions_by_day()$q$),
     ($q$select * from public.admin_reported_decks()$q$),
     ($q$select * from public.admin_public_decks()$q$),
@@ -115,12 +116,12 @@ grant execute on function pg_temp.holds_admins_lock() to public;
 
 select results_eq(
   $$select count(*) from pg_temp.refused_as('b') as r (call) where call not like 'failed: %'$$,
-  $$values (15::bigint)$$,
+  $$values (16::bigint)$$,
   'a signed-in user who is not an admin is refused by every admin function');
 reset role;
 select results_eq(
   $$select count(*) from pg_temp.refused_as(null) as r (call) where call not like 'failed: %'$$,
-  $$values (15::bigint)$$,
+  $$values (16::bigint)$$,
   'anon is refused by every admin function');
 reset role;
 select is((select pg_temp.holds_admins_lock()), false,
