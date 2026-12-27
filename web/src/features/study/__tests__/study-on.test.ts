@@ -266,23 +266,33 @@ describe("today's list in the session", () => {
   it("past today's cards, does not bring back a card missed and then known, and leaves the day's minutes to a card known today", () => {
     let now = start;
     let id = 0;
+    const today = plan([], ["today"], false);
+    // Opened again after today's one card was missed, then known, which holds it for nearly an hour.
+    const known = { answer: "know" as const, at: start - 1 };
     const study = new StudySession(
       {
-        ...plan(["today"], [], false),
+        ...today,
         model: "fsrs7",
         dailyMinutes: 5,
+        relearn: [],
+        known: today.relearn,
+        history: { ["today" as CardId]: [{ answer: "dontKnow", at: start - 5 * 60_000 }, known] },
         more: Array.from({ length: 20 }, (_, index) => card(`more${String(index)}`)),
+        today: {
+          ...today.today,
+          met: true,
+          answers: (["dontKnow", "know"] as const).map((answer) => ({
+            cardId: "today" as CardId,
+            answer,
+            reviewedAt: start - 1,
+            durationMs: 0,
+          })),
+        },
+        unfinished: false,
       },
       () => now,
       () => `review${String((id += 1))}`,
     );
-    // Missed, then known, which holds it for nearly an hour.
-    study.answer("dontKnow");
-    now += 5 * 60_000;
-    study.answer("know");
-    expect(study.view().kind).toBe("complete");
-
-    study.studyOn();
     const missed = current(study);
     study.answer("dontKnow");
     const shown: string[] = [];

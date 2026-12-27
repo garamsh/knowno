@@ -111,13 +111,8 @@ describe("a card shown again in its day", () => {
         goal: null,
         today: {
           answers: today,
-<<<<<<< HEAD
-          studiedMs: 0,
-          met: false,
-=======
           studiedMs: today.reduce((sum, { durationMs }) => sum + cappedMs(durationMs), 0),
-          answeredAnyDeck: today.length > 0,
->>>>>>> origin/feat/expected-study-time
+          met: false,
           streakBefore: 0,
           weekBefore: [],
           date: 0,
