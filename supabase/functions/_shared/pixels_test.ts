@@ -98,6 +98,63 @@ Deno.test("a file of a great many small parts keeps those listed, in their order
     kept(webp(inTurn(count, part("ALPH"), part("XMP ")))),
     webp(times(count, part("ALPH"))),
   );
+
+  // Exif with nothing in it, and Exif that ends inside its first entry.
+  for (const exif of ["", "MM\0*\0\0\0\x08\0\x01\x01\x12\0\x03\0\0"]) {
+    const size = exif.length;
+    assert.deepEqual(
+      kept(bytesOf(
+        start,
+        inTurn(
+          count,
+          restart,
+          bytesOf([0xff, 0xe1, 0, 8 + size], "Exif\0\0", exif),
+        ),
+        end,
+      )),
+      bytesOf(start, times(count, restart), end),
+    );
+    const eXIf = bytesOf([0, 0, 0, size], "eXIf", exif, [0, 0, 0, 0]);
+    assert.deepEqual(
+      kept(bytesOf(png, inTurn(count, chunk("IDAT"), eXIf))),
+      bytesOf(png, times(count, chunk("IDAT"))),
+    );
+    // A WebP names its Exif in the header it opens with.
+    const header = bytesOf("VP8X", [10, 0, 0, 0], new Uint8Array(10));
+    const EXIF = bytesOf("EXIF", [size, 0, 0, 0], exif);
+    assert.deepEqual(
+      kept(webp(bytesOf(header, inTurn(count, part("ALPH"), EXIF)))),
+      webp(bytesOf(header, times(count, part("ALPH")))),
+    );
+  }
+});
+
+Deno.test("an Exif block cut short names no orientation, its lengths compared before it is read", () => {
+  // One entry, the orientation 6.
+  const block = bytesOf(
+    "MM\0*\0\0\0\x08\0\x01",
+    "\x01\x12\0\x03\0\0\0\x01\0\x06\0\0",
+  );
+  const read = DataView.prototype.getUint16;
+  const readLong = DataView.prototype.getUint32;
+  let past = 0;
+  const counted = (get: typeof read) =>
+    function (this: DataView, at: number, little?: boolean) {
+      if (at + (get === read ? 2 : 4) > this.byteLength) past++;
+      return get.call(this, at, little);
+    };
+  DataView.prototype.getUint16 = counted(read);
+  DataView.prototype.getUint32 = counted(readLong);
+  try {
+    assert.equal(exifOrientation(block, 0), 6);
+    for (let length = 0; length < block.length; length++) {
+      assert.equal(exifOrientation(block.subarray(0, length), 0), 1);
+    }
+  } finally {
+    DataView.prototype.getUint16 = read;
+    DataView.prototype.getUint32 = readLong;
+  }
+  assert.equal(past, 0);
 });
 
 Deno.test("a file cut off inside a part is refused, where the whole is not", () => {

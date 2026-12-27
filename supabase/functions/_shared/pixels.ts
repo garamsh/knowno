@@ -25,21 +25,23 @@ export function imageTypeOf(bytes: Uint8Array): ImageType | null {
     : null;
 }
 
-/** The orientation the Exif block at [at] names, 1 when it names none. */
+/**
+ * The orientation the Exif block at [at] names, 1 when it names none or ends before it. Its lengths
+ * are compared before it is read.
+ */
 export function exifOrientation(bytes: Uint8Array, at: number): number {
+  if (at + 8 > bytes.length) return 1;
   const little = opens(bytes, at, "II");
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  try {
-    const entries = at + view.getUint32(at + 4, little);
-    const count = view.getUint16(entries, little);
-    for (let index = 0; index < count; index++) {
-      const entry = entries + 2 + index * 12;
-      if (view.getUint16(entry, little) === 0x0112) {
-        return view.getUint16(entry + 8, little);
-      }
+  const entries = at + view.getUint32(at + 4, little);
+  if (entries + 2 > bytes.length) return 1;
+  const count = view.getUint16(entries, little);
+  for (let index = 0; index < count; index++) {
+    const entry = entries + 2 + index * 12;
+    if (entry + 12 > bytes.length) return 1;
+    if (view.getUint16(entry, little) === 0x0112) {
+      return view.getUint16(entry + 8, little);
     }
-  } catch (error) {
-    if (!(error instanceof RangeError)) throw error;
   }
   return 1;
 }

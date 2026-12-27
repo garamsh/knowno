@@ -130,6 +130,58 @@ void main() {
       pixelsOnly(webP(times([...part('ALPH'), ...part('XMP ')]))),
       webP(times(part('ALPH'))),
     );
+
+    // Exif that ends inside its first entry.
+    final exif =
+        'MM\x00*\x00\x00\x00\x08\x00\x01\x01\x12\x00\x03\x00\x00'.codeUnits;
+    expect(
+      pixelsOnly(
+        file(
+          const [0xFF, 0xD8],
+          times([
+            ...restart,
+            ...[0xFF, 0xE1, 0, 8 + exif.length],
+            ...'Exif\x00\x00'.codeUnits,
+            ...exif,
+          ]),
+          const [0xFF, 0xD9],
+        ),
+      ),
+      file(const [0xFF, 0xD8], times(restart), const [0xFF, 0xD9]),
+    );
+    expect(
+      pixelsOnly(
+        file(
+          png,
+          times([
+            ...chunk('IDAT'),
+            ...[0, 0, 0, exif.length],
+            ...'eXIf'.codeUnits,
+            ...exif,
+            ...[0, 0, 0, 0],
+          ]),
+        ),
+      ),
+      file(png, times(chunk('IDAT'))),
+    );
+    // A WebP names its Exif in the header it opens with.
+    final header = [...'VP8X'.codeUnits, 10, 0, 0, 0, ...Uint8List(10)];
+    expect(
+      pixelsOnly(
+        webP(
+          file(
+            header,
+            times([
+              ...part('ALPH'),
+              ...'EXIF'.codeUnits,
+              ...[exif.length, 0, 0, 0],
+              ...exif,
+            ]),
+          ),
+        ),
+      ),
+      webP(file(header, times(part('ALPH')))),
+    );
   });
 
   test('a JPEG and a WebP name their orientation and nothing else', () {
