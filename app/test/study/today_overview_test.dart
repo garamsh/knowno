@@ -23,7 +23,10 @@ final _now = DateTime.utc(2026, 10, 15, 9);
 /// Folds nothing and recalls everything, for the 기록 tab's read.
 class _Scheduler extends Fake implements Scheduler {
   @override
-  Future<List<CardState>> history(List<ReviewRow> reviews) async => [];
+  Future<List<CardState>> history(
+    List<ReviewRow> reviews,
+    List<ScheduleModelRow> models,
+  ) async => [];
 
   @override
   Future<double> retrievability(CardState state, DateTime at) async => 0.9;

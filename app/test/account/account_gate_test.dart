@@ -111,7 +111,6 @@ void main() {
             ...photoImportStorageKeys,
             ...studyStorageKeys,
             ...deckStorageKeys,
-            ...syncStorageKeys,
           },
         ),
       ),
@@ -169,7 +168,7 @@ void main() {
     final rows = (await tester.runAsync(
       () => executor.runSelect(
         'SELECT (SELECT count(*) FROM decks) + (SELECT count(*) FROM cards)'
-        ' + (SELECT count(*) FROM reviews) + (SELECT count(*) FROM card_states)'
+        ' + (SELECT count(*) FROM reviews) + (SELECT count(*) FROM card_memories)'
         ' + (SELECT count(*) FROM sync_state) AS n',
         const [],
       ),

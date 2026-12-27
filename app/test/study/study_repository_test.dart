@@ -155,10 +155,13 @@ void main() {
         await held.future;
         await answer('a', at);
         await db
-            .into(db.cardStates)
+            .into(db.cardMemories)
             .insert(
-              CardStatesCompanion.insert(
+              CardMemoriesCompanion.insert(
                 cardId: 'a',
+
+                model: 6,
+                reviewCount: 1,
                 stability: 1,
                 difficulty: 5,
                 lastReview: at,

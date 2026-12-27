@@ -2,7 +2,7 @@ import '../../database/database.dart';
 import 'failure.dart';
 import 'model.dart';
 import 'rust/api/engine.dart';
-import 'rust/api/engine.dart' as engine show retrievability;
+import 'rust/api/engine.dart' as engine show retrievability, schedule;
 import 'rust/frb_generated.dart';
 
 /// Schedules reviews with the Rust engine.
@@ -18,87 +18,127 @@ class Scheduler {
     return const Scheduler._();
   }
 
-  /// The state of a card in [state] (null for a new card) after [answer] at
-  /// [at], its interval fuzzed by [fuzz]. The engine counts time in whole
-  /// seconds, so [at] is truncated.
-  Future<CardState> review(
-    CardState? state,
-    Answer answer,
-    DateTime at, {
-    required FuzzFactor fuzz,
-  }) => _review(state, answer, at, fuzz.value);
+  /// The state a card reaches after its stored [reviews], under the [models]
+  /// its account has run; null when there are no reviews.
+  ///
+  /// The reviews are taken in `reviewed_at` order, then by id, whatever order
+  /// they are given in, so every device reaches the same state. Each is
+  /// scheduled with its own fuzz factor, a null factor as none. The engine
+  /// counts time in whole seconds, so each time is truncated.
+  Future<CardState?> fold(
+    List<ReviewRow> reviews,
+    List<ScheduleModelRow> models,
+  ) => _fold(_ordered(reviews), _changes(models));
 
-  /// The state a new card reaches after its stored [reviews], taken in
-  /// `reviewed_at` order, each scheduled with its own fuzz factor and a null
-  /// factor as none; null when there are no reviews.
-  Future<CardState?> fold(List<ReviewRow> reviews) async =>
-      (await history(reviews)).lastOrNull;
-
-  /// The states a new card passes through over its stored [reviews], one
-  /// after each, taken in `reviewed_at` order as [fold] takes them.
-  Future<List<CardState>> history(List<ReviewRow> reviews) async {
-    final ordered = [...reviews]
-      ..sort((a, b) => a.reviewedAt.compareTo(b.reviewedAt));
-    final states = <CardState>[];
-    for (final review in ordered) {
-      states.add(
-        await _review(
-          states.lastOrNull,
-          answerOf(review.rating),
-          review.reviewedAt,
-          review.fuzzFactor,
-        ),
-      );
-    }
-    return states;
+  /// The states a card passes through over its stored [reviews], one after
+  /// each, taken as [fold] takes them.
+  Future<List<CardState>> history(
+    List<ReviewRow> reviews,
+    List<ScheduleModelRow> models,
+  ) async {
+    final ordered = _ordered(reviews);
+    final changes = _changes(models);
+    return [
+      for (var count = 1; count <= ordered.length; count++)
+        ?await _fold(ordered.sublist(0, count), changes),
+    ];
   }
 
   /// The probability of recall at [at] of a card in [state]. The engine
   /// counts time in whole seconds, so [at] is truncated.
-  Future<double> retrievability(CardState state, DateTime at) async {
-    try {
-      return await engine.retrievability(
-        state: _parts(state),
-        at: _toSeconds(at),
-      );
-    } on EngineError catch (cause, stackTrace) {
-      Error.throwWithStackTrace(SchedulingFailure(cause), stackTrace);
-    }
+  Future<double> retrievability(CardState state, DateTime at) => _refusable(
+    () => engine.retrievability(memory: _parts(state), at: _toSeconds(at)),
+  );
+
+  Future<CardState?> _fold(
+    List<FuzzedReviewRecord> history,
+    List<ModelChange> changes,
+  ) async {
+    final schedule = await _refusable(
+      () => engine.schedule(history: history, changes: changes),
+    );
+    if (schedule == null) return null;
+    final due = _fromSeconds(schedule.due);
+    return switch (schedule.memory) {
+      MemoryParts_Fsrs6(
+        :final stability,
+        :final difficulty,
+        :final lastReview,
+      ) =>
+        CardState(
+          stability: stability,
+          difficulty: difficulty,
+          lastReview: _fromSeconds(lastReview),
+          due: due,
+        ),
+      MemoryParts_Fsrs7(
+        :final stability,
+        :final stabilityFast,
+        :final difficulty,
+        :final lastReview,
+      ) =>
+        CardState(
+          stability: stability,
+          stabilityFast: stabilityFast,
+          difficulty: difficulty,
+          lastReview: _fromSeconds(lastReview),
+          due: due,
+        ),
+    };
   }
 
-  Future<CardState> _review(
-    CardState? state,
-    Answer answer,
-    DateTime at,
-    double? fuzz,
-  ) async {
-    final seconds = _toSeconds(at);
+  /// Runs [call], reporting an engine refusal as [SchedulingFailure].
+  Future<T> _refusable<T>(Future<T> Function() call) async {
     try {
-      final scheduled = state == null
-          ? await reviewNewCard(answer: answer, at: seconds, fuzzFactor: fuzz)
-          : await reviewCard(
-              state: _parts(state),
-              answer: answer,
-              at: seconds,
-              fuzzFactor: fuzz,
-            );
-      return CardState(
-        stability: scheduled.state.stability,
-        difficulty: scheduled.state.difficulty,
-        lastReview: _fromSeconds(scheduled.state.lastReview),
-        due: _fromSeconds(scheduled.due),
-      );
+      return await call();
     } on EngineError catch (cause, stackTrace) {
       Error.throwWithStackTrace(SchedulingFailure(cause), stackTrace);
     }
   }
 }
 
-MemoryStateParts _parts(CardState state) => MemoryStateParts(
-  stability: state.stability,
-  difficulty: state.difficulty,
-  lastReview: _toSeconds(state.lastReview),
-);
+List<FuzzedReviewRecord> _ordered(List<ReviewRow> reviews) {
+  final ordered = [...reviews]
+    ..sort((a, b) {
+      final byTime = a.reviewedAt.compareTo(b.reviewedAt);
+      return byTime != 0 ? byTime : a.id.compareTo(b.id);
+    });
+  return [
+    for (final review in ordered)
+      FuzzedReviewRecord(
+        answer: answerOf(review.rating),
+        at: _toSeconds(review.reviewedAt),
+        fuzzFactor: review.fuzzFactor,
+      ),
+  ];
+}
+
+List<ModelChange> _changes(List<ScheduleModelRow> models) => [
+  for (final row in models)
+    ModelChange(
+      since: _toSeconds(row.since),
+      model: switch (row.model) {
+        6 => Model.fsrs6,
+        7 => Model.fsrs7,
+        // The `schedule_models` table's check admits no other version.
+        _ => throw StateError('schedule_models holds FSRS-${row.model}'),
+      },
+    ),
+];
+
+MemoryParts _parts(CardState state) => switch (state.stabilityFast) {
+  final stabilityFast? => MemoryParts.fsrs7(
+    stability: state.stability,
+    stabilityFast: stabilityFast,
+    difficulty: state.difficulty,
+    lastReview: _toSeconds(state.lastReview),
+  ),
+  null => MemoryParts.fsrs6(
+    stability: state.stability,
+    difficulty: state.difficulty,
+    lastReview: _toSeconds(state.lastReview),
+  ),
+};
 
 int _toSeconds(DateTime time) => time.millisecondsSinceEpoch ~/ 1000;
 

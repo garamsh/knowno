@@ -20,6 +20,7 @@ import 'generated/schema_v12.dart' as v12;
 import 'generated/schema_v13.dart' as v13;
 import 'generated/schema_v14.dart' as v14;
 import 'generated/schema_v15.dart' as v15;
+import 'generated/schema_v16.dart' as v16;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -1157,5 +1158,127 @@ void main() {
         expect((rows['open']?.dirty, rows['closed']?.dirty), (0, 1));
       },
     );
+  });
+
+  group('the upgrade from 15 to 16', () {
+    const at = '2026-10-02T09:30:00.000Z';
+    const due = '2026-10-05T09:30:00.000Z';
+    const state = v15.CardStatesData(
+      cardId: 'card',
+      stability: 2.3065,
+      difficulty: 2.118,
+      lastReview: at,
+      due: due,
+      updatedAt: at,
+      dirty: 1,
+    );
+    const owned = v15.SyncStateData(
+      id: 0,
+      owner: 'ada',
+      decksRevision: 1,
+      cardsRevision: 2,
+      reviewsRevision: 3,
+      cardStatesRevision: 4,
+    );
+
+    /// Upgrades a database holding [states] and [sync], and has [validate]
+    /// read what it holds then.
+    Future<void> upgrade({
+      List<v15.CardStatesData> states = const [],
+      v15.SyncStateData? sync,
+      required Future<void> Function(v16.DatabaseAtV16 db) validate,
+    }) => verifier.testWithDataIntegrity(
+      oldVersion: 15,
+      newVersion: 16,
+      createOld: v15.DatabaseAtV15.new,
+      createNew: v16.DatabaseAtV16.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, old) {
+        batch.insert(
+          old.decks,
+          const v15.DecksData(
+            id: 'deck',
+            name: 'French',
+            visibility: 'private',
+            publication: 'private',
+            createdAt: at,
+            updatedAt: at,
+            dirty: 0,
+          ),
+        );
+        batch.insert(
+          old.cards,
+          const v15.CardsData(
+            id: 'card',
+            deckId: 'deck',
+            front: '[]',
+            back: '[]',
+            cardKey: 'chat',
+            source: 'manual',
+            createdAt: at,
+            updatedAt: at,
+            dirty: 0,
+          ),
+        );
+        batch.insertAll(old.cardStates, states);
+        if (sync != null) batch.insert(old.syncState, sync);
+      },
+      validateItems: validate,
+    );
+
+    test("keeps each card's due time in a synced memory to compute again, "
+        'and goes on with FSRS-6', () async {
+      await upgrade(
+        states: const [state],
+        sync: owned,
+        validate: (db) async {
+          expect(await db.select(db.cardMemories).get(), const [
+            v16.CardMemoriesData(
+              cardId: 'card',
+              model: 6,
+              stability: 2.3065,
+              difficulty: 2.118,
+              lastReview: at,
+              due: due,
+              reviewCount: 0,
+              updatedAt: at,
+              dirty: 0,
+            ),
+          ]);
+          expect(await db.select(db.scheduleModels).get(), const [
+            v16.ScheduleModelsData(since: '1970-01-01T00:00:00.000Z', model: 6),
+          ]);
+          expect(await db.select(db.syncState).get(), const [
+            v16.SyncStateData(
+              id: 0,
+              owner: 'ada',
+              decksRevision: 1,
+              cardsRevision: 2,
+              reviewsRevision: 3,
+            ),
+          ]);
+        },
+      );
+    });
+
+    test('goes on with FSRS-6 for an account that has studied nothing, and '
+        'for cards studied without one', () async {
+      for (final (states, sync) in [
+        (const <v15.CardStatesData>[], owned),
+        (const [state], null),
+      ]) {
+        await upgrade(
+          states: states,
+          sync: sync,
+          validate: (db) async =>
+              expect(await db.select(db.scheduleModels).get(), hasLength(1)),
+        );
+      }
+      // Control: a device with neither starts as a new one does.
+      await upgrade(
+        validate: (db) async =>
+            expect(await db.select(db.scheduleModels).get(), isEmpty),
+      );
+    });
   });
 }
