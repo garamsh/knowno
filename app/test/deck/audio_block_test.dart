@@ -217,8 +217,10 @@ void main() {
       'the add sheet offers Sound, whose recording is stored with its length and saved with the card',
       (tester) async {
         final screens = await openWithSoundBlock(tester);
+        expectButtonsShowOnSurface(tester);
         await tapVisible(tester, shownText('Record'));
         expect(recording.starts, 1);
+        expectButtonsShowOnSurface(tester);
         expect(find.text('Recording 0:00 / 1:00'), findsOneWidget);
         await tester.pump(const Duration(seconds: 3));
         expect(find.text('Recording 0:03 / 1:00'), findsOneWidget);
@@ -226,6 +228,7 @@ void main() {
         await tapVisible(tester, shownText('Stop recording'));
         await stored(tester);
         expect(find.text('0:04'), findsWidgets, reason: '3.4 s, rounded up');
+        expectButtonsShowOnSurface(tester);
         await tapVisible(tester, find.byTooltip('Play sound').last);
         expect(playback.plays, [const MediaId('sound0')]);
         await save(tester);
