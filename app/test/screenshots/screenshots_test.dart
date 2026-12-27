@@ -821,7 +821,7 @@ void main() {
       await tap(tester, shownText(ko.studyDone));
       await untilWritten(tester);
 
-      // The empty deck has nothing to study today.
+      // The empty deck has no card to study yet.
       final container = ProviderScope.containerOf(
         tester.element(find.byType(Navigator).first),
       );
@@ -837,7 +837,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await shot(tester, '15c-study-nothing-today');
+      await shot(tester, '15c-study-no-card');
       await tap(tester, find.byTooltip(ko.close));
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();

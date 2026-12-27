@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { type ReactNode, useId, useState } from "react";
 
 import { AppIcon } from "@/design/app-icon";
@@ -144,23 +143,13 @@ function ActionButton({ onClick, children }: { onClick: () => void; children: st
   );
 }
 
-/** For someone who has answered nothing: that, and a button to start where there is a card. */
+/** For someone who has answered nothing: that, and a link to start where there is a card. */
 function Empty({ hasCards, studyHref }: AnalysisViewProps) {
-  const router = useRouter();
   return (
     <EmptyState
       first
       title="아직 공부한 기록이 없어요"
-      action={
-        hasCards
-          ? {
-              label: "공부하기",
-              press: () => {
-                router.push(studyHref);
-              },
-            }
-          : undefined
-      }
+      action={hasCards ? { label: "공부하기", href: studyHref } : undefined}
     />
   );
 }

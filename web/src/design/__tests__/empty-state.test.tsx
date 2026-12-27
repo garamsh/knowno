@@ -35,3 +35,12 @@ it("draws a search with nothing found as a status over a secondary button, with 
   expect(mascot()).toBeNull();
   expect(screen.getByRole("button", { name: "검색 지우기" })).toHaveClass("bg-surface");
 });
+
+it("draws an action that goes elsewhere as a link", () => {
+  render(
+    <EmptyState title="없어요" action={{ label: "닫기", href: "/decks", onClick: vi.fn() }} />,
+  );
+
+  expect(screen.getByRole("link", { name: "닫기" })).toHaveAttribute("href", "/decks");
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+});

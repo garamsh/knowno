@@ -187,9 +187,6 @@ abstract final class AppSize {
   /// The mascot on 홈's hill, in every state and on every screen (#742).
   static const mascotHero = 140.0;
 
-  /// The mascot over a card's or a screen's words.
-  static const mascotMedium = 96.0;
-
   /// The mascot beside words: the backlog card's, or a photo being read.
   static const mascotGuide = 64.0;
 

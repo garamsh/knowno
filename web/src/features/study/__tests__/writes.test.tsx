@@ -391,6 +391,7 @@ describe("a study session's writes", () => {
         loading={null}
         plan={{
           startedAt: start,
+          cardless: false,
           version: "v1",
           day: { start: start - day / 2, end: start + day / 2 },
           // A new card after it, so that its answer does not end the session.
@@ -461,6 +462,7 @@ describe("a study session's writes", () => {
         loading={null}
         plan={{
           startedAt: start,
+          cardless: false,
           version: "v1",
           day: { start: start - day / 2, end: start + day / 2 },
           queue: { cards: [card], fresh: 0, backlog: false },
@@ -503,6 +505,7 @@ describe("a study session's writes", () => {
         loading={null}
         plan={{
           startedAt: start,
+          cardless: false,
           version: "v1",
           day: { start: start - day / 2, end: start + day / 2 },
           queue: { cards: [card], fresh: 0, backlog: false },
@@ -549,6 +552,7 @@ describe("a study session's writes", () => {
         loading={null}
         plan={{
           startedAt: start,
+          cardless: false,
           version: "v1",
           day: { start: start - day / 2, end: start + day / 2 },
           // A new card after it, so that its answer does not end the session.
