@@ -592,17 +592,21 @@ void main() {
       await screens.push((deck) => DeckScreen(deck: deck));
       expect(find.byType(CardBackRow), findsNWidgets(2));
 
+      final studyThisNote = find.byWidgetPredicate(
+        (widget) =>
+            widget is AppButton && widget.label.startsWith('Study this note'),
+      );
       // Control: the whole note's count, what is mastered of it, and its study
       // button, which a search takes away.
       expect(shownText('Cards 2'), findsOneWidget);
       expect(find.textContaining('learned'), findsOneWidget);
-      expect(find.textContaining('Study this note'), findsOneWidget);
+      expect(studyThisNote, findsOneWidget);
 
       await screens.enter('Search cards', 'rome');
       expect(find.byType(CardBackRow), findsOneWidget);
       expect(shownText('Cards 1'), findsOneWidget);
       expect(find.textContaining('learned'), findsNothing);
-      expect(find.textContaining('Study this note'), findsNothing);
+      expect(studyThisNote, findsNothing);
 
       // Controls: a match narrows the list, the cloze card's answer is
       // searched, and a split card's back still is.
