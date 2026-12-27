@@ -4,9 +4,9 @@ import 'package:knowno/design/app_button.dart';
 import 'package:knowno/design/mascot.dart';
 import 'package:knowno/design/screen_skeleton.dart';
 import 'package:knowno/design/theme.dart';
-import 'package:knowno/home/src/empty_state.dart';
+import 'package:knowno/design/empty_state.dart';
 
-import '../design/harness.dart';
+import 'harness.dart';
 import '../word_breaks.dart';
 
 const _phone = Size(390, 844);
@@ -119,6 +119,30 @@ void main() {
       );
     },
   );
+
+  testWidgets('a failure shows what it failed on over its words, says them as '
+      'they come, and has no button of its own', (tester) async {
+    await _pump(
+      tester,
+      const SliverEmptyState(
+        title: 'Not read',
+        line: 'Later',
+        picture: SizedBox.square(key: Key('photo'), dimension: 106),
+      ),
+    );
+    expect(find.byType(Mascot), findsNothing);
+    expect(find.byType(AppButton), findsNothing);
+    expect(
+      tester.getRect(find.byKey(const Key('photo'))).bottom,
+      lessThan(tester.getRect(shownText('Not read')).top),
+    );
+    for (final words in ['Not read', 'Later']) {
+      expect(
+        tester.getSemantics(shownText(words)),
+        isSemantics(isLiveRegion: true, label: words),
+      );
+    }
+  });
 
   testWidgets('meets the contrast and tap target guidelines in both themes', (
     tester,

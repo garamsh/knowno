@@ -99,4 +99,36 @@ void main() {
       throwsA(isA<PhotoUnreadable>()),
     );
   });
+
+  test('a damaged file gives a photo or is an unreadable one', () {
+    final page = img.Image(width: 300, height: 200);
+    for (final pixel in page) {
+      pixel
+        ..r = pixel.x * 7 % 255
+        ..g = pixel.y * 13 % 255
+        ..b = pixel.x * pixel.y % 255;
+    }
+    var (read, refused) = (0, 0);
+    for (final encoded in [
+      img.encodeJpg(page),
+      img.encodePng(page),
+      img.encodeGif(page),
+    ]) {
+      for (var i = 1; i < 40; i++) {
+        for (final damaged in [
+          Uint8List.sublistView(encoded, 0, encoded.length * i ~/ 40),
+          Uint8List.fromList(encoded)..fillRange(i * 5, i * 5 + 6, 0xff),
+        ]) {
+          try {
+            downscalePhoto(damaged);
+            read++;
+          } on PhotoUnreadable {
+            refused++;
+          }
+        }
+      }
+    }
+    expect(read, greaterThan(0));
+    expect(refused, greaterThan(0));
+  });
 }

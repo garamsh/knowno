@@ -134,7 +134,7 @@ A refusal is an answer to what a request holds, which sending it again does not 
 ### Sign-out
 
 - `SyncController` is `account`'s `AccountData`. Sign-out first runs sync and reports whether nothing is left unsynced, a file waiting in either media queue included; the settings screen then asks "동기화하지 않고 로그아웃할까요?" and lets the user cancel or sign out anyway.
-- Clearing the rows, at sign-out, once the account is deleted and when another account claims the database, also clears what the device keeps of the owner beside them, through `SyncStore`'s `clearRest`, which the composition site gives: the media files ([`media.md`](media.md)) and the photo import's forms ([`ai-extraction.md`](ai-extraction.md)). The theme, autoplay and which coaches have shown are the device's, and stay; the user's labels wait for their account, and go only once it is deleted ([`deck.md`](deck.md)).
+- Clearing the rows, at sign-out, once the account is deleted and when another account claims the database, also clears what the device keeps of the owner beside them, through `SyncStore`'s `clearRest`, which the composition site gives: the media files ([`media.md`](media.md)), the photo import's forms and, last, the copies of the PDF files picked ([`ai-extraction.md`](ai-extraction.md)). The theme, autoplay and which coaches have shown are the device's, and stay; the user's labels wait for their account, and go only once it is deleted ([`deck.md`](deck.md)).
 - After signing out, the controller waits for the run under way, then deletes every synced row, the study goals and settings, both media queues, the owner and the cursors, so the next account starts empty and pulls its own rows.
 
 ### Failures and status

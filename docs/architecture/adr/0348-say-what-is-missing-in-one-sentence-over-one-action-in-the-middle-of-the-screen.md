@@ -16,11 +16,11 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 
 ## Decision
 
-- A list with nothing to show is one component on each client, `SliverEmptyState` and `EmptyState`: a title of one sentence, a second line where one more helps, and one action, centred in what the screen has left, with at least 40 px over and under them.
+- A screen with nothing to show is one component on each client, `SliverEmptyState` and `EmptyState`: a title of one sentence, a second line where one more helps, and one action, centred in what the screen has left, with at least 40 px over and under them.
 - The title is `title` and the button the `regular` size as wide as its words.
 - Before the user's first note or an empty note's first card, the thinking mascot stands over it, 132 px, and the action is the primary. No search field is shown.
-- A search with nothing found names what was searched, has no mascot, and its action, "검색 지우기", is a secondary button that empties the field. On the web it takes the place of a note's study button and of its count of cards.
-- A failure draws no mascot either.
+- A search with nothing found names what was searched, has no mascot, and its action, "검색 지우기", is a secondary button that empties the field. It takes the place of a note's study button and of its count of cards.
+- A failure draws no mascot either: the photo that was not read stands over its words, and its actions, up to two, stay at the screen's foot.
 
 This supersedes, in ADR 0333, the sleepy mascot and the width of the button.
 

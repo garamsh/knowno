@@ -5,15 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../deck/deck.dart';
 import '../../design/app_button.dart';
-import '../../design/app_choice.dart';
 import '../../design/app_list_row.dart';
 import '../../design/app_search_field.dart';
 import '../../design/app_sheet.dart';
-import '../../design/mascot.dart';
+import '../../design/empty_state.dart';
 import '../../design/screen_skeleton.dart';
 import '../../design/theme.dart';
-import '../../design/word_break.dart';
 import 'above_menu.dart';
+import 'add_card_sheet.dart';
 import 'list_header.dart';
 import '../../l10n/app_localizations.dart';
 import '../../photo_import/photo_import.dart';
@@ -40,21 +39,25 @@ class DeckScreen extends ConsumerStatefulWidget {
   ConsumerState<DeckScreen> createState() => _DeckScreenState();
 }
 
-/// The ways the add sheet offers to add a card.
-enum _Add { byHand, camera, album, file }
-
 class _DeckScreenState extends ConsumerState<DeckScreen> {
-  /// The card search, kept as typed.
-  var _query = '';
+  final _search = TextEditingController();
 
   @override
   void initState() {
     super.initState();
+    // Read before the add sheet shows it.
+    unawaited(ref.read(photoImportsProvider)?.readAllowance());
     if (widget.addingCard) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_addCard());
       });
     }
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
   }
 
   @override
@@ -124,7 +127,8 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
       search: cards.hasValue && !empty
           ? AppSearchField(
               hint: l10n.searchCards,
-              onChanged: (query) => setState(() => _query = query),
+              controller: _search,
+              onChanged: (_) => setState(() {}),
             )
           : null,
       body: switch (cards) {
@@ -133,7 +137,7 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
             SliverToBoxAdapter(child: AiHiddenNotice(deck: widget.deck.id)),
           // While searching, the matches start under the search field; with
           // no card, the empty line is the screen's content.
-          if (_query.trim().isEmpty && !empty)
+          if (_search.text.trim().isEmpty && !empty)
             SliverPadding(
               padding: const EdgeInsets.only(bottom: AppSpace.s16),
               sliver: SliverToBoxAdapter(
@@ -151,33 +155,10 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
               ),
             ),
           if (value.isEmpty)
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpace.s24),
-              sliver: SliverToBoxAdapter(
-                child: Column(
-                  spacing: AppSpace.s16,
-                  children: [
-                    const Mascot(
-                      expression: MascotExpression.sleepy,
-                      size: AppSize.mascotMedium,
-                    ),
-                    Text(
-                      keepWords(l10n.noCards),
-                      semanticsLabel: l10n.noCards,
-                      textAlign: TextAlign.center,
-                      style: AppType.body.copyWith(color: colors.muted),
-                    ),
-                    SizedBox(
-                      width: double.infinity,
-                      child: AppButton(
-                        label: l10n.newCard,
-                        size: AppButtonSize.cta,
-                        onPressed: _addCard,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            SliverEmptyState(
+              first: true,
+              title: l10n.noCards,
+              action: (label: l10n.newCard, onPressed: _addCard),
             )
           else
             ..._cardList(l10n, value, visibility: current.visibility),
@@ -206,14 +187,14 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
 
   /// The pinned row of the cards' count and how many are mastered, then, as
   /// one group, a row for each card whose studied text holds the search,
-  /// ignoring case, each card whole. Every 칸 is searched, revealed, since
-  /// none is hidden from study.
+  /// ignoring case, each card whole; with none, that alone. Every 칸 is
+  /// searched, revealed, since none is hidden from study.
   List<Widget> _cardList(
     AppLocalizations l10n,
     List<Card> cards, {
     required DeckVisibility visibility,
   }) {
-    final query = _query.trim().toLowerCase();
+    final query = _search.text.trim().toLowerCase();
     // Reading every card's text takes long enough to drop frames in a large
     // deck, so it is read only for a search.
     final rows = [
@@ -225,6 +206,18 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
             ))
           card,
     ];
+    if (rows.isEmpty) {
+      return [
+        SliverEmptyState(
+          title: l10n.noCardMatches(_search.text.trim()),
+          line: l10n.searchOtherWords,
+          action: (
+            label: l10n.clearSearch,
+            onPressed: () => setState(_search.clear),
+          ),
+        ),
+      ];
+    }
     return [
       PinnedHeaderSliver(
         child: _CardListHeader(
@@ -235,81 +228,59 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
       ),
       SliverPadding(
         padding: const EdgeInsets.only(bottom: AppSpace.s16),
-        sliver: rows.isEmpty
-            ? SliverPadding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpace.s32),
-                sliver: SliverToBoxAdapter(
-                  child: Text(
-                    keepWords(l10n.noMatches),
-                    semanticsLabel: l10n.noMatches,
-                    textAlign: TextAlign.center,
-                    style: AppType.body.copyWith(
-                      color: AppColors.of(context).muted,
-                    ),
-                  ),
-                ),
-              )
-            : SliverAppGroup(
-                children: [
-                  for (final card in rows)
-                    CardBackRow(
-                      key: ValueKey(card.id),
-                      front: card.front,
-                      back: card.back,
-                      cells: card.cells,
-                      onOpen: () => _open(card),
-                    ),
-                ],
+        sliver: SliverAppGroup(
+          children: [
+            for (final card in rows)
+              CardBackRow(
+                key: ValueKey(card.id),
+                front: card.front,
+                back: card.back,
+                cells: card.cells,
+                onOpen: () => _open(card),
               ),
+          ],
+        ),
       ),
     ];
   }
 
-  /// Offers the ways to add a card over the menu, each its name alone: by
-  /// hand, with photo import from a photo taken with the camera or picked
-  /// from the album, or from a spreadsheet.
+  /// Offers the ways to add a card over the menu, and opens the one chosen.
   Future<void> _addCard() async {
-    final l10n = AppLocalizations.of(context);
-    final photoImport = ref.read(photoImportProvider);
-    final choice = await showAppChoice<_Add>(
+    final imports = ref.read(photoImportsProvider);
+    final offer = ref.read(photoLimitOfferProvider);
+    unawaited(imports?.readAllowance());
+    final way = await showAddCardSheet(
       aboveMenu(context),
-      title: l10n.newCard,
-      options: [
-        (title: l10n.createManually, value: _Add.byHand),
-        if (photoImport != null) ...[
-          (title: l10n.photoCamera, value: _Add.camera),
-          (title: l10n.photoAlbum, value: _Add.album),
-        ],
-        (title: l10n.spreadsheetPick, value: _Add.file),
-      ],
+      photos: ref.read(photoImportProvider) != null,
+      imports: imports,
+      offersPlus: offer != null,
+      clock: ref.read(studyClockProvider),
     );
     if (!mounted) return;
-    switch (choice?.value) {
-      case _Add.byHand:
-        await _open(null);
-      case _Add.camera:
-        await _importPhoto(PhotoOrigin.camera);
-      case _Add.album:
-        await _importPhoto(PhotoOrigin.album);
-      case _Add.file:
+    switch (way) {
+      case AddCardWay.photo:
+        await _import(photoImportProvider);
+      case AddCardWay.pdf:
+        await _import(pdfImportProvider);
+      case AddCardWay.plus:
+        await offer?.call(aboveMenu(context));
+      case AddCardWay.spreadsheet:
         await importFromSpreadsheet(aboveMenu(context), widget.deck.id);
+      case AddCardWay.byHand:
+        await _open(null);
       case null:
         return;
     }
   }
 
-  /// Starts photo import for this deck from a photo by [origin]. When it
-  /// saved into another deck, that deck's list replaces this one; when the
-  /// user chose to add the cards another way instead, that way opens here.
-  Future<void> _importPhoto(PhotoOrigin origin) async {
-    final photoImport = ref.read(photoImportProvider);
-    if (photoImport == null) return;
+  /// Starts the import [provider] holds for this deck. When it saved into another deck, that
+  /// deck's list replaces this one; when the user chose to add the cards
+  /// another way instead, that way opens here.
+  Future<void> _import(Provider<PhotoImport?> provider) async {
+    final import = ref.read(provider);
+    if (import == null) return;
     final navigator = Navigator.of(context);
-    final outcome = await photoImport(
-      aboveMenu(context),
-      widget.deck.id,
-      origin,
-    );
+    final outcome = await import(aboveMenu(context), widget.deck.id);
     if (!mounted) return;
     switch (outcome) {
       case PhotoImportSaved(:final deck) when deck.id != widget.deck.id:

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../deck/deck.dart';
 import '../../design/app_icon.dart';
 import '../../design/app_search_field.dart';
+import '../../design/empty_state.dart';
 import '../../design/screen_skeleton.dart';
 import '../../design/theme.dart';
 import '../../l10n/app_localizations.dart';
@@ -11,7 +12,6 @@ import '../../sharing/sharing.dart';
 import '../../study/study.dart';
 import 'above_menu.dart';
 import 'deck_screen.dart';
-import 'empty_state.dart';
 import 'list_header.dart';
 import 'new_deck.dart';
 

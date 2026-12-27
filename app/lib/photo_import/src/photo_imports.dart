@@ -1,20 +1,25 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../account/account.dart';
 import '../../deck/deck.dart';
 import '../../design/app_button.dart';
 import '../../design/app_sheet.dart';
 import '../../design/theme.dart';
 import '../../l10n/app_localizations.dart';
+import '../../refinement/refinement.dart';
 import 'extraction_client.dart';
 import 'import_job.dart';
 import 'import_list.dart';
 import 'job_store.dart';
+import 'pdf_source.dart';
 import 'photo_source.dart';
+import 'source_words.dart';
 
 /// The section forms the device remembers, per deck and section, as JSON.
 const photoImportFormsKey = 'photoImportForms';
@@ -26,13 +31,27 @@ final class PhotoImports extends ChangeNotifier {
   PhotoImports({
     required this.client,
     required this.photos,
+    required this.pdfs,
     required this.preferences,
     required this.store,
     required this.decks,
+    required this.refiner,
+    required this.newId,
+    this.clock = DateTime.now,
   });
 
   final ExtractionClient client;
+
+  /// The time, for when a used-up limit ends.
+  final DateTime Function() clock;
+
+  /// Refines the cards made; null while the app has no client for it.
+  final RefineClient? refiner;
+
+  /// Names a 칸 the device keeps before a deck does.
+  final String Function() newId;
   final PhotoSource photos;
+  final PdfSource pdfs;
 
   /// Device storage opened to cache [photoImportFormsKey].
   final SharedPreferencesWithCache preferences;
@@ -45,38 +64,96 @@ final class PhotoImports extends ChangeNotifier {
   /// none.
   ImportJob? get job => _job;
 
-  /// A new job into [target], from [origin], with the forms the device
+  UserId? _user;
+
+  /// The account signed in, whose [job] alone is shown; null while none is.
+  UserId? get user => _user;
+
+  /// What the account's plan lets through, as [readAllowance] last read it; null
+  /// until it is read.
+  ExtractionAllowance? get allowance => _allowance;
+  ExtractionAllowance? _allowance;
+
+  /// How many photos the account may pick now. Where none is left, or that is
+  /// not known, the function still refuses what is past the limit.
+  int get pickable =>
+      max(1, _allowance?.pickable ?? ExtractionAllowance.defaultPhotosAtOnce);
+
+  /// How many pages of a PDF the account may choose now, as [pickable] is of
+  /// photos.
+  int get pickablePages => max(1, _allowance?.pickablePages ?? 1);
+
+  Future<void>? _reading;
+
+  /// Reads [allowance] again; it stays as it was where it cannot be read.
+  Future<void> readAllowance() => _reading ??= () async {
+    final user = _user;
+    final read = await client.allowance();
+    _reading = null;
+    if (read == null || user != _user || read == _allowance) return;
+    _allowance = read;
+    notifyListeners();
+  }();
+
+  /// A new job of [owner]'s into [target], with the forms the device
   /// remembers; not yet the app's [job].
-  ImportJob create(DeckId? target, PhotoOrigin origin) => ImportJob(
+  ImportJob create(UserId owner, DeckId? target) => ImportJob(
+    owner: owner,
     target: target,
-    origin: origin,
     client: client,
     store: store,
     decks: decks,
     forms: SectionForms.parse(preferences.getString(photoImportFormsKey)),
+    refiner: refiner,
+    newId: newId,
   );
 
   /// Makes [job] the app's job.
   void attach(ImportJob job) => _set(job);
 
-  /// Reads back the job a closed app left on the device, if any; [restored]
-  /// completes once it has.
-  Future<void> restore() async {
-    _set(
-      await ImportJob.restore(
+  /// Goes on for [user], the account signed in from now on, or null once none
+  /// is: the job of the one before stops at once and is not shown, and the one
+  /// [user] left on the device, if any, is read back; [restored] completes once
+  /// it has. A session that ends leaves the job for the same account's return.
+  Future<void> openFor(UserId? user) {
+    if (user == _user) return restored;
+    _user = user;
+    _allowance = null;
+    _reading = null;
+    final left = _job?.leave();
+    _set(null);
+    return _restored = _restored.then((_) async {
+      await left;
+      if (user == null || user != _user) return;
+      final job = await ImportJob.restore(
+        owner: user,
         client: client,
         store: store,
         decks: decks,
         forms: SectionForms.parse(preferences.getString(photoImportFormsKey)),
-      ),
-    );
-    if (!_restored.isCompleted) _restored.complete();
+        refiner: refiner,
+        newId: newId,
+      );
+      if (job != null && user == _user) _set(job);
+    });
   }
 
-  final _restored = Completer<void>();
+  Future<void> _restored = Future.value();
 
-  /// Completes once [restore] has read back the job a closed app left.
-  Future<void> get restored => _restored.future;
+  /// Completes once the job the account left on the device is read back.
+  Future<void> get restored => _restored;
+
+  /// Forgets the job on the device with its photos and cards and the sections'
+  /// forms, as the account that signs out has them; [DevicePdfSource.forget]
+  /// forgets the files picked.
+  Future<void> forget() async {
+    await openFor(null);
+    try {
+      await store.clear();
+    } finally {
+      await preferences.remove(photoImportFormsKey);
+    }
+  }
 
   /// Ends [job], forgetting it and its photos on the device.
   Future<void> end(ImportJob job) async {
@@ -136,8 +213,10 @@ Future<bool> offerPhotoImportResume(
   final resume = await showAppSheet<bool>(
     context,
     builder: (context) => AppSheet(
-      title: l10n.resumeImportTitle(unread),
-      body: l10n.resumeImportBody,
+      title: job.pdf
+          ? l10n.resumePdfTitle(unread)
+          : l10n.resumeImportTitle(unread),
+      body: job.pdf ? l10n.resumePdfBody : l10n.resumeImportBody,
       actions: [
         AppButton(
           label: l10n.discardImport,
@@ -157,6 +236,11 @@ Future<bool> offerPhotoImportResume(
     case true:
       job.resume();
       return true;
+    case false when job.list != null:
+      // The list it made before stays; only the photos not in it are left out.
+      job.dropUnread();
+      job.resume();
+      return true;
     case false:
       await imports.end(job);
     case null:
@@ -168,7 +252,9 @@ Future<bool> offerPhotoImportResume(
 /// signed-in shell is up and [imports] holds a job whose screen is not open,
 /// so the bar shows over every screen, study included, and covers none: the
 /// screens lay out below it. A tap opens the job by [PhotoImports.opener].
-class PhotoImportFrame extends StatelessWidget {
+/// While the app is not in front, which it may be closed from, what the job
+/// still waits to write is written.
+class PhotoImportFrame extends StatefulWidget {
   const PhotoImportFrame({
     super.key,
     required this.imports,
@@ -177,6 +263,31 @@ class PhotoImportFrame extends StatelessWidget {
 
   final PhotoImports imports;
   final Widget child;
+
+  @override
+  State<PhotoImportFrame> createState() => _PhotoImportFrameState();
+}
+
+class _PhotoImportFrameState extends State<PhotoImportFrame> {
+  PhotoImports get imports => widget.imports;
+
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onStateChange: (state) {
+        if (state != AppLifecycleState.resumed) imports.job?.keepNow();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -198,7 +309,7 @@ class PhotoImportFrame extends StatelessWidget {
         ],
       );
     },
-    child: child,
+    child: widget.child,
   );
 }
 
@@ -226,28 +337,23 @@ class PhotoImportBar extends StatelessWidget {
       final l10n = AppLocalizations.of(context);
       final colors = AppColors.of(context);
       final total = job.batch.length;
-      final toRead = job.batch.any(
-        (photo) => photo.state is PhotoWaiting || photo.state is PhotoReading,
-      );
+      final left = job.batch.where((photo) => photo.state is! PhotoRead).length;
       final (String label, double? progress) = switch (job) {
         ImportJob(paused: true) => (
-          l10n.importBarPaused(
-            job.batch.where((photo) => photo.state is! PhotoRead).length,
-          ),
+          job.pdf ? l10n.importBarPausedPdf(left) : l10n.importBarPaused(left),
           null,
-        ),
-        ImportJob(reading: true) when toRead => (
-          l10n.importBarReading(job.read, total),
-          total == 0 ? 0.0 : job.read / total,
         ),
         ImportJob(reading: true) => (
-          l10n.readingFailed(
-            job.batch.where((photo) => photo.state is PhotoFailed).length,
-          ),
-          null,
+          job.pdf
+              ? l10n.importBarReadingPdf(job.read, total)
+              : l10n.importBarReading(job.read, total),
+          total == 0 ? 0.0 : job.read / total,
         ),
         ImportJob(:final list?) => (l10n.importBarReady(list.cardCount), null),
-        _ => ('', null),
+        _ => (
+          SourceWords.of(l10n, job.failed).notRead(job.failed.length),
+          null,
+        ),
       };
       return AnnotatedRegion<SystemUiOverlayStyle>(
         value: Theme.of(context).brightness == Brightness.dark
