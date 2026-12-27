@@ -3,7 +3,7 @@
 -- month's and the day's limits; its cost in the month's; the marks deleted after a day; the admin
 -- functions, the privileges and the revert.
 begin;
-select plan(74);
+select plan(75);
 
 -- A is an admin, so on 스페셜; B is on Free, C on Pro.
 insert into auth.users (id, email, created_at) values
@@ -298,6 +298,11 @@ select is(pg_temp.answered('b', false), 'hours23 one two', 'under the limit it i
 select verdict from pg_temp.start('b', 'one');
 select pg_temp.finish('b', 'model_error', 8000);
 select is(private.ai_cost_month(pg_temp.id_of('b')), 203::numeric, 'and the next is added');
+create temp table began as select counts_from from private.ai_cost_settings;
+update private.ai_cost_settings set counts_from = now() + interval '1 second';
+select is(private.ai_cost_month(pg_temp.id_of('b')), 0::numeric,
+  'none made before the counting began is');
+update private.ai_cost_settings set counts_from = (select counts_from from began);
 create temp table today as select count(*) as calls from private.rereads
   where model = 'anthropic/claude-sonnet-5.6' and created_at >= date_trunc('day', now(), 'UTC');
 grant select on today to public;

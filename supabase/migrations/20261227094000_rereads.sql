@@ -138,20 +138,20 @@ as $$
     join private.assistant_configurations as c on c.id = m.configuration_id
     left join private.refinements as r on r.message_id = m.id
     where m.user_id = ai_cost_month.user_id and m.outcome is not null
-      and m.created_at >= date_trunc('month', now(), 'Asia/Seoul')
+      and m.created_at >= private.ai_month_start()
     union all
     select s.created_at, s.input_tokens, s.output_tokens, s.cache_read_tokens, 0,
       coalesce(c.reading_provider, c.provider), coalesce(c.reading_model, c.model)
     from private.assistant_job_steps as s
     join private.assistant_configurations as c on c.id = s.configuration_id
     where s.user_id = ai_cost_month.user_id and s.outcome is not null
-      and s.created_at >= date_trunc('month', now(), 'Asia/Seoul')
+      and s.created_at >= private.ai_month_start()
     union all
     select r.created_at, coalesce(r.input_tokens, 0), coalesce(r.output_tokens, 0), 0, 0,
       r.provider, r.model
     from private.rereads as r
     where r.user_id = ai_cost_month.user_id and r.outcome is not null
-      and r.created_at >= date_trunc('month', now(), 'Asia/Seoul')
+      and r.created_at >= private.ai_month_start()
   )
   select coalesce(sum((
     (u.input_tokens - least(u.cache_read_tokens, u.input_tokens))
@@ -643,13 +643,13 @@ begin
         from private.assistant_messages as m
         left join private.refinements as r on r.message_id = m.id
         where m.user_id = ai_cost_month.user_id and m.outcome is not null
-          and m.created_at >= date_trunc('month', now(), 'Asia/Seoul')
+          and m.created_at >= private.ai_month_start()
         union all
         select s.created_at, s.input_tokens, s.output_tokens, s.cache_read_tokens, 0,
           s.configuration_id, true
         from private.assistant_job_steps as s
         where s.user_id = ai_cost_month.user_id and s.outcome is not null
-          and s.created_at >= date_trunc('month', now(), 'Asia/Seoul')
+          and s.created_at >= private.ai_month_start()
       )
       select coalesce(sum((
         (u.input_tokens - least(u.cache_read_tokens, u.input_tokens))
