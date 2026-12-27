@@ -53,7 +53,15 @@ const plan: SessionPlan = {
   pace: paceOf([], "fsrs7"),
   dailyMinutes: 20,
   goal: null,
-  today: { answers: [], studiedMs: 0, met: false, streakBefore: 0, weekBefore: [], date: 0 },
+  today: {
+    answers: [],
+    studiedMs: 0,
+    met: false,
+    streakBefore: 0,
+    weekBefore: [],
+    grassBefore: 0,
+    date: 0,
+  },
   elsewhere: { cards: 0, timeSpentMs: 0, left: { cards: 0, minutes: 0 } },
   unfinished: true,
 };

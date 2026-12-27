@@ -103,14 +103,15 @@ async function capture(page: Page, name: string) {
     await page.setViewportSize({ width, height });
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
-      // What reaches past the viewport's right edge, named by its tag and classes. 홈's scene is
-      // left out but for its own box, which cuts the mountains drawn past the sky's sides.
+      // What reaches past the viewport's right edge, named by its tag and classes. 홈's scene and
+      // its grass are left out but for their own boxes, which cut the mountains and the plants
+      // drawn past their sides.
       expect(
         await page.evaluate(() =>
           [...document.querySelectorAll<HTMLElement>("body *")]
             .filter(
               (element) =>
-                !element.parentElement?.closest("[data-scene]") &&
+                !element.parentElement?.closest("[data-scene], [data-grass]") &&
                 element.getBoundingClientRect().right > window.innerWidth + 0.5,
             )
             .map((element) => `${element.tagName} ${element.className}`),
@@ -262,6 +263,83 @@ function labelLines(button: Locator): Promise<number> {
     return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
   });
 }
+
+/** That the region [title] names fills the room its screen has left, its parts in the middle. */
+async function expectCentred(page: Page, title: string) {
+  const { over, under } = await page.getByRole("region", { name: title }).evaluate((region) => {
+    const room = region.getBoundingClientRect();
+    const drawn = [...region.children].map((child) => child.getBoundingClientRect());
+    return {
+      over: Math.min(...drawn.map(({ top }) => top)) - room.top,
+      under: room.bottom - Math.max(...drawn.map(({ bottom }) => bottom)),
+    };
+  });
+  expect(over).toBeGreaterThan(60);
+  expect(Math.abs(over - under)).toBeLessThanOrEqual(1);
+}
+
+test("draws the 노트 page and a note with nothing in them, and a search of each that finds nothing", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error("skipped without local stack");
+  // Four screens at three sizes in two themes each.
+  test.setTimeout(90_000);
+  const { userId, db } = await signUp(context, baseURL, "nothing");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/decks");
+  await expectCentred(page, "첫 노트를 만들어 볼까요?");
+  await capture(page, "notes-empty");
+
+  const now = new Date().toISOString();
+  const deckId = randomUUID();
+  const deck = await db.from("decks").insert({
+    id: deckId,
+    user_id: userId,
+    name: "빈 노트",
+    color: "blue",
+    visibility: "private",
+    created_at: now,
+    updated_at: now,
+  });
+  expect(deck.error).toBeNull();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/decks/${deckId}`);
+  await expectCentred(page, "아직 카드가 없어요");
+  await capture(page, "note-empty");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/decks");
+  await page.getByRole("searchbox").fill("미적분");
+  await expectCentred(page, "‘미적분’ 노트가 없어요");
+  await capture(page, "notes-no-match");
+  await page.getByRole("button", { name: "검색 지우기" }).click();
+  await expect(page.getByRole("link", { name: /^빈 노트/ })).toBeVisible();
+
+  const card = await db.from("cards").insert({
+    id: randomUUID(),
+    deck_id: deckId,
+    user_id: userId,
+    front: [text("f0", "한낮", "낮의 한가운데")],
+    back: [],
+    card_key: "한낮",
+    source: "manual",
+    template: "free",
+    template_version: 2,
+    created_at: now,
+    updated_at: now,
+  });
+  expect(card.error).toBeNull();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/decks/${deckId}`);
+  await page.getByRole("searchbox").fill("미적분");
+  await expectCentred(page, "‘미적분’ 카드가 없어요");
+  await capture(page, "note-no-match");
+  await page.getByRole("button", { name: "검색 지우기" }).click();
+  await expect(page.getByText("한낮", { exact: true })).toBeVisible();
+});
 
 test("draws the first-run home, 홈 with its streak, the 노트 page, a note, its 카드 추가 sheet and 새 노트, a pair of buttons on one line", async ({
   page,

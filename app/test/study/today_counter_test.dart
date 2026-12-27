@@ -139,6 +139,10 @@ class _UnreadableStates implements StudyRepository {
   Future<Map<String, StudyGoalRow>> goals() => throw UnimplementedError();
 
   @override
+  Future<List<DateTime>> answerMinutesSince(DateTime since) =>
+      throw UnimplementedError();
+
+  @override
   Future<List<ScheduleModelRow>> scheduleModels() => throw UnimplementedError();
 
   @override

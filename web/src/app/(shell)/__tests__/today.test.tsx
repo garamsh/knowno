@@ -490,8 +490,14 @@ describe("홈 and the 노트 page", () => {
     await user.clear(search);
     await user.type(search, "zèbre");
     expect(screen.getByRole("status")).toHaveTextContent(
-      "찾는 노트가 없어요. 다른 단어로 검색해 보세요.",
+      "‘zèbre’ 노트가 없어요다른 낱말로 찾아 보세요",
     );
+    expect(document.querySelector('main img[src*="knowno-"]')).toBeNull();
+    await user.click(screen.getByRole("button", { name: "검색 지우기" }));
+    expect(search).toHaveValue("");
+    expect(search).toHaveFocus();
+    expect(rowNames()).toEqual(["French, 0장", "Spanish, 0장"]);
+    expect(screen.queryByRole("button", { name: "검색 지우기" })).not.toBeInTheDocument();
     cleanup();
 
     // Control: with no note, there is nothing to search.
@@ -696,6 +702,8 @@ describe("홈 and the 노트 page", () => {
     expect(within(week).queryByText(/지난 7일/)).not.toBeInTheDocument();
     const dots = within(week).getByRole("img");
     expect(dots).toHaveAccessibleName(/^(?:\S+요일, 안 함\. ){5}\S+요일, 채움\. 오늘, 3장 중 1장$/);
+    // The grass has grown by yesterday alone until today is met.
+    expect(document.querySelector("[data-grass]")).toHaveAttribute("data-grass", "1");
     const days = [...dots.querySelectorAll("[data-day]")];
     expect(days.map((dot) => dot.getAttribute("data-day"))).toEqual([
       ...Array<string>(5).fill("missed"),
@@ -1004,8 +1012,8 @@ describe("홈 and the 노트 page", () => {
       await renderNotes();
       expect({ state, notes: typeSizesOf(document.body) }).toEqual({
         state,
-        // With no note, the title and the one sentence.
-        notes: state === "첫 노트를 만들어 볼까요?" ? [16, 28] : [13, 16, 28],
+        // With no note, the title and the one sentence at its size.
+        notes: state === "첫 노트를 만들어 볼까요?" ? [28] : [13, 16, 28],
       });
       cleanup();
     }

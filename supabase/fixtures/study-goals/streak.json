@@ -7,6 +7,7 @@
     "before": 0,
     "streak": 0,
     "best": 0,
+    "grass": 0,
     "week": ["missed", "missed", "missed", "missed", "missed", "missed", "missed"]
   },
   {
@@ -17,7 +18,30 @@
     "before": 2,
     "streak": 3,
     "best": 3,
+    "grass": 3,
     "week": ["missed", "missed", "met", "missed", "met", "met", "met"]
+  },
+  {
+    "name": "days with an answer before goals were kept go on into the days whose goal was met",
+    "today": "2027-01-08",
+    "goals": {"2027-01-04": [10, 10, true], "2027-01-05": [10, 10, true], "2027-01-06": [10, 10, true], "2027-01-07": [10, 10, true], "2027-01-08": [10, 10, true]},
+    "answered": ["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03", "2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07", "2027-01-08"],
+    "before": 9,
+    "streak": 10,
+    "best": 10,
+    "grass": 10,
+    "week": ["met", "met", "met", "met", "met", "met", "met"]
+  },
+  {
+    "name": "a day studied on an older build alone, between days whose goal was kept, is met",
+    "today": "2027-01-09",
+    "goals": {"2027-01-04": [10, 10, true], "2027-01-05": [10, 10, true], "2027-01-08": [10, 10, true], "2027-01-09": [10, 10, true]},
+    "answered": ["2027-01-03", "2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07", "2027-01-08", "2027-01-09"],
+    "before": 6,
+    "streak": 7,
+    "best": 7,
+    "grass": 7,
+    "week": ["met", "met", "met", "met", "met", "met", "met"]
   },
   {
     "name": "a day partly done ends the streak, though it has answers",
@@ -27,6 +51,7 @@
     "before": 1,
     "streak": 2,
     "best": 2,
+    "grass": 2,
     "week": ["missed", "missed", "missed", "met", 0.25, "met", "met"]
   },
   {
@@ -37,6 +62,7 @@
     "before": 2,
     "streak": 3,
     "best": 3,
+    "grass": 3,
     "week": ["missed", "missed", "missed", "met", "rest", "met", "met"]
   },
   {
@@ -47,6 +73,7 @@
     "before": 2,
     "streak": 2,
     "best": 2,
+    "grass": 2,
     "week": ["missed", "missed", "missed", "missed", "met", "met", 0.3]
   },
   {
@@ -57,6 +84,7 @@
     "before": 2,
     "streak": 2,
     "best": 2,
+    "grass": 2,
     "week": ["missed", "missed", "missed", "missed", "met", "met", "rest"]
   },
   {
@@ -67,6 +95,7 @@
     "before": 2,
     "streak": 2,
     "best": 2,
+    "grass": 2,
     "week": ["missed", "missed", "missed", "missed", "met", "met", "missed"]
   },
   {
@@ -77,6 +106,7 @@
     "before": 1,
     "streak": 2,
     "best": 2,
+    "grass": 2,
     "week": ["missed", "missed", "missed", "missed", "missed", "met", "met"]
   },
   {
@@ -87,6 +117,7 @@
     "before": 1,
     "streak": 2,
     "best": 2,
+    "grass": 2,
     "week": ["missed", "missed", "missed", "missed", "missed", "met", "met"]
   },
   {
@@ -97,6 +128,7 @@
     "before": 1,
     "streak": 2,
     "best": 2,
+    "grass": 2,
     "week": ["missed", "missed", "missed", "missed", "missed", "met", "met"]
   },
   {
@@ -107,6 +139,7 @@
     "before": 0,
     "streak": 1,
     "best": 1,
+    "grass": 1,
     "week": ["missed", "missed", "missed", "missed", "missed", 0, "met"]
   },
   {
@@ -117,6 +150,7 @@
     "before": 1,
     "streak": 2,
     "best": 2,
+    "grass": 2,
     "week": ["missed", "missed", "missed", "missed", "missed", "met", "met"]
   },
   {
@@ -127,6 +161,7 @@
     "before": 1,
     "streak": 2,
     "best": 2,
+    "grass": 2,
     "week": ["met", "missed", "met", "rest", "rest", "rest", "met"]
   },
   {
@@ -137,6 +172,7 @@
     "before": 1,
     "streak": 2,
     "best": 3,
+    "grass": 2,
     "week": ["met", 0.2, "missed", "missed", "missed", "met", "met"]
   }
 ]

@@ -599,6 +599,13 @@ void main() {
       // searched, and a split card's back still is.
       await screens.enter('Search cards', 'nowhere');
       expect(find.byType(CardBackRow), findsNothing);
+      // What is missing stands alone, the count of cards gone with them, and
+      // its action brings every card back.
+      expect(shownText('No card matches ‘nowhere’'), findsOneWidget);
+      expect(shownText('Cards 2'), findsNothing);
+      await screens.tap(shownText('Clear search'));
+      expect(find.byType(CardBackRow), findsNWidgets(2));
+      expect(shownText('Cards 2'), findsOneWidget);
       await screens.enter('Search cards', 'paris');
       expect(find.byType(CardBackRow), findsOneWidget);
       expect(
@@ -681,7 +688,7 @@ void main() {
 
       await screens.enter('Search cards', 'zebra');
       expect(_rowFronts(tester), isEmpty);
-      expect(shownText('No card matches. Try other words.'), findsOneWidget);
+      expect(shownText('No card matches ‘zebra’'), findsOneWidget);
 
       await screens.enter('Search cards', '');
       expect(_rowFronts(tester), ['Chat', 'Chien', 'Hund']);
@@ -1164,7 +1171,7 @@ void main() {
 
   for (final scale in [1.0, 2.0]) {
     testWidgets(
-      "on a 390 wide phone at text scale $scale the empty deck's Korean line stays on one line and is read as written",
+      "on a 390 wide phone at text scale $scale the empty deck's Korean line breaks only between words and is read as written",
       (tester) async {
         tester.platformDispatcher.textScaleFactorTestValue = scale;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -1175,7 +1182,11 @@ void main() {
         await screens.push((deck) => DeckScreen(deck: deck));
 
         const line = '아직 카드가 없어요';
-        expect(lineEnds(tester, line).$1, hasLength(1));
+        if (scale == 1) {
+          expect(lineEnds(tester, line).$1, hasLength(1));
+        } else {
+          expectBreaksBetweenWords(tester, line);
+        }
         // A screen reader reads it as written, without the joiners.
         expect(find.bySemanticsLabel(line), findsOneWidget);
         // Adding a card is the screen's one action: the header's button, and
@@ -1187,11 +1198,11 @@ void main() {
             tester.getTopLeft(add.at(index)).dy >
                 tester.getBottomLeft(shownText(line)).dy,
         ], unorderedEquals([false, true]));
-        // The mascot dozes over it, above the words.
+        // The mascot stands over it, above the words.
         final mascot = find.byType(Mascot);
         expect(
           tester.widget<Mascot>(mascot).expression,
-          MascotExpression.sleepy,
+          MascotExpression.thinking,
         );
         expect(
           tester.getBottomLeft(mascot).dy,

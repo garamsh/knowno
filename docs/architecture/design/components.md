@@ -29,6 +29,7 @@ A screen draws each job through the component named here, not from Material widg
 | A confirmation of what cannot be undone | `showAppConfirm` | `Confirm` |
 | A screen's frame: title, actions, search, body, primary | `ScreenSkeleton` | `ScreenSkeleton` (`screen-skeleton.tsx`), without the foot's primary: no web screen has one |
 | A screen's bottom bar | `BottomActions` | none yet |
+| A screen with nothing to show ([ADR 0348](../adr/0348-say-what-is-missing-in-one-sentence-over-one-action-in-the-middle-of-the-screen.md)) | `SliverEmptyState` (`empty_state.dart`) | `EmptyState` (`empty-state.tsx`) |
 | A list row | `AppListRow`, or `AppRowSurface` for a row with its own layout (a card row) | none yet |
 | A group of rows | `AppGroup`, `SliverAppGroup` for a long list | the `group` radius and hairlines per site |
 | A section label over a group | `AppSectionLabel` | `Section` |

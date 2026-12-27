@@ -285,6 +285,15 @@ void main() {
           expect(streakOf(days), streak);
           final shown = (session.state as SessionComplete).finish;
           expect(shown.kind, FinishKind.goal);
+          // Each of the days met grew the grass, the last just now.
+          expect((shown.grass, shown.grew), (streak, true));
+          expect(
+            grassWith(
+              await readGrassBefore(device.study, device.now, offsetAt: _utc),
+              days.last,
+            ),
+            streak,
+          );
           final week = shown.week;
           expect(week.last.date, DateTime.utc(2026, 10, 15));
           expect(
