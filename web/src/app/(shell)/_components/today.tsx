@@ -278,7 +278,7 @@ function Home({
   // A block, so that what the scene keeps clear of is the mascot's whole box.
   const figure = (
     <span {...sceneClear} className="block">
-      <Mascot expression={mascot} className={homeMascot} />
+      <Mascot plays expression={mascot} className={homeMascot} />
     </span>
   );
   return (
