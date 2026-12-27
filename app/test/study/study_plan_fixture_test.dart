@@ -177,6 +177,10 @@ void main() {
               'due': read.load.due,
               'newCards': read.load.newCards(read.dailyMinutes),
               'newCardsLeft': read.day.newCardsLeft,
+              'reviews': read.load.reviews(read.dailyMinutes),
+              'waiting': [
+                for (final card in plan.selected.waiting) card.id.value,
+              ],
               'extra': [for (final card in read.day.extra) card.value]..sort(),
               'backlog': plan.selected.backlog,
               'studies': [

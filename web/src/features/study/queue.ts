@@ -91,10 +91,15 @@ export type StudyDay = {
   /** How many new cards the day still takes: its new cards less those first answered in it. */
   newCardsLeft: number;
   /**
-   * The cards first answered in the day past its new cards: studied on past the day's plan, they
-   * are counted apart from it, never in its goal (ADR 0087).
+   * The cards answered in the day past its new cards and its reviews: studied on past the day's
+   * plan, they are counted apart from it, never in its goal (ADR 0087).
    */
   extra: ReadonlySet<CardId>;
+  /**
+   * The due cards the day has no room for, across every deck. They keep their due time, so a later
+   * day takes them before any due after them (ADR 0289).
+   */
+  waiting: ReadonlySet<CardId>;
 };
 
 const formats = new Map<string, Intl.DateTimeFormat>();
@@ -159,13 +164,18 @@ export function studyDayEnd(start: number, timeZone: string): number {
  * The study day holding [now] in [timeZone], which takes [newCards] new cards, and in which the
  * user first answered each card of [firstAnswers] at its time, across every deck, in the order
  * given. The day's new cards are those first answered in it in the order answered, up to
- * [newCards]; any first answered after them is `extra` (ADR 0087).
+ * [newCards]; any first answered after them is `extra` (ADR 0087), with the [extraReviews]. The due
+ * cards in [waiting] wait for a later day.
  */
 export function studyDay(
   now: number,
   firstAnswers: Iterable<{ cardId: CardId; at: number }>,
   timeZone: string,
   newCards: number,
+  {
+    extraReviews = [],
+    waiting = [],
+  }: { extraReviews?: readonly CardId[]; waiting?: readonly CardId[] } = {},
 ): StudyDay {
   const start = studyDayStart(now, timeZone);
   const end = studyDayEnd(start, timeZone);
@@ -177,7 +187,8 @@ export function studyDay(
     start,
     end,
     newCardsLeft: Math.max(0, newCards - taken.length),
-    extra: new Set(taken.slice(newCards).map(({ cardId }) => cardId)),
+    extra: new Set([...taken.slice(newCards).map(({ cardId }) => cardId), ...extraReviews]),
+    waiting: new Set(waiting),
   };
 }
 
@@ -204,8 +215,8 @@ export function streak(answers: Iterable<number>, now: number, timeZone: string)
 export type TodayCount = { review: number; fresh: number; backlog: boolean };
 
 /**
- * The cards a session studies: every due card, then as many new ones as the day has left, oldest
- * first. In a backlog the due cards come earliest due first.
+ * The cards a session studies: the due cards the day takes, then as many new ones as it has left,
+ * oldest first. In a backlog the due cards come earliest due first.
  */
 export type SelectedQueue<C> = { cards: C[]; backlog: boolean };
 
@@ -223,16 +234,17 @@ export function dailyLoad(states: Iterable<CardState>): number {
 
 /**
  * The cards a session in [day] studies, from [cards] and their stored [states]; a card is due
- * when it falls due before [day] ends. It takes every due card, then as many cards with no state
- * as [day] has left, oldest first by creation time, ties in the order given. The cards are in
- * backlog when more than [backlogDays] of `dailyLoad` are due: the due cards then come earliest
- * due first, ties in the order given.
+ * when it falls due before [day] ends. It takes every due card but those `StudyDay.waiting`, then as
+ * many cards with no state as [day] has left, oldest first by creation time, ties in the order
+ * given. The cards are in backlog when more than [backlogDays] of `dailyLoad` are due, waiting or
+ * not: the due cards then come earliest due first, ties in the order given. `waiting` holds the due
+ * cards that wait, earliest due first.
  */
 export function selectQueue<C extends Queueable>(
   cards: readonly C[],
   states: CardStates,
   day: StudyDay,
-): SelectedQueue<C> {
+): SelectedQueue<C> & { waiting: C[] } {
   const due: { card: C; due: number }[] = [];
   const reviewed: CardState[] = [];
   for (const card of cards) {
@@ -242,14 +254,16 @@ export function selectQueue<C extends Queueable>(
     if (state.due < day.end) due.push({ card, due: state.due });
   }
   // Array.prototype.sort is stable, so equal times keep the order given.
+  const earliest = [...due].sort((a, b) => a.due - b.due);
   const backlog = due.length > backlogDays * dailyLoad(reviewed);
-  if (backlog) due.sort((a, b) => a.due - b.due);
+  const waits = ({ card }: { card: C }) => day.waiting.has(card.id);
   return {
     cards: [
-      ...due.map((entry) => entry.card),
+      ...(backlog ? earliest : due).filter((entry) => !waits(entry)).map(({ card }) => card),
       ...newCards(cards, states).slice(0, day.newCardsLeft),
     ],
     backlog,
+    waiting: earliest.filter(waits).map(({ card }) => card),
   };
 }
 

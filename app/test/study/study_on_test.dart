@@ -93,15 +93,19 @@ class _Deck {
     );
   }
 
-  /// A session opened at [_now] in UTC over [decks], this deck's by
-  /// default, drawing from [random].
-  Future<StudySession> session([Random? random, DeckSelection? decks]) async {
+  /// A session opened at [at] in UTC, [_now] by default, over [decks], this
+  /// deck's by default, drawing from [random].
+  Future<StudySession> session([
+    Random? random,
+    DeckSelection? decks,
+    DateTime? at,
+  ]) async {
     final session = StudySession(
       decks: decks ?? DeckSelection(id),
       cards: cards,
       repository: study,
       scheduler: _InstantScheduler(),
-      clock: () => _now,
+      clock: () => at ?? _now,
       random: random ?? FirstDraw(),
       onFailure: (failure) => fail('unexpected $failure'),
       offsetAt: _utc,
@@ -123,8 +127,13 @@ class _Deck {
     throw StateError('no card reads $front');
   }
 
-  /// Stores an answer of "Know" to the card reading [front] at [at].
-  Future<void> answer(String front, DateTime at) async {
+  /// Stores an answer of "Know" to the card reading [front] at [at], after
+  /// [duration].
+  Future<void> answer(
+    String front,
+    DateTime at, {
+    Duration duration = Duration.zero,
+  }) async {
     final card = await this.card(front);
     await study.record(
       card.id,
@@ -134,7 +143,7 @@ class _Deck {
           cardId: card.id,
           answer: Answer.know,
           reviewedAt: at,
-          duration: Duration.zero,
+          duration: duration,
           fuzzFactor: FuzzFactor.draw(FirstDraw()),
         ),
       ],
@@ -168,6 +177,12 @@ const _dontKnow = Answer.dontKnow;
 /// pace while too few answers are stored. A deck of more cards stops short of
 /// them.
 const _today = 4;
+
+/// The day's reviews, at the same minutes and pace.
+const _todaysReviews = 28;
+
+/// The time a review takes at that pace.
+const _reviewTime = Duration(milliseconds: defaultReviewCardMs);
 
 /// The fronts of a deck of [count] cards, created oldest first.
 List<String> _names(int count) => [
@@ -347,6 +362,133 @@ void main() {
     );
     again.answer(_know);
     expect((again.state as SessionStudying).progress.extra, 1);
+  });
+
+  test('due cards past the day\'s reviews wait with their due time, and going on takes them, earliest due first, before the new cards', () async {
+    final names = _names(_todaysReviews + 2);
+    final deck = await _Deck.open([...names, 'new']);
+    // Each due an hour before the one before it, so the first two read wait.
+    for (final (index, front) in names.indexed) {
+      await deck.answer(
+        front,
+        DateTime.utc(2026, 10, 12, 9).subtract(Duration(hours: index)),
+        duration: _reviewTime,
+      );
+    }
+    final session = await deck.session();
+    expect(session.size.cards, _todaysReviews);
+    final studied = <String>{};
+    while (session.state is SessionStudying) {
+      studied.add(_current(session));
+      session.answer(_know);
+    }
+    await session.settled;
+    expect(studied, names.skip(2).toSet());
+    expect((session.state as SessionComplete).more, isTrue);
+    final waiting = await deck.card(names[1]);
+    expect(
+      (await deck.study.statesOf([waiting.id]))[waiting.id]?.due,
+      DateTime.utc(2026, 10, 13, 8),
+    );
+
+    session.studyOn();
+    final after = <String>[];
+    while (session.state is SessionStudying) {
+      after.add(_current(session));
+      session.answer(_know);
+    }
+    await session.settled;
+    expect(after, [names[1], names[0], 'new']);
+    // Reopened too, the day is done and the three are counted apart.
+    for (final done in [session, await deck.session()]) {
+      final progress = (done.state as SessionComplete).progress;
+      expect(
+        (progress.done, progress.total, progress.extra),
+        (_todaysReviews, _todaysReviews, 3),
+      );
+    }
+  });
+
+  test('reviews that pile up for days on end each come up, the longest waiting first', () async {
+    // Thirty cards more fall due every day than the day before, and every card
+    // answered falls due again the next day, so more than a day takes are due
+    // on every one.
+    const perDay = 30;
+    const days = 4;
+    final names = _names(perDay * days);
+    final deck = await _Deck.open(names);
+    for (final (index, front) in names.indexed) {
+      await deck.answer(
+        front,
+        DateTime.utc(2026, 10, 13 + index ~/ perDay, 5, index % perDay),
+        duration: _reviewTime,
+      );
+    }
+    final firstShown = <String>[];
+    for (var day = 0; firstShown.length < names.length; day++) {
+      // A card that came back takes its turn too, so half of each day at least
+      // goes to the cards not shown yet.
+      expect(day, lessThan((2 * names.length / _todaysReviews).ceil()));
+      final now = _now.add(Duration(days: day));
+      final (cards, states) = await readCards(
+        DeckSelection(deck.id),
+        deck.cards,
+        deck.study,
+      );
+      final read = await readStudyDay(deck.study, now, _utc);
+      final today = [
+        for (final card in dayPlanOf(
+          cards,
+          states,
+          read.day,
+          const [],
+        ).selected.cards)
+          plainText(card.front),
+      ];
+      expect(today, hasLength(_todaysReviews));
+      firstShown.addAll(
+        names
+            .where(
+              (front) => today.contains(front) && !firstShown.contains(front),
+            )
+            .toList(),
+      );
+      for (final front in today) {
+        await deck.answer(front, now, duration: _reviewTime);
+      }
+    }
+    expect(firstShown, names);
+  });
+
+  test('the day\'s reviews are the longest waiting of every deck, whichever deck is studied first', () async {
+    final names = _names(_todaysReviews + 12);
+    final early = names.take(20).toList();
+    final late = names.skip(20).toList();
+    final deck = await _Deck.open(late);
+    final other = await deck.cards.createDeck('German');
+    for (final front in early) {
+      await deck.cards.addCard(
+        other.id,
+        front: [TextContent(front)],
+        back: [TextContent(front)],
+      );
+    }
+    for (final (index, front) in names.indexed) {
+      await deck.answer(
+        front,
+        DateTime.utc(2026, 10, 12, 5, index),
+        duration: _reviewTime,
+      );
+    }
+    final session = await deck.session();
+    expect(session.size.cards, _todaysReviews - early.length);
+    _answerAll(session);
+    await session.settled;
+    // The other deck's cards have kept their places.
+    expect(
+      (await deck.session(null, DeckSelection(other.id))).size.cards,
+      early.length,
+    );
   });
 
   test('with no new card left past today\'s, the completion sheet offers none and going on does nothing', () async {

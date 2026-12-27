@@ -13,7 +13,7 @@ import { signedInCookies } from "@/testing/session";
 
 import { loadEngine } from "../engine";
 import { readToday } from "../read-today";
-import { dailyNewCards, paceOf, type StudyDayTotal } from "../study-time";
+import { dailyNewCards, dailyReviews, paceOf, type StudyDayTotal } from "../study-time";
 import { timeZoneCookie } from "../time-zone";
 import { dayPlanOf, leftOf } from "../today-list";
 
@@ -39,6 +39,9 @@ type FixtureDay = {
   due: number;
   newCards: number;
   newCardsLeft: number;
+  reviews: number;
+  /** The due cards that wait for a later day, earliest due first. */
+  waiting: string[];
   extra: string[];
   backlog: boolean;
   studies: string[];
@@ -126,6 +129,8 @@ describe.each(histories)("$name", ({ timeZone, answers, days, pace, cases }) => 
       due: load.due,
       newCards: dailyNewCards(load, dailyMinutes),
       newCardsLeft: studyDay.newCardsLeft,
+      reviews: dailyReviews(load, dailyMinutes),
+      waiting: plan.selected.waiting.map(({ name }) => name),
       extra: cards.filter(({ id }) => studyDay.extra.has(id)).map(({ name }) => name),
       backlog: plan.selected.backlog,
       studies: plan.selected.cards.map(({ name }) => name),
@@ -135,6 +140,8 @@ describe.each(histories)("$name", ({ timeZone, answers, days, pace, cases }) => 
       due: day.due,
       newCards: day.newCards,
       newCardsLeft: day.newCardsLeft,
+      reviews: day.reviews,
+      waiting: day.waiting,
       extra: day.extra,
       backlog: day.backlog,
       studies: day.studies,

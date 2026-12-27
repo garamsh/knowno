@@ -122,17 +122,20 @@ final class StudyDay {
     required this.end,
     required this.newCardsLeft,
     required this.extra,
+    this.waiting = const {},
   });
 
   /// The study day holding [now], which takes [newCards] new cards, and in
   /// which the user first answered each card of [firstAnswers] at its time,
   /// across every deck, in the order given. The day's new cards are those
   /// first answered in it in the order answered, up to [newCards]; any first
-  /// answered after them is [extra] (ADR 0087).
+  /// answered after them is [extra] (ADR 0087), with the [extraReviews].
   factory StudyDay.at(
     DateTime now, {
     required Map<CardId, DateTime> firstAnswers,
     required int newCards,
+    Iterable<CardId> extraReviews = const [],
+    Set<CardId> waiting = const {},
     UtcOffsetAt offsetAt = localOffsetAt,
   }) {
     final start = studyDayStart(now, offsetAt);
@@ -152,7 +155,11 @@ final class StudyDay {
       start: start,
       end: end,
       newCardsLeft: max(0, newCards - taken.length),
-      extra: {for (final first in taken.skip(newCards)) first.card},
+      extra: {
+        for (final first in taken.skip(newCards)) first.card,
+        ...extraReviews,
+      },
+      waiting: waiting,
     );
   }
 
@@ -165,9 +172,13 @@ final class StudyDay {
   /// first answered in it, never below zero.
   final int newCardsLeft;
 
-  /// The cards first answered in the day past its new cards: studied on past
-  /// the day's plan, they are counted apart from it, never in its goal.
+  /// The cards answered in the day past its new cards and its reviews: studied
+  /// on past the day's plan, they are counted apart from it, never in its goal.
   final Set<CardId> extra;
+
+  /// The due cards the day has no room for, across every deck. They keep their
+  /// due time, so a later day takes them before any due after them (ADR 0289).
+  final Set<CardId> waiting;
 
   /// Whether a card due at [due] is due by the end of this day.
   bool holds(DateTime due) => due.isBefore(end);
@@ -175,11 +186,19 @@ final class StudyDay {
 
 /// The cards a session studies, as [selectQueue] selects them.
 final class SelectedQueue {
-  const SelectedQueue(this.cards, {required this.backlog});
+  const SelectedQueue(
+    this.cards, {
+    required this.backlog,
+    this.waiting = const [],
+  });
 
-  /// Every due card, then as many new ones as the day has left, oldest
+  /// The due cards the day takes, then as many new ones as it has left, oldest
   /// first. In a backlog the due cards come earliest due first.
   final List<Card> cards;
+
+  /// The due cards that wait for a later day ([StudyDay.waiting]), earliest
+  /// due first.
+  final List<Card> waiting;
 
   /// Whether the decks are in backlog.
   final bool backlog;
@@ -201,10 +220,10 @@ double dailyLoad(Iterable<CardState> states) {
 /// The cards a session in [day] studies, from [cards] and the stored [states]
 /// of those reviewed. A card is due when it falls due before [day] ends.
 ///
-/// It takes every due card, then as many cards with no state as [day] has
-/// left, oldest first by creation time. The cards are in backlog when more
-/// than [backlogDays] of [dailyLoad] are due: the due cards then come earliest
-/// due first, ties in the order read.
+/// It takes every due card but those [StudyDay.waiting], then as many cards
+/// with no state as [day] has left, oldest first by creation time. The cards
+/// are in backlog when more than [backlogDays] of [dailyLoad] are due, waiting
+/// or not: the due cards then come earliest due first, ties in the order read.
 SelectedQueue selectQueue(
   List<Card> cards,
   Map<CardId, CardState> states,
@@ -220,18 +239,25 @@ SelectedQueue selectQueue(
       due.add((position: position, card: card, due: state.due));
     }
   }
-  final backlog = due.length > backlogDays * dailyLoad(reviewed);
-  if (backlog) {
-    // List.sort is not stable, so equal due times keep the order read.
-    due.sort((a, b) {
+  final earliest = List.of(due)
+    ..sort((a, b) {
+      // List.sort is not stable, so equal due times keep the order read.
       final byDue = a.due.compareTo(b.due);
       return byDue != 0 ? byDue : a.position.compareTo(b.position);
     });
-  }
-  return SelectedQueue([
-    for (final entry in due) entry.card,
-    ...newCards(cards, states).take(day.newCardsLeft),
-  ], backlog: backlog);
+  final backlog = due.length > backlogDays * dailyLoad(reviewed);
+  return SelectedQueue(
+    [
+      for (final entry in backlog ? earliest : due)
+        if (!day.waiting.contains(entry.card.id)) entry.card,
+      ...newCards(cards, states).take(day.newCardsLeft),
+    ],
+    backlog: backlog,
+    waiting: [
+      for (final entry in earliest)
+        if (day.waiting.contains(entry.card.id)) entry.card,
+    ],
+  );
 }
 
 /// The cards of [cards] with no stored state in [states], oldest first by

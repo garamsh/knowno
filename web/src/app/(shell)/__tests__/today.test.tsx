@@ -167,7 +167,7 @@ describe("홈 and the 노트 page", () => {
     expect(screen.queryByRole("heading", { name: title })).not.toBeInTheDocument();
     cleanup();
 
-    // 33 reviews at 12 s take more than 5 minutes.
+    // Of 33 reviews at 12 s, 115% of 5 minutes take 28.
     postgrest.studySettings.set(testUser.id, {
       daily_minutes: 5,
       updated_at: new Date(start).toISOString(),
@@ -183,7 +183,7 @@ describe("홈 and the 노트 page", () => {
     expect(backlog).toHaveClass("bg-hero", "text-on-hero");
     expect(backlog.querySelector('img[src*="knowno-thinking"]')).not.toBeNull();
     expect(
-      hero.getByText("밀린 복습 33장을 급한 것부터 해요. 새 카드는 잠시 쉬어요."),
+      hero.getByText("밀린 복습 28장을 급한 것부터 해요. 새 카드는 잠시 쉬어요."),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "시작" })).toHaveAttribute(
       "href",

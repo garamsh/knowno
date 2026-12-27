@@ -106,7 +106,10 @@ export async function Study({
   if ("failure" in engine) return <Failure failure={engine.failure} back={back} />;
   const plan = dayPlanOf(cards, states, day, own);
   const taken = new Set([...plan.selected.cards, ...plan.relearn].map((card) => card.id));
-  const more = newCards(cards, states).filter((card) => !taken.has(card.id));
+  const more = [
+    ...plan.selected.waiting,
+    ...newCards(cards, states).filter((card) => !taken.has(card.id)),
+  ];
   // The day's last answer, shown in the previous card's place until the session's first.
   const last = own.reduce<(typeof own)[number] | undefined>(
     (latest, answer) => (latest && latest.reviewedAt > answer.reviewedAt ? latest : answer),
@@ -116,7 +119,8 @@ export async function Study({
   // The state of every card the session may write, and of every card answered today, which the
   // session's count reads.
   const before: CardStates = {};
-  for (const id of [...taken, ...own.map((answer) => answer.cardId)]) {
+  const written = [...taken, ...more.map(({ id }) => id), ...own.map(({ cardId }) => cardId)];
+  for (const id of written) {
     const state = states[id];
     if (state) before[id] = state;
   }
@@ -128,7 +132,7 @@ export async function Study({
         startedAt: readAt,
         version,
         day: { start: day.start, end: day.end },
-        queue: plan.selected,
+        queue: { cards: plan.selected.cards, backlog: plan.selected.backlog },
         relearn: plan.relearn,
         resumed: plan.done.size > 0,
         earlier: last && lastCard ? { card: lastCard, answer: last.answer } : null,

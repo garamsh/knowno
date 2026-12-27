@@ -47,7 +47,7 @@ export type WholeFaces = { spokenFront: string; empty: ReactNode; filled: ReactN
 /**
  * What a study page opens with, built on the server: the cards left in today's list, those the
  * queue rules selected and those answered "모른다" last today, whether they are a backlog, the
- * new cards past them, the stored state of each and of each card answered today, the start time,
+ * cards past them, the stored state of each and of each card answered today, the start time,
  * which also seeds the session's random source, the study day, the user's pace, and what today
  * already holds. Times are milliseconds since the epoch.
  */
@@ -68,7 +68,10 @@ export type SessionPlan = {
   resumed: boolean;
   /** The day's last answer stored before the page opened, to a card of the decks, if any. */
   earlier: EarlierAnswer | null;
-  /** The new cards past today's, oldest first, which `studyOn` goes on with. */
+  /**
+   * The cards past today's, which `studyOn` goes on with: the due ones, earliest due first, then the
+   * new ones, oldest first.
+   */
   more: StudyCard[];
   /** The decks' cards answered today past the day's plan (`StudyDay.extra`), counted apart. */
   extra: CardId[];
@@ -148,7 +151,7 @@ export type SessionView = {
   | {
       kind: "complete";
       completion: Completion;
-      /** Whether new cards are left past today's, which `studyOn` goes on with. */
+      /** Whether due or new cards are left past today's, which `studyOn` goes on with. */
       more: boolean;
     }
   | { kind: "empty" }
@@ -159,7 +162,7 @@ type Answered = { card: StudyCard; answer: Answer; first: Answer; review: Sessio
 
 /**
  * One study session, by the queue rules of study.md. It shows the cards left today, then the
- * completion sheet; from there, `studyOn` goes on with the new cards past today's, oldest first,
+ * completion sheet; from there, `studyOn` goes on with the cards past today's, due before new,
  * each answer recorded as any other. A session that opens with no card left today starts on
  * those at once. Every random choice, the queue's order, each re-show gap and each answer's
  * fuzz factor, comes from one source seeded with the start time. An answer or a toggle changes
@@ -172,7 +175,7 @@ export class StudySession {
   private readonly dayCards: Set<CardId>;
   /** The cards past the day's plan, each once: answered past it before the session, or taken since. */
   private readonly extraCards: Set<CardId>;
-  /** The new cards past today's, oldest first, not yet taken. */
+  /** The cards past today's not yet taken. */
   private more: StudyCard[];
   /** The session's size when it opened. */
   readonly size: SessionSize;
@@ -281,8 +284,7 @@ export class StudySession {
   }
 
   /**
-   * Goes on from the completion sheet with the new cards past today's, oldest first; with none
-   * left, does nothing.
+   * Goes on from the completion sheet with the cards past today's; with none left, does nothing.
    */
   studyOn(): void {
     if (this.snapshot.kind !== "complete" || this.more.length === 0) return;
@@ -291,7 +293,7 @@ export class StudySession {
     this.snapshot = this.build();
   }
 
-  /** Moves the new cards past today's into the queue. */
+  /** Moves the cards past today's into the queue. */
   private takeMore(): void {
     this.queue.push(...this.more);
     for (const card of this.more) this.extraCards.add(card.id);
