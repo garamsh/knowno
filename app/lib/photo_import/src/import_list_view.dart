@@ -390,17 +390,23 @@ class _ImportListViewState extends State<ImportListView> {
             label: _words.source,
             onTap: widget.saving ? null : () => _openPhoto(0),
           ),
-          AppMenu(
-            items: menu,
-            onClose: () => setState(() => _menuSection = null),
-            builder: (context, controller, _) => RaisedIconButton(
-              tooltip: _words.actions,
-              icon: AppGlyph.more,
-              onPressed: widget.saving
-                  ? null
-                  : () => controller.isOpen
-                        ? controller.close()
-                        : controller.open(),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(
+              start: AppSpace.s8,
+              end: AppSpace.gutter,
+            ),
+            child: AppMenu(
+              items: menu,
+              onClose: () => setState(() => _menuSection = null),
+              builder: (context, controller, _) => RaisedIconButton(
+                tooltip: _words.actions,
+                icon: AppGlyph.more,
+                onPressed: widget.saving
+                    ? null
+                    : () => controller.isOpen
+                          ? controller.close()
+                          : controller.open(),
+              ),
             ),
           ),
         ],
