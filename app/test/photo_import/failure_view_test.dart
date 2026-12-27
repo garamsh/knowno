@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/design/app_button.dart';
+import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 import 'package:knowno/photo_import/src/failure.dart';
@@ -46,7 +47,7 @@ void main() {
       for (final text in tester.widgetList<Text>(find.byType(Text))) {
         expect(text.style?.color, isNot(AppColors.light.dontKnowText));
       }
-      expect(find.byType(Icon), findsOneWidget, reason: 'the close alone');
+      expect(find.byType(AppIcon), findsOneWidget, reason: 'the close alone');
       final buttons = tester.widgetList<AppButton>(find.byType(AppButton));
       expect(
         [for (final button in buttons) button.variant],

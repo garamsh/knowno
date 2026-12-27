@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { Deck } from "../library";
 import { AppIcon } from "@/design/app-icon";
@@ -64,7 +63,7 @@ export function AuthoringButton({ deck }: { deck?: Deck }) {
       >
         {deck ? (
           <>
-            <Plus aria-hidden className="size-5" strokeWidth={2.6} />
+            <AppIcon name="card-add" className="size-5" />
             카드 추가
           </>
         ) : (

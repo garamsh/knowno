@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../design/app_icon.dart';
 import '../../design/theme.dart';
 import '../../l10n/app_localizations.dart';
 import 'import_job.dart';
@@ -80,12 +80,9 @@ class StripPhoto extends StatelessWidget {
     final colors = AppColors.of(context);
     final image = this.image;
     final radius = BorderRadius.circular(AppRadius.chip);
-    final (IconData? mark, String? status) = switch (state) {
-      PhotoRead(:final cards) => (
-        LucideIcons.check,
-        l10n.cardCount(cards.length),
-      ),
-      PhotoFailed() => (LucideIcons.circleAlert, l10n.photoFailed),
+    final (AppGlyph? mark, String? status) = switch (state) {
+      PhotoRead(:final cards) => (AppGlyph.check, l10n.cardCount(cards.length)),
+      PhotoFailed() => (AppGlyph.alert, l10n.photoFailed),
       PhotoReading() => (null, l10n.photoReading),
       PhotoWaiting() => (null, l10n.photoWaiting),
       null => (null, null),
@@ -134,7 +131,7 @@ class StripPhoto extends StatelessWidget {
                     ColoredBox(
                       color: colors.scrim,
                       // White over the scrim in both themes, as on the hero.
-                      child: Icon(mark, color: colors.onHero),
+                      child: AppIcon(mark, color: colors.onHero),
                     )
                   else
                     Align(

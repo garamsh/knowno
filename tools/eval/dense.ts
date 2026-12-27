@@ -26,8 +26,8 @@ import {
   type ModelId,
   type ReplyForm,
 } from "../../supabase/functions/extract-cards/model.ts";
+import type { Image } from "../../supabase/functions/_shared/pixels.ts";
 import type {
-  Image,
   LanguageHints,
 } from "../../supabase/functions/extract-cards/request.ts";
 /** One way of reading a photo: its label, the most calls and reply tokens an image may take. */

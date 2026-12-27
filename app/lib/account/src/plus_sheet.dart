@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_button.dart';
 import '../../design/app_list_row.dart';
+import '../../design/app_notice.dart';
 import '../../design/app_sheet.dart';
 import '../../design/round_check.dart';
 import '../../design/theme.dart';
@@ -62,9 +63,7 @@ class _PlusSheetState extends ConsumerState<PlusSheet> {
         final shown = plan is PlanKnown && !plan.standing.canBuy;
         navigator.pop();
         messenger.showSnackBar(
-          SnackBar(
-            content: Text(shown ? l10n.plusStarted : l10n.plusStartedSlow),
-          ),
+          AppNotice(shown ? l10n.plusStarted : l10n.plusStartedSlow),
         );
         return;
       case PurchaseCancelled():
@@ -108,7 +107,7 @@ class _PlusSheetState extends ConsumerState<PlusSheet> {
         ? restoreMessage(l10n, plan)
         : l10n.planRestoreFailed;
     if (message != null) {
-      messenger.showSnackBar(SnackBar(content: Text(message)));
+      messenger.showSnackBar(AppNotice(message));
     }
   }
 

@@ -13,11 +13,20 @@ import 'study_days.dart';
 /// a check, a day partly done filled from below as far as it was done, and any
 /// other empty. Today is filled in [AppColors.todayMark] until it is met. Each
 /// is over its weekday, today's "오늘".
+///
+/// While [meeting], today, met, is drawn on its way there, and the count
+/// without it until its check comes. A screen reader reads both as they end.
 class StreakDays extends StatelessWidget {
-  const StreakDays({super.key, required this.streak, required this.week});
+  const StreakDays({
+    super.key,
+    required this.streak,
+    required this.week,
+    this.meeting,
+  });
 
   final int streak;
   final List<({DateTime date, DayState state})> week;
+  final DayMeeting? meeting;
 
   /// The width of a day's circle.
   static const _day = AppSpace.s28;
@@ -44,8 +53,10 @@ class StreakDays extends StatelessWidget {
       };
     }
 
-    final streakText = l10n.streakDays(streak);
-    final number = '$streak';
+    final meeting = this.meeting;
+    final counted = meeting != null && meeting.check == 0 ? streak - 1 : streak;
+    final streakText = l10n.streakDays(counted);
+    final number = '$counted';
     final at = streakText.indexOf(number);
     return Column(
       spacing: AppSpace.s8,
@@ -69,6 +80,7 @@ class StreakDays extends StatelessWidget {
                         ),
                       ],
                     ),
+              semanticsLabel: l10n.streakDays(streak),
               textAlign: TextAlign.center,
               style: AppType.title.copyWith(color: colors.ink),
             ),
@@ -96,6 +108,7 @@ class StreakDays extends StatelessWidget {
                             day.state,
                             today: index == last,
                             colors: colors,
+                            meeting: index == last ? meeting : null,
                           ),
                         ),
                         FittedBox(
@@ -104,7 +117,10 @@ class StreakDays extends StatelessWidget {
                             name(index, DateFormat.E(locale)),
                             style: index == last
                                 ? AppType.section.copyWith(
-                                    color: day.state is DayMet
+                                    color:
+                                        day.state is DayMet &&
+                                            (meeting == null ||
+                                                meeting.check > 0)
                                         ? colors.dayText
                                         : colors.todayText,
                                   )
@@ -123,15 +139,26 @@ class StreakDays extends StatelessWidget {
   }
 }
 
+/// How far a day is on its way to being met: filled to [share], then its check
+/// come as far as [check], both from 0 to 1.
+typedef DayMeeting = ({double share, double check});
+
 /// A day of 홈's streak, drawn on a 28 by 28 frame scaled to its size: full
-/// with a check, or a ringed circle filled from below by its share.
+/// with a check, or a ringed circle filled from below by its share. While
+/// [meeting], a day met is that circle, with the check coming over it.
 @visibleForTesting
 class DayPainter extends CustomPainter {
-  const DayPainter(this.state, {required this.today, required this.colors});
+  const DayPainter(
+    this.state, {
+    required this.today,
+    required this.colors,
+    this.meeting,
+  });
 
   final DayState state;
   final bool today;
   final AppColors colors;
+  final DayMeeting? meeting;
 
   static const _full = 14.0;
   static const _ring = 2.4;
@@ -143,28 +170,40 @@ class DayPainter extends CustomPainter {
     canvas
       ..translate(size.width / 2, size.height / 2)
       ..scale(size.shortestSide / (2 * _full));
-    final state = this.state;
-    if (state is DayMet) {
+    final check = meeting?.check ?? 1;
+    if (state is! DayMet || check < 1) _paintShare(canvas);
+    if (state is DayMet && check > 0) {
       canvas
-        ..drawCircle(Offset.zero, _full, Paint()..color = colors.dayFull)
+        ..drawCircle(
+          Offset.zero,
+          _full,
+          Paint()..color = colors.dayFull.withValues(alpha: check),
+        )
         ..drawPath(
           Path()
             ..moveTo(-5.4, 0.4)
             ..lineTo(-1.5, 4.2)
             ..lineTo(5.8, -4),
           Paint()
-            ..color = colors.dayCheck
+            ..color = colors.dayCheck.withValues(alpha: check)
             ..style = PaintingStyle.stroke
             ..strokeWidth = _check
             ..strokeCap = StrokeCap.round
             ..strokeJoin = StrokeJoin.round,
         );
-      return;
     }
+  }
+
+  /// The ringed circle, filled from below as far as the day is done.
+  void _paintShare(Canvas canvas) {
+    final share = switch (state) {
+      DayPartly(:final share) => share,
+      _ => meeting?.share ?? 0,
+    };
     canvas.drawCircle(Offset.zero, _inner, Paint()..color = colors.dayEmpty);
-    if (state is DayPartly && state.finished > 0) {
+    if (share > 0) {
       // The circle's part under the level the share reaches.
-      final level = _inner * (1 - 2 * state.share);
+      final level = _inner * (1 - 2 * share);
       final from = asin(level / _inner);
       canvas.drawArc(
         Rect.fromCircle(center: Offset.zero, radius: _inner),
@@ -186,5 +225,8 @@ class DayPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(DayPainter old) =>
-      old.state != state || old.today != today || old.colors != colors;
+      old.state != state ||
+      old.today != today ||
+      old.colors != colors ||
+      old.meeting != meeting;
 }

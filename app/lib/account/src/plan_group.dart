@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_choice.dart';
 import '../../design/app_list_row.dart';
+import '../../design/app_notice.dart';
 import '../../design/app_section_label.dart';
 import '../../design/theme.dart';
 import '../../l10n/app_localizations.dart';
@@ -134,7 +135,7 @@ class _PlanGroupState extends ConsumerState<PlanGroup> {
         ? restoreMessage(l10n, ref.read(planProvider))
         : l10n.planRestoreFailed;
     if (message != null) {
-      messenger.showSnackBar(SnackBar(content: Text(message)));
+      messenger.showSnackBar(AppNotice(message));
     }
   }
 }
@@ -147,6 +148,6 @@ Future<void> manageSubscription(BuildContext context, WidgetRef ref) async {
   final url = await ref.read(purchaseStoreProvider).managementUrl();
   if (!context.mounted) return;
   if (url == null || !await ref.read(linkOpenerProvider)(url)) {
-    messenger.showSnackBar(SnackBar(content: Text(l10n.linkNotOpened)));
+    messenger.showSnackBar(AppNotice(l10n.linkNotOpened));
   }
 }

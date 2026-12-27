@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../deck/deck.dart';
+import '../../design/app_menu.dart';
 import '../../design/app_icon.dart';
 import '../../design/app_search_field.dart';
 import '../../design/empty_state.dart';
@@ -77,7 +78,7 @@ class _NotesTabState extends ConsumerState<NotesTab> {
                         builder: (_) => sharing.browseScreen(),
                       ),
                     ),
-                    child: Text(l10n.browsePublicDecks),
+                    child: AppMenuLabel(l10n.browsePublicDecks),
                   ),
                 ],
               ),

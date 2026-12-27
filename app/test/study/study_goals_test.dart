@@ -224,6 +224,31 @@ void main() {
       expect(await device.days(), {'2026-10-14': (2, 1, true)});
     });
 
+    test('tells the finish how far the day was done when it opened, where it '
+        'then met it', () async {
+      double? metFrom(StudySession session) =>
+          (session.state as SessionComplete).finish.metFrom;
+      final device = _Device();
+      final french = await device.deck('French', 1);
+      final spanish = await device.deck('Spanish', 3);
+      final first = await device.session(french);
+      first.answer(Answer.know);
+      await first.settled;
+      // The other deck's three are left.
+      expect(metFrom(first), isNull);
+
+      final second = await device.session(spanish);
+      for (var card = 0; card < 3; card++) {
+        second.answer(Answer.know);
+      }
+      await second.settled;
+      expect(metFrom(second), 0.25);
+
+      // Opened again on a day met, it has nothing to fill.
+      final again = await device.session(french);
+      expect(metFrom(again), isNull);
+    });
+
     test('open past 04:00 goes on with the day it opened in', () async {
       final device = _Device()..now = DateTime.utc(2026, 10, 15, 3, 59);
       final session = await device.session(await device.deck('French', 2));

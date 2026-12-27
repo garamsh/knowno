@@ -5,8 +5,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:knowno/design/app_button.dart';
+import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/app_list_row.dart';
 import 'package:knowno/design/app_search_field.dart';
 import 'package:knowno/design/app_section_label.dart';
@@ -185,7 +185,7 @@ void main() {
     topLevel: topLevel,
     actions: AppButton(
       label: '카드 추가',
-      icon: LucideIcons.plus,
+      glyph: AppGlyph.cardAdd,
       variant: AppButtonVariant.tonal,
       size: AppButtonSize.header,
       onPressed: () {},
@@ -264,8 +264,8 @@ void main() {
             AppListRow(
               title: '영어 단어',
               subtitle: '카드 12장',
-              leading: const Icon(LucideIcons.bookOpen),
-              trailing: const Icon(LucideIcons.chevronRight),
+              leading: const AppIcon(AppGlyph.notes),
+              trailing: const AppIcon(AppGlyph.chevronRight),
               onTap: () {},
             ),
             AppListRow(title: '알림', onTap: () {}),

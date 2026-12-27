@@ -10,7 +10,7 @@ import { buttonClass } from "@/design/button";
 import { useMarkupReady } from "@/design/use-markup-ready";
 import { AuthoringScreen } from "./authoring-sheet";
 import { CellFields } from "./cell-fields";
-import { firstField } from "./editing";
+import { revealProblem } from "./editing";
 
 /**
  * "카드 편집" over a made card that stands as its 칸, [blocks]: a table or cloze card, or one that
@@ -42,8 +42,7 @@ export function MadeCardEditor({
   const built = builtCells(drafts);
   useEffect(() => {
     if (refused === 0) return;
-    const alert = form.current?.querySelector("[role=alert]");
-    firstField(alert?.closest("[data-cell]") ?? null)?.focus();
+    revealProblem(form.current);
   }, [refused]);
   return (
     <AuthoringScreen
@@ -75,11 +74,6 @@ export function MadeCardEditor({
       <div ref={form}>
         {ready && <CellFields drafts={drafts} showErrors={showErrors} change={setDrafts} />}
       </div>
-      {showErrors && built.message && (
-        <p role="alert" className="mt-2 px-1 text-caption text-dont-know-text">
-          {built.message}
-        </p>
-      )}
     </AuthoringScreen>
   );
 }

@@ -3,9 +3,9 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../design/app_button.dart';
+import '../../design/app_icon.dart';
 import '../../design/bottom_actions.dart';
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
@@ -70,7 +70,7 @@ class GatherView extends StatelessWidget {
         automaticallyImplyLeading: false,
         leading: IconButton(
           tooltip: l10n.close,
-          icon: const Icon(LucideIcons.x),
+          icon: const AppIcon(AppGlyph.close),
           onPressed: onClose,
         ),
       ),
@@ -193,7 +193,7 @@ class _Actions extends StatelessWidget {
     final colors = AppColors.of(context);
     final turn = AppButton(
       label: l10n.photoTurn,
-      icon: LucideIcons.rotateCw,
+      glyph: AppGlyph.rotate,
       variant: AppButtonVariant.text,
       onPressed: onTurn,
     );
@@ -268,19 +268,19 @@ class _Order extends StatelessWidget {
           ),
           for (final (icon, label, to) in [
             (
-              LucideIcons.arrowLeft,
+              AppGlyph.moveEarlier,
               l10n.photoMoveBefore(shown + 1, particle),
               shown == 0 ? null : shown - 1,
             ),
             (
-              LucideIcons.arrowRight,
+              AppGlyph.moveLater,
               l10n.photoMoveAfter(shown + 1, particle),
               shown == last ? null : shown + 1,
             ),
           ])
             IconButton(
               tooltip: label,
-              icon: Icon(icon),
+              icon: AppIcon(icon),
               onPressed: to == null || still
                   ? null
                   : () {
@@ -446,7 +446,7 @@ class _Add extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
-            child: Icon(LucideIcons.plus, color: colors.accent),
+            child: AppIcon(AppGlyph.plus, color: colors.accent),
           ),
         ),
       ),

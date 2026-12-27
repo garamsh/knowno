@@ -1,9 +1,9 @@
 "use client";
 
-import { FileText, Image as PhotoIcon, Pencil, Table2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { AppIcon } from "@/design/app-icon";
 import { buttonClass } from "@/design/button";
 import { Sheet } from "@/design/sheet";
 import { readAllowance } from "../actions";
@@ -54,7 +54,7 @@ export function AddingSheet({
   const line = usedUp ? null : describeAllowance(allowance);
   const photos = (
     <>
-      <PhotoIcon aria-hidden className="size-6 shrink-0" />
+      <AppIcon name="photo" oneColour />
       사진
     </>
   );
@@ -108,7 +108,7 @@ export function AddingSheet({
               pick={pickPdf}
               className={`${rowClass} focus-within:outline-2 focus-within:-outline-offset-2`}
             >
-              <FileText aria-hidden className="size-6 shrink-0 text-ink-2" />
+              <AppIcon name="pdf" className="size-6 text-ink-2" oneColour />
               PDF 파일
             </PdfSource>
           )}
@@ -117,10 +117,10 @@ export function AddingSheet({
           )}
           {(
             [
-              { label: "엑셀·CSV 파일", screen: "file", Icon: Table2 },
-              { label: "직접 입력", screen: "manual", Icon: Pencil },
+              { label: "엑셀·CSV 파일", screen: "file", icon: "spreadsheet" },
+              { label: "직접 입력", screen: "manual", icon: "write" },
             ] as const
-          ).map(({ label, screen, Icon }) => (
+          ).map(({ label, screen, icon }) => (
             <button
               key={label}
               type="button"
@@ -129,7 +129,7 @@ export function AddingSheet({
               }}
               className={`${rowClass} focus-visible:outline-2 focus-visible:-outline-offset-2`}
             >
-              <Icon aria-hidden className="size-6 shrink-0 text-ink-2" />
+              <AppIcon name={icon} className="size-6 text-ink-2" oneColour />
               {label}
             </button>
           ))}

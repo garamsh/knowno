@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../design/app_icon.dart';
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
@@ -291,8 +291,8 @@ class _UnsupportedBlock extends StatelessWidget {
         child: Row(
           spacing: _blockGap,
           children: [
-            Icon(
-              LucideIcons.circleQuestionMark,
+            AppIcon(
+              AppGlyph.question,
               color: theme.colorScheme.onSurfaceVariant,
             ),
             Expanded(

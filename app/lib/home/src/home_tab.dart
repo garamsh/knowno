@@ -4,12 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../account/account.dart';
 import '../../assistant/assistant.dart';
 import '../../deck/deck.dart';
 import '../../design/app_button.dart';
+import '../../design/app_icon.dart';
 import '../../design/home_grass.dart';
 import '../../design/home_scene.dart';
 import '../../design/mascot.dart';
@@ -716,7 +716,7 @@ class _ProblemRow extends StatelessWidget {
         child: Row(
           spacing: AppSpace.s12,
           children: [
-            Icon(LucideIcons.circleAlert, color: colors.ink2),
+            AppIcon(AppGlyph.alert, color: colors.ink2),
             Expanded(
               child: Text(
                 message,

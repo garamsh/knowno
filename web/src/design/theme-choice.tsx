@@ -1,8 +1,8 @@
 "use client";
 
-import { Check } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 
+import { AppIcon } from "@/design/app-icon";
 import {
   applyThemeChoice,
   parseThemeChoice,
@@ -72,11 +72,7 @@ export function ThemeChoice({ labelledBy }: { labelledBy: string }) {
               className="peer sr-only"
             />
             {label}
-            <Check
-              aria-hidden
-              className="invisible size-5 shrink-0 peer-checked:visible"
-              strokeWidth={2}
-            />
+            <AppIcon name="check" className="invisible size-5 shrink-0 peer-checked:visible" />
           </label>
         ))}
       </div>

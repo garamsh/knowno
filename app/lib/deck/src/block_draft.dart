@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../design/app_icon.dart';
 import '../../l10n/app_localizations.dart';
 import 'audio_block.dart';
 import 'card_frame.dart';
@@ -44,13 +44,13 @@ enum BlockType {
   };
 
   /// The type's icon at the start of its row in the add sheet.
-  IconData get icon => switch (this) {
-    text => LucideIcons.type,
-    senses => LucideIcons.bookA,
-    cloze => LucideIcons.textCursorInput,
-    table => LucideIcons.table,
-    image => LucideIcons.image,
-    audio => LucideIcons.audioLines,
+  AppGlyph get icon => switch (this) {
+    text => AppGlyph.text,
+    senses => AppGlyph.senses,
+    cloze => AppGlyph.cloze,
+    table => AppGlyph.table,
+    image => AppGlyph.photo,
+    audio => AppGlyph.soundBlock,
   };
 
   /// The line under the type in the add sheet.
@@ -143,6 +143,9 @@ final class TextBlockDraft extends BlockDraft {
   /// The front field's focus, which a new card's first 글 takes.
   final focus = FocusNode();
 
+  /// The back field's focus.
+  final backFocus = FocusNode();
+
   @override
   BlockType get type => BlockType.text;
 
@@ -168,6 +171,7 @@ final class TextBlockDraft extends BlockDraft {
     front.dispose();
     back.dispose();
     focus.dispose();
+    backFocus.dispose();
     super.dispose();
   }
 }

@@ -1,7 +1,6 @@
 "use client";
 
-import { LoaderCircle } from "lucide-react";
-
+import { AppIcon } from "@/design/app-icon";
 import { buttonClass } from "@/design/button";
 import { describeRefinement, didChange } from "../made-cards";
 import type { useRefinement } from "../hooks/use-refinement";
@@ -70,10 +69,7 @@ export function RefineRow({
             }
           >
             {running && (
-              <LoaderCircle
-                aria-hidden
-                className="size-3.5 shrink-0 motion-safe:animate-spin max-[23rem]:absolute"
-              />
+              <AppIcon name="reading" className="size-3.5 shrink-0 max-[23rem]:absolute" />
             )}
             {/* Where the row has no room for both, the spinner stands in the label's place. */}
             <span className={running ? "max-[23rem]:opacity-0" : ""}>{label}</span>

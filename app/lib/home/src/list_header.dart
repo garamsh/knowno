@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../design/app_button.dart';
 import '../../design/app_icon.dart';
@@ -43,7 +42,7 @@ class ListHeaderActions extends StatelessWidget {
         else if (label != null)
           AppButton(
             label: label,
-            icon: LucideIcons.plus,
+            glyph: AppGlyph.cardAdd,
             variant: AppButtonVariant.tonal,
             size: AppButtonSize.header,
             onPressed: onPressed,

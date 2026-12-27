@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' hide Card;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../deck/deck.dart';
+import '../../design/app_menu.dart';
 import '../../design/app_button.dart';
 import '../../design/app_list_row.dart';
 import '../../design/app_search_field.dart';
@@ -11,6 +12,7 @@ import '../../design/app_sheet.dart';
 import '../../design/empty_state.dart';
 import '../../design/screen_skeleton.dart';
 import '../../design/theme.dart';
+import '../../design/word_break.dart';
 import 'above_menu.dart';
 import 'add_card_sheet.dart';
 import 'list_header.dart';
@@ -85,10 +87,13 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
         menu: (
           tooltip: l10n.deckActions,
           items: [
-            MenuItemButton(onPressed: _rename, child: Text(l10n.rename)),
+            MenuItemButton(
+              onPressed: _rename,
+              child: AppMenuLabel(l10n.rename),
+            ),
             MenuItemButton(
               onPressed: () => _customize(current),
-              child: Text(l10n.deckAppearance),
+              child: AppMenuLabel(l10n.deckAppearance),
             ),
             if (sharing != null)
               MenuItemButton(
@@ -105,10 +110,11 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(public ? l10n.unpublish : l10n.publish),
+                    AppMenuLabel(public ? l10n.unpublish : l10n.publish),
                     if (!online)
                       Text(
-                        l10n.publishNeedsNetwork,
+                        keepWords(l10n.publishNeedsNetwork),
+                        semanticsLabel: l10n.publishNeedsNetwork,
                         style: AppType.caption.copyWith(color: colors.muted),
                       ),
                   ],
@@ -116,10 +122,7 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
               ),
             MenuItemButton(
               onPressed: _delete,
-              child: Text(
-                l10n.deleteDeck,
-                style: TextStyle(color: colors.dontKnowText),
-              ),
+              child: AppMenuLabel(l10n.deleteDeck, color: colors.dontKnowText),
             ),
           ],
         ),
@@ -185,8 +188,9 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
     );
   }
 
-  /// The pinned row of the cards' count and how many are mastered, then, as
-  /// one group, a row for each card whose studied text holds the search,
+  /// The pinned row of the cards' count and how many are mastered, or, while
+  /// searching, of the count found alone, then, as one group, a row for each
+  /// card whose studied text holds the search,
   /// ignoring case, each card whole; with none, that alone. Every 칸 is
   /// searched, revealed, since none is hidden from study.
   List<Widget> _cardList(
@@ -222,8 +226,9 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
       PinnedHeaderSliver(
         child: _CardListHeader(
           deck: widget.deck.id,
-          cards: cards.length,
+          cards: rows.length,
           visibility: visibility,
+          found: query.isNotEmpty,
         ),
       ),
       SliverPadding(
@@ -376,11 +381,16 @@ class _CardListHeader extends StatelessWidget {
     required this.deck,
     required this.cards,
     required this.visibility,
+    required this.found,
   });
 
   final DeckId deck;
   final int cards;
   final DeckVisibility visibility;
+
+  /// Whether [cards] counts what a search found, which stands alone: how many
+  /// of the note are mastered is not of the cards under it.
+  final bool found;
 
   @override
   Widget build(BuildContext context) {
@@ -411,22 +421,24 @@ class _CardListHeader extends StatelessWidget {
                     style: AppType.label.copyWith(color: colors.ink),
                   ),
                 ),
-                ProgressCounter(
-                  decks: DeckSelection(deck),
-                  builder: (context, progress) => Text(
-                    [
-                      if (progress != null)
-                        l10n.deckMasteredShort(progress.mastered),
-                      ?publicationLabel(l10n, visibility),
-                    ].join(' · '),
-                    style: quiet,
+                if (!found) ...[
+                  ProgressCounter(
+                    decks: DeckSelection(deck),
+                    builder: (context, progress) => Text(
+                      [
+                        if (progress != null)
+                          l10n.deckMasteredShort(progress.mastered),
+                        ?publicationLabel(l10n, visibility),
+                      ].join(' · '),
+                      style: quiet,
+                    ),
                   ),
-                ),
-                if (publicationWhy(l10n, visibility) case final why?)
-                  SizedBox(
-                    width: double.infinity,
-                    child: Text(why, style: quiet),
-                  ),
+                  if (publicationWhy(l10n, visibility) case final why?)
+                    SizedBox(
+                      width: double.infinity,
+                      child: Text(why, style: quiet),
+                    ),
+                ],
               ],
             ),
           ),

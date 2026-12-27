@@ -672,6 +672,7 @@ describe("the editor's drafts", () => {
     expect(builtCells([empty])).toEqual({
       cells: null,
       message: "앞면에 보일 내용을 하나 이상 넣어 주세요",
+      place: { cell: empty.id, side: "front" },
     });
   });
 

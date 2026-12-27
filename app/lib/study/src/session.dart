@@ -188,6 +188,7 @@ final class SessionFinish {
     required this.grass,
     required this.grew,
     required this.left,
+    required this.metFrom,
   });
 
   final FinishKind kind;
@@ -217,6 +218,11 @@ final class SessionFinish {
   /// is met, and whether that is one more; none while [left] is null.
   final int grass;
   final bool grew;
+
+  /// How far today's goal was done when the session opened, from 0 to 1, where
+  /// the session's own answers then met it, and null otherwise, as after an
+  /// answer given once that day was over.
+  final double? metFrom;
 }
 
 /// An answer given in this session and the [review] that records it.
@@ -374,6 +380,10 @@ class StudySession extends ChangeNotifier {
   /// ([DayMet]).
   var _met = false;
 
+  /// How far the day's goal was done when the session opened, from 0 to 1, or
+  /// null where it was met already.
+  double? _openedAt;
+
   /// The session's size when it opened.
   var _size = const SessionSize(cards: 0, minutes: 0);
 
@@ -478,6 +488,7 @@ class StudySession extends ChangeNotifier {
         for (final answer in stored) answer.duration,
         for (final answered in _answers) answered.review.duration,
       ].fold(Duration.zero, (sum, duration) => sum + duration),
+      metFrom: _met && _answers.isNotEmpty && !_answeredLate ? _openedAt : null,
       streak: streakOf([
         ...shown,
         // Past the day's end it can no longer be met.
@@ -758,6 +769,12 @@ class StudySession extends ChangeNotifier {
         done: whole.done.length - _doneToday,
         total: whole.done.length + whole.left,
       );
+      final opened = _goal.at(_doneToday);
+      _openedAt = _met
+          ? null
+          : opened.goal > 0
+          ? opened.finished / opened.goal
+          : 0;
       final fresh = max(0, wholeFresh - own.fresh);
       final elsewhere = max(0, whole.left - plan.left);
       _elsewhere = (

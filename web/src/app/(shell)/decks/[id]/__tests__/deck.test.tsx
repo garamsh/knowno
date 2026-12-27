@@ -431,7 +431,10 @@ describe("the deck page", () => {
 
     await user.type(searchBox(), "CH");
     expect(rows()).toEqual(["Chat, 뒷면 Chat back", "chien, 뒷면 chien back"]);
-    expect(screen.getByRole("heading", { level: 2, name: "카드 3" })).toBeInTheDocument();
+    // The count is of the cards found, and nothing beside it tells of the whole note.
+    expect(screen.getByRole("heading", { level: 2, name: "카드 2" })).toBeInTheDocument();
+    expect(screen.queryByText(/장 (익힘|외우는 중)/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^이 노트 학습/ })).not.toBeInTheDocument();
 
     await user.clear(searchBox());
     await user.type(searchBox(), "zèbre");
@@ -440,13 +443,16 @@ describe("the deck page", () => {
       "‘zèbre’ 카드가 없어요다른 낱말로 찾아 보세요",
     );
     // It stands alone: nothing counts or studies the cards the search left out.
-    expect(screen.queryByRole("heading", { name: "카드 3" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /^카드 \d/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /^이 노트 학습/ })).not.toBeInTheDocument();
     expect(typeSizesOf(document.body)).toEqual([16, 28]);
     await user.click(screen.getByRole("button", { name: "검색 지우기" }));
     expect(searchBox()).toHaveValue("");
     expect(searchBox()).toHaveFocus();
     expect(rows()).toHaveLength(3);
+    // Controls: with no search, all three come back.
+    expect(screen.getByRole("heading", { level: 2, name: "카드 3" })).toBeInTheDocument();
+    expect(screen.getByText(/장 (익힘|외우는 중)/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /^이 노트 학습/ })).toBeInTheDocument();
   });
 

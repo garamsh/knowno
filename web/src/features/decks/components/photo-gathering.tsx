@@ -1,9 +1,9 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Plus, RotateCw } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { v7 } from "uuid";
 
+import { AppIcon } from "@/design/app-icon";
 import { buttonClass } from "@/design/button";
 import { Confirm } from "@/design/confirm";
 import { canShow } from "@/design/can-show";
@@ -265,7 +265,7 @@ export function PhotoGathering({
             }}
             className={`${buttonClass("flatTonal", "row")} min-w-fit flex-1`}
           >
-            <RotateCw aria-hidden className="size-small-icon" />
+            <AppIcon name="rotate" className="size-small-icon" />
             돌리기
           </button>
           <button
@@ -288,9 +288,9 @@ export function PhotoGathering({
               끌어서 순서를 바꿀 수 있어요
             </p>
             {[
-              { label: "앞으로 옮기기", to: at - 1, Icon: ChevronLeft },
-              { label: "뒤로 옮기기", to: at + 1, Icon: ChevronRight },
-            ].map(({ label, to, Icon }) => (
+              { label: "앞으로 옮기기", to: at - 1, icon: "move-earlier" as const },
+              { label: "뒤로 옮기기", to: at + 1, icon: "move-later" as const },
+            ].map(({ label, to, icon }) => (
               <button
                 key={label}
                 type="button"
@@ -302,7 +302,7 @@ export function PhotoGathering({
                 }}
                 className="pressable flex size-tap-target shrink-0 items-center justify-center rounded-chip text-ink outline-ink focus-visible:outline-2 aria-disabled:opacity-40"
               >
-                <Icon aria-hidden className="size-small-icon" />
+                <AppIcon name={icon} className="size-small-icon" />
               </button>
             ))}
           </div>
@@ -326,7 +326,7 @@ export function PhotoGathering({
                     pick={add}
                     className="pressable flex h-19.5 w-15 items-center justify-center rounded-chip lg:h-31 lg:w-24 bg-surface text-accent outline-offset-2 outline-ink focus-visible:outline-2"
                   >
-                    <Plus aria-hidden />
+                    <AppIcon name="plus" />
                   </PhotoSourceButton>
                 </li>
               )

@@ -1,3 +1,5 @@
+import { type CSSProperties, useId } from "react";
+
 import { FittedLine } from "@/design/fitted-line";
 import { grassClear, grassDays } from "@/design/home-grass-clear";
 import type { DayState } from "../study-days";
@@ -19,15 +21,36 @@ function read(name: string, state: DayState): string {
  * check, a day partly done filled from below as far as it was done, any other empty, and today
  * filled in `today-mark` until it is met. Each is over its weekday, on one line shrunk to its
  * column where it is wider, today's "오늘"; the days are read as one image naming each.
+ *
+ * With [metFrom], how far today was done before it was just met, today fills from there, then its
+ * check comes with the new count (globals.css); a screen reader reads them as they end.
  */
-export function StreakDays({ streak, week }: { streak: number; week: WeekDay[] }) {
+export function StreakDays({
+  streak,
+  week,
+  metFrom = null,
+}: {
+  streak: number;
+  week: WeekDay[];
+  metFrom?: number | null;
+}) {
   const short = new Intl.DateTimeFormat("ko-KR", { weekday: "short", timeZone: "UTC" });
   const long = new Intl.DateTimeFormat("ko-KR", { weekday: "long", timeZone: "UTC" });
   const last = week.length - 1;
   return (
     <section aria-labelledby="streak-title" className="flex w-full flex-col items-center gap-2">
       <h2 id="streak-title" {...grassClear} className="text-title">
-        <span className="text-streak-number">{streak}</span>일 연속
+        {metFrom === null ? (
+          <span className="text-streak-number">{streak}</span>
+        ) : (
+          <span className="relative text-streak-number">
+            <span className="met-count">{streak}</span>
+            <span aria-hidden className="met-count-before absolute right-0">
+              {streak - 1}
+            </span>
+          </span>
+        )}
+        일 연속
       </h2>
       <div
         {...grassDays}
@@ -39,13 +62,14 @@ export function StreakDays({ streak, week }: { streak: number; week: WeekDay[] }
       >
         {week.map(({ date, state }, index) => {
           const today = index === last;
+          const from = today ? metFrom : null;
           return (
             <span key={date} aria-hidden className="flex flex-col items-center gap-1">
-              <Day state={state} today={today} />
+              {from === null ? <Day state={state} today={today} /> : <DayMeeting from={from} />}
               <FittedLine
                 className={`text-center ${today ? "text-section" : "text-micro"} ${
                   today && state !== "met" ? "text-today-text" : "text-day-text"
-                }`}
+                } ${from === null ? "" : "met-name"}`}
               >
                 {today ? "오늘" : short.format(date)}
               </FittedLine>
@@ -75,17 +99,7 @@ function Day({ state, today }: { state: DayState; today: boolean }) {
       data-today={today || undefined}
     >
       {state === "met" ? (
-        <>
-          <circle r="14" className="fill-day-full" />
-          <path
-            d="M-5.4 .4L-1.5 4.2L5.8 -4"
-            fill="none"
-            strokeWidth="3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="stroke-day-check"
-          />
-        </>
+        <Met />
       ) : (
         <>
           <circle r={inner} className="fill-day-empty" />
@@ -103,6 +117,53 @@ function Day({ state, today }: { state: DayState; today: boolean }) {
           />
         </>
       )}
+    </svg>
+  );
+}
+
+/** A day met: full, with a check. */
+function Met() {
+  return (
+    <>
+      <circle r="14" className="fill-day-full" />
+      <path
+        d="M-5.4 .4L-1.5 4.2L5.8 -4"
+        fill="none"
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="stroke-day-check"
+      />
+    </>
+  );
+}
+
+/** Today as it is met: its circle filling from [from], a share of it, then full with its check. */
+function DayMeeting({ from }: { from: number }) {
+  const clip = useId();
+  const style: CSSProperties & Record<"--met-from", string> = {
+    "--met-from": `${(2 * inner * (1 - from)).toFixed(2)}px`,
+  };
+  return (
+    <svg viewBox="-14 -14 28 28" className="aspect-square w-full max-w-7" data-day="met" data-today>
+      <clipPath id={clip}>
+        <circle r={inner} />
+      </clipPath>
+      <circle r={inner} className="fill-day-empty" />
+      <g clipPath={`url(#${clip})`}>
+        <rect
+          x={-inner}
+          y={-inner}
+          width={2 * inner}
+          height={2 * inner}
+          style={style}
+          className="met-fill fill-today-mark"
+        />
+      </g>
+      <circle r={inner} fill="none" strokeWidth="2.4" className="stroke-today-ring" />
+      <g className="met-check">
+        <Met />
+      </g>
     </svg>
   );
 }

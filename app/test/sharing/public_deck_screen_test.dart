@@ -206,7 +206,7 @@ void main() {
       );
       await app.tapText('Add');
 
-      expect(find.text('Added 3 cards to "Spanish"'), findsOneWidget);
+      expect(shownText('Added 3 cards to "Spanish"'), findsOneWidget);
       expect(await app.cardsOf('Spanish'), [
         ('perro', 'dog', CardSource.copy),
         ('gato', 'cat', CardSource.copy),
@@ -269,7 +269,7 @@ void main() {
         await app.tapText(option);
         await app.tapText('Add');
 
-        expect(find.textContaining('to "Mine"'), findsOneWidget);
+        expect(shownTextContaining('to "Mine"'), findsOneWidget);
         expect(await app.cardsOf('Mine'), expected);
         await app.close();
       },
@@ -316,7 +316,7 @@ void main() {
     await app.tapText('Spam');
     await app.tap(report);
 
-    expect(find.text("Reported. We'll review it."), findsOneWidget);
+    expect(shownText("Reported. We'll review it."), findsOneWidget);
     expect(app.server.reports, [(_spanish.id, ReportReason.spam)]);
     // Snack bars queue; the first leaves before the second shows.
     await tester.pump(const Duration(seconds: 5));
@@ -325,7 +325,7 @@ void main() {
     await app.deckMenu('Report note');
     await app.tapText('Other');
     await app.tap(widgetWithShownText(FilledButton, 'Report'));
-    expect(find.text("You've already reported this note."), findsOneWidget);
+    expect(shownText("You've already reported this note."), findsOneWidget);
     expect(app.server.reports, hasLength(1));
     await app.close();
   });
@@ -363,7 +363,7 @@ void main() {
       expect(shownText('Block Dee?'), findsOneWidget);
       await app.tapText('Block');
 
-      expect(find.text('Blocked Dee.'), findsOneWidget);
+      expect(shownText('Blocked Dee.'), findsOneWidget);
       expect(find.text('Spanish'), findsNothing);
       expect(find.text('German'), findsOneWidget);
       expect(app.server.blocked, {_spanish.owner});

@@ -5,11 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../deck/deck.dart' show DeckFailure, describeFailure;
 import '../../design/app_button.dart';
 import '../../design/app_choice.dart';
+import '../../design/app_icon.dart';
 import '../../design/bottom_actions.dart';
 import '../../design/app_sheet.dart';
 import '../../design/theme.dart';
@@ -273,7 +273,7 @@ class _DailyMinutesPickerState extends ConsumerState<DailyMinutesPicker> {
           children: [
             _Step(
               focusNode: _less,
-              icon: LucideIcons.minus,
+              icon: AppGlyph.minus,
               tooltip: l10n.dailyMinutesLess,
               onPressed: minutes > minDailyMinutes
                   ? () => _step(minutes, -dailyMinuteStep)
@@ -292,7 +292,7 @@ class _DailyMinutesPickerState extends ConsumerState<DailyMinutesPicker> {
             ),
             _Step(
               focusNode: _more,
-              icon: LucideIcons.plus,
+              icon: AppGlyph.plus,
               tooltip: l10n.dailyMinutesMore,
               onPressed: minutes < maxDailyMinutes
                   ? () => _step(minutes, dailyMinuteStep)
@@ -508,7 +508,7 @@ class _Step extends StatelessWidget {
   });
 
   final FocusNode focusNode;
-  final IconData icon;
+  final AppGlyph icon;
   final String tooltip;
   final VoidCallback? onPressed;
 
@@ -517,7 +517,7 @@ class _Step extends StatelessWidget {
     focusNode: focusNode,
     tooltip: tooltip,
     onPressed: onPressed,
-    icon: Icon(icon),
+    icon: AppIcon(icon),
     style: IconButton.styleFrom(
       minimumSize: const Size.square(AppSize.button),
       side: BorderSide(color: AppColors.of(context).outline),

@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart' hide Card;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../design/app_button.dart';
 import '../../design/app_choice.dart';
+import '../../design/app_icon.dart';
 import '../../design/app_list_row.dart';
 import '../../design/app_section_label.dart';
 import '../../design/app_sheet.dart';
@@ -392,7 +392,7 @@ class _SpreadsheetImportScreenState
         appBar: AppBar(
           leading: IconButton(
             tooltip: l10n.close,
-            icon: const Icon(LucideIcons.x),
+            icon: const AppIcon(AppGlyph.close),
             onPressed: _leave,
           ),
         ),

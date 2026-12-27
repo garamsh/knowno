@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -79,6 +80,7 @@ void main() {
     Future<ui.Image> draw(
       WidgetTester tester, {
       required int days,
+      ValueListenable<double>? growing,
       Widget word = const SizedBox(),
     }) async {
       await tester.pumpWidget(
@@ -97,6 +99,7 @@ void main() {
                     padding: const EdgeInsets.only(top: 64),
                     child: HomeGrass(
                       days: days,
+                      growing: growing,
                       child: Align(alignment: Alignment.topLeft, child: word),
                     ),
                   ),
@@ -135,6 +138,31 @@ void main() {
       expect((await colours(tester, some, whole)).length, greaterThan(8));
     });
 
+    testWidgets('grows its last day from the grass of the day before', (
+      tester,
+    ) async {
+      Future<List<int>> drawn(
+        int days, [
+        ValueListenable<double>? growing,
+      ]) async {
+        final image = await draw(tester, days: days, growing: growing);
+        final bytes = (await tester.runAsync(image.toByteData))!;
+        return bytes.buffer.asUint8List();
+      }
+
+      final before = await drawn(4);
+      final after = await drawn(5);
+      final growing = ValueNotifier(0.0);
+      addTearDown(growing.dispose);
+      expect(listEquals(await drawn(5, growing), before), isTrue);
+      growing.value = 0.5;
+      final between = await drawn(5, growing);
+      expect(listEquals(between, before), isFalse);
+      expect(listEquals(between, after), isFalse);
+      growing.value = 1;
+      expect(listEquals(await drawn(5, growing), after), isTrue);
+    });
+
     testWidgets('draws no plant under the words marked with OffGrass', (
       tester,
     ) async {
@@ -159,12 +187,17 @@ void main() {
     tester,
   ) async {
     homeSceneMoves = false;
-    Future<void> pump(int grass) => tester.pumpWidget(
-      MaterialApp(
-        theme: lightTheme,
-        home: HomeScene(clearance: SceneClearance(), grass: grass),
-      ),
-    );
+    Future<void> pump(int grass, [ValueListenable<double>? growing]) =>
+        tester.pumpWidget(
+          MaterialApp(
+            theme: lightTheme,
+            home: HomeScene(
+              clearance: SceneClearance(),
+              grass: grass,
+              growing: growing,
+            ),
+          ),
+        );
     final scene = find.byWidgetPredicate(
       (widget) => widget.runtimeType.toString() == '_SceneBox',
     );
@@ -173,6 +206,17 @@ void main() {
     expect(scene, paints..path(color: hill));
     await pump(60);
     expect(scene, isNot(paints..path(color: hill)));
-    expect(scene, paints..path(color: hillColor(60, Brightness.light, hill)));
+    expect(
+      scene,
+      paints..path(color: hillColor(60, 1, Brightness.light, hill)),
+    );
+    // The last day grows on it, painted again as it does.
+    final growing = ValueNotifier(0.0);
+    addTearDown(growing.dispose);
+    await pump(1, growing);
+    expect(scene, paints..path(color: hill));
+    growing.value = 1;
+    await tester.pump();
+    expect(scene, isNot(paints..path(color: hill)));
   });
 }

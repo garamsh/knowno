@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart' hide Card;
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../deck/deck.dart';
 import '../../design/app_button.dart';
@@ -311,7 +310,7 @@ class _ImportListViewState extends State<ImportListView> {
           closeOnActivate: false,
           onPressed: () => setState(() => _menuSection = section),
           leadingIcon: const SizedBox(width: AppSize.smallIcon),
-          child: Text(
+          child: AppMenuLabel(
             [
               if (_list.photoCount > 1) _words.name(section.photo),
               if (_list.photoCount == 1 ||
@@ -372,7 +371,7 @@ class _ImportListViewState extends State<ImportListView> {
         MenuItemButton(
           onPressed: onRetake,
           leadingIcon: const SizedBox(width: AppSize.smallIcon),
-          child: Text(widget.retakeLabel),
+          child: AppMenuLabel(widget.retakeLabel),
         ),
       ],
     ];
@@ -380,13 +379,13 @@ class _ImportListViewState extends State<ImportListView> {
       appBar: AppBar(
         leading: IconButton(
           tooltip: l10n.close,
-          icon: const Icon(LucideIcons.x),
+          icon: const AppIcon(AppGlyph.close),
           onPressed: widget.saving ? null : widget.onCancel,
         ),
         toolbarHeight: AppButton.barHeight(context),
         actions: [
           SourcePhotosLink(
-            icon: _job.pdf ? LucideIcons.fileText : LucideIcons.image,
+            icon: _job.pdf ? AppGlyph.pdf : AppGlyph.photo,
             label: _words.source,
             onTap: widget.saving ? null : () => _openPhoto(0),
           ),
@@ -540,7 +539,7 @@ class _ImportListViewState extends State<ImportListView> {
         const SizedBox(height: AppSpace.s8),
         AppButton(
           label: l10n.addPhotos,
-          icon: LucideIcons.imagePlus,
+          glyph: AppGlyph.photoAdd,
           variant: AppButtonVariant.flat,
           onPressed: onAddPhotos,
         ),
@@ -609,10 +608,10 @@ List<Widget> _formItems(
       leadingIcon: SizedBox(
         width: AppSize.smallIcon,
         child: checked == true
-            ? const Icon(LucideIcons.check, size: AppSize.smallIcon)
+            ? const AppIcon(AppGlyph.check, size: AppSize.smallIcon)
             : null,
       ),
-      child: Text(label),
+      child: AppMenuLabel(label),
     );
     // One node, so a screen reader hears a choice's state with its label.
     return checked == null
@@ -787,8 +786,8 @@ class _PhotoHeader extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(
-                expanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+              AppIcon(
+                expanded ? AppGlyph.chevronUp : AppGlyph.chevronDown,
                 size: AppSize.smallIcon,
                 color: colors.ink2,
               ),

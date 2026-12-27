@@ -1,6 +1,6 @@
-import { User } from "lucide-react";
 import Link from "next/link";
 
+import { AppIcon } from "@/design/app-icon";
 import { getSession } from "@/features/account";
 
 /** The signed-in account's initial, as the phone's profile button draws it, or null without one. */
@@ -29,7 +29,7 @@ export function ProfileButton({
       aria-hidden
       className={`flex size-tap-target shrink-0 items-center justify-center rounded-full text-body-strong ${onHero ? "bg-hero-button text-on-hero-button shadow-[0_var(--spacing-edge-row)_0_var(--color-on-hero-edge)]" : "bg-surface text-accent shadow-row"}`}
     >
-      {initial ?? <User className="size-5" strokeWidth={2.2} />}
+      {initial ?? <AppIcon name="person" className="size-5" />}
     </span>
   );
   return (

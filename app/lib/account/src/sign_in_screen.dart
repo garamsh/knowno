@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../design/app_notice.dart';
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
@@ -214,9 +215,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     try {
       await signIn();
     } on AccountFailure catch (failure) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(describeAccountFailure(l10n, failure))),
-      );
+      messenger.showSnackBar(AppNotice(describeAccountFailure(l10n, failure)));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

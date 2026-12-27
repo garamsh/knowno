@@ -3,12 +3,12 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../account/account.dart';
 import '../../deck/deck.dart';
 import '../../design/app_button.dart';
+import '../../design/app_icon.dart';
 import '../../design/app_sheet.dart';
 import '../../design/theme.dart';
 import '../../l10n/app_localizations.dart';
@@ -407,8 +407,8 @@ class PhotoImportBar extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                                Icon(
-                                  LucideIcons.chevronRight,
+                                AppIcon(
+                                  AppGlyph.chevronRight,
                                   size: AppSize.smallIcon,
                                   color: colors.ink2,
                                 ),

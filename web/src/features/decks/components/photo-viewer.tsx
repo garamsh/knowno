@@ -1,8 +1,8 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { type ReactNode, useId } from "react";
 
+import { AppIcon } from "@/design/app-icon";
 import { useModalDialog } from "@/design/sheet";
 
 const stepClass =
@@ -51,7 +51,7 @@ export function PhotoViewer({
             onClick={close}
             className="pressable flex size-tap-target items-center justify-center rounded-chip"
           >
-            <X aria-hidden className="size-6" />
+            <AppIcon name="close" />
           </button>
           <h2 id={heading} aria-live="polite" className="text-note font-semibold">
             {title}
@@ -67,7 +67,7 @@ export function PhotoViewer({
                 }}
                 className={stepClass}
               >
-                <ChevronLeft aria-hidden />
+                <AppIcon name="back" />
               </button>
               <button
                 type="button"
@@ -78,7 +78,7 @@ export function PhotoViewer({
                 }}
                 className={stepClass}
               >
-                <ChevronRight aria-hidden />
+                <AppIcon name="chevron-right" />
               </button>
             </div>
           )}
