@@ -254,6 +254,12 @@ abstract class AppLocalizations {
   /// **'카드'**
   String get wholeCard;
 
+  /// Error under the cloze line on save when one of its blanks holds no text.
+  ///
+  /// In ko, this message translates to:
+  /// **'빈칸에 내용을 넣어 주세요'**
+  String get clozeBlankEmpty;
+
   /// Error under the cloze line on save when it has no blank holding text.
   ///
   /// In ko, this message translates to:
@@ -1516,7 +1522,7 @@ abstract class AppLocalizations {
   /// Title while the photo is sent for extraction.
   ///
   /// In ko, this message translates to:
-  /// **'카드를 찾고 있어요'**
+  /// **'카드를 만들고 있어요'**
   String get extractingTitle;
 
   /// Privacy note shown while cards are extracted.
@@ -1524,6 +1530,18 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'사진은 카드를 만드는 데만 쓰고 서버에 남기지 않아요'**
   String get extractingNote;
+
+  /// No description provided for @makingShowCards.
+  ///
+  /// In ko, this message translates to:
+  /// **'카드 {count}장 먼저 보기'**
+  String makingShowCards(int count);
+
+  /// No description provided for @photoCardsShared.
+  ///
+  /// In ko, this message translates to:
+  /// **'카드 {count}장, 겹친 {shared}장은 합쳤어요'**
+  String photoCardsShared(int count, int shared);
 
   /// Heading while several photos are read, announced to screen readers: how many photos are read, as the bar under it shows, of how many.
   ///
@@ -1654,7 +1672,7 @@ abstract class AppLocalizations {
   /// Heading of the full-screen photo viewer: the photo shown and how many the import holds.
   ///
   /// In ko, this message translates to:
-  /// **'사진 {current}/{total}'**
+  /// **'원본 사진 {current}/{total}'**
   String photoViewerTitle(int current, int total);
 
   /// Duplicate option: write nothing for this candidate.
@@ -1675,16 +1693,10 @@ abstract class AppLocalizations {
   /// **'새 카드로 추가'**
   String get duplicateAddNew;
 
-  /// Button that offers the camera and the album again for a new photo.
-  ///
-  /// In ko, this message translates to:
-  /// **'다시 찍기'**
-  String get retake;
-
   /// Takes another photo from the album, on photo import's list and failure screens, when the photo came from the album.
   ///
   /// In ko, this message translates to:
-  /// **'다시 선택'**
+  /// **'다른 사진 고르기'**
   String get pickAnother;
 
   /// Button that sends the same photo again.
@@ -1692,12 +1704,6 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'다시 시도'**
   String get retry;
-
-  /// Button that sends again every photo of the import whose failure a retry can help.
-  ///
-  /// In ko, this message translates to:
-  /// **'실패한 사진 다시 시도'**
-  String get retryFailedPhotos;
 
   /// Photo import failure: the server could not be reached.
   ///
@@ -2323,7 +2329,7 @@ abstract class AppLocalizations {
   /// **'외 {count}행'**
   String moreRows(int count);
 
-  /// A streak chip: study days in a row with an answer.
+  /// 홈's streak: study days in a row whose goal was met.
   ///
   /// In ko, this message translates to:
   /// **'{days}일 연속'**
@@ -2581,11 +2587,359 @@ abstract class AppLocalizations {
   /// **'아직 익힌 카드가 없어요.'**
   String get masteredEmpty;
 
-  /// Title of the photo import list when every card is a vocabulary entry; the add button below counts the cards.
+  /// State while the one photo of an import is read, over a moving bar.
   ///
   /// In ko, this message translates to:
-  /// **'단어를 찾았어요'**
-  String get importTitleWords;
+  /// **'사진을 읽는 중'**
+  String get photoBeingRead;
+
+  /// State of a photo that failed, as a screen reader hears it in the strip of an import's photos.
+  ///
+  /// In ko, this message translates to:
+  /// **'읽지 못함'**
+  String get photoFailed;
+
+  /// Button over the cards made, and the heading of the photo it opens.
+  ///
+  /// In ko, this message translates to:
+  /// **'원본 사진'**
+  String get sourcePhotos;
+
+  /// Title when no photo of an import could be read.
+  ///
+  /// In ko, this message translates to:
+  /// **'카드를 만들지 못했어요'**
+  String get makingFailedTitle;
+
+  /// Title when the one photo of an import could not be read.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 사진을 읽지 못했어요'**
+  String get photoUnread;
+
+  /// Under photoUnread and makingFailedTitle, over photoNotCounted.
+  ///
+  /// In ko, this message translates to:
+  /// **'잠시 뒤에 다시 해 주세요'**
+  String get makingFailedBody;
+
+  /// Title when the photos hold nothing to make cards of.
+  ///
+  /// In ko, this message translates to:
+  /// **'배울 내용을 찾지 못했어요'**
+  String get nothingToLearnTitle;
+
+  /// Under nothingToLearnTitle, over photoNotCounted.
+  ///
+  /// In ko, this message translates to:
+  /// **'글씨가 잘 보이는 사진으로 골라 주세요'**
+  String get nothingToLearnBody;
+
+  /// Title when the camera, the album or a photo could not be opened.
+  ///
+  /// In ko, this message translates to:
+  /// **'사진을 가져오지 못했어요'**
+  String get photoTakeFailedTitle;
+
+  /// After a photo that gave no card: it does not count against the plan's photos.
+  ///
+  /// In ko, this message translates to:
+  /// **'횟수는 쓰지 않았어요'**
+  String get photoNotCounted;
+
+  /// Panel over the cards of a photo that held more than were made.
+  ///
+  /// In ko, this message translates to:
+  /// **'카드가 많아 일부만 만들었어요'**
+  String get photoCut;
+
+  /// Panel over the cards of a photo with places that could not be read.
+  ///
+  /// In ko, this message translates to:
+  /// **'못 읽은 글씨가 {count}곳 있어요'**
+  String unreadPlaces(int count);
+
+  /// Button that opens the sheet to write what an unread place says.
+  ///
+  /// In ko, this message translates to:
+  /// **'직접 적기'**
+  String get unreadWrite;
+
+  /// Title of the sheet to write what an unread place says.
+  ///
+  /// In ko, this message translates to:
+  /// **'못 읽은 글씨'**
+  String get unreadTitle;
+
+  /// Under unreadTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'적은 내용으로 카드를 더 만들어요'**
+  String get unreadBody;
+
+  /// Screen reader name of the field for an unread place's words.
+  ///
+  /// In ko, this message translates to:
+  /// **'사진에 적힌 내용'**
+  String get unreadField;
+
+  /// Final button of the unread place sheet.
+  ///
+  /// In ko, this message translates to:
+  /// **'카드 만들기'**
+  String get unreadMake;
+
+  /// Action over the made cards: make them easier.
+  ///
+  /// In ko, this message translates to:
+  /// **'더 쉽게'**
+  String get refineEasier;
+
+  /// Action over the made cards: make them shorter.
+  ///
+  /// In ko, this message translates to:
+  /// **'짧게'**
+  String get refineShorter;
+
+  /// Action over the made cards: split those holding more than one thing.
+  ///
+  /// In ko, this message translates to:
+  /// **'나누기'**
+  String get refineSplit;
+
+  /// Action over the made cards: make more of the photo.
+  ///
+  /// In ko, this message translates to:
+  /// **'더 만들기'**
+  String get refineMore;
+
+  /// Action over the made cards that opens a sheet to ask in words, and its title.
+  ///
+  /// In ko, this message translates to:
+  /// **'직접 요청'**
+  String get refineInWords;
+
+  /// Under refineInWords in its sheet.
+  ///
+  /// In ko, this message translates to:
+  /// **'카드에서 바꾸고 싶은 점을 적어 주세요'**
+  String get refineAskBody;
+
+  /// Screen reader name of the field to ask in words.
+  ///
+  /// In ko, this message translates to:
+  /// **'바꾸고 싶은 점'**
+  String get refineAskField;
+
+  /// Hint of the field to ask in words.
+  ///
+  /// In ko, this message translates to:
+  /// **'예: 영어 용어도 같이 써 줘'**
+  String get refineAskHint;
+
+  /// Final button of the sheet to ask in words.
+  ///
+  /// In ko, this message translates to:
+  /// **'카드 바꾸기'**
+  String get refineAskSend;
+
+  /// Title of the sheet that chooses which photo to make more cards of.
+  ///
+  /// In ko, this message translates to:
+  /// **'카드를 더 만들 사진'**
+  String get refineMoreFrom;
+
+  /// Title while cards are changed as asked in words.
+  ///
+  /// In ko, this message translates to:
+  /// **'바꾸는 중이에요'**
+  String get refining;
+
+  /// Title while cards are made easier.
+  ///
+  /// In ko, this message translates to:
+  /// **'쉽게 바꾸는 중이에요'**
+  String get refiningEasier;
+
+  /// Title while cards are made shorter.
+  ///
+  /// In ko, this message translates to:
+  /// **'짧게 바꾸는 중이에요'**
+  String get refiningShorter;
+
+  /// Title while cards are split.
+  ///
+  /// In ko, this message translates to:
+  /// **'나누는 중이에요'**
+  String get refiningSplit;
+
+  /// Title while more cards are made.
+  ///
+  /// In ko, this message translates to:
+  /// **'더 만드는 중이에요'**
+  String get refiningMore;
+
+  /// Stops a refinement under way.
+  ///
+  /// In ko, this message translates to:
+  /// **'그만하기'**
+  String get refineStop;
+
+  /// Title: what a refinement did, over undo.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}장을 쉽게 바꿨어요'**
+  String refinedEasier(int count);
+
+  /// Title: what a refinement did, over undo.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}장을 짧게 바꿨어요'**
+  String refinedShorter(int count);
+
+  /// Title: what a refinement did, over undo.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}장을 나눴어요'**
+  String refinedSplit(int count);
+
+  /// Title: what a refinement did, over undo.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}장을 더 만들었어요'**
+  String refinedMore(int count);
+
+  /// Title: what a refinement did, over undo.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}장을 바꿨어요'**
+  String refinedChanged(int count);
+
+  /// Title: what a refinement did, over undo.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}장을 뺐어요'**
+  String refinedLeftOut(int count);
+
+  /// What a refinement asked in words did when it changed, added and left out cards.
+  ///
+  /// In ko, this message translates to:
+  /// **'요청대로 바꿨어요'**
+  String get refinedAsAsked;
+
+  /// Under the title that says what a refinement did: cards the user edited while it ran keep the edit.
+  ///
+  /// In ko, this message translates to:
+  /// **'그동안 직접 편집한 {count}장은 그대로 뒀어요'**
+  String refineOvertaken(int count);
+
+  /// Under the title that says what a refinement did: cards that were to change and could not be.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}장은 바꾸지 못했어요'**
+  String refineNotDone(int count);
+
+  /// A refinement that failed and can be asked again, beside retry.
+  ///
+  /// In ko, this message translates to:
+  /// **'지금은 바꾸지 못했어요'**
+  String get refineFailed;
+
+  /// Under refineFailed or refineMoreFailed, when an earlier refinement is still under way.
+  ///
+  /// In ko, this message translates to:
+  /// **'앞에서 하던 일이 아직 끝나지 않았어요. 1~2분 뒤에 다시 시도해 주세요'**
+  String get refineBusy;
+
+  /// Making more cards failed and can be asked again, beside retry.
+  ///
+  /// In ko, this message translates to:
+  /// **'지금은 더 만들지 못했어요'**
+  String get refineMoreFailed;
+
+  /// A refinement found nothing to change.
+  ///
+  /// In ko, this message translates to:
+  /// **'바꿀 카드가 없어요'**
+  String get refineNothing;
+
+  /// Making more cards found none.
+  ///
+  /// In ko, this message translates to:
+  /// **'더 만들 내용을 찾지 못했어요'**
+  String get refineNoMore;
+
+  /// A refinement was refused as too long.
+  ///
+  /// In ko, this message translates to:
+  /// **'카드가 너무 길어 바꾸지 못했어요'**
+  String get refineTooLong;
+
+  /// A refinement was refused since the cards were made too long ago.
+  ///
+  /// In ko, this message translates to:
+  /// **'만든 지 오래된 카드라 바꿀 수 없어요'**
+  String get refineSetExpired;
+
+  /// A refinement was refused since the day's use is spent.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘 바꿀 수 있는 만큼 다 썼어요'**
+  String get refineRateLimited;
+
+  /// A refinement was refused.
+  ///
+  /// In ko, this message translates to:
+  /// **'지금은 카드를 바꿀 수 없어요'**
+  String get refineUnavailable;
+
+  /// In the actions' place once the plan's refinements are spent.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 카드들은 더 고칠 수 없어요'**
+  String get refineUsedUp;
+
+  /// Under refineUsedUp.
+  ///
+  /// In ko, this message translates to:
+  /// **'카드를 누르면 직접 편집할 수 있어요'**
+  String get refineUsedUpBody;
+
+  /// The import list button at the largest text sizes, in importAdd's place.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}장 추가'**
+  String importAddShort(int count);
+
+  /// Under a card left out of the import.
+  ///
+  /// In ko, this message translates to:
+  /// **'추가하지 않아요'**
+  String get importLeftOut;
+
+  /// Button under a card left out, which includes it.
+  ///
+  /// In ko, this message translates to:
+  /// **'넣기'**
+  String get importPutBack;
+
+  /// Screen reader words of a card the last refinement made or changed.
+  ///
+  /// In ko, this message translates to:
+  /// **'방금 바뀐 카드'**
+  String get importChanged;
+
+  /// Screen reader hint of a made card.
+  ///
+  /// In ko, this message translates to:
+  /// **'눌러서 편집해요'**
+  String get importEditHint;
+
+  /// Title of the photo import list while photos are still being read.
+  ///
+  /// In ko, this message translates to:
+  /// **'지금까지 카드 {count}장'**
+  String importTitleSoFar(int count);
 
   /// Title of the photo import list for a notes page: how many cards were made.
   ///
@@ -2596,7 +2950,7 @@ abstract class AppLocalizations {
   /// Line under the import list title naming the deck the cards go into; the name opens the deck chooser.
   ///
   /// In ko, this message translates to:
-  /// **'노트 \'{name}\'에 추가돼요'**
+  /// **'{name} 노트에 추가돼요'**
   String importDeck(String name);
 
   /// Line under the import list title while no deck is chosen: the cards go into a deck made on saving; name is newDeck, and opens the deck chooser.
@@ -2641,12 +2995,6 @@ abstract class AppLocalizations {
   /// **'양쪽 방향 모두'**
   String get importBoth;
 
-  /// Vocabulary section header's form when cards go both ways.
-  ///
-  /// In ko, this message translates to:
-  /// **'양쪽 방향'**
-  String get importBothShort;
-
   /// Menu item: keep only the first meaning on each card.
   ///
   /// In ko, this message translates to:
@@ -2671,18 +3019,6 @@ abstract class AppLocalizations {
   /// **'유의어 등 표시'**
   String get importShowExtras;
 
-  /// Note section form: the question on the front, as made.
-  ///
-  /// In ko, this message translates to:
-  /// **'앞면에 질문'**
-  String get importNoteForward;
-
-  /// Note section form: the answer on the front, the question on the back.
-  ///
-  /// In ko, this message translates to:
-  /// **'앞면에 답'**
-  String get importNoteSwapped;
-
   /// Note section menu item: swap the front and back of the section's cards.
   ///
   /// In ko, this message translates to:
@@ -2700,18 +3036,6 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'이 묶음 넣기'**
   String get importKeepSection;
-
-  /// Screen reader label of a section's form menu button.
-  ///
-  /// In ko, this message translates to:
-  /// **'{topic} 카드 모양, {form}'**
-  String importFormMenu(String topic, String form);
-
-  /// Screen reader label of an import row.
-  ///
-  /// In ko, this message translates to:
-  /// **'{front}, {back}. 눌러서 편집해요'**
-  String importRow(String front, String back);
 
   /// Screen reader label of a row's check.
   ///
@@ -3073,23 +3397,23 @@ abstract class AppLocalizations {
   /// **'{rows} 외 {count}개 행'**
   String spreadsheetRowsMore(String rows, int count);
 
-  /// A row repeating a stored card.
+  /// In the row of a card that repeats a stored card.
   ///
   /// In ko, this message translates to:
-  /// **'{row}행은 이 노트에 이미 있는 카드예요'**
-  String spreadsheetDuplicateStored(int row);
+  /// **'이 노트에 이미 있는 카드예요'**
+  String get spreadsheetDuplicateStored;
 
-  /// A row repeating an earlier row.
+  /// In the row of a card whose front repeats an earlier row's.
   ///
   /// In ko, this message translates to:
-  /// **'{row}행의 앞면이 {earlier}행과 같아요'**
-  String spreadsheetDuplicateRow(int row, int earlier);
+  /// **'{earlier}행과 같아요'**
+  String spreadsheetDuplicateRow(int earlier);
 
   /// Leaves the repeating row out.
   ///
   /// In ko, this message translates to:
-  /// **'{row}행 빼기'**
-  String spreadsheetLeaveOut(int row);
+  /// **'빼기'**
+  String get spreadsheetLeaveOut;
 
   /// Saves with the repeating row.
   ///
@@ -3222,11 +3546,29 @@ abstract class AppLocalizations {
   /// **'노트'**
   String get tabNotes;
 
-  /// What a screen reader reads for one of the week card's bars: the day and its cards.
+  /// What a screen reader reads for a day of 홈's streak whose goal was met.
   ///
   /// In ko, this message translates to:
-  /// **'{day} {count}장'**
-  String weekDayCards(String day, int count);
+  /// **'{day}, 채움'**
+  String weekDayMet(String day);
+
+  /// What a screen reader reads for a day of 홈's streak partly done: the cards finished of the day's goal.
+  ///
+  /// In ko, this message translates to:
+  /// **'{day}, {goal}장 중 {finished}장'**
+  String weekDayPartly(String day, int goal, int finished);
+
+  /// What a screen reader reads for a day of 홈's streak that held no card.
+  ///
+  /// In ko, this message translates to:
+  /// **'{day}, 볼 카드 없음'**
+  String weekDayRest(String day);
+
+  /// What a screen reader reads for a day of 홈's streak whose cards were not studied.
+  ///
+  /// In ko, this message translates to:
+  /// **'{day}, 안 함'**
+  String weekDayMissed(String day);
 
   /// 홈's mascot and the chat's name for a screen reader: opens the chat.
   ///
@@ -3899,6 +4241,480 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'연결한 AI는 노트와 카드를 읽고, 추가하고, 고치고, 지울 수 있어요. 연결할 수 있는 AI의 수와 기능은 각 서비스의 요금제에 따라 달라요.'**
   String get aiNote;
+
+  /// Title of the sheet that asks whether to take a photo or choose from the album.
+  ///
+  /// In ko, this message translates to:
+  /// **'사진'**
+  String get photosFrom;
+
+  /// Title of the screen that gathers photos before cards are made of them.
+  ///
+  /// In ko, this message translates to:
+  /// **'사진 {count}장'**
+  String gatherTitle(int count);
+
+  /// Under gatherTitle: the most photos one import takes in one pick.
+  ///
+  /// In ko, this message translates to:
+  /// **'한 번에 {count}장까지'**
+  String photosAtOnce(int count);
+
+  /// Under the add sheet's and gatherTitle's title, on a plan that makes cards of one photo at a time.
+  ///
+  /// In ko, this message translates to:
+  /// **'이번 달 {count}번 남았어요'**
+  String photoTurnsLeftMonth(int count);
+
+  /// photoTurnsLeftMonth on a plan counted by the day.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘 {count}번 남았어요'**
+  String photoTurnsLeftToday(int count);
+
+  /// Under the add sheet's title, and after photosAtOnce: the photos the plan still lets through.
+  ///
+  /// In ko, this message translates to:
+  /// **'이번 달 {count}장 남았어요'**
+  String photosLeftMonth(int count);
+
+  /// photosLeftMonth on a plan counted by the day.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘 {count}장 남았어요'**
+  String photosLeftDay(int count);
+
+  /// Turns the photo shown a quarter clockwise.
+  ///
+  /// In ko, this message translates to:
+  /// **'돌리기'**
+  String get photoTurn;
+
+  /// Over the strip of gathered photos.
+  ///
+  /// In ko, this message translates to:
+  /// **'끌어서 순서를 바꿀 수 있어요'**
+  String get photoOrder;
+
+  /// Button that moves the photo shown one place towards the first. The particle, reul or eul, follows the number as it is read.
+  ///
+  /// In ko, this message translates to:
+  /// **'사진 {number}{particle, select, reul{를} other{을}} 앞으로 옮기기'**
+  String photoMoveBefore(int number, String particle);
+
+  /// Button that moves the photo shown one place towards the last.
+  ///
+  /// In ko, this message translates to:
+  /// **'사진 {number}{particle, select, reul{를} other{을}} 뒤로 옮기기'**
+  String photoMoveAfter(int number, String particle);
+
+  /// Read aloud after a photo is moved in the order.
+  ///
+  /// In ko, this message translates to:
+  /// **'{total}장 중 {place}번째로 옮겼어요'**
+  String photoMoved(int place, int total);
+
+  /// The + after the gathered photos, and the title of the sheet it opens.
+  ///
+  /// In ko, this message translates to:
+  /// **'사진 더하기'**
+  String get gatherAdd;
+
+  /// Beside the one photo of a plan that takes one at a time, over planLearnPlus.
+  ///
+  /// In ko, this message translates to:
+  /// **'여러 장은 플러스에서 만들 수 있어요'**
+  String get gatherPlus;
+
+  /// Button that starts making cards of the gathered photo.
+  ///
+  /// In ko, this message translates to:
+  /// **'카드 만들기'**
+  String get makeCards;
+
+  /// Button that starts making cards of the gathered photos.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}장으로 카드 만들기'**
+  String makeCardsOf(int count);
+
+  /// Asked before leaving the screen of several gathered photos.
+  ///
+  /// In ko, this message translates to:
+  /// **'고른 사진을 버릴까요?'**
+  String get discardPhotosTitle;
+
+  /// Under discardPhotosTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'사진 {count}장을 다시 골라야 해요'**
+  String discardPhotosBody(int count);
+
+  /// In the add sheet, in the photo button's place, on the free plan.
+  ///
+  /// In ko, this message translates to:
+  /// **'이번 달 무료를 다 썼어요'**
+  String get photosUsedUpSingle;
+
+  /// In the add sheet, in the photo button's place.
+  ///
+  /// In ko, this message translates to:
+  /// **'이번 달 {limit}장을 다 썼어요'**
+  String photosUsedUpMonth(int limit);
+
+  /// photosUsedUpMonth on a plan counted by the day.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘 {limit}장을 다 썼어요'**
+  String photosUsedUpDay(int limit);
+
+  /// Under photosUsedUpMonth: the first of the next month.
+  ///
+  /// In ko, this message translates to:
+  /// **'{day}에 다시 쓸 수 있어요'**
+  String photosBackOn(DateTime day);
+
+  /// Under photosUsedUpDay.
+  ///
+  /// In ko, this message translates to:
+  /// **'내일 다시 쓸 수 있어요'**
+  String get photosBackTomorrow;
+
+  /// Row of the add sheet that makes cards from pages of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'PDF 파일'**
+  String get pdfFrom;
+
+  /// Title of the screen that shows a PDF's pages to choose from.
+  ///
+  /// In ko, this message translates to:
+  /// **'쪽 고르기'**
+  String get pagesTitle;
+
+  /// Under pagesTitle: the PDF's name and how many pages it has.
+  ///
+  /// In ko, this message translates to:
+  /// **'{name}, {count}쪽'**
+  String pagesOf(String name, int count);
+
+  /// Under pagesOf: the most pages one import takes.
+  ///
+  /// In ko, this message translates to:
+  /// **'한 번에 {count}쪽까지'**
+  String pagesAtOnce(int count);
+
+  /// pagesAtOnce on a plan that makes cards of one page at a time.
+  ///
+  /// In ko, this message translates to:
+  /// **'1쪽을 고를 수 있어요'**
+  String get pagesOne;
+
+  /// After pagesAtOnce: the pages the plan still lets through.
+  ///
+  /// In ko, this message translates to:
+  /// **'이번 달 {count}쪽 남았어요'**
+  String pagesLeftMonth(int count);
+
+  /// pagesLeftMonth on a plan counted by the day.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘 {count}쪽 남았어요'**
+  String pagesLeftDay(int count);
+
+  /// Over the button of the page picker, before planLearnPlus, on a plan that takes one page at a time.
+  ///
+  /// In ko, this message translates to:
+  /// **'여러 쪽은 플러스에서'**
+  String get pagesPlus;
+
+  /// Button that starts making cards of the chosen pages.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}쪽으로 카드 만들기'**
+  String makeCardsOfPages(int count);
+
+  /// Over the button while the chosen pages are turned into pictures.
+  ///
+  /// In ko, this message translates to:
+  /// **'준비하는 중 {done}/{total}'**
+  String pagesPreparing(int done, int total);
+
+  /// Snack bar: the numbers of the chosen pages that could not be drawn, such as 3 or 3, 5.
+  ///
+  /// In ko, this message translates to:
+  /// **'{pages}쪽은 열 수 없어요. 다른 쪽을 골라 주세요'**
+  String pagesNotDrawn(String pages);
+
+  /// Names a page of a PDF by its own number, as photoNumber names a photo.
+  ///
+  /// In ko, this message translates to:
+  /// **'{page}쪽'**
+  String pageNumber(int page);
+
+  /// photoView for a page of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'{page}쪽 크게 보기'**
+  String pageView(int page);
+
+  /// sourcePhotos for the pages chosen of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'원본 PDF'**
+  String get sourcePdf;
+
+  /// photoViewerTitle for one of several pages of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'원본 PDF {page}쪽'**
+  String pageViewerTitle(int page);
+
+  /// extractingNote for a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'파일은 카드를 만드는 데만 쓰고 서버에 남기지 않아요'**
+  String get pdfNote;
+
+  /// readingTitle for a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'{total}쪽 중 {read}쪽 읽음'**
+  String pagesReadingTitle(int read, int total);
+
+  /// photoBeingRead for a page of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'{page}쪽을 읽는 중'**
+  String pageBeingRead(int page);
+
+  /// readingFailed for one page of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'{page}쪽을 읽지 못했어요'**
+  String pageFailed(int page);
+
+  /// readingFailed for several pages of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'쪽 {count}개를 읽지 못했어요'**
+  String pagesFailed(int count);
+
+  /// importBarReading for a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'PDF 읽는 중 {read}/{total}'**
+  String importBarReadingPdf(int read, int total);
+
+  /// importBarPaused for a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'읽던 PDF {count}쪽 이어서 읽기'**
+  String importBarPausedPdf(int count);
+
+  /// resumeImportTitle for a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'읽던 PDF {count}쪽을 이어서 읽을까요?'**
+  String resumePdfTitle(int count);
+
+  /// resumeImportBody for a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'이미 읽은 쪽은 다시 보내지 않아요.'**
+  String get resumePdfBody;
+
+  /// importActions for a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'PDF 작업'**
+  String get pdfActions;
+
+  /// pickAnother for a PDF: goes back to its pages.
+  ///
+  /// In ko, this message translates to:
+  /// **'다른 쪽 고르기'**
+  String get pickAnotherPage;
+
+  /// Picks another PDF, in place of one that cannot be opened or is open no more.
+  ///
+  /// In ko, this message translates to:
+  /// **'다른 파일 고르기'**
+  String get pickAnotherFile;
+
+  /// nothingToLearnBody for a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'글씨가 잘 보이는 쪽으로 골라 주세요'**
+  String get nothingToLearnPdf;
+
+  /// discardImportBody for a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'찾은 카드 {count}장이 사라져요. 다시 읽으면 한도가 다시 쓰여요.'**
+  String discardPdfBody(int count);
+
+  /// photosLeftToday for a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘 {count}쪽 더 만들 수 있어요. 처음 {count}쪽만 읽어요.'**
+  String pagesLeftToday(int count);
+
+  /// photosLeftThisMonth for a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'이번 달 {count}쪽 더 만들 수 있어요. 처음 {count}쪽만 읽어요.'**
+  String pagesLeftThisMonth(int count);
+
+  /// photoRefused for a page of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 쪽은 보낼 수 없어요. 다른 쪽을 골라 주세요.'**
+  String get pageRefused;
+
+  /// photoNotKept for a page of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 쪽을 기기에 보관하지 못했어요. 저장 공간을 확인하고 다시 골라 주세요.'**
+  String get pageNotKept;
+
+  /// extractionUnavailable for a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'지금은 PDF로 카드를 만들 수 없어요. 직접 입력이나 엑셀·CSV로 추가해 주세요.'**
+  String get pdfUnavailable;
+
+  /// serviceFailed for a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'지금은 PDF로 카드를 만들 수 없어요. 잠시 후 다시 시도해 주세요.'**
+  String get pdfServiceFailed;
+
+  /// refineMoreFrom for a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'카드를 더 만들 쪽'**
+  String get refineMoreFromPage;
+
+  /// unreadField for a page of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'PDF에 적힌 내용'**
+  String get unreadFieldPdf;
+
+  /// Title of the sheet for a PDF over the plan's size.
+  ///
+  /// In ko, this message translates to:
+  /// **'파일이 너무 커요'**
+  String get pdfTooLarge;
+
+  /// Under pdfTooLarge, on the free plan.
+  ///
+  /// In ko, this message translates to:
+  /// **'{size}MB예요. 무료는 {limit}MB까지 열 수 있어요'**
+  String pdfTooLargeFree(int size, int limit);
+
+  /// Under pdfTooLarge, on any other plan.
+  ///
+  /// In ko, this message translates to:
+  /// **'{size}MB예요. {limit}MB까지 열 수 있어요'**
+  String pdfTooLargePlan(int size, int limit);
+
+  /// Title of the sheet for a PDF that asks for a password.
+  ///
+  /// In ko, this message translates to:
+  /// **'비밀번호가 걸린 PDF예요'**
+  String get pdfPassword;
+
+  /// Under pdfPassword.
+  ///
+  /// In ko, this message translates to:
+  /// **'비밀번호를 푼 파일로 골라 주세요'**
+  String get pdfPasswordBody;
+
+  /// Title of the sheet for a PDF that cannot be opened.
+  ///
+  /// In ko, this message translates to:
+  /// **'파일을 열 수 없어요'**
+  String get pdfUnreadable;
+
+  /// Under pdfUnreadable.
+  ///
+  /// In ko, this message translates to:
+  /// **'파일이 손상됐을 수 있어요'**
+  String get pdfUnreadableBody;
+
+  /// Button that reads a photo again and makes its cards anew.
+  ///
+  /// In ko, this message translates to:
+  /// **'다시 읽기'**
+  String get reread;
+
+  /// Over reread, under a photo full screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'글씨를 잘못 읽었다면 사진을\n다시 읽어 카드를 새로 만들어요'**
+  String get rereadBody;
+
+  /// rereadBody for a page of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'글씨를 잘못 읽었다면 이 쪽을\n다시 읽어 카드를 새로 만들어요'**
+  String get rereadBodyPdf;
+
+  /// Title over the cards while a photo is read again.
+  ///
+  /// In ko, this message translates to:
+  /// **'사진을 다시 읽는 중이에요'**
+  String get rereading;
+
+  /// rereading for a page of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'PDF를 다시 읽는 중이에요'**
+  String get rereadingPdf;
+
+  /// Title once a photo was read again, over undo: how many cards it has now.
+  ///
+  /// In ko, this message translates to:
+  /// **'카드 {count}장을 새로 만들었어요'**
+  String rereadDone(int count);
+
+  /// Reading a photo again failed and can be tried again, beside retry.
+  ///
+  /// In ko, this message translates to:
+  /// **'지금은 다시 읽지 못했어요'**
+  String get rereadFailed;
+
+  /// Reading a photo again found no card; its cards stay as they were.
+  ///
+  /// In ko, this message translates to:
+  /// **'다시 읽었지만 카드를 찾지 못했어요'**
+  String get rereadNothing;
+
+  /// Reading a photo again was refused for good.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 사진은 이제 다시 읽을 수 없어요'**
+  String get rereadRefused;
+
+  /// rereadRefused for a page of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 쪽은 이제 다시 읽을 수 없어요'**
+  String get rereadRefusedPdf;
+
+  /// The month's photos to read again are used up.
+  ///
+  /// In ko, this message translates to:
+  /// **'이번 달 다시 읽기를 다 썼어요'**
+  String get rereadUsedUpMonth;
+
+  /// The day's photos to read again are used up.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘 다시 읽기를 다 썼어요'**
+  String get rereadUsedUpDay;
 }
 
 class _AppLocalizationsDelegate

@@ -48,7 +48,9 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
           </p>
           <LegalLinks />
         </div>
-        <SellerInfo />
+      </div>
+      <div className="mx-auto w-full max-w-list px-gutter pt-10 pb-4">
+        <SellerInfo centred />
       </div>
     </main>
   );

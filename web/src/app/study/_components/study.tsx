@@ -13,6 +13,7 @@ import {
   faceLength,
   holdsBlank,
   type LibraryFailure,
+  readDeckList,
   ReadFailure,
   readLibrary,
   SideText,
@@ -22,9 +23,13 @@ import {
 import {
   type CardStates,
   dayPlanOf,
+  firstGoalDay,
+  keepGoals,
+  leftOf,
   newCards,
   readToday,
   readyServerEngine,
+  studyDateOf,
   repeatAt,
   studyDecks,
   StudyScreen,
@@ -49,8 +54,13 @@ export async function Study({
   const named = studyDecks(decks);
   if (named.length === 0) notFound();
   const back = studyReturn(from, named);
-  const [read, today] = await Promise.all([readLibrary(named), readToday({ streak: true })]);
+  const [read, whole, today] = await Promise.all([
+    readLibrary(named),
+    readDeckList(),
+    readToday({ streak: true }),
+  ]);
   if ("failure" in read) return <Failure failure={read.failure} back={back} />;
+  if ("failure" in whole) return <Failure failure={whole.failure} back={back} />;
   if ("failure" in today) return <Failure failure={today.failure} back={back} />;
   if (!read.library.decks.some((deck) => named.includes(deck.id))) notFound();
 
@@ -91,18 +101,8 @@ export async function Study({
       sounds: { front: sounds(card.front), back: sounds(card.back) },
     }),
   }));
-  const {
-    day,
-    answers,
-    history,
-    studiedMs,
-    states,
-    readAt,
-    load,
-    streakBefore,
-    dailyMinutes,
-    model,
-  } = today.today;
+  const { day, answers, history, studiedMs, states, readAt, load, dailyMinutes, model } =
+    today.today;
   // A signed address differs on every read of the same card.
   const version = createHash("sha256")
     .update(
@@ -117,6 +117,11 @@ export async function Study({
   const engine = await readyServerEngine();
   if ("failure" in engine) return <Failure failure={engine.failure} back={back} />;
   const plan = dayPlanOf(cards, states, day, own);
+  // The day's goal is over every deck, whichever ones are studied (ADR 0331).
+  const date = studyDateOf(day.start, today.today.timeZone);
+  const every = dayPlanOf(whole.library.cards, states, day, answers);
+  const goals = await keepGoals(today.today, whole.library.cards, every);
+  if ("failure" in goals) return <Failure failure={goals.failure} back={back} />;
   const taken = new Set([...plan.selected.cards, ...plan.relearn].map((card) => card.id));
   // The cards done today that the day may show again; the page sends no other of them.
   const known = cards.filter(({ id }) => {
@@ -167,6 +172,14 @@ export async function Study({
         before,
         model,
         pace: load.pace,
+        goal:
+          date < firstGoalDay
+            ? null
+            : {
+                day: date,
+                done: every.done.size - plan.done.size,
+                total: every.done.size + leftOf(every),
+              },
         dailyMinutes,
         today: {
           answers: own.map(({ cardId, answer, reviewedAt, durationMs }) => ({
@@ -176,8 +189,8 @@ export async function Study({
             durationMs,
           })),
           studiedMs,
-          answeredAnyDeck: answers.length > 0,
-          streakBefore,
+          met: goals.kept.met,
+          streakBefore: goals.kept.streakBefore,
         },
       }}
     />

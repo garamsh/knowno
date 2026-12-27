@@ -4,16 +4,19 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../design/theme.dart';
 import '../../l10n/app_localizations.dart';
 import 'import_job.dart';
+import 'source_words.dart';
 
 /// A photo's thumbnail, [width] by [height], drawn in a tap target at least
-/// [AppSize.tapTarget] wide, that opens [photos] full screen on [index]; a
-/// screen reader hears "사진 i 크게 보기". A photo not yet prepared shows a
+/// [AppSize.tapTarget] wide, whose tap does [onTap], which opens it full screen; a
+/// screen reader hears [words] of it, such as "사진 i 크게 보기". A photo not yet prepared shows a
 /// plain tile and opens nothing.
 class PhotoThumbnail extends StatelessWidget {
   const PhotoThumbnail({
     super.key,
     required this.photos,
     required this.index,
+    required this.words,
+    required this.onTap,
     required this.width,
     required this.height,
   });
@@ -22,12 +25,15 @@ class PhotoThumbnail extends StatelessWidget {
   /// prepared yet.
   final List<ImageProvider?> photos;
   final int index;
+
+  /// What [photos] are called.
+  final SourceWords words;
+  final VoidCallback onTap;
   final double width;
   final double height;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     final colors = AppColors.of(context);
     final photo = photos[index];
     final tile = ClipRRect(
@@ -52,12 +58,12 @@ class PhotoThumbnail extends StatelessWidget {
     return Semantics(
       container: true,
       button: true,
-      label: l10n.photoView(index + 1),
+      label: words.view(index),
       excludeSemantics: true,
-      onTap: () => showPhotoViewer(context, photos, index),
+      onTap: onTap,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => showPhotoViewer(context, photos, index),
+        onTap: onTap,
         child: ConstrainedBox(
           constraints: BoxConstraints(
             minWidth: AppSize.tapTarget,
@@ -71,15 +77,25 @@ class PhotoThumbnail extends StatelessWidget {
 }
 
 /// Opens [photos] full screen on [index], over whatever is on screen, which
-/// goes on underneath.
+/// goes on underneath, headed by [words] of it and each as many quarters round
+/// as [turns] says and over the [footer] it has, if given.
 Future<void> showPhotoViewer(
   BuildContext context,
   List<ImageProvider?> photos,
-  int index,
-) => Navigator.of(context).push(
+  int index, {
+  required SourceWords words,
+  List<int>? turns,
+  Widget? Function(int index)? footer,
+}) => Navigator.of(context).push(
   PageRouteBuilder<void>(
     opaque: false,
-    pageBuilder: (_, _, _) => PhotoViewer(photos: photos, initial: index),
+    pageBuilder: (_, _, _) => PhotoViewer(
+      photos: photos,
+      initial: index,
+      words: words,
+      turns: turns,
+      footer: footer,
+    ),
     transitionsBuilder: (context, animation, _, child) =>
         FadeTransition(opacity: animation, child: child),
   ),
@@ -87,13 +103,26 @@ Future<void> showPhotoViewer(
 
 /// The import's photos full screen, one a page in pick order: a pinch zooms
 /// and a drag then pans; unzoomed, a swipe across turns the page and a swipe
-/// down closes, as the close button and Android's back do. "사진 i/n" heads
-/// it.
+/// down closes, as the close button and Android's back do.
 class PhotoViewer extends StatefulWidget {
-  const PhotoViewer({super.key, required this.photos, required this.initial});
+  const PhotoViewer({
+    super.key,
+    required this.photos,
+    required this.initial,
+    required this.words,
+    this.turns,
+    this.footer,
+  });
 
   final List<ImageProvider?> photos;
   final int initial;
+  final SourceWords words;
+
+  /// The quarter turns clockwise each of [photos] is drawn round; null for none.
+  final List<int>? turns;
+
+  /// What stands under the photo at each place, null where nothing does.
+  final Widget? Function(int index)? footer;
 
   @override
   State<PhotoViewer> createState() => _PhotoViewerState();
@@ -118,6 +147,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
     final l10n = AppLocalizations.of(context);
     final colors = AppColors.of(context);
     final close = Navigator.of(context).pop;
+    final footer = widget.footer?.call(_page);
     return Scaffold(
       backgroundColor: colors.ground,
       appBar: AppBar(
@@ -128,18 +158,20 @@ class _PhotoViewerState extends State<PhotoViewer> {
           header: true,
           liveRegion: true,
           child: Text(
-            l10n.photoViewerTitle(_page + 1, widget.photos.length),
-            style: AppType.headline.copyWith(color: colors.ink),
+            widget.words.viewed(_page, widget.photos.length),
+            style: AppType.note.copyWith(
+              color: colors.ink,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
-        actions: [
-          IconButton(
-            tooltip: l10n.close,
-            icon: Icon(LucideIcons.x, color: colors.ink),
-            onPressed: close,
-          ),
-        ],
+        leading: IconButton(
+          tooltip: l10n.close,
+          icon: Icon(LucideIcons.x, color: colors.ink),
+          onPressed: close,
+        ),
       ),
+      bottomNavigationBar: footer,
       body: GestureDetector(
         onVerticalDragEnd: _zoomed
             ? null
@@ -157,6 +189,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
           itemBuilder: (context, page) => _ZoomablePhoto(
             key: ValueKey(page),
             photo: widget.photos[page],
+            turns: widget.turns?[page] ?? 0,
             onZoomed: (zoomed) {
               if (zoomed != _zoomed) setState(() => _zoomed = zoomed);
             },
@@ -173,10 +206,12 @@ class _ZoomablePhoto extends StatefulWidget {
   const _ZoomablePhoto({
     super.key,
     required this.photo,
+    required this.turns,
     required this.onZoomed,
   });
 
   final ImageProvider? photo;
+  final int turns;
   final ValueChanged<bool> onZoomed;
 
   @override
@@ -223,10 +258,27 @@ class _ZoomablePhotoState extends State<_ZoomablePhoto> {
       panEnabled: _zoomed,
       maxScale: 4,
       child: SizedBox.expand(
-        child: Image(
-          image: photo,
-          fit: BoxFit.contain,
-          excludeFromSemantics: true,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.gutter,
+            0,
+            AppSpace.gutter,
+            AppSpace.s20,
+          ),
+          // As large as fits, its corners rounded at its own sides.
+          child: Center(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.button),
+              child: RotatedBox(
+                quarterTurns: widget.turns,
+                child: Image(
+                  image: photo,
+                  fit: BoxFit.contain,
+                  excludeFromSemantics: true,
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

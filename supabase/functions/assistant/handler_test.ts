@@ -17,12 +17,14 @@ import { STALE_MS } from "./poll.ts";
 import { LATER_PAGE, READ_PAGE } from "./photo_tools.ts";
 import {
   ASSISTANT_PHOTO_ESTIMATE_TOKENS,
+  MIN_READ_MS,
   READING_PROMPT,
   retryAfterSeconds,
   STEP_LIMIT_MS,
   WORK_LIMIT_MS,
 } from "./worker.ts";
 import { LYING_RULE, turned } from "./upright.ts";
+import { pixelsOnly } from "../_shared/pixels.ts";
 import { type Config, readConfig } from "./config.ts";
 import {
   ADAPTERS,
@@ -90,7 +92,7 @@ type Fake = {
   aged: Set<string>;
   queue: { job: string; position: number; visible: boolean }[];
   steps: Row[];
-  /** The prefixes Storage was asked to delete, and the times the worker was asked for. */
+  /** The uploads Storage deleted, and the times the worker was asked for. */
   deleted: string[];
   /** Storage refuses to delete photos, and the queue's function fails, while set. */
   storageDown: boolean;
@@ -101,6 +103,18 @@ type Fake = {
   signed: Row[];
   /** The bytes of every uploaded photo, null for a Storage that does not give them. */
   photo: Uint8Array | null;
+  /** Answers a call to Storage in place of it, or null to leave it to it. */
+  storage: (
+    method: string,
+    path: string,
+    signal: AbortSignal,
+    body: Row,
+  ) => Promise<Response> | null;
+  /** The objects the function stored, by name, and how many it stored in all. */
+  copies: Map<string, Uint8Array>;
+  copied: number;
+  /** Storage refuses to store one, or stores it and answers that it failed, while set. */
+  copyDown: "refused" | "stored" | null;
   waited: number[];
   /** `begin_assistant_message` answers no row, as for a plan with no configuration, while set. */
   unconfigured: boolean;
@@ -126,10 +140,13 @@ type FakeJob = {
   }[];
 };
 
-/** The start of a JPEG: its marker, a JFIF segment, and the image data's marker. */
+/** The parts of a JPEG that holds pixels alone: a JFIF segment, a scan and the end marker. */
 // deno-fmt-ignore
 const JPEG = Uint8Array.of(
-  0xff, 0xd8, 0xff, 0xe0, 0, 6, 0x4a, 0x46, 0x49, 0x46, 0xff, 0xda, 1, 2,
+  0xff, 0xd8,
+  0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0,
+  0xff, 0xda, 0, 2, 1, 2,
+  0xff, 0xd9,
 );
 
 /**
@@ -235,6 +252,10 @@ function seed(): Fake {
     signDown: false,
     signed: [],
     photo: JPEG,
+    storage: () => null,
+    copies: new Map(),
+    copied: 0,
+    copyDown: null,
     waited: [],
     unconfigured: false,
     kicks: 0,
@@ -416,32 +437,52 @@ function jobRpc(fake: Fake, rpc: string, body: Row): Response | null {
   return null;
 }
 
-/** Storage's signing and deleting of the chat's photos, and the function's worker route. */
-function photoStorage(fake: Fake, url: URL, method: string, body: Row) {
+/** Storage's keeping, signing and deleting of the chat's photos, and the function's worker route. */
+function photoStorage(
+  fake: Fake,
+  url: URL,
+  method: string,
+  body: Row,
+  bytes: Uint8Array | null,
+) {
+  const stored = url.pathname.match(
+    /^\/storage\/v1\/object\/assistant-photos\/(.+)$/,
+  )?.[1];
+  if (stored !== undefined && method === "POST") {
+    assert.ok(!fake.uploaded.has(stored), "an upload is never written over");
+    if (fake.copyDown !== "refused") {
+      fake.copies.set(stored, bytes!.slice());
+      fake.copied++;
+    }
+    return Response.json({}, { status: fake.copyDown === null ? 200 : 500 });
+  }
   const signed = url.pathname.match(
     /^\/storage\/v1\/object\/sign\/assistant-photos\/(.+)$/,
   )?.[1];
   if (signed !== undefined && method === "POST") {
     if (fake.signDown) return Response.json({}, { status: 500 });
     fake.signed.push(body);
-    return fake.uploaded.has(signed)
+    return fake.uploaded.has(signed) || fake.copies.has(signed)
       ? Response.json({
         signedURL: `/object/sign/assistant-photos/${signed}?token=t`,
       })
       : Response.json({ error: "not_found" }, { status: 400 });
   }
   if (signed !== undefined) {
-    return fake.photo === null
+    const photo = fake.copies.get(signed) ?? fake.photo;
+    return photo === null
       ? Response.json({}, { status: 500 })
-      : new Response(fake.photo.slice());
+      : new Response(photo.slice());
   }
   if (
     url.pathname === "/storage/v1/object/assistant-photos" &&
     method === "DELETE"
   ) {
     if (fake.storageDown) return Response.json({}, { status: 500 });
-    fake.deleted.push(...(body.prefixes as string[]));
-    for (const name of body.prefixes as string[]) fake.uploaded.delete(name);
+    for (const name of body.prefixes as string[]) {
+      if (fake.uploaded.delete(name)) fake.deleted.push(name);
+      fake.copies.delete(name);
+    }
     return Response.json([]);
   }
   if (url.pathname === "/functions/v1/assistant/jobs/work") {
@@ -560,7 +601,15 @@ function fakeFetch(fake: Fake): typeof fetch {
         ? Response.json({ error_code: "bad_jwt" }, { status: 403 })
         : Response.json({ id: user });
     }
-    const stored = photoStorage(fake, url, method, body);
+    const bytes = init?.body instanceof Uint8Array ? init.body : null;
+    const instead = fake.storage(
+      method,
+      url.pathname,
+      init?.signal ?? new AbortController().signal,
+      body,
+    );
+    if (instead !== null) return await instead;
+    const stored = photoStorage(fake, url, method, body, bytes);
     if (stored !== null) {
       // A signed address holds its own right to the photo.
       if (method !== "GET") assert.equal(bearer, "service-role-key");
@@ -804,10 +853,11 @@ function handlerOf(
     timeout: clocks.timeout ?? (() => new AbortController().signal),
     skills: cardFormSkills(() => clock),
     background: (task) => fake.tasks.push(task),
-    wait: (ms) => {
+    wait: async (ms) => {
       fake.waited.push(ms);
+      // What runs beside the wait goes on first: a lane with nothing to read takes no other's time.
+      await new Promise((done) => setTimeout(done));
       clock += ms;
-      return Promise.resolve();
     },
     keepAliveMs: clocks.keepAliveMs ?? 60_000,
   });
@@ -3286,13 +3336,18 @@ const reads = (body: Row) => {
 /** Runs the worker route as the function asks for it, and waits for its work. */
 async function runWorker(
   fake: Fake,
-  options: { token?: string; now?: () => number } = {},
+  options: {
+    token?: string;
+    now?: () => number;
+    timeout?: (ms: number) => AbortSignal;
+  } = {},
 ) {
   const run = await send(fake, {
     path: "/assistant/jobs/work",
     token: options.token ?? "service-role-key",
     body: {},
     now: options.now,
+    timeout: options.timeout,
   });
   await Promise.all(fake.tasks.splice(0));
   return run;
@@ -3883,7 +3938,7 @@ Deno.test("the worker reads each queued photo with one call of the job's model, 
 });
 
 /** Reads one photo with the model answering [answers] in turn; the reading, the requests and the log. */
-async function readOf(answers: string[], photo: Uint8Array | null = JPEG) {
+async function readOf(answers: string[], photo: Uint8Array = JPEG) {
   const fake = seed();
   fake.photo = photo;
   const id = jobOf(fake, ADA, [photoOf(1)]);
@@ -3959,21 +4014,22 @@ Deno.test("a photo with Exif of its own is turned from how that shows it, its Ex
   assert.deepEqual(turned(set, 3), turned(APP_JPEG, 0));
   // An orientation of 3 shows it on its head: a quarter more is 6.
   assert.deepEqual(
-    (await readOf(said, turned(APP_JPEG, 2))).shown,
+    (await readOf(said, turned(APP_JPEG, 2)!)).shown,
     ["as sent", 6],
   );
 });
 
+const WEBP = await Deno.readFile("supabase/fixtures/picture/upright.webp");
+
 Deno.test("a photo that never reads as upright once turned, or cannot be turned, is read as it was sent", async () => {
   const mirrored = turned(JPEG, 0)!;
   mirrored[2 + 4 + 6 + 8 + 2 + 9] = 2;
-  const cases: [string, string[], Uint8Array | null, unknown[]][] = [
+  const cases: [string, string[], Uint8Array, unknown[]][] = [
     ["never upright", ["right", "right", "right"], JPEG, ["as sent", 8, 3]],
     ["back where it began", ["right", "left"], JPEG, ["as sent", 8]],
     ["unsure once turned", ["right", "unsure"], JPEG, ["as sent", 8]],
-    ["no JPEG", ["right"], new Uint8Array(20), ["as sent"]],
+    ["no JPEG", ["right"], WEBP, ["as sent"]],
     ["mirrored by its Exif", ["right"], mirrored, ["as sent"]],
-    ["not given", ["right"], null, ["as sent"]],
   ];
   for (const [name, said, photo, shown] of cases) {
     const read = await readOf(
@@ -3983,6 +4039,359 @@ Deno.test("a photo that never reads as upright once turned, or cannot be turned,
     assert.equal(read.reading, "# 1단원", name);
     assert.deepEqual(read.shown, [...shown, "as sent"], name);
     assert.ok(read.plain, `${name}: the last call does not ask how it lies`);
+  }
+});
+
+/** The app's photo with a made-up remark after its end, which no viewer draws. */
+const REMARKED = Uint8Array.from([
+  ...APP_JPEG,
+  ...new TextEncoder().encode("a made-up remark"),
+]);
+const COPY_OF_1 = `pixels/${ADA}/${photoOf(1)}`;
+
+/** The image a request holds or, as the provider would fetch it then, has the address of. */
+function imageOf(
+  fake: Fake,
+  body: Row,
+): { address: string; bytes: Uint8Array } {
+  const address = String(
+    (input(body)[0]!.content as Row[])[0]!.image_url,
+  );
+  const [, data] = address.split(";base64,");
+  if (data !== undefined) {
+    return {
+      address,
+      bytes: Uint8Array.from(atob(data), (c) => c.charCodeAt(0)),
+    };
+  }
+  const name = new URL(address).pathname.split("/assistant-photos/")[1]!;
+  assert.ok(fake.uploaded.has(name) || fake.copies.has(name));
+  return { address, bytes: fake.copies.get(name) ?? fake.photo! };
+}
+
+/** Whether [bytes] holds [text]. */
+const holds = (bytes: Uint8Array, text: string) =>
+  new TextDecoder("latin1").decode(bytes).includes(text);
+
+Deno.test("a provider is given a photo's pixels, colours and orientation alone, turned or not: from the upload's own address when it holds nothing else, and otherwise from a copy that is gone afterwards, the upload never written", async () => {
+  const pixels = pixelsOnly(REMARKED, "image/jpeg")!;
+  for (const text of ["Camera", "a made-up remark"]) {
+    assert.ok(holds(REMARKED, text), "setup: the upload holds more");
+  }
+  for (const photo of [REMARKED, pixels]) {
+    const fake = seed();
+    fake.photo = photo;
+    const before = photo.slice();
+    jobOf(fake, ADA, [photoOf(1), photoOf(2)]);
+    // One photo is asked for turned, twice, and then as it lies.
+    fake.queue[1]!.visible = false;
+    const given: { address: string; bytes: Uint8Array }[] = [];
+    for (const said of ["right", "right", "right", "none"]) {
+      fake.replies.push((body) => {
+        given.push(imageOf(fake, body));
+        return says(`Top edge: ${said}\n# 1단원`)();
+      });
+    }
+    await runWorker(fake);
+    assert.equal(given.length, 4);
+    const own = photo === pixels;
+    const from = `${SUPABASE_URL}/storage/v1/object/sign/assistant-photos/${
+      own ? `${ADA}/${photoOf(1)}` : COPY_OF_1
+    }?token=t`;
+    assert.deepEqual(
+      given.map(({ address }) => address.startsWith("data:") || address),
+      [from, true, true, from],
+    );
+    assert.deepEqual(given[0]!.bytes, pixels);
+    assert.deepEqual(given[1]!.bytes, turned(pixels, 1));
+    assert.deepEqual(given[2]!.bytes, turned(pixels, 2));
+    assert.deepEqual(given[3]!.bytes, pixels);
+    assert.equal(fake.copied, own ? 0 : 1);
+    assert.equal(fake.copies.size, 0, "the copy is gone");
+    assert.ok(
+      fake.uploaded.has(`${ADA}/${photoOf(1)}`),
+      "the upload stays while its job runs",
+    );
+    assert.deepEqual(photo, before);
+  }
+});
+
+Deno.test("a photo is turned from its pixels, colours and orientation alone, also when its owner has put another file in the upload's place since the first call", async () => {
+  const fake = seed();
+  fake.photo = JPEG;
+  jobOf(fake, ADA, [photoOf(1)]);
+  let given: Uint8Array | null = null;
+  fake.replies.push(() => {
+    fake.photo = REMARKED;
+    return says("Top edge: right")();
+  }, (body) => {
+    given = imageOf(fake, body).bytes;
+    return says("Top edge: top\n# 1단원")();
+  });
+  await runWorker(fake);
+  assert.deepEqual(given, turned(pixelsOnly(REMARKED, "image/jpeg")!, 1));
+});
+
+Deno.test("a copy is gone after a read that failed and made anew for the next, and after one Storage kept while saying it did not", async () => {
+  const fake = seed();
+  fake.photo = REMARKED;
+  jobOf(fake, ADA, [photoOf(1)]);
+  const seen: number[] = [];
+  const fails = (reply: () => Response) => () => {
+    seen.push(fake.copies.size);
+    return reply();
+  };
+  fake.replies.push(
+    fails(() => {
+      throw new TypeError("the network is down");
+    }),
+    fails(() => Response.json({}, { status: 429 })),
+    fails(() => responsesStream([])),
+  );
+  for (let run = 0; run < 3; run++) {
+    await runWorker(fake);
+    assert.equal(fake.copies.size, 0, `after run ${run}`);
+  }
+  assert.deepEqual(seen, [1, 1, 1], "each read had a copy");
+  assert.equal(fake.copied, 3);
+
+  for (const down of ["refused", "stored"] as const) {
+    const broken = seed();
+    broken.photo = REMARKED;
+    broken.copyDown = down;
+    jobOf(broken, ADA, [photoOf(1)]);
+    await runWorker(broken);
+    assert.equal(broken.copied > 0, down === "stored", "setup");
+    assert.equal(broken.requests.length, 0, "nothing goes to the provider");
+    assert.ok(broken.steps.length > 0);
+    assert.ok(broken.steps.every((step) => step.outcome === "not_sent"));
+    assert.equal(broken.copies.size, 0, down);
+  }
+});
+
+Deno.test("a photo whose parts cannot be told apart is unreadable and one Storage does not give is not sent, with no call", async () => {
+  for (
+    const [photo, outcome] of [
+      [REMARKED.subarray(0, 40), "unreadable"],
+      [new Uint8Array(20), "unreadable"],
+      [null, "not_sent"],
+    ] as const
+  ) {
+    const fake = seed();
+    fake.photo = photo;
+    const id = jobOf(fake, ADA, [photoOf(1)]);
+    await runWorker(fake);
+    assert.equal(fake.requests.length, 0);
+    assert.equal(fake.copied, 0);
+    assert.equal(fake.steps[0]!.outcome, outcome);
+    assert.equal(fake.charged, 0);
+    if (outcome === "unreadable") {
+      assert.equal(fake.jobs.get(id)!.photos[0]!.status, "failed");
+    }
+  }
+});
+
+Deno.test("a copy a killed worker or a refused deletion left goes with its job's photos, when the job is read or cancelled", async () => {
+  const refused = seed();
+  refused.photo = REMARKED;
+  const id = jobOf(refused, ADA, [photoOf(1)]);
+  refused.replies.push(reads);
+  refused.storageDown = true;
+  const run = await runWorker(refused);
+  assert.equal(refused.jobs.get(id)!.photos[0]!.status, "read");
+  assert.deepEqual([...refused.copies.keys()], [COPY_OF_1], "setup");
+  assert.ok(run.logs.some((entry) => entry.outcome === "unavailable"));
+  refused.storageDown = false;
+  await runWorker(refused);
+  assert.equal(refused.copies.size, 0);
+
+  const cancelled = seed();
+  const running = jobOf(cancelled, ADA, [photoOf(1)]);
+  cancelled.copies.set(COPY_OF_1, JPEG);
+  await send(cancelled, {
+    path: `/assistant/jobs/${running}/cancel`,
+    body: {},
+  });
+  assert.equal(cancelled.jobs.get(running)!.status, "cancelled");
+  assert.equal(cancelled.copies.size, 0);
+});
+
+/**
+ * The work's whole time once [fake]'s first step is recorded, so the worker takes no more, or once
+ * its lanes have waited so often that none will be.
+ */
+const overOnceRead = (fake: Fake) =>
+  fake.steps[0]?.outcome || fake.waited.length > 1_000 ? WORK_LIMIT_MS : 0;
+
+Deno.test("photos read at once are prepared one after another, and one left with too little of its step's time to be read is not sent, uncharged, against one with just enough", async () => {
+  const fake = seed();
+  jobOf(fake, ADA, [photoOf(1), photoOf(2), photoOf(3)]);
+  let held = 0;
+  let most = 0;
+  Object.defineProperty(fake, "photo", {
+    get: () => {
+      most = Math.max(most, ++held);
+      return REMARKED;
+    },
+  });
+  const store = fake.copies.set.bind(fake.copies);
+  fake.copies.set = (name, bytes) => {
+    held--;
+    return store(name, bytes);
+  };
+  fake.replies.push(reads, reads, reads);
+  await runWorker(fake);
+  assert.equal(fake.copied, 3, "setup: every photo was copied");
+  assert.equal(most, 1);
+
+  const room = STEP_LIMIT_MS - MIN_READ_MS;
+  for (
+    const [took, outcome] of [
+      [room, "ok"],
+      [room + 1, "not_sent"],
+    ] as const
+  ) {
+    for (const photo of [JPEG, REMARKED]) {
+      const slow = seed();
+      jobOf(slow, ADA, [photoOf(1)]);
+      let clock = 0;
+      Object.defineProperty(slow, "photo", {
+        get: () => {
+          clock += took;
+          return photo;
+        },
+      });
+      const read = outcome === "ok";
+      if (read) slow.replies.push(reads);
+      await runWorker(slow, { now: () => clock + overOnceRead(slow) });
+      assert.deepEqual(slow.steps.map((step) => step.outcome), [outcome]);
+      assert.equal(slow.requests.length, read ? 1 : 0);
+      assert.equal(slow.charged, read ? 120 : 0);
+      assert.equal(slow.copies.size, 0);
+    }
+  }
+});
+
+Deno.test("a photo whose turn comes with too little of its step's time left is not asked of Storage", async () => {
+  const fake = seed();
+  jobOf(fake, ADA, [photoOf(1), photoOf(2)]);
+  let clock = 0;
+  let given = 0;
+  Object.defineProperty(fake, "photo", {
+    get: () => {
+      given++;
+      clock += STEP_LIMIT_MS - MIN_READ_MS + 1;
+      return JPEG;
+    },
+  });
+  await runWorker(fake, { now: () => clock + overOnceRead(fake) });
+  assert.deepEqual(
+    fake.steps.map((step) => step.outcome),
+    ["not_sent", "not_sent"],
+  );
+  assert.equal(given, 1);
+});
+
+Deno.test("a photo with too little of its step's time left once its bytes are had to be turned is not sent again, charged its first call alone", async () => {
+  const fake = seed();
+  jobOf(fake, ADA, [photoOf(1)]);
+  let clock = 0;
+  fake.replies.push(() => {
+    Object.defineProperty(fake, "photo", {
+      get: () => {
+        clock += STEP_LIMIT_MS - MIN_READ_MS + 1;
+        return JPEG;
+      },
+    });
+    return says("Top edge: right")();
+  });
+  await runWorker(fake, { now: () => clock + overOnceRead(fake) });
+  assert.equal(fake.requests.length, 1);
+  assert.equal(fake.steps[0]!.outcome, "not_sent");
+  assert.equal(fake.charged, 120);
+});
+
+/** An answer that never comes: it fails once [signal] aborts, as `fetch` does. */
+const never = (signal: AbortSignal) =>
+  new Promise<Response>((_, fail) => {
+    const abort = () => fail(signal.reason);
+    if (signal.aborted) abort();
+    else signal.addEventListener("abort", abort);
+  });
+
+/** An answer whose body never comes, and breaks off once [signal] aborts. */
+const bodiless = (signal: AbortSignal) =>
+  Promise.resolve(
+    new Response(
+      new ReadableStream({
+        start: (body) =>
+          signal.addEventListener("abort", () => body.error(signal.reason)),
+      }),
+    ),
+  );
+
+/** [ms] of the function's as so many of 1,000: a time limit that runs out within a test. */
+const soon = (ms: number) => AbortSignal.timeout(Math.ceil(ms / 1000));
+
+Deno.test("a Storage that never answers holds up no other photo: its step is recorded, and the photo of another user after it is read", async () => {
+  const hangs: [string, Fake["storage"], string][] = [
+    [
+      "storing and deleting the copy",
+      (method, path, signal) =>
+        (method === "POST" && path.includes("/object/assistant-photos/")) ||
+          method === "DELETE"
+          ? never(signal)
+          : null,
+      "not_sent",
+    ],
+    [
+      "deleting the copy once read",
+      (method, _, signal) => method === "DELETE" ? never(signal) : null,
+      "ok",
+    ],
+    [
+      "the body of the signed address",
+      (method, path, signal) =>
+        method === "POST" && path.includes("/object/sign/")
+          ? bodiless(signal)
+          : null,
+      "not_sent",
+    ],
+    [
+      "the body of the photo",
+      (method, path, signal) =>
+        method === "GET" && path.includes("/object/sign/")
+          ? bodiless(signal)
+          : null,
+      "not_sent",
+    ],
+  ];
+  for (const [name, storage, outcome] of hangs) {
+    const fake = seed();
+    fake.photo = REMARKED;
+    jobOf(fake, ADA, [photoOf(1)]);
+    jobOf(fake, GRACE, [photoOf(2)]);
+    fake.storage = (method, path, signal, body) =>
+      path.includes(ADA) ||
+        (method === "DELETE" && String(body.prefixes) === COPY_OF_1)
+        ? storage(method, path, signal, body)
+        : null;
+    fake.replies.push(reads, reads);
+    // The queue is read once by each lane.
+    let clock = 0;
+    const run = runWorker(fake, {
+      now: () => clock,
+      timeout: soon,
+    });
+    const stop = setTimeout(() => clock = WORK_LIMIT_MS, 200);
+    const late = Promise.withResolvers<false>();
+    const stuck = setTimeout(() => late.resolve(false), 3_000);
+    const ended = await Promise.race([run.then(() => true), late.promise]);
+    clearTimeout(stop);
+    clearTimeout(stuck);
+    assert.ok(ended, `${name}: the worker ends`);
+    assert.equal(fake.steps[0]!.outcome, outcome, name);
+    assert.equal(fake.steps[1]!.outcome, "ok", `${name}: Grace's is read`);
   }
 });
 
@@ -4049,10 +4458,16 @@ Deno.test("a read that fails after its request was sent is charged the photo est
   );
 
   const refused = seed();
-  jobOf(refused, ADA, [photoOf(1)]);
+  const all = jobOf(refused, ADA, [photoOf(1)]);
   const rejected = () => Response.json({}, { status: 429 });
   refused.replies.push(rejected, rejected, rejected);
-  await runWorker(refused);
+  for (
+    let run = 0;
+    run < 5 && refused.jobs.get(all)!.status === "running";
+    run++
+  ) {
+    await runWorker(refused);
+  }
   assert.deepEqual(
     refused.steps.map((step) => [step.outcome, step.input_tokens]),
     [["model_error", 0], ["model_error", 0], ["model_error", 0]],

@@ -131,6 +131,12 @@ void main() {
     return result;
   }
 
+  /// What is said in [row]'s own row of the card it repeats.
+  Finder repeats(int row, String what) => find.descendant(
+    of: find.byKey(ValueKey(row)),
+    matching: find.bySemanticsLabel('${ko.spreadsheetRow(row)}, $what'),
+  );
+
   bool switchValue(WidgetTester tester) =>
       tester.widget<Switch>(find.byType(Switch)).value;
 
@@ -240,13 +246,10 @@ void main() {
           into: deck.id,
         );
         await save(tester, ko.importAdd(2));
-        expect(
-          find.bySemanticsLabel(ko.spreadsheetDuplicateStored(2)),
-          findsOneWidget,
-        );
+        expect(repeats(2, ko.spreadsheetDuplicateStored), findsOneWidget);
         expect(await fronts(tester), ['apple']);
 
-        await tap(tester, shownText(ko.spreadsheetLeaveOut(2)));
+        await tap(tester, shownText(ko.spreadsheetLeaveOut));
         await save(tester, ko.importAdd(1));
         expect(await fronts(tester), ['apple', 'banana']);
       },
@@ -257,16 +260,50 @@ void main() {
       (tester) async {
         await review(tester, _csv('단어,뜻\nkiwi,키위\nKIWI,참다래\n'), into: deck.id);
         await save(tester, ko.importAdd(2));
-        expect(
-          find.bySemanticsLabel(ko.spreadsheetDuplicateRow(3, 2)),
-          findsOneWidget,
-        );
+        expect(repeats(3, ko.spreadsheetDuplicateRow(2)), findsOneWidget);
         expect(await fronts(tester), ['apple']);
 
         await save(tester, ko.spreadsheetAddAnyway);
         expect(await fronts(tester), ['apple', 'kiwi', 'KIWI']);
       },
     );
+
+    for (final (where, row) in [('first', 1), ('last', 300)]) {
+      testWidgets(
+        'a save the $where of 300 rows stops scrolls to it, from the other end of the list',
+        (tester) async {
+          await review(
+            tester,
+            _csv(
+              [
+                for (var at = 1; at <= 300; at++)
+                  at == row ? 'apple,사과' : 'word $at,낱말 $at',
+              ].join('\n'),
+            ),
+            into: deck.id,
+          );
+          final list = tester.state<ScrollableState>(
+            find.byType(Scrollable).first,
+          );
+          if (row == 1) {
+            list.position.jumpTo(list.position.maxScrollExtent);
+            await tester.pumpAndSettle();
+          }
+          expect(find.byKey(ValueKey(row)).hitTestable(), findsNothing);
+
+          await save(tester, ko.importAdd(300));
+
+          expect(
+            repeats(row, ko.spreadsheetDuplicateStored).hitTestable(),
+            findsOneWidget,
+          );
+          expect(
+            shownText(ko.spreadsheetLeaveOut).hitTestable(),
+            findsOneWidget,
+          );
+        },
+      );
+    }
 
     testWidgets('states a refused file and asks before discarding read cards', (
       tester,
@@ -438,11 +475,8 @@ void main() {
       await tap(tester, shownText(ko.photoTargetTitle));
       await tap(tester, shownText('단어장'));
       await save(tester, ko.importAdd(2));
-      expect(
-        find.bySemanticsLabel(ko.spreadsheetDuplicateStored(1)),
-        findsOneWidget,
-      );
-      await tap(tester, shownText(ko.spreadsheetLeaveOut(1)));
+      expect(repeats(1, ko.spreadsheetDuplicateStored), findsOneWidget);
+      await tap(tester, shownText(ko.spreadsheetLeaveOut));
       await save(tester, ko.importAdd(1));
       expect(result.single?.id, deck.id);
       expect(await fronts(tester), ['apple', 'pear']);
