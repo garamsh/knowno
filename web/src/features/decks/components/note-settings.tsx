@@ -23,7 +23,7 @@ export type DisplayNameRead = { name: string | null } | "unread";
 type Sheet = "rename" | "decorate" | "publish" | "delete";
 
 const field =
-  "min-h-field w-full rounded-field border border-outline bg-surface px-4 text-body text-ink focus:outline-2 focus:outline-ink";
+  "min-h-field w-full rounded-field border border-outline bg-surface px-4 text-body text-ink focus:outline-2 focus:outline-accent";
 const primary = `${buttonClass("primary", "cta")} w-full`;
 const secondary = buttonClass("secondary");
 
@@ -394,7 +394,7 @@ function PublishSheet({
             onChange={(event) => {
               setAgreed(event.target.checked);
             }}
-            className="mt-1 size-5 shrink-0 accent-ink"
+            className="mt-1 size-5 shrink-0 accent-accent"
           />
           <span className="break-keep">
             부적절하거나 저작권을 침해하는 내용은 공개하지 않을게요

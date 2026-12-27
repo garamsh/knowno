@@ -262,11 +262,9 @@ void main() {
         await app.tap(find.text('Mine').last);
         expect(
           tester
-              .widget<RadioListTile<DuplicateChoice>>(
-                find.widgetWithText(RadioListTile<DuplicateChoice>, 'Skip'),
-              )
-              .value,
-          DuplicateChoice.skip,
+              .widget<AppListRow>(find.widgetWithText(AppListRow, 'Skip'))
+              .selected,
+          isTrue,
         );
         await app.tapText(option);
         await app.tapText('Add');

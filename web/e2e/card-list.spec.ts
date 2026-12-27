@@ -290,3 +290,89 @@ test("comes back to a long note where it was scrolled to, from a card and from a
   await expect(row).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrolled);
 });
+
+test("starts a cloze near its first blank where two lines would not reach it, and as written where they do", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  if (!supabaseUrl || !supabaseKey || !baseURL) throw new Error("skipped above");
+  const email = `web-near-blank-${randomUUID()}@example.com`;
+  const password = "web-card-list-password";
+  const cookies = new Map<string, string>();
+  const browserSession = createServerClient(supabaseUrl, supabaseKey, {
+    cookies: {
+      getAll: () => [...cookies].map(([name, value]) => ({ name, value })),
+      setAll: (written) => {
+        for (const { name, value } of written) cookies.set(name, value);
+      },
+    },
+  });
+  const signUp = await browserSession.auth.signUp({ email, password });
+  expect(signUp.error).toBeNull();
+  await context.addCookies([...cookies].map(([name, value]) => ({ name, value, url: baseURL })));
+  const userId = signUp.data.user?.id;
+  const phone = createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false } });
+  expect((await phone.auth.signInWithPassword({ email, password })).error).toBeNull();
+  const deckId = randomUUID();
+  const now = new Date().toISOString();
+  expect(
+    (
+      await phone.from("decks").insert({
+        id: deckId,
+        user_id: userId,
+        name: "빈칸 노트",
+        created_at: now,
+        updated_at: now,
+      })
+    ).error,
+  ).toBeNull();
+  const texts = [
+    "아침에 {{c1::사과}}를 먹고 학교에 갔다가 저녁에는 동생과 함께 공원을 천천히 걸었다",
+    "아침에 일어나 창문을 열고 물을 마신 다음 가방을 챙겨 학교에 가면서 동생과 함께 길에 떨어진 노란 {{c1::은행잎}}을 주웠다",
+  ];
+  expect(
+    (
+      await phone.from("cards").insert(
+        texts.map((text, at) => ({
+          id: randomUUID(),
+          user_id: userId,
+          deck_id: deckId,
+          front: [{ type: "cloze", v: 2, payload: { text } }],
+          back: [],
+          card_key: String(at),
+          source: "manual",
+          created_at: new Date(Date.parse(now) + at).toISOString(),
+          updated_at: now,
+        })),
+      )
+    ).error,
+  ).toBeNull();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/decks/${deckId}`);
+  /** The row's text, and whether the blank of [answer] ends inside what the row shows. */
+  const row = (answer: string) =>
+    page.locator("[data-blank]", { hasText: answer }).evaluate((blank) => {
+      const text = blank.closest(".line-clamp-2");
+      if (!text) throw new Error("no cut text around the blank");
+      const end = [...blank.getClientRects()].at(-1);
+      return {
+        text: text.textContent,
+        shown: (end?.bottom ?? Infinity) <= text.getBoundingClientRect().bottom + 1,
+      };
+    });
+  await expect(async () => {
+    const far = await row("은행잎");
+    expect(far.shown).toBe(true);
+    expect(far.text).toMatch(/^…\S.* 노란 은행잎을 주웠다$/);
+  }).toPass({ timeout: 5_000 });
+  const near = await row("사과");
+  expect(near.shown).toBe(true);
+  expect(near.text).toMatch(/^아침에 사과를/);
+  // A row wide enough for the whole sentence shows it from its start.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(async () => {
+    expect((await row("은행잎")).text).toMatch(/^아침에 일어나/);
+  }).toPass({ timeout: 5_000 });
+});

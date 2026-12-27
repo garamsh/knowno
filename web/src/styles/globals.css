@@ -633,7 +633,8 @@
   }
 }
 
-/* A solid object's edge belongs to it alone: a control inside a card inherits none. */
+/* An edge says that the thing is pressed: a card, a group and a row that only tell have none
+   (ADR 0349). It belongs to its object alone: a control inside another inherits none. */
 @property --edge {
   syntax: "<length>";
   inherits: false;
@@ -655,15 +656,12 @@
     @apply not-disabled:hover:bg-[linear-gradient(var(--state-layer),var(--state-layer))] not-disabled:active:bg-[linear-gradient(var(--state-layer),var(--state-layer))];
   }
 
-  .rounded-card.bg-surface,
-  .rounded-group.bg-surface,
-  .rounded-previous.bg-surface,
   .rounded-button.bg-surface,
   .rounded-button.bg-brand-tint {
     --edge: var(--spacing-edge-card);
     --edge-colour: var(--color-edge);
   }
-  .rounded-row.bg-surface {
+  .pressable.rounded-row.bg-surface {
     --edge: var(--spacing-edge-row);
     --edge-colour: var(--color-edge);
   }

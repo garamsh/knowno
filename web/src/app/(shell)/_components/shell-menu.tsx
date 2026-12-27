@@ -57,7 +57,7 @@ function Pill({ selected, children }: { selected: boolean; children: ReactNode }
 }
 
 /**
- * The menu from 1024 px wide: the lockup, then 기록, 홈 and 노트, the current one a tinted pill
+ * The menu from 1024 px wide: the lockup, then 분석, 홈 and 노트, the current one a tinted pill
  * behind its icon beside a bold label and the others muted, as the tab bar draws them, and at its
  * foot [profile], which opens 설정.
  */
@@ -108,7 +108,7 @@ export function SideMenuAt({ path, profile }: { path: string | null; profile?: R
 }
 
 /**
- * The menu below 1024 px wide: 기록, 홈 and 노트, each its icon over its name, the current one's in
+ * The menu below 1024 px wide: 분석, 홈 and 노트, each its icon over its name, the current one's in
  * its own colours over its name in the accent, in a bar floating on its edge.
  */
 export function TabBar() {

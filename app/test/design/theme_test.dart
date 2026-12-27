@@ -270,6 +270,8 @@ void main() {
         if (!path.startsWith('lib/design/')) path: count,
     };
     expect(shapes, {
+      // One segment of the control in the copy and the report sheet.
+      'lib/sharing/src/choices.dart': 1,
       // Study's notice in the bar's place, a pill on the hero.
       'lib/study/src/study_screen.dart': 1,
       // A meaning's label field, a text field drawn as its chip.

@@ -16,6 +16,7 @@ import 'package:knowno/deck/deck.dart'
     show deckRepositoryProvider, deckStorageKeys;
 import 'package:knowno/design/app_chip.dart';
 import 'package:knowno/design/app_text_field.dart';
+import 'package:knowno/design/screen_skeleton.dart' show ScreenTitle;
 import 'package:knowno/design/theme_choice.dart';
 import 'package:knowno/home/home.dart';
 import 'package:knowno/home/src/deck_screen.dart';
@@ -601,7 +602,7 @@ void main() {
 
     expect(find.bySemanticsLabel('Add a back or a blank'), findsOneWidget);
     expect(shownText('Edit card'), findsNothing);
-    expect(widgetWithShownText(AppBar, 'New card'), findsOneWidget);
+    expect(widgetWithShownText(ScreenTitle, 'New card'), findsOneWidget);
     await unmountApp(tester);
   });
 
