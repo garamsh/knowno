@@ -39,6 +39,13 @@ const pairs: [string, string, string][] = [
   ["a card list's blank on the hatch's stripes", "ink", "hatch-stripe"],
   ["a card list's revealed part on the hatch's ground", "ink-2", "hatch"],
   ["a card list's revealed part on the hatch's stripes", "ink-2", "hatch-stripe"],
+  ["the intro page's words on the hero", "on-hero", "hero"],
+  ["the intro page's start button's label on its fill", "on-hero-button", "hero-button"],
+  ["the intro page's sentence on the surface", "ink-2", "surface"],
+  ["a word on the intro page's amber paper", "ink", "tint-amber"],
+  ["a word on the intro page's green paper", "ink", "tint-green"],
+  ["a word on the intro page's pink paper", "ink", "tint-red"],
+  ["a day on the intro page's calendar", "ink-2", "raised"],
 ];
 
 describe("the text the login, account and empty home pages draw", () => {

@@ -49,6 +49,21 @@ export function BrandMark({
   );
 }
 
+/** The horizontal lockup on the `hero` colour, the same in both themes: its circle and 알아몰라 white. */
+export function LockupOnHero({ className }: { className: string }) {
+  return (
+    <Image
+      src="/brand/knowno-lockup-on-hero.svg"
+      alt="알아몰라"
+      width={sizes.lockup.width}
+      height={sizes.lockup.height}
+      unoptimized
+      loading="eager"
+      className={className}
+    />
+  );
+}
+
 /** The moods of the mascot, each the same drawing (ADR 0141). */
 export type MascotExpression = "thinking" | "happy" | "sad" | "sleepy";
 

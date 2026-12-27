@@ -1,6 +1,7 @@
 import { ChevronLeft } from "lucide-react";
-import Link from "next/link";
 import type { ReactNode } from "react";
+
+import { PageLoadLink } from "@/design/page-load-link";
 
 import { SellerInfo } from "./seller-info";
 
@@ -26,13 +27,13 @@ export function LegalDocument({
     <main className="mx-auto flex min-h-dvh w-full max-w-list flex-col gap-section-gap px-gutter py-6">
       <header className="flex flex-col gap-2">
         <div className="flex items-center gap-1">
-          <Link
+          <PageLoadLink
             href="/"
             aria-label="처음으로"
             className="-ml-3 flex size-tap-target items-center justify-center rounded-full text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           >
             <ChevronLeft aria-hidden className="size-6" strokeWidth={2} />
-          </Link>
+          </PageLoadLink>
           <h1 className="text-title">{title}</h1>
         </div>
         <p className="text-secondary text-muted">시행일 {effectiveDate}</p>
