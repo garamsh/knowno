@@ -14,7 +14,7 @@ const skeletons: [string, ReactElement, string][] = [
   ["a deck's page", <DeckSkeleton key="deck" />, "노트를 불러오는 중이에요."],
   ["the study page", <StudySkeleton key="study" />, "카드를 불러오는 중이에요."],
   ["the settings page", <ProfileSkeleton key="account" />, "설정을 불러오는 중이에요."],
-  ["the record page", <RecordSkeleton key="record" />, "기록을 불러오는 중이에요."],
+  ["the record page", <RecordSkeleton key="record" />, "분석을 불러오는 중이에요."],
   ["the consent page", <ConsentSkeleton key="consent" />, "연결 요청을 불러오는 중이에요."],
 ];
 
