@@ -1,14 +1,17 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:knowno/database/database.dart';
 import 'package:knowno/media/media.dart';
 import 'package:uuid/uuid.dart';
 
 import 'fakes.dart';
+import 'taken_photo.dart';
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -224,29 +227,12 @@ void main() {
       // An ADTS AAC header, its layer bits 00, and an MP3 frame, layer III.
       server.shared[(owner, adts)] = Uint8List.fromList([0xFF, 0xF1, 0x50, 0]);
       server.shared[(owner, untagged)] = Uint8List.fromList([0xFF, 0xFB, 0, 0]);
-      server.shared[(owner, png)] = Uint8List.fromList([
-        0x89,
-        0x50,
-        0x4E,
-        0x47,
-        0x0D,
-        0x0A,
-        0x1A,
-        0x0A,
-        0,
-      ]);
-      Uint8List riff(String form) => Uint8List.fromList([
-        ...'RIFF'.codeUnits,
-        1,
-        0,
-        0,
-        0,
-        ...form.codeUnits,
-        0,
-      ]);
-      server.shared[(owner, webp)] = riff('WEBP');
+      server.shared[(owner, png)] = img.encodePng(takenPhoto());
+      server.shared[(owner, webp)] = img.encodeWebP(takenPhoto());
       // A RIFF file of another form, which the bucket does not take.
-      server.shared[(owner, wave)] = riff('WAVE');
+      server.shared[(owner, wave)] = Uint8List.fromList(
+        'RIFF\x04\x00\x00\x00WAVE'.codeUnits,
+      );
     });
 
     List<String> filesOnDevice() => [
@@ -291,6 +277,39 @@ void main() {
         reason: 'bytes of no type the bucket takes are left out',
       );
     });
+
+    test(
+      'a copied picture is stored and uploaded as its pixels alone',
+      () async {
+        server.shared[(owner, photo)] = img.encodeJpg(takenPhoto());
+        const pictures = [photo, png, webp];
+        for (final id in pictures) {
+          expectTaken(server.shared[(owner, id)]!);
+        }
+
+        final fetched = await store.fetchShared(owner, pictures);
+        for (final file in fetched.values) {
+          await store.addFetched(file);
+        }
+        expect(await store.drain(), isNull);
+
+        expect(fetched.keys, unorderedEquals(pictures));
+        for (final MapEntry(key: id, value: file) in fetched.entries) {
+          final uploaded = server.files[file.id]!;
+          expectPixelsOnly(uploaded);
+          expect(await store.read(file.id), uploaded);
+          final row = server.rows[file.id]!;
+          expect(
+            (row.byteSize, row.sha256),
+            (uploaded.length, sha256.convert(uploaded).toString()),
+          );
+          expect(
+            img.decodeImage(uploaded)!.getBytes(),
+            img.decodeImage(server.shared[(owner, id)]!)!.getBytes(),
+          );
+        }
+      },
+    );
 
     test('a fetched file is kept on the device under a new id, unqueued, until it is queued for upload or discarded', () async {
       final fetched = await store.fetchShared(owner, [photo, recording]);

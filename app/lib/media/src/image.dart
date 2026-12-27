@@ -45,7 +45,9 @@ PreparedImage cropImage(Uint8List encoded) {
 /// no decoder reads.
 PreparedImage fitImage(Uint8List encoded) => _encoded(_upright(encoded));
 
-/// [encoded] decoded, its EXIF orientation applied.
+/// [encoded] decoded, its EXIF orientation applied and the rest of its EXIF
+/// dropped, which the encoder would write again. The colour profile stays: the
+/// pixels are read by it.
 img.Image _upright(Uint8List encoded) {
   final img.Image? decoded;
   try {
@@ -56,7 +58,7 @@ img.Image _upright(Uint8List encoded) {
   if (decoded == null) {
     throw const MediaUnreadable('no decoder reads the image');
   }
-  return img.bakeOrientation(decoded);
+  return img.bakeOrientation(decoded)..exif = img.ExifData();
 }
 
 /// [image] scaled to at most [maxImageSide] on its longer side, keeping its
