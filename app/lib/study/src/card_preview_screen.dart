@@ -94,7 +94,7 @@ class _CardPreviewScreenState extends State<CardPreviewScreen>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SizedBox(
-                  height: StudyStyle.cardHeight(constraints.maxHeight),
+                  height: StudyStyle.cardHeights(constraints.maxHeight).current,
                   child: Semantics(
                     button: true,
                     onTapHint: hint,
@@ -127,7 +127,7 @@ class _CardPreviewScreenState extends State<CardPreviewScreen>
                     ),
                   ),
                 ),
-                const SizedBox(height: StudyStyle.guideGap),
+                const SizedBox(height: AppSpace.s20),
                 ExcludeSemantics(
                   child: Text(
                     keepWords(hint),

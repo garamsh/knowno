@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart' hide Card;
 import 'package:flutter/semantics.dart';
@@ -386,107 +388,185 @@ class GradedCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final line = switch (answer) {
-      Answer.know => colors.know,
-      Answer.dontKnow => colors.dontKnowText,
+      Answer.know => colors.knowLine,
+      Answer.dontKnow => colors.dontKnowLine,
       null => colors.edge,
     };
     final length = faceLength(cells);
-    final back = StudyStyle.previousBack.copyWith(color: colors.ink2);
     return SizedBox.expand(
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: colors.surface,
           borderRadius: BorderRadius.circular(StudyStyle.previousRadius),
           border: Border.all(color: line, width: StudyStyle.previousLine),
-          boxShadow: StudyStyle.currentShadow(colors),
+          boxShadow: answer == null ? StudyStyle.currentShadow(colors) : null,
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(
             StudyStyle.previousRadius - StudyStyle.previousLine,
           ),
-          child: _WithFooter(
-            footer: footer,
-            child: CardScroll(
-              padding: StudyStyle.cardPadding,
-              builder: (context, width, height) => isDrawnWhole(cells)
-                  ? SteppedWholeCardView(
-                      cells,
-                      revealed: true,
-                      style: StudyStyle.frontStart(length)
-                          .copyWith(color: colors.ink),
-                      width: width,
-                      height: height,
-                    )
-                  // Unbounded down, so a long side is never cut: the card
-                  // scrolls instead.
-                  : Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: AppSpace.s8,
-                      children: [
-                        ContentView(
-                          front,
-                          style: _frontStep(
-                            context,
-                            StudyStyle.previousFrontStart(length)
-                                .copyWith(color: colors.ink),
-                            back: back,
-                            width: width,
-                            height: height,
-                          ),
-                          fit: StepFit(width: width, height: height),
-                        ),
-                        ContentView(
-                          this.back,
-                          style: back,
-                          fit: ShrinkFit(
-                            minFontSize: AppType.backFloor,
-                            width: width,
-                            height: double.infinity,
-                          ),
-                        ),
-                      ],
-                    ),
-            ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              _WithFooter(
+                footer: footer,
+                child: CardScroll(
+                  padding: StudyStyle.cardPadding,
+                  sides: answer == null ? null : StudyStyle.markedPadding,
+                  builder: (context, width, height) => isDrawnWhole(cells)
+                      ? SteppedWholeCardView(
+                          cells,
+                          revealed: true,
+                          style: StudyStyle.frontStart(length)
+                              .copyWith(color: colors.ink),
+                          width: width,
+                          height: height,
+                        )
+                      : _sides(context, colors, length, width, height),
+                ),
+              ),
+              if (answer case final answer?)
+                Positioned(
+                  top: StudyStyle.markTop - StudyStyle.previousLine,
+                  right: StudyStyle.markRight - StudyStyle.previousLine,
+                  child: GradeMark(answer: answer, color: line),
+                ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  /// The largest of [cardSteps] from [start] at which the front fits over
-  /// the back, in [back], and the gap between them, in a box [width] wide
-  /// and [height] high; the last when none does, past which the card scrolls
-  /// (#635).
-  TextStyle _frontStep(
+  /// The front over the back, unbounded down, so a long side is never cut: the
+  /// card scrolls instead. Both are aligned as the longer of them is, so the
+  /// face reads one way (ADR 0339).
+  Widget _sides(
     BuildContext context,
-    TextStyle start, {
-    required TextStyle back,
-    required double width,
-    required double height,
-  }) {
+    AppColors colors,
+    int length,
+    double width,
+    double height,
+  ) {
     final l10n = AppLocalizations.of(context);
-    return steppedStyle(
+    final textScaler = MediaQuery.textScalerOf(context);
+    final textDirection = Directionality.of(context);
+    final backStyle = StudyStyle.previousBack.copyWith(color: colors.ink2);
+    final frontSpan = contentSpan(l10n, front, wrap: keepWords);
+    final backSpan = contentSpan(l10n, back, wrap: keepWords);
+    final (style: frontStyle, align: _) = steppedStyle(
       TextSpan(
         children: [
-          contentSpan(l10n, front, wrap: keepWords),
+          frontSpan,
           TextSpan(
-            style: back,
+            style: backStyle,
             children: [
               const TextSpan(text: '\n'),
-              contentSpan(l10n, this.back, wrap: keepWords),
+              backSpan,
             ],
           ),
         ],
       ),
       describeContent(l10n, front),
-      steps: cardSteps(start),
+      steps: cardSteps(
+        StudyStyle.previousFrontStart(length).copyWith(color: colors.ink),
+      ),
       width: width,
-      height: height - AppSpace.s8,
-      textScaler: MediaQuery.textScalerOf(context),
-      textDirection: Directionality.of(context),
+      height: height - StudyStyle.previousGap,
+      textScaler: textScaler,
+      textDirection: textDirection,
+    );
+    // The back is never larger than the front over it.
+    final under = frontStyle.fontSize! < backStyle.fontSize!
+        ? AppType.cardBody.copyWith(color: colors.ink2)
+        : backStyle;
+    int lines(InlineSpan span, TextStyle style) => cardLines(
+      span,
+      style: style,
+      width: width,
+      textScaler: textScaler,
+      textDirection: textDirection,
+    );
+    final align = cardAlign(
+      max(lines(frontSpan, frontStyle), lines(backSpan, under)),
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: StudyStyle.previousGap,
+      children: [
+        ContentView(
+          front,
+          style: frontStyle,
+          textAlign: align,
+          fit: StepFit(width: width, height: height),
+        ),
+        ContentView(
+          back,
+          style: under,
+          textAlign: align,
+          fit: ShrinkFit(
+            minFontSize: AppType.backFloor,
+            width: width,
+            height: double.infinity,
+          ),
+        ),
+      ],
     );
   }
+}
+
+/// The mark of [answer] at a previous card's corner, in its line's [color]: a
+/// check or a cross. The card's label names the grade, so a screen reader
+/// reads nothing here (ADR 0339).
+class GradeMark extends StatelessWidget {
+  const GradeMark({super.key, required this.answer, required this.color});
+
+  final Answer answer;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: const Size.square(StudyStyle.mark),
+    painter: _MarkPainter(answer, color),
+  );
+}
+
+class _MarkPainter extends CustomPainter {
+  const _MarkPainter(this.answer, this.color);
+
+  final Answer answer;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = switch (answer) {
+      Answer.know =>
+        Path()
+          ..moveTo(2.4, 9.8)
+          ..lineTo(6.8, 14)
+          ..lineTo(15.6, 4.4),
+      Answer.dontKnow =>
+        Path()
+          ..moveTo(4, 4)
+          ..lineTo(14, 14)
+          ..moveTo(14, 4)
+          ..lineTo(4, 14),
+    };
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = StudyStyle.markLine
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_MarkPainter old) =>
+      old.answer != answer || old.color != color;
 }
 
 /// Opens [card] whole in a sheet titled as the card: its front and back,
@@ -505,10 +585,13 @@ void _showWholeCard(BuildContext context, Card card) {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 AppSectionLabel(l10n.cardFront),
-                ContentView(card.front, style: AppType.body),
+                ContentView(
+                  card.front,
+                  style: StudyStyle.previousFrontStart(faceLength(cells)),
+                ),
                 const Divider(height: AppSpace.s32),
                 AppSectionLabel(l10n.cardBack),
-                ContentView(card.back, style: AppType.body),
+                ContentView(card.back, style: StudyStyle.previousBack),
               ],
             ),
     ),

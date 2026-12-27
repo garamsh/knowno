@@ -186,6 +186,8 @@ const drawn: Record<string, { whole: boolean; before: string; after: string; pho
 };
 
 /** The front of the card on screen. */
+/** The day's count beside the progress bar, such as "1/3". */
+const dayCount = () => screen.getByRole("progressbar").nextElementSibling?.textContent;
 const currentFront = () => screen.getByRole("group", { name: "앞면" }).textContent;
 
 /** The accessible names of this session's answers in the list beside the cards, oldest first. */
@@ -832,14 +834,14 @@ describe("the study page", () => {
 
       // trois is done; un, new, and deux, kept by today's list, are left.
       expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1");
-      expect(screen.getByText("1/3")).toBeInTheDocument();
+      expect(dayCount()).toBe("1/3");
       const user = userEvent.setup();
       const fronts = [currentFront()];
       await user.keyboard("{ArrowRight}");
       fronts.push(currentFront());
       await user.keyboard("{ArrowRight}");
       expect(fronts.sort()).toEqual(["deux", "un"]);
-      expect(screen.getByText("3/3")).toBeInTheDocument();
+      expect(dayCount()).toBe("3/3");
     });
 
     it("says in the progress bar's place, as a status, that it goes on with the day when a card of it is done, and nothing on the day's first session", async () => {
@@ -1195,15 +1197,13 @@ describe("the study page", () => {
     /** The previous card on screen. */
     const previousCard = () => within(cards()).getByRole("article");
 
-    it("shows exactly the previous card and the current card, in two rows of one height", async () => {
+    it("shows exactly the previous card and the current card", async () => {
       seedDeck(postgrest, "d1", fronts);
       await open("d1");
       const [, , third] = await answerThree();
 
       expect(shown()).toEqual([label(third ?? "", "안다")]);
       const current = within(cards()).getByRole("region", { name: "현재 카드" });
-      // Both in one grid whose rows share the tallest one's height.
-      expect(current.parentElement?.className).toContain("auto-rows-fr");
       expect(current.parentElement).toContainElement(previousCard());
       // The front over the back, in one column that scrolls inside the card.
       const front = within(previousCard()).getByText(third ?? "");
@@ -1216,7 +1216,7 @@ describe("the study page", () => {
       expect(front.className).toContain("mt-auto");
       expect(front.parentElement?.lastElementChild?.className).toContain("mb-auto");
       expect(front.className).not.toContain("line-clamp");
-      expect(back.className).toContain("text-card-body");
+      expect(back.className).toContain("text-previous-back");
       // Control: the list beside holds all three.
       expect(stack()).toHaveLength(3);
     });
@@ -1602,7 +1602,7 @@ describe("the study page", () => {
       expect(currentFront()).toBe(front);
     });
 
-    it("grades the previous card by a 3 px line alone on the surface, which a change follows, with no chip, its name and its whole card naming the answer", async () => {
+    it("grades the previous card by its line and the mark at its corner on the surface, which a change follows, with no chip, its name and its whole card naming the answer", async () => {
       seedDeck(postgrest, "d1", fronts);
       await open("d1");
       const user = userEvent.setup();
@@ -1610,20 +1610,24 @@ describe("the study page", () => {
         within(previousCard()).getByRole("button", { name: "카드 전체 보기" }).firstElementChild
           ?.className ?? "";
 
-      for (const [key, answer, line] of [
-        ["{ArrowRight}", "안다", "border-know"],
-        ["{ArrowLeft}", "모른다", "border-dont-know-text"],
+      for (const [key, answer, line, mark] of [
+        ["{ArrowRight}", "안다", "border-know-line", "M2.4 9.8L6.8 14L15.6 4.4"],
+        ["{ArrowLeft}", "모른다", "border-dont-know-line", "M4 4L14 14M14 4L4 14"],
       ] as const) {
         const front = currentFront();
         await user.keyboard(key);
         expect(previousCard()).toHaveAccessibleName(label(front, answer));
         const face = within(previousCard()).getByRole("button", { name: "카드 전체 보기" });
         expect(lineOf().split(" ")).toEqual(
-          expect.arrayContaining(["border-3", "bg-surface", line]),
+          expect.arrayContaining(["border-[2.5px]", "bg-surface", line]),
         );
-        // Nothing on the card but its sides: no word or mark of the grade.
+        // The mark alone, with no word of the grade and nothing for a screen reader, which reads the
+        // grade once, in the card's name.
         expect(within(previousCard()).queryByText(answer)).not.toBeInTheDocument();
-        expect(face.querySelector("svg")).toBeNull();
+        expect(face.querySelectorAll("svg")).toHaveLength(1);
+        expect(face.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+        expect(face.querySelector("svg path")).toHaveAttribute("d", mark);
+        expect(label(front, answer).split(answer)).toHaveLength(2);
         // The whole card still states the grade in words.
         await user.click(face);
         const detail = screen.getByRole("dialog", { name: "카드" });
@@ -1633,8 +1637,30 @@ describe("the study page", () => {
       }
       // Changed to 안다, the line turns green.
       await user.keyboard("z");
-      expect(lineOf().split(" ")).toContain("border-know");
-      expect(lineOf().split(" ")).not.toContain("border-dont-know-text");
+      expect(lineOf().split(" ")).toContain("border-know-line");
+      expect(lineOf().split(" ")).not.toContain("border-dont-know-line");
+    });
+
+    it("shows the edge of a next card behind the current one while another is left, the coach's demonstration included, and none at the last", async () => {
+      seedDeck(postgrest, "d1", ["un", "deux"]);
+      await open("d1");
+      const user = userEvent.setup();
+      const next = () => screen.queryAllByTestId("next-card");
+
+      expect(next()).toHaveLength(1);
+      expect(next()[0]).toBeEmptyDOMElement();
+      expect(next()[0]).toHaveAttribute("aria-hidden", "true");
+      await user.click(screen.getByRole("button", { name: "안내 다시 보기" }));
+      expect(next()).toHaveLength(1);
+      // It stays while the card before it moves.
+      expect(next()[0]?.parentElement).toBe(screen.getByTestId("coach-demo"));
+
+      // Missed, the first comes again after the second, so one is still left.
+      await user.keyboard("{ArrowLeft}");
+      expect(next()).toHaveLength(1);
+      await user.keyboard("{ArrowRight}");
+      expect(currentFront()).not.toBe("");
+      expect(next()).toHaveLength(0);
     });
 
     it("holds the previous card's place with a dashed outline, an up arrow and its line on a day's first session, until its first answer", async () => {
@@ -2270,12 +2296,13 @@ describe("the study page", () => {
     expect(shown()).toEqual([label]);
     const card = within(cards()).getByRole("article");
     expect(within(card).getByText("지난번 마지막 카드")).toBeInTheDocument();
-    // Graded by its line alone, as the previous card is.
+    // Graded by its line and mark, as the previous card is.
     expect(within(card).queryByText("안다")).not.toBeInTheDocument();
     expect(
-      within(card).getByRole("button", { name: "카드 전체 보기" }).querySelector(".border-3")
-        ?.className,
-    ).toContain("border-know");
+      within(card)
+        .getByRole("button", { name: "카드 전체 보기" })
+        .querySelector(".border-know-line"),
+    ).not.toBeNull();
     expect(
       screen.queryByRole("region", { name: "응답한 카드가 여기에 쌓여요" }),
     ).not.toBeInTheDocument();
@@ -2591,12 +2618,12 @@ describe("the study page", () => {
       const current = screen.getByRole("group", { name: "The capital of France is 빈칸" });
       expect(boxedBlanksUnder(current)).toBe(1);
       expect(current.textContent).not.toContain("Paris");
-      expect(screen.getByText("0/1")).toBeInTheDocument();
+      expect(dayCount()).toBe("0/1");
 
       const user = userEvent.setup();
       await user.keyboard("{ArrowRight}");
 
-      expect(screen.getByText("1/1")).toBeInTheDocument();
+      expect(dayCount()).toBe("1/1");
       expect(shown()).toEqual([
         "방금 본 카드, 안다. 앞면: The capital of France is 빈칸. 뒷면: The capital of France is Paris",
       ]);
@@ -2628,12 +2655,12 @@ describe("the study page", () => {
       expect(boxes.map((box) => box.textContent)).toEqual(["country", ""]);
       expect(current.textContent).not.toContain("France");
       expect(current.textContent).not.toContain("Paris");
-      expect(screen.getByText("0/1")).toBeInTheDocument();
+      expect(dayCount()).toBe("0/1");
 
       await answerKnow();
 
       // One card whatever the numbers it holds: one answer, one state.
-      expect(screen.getByText("1/1")).toBeInTheDocument();
+      expect(dayCount()).toBe("1/1");
       expect(hatchedBlanksUnder(within(cards()).getByRole("article"))).toEqual(["France", "Paris"]);
       expect(postgrest.rows.card_memories).toHaveLength(1);
     });
@@ -2684,7 +2711,7 @@ describe("the study page", () => {
 
       await userEvent.setup().keyboard("{ArrowRight}");
 
-      expect(screen.getByText("1/1")).toBeInTheDocument();
+      expect(dayCount()).toBe("1/1");
       expect(hatchedBlanksUnder(within(cards()).getByRole("article"))).toEqual(["Paris", "Berlin"]);
     });
   });

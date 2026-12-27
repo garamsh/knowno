@@ -493,16 +493,11 @@ List<String> _built(WidgetTester tester) => [
   if (_currentCard.evaluate().isNotEmpty) 'current',
 ];
 
-/// The height each card takes on a 390 by 844 screen with no insets: half
-/// the space between the top bar and the guide's row, less the gaps.
-final _cardHeight =
-    (_phone.height -
-        StudyStyle.topBarHeight -
-        StudyStyle.topGap -
-        StudyStyle.cardGap -
-        StudyStyle.guideRow -
-        StudyStyle.currentBottomGap) /
-    2;
+/// The heights the two cards take on a 390 by 844 screen with no insets: what
+/// is under the top bar less the gaps and the guide's row, shared 250 to 270.
+final _heights = StudyStyle.cardHeights(
+  _phone.height - StudyStyle.topBarHeight,
+);
 
 /// Performs the screen reader's custom action [label] on [finder]'s node.
 Future<void> _act(WidgetTester tester, Finder finder, String label) async {
@@ -530,13 +525,13 @@ void main() {
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
       final card = tester.getRect(_face);
       expect(card.width, _phone.width - 2 * StudyStyle.cardMargin);
-      expect(card.height, closeTo(_cardHeight, 0.01));
+      expect(card.height, closeTo(_heights.current, 0.01));
       expect(
         card.top,
         closeTo(
           StudyStyle.topBarHeight +
               StudyStyle.topGap +
-              _cardHeight +
+              _heights.previous +
               StudyStyle.cardGap,
           0.01,
         ),
@@ -846,7 +841,7 @@ void main() {
         sides: {'long': (long, long), 'medium': (medium, medium)},
       );
 
-      expect(tester.getSize(_face).height, closeTo(_cardHeight, 0.01));
+      expect(tester.getSize(_face).height, closeTo(_heights.current, 0.01));
       final scroll = find.descendant(
         of: _currentCard,
         matching: find.byType(Scrollable),
@@ -872,7 +867,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       // Control: a few lines fit, at the same size, and scroll nothing.
-      expect(tester.getSize(_face).height, closeTo(_cardHeight, 0.01));
+      expect(tester.getSize(_face).height, closeTo(_heights.current, 0.01));
       expect(position().maxScrollExtent, 0);
     },
   );
@@ -1070,7 +1065,7 @@ void main() {
   );
 
   testWidgets(
-    'the screen holds exactly the previous card and the current card, the same size, and a vertical drag reaches no earlier card',
+    'the screen holds exactly the previous card and the current card, 250 high to its 270, and a vertical drag reaches no earlier card',
     (tester) async {
       final names = ['a', 'b', 'c', 'd', 'e', 'f'];
       final study = await _open(tester, [...names, 'g', 'h']);
@@ -1081,8 +1076,9 @@ void main() {
       expect(_built(tester), ['f front', 'current']);
       final previous = tester.getRect(_previousCard);
       final current = tester.getRect(_face);
-      expect(previous.size, current.size);
-      expect(current.height, closeTo(_cardHeight, 0.01));
+      expect(previous.width, current.width);
+      expect(previous.height / current.height, closeTo(250 / 270, 0.001));
+      expect(current.height, closeTo(_heights.current, 0.01));
       expect(previous.bottom, lessThan(current.top));
       expect(
         find.descendant(of: _previousCard, matching: shownText('f back')),
@@ -1392,7 +1388,7 @@ void main() {
     (ThemeMode.dark, AppColors.dark),
   ]) {
     testWidgets(
-      'in ${mode.name} each previous card shows its grade by a 3 px line alone on the surface, Know green and Don\'t know red, which a re-decide changes, with no word or chip, and its label names it first',
+      'in ${mode.name} each previous card shows its grade by its line and the mark at its corner on the surface, Know green and Don\'t know red, which a re-decide changes, on no edge, with no word or chip, and its label names it first',
       (tester) async {
         final study = await _open(tester, ['a', 'b', 'c'], themeMode: mode);
         BoxDecoration faceOf(Finder card) =>
@@ -1409,8 +1405,8 @@ void main() {
                 as BoxDecoration;
 
         for (final (name, answer, line) in [
-          ('a', 'Know', colors.know),
-          ('b', "Don't know", colors.dontKnowText),
+          ('a', 'Know', colors.knowLine),
+          ('b', "Don't know", colors.dontKnowLine),
         ]) {
           await (answer == 'Know' ? study.know() : study.dontKnow());
           final card = _previous('$name front');
@@ -1422,8 +1418,44 @@ void main() {
           expect(face.color, colors.surface, reason: name);
           final border = face.border! as Border;
           expect(border.top.color, line, reason: name);
-          expect(border.top.width, 3, reason: name);
-          // Nothing on the card but its sides: no word or icon of the grade.
+          expect(border.top.width, 2.5, reason: name);
+          expect(face.boxShadow, isNull, reason: name);
+          final mark = find.descendant(
+            of: card,
+            matching: find.byType(GradeMark),
+          );
+          expect(
+            (
+              tester.widget<GradeMark>(mark).answer,
+              tester.widget<GradeMark>(mark).color,
+            ),
+            (answer == 'Know' ? Answer.know : Answer.dontKnow, line),
+          );
+          final (at, around) = (tester.getRect(mark), tester.getRect(card));
+          expect(
+            (at.width, at.top - around.top, around.right - at.right),
+            (18, 21, 22),
+          );
+          // A screen reader hears the grade once, in the label, and the mark
+          // adds no node of its own.
+          expect(
+            tester.getSemantics(card),
+            matchesSemantics(
+              label: _label(tester, card),
+              isButton: true,
+              hasTapAction: true,
+              onTapHint: 'show the whole card',
+              customActions: [
+                CustomSemanticsAction(
+                  label: answer == 'Know'
+                      ? "Change to Don't know"
+                      : 'Change to Know',
+                ),
+              ],
+            ),
+          );
+          expect(tester.getSemantics(card).childrenCount, 0);
+          // Nothing else on the card but its sides: no word of the grade.
           expect(
             find.descendant(of: card, matching: shownText(answer)),
             findsNothing,
@@ -1444,15 +1476,51 @@ void main() {
         await tester.pumpAndSettle();
         expect(
           (faceOf(_previous('b front')).border! as Border).top.color,
-          colors.know,
+          colors.knowLine,
         );
       },
     );
   }
 
+  testWidgets(
+    'the edge of a next card shows behind the current one while another is left, blank and in place as the card before it is dragged, and none at the last',
+    (tester) async {
+      final study = await _open(tester, ['a', 'b', 'c']);
+      final next = find.byKey(const Key('nextCard'));
+
+      final card = tester.getRect(_face);
+      final behind = tester.getRect(next);
+      expect(
+        (behind.left - card.left, card.right - behind.right),
+        (StudyStyle.nextInset, StudyStyle.nextInset),
+      );
+      expect(behind.bottom - card.bottom, closeTo(StudyStyle.nextDrop, 0.01));
+      expect(
+        find.descendant(of: next, matching: find.byType(Text)),
+        findsNothing,
+      );
+
+      final drag = await tester.startGesture(card.center);
+      await drag.moveBy(const Offset(60, 0));
+      await tester.pump();
+      expect(_dragOffset(tester, _currentCard), 60);
+      expect(tester.getRect(next), behind);
+      await drag.moveBy(const Offset(-60, 0));
+      await drag.up();
+      await tester.pumpAndSettle();
+
+      await study.know();
+      expect(next, findsOneWidget);
+      await study.know();
+      // The last card is on screen, with none behind it.
+      expect(_face, findsOneWidget);
+      expect(next, findsNothing);
+    },
+  );
+
   for (final textScale in [1.0, 2.0]) {
     testWidgets(
-      'at text scale $textScale the previous and the current card keep one size over the guide\'s row, with no overflow',
+      'at text scale $textScale the previous and the current card keep their sizes over the guide\'s row, with no overflow',
       (tester) async {
         final study = await _open(tester, ['a', 'b'], textScale: textScale);
         await study.know();
@@ -1460,9 +1528,9 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(
           tester.getSize(_previousCard).height,
-          closeTo(_cardHeight, 0.01),
+          closeTo(_heights.previous, 0.01),
         );
-        expect(tester.getSize(_face).height, closeTo(_cardHeight, 0.01));
+        expect(tester.getSize(_face).height, closeTo(_heights.current, 0.01));
         final replay = tester.getRect(
           widgetWithShownText(TextButton, 'Show the guide again'),
         );
