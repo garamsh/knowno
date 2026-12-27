@@ -33,15 +33,19 @@ export function Target({ entry }: { entry: AuditEntry }) {
                 ? labelOf(cardFormLabels, entry.targetId)
                 : entry.targetKind === "model_price"
                   ? entry.targetId.slice(entry.targetId.indexOf(":") + 1)
-                  : entry.targetKind === "switch" && entry.targetId === "card_markup"
-                    ? "카드 마크업"
-                    : entry.targetId;
+                  : entry.targetKind === "reread_model"
+                    ? "다시 읽는 모델"
+                    : entry.targetKind === "switch" && entry.targetId === "card_markup"
+                      ? "카드 마크업"
+                      : entry.targetId;
   const href =
     entry.targetKind === "deck"
       ? `/decks/${entry.targetId}`
       : entry.targetKind === "user"
         ? `/users/${entry.targetId}`
-        : entry.targetKind === "plan" && entry.action.endsWith("_plan_version")
+        : entry.targetKind === "reread_model" ||
+            (entry.targetKind === "plan" &&
+              (entry.action.endsWith("_plan_version") || entry.action === "set_reread_terms"))
           ? "/plans"
           : entry.targetKind === "plan"
             ? `${entry.action.includes("assistant") ? "/assistant" : "/ai"}?${new URLSearchParams({ plan: entry.targetId }).toString()}`

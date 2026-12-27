@@ -49,6 +49,8 @@ import {
   readNotes,
   readOpenReports,
   readPlanVersions,
+  readRereadSettings,
+  RereadSettings,
   readScreeningQueue,
   readScreeningReview,
   readScreeningTerms,
@@ -709,23 +711,31 @@ export async function PlansContent({ searchParams }: { searchParams: SearchParam
   // The store secrets are on 키와 비밀값 now, where an older address leads.
   const secret = parseStoreSecretName(params.secret);
   if (secret !== null) redirect(`/keys?secret=${secret}`);
-  const [read, configurations, members, timeZone] = await Promise.all([
+  const [read, configurations, members, timeZone, rereads] = await Promise.all([
     readPlanVersions(),
     readAiConfigurations(),
     readPlanMembers(),
     adminTimeZone(),
+    readRereadSettings(),
   ]);
   if ("failure" in read) return <AdminFailureMessage failure={read.failure} />;
   if ("failure" in configurations) {
     return <AdminFailureMessage failure={configurations.failure} />;
   }
   return (
-    <PlansView
-      versions={read.data}
-      configurations={configurations.data}
-      members={members}
-      timeZone={timeZone}
-    />
+    <div className="flex flex-col gap-section-gap">
+      <PlansView
+        versions={read.data}
+        configurations={configurations.data}
+        members={members}
+        timeZone={timeZone}
+      />
+      {"failure" in rereads ? (
+        <AdminFailureMessage failure={rereads.failure} />
+      ) : (
+        rereads.data !== null && <RereadSettings settings={rereads.data} timeZone={timeZone} />
+      )}
+    </div>
   );
 }
 

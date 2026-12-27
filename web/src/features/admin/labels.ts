@@ -45,6 +45,8 @@ export const actionLabels: Record<string, string> = {
   clear_assistant_test: "말랑이 설정 시험 끝",
   save_assistant_prompt: "말랑이 프롬프트 저장",
   set_assistant_token_budget: "말랑이 하루 토큰 예산",
+  set_reread_terms: "다시 읽기 설정",
+  set_reread_model: "다시 읽는 모델 바꾸기",
   save_card_form_skill: "카드 형식 스킬 시험으로 저장",
   activate_card_form_skill: "카드 형식 스킬 적용",
   clear_card_form_skill_test: "카드 형식 스킬 시험 끝",

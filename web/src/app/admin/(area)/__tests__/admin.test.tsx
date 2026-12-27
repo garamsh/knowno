@@ -1507,6 +1507,61 @@ function form(fields: Record<string, string>): FormData {
 }
 
 describe("the plans page", () => {
+  const rereadTerms = (plan: string, open: boolean, month: number | null) => ({
+    plan,
+    open,
+    month_limit: month,
+    day_limit: null,
+    set_by_email: null,
+    set_at: "2026-12-27T00:00:00Z",
+  });
+
+  it("leaves the reread settings out on a server without their functions", async () => {
+    await render(PlansContent, { searchParams: Promise.resolve({}) });
+    expect(screen.getByRole("table", { name: "요금제 목록" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "다시 읽기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("asks before it opens a plan's reread and saves an empty limit as none", async () => {
+    const user = userEvent.setup();
+    admin.rereadTerms = [rereadTerms("free", false, null), rereadTerms("max", false, 10)];
+    await render(PlansContent, { searchParams: Promise.resolve({}) });
+    const list = within(screen.getByRole("list", { name: "다시 읽기 설정" }));
+    expect(list.getByText("프로 · 닫힘 · 한 달 10번 · 하루 제한 없음")).toBeInTheDocument();
+    await user.click(list.getAllByRole("button", { name: "바꾸기" })[1]!);
+    const form = within(screen.getByRole("form", { name: "프로 다시 읽기" }));
+    await user.click(form.getByRole("checkbox", { name: "열림" }));
+    await user.click(form.getByRole("button", { name: "저장" }));
+    const asked = within(screen.getByRole("dialog", { name: "프로 다시 읽기를 열까요?" }));
+    expect(
+      asked.getByText("처리방침 시행일(2027-01-04) 전에는 시험용 요금제(프로)만 엽니다"),
+    ).toBeInTheDocument();
+    const sent = () => admin.calls.filter((call) => call.startsWith("admin_set_reread_terms"));
+    expect(sent()).toEqual([]);
+    await user.click(asked.getByRole("button", { name: "열기" }));
+    expect(await screen.findByText("다시 읽기 설정을 저장했어요.")).toBeInTheDocument();
+    expect(sent()).toEqual([
+      'admin_set_reread_terms {"plan":"max","open":true,"month_limit":10,"day_limit":null}',
+    ]);
+  });
+
+  it("offers the price form for a reread model without a price", async () => {
+    const user = userEvent.setup();
+    admin.rereadTerms = [rereadTerms("free", false, null)];
+    admin.rereadAnswers.model = "unpriced";
+    await render(PlansContent, { searchParams: Promise.resolve({}) });
+    await user.click(screen.getByRole("button", { name: "모델 바꾸기" }));
+    const form = within(screen.getByRole("form", { name: "다시 읽는 모델" }));
+    await user.clear(form.getByRole("textbox", { name: "모델 ID" }));
+    await user.type(form.getByRole("textbox", { name: "모델 ID" }), "anthropic/claude-opus-5.6");
+    await user.click(form.getByRole("button", { name: "모델 저장" }));
+    expect(
+      await screen.findByRole("form", { name: "anthropic/claude-opus-5.6 단가" }),
+    ).toBeInTheDocument();
+    expect(form.getByRole("textbox", { name: "모델 ID" })).toHaveValue("anthropic/claude-opus-5.6");
+  });
+
   it("shows the terms each plan's new subscribers take, and opens a plan's versions and its form for a new one in a sheet, the model changed in AI", async () => {
     const user = userEvent.setup();
     admin.planVersions.push({

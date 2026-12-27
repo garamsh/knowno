@@ -30,6 +30,8 @@ export { Card, PageBody, PageHeader, Segmented, Tabs, Tag } from "./components/a
 export { failureRate, summarizeOutcomes } from "./outcomes";
 export { breakdownDays, photosByDay, summarizeSpan } from "./usage";
 export { PlansView } from "./components/plans-view";
+export { RereadSettings } from "./components/reread-settings";
+export { readRereadSettings } from "./read-rereads";
 export { StoreSecretsView } from "./components/store-secrets-view";
 export { PromptForm } from "./components/prompt-form";
 export { NoteSearch } from "./components/note-search";

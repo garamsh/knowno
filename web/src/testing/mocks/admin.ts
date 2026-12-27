@@ -184,6 +184,21 @@ export class FakeAdmin {
   readonly storeSecrets = new Map<string, { value: string; setBy: string }>();
   /** Whether the admin's session is from a sign-in within the last 10 minutes. */
   recentSignIn = true;
+
+  /** The rows `admin_reread_terms` answers; null on a server without the reread functions. */
+  rereadTerms: Row[] | null = null;
+
+  /** The row `admin_reread_model` answers. */
+  rereadModel: Row = {
+    provider: "openrouter",
+    model: "anthropic/claude-sonnet-5.6",
+    priced: true,
+    set_by_email: null,
+    set_at: "2026-12-27T00:00:00Z",
+  };
+
+  /** The words the reread setters answer. */
+  rereadAnswers = { terms: "set", model: "set" };
   /** The saved prompt versions, oldest first; the seed, prompt v8, is version 1. */
   readonly prompts: { id: number; text: string; note: string; by: string | null }[] = [
     { id: 1, text: "Prompt v8.\nKeep each fact.", note: "prompt v8", by: null },
@@ -845,6 +860,14 @@ export class FakeAdmin {
         });
         return true;
       }
+      case "admin_reread_terms":
+        return this.rereadTerms;
+      case "admin_reread_model":
+        return [this.rereadModel];
+      case "admin_set_reread_terms":
+        return this.rereadAnswers.terms;
+      case "admin_set_reread_model":
+        return this.rereadAnswers.model;
       case "admin_assistant_token_budgets":
         return [...this.assistantTokenBudgets].map(([plan, daily]) => ({
           plan,
@@ -1347,6 +1370,9 @@ export class FakeAdmin {
       const body = await request.text();
       const args = (body ? JSON.parse(body) : {}) as Row;
       this.calls.push(`${name} ${JSON.stringify(args)}`);
+      if (name.includes("reread") && this.rereadTerms === null) {
+        return HttpResponse.json({ code: "PGRST202", message: "not found" }, { status: 404 });
+      }
       if (name === "is_admin") {
         if (!user) {
           return HttpResponse.json(
