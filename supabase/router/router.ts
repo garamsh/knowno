@@ -6,6 +6,7 @@
 
 /** Each function served and its `verify_jwt` in `supabase/config.toml`, which a test compares. */
 export const VERIFY_JWT: ReadonlyMap<string, boolean> = new Map([
+  ["admin-status", true],
   ["assistant", true],
   ["delete-account", true],
   ["extract-cards", true],

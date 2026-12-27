@@ -16,7 +16,7 @@ import 'package:knowno/design/mascot.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/home/src/deck_screen.dart';
 import 'package:knowno/photo_import/photo_import.dart';
-import 'package:knowno/study/study.dart' show StudyScreen;
+import 'package:knowno/study/study.dart' show BridgeMarkupEngine, StudyScreen;
 
 import '../deck/two_sides.dart';
 import '../deck/whole_cards.dart';
@@ -62,6 +62,31 @@ final class _OneFile implements SpreadsheetPick {
       parseSpreadsheet('words.csv', utf8.encode(csv));
 }
 
+/// The bridge's parser, keeping each text it reads.
+class _CountingEngine implements MarkupEngine {
+  static const _engine = BridgeMarkupEngine();
+
+  final read = <String>{};
+
+  @override
+  List<MarkupBlock> parse(String text) {
+    read.add(text);
+    return _engine.parse(text);
+  }
+
+  @override
+  List<int> clozeNumbers(String text) => _engine.clozeNumbers(text);
+
+  @override
+  String plainText(String text) {
+    read.add(text);
+    return _engine.plainText(text);
+  }
+
+  @override
+  String escapeLiteral(String text) => _engine.escapeLiteral(text);
+}
+
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
@@ -96,6 +121,35 @@ void main() {
       expect(find.byType(BottomActions), findsNothing);
       await screens.tap(widgetWithShownText(AppButton, 'Add card'));
       expect(shownText('Enter by hand'), findsOneWidget);
+      await screens.close();
+    },
+  );
+
+  testWidgets(
+    'opening a deck reads the text of the cards it draws, and a search the text of every card',
+    (tester) async {
+      final engine = _CountingEngine();
+      installMarkupEngine(engine);
+      addTearDown(() => installMarkupEngine(const BridgeMarkupEngine()));
+      const count = 200;
+      final screens = await DeckScreens.open(
+        tester,
+        cards: {for (var i = 0; i < count; i++) 'front $i': 'back $i'},
+      );
+      engine.read.clear();
+      await screens.push((deck) => DeckScreen(deck: deck));
+
+      expect(find.byType(CardBackRow), findsWidgets);
+      expect(engine.read, contains('front 0'));
+      expect(engine.read.length, lessThan(count ~/ 2));
+
+      await screens.enter('Search cards', 'front ${count - 1}');
+      await tester.pumpAndSettle();
+      expect(find.byType(CardBackRow), findsOneWidget);
+      expect(
+        engine.read,
+        containsAll([for (var i = 0; i < count; i++) 'front $i']),
+      );
       await screens.close();
     },
   );

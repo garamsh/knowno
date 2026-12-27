@@ -840,6 +840,9 @@ select is((public.my_triage_state(pg_temp.id('88')) ->> 'hidden_by_ai')::boolean
 reset role;
 
 -- The revert.
+-- The later cost function reads the triage ledger, so its revert runs first.
+select private.revert_admin_costs();
+drop function private.revert_admin_costs();
 select lives_ok($$select private.revert_report_triage()$$, 'the revert runs');
 select is((select count(*) from cron.job where jobname = 'sweep-report-triage'), 0::bigint, 'the job is gone');
 select is((select count(*) from pg_class as c join pg_namespace as n on n.oid = c.relnamespace
