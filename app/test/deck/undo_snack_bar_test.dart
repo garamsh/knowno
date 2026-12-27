@@ -193,6 +193,9 @@ void main() {
           expect(undo, tester.getRect(find.text('Undo')));
         } else {
           expect(undo.top, greaterThanOrEqualTo(said.bottom), reason: 'below');
+          final bar = tester.getRect(find.byType(Dismissible));
+          final button = tester.getRect(find.byType(TextButton).last);
+          expect(button.width, greaterThan(bar.width * 0.8), reason: 'wide');
           expectBreaksBetweenWords(tester, message);
         }
       },

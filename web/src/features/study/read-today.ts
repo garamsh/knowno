@@ -19,6 +19,7 @@ import {
   maxDailyMinutes,
   minDailyMinutes,
   type StudyDay,
+  studyDateOf,
   studyDay,
   studyDayEnd,
   studyDayStart,
@@ -81,6 +82,8 @@ export type Today = {
   streakBefore: number;
   /** The distinct cards answered on each of the last `weekDays` study days, today's last; empty without [week]. */
   week: StudyDayCount[];
+  /** The date of every study day with an answer; empty without [week]. */
+  studied: ReadonlySet<string>;
   /** The time zone the day is read in. */
   timeZone: string;
 };
@@ -129,7 +132,7 @@ export async function readToday(
     readCardStates(supabase, session.userId),
     readStudyDays(supabase, start, timeZone),
     readDailyMinutes(supabase, session.userId),
-    options.week ? readWeek(supabase, now, timeZone) : { week: [] },
+    options.week ? readWeek(supabase, now, timeZone) : { week: [], studied: new Set<string>() },
     readModels(supabase, session.userId),
   ]);
   if ("failure" in read) return read;
@@ -219,6 +222,7 @@ export async function readToday(
       readAt: now,
       streakBefore: before.streak,
       week: week.week,
+      studied: week.studied,
       timeZone,
     },
   };
@@ -352,7 +356,9 @@ async function readWeek(
   supabase: Awaited<ReturnType<typeof createClient>>,
   now: number,
   timeZone: string,
-): Promise<{ week: StudyDayCount[] } | { failure: ServerFailure | "unreadable" }> {
+): Promise<
+  { week: StudyDayCount[]; studied: Set<string> } | { failure: ServerFailure | "unreadable" }
+> {
   const read = await supabase
     .rpc("study_record_days", { time_zone: timeZone, before: new Date(now).toISOString() })
     .abortSignal(AbortSignal.timeout(requestTimeoutMs));
@@ -366,7 +372,10 @@ async function readWeek(
     if (dayStart === null || cards === null) return { failure: "unreadable" };
     days.push({ dayStart, cards, reviews: 0, known: 0 });
   }
-  return { week: studyDayCounts(days, now, timeZone).slice(-weekDays) };
+  return {
+    week: studyDayCounts(days, now, timeZone).slice(-weekDays),
+    studied: new Set(days.map(({ dayStart }) => studyDateOf(dayStart, timeZone))),
+  };
 }
 
 /**

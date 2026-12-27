@@ -177,11 +177,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           }
         },
         child: Scaffold(
+          // So 홈's grass goes on behind the bar; the other tabs end above it.
+          extendBody: true,
           body: IndexedStack(
             index: _tab.index,
             children: [
               if (_shown.contains(_Tab.record))
-                RecordTab(decks: decks)
+                _AboveBar(child: RecordTab(decks: decks))
               else
                 const SizedBox.shrink(),
               HomeTab(
@@ -191,12 +193,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
               // Built from the first, so a deck 홈 or an import opens has
               // its navigator to open on.
-              HeroControllerScope.none(
-                child: Navigator(
-                  key: _notesNavigator,
-                  observers: [_notesObserver],
-                  onGenerateRoute: (_) =>
-                      MaterialPageRoute<void>(builder: (_) => const NotesTab()),
+              _AboveBar(
+                child: HeroControllerScope.none(
+                  child: Navigator(
+                    key: _notesNavigator,
+                    observers: [_notesObserver],
+                    onGenerateRoute: (_) => MaterialPageRoute<void>(
+                      builder: (_) => const NotesTab(),
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -218,6 +223,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _ => const Scaffold(body: Center(child: CircularProgressIndicator())),
     };
   }
+}
+
+/// A tab that ends above the tab bar.
+class _AboveBar extends StatelessWidget {
+  const _AboveBar({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      SafeArea(left: false, top: false, right: false, child: child);
 }
 
 /// Calls [onChange] whenever its navigator's stack changes.

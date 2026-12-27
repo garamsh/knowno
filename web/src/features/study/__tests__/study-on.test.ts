@@ -46,8 +46,8 @@ function session(
     extra: extra as CardId[],
     before: {},
     pace: paceOf([], "fsrs7"),
-    goal: null,
     dailyMinutes: 20,
+    goal: null,
     today: {
       answers: Array.from({ length: stored }, (_, index) => ({
         cardId: `stored${String(index)}` as CardId,
@@ -60,7 +60,12 @@ function session(
       studiedMs: 0,
       met: false,
       streakBefore: 0,
+      weekBefore: [],
+      grassBefore: 0,
+      date: 0,
     },
+    elsewhere: { cards: 0, timeSpentMs: 0, left: { cards: 0, minutes: 0 } },
+    unfinished: true,
   };
   let id = 0;
   return new StudySession(
@@ -80,39 +85,30 @@ function current(study: StudySession): string {
 beforeAll(loadEngine);
 
 describe("studying past today's cards", () => {
-  it("goes on from the completion sheet with the new cards past today's, oldest first, each answer written and counted apart from the day's", () => {
+  it("ends on what it finished with new cards left past today's, and a session opened with none left today takes them, oldest first, counted apart from the day's", () => {
     const study = session(["a", "b"], ["c", "d"]);
     study.answer("know");
     study.answer("know");
-    const complete = study.view();
-    expect(complete).toMatchObject({ kind: "complete", more: true, done: 2, total: 2 });
+    expect(study.view()).toMatchObject({ kind: "complete", done: 2, total: 2, extra: 0 });
 
-    study.studyOn();
-    expect(current(study)).toBe("c");
-    expect(study.answer("know")?.cardId).toBe("c");
-    expect(current(study)).toBe("d");
-    expect(study.answer("know")?.cardId).toBe("d");
+    const again = session([], ["c", "d"], 2);
+    expect(current(again)).toBe("c");
+    expect(again.answer("know")?.cardId).toBe("c");
+    expect(current(again)).toBe("d");
+    expect(again.answer("know")?.cardId).toBe("d");
     // The day's count stays at its plan; the two past it are counted apart.
-    expect(study.view()).toMatchObject({
-      kind: "complete",
-      more: false,
-      done: 2,
-      total: 2,
-      extra: 2,
-    });
+    expect(again.view()).toMatchObject({ kind: "complete", done: 2, total: 2, extra: 2 });
   });
 
   it("shows a card answered past today's again only as the re-show after 모른다", () => {
-    const study = session(["a"], ["b", "c"]);
-    study.answer("know");
-    study.studyOn();
+    const study = session([], ["b", "c"], 1);
     const shown: string[] = [];
     for (const answer of ["dontKnow", "know", "know"] as const) {
       shown.push(current(study));
       study.answer(answer);
     }
     expect(shown).toEqual(["b", "c", "b"]);
-    expect(study.view()).toMatchObject({ kind: "complete", more: false });
+    expect(study.view().kind).toBe("complete");
   });
 
   it("opens straight on the new cards past today's when none is left today, its size holding no card, under the plan's earlier answer until its first", () => {
@@ -142,11 +138,11 @@ describe("studying past today's cards", () => {
     expect(session([], [], 2).view()).toMatchObject({ done: 2, total: 2, extra: 0 });
   });
 
-  it("with no card left to take opens on the completion sheet when today holds an answer, and on nothing to study otherwise", () => {
-    const answered = session([], [], 1);
-    expect(answered.view()).toMatchObject({ kind: "complete", more: false });
-    answered.studyOn();
-    expect(answered.view()).toMatchObject({ kind: "complete", more: false });
+  it("with no card left to take opens on the day finished when today holds an answer, and on nothing to study otherwise", () => {
+    expect(session([], [], 1).view()).toMatchObject({
+      kind: "complete",
+      finish: { kind: "goal", cards: 1 },
+    });
 
     expect(session([], []).view().kind).toBe("empty");
   });
@@ -172,8 +168,8 @@ describe("today's list in the session", () => {
       extra: [],
       before: {},
       pace: paceOf([], "fsrs7"),
-      goal: null,
       dailyMinutes: 20,
+      goal: null,
       today: {
         answers: relearn.map((front) => ({
           cardId: front as CardId,
@@ -184,7 +180,12 @@ describe("today's list in the session", () => {
         studiedMs: 0,
         met: false,
         streakBefore: 0,
+        weekBefore: [],
+        grassBefore: 0,
+        date: 0,
       },
+      elsewhere: { cards: 0, timeSpentMs: 0, left: { cards: 0, minutes: 0 } },
+      unfinished: true,
     };
   }
 
@@ -267,23 +268,33 @@ describe("today's list in the session", () => {
   it("past today's cards, does not bring back a card missed and then known, and leaves the day's minutes to a card known today", () => {
     let now = start;
     let id = 0;
+    const today = plan([], ["today"], false);
+    // Opened again after today's one card was missed, then known, which holds it for nearly an hour.
+    const known = { answer: "know" as const, at: start - 1 };
     const study = new StudySession(
       {
-        ...plan(["today"], [], false),
+        ...today,
         model: "fsrs7",
         dailyMinutes: 5,
+        relearn: [],
+        known: today.relearn,
+        history: { ["today" as CardId]: [{ answer: "dontKnow", at: start - 5 * 60_000 }, known] },
         more: Array.from({ length: 20 }, (_, index) => card(`more${String(index)}`)),
+        today: {
+          ...today.today,
+          met: true,
+          answers: (["dontKnow", "know"] as const).map((answer) => ({
+            cardId: "today" as CardId,
+            answer,
+            reviewedAt: start - 1,
+            durationMs: 0,
+          })),
+        },
+        unfinished: false,
       },
       () => now,
       () => `review${String((id += 1))}`,
     );
-    // Missed, then known, which holds it for nearly an hour.
-    study.answer("dontKnow");
-    now += 5 * 60_000;
-    study.answer("know");
-    expect(study.view().kind).toBe("complete");
-
-    study.studyOn();
     const missed = current(study);
     study.answer("dontKnow");
     const shown: string[] = [];

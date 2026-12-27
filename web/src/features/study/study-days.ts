@@ -1,3 +1,5 @@
+import { fullGrass } from "@/design/home-grass-layout";
+
 import { type DayGoal, goalOf } from "./study-goals";
 import { type DayPlan, leftOf } from "./today-list";
 
@@ -7,6 +9,24 @@ import { type DayPlan, leftOf } from "./today-list";
  * neither ends a streak nor adds to one; or `missed`.
  */
 export type DayState = "met" | { finished: number; goal: number } | "rest" | "missed";
+
+/** A study day's calendar date, at midnight UTC, and how it stands towards its goal. */
+export type StudiedDay = { date: number; state: DayState };
+
+/**
+ * Study days in a row whose goal was met, today's included once it is, and how each of the last seven
+ * stands, today's last, both as 홈 shows them.
+ */
+export type CountedDays = {
+  streak: number;
+  week: StudiedDay[];
+  /** How many days the grass on 홈 has grown by, today's included once its goal is met, and whether that is one more. */
+  grass: number;
+  grew: boolean;
+};
+
+/** [CountedDays], and the cards today has left over every deck, with the whole minutes they take. */
+export type CountedToday = CountedDays & { left: { cards: number; minutes: number } };
 
 /** How the day with the stored [goal], or none, stands, [answered] or not. */
 export function dayStateOf(goal: DayGoal | undefined, answered: boolean): DayState {
@@ -65,6 +85,38 @@ export function bestStreakOf(days: readonly DayState[]): number {
   }
   return best;
 }
+
+/** How many days a day short of its goal takes from the grass. */
+const grassLost = 3;
+
+/** How many study days the grass is counted over, today's included: a year's. */
+export const grassWindow = 365;
+
+/**
+ * How many days the grass on 홈 has grown by over [days], oldest first and all gone by, from 0 to
+ * `fullGrass` (ADR 0342): a day met adds one, one short of its goal or missed takes `grassLost`, and
+ * one that held no card changes nothing.
+ */
+export function grassOver(days: readonly DayState[]): number {
+  let grass = 0;
+  for (const day of days) {
+    if (day === "met") grass = Math.min(fullGrass, grass + 1);
+    else if (day !== "rest") grass = Math.max(0, grass - grassLost);
+  }
+  return grass;
+}
+
+/** The grass of [before], the days before today, with [today]: a day not over yet takes nothing. */
+export const grassWith = (before: number, today: DayState) =>
+  today === "met" ? Math.min(fullGrass, before + 1) : before;
+
+/** The grass of the days before [today] over `grassWindow`, from the stored [goals] and the dates [answered] in. */
+export const grassBefore = (
+  goals: ReadonlyMap<string, DayGoal>,
+  answered: ReadonlySet<string>,
+  today: string,
+): number =>
+  grassOver(dayStates(goals, answered, dateAfter(today, 1 - grassWindow), dateAfter(today, -1)));
 
 /** How today stands as its [plan] says, [met] already or not. */
 export function todayState(plan: DayPlan<unknown>, answered: boolean, met: boolean): DayState {

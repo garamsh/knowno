@@ -43,14 +43,19 @@ const plan: SessionPlan = {
   extra: [],
   before: {},
   pace: paceOf([], "fsrs7"),
-  goal: null,
   dailyMinutes: 20,
+  goal: null,
   today: {
     answers: [],
     studiedMs: 0,
     met: false,
     streakBefore: 0,
+    weekBefore: [],
+    grassBefore: 0,
+    date: 0,
   },
+  elsewhere: { cards: 0, timeSpentMs: 0, left: { cards: 0, minutes: 0 } },
+  unfinished: true,
 };
 
 beforeAll(loadEngine);
@@ -128,7 +133,7 @@ describe("the study screen", () => {
   }
 
   it("stops the answer clock while the page is hidden", async () => {
-    render(<StudyScreen plan={plan} loading={null} />);
+    render(<StudyScreen every="/study" plan={plan} loading={null} />);
 
     vi.setSystemTime(start + 2000);
     set("hidden");

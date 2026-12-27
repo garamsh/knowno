@@ -9,16 +9,15 @@ import 'study_coach.dart';
 import '../../design/app_chip.dart';
 import '../../design/app_icon.dart';
 import '../../design/app_button.dart';
-import '../../design/app_sheet.dart';
 import '../../design/mascot.dart';
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
 import 'autoplay.dart';
-import 'completion_sheet.dart';
 import 'current_card.dart';
 import 'failure.dart';
 import 'failure_message.dart';
+import 'finish_view.dart';
 import 'providers.dart';
 import 'previous_card.dart';
 import 'previous_placeholder.dart';
@@ -65,9 +64,8 @@ Future<void> openStudy(BuildContext context, DeckSelection decks) async {
 }
 
 /// Studies the cards of [decks] left today in one session, one card at a time,
-/// answered by swiping, below the card answered just before it; then asks in
-/// the completion sheet whether to go on with the new cards past today's in
-/// the same session, and leaves the screen otherwise.
+/// answered by swiping, below the card answered just before it; then shows what
+/// the session finished ([FinishView]).
 ///
 /// On a device's first session, a coach teaches the swipes on the cards, and
 /// "안내 다시 보기" shows it again. A session that goes on with a day that has
@@ -98,9 +96,6 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
   /// Whether the session has loaded, after which the notice is not offered
   /// again.
   var _loaded = false;
-
-  /// Whether the completion sheet is open, or has closed to leave the screen.
-  var _asking = false;
 
   /// The notice that the session goes on with the day, while it shows.
   String? _resume;
@@ -166,11 +161,9 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
 
   /// Once the session has loaded, says for a moment that it goes on with the
   /// day where it does; the first time a card is on screen, starts the coach
-  /// unless it has shown on this device, and stores it as shown; once no card
-  /// is left, asks whether to go on.
+  /// unless it has shown on this device, and stores it as shown.
   void _onSession() {
     final state = _session.state;
-    if (state is SessionComplete && !_asking) unawaited(_askToGoOn());
     if (!_loaded && state is! SessionLoading) {
       _loaded = true;
       final size = _session.size;
@@ -200,32 +193,23 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
     }
   }
 
-  /// Opens the completion sheet over the screen: going on takes the new cards
-  /// past today's, and stopping, or dismissing the sheet, leaves the screen.
-  /// Once the day the session opened in is over, it opens when the answers are
-  /// stored, which its streak is counted from.
-  Future<void> _askToGoOn() async {
-    _asking = true;
-    if (_session.dayOver) await _session.settled;
-    if (!mounted) return;
-    final state = _session.state;
-    if (state is! SessionComplete) {
-      _asking = false;
+  /// Studies what every other note has left today, in this screen's place.
+  Future<void> _goOn() async {
+    final DeckSelection? every;
+    try {
+      // The next session reads its cards after this one's answers are stored.
+      every = await ref.read(deckRepositoryProvider).everyDeck();
+    } on DeckFailure catch (failure) {
+      _messenger.showSnackBar(
+        SnackBar(content: Text(describeFailure(_l10n, failure))),
+      );
       return;
     }
-    final goOn = await showAppSheet<bool>(
-      context,
-      builder: (_) =>
-          CompletionSheet(completion: state.completion, more: state.more),
+    if (!mounted || every == null) return;
+    final decks = every;
+    await Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(builder: (_) => StudyScreen(decks: decks)),
     );
-    if (!mounted) return;
-    if (goOn ?? false) {
-      _asking = false;
-      _session.studyOn();
-    } else if (ModalRoute.of(context)?.isCurrent ?? false) {
-      // Not when the screen was closed under the sheet, which closed it too.
-      Navigator.of(context).pop();
-    }
   }
 
   void _setCoach(_CoachStep? step) {
@@ -253,6 +237,13 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
       listenable: _session,
       builder: (context, _) {
         final state = _session.state;
+        if (state is SessionComplete) {
+          return FinishView(
+            finish: state.finish,
+            onDone: () => Navigator.of(context).pop(),
+            onGoOn: () => unawaited(_goOn()),
+          );
+        }
         return Scaffold(
           body: SafeArea(
             child: Column(
@@ -260,8 +251,7 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
               children: [
                 _TopBar(
                   progress: switch (state) {
-                    SessionStudying(:final progress) ||
-                    SessionComplete(:final progress) => progress,
+                    SessionStudying(:final progress) => progress,
                     _ => null,
                   },
                   notice: _resume,
@@ -348,11 +338,7 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
           ),
         ),
       ),
-      // The completion sheet covers the current card's place.
-      SessionComplete(:final previous) => (
-        previous,
-        const SizedBox.shrink(key: ValueKey('completion')),
-      ),
+      SessionComplete() => throw StateError('the finished screen shows it'),
     };
     if (previous == null) return current;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
@@ -373,8 +359,7 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
     );
     final newest = previous.lastOrNull;
     final earlier = switch (state) {
-      SessionStudying(:final earlier) ||
-      SessionComplete(:final earlier) => earlier,
+      SessionStudying(:final earlier) => earlier,
       _ => null,
     };
     // The previous card's place holds the coach's sample in its last step;

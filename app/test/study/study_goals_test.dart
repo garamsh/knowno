@@ -9,6 +9,7 @@ import 'package:knowno/deck/deck.dart';
 import 'package:knowno/study/src/card_memory.dart';
 import 'package:knowno/study/src/failure.dart';
 import 'package:knowno/study/src/model.dart';
+import 'package:knowno/study/src/overview.dart' show chartDays;
 import 'package:knowno/study/src/rust/api/engine.dart';
 import 'package:knowno/study/src/scheduler.dart';
 import 'package:knowno/study/src/session.dart';
@@ -273,14 +274,35 @@ void main() {
             'its own day', () async {
           final (device, session) = await finish(last, days: 3);
           expect((await device.days())['2026-10-15'], (1, 1, true));
-          expect((session.state as SessionComplete).completion.streak, streak);
+          expect((session.state as SessionComplete).finish.streak, streak);
           // What 홈 reads.
           final days = await readRecentDays(
             device.study,
             device.now,
             offsetAt: _utc,
+            atLeast: chartDays,
           );
           expect(streakOf(days), streak);
+          final shown = (session.state as SessionComplete).finish;
+          expect(shown.kind, FinishKind.goal);
+          // Each of the days met grew the grass, the last just now.
+          expect((shown.grass, shown.grew), (streak, true));
+          expect(
+            grassWith(
+              await readGrassBefore(device.study, device.now, offsetAt: _utc),
+              days.last,
+            ),
+            streak,
+          );
+          final week = shown.week;
+          expect(week.last.date, DateTime.utc(2026, 10, 15));
+          expect(
+            [for (final day in week) day.state.runtimeType],
+            [
+              for (final state in days.sublist(days.length - chartDays))
+                state.runtimeType,
+            ],
+          );
         });
       }
 
@@ -296,7 +318,12 @@ void main() {
             '2026-10-14': (2, 1, false),
             '2026-10-15': (2, 1, false),
           });
-          expect((session.state as SessionComplete).completion.streak, 0);
+          final shown = (session.state as SessionComplete).finish;
+          expect(shown.streak, 0);
+          // Its own day has the card answered on the 14th left, whatever the
+          // session finished.
+          expect(shown.kind, FinishKind.decks);
+          expect(shown.left?.cards, 1);
 
           // A change of the evening's own answer meets the 14th no more either.
           session
@@ -311,7 +338,7 @@ void main() {
     test('counts the day it opened in for the streak once every deck is done, '
         'and ends the streak once that day is over and not met', () async {
       int streak(StudySession session) =>
-          (session.state as SessionComplete).completion.streak;
+          (session.state as SessionComplete).finish.streak;
       final device = _Device();
       final french = await device.deck('French', 1);
       final spanish = await device.deck('Spanish', 1);
@@ -341,6 +368,23 @@ void main() {
       expect(streak(second), 2);
       device.now = DateTime.utc(2026, 10, 15, 4, 1);
       expect(streak(second), 2);
+    });
+
+    test('leaves what the new day has left unknown while its first answer is '
+        'not stored', () async {
+      final device = _Device()..now = DateTime.utc(2026, 10, 14, 22);
+      final session = await device.session(await device.deck('French', 2));
+      session.answer(Answer.know);
+      await session.settled;
+      device
+        ..now = DateTime.utc(2026, 10, 15, 20)
+        ..scheduler.refuses = true;
+      session.answer(Answer.know);
+      await session.settled;
+
+      expect(device.failures, hasLength(1));
+      final finish = (session.state as SessionComplete).finish;
+      expect((finish.kind, finish.left), (FinishKind.decks, null));
     });
 
     test('stores no goal for an answer that was not stored', () async {

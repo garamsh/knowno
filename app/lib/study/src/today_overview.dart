@@ -41,6 +41,7 @@ final class TodayOverview extends TodayOverviewRead {
     required this.days,
     required this.studied,
     required this.week,
+    required this.grass,
   });
 
   final TodayCounted count;
@@ -61,6 +62,10 @@ final class TodayOverview extends TodayOverviewRead {
   /// oldest first and today's last, with the calendar date each starts on.
   final List<({DateTime date, DayState state})> week;
 
+  /// How many days the grass on 홈 has grown by, today's included once its goal
+  /// is met.
+  final int grass;
+
   /// The whole minutes [cards] reviews take at the user's pace, rounded up.
   int minutesFor(int cards) => count.pace.minutes(reviews: cards, fresh: 0);
 }
@@ -72,7 +77,7 @@ typedef TodayOverviewBuilder = Widget Function(
 );
 
 /// Reads [decks]' [TodayOverview]: [TodayCounter]'s count, the streak as the
-/// completion sheet counts it, and the next review; shows it through
+/// finished screen counts it, and the next review; shows it through
 /// [builder].
 ///
 /// It is read again when [decks] changes, whenever the route that shows it
@@ -150,24 +155,29 @@ class _TodayOverviewReaderState extends ConsumerState<TodayOverviewReader>
     );
     final date = studyDateOf(start, zone);
     final week = states.sublist(states.length - chartDays);
+    // As the week shows today.
+    final state = keepsGoal(date) && states.last is DayMet
+        ? states.last
+        : _todayState(today.plan, answered: answered);
     return TodayOverview(
       count: today.count,
       streak: streakOf(states),
       nextReview: nextReviewOf(today.states.values, today.day, offsetAt: zone),
       days: [for (final day in days) studyDateOf(day, zone)],
       studied: studied,
+      grass: grassWith(
+        await readGrassBefore(repository, start, offsetAt: zone),
+        state,
+      ),
       week: [
-        for (final (index, state) in week.indexed)
+        for (final (index, day) in week.indexed)
           (
             date: DateTime.utc(
               date.year,
               date.month,
               date.day - (week.length - 1 - index),
             ),
-            state:
-                index < week.length - 1 || (keepsGoal(date) && state is DayMet)
-                ? state
-                : _todayState(today.plan, answered: answered),
+            state: index < week.length - 1 ? day : state,
           ),
       ],
     );

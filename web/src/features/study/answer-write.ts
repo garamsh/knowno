@@ -1,5 +1,6 @@
 import type { CardId } from "@/features/decks";
 
+import type { CountedToday } from "./study-days";
 import type { DayGoal } from "./study-goals";
 
 /** The app's two answers: "안다" and "모른다". */
@@ -21,7 +22,7 @@ export type SessionReview = {
  * stands, edited at [editedAt]. The server computes the card's memory (ADR 0287). With it goes the
  * day's goal as the write leaves it, none on a day whose goal is not kept (ADR 0331). With
  * [dayOver], the day the session opened in was over by then, so the server counts the day the write is
- * made in and answers with its streak.
+ * made in and answers with the streak then.
  */
 export type AnswerWrite = {
   cardId: CardId;
@@ -34,10 +35,11 @@ export type AnswerWrite = {
 
 /**
  * Whether a write reached the server: once stored, the server's time then, and after the day the
- * session opened in the streak as 홈 counts it, where it could be; when not, the sentence the user reads.
+ * session opened in the streak, its week and what
+ * today has left as 홈 shows them, where they could be counted; when not, the sentence the user reads.
  */
 export type WriteResult =
-  { saved: true; savedAt: number; streak?: number } | { saved: false; message: string };
+  { saved: true; savedAt: number; days?: CountedToday } | { saved: false; message: string };
 
 /** Why a write did not reach the server, as the user is told. */
 export const writeFailureMessages = {

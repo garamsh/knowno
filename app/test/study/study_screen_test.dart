@@ -15,9 +15,11 @@ import 'package:knowno/design/app_button.dart';
 import 'package:knowno/design/app_section_label.dart';
 import 'package:knowno/study/src/card_memory.dart';
 import 'package:knowno/study/src/card_preview_screen.dart';
-import 'package:knowno/study/src/completion_sheet.dart';
 import 'package:knowno/study/src/coach_hand_drawing.dart';
+import 'package:knowno/study/src/finish_view.dart';
+import 'package:knowno/study/src/streak_days.dart';
 import 'package:knowno/study/src/study_coach.dart';
+import 'package:knowno/design/home_grass.dart';
 import 'package:knowno/design/mascot.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/design/word_break.dart';
@@ -165,6 +167,9 @@ class _StalledRepository implements StudyRepository {
   Future<Map<String, StudyGoalRow>> goals() async => {};
 
   @override
+  Future<List<DateTime>> answerMinutesSince(DateTime since) async => [];
+
+  @override
   Future<List<ScheduleModelRow>> scheduleModels() async => [];
 
   @override
@@ -218,6 +223,16 @@ class _Study {
 
   Future<void> dontKnow({Duration elapsed = Duration.zero}) =>
       swipe(-200, elapsed: elapsed);
+
+  /// Lets the queued answers land, and what is read after them show.
+  Future<void> settle() async {
+    for (var round = 0; round < 3; round++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pumpAndSettle();
+    }
+  }
 
   /// Closes the screen and lets the answers it queued land.
   Future<void> close() async {
@@ -311,6 +326,7 @@ Future<_Study> _open(
   bool? autoplay,
   AudioPlayback? playback,
   int answeredElsewhere = 0,
+  int leftElsewhere = 0,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -360,6 +376,17 @@ Future<_Study> _open(
             at: DateTime.utc(2026, 9, 1),
           );
         }
+      }
+    }
+    // New cards of another deck, left today.
+    if (leftElsewhere > 0) {
+      final other = await deckRepository.createDeck('German');
+      for (var i = 0; i < leftElsewhere; i++) {
+        await deckRepository.addCard(
+          other.id,
+          front: [TextContent('g$i front')],
+          back: [TextContent('g$i back')],
+        );
       }
     }
     for (final name in cards) {
@@ -469,6 +496,10 @@ Finder _previous(String front) => find.byWidgetPredicate(
       widget.properties.label!.contains('. Front: $front. Back:'),
   skipOffstage: false,
 );
+
+const _goalMet = "You met\ntoday's goal";
+const _noteDone = 'This note\nis done';
+const _studiedMore = 'You studied some more';
 
 /// How the previous card's label begins, before its grade (ADR 0151).
 const _justSeen = 'Card just seen, ';
@@ -611,7 +642,7 @@ void main() {
       expect(find.bySemanticsLabel(_placeholder), findsOneWidget);
       // No card, label or notice of an earlier session.
       expect(shownText(_earlier), findsNothing);
-      expect(find.textContaining('Picking up'), findsNothing);
+      expect(shownTextContaining('Picking up'), findsNothing);
 
       await study.know();
       expect(find.byType(PreviousPlaceholder), findsNothing);
@@ -672,7 +703,7 @@ void main() {
       final (names, states) = _deck(_quota + 2, today: _quota);
       final study = await _open(tester, names, states: states);
 
-      expect(shownText('Done for today'), findsNothing);
+      expect(find.byType(FinishView), findsNothing);
       expect(study.current, 'c30 front');
       // The day's count stays at the cards answered today; the new cards
       // past them count apart once answered.
@@ -681,7 +712,7 @@ void main() {
       expect(shownText(_earlier), findsOneWidget);
       expect(find.byType(PreviousPlaceholder), findsNothing);
       // No card is left of the day's, so nothing goes on to announce.
-      expect(find.textContaining('Picking up'), findsNothing);
+      expect(shownTextContaining('Picking up'), findsNothing);
 
       await study.know();
       expect(study.current, 'c31 front');
@@ -1249,7 +1280,7 @@ void main() {
     (tester) async {
       final study = await _open(
         tester,
-        ['mixed'],
+        ['mixed', 'next'],
         sides: {
           'mixed': (
             const [
@@ -1304,7 +1335,7 @@ void main() {
     (tester) async {
       final study = await _open(
         tester,
-        ['back'],
+        ['back', 'next'],
         sides: {
           'back': (
             const [TextContent('Capitals')],
@@ -1364,7 +1395,7 @@ void main() {
     (tester) async {
       final study = await _open(
         tester,
-        ['empty'],
+        ['empty', 'next'],
         sides: {
           'empty': (
             const <Content>[],
@@ -1568,18 +1599,24 @@ void main() {
     );
 
     testWidgets(
-      'at text scale $textScale the completion sheet shows its title, its line and its action whole over the stack, with no overflow',
+      'at text scale $textScale the finished screen shows its words, the week and both actions, with no overflow',
       (tester) async {
-        final study = await _open(tester, ['a'], textScale: textScale);
+        final study = await _open(
+          tester,
+          ['a'],
+          textScale: textScale,
+          leftElsewhere: 2,
+        );
         await study.know();
-        expect(find.byType(CompletionSheet), findsOneWidget);
+        expect(find.byType(FinishView), findsOneWidget);
 
         expect(tester.takeException(), isNull);
         for (final text in [
-          'Done for today',
-          '1 card · 0 min · 1-day streak',
-          'No more cards to study',
+          _noteDone,
+          '1 card in under a minute',
+          '2 cards left today',
           'Done',
+          'Keep studying',
         ]) {
           final paragraph = tester.renderObject<RenderParagraph>(
             find.descendant(
@@ -1589,9 +1626,22 @@ void main() {
           );
           expect(paragraph.didExceedMaxLines, isFalse, reason: text);
         }
+        // The words scroll where they need more than the screen; the actions
+        // stay on it.
+        for (final action in ['Done', 'Keep studying']) {
+          expect(
+            tester.getRect(widgetWithShownText(AppButton, action)).bottom,
+            lessThanOrEqualTo(_phone.height),
+          );
+        }
+        final left = shownText('2 cards left today');
+        await tester.ensureVisible(left);
+        await tester.pumpAndSettle();
         expect(
-          tester.getRect(widgetWithShownText(AppButton, 'Done')).bottom,
-          lessThanOrEqualTo(_phone.height),
+          tester.getRect(left).bottom,
+          lessThanOrEqualTo(
+            tester.getRect(widgetWithShownText(AppButton, 'Done')).top,
+          ),
         );
       },
     );
@@ -1825,21 +1875,18 @@ void main() {
     },
   );
 
-  testWidgets(
-    'an answer given once the day is over is stored before the completion '
-    'sheet opens, which counts the streak with it',
-    (tester) async {
-      final study = await _open(tester, ['a', 'b']);
-      await study.know();
-      // In the study day after the one the session opened in.
-      await study.know(elapsed: const Duration(hours: 24));
+  testWidgets('an answer given once the day is over is stored and counted '
+      'in the finished screen\'s streak', (tester) async {
+    final study = await _open(tester, ['a', 'b']);
+    await study.know();
+    // In the study day after the one the session opened in.
+    await study.know(elapsed: const Duration(hours: 24));
 
-      expect(shownTextContaining('2-day streak'), findsOneWidget);
-    },
-  );
+    expect(shownTextContaining('2-day streak'), findsOneWidget);
+  });
 
   testWidgets(
-    "once the day's cards are done, and not before, the completion sheet asks over the stack, its title first, the day's cards, minutes and streak in one line, and with no new card left past today's offers Done alone, which closes the screen",
+    "once the day's cards are done, and not before, the finished screen says the goal is met, the day's cards and minutes, the streak and what tomorrow takes, and Done closes it",
     (tester) async {
       final study = await _open(tester, ['a', 'b']);
 
@@ -1848,50 +1895,37 @@ void main() {
       await study.know(elapsed: const Duration(seconds: 10));
       // a comes back after its "Don't know": the day is not done yet.
       expect(study.current, 'a front');
-      expect(find.byType(CompletionSheet), findsNothing);
-      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.byType(FinishView), findsNothing);
       await study.know(elapsed: const Duration(seconds: 45));
+      await study.settle();
 
-      expect(find.byType(BottomSheet), findsOneWidget);
-      expect(shownText('Done for today'), findsOneWidget);
+      expect(find.byType(FinishView), findsOneWidget);
+      expect(shownText(_goalMet), findsOneWidget);
       expect(_currentCard, findsNothing);
-      expect(find.byType(Mascot), findsNothing);
+      expect(
+        tester.widget<Mascot>(find.byType(Mascot)).expression,
+        MascotExpression.happy,
+      );
       // Two cards, answered three times, each counted once.
-      expect(shownText('2 cards · 2 min · 1-day streak'), findsOneWidget);
-      expect(shownText('2/2'), findsOneWidget);
-      // No new card is left past today's, so nothing to go on with.
-      expect(shownText('No more cards to study'), findsOneWidget);
-      expect(shownText('Study some more?'), findsNothing);
-      expect(widgetWithShownText(AppButton, 'Keep going'), findsNothing);
-      expect(widgetWithShownText(AppButton, 'Stop'), findsNothing);
+      expect(shownText('2 cards in 2 min'), findsOneWidget);
+      expect(tester.widget<StreakDays>(find.byType(StreakDays)).streak, 1);
+      // Both cards fall due again a day later.
+      expect(shownTextContaining('Tomorrow: 2 cards'), findsOneWidget);
+      expect(shownText('The grass grew a little today'), findsOneWidget);
+      expect(tester.widget<HomeGrass>(find.byType(HomeGrass)).days, 1);
+      expect(widgetWithShownText(AppButton, 'Keep studying'), findsNothing);
       final done = tester.widget<AppButton>(
         widgetWithShownText(AppButton, 'Done'),
       );
       expect(done.variant, AppButtonVariant.primary);
       expect(done.size, AppButtonSize.cta);
-      // The previous card stays behind the sheet, above it.
-      expect(
-        tester.getRect(_previous('a front').last).bottom,
-        lessThan(tester.getRect(shownText('Done for today')).top),
-      );
-      // A screen reader meets the title first: a heading, above the rest.
+      // A screen reader meets the title as one heading.
       final semantics = tester.ensureSemantics();
       expect(
-        tester.getSemantics(shownText('Done for today')),
-        matchesSemantics(label: 'Done for today', isHeader: true),
+        tester.getSemantics(shownText(_goalMet)),
+        isSemantics(label: "You met today's goal", isHeader: true),
       );
       semantics.dispose();
-      for (final text in [
-        '2 cards · 2 min · 1-day streak',
-        'No more cards to study',
-        'Done',
-      ]) {
-        expect(
-          tester.getRect(shownText('Done for today')).bottom,
-          lessThanOrEqualTo(tester.getRect(shownText(text)).top),
-          reason: text,
-        );
-      }
 
       await tester.tap(widgetWithShownText(AppButton, 'Done'));
       await tester.pumpAndSettle();
@@ -1900,27 +1934,48 @@ void main() {
   );
 
   testWidgets(
-    'the completion sheet offers no change of the daily minutes, which settings holds',
+    "with cards left in another note, the finished screen says the note is done and what is left today, and Keep studying goes on with it",
     (tester) async {
-      final study = await _open(tester, ['a']);
-      await study.know();
-      expect(shownText('Done for today'), findsOneWidget);
+      // The day is met by its goal, not by its first answer.
+      firstGoalDay = DateTime.utc(2026, 10);
+      addTearDown(() => firstGoalDay = DateTime.utc(2027, 1, 4));
+      final study = await _open(tester, ['a'], leftElsewhere: 2);
+      await study.know(elapsed: const Duration(seconds: 10));
+      await study.settle();
 
-      // The minutes' line was the card's one button labelled by hand; its
-      // other buttons take their labels from their text.
-      final labelled = find
-          .descendant(
-            of: find.byType(CompletionSheet),
-            matching: find.byWidgetPredicate(
-              (widget) =>
-                  widget is Semantics && widget.properties.button == true,
-            ),
-          )
-          .evaluate()
-          .map((element) => (element.widget as Semantics).properties.label)
-          .nonNulls;
-      expect(labelled, isEmpty);
-      expect(find.textContaining('tomorrow'), findsNothing);
+      expect(shownText(_noteDone), findsOneWidget);
+      expect(shownText(_goalMet), findsNothing);
+      expect(shownText('1 card in under a minute'), findsOneWidget);
+      expect(shownText('2 cards left today'), findsOneWidget);
+      expect(shownTextContaining('Tomorrow'), findsNothing);
+      // The day's goal is not met yet.
+      expect(tester.widget<StreakDays>(find.byType(StreakDays)).streak, 0);
+      final done = widgetWithShownText(AppButton, 'Done');
+      final goOn = widgetWithShownText(AppButton, 'Keep studying');
+      expect(
+        tester.widget<AppButton>(done).variant,
+        AppButtonVariant.secondary,
+      );
+      expect(tester.widget<AppButton>(goOn).variant, AppButtonVariant.primary);
+
+      await tester.tap(goOn);
+      await study.settle();
+      expect(find.byType(FinishView), findsNothing);
+      expect(study.current, matches(r'^g\d front$'));
+      await study.know();
+      await study.know();
+      await study.settle();
+
+      // The other note's two finish the day: its three cards are told.
+      expect(shownText(_goalMet), findsOneWidget);
+      expect(shownTextContaining('3 cards in'), findsOneWidget);
+      expect(tester.widget<StreakDays>(find.byType(StreakDays)).streak, 1);
+
+      // The session took the finished one's place, so Done leaves both.
+      await tester.tap(widgetWithShownText(AppButton, 'Done'));
+      await tester.pumpAndSettle();
+      expect(find.byType(StudyScreen), findsNothing);
+      expect(find.byType(FinishView), findsNothing);
     },
   );
 
@@ -1984,13 +2039,13 @@ void main() {
         await study.know();
       }
       expect(shown, containsAll(['a front', 'b front']));
-      expect(shownText('2/2'), findsOneWidget);
+      expect(shownText('2 cards in under a minute'), findsOneWidget);
 
       // Answered Know, it leaves today's list: a reopen finds nothing left.
       await study.reopen();
       expect(study.current, isNull);
-      expect(shownText('Done for today'), findsOneWidget);
-      expect(shownText('2/2'), findsOneWidget);
+      expect(shownText(_goalMet), findsOneWidget);
+      expect(shownText('2 cards in under a minute'), findsOneWidget);
     },
   );
 
@@ -2016,7 +2071,7 @@ void main() {
       expect(shownText('1/2'), findsOneWidget);
       expect(study.current, 'b front');
       await study.know();
-      expect(shownText('2/2'), findsOneWidget);
+      expect(shownText('2 cards in under a minute'), findsOneWidget);
       await study.close();
       final after = await study.overview();
       expect(after.count.total, 0);
@@ -2062,7 +2117,7 @@ void main() {
       await study.know();
       expect(shownText('2/3'), findsOneWidget);
       await study.know();
-      expect(shownText('3/3'), findsOneWidget);
+      expect(find.byType(FinishView), findsOneWidget);
 
       // The next open, after 04:00, starts the new day's list: b and c,
       // answered after 04:00, are its done cards; a, answered at 03:59 the
@@ -2088,50 +2143,28 @@ void main() {
       expect(shownText('0/3'), findsOneWidget);
       expect(find.byType(PreviousPlaceholder), findsOneWidget);
       expect(shownText(_earlier), findsNothing);
-      expect(find.textContaining('Picking up'), findsNothing);
+      expect(shownTextContaining('Picking up'), findsNothing);
     },
   );
 
   testWidgets(
-    "Keep going on the completion sheet goes on with the next new cards in the same screen and route, each answer written, until none is left and the sheet offers Done alone",
+    "the goal met with new cards left past it offers Done alone; a session opened again takes them, and ends on the cards studied past the goal",
     (tester) async {
       // All but two of the day's new cards answered today: two are left
       // today, and two more past them.
       final (names, states) = _deck(_quota + 2, today: _quota - 2);
       final study = await _open(tester, names, states: states);
       await study.know();
-      // One of the day's cards is left: no sheet yet.
-      expect(find.byType(CompletionSheet), findsNothing);
+      // One of the day's cards is left.
+      expect(find.byType(FinishView), findsNothing);
       await study.know();
-      expect(shownText('Done for today'), findsOneWidget);
-      expect(shownText('Study some more?'), findsOneWidget);
-      expect(shownText('30 cards · 0 min · 1-day streak'), findsOneWidget);
-      // Stopping is the primary, last; going on is secondary, above it.
-      final keepGoing = widgetWithShownText(AppButton, 'Keep going');
-      final stop = widgetWithShownText(AppButton, 'Stop');
-      expect(
-        tester.widget<AppButton>(keepGoing).variant,
-        AppButtonVariant.secondary,
-      );
-      expect(tester.widget<AppButton>(stop).variant, AppButtonVariant.primary);
-      expect(
-        tester.getRect(keepGoing).bottom,
-        lessThanOrEqualTo(tester.getRect(stop).top),
-      );
-      final screen = tester.state(find.byType(StudyScreen));
-      final route = ModalRoute.of(tester.element(find.byType(StudyScreen)));
+      expect(shownText(_goalMet), findsOneWidget);
+      expect(shownText('30 cards in under a minute'), findsOneWidget);
+      expect(widgetWithShownText(AppButton, 'Keep studying'), findsNothing);
 
-      await tester.tap(keepGoing);
-      await tester.pumpAndSettle();
-
-      expect(find.byType(CompletionSheet), findsNothing);
+      await study.reopen();
+      expect(find.byType(FinishView), findsNothing);
       expect(study.current, 'c30 front');
-      expect(tester.state(find.byType(StudyScreen)), same(screen));
-      expect(
-        ModalRoute.of(tester.element(find.byType(StudyScreen))),
-        same(route),
-      );
-      expect(route!.isCurrent, isTrue);
       expect(shownText('30/30'), findsOneWidget);
       await study.know();
       expect(study.current, 'c31 front');
@@ -2140,17 +2173,16 @@ void main() {
         findsOneWidget,
       );
       await study.know();
-      // The day's bar stays full; the two past it are counted apart.
-      expect(shownText('30/30'), findsOneWidget);
-      expect(shownText('+2 extra'), findsOneWidget);
-      // None is left past today's: the sheet again, with Done alone.
-      expect(shownText('32 cards · 0 min · 1-day streak'), findsOneWidget);
-      expect(shownText('No more cards to study'), findsOneWidget);
-      expect(widgetWithShownText(AppButton, 'Keep going'), findsNothing);
+      await study.settle();
+      // The two past the goal are the session's own.
+      expect(shownText(_studiedMore), findsOneWidget);
+      expect(shownText('2 cards in under a minute'), findsOneWidget);
+      expect(shownTextContaining('Tomorrow'), findsNothing);
+      expect(widgetWithShownText(AppButton, 'Keep studying'), findsNothing);
       final reviews = await tester.runAsync(
         () => study.db.select(study.db.reviews).get(),
       );
-      // The seeded answers and the session's four.
+      // The seeded answers and the sessions' four.
       expect(reviews, hasLength(_quota - 2 + 4));
 
       await tester.tap(widgetWithShownText(AppButton, 'Done'));
@@ -2158,49 +2190,6 @@ void main() {
       expect(find.byType(StudyScreen), findsNothing);
     },
   );
-
-  for (final (name, stop) in [
-    (
-      'Stop',
-      (WidgetTester tester) =>
-          tester.tap(widgetWithShownText(AppButton, 'Stop')),
-    ),
-    (
-      'a tap on the scrim',
-      (WidgetTester tester) => tester.tapAt(const Offset(20, 20)),
-    ),
-    ('going back', (WidgetTester tester) => tester.binding.handlePopRoute()),
-    (
-      'a drag down',
-      (WidgetTester tester) =>
-          tester.drag(shownText('Done for today'), const Offset(0, 500)),
-    ),
-  ]) {
-    testWidgets(
-      "$name on the completion sheet leaves the screen, with the day's answers written and no card taken past today's",
-      (tester) async {
-        // One of the day's new cards left, and two more past them.
-        final (names, states) = _deck(_quota + 2, today: _quota - 1);
-        final study = await _open(tester, names, states: states);
-        await study.know();
-        // Control: the sheet offers to go on.
-        expect(widgetWithShownText(AppButton, 'Keep going'), findsOneWidget);
-
-        await stop(tester);
-        await tester.pumpAndSettle();
-
-        expect(find.byType(CompletionSheet), findsNothing);
-        expect(find.byType(StudyScreen), findsNothing);
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)),
-        );
-        final reviews = await tester.runAsync(
-          () => study.db.select(study.db.reviews).get(),
-        );
-        expect(reviews, hasLength(_quota));
-      },
-    );
-  }
 
   testWidgets(
     'a deck with no card left today and none answered today says there is nothing to study',
@@ -2221,8 +2210,7 @@ void main() {
         tester.widget<Mascot>(find.byType(Mascot)).expression,
         MascotExpression.sleepy,
       );
-      expect(shownText('Done for today'), findsNothing);
-      expect(shownText('Keep going'), findsNothing);
+      expect(find.byType(FinishView), findsNothing);
       expect(study.current, isNull);
 
       // Its way back is a button as well as the ✕, the one primary.
@@ -2298,7 +2286,7 @@ void main() {
 
         await study.know();
         await study.know();
-        expect(shownText('Done for today'), findsOneWidget);
+        expect(shownText(_goalMet), findsOneWidget);
         await expectLater(tester, meetsGuideline(textContrastGuideline));
         expectScreenTextReadable(tester);
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
@@ -2326,7 +2314,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(StudyScreen), findsNothing);
-        expect(shownText('Done for today'), findsNothing);
+        expect(find.byType(FinishView), findsNothing);
         final reviews = await tester.runAsync(
           () => study.db.select(study.db.reviews).get(),
         );
@@ -2334,6 +2322,23 @@ void main() {
       },
     );
   }
+
+  testWidgets('going back from the finished screen closes it, and every answer '
+      'is still written', (tester) async {
+    final study = await _open(tester, ['a', 'b']);
+    await study.know();
+    await study.know();
+    expect(find.byType(FinishView), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(StudyScreen), findsNothing);
+    final reviews = await tester.runAsync(
+      () => study.db.select(study.db.reviews).get(),
+    );
+    expect(reviews, hasLength(2));
+  });
 
   group('the coach', () {
     /// The horizontal offsets of the text reading [text] from [place] over
@@ -2682,7 +2687,7 @@ void main() {
   testWidgets(
     "a session reopened the same day shows the day's last card from an earlier session, graded, under its label, opened by a tap and not changed by a drag, and says it goes on for 3 s",
     (tester) async {
-      final study = await _open(tester, ['a', 'b', 'c']);
+      final study = await _open(tester, ['a', 'b', 'c', 'd']);
       await study.know(elapsed: const Duration(seconds: 5));
       await study.know(elapsed: const Duration(seconds: 5));
       await study.reopen();
@@ -2701,7 +2706,7 @@ void main() {
       expectScreenTextReadable(tester);
 
       // The notice, a status a screen reader announces as it shows.
-      const notice = 'Picking up · 1 left · about 1 min';
+      const notice = 'Picking up · 2 left · about 1 min';
       expect(shownText(notice), findsOneWidget);
       final semantics = tester.ensureSemantics();
       expect(
@@ -2777,7 +2782,7 @@ void main() {
       ThemeMode themeMode = ThemeMode.light,
     }) => _open(
       tester,
-      ['whole'],
+      ['whole', 'next'],
       sides: {
         'whole': (front, [TextContent(plainText(front))]),
       },
@@ -2797,7 +2802,7 @@ void main() {
         );
         final study = await _open(
           tester,
-          ['front photo', 'back photo'],
+          ['front photo', 'back photo', 'next'],
           sides: {
             'front photo': ([photo], [const TextContent('France')]),
             'back photo': ([const TextContent('Where is it?')], [photo]),
@@ -2890,13 +2895,13 @@ void main() {
           find.descendant(of: _currentCard, matching: shownText('Paris')),
           findsNothing,
         );
-        expect(shownText('0/1'), findsOneWidget);
+        expect(shownText('0/2'), findsOneWidget);
 
         // "Don't know" shows it again, so the session goes on, its previous
-        // card open to a tap, rather than ending under the completion sheet.
+        // card open to a tap, rather than ending on the finished screen.
         await study.dontKnow();
 
-        expect(shownText('0/1'), findsOneWidget);
+        expect(shownText('0/2'), findsOneWidget);
         expect(hatchedBlanksUnder(_previousCard), ['Paris']);
         expect(
           find.descendant(
@@ -2946,11 +2951,15 @@ void main() {
           find.descendant(of: _currentCard, matching: shownText('Paris')),
           findsNothing,
         );
-        expect(shownText('0/1'), findsOneWidget, reason: 'one card, as before');
+        expect(
+          shownText('0/2'),
+          findsOneWidget,
+          reason: 'one card, and the next',
+        );
 
         await study.dontKnow();
 
-        expect(shownText('0/1'), findsOneWidget);
+        expect(shownText('0/2'), findsOneWidget);
         expect(hatchedBlanksUnder(_previousCard), [
           'France',
           'Paris',
@@ -3021,11 +3030,11 @@ void main() {
           _label(tester, _cardNode),
           'Front: Capitals. Capital, Country. blank, France. blank, Germany',
         );
-        expect(shownText('0/1'), findsOneWidget);
+        expect(shownText('0/2'), findsOneWidget);
 
         await study.know();
 
-        expect(shownText('1/1'), findsOneWidget);
+        expect(shownText('1/2'), findsOneWidget);
         expect(
           find.descendant(of: _previousCard, matching: find.byType(Table)),
           findsOneWidget,
@@ -3327,7 +3336,11 @@ void main() {
       testWidgets(
         'a $kind card: the preview\'s front is study\'s current card and its turned side study\'s previous card, in size, text, type size and place, on the theme\'s edge',
         (tester) async {
-          final study = await _open(tester, [kind], sides: {kind: sides});
+          final study = await _open(
+            tester,
+            [kind, 'next'],
+            sides: {kind: sides},
+          );
           final cells = drawnCellsOf(
             tester.widget<CurrentCard>(_currentCard).card,
           );
