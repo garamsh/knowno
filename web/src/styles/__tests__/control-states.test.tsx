@@ -107,7 +107,7 @@ describe("the controls' pointer, hover and pressed states", () => {
     }
   });
 
-  it("sits the tonal button on the edge a quiet button sits on, and the primary on its own", () => {
+  it("sits the tonal button on the edge a quiet button sits on, and the primary on its own, which a disabled one has none of", () => {
     /** The edge declared by the rule whose selector list holds [selector]. */
     const edgeOf = (selector: string) =>
       new RegExp(`${selector.replaceAll(".", "\\.")}[,\\s][^{]*\\{([^}]*)\\}`).exec(
@@ -119,6 +119,7 @@ describe("the controls' pointer, hover and pressed states", () => {
     expect(edgeOf(".rounded-button.bg-primary")).toContain(
       "--edge-colour: var(--color-primary-edge);",
     );
+    expect(edgeOf(".rounded-button.bg-primary:disabled")).toContain("--edge: 0px;");
   });
 
   it("dims a hovered or pressed control under a layer of its text colour, with no change of size", () => {

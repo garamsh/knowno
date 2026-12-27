@@ -36,13 +36,10 @@ class _NotesTabState extends ConsumerState<NotesTab> {
   DeckId? _opened;
 
   /// Opens [deck]'s screen on this tab's navigator.
-  void _open(Deck deck, {bool addingCard = false}) {
+  void _open(Deck deck) {
     setState(() => _opened = deck.id);
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => DeckScreen(deck: deck, addingCard: addingCard),
-      ),
-    );
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => DeckScreen(deck: deck)));
   }
 
   @override

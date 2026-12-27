@@ -194,7 +194,7 @@ describe("the deck page", () => {
     }
   });
 
-  it("opens the 카드 추가 sheet on arrival from 새 노트's 저장하고 카드 추가, and not otherwise", async () => {
+  it("opens the 카드 추가 sheet on an arrival with #adding, and not otherwise", async () => {
     await open("d-fr");
     // Control: a plain arrival leaves the sheet closed.
     expect(screen.queryByRole("dialog", { name: "카드 추가" })).not.toBeInTheDocument();
