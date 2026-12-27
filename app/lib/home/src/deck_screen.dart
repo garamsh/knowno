@@ -443,7 +443,9 @@ class _CardListHeader extends StatelessWidget {
                   builder: (context, progress) => Text(
                     [
                       if (progress != null)
-                        l10n.deckMasteredShort(progress.mastered),
+                        progress.mastered == 0 && progress.learning > 0
+                            ? l10n.deckLearningShort(progress.learning)
+                            : l10n.deckMasteredShort(progress.mastered),
                       ?publicationLabel(l10n, visibility),
                     ].join(' · '),
                     style: quiet,

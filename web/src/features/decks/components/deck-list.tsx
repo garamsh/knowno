@@ -4,6 +4,7 @@ import Link from "next/link";
 import { type ReactNode } from "react";
 
 import { Chip } from "@/design/chip";
+import { ProgressBar } from "@/design/progress-bar";
 import { ScreenSkeleton } from "@/design/screen-skeleton";
 import { SearchField } from "@/design/search-field";
 import { useAddressValue } from "@/design/use-address";
@@ -61,11 +62,16 @@ export function DeckList({
             // A deck with no card, or whose progress is unknown, has no share to draw.
             const known = cards > 0 && row.mastered !== undefined;
             const word = publicationWord(deck.publication);
+            // Never "0장 익힘" over a bar that shows cards under study.
+            const reach =
+              mastered === 0 && learning > 0
+                ? `${String(cards)}장 중 ${String(learning)}장 외우는 중`
+                : `${String(cards)}장 중 ${String(mastered)}장 익힘`;
             return (
               <li key={deck.id}>
                 <Link
                   href={`/decks/${encodeURIComponent(deck.id)}`}
-                  aria-label={`${deck.name}, 카드 ${String(cards)}장${word ? `, ${word}` : ""}${today > 0 ? `, 오늘 ${String(today)}` : ""}${known ? `, ${String(cards)}장 중 ${String(mastered)}장 익힘, 익힘 ${String(mastered)}장, 학습 중 ${String(learning)}장, 새 카드 ${String(cards - mastered - learning)}장` : ""}`}
+                  aria-label={`${deck.name}, 카드 ${String(cards)}장${word ? `, ${word}` : ""}${today > 0 ? `, 오늘 ${String(today)}` : ""}${known ? `, ${reach}, 익힘 ${String(mastered)}장, 학습 중 ${String(learning)}장, 새 카드 ${String(cards - mastered - learning)}장` : ""}`}
                   className="pressable flex min-h-13 items-center gap-3 rounded-row bg-surface py-3 pr-3 pl-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                 >
                   <DeckTile deck={deck} />
@@ -76,21 +82,14 @@ export function DeckList({
                       {today > 0 && <Chip tone="brand">{`오늘 ${String(today)}`}</Chip>}
                     </span>
                     <span className="text-caption text-muted">
-                      {known
-                        ? `${String(cards)}장 중 ${String(mastered)}장 익힘`
-                        : `${String(cards)}장`}
+                      {known ? reach : `${String(cards)}장`}
                     </span>
                     {known && (
-                      <span aria-hidden className="flex h-1.5 overflow-hidden rounded-full bg-edge">
-                        <span
-                          className="bg-accent"
-                          style={{ width: `${String(share(mastered, cards))}%` }}
-                        />
-                        <span
-                          className="bg-chart-quiet"
-                          style={{ width: `${String(share(learning, cards))}%` }}
-                        />
-                      </span>
+                      <ProgressBar
+                        mastered={mastered}
+                        learning={learning}
+                        fresh={cards - mastered - learning}
+                      />
                     )}
                   </span>
                 </Link>
@@ -122,9 +121,4 @@ export function DeckList({
       {list}
     </ScreenSkeleton>
   );
-}
-
-/** [part] of a non-empty [whole], in percent. */
-function share(part: number, whole: number): number {
-  return (part / whole) * 100;
 }

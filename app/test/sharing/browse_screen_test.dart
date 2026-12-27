@@ -95,6 +95,8 @@ void main() {
       expect(_listed(tester), ['French', 'German', 'Spanish']);
       expect(shownText('Bea · 1 card · copied once'), findsOneWidget);
       expect(shownText('Cal · 12 cards · copied 5 times'), findsOneWidget);
+      // A deck no one has copied says nothing of copies.
+      expect(shownText('Dee · 3 cards'), findsOneWidget);
       await app.close();
     },
   );

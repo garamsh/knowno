@@ -216,11 +216,11 @@ describe("the record page", () => {
     // The lowest day, 67%, takes the scale down to 60%, which no label names.
     expect(chart).not.toHaveTextContent("100%");
     expect(chart).not.toHaveTextContent("60%");
-    // The target's name sits on its line, a quarter of the way down from 100% to 60%, at the left.
+    // The target's name sits above the plot, outside the box the line is drawn in.
     const target = within(chart).getByText("목표 90%");
-    expect(target.closest("svg")).toBeNull();
-    expect(target).toHaveClass("left-0");
-    expect(Number.parseFloat(target.style.top)).toBeCloseTo(25);
+    const plot = chart.querySelector("svg")?.parentElement;
+    expect(plot).not.toContainElement(target);
+    expect(target.compareDocumentPosition(plot as Element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(chart).toHaveTextContent(/30일 전.*오늘/);
   });
 

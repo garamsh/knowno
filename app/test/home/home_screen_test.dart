@@ -15,7 +15,7 @@ import 'package:knowno/design/mascot.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/home/src/deck_screen.dart';
 import 'package:knowno/home/src/home_screen.dart';
-import 'package:knowno/home/src/progress_bar.dart';
+import 'package:knowno/design/progress_bar.dart';
 import 'package:knowno/home/src/home_tab.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 import 'package:knowno/media/media.dart';
@@ -822,6 +822,31 @@ void main() {
         expect(inRow('Alpha', shownText('Today 3')), findsOneWidget);
         expect(inRow('Beta', shownText('0 cards')), findsOneWidget);
         expect(inRow('Beta', find.byType(ProgressBar)), findsNothing);
+        await list.close();
+      },
+    );
+
+    testWidgets(
+      'a deck row with none mastered counts those being learned, never "0 mastered" over a bar that shows them, and with none studied says 0 mastered',
+      (tester) async {
+        final list = await _open(
+          tester,
+          fresh: {'Alpha': 2, 'Beta': 3},
+          due: {'Alpha': 1},
+          decks: ['Alpha', 'Beta'],
+        );
+        await list.decks();
+        Finder inRow(String deck, Finder finder) => find.descendant(
+          of: find.ancestor(
+            of: shownText(deck),
+            matching: find.byType(DeckRow),
+          ),
+          matching: finder,
+        );
+
+        expect(inRow('Alpha', shownText('1 of 3 learning')), findsOneWidget);
+        expect(inRow('Beta', shownText('0 of 3 mastered')), findsOneWidget);
+        expect(inRow('Beta', find.byType(ProgressBar)), findsOneWidget);
         await list.close();
       },
     );

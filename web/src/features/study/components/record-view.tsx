@@ -237,7 +237,7 @@ const scaleFloor = 0.8;
 /**
  * A line through each of [points], placed by its day from the first of [span] days and by its
  * share, over a soft fill, from at most its floor to 100%, with the target dashed across it and named
- * on its line at the left, and today ringed; only the axis's ends are labelled, under it.
+ * above it at the left, and today ringed; only the axis's ends are labelled, under it.
  */
 function RetentionChart({
   points,
@@ -253,52 +253,52 @@ function RetentionChart({
   const line = points.map((point) => `${String(x(point.x))},${String(y(point.share))}`).join(" ");
   const area = `${String(x(points[0]?.x ?? 0))},${String(chartHeight)} ${line} ${String(x(points[points.length - 1]?.x ?? 0))},${String(chartHeight)}`;
   const last = points[points.length - 1];
-  const targetTop = (y(targetRetention) / chartHeight) * 100;
   return (
-    <div aria-hidden className="relative h-27.5">
-      <svg
-        viewBox={`0 0 100 ${String(chartHeight)}`}
-        preserveAspectRatio="none"
-        className="size-full overflow-visible"
-      >
-        {points.length > 1 && <polygon points={area} className="fill-accent/10" />}
-        <line
-          x1="0"
-          x2="100"
-          y1={y(targetRetention)}
-          y2={y(targetRetention)}
-          className="stroke-ink-2"
-          strokeWidth="1.5"
-          strokeDasharray="5 5"
-          vectorEffect="non-scaling-stroke"
-        />
-        {points.length > 1 && (
-          <polyline
-            points={line}
-            fill="none"
-            className="stroke-accent"
-            strokeWidth="3"
-            strokeLinejoin="round"
-            strokeLinecap="round"
+    <div aria-hidden className="flex flex-col gap-2">
+      {/* Above the plot, where no line can run behind it, with the dash the target is drawn in. */}
+      <p className="flex items-center gap-1 text-micro font-bold text-ink-2">
+        <span className="w-4 border-t-[1.5px] border-dashed border-ink-2" />
+        목표 {percent(targetRetention)}%
+      </p>
+      <div className="relative h-27.5">
+        <svg
+          viewBox={`0 0 100 ${String(chartHeight)}`}
+          preserveAspectRatio="none"
+          className="size-full overflow-visible"
+        >
+          {points.length > 1 && <polygon points={area} className="fill-accent/10" />}
+          <line
+            x1="0"
+            x2="100"
+            y1={y(targetRetention)}
+            y2={y(targetRetention)}
+            className="stroke-ink-2"
+            strokeWidth="1.5"
+            strokeDasharray="5 5"
             vectorEffect="non-scaling-stroke"
           />
+          {points.length > 1 && (
+            <polyline
+              points={line}
+              fill="none"
+              className="stroke-accent"
+              strokeWidth="3"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              vectorEffect="non-scaling-stroke"
+            />
+          )}
+        </svg>
+        {last && (
+          <span
+            className="absolute size-3.5 -translate-1/2 rounded-full border-3 border-accent bg-surface"
+            style={{
+              left: `${String(x(last.x))}%`,
+              top: `${String((y(last.share) / chartHeight) * 100)}%`,
+            }}
+          />
         )}
-      </svg>
-      <span
-        className="absolute left-0 -translate-y-1/2 bg-surface pr-1.5 text-micro font-bold text-ink-2"
-        style={{ top: `${String(targetTop)}%` }}
-      >
-        목표 {percent(targetRetention)}%
-      </span>
-      {last && (
-        <span
-          className="absolute size-3.5 -translate-1/2 rounded-full border-3 border-accent bg-surface"
-          style={{
-            left: `${String(x(last.x))}%`,
-            top: `${String((y(last.share) / chartHeight) * 100)}%`,
-          }}
-        />
-      )}
+      </div>
     </div>
   );
 }

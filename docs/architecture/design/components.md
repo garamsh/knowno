@@ -39,6 +39,7 @@ A screen draws each job through the component named here, not from Material widg
 | A card text the engine read, its marks, lists and clozes | `markupSpan` | `MarkupText` |
 | The keyboard's dismissal | `KeyboardDismissal`, wrapping every route from `KnownoApp` | the browser's |
 | The mascot | `Mascot` | `Mascot` |
+| Cards by how far they are learned | `ProgressBar` | `ProgressBar` (`progress-bar.tsx`) |
 | A card side's text | `CardText` (`deck`) | `decks`' card blocks |
 
 ### When each is used

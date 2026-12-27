@@ -514,7 +514,8 @@ final class AppColors extends ThemeExtension<AppColors> {
     required this.dontKnowEdge,
     required this.onDontKnowText,
     required this.shadow,
-    required this.chartQuiet,
+    required this.progressLearning,
+    required this.progressNew,
     required this.recallStrong,
     required this.recallFair,
     required this.recallFading,
@@ -572,7 +573,8 @@ final class AppColors extends ThemeExtension<AppColors> {
     dontKnowEdge: Color(0xFF7A1622),
     onDontKnowText: Color(0xFFFFFFFF),
     shadow: Color(0xFF13224A),
-    chartQuiet: Color(0xFF6F86D9),
+    progressLearning: Color(0xFFA9BDF7),
+    progressNew: Color(0xFFDCE5FD),
     recallStrong: Color(0xFF1E9E6A),
     recallFair: Color(0xFFF5B731),
     recallFading: Color(0xFFE8516A),
@@ -630,7 +632,8 @@ final class AppColors extends ThemeExtension<AppColors> {
     dontKnowEdge: Color(0xFFD97C92),
     onDontKnowText: Color(0xFF1D1833),
     shadow: Color(0xFF000000),
-    chartQuiet: Color(0xFF6890E2),
+    progressLearning: Color(0xFF5571B8),
+    progressNew: Color(0xFF46557F),
     recallStrong: Color(0xFF4FD69C),
     recallFair: Color(0xFFF7C64F),
     recallFading: Color(0xFFFF7F96),
@@ -749,9 +752,10 @@ final class AppColors extends ThemeExtension<AppColors> {
   /// The colour of every shadow, before its opacity.
   final Color shadow;
 
-  /// A mark with no count of its own: a deck's learning share. 3:1 on
-  /// [surface], where [edge] is not (ADR 0147).
-  final Color chartQuiet;
+  /// A progress bar's learning and new parts, lighter than [accent], its
+  /// mastered part; the counts are told in words too (ADR 0318).
+  final Color progressLearning;
+  final Color progressNew;
 
   /// The recall bands, 좋음, 보통 and 곧 잊음, told apart by hue, each
   /// beside its count in ink, which carries a band under 3:1 (ADR 0147).
@@ -845,7 +849,8 @@ final class AppColors extends ThemeExtension<AppColors> {
     Color? dontKnowEdge,
     Color? onDontKnowText,
     Color? shadow,
-    Color? chartQuiet,
+    Color? progressLearning,
+    Color? progressNew,
     Color? recallStrong,
     Color? recallFair,
     Color? recallFading,
@@ -899,7 +904,8 @@ final class AppColors extends ThemeExtension<AppColors> {
     dontKnowEdge: dontKnowEdge ?? this.dontKnowEdge,
     onDontKnowText: onDontKnowText ?? this.onDontKnowText,
     shadow: shadow ?? this.shadow,
-    chartQuiet: chartQuiet ?? this.chartQuiet,
+    progressLearning: progressLearning ?? this.progressLearning,
+    progressNew: progressNew ?? this.progressNew,
     recallStrong: recallStrong ?? this.recallStrong,
     recallFair: recallFair ?? this.recallFair,
     recallFading: recallFading ?? this.recallFading,
@@ -959,7 +965,8 @@ final class AppColors extends ThemeExtension<AppColors> {
       dontKnowEdge: mix(dontKnowEdge, other.dontKnowEdge),
       onDontKnowText: mix(onDontKnowText, other.onDontKnowText),
       shadow: mix(shadow, other.shadow),
-      chartQuiet: mix(chartQuiet, other.chartQuiet),
+      progressLearning: mix(progressLearning, other.progressLearning),
+      progressNew: mix(progressNew, other.progressNew),
       recallStrong: mix(recallStrong, other.recallStrong),
       recallFair: mix(recallFair, other.recallFair),
       recallFading: mix(recallFading, other.recallFading),

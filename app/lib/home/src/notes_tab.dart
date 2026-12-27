@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../deck/deck.dart';
 import '../../design/app_chip.dart';
 import '../../design/app_search_field.dart';
+import '../../design/progress_bar.dart';
 import '../../design/screen_skeleton.dart';
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
@@ -15,7 +16,6 @@ import 'above_menu.dart';
 import 'deck_screen.dart';
 import 'list_header.dart';
 import 'new_deck.dart';
-import 'progress_bar.dart';
 
 /// The 노트 tab, the first screen of its own navigator: "노트" with "새 노트"
 /// and, with sharing, a ⋯ that opens the public decks; the 노트 검색 field,
@@ -147,7 +147,8 @@ class TodayChip extends StatelessWidget {
 }
 
 /// A deck row's "n장 중 m장 익힘" over its progress bar, whose label carries
-/// the mastered, learning and new counts; "n장" alone while the progress is
+/// the mastered, learning and new counts; "n장 중 m장 외우는 중" in its place
+/// while none is mastered and some are being learned; "n장" alone while the progress is
 /// read, and for a deck with no card, which has nothing to draw.
 class _DeckProgress extends StatelessWidget {
   const _DeckProgress({required this.progress, required this.cardCount});
@@ -167,11 +168,23 @@ class _DeckProgress extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpace.s4,
       children: [
+        // Never "0 mastered" over a bar that shows cards under study.
         Text(
-          l10n.deckMastered(progress.total, progress.mastered),
+          progress.mastered == 0 && progress.learning > 0
+              ? l10n.deckLearning(progress.total, progress.learning)
+              : l10n.deckMastered(progress.total, progress.mastered),
           style: quiet,
         ),
-        ProgressBar(progress: progress),
+        ProgressBar(
+          mastered: progress.mastered,
+          learning: progress.learning,
+          fresh: progress.fresh,
+          semanticsLabel: l10n.progressSemantics(
+            progress.mastered,
+            progress.learning,
+            progress.fresh,
+          ),
+        ),
       ],
     );
   }

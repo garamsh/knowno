@@ -229,7 +229,7 @@ void main() {
       expect(find.text('67%'), findsOneWidget);
       expect(shownText('23% below target'), findsOneWidget);
       expect(find.text('30 days ago'), findsOneWidget);
-      // The target is named once, on the chart's line, not beside the figure.
+      // The target is named once, on the chart, not beside the figure.
       expect(find.text('Target 90%'), findsOneWidget);
       expect(find.text('90%'), findsNothing);
       expect(find.text('Target'), findsNothing);
@@ -257,35 +257,48 @@ void main() {
     },
   );
 
-  testWidgets(
-    'the retention names the target on its dashed line at the left, and no scale: only the axis\'s two ends are labelled',
-    (tester) async {
-      await _pump(tester, await _seed(_history, recall: _recall));
+  for (final (where, history) in [
+    (
+      'above the target',
+      {
+        'a': [('good', _at(10, 1)), ('good', _at(10, 14))],
+      },
+    ),
+    (
+      'below it',
+      {
+        'a': [('again', _at(10, 1)), ('again', _at(10, 14))],
+      },
+    ),
+    ('across it', _history),
+  ]) {
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('the retention names the target above the plot, clear of a '
+          'line $where, at text scale $scale, and no scale', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await _pump(tester, await _seed(history, recall: _recall));
 
-      // Over 30 days the lowest day is 0%, so the scale runs from 0% to 100%
-      // and the target, 90%, sits a tenth of the way down.
-      final plot = find.byWidgetPredicate(
-        (widget) =>
-            widget is CustomPaint &&
-            widget.painter.runtimeType.toString() == '_RetentionPainter',
-      );
-      expect(plot, findsOneWidget);
-      final rect = tester.getRect(plot);
-      final target = tester.getRect(find.text('Target 90%'));
-      expect(target.left, rect.left);
-      expect(target.center.dy, closeTo(rect.top + rect.height * 0.1, 1));
-      // No scale at the side: the figure is the one percentage shown.
-      expect(find.text('100%'), findsNothing);
-      expect(find.text('0%'), findsNothing);
-      for (final end in ['30 days ago', 'Today']) {
-        expect(
-          tester.getRect(find.text(end).first).top,
-          greaterThanOrEqualTo(rect.bottom),
-          reason: end,
+        final plot = find.byWidgetPredicate(
+          (widget) =>
+              widget is CustomPaint &&
+              widget.painter.runtimeType.toString() == '_RetentionPainter',
         );
-      }
-    },
-  );
+        expect(plot, findsOneWidget);
+        final rect = tester.getRect(plot);
+        final target = tester.getRect(find.text('Target 90%'));
+        // Today's ring reaches above a plot whose last day is at 100%.
+        expect(target.bottom, lessThanOrEqualTo(rect.top - AppSpace.s8));
+        for (final end in ['30 days ago', 'Today']) {
+          expect(
+            tester.getRect(find.text(end).first).top,
+            greaterThanOrEqualTo(rect.bottom),
+            reason: end,
+          );
+        }
+      });
+    }
+  }
 
   testWidgets(
     'the retention says so when its period holds no review, and the gap reads above or on target',

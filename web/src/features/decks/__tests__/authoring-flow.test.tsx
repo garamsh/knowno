@@ -846,9 +846,7 @@ describe("photo import", () => {
     const sent = answer(read);
     await choose(2);
     expect(
-      await screen.findByText(
-        "이번 달 사진으로 만들 수 있는 10장을 다 썼어요. 다음 달 1일에 다시 시도해 주세요.",
-      ),
+      await screen.findByText("이번 달 10장을 다 썼어요. 다음 달 1일에 다시 쓸 수 있어요."),
     ).toBeInTheDocument();
     expect(sent.count).toBe(0);
     expect(screen.queryByRole("button", { name: "다시 시도" })).not.toBeInTheDocument();

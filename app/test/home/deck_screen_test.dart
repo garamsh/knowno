@@ -388,7 +388,7 @@ void main() {
 
       // Chat was reviewed after a day's interval, so it is learning.
       expect(find.text('Cards 3'), findsOneWidget);
-      expect(find.text('0 learned'), findsOneWidget);
+      expect(find.text('1 learning'), findsOneWidget);
       expect(
         tester.getSemantics(find.text('Cards 3')),
         isSemantics(label: 'Cards 3', isHeader: true),

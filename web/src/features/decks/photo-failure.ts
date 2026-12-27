@@ -26,8 +26,8 @@ export function describeFailure(failure: PhotoFailure): string {
       return "지금은 사진으로 카드를 만들 수 없어요. 직접 입력이나 엑셀·CSV로 추가해 주세요.";
     case "limit":
       return failure.period === "day"
-        ? `오늘 사진으로 만들 수 있는 ${String(failure.limit)}장을 다 썼어요. 내일 다시 시도해 주세요.`
-        : `이번 달 사진으로 만들 수 있는 ${String(failure.limit)}장을 다 썼어요. 다음 달 1일에 다시 시도해 주세요.`;
+        ? `오늘 ${String(failure.limit)}장을 다 썼어요. 내일 다시 쓸 수 있어요.`
+        : `이번 달 ${String(failure.limit)}장을 다 썼어요. 다음 달 1일에 다시 쓸 수 있어요.`;
     case "model":
       return "카드를 읽지 못했어요. 잠시 후 다시 시도해 주세요.";
     case "signIn":

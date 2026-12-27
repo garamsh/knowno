@@ -16,7 +16,8 @@ import { HatchedBox, ListedCells } from "./whole-card";
 /**
  * A note's page, as the final screens draw it (ADR 0150): [add], its "+ 카드 추가", and [settings], its ⋯, over its name, on a line of its own, two lines at most, in a `ScreenSkeleton`; while it holds a card, the "카드 검색" field, always shown;
  * [study]; then its cards as one group of rows under that search, which keeps the cards whose 칸 hold it, revealed, ignoring case (ADR 0118,
- * ADR 0137), under a row pinned above the group of "카드 n" and the [mastered] count. Each row
+ * ADR 0137), under a row pinned above the group of "카드 n" and the [mastered] count, or while none is
+ * mastered the [learning] one, "m장 외우는 중". Each row
  * shows the whole card, and what study hides until the reveal on the hatch (#629): a split card
  * its front cut at two lines and its back after it in a hatched box cut at three, and a whole
  * card its 칸 as `ListedCells` draws them. A click on a row opens the card in the editor, as on
@@ -26,6 +27,7 @@ export function CardGrid({
   deck,
   cards,
   mastered = 0,
+  learning = 0,
   study,
   add,
   settings,
@@ -33,11 +35,16 @@ export function CardGrid({
   deck: Deck;
   cards: Card[];
   mastered?: number;
+  learning?: number;
   study?: ReactNode;
   add?: ReactNode;
   settings?: ReactNode;
 }) {
   const word = publicationWord(deck.publication);
+  const reach =
+    mastered === 0 && learning > 0
+      ? `${String(learning)}장 외우는 중`
+      : `${String(mastered)}장 익힘`;
   const [search, setSearch, writeSearch] = useAddressValue("q");
   const [editing, edit, closeEditor] = useAddressItem("card", cards);
   const rows = cards.map((card) => {
@@ -87,7 +94,7 @@ export function CardGrid({
           <span className="flex items-baseline gap-2 px-1">
             <h2 className="text-label">카드 {cards.length}</h2>
             <span className="text-secondary text-muted">
-              {[`${String(mastered)}장 익힘`, ...(word ? [word] : [])].join(" · ")}
+              {[reach, ...(word ? [word] : [])].join(" · ")}
             </span>
           </span>
         </div>

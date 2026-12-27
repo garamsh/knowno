@@ -35,7 +35,8 @@
   --color-dont-know-edge: #7a1622;
   --color-on-dont-know-text: #ffffff;
   --color-shadow: #13224a;
-  --color-chart-quiet: #6f86d9;
+  --color-progress-learning: #a9bdf7;
+  --color-progress-new: #dce5fd;
   --color-recall-strong: #1e9e6a;
   --color-recall-fair: #f5b731;
   --color-recall-fading: #e8516a;
@@ -446,7 +447,8 @@
     --color-dont-know-edge: #d97c92;
     --color-on-dont-know-text: #1d1833;
     --color-shadow: #000000;
-    --color-chart-quiet: #6890e2;
+    --color-progress-learning: #5571b8;
+    --color-progress-new: #46557f;
     --color-recall-strong: #4fd69c;
     --color-recall-fair: #f7c64f;
     --color-recall-fading: #ff7f96;
@@ -506,7 +508,8 @@
   --color-dont-know-edge: #d97c92;
   --color-on-dont-know-text: #1d1833;
   --color-shadow: #000000;
-  --color-chart-quiet: #6890e2;
+  --color-progress-learning: #5571b8;
+  --color-progress-new: #46557f;
   --color-recall-strong: #4fd69c;
   --color-recall-fair: #f7c64f;
   --color-recall-fading: #ff7f96;
