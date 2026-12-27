@@ -26,29 +26,8 @@ Uint8List _png(int width, int height) {
 }
 
 void main() {
-  test('a wide image is cropped to its centred square, kept at its own size under the bound', () {
-    final prepared = cropImage(_png(300, 200));
-    final decoded = img.decodeJpg(prepared.bytes)!;
-
-    expect((decoded.width, decoded.height), (200, 200));
-    // The source's blue left edge falls outside the centred square, whose
-    // left edge is white, and its red centre column stays at the centre.
-    final left = decoded.getPixel(0, 100);
-    expect(left.r, greaterThan(200), reason: 'white, not the blue edge');
-    final centre = decoded.getPixel(100, 100);
-    expect(centre.r, greaterThan(200));
-    expect(centre.g, lessThan(60), reason: 'the red band');
-  });
-
-  test('a large image is cropped and scaled to the bound on each side', () {
-    final prepared = cropImage(_png(3000, 2000));
-    final decoded = img.decodeJpg(prepared.bytes)!;
-
-    expect((decoded.width, decoded.height), (maxImageSide, maxImageSide));
-  });
-
   test('the digest is the SHA-256 of the encoded bytes, in lowercase hex', () {
-    final prepared = cropImage(_png(40, 40));
+    final prepared = fitImage(_png(40, 40));
 
     expect(prepared.sha256, sha256.convert(prepared.bytes).toString());
     expect(prepared.sha256, matches(RegExp(r'^[0-9a-f]{64}$')));
@@ -58,10 +37,10 @@ void main() {
     'bytes no decoder reads are refused as unreadable, where an image is not',
     () {
       expect(
-        () => cropImage(Uint8List.fromList([1, 2, 3, 4])),
+        () => fitImage(Uint8List.fromList([1, 2, 3, 4])),
         throwsA(isA<MediaUnreadable>()),
       );
-      expect(cropImage(_png(40, 40)).bytes, isNotEmpty);
+      expect(fitImage(_png(40, 40)).bytes, isNotEmpty);
     },
   );
 
@@ -70,12 +49,9 @@ void main() {
       final taken = img.encodeJpg(takenPhoto(scale: scale));
       expectTaken(taken);
 
-      for (final prepare in [cropImage, fitImage]) {
-        final prepared = prepare(taken);
-
-        expectPixelsOnly(prepared.bytes);
-        expect(holdsText(prepared.bytes, 'a colour profile'), isTrue);
-      }
+      final prepared = fitImage(taken);
+      expectPixelsOnly(prepared.bytes);
+      expect(holdsText(prepared.bytes, 'a colour profile'), isTrue);
     }
   });
 
@@ -83,18 +59,13 @@ void main() {
     for (var orientation = 1; orientation <= 8; orientation++) {
       final taken = img.encodeJpg(takenPhoto(orientation: orientation));
 
-      final whole = fitImage(taken);
-      final square = cropImage(taken);
-
-      expectPixelsOnly(whole.bytes);
-      expectPixelsOnly(square.bytes);
-      expect((whole.width, whole.height), (64, 32));
-      for (final prepared in [whole, square]) {
-        expectUpright(
-          img.decodeJpg(prepared.bytes)!,
-          reason: 'orientation $orientation',
-        );
-      }
+      final prepared = fitImage(taken);
+      expectPixelsOnly(prepared.bytes);
+      expect((prepared.width, prepared.height), (64, 32));
+      expectUpright(
+        img.decodeJpg(prepared.bytes)!,
+        reason: 'orientation $orientation',
+      );
     }
   });
 
@@ -115,9 +86,6 @@ void main() {
           (prepared.width, prepared.height),
         );
       }
-      // Control: a tile's photo is cropped square from the same source.
-      final square = cropImage(_png(3000, 1500));
-      expect((square.width, square.height), (maxImageSide, maxImageSide));
     });
 
     test('a box in fractions of the image covers the same pixels at the '

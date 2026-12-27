@@ -68,7 +68,6 @@ function read(folder, { colours, pivots }, parse) {
 
 /** The app's scene: each part's name, box and pivot, and its shapes. */
 function dartScene(parts, { foot, colours }) {
-  const hex = (value) => `Color(0xFF${value.slice(1).toUpperCase()})`;
   return `// Written by tools/brand/generate.mjs from tools/brand/home-scene/; run make
 // brand after changing it.
 // dart format off
@@ -79,9 +78,7 @@ const _foot = ${foot}.0;
 
 /// The colours of the scene, light and dark.
 enum _Ink {
-${Object.entries(colours)
-  .map(([name, [light, dark]]) => `  ${camel(name.replace("home-", ""))}(${hex(light)}, ${hex(dark)})`)
-  .join(",\n")};
+${dartColours(colours)};
 
   const _Ink(this.light, this.dark);
 
@@ -142,13 +139,13 @@ ${parts
 `;
 }
 
-/** The web's colours of the scene, by the theme's choice as globals.css makes it. */
-function webColours({ colours }) {
+/** The web's [colours] written from [folder], by the theme's choice as globals.css makes it. */
+export function webColours(colours, folder) {
   const set = (theme) =>
     Object.entries(colours)
       .map(([name, values]) => `--${name}: ${values[theme].toLowerCase()};`)
       .join("\n");
-  return `/* Written by tools/brand/generate.mjs from tools/brand/home-scene/; run make brand after changing it. */
+  return `/* Written by tools/brand/generate.mjs from ${folder}/; run make brand after changing it. */
 
 :root {
 ${set(0)}
@@ -164,14 +161,22 @@ ${set(1)}
 `;
 }
 
+/** The app's [colours] as the cases of an enum of their light and dark values. */
+export const dartColours = (colours) => {
+  const hex = (value) => `Color(0xFF${value.slice(1).toUpperCase()})`;
+  return Object.entries(colours)
+    .map(([name, [light, dark]]) => `  ${camel(name.replace("home-", ""))}(${hex(light)}, ${hex(dark)})`)
+    .join(",\n");
+};
+
 /** Every file 홈's scene is written to, by its path; [parse] reads SVG markup into a tree, [prettier] lays out the web's. */
 export async function homeSceneFiles(root, parse, prettier) {
   const folder = join(root, "tools/brand/home-scene");
   const data = JSON.parse(readFileSync(join(folder, "scene.json"), "utf8"));
   const parts = read(folder, data, parse);
   return {
-    "app/lib/home/src/home_scene_drawings.dart": dartScene(parts, data),
-    "web/src/app/(shell)/_components/home-scene-drawings.ts": await prettier.format(webScene(parts, data), { parser: "typescript", printWidth: 100 }),
-    "web/src/styles/home-scene.css": await prettier.format(webColours(data), { parser: "css", printWidth: 100 }),
+    "app/lib/design/home_scene_drawings.dart": dartScene(parts, data),
+    "web/src/design/home-scene-drawings.ts": await prettier.format(webScene(parts, data), { parser: "typescript", printWidth: 100 }),
+    "web/src/styles/home-scene.css": await prettier.format(webColours(data.colours, "tools/brand/home-scene"), { parser: "css", printWidth: 100 }),
   };
 }

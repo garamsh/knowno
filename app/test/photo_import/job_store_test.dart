@@ -34,4 +34,21 @@ void main() {
       await expectLater(store.photo(gone), throwsA(isA<PhotoNotKept>()));
     },
   );
+
+  test('a job forgets what is kept only while it is the one kept', () async {
+    final store = FileImportJobStore(Directory('${temp.path}/job'));
+    final (first, second) = (Object(), Object());
+    store
+      ..claim(first)
+      ..claim(second);
+    final key = await store.putPhoto(jpeg);
+    await store.clear(of: first);
+    expect(await store.photo(key), jpeg);
+    await store.clear(of: second);
+    await expectLater(store.photo(key), throwsA(isA<PhotoNotKept>()));
+
+    final signedOut = await store.putPhoto(jpeg);
+    await store.clear();
+    await expectLater(store.photo(signedOut), throwsA(isA<PhotoNotKept>()));
+  });
 }

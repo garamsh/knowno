@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart' show DataClass;
 import 'package:knowno/account/account.dart';
 import 'package:knowno/database/database.dart';
+import 'package:knowno/study/study.dart' show mergeStudyGoals;
 import 'package:knowno/sync/src/supabase_sync_server.dart'
     show classifyPostgrestError;
 import 'package:knowno/sync/sync.dart';
@@ -53,6 +54,13 @@ class FakeSyncServer implements SyncServer {
 
   /// Each account's study settings, as `study_settings` holds them.
   final studySettings = <UserId, StudySettingsRow>{};
+
+  /// The study goals by account and day, as `study_goals` holds them.
+  final studyGoals = <String, _Stored<StudyGoalRow>>{};
+
+  /// The last day some time zone has begun: a later one is left out, as
+  /// `save_study_goals` leaves it out.
+  String lastBegunDay = '9999-12-31';
 
   /// The largest push request the server takes, in bytes of the rows' JSON;
   /// a larger one is refused with 413, as a gateway refuses it.
@@ -108,7 +116,9 @@ class FakeSyncServer implements SyncServer {
     ..reviews.addAll(reviews)
     ..cardMemories.addAll(cardMemories)
     ..scheduleModels.addAll(scheduleModels)
-    ..studySettings.addAll(studySettings);
+    ..studySettings.addAll(studySettings)
+    ..studyGoals.addAll(studyGoals)
+    ..lastBegunDay = lastBegunDay;
 
   @override
   Future<Horizon> horizon() async {
@@ -272,6 +282,40 @@ class FakeSyncServer implements SyncServer {
       cardMemories[row.cardId] = _stamp(row.copyWith(dirty: false), owner);
     }
     await onRequest?.call('pushCardMemories', done: true);
+  }
+
+  @override
+  Future<List<Pulled<StudyGoalRow>>> pullStudyGoals(
+    UserId owner,
+    int after,
+    int limit,
+  ) async {
+    await _answer('pullStudyGoals');
+    _own(owner);
+    return _pull(studyGoals, owner, after, limit, (row) => row);
+  }
+
+  @override
+  Future<Set<String>> pushStudyGoals(
+    UserId owner,
+    List<StudyGoalRow> rows,
+  ) async {
+    await beforePush?.call('study_goals');
+    await _answer('pushStudyGoals');
+    _own(owner);
+    _check('study_goals', rows);
+    final taken = [
+      for (final row in rows)
+        if (row.day.compareTo(lastBegunDay) <= 0) row.copyWith(dirty: false),
+    ];
+    for (final row in taken) {
+      final key = '$owner ${row.day}';
+      final stored = studyGoals[key]?.row;
+      final merged = stored == null ? row : mergeStudyGoals(stored, row);
+      if (merged != stored) studyGoals[key] = _stamp(merged, owner);
+    }
+    await onRequest?.call('pushStudyGoals', done: true);
+    return {for (final row in taken) row.day};
   }
 
   @override

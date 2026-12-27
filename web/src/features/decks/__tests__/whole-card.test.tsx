@@ -250,7 +250,7 @@ describe("a whole card on study's cards", () => {
   it("keeps each box on one line with the word or punctuation it touches, inside bold and italic too", () => {
     const units = (container: HTMLElement) =>
       [...container.querySelectorAll<HTMLElement>("[data-blank]")].map(
-        (box) => box.closest(".whitespace-nowrap")?.textContent,
+        (box) => box.closest("[data-joined]")?.textContent,
       );
     const drawn = (text: string, revealed: boolean, studied: boolean) =>
       render(
@@ -277,7 +277,7 @@ describe("a whole card on study's cards", () => {
       drawn("모음: {{c1::ㅏ}}, {{c2::ㅗ}}이다 끝.", false, false),
     ]) {
       expect(container.querySelectorAll("[data-blank]")).toHaveLength(2);
-      expect(container.querySelectorAll(".whitespace-nowrap")).toHaveLength(0);
+      expect(container.querySelectorAll("[data-joined]")).toHaveLength(0);
     }
   });
 

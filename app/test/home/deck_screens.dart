@@ -40,7 +40,7 @@ class DeckScreens {
       tester.widget<StudyScreen>(find.byType(StudyScreen)).decks.ids;
 
   /// The deck of every photo import opened.
-  final photoImports = <(DeckId?, PhotoOrigin)>[];
+  final photoImports = <DeckId?>[];
 
   /// The deck's cards as stored.
   Future<List<Card>> cards() async =>
@@ -102,6 +102,7 @@ class DeckScreens {
     bool minutesAsked = true,
     Locale locale = const Locale('en'),
     List<Override> overrides = const [],
+    DateTime Function()? clock,
     bool asAppRoot = false,
     bool fromHome = false,
   }) async {
@@ -160,10 +161,15 @@ class DeckScreens {
       ProviderScope(
         overrides: [
           deckRepositoryProvider.overrideWithValue(repository),
-          ...homeOverrides(db, storage: storage, stalled: stalled),
+          ...homeOverrides(
+            db,
+            storage: storage,
+            stalled: stalled,
+            clock: clock,
+          ),
           if (photoImport)
-            photoImportProvider.overrideWithValue((context, deck, origin) {
-              screens.photoImports.add((deck, origin));
+            photoImportProvider.overrideWithValue((context, deck) {
+              screens.photoImports.add(deck);
               return Navigator.of(context).push(
                 MaterialPageRoute<PhotoImportOutcome>(
                   builder: (_) => const Scaffold(body: Text('photo import')),

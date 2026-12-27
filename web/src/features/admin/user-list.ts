@@ -1,4 +1,4 @@
-import type { PlanId, UserStatus } from "./read-admin";
+import type { PlanId, UserSort, UserStatus } from "./read-admin";
 
 /** How many users a page of the list may hold, the first the default (ADR 0181). */
 export const userPageSizes = [20, 50, 100] as const;
@@ -12,6 +12,9 @@ export type UserPageSize = (typeof userPageSizes)[number];
 export type UserListAddress = {
   plan: PlanId | null;
   status: UserStatus | null;
+  sort: UserSort;
+  /** Whether test accounts are listed too. */
+  tests: boolean;
   /** The page shown, from 1. */
   page: number;
   size: UserPageSize;
@@ -24,6 +27,8 @@ export function usersHref(address: UserListAddress): string {
   const params = new URLSearchParams();
   if (address.plan !== null) params.set("plan", address.plan);
   if (address.status !== null) params.set("status", address.status);
+  if (address.sort !== "joined") params.set("sort", address.sort);
+  if (address.tests) params.set("tests", "1");
   if (address.size !== userPageSizes[0]) params.set("size", String(address.size));
   if (address.page > 1) params.set("page", String(address.page));
   if (address.user !== null) params.set("user", address.user);
@@ -40,5 +45,10 @@ export function parsePlanFilter(value: unknown): PlanId | null {
 
 /** [value], an address's or a select's, as a status to filter by; null for every status. */
 export function parseStatusFilter(value: unknown): UserStatus | null {
-  return value === "active" || value === "suspended" ? value : null;
+  return value === "active" || value === "suspended" || value === "limit" ? value : null;
+}
+
+/** [value], an address's or a select's, as the list's order; newest sign-up first by default. */
+export function parseUserSort(value: unknown): UserSort {
+  return value === "studied" ? "studied" : "joined";
 }

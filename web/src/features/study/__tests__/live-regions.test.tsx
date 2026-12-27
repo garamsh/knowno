@@ -24,6 +24,7 @@ const card = (front: string): StudyCard => ({
 function plan(resumed: boolean): SessionPlan {
   return {
     startedAt: start,
+    cardless: false,
     version: "v1",
     day: { start: start - 43_200_000, end: start + 43_200_000 },
     queue: { cards: [card("a"), card("b")], fresh: 0, backlog: false },
@@ -38,14 +39,20 @@ function plan(resumed: boolean): SessionPlan {
     before: {},
     pace: paceOf([], "fsrs7"),
     dailyMinutes: 20,
+    goal: null,
     today: {
       answers: resumed
         ? [{ cardId: "done" as CardId, answer: "know", reviewedAt: start - 1000, durationMs: 0 }]
         : [],
       studiedMs: 0,
-      answeredAnyDeck: resumed,
+      met: false,
       streakBefore: 0,
+      weekBefore: [],
+      grassBefore: 0,
+      date: 0,
     },
+    elsewhere: { cards: 0, timeSpentMs: 0, left: { cards: 0, minutes: 0 } },
+    unfinished: true,
   };
 }
 
@@ -61,7 +68,7 @@ describe("the study screen's live regions", () => {
 
   it("mounts the notice's status region empty, then says the day goes on, and empties it after 3 s", () => {
     window.localStorage.setItem("studyCoachShown", "true");
-    render(<StudyScreen plan={plan(true)} loading={null} />);
+    render(<StudyScreen every="/study" plan={plan(true)} loading={null} />);
 
     const status = screen.getByRole("status");
     expect(status).toBeEmptyDOMElement();
@@ -81,7 +88,7 @@ describe("the study screen's live regions", () => {
 
   it("says nothing on the day's first session", () => {
     window.localStorage.setItem("studyCoachShown", "true");
-    render(<StudyScreen plan={plan(false)} loading={null} />);
+    render(<StudyScreen every="/study" plan={plan(false)} loading={null} />);
     act(() => {
       vi.advanceTimersByTime(3_000);
     });
@@ -90,7 +97,7 @@ describe("the study screen's live regions", () => {
 
   it("mounts the coach's live region empty, then announces its step as it starts and changes", () => {
     window.localStorage.removeItem("studyCoachShown");
-    const { container } = render(<StudyScreen plan={plan(false)} loading={null} />);
+    const { container } = render(<StudyScreen every="/study" plan={plan(false)} loading={null} />);
 
     const live = container.querySelector('[aria-live="polite"]');
     expect(live).toBeEmptyDOMElement();

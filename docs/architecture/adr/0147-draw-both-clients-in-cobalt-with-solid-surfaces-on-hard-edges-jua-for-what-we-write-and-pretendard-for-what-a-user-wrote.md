@@ -1,6 +1,6 @@
 # ADR 0147: Draw both clients in cobalt, with solid surfaces on hard edges, Jua for what we write and Pretendard for what a user wrote
 
-> Status: accepted; its `chartQuiet` for a past week's mastered bar superseded by ADR-0151; in the admin area, its hard edges and Jua superseded by ADR-0281
+> Status: accepted; its `chartQuiet` for a past week's mastered bar superseded by ADR-0151; in the admin area, its hard edges and Jua superseded by ADR-0281; its phone tabs as names alone superseded by ADR-0330; its hard edge under a card, a group and a row that is not pressed superseded by ADR-0349
 > Date: 2026-11-02
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

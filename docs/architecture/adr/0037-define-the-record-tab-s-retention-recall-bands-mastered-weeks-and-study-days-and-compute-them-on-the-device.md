@@ -1,6 +1,6 @@
 # ADR 0037: Define the 기록 tab's retention, recall bands, mastered weeks and study days, and compute them on the device
 
-> Status: accepted
+> Status: accepted; the retention, recall bands, mastered weeks and 84-day study days superseded by ADR 0319
 > Date: 2026-10-17
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

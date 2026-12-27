@@ -1,5 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { redirect, unstable_rethrow } from "next/navigation";
+import { Component, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DeleteAccountForm } from "../components/delete-account-form";
@@ -68,6 +70,50 @@ describe("DeleteAccountForm", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("says a request that failed itself, and lets the way to the sign-in page through", async () => {
+    deleteAccount.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const dialog = await ask(false);
+    await userEvent.click(within(dialog).getByRole("button", { name: "삭제" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "계정을 삭제하지 못했어요. 연결을 확인하고 다시 시도해 주세요.",
+    );
+    cleanup();
+
+    // The router answers the redirect an action throws, which an error boundary sees here.
+    const caught = vi.fn();
+    class Router extends Component<{ children: ReactNode }, { left: boolean }> {
+      override state = { left: false };
+      static getDerivedStateFromError() {
+        return { left: true };
+      }
+      override componentDidCatch(thrown: unknown) {
+        caught(thrown);
+      }
+      override render() {
+        return this.state.left ? null : this.props.children;
+      }
+    }
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    deleteAccount.mockImplementationOnce(async () => {
+      await Promise.resolve();
+      redirect("/login?deleted=1");
+    });
+    render(
+      <Router>
+        <DeleteAccountForm storePlan={false} />
+      </Router>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "계정 삭제" }));
+    await userEvent.click(screen.getByRole("button", { name: "삭제" }));
+    await waitFor(() => {
+      expect(caught).toHaveBeenCalledOnce();
+    });
+    expect(() => {
+      unstable_rethrow(caught.mock.calls[0]?.[0]);
+    }).toThrow("NEXT_REDIRECT");
+    vi.mocked(console.error).mockRestore();
+  });
+
   // Last: a deletion that never answers holds React's async transitions for the rest of the file.
   it("adds that a store subscription is not cancelled on a store plan, with no button for it, and still deletes", async () => {
     deleteAccount.mockReturnValue(new Promise(() => undefined));
@@ -96,6 +142,7 @@ describe("DeleteAccountForm", () => {
 
     const busy = within(dialog).getByRole("button", { name: "삭제 중" });
     expect(busy).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "취소" })).toBeDisabled();
     await userEvent.click(busy);
     expect(deleteAccount).toHaveBeenCalledTimes(1);
   });

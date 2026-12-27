@@ -3,6 +3,7 @@
 @import "./covers.css";
 @import "./icons.css";
 @import "./home-scene.css";
+@import "./home-grass.css";
 
 /* The tokens of app/lib/design/theme.dart (docs/architecture/design/theme.md), light first. */
 @theme {
@@ -22,7 +23,10 @@
   --color-outline: #c9d6fb;
   --color-line: #c9d6fb;
   --color-line-on-tint: #a9bcf3;
-  --color-accent-on-ink: #c9d6fb;
+  --color-notice: #ffffff;
+  --color-notice-line: #c9d6fb;
+  --color-notice-button: #dce5fd;
+  --color-on-notice-button: #2547d0;
   --color-brand-tint: #dce5fd;
   --color-hatch: #eef3ff;
   --color-hatch-stripe: #dce5fd;
@@ -32,6 +36,7 @@
   --color-hero-button: #ffffff;
   --color-on-hero-button: #2547d0;
   --color-bar: #ffffff;
+  --color-quiet-icon: #8492be;
   --color-scrim: #00000066;
   --color-brand: #2547d0;
   --color-know: #14683f;
@@ -40,14 +45,14 @@
   --color-dont-know-text: #a3202f;
   --color-dont-know-edge: #7a1622;
   --color-on-dont-know-text: #ffffff;
+  --color-know-line: #1d8a54;
+  --color-dont-know-line: #d4483a;
   --color-shadow: #13224a;
-  --color-chart-quiet: #6f86d9;
-  --color-recall-strong: #1e9e6a;
-  --color-recall-fair: #f5b731;
-  --color-recall-fading: #e8516a;
-  --color-heat-0: #e3e9f8;
-  --color-heat-1: #aabef3;
-  --color-heat-2: #7d98ea;
+  --color-progress-learning: #a9bdf7;
+  --color-progress-new: #dce5fd;
+  --color-heat-0: #e9eefb;
+  --color-heat-1: #c3d1fb;
+  --color-heat-2: #7f9bef;
   --color-heat-3: #2547d0;
   --color-tint-amber: #ffe9a8;
   --color-tint-green: #bff0dc;
@@ -56,13 +61,16 @@
   --color-on-dont-know-tint: #a3202f;
   /* 홈's today dot, the mascot's coral, and its label darkened to 4.5:1 on the ground. */
   --color-today-mark: #fb7262;
-  --color-today-text: #c2412f;
-  --color-deck-blue: #dce6ff;
-  --color-deck-sky: #e0f0fa;
+  --color-today-text: #8a2114;
+  --color-day-full: #2547d0;
+  --color-day-check: #ffffff;
+  --color-day-empty: #f4faf3;
+  --color-day-part: #8fa9f2;
+  --color-day-ring: #4a69dc;
+  --color-day-text: #26325c;
+  --color-today-ring: #cf4434;
+  --color-streak-number: #2140c0;
   --color-deck-peach: #ffe3dc;
-  --color-deck-amber: #ffe9a8;
-  --color-deck-slate: #e3e8f2;
-  --color-deck-sand: #f2ead8;
 
   /* Google's button (GoogleButtonStyle in app/lib/account/src/google_button.dart): its guidelines' colours, not the brand's. */
   --color-google-fill: #ffffff;
@@ -78,6 +86,7 @@
   --radius-chip: 16px;
   --radius-field: 18px;
   --radius-cover: 14px;
+  --radius-bar: 28px;
   --radius-panel: 40px;
 
   /* The type scale of AppType in theme.dart: size, line height, weight and tracking. */
@@ -100,6 +109,9 @@
   --text-hero-figure: 58px;
   --text-hero-figure--line-height: 68px;
   --text-hero-figure--font-weight: 800;
+  --text-hero-title: 40px;
+  --text-hero-title--line-height: 50px;
+  --text-hero-title--font-weight: 800;
   --text-hero-words: 44px;
   --text-hero-words--line-height: 68px;
   --text-hero-words--font-weight: 800;
@@ -133,10 +145,23 @@
   --text-micro: 13px;
   --text-micro--line-height: 18px;
   --text-micro--font-weight: 400;
+  --text-offer: 14px;
+  --text-offer--line-height: 20px;
+  --text-offer--font-weight: 600;
+  --text-count: 16px;
+  --text-count--line-height: 20px;
+  --text-count--font-weight: 500;
   --text-front: 42px;
-  --text-front--line-height: 46px;
+  --text-front--line-height: 50px;
   --text-front--font-weight: 800;
   --text-front--letter-spacing: -0.6px;
+  --text-previous-front: 30px;
+  --text-previous-front--line-height: 38px;
+  --text-previous-front--font-weight: 800;
+  --text-previous-front--letter-spacing: -0.6px;
+  --text-previous-back: 19px;
+  --text-previous-back--line-height: 28px;
+  --text-previous-back--font-weight: 500;
   --text-back: 20px;
   --text-back--line-height: 28px;
   --text-back--font-weight: 600;
@@ -167,14 +192,16 @@
   --spacing-field: 50px;
   --spacing-search: 48px;
   --spacing-tap-target: 44px;
+  --spacing-cover: 56px;
+  --spacing-cover-preview: 96px;
+  --spacing-cover-choice: 62px;
+  --spacing-header-button: 48px;
   --spacing-flat-button: 56px;
   --spacing-bar: 48px;
   --spacing-card-row: 52px;
   --spacing-large-photo-min: 240px;
-  --spacing-deck-tile: 46px;
   --spacing-listed-photo: 96px;
   --spacing-small-icon: 18px;
-  --spacing-mascot-medium: 96px;
   --spacing-mascot-guide: 64px;
   --spacing-progress: 10px;
   --spacing-stacked-lockup-width: 150px;
@@ -368,6 +395,8 @@
   /* AppShadow: a card and a row on their edges, hard offsets with no blur. */
   --shadow-card: 0 var(--spacing-edge-card) 0 var(--color-edge);
   --shadow-row: 0 var(--spacing-edge-row) 0 var(--color-edge);
+  /* What floats over the page, a menu or a notice, and is no solid object on an edge. */
+  --shadow-raised: 0 4px 16px color-mix(in srgb, var(--color-shadow) 18%, transparent);
 }
 
 /* Tailwind's dark: variant follows the same choice as the colours. */
@@ -461,7 +490,10 @@
     --color-outline: #34405f;
     --color-line: #4a587d;
     --color-line-on-tint: #6377a6;
-    --color-accent-on-ink: #172e94;
+    --color-notice: #34405f;
+    --color-notice-line: #5a6a95;
+    --color-notice-button: #4b5a85;
+    --color-on-notice-button: #dce8ff;
     --color-brand-tint: #34405f;
     --color-hatch: #2b3757;
     --color-hatch-stripe: #354262;
@@ -471,6 +503,7 @@
     --color-hero-button: #ffffff;
     --color-on-hero-button: #2547d0;
     --color-bar: #2c3a60;
+    --color-quiet-icon: #7f8dba;
     --color-scrim: #00000099;
     --color-brand: #1a2f78;
     --color-know: #8ce6bc;
@@ -479,14 +512,14 @@
     --color-dont-know-text: #ffa8ba;
     --color-dont-know-edge: #d97c92;
     --color-on-dont-know-text: #1d1833;
+    --color-know-line: #55b784;
+    --color-dont-know-line: #ff9c8c;
     --color-shadow: #000000;
-    --color-chart-quiet: #6890e2;
-    --color-recall-strong: #4fd69c;
-    --color-recall-fair: #f7c64f;
-    --color-recall-fading: #ff7f96;
-    --color-heat-0: #2c3858;
-    --color-heat-1: #365292;
-    --color-heat-2: #5578c9;
+    --color-progress-learning: #5571b8;
+    --color-progress-new: #46557f;
+    --color-heat-0: #2c3859;
+    --color-heat-1: #3e5490;
+    --color-heat-2: #5f82cf;
     --color-heat-3: #8ab4ff;
     --color-tint-amber: #4a3b1e;
     --color-tint-green: #1f5a44;
@@ -494,13 +527,16 @@
     --color-on-know-tint: #8ce6bc;
     --color-on-dont-know-tint: #ffa8ba;
     --color-today-mark: #fb7262;
-    --color-today-text: #ff9c8c;
-    --color-deck-blue: #2c3a66;
-    --color-deck-sky: #1d3a50;
+    --color-today-text: #ffb3a6;
+    --color-day-full: #8ab4ff;
+    --color-day-check: #10204a;
+    --color-day-empty: #101c2e;
+    --color-day-part: #4c6bbe;
+    --color-day-ring: #7d9fee;
+    --color-day-text: #d5def5;
+    --color-today-ring: #ff9c8c;
+    --color-streak-number: #9cc0ff;
     --color-deck-peach: #4a3330;
-    --color-deck-amber: #4a3b1e;
-    --color-deck-slate: #323b52;
-    --color-deck-sand: #433c30;
     --color-google-fill: #131314;
     --color-google-stroke: #8e918f;
     --color-google-label: #e3e3e3;
@@ -524,7 +560,10 @@
   --color-outline: #34405f;
   --color-line: #4a587d;
   --color-line-on-tint: #6377a6;
-  --color-accent-on-ink: #172e94;
+  --color-notice: #34405f;
+  --color-notice-line: #5a6a95;
+  --color-notice-button: #4b5a85;
+  --color-on-notice-button: #dce8ff;
   --color-brand-tint: #34405f;
   --color-hatch: #2b3757;
   --color-hatch-stripe: #354262;
@@ -534,6 +573,7 @@
   --color-hero-button: #ffffff;
   --color-on-hero-button: #2547d0;
   --color-bar: #2c3a60;
+  --color-quiet-icon: #7f8dba;
   --color-scrim: #00000099;
   --color-brand: #1a2f78;
   --color-know: #8ce6bc;
@@ -542,14 +582,14 @@
   --color-dont-know-text: #ffa8ba;
   --color-dont-know-edge: #d97c92;
   --color-on-dont-know-text: #1d1833;
+  --color-know-line: #55b784;
+  --color-dont-know-line: #ff9c8c;
   --color-shadow: #000000;
-  --color-chart-quiet: #6890e2;
-  --color-recall-strong: #4fd69c;
-  --color-recall-fair: #f7c64f;
-  --color-recall-fading: #ff7f96;
-  --color-heat-0: #2c3858;
-  --color-heat-1: #365292;
-  --color-heat-2: #5578c9;
+  --color-progress-learning: #5571b8;
+  --color-progress-new: #46557f;
+  --color-heat-0: #2c3859;
+  --color-heat-1: #3e5490;
+  --color-heat-2: #5f82cf;
   --color-heat-3: #8ab4ff;
   --color-tint-amber: #4a3b1e;
   --color-tint-green: #1f5a44;
@@ -557,13 +597,16 @@
   --color-on-know-tint: #8ce6bc;
   --color-on-dont-know-tint: #ffa8ba;
   --color-today-mark: #fb7262;
-  --color-today-text: #ff9c8c;
-  --color-deck-blue: #2c3a66;
-  --color-deck-sky: #1d3a50;
+  --color-today-text: #ffb3a6;
+  --color-day-full: #8ab4ff;
+  --color-day-check: #10204a;
+  --color-day-empty: #101c2e;
+  --color-day-part: #4c6bbe;
+  --color-day-ring: #7d9fee;
+  --color-day-text: #d5def5;
+  --color-today-ring: #ff9c8c;
+  --color-streak-number: #9cc0ff;
   --color-deck-peach: #4a3330;
-  --color-deck-amber: #4a3b1e;
-  --color-deck-slate: #323b52;
-  --color-deck-sand: #433c30;
   --color-google-fill: #131314;
   --color-google-stroke: #8e918f;
   --color-google-label: #e3e3e3;
@@ -590,7 +633,8 @@
   }
 }
 
-/* A solid object's edge belongs to it alone: a control inside a card inherits none. */
+/* An edge says that the thing is pressed: a card, a group and a row that only tell have none
+   (ADR 0349). It belongs to its object alone: a control inside another inherits none. */
 @property --edge {
   syntax: "<length>";
   inherits: false;
@@ -612,21 +656,21 @@
     @apply not-disabled:hover:bg-[linear-gradient(var(--state-layer),var(--state-layer))] not-disabled:active:bg-[linear-gradient(var(--state-layer),var(--state-layer))];
   }
 
-  .rounded-card.bg-surface,
-  .rounded-group.bg-surface,
-  .rounded-previous.bg-surface,
   .rounded-button.bg-surface,
   .rounded-button.bg-brand-tint {
     --edge: var(--spacing-edge-card);
     --edge-colour: var(--color-edge);
   }
-  .rounded-row.bg-surface {
+  .pressable.rounded-row.bg-surface {
     --edge: var(--spacing-edge-row);
     --edge-colour: var(--color-edge);
   }
   .rounded-button.bg-primary {
     --edge: var(--spacing-edge-button);
     --edge-colour: var(--color-primary-edge);
+  }
+  .rounded-button.bg-primary:disabled {
+    --edge: 0px;
   }
   .rounded-button.bg-hero-button {
     --edge: var(--spacing-edge-button);

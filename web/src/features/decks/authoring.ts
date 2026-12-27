@@ -25,6 +25,7 @@ import {
   textCell,
   type WordAsk,
 } from "./card-content";
+import { withoutEmptyClozes } from "./markup-editing";
 
 /** Stored blocks accepted by the authoring boundary. */
 export type Block = { type: string; v: number; id: string; payload: Record<string, unknown> };
@@ -434,6 +435,7 @@ export function cellProblem(draft: CellDraft): string | null {
     case "text":
       return null;
     case "anki":
+      if (withoutEmptyClozes(draft.source) !== draft.source) return "빈칸에 내용을 넣어 주세요";
       return clozeNumbers(draft.source).length === 0 ? "빈칸을 하나 이상 넣어 주세요" : null;
     case "image":
       return draft.photo ? null : "사진을 골라 주세요";
