@@ -23,10 +23,12 @@ import {
   withInputAtLeast,
 } from "./providers.ts";
 import type { Outcome, Start, Usage } from "./supabase.ts";
+import { isMadeOver, likelyRepeats } from "./repeats.ts";
 import {
   ASSISTANT_TOOLS,
   type Choice,
   OPEN_SEARCH,
+  type Proposal,
   type Ran,
   runTool,
 } from "./tools.ts";
@@ -89,6 +91,19 @@ const openSearch = (left: number): Ran =>
       shown: null,
     };
 
+/**
+ * What the model is told of the draft [id] it proposed when [likely] of its cards may repeat an
+ * earlier draft's: it is held back until `revise_cards` says which do.
+ */
+const heldBack = (id: string, likely: ReturnType<typeof likelyRepeats>) =>
+  `Not shown yet. ${likely.length} of its cards may say what a card the user was already shown says, in other words, in part or asked the other way round:
+${
+    likely.map(({ number, card, earlier }) =>
+      `${number}. ${card}\n   already shown: ${earlier}`
+    ).join("\n")
+  }
+Call revise_cards with proposal_id ${id} and remove set to the numbers of the cards to take out, or to [] when there is none. Judge each card listed here: take it out when a learner who knows the earlier card can already answer it, also where the earlier one holds more; keep it when it asks for something the earlier one does not say. Take out any other card that repeats one or holds no fact too. That shows the draft. Write nothing before it, and nothing of this in your reply: the user has not seen these cards.`;
+
 const UNREACHABLE =
   "knowno's server did not answer. Nothing was read or shown by this call; try again in a moment.";
 
@@ -108,9 +123,44 @@ export async function converse(
   send: (event: string, data: unknown) => void,
   started: number,
   client: AbortSignal,
-): Promise<
-  { outcome: Outcome; usage: Usage; failure?: ProviderFailure }
-> {
+): Promise<Conversed> {
+  const draft: { held: Proposal | null } = { held: null };
+  const conversed = await loop(
+    incoming,
+    store,
+    deps,
+    skills,
+    start,
+    photos,
+    send,
+    started,
+    client,
+    draft,
+  );
+  // A draft the model was asked about and did not come back to is shown as it was made.
+  if (draft.held !== null) send("proposal", draft.held);
+  return conversed;
+}
+
+type Conversed = {
+  readonly outcome: Outcome;
+  readonly usage: Usage;
+  readonly failure?: ProviderFailure;
+};
+
+async function loop(
+  incoming: Incoming,
+  store: Store,
+  deps: HandlerDeps,
+  skills: Skills,
+  start: Extract<Start, { kind: "allowed" }>,
+  photos: PhotoContext,
+  send: (event: string, data: unknown) => void,
+  started: number,
+  client: AbortSignal,
+  /** The draft held back for its likely repeats, until it is shown. */
+  draft: { held: Proposal | null },
+): Promise<Conversed> {
   const configuration = start.configuration;
   const adapter = ADAPTERS[configuration.provider];
   const attended = await attendPhotos(incoming, photos);
@@ -174,6 +224,8 @@ export async function converse(
   // Whether a call's text was marked interim and no text has followed it yet: the next text
   // is sent after a paragraph break, for a client that does not read `interim`.
   let separate = false;
+  // Whether a draft of this reply was held back: one is, so that a model cannot be held in a circle.
+  let checked = false;
   // Whether what could not be read is still to be asked of a question: a second one passes without.
   let untold = attended.untold;
   // Whether the model opened web search, with `OPEN_SEARCH`, in this reply.
@@ -286,7 +338,7 @@ export async function converse(
             call.input,
             store,
             deps,
-            { proposals, added, untold },
+            { proposals, added, held: draft.held?.id ?? null, untold },
             skills,
             photos,
             incoming.timeZone,
@@ -298,10 +350,37 @@ export async function converse(
       searching ||= call.name === OPEN_SEARCH.name && !ran.isError;
       if (ran.shown?.kind === "proposal") {
         const shown = ran.shown.proposal;
+        // The held draft proposed anew, in place of an answer about it: only the new one is shown.
+        if (
+          draft.held !== null && draft.held.id !== shown.id &&
+          shown.kind === "cards" && isMadeOver(shown, draft.held)
+        ) {
+          const { id } = draft.held;
+          proposals.splice(proposals.findIndex((one) => one.id === id), 1);
+          draft.held = null;
+        }
         const at = proposals.findIndex((one) => one.id === shown.id);
+        const likely = checked || at !== -1 || shown.kind !== "cards"
+          ? []
+          : likelyRepeats(shown, proposals);
         if (at === -1) proposals.push(shown);
         else proposals[at] = shown;
-        send("proposal", shown);
+        if (likely.length > 0) {
+          checked = true;
+          draft.held = shown;
+          ran = {
+            content: heldBack(shown.id, likely),
+            isError: false,
+            shown: null,
+          };
+        } else {
+          if (draft.held?.id === shown.id) draft.held = null;
+          send("proposal", shown);
+        }
+      } else if (ran.shown?.kind === "dropped") {
+        const { id } = ran.shown;
+        proposals.splice(proposals.findIndex((one) => one.id === id), 1);
+        draft.held = null;
       } else if (ran.shown?.kind === "choice") {
         asked = ran.shown.choice;
         if (attended.untold && ran.shown.unread !== null) {

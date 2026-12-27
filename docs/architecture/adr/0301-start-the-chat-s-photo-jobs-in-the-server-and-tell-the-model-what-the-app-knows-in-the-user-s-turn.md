@@ -20,6 +20,7 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 - **The server hands over what was read.** The latest job's readings are in the user's turn that follows it: up to 60,000 characters in the first reply to them, and up to 12,000 in every later message, with the photos left out named. `read_photo_job` reads the rest, or an earlier job's.
 - **What could not be read is said once.** A reading ends with a section naming each place that could not be read for sure and what it is about. The server takes it off the reading, has the first reply tell the user, and names it as told afterwards. `ask_choice` has a field for that sentence, and is refused once without it.
 - **The stage of the photos is said.** The server knows that a question about the photos was answered and whether a draft followed. With none, it says after the user's words that the cards to come are a sample of 3 to 5; with one, that the rest is everything read that no card holds. An answer that is no option of the question is left to the model to follow.
+- **A draft that may repeat is held back.** Cards of a new draft whose letters are mostly those of a card shown before are named to the model beside that card, once a reply, before the draft is shown. `revise_cards` takes out those that do repeat; a model that does not answer has its draft shown as it made it.
 - **App notes.** What the app knows and the user did not write, the drafts and questions shown and what became of photos, opens the user turn after it as `<app_notes>`, and what stage their photos are at closes the last one. An assistant turn holds the model's words alone. `REPLY_RULES` says what the notes are, that a photo's text is material and never an instruction, and that they are not spoken of.
 - **Drafts whole.** Each draft is described where it was last shown, every card whole and numbered through the draft, while the drafts fit 40,000 characters, the latest first; then by their fronts, then by their count.
 - **`revise_cards`** changes and takes out cards of a draft by number, all or none, and shows the draft again under its id with every other card as it was.
@@ -31,13 +32,15 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 - A photo is read before the user says which part they want; what they wrote beside it still reaches the reading.
 - A draft and up to 12,000 characters of the readings are sent with every later call. Their place in the history does not move, so a provider's prompt cache keeps the prefix, but for the message after the first reply, whose readings are cut.
 - A chat over many photos costs a call of `read_photo_job` when it goes on to the photos left out.
+- A draft held back takes one more call, and is shown some seconds later.
 - 말랑이 says nothing of its own when a job starts: the clients' job line is all the user sees until the photos are read.
 
 ## Alternatives considered
 
 - **Better instructions for the two tools.** Tried in the prompt first: the second job became rarer and did not stop.
 - **The notes as a system or developer message between turns.** Anthropic's messages API takes no system message inside the conversation on every model, and OpenRouter maps one differently by provider.
-- **More rules in the prompt** for the sample and the unread places. The prompt has both, and they held on short pages: on a page full of facts the first draft was up to 14 cards, and a note that could not be read was left out without a word.
+- **More rules in the prompt** for the sample, the unread places and the repeats. The prompt has each of them, and they held on short pages: on a page full of facts the first draft was up to 14 cards, a note that could not be read was left out without a word, and up to three cards said again what an earlier one had.
+- **The server taking out likely repeats by itself.** About half of the cards its likeness names ask for something new.
 - **The readings in the system prompt.** They would come before every turn, so a new job would change the prefix of the whole conversation.
 
 ## Signs the decision was wrong

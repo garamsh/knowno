@@ -3498,6 +3498,122 @@ Deno.test("a question that leaves out what could not be read is asked again once
   );
 });
 
+Deno.test("a draft with a card like an earlier one's is held back until the model says which repeat, and shown without them, against one of other cards", async () => {
+  const rivers = {
+    ...PROPOSAL,
+    groups: [{
+      ...PROPOSAL.groups[0]!,
+      cards: [{
+        ...PROPOSAL.groups[0]!.cards[0]!,
+        card: card("한강이 흘러드는 바다와 길이는?", "황해, 494km"),
+      }],
+    }],
+  };
+  const more = (...cards: Row[]) =>
+    calls_("propose_deck", {
+      name: "강",
+      groups: [{ title: "나머지", format: "text", cards }],
+    });
+  const again = card("한강이 흘러드는 바다는?", "황해");
+  const fresh = card("낙동강이 시작되는 산은?", "함백산");
+  const play = async (...replies: Fake["replies"]) => {
+    const fake = seed();
+    fake.replies.push(...replies);
+    const run = await send(fake, {
+      body: {
+        messages: [
+          { role: "user", text: "강 카드 만들어 줘" },
+          { role: "assistant", text: "만들었어요.", proposals: [rivers] },
+          { role: "user", text: "나머지도" },
+        ],
+      },
+    });
+    const shown = run.events.filter((e) => e.event === "proposal")
+      .map((e) =>
+        (e.data as unknown as Proposal).groups.flatMap((group) =>
+          group.cards.map((one) => one.card)
+        )
+      );
+    return { fake, shown };
+  };
+  /** The model's answer to the draft held back: [remove] of it. */
+  const removes = (remove: number[]) => (request: Row) => {
+    const id = answered(request).match(/proposal_id (\S+)/)?.[1];
+    return calls_("revise_cards", { proposal_id: id, remove })();
+  };
+  const cut = await play(more(again, fresh), removes([1]), says("더했어요."));
+  assert.match(answered(cut.fake.requests[1]!), /Not shown yet[^]*\n1\. 한강/);
+  assert.deepEqual(cut.shown, [[fresh]]);
+  const kept = await play(more(again, fresh), removes([]), says("더했어요."));
+  assert.deepEqual(kept.shown, [[again, fresh]]);
+  const all = await play(more(again), removes([1]), says("다 했어요."));
+  assert.deepEqual(all.shown, []);
+  const left = await play(more(again, fresh), says("더했어요."));
+  assert.deepEqual(left.shown, [[again, fresh]], "shown though not revised");
+  const misnamed = await play(
+    more(again, fresh),
+    calls_("revise_cards", { proposal_id: rivers.id, remove: [1] }),
+    says("더했어요."),
+  );
+  assert.deepEqual(misnamed.shown, [[fresh]], "answered by another's id");
+  const anew = await play(
+    more(again, fresh),
+    more(again, fresh),
+    says("더했어요."),
+  );
+  assert.deepEqual(anew.shown, [[again, fresh]], "proposed anew, shown once");
+  const beside = await play(more(again), more(fresh), says("더했어요."));
+  assert.deepEqual(beside.shown, [[fresh], [again]], "another draft is not it");
+  const other = await play(more(fresh), says("더했어요."));
+  assert.deepEqual(other.shown, [[fresh]]);
+  assert.equal(other.fake.requests.length, 2, "nothing asked of it");
+});
+
+Deno.test("a card that may repeat is shown beside the earlier one of its own name, against one made alike of another", async () => {
+  const king = (name: string, year: number) =>
+    card(
+      `${name} 왕은 언제 왕위에 올라 어떤 변화를 일으켰나요?`,
+      `${year}년에 왕위에 올라 항구를 열었어요.`,
+    );
+  const group = PROPOSAL.groups[0]!;
+  const kings = {
+    ...PROPOSAL,
+    groups: [{
+      ...group,
+      cards: [king("나루", 295), king("보람", 761), king("가온", 434)]
+        .map((one, index) => ({
+          id: `01920000-0000-7000-8000-00000000090${index}`,
+          card: one,
+        })),
+    }],
+  };
+  const fake = seed();
+  fake.replies.push(
+    calls_("propose_deck", {
+      name: "왕",
+      groups: [{
+        title: "왕",
+        format: "text",
+        cards: [card(
+          "보람 왕은 언제 즉위했고 무엇을 열었나요?",
+          "761년에 왕위에 올라 항구를 열었어요.",
+        )],
+      }],
+    }),
+    says("더했어요."),
+  );
+  await send(fake, {
+    body: {
+      messages: [
+        { role: "user", text: "왕 카드 만들어 줘" },
+        { role: "assistant", text: "만들었어요.", proposals: [kings] },
+        { role: "user", text: "더" },
+      ],
+    },
+  });
+  assert.match(answered(fake.requests[1]!), /already shown: 보람 왕은/);
+});
+
 Deno.test("photos whose job is refused are said to the model with the reason, and read with a later message, against photos that start one", async () => {
   const first = {
     role: "user",

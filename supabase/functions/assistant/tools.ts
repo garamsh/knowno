@@ -58,6 +58,8 @@ export type Choice = {
 /** What a tool shows the user beside its answer to the model. */
 export type Shown =
   | { readonly kind: "proposal"; readonly proposal: Proposal }
+  /** The draft held back, every card of which repeats an earlier one: nothing is shown. */
+  | { readonly kind: "dropped"; readonly id: string }
   /** A question, and the sentence on what could not be read that is said before it. */
   | {
     readonly kind: "choice";
@@ -723,6 +725,8 @@ async function proposeChanges(
 export type Earlier = {
   readonly proposals: readonly Proposal[];
   readonly added: ReadonlyMap<string, Added>;
+  /** The draft held back until the model says which of its cards repeat an earlier one's. */
+  readonly held: string | null;
   /** Whether the user is still to be told of a part of their photos that could not be read. */
   readonly untold: boolean;
 };
@@ -816,7 +820,13 @@ async function reviseCards(
   deps: IdSource,
   earlier: Earlier,
 ): Promise<Ran> {
-  const proposal = openDraft(args.proposal_id, earlier);
+  // While a draft is held back the model is asked which of its cards to take out, and answering, one
+  // named an earlier draft: the numbers are the held one's all the same.
+  const answers = earlier.held !== null && args.cards === undefined;
+  const proposal = openDraft(
+    answers ? earlier.held : args.proposal_id,
+    earlier,
+  );
   if ("isError" in proposal) return proposal;
   const cards = proposal.groups.flatMap((group) =>
     group.cards.map((proposed) => ({ ...proposed, format: group.format }))
@@ -840,7 +850,7 @@ async function reviseCards(
     if (!known(number)) return refuse(form);
     changed.set(number, "removed");
   }
-  if (changed.size === 0) return refuse(form);
+  if (changed.size === 0 && proposal.id !== earlier.held) return refuse(form);
   // The cards that stand and the note's, which a changed card may not repeat.
   const keys = proposal.kind === "changes" || proposal.deck.id === null
     ? new Map<string, string>()
@@ -899,6 +909,14 @@ async function reviseCards(
       return changed.has(number) ? remade.get(number) ?? [] : proposed;
     }),
   })).filter((group) => group.cards.length > 0);
+  if (groups.length === 0 && proposal.id === earlier.held) {
+    return {
+      content:
+        "Nothing is shown: every card of it is on a card already. Make cards of what is left, or tell the user everything is on their cards.",
+      isError: false,
+      shown: { kind: "dropped", id: proposal.id },
+    };
+  }
   if (groups.length === 0) {
     return refuse(
       "Nothing was changed: that takes every card out, and a draft holds at least one. Tell the user nothing of it is saved unless they add it.",
