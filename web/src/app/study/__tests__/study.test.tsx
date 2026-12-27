@@ -242,6 +242,17 @@ function answeredThisMorning(postgrest: FakePostgrest, count: number) {
   }
 }
 
+/**
+ * Waits until no answer is being sent: unloading the page asks first while one waits, and a write
+ * that failed, which the page says, is sent again only when the user asks.
+ */
+async function answersSettled() {
+  await waitFor(() => {
+    if (screen.queryByText(/^응답을 저장하지 못했어요/)) return;
+    expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(true);
+  });
+}
+
 async function answerAll(key: string, count: number) {
   const user = userEvent.setup();
   const fronts: string[] = [];
@@ -263,7 +274,9 @@ describe("the study page", () => {
     postgrest.studySettings.set(testUser.id, fiveMinutes);
     server.use(...postgrest.handlers);
   });
-  afterEach(() => {
+  // A test that ended with an answer still being sent would store it in the next test's rows (#1087).
+  afterEach(async () => {
+    await answersSettled();
     vi.useRealTimers();
   });
 
@@ -294,10 +307,8 @@ describe("the study page", () => {
     async function openFresh(at = start, deck = fronts) {
       // A body that outlived its test stops here, before clearing the next test's page.
       assertTestRunning();
-      // An answer still being sent would reach the fresh copy: unloading asks first while one is.
-      await waitFor(() => {
-        expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(true);
-      });
+      // An answer still being sent would reach the fresh copy.
+      await answersSettled();
       cleanup();
       postgrest = new FakePostgrest();
       server.use(...postgrest.handlers);
