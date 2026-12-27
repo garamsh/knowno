@@ -15,7 +15,6 @@ The web's `decks` feature: the deck list, a deck's page, the first run with no d
 - 홈 for a user with no deck, and with decks but no card in any, is 홈's one screen ([`web-study.md`](web-study.md), [ADR 0193](adr/0193-make-home-one-screen-of-sky-over-ground-with-the-mascot-on-a-hill-the-streak-s-days-and-one-action.md)): "첫 노트를 만들어 볼까요?" in the sky over the thinking mascot and "새 노트 만들기" in the primary fill, which opens 새 노트, on the ground ([ADR 0313](adr/0313-put-the-chat-away-and-keep-what-was-said-for-one-release.md)); or "첫 카드를 만들어 볼까요?" and, with one deck, "카드 추가", a link to it with `#adding`, or, with several, "노트에서 카드 추가", a link to `/decks`, and no streak.
 - A deck with no card shows, in place of the search and the cards, `EmptyDeck`: `web/src/design/empty-state.tsx`'s `EmptyState` ([ADR 0348](adr/0348-say-what-is-missing-in-one-sentence-over-one-action-in-the-middle-of-the-screen.md)), the thinking mascot over "아직 카드가 없어요" and the primary "카드 추가", which opens the header's sheet ([ADR 0333](adr/0333-offer-adding-a-card-under-an-empty-note-s-sentence-as-its-primary.md)). The 노트 page with no deck is the same (`EmptyNotes`).
 - A search that keeps no deck or no card shows `NoMatches`, the same component with no mascot: "‘미적분’ 노트가 없어요" or "‘미적분’ 카드가 없어요", "다른 낱말로 찾아 보세요" and "검색 지우기", which empties the field and gives it the focus. On a note's page it stands in place of "이 노트 학습" and the count too.
-- A deck or card search that matches nothing says "찾는 노트가 없어요. 다른 단어로 검색해 보세요." or "찾는 카드가 없어요. 다른 단어로 검색해 보세요.", the app's words.
 
 ### Authoring
 
