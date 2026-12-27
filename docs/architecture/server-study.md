@@ -18,7 +18,7 @@ The study functions the database serves: each user's study settings, each study 
   - Where a day is stored already, it stays met once either copy is, and its counts are the later edit's, or of two edits at one time, those with more finished, then the larger goal; a day that held no card never takes the place of one that did. A day given more than once in a request is merged the same way. `supabase/fixtures/study-goals/merge.json` lists the cases.
   - A day the merge leaves as it was is not written, so its `revision` stays.
   - `private.keeps_study_goal(day, sent_at)` leaves out a day before 2027-01-04, the day the privacy policy that names these rows takes effect, and a day that has begun in no time zone, judged at UTC+14, so a clock set wrong refuses no request. The function answers the days it took.
-- No client writes a row yet, and the streaks below count answers alone.
+- The app writes a day with each answer and syncs it ([`sync.md`](sync.md)), and the web with each answer ([`web-study.md`](web-study.md)).
 - Migration `20261227076000_study_goals.sql` creates the table, its policy and the two functions, and changes no row. Its header says how to revert it.
 
 ### Study day start
@@ -30,10 +30,11 @@ The study functions the database serves: each user's study settings, each study 
 
 ### Streak
 
-- `public.study_streak_before(time_zone, before)` returns how many study days in a row before the one holding `before` hold one of the caller's answers, with days from 04:00 to 04:00 in the zone named, as `web/src/features/study/queue.ts` counts them, starting at `study_day_start_hour()` ([ADR 0034](adr/0034-key-synced-rows-by-client-made-uuids-purge-tombstones-past-a-revision-horizon-and-index-each-query.md) §4). The web's `readToday` calls it ([`web-study.md`](web-study.md)).
-- It walks back one day at a time from local 04:00 to local 04:00, so a day across a change of offset keeps both ends, and stops at the first day without an answer. Each day is one backward probe of `reviews_user_id_reviewed_at` for its latest answer.
+- `public.study_streak_before(time_zone, before)` returns how many study days in a row before the one holding `before` the caller met the goal of ([ADR 0331](adr/0331-keep-each-study-day-s-goal-and-what-was-finished-of-it-so-a-streak-counts-the-days-a-goal-was-met.md)), with days from 04:00 to 04:00 in the zone named, starting at `study_day_start_hour()` ([ADR 0034](adr/0034-key-synced-rows-by-client-made-uuids-purge-tombstones-past-a-revision-horizon-and-index-each-query.md) §4). The web's `readToday` calls it ([`web-study.md`](web-study.md)).
+- It walks back one date at a time, each day from local 04:00 to local 04:00, so a day across a change of offset keeps both ends, and stops at the first day partly done or missed. A day is met as its `study_goals` row says; without a row, or where the row says it held no card, one answer makes it met, looked for in `reviews_user_id_reviewed_at`; and a day that held no card is passed over, adding nothing.
+- `supabase/fixtures/study-goals/streak.json` lists the cases, which the phone and the web count too.
 - It is `security invoker`, so row-level security decides what it reads, `stable`, and sets `search_path = ''`. `execute` is revoked from `public` and `anon` and granted to `authenticated`. A zone Postgres does not know raises `22023`.
-- Migration `20261017090000_study_streak.sql` added it, changing no row.
+- Migration `20261017090000_study_streak.sql` added it, and `20261227082000_streak_by_goal.sql` made it count the goals met in place of the days with an answer, under the same signature, which installed apps and the web call. Neither changes a row.
 
 ### Study days
 
@@ -45,8 +46,9 @@ The study functions the database serves: each user's study settings, each study 
 ### Record
 
 - `public.study_record_days(time_zone, before)` returns one row per study day before `before` holding one of the caller's answers, oldest first, each from 04:00 to 04:00 in the zone named, starting at `study_day_start_hour()`: its start, the distinct cards answered, its scheduled reviews and those answered "good" ([ADR 0037](adr/0037-define-the-record-tab-s-retention-recall-bands-mastered-weeks-and-study-days-and-compute-them-on-the-device.md), [ADR 0047](adr/0047-read-the-web-record-through-two-server-functions-and-fold-it-through-the-engine-on-the-server.md)). A review is scheduled when it is its card's first answer of the day and the card has an answer on an earlier day. Every answer counts, whether or not its card is live. It reads the caller's answers through `reviews_user_id_reviewed_at`.
+- `public.study_analysis_answers()` returns one row per card of the caller's with an answer, live or deleted: its ratings, times, fuzz factors and durations, each an array, oldest first. It is `security invoker`, `stable`, with `search_path = ''`, executable by `authenticated` alone, and the web's `/record` page reads it ([`web-study.md`](web-study.md), [ADR 0319](adr/0319-show-an-analysis-of-the-answers-in-place-of-the-record-computed-alike-on-both-clients.md)). Migration `20261227083000_study_analysis_answers.sql` added it, changing no row.
 - `public.study_record_cards()` returns one row per live card of a live deck of the caller's with an answer: its state or nulls, and its answers' ratings, times and fuzz factors, oldest first. A card's answers are read through `reviews_user_id_card_id`; the cards are the whole library, as the web's library read scans them.
-- Both are `security invoker`, `stable`, and set `search_path = ''`. `execute` is revoked from `public` and `anon` and granted to `authenticated`. A zone Postgres does not know raises `22023`. The web's `/record` page calls the first, and `study_record_memories` in place of the second ([`web-study.md`](web-study.md)); a web build from before ADR 0287 calls both.
+- Both are `security invoker`, `stable`, and set `search_path = ''`. `execute` is revoked from `public` and `anon` and granted to `authenticated`. A zone Postgres does not know raises `22023`. The web's 홈 reads the study days from the first ([`web-study.md`](web-study.md)); a web build from before ADR 0319 reads the record through the first and the second or `study_record_memories`.
 - Migration `20261018090001_study_record.sql` added them, changing no row.
 
 ### Study record read
@@ -63,7 +65,7 @@ The study functions the database serves: each user's study settings, each study 
 - `public.schedule_models` holds which model an account runs from a time on, one row a change; the latest at or before a time is in force at it. An account without a row, and a time before its first, runs FSRS-7. A user reads its own rows and no client writes one.
 - `public.schedule_model()` answers the model in force for the caller now.
 - `public.stale_card_memories(max_cards, after_card_id)` returns up to `max_cards`, 500 at most and by default, of the caller's live cards whose memory is missing, was computed by another model, covers another number of reviews, or is older than a change to one of them, each with its answers, oldest first. Cards come in id order after `after_card_id`. A card whose memory the caller cannot store, one the engine refuses or any card of a suspended user, stays listed, so a caller reads on from the last id it got until a page is empty.
-- `public.study_record_memories()` is `study_record_cards()` reading `card_memories`. The web's `/record` page calls it and computes from the answers alone ([ADR 0287](adr/0287-compute-a-card-s-memory-on-the-web-s-server-from-its-answers-and-bring-behind-memories-up-to-date-before-a-page-reads-them.md)).
+- `public.study_record_memories()` is `study_record_cards()` reading `card_memories`. A web build from before ADR 0319 calls it on `/record` and computes from the answers alone ([ADR 0287](adr/0287-compute-a-card-s-memory-on-the-web-s-server-from-its-answers-and-bring-behind-memories-up-to-date-before-a-page-reads-them.md)).
 - The three functions are `security invoker`, `stable`, with `search_path = ''`, executable by `authenticated` and not `anon`.
 - `private.set_schedule_model(account, model)` moves an account from now on, one way or back. `private.hold_accounts_on_fsrs6()` holds every account without a row on FSRS-6 for all its reviews; the migration runs it, and the PM runs it once more right before the first build that reads memories is opened, never after, since it would move an account that already runs FSRS-7. No client role may execute either.
 - Migration `20261227004500_card_memories.sql` creates the two tables and five functions and changes no row of an existing table. Its header says how to revert it.
@@ -73,7 +75,7 @@ The study functions the database serves: each user's study settings, each study 
 - [ADR 0331](adr/0331-keep-each-study-day-s-goal-and-what-was-finished-of-it-so-a-streak-counts-the-days-a-goal-was-met.md) records why a study day's goal is stored, and why a function merges it.
 - [ADR 0043](adr/0043-set-each-day-s-new-cards-from-the-user-s-recency-weighted-study-time-and-pace-and-count-an-answer-s-time-only-in-the-foreground.md) records why the web reads a day's study days through `study_days_before`.
 - [ADR 0283](adr/0283-fill-each-day-s-new-cards-by-the-time-a-card-takes-in-a-day-with-the-reviews-averaged-over-two-weeks.md) records why it returns the review cards.
-- [ADR 0047](adr/0047-read-the-web-record-through-two-server-functions-and-fold-it-through-the-engine-on-the-server.md) records why the web's 기록 reads through two functions, and folds the cards through the engine on the server.
+- [ADR 0047](adr/0047-read-the-web-record-through-two-server-functions-and-fold-it-through-the-engine-on-the-server.md) records why the web's 분석 reads through two functions, and folds the cards through the engine on the server.
 - [ADR 0284](adr/0284-keep-fsrs-7-card-memories-in-new-tables-and-each-account-s-scheduling-model-over-time-on-the-server.md) records why FSRS-7 memories have their own table and why an account's model is kept over time.
 
 ## Open questions

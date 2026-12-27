@@ -1,0 +1,543 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:knowno/database/database.dart';
+import 'package:knowno/deck/deck.dart';
+import 'package:knowno/study/src/card_memory.dart';
+import 'package:knowno/study/src/failure.dart';
+import 'package:knowno/study/src/model.dart';
+import 'package:knowno/study/src/overview.dart' show chartDays;
+import 'package:knowno/study/src/rust/api/engine.dart';
+import 'package:knowno/study/src/scheduler.dart';
+import 'package:knowno/study/src/session.dart';
+import 'package:knowno/study/src/study_days.dart';
+import 'package:knowno/study/src/study_goals.dart';
+import 'package:knowno/study/src/study_repository.dart';
+
+import 'fixtures.dart';
+
+/// Each study day's goal and what was finished of it (ADR 0331).
+
+/// 09:00 UTC on 14 October, five hours into the study day.
+final _now = DateTime.utc(2026, 10, 14, 9);
+
+Duration _utc(DateTime _) => Duration.zero;
+
+/// Schedules a card one day out, or refuses every one where [refuses].
+class _Scheduler extends Fake implements Scheduler {
+  bool refuses = false;
+
+  /// How many days out a card is due.
+  int days = 1;
+
+  @override
+  DayRepeat? repeatAt(
+    CardState? before,
+    List<GivenAnswer> answers,
+    List<ScheduleModelRow> models, {
+    required DateTime dayStart,
+    required DateTime dayEnd,
+  }) => null;
+
+  @override
+  Future<CardState?> fold(
+    List<ReviewRow> reviews,
+    List<ScheduleModelRow> models,
+  ) async {
+    if (refuses) throw const StudyStorageFailure(FormatException('refused'));
+    final last = latestOf(reviews);
+    return CardState(
+      stability: 1,
+      difficulty: 5,
+      lastReview: last.reviewedAt,
+      due: last.reviewedAt.add(Duration(days: days)),
+    );
+  }
+}
+
+/// A database whose decks are added by name, and whose sessions read [now].
+class _Device {
+  _Device() {
+    addTearDown(db.close);
+  }
+
+  final db = AppDatabase(NativeDatabase.memory());
+  final scheduler = _Scheduler();
+  final failures = <StudyFailure>[];
+  DateTime now = _now;
+  var _ids = 0;
+  var _created = DateTime.utc(2026, 9, 1);
+
+  late final cards = DeckRepository(
+    db,
+    clock: () => _created = _created.add(const Duration(minutes: 1)),
+    newId: () => 'id${_ids++}',
+  );
+  late final study = StudyRepository(db, newId: () => 'review${_ids++}');
+
+  /// A new deck of [count] cards.
+  Future<DeckSelection> deck(String name, int count) async {
+    final deck = await cards.createDeck(name);
+    for (var i = 0; i < count; i++) {
+      await cards.addCard(
+        deck.id,
+        front: [TextContent('$name $i')],
+        back: [TextContent('$name $i')],
+      );
+    }
+    return DeckSelection(deck.id);
+  }
+
+  Future<StudySession> session(DeckSelection decks) async {
+    final session = StudySession(
+      decks: decks,
+      cards: cards,
+      repository: study,
+      scheduler: scheduler,
+      clock: () => now,
+      random: FirstDraw(),
+      onFailure: failures.add,
+      offsetAt: _utc,
+    );
+    addTearDown(session.dispose);
+    addTearDown(() => session.settled);
+    await untilLoaded(session);
+    return session;
+  }
+
+  /// Every stored day, as its goal, the cards finished and whether it is met.
+  Future<Map<String, (int, int, bool)>> days() async => {
+    for (final row in await db.select(db.studyGoals).get())
+      row.day: (row.goal, row.finished, row.met),
+  };
+
+  /// Every card answered "Know" [at], due [due].
+  Future<void> answerAll(DateTime at, {required DateTime due}) async {
+    for (final card in await db.select(db.cards).get()) {
+      await db
+          .into(db.reviews)
+          .insert(
+            ReviewsCompanion.insert(
+              id: 'stored${_ids++}',
+              cardId: card.id,
+              rating: 'good',
+              reviewedAt: at,
+              durationMs: 1000,
+              fuzzFactor: const Value(0),
+              updatedAt: at,
+            ),
+          );
+      await db.transaction(
+        () => storeMemory(
+          db,
+          card.id,
+          (_, _) async =>
+              CardState(stability: 1, difficulty: 5, lastReview: at, due: due),
+          at: at,
+        ),
+      );
+    }
+  }
+
+  Future<void> settle() => study.settleGoals(now, _utc);
+}
+
+void main() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+
+  setUp(() => firstGoalDay = DateTime.utc(2026, 10));
+  tearDown(() => firstGoalDay = DateTime.utc(2027, 1, 4));
+
+  group('two copies of a day make one, as the server makes it', () {
+    final cases = (jsonDecode(
+      File('../supabase/fixtures/study-goals/merge.json').readAsStringSync(),
+    ) as List).cast<Map<String, dynamic>>();
+    for (final item in cases) {
+      test(item['name'] as String, () {
+        StudyGoalRow copy(String key) {
+          final copy = item[key] as Map<String, dynamic>;
+          return StudyGoalRow(
+            day: '2026-12-01',
+            goal: copy['goal'] as int,
+            finished: copy['finished'] as int,
+            met: copy['met'] as bool,
+            updatedAt: DateTime.parse(copy['updatedAt'] as String),
+            dirty: false,
+          );
+        }
+
+        expect(mergeStudyGoals(copy('stored'), copy('saved')), copy('kept'));
+      });
+    }
+  });
+
+  group('a session', () {
+    test('keeps the goal over every deck with each answer, met once the '
+        'whole of it is done', () async {
+      final device = _Device();
+      final french = await device.deck('French', 2);
+      final spanish = await device.deck('Spanish', 1);
+
+      final first = await device.session(french);
+      expect(await device.days(), isEmpty);
+      first.answer(Answer.know);
+      await first.settled;
+      expect(await device.days(), {'2026-10-14': (3, 1, false)});
+      first.answer(Answer.know);
+      await first.settled;
+      expect(first.state, isA<SessionComplete>());
+      expect(await device.days(), {'2026-10-14': (3, 2, false)});
+
+      final second = await device.session(spanish);
+      second.answer(Answer.know);
+      await second.settled;
+      expect(await device.days(), {'2026-10-14': (3, 3, true)});
+      expect(device.failures, isEmpty);
+    });
+
+    test('leaves a card answered "Don\'t know" to do', () async {
+      final device = _Device();
+      final session = await device.session(await device.deck('French', 1));
+
+      session.answer(Answer.dontKnow);
+      await session.settled;
+      expect(await device.days(), {'2026-10-14': (1, 0, false)});
+      session.answer(Answer.know);
+      await session.settled;
+      expect(await device.days(), {'2026-10-14': (1, 1, true)});
+    });
+
+    test('leaves a day met when an answer is changed after it', () async {
+      final device = _Device();
+      final session = await device.session(await device.deck('French', 2));
+      session
+        ..answer(Answer.know)
+        ..answer(Answer.know);
+      await session.settled;
+
+      session.toggle(0);
+      await session.settled;
+
+      expect(await device.days(), {'2026-10-14': (2, 1, true)});
+    });
+
+    test('open past 04:00 goes on with the day it opened in', () async {
+      final device = _Device()..now = DateTime.utc(2026, 10, 15, 3, 59);
+      final session = await device.session(await device.deck('French', 2));
+      session.answer(Answer.know);
+      device.now = DateTime.utc(2026, 10, 15, 4, 1);
+      session.answer(Answer.know);
+      await session.settled;
+
+      expect(await device.days(), {
+        '2026-10-14': (2, 2, true),
+        '2026-10-15': (2, 1, false),
+      });
+    });
+
+    group('open since the evening before', () {
+      /// The days once a session of two cards has one answered at 22:00 and
+      /// the other at [last].
+      Future<(_Device, StudySession)> finish(
+        DateTime last, {
+        int days = 1,
+      }) async {
+        final device = _Device()..now = DateTime.utc(2026, 10, 14, 22);
+        device.scheduler.days = days;
+        final session = await device.session(await device.deck('French', 2));
+        session.answer(Answer.know);
+        await session.settled;
+        device.now = last;
+        session.answer(Answer.know);
+        await session.settled;
+        expect(device.failures, isEmpty);
+        return (device, session);
+      }
+
+      test('finishes that day up to 06:59', () async {
+        final (device, _) = await finish(DateTime.utc(2026, 10, 15, 6, 59, 59));
+        // The card answered on the 14th is due again on the 15th.
+        expect(await device.days(), {
+          '2026-10-14': (2, 2, true),
+          '2026-10-15': (2, 1, false),
+        });
+      });
+
+      for (final (name, last, streak) in [
+        ('06:59', DateTime.utc(2026, 10, 15, 6, 59), 2),
+        ('the next evening', DateTime.utc(2026, 10, 15, 20), 1),
+      ]) {
+        test('counts the streak as 홈 does once the answer at $name finishes '
+            'its own day', () async {
+          final (device, session) = await finish(last, days: 3);
+          expect((await device.days())['2026-10-15'], (1, 1, true));
+          expect((session.state as SessionComplete).finish.streak, streak);
+          // What 홈 reads.
+          final days = await readRecentDays(
+            device.study,
+            device.now,
+            offsetAt: _utc,
+            atLeast: chartDays,
+          );
+          expect(streakOf(days), streak);
+          final shown = (session.state as SessionComplete).finish;
+          expect(shown.kind, FinishKind.goal);
+          // Each of the days met grew the grass, the last just now.
+          expect((shown.grass, shown.grew), (streak, true));
+          expect(
+            grassWith(
+              await readGrassBefore(device.study, device.now, offsetAt: _utc),
+              days.last,
+            ),
+            streak,
+          );
+          final week = shown.week;
+          expect(week.last.date, DateTime.utc(2026, 10, 15));
+          expect(
+            [for (final day in week) day.state.runtimeType],
+            [
+              for (final state in days.sublist(days.length - chartDays))
+                state.runtimeType,
+            ],
+          );
+        });
+      }
+
+      for (final (name, last) in [
+        ('at 07:00', DateTime.utc(2026, 10, 15, 7)),
+        ('the next evening', DateTime.utc(2026, 10, 15, 20)),
+      ]) {
+        test('finishes it no more $name, and the answer counts in its own '
+            'day', () async {
+          final (device, session) = await finish(last);
+          // The card answered on the 14th is due again on the 15th.
+          expect(await device.days(), {
+            '2026-10-14': (2, 1, false),
+            '2026-10-15': (2, 1, false),
+          });
+          final shown = (session.state as SessionComplete).finish;
+          expect(shown.streak, 0);
+          // Its own day has the card answered on the 14th left, whatever the
+          // session finished.
+          expect(shown.kind, FinishKind.decks);
+          expect(shown.left?.cards, 1);
+
+          // A change of the evening's own answer meets the 14th no more either.
+          session
+            ..toggle(0)
+            ..toggle(0);
+          await session.settled;
+          expect((await device.days())['2026-10-14'], (2, 1, false));
+        });
+      }
+    });
+
+    test('counts the day it opened in for the streak once every deck is done, '
+        'and ends the streak once that day is over and not met', () async {
+      int streak(StudySession session) =>
+          (session.state as SessionComplete).finish.streak;
+      final device = _Device();
+      final french = await device.deck('French', 1);
+      final spanish = await device.deck('Spanish', 1);
+      // Met the day before.
+      await storeGoal(
+        device.db,
+        DayGoal(
+          date: DateTime.utc(2026, 10, 13),
+          done: 2,
+          left: 0,
+          answered: true,
+        ),
+        at: _now,
+      );
+
+      final first = await device.session(french);
+      first.answer(Answer.know);
+      await first.settled;
+      expect(streak(first), 1);
+      device.now = DateTime.utc(2026, 10, 15, 4, 1);
+      expect(streak(first), 0);
+
+      device.now = _now;
+      final second = await device.session(spanish);
+      second.answer(Answer.know);
+      await second.settled;
+      expect(streak(second), 2);
+      device.now = DateTime.utc(2026, 10, 15, 4, 1);
+      expect(streak(second), 2);
+    });
+
+    test('leaves what the new day has left unknown while its first answer is '
+        'not stored', () async {
+      final device = _Device()..now = DateTime.utc(2026, 10, 14, 22);
+      final session = await device.session(await device.deck('French', 2));
+      session.answer(Answer.know);
+      await session.settled;
+      device
+        ..now = DateTime.utc(2026, 10, 15, 20)
+        ..scheduler.refuses = true;
+      session.answer(Answer.know);
+      await session.settled;
+
+      expect(device.failures, hasLength(1));
+      final finish = (session.state as SessionComplete).finish;
+      expect((finish.kind, finish.left), (FinishKind.decks, null));
+    });
+
+    test('stores no goal for an answer that was not stored', () async {
+      final device = _Device();
+      final session = await device.session(await device.deck('French', 1));
+      device.scheduler.refuses = true;
+      session.answer(Answer.know);
+      await session.settled;
+
+      expect(device.failures, hasLength(1));
+      expect(await device.db.select(device.db.reviews).get(), isEmpty);
+      expect(await device.days(), isEmpty);
+    });
+
+    test('keeps none before the first day a goal is kept', () async {
+      firstGoalDay = DateTime.utc(2026, 10, 15);
+      final device = _Device();
+      final session = await device.session(await device.deck('French', 2));
+      session.answer(Answer.know);
+      await session.settled;
+      expect(await device.db.select(device.db.reviews).get(), hasLength(1));
+      expect(await device.days(), isEmpty);
+
+      // Control: the next day is kept.
+      device.now = DateTime.utc(2026, 10, 15, 9);
+      final next = await device.session(
+        DeckSelection.of([
+          for (final deck in await device.cards.watchDecks().first) deck.id,
+        ])!,
+      );
+      next.answer(Answer.know);
+      await next.settled;
+      expect((await device.days()).keys, ['2026-10-15']);
+    });
+  });
+
+  group('signing out as a day is being stored', () {
+    Future<void> clear(_Device device) async {
+      await device.db.delete(device.db.reviews).go();
+      await device.db.delete(device.db.studyGoals).go();
+    }
+
+    Future<_Device> answered() async {
+      final device = _Device();
+      await device.deck('French', 1);
+      await device.answerAll(
+        DateTime.utc(2026, 10, 14, 8),
+        due: DateTime.utc(2026, 11, 1),
+      );
+      return device;
+    }
+
+    test('stores no goal for a day whose answers it cleared', () async {
+      final device = await answered();
+      Future<void> save() => device.study.saveGoal(
+        DayGoal(
+          date: DateTime.utc(2026, 10, 14),
+          done: 1,
+          left: 0,
+          answered: true,
+        ),
+        at: _now,
+        offsetAt: _utc,
+      );
+      // Control: with its answer there the day is stored.
+      await save();
+      expect(await device.days(), {'2026-10-14': (1, 1, true)});
+
+      await clear(device);
+      await save();
+      expect(await device.days(), isEmpty);
+    });
+
+    test('settles no day once they are cleared', () async {
+      final device = await answered();
+      device.now = DateTime.utc(2026, 10, 18, 9);
+      // The zone is first asked about the 16th once the cards are read, just
+      // before the 15th is stored.
+      Future<void>? cleared;
+      await device.study.settleGoals(device.now, (instant) {
+        if (instant.day == 16) {
+          cleared ??= device.db.transaction(() => clear(device));
+        }
+        return Duration.zero;
+      });
+      expect(cleared, isNotNull);
+      await cleared;
+      expect(await device.days(), isEmpty);
+    });
+  });
+
+  group('settling the days before today', () {
+    test('stores each day that held no card, up to the first that held '
+        'one', () async {
+      final device = _Device();
+      await device.deck('French', 1);
+      await device.answerAll(
+        DateTime.utc(2026, 10, 9, 9),
+        due: DateTime.utc(2026, 10, 12, 9),
+      );
+
+      await device.settle();
+
+      // The 12th held the card and was missed, as the 13th was.
+      expect(await device.days(), {
+        '2026-10-10': (0, 0, false),
+        '2026-10-11': (0, 0, false),
+      });
+    });
+
+    test('stores none for a new card waiting, nor before the first '
+        'answer', () async {
+      final device = _Device();
+      await device.settle();
+      expect(await device.days(), isEmpty);
+
+      await device.deck('French', 1);
+      await device.answerAll(
+        DateTime.utc(2026, 10, 9, 9),
+        due: DateTime.utc(2026, 11, 1),
+      );
+      await device.deck('Spanish', 1);
+      await device.settle();
+      expect(await device.days(), isEmpty);
+    });
+
+    test('meets a day whose goal the answers of two devices reach, and '
+        'leaves one they do not', () async {
+      final device = _Device();
+      await device.deck('French', 2);
+      await device.answerAll(
+        DateTime.utc(2026, 10, 13, 9),
+        due: DateTime.utc(2026, 11, 1),
+      );
+      for (final (day, goal) in [(12, 2), (13, 2)]) {
+        await storeGoal(
+          device.db,
+          DayGoal(
+            date: DateTime.utc(2026, 10, day),
+            done: 1,
+            left: goal - 1,
+            answered: true,
+          ),
+          at: DateTime.utc(2026, 10, day, 10),
+        );
+      }
+
+      await device.settle();
+
+      expect(await device.days(), {
+        '2026-10-12': (2, 1, false),
+        '2026-10-13': (2, 2, true),
+      });
+    });
+  });
+}

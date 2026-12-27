@@ -17,7 +17,15 @@ import {
   type CardDraft,
   type StoredCard,
 } from "./authoring";
-import { type Cell, parseCardContent, parseCells, plainText, sidesOf } from "./card-content";
+import { autoCoverKey, coverOfCards, coverOfName } from "./cover";
+import {
+  type Cell,
+  type Content,
+  parseCardContent,
+  parseCells,
+  plainText,
+  sidesOf,
+} from "./card-content";
 import { parseCardId, parseDeckId } from "./library";
 import { holdsMedia, parseMediaId, releaseUnheld } from "./media";
 
@@ -166,7 +174,7 @@ async function writeEdit(
   allowDuplicate: boolean,
 ): Promise<{ saved: true; dropped: string[] } | Exclude<SaveCardsResult, { saved: true }>> {
   const cardId = card.id;
-  if (!(await holdsDeck(client, userId, deckId))) return noDeck;
+  if (!(await readDeck(client, userId, deckId))) return noDeck;
   const owned = () =>
     client
       .from("cards")
@@ -292,7 +300,8 @@ async function writeRows(
   onDuplicate: OnDuplicate,
   named: ReturnType<typeof mediaOf>,
 ): Promise<SaveCardsResult> {
-  if (!(await holdsDeck(client, userId, deckId))) return noDeck;
+  const deck = await readDeck(client, userId, deckId);
+  if (!deck) return noDeck;
   const ownsMedia = await holdsMedia(client, userId, named);
   if (ownsMedia === null) return failed;
   if (!ownsMedia) return malformed;
@@ -413,20 +422,55 @@ async function writeRows(
     )
   )
     return failed;
+  await coverBy(client, userId, deckId, deck, cards);
   refresh();
   return { saved: true };
 }
 
-/** Whether the user owns the live deck [deckId]. */
-async function holdsDeck(client: Client, userId: string, deckId: string): Promise<boolean> {
+/**
+ * Stores the cover [cards], just added to [deck], say, where nothing else chooses one: neither its
+ * owner nor its name (ADR 0325). The cards stand either way, so a failure is only logged.
+ */
+async function coverBy(
+  client: Client,
+  userId: string,
+  deckId: string,
+  deck: unknown,
+  cards: (CardDraft | null)[],
+): Promise<void> {
+  if (typeof field(deck, "icon") === "string" || coverOfName(String(field(deck, "name")))) return;
+  const words = (side: Content[]) =>
+    plainText(side.filter(({ kind }) => kind !== "image" && kind !== "audio"));
+  const cover = coverOfCards(
+    cards.flatMap((card) => {
+      const cells = card && parseCells(card.front);
+      if (!cells) return [];
+      const { front, back } = sidesOf(cells);
+      return [{ front: words(front), back: words(back) }];
+    }),
+  );
+  if (!cover) return;
+  const write = await client
+    .from("decks")
+    .update({ icon: autoCoverKey(cover), updated_at: new Date().toISOString() })
+    .eq("id", deckId)
+    .eq("user_id", userId)
+    .is("icon", null)
+    .is("deleted_at", null)
+    .abortSignal(AbortSignal.timeout(requestTimeoutMs));
+  if (write.error) console.error(`coverBy: ${write.error.message}`);
+}
+
+/** The live deck [deckId] with what says its cover; null where the user has none, or it was not read. */
+async function readDeck(client: Client, userId: string, deckId: string): Promise<unknown> {
   const deck = await client
     .from("decks")
-    .select("id")
+    .select("id,name,icon")
     .eq("id", deckId)
     .eq("user_id", userId)
     .is("deleted_at", null)
     .abortSignal(AbortSignal.timeout(requestTimeoutMs));
-  return !deck.error && Array.isArray(deck.data) && deck.data.length === 1;
+  return !deck.error && Array.isArray(deck.data) && deck.data.length === 1 ? deck.data[0] : null;
 }
 
 /** The live cards [ids] of the deck, as stored, by id; null when the read fails. */

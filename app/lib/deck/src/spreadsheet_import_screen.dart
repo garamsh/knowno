@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart' hide Card;
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -10,6 +11,7 @@ import '../../design/app_list_row.dart';
 import '../../design/app_section_label.dart';
 import '../../design/app_sheet.dart';
 import '../../design/bottom_actions.dart';
+import '../../design/faded_end.dart';
 import '../../design/round_check.dart';
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
@@ -62,11 +64,20 @@ class _SpreadsheetImportScreenState
   String? _message;
   bool _picking = false;
   bool _saving = false;
+  final _scroll = ScrollController();
+  final _rowsKey = GlobalKey();
+  final _noticeKey = GlobalKey();
 
   @override
   void initState() {
     super.initState();
     _show(0);
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
   }
 
   SheetRead get _read => _file.sheets[_sheet].read;
@@ -193,7 +204,10 @@ class _SpreadsheetImportScreenState
             : await repository.listKeys(deck);
         final duplicate = firstDuplicate(cards, stored);
         if (duplicate != null) {
-          if (mounted) setState(() => _duplicate = duplicate);
+          if (mounted) {
+            setState(() => _duplicate = duplicate);
+            unawaited(_reveal(duplicate));
+          }
           return;
         }
       }
@@ -219,16 +233,50 @@ class _SpreadsheetImportScreenState
       // A new deck is offered 노트 꾸미기 once it exists, as one made by hand is.
       if (target is AddToNewDeck && mounted) {
         setState(() => _saving = false);
-        final chosen = await showDeckAppearanceSheet(context, deck: added.deck);
-        if (chosen case (final icon, final color)) {
-          await repository.setAppearance(added.deck.id, icon, color);
-        }
+        await showDeckAppearanceSheet(context, deck: added.deck);
       }
       navigator.pop(added.deck);
     } on DeckFailure catch (failure) {
       if (mounted) setState(() => _message = describeFailure(l10n, failure));
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  /// Scrolls to the row [duplicate] names. The list builds only the rows near
+  /// the screen, so where a row further off lies is guessed from the height of
+  /// those built, again from each place it leads to.
+  Future<void> _reveal(RowDuplicate duplicate) async {
+    final index = _cards.indexWhere((card) => card.row == duplicate.row);
+    await WidgetsBinding.instance.endOfFrame;
+    for (var tries = 0; tries < _cards.length; tries++) {
+      if (!mounted || !identical(duplicate, _duplicate)) return;
+      final notice = _noticeKey.currentContext;
+      if (notice != null && notice.mounted) {
+        return Scrollable.ensureVisible(
+          notice,
+          alignment: 0.5,
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : kThemeAnimationDuration,
+        );
+      }
+      final rows = _rowsKey.currentContext?.findRenderObject();
+      if (rows is! RenderSliverMultiBoxAdaptor) return;
+      final (first, last) = (rows.firstChild, rows.lastChild);
+      var offset = rows.constraints.precedingScrollExtent;
+      if (first != null && last != null) {
+        final start = rows.childScrollOffset(first)!;
+        final from = rows.indexOf(first);
+        final end = rows.childScrollOffset(last)! + last.size.height;
+        final height = (end - start) / (rows.indexOf(last) - from + 1);
+        offset += start + (index - from) * height;
+      }
+      final position = _scroll.position;
+      _scroll.jumpTo(
+        offset.clamp(position.minScrollExtent, position.maxScrollExtent),
+      );
+      await WidgetsBinding.instance.endOfFrame;
     }
   }
 
@@ -348,78 +396,90 @@ class _SpreadsheetImportScreenState
             onPressed: _leave,
           ),
         ),
-        body: CustomScrollView(
-          slivers: [
-            SliverPadding(
-              padding: gutter,
-              sliver: SliverMainAxisGroup(
-                slivers: [
-                  SliverList.list(children: top),
-                  _ColumnsGroup(
-                    semanticIndexOffset: top.length,
-                    sheet: _file.sheets.length > 1
-                        ? _file.sheets[_sheet].name
-                        : null,
-                    columns: _columns,
-                    header: _header,
-                    columnName: _columnName,
-                    onChooseSheet: _saving ? null : _chooseSheet,
-                    onChooseColumn: _saving || _width == 0
-                        ? null
-                        : _chooseColumn,
-                    onHeader: _saving
-                        ? null
-                        : (header) => setState(() {
-                            _header = header;
-                            _map();
-                          }),
-                  ),
-                  SliverList(
-                    delegate: SliverChildListDelegate(
-                      notices,
-                      semanticIndexOffset: noticesOffset,
-                    ),
-                  ),
-                  if (distinct && read is SheetRows)
-                    _RowsHeading(
-                      semanticIndexOffset: noticesOffset + notices.length,
-                      count: cards.length,
-                      noneChosen: chosen.isEmpty,
-                      skipped: _result.skipped.length,
-                      tooLong: _result.tooLong.isEmpty
-                          ? null
-                          : _rowList(l10n, _result.tooLong),
-                      onToggleAll: _saving ? null : _toggleAll,
-                    ),
-                ],
-              ),
-            ),
-            if (distinct && cards.isNotEmpty)
+        body: FadedEnd(
+          child: CustomScrollView(
+            controller: _scroll,
+            slivers: [
               SliverPadding(
-                padding: gutter.copyWith(bottom: AppSpace.s16),
-                sliver: SliverAppGroup(
-                  children: [
-                    for (final card in cards)
-                      _CardRow(
-                        key: ValueKey(card.row),
-                        card: card,
-                        selected: !_excluded.contains(card.row),
-                        onToggle: _saving ? null : () => _toggle(card.row),
+                padding: gutter,
+                sliver: SliverMainAxisGroup(
+                  slivers: [
+                    SliverList.list(children: top),
+                    _ColumnsGroup(
+                      semanticIndexOffset: top.length,
+                      sheet: _file.sheets.length > 1
+                          ? _file.sheets[_sheet].name
+                          : null,
+                      columns: _columns,
+                      header: _header,
+                      columnName: _columnName,
+                      onChooseSheet: _saving ? null : _chooseSheet,
+                      onChooseColumn: _saving || _width == 0
+                          ? null
+                          : _chooseColumn,
+                      onHeader: _saving
+                          ? null
+                          : (header) => setState(() {
+                              _header = header;
+                              _map();
+                            }),
+                    ),
+                    SliverList(
+                      delegate: SliverChildListDelegate(
+                        notices,
+                        semanticIndexOffset: noticesOffset,
+                      ),
+                    ),
+                    if (distinct && read is SheetRows)
+                      _RowsHeading(
+                        semanticIndexOffset: noticesOffset + notices.length,
+                        count: cards.length,
+                        noneChosen: chosen.isEmpty,
+                        skipped: _result.skipped.length,
+                        tooLong: _result.tooLong.isEmpty
+                            ? null
+                            : _rowList(l10n, _result.tooLong),
+                        onToggleAll: _saving ? null : _toggleAll,
                       ),
                   ],
                 ),
               ),
-          ],
+              if (distinct && cards.isNotEmpty)
+                SliverPadding(
+                  // Its last row clears the fade.
+                  padding: gutter.copyWith(bottom: AppSpace.s28),
+                  sliver: SliverAppGroup(
+                    key: _rowsKey,
+                    children: [
+                      for (final card in cards)
+                        _CardRow(
+                          key: ValueKey(card.row),
+                          card: card,
+                          selected: !_excluded.contains(card.row),
+                          onToggle: _saving ? null : () => _toggle(card.row),
+                          notice: switch (_duplicate) {
+                            final duplicate? when duplicate.row == card.row =>
+                              _DuplicateNotice(
+                                key: _noticeKey,
+                                duplicate: duplicate,
+                                onLeaveOut: () => _toggle(card.row),
+                                onAddAnyway: () => _save(allowDuplicate: true),
+                              ),
+                            _ => null,
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
         ),
         bottomNavigationBar: cards.isEmpty && _message == null
             ? null
             : _SaveBar(
-                duplicate: _duplicate,
                 message: _message,
                 chosen: cards.isEmpty ? null : chosen.length,
                 saving: _saving,
-                onLeaveOut: _toggle,
-                onAddAnyway: () => _save(allowDuplicate: true),
                 onSave: _save,
               ),
       ),
@@ -634,28 +694,21 @@ class _RowsHeading extends StatelessWidget {
   }
 }
 
-/// The foot: the row a save stopped at with its two ways on, what failed,
-/// and "카드 n장 추가" for the [chosen] cards while there is a card.
+/// The foot: what failed, and "카드 n장 추가" for the [chosen] cards while there is a card.
 class _SaveBar extends StatelessWidget {
   const _SaveBar({
-    required this.duplicate,
     required this.message,
     required this.chosen,
     required this.saving,
-    required this.onLeaveOut,
-    required this.onAddAnyway,
     required this.onSave,
   });
 
-  final RowDuplicate? duplicate;
   final String? message;
 
   /// How many cards are chosen, or null where the file gave none.
   final int? chosen;
 
   final bool saving;
-  final ValueChanged<int> onLeaveOut;
-  final VoidCallback onAddAnyway;
   final VoidCallback onSave;
 
   @override
@@ -667,12 +720,6 @@ class _SaveBar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpace.s8,
         children: [
-          if (duplicate case final duplicate?)
-            _DuplicateNotice(
-              duplicate: duplicate,
-              onLeaveOut: () => onLeaveOut(duplicate.row),
-              onAddAnyway: onAddAnyway,
-            ),
           if (message case final message?) SpreadsheetAlert(message),
           if (chosen != null)
             AppButton(
@@ -728,17 +775,20 @@ class _HeaderSwitch extends StatelessWidget {
   }
 }
 
-/// A row's card: its round check, its sides and its sheet row.
+/// A row's card: its round check, its sides and its sheet row, over [notice]
+/// where a save stopped at it.
 class _CardRow extends StatelessWidget {
   const _CardRow({
     super.key,
     required this.card,
     required this.selected,
     required this.onToggle,
+    this.notice,
   });
 
   final RowCard card;
   final bool selected;
+  final Widget? notice;
   final VoidCallback? onToggle;
 
   @override
@@ -747,7 +797,7 @@ class _CardRow extends StatelessWidget {
     final colors = AppColors.of(context);
     final front = describeContent(l10n, sidesOf(card.cells).front);
     final row = l10n.spreadsheetRow(card.row);
-    return Semantics(
+    final line = Semantics(
       container: true,
       checked: selected,
       label: l10n.spreadsheetRowCard(card.row, front),
@@ -793,13 +843,30 @@ class _CardRow extends StatelessWidget {
         ),
       ),
     );
+    final notice = this.notice;
+    if (notice == null) return line;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        line,
+        Padding(
+          padding: const EdgeInsets.only(
+            left: AppSpace.s12 + RoundCheck.size + AppSpace.s12,
+            right: AppSpace.s16,
+            bottom: AppSpace.s12,
+          ),
+          child: notice,
+        ),
+      ],
+    );
   }
 }
 
-/// The row a save stopped at, and the two ways on: leaving it out, or adding
-/// it beside the card it repeats.
+/// In the card's own row: what it repeats, and the two ways on, leaving it out
+/// or adding it beside that card.
 class _DuplicateNotice extends StatelessWidget {
   const _DuplicateNotice({
+    super.key,
     required this.duplicate,
     required this.onLeaveOut,
     required this.onAddAnyway,
@@ -812,25 +879,29 @@ class _DuplicateNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final repeats = switch (duplicate) {
+      DuplicateOfStored() => l10n.spreadsheetDuplicateStored,
+      DuplicateOfRow(:final earlier) => l10n.spreadsheetDuplicateRow(earlier),
+    };
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpace.s8,
       children: [
-        SpreadsheetAlert(switch (duplicate) {
-          DuplicateOfStored(:final row) => l10n.spreadsheetDuplicateStored(row),
-          DuplicateOfRow(:final row, :final earlier) =>
-            l10n.spreadsheetDuplicateRow(row, earlier),
-        }),
+        SpreadsheetAlert(
+          repeats,
+          semanticsLabel: '${l10n.spreadsheetRow(duplicate.row)}, $repeats',
+        ),
         Wrap(
           spacing: AppSpace.s8,
           children: [
             AppButton(
-              label: l10n.spreadsheetLeaveOut(duplicate.row),
-              variant: AppButtonVariant.text,
+              label: l10n.spreadsheetLeaveOut,
+              variant: AppButtonVariant.flatTonal,
               onPressed: onLeaveOut,
             ),
             AppButton(
               label: l10n.spreadsheetAddAnyway,
-              variant: AppButtonVariant.text,
+              variant: AppButtonVariant.accentText,
               onPressed: onAddAnyway,
             ),
           ],

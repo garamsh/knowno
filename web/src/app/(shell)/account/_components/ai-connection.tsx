@@ -1,5 +1,4 @@
 import { Section } from "@/design/section";
-import { AiLocked } from "@/features/account";
 
 /**
  * The `mcp` Edge Function on the project's custom domain, which Claude and ChatGPT connect to
@@ -10,13 +9,15 @@ const MCP_SERVER_URL = "https://api.knowno.app/functions/v1/mcp";
 /**
  * "AI 연결": the MCP server's address and how to add it in Claude and in ChatGPT (ADR 0126). It
  * needs no server, so it is drawn while the server cannot be reached too. On 무료 [locked] replaces
- * them with why AI 연결 is not available (`mcp.md` §Plan gate).
+ * them with one line, the phone's (`mcp.md` §Plan gate); 내 플랜 says where 플러스 is started.
  */
 export function AiConnection({ locked = false }: { locked?: boolean }) {
   if (locked) {
     return (
       <Section label="AI 연결">
-        <AiLocked />
+        <p className="rounded-group bg-surface px-4 py-3 text-body text-ink-2">
+          플러스에서 쓸 수 있어요
+        </p>
       </Section>
     );
   }

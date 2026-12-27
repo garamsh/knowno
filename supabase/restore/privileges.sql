@@ -309,6 +309,8 @@ values
   ('function start_assistant_job(uuid, uuid, uuid[], text)', 'service_role', 'execute'),
   ('function store_secrets()', 'service_role', 'execute'),
   ('function store_sync_begin(uuid)', 'service_role', 'execute'),
+  ('function study_analysis_answers()', 'authenticated', 'execute'),
+  ('function study_analysis_answers()', 'service_role', 'execute'),
   ('function study_day_start_hour()', 'authenticated', 'execute'),
   ('function study_day_start_hour()', 'service_role', 'execute'),
   ('function study_days_before(text, timestamp with time zone, integer, integer)', 'authenticated', 'execute'),

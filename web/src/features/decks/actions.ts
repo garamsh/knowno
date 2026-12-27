@@ -1,5 +1,6 @@
 export { createDeck } from "./create-deck";
 export { decorateDeck } from "./decorate-deck";
+export { deleteCard } from "./delete-card";
 export { deleteDeck } from "./delete-deck";
 export { publishDeck, unpublishDeck } from "./publish-deck";
 export { renameDeck } from "./rename-deck";

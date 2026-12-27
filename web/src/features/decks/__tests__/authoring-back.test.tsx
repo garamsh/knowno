@@ -130,7 +130,7 @@ describe("the browser's back on an authoring screen", () => {
     testRouter.push.mockImplementationOnce(() => {
       entryAtPush = onPageEntry();
     });
-    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await userEvent.click(screen.getByRole("button", { name: "만들기" }));
 
     await waitFor(() => {
       expect(testRouter.push).toHaveBeenCalledOnce();

@@ -81,8 +81,11 @@ void main() {
 
     server.offline = false;
     final downloads = server.holdDownloads = Completer<void>();
+    final requests = server.requests;
     final reading = store.read(sent);
-    await pumpEventQueue();
+    while (server.requests == requests) {
+      await pumpEventQueue();
+    }
     store.clear();
     downloads.complete();
     expect(await reading, isNotNull);
@@ -92,6 +95,44 @@ void main() {
     expect(await store.read(sent), isNotNull);
     await store.addImage(preparedImage(3));
     expect(directory.listSync(), hasLength(2));
+  });
+
+  test('a clear while a file is looked for or written keeps no file, where one before it does not touch it', () async {
+    final sent = await store.addImage(preparedImage(1));
+    expect(await store.drain(), isNull);
+    server.shared[('owner', sent)] = storedSound();
+    List<FileSystemEntity> kept() =>
+        directory.existsSync() ? directory.listSync() : const [];
+    store.clear();
+
+    // The read waits for the device to say whether it holds the file.
+    final reading = store.read(sent);
+    store.clear();
+    expect(await reading, isNotNull);
+    expect(kept(), isEmpty);
+
+    // The id is made last before the write, which then waits for the device.
+    store = MediaStore(
+      db,
+      server,
+      directory: directory,
+      clock: () => DateTime.utc(2026, 10, 26),
+      newId: () {
+        scheduleMicrotask(() => store.clear());
+        return const Uuid().v4();
+      },
+    );
+    await store.addImage(preparedImage(2));
+    expect(kept(), isEmpty);
+    expect(await store.fetchShared('owner', [sent]), isEmpty);
+    expect(kept(), isEmpty);
+
+    // Control: with no clear under way each is kept.
+    store = storeOver(server, directory);
+    expect(await store.read(sent), isNotNull);
+    await store.addImage(preparedImage(2));
+    expect(await store.fetchShared('owner', [sent]), hasLength(1));
+    expect(kept(), hasLength(3));
   });
 
   test('an added sound is uploaded as audio of its own type, and another device keeps the file it plays from after the first read (ADR 0112)', () async {

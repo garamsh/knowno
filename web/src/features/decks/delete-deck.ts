@@ -9,9 +9,9 @@ import { field } from "@/supabase/row";
 import { createClient } from "@/supabase/server";
 import { readUserId } from "@/supabase/session";
 
-import { parseCardContent } from "./card-content";
 import { parseDeckId } from "./library";
 import { type MediaId, parseMediaId, releaseUnheld } from "./media";
+import { mediaOfRow } from "./row-media";
 
 /**
  * Deletes the signed-in user's live deck [id] and its live cards as the clients do (ADR 0149):
@@ -58,20 +58,7 @@ export async function deleteDeck(
   const media: MediaId[] = [];
   const image = parseMediaId(field(deck.data[0], "image_media_id"));
   if (image) media.push(image);
-  for (const row of cards.data) {
-    const content = parseCardContent({
-      front: field(row, "front"),
-      back: field(row, "back"),
-      template: field(row, "template"),
-      templateVersion: field(row, "template_version"),
-    });
-    // A card this build cannot read names no file it can find, as on the phone.
-    for (const block of content ? [...content.front, ...content.back] : []) {
-      const named =
-        block.kind === "image" || block.kind === "audio" ? parseMediaId(block.media) : null;
-      if (named) media.push(named);
-    }
-  }
+  media.push(...cards.data.flatMap(mediaOfRow));
   const kept = await releaseUnheld(client, userId, media);
   if (kept.length > 0) console.error(`deleteDeck: media not released: ${kept.join(",")}`);
   return { deleted: true };

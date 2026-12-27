@@ -108,7 +108,7 @@ export function AnkiImport({ close }: { close: () => void }) {
     for (const name of imagesOf([deck])) {
       if (photos.current.has(name)) continue;
       const bytes = pkg.readMedia(name);
-      const image = bytes && (await prepareImage(new Blob([bytes as BlobPart]), "whole"));
+      const image = bytes && (await prepareImage(new Blob([bytes as BlobPart])));
       if (!image) {
         photos.current.set(name, null);
         continue;

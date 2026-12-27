@@ -8,19 +8,24 @@ import { Chip } from "@/design/chip";
 import type { Answer } from "../answer-write";
 import { useSwipe } from "../hooks/use-swipe";
 import type { PreviousAnswer } from "../session";
-import { CardFade, startOf, useCardStep } from "./card-scroll";
+import { CardFade, previousStepsOf, stepsOf, useCardStep } from "./card-scroll";
 
-/** Each grade's name, the line a previous card takes in it, its chip's tone, and its mark. */
+/**
+ * Each grade's name, the line a previous card takes in it, the mark at that card's corner in its
+ * line's colour, and its chip's tone and icon.
+ */
 export const grades = {
   know: {
     name: "안다",
-    line: "border-know",
+    line: "border-know-line text-know-line",
+    mark: "M2.4 9.8L6.8 14L15.6 4.4",
     tone: "know",
     Mark: Check,
   },
   dontKnow: {
     name: "모른다",
-    line: "border-dont-know-text",
+    line: "border-dont-know-line text-dont-know-line",
+    mark: "M4 4L14 14M14 4L4 14",
     tone: "dontKnow",
     Mark: X,
   },
@@ -50,12 +55,15 @@ function previousLabel(answer: Graded): string {
 }
 
 /**
- * A previous card's face (ADR 0151): [front] over [back], or a whole card's one face as [front],
- * in one column centred both ways by auto margins, on the surface inside a 3 px line in
- * [answer]'s colour. The front, [length] characters long (`faceLength`), takes the largest size
- * from the one its length starts at, over a back no larger than `text-deck-name`, at which the
- * face fits whole, as the current card's does (#635). Past the body size it scrolls inside from
- * its top, so a long answer is never cut, its bottom edge fading while more is below.
+ * A previous card's face (ADR 0151, ADR 0339): [front] over [back], or a whole card's one face as
+ * [front], in one column centred down the card by auto margins, on the surface inside a 2.5 px line
+ * in [answer]'s colour, with [answer]'s mark at the top right, which carries no name: the card's
+ * own label says it. The front, [length] characters long (`faceLength`), takes the largest of its
+ * sizes at which the face fits whole, as the current card's does (#635), and the back is never
+ * larger. Both are centred, or both start-aligned once either is past three lines. Past the body
+ * size it scrolls inside from its top, so a long answer is never cut, its bottom edge fading while
+ * more is below; its sides are inset clear of the mark, or its top is in a window as narrow as a phone's at
+ * 200%, where the sides' insets would leave no room for a word.
  */
 export function GradedFace({
   answer,
@@ -70,39 +78,55 @@ export function GradedFace({
   back?: ReactNode;
   className?: string;
 }) {
-  const { frame, box, step, body, more, onScroll } = useCardStep<HTMLSpanElement>(
-    startOf(length, back === undefined ? "text-front" : "text-deck-name"),
+  const { frame, box, step, long, more, onScroll } = useCardStep<HTMLSpanElement>(
+    back === undefined ? stepsOf(length) : previousStepsOf(length),
     front,
   );
+  const under = step === "text-card-body" ? step : "text-previous-back";
   return (
     <span
       ref={frame}
-      className={`relative flex size-full overflow-hidden rounded-previous border-3 bg-surface ${grades[answer].line} ${className}`}
+      className={`relative flex size-full overflow-hidden rounded-previous border-[2.5px] bg-surface shadow-none ${grades[answer].line} ${className}`}
     >
       <span
         ref={box}
         data-card-step={step}
         onScroll={onScroll}
-        className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-4 text-center lg:p-6"
+        className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto px-11 py-4 max-[15rem]:px-4 max-[15rem]:pt-10 lg:py-6 ${long ? "text-start" : "text-center"}`}
       >
-        <span
-          className={`mt-auto ${step} break-keep wrap-break-word text-ink ${body ? "text-start" : ""}`}
-        >
+        <span data-card-text className={`mt-auto ${step} break-keep wrap-break-word text-ink`}>
           {front}
         </span>
         {back !== undefined && (
-          <span className="mt-2 text-card-body break-keep wrap-break-word text-ink-2">{back}</span>
+          <span data-card-text className={`mt-1 ${under} break-keep wrap-break-word text-ink-2`}>
+            {back}
+          </span>
         )}
         <span aria-hidden className="mb-auto" />
       </span>
       {more && <CardFade />}
+      <svg
+        aria-hidden
+        data-testid="grade-mark"
+        viewBox="-0.5 -0.5 20 20"
+        className="pointer-events-none absolute top-4.5 right-4.5 size-5"
+      >
+        <path
+          d={grades[answer].mark}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={3.2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
     </span>
   );
 }
 
 /**
  * A grade's chip, its mark and its word, beside an answer in the whole card's dialog and the
- * session's list. A previous card shows its grade by its fill and line alone (ADR 0105).
+ * session's list. A previous card shows its grade by its line and mark (ADR 0339).
  */
 export function GradeChip({ answer }: { answer: Answer }) {
   const { name, tone, Mark } = grades[answer];
@@ -132,8 +156,8 @@ const reveals = {
 
 /**
  * The card answered just before the current one ([GradedFace]): its front over its back, or a whole
- * card with its blanks filled, its grade by its line alone, with no chip: its accessible name names
- * the grade first. A click opens the whole card. A horizontal touch swipe ([useSwipe]) follows the
+ * card with its blanks filled, its grade by its line and mark, with no chip: its accessible name
+ * names the grade first. A click opens the whole card. A horizontal touch swipe ([useSwipe]) follows the
  * finger, shows the answer it would give behind it, and toward the other answer changes to it; a
  * vertical one scrolls the card where it is taller, and the page otherwise. Without [onRedecide] it is not changed from here, and [label] names it
  * above its sides.

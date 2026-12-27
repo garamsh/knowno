@@ -3,6 +3,7 @@ import 'package:flutter/material.dart' hide Card;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/study/study.dart' show CardPreviewScreen;
+import 'package:knowno/deck/src/editor_group.dart';
 import 'package:knowno/deck/src/table_block.dart';
 import 'package:knowno/design/app_chip.dart';
 import 'package:knowno/design/theme.dart';
@@ -137,6 +138,34 @@ void main() {
               .style,
       };
       expect(styles, hasLength(1), reason: 'one label style');
+      await screens.close();
+    },
+  );
+
+  testWidgets(
+    "the table's edge and its toolbar's words start where the other fields' words do, and its columns fill the width until they no longer fit, then scroll",
+    (tester) async {
+      final screens = await openTable(tester);
+      final words = tester.getRect(shownText('Front').first);
+      final grid = find.descendant(
+        of: find.byType(TableFields),
+        matching: find.byType(Table),
+      );
+      final edge = tester.getRect(grid);
+      expect(edge.left, words.left);
+      expect(tester.getRect(shownText('Add row')).left, words.left);
+      // As far in from the right as from the left.
+      final group = tester.getRect(
+        find.ancestor(of: grid, matching: find.byType(EditorGroup)).first,
+      );
+      expect(group.right - edge.right, edge.left - group.left);
+
+      for (var column = 0; column < 2; column++) {
+        await tap(screens, shownText('Add column'));
+      }
+      final wide = tester.getRect(grid);
+      expect(wide.width, greaterThan(edge.width));
+      expect(tester.getRect(_cell(0)).width, 136);
       await screens.close();
     },
   );
