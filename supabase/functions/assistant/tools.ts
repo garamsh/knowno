@@ -58,7 +58,12 @@ export type Choice = {
 /** What a tool shows the user beside its answer to the model. */
 export type Shown =
   | { readonly kind: "proposal"; readonly proposal: Proposal }
-  | { readonly kind: "choice"; readonly choice: Choice };
+  /** A question, and the sentence on what could not be read that is said before it. */
+  | {
+    readonly kind: "choice";
+    readonly choice: Choice;
+    readonly unread: string | null;
+  };
 
 /** A tool's answer to the model, and what it shows the user, if anything. */
 export type Ran = {
@@ -300,6 +305,12 @@ export const ASSISTANT_TOOLS: readonly ToolSpec[] = [
           minItems: 2,
           maxItems: MAX_OPTIONS,
           items: { type: "string", minLength: 1, maxLength: MAX_OPTION },
+        },
+        unread: {
+          type: "string",
+          maxLength: MAX_PROMPT,
+          description:
+            "Only where the app's note names places of the photos that could not be read for sure: one short sentence, shown to the user before the question, that says where the one or two with the most to learn are and what they are about, and that the user can type them for you to add. Leave out answer keys and places whose words are clear. Say nothing of it in prompt.",
         },
       },
       required: ["prompt", "options"],
@@ -712,6 +723,8 @@ async function proposeChanges(
 export type Earlier = {
   readonly proposals: readonly Proposal[];
   readonly added: ReadonlyMap<string, Added>;
+  /** Whether the user is still to be told of a part of their photos that could not be read. */
+  readonly untold: boolean;
 };
 
 /**
@@ -905,11 +918,17 @@ export function parseChoice(value: Record<string, unknown>): Choice | null {
     : { prompt, options };
 }
 
-function askChoice(args: Record<string, unknown>): Ran {
+function askChoice(args: Record<string, unknown>, untold: boolean): Ran {
   const choice = parseChoice(args);
   if (choice === null) {
     return refuse(
       `ask_choice takes a prompt of 1 to ${MAX_PROMPT} characters and 2 to ${MAX_OPTIONS} options of 1 to ${MAX_OPTION} characters.`,
+    );
+  }
+  const unread = trimmed(args.unread, MAX_PROMPT);
+  if (untold && unread === null) {
+    return refuse(
+      "Not shown yet: the user does not know what could not be read of their photos. Ask again with unread, as its description says, and the question as it was.",
     );
   }
   return {
@@ -918,7 +937,7 @@ function askChoice(args: Record<string, unknown>): Ran {
         "The user picks an option or types an answer as their next message.",
     },
     isError: false,
-    shown: { kind: "choice", choice },
+    shown: { kind: "choice", choice, unread },
   };
 }
 
@@ -972,7 +991,7 @@ export async function runTool(
     case "revise_cards":
       return await reviseCards(args, store, deps, earlier);
     case "ask_choice":
-      return askChoice(args);
+      return askChoice(args, earlier.untold);
     case "read_photo_job":
       return await readPhotoJob(args, photos);
     case "cancel_photo_job":

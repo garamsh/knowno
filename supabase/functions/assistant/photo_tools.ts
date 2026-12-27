@@ -18,12 +18,18 @@ import {
   readJob,
   type Started,
   startJob,
+  UNSURE_HEADING,
 } from "./jobs.ts";
-import type { Incoming } from "./history.ts";
+import { type Incoming, sinceJob } from "./history.ts";
 import type { Ran } from "./tools.ts";
 
 /** The most characters of readings one `read_photo_job` answers; at least one photo's is answered. */
 export const READ_PAGE = 60_000;
+/**
+ * The most characters of readings a message carries by itself once 말랑이 has replied to them; the
+ * rest waits behind `read_photo_job`. Whole in every message, ten photos spent a day's tokens in six.
+ */
+export const LATER_PAGE = 12_000;
 
 /** What the photos of one message need: whose they are, and how to reach the database and the work. */
 export type PhotoContext = {
@@ -72,6 +78,8 @@ export type Attended =
   | {
     readonly kind: "read";
     readonly jobs: ReadonlyMap<string, string>;
+    /** Whether they name a part that could not be read, which the user is still to be told. */
+    readonly untold: boolean;
     readonly refused: string | null;
   };
 
@@ -97,7 +105,7 @@ const REFUSED: Readonly<Record<Exclude<Started, "started">, string>> = {
  * call. Neither needs a model: a job left to one was started twice, or not at all.
  */
 export async function attendPhotos(
-  incoming: Pick<Incoming, "jobs" | "unread">,
+  incoming: Pick<Incoming, "jobs" | "unread" | "turns">,
   context: PhotoContext,
 ): Promise<Attended> {
   let refused: string | null = null;
@@ -119,14 +127,20 @@ export async function attendPhotos(
   }
   const latest = incoming.jobs.at(-1);
   const jobs = new Map<string, string>();
+  let untold = false;
   if (latest !== undefined) {
     const job = await unlessDown(
       readJob(context.userId, latest, context.supabase),
       undefined,
     );
-    if (job !== undefined) jobs.set(latest, whatWasRead(latest, job));
+    if (job !== undefined) {
+      const { fresh } = sinceJob(incoming, latest);
+      const read = whatWasRead(latest, job, fresh);
+      jobs.set(latest, read.note);
+      untold = fresh && read.unsure;
+    }
   }
-  return { kind: "read", jobs, refused };
+  return { kind: "read", jobs, untold, refused };
 }
 
 /** [answer], or [down] when Supabase did not give it. */
@@ -139,44 +153,90 @@ async function unlessDown<T, D>(answer: Promise<T>, down: D): Promise<T | D> {
   }
 }
 
-/** The app's note of the photo job [id]: what was read of its photos, up to a page. */
-function whatWasRead(id: string, job: Job | null): string {
+/** The heading's line. `\W` would take Korean letters for marks, and the page before it with them. */
+const UNSURE = new RegExp(`^[ \\t#*_]*${UNSURE_HEADING}[ \\t:*_]*$`, "im");
+
+/** [reading] without its last section, and the places that section says could not be read for sure. */
+function unsureOf(reading: string): { text: string; unsure: string[] } {
+  const heading = reading.match(UNSURE);
+  if (heading?.index === undefined) return { text: reading, unsure: [] };
+  return {
+    text: reading.slice(0, heading.index).trimEnd(),
+    unsure: reading.slice(heading.index + heading[0].length).split("\n")
+      .map((line) => line.replace(/^[\s\-*•]+/, "").trim())
+      .filter((line) =>
+        /[\p{L}\p{N}]{2}/u.test(line) && !/^(none|없음)[ .]*$/i.test(line)
+      ),
+  };
+}
+
+/**
+ * The app's note of the photo job [id]: what was read of its photos, up to a page, a shorter one
+ * once 말랑이 has replied to them. What could not be read is to be told while it is [fresh], in the
+ * first reply, and is afterwards named as told: left to the model, it was dropped without a word.
+ */
+function whatWasRead(
+  id: string,
+  job: Job | null,
+  fresh: boolean,
+): { note: string; unsure: boolean } {
   if (job === null) {
-    return `Photo job ${id}: what it read is no longer kept. Ask the user to attach the photos again if you need them.`;
+    return {
+      note:
+        `Photo job ${id}: what it read is no longer kept. Ask the user to attach the photos again if you need them.`,
+      unsure: false,
+    };
   }
   if (job.status === "running") {
     const { photos, queued } = counts(job);
-    return `Photo job ${id} is still reading: ${queued} of ${photos} photos are left. Tell the user; what it read comes once it is done.`;
+    return {
+      note:
+        `Photo job ${id} is still reading: ${queued} of ${photos} photos are left. Tell the user; what it read comes once it is done.`,
+      unsure: false,
+    };
   }
-  const { readings, next } = page(job, 1);
+  const { readings, next } = page(job, 1, fresh ? READ_PAGE : LATER_PAGE);
+  const last = job.photos.at(-1)?.position;
+  const read = readings.map((one) => ({ ...one, ...unsureOf(one.text) }));
+  const unsure = read.flatMap(({ photo, unsure }) =>
+    unsure.map((place) => `- photo ${photo}: ${place}`)
+  );
   const unread = job.photos.filter((photo) => photo.reading === null);
-  return [
+  const note = [
     `What was read of the user's photos, photo job ${id}:`,
-    ...readings.map(({ photo, cut, text }) =>
+    ...read.map(({ photo, cut, text }) =>
       `Photo ${photo}${cut ? ", read only in part" : ""}:\n${text}`
     ),
+    ...(unsure.length === 0 ? [] : [
+      `${
+        fresh
+          ? "Could not be read for sure, and the user does not know it yet. Give it one short sentence in this reply: where on the page it is, what it is about by its topic, and that they can type it for you to add. With ask_choice, that sentence goes in unread and nowhere else, and the question goes by the learner's marks as ever"
+          : "Could not be read for sure, as the user was told; do not say it again. Make no card of it unless they typed it"
+      }:\n${unsure.join("\n")}`,
+    ]),
     ...(unread.length === 0 ? [] : [
       `Not read: ${
         unread.map((photo) => `photo ${photo.position} (${photo.status})`)
           .join(", ")
       }. A skipped photo ran out of today's tokens.`,
     ]),
-    ...(next === null
-      ? []
-      : [`From photo ${next} on, call read_photo_job with from ${next}.`]),
+    ...(next === null ? [] : [
+      `Photos ${next} to ${last} are read too and not given here. Before making cards of the rest, or of anything not above, call read_photo_job with from ${next}.`,
+    ]),
   ].join("\n\n");
+  return { note, unsure: unsure.length > 0 };
 }
 
 type Reading = { photo: number; cut: boolean; text: string };
 
-/** The readings of [job] from position [from] that fit `READ_PAGE`, and the first that does not. */
-function page(job: Job, from: number) {
+/** The readings of [job] from position [from] that fit [most] characters, and the first that does not. */
+function page(job: Job, from: number, most: number) {
   const readings: Reading[] = [];
   let size = 0;
   for (const photo of job.photos) {
     if (photo.position < from || photo.reading === null) continue;
     const length = [...photo.reading].length;
-    if (readings.length > 0 && size + length > READ_PAGE) {
+    if (readings.length > 0 && size + length > most) {
       return { readings, next: photo.position };
     }
     readings.push({
@@ -202,7 +262,7 @@ export async function readPhotoJob(
   }
   const job = await readJob(context.userId, jobId, context.supabase);
   if (job === null) return refuse(NO_JOB);
-  const { readings, next } = page(job, from);
+  const { readings, next } = page(job, from, READ_PAGE);
   return {
     content: {
       job_id: jobId,

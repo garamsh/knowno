@@ -174,6 +174,8 @@ export async function converse(
   // Whether a call's text was marked interim and no text has followed it yet: the next text
   // is sent after a paragraph break, for a client that does not read `interim`.
   let separate = false;
+  // Whether what could not be read is still to be asked of a question: a second one passes without.
+  let untold = attended.untold;
   // Whether the model opened web search, with `OPEN_SEARCH`, in this reply.
   let searching = false;
   const tools = configuration.webSearch
@@ -284,7 +286,7 @@ export async function converse(
             call.input,
             store,
             deps,
-            { proposals, added },
+            { proposals, added, untold },
             skills,
             photos,
             incoming.timeZone,
@@ -302,8 +304,17 @@ export async function converse(
         send("proposal", shown);
       } else if (ran.shown?.kind === "choice") {
         asked = ran.shown.choice;
+        if (attended.untold && ran.shown.unread !== null) {
+          send("text", {
+            delta: streamed || separate
+              ? `${PARAGRAPH_BREAK}${ran.shown.unread}`
+              : ran.shown.unread,
+          });
+          separate = false;
+        }
         send("choice", asked);
       }
+      if (call.name === "ask_choice") untold = false;
       results.push({
         call,
         content: typeof ran.content === "string"

@@ -14,7 +14,7 @@ import { createHandler } from "./handler.ts";
 import { MAX_DESCRIBED, MAX_TURN_TEXT, MAX_TURNS } from "./history.ts";
 import { MAX_REPLY_TEXT, MAX_REQUEST_BYTES } from "./message.ts";
 import { STALE_MS } from "./poll.ts";
-import { READ_PAGE } from "./photo_tools.ts";
+import { LATER_PAGE, READ_PAGE } from "./photo_tools.ts";
 import {
   ASSISTANT_PHOTO_ESTIMATE_TOKENS,
   READING_PROMPT,
@@ -3356,9 +3356,146 @@ Deno.test("only the latest job's readings are sent, a page of them, and one stil
   });
   assert.ok(long.includes("Photo 1, read only in part:\n111"));
   assert.ok(!long.includes("222"));
-  assert.match(long, /From photo 2 on, call read_photo_job with from 2/);
+  assert.match(long, /Photos 2 to 2 are .* call read_photo_job with from 2/);
   assert.match(await told(() => {}), /still reading: 2 of 2 photos are left/);
   assert.match(await told(() => {}, false), /no longer kept/);
+});
+
+/** A chat over a done job of [readings], one a photo, up to [later]'s turns after the job is done. */
+async function toldAfter(readings: readonly string[], later: readonly Row[]) {
+  const fake = seed();
+  const photos = readings.map((_, index) => photoOf(index + 1));
+  const id = jobOf(fake, ADA, photos);
+  const job = fake.jobs.get(id)!;
+  for (const [index, reading] of readings.entries()) {
+    Object.assign(job.photos[index]!, { status: "read", cut: false, reading });
+  }
+  job.status = "done";
+  fake.replies.push(says("네"));
+  await send(fake, {
+    body: {
+      messages: [
+        { role: "user", text: "카드로", photos },
+        { role: "assistant", text: "", job: { id, photos: photos.length } },
+        { role: "user", text: "사진 읽기가 끝났어요." },
+        ...later,
+      ],
+    },
+  });
+  return String(input(fake.requests[0]!).at(-1)!.content);
+}
+
+const ASKED = {
+  role: "assistant",
+  text: "",
+  choice: { prompt: "무엇부터 할까요?", options: ["별표 친 것", "전부"] },
+};
+
+Deno.test("the readings are whole in the first reply to them and cut to a shorter page after it, the rest named", async () => {
+  const readings = ["가", "나", "다"].map((letter) =>
+    letter.repeat(LATER_PAGE / 2)
+  );
+  const first = await toldAfter(readings, []);
+  assert.ok(readings.every((reading) => first.includes(reading)));
+  assert.ok(!first.includes("read_photo_job"));
+  const after = await toldAfter(readings, [
+    ASKED,
+    { role: "user", text: "전부" },
+  ]);
+  assert.ok(after.includes(readings[1]!) && !after.includes(readings[2]!));
+  assert.match(after, /Photos 3 to 3 are read too .* with from 3\./);
+});
+
+Deno.test("a place that could not be read is the model's to tell in its first reply, and named as told after it", async () => {
+  const reading =
+    "# 조선\n- 태조\n\n## Not read for sure\n- 오른쪽 위 손글씨: 훈구와 사림";
+  const first = await toldAfter(["# 고려", reading], []);
+  assert.match(
+    first,
+    /the user does not know it yet[^]*\n- photo 2: 오른쪽 위/,
+  );
+  assert.ok(!first.includes("Not read for sure"));
+  const after = await toldAfter(["# 고려", reading], [
+    ASKED,
+    { role: "user", text: "전부" },
+  ]);
+  assert.match(after, /do not say it again[^]*\n- photo 2: 오른쪽 위/);
+  assert.doesNotMatch(
+    await toldAfter(["# 고려", "# 조선\n\n## Not read for sure\nnone."], []),
+    /not be read for sure/i,
+  );
+});
+
+Deno.test("an answer to the question about the photos is told to be of a sample, against one in the user's own words, a draft shown and no question", async () => {
+  const picked = await toldAfter(["# 조선"], [
+    ASKED,
+    { role: "user", text: "전부" },
+  ]);
+  assert.match(picked, /picked an option[^]*3 to 5 cards in all/);
+  const own = await toldAfter(["# 조선"], [
+    ASKED,
+    { role: "user", text: "세종만 다 해 줘" },
+  ]);
+  assert.match(own, /own words[^]*make exactly that/);
+  const drafts = (count: number) =>
+    toldAfter(["# 조선"], [
+      ASKED,
+      { role: "user", text: "전부" },
+      ...Array.from({ length: count }, (_, index) => [
+        {
+          role: "assistant",
+          text: "어때요?",
+          proposals: [{
+            ...PROPOSAL,
+            id: `${PROPOSAL.id.slice(0, -1)}${index}`,
+          }],
+        },
+        { role: "user", text: "나머지도" },
+      ]).flat(),
+    ]);
+  assert.match(await drafts(1), /are a sample[^]*every fact/);
+  for (const text of [await drafts(2), await toldAfter(["# 조선"], [])]) {
+    assert.doesNotMatch(text, /sample/);
+  }
+});
+
+Deno.test("a question that leaves out what could not be read is asked again once, and the sentence on it is said before the question", async () => {
+  const ask = (unread?: string) =>
+    calls_("ask_choice", {
+      prompt: "무엇부터 할까요?",
+      options: ["별표 친 것", "전부"],
+      ...(unread !== undefined && { unread }),
+    });
+  const play = async (reading: string, ...replies: Fake["replies"]) => {
+    const fake = seed();
+    const id = jobOf(fake, ADA, [photoOf(1)]);
+    const job = fake.jobs.get(id)!;
+    Object.assign(job.photos[0]!, { status: "read", cut: false, reading });
+    job.status = "done";
+    fake.replies.push(...replies);
+    const { events } = await send(fake, { body: afterJob(id) });
+    return {
+      requests: fake.requests.length,
+      events: events.filter((e) => e.event !== "usage")
+        .map((e) => [e.event, e.data.delta ?? e.data.prompt]),
+    };
+  };
+  const unsure = "# 조선\n\n## Not read for sure\n- 오른쪽 위: 훈구와 사림";
+  const said = "오른쪽 위 훈구와 사림 필기는 읽지 못했어요.";
+  const question = ["choice", "무엇부터 할까요?"];
+  const told = { requests: 2, events: [["text", said], question] };
+  assert.deepEqual(await play(unsure, ask(), ask(said)), told);
+  assert.deepEqual(await play(unsure, ask(said)), { ...told, requests: 1 });
+  assert.deepEqual(
+    await play(unsure, ask(), ask()),
+    { requests: 2, events: [question] },
+    "a model that never says it still asks",
+  );
+  assert.deepEqual(
+    await play("# 조선", ask(said)),
+    { requests: 1, events: [question] },
+    "nothing was unread",
+  );
 });
 
 Deno.test("photos whose job is refused are said to the model with the reason, and read with a later message, against photos that start one", async () => {
@@ -3585,6 +3722,8 @@ Deno.test("a photo read as lying on its side is read again turned, each answer a
   ]);
   assert.equal(explained.reading, "# 1단원");
   assert.deepEqual(explained.shown, ["as sent", 8]);
+  const last = await readOf(["# 조선\n\nTop edge: top"]);
+  assert.equal(last.reading, "# 조선", "Korean letters are no marks");
   assert.equal(right.calls, 2);
   assert.equal(right.charged, 240, "both calls are charged");
   // A page whose top points left, first taken for right: turned that way it stands on its head.
@@ -3838,8 +3977,6 @@ Deno.test("a job the database ended, by the budget or a third failed read, has i
 
   fake.storageDown = false;
   await runWorker(fake);
-  const last = await readOf(["# 조선\n\nTop edge: top"]);
-  assert.equal(last.reading, "# 조선", "Korean letters are no marks");
   assert.deepEqual(
     [...fake.deleted].sort(),
     photos.map((p) => `${ADA}/${p}`).sort(),

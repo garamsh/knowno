@@ -25,6 +25,7 @@ import {
   type StepUsage,
   unclearedJobs,
   unreadPhotos,
+  UNSURE_HEADING,
 } from "./jobs.ts";
 import {
   ADAPTERS,
@@ -70,8 +71,9 @@ Write down what the page teaches, faithfully and completely, in Markdown:
 - lists as lists, and tables as Markdown tables with their rows and columns;
 - each word or term with its meaning, example or note as the page gives them;
 - handwriting, highlights and marks the learner made, noted as such;
-- a part you cannot read as [?].
-Write only what the photo holds: do not make cards, summarise, translate or add facts.`;
+- a part you cannot read as [?], never as a guess.
+Write only what the photo holds: do not make cards, summarise, translate or add facts.
+Then look over what you wrote down, the handwriting first, and always end with a section headed "${UNSURE_HEADING}": one line for each place that teaches something and that you could not read, or whose words as you wrote them make no sense together. Say where on the page it is and what it is about, from its title or the words around it, in the page's language. A place you did read is not one, however small or faint it is, nor is an answer key or a page number. When there is none, write "none".`;
 
 /** A photo's first read, which also asks how the photo lies. */
 const ASKING_PROMPT = `${READING_PROMPT}\n\n${LYING_RULE}`;

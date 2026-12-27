@@ -18,6 +18,8 @@ export const PHOTO_BUCKET = "assistant-photos";
 export const MAX_JOB_PHOTOS = 50;
 /** The longest reading a photo keeps, as the table holds it. */
 export const MAX_READING = 50_000;
+/** The heading a reading ends with over the places of the photo that could not be read for sure. */
+export const UNSURE_HEADING = "Not read for sure";
 /** How long a photo's signed address lets the provider fetch it. */
 export const PHOTO_URL_SECONDS = 600;
 
