@@ -3580,7 +3580,14 @@ Deno.test("a card that may repeat is shown beside the earlier one of its own nam
     ...PROPOSAL,
     groups: [{
       ...group,
-      cards: [king("나루", 295), king("보람", 761), king("가온", 434)]
+      cards: [
+        king("나루", 295),
+        card(
+          "보람 왕은 언제 즉위해 어떤 변화를 일으켰나요?",
+          "761년에 즉위해 항구를 열었어요.",
+        ),
+        king("가온", 434),
+      ]
         .map((one, index) => ({
           id: `01920000-0000-7000-8000-00000000090${index}`,
           card: one,
@@ -3594,10 +3601,7 @@ Deno.test("a card that may repeat is shown beside the earlier one of its own nam
       groups: [{
         title: "왕",
         format: "text",
-        cards: [card(
-          "보람 왕은 언제 즉위했고 무엇을 열었나요?",
-          "761년에 왕위에 올라 항구를 열었어요.",
-        )],
+        cards: [king("보람", 761)],
       }],
     }),
     says("더했어요."),
