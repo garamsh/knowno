@@ -161,7 +161,7 @@ test("an admin writes a card form's skill as a draft that only admins are served
   await guide.fill(`${seed ?? ""}\n- An e2e rule: blank nothing twice.`);
   await edit.getByRole("textbox", { name: "메모" }).fill("e2e");
   await edit.getByRole("button", { name: "초안으로 저장", exact: true }).click();
-  const panel = page.getByRole("region", { name: "빈칸 문장 · 초안 (관리자만 테스트 중)" });
+  const panel = page.getByRole("region", { name: "빈칸 문장 · 초안 (관리자만 시험 중)" });
   await expect(panel).toBeVisible();
   await panel.getByText(/^빈칸 문장 스킬 v\d+ → v\d+ 다른 점$/).click();
   await expect(panel.getByText("An e2e rule: blank nothing twice.").first()).toBeVisible();

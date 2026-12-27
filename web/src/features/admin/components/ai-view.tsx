@@ -310,7 +310,7 @@ function ResultsTable({
             ? ["(사용 중)"]
             : []),
           ...(configurations.some((c) => c.label === "test" && serves(c, result))
-            ? ["(테스트)"]
+            ? ["(시험)"]
             : []),
         ];
         return (
@@ -357,7 +357,7 @@ function ResultsTable({
 
 /**
  * One plan's panel: its draft against its active configuration, the lines its prompt changes,
- * collapsed, the trial, 테스트 끝내기 and 모두에게 적용, each asked first, then the form for a new
+ * collapsed, the trial, 시험 끝내기 and 모두에게 적용, each asked first, then the form for a new
  * draft; without a draft, its active configuration and the same form.
  */
 function Panel({
@@ -383,7 +383,7 @@ function Panel({
   const usd = active === null ? null : usdPerPhoto(active.model);
   return (
     <Card
-      title={draft === null ? `${name} 구성 바꾸기` : `${name} · 초안 (관리자만 테스트 중)`}
+      title={draft === null ? `${name} 구성 바꾸기` : `${name} · 초안 (관리자만 시험 중)`}
       action={
         <Link
           href={close}
@@ -437,8 +437,8 @@ function Panel({
         {draft !== null && (
           <div className="flex flex-wrap items-start gap-2 px-4 py-3">
             <ConfirmAction
-              label="테스트 끝내기"
-              question="테스트를 끝낼까요? 관리자도 지금 구성을 쓰게 돼요."
+              label="시험 끝내기"
+              question="시험을 끝낼까요? 관리자도 지금 구성을 쓰게 돼요."
               confirmLabel="끝내기"
               action={clearAiTest.bind(null, plan)}
             />

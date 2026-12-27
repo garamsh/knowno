@@ -392,7 +392,7 @@ describe("노트", () => {
       "만든 사람 other@example.com",
       "카드 2장",
       "가져오기 3회",
-      "첫 신고 2026-10-18",
+      "첫 신고 2026.10.18",
       "신고 2",
     ]);
     // Latin is reported but hidden, German has no report, Diary is private.
@@ -945,7 +945,7 @@ describe("the users pages", () => {
       "/users?status=active",
     );
     expect(panel.queryByRole("link", { name: "크게 보기" })).not.toBeInTheDocument();
-    expect(panel.getByText("가입").nextSibling).toHaveTextContent(/^\d{4}-\d{2}-\d{2}$/);
+    expect(panel.getByText("가입").nextSibling).toHaveTextContent(/^\d{4}\.\d{2}\.\d{2}$/);
     // 요금제 바꾸기 stands beside the plan.
     expect(
       within(panel.getByRole("region", { name: "요금제" }))
@@ -980,7 +980,7 @@ describe("the users pages", () => {
     ).toBeInTheDocument();
     const account = within(screen.getByRole("region", { name: "계정" }));
     expect(account.getByText("이번 달 사진").nextSibling).toHaveTextContent("4장 / 한 달 10장");
-    expect(account.getByText("마지막 학습").nextSibling).toHaveTextContent("2026-10-18 09:30");
+    expect(account.getByText("마지막 학습").nextSibling).toHaveTextContent("2026.10.18 09:30");
     expect(account.getByText("노트와 카드").nextSibling).toHaveTextContent("2개, 3장");
     expect(screen.queryByRole("link", { name: "목록으로" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /삭제|편집/ })).not.toBeInTheDocument();
@@ -1012,7 +1012,7 @@ describe("the users pages", () => {
       month === 12
         ? `${String(year + 1)}-01-01`
         : `${String(year)}-${String(month + 1).padStart(2, "0")}-01`;
-    expect(plan.getByText("다음 갱신").nextSibling).toHaveTextContent(renewal);
+    expect(plan.getByText("다음 갱신").nextSibling).toHaveTextContent(renewal.replaceAll("-", "."));
     expect(screen.queryByRole("form", { name: "요금제 지정" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "요금제 바꾸기" }));
     const sheet = within(screen.getByRole("dialog", { name: "요금제 바꾸기" }));
@@ -1315,8 +1315,8 @@ describe("the plans page", () => {
         .getAllByRole("listitem")
         .map((row) => row.textContent),
     ).toEqual([
-      "한 달 10장 · 지금 가입 시 적용2026-10-26 00:00부터 · 기존 사용자는 갱신일부터",
-      "하루 30장2026-10-19 00:00부터 · 기존 사용자는 갱신일부터",
+      "한 달 10장 · 지금 가입 시 적용2026.10.26 00:00부터 · 기존 사용자는 갱신일부터",
+      "하루 30장2026.10.19 00:00부터 · 기존 사용자는 갱신일부터",
     ]);
     await user.click(free.getByRole("button", { name: "닫기" }));
     const pro = await open("플러스");
@@ -1488,7 +1488,9 @@ describe("스페셜", () => {
     expect(granted.getByText("지정한 곳", { selector: "dt" }).nextSibling).toHaveTextContent(
       "관리자",
     );
-    expect(granted.getByText("마지막 날", { selector: "dt" }).nextSibling).toHaveTextContent(ends);
+    expect(granted.getByText("마지막 날", { selector: "dt" }).nextSibling).toHaveTextContent(
+      ends.replaceAll("-", "."),
+    );
     const account = within(screen.getAllByRole("region", { name: "계정" }).at(-1) as HTMLElement);
     expect(account.getByText("오늘 사진").nextSibling).toHaveTextContent("4장 / 제한 없음");
 
@@ -1538,7 +1540,7 @@ describe("스페셜", () => {
         "스토어 구독",
       );
       expect(plan.getByText("구독 갱신", { selector: "dt" }).nextSibling).toHaveTextContent(
-        endsAt.slice(0, 10),
+        endsAt.slice(0, 10).replaceAll("-", "."),
       );
       // Control: a renewing grant is not shown as ending, and no admin grant row stands.
       expect(plan.queryByText("구독 끝")).toBeNull();
@@ -1552,7 +1554,7 @@ describe("스페셜", () => {
       const plan = planGroup();
       expect(plan.getByText("요금제", { selector: "dt" }).nextSibling).toHaveTextContent("프로");
       expect(plan.getByText("구독 끝", { selector: "dt" }).nextSibling).toHaveTextContent(
-        endsAt.slice(0, 10),
+        endsAt.slice(0, 10).replaceAll("-", "."),
       );
       expect(plan.queryByText("구독 갱신")).toBeNull();
     });
@@ -1678,7 +1680,9 @@ describe("a user's plan", () => {
     expect(granted.getByText("한도", { selector: "dt" }).nextSibling).toHaveTextContent(
       "무제한 (하루 1000장까지)",
     );
-    expect(granted.getByText("마지막 날", { selector: "dt" }).nextSibling).toHaveTextContent(ends);
+    expect(granted.getByText("마지막 날", { selector: "dt" }).nextSibling).toHaveTextContent(
+      ends.replaceAll("-", "."),
+    );
     // A row at the end of the plan's group while the grant stands.
     expect(granted.getAllByRole("button").map((button) => button.textContent)).toEqual([
       "요금제 바꾸기",

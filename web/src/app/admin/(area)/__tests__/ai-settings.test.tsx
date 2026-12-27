@@ -258,9 +258,7 @@ describe("a plan's draft: its provider, model and prompt saved after a check, tr
 
     const user = userEvent.setup();
     await ai();
-    const panel = within(
-      screen.getByRole("region", { name: "플러스 · 초안 (관리자만 테스트 중)" }),
-    );
+    const panel = within(screen.getByRole("region", { name: "플러스 · 초안 (관리자만 시험 중)" }));
     expect(
       panel.getByRole("heading", {
         name: "제공자 OpenRouter → Anthropic · 모델 anthropic/claude-haiku-5.5 → claude-haiku-5-5 · 프롬프트 v1 → v2",
@@ -268,7 +266,7 @@ describe("a plan's draft: its provider, model and prompt saved after a check, tr
     ).toBeInTheDocument();
     const trial = within(panel.getByRole("region", { name: "플러스 사진 한 장으로 시험" }));
     await user.upload(
-      trial.getByLabelText("사진"),
+      trial.getByLabelText("사진 고르기"),
       new File([new Uint8Array([1, 2, 3])], "page.jpg", { type: "image/jpeg" }),
     );
     await user.click(trial.getByRole("button", { name: "시험하기" }));
@@ -341,20 +339,20 @@ describe("a plan's draft: its provider, model and prompt saved after a check, tr
     });
     const user = userEvent.setup();
     await ai({ plan: "max" });
-    const panel = within(screen.getByRole("region", { name: "프로 · 초안 (관리자만 테스트 중)" }));
-    await user.click(panel.getByRole("button", { name: "테스트 끝내기" }));
+    const panel = within(screen.getByRole("region", { name: "프로 · 초안 (관리자만 시험 중)" }));
+    await user.click(panel.getByRole("button", { name: "시험 끝내기" }));
     await user.click(panel.getByRole("button", { name: "끝내기" }));
     expect(
-      await panel.findByText("테스트를 끝냈어요. 관리자도 사용 중인 설정을 써요."),
+      await panel.findByText("시험을 끝냈어요. 관리자도 사용 중인 설정을 써요."),
     ).toBeInTheDocument();
     expect(admin.calls).toContain('admin_clear_ai_test {"plan":"max"}');
     expect(await clearAiTest("max")).toEqual({
       changed: false,
-      message: "테스트 중인 설정이 없어요.",
+      message: "시험 중인 설정이 없어요.",
     });
     expect(await activateAiConfiguration("max")).toEqual({
       changed: false,
-      message: "테스트 중인 설정이 없어요.",
+      message: "시험 중인 설정이 없어요.",
     });
   });
 
@@ -383,7 +381,7 @@ describe("a plan's draft: its provider, model and prompt saved after a check, tr
     });
     expect(await clearAiTest("special")).toEqual({
       changed: false,
-      message: "테스트 중인 설정이 없어요.",
+      message: "시험 중인 설정이 없어요.",
     });
 
     const sentBefore = sent.length;

@@ -12,6 +12,6 @@ export async function clearTriageTest(): Promise<ActionResult> {
   if (result.data) refresh();
   return {
     changed: result.data,
-    message: result.data ? "테스트를 끝냈어요." : "테스트 중인 구성이 없어요.",
+    message: result.data ? "시험을 끝냈어요." : "시험 중인 구성이 없어요.",
   };
 }

@@ -55,6 +55,6 @@ export function planFacts(plan: UserPlan, renewal: string, timeZone: string): Fa
             formatDate(studyDayStart(grant.endsAt - 1, timeZone), timeZone),
           ] as const,
         ]),
-    ["다음 갱신", renewal],
+    ["다음 갱신", renewal.replaceAll("-", ".")],
   ];
 }

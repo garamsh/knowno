@@ -1,4 +1,4 @@
-/** [time] as its date and minute in [timeZone], as "2026-10-19 14:03". */
+/** [time] as its date and minute in [timeZone], as "2026.10.19 14:03". */
 export function formatTime(time: number, timeZone: string): string {
   return new Intl.DateTimeFormat("sv-SE", {
     timeZone,
@@ -8,17 +8,21 @@ export function formatTime(time: number, timeZone: string): string {
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
-  }).format(time);
+  })
+    .format(time)
+    .replaceAll("-", ".");
 }
 
-/** [time] as its date in [timeZone], as "2026-10-19". */
+/** [time] as its date in [timeZone], as "2026.10.19". */
 export function formatDate(time: number, timeZone: string): string {
   return new Intl.DateTimeFormat("sv-SE", {
     timeZone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(time);
+  })
+    .format(time)
+    .replaceAll("-", ".");
 }
 
 /** Dollars with four decimals, as "$0.0540". */

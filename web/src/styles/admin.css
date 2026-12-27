@@ -99,15 +99,36 @@ body:has([data-admin]) {
   font-variant-numeric: tabular-nums;
 }
 
-/* Without the edge, a button and a surface on the surface's colour are told apart by a line. */
-@layer components {
-  body:has([data-admin]) :is(.rounded-button.bg-surface, .rounded-button.text-dont-know-text) {
-    border: 1px solid var(--color-outline);
-    padding-inline: calc(var(--spacing) * 2.75);
-    font-weight: 400;
-  }
-  body:has([data-admin]) .rounded-group.bg-surface {
-    border: 1px solid var(--color-hairline);
+/* Without the edge, a button and a surface on the surface's colour are told apart by a line.
+   Outside the layers, so the padding and weight win over the button's utilities. */
+body:has([data-admin]) :is(.rounded-button.bg-surface, .rounded-button.text-dont-know-text) {
+  border: 1px solid var(--color-outline);
+  padding-inline: calc(var(--spacing) * 2.75);
+  font-weight: 400;
+}
+body:has([data-admin]) .rounded-group.bg-surface {
+  border: 1px solid var(--color-hairline);
+}
+
+/* A select draws the design's chevron, in the second ink of each theme. */
+body:has([data-admin]) {
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2355628a' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  --chevron-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a3b0cf' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+}
+body:has([data-admin]) select {
+  appearance: none;
+  background-image: var(--chevron);
+  background-repeat: no-repeat;
+  background-position: right 11px center;
+  background-size: 16px;
+  padding-right: 34px;
+}
+:root[data-theme="dark"] body:has([data-admin]) select {
+  background-image: var(--chevron-dark);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) body:has([data-admin]) select {
+    background-image: var(--chevron-dark);
   }
 }
 

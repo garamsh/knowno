@@ -171,9 +171,7 @@ describe("AI's plans", () => {
 describe("AI's panel", () => {
   it("opens the first plan with a draft, saying what the draft changes, and its prompt's lines collapsed, in words as well as colour", async () => {
     await ai();
-    const panel = within(
-      screen.getByRole("region", { name: "플러스 · 초안 (관리자만 테스트 중)" }),
-    );
+    const panel = within(screen.getByRole("region", { name: "플러스 · 초안 (관리자만 시험 중)" }));
     expect(
       panel.getByRole("heading", { name: "제공자·모델 그대로 · 프롬프트 v1 → v2" }),
     ).toBeInTheDocument();
@@ -186,7 +184,7 @@ describe("AI's panel", () => {
         .map((line) => line.textContent),
     ).toEqual(["Prompt v8.", "−뺌: Keep each fact.", "+더함: Name the rule."]);
     expect(panel.getByRole("button", { name: "모두에게 적용" })).toHaveClass("bg-primary");
-    expect(panel.getByRole("button", { name: "테스트 끝내기" })).not.toHaveClass("bg-primary");
+    expect(panel.getByRole("button", { name: "시험 끝내기" })).not.toHaveClass("bg-primary");
     // The table marks the plan shown.
     expect(screen.getAllByRole("row")[2]).toHaveClass("lg:bg-accent/12");
   });
@@ -220,9 +218,7 @@ describe("AI's panel", () => {
     draft.provider = "anthropic";
     draft.model = "claude-haiku-5-5";
     await ai({ plan: "pro" });
-    const panel = within(
-      screen.getByRole("region", { name: "플러스 · 초안 (관리자만 테스트 중)" }),
-    );
+    const panel = within(screen.getByRole("region", { name: "플러스 · 초안 (관리자만 시험 중)" }));
     expect(
       panel.getByRole("heading", {
         name: `제공자 OpenRouter → Anthropic · 모델 ${haiku} → claude-haiku-5-5 · 프롬프트 v1 → v2`,
@@ -291,7 +287,7 @@ describe("AI's results", () => {
         "실패율 5.0%",
       ],
       [
-        `OpenRouter · ${haiku} · v2 (테스트)`,
+        `OpenRouter · ${haiku} · v2 (시험)`,
         "호출 10",
         "카드 없음 0",
         "형식 오류 1",
@@ -362,9 +358,7 @@ describe("AI", () => {
     expect(document.querySelectorAll(".break-all")).toHaveLength(0);
     const table = within(screen.getByRole("table", { name: "요금제별 사용 중인 구성" }));
     for (const model of table.getAllByText(haiku)) expect(model).toHaveClass("inline-block");
-    const panel = within(
-      screen.getByRole("region", { name: "플러스 · 초안 (관리자만 테스트 중)" }),
-    );
+    const panel = within(screen.getByRole("region", { name: "플러스 · 초안 (관리자만 시험 중)" }));
     expect(panel.getByText(haiku)).toHaveClass("inline-block");
   });
 });

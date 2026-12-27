@@ -23,6 +23,7 @@ export function SidePanel({
         href={close}
         aria-hidden
         tabIndex={-1}
+        data-scrim
         className="fixed inset-0 z-20 bg-scrim 2xl:hidden"
       />
       <aside
@@ -60,6 +61,7 @@ export function ChosenColumn({
           href={close}
           aria-hidden
           tabIndex={-1}
+          data-scrim
           className="fixed inset-0 z-20 bg-scrim 2xl:hidden"
         />
       )}

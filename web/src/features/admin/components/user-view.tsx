@@ -82,7 +82,8 @@ export function UserView({
     </>
   );
   const revoke = user.plan.grant !== null && (
-    <div>
+    // A text button keeps 4 px beside its words, which this takes back to the terms' column.
+    <div className="-ml-1">
       <SheetConfirm
         look="text"
         label="무료로 되돌리기"

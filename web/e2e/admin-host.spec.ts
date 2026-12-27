@@ -30,6 +30,7 @@ async function capture(page: Page, name: string, widths: readonly number[] = [39
     await page.setViewportSize({ width, height });
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
+      await expect(page.getByText("불러오는 중이에요.")).toHaveCount(0);
       // The theme's own lockup is a lazy image the switch has just shown.
       await page.waitForFunction(() =>
         [...document.images].every((image) => image.offsetParent === null || image.complete),
@@ -530,7 +531,7 @@ test.describe("signed in", () => {
       page.getByRole("heading", { level: 1, name: "사진 읽기", exact: true }),
     ).toBeVisible();
     const panel = page.getByRole("region", {
-      name: "플러스 · 초안 (관리자만 테스트 중)",
+      name: "플러스 · 초안 (관리자만 시험 중)",
       exact: true,
     });
     await expect(panel.getByRole("button", { name: "모두에게 적용", exact: true })).toBeVisible();
@@ -578,7 +579,7 @@ test.describe("signed in", () => {
       page.getByRole("heading", { level: 1, name: "말랑이", exact: true }),
     ).toBeVisible();
     const panel = page.getByRole("region", {
-      name: "플러스 · 초안 (관리자만 테스트 중)",
+      name: "플러스 · 초안 (관리자만 시험 중)",
       exact: true,
     });
     await expect(panel.getByRole("button", { name: "모두에게 적용", exact: true })).toBeVisible();

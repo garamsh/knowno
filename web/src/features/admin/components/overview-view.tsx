@@ -219,7 +219,7 @@ export function OverviewView({
           }
         />
       </dl>
-      <div className="grid items-start gap-4.5 xl:grid-cols-2">
+      <div className="grid gap-4.5 xl:grid-cols-2">
         <Card
           title="하루에 읽은 사진"
           action={
