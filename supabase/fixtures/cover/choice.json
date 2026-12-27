@@ -1,0 +1,20 @@
+[
+  {"case": "the owner's choice before the name", "id": "00000000-0000-4000-8000-000000000001", "name": "한국사", "icon": "cover:teapot", "cover": "teapot"},
+  {"case": "an old icon before the name", "id": "00000000-0000-4000-8000-000000000001", "name": "한국사", "icon": "flask", "cover": "candle"},
+  {"case": "layers is no choice", "id": "00000000-0000-4000-8000-000000000001", "name": "한국사", "icon": "layers", "cover": "comb-pot"},
+  {"case": "a cover this build does not know is no choice", "id": "00000000-0000-4000-8000-000000000001", "name": "한국사", "icon": "cover:rocket", "cover": "comb-pot"},
+  {"case": "the name before the subject and the cards", "id": "00000000-0000-4000-8000-000000000001", "name": "한국사", "icon": "auto:teapot", "subject": "english", "cover": "comb-pot"},
+  {"case": "the subject before the cards", "id": "00000000-0000-4000-8000-000000000001", "name": "3단원", "icon": "auto:daruma", "subject": "english", "cover": "teapot"},
+  {"case": "the cards where the name says nothing", "id": "00000000-0000-4000-8000-000000000001", "name": "3단원", "icon": "auto:daruma", "cover": "daruma"},
+  {"case": "a subject that says no one cover", "id": "00000000-0000-4000-8000-000000000001", "name": "3단원", "icon": "auto:daruma", "subject": "science", "cover": "daruma"},
+  {"case": "nothing known of 00000000-0000-4000-8000-000000000000", "id": "00000000-0000-4000-8000-000000000000", "name": "3단원", "cover": "snail"},
+  {"case": "nothing known of 00000000-0000-4000-8000-000000000001", "id": "00000000-0000-4000-8000-000000000001", "name": "3단원", "cover": "snail"},
+  {"case": "nothing known of 00000000-0000-4000-8000-000000000002", "id": "00000000-0000-4000-8000-000000000002", "name": "3단원", "cover": "snail"},
+  {"case": "nothing known of 00000000-0000-4000-8000-000000000003", "id": "00000000-0000-4000-8000-000000000003", "name": "3단원", "cover": "snail"},
+  {"case": "nothing known of 2265b1f5-91b7-4d8f-8cd6-1027c386bbc4", "id": "2265b1f5-91b7-4d8f-8cd6-1027c386bbc4", "name": "3단원", "cover": "mushroom"},
+  {"case": "nothing known of 414c343c-1e2f-47ed-8c2c-78e57311d8a3", "id": "414c343c-1e2f-47ed-8c2c-78e57311d8a3", "name": "3단원", "cover": "mitten"},
+  {"case": "nothing known of a6cecc1b-612e-4c9e-835b-7ce418072e8c", "id": "a6cecc1b-612e-4c9e-835b-7ce418072e8c", "name": "3단원", "cover": "acorn"},
+  {"case": "nothing known of 0741c7a8-e4b0-4d5f-863c-9b816ec9d286", "id": "0741c7a8-e4b0-4d5f-863c-9b816ec9d286", "name": "3단원", "cover": "mitten"},
+  {"case": "nothing known of c324c985-c464-4008-8b22-442e7204e52d", "id": "c324c985-c464-4008-8b22-442e7204e52d", "name": "3단원", "cover": "shell"},
+  {"case": "nothing known of b8b6d8fe-cd44-43a9-8975-1a2bf1fd42a2", "id": "b8b6d8fe-cd44-43a9-8975-1a2bf1fd42a2", "name": "3단원", "cover": "shell"}
+]
