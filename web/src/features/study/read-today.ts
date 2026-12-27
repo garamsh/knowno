@@ -25,7 +25,13 @@ import {
   studyDayWindow,
 } from "./queue";
 import { type StudyDayCount, studyDayCounts } from "./stats";
-import { dailyNewCards, type DayLoad, dayLoad, type StudyDayTotal } from "./study-time";
+import {
+  dailyNewCards,
+  dailyReviews,
+  type DayLoad,
+  dayLoad,
+  type StudyDayTotal,
+} from "./study-time";
 
 /** An answer stored in today's study day. Times are milliseconds since the epoch. */
 export type TodayAnswer = {
@@ -151,13 +157,15 @@ export async function readToday(
   const firstAnswers = [...firstToday].flatMap(([cardId, at]) =>
     lastBefore.has(cardId) ? [] : [{ cardId, at }],
   );
-  const load = dayLoad(
-    window.days,
-    dueAtStart(states.states, firstToday, lastBefore, start, timeZone),
-  );
+  const { reviewed, due } = reviewsAtStart(states.states, firstToday, lastBefore, start, timeZone);
+  const load = dayLoad(window.days, reviewed.length + due.length);
+  const taken = dailyReviews(load, minutes.dailyMinutes);
   return {
     today: {
-      day: studyDay(now, firstAnswers, timeZone, dailyNewCards(load, minutes.dailyMinutes)),
+      day: studyDay(now, firstAnswers, timeZone, dailyNewCards(load, minutes.dailyMinutes), {
+        extraReviews: reviewed.slice(taken),
+        waiting: due.slice(Math.max(0, taken - reviewed.length)),
+      }),
       answers,
       load,
       dailyMinutes: minutes.dailyMinutes,
@@ -172,24 +180,30 @@ export async function readToday(
 }
 
 /**
- * The reviews due in the study day starting at [start] as they stood when it started, so
- * answering during it does not change them: the cards due before it ends that were not answered
- * in it, in [firstToday], and the cards answered in it that had an answer before it, in
- * [lastBefore].
+ * The reviews due in the study day starting at [start] as they stood when it started, so answering
+ * during it does not change them: `reviewed`, the cards answered in it, in the order of
+ * [firstToday], that had an answer before it, in [lastBefore]; and `due`, the cards due before it
+ * ends that were not answered in it, earliest due first, a tie broken by the card's id as on every
+ * client.
  */
-function dueAtStart(
+function reviewsAtStart(
   states: CardStates,
   firstToday: ReadonlyMap<CardId, number>,
   lastBefore: ReadonlyMap<CardId, number>,
   start: number,
   timeZone: string,
-): number {
+): { reviewed: CardId[]; due: CardId[] } {
   const end = studyDayEnd(start, timeZone);
-  let due = [...lastBefore.keys()].filter((cardId) => firstToday.has(cardId)).length;
-  for (const [cardId, state] of Object.entries(states)) {
-    if (state && !firstToday.has(cardId as CardId) && state.due < end) due += 1;
+  const due: { cardId: CardId; at: number }[] = [];
+  for (const [id, state] of Object.entries(states)) {
+    const cardId = id as CardId;
+    if (state && !firstToday.has(cardId) && state.due < end) due.push({ cardId, at: state.due });
   }
-  return due;
+  due.sort((a, b) => a.at - b.at || (a.cardId < b.cardId ? -1 : 1));
+  return {
+    reviewed: [...firstToday.keys()].filter((cardId) => lastBefore.has(cardId)),
+    due: due.map(({ cardId }) => cardId),
+  };
 }
 
 /**

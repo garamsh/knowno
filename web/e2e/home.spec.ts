@@ -546,6 +546,9 @@ test("draws 홈 as one screen with the owner's 481 cards over four notes on a 19
     })),
   );
   expect(states.error).toBeNull();
+  // At three seconds a card, 20 minutes would take 460 of them and let the rest wait (ADR 0289).
+  const settings = await db.rpc("save_study_settings", { daily_minutes: 30, updated_at: time });
+  expect(settings.error).toBeNull();
 
   await page.goto("/");
   const sky = page.getByRole("region", { name: "오늘 481장" });
