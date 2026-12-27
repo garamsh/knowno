@@ -10,7 +10,7 @@ import { server } from "@/testing/mocks/server";
 import { setRequestCookies } from "@/testing/next-headers";
 import { signedInCookies } from "@/testing/session";
 
-import { cardsPerRequest, readCardStates } from "../card-memories";
+import { cardsPerRequest, readCardStates, refreshMemory } from "../card-memories";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
 
@@ -101,7 +101,8 @@ describe("readCardStates", () => {
     if (kept) kept.fuzz_factor = 0.5;
 
     expect(Object.keys(await read())).toEqual([last]);
-    expect(requests(stalePage)).toHaveLength(2);
+    // The first page is read twice, the second once.
+    expect(requests(stalePage)).toHaveLength(3);
     expect(postgrest.rows.card_memories).toHaveLength(1);
     expect(log).toHaveBeenCalledTimes(cardsPerRequest);
   });
@@ -119,5 +120,50 @@ describe("readCardStates", () => {
     expect(Object.keys(await read())).toHaveLength(cardsPerRequest + 1);
     expect(sent).toBe(1);
     expect(postgrest.rows.card_memories).toHaveLength(0);
+  });
+
+  // The memory computed first is stored last, over the changed answer's own.
+  it.each(["a page's read", "an answer's save"])(
+    "computes again a card whose answer changed between %s and its store",
+    async (by) => {
+      seedAnswered(1);
+      const id = uuidOf("card0") as CardId;
+      const known = (await read())[id];
+      postgrest.rows.card_memories = [];
+      let stores = 0;
+      server.use(
+        http.post(`${supabaseUrl}/rest/v1/card_memories`, () => {
+          stores += 1;
+          if (stores > 1) return;
+          const [review] = postgrest.rows.reviews.splice(0);
+          postgrest.seed("reviews", { ...review, rating: "again" });
+        }),
+      );
+
+      if (by === "a page's read") await read();
+      else await refreshMemory(await createClient(), testUser.id, id);
+
+      expect(stores).toBe(2);
+      const due = Date.parse(String(postgrest.rows.card_memories[0]?.due));
+      expect(due).toBeLessThan(known?.due ?? 0);
+      expect((await read())[id]?.due).toBe(due);
+    },
+  );
+
+  it("keeps the pages stored before a page that fails, and goes on from them", async () => {
+    seedAnswered(cardsPerRequest + 1);
+    let pages = 0;
+    server.use(
+      http.post(`${supabaseUrl}/rest/v1/rpc/stale_card_memories`, () => {
+        pages += 1;
+        // The first page is read twice.
+        return pages === 3 ? HttpResponse.json({ code: "57014" }, { status: 500 }) : undefined;
+      }),
+    );
+
+    expect(await readCardStates(await createClient(), testUser.id)).toHaveProperty("failure");
+    expect(postgrest.rows.card_memories).toHaveLength(cardsPerRequest);
+    expect(Object.keys(await read())).toHaveLength(cardsPerRequest + 1);
+    expect(postgrest.rows.card_memories).toHaveLength(cardsPerRequest + 1);
   });
 });

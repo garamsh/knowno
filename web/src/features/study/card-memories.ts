@@ -70,29 +70,40 @@ export async function readCardStates(
 /**
  * Computes and stores the memory of every card `stale_card_memories` returns, reading each page on
  * from the last card of the one before, so a card that stays stale is met once. Returns what it
- * computed, stored or not.
+ * computed, stored or not. A failure keeps the pages stored before it, so the next read goes on
+ * from them.
  */
 async function refreshStaleMemories(
   supabase: Supabase,
   userId: string,
 ): Promise<{ states: CardStates } | { failure: ServerFailure | "unreadable" }> {
   const states: CardStates = {};
-  let models: ModelChange[] | undefined;
+  let start: { models: ModelChange[]; revision: number } | undefined;
   let storing: Promise<boolean> = Promise.resolve(true);
   let after: string | null = null;
   for (;;) {
     const read = await supabase
       .rpc("stale_card_memories", { max_cards: cardsPerRequest, after_card_id: after })
       .abortSignal(AbortSignal.timeout(requestTimeoutMs));
-    if (read.error) return { failure: classifyFailure(read.error, read.status) };
+    if (read.error) {
+      await storing;
+      return { failure: classifyFailure(read.error, read.status) };
+    }
     const rows: unknown = read.data;
     if (!Array.isArray(rows)) return { failure: "unreadable" };
     if (rows.length === 0) break;
-    if (!models) {
-      const [ran, engine] = await Promise.all([readModels(supabase, userId), readyServerEngine()]);
+    if (!start) {
+      const [ran, latest, engine] = await Promise.all([
+        readModels(supabase, userId),
+        readLatestRevision(supabase, userId),
+        readyServerEngine(),
+      ]);
       if ("failure" in ran) return ran;
+      if ("failure" in latest) return latest;
       if ("failure" in engine) return engine;
-      models = ran.models;
+      start = { models: ran.models, revision: latest.revision };
+      // The page is read again, so that every answer changed after it has a later revision.
+      continue;
     }
     const memories: MemoryRow[] = [];
     for (const row of rows) {
@@ -100,7 +111,7 @@ async function refreshStaleMemories(
       if (typeof cardId !== "string") return { failure: "unreadable" };
       after = cardId;
       const answers = parseAnswers(row);
-      const memory = answers && memoryOf(userId, cardId, answers, models);
+      const memory = answers && memoryOf(userId, cardId, answers, start.models);
       if (!memory) continue;
       memories.push(memory.row);
       states[cardId as CardId] = memory.state;
@@ -109,43 +120,100 @@ async function refreshStaleMemories(
     storing = storing.then((stored) => stored && storeMemories(supabase, memories));
     if (rows.length < cardsPerRequest) break;
   }
-  await storing;
+  if ((await storing) && start) {
+    for (const cardId of await readChangedCards(supabase, userId, start.revision)) {
+      if (states[cardId]) await refreshMemory(supabase, userId, cardId);
+    }
+  }
   return { states };
 }
 
+/** The most times `refreshMemory` computes a card whose answers change while it does. */
+const refreshAttempts = 3;
+
 /**
- * Computes the memory of [cardId] from every answer stored for it and stores it. A failure is
- * logged and leaves the memory stale, which the next `readCardStates` computes again.
+ * Computes the memory of [cardId] from every answer stored for it and stores it, again where an
+ * answer changed in between: a memory stored after a change it does not hold is not listed as
+ * stale. A failure is logged and leaves the memory stale, which the next `readCardStates` computes
+ * again.
  */
 export async function refreshMemory(
   supabase: Supabase,
   userId: string,
   cardId: CardId,
 ): Promise<void> {
-  const [read, ran, engine] = await Promise.all([
-    selectAll((from, to, counted) =>
-      supabase
-        .from("reviews")
-        .select("rating, reviewed_at, fuzz_factor", counted ? { count: "exact" } : {})
-        .eq("user_id", userId)
-        .eq("card_id", cardId)
-        .order("reviewed_at")
-        .order("id")
-        .range(from, to)
-        .abortSignal(AbortSignal.timeout(requestTimeoutMs)),
-    ),
-    readModels(supabase, userId),
-    readyServerEngine(),
-  ]);
-  if ("failure" in read || "failure" in ran || "failure" in engine) {
-    console.error(`the memory of card ${cardId} was not computed`);
-    return;
+  for (let attempt = 0; attempt < refreshAttempts; attempt += 1) {
+    const [read, ran, engine] = await Promise.all([
+      selectAll((from, to, counted) =>
+        supabase
+          .from("reviews")
+          .select("rating, reviewed_at, fuzz_factor, revision", counted ? { count: "exact" } : {})
+          .eq("user_id", userId)
+          .eq("card_id", cardId)
+          .order("reviewed_at")
+          .order("id")
+          .range(from, to)
+          .abortSignal(AbortSignal.timeout(requestTimeoutMs)),
+      ),
+      readModels(supabase, userId),
+      readyServerEngine(),
+    ]);
+    if ("failure" in read || "failure" in ran || "failure" in engine) {
+      console.error(`the memory of card ${cardId} was not computed`);
+      return;
+    }
+    const answers = allParsed(read.rows, (row) =>
+      parseAnswer(field(row, "rating"), field(row, "reviewed_at"), field(row, "fuzz_factor")),
+    );
+    const memory = answers && memoryOf(userId, cardId, answers, ran.models);
+    if (!memory || !(await storeMemories(supabase, [memory.row]))) return;
+    const latest = Math.max(...read.rows.map((row) => Number(field(row, "revision"))));
+    const changed = await readChangedCards(supabase, userId, latest);
+    if (!changed.includes(cardId)) return;
   }
-  const answers = allParsed(read.rows, (row) =>
-    parseAnswer(field(row, "rating"), field(row, "reviewed_at"), field(row, "fuzz_factor")),
+}
+
+/** The revision of [userId]'s answer stored or changed last, or 0 without one. */
+async function readLatestRevision(
+  supabase: Supabase,
+  userId: string,
+): Promise<{ revision: number } | { failure: ServerFailure | "unreadable" }> {
+  const read = await supabase
+    .from("reviews")
+    .select("revision")
+    .eq("user_id", userId)
+    .order("revision", { ascending: false })
+    .limit(1)
+    .abortSignal(AbortSignal.timeout(requestTimeoutMs));
+  if (read.error) return { failure: classifyFailure(read.error, read.status) };
+  const revision: unknown = read.data.length === 0 ? 0 : field(read.data[0], "revision");
+  return typeof revision === "number" ? { revision } : { failure: "unreadable" };
+}
+
+/**
+ * The cards of [userId] with an answer stored or changed after [revision], each once; none, and
+ * the failure logged, when they cannot be read.
+ */
+async function readChangedCards(
+  supabase: Supabase,
+  userId: string,
+  revision: number,
+): Promise<CardId[]> {
+  const read = await selectAll((from, to, counted) =>
+    supabase
+      .from("reviews")
+      .select("card_id", counted ? { count: "exact" } : {})
+      .eq("user_id", userId)
+      .gt("revision", revision)
+      .order("revision")
+      .range(from, to)
+      .abortSignal(AbortSignal.timeout(requestTimeoutMs)),
   );
-  const memory = answers && memoryOf(userId, cardId, answers, ran.models);
-  if (memory) await storeMemories(supabase, [memory.row]);
+  if ("failure" in read) {
+    console.error(`the answers changed since were not read: ${read.failure}`);
+    return [];
+  }
+  return [...new Set(read.rows.map((row) => String(field(row, "card_id")) as CardId))];
 }
 
 /** Every change of model of [userId]'s account, oldest first; none for one on FSRS-7 alone. */

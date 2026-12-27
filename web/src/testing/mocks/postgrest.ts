@@ -128,6 +128,8 @@ function passes(row: Row, column: string, filter: string): boolean {
       const list = operand.replace(/^\(|\)$/g, "").split(",");
       return list.map((item) => item.replace(/^"|"$/g, "")).includes(String(value));
     }
+    case "gt":
+      return typeof value === "number" && value > Number(operand);
     case "lt":
       return typeof value === "string" && Date.parse(value) < Date.parse(operand);
     case "gte":
@@ -191,7 +193,10 @@ function ordered(rows: Row[], order: string | null): Row[] {
   if (order === null) return rows;
   const [column = "", direction] = order.split(".");
   const sign = direction === "desc" ? -1 : 1;
-  const key = (row: Row) => String(row[column]);
+  const key = (row: Row) => {
+    const value = row[column];
+    return typeof value === "number" ? value : String(value);
+  };
   return rows.toSorted((a, b) => sign * (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
 }
 

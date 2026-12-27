@@ -16,6 +16,7 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 - **The browser sends the answer alone.** `recordAnswer` stores it, then computes the card's memory from every answer stored for it and stores that. The answer is saved whether or not the memory is.
 - **`recordAnswer` keeps its address and reads past what older tabs send,** so a tab opened before this change goes on saving.
 - **A page that shows study state first brings the memories behind their answers up to date:** 500 cards at a time, each card met once a read. A card the engine refuses is passed over, and a memory the server does not store counts for that page alone.
+- **After it stores memories, the web looks for answers changed since it read them,** and computes those cards again. A memory stored after a change it does not hold covers as many answers and has a later revision than they do, so the server does not list it as behind.
 - **The record computes from the answers,** which it reads anyway for the past weeks, and leaves out a card the engine refuses rather than showing nothing.
 - **The web reads and writes no `card_states`.** This supersedes ADR 0022's state computed in the browser and, on the web, [ADR 0047](0047-read-the-web-record-through-two-server-functions-and-fold-it-through-the-engine-on-the-server.md)'s `study_record_cards` and its card that reads as `unreadable`.
 
@@ -24,7 +25,8 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 - An account's first page after it moves to the web's new tables, or after a change of model, waits while every reviewed card is computed; the pages after it do not.
 - A web build from before this change reads `card_states`, which no longer holds the answers given on this one.
 - An account that may not write computes its behind memories at every page.
-- An answer costs the reads of its card's answers and of the account's models on top of its write.
+- An answer costs the reads of its card's answers and of the account's models, and one for answers changed since, on top of its write.
+- A process that stops between storing a memory and that look can leave such a memory until the card's next answer.
 
 ## Signs the decision was wrong
 
