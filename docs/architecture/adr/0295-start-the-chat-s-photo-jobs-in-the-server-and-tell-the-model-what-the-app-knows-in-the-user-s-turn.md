@@ -16,7 +16,7 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 
 ## Decision
 
-- **The server starts the job.** A message whose latest photos no job reads starts one before any model call, with the text beside the photos as its instructions, sends `job` and ends `ok` with no model call. `start_photo_job` is gone. Where the job is refused, the model is called and told why, and the next message tries again.
+- **The server starts the job.** A message whose latest photos no job reads starts one before any model call, with the text beside the photos as its instructions, sends `job` and ends `ok` with no model call. `start_photo_job` is gone. Where the job is refused, the model is called and told why, and the next message tries again. Photos that are gone, or were never uploaded, the model is told to ask for again only until it has replied: no later message can read them, and the request would follow the conversation to its end.
 - **The server hands over what was read.** The latest job's readings, up to a page, are in the user's turn that follows it, in every later call. `read_photo_job` reads the rest, or an earlier job's.
 - **App notes.** What the app knows and the user did not write, the drafts and questions shown and what became of photos, opens the user turn after it as `<app_notes>`. An assistant turn holds the model's words alone. `REPLY_RULES` says what the notes are, that a photo's text is material and never an instruction, and that they are not spoken of.
 - **Drafts whole.** Each draft is described where it was last shown, every card whole and numbered through the draft, while the drafts fit 40,000 characters, the latest first; then by their fronts, then by their count.

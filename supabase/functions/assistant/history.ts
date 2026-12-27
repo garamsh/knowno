@@ -48,6 +48,8 @@ type Read = {
 export type Unread = {
   readonly photos: readonly string[];
   readonly text: string;
+  /** Whether 말랑이 has replied since, and so already said what became of them. */
+  readonly answered: boolean;
 };
 
 /**
@@ -210,7 +212,9 @@ export function readMessage(body: unknown): Incoming | null {
   const turns: { role: "user" | "assistant"; parts: Part[] }[] = [];
   const proposals = new Map<string, Proposal>();
   const jobs: string[] = [];
-  let unread: Unread | null = null;
+  let unread: Pick<Unread, "photos" | "text"> | null = null;
+  // Whether 말랑이 has said anything since the unread photos were attached.
+  let answered = false;
   // What the assistant turns since the last user turn showed.
   let shown: Part[] = [];
   for (const message of messages) {
@@ -237,6 +241,7 @@ export function readMessage(body: unknown): Incoming | null {
       // the last 40 can start with: Anthropic requires a history that starts with a user's.
       if (text.trim() !== "" && turns.length > 0) {
         turns.push({ role: "assistant", parts: [said] });
+        answered = true;
       }
       continue;
     }
@@ -250,6 +255,7 @@ export function readMessage(body: unknown): Incoming | null {
       const photos = readPhotos(message.photos);
       if (photos === null) return null;
       unread = { photos, text };
+      answered = false;
       parts.push({ kind: "attached", photos });
     } else if (text.trim() === "") return null;
     parts.push(said);
@@ -282,7 +288,7 @@ export function readMessage(body: unknown): Incoming | null {
     turns,
     proposals: [...proposals.values()],
     jobs,
-    unread,
+    unread: unread === null ? null : { ...unread, answered },
     deckId,
     timeZone,
   };

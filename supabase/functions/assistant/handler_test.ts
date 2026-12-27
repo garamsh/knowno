@@ -3264,6 +3264,32 @@ Deno.test("photos of a day whose tokens ran out meanwhile are not read, and the 
         messages: [{ role: "user", text: "읽어 줘", photos: [photoOf(3)] }],
       }),
     }),
+Deno.test("photos that are gone are said to be so until 말랑이 has replied, against ones that wait for another job", async () => {
+  const told = async (reply: string, spoil: (fake: Fake) => void) => {
+    const fake = seed();
+    spoil(fake);
+    fake.replies.push(says("네"));
+    await send(fake, {
+      body: {
+        messages: [
+          { role: "user", text: "읽어 줘", photos: [photoOf(3)] },
+          { role: "assistant", text: reply },
+          { role: "user", text: "그럼 사과 카드 만들어 줘" },
+        ],
+      },
+    });
+    return String(input(fake.requests[0]!)[0]!.content);
+  };
+  const gone = await told("다시 붙여 주세요.", () => {});
+  assert.match(gone, /attached 1 photos\. They were not read\.\n/);
+  // A reply that failed before any text said nothing.
+  assert.match(await told("", () => {}), /attach them again/);
+  const busy = await told("잠시만요.", (fake) => {
+    jobOf(fake, ADA, [photoOf(1)]);
+  });
+  assert.match(busy, /still being read/);
+});
+
   );
   await response.text();
   assert.equal(fake.jobs.size, 0);

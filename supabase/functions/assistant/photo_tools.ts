@@ -75,6 +75,9 @@ export type Attended =
     readonly refused: string | null;
   };
 
+/** The refusals that asking again does not change: the photos are gone, or were never there. */
+const LASTING: ReadonlySet<Started> = new Set(["bad_photos", "missing_photos"]);
+
 const REFUSED: Readonly<Record<Exclude<Started, "started">, string>> = {
   busy:
     "They wait, for earlier photos are still being read: tell the user, and they are read when the user next writes after that.",
@@ -110,7 +113,9 @@ export async function attendPhotos(
       await context.kick();
       return { kind: "started", id, photos: photos.length };
     }
-    refused = REFUSED[started];
+    refused = incoming.unread.answered && LASTING.has(started)
+      ? "They were not read."
+      : REFUSED[started];
   }
   const latest = incoming.jobs.at(-1);
   const jobs = new Map<string, string>();
