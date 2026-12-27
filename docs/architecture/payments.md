@@ -4,7 +4,7 @@ How a purchase becomes a plan: RevenueCat, the `store-webhook` Edge Function, st
 
 ## Current decisions
 
-- A store purchase is made in the app through RevenueCat, whose app user id is the Supabase user id (the app logs in to RevenueCat with it before any purchase). The entitlement `plus` is plan `pro`, shown 플러스; plan versions and limits are unchanged.
+- A store purchase is made in the app through RevenueCat, whose app user id is the Supabase user id (the app checks that RevenueCat is logged in with it before any offer, purchase or restore, and sells nothing while it is not, [ADR 0321](adr/0321-sell-and-restore-only-under-the-signed-in-user-s-name-and-sync-a-plan-the-store-shows-ahead-of-the-server.md)). The entitlement `plus` is plan `pro`, shown 플러스; plan versions and limits are unchanged.
 - RevenueCat posts every event to the `store-webhook` function with the `Authorization` value the owner set. The function treats the event as a trigger only (and the sync route, for the caller alone, does the same read): it reads the current entitlements of every user the event names, by `app_user_id`, `original_app_user_id` or `aliases`, or for a `TRANSFER` by the ids on both sides, with `GET /v1/subscribers/{app_user_id}` and sets or ends the user's store grant ([`server-plans.md`](server-plans.md) §Store plans).
 - A store grant never replaces an admin grant or 무제한, and a store event never ends one; each store change is in the audit log.
 - A subscription set to renew keeps 플러스 for 6 hours past its end, while the store has yet to report the renewal. A cancelled, refunded, paused, prepaid or granted one, and one in its grace period, ends at its end ([ADR 0320](adr/0320-keep-a-renewing-store-grant-for-6-hours-past-its-end-and-read-revenuecat-again-after-each-apply.md)).
@@ -12,8 +12,8 @@ How a purchase becomes a plan: RevenueCat, the `store-webhook` Edge Function, st
 - An account deleted while a store subscription is active keeps being billed by the store until the user cancels there, so the app's deletion confirmation says so and offers 구독 관리, and deletion is never blocked (#914, carried out in #912).
 - Right after a purchase or restore, the app calls the function's sync route so the plan does not wait on a webhook: `POST {SUPABASE_URL}/functions/v1/store-webhook/sync` with the user's session as `Authorization: Bearer <access token>` and the project's publishable key as `apikey` (`supabase_flutter`'s `functions.invoke('store-webhook/sync')` sends both). No body is read and the function acts on the caller alone. It answers `200` `{"outcome": "applied", "result": ...}`, then the app reads `my_plan()`; `401` for no valid session; `429` with `Retry-After: 600` past 10 calls in 10 minutes; `502` or `503` where a retry later may help. The app treats a failed call as non-fatal: RevenueCat's webhook still follows.
 - The app reads `my_plan()` for 내 플랜: plan, source, the store grant's end or renewal, and the period's photos used and limit.
-- The server's grant is the one source of who holds 플러스: the `private` store grant `store-webhook` sets from RevenueCat's current entitlements, beside admin grants, read through `my_plan()`. Every paid gate in the app follows `planProvider`, which reads `my_plan()`, and never RevenueCat's `CustomerInfo`; RevenueCat's SDK is used only to show the offering, buy, restore and name the store's management page. After a purchase or a restore the app refreshes the plan from the server. Web sales (#895, Toss Payments) and any later direct store integration are other writers of the same grant, and the app and `my_plan()` do not change for them.
-- The app is one flow for every store: the build's store gives RevenueCat's public key and a fallback management page (data in `connectPurchases`), RevenueCat's current offering gives the package `$rc_monthly`, the package is bought, and the plan is read from the server. No widget names a store; the purchase sheet's copy says "the store" (스토어), and RevenueCat's management page opens for 구독 관리, with Google Play's own subscriptions page for `app.knowno` where RevenueCat gives none.
+- The server's grant is the one source of who holds 플러스: the `private` store grant `store-webhook` sets from RevenueCat's current entitlements, beside admin grants, read through `my_plan()`. Every paid gate in the app follows `planProvider`, which reads `my_plan()`, and never RevenueCat's `CustomerInfo`; RevenueCat's SDK is used only to show the offering, buy, restore, name the store's management page and say that the server may be behind, when the app asks it to sync ([ADR 0321](adr/0321-sell-and-restore-only-under-the-signed-in-user-s-name-and-sync-a-plan-the-store-shows-ahead-of-the-server.md)). After a purchase or a restore the app refreshes the plan from the server. Web sales (#895, Toss Payments) and any later direct store integration are other writers of the same grant, and the app and `my_plan()` do not change for them.
+- The app is one flow for every store: the build's store gives RevenueCat's public key and a fallback management page (data in `connectPurchases`), RevenueCat's current offering gives the packages `$rc_monthly` and `$rc_annual`, the chosen one is bought, and the plan is read from the server. No widget names a store; the purchase sheet's copy says "the store" (스토어), and RevenueCat's management page opens for 구독 관리, with Google Play's own subscriptions page for `app.knowno` where RevenueCat gives none.
 - The app holds only RevenueCat's public SDK keys, `REVENUECAT_APPLE_API_KEY` and `REVENUECAT_GOOGLE_API_KEY` in `app/config/dev.json` (added by #885), which are not secrets. The two secrets below are in Vault and never in the app, the web or a function secret.
 
 ## Store identifiers
@@ -24,12 +24,12 @@ Fixed once created: a store does not rename them, and no price goes into an ID.
 |---|---|
 | RevenueCat entitlement | `plus` |
 | RevenueCat offering | `default` (current) |
-| RevenueCat package | `$rc_monthly` |
+| RevenueCat packages | `$rc_monthly`, `$rc_annual` |
 | App Store subscription group | `knowno Plus` |
 | App Store product | `app.knowno.plus.monthly` |
-| Google Play product | `plus`, base plan `monthly` |
+| Google Play product | `plus`, base plans `monthly` and `yearly` |
 
-The app reads the package `$rc_monthly` from the current offering (`default`) and hard-codes no store product ID.
+The app reads the packages `$rc_monthly` and `$rc_annual` from the current offering (`default`) and hard-codes no store product ID.
 
 Change rules:
 
@@ -67,11 +67,11 @@ Done once, outside the repository. Labels are RevenueCat's and Apple's and may d
 
 11. **Google Play.** Labels are Google Play Console's and RevenueCat's and may differ; the dashboards were not read.
     1. **App.** In Play Console, create the app with the package name `app.knowno` and upload a first build to a testing track (Play sells nothing until a build with the billing permission is uploaded).
-    2. **Product.** Under Monetize with Play → Products → Subscriptions, create the subscription with the product ID `plus` and add the base plan `monthly` (auto-renewing, monthly, the price in KRW), then activate it.
+    2. **Product.** Under Monetize with Play → Products → Subscriptions, create the subscription with the product ID `plus` and add the base plans `monthly` (auto-renewing, monthly, a grace period of 7 days) and `yearly` (auto-renewing, yearly, a grace period of 14 days), each with its price in KRW and available in Korea alone, then activate them.
     3. **RevenueCat Android app.** In the RevenueCat project add a Google Play app with the package name `app.knowno`.
     4. **Service account.** Following RevenueCat's Google Play setup, create a Google Cloud service account, enable the Google Play Android Developer API and the Cloud Pub/Sub API, invite the account in Play Console's Users and permissions with the permissions RevenueCat lists (view app information and financial data, manage orders and subscriptions), and upload its JSON key to the RevenueCat app. The key is a secret: it goes to RevenueCat only, never to the repository, the app or Vault. Credentials can take hours to be accepted.
     5. **Real-time developer notifications.** If RevenueCat asks for them, create the topic it names (or let it create the topic) and enter the topic in Play Console's Monetization setup; RevenueCat then learns of renewals and cancellations at once.
-    6. **Products and entitlement.** Add the Play product `plus:monthly` to RevenueCat's Products, attach it to the entitlement `plus` (step 4) and to the package `$rc_monthly` of `default` (step 5).
+    6. **Products and entitlement.** Add the Play products `plus:monthly` and `plus:yearly` to RevenueCat's Products, attach both to the entitlement `plus` (step 4), and attach them to the packages `$rc_monthly` and `$rc_annual` of `default` (step 5).
     7. **License testers.** In Play Console's Settings → License testing add the Google accounts that test, and add them to the testing track; their purchases are free and renew on a short cycle.
     8. **Public key.** Copy the Google app's public SDK key (`goog_…`) into `REVENUECAT_GOOGLE_API_KEY` in `app/config/dev.json`; until then Android keeps the build that sells nothing.
     9. **Check.** A license tester signed in to the Android app buys, the plan shows in `my_plan()`, 구독 관리 opens Play's subscriptions, and 구매 복원 on a second device restores it.
@@ -82,6 +82,7 @@ Merging the function's pull request deploys it; it reads no function secret. To 
 
 - [ADR 0241](adr/0241-set-a-paid-plan-from-revenuecat-s-current-entitlements-keep-store-grants-beside-admin-grants-and-refuse-mcp-to-free.md) records the trigger-only webhook, the store grants' own table, the secrets' form and MCP's refusal, with RevenueCat's pages cited.
 - [ADR 0320](adr/0320-keep-a-renewing-store-grant-for-6-hours-past-its-end-and-read-revenuecat-again-after-each-apply.md) records the 6 hours, the read after each apply and the use of an event's aliases.
+- [ADR 0321](adr/0321-sell-and-restore-only-under-the-signed-in-user-s-name-and-sync-a-plan-the-store-shows-ahead-of-the-server.md) records the check of the customer's name and the app's own sync.
 
 ## Open questions
 
