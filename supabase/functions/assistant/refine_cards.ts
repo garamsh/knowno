@@ -181,17 +181,21 @@ function madeOf(
   source: Source | null,
   ids: IdSource,
 ): Made | string {
-  if (!isRecord(value) || !Array.isArray(value.blocks)) {
-    return 'a card is {"blocks":[...]}';
-  }
+  // A model often writes a card of one block as the block alone, which says the same.
+  const blocks = isRecord(value) && typeof value.type === "string"
+    ? [value]
+    : isRecord(value)
+    ? value.blocks
+    : null;
+  if (!Array.isArray(blocks)) return 'a card is {"blocks":[...]}';
   if (
-    value.blocks.some((block) =>
+    blocks.some((block) =>
       isRecord(block) && (block.type === "image" || block.type === "audio")
     )
   ) return "write no photo or sound: those the card holds stay by themselves";
   const placed = source === null
-    ? { blocks: value.blocks, held: new Map<number, Block>() }
-    : around(source, value.blocks);
+    ? { blocks, held: new Map<number, Block>() }
+    : around(source, blocks);
   const read = readCard(
     { blocks: placed.blocks },
     ids,
@@ -208,6 +212,45 @@ function madeOf(
     blocks: read.blocks.map((block, index) => placed.held.get(index) ?? block),
     key: read.key,
   };
+}
+
+/** The letters and digits of a side of [block], a text block, where a word can be looked for. */
+const lettersOf = (block: Block, side: "front" | "back"): string =>
+  isRecord(block.payload) && typeof block.payload[side] === "string"
+    ? block.payload[side].toLowerCase().replace(/[^\p{L}\p{N}]/gu, "")
+    : "";
+
+/** Whether a front of [blocks] holds the answer [source] had, and none of its fronts did. */
+function tellsAnswer(source: Source, blocks: readonly Block[]): boolean {
+  const fronts = (of: readonly Block[]) =>
+    of.map((block) => lettersOf(block, "front"));
+  // One letter is found in too many words to tell anything.
+  return source.blocks.map((block) => lettersOf(block, "back")).some((answer) =>
+    answer.length > 1 &&
+    fronts(blocks).some((front) => front.includes(answer)) &&
+    !fronts(source.blocks).some((front) => front.includes(answer))
+  );
+}
+
+const HAN_OR_KANA = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+
+/** Whether [blocks] hold Chinese or Japanese letters, which a model slips into Korean, and [source] none. */
+const strays = (source: Source, blocks: readonly Block[]): boolean =>
+  HAN_OR_KANA.test(JSON.stringify(blocks)) &&
+  !HAN_OR_KANA.test(JSON.stringify(source.blocks));
+
+/** The cards in [value]: a card of several questions, each with its answer, is as many. */
+function apart(value: unknown): unknown[] {
+  const blocks = isRecord(value) && Array.isArray(value.blocks)
+    ? value.blocks
+    : [];
+  return blocks.length > 1 &&
+      blocks.every((block) =>
+        isRecord(block) && block.type === "text" &&
+        typeof block.front === "string" && typeof block.back === "string"
+      )
+    ? blocks
+    : [value];
 }
 
 /** What a refinement answers the client. */
@@ -337,6 +380,14 @@ export class Revision {
         (owner !== undefined && owner !== source.number &&
           read.key !== source.key)
       ) return "its front is another card's too";
+      if (
+        (this.kind === "easier" || this.kind === "shorter") &&
+        tellsAnswer(source, read.blocks)
+      ) return "its front now says its answer";
+      // The user's own line may ask for them; a button never does.
+      if (this.kind !== "text" && strays(source, read.blocks)) {
+        return "it now has letters of a language the card is not in";
+      }
       made.push(read);
     }
     const [first] = made;
@@ -355,7 +406,7 @@ export class Revision {
       return { reasons: ["add must be a list of cards"], numbers: [] };
     }
     const reasons: string[] = [];
-    for (const [index, value] of add.entries()) {
+    for (const [index, value] of add.flatMap(apart).entries()) {
       if (this.#added.length >= MAX_ADDED) break;
       const read = madeOf(value, null, this.ids);
       if (typeof read === "string") reasons.push(`added ${index + 1}: ${read}`);

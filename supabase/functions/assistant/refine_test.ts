@@ -481,6 +481,77 @@ Deno.test("a card refused is asked for once more, those that were right kept", a
   assert.deepEqual(partly.not_done, [STROMA.id]);
 });
 
+Deno.test("a front that now says the answer is refused, against one that said it before or was asked to", async () => {
+  const told = made("명반응이 일어나는 곳 (틸라코이드 막)", "틸라코이드 막");
+  const send = async (request: unknown, becomes: unknown) =>
+    (await refine(fakeOf(answer({ cards: [change(1, becomes)] })), request))
+      .json;
+  assert.equal((await send(easier(MEMBRANE), told)).error, "model_error");
+  assert.equal(
+    (await send(
+      easier(card(2, "틸라코이드 막의 다른 이름", "틸라코이드막")),
+      made("틸라코이드 막 (주머니의 막)의 다른 이름", "틸라코이드막"),
+    )).changed.length,
+    1,
+  );
+  assert.equal(
+    (await send(
+      asks("앞뒤를 바꿔 줘", MEMBRANE),
+      made("틸라코이드 막", "명반응이 일어나는 곳"),
+    )).changed.length,
+    1,
+  );
+  // One letter of an answer is in many words.
+  assert.equal(
+    (await send(
+      easier(card(2, "힘과 이동 거리의 곱", "일")),
+      made("힘과 이동 거리(움직인 길이)의 곱: 일정한 힘일 때", "일"),
+    )).changed.length,
+    1,
+  );
+});
+
+Deno.test("Chinese or Japanese letters a button's card did not have are refused, against those it had or was asked for", async () => {
+  const strayed = made("명반응이 일어나는 곳", "틸라코이드 막 (주머니から)");
+  const send = async (request: unknown, becomes: unknown) =>
+    (await refine(fakeOf(answer({ cards: [change(1, becomes)] })), request))
+      .json;
+  assert.equal((await send(easier(MEMBRANE), strayed)).error, "model_error");
+  assert.equal(
+    (await send(asks("일본어도 써 줘", MEMBRANE), strayed)).changed.length,
+    1,
+  );
+  assert.equal(
+    (await send(
+      easier(card(2, "山의 뜻", "메")),
+      made("山의 뜻", "메 (산)"),
+    )).changed.length,
+    1,
+  );
+});
+
+Deno.test("a new card of several questions is as many cards, and a block alone is a card", async () => {
+  const pair = (front: string) => ({ type: "text", front, back: "답" });
+  const { json } = await refine(
+    fakeOf(answer({
+      add: [
+        { blocks: [pair("하나"), pair("둘")] },
+        pair("셋"),
+        {
+          blocks: [{ type: "text", front: "넷" }, { type: "text", back: "답" }],
+        },
+      ],
+    })),
+    more({ kind: "text", text: "글" }, LIGHT),
+  );
+  assert.deepEqual(
+    json.added.map((one: { blocks: { payload: Row }[] }) =>
+      one.blocks.map(({ payload }) => payload.front)
+    ),
+    [["하나"], ["둘"], ["셋"], ["넷", ""]],
+  );
+});
+
 Deno.test("no card takes the front of another, against one that keeps its own", async () => {
   const taken = fakeOf(answer({
     cards: [change(2, made("광합성이  일어나는 곳", "틸라코이드 막"))],

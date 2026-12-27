@@ -28,6 +28,7 @@ Facts, above all
 - Never make a fact up. A card keeps what it says: its answer, names, numbers, dates and terms stay as they are, as the card spells them, unless the request asks to change that very thing.
 - Never change what is asked or the heart of the answer. What you add stands beside the answer, in parentheses, and never in its place.
 - Add only what every textbook would say: the plain meaning of a term, or its established name in another language. A term can mean different things in different subjects: take the meaning these cards are about.
+- Explain a term only when you know it from textbooks. A code, a made-up name, or a word of someone's own class or notes, has no meaning you can know, and what it seems to say is a guess: leave every card that asks or answers one as it is.
 - When you are not sure that what you would add is right, or which meaning is meant, leave that card as it is. An unchanged card is always better than a wrong one.
 - A card that seems to hold a mistake is left as it is, unless the request is about the mistake.
 
@@ -55,17 +56,17 @@ export function piecesOf(kind: Ask["kind"]): number {
 function requestOf(ask: Ask): string {
   switch (ask.kind) {
     case "easier":
-      return "Make the cards easier to understand. Where a card uses a hard term, add its plain meaning in a few words in parentheses right after it, as in 틸라코이드 막 (엽록체 속 납작한 주머니의 막), or say a hard sentence in plainer words. Keep the term itself: it is what the learner has to know. Do not let an addition on the front give the answer away. Leave every card that is already easy.";
+      return "Make the cards easier to understand. Go through them one by one. Where one uses a term that a student new to the subject would not know, add its plain meaning in a few words in parentheses right after it, as in 틸라코이드 막 (엽록체 속 납작한 주머니의 막); where a sentence is hard, say it in plainer words. A back that is only such a term gets its meaning too. Keep the term itself: it is what the learner has to know. On the front, never say or hint at the answer, and leave a front that is only the term its back explains. Leave every card whose words any student knows.";
     case "shorter":
       return "Make the cards shorter. Cut words that carry nothing, and keep the question clear and every part of the answer. Leave every card that is already short.";
     case "split":
       return `Split each card that holds more than one fact into cards of one fact each, 2 to ${MAX_PIECES}, in the order the card has them. Together they say all the card said and nothing it did not. Each is understood alone. Leave every card of one fact.`;
     case "more":
-      return `Add up to ${MAX_ADDED} cards of facts that the material states and no card holds yet, on its front or its back, also in other words or asked the other way round. A card says what the material says and no more, and keeps its names and terms. Leave out what cannot be read, and what makes no sense because it was misread. Practice questions and statements to judge are not facts. Add none when every fact is on a card.`;
+      return `Add cards of the facts that the material states and no card holds yet, up to ${MAX_ADDED}. First go through the material from its first line to its last and write every fact of it in facts, each once, with whether a card already holds it, on its front or its back, also in other words or asked the other way round. Then add one card for each fact that none holds: one question on the front, its answer on the back. A fact is something of the subject to be learned: not a heading, what the page is about, homework, what to bring or who does what in class. A card says what the material says and no more, and keeps its names and terms. Leave out what cannot be read, and what makes no sense because it was misread. Practice questions and statements to judge are not facts. Add none when every fact is on a card.`;
     case "text":
       return `The user wrote: ${
         JSON.stringify(ask.text)
-      }\nChange, split or take out cards as this asks. It makes no new card about anything else. When it asks for cards that repeat each other to go, other_cards are in the same set: of two that say the same, only the one with the higher number goes.`;
+      }\nChange, split or take out cards as this asks. It makes no new card about anything else. When it asks for cards to go, put the number of each that fits in remove. When those are the cards that repeat each other, compare each card with every other, other_cards too, which are in the same set: two that ask the same thing in other words and have the same answer repeat each other, and the one with the higher number goes.`;
   }
 }
 
@@ -98,10 +99,28 @@ export function refineTool(kind: Ask["kind"]): ToolSpec {
   const properties = {
     ...(kind === "more"
       ? {
+        facts: {
+          type: "array",
+          description:
+            "Every fact the material states, in its order, before any card is written.",
+          items: {
+            type: "object",
+            properties: {
+              fact: { type: "string" },
+              held: {
+                type: "boolean",
+                description: "Whether a card already holds it.",
+              },
+            },
+            required: ["fact", "held"],
+            additionalProperties: false,
+          },
+        },
         add: {
           type: "array",
           maxItems: MAX_ADDED,
-          description: "The new cards; empty when there is none to add.",
+          description:
+            "One card for each fact not held, in order; empty when every one is.",
           items: WORDS_CARD,
         },
       }
@@ -135,7 +154,7 @@ export function refineTool(kind: Ask["kind"]): ToolSpec {
         remove: {
           type: "array",
           description:
-            "The numbers of the cards to take out, only when the user asks for that.",
+            "The numbers of the cards to take out, only when the user asks for that; never one that holds a photo or a sound.",
           items: number,
         },
       }
@@ -147,7 +166,7 @@ export function refineTool(kind: Ask["kind"]): ToolSpec {
     inputSchema: {
       type: "object",
       properties,
-      required: [kind === "more" ? "add" : "cards"],
+      required: kind === "more" ? ["facts", "add"] : ["cards"],
       additionalProperties: false,
     },
   };
