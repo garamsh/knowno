@@ -89,26 +89,34 @@ export function outOfTone(text: string): string[] {
 /** Two cards say the same from this share of letter pairs on; read off 230 cards of earlier runs. */
 const SAME_FROM = 0.55;
 
-/** How alike two cards' words are: the share of their letter pairs they have in common (Dice). */
-export function alike(one: string, other: string): number {
-  const pairs = (text: string) => {
-    const letters = [...text.normalize("NFKC").toLowerCase()].filter((c) =>
-      /[\p{L}\p{N}]/u.test(c)
-    );
-    return new Set(letters.slice(1).map((c, i) => `${letters[i]}${c}`));
-  };
-  const [a, b] = [pairs(one), pairs(other)];
-  return 2 * a.intersection(b).size / Math.max(1, a.size + b.size);
+/** The pairs of neighbouring letters and digits of [text]. */
+function pairs(text: string): Set<string> {
+  const letters = [...text.normalize("NFKC").toLowerCase()].filter((c) =>
+    /[\p{L}\p{N}]/u.test(c)
+  );
+  return new Set(letters.slice(1).map((c, i) => `${letters[i]}${c}`));
+}
+
+/**
+ * Whether [card] says what [other] does, in other words or asked the other way round: most of their
+ * letter pairs are the same, and so are half of its last part's, its answer, which tells it from a
+ * card that asks the same of another thing.
+ */
+export function saysAgain(card: string, other: string): boolean {
+  const [a, b] = [pairs(card), pairs(other)];
+  const answer = pairs(card.split(" / ").at(-1) ?? "");
+  return 2 * a.intersection(b).size >= SAME_FROM * (a.size + b.size) &&
+    2 * answer.intersection(b).size >= answer.size;
 }
 
 /** The cards of each proposal that say what a card of an earlier one said, beside that card. */
-function repeated(proposals: readonly Proposal[]): [string, string][] {
+export function repeated(proposals: readonly Proposal[]): [string, string][] {
   const found: [string, string][] = [];
   const earlier: string[] = [];
   for (const proposal of proposals.filter((one) => one.kind === "cards")) {
     const cards = cardsOf(proposal).map(({ text }) => text);
     for (const card of cards) {
-      const same = earlier.find((one) => alike(one, card) >= SAME_FROM);
+      const same = earlier.find((one) => saysAgain(card, one));
       if (same !== undefined) found.push([card, same]);
     }
     earlier.push(...cards);

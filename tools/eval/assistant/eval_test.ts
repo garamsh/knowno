@@ -258,6 +258,7 @@ Deno.test("a card said again in a later draft, one of an unread part and one tha
       "앞 제안과 겹치지 않음",
     ],
   );
+  assert.deepEqual(more(["좌심실의 역할은?", "온몸으로 내보낸다"]), []);
   assert.deepEqual(more(["촉매로 쓴 물질은?", "㉠ (판독되지 않음)"]), [
     "못 읽은 것이 든 카드 없음",
   ]);
