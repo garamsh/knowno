@@ -2,11 +2,13 @@
 begin;
 select plan(11);
 
-insert into auth.users (id, email, banned_until) values
-  ('00000000-0000-4000-8000-00000000000a', 'a@example.com', null),
-  ('00000000-0000-4000-8000-00000000000b', 'b@example.com', null),
-  ('00000000-0000-4000-8000-00000000000c', 'c@example.com', 'infinity');
+insert into auth.users (id, email) values
+  ('00000000-0000-4000-8000-00000000000a', 'a@example.com'),
+  ('00000000-0000-4000-8000-00000000000b', 'b@example.com'),
+  ('00000000-0000-4000-8000-00000000000c', 'c@example.com');
 insert into private.admins (user_id) values ('00000000-0000-4000-8000-00000000000a');
+insert into private.suspensions (user_id, reason, suspended_by) values
+  ('00000000-0000-4000-8000-00000000000c', 'spam', '00000000-0000-4000-8000-00000000000a');
 update private.triage_settings set reporter_daily_cap = 2;
 
 set local role authenticated;
