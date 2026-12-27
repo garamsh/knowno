@@ -5,6 +5,7 @@ import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 
 import { addByHand } from "./add-by-hand";
+import { entryIndex } from "./entry-index";
 import { untilReacted } from "./until-reacted";
 
 // The local stack scripts/test-web.ts starts, whose URL and publishable key the app was built with.
@@ -275,6 +276,7 @@ test("shows a card edited and one added on a study screen opened before the save
   await tab(page, "노트", notes);
   await row(/^Fresh, /).click();
   await expect(fresh).toBeVisible();
+  const noteAt = await entryIndex(page);
   await addByHand(page);
   await page.getByRole("button", { name: "직접 입력", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "새 카드" });
@@ -282,6 +284,7 @@ test("shows a card edited and one added on a study screen opened before the save
   await editor.getByRole("textbox", { name: "뒷면", exact: true }).fill("체리");
   await editor.getByRole("button", { name: "저장", exact: true }).click();
   await expect(editor).toBeHidden();
+  await expect.poll(() => entryIndex(page)).toBe(noteAt);
   await page.goBack();
   await expect(notes).toBeVisible();
   await page.goBack();
