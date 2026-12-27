@@ -8,7 +8,7 @@ import { setRequestCookies } from "@/testing/next-headers";
 import { render } from "@/testing/render";
 import { signedInCookies } from "@/testing/session";
 
-import { KeptConversation } from "../_components/kept-conversation";
+import { LeftOnSignOut } from "../_components/left-on-sign-out";
 import LoginPage from "../page";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
@@ -95,15 +95,19 @@ describe("the login page", () => {
   });
 });
 
-describe("the conversation with 말랑이 this browser keeps, on the login page", () => {
+describe("what this browser keeps of an account, on the login page", () => {
   const storageKey = "knowno.assistant";
   const kept = JSON.stringify({ version: 1, owner: "user-ada", draft: "쓰던 말", turns: [] });
+  const formsKey = "smartman.photoImportForms";
+  const forms = JSON.stringify({ d1: { word: { direction: "forward" } } });
   const open = (searchParams: Record<string, string>) =>
-    render(KeptConversation, { searchParams: Promise.resolve(searchParams) });
+    render(LeftOnSignOut, { searchParams: Promise.resolve(searchParams) });
 
   beforeEach(() => {
     setRequestCookies([]);
     window.localStorage.setItem(storageKey, kept);
+    window.localStorage.setItem(formsKey, forms);
+    window.localStorage.setItem("smartman.theme", "dark");
   });
 
   it.each([
@@ -112,16 +116,21 @@ describe("the conversation with 말랑이 this browser keeps, on the login page"
   ])("is forgotten after %s", async (_, searchParams) => {
     await open(searchParams);
     expect(window.localStorage.getItem(storageKey)).toBeNull();
+    expect(window.localStorage.getItem(formsKey)).toBeNull();
+    // Control: the theme is the browser's.
+    expect(window.localStorage.getItem("smartman.theme")).toBe("dark");
   });
 
   it("stays where a session ended by itself led here", async () => {
     await open({});
     expect(window.localStorage.getItem(storageKey)).toBe(kept);
+    expect(window.localStorage.getItem(formsKey)).toBe(forms);
   });
 
   it("stays where the page is opened while signed in", async () => {
     setRequestCookies(await signedInCookies());
     await open({ signedOut: "1" });
     expect(window.localStorage.getItem(storageKey)).toBe(kept);
+    expect(window.localStorage.getItem(formsKey)).toBe(forms);
   });
 });

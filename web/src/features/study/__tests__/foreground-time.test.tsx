@@ -12,7 +12,7 @@ import { signedInCookies } from "@/testing/session";
 import { StudyScreen } from "../components/study-screen";
 import { loadEngine } from "../engine";
 import { type SessionPlan, type StudyCard, StudySession } from "../session";
-import { unknownPace } from "../study-time";
+import { paceOf } from "../study-time";
 import { textContent } from "@/testing/content";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
@@ -42,7 +42,7 @@ const plan: SessionPlan = {
   more: [],
   extra: [],
   before: {},
-  pace: unknownPace,
+  pace: paceOf([], "fsrs7"),
   dailyMinutes: 20,
   today: {
     answers: [],
