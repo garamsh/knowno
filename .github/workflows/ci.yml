@@ -1,37 +1,38 @@
 name: ci
 
 on:
-  push:
-    branches: [main]
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
-  # Runs the whole set on the commit of the branch it is given.
-  workflow_dispatch:
+    types: [opened, synchronize, reopened, labeled, ready_for_review, converted_to_draft]
+  # The whole set, which ci-full.yml runs on dev and by hand.
+  workflow_call:
 
 permissions: read-all
 
-# A new push to a pull request cancels its run still in progress. Runs on main share one group: the
-# one in progress ends, and of those waiting GitHub keeps the newest alone, so one run covers every
-# merge since the last. A run by hand is in a group of its own commit, so no merge replaces it.
+# A new push to a pull request cancels its run still in progress. A call from ci-full.yml is in a
+# group of its own run, so nothing cancels it; that workflow holds the group its runs share.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.sha }}
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # make ci runs as parallel jobs: lint-repo, one job of `checks` for each target in ALL_TARGETS, and
 # `ios` for build-ios, which needs macOS. docs/architecture/ci.md records what runs when.
 #
-# On main and by hand every target runs, and `ci (full)` reports them. On a pull request `changes`
-# selects the targets that read a changed file, or all of them where a file is in `sensitive` or
-# `unlisted` or the label full-ci is set; the required checks, `ci (ubuntu)` and `ci (macos)`,
-# report those. A verdict fails when a job it waits on failed, was cancelled or was skipped with a
-# target selected for it.
+# Called by ci-full.yml every target runs, and that workflow's `ci (full)` reports them. On a pull
+# request `changes` selects the targets that read a changed file, without build-apk, build-ios and
+# test-web-e2e, or all of them where a file is in `sensitive` or `unlisted` or the label full-ci is
+# set; the required checks, `ci (ubuntu)` and `ci (macos)`, report those. A verdict fails when a job
+# it waits on failed, was cancelled or was skipped with a target selected for it.
+#
+# A draft pull request runs no check. Its two required checks fail instead of being skipped, since
+# GitHub counts a skipped check as passed, and the skipped one would stay the commit's latest from
+# the draft's end until the new run's verdicts exist.
 #
 # Each job installs only the tools its target runs. The scripts in scripts/ skip a step whose tool
 # is missing, and say so, on a contributor's machine; where CI is set, as GitHub sets it, they fail
 # instead (scripts/skip.sh), so a tool missing here fails the job rather than skipping its check.
 #
 # A cache a pull request saves is its own, and the ones every pull request restores are those a run
-# on main saved; the Gradle cache is saved on main alone.
+# on dev, the default branch, saved; the Gradle cache is saved on dev alone.
 #
 # Each job runs on a versioned runner label, the image `-latest` named when it was set. A label
 # cannot be pinned to a digest, and Dependabot moves `uses:` references only, so the PM moves the
@@ -44,6 +45,7 @@ env:
 
 jobs:
   changes:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     outputs:
       # A JSON array of make targets, empty where only *.md files changed.
@@ -71,30 +73,44 @@ jobs:
               - '!engine/**'
               - '!engine-wasm/**'
               - '!supabase/functions/{assistant,extract-cards}/**'
+              - '!supabase/functions/_shared/{card_forms,card_forms_seed,cards,frame,input,markup,photo,tools}.ts'
+              - '!supabase/functions/_shared/*_test.ts'
+              - '!supabase/functions/_shared/screening/**'
               - '!supabase/{tests,fixtures}/**'
               - '!supabase/{seed,preview-seed,card-frame-dry-run,migration-preview}.sql'
               - '!tools/{brand,eval,fonts}/**'
               - '!docs/architecture/design/images/**'
-      # Files in the listed folders that take the whole set before a merge: sign-in, permissions, the
-      # admin area, payment, what is public, stored data and its sync, and signing. The rest of those,
-      # such as supabase/migrations/, scripts/ and .github/, are unlisted.
+              - '!scripts/{cargo-lock,check-functions-declared,check-generated,check-ios-client-id,check-markdown-links,dump-counts,stack,stacks_testing,test-db,test-migration-preview,test-sync,test-web,testing,wasm-bindgen,web}.ts'
+              - '!scripts/*_test.ts'
+              - '!{.gitignore,**/.gitignore}'
+              - '!.github/dependabot.yml'
+      # Files in the listed folders that take the whole set before a merge: sign-in, permissions,
+      # secrets, what deletes, moves or publishes data, stored data and its sync, signing and the web
+      # image. Unlisted files that are as hard to take back, such as supabase/migrations/, .github/
+      # and the release programs in scripts/, take it too.
       - if: github.event_name == 'pull_request'
         uses: *filter
         id: sensitive
         with:
           filters: |
             sensitive:
-              - 'app/lib/{account,sync,database,media,sharing}/**'
+              - 'app/lib/{account,sync,database}/**'
+              - 'app/lib/media/src/{media_store,server,supabase_media_server,pixels_only,sound_only}.dart'
+              - 'app/lib/sharing/src/{server,supabase_sharing_server,sharing_service,publish_sheet}.dart'
               - 'app/android/settings.gradle.kts'
               - 'app/android/app/build.gradle.kts'
               - 'app/ios/**/*.entitlements'
+              - 'web/Dockerfile*'
               - 'web/src/{proxy,env}.ts'
-              - 'web/src/supabase/**'
-              - 'web/src/features/{account,admin}/**'
+              - 'web/src/supabase/{browser,server,session}.ts'
+              - 'web/src/features/account/**'
+              - 'web/src/features/admin/*.ts'
               - 'web/src/features/decks/{publish-deck,delete-deck}.ts'
-              - 'web/src/app/{login,auth,oauth,admin,api}/**'
-              - 'web/src/app/*/account/**'
-      # Each filter is a make target and lists what it reads.
+              - 'web/src/app/{login,auth,oauth,api}/**'
+              - 'web/src/app/admin/login/**'
+              - 'web/src/app/admin/**/{layout,admin-gate}.tsx'
+      # Each filter is a make target and lists what it reads. build-apk, build-ios and test-web-e2e have
+      # none: a part leaves them to the whole run on dev.
       - if: github.event_name == 'pull_request'
         uses: *filter
         id: targets
@@ -108,37 +124,32 @@ jobs:
               - &engine '{engine,engine-wasm}/**'
               - &fixtures 'supabase/fixtures/**'
               - 'docs/architecture/design/images/**'
+              - 'scripts/wasm-bindgen.ts'
             test-db:
               - 'supabase/**'
               - 'tools/{eval,fonts}/**'
+              - 'scripts/**'
             test-sync:
               - 'app/test/{sync,sharing,account}/**'
+              - 'scripts/{stack,test-sync}.ts'
             test-web-unit:
               - &web 'web/{src,public}/**'
               - &web-config 'web/*'
               - *engine
               - *fixtures
-            test-web-e2e:
-              - *web-config
-              - 'web/e2e/fixtures/**'
+              - 'scripts/web.ts'
             test-web-e2e-changed:
               - added|modified: 'web/e2e/*.ts'
-            build-apk:
-              - &plugins 'app/pubspec.{yaml,lock}'
-              - &bridge 'app/rust/{Cargo.toml,Cargo.lock,rust-toolchain.toml}'
-              - 'app/android/**'
             build-engine-web:
               - *web
               - *web-config
               - *engine
               - 'app/assets/fonts/**'
-            build-ios:
-              - *plugins
-              - *bridge
-              - 'app/ios/**'
+              - 'scripts/web.ts'
 
   lint-repo:
     name: make lint-repo
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -163,9 +174,9 @@ jobs:
           - target: build-ios
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        # A pull request's merge commit has main as its first parent, which make lint-code's
-        # scripts/check-migration-order.ts and test-web-e2e-changed read. Elsewhere the first of them
-        # reads origin/main, which only a full fetch brings to a run by hand.
+        # A pull request's merge commit has its base branch as its first parent, which make
+        # lint-code's scripts/check-migration-order.ts and test-web-e2e-changed read. Elsewhere the
+        # first of them reads origin/dev, which only a full fetch brings to a run of the whole set.
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - if: matrix.target == 'build-apk'
@@ -184,7 +195,7 @@ jobs:
           cache-provider: external
       # actions/cache's Gradle example, keyed also on the files that pin the Flutter release and the
       # pub plugins. A changed key restores the newest entry under the prefix, so a run downloads
-      # only what changed. Only a run on main saves; a pull request restores main's.
+      # only what changed. Only a run of the whole set on dev saves; a pull request restores dev's.
       - id: gradle-cache
         if: matrix.target == 'build-apk'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -270,7 +281,7 @@ jobs:
       # Beside lint-code, whose tools and packages it runs on.
       - if: matrix.target == 'lint-code'
         run: make format
-      - if: matrix.target == 'build-apk' && github.event_name == 'push' && steps.gradle-cache.outputs.cache-hit != 'true'
+      - if: matrix.target == 'build-apk' && github.event_name != 'pull_request' && github.ref == 'refs/heads/dev' && steps.gradle-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -281,7 +292,7 @@ jobs:
   ios:
     name: make build BUILD=ios
     needs: changes
-    if: contains(fromJSON(needs.changes.outputs.targets), 'build-ios')
+    if: contains(fromJSON(needs.changes.outputs.targets || '[]'), 'build-ios')
     runs-on: macos-26
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -309,12 +320,17 @@ jobs:
       - &verdict
         env:
           NEEDS: ${{ toJSON(needs) }}
+          DRAFT: ${{ github.event.pull_request.draft }}
         run: |
+          if [ "$DRAFT" = true ]; then
+            echo 'a draft runs no check; they run when it is marked ready for review' | tee -a "$GITHUB_STEP_SUMMARY" >&2
+            exit 1
+          fi
           echo "$NEEDS" | jq -r --argjson all "$ALL_TARGETS" '
             (.changes.outputs.targets // "" | if . == "" then [] else fromjson end) as $targets
             | (to_entries[] | "\(.key): \(.value.result)"),
               "ran before the merge: lint-repo \($targets | join(" "))",
-              "runs on main after it: \($all - $targets | join(" "))"' | tee -a "$GITHUB_STEP_SUMMARY"
+              "runs on dev after it: \($all - $targets | join(" "))"' | tee -a "$GITHUB_STEP_SUMMARY"
           failed=$(echo "$NEEDS" | jq -r '
             (.changes.outputs.targets // "" | if . == "" then [] else fromjson end) as $targets
             | {checks: ($targets - ["build-ios"] | length > 0), ios: ($targets | index("build-ios") != null)} as $selected
@@ -332,15 +348,6 @@ jobs:
     needs: [changes, ios]
     if: ${{ always() && github.event_name == 'pull_request' }}
     # It only reads ios's result; the build itself is on macos-26.
-    runs-on: ubuntu-24.04
-    steps:
-      - *verdict
-
-  # The record scripts/full-run.ts reads before a release tag or a promoted image goes out.
-  full:
-    name: ci (full)
-    needs: [changes, lint-repo, checks, ios]
-    if: ${{ always() && github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04
     steps:
       - *verdict

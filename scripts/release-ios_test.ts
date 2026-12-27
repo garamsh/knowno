@@ -101,7 +101,7 @@ Deno.test("entitlementKeys lists the keys of an entitlements plist", () => {
 });
 
 /**
- * A repository whose main holds one commit, origin/main at it, tagged as
+ * A repository holding one commit, origin/main and origin/dev at it, tagged as
  * v1.2.3's release candidate unless `candidate` is false.
  */
 async function landed(
@@ -112,6 +112,7 @@ async function landed(
   await commit(repo, "feat: add the thing");
   if (candidate) await git(repo, "tag", "v1.2.3-rc.1");
   await git(repo, "update-ref", "refs/remotes/origin/main", "HEAD");
+  await git(repo, "update-ref", "refs/remotes/origin/dev", "HEAD");
   return {
     repo,
     sha: await git(repo, "rev-parse", "HEAD"),
@@ -281,6 +282,27 @@ Deno.test("check refuses where the whole check set did not pass on the commit, a
   const control = await checked(repo, passing.path);
   assert.equal(control.code, 0, control.stderr);
   assert.match(control.stdout, PASSED);
+});
+
+Deno.test("check passes a -dev.N tag on a commit dev alone holds, and refuses an -rc.N tag there", async () => {
+  const { repo } = await landed({ candidate: false });
+  await write(repo, "README.md", "y\n");
+  await commit(repo, "feat: on dev alone (#7)");
+  await git(repo, "update-ref", "refs/remotes/origin/dev", "HEAD");
+  const sha = await git(repo, "rev-parse", "HEAD");
+  const { path } = await host({ gh: gh(sha) });
+  await tagged(repo, "v1.2.3-rc.1");
+  const refused = await checked(repo, path, "v1.2.3-rc.1");
+  assert.equal(refused.code, 1);
+  assert.equal(
+    refused.stderr,
+    `v1.2.3-rc.1 is ${sha}, which is not on main; nothing is released\n`,
+  );
+
+  await tagged(repo, "v1.2.3-dev.1");
+  const ran = await checked(repo, path, "v1.2.3-dev.1");
+  assert.equal(ran.code, 0, ran.stderr);
+  assert.match(ran.stdout, / on dev, where .*: releasing 1\.2\.3\n$/);
 });
 
 /** Shell that logs a key file's mode and second line, as `<label> mode -rw-------, holds <line>`. */

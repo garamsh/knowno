@@ -50,10 +50,10 @@ export async function git(repo: string, ...args: string[]): Promise<string> {
   return ran.stdout.trim();
 }
 
-/** A repository on main with no commit, holding the programs in scripts/, tests apart. */
+/** A repository on dev with no commit, holding the programs in scripts/, tests apart. */
 export async function repository(): Promise<string> {
   const repo = await tempDir();
-  await git(repo, "init", "-q", "-b", "main");
+  await git(repo, "init", "-q", "-b", "dev");
   await Deno.mkdir(`${repo}/scripts`);
   for await (const { name } of Deno.readDir(HERE)) {
     const shipped = /\.(sh|ts|txt)$/.test(name) && !name.endsWith("_test.ts");

@@ -1,4 +1,4 @@
-.PHONY: lint format test build ci lint-repo lint-code bridge test-app design-shots test-db test-sync test-web test-web-unit test-web-e2e test-web-e2e-changed build-ios build-apk build-engine-web preview-migrations brand release-check release-ios release-upload release-processed release-cleanup release-android release-android-upload
+.PHONY: lint format test build ci lint-repo lint-code bridge test-app design-shots test-db test-sync test-web test-web-unit test-web-e2e test-web-e2e-changed build-ios build-apk build-engine-web preview-migrations brand release-check release-ios release-upload release-processed release-cleanup release-android release-android-upload promote-main
 
 # lint and test are each the sum of their parts, run in this order. CI runs the parts as parallel
 # jobs, on a pull request those that read what it changes (docs/architecture/ci.md); lint-repo reads
@@ -107,12 +107,17 @@ brand:
 	node tools/brand/generate.mjs
 	cd app && dart run flutter_launcher_icons && dart run flutter_native_splash:create
 
-# Writes $(PREVIEW).json and $(PREVIEW).md: what the migrations this branch adds do to main's
+# Writes $(PREVIEW).json and $(PREVIEW).md: what the migrations this branch adds do to dev's
 # schema holding supabase/preview-seed.sql (server.md). Not part of make ci: it reports, it checks nothing.
 # The temporary directory by its real path, the one scripts/migration-preview.ts may write in.
 PREVIEW := $(shell cd "$${TMPDIR:-/tmp}" && pwd -P)/migration-preview
 preview-migrations:
 	scripts/run.sh migration-preview $(PREVIEW)
+
+# Moves main to COMMIT, a commit of dev that ci (full) passed on, as a fast-forward, on the gh of
+# whoever runs it (ci.md). Not part of make ci: it moves a branch.
+promote-main:
+	scripts/run.sh promote-main "$(COMMIT)"
 
 # The release workflow's steps (release.md), each reading the environment: TAG, the tag to release;
 # RUN, the workflow's run number; GITHUB_REPOSITORY; the App Store Connect key; and the distribution
@@ -167,7 +172,7 @@ test-web-e2e:
 
 # The e2e specs that differ from $(BASE), or import a file that does, against the local stack. Not part
 # of make ci, whose test-web-e2e runs every spec; it fails where no spec was selected.
-BASE := origin/main
+BASE := origin/dev
 test-web-e2e-changed:
 	scripts/run.sh web install
 	scripts/run.sh test-web --only-changed=$(BASE)

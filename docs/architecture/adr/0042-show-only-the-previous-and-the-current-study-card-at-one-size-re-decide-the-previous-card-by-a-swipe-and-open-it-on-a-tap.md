@@ -1,6 +1,6 @@
 # ADR 0042: Show only the previous and the current study card at one size, re-decide the previous card by a swipe, and open it on a tap
 
-> Status: accepted; its "First session" guide superseded by ADR-0044; its tap on the current card that shows the answer superseded by ADR-0049; on the web, the current card answered by ← and → alone superseded by ADR-0084; on the phone, the answer buttons in its row under the current card superseded by ADR-0099
+> Status: accepted; its "First session" guide superseded by ADR-0044; its tap on the current card that shows the answer superseded by ADR-0049; on the web, the current card answered by ← and → alone superseded by ADR-0084; on the phone, the answer buttons in its row under the current card superseded by ADR-0099; its previous card's sides drawn at the current card's sizes, scaled to floors and cut, superseded by ADR-0151
 > Date: 2026-10-17
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.
