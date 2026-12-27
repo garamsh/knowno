@@ -118,4 +118,23 @@ describe("reviews past what a day takes", () => {
     expect(await studies(early, now + minute)).toEqual(early);
     expect(await studies(late, now + minute)).toEqual([]);
   });
+
+  it("wait behind no card left live in a deleted deck, its memory stored or computed at this read", async () => {
+    const names = Array.from({ length: todaysReviews }, (_, index) => nameOf(index));
+    postgrest.seed("decks", deckRow("gone", "Greek", true));
+    postgrest.seed(
+      "cards",
+      ...["stored", "stale"].map((name) => cardRow(name, "gone", name)),
+      ...names.map((name) => cardRow(name, "deck", name)),
+    );
+    for (const name of ["stored", "stale"]) answer(name, now - 3 * day);
+    postgrest.seed(
+      "reviews",
+      reviewRow("later", "stale", now - 3 * day + 1000, defaultReviewCardMs),
+    );
+    names.forEach((name, index) => {
+      answer(name, now - 2 * day + index * minute);
+    });
+    expect(await studies(names, now)).toEqual(names);
+  });
 });

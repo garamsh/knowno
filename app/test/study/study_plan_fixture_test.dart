@@ -69,6 +69,16 @@ void main() {
         db = AppDatabase(NativeDatabase.memory());
         await db.customStatement('PRAGMA foreign_keys = OFF');
         study = StudyRepository(db, newId: () => 'unused');
+        await db
+            .into(db.decks)
+            .insert(
+              DecksCompanion.insert(
+                id: 'deck',
+                name: 'French',
+                createdAt: before,
+                updatedAt: before,
+              ),
+            );
         await _store(db, _as<List<Object?>>(history['answers']));
       });
       tearDown(() => db.close());

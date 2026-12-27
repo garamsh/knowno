@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CardId } from "@/features/decks";
-import { cardRow, reviewRow, memoryRow, uuidOf } from "@/testing/library";
+import { cardRow, deckRow, reviewRow, memoryRow, uuidOf } from "@/testing/library";
 import { testUser } from "@/testing/mocks/handlers";
 import { FakePostgrest } from "@/testing/mocks/postgrest";
 import { server } from "@/testing/mocks/server";
@@ -87,6 +87,7 @@ describe.each(histories)("$name", ({ timeZone, answers, days, pace, cases }) => 
     setRequestCookies([...(await signedInCookies()), { name: timeZoneCookie, value: timeZone }]);
     postgrest = new FakePostgrest();
     server.use(...postgrest.handlers);
+    postgrest.seed("decks", deckRow("deck", "French"));
     postgrest.seed("reviews", ...rows(answers));
   });
   afterEach(() => {
