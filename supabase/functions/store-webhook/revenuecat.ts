@@ -55,10 +55,32 @@ const NOT_RENEWING = [
 ] as const;
 
 /**
+ * The subscription of [product] in a subscriber's [subscriptions]. RevenueCat keys a Google Play one
+ * by its id without the base plan, `plus` for `plus:monthly` ("Event types and fields", Matching
+ * `product_id` to the REST API), and does not say which of the two an entitlement names.
+ */
+function subscriptionOf(
+  subscriptions: unknown,
+  product: unknown,
+): Record<string, unknown> | null {
+  if (!isRecord(subscriptions) || typeof product !== "string") return null;
+  const found = subscriptions[product] ?? subscriptions[product.split(":")[0]];
+  return isRecord(found) ? found : null;
+}
+
+/** Whether the store is to charge for [subscription] again: a granted or a prepaid one is not. */
+function renewing(subscription: Record<string, unknown>): boolean {
+  const says = (key: string, value: string) =>
+    String(subscription[key]).toLowerCase() === value;
+  return !says("store", "promotional") && !says("period_type", "prepaid") &&
+    NOT_RENEWING.every((key) => date(subscription, key) === null);
+}
+
+/**
  * The entitlement `plus` of [appUserId] with its end, the later of `expires_date` and
  * `grace_period_expires_date`. It renews while it has an end, is not in a grace period and its
- * subscription has none of [NOT_RENEWING]. Throws [RevenueCatError] when RevenueCat
- * cannot be reached or does not answer 200 with the shape; the key is in no message.
+ * subscription is answered and [renewing]. Throws [RevenueCatError] when RevenueCat cannot be
+ * reached or does not answer 200 with the shape; the key is in no message.
  */
 export async function read(
   appUserId: string,
@@ -94,16 +116,14 @@ export async function read(
   const grace = date(entitlement, "grace_period_expires_date");
   // No expires_date is a purchase with no end; a grace period only lengthens one that has.
   const end = expires === null ? null : Math.max(expires, grace ?? expires);
-  const subscriptions = body.subscriber.subscriptions;
-  const product = entitlement.product_identifier;
-  const subscription = isRecord(subscriptions) && typeof product === "string"
-    ? subscriptions[product]
-    : undefined;
-  const stopped = isRecord(subscription) &&
-    NOT_RENEWING.some((key) => date(subscription, key) !== null);
+  const subscription = subscriptionOf(
+    body.subscriber.subscriptions,
+    entitlement.product_identifier,
+  );
   return {
     plan: "pro",
     endsAt: end === null ? null : new Date(end).toISOString(),
-    renews: end !== null && end === expires && !stopped,
+    renews: end !== null && end === expires && subscription !== null &&
+      renewing(subscription),
   };
 }

@@ -264,6 +264,61 @@ Deno.test("an entitlement past its end is applied with that end, renewing until 
   }
 });
 
+/** What is applied for the entitlement of [product], given the subscriber's [subscriptions]. */
+async function renewsWith(
+  product: string,
+  subscriptions: Record<string, unknown>,
+): Promise<unknown> {
+  const state = fake({
+    revenuecat: {
+      subscriber: {
+        entitlements: {
+          plus: { product_identifier: product, expires_date: FUTURE },
+        },
+        subscriptions,
+      },
+    },
+  });
+  await call(state);
+  const [{ plan, ends_at, renews }] = applied(state);
+  assert.deepEqual({ plan, ends_at }, { plan: "pro", ends_at: iso(FUTURE) });
+  return renews;
+}
+
+Deno.test("an entitlement whose subscription is not answered, is granted by RevenueCat or is prepaid does not renew", async () => {
+  const bought = { store: "play_store", period_type: "normal" };
+  assert.equal(await renewsWith("plus", { plus: bought }), true, "control");
+  assert.equal(await renewsWith("plus", {}), false, "none");
+  assert.equal(await renewsWith("plus", { other: bought }), false, "another");
+  assert.equal(
+    await renewsWith("rc_promo_plus_monthly", {
+      rc_promo_plus_monthly: { ...bought, store: "promotional" },
+      plus: bought,
+    }),
+    false,
+    "granted",
+  );
+  for (const period_type of ["prepaid", "PREPAID"]) {
+    assert.equal(
+      await renewsWith("plus", { plus: { ...bought, period_type } }),
+      false,
+      period_type,
+    );
+  }
+});
+
+Deno.test("a Google Play subscription is found by its id, whether the entitlement names its base plan or not", async () => {
+  for (const product of ["plus", "plus:monthly"]) {
+    const plus = { store: "play_store", product_plan_identifier: "monthly" };
+    assert.equal(await renewsWith(product, { plus }), true, product);
+    assert.equal(
+      await renewsWith(product, { plus: { ...plus, refunded_at: PAST } }),
+      false,
+      `${product}, refunded`,
+    );
+  }
+});
+
 Deno.test("a grace period moves the end to its own, not renewing there", async () => {
   for (const grace of [FUTURE, "2026-11-08T12:00:00Z"]) {
     const state = fake({
@@ -513,6 +568,31 @@ Deno.test("a transfer whose read fails for one id answers non-200 and changes no
   );
   assert.equal(response.status, 502);
   assert.equal(applies(state).length, 0);
+});
+
+Deno.test("a transfer whose loser cannot be read again still grants the gainer, and answers non-200", async () => {
+  const state = fake({
+    revenuecat: subscriber(null),
+    later: [{}],
+    others: { [OTHER]: subscriber({ expires_date: FUTURE }) },
+  });
+  const { response } = await call(state, transfer([USER], [OTHER]));
+  assert.equal(response.status, 502);
+  assert.deepEqual(applied(state).map((a) => a.plan), [null, "pro"]);
+});
+
+Deno.test("a transfer applies again only the user whose read changed", async () => {
+  const state = fake({
+    revenuecat: subscriber({ expires_date: FUTURE }),
+    later: [subscriber(null)],
+    others: { [OTHER]: subscriber({ expires_date: FUTURE }) },
+  });
+  const { response } = await call(state, transfer([USER], [OTHER]));
+  assert.equal(response.status, 200);
+  assert.deepEqual(
+    applies(state).map((c) => (c.body as Record<string, unknown>).user_id),
+    [USER, OTHER, USER],
+  );
 });
 
 Deno.test("a purchase made under an anonymous id moves to the user it is transferred to", async () => {
