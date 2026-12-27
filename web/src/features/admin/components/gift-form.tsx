@@ -18,7 +18,7 @@ import { ReauthButton } from "./reauth-button";
 /** A call that never reached the web server, which may have given. */
 const unanswered: GiveGiftState = {
   message: "하지 못했어요. 잠시 후 다시 시도해 주세요.",
-  settled: false,
+  outcome: "unsettled",
 };
 
 const kinds: readonly (readonly [GiftKind, string])[] = [
@@ -45,7 +45,7 @@ export function GiftForm({
   const [reason, setReason] = useState("");
   const [nextMonth, setNextMonth] = useState(false);
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
-  const [answer, setAnswer] = useState<{ message: string; reauth?: boolean } | null>(null);
+  const [answer, setAnswer] = useState<GiveGiftState | null>(null);
   const [pending, startTransition] = useTransition();
   // The sheet opens in the browser, never in the server's render.
   const [now] = useState(() => Date.now());
@@ -69,12 +69,12 @@ export function GiftForm({
           // After an await a state update is no longer part of the transition: inside one, the
           // sheet closes with the list the action refreshed, and the button waits until then.
           startTransition(() => {
-            if (state.given) {
+            if (state.outcome === "given") {
               onGiven(state.message);
               return;
             }
             setAnswer(state);
-            if (state.settled) setRequestId(crypto.randomUUID());
+            if (state.outcome !== "unsettled") setRequestId(crypto.randomUUID());
           });
         });
       }}
@@ -154,7 +154,7 @@ export function GiftForm({
       <p role="status" className="px-1 text-caption text-muted empty:hidden">
         {answer?.message}
       </p>
-      {answer?.reauth && <ReauthButton />}
+      {answer?.outcome === "reauth" && <ReauthButton />}
       <button type="submit" disabled={pending} className={`${buttonClass("primary", "cta")} mt-2`}>
         지급
       </button>

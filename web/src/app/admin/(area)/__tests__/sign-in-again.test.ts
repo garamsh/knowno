@@ -30,6 +30,10 @@ describe("다시 로그인", () => {
       await redirectTarget(signInAgain({ error: null }, from));
       expect(kept(), from).toBeUndefined();
     }
+    // Control: an admin page is kept.
+    setRequestCookies(await signedInCookies());
+    await redirectTarget(signInAgain({ error: null }, "/keys"));
+    expect(kept()).toBe("/keys");
   });
 
   it("keeps nothing where signing out failed", async () => {

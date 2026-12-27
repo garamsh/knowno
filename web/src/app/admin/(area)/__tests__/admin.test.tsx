@@ -21,7 +21,7 @@ import { readUser } from "@/features/admin";
 import { FakeAdmin } from "@/testing/mocks/admin";
 import { otherUser, supabaseUrl, testUser } from "@/testing/mocks/handlers";
 import { server } from "@/testing/mocks/server";
-import { setRequestCookies, setRequestHeaders } from "@/testing/next-headers";
+import { currentCookies, setRequestCookies, setRequestHeaders } from "@/testing/next-headers";
 import { testRouter } from "@/testing/router";
 import { render } from "@/testing/render";
 import { signedInCookies } from "@/testing/session";
@@ -41,10 +41,6 @@ import {
 } from "../_components/content";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
-
-// The real one ends in a redirect; `sign-in-again.test.ts` runs it.
-const signInAgain = vi.hoisted(() => vi.fn(() => Promise.resolve({ error: null })));
-vi.mock("@/features/admin/sign-in-again", () => ({ signInAgain }));
 // The admin host's path the menus read; `/decks` unless a test moves it.
 const pathname = vi.hoisted(() => ({ current: "/decks" }));
 vi.mock("next/navigation", async (importOriginal) => ({
@@ -2196,6 +2192,9 @@ describe("a user's gifts", () => {
 
   it("offers a new sign-in for a stale one, keeping this page's address and nothing typed", async () => {
     const page = `/users/${otherUser.id}`;
+    // jsdom gives the server's Supabase client a browser's channel, which would carry this
+    // sign-out to the clients of the tests after it.
+    vi.stubGlobal("BroadcastChannel", undefined);
     const opened = await open();
     const { user, sheet } = opened;
     await fill(opened, "3");
@@ -2205,12 +2204,21 @@ describe("a user's gifts", () => {
       await sheet.findByText("보안을 위해 다시 로그인한 뒤 지급해 주세요."),
     ).toBeInTheDocument();
     expect(sheet.getByRole("spinbutton")).toHaveValue(3);
+    // Signing out fails, so the page stays; the cookies Supabase Auth was asked under are read.
+    let kept: ReturnType<typeof currentCookies> = [];
+    server.use(
+      http.post(`${supabaseUrl}/auth/v1/logout`, () => {
+        kept = currentCookies();
+        return new HttpResponse(null, { status: 503 });
+      }),
+    );
     // Set now: an earlier test's closed sheet goes back in the history late, moving the address.
     window.history.replaceState(null, "", page);
     await user.click(sheet.getByRole("button", { name: "다시 로그인" }));
-    await waitFor(() => {
-      expect(signInAgain).toHaveBeenCalledWith({ error: null }, page);
-    });
+    expect(await sheet.findByText(/^로그아웃하지 못했어요/)).toBeInTheDocument();
+    expect(kept.find(({ name }) => name === "knowno-admin-return")?.value).toBe(page);
+    expect(sheet.getByRole("spinbutton")).toHaveValue(3);
+    vi.unstubAllGlobals();
   });
 
   it("offers a new sign-in under a take-back the server refused for a stale one", async () => {

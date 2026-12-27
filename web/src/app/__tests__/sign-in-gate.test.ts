@@ -249,6 +249,8 @@ describe("the admin host", () => {
       expect(response?.headers.get("location"), value).toBeNull();
     }
     expect(adminReturnPath(undefined)).toBeNull();
+    // Control: an admin page is accepted.
+    expect(adminReturnPath("/keys")).toBe("/keys");
   });
 
   it("moves every admin route of the service's host, signed in or out, permanently to the same path there", async () => {
