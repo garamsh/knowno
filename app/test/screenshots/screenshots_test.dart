@@ -535,7 +535,6 @@ void main() {
               ...photoImportStorageKeys,
               ...studyStorageKeys,
               ...deckStorageKeys,
-              ...syncStorageKeys,
             },
           ),
         ),
@@ -1007,7 +1006,6 @@ void main() {
               ...photoImportStorageKeys,
               ...studyStorageKeys,
               ...deckStorageKeys,
-              ...syncStorageKeys,
             },
           ),
         ),
@@ -1273,12 +1271,12 @@ void main() {
         newId: () => 'id${ids++}',
       );
       await tester.runAsync(() async {
-        // 5 minutes a day at 10 s: 30 new cards, so of the 35 answered today
+        // 32 minutes a day take 30 new cards, so of the 35 answered today
         // five are past the plan, and five more are left to study on.
         await StudyRepository(
           db,
           newId: () => 'setting',
-        ).setDailyMinutes(5, at: homeNow);
+        ).setDailyMinutes(32, at: homeNow);
         final deck = await repository.createDeck('영단어 기본');
         for (var i = 0; i < 40; i++) {
           final saved = await repository.addCard(
@@ -2197,13 +2195,6 @@ void main() {
                 : Answer.know;
             final time = at.add(Duration(minutes: index));
             final fuzz = FuzzFactor.draw(random);
-            final state = await scheduler.review(
-              states[card],
-              answer,
-              time,
-              fuzz: fuzz,
-            );
-            states[card] = state;
             await study.record(
               card,
               [
@@ -2216,9 +2207,10 @@ void main() {
                   fuzzFactor: fuzz,
                 ),
               ],
-              state,
+              scheduler.fold,
               at: time,
             );
+            states.addAll(await study.statesOf([card]));
           }
         }
       });
@@ -2711,7 +2703,6 @@ void main() {
               ...photoImportStorageKeys,
               ...studyStorageKeys,
               ...deckStorageKeys,
-              ...syncStorageKeys,
             },
           ),
         ),
@@ -2922,7 +2913,6 @@ void main() {
               ...photoImportStorageKeys,
               ...studyStorageKeys,
               ...deckStorageKeys,
-              ...syncStorageKeys,
             },
           ),
         ),

@@ -10,7 +10,7 @@ import { render } from "@/testing/render";
 import { signedInCookies } from "@/testing/session";
 import { field } from "@/supabase/row";
 
-import { AdminsContent } from "../_components/content";
+import { LogContent } from "../_components/content";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
 vi.mock("next/cache", () => ({ refresh: () => undefined }));
@@ -50,6 +50,17 @@ beforeEach(async () => {
   server.use(...admin.handlers);
   await signIn();
 });
+
+/** Each entry under the audit log's header row: what was done, on what, and what changed. */
+const logEntries = (rows: HTMLElement[]) =>
+  rows.slice(1).map((row) =>
+    within(row)
+      .getAllByRole("cell")
+      .slice(1, 4)
+      .map((cell) => cell.textContent)
+      .filter(Boolean)
+      .join(" · "),
+  );
 
 describe("saving a version", () => {
   it("saves the text as a new version that serves no one, records it, and returns to AI", async () => {
@@ -109,12 +120,13 @@ describe("saving a version", () => {
 describe("the audit log", () => {
   it("names a saved version and links it to AI", async () => {
     await redirected(savePrompt({ message: null }, form({ text: "Third.", note: "" })));
-    await render(AdminsContent, {});
+    await render(LogContent, {});
     expect(
-      within(screen.getByRole("list", { name: "작업 기록" }))
-        .getAllByRole("listitem")
-        .map((entry) => entry.firstChild?.textContent),
+      logEntries(within(screen.getByRole("table", { name: "작업 기록" })).getAllByRole("row")),
     ).toEqual(["프롬프트 저장 · 버전 3"]);
-    expect(screen.getByRole("link", { name: "버전 3" })).toHaveAttribute("href", "/ai");
+    expect(screen.getByRole("link", { name: "버전 3" })).toHaveAttribute(
+      "href",
+      "/ai?view=prompts",
+    );
   });
 });

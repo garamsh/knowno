@@ -14,18 +14,23 @@ extension type const FuzzFactor._(double value) {
   FuzzFactor.draw(Random random) : this._(random.nextDouble());
 }
 
-/// A reviewed card's scheduling state: the engine's memory state and when the
-/// card is next due.
+/// A reviewed card's scheduling state: the engine's memory and when the card is
+/// next due.
 final class CardState {
   const CardState({
     required this.stability,
+    this.stabilityFast,
     required this.difficulty,
     required this.lastReview,
     required this.due,
   });
 
-  /// Days until the probability of recall falls to 0.9.
+  /// In days. In FSRS-6, how long until the probability of recall falls to
+  /// 0.9; in FSRS-7, the slow of its two stabilities.
   final double stability;
+
+  /// FSRS-7's fast stability, in days; null in a state FSRS-6 computed.
+  final double? stabilityFast;
 
   /// From 1 to 10.
   final double difficulty;
@@ -36,6 +41,7 @@ final class CardState {
   bool operator ==(Object other) =>
       other is CardState &&
       other.stability == stability &&
+      other.stabilityFast == stabilityFast &&
       other.difficulty == difficulty &&
       other.lastReview.isAtSameMomentAs(lastReview) &&
       other.due.isAtSameMomentAs(due);
@@ -43,6 +49,7 @@ final class CardState {
   @override
   int get hashCode => Object.hash(
     stability,
+    stabilityFast,
     difficulty,
     lastReview.millisecondsSinceEpoch,
     due.millisecondsSinceEpoch,
@@ -50,7 +57,8 @@ final class CardState {
 
   @override
   String toString() =>
-      'CardState(stability: $stability, difficulty: $difficulty, '
+      'CardState(stability: $stability, stabilityFast: $stabilityFast, '
+      'difficulty: $difficulty, '
       'lastReview: $lastReview, due: $due)';
 }
 
@@ -62,9 +70,15 @@ typedef StoredAnswer = ({
   Duration duration,
 });
 
-/// An answer as the study time and the pace read it: when it was given, how
-/// long its card was on screen, and whether it was its card's first answer.
-typedef TimedAnswer = ({DateTime at, Duration duration, bool first});
+/// An answer as the study time and the pace read it: its card, when it was
+/// given, how long the card was on screen, and when the card was first
+/// answered.
+typedef TimedAnswer = ({
+  CardId card,
+  DateTime at,
+  Duration duration,
+  DateTime firstAt,
+});
 
 /// One answer to a card, as stored.
 final class Review {

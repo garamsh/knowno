@@ -21,24 +21,6 @@ pub enum Answer {
     DontKnow,
 }
 
-/// The parts of a card's memory state that the app persists.
-pub struct MemoryStateParts {
-    /// Days until retrievability falls to 0.9.
-    pub stability: f64,
-    /// Difficulty, from 1 to 10.
-    pub difficulty: f64,
-    /// Time of the review that produced this state.
-    pub last_review: i64,
-}
-
-/// A card's state after a review, and when it is next due.
-pub struct Scheduled {
-    /// The new memory state.
-    pub state: MemoryStateParts,
-    /// When the card is next due.
-    pub due: i64,
-}
-
 /// One review in a card's history.
 pub struct ReviewRecord {
     /// The answer given.
@@ -163,49 +145,6 @@ pub enum EngineError {
     },
 }
 
-/// Reviews a new card for the first time, its interval fuzzed by `fuzz_factor`, a value in
-/// `[0, 1)`, or not fuzzed when it is `None`.
-pub fn review_new_card(
-    answer: Answer,
-    at: i64,
-    fuzz_factor: Option<f64>,
-) -> Result<Scheduled, EngineError> {
-    scheduled(engine::review(
-        None,
-        answer.into(),
-        engine::Timestamp(at),
-        fuzz(fuzz_factor)?,
-    )?)
-}
-
-/// Reviews a card whose state the app persisted as `state`, its interval fuzzed by
-/// `fuzz_factor`, a value in `[0, 1)`, or not fuzzed when it is `None`.
-pub fn review_card(
-    state: MemoryStateParts,
-    answer: Answer,
-    at: i64,
-    fuzz_factor: Option<f64>,
-) -> Result<Scheduled, EngineError> {
-    let state = engine::MemoryState::try_from(state)?;
-    scheduled(engine::review(
-        Some(&state),
-        answer.into(),
-        engine::Timestamp(at),
-        fuzz(fuzz_factor)?,
-    )?)
-}
-
-/// Replays a history, in the order the reviews happened, into the card's state; `None` when empty.
-pub fn replay(history: Vec<ReviewRecord>) -> Result<Option<MemoryStateParts>, EngineError> {
-    let history: Vec<engine::Review> = history.into_iter().map(engine::Review::from).collect();
-    Ok(engine::replay(&history)?.map(MemoryStateParts::from))
-}
-
-/// Probability of recall at `at` of a card whose state the app persisted as `state`.
-pub fn retrievability(state: MemoryStateParts, at: i64) -> Result<f64, EngineError> {
-    Ok(engine::MemoryState::try_from(state)?.retrievability(engine::Timestamp(at))?)
-}
-
 /// Schedules a card from all its reviews, in the order they happened, under the models its account
 /// has run; `None` when it has none. Without a change the account runs FSRS-7.
 pub fn schedule(
@@ -222,7 +161,7 @@ pub fn schedule(
 }
 
 /// Probability of recall at `at` of a card whose memory the app persisted as `memory`.
-pub fn memory_retrievability(memory: MemoryParts, at: i64) -> Result<f64, EngineError> {
+pub fn retrievability(memory: MemoryParts, at: i64) -> Result<f64, EngineError> {
     Ok(engine::Memory::try_from(memory)?.retrievability(engine::Timestamp(at))?)
 }
 
@@ -248,15 +187,6 @@ fn fuzz(factor: Option<f64>) -> Result<Option<engine::FuzzFactor>, engine::Error
     factor.map(engine::FuzzFactor::new).transpose()
 }
 
-fn scheduled(
-    (state, due): (engine::MemoryState, engine::Timestamp),
-) -> Result<Scheduled, EngineError> {
-    Ok(Scheduled {
-        state: state.into(),
-        due: due.0,
-    })
-}
-
 impl From<Answer> for engine::Rating {
     fn from(answer: Answer) -> Self {
         engine::Answer::from(answer).into()
@@ -277,28 +207,6 @@ impl From<ReviewRecord> for engine::Review {
         engine::Review {
             rating: record.answer.into(),
             at: engine::Timestamp(record.at),
-        }
-    }
-}
-
-impl TryFrom<MemoryStateParts> for engine::MemoryState {
-    type Error = engine::Error;
-
-    fn try_from(parts: MemoryStateParts) -> Result<Self, engine::Error> {
-        engine::MemoryState::from_parts(
-            parts.stability,
-            parts.difficulty,
-            engine::Timestamp(parts.last_review),
-        )
-    }
-}
-
-impl From<engine::MemoryState> for MemoryStateParts {
-    fn from(state: engine::MemoryState) -> Self {
-        MemoryStateParts {
-            stability: state.stability(),
-            difficulty: state.difficulty(),
-            last_review: state.last_review().0,
         }
     }
 }

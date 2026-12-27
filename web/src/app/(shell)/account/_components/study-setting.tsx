@@ -1,20 +1,12 @@
 import { Section } from "@/design/section";
 import { ReadFailure, readDeckList } from "@/features/decks";
-import {
-  countDay,
-  DailyMinutes,
-  dayPlanOf,
-  type MinutesPlan,
-  newCards,
-  readToday,
-  readyServerEngine,
-} from "@/features/study";
+import { DailyMinutes, type MinutesPlan, newCards, readToday } from "@/features/study";
 
 type Failure = Parameters<typeof ReadFailure>[0]["failure"];
 
 /**
  * The daily study minutes and what they mean for today's new cards, read on the server over every
- * deck, as the 오늘 page reads its day: today's list places the cards.
+ * deck, as the 오늘 page reads its day.
  */
 export async function readStudySetting(): Promise<
   { minutes: number; plan: MinutesPlan } | { failure: Failure }
@@ -22,18 +14,14 @@ export async function readStudySetting(): Promise<
   const [read, today] = await Promise.all([readDeckList(), readToday()]);
   if ("failure" in read) return read;
   if ("failure" in today) return today;
-  const engine = await readyServerEngine();
-  if ("failure" in engine) return engine;
   const { cards } = read.library;
-  const { day, states, answers, pace, dailyMinutes, dueAtStart, startedToday } = today.today;
+  const { states, load, dailyMinutes, startedToday } = today.today;
   return {
     minutes: dailyMinutes,
     plan: {
-      due: dueAtStart,
+      load,
       started: startedToday,
       unstarted: newCards(cards, states).length,
-      backlog: countDay(dayPlanOf(cards, states, day, answers), states).backlog,
-      pace,
     },
   };
 }

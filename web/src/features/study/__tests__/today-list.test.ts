@@ -16,7 +16,7 @@ const day = {
   extra: new Set<CardId>(),
 };
 const id = (name: string) => name as CardId;
-const state = (due: number) => ({ stability: 1, difficulty: 5, lastReview: day.start, due });
+const state = (due: number) => ({ lastReview: day.start, due });
 
 describe("today's list, through the engine's WebAssembly", () => {
   it("places each card by its due time and its latest answer of the day", () => {
@@ -85,7 +85,7 @@ describe("today's list, through the engine's WebAssembly", () => {
     const states = Object.fromEntries(
       reviewed.map((each, index) => {
         const at = index < due ? day.start + hour : day.end + hour;
-        return [each.id, { stability: 4, difficulty: 5, lastReview: at - 4 * 86_400_000, due: at }];
+        return [each.id, { lastReview: at - 4 * 86_400_000, due: at }];
       }),
     );
     return { cards: [...reviewed, card("new0"), card("new1")], states };
@@ -119,11 +119,11 @@ describe("today's list, through the engine's WebAssembly", () => {
     expect(own.extra.size).toBe(0);
   });
 
-  it("counts a backlog's due cards as reviews and no new card, and below it takes the new cards", () => {
+  it("counts the new cards of the day in a backlog as below one", () => {
     const over = reviewedDay(10);
     const backlog = dayPlanOf(over.cards, over.states, { ...day, newCardsLeft: 20 }, []);
-    expect(countDay(backlog, over.states)).toEqual({ review: 10, fresh: 0, backlog: true });
-    // Control: nine due is three days of reviews, the threshold, so the day takes both new cards.
+    expect(countDay(backlog, over.states)).toEqual({ review: 10, fresh: 2, backlog: true });
+    // Control: nine due is three days of reviews, the threshold, not a backlog.
     const at = reviewedDay(9);
     const usual = dayPlanOf(at.cards, at.states, { ...day, newCardsLeft: 20 }, []);
     expect(countDay(usual, at.states)).toEqual({ review: 9, fresh: 2, backlog: false });
@@ -150,7 +150,7 @@ const msPerDay = 86_400_000;
 describe("today's plan", () => {
   it("is the day's cards done and left as today's list places them, a card on 모른다 left until 안다", () => {
     const card = (value: string) => ({ id: id(value), createdAt: now - 30 * msPerDay });
-    const later = { stability: 3, difficulty: 5, lastReview: now, due: now + msPerDay };
+    const later = { lastReview: now, due: now + msPerDay };
     const states = {
       [id("a")]: later,
       [id("b")]: later,

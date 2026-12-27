@@ -13,6 +13,7 @@ import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/design/app_button.dart';
 import 'package:knowno/design/app_section_label.dart';
+import 'package:knowno/study/src/card_memory.dart';
 import 'package:knowno/study/src/card_preview_screen.dart';
 import 'package:knowno/study/src/completion_sheet.dart';
 import 'package:knowno/study/src/coach_hand_drawing.dart';
@@ -46,29 +47,28 @@ import 'study_storage.dart';
 /// Schedules every review one day out, at once.
 class _InstantScheduler implements Scheduler {
   @override
-  Future<CardState?> fold(List<ReviewRow> reviews) =>
-      throw UnimplementedError('sessions do not fold');
-
-  @override
-  Future<List<CardState>> history(List<ReviewRow> reviews) =>
-      throw UnimplementedError('sessions do not fold');
+  Future<List<CardState>> history(
+    List<ReviewRow> reviews,
+    List<ScheduleModelRow> models,
+  ) => throw UnimplementedError('sessions read no history');
 
   @override
   Future<double> retrievability(CardState state, DateTime at) =>
       throw UnimplementedError('sessions read no recall');
 
   @override
-  Future<CardState> review(
-    CardState? state,
-    Answer answer,
-    DateTime at, {
-    required FuzzFactor fuzz,
-  }) async => CardState(
-    stability: 1,
-    difficulty: 5,
-    lastReview: at,
-    due: at.add(const Duration(days: 1)),
-  );
+  Future<CardState?> fold(
+    List<ReviewRow> reviews,
+    List<ScheduleModelRow> models,
+  ) async {
+    final last = latestOf(reviews);
+    return CardState(
+      stability: 1,
+      difficulty: 5,
+      lastReview: last.reviewedAt,
+      due: last.reviewedAt.add(const Duration(days: 1)),
+    );
+  }
 }
 
 /// Reads no state and never finishes a write.
@@ -95,7 +95,7 @@ class _StalledRepository implements StudyRepository {
   Future<void> record(
     CardId card,
     List<Review> reviews,
-    CardState state, {
+    Fold fold, {
     required DateTime at,
   }) {
     records.add(card);
@@ -128,6 +128,9 @@ class _StalledRepository implements StudyRepository {
   Future<DateTime?> latestAnswerBefore(DateTime end) async => null;
 
   @override
+  Future<List<ScheduleModelRow>> scheduleModels() => throw UnimplementedError();
+
+  @override
   Future<List<ReviewRow>> reviews() async => [];
 }
 
@@ -137,14 +140,12 @@ class _RecordingScheduler extends _InstantScheduler {
   final answers = <Answer>[];
 
   @override
-  Future<CardState> review(
-    CardState? state,
-    Answer answer,
-    DateTime at, {
-    required FuzzFactor fuzz,
-  }) {
-    answers.add(answer);
-    return super.review(state, answer, at, fuzz: fuzz);
+  Future<CardState?> fold(
+    List<ReviewRow> reviews,
+    List<ScheduleModelRow> models,
+  ) {
+    answers.add(answerOf(latestOf(reviews).rating));
+    return super.fold(reviews, models);
   }
 }
 
@@ -293,9 +294,9 @@ Future<_Study> _open(
   final seeding = StudyRepository(db, newId: () => 'seed${ids++}');
   final deck = (await tester.runAsync(() async {
     final deck = await deckRepository.createDeck('French');
-    // 5 minutes at 10 s a card, the pace while too few answers are stored:
-    // [_quota] new cards a day.
-    await seeding.setDailyMinutes(5, at: created);
+    // 32 minutes at the pace while too few answers are stored: [_quota] new
+    // cards a day.
+    await seeding.setDailyMinutes(32, at: created);
     // Cards of another deck answered today, which take the day's new cards.
     if (answeredElsewhere > 0) {
       final other = await deckRepository.createDeck('Spanish');
@@ -318,7 +319,7 @@ Future<_Study> _open(
                 fuzzFactor: FuzzFactor.draw(FirstDraw()),
               ),
             ],
-            _answeredToday,
+            (_, _) async => _answeredToday,
             at: DateTime.utc(2026, 9, 1),
           );
         }
@@ -348,7 +349,7 @@ Future<_Study> _open(
               fuzzFactor: FuzzFactor.draw(FirstDraw()),
             ),
           ],
-          states[name]!,
+          (_, _) async => states[name]!,
           at: DateTime.utc(2026, 9, 1),
         );
       }
@@ -2087,7 +2088,7 @@ void main() {
 
       // The card exists and was left out because it is not due today.
       final stored = await tester.runAsync(
-        () => study.db.select(study.db.cardStates).get(),
+        () => study.db.select(study.db.cardMemories).get(),
       );
       expect(stored, hasLength(1));
       expect(shownText('No cards to study today'), findsOneWidget);
@@ -3319,7 +3320,7 @@ final _answeredToday = CardState(
   return (names, {for (final name in names.take(today)) name: _answeredToday});
 }
 
-/// The day's new cards: the 5 daily minutes [_open] stores, at 10 s a card.
+/// The day's new cards: what the 32 daily minutes [_open] stores take.
 const _quota = 30;
 
 /// Last answered four days before the session's day and due before it began.

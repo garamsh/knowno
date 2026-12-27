@@ -63,7 +63,7 @@ void main() {
         );
   }
 
-  test('the answers between two times are the ones from the first up to the second, each marked when it is its card\'s first answer', () async {
+  test('the answers between two times are the ones from the first up to the second, each with the time of its card\'s first answer', () async {
     await answer('new today', day.add(const Duration(hours: 2)));
     await answer('new today', day.add(const Duration(hours: 3)));
     await answer('answered before', day.subtract(const Duration(days: 1)));
@@ -76,11 +76,26 @@ void main() {
     );
 
     expect(
-      [for (final answer in between) (answer.at, answer.first)],
       [
-        (day.add(const Duration(hours: 1)), false),
-        (day.add(const Duration(hours: 2)), true),
-        (day.add(const Duration(hours: 3)), false),
+        for (final answer in between)
+          (answer.card.value, answer.at, answer.firstAt),
+      ],
+      [
+        (
+          'answered before',
+          day.add(const Duration(hours: 1)),
+          day.subtract(const Duration(days: 1)),
+        ),
+        (
+          'new today',
+          day.add(const Duration(hours: 2)),
+          day.add(const Duration(hours: 2)),
+        ),
+        (
+          'new today',
+          day.add(const Duration(hours: 3)),
+          day.add(const Duration(hours: 2)),
+        ),
       ],
     );
   });
@@ -140,10 +155,13 @@ void main() {
         await held.future;
         await answer('a', at);
         await db
-            .into(db.cardStates)
+            .into(db.cardMemories)
             .insert(
-              CardStatesCompanion.insert(
+              CardMemoriesCompanion.insert(
                 cardId: 'a',
+
+                model: 6,
+                reviewCount: 1,
                 stability: 1,
                 difficulty: 5,
                 lastReview: at,

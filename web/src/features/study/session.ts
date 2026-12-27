@@ -250,7 +250,7 @@ export class StudySession {
     if (answer === "dontKnow") reinsert(this.queue, card, this.random);
     this.show(now);
     this.snapshot = this.build();
-    return this.write(card.id, { kind: "answer", reviewId: review.id }, now);
+    return { cardId: card.id, review, change: "answer", editedAt: now };
   }
 
   /**
@@ -316,7 +316,7 @@ export class StudySession {
     const now = this.clock();
     if (isLast) this.toggleQueued(card, answer, now);
     this.snapshot = this.build();
-    return this.write(card.id, { kind: "toggle", reviewId: answered.review.id }, now);
+    return { cardId: card.id, review: answered.review, change: "toggle", editedAt: now };
   }
 
   /**
@@ -343,22 +343,6 @@ export class StudySession {
     } else if (answer === "know" && waiting > 0) {
       this.queue.splice(waiting, 1);
     }
-  }
-
-  /** The card's written answers in this session as they stand, replayed from its state at the start. */
-  private write(cardId: CardId, change: AnswerWrite["change"], editedAt: number): AnswerWrite {
-    const history = this.answers
-      .filter((answered) => answered.card.id === cardId)
-      .map((answered) => answered.review);
-    const [first, ...rest] = history;
-    if (!first) throw new Error(`no answer in this session for ${cardId}`);
-    return {
-      cardId,
-      before: this.plan.before[cardId] ?? null,
-      history: [first, ...rest],
-      change,
-      editedAt,
-    };
   }
 
   /** Today's study day over the session's decks, [cards] of their cards answered in it. */

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/study/src/model.dart';
 import 'package:knowno/study/src/queue.dart';
@@ -25,6 +26,12 @@ CardState dueAt(DateTime due) => CardState(
   difficulty: 5,
   lastReview: due.subtract(const Duration(days: 3)),
   due: due,
+);
+
+/// The latest of [reviews], from which the tests' schedulers schedule a card.
+ReviewRow latestOf(List<ReviewRow> reviews) => reviews.reduce(
+  (latest, review) =>
+      review.reviewedAt.isBefore(latest.reviewedAt) ? latest : review,
 );
 
 /// Completes once [session] has read its queue.

@@ -15,48 +15,31 @@ import 'fixtures.dart';
 
 int _seconds(DateTime time) => time.millisecondsSinceEpoch ~/ 1000;
 
-/// The engine's own answer for a card in [before] (null for a new card)
-/// reviewed with each of [history] in turn, asked through the bridge
-/// directly, one `reviewCard` per review. Each review is fuzzed by
-/// [fuzzFactor], the factor [FirstDraw] draws.
-Future<Scheduled> _engine(
-  CardState? before,
+/// The engine's own answer for a card with [history], asked through the bridge
+/// directly. Each review is fuzzed by [fuzzFactor], the factor [FirstDraw]
+/// draws, or by its own where it has one.
+Future<Schedule> _engine(
   List<(Answer, DateTime)> history, {
-  double fuzzFactor = 0,
-}) async {
-  final (firstAnswer, firstAt) = history.first;
-  var scheduled = before == null
-      ? await reviewNewCard(
-          answer: firstAnswer,
-          at: _seconds(firstAt),
-          fuzzFactor: fuzzFactor,
-        )
-      : await reviewCard(
-          state: MemoryStateParts(
-            stability: before.stability,
-            difficulty: before.difficulty,
-            lastReview: _seconds(before.lastReview),
-          ),
-          answer: firstAnswer,
-          at: _seconds(firstAt),
-          fuzzFactor: fuzzFactor,
-        );
-  for (final (answer, at) in history.skip(1)) {
-    scheduled = await reviewCard(
-      state: scheduled.state,
-      answer: answer,
-      at: _seconds(at),
-      fuzzFactor: fuzzFactor,
-    );
-  }
-  return scheduled;
-}
+  double? fuzzFactor = 0,
+}) async => (await schedule(
+  history: [
+    for (final (answer, at) in history)
+      FuzzedReviewRecord(
+        answer: answer,
+        at: _seconds(at),
+        fuzzFactor: fuzzFactor,
+      ),
+  ],
+  changes: const [],
+))!;
 
-void _expectStored(CardState? stored, Scheduled expected) {
+void _expectStored(CardState? stored, Schedule expected) {
+  final memory = expected.memory as MemoryParts_Fsrs7;
   expect(stored, isNotNull);
-  expect(stored!.stability, expected.state.stability);
-  expect(stored.difficulty, expected.state.difficulty);
-  expect(_seconds(stored.lastReview), expected.state.lastReview);
+  expect(stored!.stability, memory.stability);
+  expect(stored.stabilityFast, memory.stabilityFast);
+  expect(stored.difficulty, memory.difficulty);
+  expect(_seconds(stored.lastReview), memory.lastReview);
   expect(_seconds(stored.due), expected.due);
 }
 
@@ -65,7 +48,7 @@ void main() {
   late Scheduler scheduler;
   setUpAll(() async => scheduler = await Scheduler.load());
 
-  test('a toggled answer, either way and repeatedly, reschedules its card by replaying its session answers from its state before the session', () async {
+  test('a toggled answer, either way and repeatedly, reschedules its card by replaying every answer it has had', () async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
     final firstSeen = DateTime.utc(2026, 10, 1, 9);
@@ -90,6 +73,8 @@ void main() {
         DuplicateFront() => fail('the deck held no duplicate'),
       });
     }
+    // Missed, so it is due the next day: one card due after a longer interval
+    // is a backlog, which pauses the new cards.
     final due = added.first;
     await repository.record(
       due,
@@ -97,18 +82,13 @@ void main() {
         Review(
           id: repository.newReviewId(),
           cardId: due,
-          answer: Answer.know,
+          answer: Answer.dontKnow,
           reviewedAt: firstSeen,
           duration: const Duration(seconds: 2),
           fuzzFactor: FuzzFactor.draw(FirstDraw()),
         ),
       ],
-      await scheduler.review(
-        null,
-        Answer.know,
-        firstSeen,
-        fuzz: FuzzFactor.draw(FirstDraw()),
-      ),
+      scheduler.fold,
       at: DateTime.utc(2026, 9, 1),
     );
     final before = (await repository.statesOf([due]))[due]!;
@@ -152,7 +132,8 @@ void main() {
     // Control: the stored state before any toggle is the same replay.
     _expectStored(
       (await repository.statesOf([due]))[due],
-      await _engine(before, [
+      await _engine([
+        (Answer.dontKnow, firstSeen),
         (Answer.dontKnow, times[0]),
         (Answer.know, times[4]),
       ]),
@@ -171,7 +152,7 @@ void main() {
       await session.settled;
       _expectStored(
         (await repository.statesOf([due]))[due],
-        await _engine(before, history),
+        await _engine([(Answer.dontKnow, firstSeen), ...history]),
       );
     }
 
@@ -188,7 +169,7 @@ void main() {
           (review.rating, _seconds(review.reviewedAt)),
       ],
       [
-        ('good', _seconds(firstSeen)),
+        ('again', _seconds(firstSeen)),
         ('good', _seconds(times[0])),
         ('again', _seconds(times[4])),
       ],
@@ -201,7 +182,7 @@ void main() {
     await session.settled;
     _expectStored(
       (await repository.statesOf([added[1]]))[added[1]],
-      await _engine(null, [(Answer.dontKnow, times[1])]),
+      await _engine([(Answer.dontKnow, times[1])]),
     );
     expect(failures, isEmpty);
   });
@@ -229,28 +210,27 @@ void main() {
     };
     // A card learnt well enough that a "Know" schedules it weeks out, where
     // the fuzz range spans several days.
-    final before = CardState(
-      stability: 30,
-      difficulty: 5,
-      lastReview: lastSeen,
-      due: now,
-    );
+    final learnt = [
+      for (final days in [30, 29, 24, 0])
+        (Answer.know, lastSeen.subtract(Duration(days: days))),
+    ];
     await repository.record(
       card,
       [
-        Review(
-          id: repository.newReviewId(),
-          cardId: card,
-          answer: Answer.know,
-          reviewedAt: lastSeen,
-          duration: const Duration(seconds: 2),
-          fuzzFactor: FuzzFactor.draw(FirstDraw()),
-        ),
+        for (final (answer, at) in learnt)
+          Review(
+            id: repository.newReviewId(),
+            cardId: card,
+            answer: answer,
+            reviewedAt: at,
+            duration: const Duration(seconds: 2),
+            fuzzFactor: FuzzFactor.draw(FirstDraw()),
+          ),
       ],
-      before,
+      scheduler.fold,
       at: DateTime.utc(2026, 9, 1),
     );
-    expect((await repository.statesOf([card]))[card], before);
+    now = (await repository.statesOf([card]))[card]!.due;
 
     final failures = <Object>[];
     final session = StudySession(
@@ -273,21 +253,12 @@ void main() {
       db.reviews,
     )..where((review) => review.reviewedAt.equals(now))).getSingle();
     final factor = stored.fuzzFactor!;
-    final fuzzed = await _engine(before, [
-      (Answer.know, now),
-    ], fuzzFactor: factor);
+    // Only the last review's factor moves the due time.
+    final history = [...learnt, (Answer.know, now)];
+    final fuzzed = await _engine(history, fuzzFactor: factor);
     _expectStored(answered, fuzzed);
     // The factor took effect: unfuzzed, the card falls due on another day.
-    final unfuzzed = await reviewCard(
-      state: MemoryStateParts(
-        stability: before.stability,
-        difficulty: before.difficulty,
-        lastReview: _seconds(before.lastReview),
-      ),
-      answer: Answer.know,
-      at: _seconds(now),
-      fuzzFactor: null,
-    );
+    final unfuzzed = await _engine(history, fuzzFactor: null);
     expect(unfuzzed.due, isNot(fuzzed.due));
 
     session.toggle(0);
@@ -353,7 +324,7 @@ void main() {
     await session.settled;
     final card = (session.state as SessionComplete).previous.first.card.id;
     final stored = (await repository.statesOf([card]))[card];
-    _expectStored(stored, await _engine(null, [(Answer.know, times[0])]));
+    _expectStored(stored, await _engine([(Answer.know, times[0])]));
 
     // To the answer it already has: nothing is rewritten.
     session.redecide(0, Answer.know);
@@ -364,7 +335,7 @@ void main() {
     await session.settled;
     _expectStored(
       (await repository.statesOf([card]))[card],
-      await _engine(null, [(Answer.dontKnow, times[0])]),
+      await _engine([(Answer.dontKnow, times[0])]),
     );
     final review = await (db.select(
       db.reviews,

@@ -1,15 +1,23 @@
 import { Suspense } from "react";
 
+import { PageBody, PageHeader } from "@/features/admin";
+
 import { AdminSkeleton } from "../_components/admin-skeleton";
 import { NotesContent } from "../_components/content";
 
-/** 노트: the reported, public or hidden notes, searched by name or owner, with their actions. */
+/** 공개 노트: the public and hidden notes, searched by name or owner, and the banned words (ADR 0281). */
 export default function Page({ searchParams }: PageProps<"/admin/decks">) {
   return (
     <>
-      <h1 className="text-display">노트</h1>
-      <Suspense fallback={<AdminSkeleton />}>
-        <NotesContent searchParams={searchParams} />
+      <PageHeader title="공개 노트" />
+      <Suspense
+        fallback={
+          <PageBody>
+            <AdminSkeleton />
+          </PageBody>
+        }
+      >
+        <NotesContent section="decks" searchParams={searchParams} />
       </Suspense>
     </>
   );
