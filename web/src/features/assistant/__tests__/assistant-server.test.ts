@@ -115,6 +115,34 @@ describe("a message on its way to the function", () => {
     expect(received).toHaveLength(1);
   });
 
+  it("reads nothing of a visitor's message, and no more of a user's than its bound", async () => {
+    functionAnswers("", () => new HttpResponse("", { status: 200 }));
+    let taken = 0;
+    const endless = () =>
+      forwardMessage(
+        new Request("http://localhost:3000/api/assistant", {
+          method: "POST",
+          body: new ReadableStream<Uint8Array>(
+            {
+              pull(controller) {
+                taken += 1;
+                controller.enqueue(new Uint8Array(1024 * 1024));
+              },
+            },
+            { highWaterMark: 0 },
+          ),
+          duplex: "half",
+        } as RequestInit),
+      );
+    setRequestCookies([]);
+    expect((await endless()).status).toBe(401);
+    expect(taken).toBe(0);
+    setRequestCookies(await signedInCookies());
+    expect((await endless()).status).toBe(413);
+    expect(taken).toBe(3);
+    expect(received).toEqual([]);
+  });
+
   it("answers unavailable when Supabase cannot be reached", async () => {
     server.use(supabaseUnreachable);
     const response = await send();
@@ -203,7 +231,7 @@ describe("adding a proposal", () => {
     );
     expect(await commitProposal(proposal, { g1: ["c1"] })).toEqual({
       kind: "failed",
-      message: "카드를 추가하지 못했어요. 말랑이에게 다시 만들어 달라고 해 주세요.",
+      message: "카드를 추가하지 못했어요.",
     });
     expect(received).toHaveLength(1);
     expect(await commitProposal({ id: "p1" }, { g1: ["c1"] })).toMatchObject({ kind: "failed" });

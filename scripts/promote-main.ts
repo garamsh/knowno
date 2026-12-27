@@ -2,7 +2,7 @@
 // (docs/architecture/ci.md, ADR 0338): make promote-main COMMIT=<commit>. It runs on the gh of the
 // person promoting, not in a workflow: a ref a workflow's GITHUB_TOKEN moves starts no
 // cluster-images run. gh fills {owner}/{repo} from the clone, and main's protection still applies.
-import { fullRunRefusal } from "./full-run.ts";
+import { FULL_CHECK, fullRunRefusal } from "./full-run.ts";
 import { entry, fail, read } from "./process.ts";
 
 const REPOSITORY = "{owner}/{repo}";
@@ -33,6 +33,18 @@ async function main([commit, ...rest]: string[]): Promise<void> {
   }
   const refusal = await fullRunRefusal(REPOSITORY, sha);
   if (refusal !== undefined) fail(`${refusal}; main is not moved`);
+  // main's protection does not count the check of a run started by schedule or by hand, so it reads
+  // the commit status ci-full.yml writes beside it.
+  const status = await asked(
+    `commits/${sha}/status?per_page=100`,
+    `[.statuses[] | select(.context == "${FULL_CHECK}") | .state] | first // "none"`,
+  );
+  if (status !== "success") {
+    fail(
+      `the commit status ${FULL_CHECK} on ${sha} is ${status}, and main's protection asks for it: ` +
+        "run the whole set on a commit of dev whose ci-full.yml writes it, as docs/architecture/ci.md shows; main is not moved",
+    );
+  }
   await read("gh", [
     "api",
     "--method",

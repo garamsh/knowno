@@ -27,6 +27,7 @@ List<Override> homeOverrides(
   required SharedPreferencesWithCache storage,
   bool stalled = false,
   FakeAccountService? account,
+  DateTime Function()? clock,
 }) => [
   accountServiceProvider.overrideWithValue(
     account ??
@@ -43,7 +44,7 @@ List<Override> homeOverrides(
         : StudyRepository(db, newId: () => 'review${_reviews++}'),
   ),
   schedulerProvider.overrideWithValue(_UnusedScheduler()),
-  studyClockProvider.overrideWithValue(() => homeNow),
+  studyClockProvider.overrideWithValue(clock ?? () => homeNow),
   studyZoneProvider.overrideWithValue((_) => Duration.zero),
   studyRandomProvider.overrideWithValue((_) => Random(0)),
   studyStorageProvider.overrideWithValue(storage),
@@ -52,9 +53,19 @@ List<Override> homeOverrides(
 
 var _reviews = 0;
 
-/// Schedules nothing; for the 기록 tab, folds every card into no state and
+/// Schedules nothing, and shows no answered card again in the day; for the
+/// 기록 tab, folds every card into no state and
 /// recalls every stored state at [homeRecall].
 class _UnusedScheduler extends Fake implements Scheduler {
+  @override
+  DayRepeat? repeatAt(
+    CardState? before,
+    List<GivenAnswer> answers,
+    List<ScheduleModelRow> models, {
+    required DateTime dayStart,
+    required DateTime dayEnd,
+  }) => null;
+
   @override
   Future<List<CardState>> history(
     List<ReviewRow> reviews,
@@ -93,7 +104,7 @@ Future<void> storeState(
   int days = 3,
 }) => db
     .into(db.cardMemories)
-    .insert(
+    .insertOnConflictUpdate(
       CardMemoriesCompanion.insert(
         cardId: card.value,
 

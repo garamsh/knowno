@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:knowno/account/account.dart';
+import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/design/theme_choice.dart';
 import 'package:knowno/l10n/app_localizations.dart';
@@ -124,7 +125,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(SyncStatusView),
-        matching: find.byType(Icon),
+        matching: find.byType(AppIcon),
       ),
       findsNothing,
     );
@@ -143,7 +144,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(SyncStatusView),
-        matching: find.byType(Icon),
+        matching: find.byType(AppIcon),
       ),
       findsNothing,
     );
@@ -185,7 +186,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(SyncStatusView),
-          matching: find.byType(Icon),
+          matching: find.byType(AppIcon),
         ),
         findsNothing,
       );

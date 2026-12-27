@@ -19,7 +19,6 @@ import { server } from "@/testing/mocks/server";
 import { setRequestCookies } from "@/testing/next-headers";
 import { render } from "@/testing/render";
 import { addByHand } from "@/testing/add-by-hand";
-import { testRouter } from "@/testing/router";
 import { signedInCookies } from "@/testing/session";
 import { typeSizesOf } from "@/testing/type-sizes";
 import { sensesUnder } from "@/testing/senses";
@@ -182,7 +181,7 @@ describe("the deck page", () => {
       cleanup();
       await open(name);
       const settings = screen.getByRole("button", { name: "노트 설정" });
-      expect(settings).toHaveClass("size-tap-target", "shadow-row", "bg-surface");
+      expect(settings).toHaveClass("size-header-button", "shadow-row", "bg-surface");
       expect(settings.closest("header")).toBe(
         screen.getByRole("heading", { level: 1, name: title }).closest("header"),
       );
@@ -195,29 +194,24 @@ describe("the deck page", () => {
     }
   });
 
-  it("opens the 카드 추가 sheet on arrival from 새 노트's 저장하고 카드 추가, and not otherwise", async () => {
+  it("opens the 카드 추가 sheet on an arrival with #adding, and not otherwise", async () => {
     await open("d-fr");
     // Control: a plain arrival leaves the sheet closed.
     expect(screen.queryByRole("dialog", { name: "카드 추가" })).not.toBeInTheDocument();
     cleanup();
 
-    window.history.replaceState(null, "", `/decks/${uuidOf("d-fr")}?adding=1`);
+    window.history.replaceState(null, "", `/decks/${uuidOf("d-fr")}#adding`);
     await open("d-fr");
     // The address keeps no trace of it, so a reload or a back does not open the sheet again.
-    expect(window.location.search).toBe("");
+    expect(window.location.hash).toBe("");
     const sheet = within(screen.getByRole("dialog", { name: "카드 추가" }));
-    // Its rows are their names alone, the four ways the web has.
+    // 사진 first, then the other two ways the web has.
     expect(
       sheet
         .getAllByRole("button")
         .filter((row) => row.getAttribute("aria-label") !== "닫기")
         .map((row) => row.textContent),
-    ).toEqual(["직접 입력", "엑셀·CSV 파일"]);
-    expect(
-      ["사진 찍기", "앨범에서 고르기"].map(
-        (name) => sheet.getByLabelText(name, { selector: "input" }).closest("label")?.textContent,
-      ),
-    ).toEqual(["사진 찍기", "앨범에서 고르기"]);
+    ).toEqual(["사진", "엑셀·CSV 파일", "직접 입력"]);
   });
 
   it("opens the 카드 추가 sheet from the header's 카드 추가", async () => {
@@ -255,7 +249,7 @@ describe("the deck page", () => {
     expect(screen.getAllByText("French")).toHaveLength(1);
   });
 
-  it("with no card left today still links 학습하기 · 0장 to the study page, which opens on nothing to study or on the completion sheet", async () => {
+  it("with no card left today still links 학습하기 · 0장 to the study page, which opens on nothing to study or on the finished day", async () => {
     postgrest.seed("decks", deckRow("d-done", "Done"));
     postgrest.seed("cards", cardRow("c-done", "d-done", "fini"));
     postgrest.seed(
@@ -291,19 +285,15 @@ describe("the deck page", () => {
       if (answered === "yesterday") {
         expect(screen.getByText("오늘은 학습할 카드가 없어요")).toBeInTheDocument();
       } else {
-        expect(screen.getByRole("dialog", { name: "오늘 학습을 다 했어요" })).toBeInTheDocument();
+        // Another deck's cards are left today.
+        expect(screen.getByRole("heading", { name: "이 노트는 다 했어요" })).toBeInTheDocument();
       }
-      // Every way out, the close and the completion sheet's 완료, returns to this deck's page.
-      expect(screen.getByRole("link", { name: "그만하기" }), answered).toHaveAttribute(
+      // The way out, the close or the finished screen's 완료, returns to this deck's page.
+      const out = answered === "today" ? "완료" : "그만하기";
+      expect(screen.getByRole("link", { name: out }), answered).toHaveAttribute(
         "href",
         `/decks/${uuidOf("d-done")}`,
       );
-      if (answered === "today") {
-        await userEvent.setup().click(screen.getByRole("link", { name: "완료" }));
-        await waitFor(() => {
-          expect(testRouter.push).toHaveBeenCalledExactlyOnceWith(`/decks/${uuidOf("d-done")}`);
-        });
-      }
       cleanup();
     }
   });
@@ -320,23 +310,38 @@ describe("the deck page", () => {
     expect(screen.queryByRole("link", { name: /^이 노트 학습/ })).not.toBeInTheDocument();
   });
 
-  it("shows an empty deck as the first run does, with the phone's words, 카드 추가 and 노트 설정 in the header and no search", async () => {
+  it("shows an empty deck as the first run does, with the phone's words, 카드 추가 and 노트 설정 in the header, 카드 추가 again as the primary under the words, and no search", async () => {
     postgrest.seed("decks", deckRow("d-empty", "Empty"));
     await open("d-empty");
 
     const empty = screen.getByRole("region", { name: "아직 카드가 없어요" });
-    // Its way to add is the header's 카드 추가, as on a note with cards.
     expect(screen.getByRole("button", { name: "노트 설정" }).closest("header")).not.toBeNull();
-    expect(screen.getByRole("button", { name: "카드 추가" }).closest("header")).not.toBeNull();
+    const [header, primary] = screen.getAllByRole("button", { name: "카드 추가" });
+    expect(header?.closest("header")).not.toBeNull();
+    expect(empty).toContainElement(primary ?? null);
+    expect(primary).toHaveClass("bg-primary");
     expect(screen.queryByRole("searchbox", { name: "카드 검색" })).not.toBeInTheDocument();
-    // The sleepy mascot over the words (ADR 0141).
-    expect(empty.querySelector('img[src*="knowno-sleepy"]')).not.toBeNull();
+    // The thinking mascot over the words (ADR 0348).
+    expect(empty.querySelector('img[src*="knowno-thinking"]')).not.toBeNull();
     // Control: a deck with cards lists them instead, with no mascot, under the search.
     cleanup();
     await open("d-fr");
+    expect(screen.getAllByRole("button", { name: "카드 추가" })).toHaveLength(1);
     expect(screen.getByRole("searchbox", { name: "카드 검색" })).toBeInTheDocument();
-    expect(document.querySelector('img[src*="knowno-sleepy"]')).toBeNull();
+    expect(document.querySelector('img[src*="knowno-thinking"]')).toBeNull();
     expect(screen.queryByRole("region", { name: "아직 카드가 없어요" })).not.toBeInTheDocument();
+  });
+
+  it("opens one 카드 추가 sheet from an empty note's primary, leaving the address as it was", async () => {
+    postgrest.seed("decks", deckRow("d-empty", "Empty"));
+    window.history.replaceState(null, "", `/decks/${uuidOf("d-empty")}`);
+    await open("d-empty");
+    const empty = within(screen.getByRole("region", { name: "아직 카드가 없어요" }));
+
+    await userEvent.click(empty.getByRole("button", { name: "카드 추가" }));
+
+    expect(screen.getAllByRole("dialog", { name: "카드 추가" })).toHaveLength(1);
+    expect(window.location.search + window.location.hash).toBe("");
   });
 
   it("draws in three sizes, the title, the body and the caption, with its backs shown and with no card", async () => {
@@ -390,7 +395,7 @@ describe("the deck page", () => {
   it("marks a deck its owner published with 공개 beside its mastered count", async () => {
     // Control: the private deck says no 공개.
     await open("d-fr");
-    expect(screen.getByText("0장 익힘")).toBeInTheDocument();
+    expect(screen.getByText("2장 외우는 중")).toBeInTheDocument();
     cleanup();
 
     postgrest.seed("decks", deckRow("d-pub", "Shared", false, "public"));
@@ -426,14 +431,29 @@ describe("the deck page", () => {
 
     await user.type(searchBox(), "CH");
     expect(rows()).toEqual(["Chat, 뒷면 Chat back", "chien, 뒷면 chien back"]);
-    expect(screen.getByRole("heading", { level: 2, name: "카드 3" })).toBeInTheDocument();
+    // The count is of the cards found, and nothing beside it tells of the whole note.
+    expect(screen.getByRole("heading", { level: 2, name: "카드 2" })).toBeInTheDocument();
+    expect(screen.queryByText(/장 (익힘|외우는 중)/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^이 노트 학습/ })).not.toBeInTheDocument();
 
     await user.clear(searchBox());
     await user.type(searchBox(), "zèbre");
-    expect(rows()).toEqual([]);
+    expect(screen.queryByRole("region", { name: "카드" })).not.toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent(
-      "찾는 카드가 없어요. 다른 단어로 검색해 보세요.",
+      "‘zèbre’ 카드가 없어요다른 낱말로 찾아 보세요",
     );
+    // It stands alone: nothing counts or studies the cards the search left out.
+    expect(screen.queryByRole("heading", { name: /^카드 \d/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^이 노트 학습/ })).not.toBeInTheDocument();
+    expect(typeSizesOf(document.body)).toEqual([16, 28]);
+    await user.click(screen.getByRole("button", { name: "검색 지우기" }));
+    expect(searchBox()).toHaveValue("");
+    expect(searchBox()).toHaveFocus();
+    expect(rows()).toHaveLength(3);
+    // Controls: with no search, all three come back.
+    expect(screen.getByRole("heading", { level: 2, name: "카드 3" })).toBeInTheDocument();
+    expect(screen.getByText(/장 (익힘|외우는 중)/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^이 노트 학습/ })).toBeInTheDocument();
   });
 
   it("opens a card in the editor on a click, as on the phone, and leaves every back as it was", async () => {
@@ -521,7 +541,7 @@ describe("the deck page", () => {
     // Control: a word no 칸 holds finds nothing.
     await user.clear(search);
     await user.type(search, "Berlin");
-    expect(rows()).toEqual([]);
+    expect(screen.queryByRole("region", { name: "카드" })).not.toBeInTheDocument();
     // Control: a split card's back is searched.
     await user.clear(search);
     await user.type(search, "chien back");

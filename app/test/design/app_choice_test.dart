@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:knowno/design/app_choice.dart';
+import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/app_list_row.dart';
 import 'package:knowno/design/theme.dart';
 
 import '../app_fonts.dart';
+import '../find_glyph.dart';
 import '../word_breaks.dart';
 import 'harness.dart';
 
@@ -37,7 +38,7 @@ void main() {
           final row = tester.getRect(find.byType(AppChoiceRow));
           final named = tester.getRect(shownText(title));
           final chosen = tester.getRect(find.text(value));
-          final chevron = tester.getRect(find.byType(Icon));
+          final chevron = tester.getRect(find.byType(AppIcon));
           for (final part in [named, chosen, chevron]) {
             expect(part.left, greaterThanOrEqualTo(row.left));
             expect(part.right, lessThanOrEqualTo(row.right));
@@ -84,7 +85,7 @@ void main() {
         final row = tester.getRect(find.byType(AppChoiceRow));
         final named = tester.getRect(shownText('앞면'));
         final chosen = tester.getRect(find.text(value));
-        final chevron = tester.getRect(find.byType(Icon));
+        final chevron = tester.getRect(find.byType(AppIcon));
         expect(
           chosen.top,
           greaterThanOrEqualTo(named.bottom),
@@ -120,21 +121,16 @@ void main() {
     final colors = AppColors.light;
     Color? drawn(Finder text) => tester.widget<Text>(text).style?.color;
     Color? chevron(String title) => tester
-        .widget<RichText>(
+        .widget<AppIcon>(
           find.descendant(
             of: find.ancestor(
               of: shownText(title),
               matching: find.byType(AppChoiceRow),
             ),
-            matching: find.descendant(
-              of: find.byType(Icon),
-              matching: find.byType(RichText),
-            ),
+            matching: find.byType(AppIcon),
           ),
         )
-        .text
-        .style
-        ?.color;
+        .color;
 
     expect(drawn(shownText('On')), isNot(colors.muted), reason: 'control');
     expect(chevron('On'), isNot(colors.muted), reason: 'control');
@@ -221,7 +217,7 @@ void main() {
 
     await open();
     AppListRow row(String title) =>
-        tester.widget<AppListRow>(find.widgetWithText(AppListRow, title));
+        tester.widget<AppListRow>(widgetWithShownText(AppListRow, title));
     expect(
       [
         for (final title in ['None', 'A', 'B']) row(title).selected,
@@ -233,8 +229,8 @@ void main() {
         for (final title in ['None', 'A', 'B'])
           find
               .descendant(
-                of: find.widgetWithText(AppListRow, title),
-                matching: find.byIcon(LucideIcons.check),
+                of: widgetWithShownText(AppListRow, title),
+                matching: findGlyph(AppGlyph.check),
               )
               .evaluate()
               .isNotEmpty,
@@ -242,10 +238,10 @@ void main() {
       [false, true, false],
       reason: 'the current one alone is checked',
     );
-    await tester.tap(find.text('None'));
+    await tester.tap(shownText('None'));
     await tester.pumpAndSettle();
     await open();
-    await tester.tap(find.text('B'));
+    await tester.tap(shownText('B'));
     await tester.pumpAndSettle();
     await open();
     await tester.tapAt(const Offset(8, 8));

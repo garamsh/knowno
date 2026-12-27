@@ -2,6 +2,8 @@
 
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { Notice } from "@/design/notice";
+
 import type { CellDraft } from "../authoring";
 
 /** Finds what takes the focus once a change is drawn; none leaves the focus where it is. */
@@ -44,6 +46,14 @@ export function firstField(container: Element | null | undefined) {
   );
 }
 
+/** Brings the first problem [form] says into view, and focuses the field it is said under. */
+export function revealProblem(form: Element | null) {
+  const alert = form?.querySelector("[role=alert]");
+  if (!alert) return;
+  if ("scrollIntoView" in alert) alert.scrollIntoView({ block: "nearest" });
+  firstField(alert.closest("[data-side], [data-cell]"))?.focus();
+}
+
 /** Whether the focus left the page's controls, or is still inside [container]. */
 export function focusLost(container: Element | null) {
   const now = document.activeElement;
@@ -60,7 +70,7 @@ function scrollerOf(element: Element): Element | null {
 }
 
 /**
- * The editor's snack bar, as the phone's: [said] in ink with "되돌리기", at the foot of the part
+ * The editor's snack bar, as the phone's: [said] with "되돌리기", at the foot of the part
  * that scrolls, so above the editor's actions and inside its dialog. It goes after four seconds,
  * held while the focus or the pointer is on it.
  */
@@ -123,18 +133,9 @@ export function UndoSnack({
         onPointerLeave={() => {
           setHeld(false);
         }}
-        className="pointer-events-auto flex w-full max-w-list items-center gap-2 rounded-button bg-ink py-1 pr-1 pl-4 text-on-ink shadow-raised"
+        className="pointer-events-auto flex w-full max-w-list"
       >
-        <p role="status" className="min-w-0 flex-1 text-secondary">
-          {said}
-        </p>
-        <button
-          type="button"
-          onClick={undo}
-          className="pressable min-h-tap-target shrink-0 rounded-button px-3 text-body-strong text-on-ink focus-visible:outline-2 focus-visible:outline-on-ink"
-        >
-          되돌리기
-        </button>
+        <Notice said={said} action={{ label: "되돌리기", press: undo }} />
       </div>
     </div>
   );

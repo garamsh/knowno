@@ -15,14 +15,18 @@ import {
 } from "./continuation.ts";
 import {
   type Attempt,
+  CARD_LIST,
   CARD_LIST_AND_UNREAD,
   extractCards,
   type Extraction,
   type ModelId,
+  REREAD_MAX_OUTPUT_TOKENS,
+  type Usage,
 } from "./model.ts";
 import type { Keys } from "../_shared/keys.ts";
+import { photoMark } from "../_shared/photo_mark.ts";
 import type { Provider } from "./providers.ts";
-import { type ExtractRequest, parseRequest } from "./request.ts";
+import { type ExtractRequest, imageBytes, parseRequest } from "./request.ts";
 import {
   saveDraft,
   saveKey,
@@ -33,12 +37,18 @@ import { authenticate, type UserId } from "../_shared/auth.ts";
 import {
   type AttemptFailure,
   beginExtraction,
+  beginReread,
   finishExtraction,
+  finishReread,
   giveBackExtraction,
+  markPhoto,
+  openCardSet,
   type Period,
+  photoReadsOn,
   type Plan,
   recordResumed,
   resumeExtraction,
+  type Tokens,
   userSuspended,
 } from "./supabase.ts";
 import type { Unread } from "./unread.ts";
@@ -56,6 +66,14 @@ export type Outcome =
   | "rate_limited"
   | "unavailable"
   | "cursor_expired"
+  | "not_open"
+  | "set_not_found"
+  | "other_photo"
+  | "reread_done"
+  | "reread_expired"
+  | "reread_limit"
+  | "month_limit"
+  | "busy"
   | "no_cards"
   | "model_error"
   | "internal";
@@ -84,6 +102,8 @@ export type LogEntry = {
   readonly outcome_recorded: boolean | null;
   /** Whether a photo answered too late was given back, or null when none had to be. */
   readonly given_back: boolean | null;
+  /** Whether the request asked to read a photo again. */
+  readonly reread: boolean;
   readonly outcome: Outcome;
 };
 
@@ -123,9 +143,15 @@ export function status(outcome: Outcome): number {
     case "unauthenticated":
       return 401;
     case "suspended":
+    case "not_open":
       return 403;
+    case "set_not_found":
+      return 404;
     case "method_not_allowed":
       return 405;
+    case "other_photo":
+    case "reread_done":
+      return 409;
     case "too_large":
       return 413;
     case "unsupported_type":
@@ -133,8 +159,12 @@ export function status(outcome: Outcome): number {
     case "no_cards":
       return 422;
     case "cursor_expired":
+    case "reread_expired":
       return 410;
     case "rate_limited":
+    case "reread_limit":
+    case "month_limit":
+    case "busy":
       return 429;
     case "internal":
       return 500;
@@ -154,12 +184,22 @@ type Result = {
   readonly promptVersion?: number;
   /** The photo limit and its period, which a `rate_limited` answer states. */
   readonly limit?: { readonly photos: number; readonly period: Period };
+  /** The limit of photos read again and its period, which a `reread_limit` answer states. */
+  readonly rereadLimit?: { readonly limit: number; readonly period: Period };
+  /** Whether the request asked to read a photo again. */
+  readonly reread?: boolean;
+  /** How many more photos may be read again this month, null for no limit, once one was. */
+  readonly rereadsLeft?: number | null;
   readonly attempts: readonly Attempt[];
   readonly cards?: readonly Card[];
+  /** The set the cards are of, null when it could not be named. */
+  readonly setId?: string | null;
   /** The places of the photo not read, when the request asked for them. */
   readonly unread?: readonly Unread[];
   /** Whether the page was left unread past the answered cards, so the photo was read in part. */
   readonly partial?: boolean;
+  /** Whether the page is known to go on and is read no further this month (ADR 0316). */
+  readonly stopped?: boolean;
   /** Where a later request goes on reading the photo, when it may. */
   readonly cursor?: Cursor;
   /** How many of the reply's cards were dropped, when a reply was read as the schema's. */
@@ -208,9 +248,14 @@ function bodyOf(result: Result): unknown {
       return {
         cards: result.cards,
         partial: result.partial ?? false,
+        ...(result.stopped === true ? { stopped: true } : {}),
+        ...(typeof result.setId === "string" ? { set_id: result.setId } : {}),
         ...(result.cursor === undefined
           ? {}
           : { cursor: encodeCursor(result.cursor) }),
+        ...(result.rereadsLeft === undefined
+          ? {}
+          : { rereads: { left_month: result.rereadsLeft } }),
         ...unread,
       };
     case "no_cards":
@@ -221,6 +266,8 @@ function bodyOf(result: Result): unknown {
         photo_limit: result.limit?.photos,
         period: result.limit?.period,
       };
+    case "reread_limit":
+      return { error: result.outcome, ...result.rereadLimit };
     default:
       return { error: result.outcome };
   }
@@ -283,6 +330,21 @@ async function handle(
       supabase,
     });
   }
+  const mark = await photoMark(
+    config.serviceRoleKey,
+    userId,
+    imageBytes(parsed.request.image),
+  );
+  if (parsed.request.reread !== null) {
+    const again = await reread(
+      parsed.request,
+      parsed.request.reread,
+      mark,
+      userId,
+      { deps, supabase },
+    );
+    return { ...again, reread: true };
+  }
   const start = await beginExtraction(
     userId,
     parsed.request.configuration,
@@ -303,6 +365,7 @@ async function handle(
   }
   const plan = start.plan;
   const promptVersion = start.prompt.versionId;
+  await markPhoto(start.usageId, mark, supabase);
   const apiKey = await deps.keys.get(start.provider);
   // Only a key removed since begin_extraction read it; with no outcome, the photo stops counting
   // after 5 minutes (ADR 0309).
@@ -327,9 +390,11 @@ async function handle(
     ? extraction
     : null;
   // A cut reply, or a whole one of many cards, is read on after its last card, in this request
-  // while time allows (ADR 0138).
-  const on: ReadOn | null = extraction.kind === "cards" &&
-      readsOn(extraction.cut, extraction.cards.length)
+  // while time allows (ADR 0138) and the month's cost of the user's photos does (ADR 0316).
+  const goesOn = extraction.kind === "cards" &&
+    readsOn(extraction.cut, extraction.cards.length);
+  const held = goesOn && !await photoReadsOn(userId, supabase);
+  const on: ReadOn | null = goesOn && !held
     ? await readOn(extract, {
       read: firstRead.length,
       fronts: lastFronts(firstRead.map((card) => card.front)),
@@ -337,12 +402,19 @@ async function handle(
     }, () => mayStart(deps, started))
     : null;
   const cards = [...firstRead, ...(on?.cards ?? [])];
-  const partial = on !== null && !on.done;
+  // A whole reply of many cards is read on only to make sure, so held there it is not known cut.
+  const stopped = held && read?.cut === true;
+  const partial = stopped || (on !== null && !on.done);
   const token = on !== null && !on.done && cards.length < MAX_PHOTO_CARDS &&
       on.calls < MAX_CONTINUATIONS
     ? deps.newToken()
     : null;
   const dropped = (read?.dropped.length ?? 0) + (on?.dropped.length ?? 0);
+  const attempts = [
+    ...(retry ? first.attempts : []),
+    ...extraction.attempts,
+    ...(on?.attempts ?? []),
+  ];
   const recorded = await finishExtraction(start.usageId, {
     outcome: extraction.kind === "cards" ? "ok" : extraction.kind,
     attempts: retry ? 2 : 1,
@@ -354,14 +426,11 @@ async function handle(
       ...(lastFailure === null ? [] : [lastFailure]),
     ],
     truncated: extraction.kind === "cards" ? partial : read?.cut ?? false,
+    stopped,
     continuations: on?.calls ?? 0,
     cursor: token,
+    tokens: tokensOf(attempts),
   }, supabase);
-  const attempts = [
-    ...(retry ? first.attempts : []),
-    ...extraction.attempts,
-    ...(on?.attempts ?? []),
-  ];
   const served = {
     userId,
     usageId: start.usageId,
@@ -377,8 +446,10 @@ async function handle(
         outcome: "ok",
         ...served,
         cards,
+        setId: await openCardSet(start.usageId, supabase),
         unread: extraction.unread,
         partial,
+        stopped,
         ...offered(token, recorded, cards.map((card) => card.front)),
         dropped,
       };
@@ -424,6 +495,27 @@ async function resume(
       attempts: [],
     };
   }
+  if (!await photoReadsOn(userId, supabase)) {
+    const recorded = await recordResumed(resumed.usageId, {
+      continuations: 0,
+      cardsReturned: 0,
+      truncated: true,
+      stopped: true,
+      cursor: null,
+      tokens: tokensOf([]),
+    }, supabase);
+    return {
+      outcome: "ok",
+      userId,
+      plan: resumed.plan,
+      attempts: [],
+      cards: [],
+      setId: await openCardSet(resumed.usageId, supabase),
+      partial: true,
+      stopped: true,
+      recorded,
+    };
+  }
   const apiKey = await deps.keys.get(resumed.provider);
   if (apiKey === null) {
     return { outcome: "unavailable", userId, plan: resumed.plan, attempts: [] };
@@ -443,7 +535,9 @@ async function resume(
     continuations: on.calls,
     cardsReturned: on.cards.length,
     truncated: !on.done,
+    stopped: false,
     cursor: token,
+    tokens: tokensOf(on.attempts),
   }, supabase);
   const served = {
     userId,
@@ -459,12 +553,116 @@ async function resume(
     outcome: "ok",
     ...served,
     cards: on.cards,
+    setId: await openCardSet(resumed.usageId, supabase),
     partial: !on.done,
     ...offered(token, recorded, [
       ...cursor.fronts,
       ...on.cards.map((card) => card.front),
     ]),
   };
+}
+
+/**
+ * A request that reads the photo of [setId]'s cards again (ADR 0315), by one call to the reread
+ * model whose cards take the place of the set's; the photo is not counted again.
+ */
+async function reread(
+  request: ExtractRequest,
+  setId: string,
+  mark: Uint8Array,
+  userId: UserId,
+  context: {
+    readonly deps: HandlerDeps;
+    readonly supabase: Parameters<typeof beginReread>[3];
+  },
+): Promise<Result> {
+  const { deps, supabase } = context;
+  const start = await beginReread(userId, setId, mark, supabase);
+  if (start.kind === "not_configured") {
+    return { outcome: "not_configured", userId, attempts: [] };
+  }
+  if (start.kind === "reread_limit") {
+    return {
+      outcome: "reread_limit",
+      userId,
+      plan: start.plan,
+      rereadLimit: { limit: start.rereadLimit, period: start.period },
+      attempts: [],
+    };
+  }
+  if (start.kind !== "started") {
+    return { outcome: start.kind, userId, plan: start.plan, attempts: [] };
+  }
+  const apiKey = await deps.keys.get(start.provider);
+  const called = deps.now();
+  const read: Extraction = apiKey === null
+    ? { kind: "model_error", attempts: [] }
+    : await extractCards(
+      request.image,
+      request.languages,
+      start.model,
+      start.prompt.text,
+      {
+        provider: start.provider,
+        apiKey,
+        fetch: deps.fetch,
+        now: deps.now,
+        timeoutMs: deps.modelTimeoutMs,
+      },
+      {
+        form: {
+          ...(request.unread ? CARD_LIST_AND_UNREAD : CARD_LIST),
+          maxTokens: REREAD_MAX_OUTPUT_TOKENS,
+        },
+      },
+    );
+  const usage = read.attempts[0]?.usage ?? null;
+  const left = await finishReread(start.rereadId, {
+    outcome: read.kind === "cards" ? "ok" : read.kind,
+    cardsReturned: read.kind === "cards" ? read.cards.length : 0,
+    inputTokens: usage?.promptTokens ?? null,
+    outputTokens: usage?.completionTokens ?? null,
+    latencyMs: deps.now() - called,
+  }, supabase);
+  const served = {
+    userId,
+    plan: start.plan,
+    provider: start.provider,
+    promptVersion: start.prompt.versionId,
+    attempts: read.attempts,
+    recorded: left !== "unrecorded",
+  };
+  switch (read.kind) {
+    case "cards":
+      return {
+        outcome: "ok",
+        ...served,
+        cards: read.cards,
+        setId,
+        unread: read.unread,
+        partial: read.cut,
+        dropped: read.dropped.length,
+        ...(left === "unrecorded" ? {} : { rereadsLeft: left }),
+      };
+    case "no_cards":
+      return {
+        outcome: "no_cards",
+        ...served,
+        unread: read.unread,
+        dropped: 0,
+      };
+    case "invalid_output":
+      return {
+        outcome: "model_error",
+        ...served,
+        dropped: read.dropped.length,
+      };
+    case "model_error":
+      return {
+        outcome: apiKey === null ? "unavailable" : "model_error",
+        ...served,
+      };
+  }
 }
 
 type Configured = Extract<Config, { kind: "configured" }>;
@@ -561,6 +759,20 @@ async function settings(
   return Response.json(body, { status: settingsStatus(outcome) });
 }
 
+/** What [attempts] used together. */
+function tokensOf(attempts: readonly Attempt[]): Tokens {
+  const sum = (pick: (usage: Usage) => number) =>
+    attempts.reduce(
+      (total, { usage }) => total + (usage === null ? 0 : pick(usage)),
+      0,
+    );
+  return {
+    input: sum((usage) => usage.promptTokens),
+    output: sum((usage) => usage.completionTokens),
+    cacheRead: sum((usage) => usage.cachedTokens),
+  };
+}
+
 /** Whether a model call may still start, early enough to end inside the Edge Function's limit. */
 function mayStart(deps: HandlerDeps, started: number): boolean {
   return deps.now() - started < RETRY_START_LIMIT_MS;
@@ -606,6 +818,7 @@ function log(
     dropped_cards: result.dropped ?? null,
     outcome_recorded: result.recorded ?? null,
     given_back: givenBack,
+    reread: result.reread ?? false,
     outcome: result.outcome,
   });
 }

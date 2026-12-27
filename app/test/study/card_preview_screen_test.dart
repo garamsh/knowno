@@ -3,7 +3,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/study/src/card_preview_screen.dart';
-import 'package:knowno/study/src/study_style.dart';
+import 'package:knowno/design/screen_skeleton.dart' show ScreenTitle;
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 
@@ -83,7 +83,8 @@ void main() {
       await tester.tap(find.byType(CardScroll));
       await tester.pumpAndSettle();
       final back = _drawn(tester, '광합성');
-      expect(back.text.style!.fontSize, StudyStyle.previousBack.fontSize);
+      // Never larger than the front over it.
+      expect(back.text.style!.fontSize, AppType.cardBody.fontSize);
       expect(
         back.localToGlobal(Offset.zero).dy,
         greaterThan(_drawn(tester, front).localToGlobal(Offset.zero).dy),
@@ -124,7 +125,7 @@ void main() {
     },
   );
 
-  testWidgets('the preview centres the card under its top bar, its hint below '
+  testWidgets('the preview centres the card under its title, its hint below '
       'it', (tester) async {
     _phone(tester);
     await tester.pumpWidget(
@@ -141,9 +142,11 @@ void main() {
       ),
     );
     expect(hint.top, greaterThan(card.bottom));
-    final top = tester.getRect(find.byType(AppBar)).bottom;
+    final title = tester.getRect(find.byType(ScreenTitle));
+    expect(title.top, tester.getRect(find.byType(AppBar)).bottom);
+    expect(title.left, AppSpace.gutter);
     expect(
-      card.top - top,
+      card.top - title.bottom,
       closeTo(844 - hint.bottom, 1),
       reason: 'centred on the screen',
     );

@@ -23,57 +23,72 @@ The colours are cobalt ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-
 | `bar` | `#FFFFFF` | `#2C3A60` | the tab bar |
 | `scrim` | black at 40%, `#00000066` | black at 60%, `#00000099` | what a sheet or a dialog dims the screen behind it with; never a brand tint |
 | `edge` | `#C9D6FB` | `#0A1020` | a solid object's hard edge; decoration, carries nothing |
-| `ink` | `#13224A` | `#EEF2FF` | text; the quiet fill of a selection, the segmented control and a snack bar, under `onInk` |
+| `ink` | `#13224A` | `#EEF2FF` | text; the fill of a small mark, under `onInk` |
 | `ink2`, `muted` | `#44527A` | `#B3BEDC` | quieter text |
-| `line`, `brandTint` | `#DCE5FD` | `#34405F` | `brandTint`: a tonal fill, a blank, a selected chip |
+| `hairline`, `brandTint` | `#DCE5FD` | `#34405F` | `brandTint`: a tonal fill, a blank, a selected chip |
 | `outline` | `#C9D6FB` | `#34405F` | a table's lines, a field's border, the empty previous card's dashed place |
+| `line`, `lineOnTint` | `#C9D6FB`, `#A9BCF3` | `#4A587D`, `#6377A6` | the light line between a made card's front and its answer, and between a bar's actions: `line` on the surface, `lineOnTint` on `brandTint`; decoration, the two sides being two texts |
 | `know` | `#14683F` | `#8CE6BC` | "Know" |
 | `dontKnowText` | `#A3202F` | `#FFA8BA` | "Don't know", red text |
+| `knowLine` | `#1D8A54` | `#55B784` | the line and the mark of the card answered "Know" just before, 3:1 on the surface and the ground, never text ([ADR 0339](../adr/0339-draw-the-answered-card-flat-with-a-mark-of-its-grade-show-the-next-card-s-edge-and-align-a-card-s-text-by-its-lines.md)) |
+| `dontKnowLine` | `#D4483A` | `#FF9C8C` | the same of a card answered "Don't know" |
 | `primary` | `#2547D0` on `#172E94` | `#8AB4FF` on `#4A78D6` | the one fill, under `onPrimary`, white light and `#0D1424` dark |
 | `accent` | `#2547D0` | `#8AB4FF` | every coloured word and mark; 7.26:1 on the surface light and 6.33:1 dark |
 | `hero` | `#2547D0` | `#1A2F78` | a full-screen colour surface, under white `onHero` |
-| `todayMark` | `#FB7262` | `#FB7262` | today's dot on 홈, the mascot's coral: decoration beside its label, which says it is today, so not held to 3:1 ([ADR 0193](../adr/0193-make-home-one-screen-of-sky-over-ground-with-the-mascot-on-a-hill-the-streak-s-days-and-one-action.md)) |
-| `todayText` | `#C2412F` | `#FF9C8C` | today's "오늘" under its dot on 홈, 4.62:1 on the ground light and 8.58:1 dark |
-| `heroButton` | white | `#8AB4FF` | a button or chip on the hero, under `onHeroButton` (`#2547D0` light, `#0D1424` dark), on `onHeroEdge` (`#C9D6FB` light, `#4A78D6` dark) |
+| `todayMark` | `#FB7262` | `#FB7262` | how far today is filled on 홈, the mascot's coral, within `todayRing` ([ADR 0340](../adr/0340-draw-each-of-home-s-days-as-far-as-its-goal-was-met.md)) |
+| `todayRing` | `#CF4434` | `#FF9C8C` | today's ring on 홈 until it is met, 4.17:1 on the ground light and 8.58:1 dark |
+| `todayText` | `#8A2114` | `#FFB3A6` | today's "오늘" on 홈 until it is met, 8.19:1 on the ground light and 10.12:1 dark |
+| `dayFull` | `#2547D0` | `#8AB4FF` | a day met on 홈, under its check in `dayCheck`, `#FFFFFF` light and `#10204A` dark; 6.54:1 on the ground light and 8.30:1 dark |
+| `dayEmpty` | `#F4FAF3` | `#101C2E` | a day not met on 홈, and `dayPart`, `#8FA9F2` light and `#4C6BBE` dark, how far it is filled |
+| `dayRing` | `#4A69DC` | `#7D9FEE` | the ring of a day not met on 홈, 4.35:1 on the ground light and 6.66:1 dark |
+| `dayText` | `#26325C` | `#D5DEF5` | the weekdays on 홈, 11.16:1 on the ground light and 12.88:1 dark |
+| `streakNumber` | `#2140C0` | `#9CC0FF` | the count in "n일 연속" on 홈, 7.39:1 on the ground light and 9.41:1 dark |
+| `heroButton` | white | white | a button or chip on the hero, under `onHeroButton` (`#2547D0`), on `onHeroEdge` (`#C9D6FB`), alike in both themes ([ADR 0327](../adr/0327-fill-home-s-sky-with-a-scene-whose-parts-each-keep-their-own-place.md)) |
 
 - Every modal's barrier is `scrim` alone: the phone's `bottomSheetTheme.modalBarrierColor`, the web's `backdrop:bg-scrim` on `Sheet` and `AuthoringScreen`. `theme_test.dart` and the web's `class-rules.ts` refuse any other barrier or `backdrop:` colour (issue #717).
-- `accent` is the current tab's label, a count, the progress bars' fill, a chart's today bar, a selected ring, a quiet button's label on a coloured ground and the on switch.
+- `accent` is the current tab's label, a count, a progress bar's fill, a chart's today bar, a selected ring, a quiet button's label on a coloured ground and the on switch.
+- A notice, a snack bar, is `ink` on `notice` (white, dark `#34405F`) inside a 1 px `noticeLine` (`#C9D6FB`, `#5A6A95`) and a soft shadow; its action is a tonal button, `onNoticeButton` (`#2547D0`, `#DCE8FF`) on `noticeButton` (`#DCE5FD`, `#4B5A85`), and goes under the words across the bar where both do not fit on a line.
+- 분석's bars draw the mastered cards in `accent`, the learning in `progressLearning` (`#A9BDF7`, dark `#5571B8`) and the new in `progressNew` (`#DCE5FD`, dark `#46557F`), the last two under 3:1 on the surface, the counts told in words ([ADR 0318](../adr/0318-draw-the-analysis-screen-s-bars-in-three-shades-with-the-learning-and-new-parts-light.md)).
 - `primary` is the one fill; [`principles.md`](principles.md) §One primary action per screen says how many.
-- Green and red mean "안다" and "모른다" alone: answers and grades. No grade has a fill of its own: a previous card's grade is a 3 px line on the surface, `know` or `dontKnowText` ([ADR 0151](../adr/0151-draw-the-previous-study-card-as-one-centred-scrolling-column-on-a-grade-line-put-the-mascot-between-the-cards-finish-on-a-hero-panel-and-redraw-the-record.md)). Words on the green and red tints, the coach's demonstration's, are `onKnowTint` (`#14683F` light, `#8CE6BC` dark) and `onDontKnowTint` (`#A3202F` light, `#FFA8BA` dark). No screen draws a streak flame, so no token holds one.
+- Green and red mean "안다" and "모른다" alone: answers and grades. No grade has a fill of its own: a previous card's grade is a 2.5 px line on the surface and a mark at its corner, `knowLine` or `dontKnowLine` ([ADR 0339](../adr/0339-draw-the-answered-card-flat-with-a-mark-of-its-grade-show-the-next-card-s-edge-and-align-a-card-s-text-by-its-lines.md)). Words on the green and red tints, the coach's demonstration's, are `onKnowTint` (`#14683F` light, `#8CE6BC` dark) and `onDontKnowTint` (`#A3202F` light, `#FFA8BA` dark). No screen draws a streak flame, so no token holds one.
 - The hatch ([ADR 0175](../adr/0175-show-every-card-whole-in-a-note-s-card-list-and-mark-what-study-hides-with-one-hatch.md), [ADR 0176](../adr/0176-start-study-s-front-at-a-size-its-length-gives-and-draw-what-study-hides-on-the-hatch.md)): a note's card list, study's cards and the card editor's preview mark everything study hides until the reveal, and nothing else, with one light diagonal hatch, stripes 6 wide every 12 across them, running up to the right, `hatchStripe` over `hatch`: light `#DCE5FD` over `#EEF3FF`, the hairline over the ground, dark `#354262` over `#2B3757`. The phone draws it with `AppHatch` and `HatchDecoration`, the web with the `hatch` utility in `globals.css`. Text on it is `ink` or `ink2`, 4.5:1 on either colour in both themes.
-- 홈's sky is `hero` with its words in `onHero`, up behind the status bar, whose glyphs are light over it, and on the web below 1024 px the browser bar's `theme-color` in the theme the page is drawn in; the profile button is in `heroButton`; on the ground the streak's count in `accent`, a studied day's dot `accent`, a day without one outlined in `outline`, today's `todayMark` over its label in `todayText`, and the one action in `primary` or, once the day is done, the secondary's `surface` ([ADR 0193](../adr/0193-make-home-one-screen-of-sky-over-ground-with-the-mascot-on-a-hill-the-streak-s-days-and-one-action.md)). A learning share of a progress bar is `chartQuiet`, and a progress bar's counts are always in text beside it ([ADR 0036](../adr/0036-organise-the-app-in-today-decks-and-record-tabs-and-define-the-daily-goal-forecast-and-card-progress.md)).
-- A deck tile is `brandTint` until the user chooses one of the four note colours a picker offers ([ADR 0145](../adr/0145-redraw-the-screens-for-the-coral-mascot-rounder-with-one-current-tab-two-chart-colours-and-one-way-out-of-an-empty-state.md)): blue, violet, sand and slate, light `#DCE6FF`, `#FFE3DC`, `#F2EAD8`, `#E3E8F2`, dark `#2C3A66`, `#4A3330`, `#433C30`, `#323B52`. A deck that stored sky or amber, which no picker offers since [ADR 0150](../adr/0150-open-on-a-home-of-today-on-the-hero-with-the-notes-in-a-drawer-keep-the-menu-on-a-note-and-make-a-note-on-a-full-screen.md), still draws `#E0F0FA` and `#FFE9A8` light, `#1D3A50` and `#4A3B1E` dark. Its icon is in ink; the palette holds no green or red ([ADR 0103](../adr/0103-give-each-deck-an-icon-and-a-colour-stored-as-two-unchecked-keys-and-drawn-on-its-tile-in-place-of-the-initial.md)).
-- The 기록 tab's charts ([`study.md`](../study.md), [ADR 0151](../adr/0151-draw-the-previous-study-card-as-one-centred-scrolling-column-on-a-grade-line-put-the-mascot-between-the-cards-finish-on-a-hero-panel-and-redraw-the-record.md)):
-  - the retention line in `accent` over `accent` at 10%, against a target dashed in `ink2` and named "목표 90%" in `ink2` on its line at the plot's left, on the surface so the line passes behind it, with no scale label (issue #155);
-  - the gap a round pill, `tintGreen` under `onKnowTint` at or above the target and `tintAmber` under ink below it;
-  - the recall bands `recallStrong`, `recallFair` and `recallFading`, told apart by hue with each count in ink, each but light 보통, which its count carries, 3:1 on the surface, 45 degrees or more apart in hue;
-  - this week's mastered bar `accent`, the others `heat1`; a past week's bar is a shape whose count the chart's label states, so it is not held to 3:1;
-  - the heatmap's steps `heat0` to `heat3`, light `#E3E9F8`, `#AABEF3`, `#7D98EA`, `#2547D0`, dark `#2C3858`, `#365292`, `#5578C9`, `#8AB4FF`, the second step in each theme darkened from the owner's `#B9C9F5` and `#34508F` to clear 1.5:1 from the first; every two adjacent steps differ in lightness by at least 1.5:1. A studied day's step is the third of 1 to the busiest day of the twelve weeks its cards fall in;
-  - each chart is read as one label that states its values. The web's `/record` draws the same tokens by the same rules ([`web-study.md`](../web-study.md)).
+- 홈's sky is `hero` with its words in `onHero`, up behind the status bar, whose glyphs are light over it, and on the web below 1024 px the browser bar's `theme-color` in the theme the page is drawn in; the profile button is in `heroButton`; on the ground the streak's count in `streakNumber` over the days' own colours ([ADR 0340](../adr/0340-draw-each-of-home-s-days-as-far-as-its-goal-was-met.md)), and the one action in `primary` or, once the day is done, the secondary's `surface` ([ADR 0193](../adr/0193-make-home-one-screen-of-sky-over-ground-with-the-mascot-on-a-hill-the-streak-s-days-and-one-action.md)). A learning share of a progress bar is `chartQuiet`, and a progress bar's counts are always in text beside it ([ADR 0036](../adr/0036-organise-the-app-in-today-decks-and-record-tabs-and-define-the-daily-goal-forecast-and-card-progress.md)).
+- `deckPeach`, `#FFE3DC` light and `#4A3330` dark, is the ground behind 말랑이's face beside the chat, and the last of the six colours a deck's tile took before the covers ([ADR 0330](../adr/0330-list-the-notes-by-their-covers-and-two-lines-of-words-and-put-the-menu-s-icons-over-its-names.md)). A cover holds its own colours.
+- The 분석 screen's panels ([`study.md`](../study.md), [ADR 0319](../adr/0319-show-an-analysis-of-the-answers-in-place-of-the-record-computed-alike-on-both-clients.md)):
+  - a stuck note's first bar and the mastered part are `accent`, the other bars and the learning part `progressLearning`, the new part `progressNew`, a bar's track `hairline`;
+  - the heatmap's steps `heat0` to `heat3`, light `#E9EEFB`, `#C3D1FB`, `#7F9BEF`, `#2547D0`, dark `#2C3859`, `#3E5490`, `#5F82CF`, `#8AB4FF`; every two adjacent steps differ in lightness by at least 1.3:1. A studied day's step is the third of 1 to the busiest day shown its cards fall in;
+  - a panel's figures are read with their words, and each studied day with its cards. The web's `/record` draws the same tokens by the same rules ([`web-study.md`](../web-study.md)).
 - Every text pair the screens draw meets WCAG AA (4.5:1), each grade's chip 3:1 on the ground, in both themes.
 
 ### Type
 
-`AppType`, Jua for what we write and Pretendard for what a user wrote, and the theme's `TextTheme` built from it ([ADR 0027](../adr/0027-draw-both-clients-in-the-smartman-brand-and-the-v2-screens.md)). Below the titles the roles take two sizes, the body's 16 and the caption's 13 ([ADR 0119](../adr/0119-draw-every-screen-from-one-radius-scale-one-chip-three-type-sizes-a-press-dim-and-three-haptics-and-a-hidden-blank-as-an-empty-underlined-gap.md)); the web's classes are `text-` and the role in kebab case.
+`AppType`, Jua for what we write and Pretendard for what a user wrote, and the theme's `TextTheme` built from it ([ADR 0027](../adr/0027-draw-both-clients-in-the-smartman-brand-and-the-v2-screens.md)). Below the titles the roles take two sizes, the body's 16 and the caption's 13, but in the making of cards from photos, whose lines and bars take `note`'s 15 ([ADR 0119](../adr/0119-draw-every-screen-from-one-radius-scale-one-chip-three-type-sizes-a-press-dim-and-three-haptics-and-a-hidden-blank-as-an-empty-underlined-gap.md)); the web's classes are `text-` and the role in kebab case.
 
 | Role | Size / line / weight | Use |
 |---|---|---|
 | display | 28 / 36, Jua | Material's display styles |
 | title | 26 / 34, Jua | a pushed screen's and a sheet's title, the photo import list's title, the first-run heading, 홈's hero title but today's count |
-| deckTitle | 28 / 36, Jua | the 노트 and 기록 tabs' titles |
+| deckTitle | 28 / 36, Jua | the 노트 and 분석 tabs' titles |
 | deckName | 28 / 36 / 800, −0.8 | a title a user wrote: the deck name on its screen, a sheet's title holding a name |
 | figure | 38 / 46, Jua, tabular digits | a large count |
 | heroFigure | 58 / 68, Jua | today's count on 홈's hero ([ADR 0150](../adr/0150-open-on-a-home-of-today-on-the-hero-with-the-notes-in-a-drawer-keep-the-menu-on-a-note-and-make-a-note-on-a-full-screen.md)) |
+| heroTitle | 40 / 50, Jua | What a session finished, in two lines on 홈's sky ([ADR 0343](../adr/0343-tell-on-home-s-own-sky-what-a-session-finished-the-day-its-note-or-cards-past-the-day.md)) |
+| heroWords | 44 / 68, Jua | "다 했어요" in the count's place on 홈's hero, clear of the cloud beside it ([ADR 0327](../adr/0327-fill-home-s-sky-with-a-scene-whose-parts-each-keep-their-own-place.md)) |
 | headline | 20 / 28, Jua | a section's title, a figure's unit |
 | body | 16 / 24 / 500 | running text, field text |
 | bodyStrong | 16 / 24 / 700 | a row's title, a photo group's header, the record tab's target, a card row's front |
 | label | 16 / 24, Jua | a tab, a chart's heading, a text button |
 | button | 23 / 28, Jua | a primary or quiet button's label |
-| secondary | 13 / 18 / 400 | a sheet's body, a line under a title, a card row's back, the study count at 700 |
+| note | 15 / 22 / 500 | a line under a making screen's title, and a bar's words and actions |
+| secondary | 13 / 18 / 400 | a sheet's body, a line under a title, a card row's back |
 | caption | 13 / 18 / 400 | a row's second line, a note, an error |
 | section | 13 / 18 / 600 | a section label, a field's label, a chip |
-| micro | 13 / 18 / 400 | a small note: the tab bar's labels, the day bars' figures and labels, a chart's scale, the study card's guide button |
-| front | 42 / 46 / 800, −0.6 | a study card's front, in Pretendard |
+| micro | 13 / 18 / 400 | a small note: the tab bar's labels, the day bars' figures and labels, a chart's scale |
+| offer | 14 / 20 / 600 | an action offered in passing: study's "안내 다시 보기" |
+| count | 16 / 20 / 500, tabular digits | study's count beside its bar, the cards done at 800 |
+| front | 42 / 50 / 800, −0.6 | a study card's front, in Pretendard |
+| previousFront | 30 / 38 / 800, −0.6 | the front of the card answered just before |
+| previousBack | 19 / 28 / 500 | its back |
 | back | 20 / 28 / 600 | a study card's back |
 | wholeFront | 20 / 28 / 700 | a 글's front on a whole card ([ADR 0145](../adr/0145-redraw-the-screens-for-the-coral-mascot-rounder-with-one-current-tab-two-chart-colours-and-one-way-out-of-an-empty-state.md)) |
 | wholeAdded | 18 / 26 / 600 | the part the reveal adds to a whole card |
@@ -81,9 +96,9 @@ The colours are cobalt ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-
 ### Scales
 
 - **Spacing**, `AppSpace`: `s4` to `s40` (4, 8, 12, 16, 20, 24, 28, 32, 40); the screen gutter `gutter` (20), the gap between rows `rowGap` (12), between sections `sectionGap` (28). On the web, Tailwind's 4 px steps (`5` is 20).
-- **Radii**, `AppRadius` and the web's `rounded-*` ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-solid-surfaces-on-hard-edges-jua-for-what-we-write-and-pretendard-for-what-a-user-wrote.md)): `panel` 40, `sheet` 32, `card`, `previous` and `group` 28, `button` 24, `row` 22, `field` 18, `chip` and `menu` 16, `cover` 14, a note's cover inside a row.
-- **Heights**, `AppSize`: `cta` and `button` 64 ([ADR 0145](../adr/0145-redraw-the-screens-for-the-coral-mascot-rounder-with-one-current-tab-two-chart-colours-and-one-way-out-of-an-empty-state.md)), `field` 50, `search` 48, `tapTarget` 44 at least, `tabBar` 66, `deckTile` 46, `listedPhoto` 96 ([ADR 0175](../adr/0175-show-every-card-whole-in-a-note-s-card-list-and-mark-what-study-hides-with-one-hatch.md)), `checkIcon` 14, `coachDot` 6 and `coachDotCurrent` 16 long, `menuElevation` 12; the brand's `stackedLockupWidth` 150 and the mascot's `mascotHero` 140, 홈's on the hill ([ADR 0193](../adr/0193-make-home-one-screen-of-sky-over-ground-with-the-mascot-on-a-hill-the-streak-s-days-and-one-action.md)), and `mascotMedium` 96. The coach's mascot (56), hand (44) and touch ring (40) are `StudyStyle`'s ([ADR 0166](../adr/0166-draw-no-mascot-during-a-study-session-let-it-present-the-coach-with-a-back-and-a-next-and-a-tilted-hand-and-fill-an-empty-day-s-bar.md)).
-- **Edges**, `AppShadow` ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-solid-surfaces-on-hard-edges-jua-for-what-we-write-and-pretendard-for-what-a-user-wrote.md)): a hard offset with no blur, its heights `AppSize`'s: `edgeCard` 6 for a card, a group and a quiet button, `edgeButton` 7 for a primary, `edgeRow` 5 for a row and the tab bar, in `edge` or the object's own darker colour; `edgePressed` 2 is what a press leaves.
+- **Radii**, `AppRadius` and the web's `rounded-*` ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-solid-surfaces-on-hard-edges-jua-for-what-we-write-and-pretendard-for-what-a-user-wrote.md)): `panel` 40, `sheet` 32, `card`, `previous` and `group` 28, `bar`, the tab bar's, 28, `button` 24, `row` 22, `field`, and a header's button of an icon alone, 18, `chip` and `menu` 16, `cover` 14, a note's cover inside a row.
+- **Heights**, `AppSize`: `cta` and `button` 64 ([ADR 0145](../adr/0145-redraw-the-screens-for-the-coral-mascot-rounder-with-one-current-tab-two-chart-colours-and-one-way-out-of-an-empty-state.md)), `field` 50, `search` 48, `tapTarget` 44 at least, `tabBar` 66, `headerButton` 48, `cover` 56, a note's cover on its row, `coverPreview` 96, in 새 노트 and the photo in 노트 꾸미기, `coverChoice` 62, one to choose, `listedPhoto` 96 ([ADR 0175](../adr/0175-show-every-card-whole-in-a-note-s-card-list-and-mark-what-study-hides-with-one-hatch.md)), `checkIcon` 14, `coachDot` 6 and `coachDotCurrent` 16 long, `menuElevation` 12; the brand's `stackedLockupWidth` 150 and the mascot's `mascotHero` 140, 홈's on the hill ([ADR 0193](../adr/0193-make-home-one-screen-of-sky-over-ground-with-the-mascot-on-a-hill-the-streak-s-days-and-one-action.md)). The coach's mascot (56), hand (44) and touch ring (40) are `StudyStyle`'s ([ADR 0166](../adr/0166-draw-no-mascot-during-a-study-session-let-it-present-the-coach-with-a-back-and-a-next-and-a-tilted-hand-and-fill-an-empty-day-s-bar.md)).
+- **Edges**, `AppShadow` ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-solid-surfaces-on-hard-edges-jua-for-what-we-write-and-pretendard-for-what-a-user-wrote.md)): a hard offset with no blur, its heights `AppSize`'s: `edgeCard` 6 for a quiet button, `edgeButton` 7 for a primary, `edgeRow` 5 for a row that is pressed and the tab bar, and none for a card or a group ([ADR 0349](../adr/0349-raise-only-what-is-pressed-and-draw-each-shared-part-in-one-shape.md)), in `edge` or the object's own darker colour; `edgePressed` 2 is what a press leaves.
 
 ### Fonts
 

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:knowno/design/app_button.dart';
 import 'package:knowno/design/app_text_field.dart';
+import 'package:knowno/design/mascot.dart';
 import 'package:knowno/sharing/sharing.dart';
 
 import '../word_breaks.dart';
@@ -46,12 +48,12 @@ FakeSharingServer _server() => FakeSharingServer(
 List<String> _listed(WidgetTester tester) =>
     [
       for (final name in ['French', 'German', 'Spanish'])
-        if (find.text(name).evaluate().isNotEmpty) name,
+        if (shownText(name).evaluate().isNotEmpty) name,
     ]..sort(
       (a, b) => tester
-          .getTopLeft(find.text(a))
+          .getTopLeft(shownText(a))
           .dy
-          .compareTo(tester.getTopLeft(find.text(b)).dy),
+          .compareTo(tester.getTopLeft(shownText(b)).dy),
     );
 
 void main() {
@@ -64,7 +66,7 @@ void main() {
         myDecks: {'Mine': {}},
       );
       final mine = tester.getRect(shownText('Mine'));
-      final create = tester.getRect(shownText('New note'));
+      final create = tester.getRect(find.byTooltip('New note'));
       final menu = tester.getRect(find.byTooltip('Notes menu'));
       expect(create.bottom, lessThan(mine.top));
       expect(menu.bottom, lessThan(mine.top));
@@ -77,7 +79,7 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      await app.tapText('New note');
+      await app.tap(find.byTooltip('New note'));
       expect(widgetWithShownText(AppTextField, 'Note name'), findsOneWidget);
       await app.close();
     },
@@ -95,6 +97,8 @@ void main() {
       expect(_listed(tester), ['French', 'German', 'Spanish']);
       expect(shownText('Bea · 1 card · copied once'), findsOneWidget);
       expect(shownText('Cal · 12 cards · copied 5 times'), findsOneWidget);
+      // A deck no one has copied says nothing of copies.
+      expect(shownText('Dee · 3 cards'), findsOneWidget);
       await app.close();
     },
   );
@@ -132,7 +136,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
     expect(_listed(tester), isEmpty);
-    expect(shownText('No notes match. Try other words.'), findsOneWidget);
+    // What was searched, with the one way on, which empties the field.
+    expect(shownText('No note matches ‘italian’'), findsOneWidget);
+    expect(find.byType(Mascot), findsNothing);
+    final clear = tester.widget<AppButton>(find.byType(AppButton));
+    expect(clear.variant, AppButtonVariant.secondary);
+    await app.tapText('Clear search');
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '',
+    );
+    expect(_listed(tester), ['French', 'German', 'Spanish']);
     await app.close();
   });
 
@@ -142,10 +156,12 @@ void main() {
     final app = await SharingApp.open(tester, server: _server(), online: false);
     await app.browse();
 
+    expect(shownText("You're offline"), findsOneWidget);
     expect(
-      shownText("You're offline. Public notes appear once you're connected."),
+      shownText("Public notes appear once you're connected"),
       findsOneWidget,
     );
+    expect(find.byType(AppButton), findsNothing, reason: 'it lists by itself');
     expect(_listed(tester), isEmpty);
     expect(app.server.listings, isEmpty);
 
@@ -163,6 +179,7 @@ void main() {
     final app = await SharingApp.open(tester, server: server);
     await app.browse();
 
+    expect(shownText("Couldn't load public notes"), findsOneWidget);
     expect(
       shownText("You're offline. Check your connection and try again."),
       findsOneWidget,

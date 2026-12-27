@@ -125,11 +125,13 @@ List<int> _lineEnds(RenderParagraph paragraph) {
 /// Schedules every review one day out, at once.
 class _InstantScheduler implements Scheduler {
   @override
-  DateTime? reshowAt(
+  DayRepeat? repeatAt(
     CardState? before,
-    List<({Answer answer, DateTime at})> answers,
-    List<ScheduleModelRow> models,
-  ) => null;
+    List<GivenAnswer> answers,
+    List<ScheduleModelRow> models, {
+    required DateTime dayStart,
+    required DateTime dayEnd,
+  }) => null;
 
   @override
   Future<List<CardState>> history(
@@ -285,16 +287,20 @@ void main() {
           );
         }
         final fade = find.byKey(const Key('cardScrollFade'));
+        // Centred up to three lines, from there start-aligned (ADR 0339).
+        expect(
+          paragraph.textAlign,
+          ends.length > 3 ? TextAlign.start : TextAlign.center,
+          reason: front,
+        );
         if (size == AppType.cardBody.fontSize &&
             paragraph.size.height <= height) {
-          // Start-aligned, whole in the card, with no fade.
-          expect(paragraph.textAlign, TextAlign.start, reason: front);
+          // Whole in the card, with no fade.
           expect(fade, findsNothing);
           fitAtFloor = true;
         } else if (size == AppType.cardBody.fontSize) {
-          // Start-aligned, and taller than the card: it scrolls, its edge
-          // fading until its last line is in the card.
-          expect(paragraph.textAlign, TextAlign.start, reason: front);
+          // Taller than the card: it scrolls, its edge fading until its last
+          // line is in the card.
           expect(fade, findsOneWidget);
           scrolled = true;
           await tester.drag(face, const Offset(0, -2000));
@@ -305,8 +311,7 @@ void main() {
           expect(bottom, lessThanOrEqualTo(card.bottom));
           expect(fade, findsNothing);
         } else {
-          // Centred on the card, whole inside it, with no fade.
-          expect(paragraph.textAlign, TextAlign.center, reason: front);
+          // In the middle of the card, whole inside it, with no fade.
           expect(paragraph.size.height, lessThanOrEqualTo(height));
           expect(
             paragraph.localToGlobal(paragraph.size.center(Offset.zero)),
@@ -470,36 +475,25 @@ void main() {
       expect(
         kept.size.width,
         lessThanOrEqualTo(
-          tester.getSize(previous).width - 2 * StudyStyle.cardPadding,
+          tester.getSize(previous).width - 2 * StudyStyle.markedPadding,
         ),
       );
       expect(
         kept.size.width,
         greaterThan((tester.getSize(previous).width) / 2),
       );
-      expect(
-        tester.getSize(previous),
-        tester.getSize(
-          find
-              .descendant(
-                of: find.byType(CurrentCard),
-                matching: find.byType(GestureDetector),
-              )
-              .first,
-        ),
-      );
     },
   );
   testWidgets(
     'the previous card starts its front at the size its length gives, a '
-    'front over its back never above the title size, and steps it down '
+    'front over its back never above its own largest size, and steps it down '
     'until the face fits whole (#635)',
     (tester) async {
       tester.view.physicalSize = const Size(_phoneWidth, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       const width = _phoneWidth - 2 * StudyStyle.cardMargin;
-      const inner = width - 2 * StudyStyle.cardPadding;
+      const inner = width - 2 * StudyStyle.markedPadding;
       const innerHeight = _cardHeight - 2 * StudyStyle.cardPadding;
       const owner = ClozeContent(
         '양성모음: {{c1::ㅏ}}, {{c2::ㅗ}}, {{c3::ㅑ}}, {{c4::ㅛ}}\n음성모음: {{c5::ㅓ}}, {{c6::ㅜ}}, {{c7::ㅕ}}, {{c8::ㅠ}}\n중성모음: {{c9::ㅣ}}',
@@ -550,8 +544,8 @@ void main() {
         return paragraph.text.style!.fontSize!;
       }
 
-      // A short front over its back keeps the title size, though the
-      // current card's front size starts it and fits.
+      // A short front over its back keeps its own largest size, though
+      // the current card's front size starts it and fits.
       expect(StudyStyle.frontStart('광합성'.length), AppType.front);
       expect(
         await frontSize(
@@ -559,13 +553,16 @@ void main() {
           const [TextContent('빛')],
           '광합성',
         ),
-        AppType.deckName.fontSize,
+        StudyStyle.previousFront.fontSize,
       );
 
       // A sentence starts at the back size, though it fits whole at the
-      // title size over its back.
-      final sentence = _korean(58);
-      expect(_fits(sentence, AppType.deckName, inner, innerHeight / 2), isTrue);
+      // larger one over its back.
+      final sentence = _korean(41);
+      expect(
+        _fits(sentence, StudyStyle.previousFront, inner, innerHeight - 40),
+        isTrue,
+      );
       expect(
         await frontSize(
           [TextContent(sentence)],
@@ -578,8 +575,14 @@ void main() {
       // A front that fits alone at its starting size steps down to the body
       // size over a long back, which then scrolls.
       final front = _korean(30);
-      expect(StudyStyle.previousFrontStart(front.length), AppType.deckName);
-      expect(_fits(front, AppType.deckName, inner, innerHeight / 2), isTrue);
+      expect(
+        StudyStyle.previousFrontStart(front.length),
+        StudyStyle.previousFront,
+      );
+      expect(
+        _fits(front, StudyStyle.previousFront, inner, innerHeight),
+        isTrue,
+      );
       expect(
         await frontSize(
           [TextContent(front)],
@@ -597,6 +600,62 @@ void main() {
         await frontSize(const [owner], const [], '양'),
         AppType.back.fontSize,
       );
+    },
+  );
+
+  testWidgets(
+    'the previous card aligns its front and its back as one, centred up to '
+    'three lines each and start-aligned once either is longer, clear of the '
+    'mark at its corner (ADR 0339)',
+    (tester) async {
+      tester.view.physicalSize = const Size(_phoneWidth, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      const three = '하나\n둘\n셋';
+      const four = '하나\n둘\n셋\n넷';
+      for (final (front, back, align) in [
+        ('앞', three, TextAlign.center),
+        ('앞', four, TextAlign.start),
+        (four, '뒤', TextAlign.start),
+      ]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: lightTheme,
+            locale: const Locale('ko'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Center(
+                child: SizedBox(
+                  width: _phoneWidth - 2 * StudyStyle.cardMargin,
+                  height: StudyStyle.previousHeight,
+                  child: GradedCard(
+                    cells: cellsToDraw(
+                      [TextContent(front)],
+                      [TextContent(back)],
+                    ),
+                    front: [TextContent(front)],
+                    back: [TextContent(back)],
+                    answer: Answer.know,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final card = tester.getRect(find.byType(GradedCard));
+        for (final side in [front, back]) {
+          final text = _drawn(tester, find.byType(GradedCard), side);
+          expect(text.textAlign, align, reason: '$front / $back');
+          expect(
+            text.localToGlobal(Offset(text.size.width, 0)).dx,
+            lessThanOrEqualTo(
+              card.right - StudyStyle.markRight - StudyStyle.mark,
+            ),
+          );
+        }
+      }
     },
   );
 }

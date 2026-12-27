@@ -12,6 +12,7 @@ import {
   readMyPlan,
   SignOutForm,
 } from "@/features/account";
+import { PastConversationSection, readOwner } from "@/features/assistant";
 import { parseTimeZone, timeZoneCookie } from "@/features/study";
 
 import { AiConnection } from "./ai-connection";
@@ -19,15 +20,20 @@ import { readStudySetting, StudySetting } from "./study-setting";
 
 /**
  * The settings read on the server, each section one group under its label, as the phone's 설정
- * draws them: "내 플랜", the plan read-only; "계정", the signed-in email, sign-out and account deletion; "학습", the daily study minutes; "AI 연결",
- * the MCP server's address, or on 무료 why it is locked; and "화면", the theme the web is drawn in. While the server cannot be
+ * draws them: "내 플랜", the plan read-only; "계정", the signed-in email and sign-out; "학습", the daily study minutes; "AI 연결",
+ * the MCP server's address, or on 무료 why it is locked; "말랑이", the conversation kept from before, where there is one; and "화면", the theme the web is drawn in; then account deletion. While the server cannot be
  * reached, "다시 시도", AI 연결 and the theme.
  */
 export async function Profile() {
   const session = await getSession();
   switch (session.kind) {
     case "signed-in": {
-      const [study, plan, jar] = await Promise.all([readStudySetting(), readMyPlan(), cookies()]);
+      const [study, plan, jar, owner] = await Promise.all([
+        readStudySetting(),
+        readMyPlan(),
+        cookies(),
+        readOwner(),
+      ]);
       return (
         <>
           {plan !== null && (
@@ -42,12 +48,16 @@ export async function Profile() {
             <div className="flex flex-col divide-y divide-hairline rounded-group bg-surface">
               <p className="min-w-0 px-4 py-3 text-body-strong break-all">{session.email}</p>
               <SignOutForm />
-              <DeleteAccountForm storePlan={plan?.source === "store"} />
             </div>
           </Section>
           <StudySetting setting={study} />
           <AiConnection locked={mcpLocked(plan)} />
+          {owner !== null && <PastConversationSection owner={owner} />}
           <Display />
+          {/* Alone in the last group, away from sign-out, as on the phone. */}
+          <div className="flex flex-col rounded-group bg-surface">
+            <DeleteAccountForm storePlan={plan?.source === "store"} />
+          </div>
         </>
       );
     }

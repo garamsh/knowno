@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../design/app_icon.dart';
 import '../../design/theme.dart';
 import '../../l10n/app_localizations.dart';
 import 'account_state.dart';
@@ -43,7 +43,7 @@ class ProfileButton extends ConsumerWidget {
         onPressed: onPressed,
         // What a user wrote, so Pretendard (ADR 0147).
         icon: initial == null
-            ? const Icon(LucideIcons.user)
+            ? const AppIcon(AppGlyph.person)
             // Shrunk to the circle only where a large text size is
             // bigger than it.
             : FittedBox(

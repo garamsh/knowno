@@ -1147,6 +1147,7 @@ const PHOTO = "https://cdn.example/heart.png";
 function pngBytes(): Uint8Array<ArrayBuffer> {
   const bytes = new Uint8Array(33);
   bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
+  bytes[11] = 13;
   bytes.set([...new TextEncoder().encode("IHDR")], 12);
   new DataView(bytes.buffer).setUint32(16, 640);
   new DataView(bytes.buffer).setUint32(20, 480);

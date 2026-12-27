@@ -6,7 +6,7 @@ import type { CardId, DeckId } from "@/features/decks";
 
 import { StudyScreen } from "../components/study-screen";
 import type { SessionPlan, StudyCard } from "../session";
-import { unknownPace } from "../study-time";
+import { paceOf } from "../study-time";
 import { textContent } from "@/testing/content";
 
 // The engine's first load fails, as a dropped connection would fail its fetch; a retry loads it.
@@ -38,29 +38,46 @@ const card: StudyCard = {
 };
 const plan: SessionPlan = {
   startedAt: start,
+  cardless: false,
   version: "v1",
   day: { start: start - 43_200_000, end: start + 43_200_000 },
   queue: { cards: [card], fresh: 0, backlog: false },
   relearn: [],
+  known: [],
+  history: {},
   model: "fsrs6",
   resumed: false,
   earlier: null,
   more: [],
   extra: [],
   before: {},
-  pace: unknownPace,
-  today: { answers: [], answeredAnyDeck: false, streakBefore: 0 },
+  pace: paceOf([], "fsrs7"),
+  dailyMinutes: 20,
+  goal: null,
+  today: {
+    answers: [],
+    studiedMs: 0,
+    met: false,
+    streakBefore: 0,
+    weekBefore: [],
+    grassBefore: 0,
+    date: 0,
+  },
+  elsewhere: { cards: 0, timeSpentMs: 0, left: { cards: 0, minutes: 0 } },
+  unfinished: true,
 };
 
 describe("the study screen's engine", () => {
   it("says it could not load the study screen, offers 그만하기 back to 오늘, and 다시 시도 loads it and starts the session", async () => {
-    render(<StudyScreen plan={plan} loading={<p>불러오는 중</p>} />);
+    render(<StudyScreen every="/study" plan={plan} loading={<p>불러오는 중</p>} />);
 
     expect(
       await screen.findByText("학습 화면을 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "앞면" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "그만하기" })).toHaveAttribute("href", "/");
+    // The alert is white, where a white button does not show.
+    expect(screen.getByRole("link", { name: "그만하기" })).toHaveClass("bg-brand-tint");
 
     await userEvent.setup().click(screen.getByRole("button", { name: "다시 시도" }));
 

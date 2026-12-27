@@ -4,7 +4,7 @@ import path from "node:path";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { loadEngine, studyDayStart } from "@/features/study";
+import { loadEngine, studyDayStart, studyDecks } from "@/features/study";
 
 import {
   cardRow,
@@ -186,6 +186,8 @@ const drawn: Record<string, { whole: boolean; before: string; after: string; pho
 };
 
 /** The front of the card on screen. */
+/** The day's count beside the progress bar, such as "1/3". */
+const dayCount = () => screen.getByRole("progressbar").nextElementSibling?.textContent;
 const currentFront = () => screen.getByRole("group", { name: "앞면" }).textContent;
 
 /** The accessible names of this session's answers in the list beside the cards, oldest first. */
@@ -265,6 +267,10 @@ async function answerAll(key: string, count: number) {
 
 describe("the study page", () => {
   let postgrest: FakePostgrest;
+  /** Seeds the newest card of "d1", so that answering the ones before it does not end the session. */
+  const seedNext = () => {
+    postgrest.seed("cards", cardRow("next", "d1", "next", 0));
+  };
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     // The coach has shown in this browser, unless a test clears it for a first session.
@@ -410,14 +416,14 @@ describe("the study page", () => {
         "2",
       );
       // 5 minutes take four new cards, two of them done.
-      const shown = await answerAll("{ArrowRight}", 3);
-
       expect(screen.getByRole("progressbar", { name: "진행" })).toHaveAttribute(
         "aria-valuemax",
         "5",
       );
+      const shown = await answerAll("{ArrowRight}", 3);
+
       expect([...shown].sort()).toEqual(["due", ...news.slice(2, 4)].sort());
-      expect(screen.getByRole("dialog", { name: "오늘 학습을 다 했어요" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "오늘 목표를 채웠어요" })).toBeInTheDocument();
     });
   });
 
@@ -465,7 +471,7 @@ describe("the study page", () => {
   });
 
   describe("leaving with answers not saved", () => {
-    /** The page's three ways out: the top bar's close, Esc, and the completion sheet's 완료. */
+    /** The page's three ways out: the top bar's close, Esc, and the finished screen's 완료. */
     const exits = {
       close: async () => {
         await userEvent.setup().click(closeLink());
@@ -473,9 +479,8 @@ describe("the study page", () => {
       Esc: async () => {
         await userEvent.setup().keyboard("{Escape}");
       },
-      "the completion sheet": async () => {
-        const completion = screen.getByRole("dialog", { name: "오늘 학습을 다 했어요" });
-        await userEvent.setup().click(within(completion).getByRole("link", { name: "완료" }));
+      "the finished screen": async () => {
+        await userEvent.setup().click(screen.getByRole("link", { name: "완료" }));
       },
     };
     const confirm = () => screen.queryByRole("dialog", { name: "저장하지 않고 나갈까요?" });
@@ -491,16 +496,16 @@ describe("the study page", () => {
     it.each(Object.keys(exits) as (keyof typeof exits)[])(
       "by %s, sends the failed write again and, when it fails again, asks before leaving without it",
       async (way) => {
-        const bySheet = way === "the completion sheet";
-        // The top bar's ways out with a card still left, since in a browser the open sheet makes
-        // the top bar inert; the sheet's with the one card answered.
-        seedDeck(postgrest, "d1", bySheet ? ["un"] : ["un", "deux"]);
+        const finished = way === "the finished screen";
+        // The top bar's ways out with a card still left; the finished screen's with the one card
+        // answered.
+        seedDeck(postgrest, "d1", finished ? ["un"] : ["un", "deux"]);
         await open("d1");
         postgrest.fail("reviews", 500);
         await userEvent.setup().keyboard("{ArrowRight}");
         await screen.findByRole("alert");
-        expect(screen.queryByRole("dialog", { name: "오늘 학습을 다 했어요" }) !== null).toBe(
-          bySheet,
+        expect(screen.queryByRole("heading", { name: "오늘 목표를 채웠어요" }) !== null).toBe(
+          finished,
         );
 
         await exits[way]();
@@ -530,9 +535,9 @@ describe("the study page", () => {
         await waitFor(() => {
           expect(testRouter.push).toHaveBeenCalledExactlyOnceWith("/");
         });
-        // The history entries, the page's own, the confirm's and any completion sheet's, are dropped
-        // before the push, so a back from where it goes does not land on a stale entry.
-        expect(go).toHaveBeenCalledExactlyOnceWith(bySheet ? -3 : -2);
+        // The history entries, the page's own and the confirm's, are dropped before the push, so a
+        // back from where it goes does not land on a stale entry.
+        expect(go).toHaveBeenCalledExactlyOnceWith(-2);
         expect(go.mock.invocationCallOrder[0]).toBeLessThan(
           testRouter.push.mock.invocationCallOrder[0] ?? 0,
         );
@@ -558,7 +563,7 @@ describe("the study page", () => {
       expect(postgrest.rows.reviews).toHaveLength(1);
     });
 
-    it("ignores a second stop of the completion sheet while the waiting answers are sent, and leaves once", async () => {
+    it("ignores a second 완료 on the finished screen while the waiting answers are sent, and leaves once", async () => {
       seedDeck(postgrest, "d1", ["un"]);
       await open("d1");
       const stop = postgrest.fail("reviews", 500);
@@ -568,8 +573,8 @@ describe("the study page", () => {
       const release = postgrest.hold("reviews");
       const go = vi.spyOn(window.history, "go");
 
-      await exits["the completion sheet"]();
-      await exits["the completion sheet"]();
+      await exits["the finished screen"]();
+      await exits["the finished screen"]();
       act(release);
 
       await waitFor(() => {
@@ -577,7 +582,7 @@ describe("the study page", () => {
       });
       expect(postgrest.rows.reviews).toHaveLength(1);
       expect(testRouter.push).toHaveBeenCalledOnce();
-      expect(go).toHaveBeenCalledExactlyOnceWith(-2);
+      expect(go).toHaveBeenCalledExactlyOnceWith(-1);
       go.mockRestore();
     });
 
@@ -794,6 +799,12 @@ describe("the study page", () => {
   });
 
   describe("today", () => {
+    /** The decks the study page [link] opens. */
+    const studyDecksOf = (link: HTMLElement) =>
+      studyDecks(
+        new URL(link.getAttribute("href") ?? "", "https://x.test").searchParams.get("decks") ?? "",
+      );
+
     /** Seeds "d1" with "un" and "deux", new, and "trois", answered 모른다 this morning. */
     function seedToday() {
       seedDeck(postgrest, "d1", ["un", "deux"]);
@@ -814,8 +825,8 @@ describe("the study page", () => {
       );
     }
 
-    /** The completion sheet, by its title. */
-    const completionSheet = () => screen.getByRole("dialog", { name: "오늘 학습을 다 했어요" });
+    /** The finished screen's title at the day's goal. */
+    const goalMet = () => screen.getByRole("heading", { name: "오늘 목표를 채웠어요" });
 
     it("keeps a card answered 모른다 earlier today in today's list, and counts the day's cards done 안다", async () => {
       seedDeck(postgrest, "d1", ["un"]);
@@ -832,14 +843,14 @@ describe("the study page", () => {
 
       // trois is done; un, new, and deux, kept by today's list, are left.
       expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1");
-      expect(screen.getByText("1/3")).toBeInTheDocument();
+      expect(dayCount()).toBe("1/3");
       const user = userEvent.setup();
       const fronts = [currentFront()];
       await user.keyboard("{ArrowRight}");
       fronts.push(currentFront());
       await user.keyboard("{ArrowRight}");
       expect(fronts.sort()).toEqual(["deux", "un"]);
-      expect(screen.getByText("3/3")).toBeInTheDocument();
+      expect(screen.getByText(/^3장, /)).toBeInTheDocument();
     });
 
     it("says in the progress bar's place, as a status, that it goes on with the day when a card of it is done, and nothing on the day's first session", async () => {
@@ -880,7 +891,7 @@ describe("the study page", () => {
       expect(screen.getByRole("status")).toBeEmptyDOMElement();
     });
 
-    it("asks in the completion sheet over the stack once the day's cards are done, and not before, with the day's cards, minutes and streak in one line, and with none left past today's, 완료 alone, focused, which leaves", async () => {
+    it("shows what the session finished once the day's cards are done, and not before: the goal, the day's cards and minutes, the streak and what tomorrow takes, and 완료, focused, which leaves", async () => {
       seedToday();
       await open("d1");
       const user = userEvent.setup();
@@ -889,28 +900,26 @@ describe("the study page", () => {
       await user.keyboard("{ArrowRight}");
       await user.keyboard("{ArrowRight}");
       expect(screen.getByRole("group", { name: "앞면" })).toBeInTheDocument();
-      // One of the day's cards is left: no sheet yet.
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
       await user.keyboard("{ArrowRight}");
 
-      const sheet = completionSheet();
+      expect(goalMet()).toBeVisible();
       expect(screen.queryByRole("group", { name: "앞면" })).not.toBeInTheDocument();
-      // The stack stays under the sheet.
-      expect(stack()).toHaveLength(3);
+      expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
       // Three cards, trois answered this morning too, each counted once; 90 s and the session's
       // time, rounded up; yesterday and today in a row.
-      expect(sheet).toHaveAccessibleDescription("3장 · 2분 · 2일 연속");
-      expect(within(sheet).getByText("더 학습할 카드가 없어요")).toBeInTheDocument();
-      expect(within(sheet).queryByText("이어서 더 할까요?")).not.toBeInTheDocument();
-      expect(within(sheet).queryByRole("button", { name: "이어서 하기" })).not.toBeInTheDocument();
-      expect(within(sheet).queryByRole("link", { name: "그만하기" })).not.toBeInTheDocument();
-      const done = within(sheet).getByRole("link", { name: "완료" });
+      expect(screen.getByText("3장, 2분 걸렸어요")).toBeVisible();
+      expect(screen.getByRole("heading", { name: "2일 연속" })).toBeVisible();
+      expect(screen.getByRole("img", { name: /오늘, 채움$/ })).toBeVisible();
+      expect(document.querySelector('img[src*="knowno-happy"]')).not.toBeNull();
+      const done = screen.getByRole("link", { name: "완료" });
       expect(done).toHaveClass("bg-primary");
-      await waitFor(() => {
-        expect(done).toHaveFocus();
-      });
-      // No mascot, on the sheet or behind it.
-      expect(document.querySelectorAll('img[src*="/brand/knowno-"]')).toHaveLength(0);
+      expect(done).toHaveFocus();
+      expect(done).toHaveAccessibleDescription("오늘 목표를 채웠어요 3장, 2분 걸렸어요");
+      expect(screen.queryByRole("link", { name: "이어서 학습" })).not.toBeInTheDocument();
+      // Read once the answers are saved.
+      expect(await screen.findByText(/^내일은 \d+장, 약 \d+분이에요$/)).toBeVisible();
+      expect(postgrest.rows.reviews).toHaveLength(5);
 
       await user.click(done);
       await waitFor(() => {
@@ -918,7 +927,65 @@ describe("the study page", () => {
       });
     });
 
-    it("leaves the page's keys doing nothing while the completion sheet is open, with the focus outside it, and Esc to the sheet's own close", async () => {
+    it("says nothing of tomorrow while an answer is not saved, nor where tomorrow cannot be read", async () => {
+      seedDeck(postgrest, "d1", ["un"]);
+      await open("d1");
+      const recover = postgrest.fail("reviews", 500);
+      const user = userEvent.setup();
+      await user.keyboard("{ArrowRight}");
+      await screen.findByRole("alert");
+      expect(goalMet()).toBeVisible();
+      expect(screen.queryByText(/^내일은/)).not.toBeInTheDocument();
+
+      recover();
+      postgrest.fail("decks", 500);
+      // Read with the decks, whose own failing reads are not counted.
+      const reads = () =>
+        postgrest.requests.filter((request) => request === "GET study_settings").length;
+      const before = reads();
+      await user.click(screen.getByRole("button", { name: "다시 시도" }));
+      await waitFor(() => {
+        expect(reads()).toBeGreaterThan(before);
+      });
+      expect(screen.queryByText(/^내일은/)).not.toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "완료" })).toBeVisible();
+    });
+
+    it("with cards left in another note says the note is done and what is left, and 이어서 학습, focused, opens every deck in its place", async () => {
+      seedDeck(postgrest, "d1", ["un"]);
+      seedDeck(postgrest, "d2", ["eins", "zwei"]);
+      await open("d1");
+      await userEvent.setup().keyboard("{ArrowRight}");
+
+      expect(screen.getByRole("heading", { name: "이 노트는 다 했어요" })).toBeVisible();
+      expect(screen.getByText("1장, 1분도 안 걸렸어요")).toBeVisible();
+      expect(screen.getByText("오늘 2장 남았어요")).toBeVisible();
+      expect(screen.getByText(/^약 \d+분이면 끝나요$/)).toBeVisible();
+      expect(screen.queryByText(/^내일은/)).not.toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "완료" })).not.toHaveClass("bg-primary");
+      const goOn = screen.getByRole("link", { name: "이어서 학습" });
+      expect(goOn).toHaveClass("bg-primary");
+      expect(goOn).toHaveFocus();
+      expect(studyDecksOf(goOn).sort()).toEqual([uuidOf("d1"), uuidOf("d2")].sort());
+      await waitFor(() => {
+        expect(postgrest.rows.reviews).toHaveLength(1);
+      });
+
+      await userEvent.setup().click(goOn);
+      await waitFor(() => {
+        expect(testRouter.replace).toHaveBeenCalledExactlyOnceWith(goOn.getAttribute("href"));
+      });
+      expect(testRouter.push).not.toHaveBeenCalled();
+
+      // Studied from there, the day over both decks is told, its three cards.
+      cleanup();
+      await open("d1,d2");
+      await answerAll("{ArrowRight}", 2);
+      expect(goalMet()).toBeVisible();
+      expect(screen.getByText("3장, 1분도 안 걸렸어요")).toBeVisible();
+    });
+
+    it("leaves the page's keys doing nothing on the finished screen but Esc, which leaves", async () => {
       seedDeck(postgrest, "d1", ["un", "deux"]);
       await open("d1");
       const user = userEvent.setup();
@@ -932,32 +999,24 @@ describe("the study page", () => {
       await user.keyboard("?");
       expect(screen.getByRole("dialog", { name: "단축키" })).toBeInTheDocument();
       await user.keyboard("{Escape}");
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       await user.keyboard("{ArrowRight}");
-      const sheet = completionSheet();
       await waitFor(() => {
         expect(postgrest.rows.reviews).toHaveLength(2);
       });
-      const answers = stack();
 
       blur();
       await user.keyboard("z");
       await user.keyboard("?");
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(goalMet()).toBeVisible();
 
-      expect(screen.queryByRole("dialog", { name: "단축키" })).not.toBeInTheDocument();
-      expect(stack()).toEqual(answers);
-      expect(sheet).toBeInTheDocument();
-      // Esc closes the sheet as its own close does, dropping its history entry and the page's
-      // before going, not by the top bar's close behind it.
       const go = vi.spyOn(window.history, "go");
       await user.keyboard("{Escape}");
       await waitFor(() => {
         expect(testRouter.push).toHaveBeenCalledExactlyOnceWith("/");
       });
-      expect(go).toHaveBeenCalledExactlyOnceWith(-2);
-      expect(go.mock.invocationCallOrder[0]).toBeLessThan(
-        testRouter.push.mock.invocationCallOrder[0] ?? 0,
-      );
+      // The page's own history entry is dropped before going.
+      expect(go).toHaveBeenCalledExactlyOnceWith(-1);
       go.mockRestore();
     });
 
@@ -976,7 +1035,7 @@ describe("the study page", () => {
       await open("d1");
       await userEvent.setup().keyboard("{ArrowRight}");
 
-      expect(completionSheet()).toHaveAccessibleDescription(/ · 3일 연속$/);
+      expect(screen.getByRole("heading", { name: "3일 연속" })).toBeVisible();
       expect(
         postgrest.requests.filter((request) => request === "POST rpc/study_streak_before"),
       ).toHaveLength(1);
@@ -999,7 +1058,7 @@ describe("the study page", () => {
       expect(progress.firstElementChild).toHaveStyle({ width: "100%" });
     });
 
-    it("goes on with the new cards past today's on 이어서 하기, oldest first, each answer written and counted apart from the day's, until none is left and the sheet offers 완료 alone", async () => {
+    it("offers 완료 alone at the goal with new cards left past it; opened again it takes them, oldest first, counted apart from the day's, and ends on the cards studied past the goal", async () => {
       const fronts = past(todayNewCards + 2);
       seedDeck(postgrest, "d1", fronts);
       // All but the last of the day's new cards were answered this morning.
@@ -1008,108 +1067,35 @@ describe("the study page", () => {
       // The setup's state: one card of the day is left.
       expect(currentFront()).toBe(fronts[todayNewCards - 1]);
       await answerAll("{ArrowRight}", 1);
+      expect(goalMet()).toBeVisible();
+      expect(screen.queryByRole("link", { name: "이어서 학습" })).not.toBeInTheDocument();
       await waitFor(() => {
         expect(postgrest.rows.reviews).toHaveLength(todayNewCards);
       });
-      const sheet = completionSheet();
-      expect(within(sheet).getByText("이어서 더 할까요?")).toBeInTheDocument();
-      // 그만하기 is the primary, last and focused; 이어서 하기 is secondary, before it.
-      const studyOn = within(sheet).getByRole("button", { name: "이어서 하기" });
-      const stop = within(sheet).getByRole("link", { name: "그만하기" });
-      expect(stop).toHaveClass("bg-primary");
-      expect(studyOn).not.toHaveClass("bg-primary");
-      expect(studyOn.compareDocumentPosition(stop)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-      await waitFor(() => {
-        expect(stop).toHaveFocus();
-      });
-      const progress = screen.getByRole("progressbar", { name: "진행" });
 
-      await userEvent.setup().click(studyOn);
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-      expect(await answerAll("{ArrowRight}", 2)).toEqual(fronts.slice(todayNewCards));
-
-      expect(screen.getByRole("progressbar", { name: "진행" })).toBe(progress);
-      // The day's bar stays full; the two past it are counted apart.
-      expect(progress.getAttribute("aria-valuetext")).toBe(
+      cleanup();
+      await open("d1");
+      const user = userEvent.setup();
+      expect(currentFront()).toBe(fronts[todayNewCards]);
+      await user.keyboard("{ArrowRight}");
+      expect(currentFront()).toBe(fronts[todayNewCards + 1]);
+      // The day's bar stays full; the one past it is counted apart.
+      expect(screen.getByRole("progressbar", { name: "진행" }).getAttribute("aria-valuetext")).toBe(
         `${String(todayNewCards)}장 중 ${String(todayNewCards)}장 끝냄`,
       );
-      expect(chipTone(screen.getByText("추가 2장"))).toBe("brand-tint");
-      expect(screen.getByText("오늘 계획 밖으로 2장 더 학습함")).toHaveClass("sr-only");
-      // None is left past today's: the sheet again, with 완료 alone.
-      const again = completionSheet();
-      expect(within(again).getByText("더 학습할 카드가 없어요")).toBeInTheDocument();
-      expect(within(again).queryByRole("button", { name: "이어서 하기" })).not.toBeInTheDocument();
-      expect(within(again).getByRole("link", { name: "완료" })).toBeInTheDocument();
-      expect(testRouter.push).not.toHaveBeenCalled();
+      expect(chipTone(screen.getByText("추가 1장"))).toBe("brand-tint");
+      expect(screen.getByText("오늘 계획 밖으로 1장 더 학습함")).toHaveClass("sr-only");
+      await user.keyboard("{ArrowRight}");
+
+      expect(screen.getByRole("heading", { name: "더 공부했어요" })).toBeVisible();
+      // The two past the goal are the session's own.
+      expect(screen.getByText("2장, 1분도 안 걸렸어요")).toBeVisible();
+      expect(screen.queryByRole("link", { name: "이어서 학습" })).not.toBeInTheDocument();
       await waitFor(() => {
         expect(postgrest.rows.reviews).toHaveLength(todayNewCards + 2);
       });
+      expect(screen.queryByText(/^내일은/)).not.toBeInTheDocument();
     });
-
-    it.each([
-      [
-        "그만하기",
-        async () => {
-          await userEvent
-            .setup()
-            .click(within(completionSheet()).getByRole("link", { name: "그만하기" }));
-        },
-      ],
-      [
-        "닫기",
-        async () => {
-          await userEvent
-            .setup()
-            .click(within(completionSheet()).getByRole("button", { name: "닫기" }));
-        },
-      ],
-      [
-        "a click on the scrim",
-        async () => {
-          await userEvent.setup().click(completionSheet());
-        },
-      ],
-      [
-        "Esc",
-        async () => {
-          await userEvent.setup().keyboard("{Escape}");
-        },
-      ],
-      [
-        "the browser's back",
-        () => {
-          act(() => {
-            window.history.back();
-          });
-          return Promise.resolve();
-        },
-      ],
-    ])(
-      "leaves for where the session was opened from by %s on the completion sheet, taking no card past today's",
-      async (_, stop) => {
-        const fronts = past(todayNewCards + 2);
-        seedDeck(postgrest, "d1", fronts);
-        answeredThisMorning(postgrest, todayNewCards - 1);
-        await open("d1");
-        await answerAll("{ArrowRight}", 1);
-        // Control: the sheet offers to go on, and nothing has left yet.
-        expect(
-          within(completionSheet()).getByRole("button", { name: "이어서 하기" }),
-        ).toBeInTheDocument();
-        await waitFor(() => {
-          expect(within(completionSheet()).getByRole("link", { name: "그만하기" })).toHaveFocus();
-        });
-        expect(testRouter.push).not.toHaveBeenCalled();
-
-        await stop();
-
-        await waitFor(() => {
-          expect(testRouter.push).toHaveBeenCalledExactlyOnceWith("/");
-        });
-        expect(screen.queryByRole("group", { name: "앞면" })).not.toBeInTheDocument();
-        expect(postgrest.rows.reviews).toHaveLength(todayNewCards);
-      },
-    );
 
     it("says there is nothing to study when no card is left and none was answered today", async () => {
       postgrest.seed("decks", deckRow("d1", "d1"));
@@ -1128,21 +1114,32 @@ describe("the study page", () => {
       await open("d1");
 
       expect(screen.getByText("오늘은 학습할 카드가 없어요")).toBeInTheDocument();
-      expect(document.querySelector('img[src*="knowno-sleepy"]')).not.toBeNull();
-      // Its way back is a button as well as the ✕, the screen's one coral fill.
-      expect(screen.getByRole("link", { name: "닫기" })).toHaveClass("bg-primary");
+      expect(document.querySelector('img[src*="knowno-"]')).toBeNull();
+      // Its way back is a button as well as the ✕.
+      expect(screen.getByRole("link", { name: "닫기" })).toHaveAttribute("href", "/");
       expect(screen.queryByRole("progressbar", { name: "진행" })).not.toBeInTheDocument();
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       expect(screen.queryByRole("group", { name: "앞면" })).not.toBeInTheDocument();
 
-      // Control: the same card answered this morning opens on the completion sheet.
+      // Control: the same card answered this morning opens on the finished day.
       cleanup();
       postgrest.seed("reviews", reviewRow("r-today", "later", start - hour, 1_000));
       await open("d1");
-      expect(screen.getByRole("dialog", { name: "오늘 학습을 다 했어요" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "오늘 목표를 채웠어요" })).toBeInTheDocument();
       expect(screen.queryByRole("link", { name: "닫기" })).not.toBeInTheDocument();
       expect(screen.queryByText("오늘은 학습할 카드가 없어요")).not.toBeInTheDocument();
-      expect(document.querySelector('img[src*="knowno-sleepy"]')).toBeNull();
+    });
+
+    it("says a note has no card yet, not that today has none, where it holds none", async () => {
+      postgrest.seed("decks", deckRow("d1", "d1"), deckRow("d2", "d2"));
+      postgrest.seed("cards", cardRow("other", "d2", "other"));
+
+      await open("d1");
+
+      expect(screen.getByRole("heading", { name: "아직 카드가 없어요" })).toBeInTheDocument();
+      expect(screen.queryByText("오늘은 학습할 카드가 없어요")).not.toBeInTheDocument();
+      expect(document.querySelector('img[src*="knowno-thinking"]')).not.toBeNull();
+      expect(screen.getByRole("link", { name: "닫기" })).toHaveClass("bg-primary");
     });
   });
 
@@ -1195,15 +1192,13 @@ describe("the study page", () => {
     /** The previous card on screen. */
     const previousCard = () => within(cards()).getByRole("article");
 
-    it("shows exactly the previous card and the current card, in two rows of one height", async () => {
+    it("shows exactly the previous card and the current card", async () => {
       seedDeck(postgrest, "d1", fronts);
       await open("d1");
       const [, , third] = await answerThree();
 
       expect(shown()).toEqual([label(third ?? "", "안다")]);
       const current = within(cards()).getByRole("region", { name: "현재 카드" });
-      // Both in one grid whose rows share the tallest one's height.
-      expect(current.parentElement?.className).toContain("auto-rows-fr");
       expect(current.parentElement).toContainElement(previousCard());
       // The front over the back, in one column that scrolls inside the card.
       const front = within(previousCard()).getByText(third ?? "");
@@ -1216,7 +1211,7 @@ describe("the study page", () => {
       expect(front.className).toContain("mt-auto");
       expect(front.parentElement?.lastElementChild?.className).toContain("mb-auto");
       expect(front.className).not.toContain("line-clamp");
-      expect(back.className).toContain("text-card-body");
+      expect(back.className).toContain("text-previous-back");
       // Control: the list beside holds all three.
       expect(stack()).toHaveLength(3);
     });
@@ -1602,7 +1597,7 @@ describe("the study page", () => {
       expect(currentFront()).toBe(front);
     });
 
-    it("grades the previous card by a 3 px line alone on the surface, which a change follows, with no chip, its name and its whole card naming the answer", async () => {
+    it("grades the previous card by its line and the mark at its corner on the surface, which a change follows, with no chip, its name and its whole card naming the answer", async () => {
       seedDeck(postgrest, "d1", fronts);
       await open("d1");
       const user = userEvent.setup();
@@ -1610,20 +1605,24 @@ describe("the study page", () => {
         within(previousCard()).getByRole("button", { name: "카드 전체 보기" }).firstElementChild
           ?.className ?? "";
 
-      for (const [key, answer, line] of [
-        ["{ArrowRight}", "안다", "border-know"],
-        ["{ArrowLeft}", "모른다", "border-dont-know-text"],
+      for (const [key, answer, line, mark] of [
+        ["{ArrowRight}", "안다", "border-know-line", "M2.4 9.8L6.8 14L15.6 4.4"],
+        ["{ArrowLeft}", "모른다", "border-dont-know-line", "M4 4L14 14M14 4L4 14"],
       ] as const) {
         const front = currentFront();
         await user.keyboard(key);
         expect(previousCard()).toHaveAccessibleName(label(front, answer));
         const face = within(previousCard()).getByRole("button", { name: "카드 전체 보기" });
         expect(lineOf().split(" ")).toEqual(
-          expect.arrayContaining(["border-3", "bg-surface", line]),
+          expect.arrayContaining(["border-[2.5px]", "bg-surface", "shadow-none", line]),
         );
-        // Nothing on the card but its sides: no word or mark of the grade.
+        // The mark alone, with no word of the grade and nothing for a screen reader, which reads the
+        // grade once, in the card's name.
         expect(within(previousCard()).queryByText(answer)).not.toBeInTheDocument();
-        expect(face.querySelector("svg")).toBeNull();
+        expect(face.querySelectorAll("svg")).toHaveLength(1);
+        expect(face.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+        expect(face.querySelector("svg path")).toHaveAttribute("d", mark);
+        expect(label(front, answer).split(answer)).toHaveLength(2);
         // The whole card still states the grade in words.
         await user.click(face);
         const detail = screen.getByRole("dialog", { name: "카드" });
@@ -1633,8 +1632,30 @@ describe("the study page", () => {
       }
       // Changed to 안다, the line turns green.
       await user.keyboard("z");
-      expect(lineOf().split(" ")).toContain("border-know");
-      expect(lineOf().split(" ")).not.toContain("border-dont-know-text");
+      expect(lineOf().split(" ")).toContain("border-know-line");
+      expect(lineOf().split(" ")).not.toContain("border-dont-know-line");
+    });
+
+    it("shows the edge of a next card behind the current one while another is left, the coach's demonstration included, and none at the last", async () => {
+      seedDeck(postgrest, "d1", ["un", "deux"]);
+      await open("d1");
+      const user = userEvent.setup();
+      const next = () => screen.queryAllByTestId("next-card");
+
+      expect(next()).toHaveLength(1);
+      expect(next()[0]).toBeEmptyDOMElement();
+      expect(next()[0]).toHaveAttribute("aria-hidden", "true");
+      await user.click(screen.getByRole("button", { name: "안내 다시 보기" }));
+      expect(next()).toHaveLength(1);
+      // It stays while the card before it moves.
+      expect(next()[0]?.parentElement).toBe(screen.getByTestId("coach-demo"));
+
+      // Missed, the first comes again after the second, so one is still left.
+      await user.keyboard("{ArrowLeft}");
+      expect(next()).toHaveLength(1);
+      await user.keyboard("{ArrowRight}");
+      expect(currentFront()).not.toBe("");
+      expect(next()).toHaveLength(0);
     });
 
     it("holds the previous card's place with a dashed outline, an up arrow and its line on a day's first session, until its first answer", async () => {
@@ -2068,6 +2089,12 @@ describe("the study page", () => {
       expect(change).toHaveTextContent("마지막 응답 바꾸기 Z");
       expect(unseen(change)).toBe(false);
       expect(highlighted(change)).toBe(false);
+      // It and 단축키 are words alone, so neither is a filled button beside the answers.
+      for (const quiet of [change, screen.getByRole("button", { name: "단축키" })]) {
+        const classes = quiet.className.split(" ");
+        expect(classes).toEqual(expect.arrayContaining(["min-h-tap-target", "text-label"]));
+        expect(classes.filter((name) => name.startsWith("bg-"))).toEqual([]);
+      }
     });
 
     it("with a pointer, on a device's first session, marks 안다 with →, then 모른다 with ←, then 마지막 응답 바꾸기 with Z, under a caption and with no finger, kept as shown once it shows", async () => {
@@ -2264,18 +2291,20 @@ describe("the study page", () => {
         reviewRow(`r-${front}`, `d1-${String(index)}`, start - hour + index * 1_000, 1_000),
       );
     }
+    seedNext();
     await open("d1");
 
     const label = "지난번 마지막 카드. 앞면: deux. 뒷면: deux back. 응답: 안다";
     expect(shown()).toEqual([label]);
     const card = within(cards()).getByRole("article");
     expect(within(card).getByText("지난번 마지막 카드")).toBeInTheDocument();
-    // Graded by its line alone, as the previous card is.
+    // Graded by its line and mark, as the previous card is.
     expect(within(card).queryByText("안다")).not.toBeInTheDocument();
     expect(
-      within(card).getByRole("button", { name: "카드 전체 보기" }).querySelector(".border-3")
-        ?.className,
-    ).toContain("border-know");
+      within(card)
+        .getByRole("button", { name: "카드 전체 보기" })
+        .querySelector(".border-know-line"),
+    ).not.toBeNull();
     expect(
       screen.queryByRole("region", { name: "응답한 카드가 여기에 쌓여요" }),
     ).not.toBeInTheDocument();
@@ -2325,6 +2354,7 @@ describe("the study page", () => {
         },
       ],
     });
+    seedNext();
     await open("d1");
     const user = userEvent.setup();
     await user.keyboard("{ArrowRight}");
@@ -2400,6 +2430,7 @@ describe("the study page", () => {
 
     it("signs the user's sounds once, plays nothing on its own, and plays the front's from 소리 듣기, then the back's from the opened card", async () => {
       signEach();
+      seedNext();
       await open("d1");
 
       expect(signed).toEqual([[`${testUser.id}/m1`, `${testUser.id}/m2`]]);
@@ -2433,6 +2464,7 @@ describe("the study page", () => {
 
     it("pauses a sound still playing when its card leaves", async () => {
       signEach();
+      seedNext();
       await open("d1");
       const user = userEvent.setup();
       const current = screen.getByRole("region", { name: "현재 카드" });
@@ -2481,6 +2513,7 @@ describe("the study page", () => {
         if (!expected) throw new Error("no drawing for this placement");
         postgrest.seed("decks", deckRow("d1", "d1"));
         postgrest.seed("cards", { ...cardRow("d1-0", "d1", "card"), ...row(placement) });
+        seedNext();
         await open("d1");
 
         const front = screen.getByRole("group", { name: "앞면" });
@@ -2508,6 +2541,7 @@ describe("the study page", () => {
         front: side("Fill it"),
         back: [{ type: "cloze", v: 2, payload: { text: "{{c1::Rose}} is red." } }],
       });
+      seedNext();
       await open("d1");
 
       const current = screen.getByRole("group", { name: "Fill it. 빈칸 is red." });
@@ -2530,6 +2564,7 @@ describe("the study page", () => {
         front: side("before"),
         back: [{ type: "chart", payload: {} }],
       });
+      seedNext();
       await open("d1");
       expect(currentFront()).toBe("before");
 
@@ -2587,16 +2622,17 @@ describe("the study page", () => {
 
     it("shows a cloze card's sentence with its blank empty, and once answered, as one card, fills it in place on the previous card and in its dialog", async () => {
       seedWhole(cloze);
+      seedNext();
       await open("d1");
       const current = screen.getByRole("group", { name: "The capital of France is 빈칸" });
       expect(boxedBlanksUnder(current)).toBe(1);
       expect(current.textContent).not.toContain("Paris");
-      expect(screen.getByText("0/1")).toBeInTheDocument();
+      expect(dayCount()).toBe("0/2");
 
       const user = userEvent.setup();
       await user.keyboard("{ArrowRight}");
 
-      expect(screen.getByText("1/1")).toBeInTheDocument();
+      expect(dayCount()).toBe("1/2");
       expect(shown()).toEqual([
         "방금 본 카드, 안다. 앞면: The capital of France is 빈칸. 뒷면: The capital of France is Paris",
       ]);
@@ -2621,6 +2657,7 @@ describe("the study page", () => {
         ],
         back: side("The capital of France is Paris"),
       });
+      seedNext();
       await open("d1");
 
       const current = screen.getByRole("group", { name: "The capital of 빈칸 is 빈칸" });
@@ -2628,12 +2665,12 @@ describe("the study page", () => {
       expect(boxes.map((box) => box.textContent)).toEqual(["country", ""]);
       expect(current.textContent).not.toContain("France");
       expect(current.textContent).not.toContain("Paris");
-      expect(screen.getByText("0/1")).toBeInTheDocument();
+      expect(dayCount()).toBe("0/2");
 
       await answerKnow();
 
       // One card whatever the numbers it holds: one answer, one state.
-      expect(screen.getByText("1/1")).toBeInTheDocument();
+      expect(dayCount()).toBe("1/2");
       expect(hatchedBlanksUnder(within(cards()).getByRole("article"))).toEqual(["France", "Paris"]);
       expect(postgrest.rows.card_memories).toHaveLength(1);
     });
@@ -2650,6 +2687,7 @@ describe("the study page", () => {
         template: "free",
         template_version: 2,
       });
+      seedNext();
       await open("d1");
 
       expect(screen.getByText("*literal*")).toBeInTheDocument();
@@ -2672,6 +2710,7 @@ describe("the study page", () => {
 
     it("shows a table card whole with its headers and its cells to recall empty, and once answered, as one card, fills every one", async () => {
       seedWhole(table);
+      seedNext();
       await open("d1");
       const current = screen.getByRole("group", {
         name: "Capitals. Capital, Country. 빈칸, France. 빈칸, Germany",
@@ -2684,7 +2723,7 @@ describe("the study page", () => {
 
       await userEvent.setup().keyboard("{ArrowRight}");
 
-      expect(screen.getByText("1/1")).toBeInTheDocument();
+      expect(dayCount()).toBe("1/2");
       expect(hatchedBlanksUnder(within(cards()).getByRole("article"))).toEqual(["Paris", "Berlin"]);
     });
   });

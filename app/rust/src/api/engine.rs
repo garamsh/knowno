@@ -87,6 +87,16 @@ pub struct Schedule {
     pub due: i64,
 }
 
+/// A card's next showing within the study day it was answered in.
+pub struct Repeat {
+    /// When it is shown again.
+    pub at: i64,
+    /// Whether an answer of the day was "Know".
+    pub known: bool,
+    /// Whether it was answered in the day before the time an earlier "Know" of the day set.
+    pub early: bool,
+}
+
 /// A card as today's list reads it: when it is due, `None` for a card never reviewed, and its
 /// reviews, in any order, those outside the study day included or not.
 pub struct TodayCard {
@@ -101,9 +111,9 @@ pub enum Today {
     /// Not in today's list: not due before the day ends and not answered in it.
     Absent,
     /// Still to study today: due before the day ends and not answered in it, or answered
-    /// "Don't know" last in it.
+    /// "Don't know" every time in it.
     Left,
-    /// Done today: answered "Know" last in it.
+    /// Done today: answered "Know" in it, whatever the answers after it.
     Done,
 }
 
@@ -165,19 +175,26 @@ pub fn retrievability(memory: MemoryParts, at: i64) -> Result<f64, EngineError> 
     Ok(engine::Memory::try_from(memory)?.retrievability(engine::Timestamp(at))?)
 }
 
-/// When a card is shown again the same day after its last answer, a miss: the first second its
-/// recall is down to 0.85. `before` is its memory before `answers`, `None` for a new card, and
-/// `answers` those given since, in the order they happened. `None` under FSRS-6, `model` being the
-/// account's latest, and for a card with no review. Dart calls it synchronously.
+/// When a card is shown again in the study day from `day_start`, inclusive, to `day_end`,
+/// exclusive. `before` is its memory before `answers`, `None` for a new card or when `answers` are
+/// all its reviews; `answers` are in the order they happened and hold every answer of the day.
+/// `None` when it is not shown again in the day, and under FSRS-6, `model` being the account's
+/// latest. Dart calls it synchronously.
 #[flutter_rust_bridge::frb(sync)]
-pub fn reshow_at(
+pub fn repeat_at(
     before: Option<MemoryParts>,
     answers: Vec<ReviewRecord>,
+    day_start: i64,
+    day_end: i64,
     model: Model,
-) -> Result<Option<i64>, EngineError> {
+) -> Result<Option<Repeat>, EngineError> {
     let before = before.map(engine::Memory::try_from).transpose()?;
     let answers: Vec<engine::Review> = answers.into_iter().map(engine::Review::from).collect();
-    Ok(engine::reshow_at(before.as_ref(), &answers, model.into())?.map(|at| at.0))
+    let day = engine::StudyDay {
+        start: engine::Timestamp(day_start),
+        end: engine::Timestamp(day_end),
+    };
+    Ok(engine::repeat_at(before.as_ref(), &answers, day, model.into())?.map(Repeat::from))
 }
 
 /// Where each card stands in the list of the study day from `day_start`, inclusive, to
@@ -200,6 +217,16 @@ pub fn todays_list(cards: Vec<TodayCard>, day_start: i64, day_end: i64) -> Vec<T
 
 fn fuzz(factor: Option<f64>) -> Result<Option<engine::FuzzFactor>, engine::Error> {
     factor.map(engine::FuzzFactor::new).transpose()
+}
+
+impl From<engine::Repeat> for Repeat {
+    fn from(repeat: engine::Repeat) -> Self {
+        Repeat {
+            at: repeat.at.0,
+            known: repeat.known,
+            early: repeat.early,
+        }
+    }
 }
 
 impl From<Answer> for engine::Rating {

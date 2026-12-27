@@ -202,7 +202,8 @@ select results_eq($$select email from public.admin_users('full@example.com', at_
 select function_privs_are('private', 'photos_counted', array['uuid', 'text', 'timestamp with time zone'],
   'authenticated', array[]::text[], 'a signed-in user may not count');
 select function_privs_are('public', 'finish_extraction',
-  array['bigint', 'text', 'integer', 'integer', 'integer', 'integer', 'text[]', 'boolean', 'integer', 'uuid'],
+  array['bigint', 'text', 'integer', 'integer', 'integer', 'integer', 'text[]', 'boolean', 'integer', 'uuid',
+    'integer', 'integer', 'integer', 'boolean'],
   'authenticated', array[]::text[], 'nor say how a photo ended');
 select lives_ok($$select private.revert_photos_counted()$$, 'the revert runs');
 select is(pg_temp.counted(), 53, 'and every photo counts again');

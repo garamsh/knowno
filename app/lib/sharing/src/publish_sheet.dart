@@ -1,11 +1,12 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart' hide Card;
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../deck/deck.dart';
 import '../../design/app_button.dart';
+import '../../design/app_icon.dart';
 import '../../design/app_list_row.dart';
+import '../../design/app_notice.dart';
 import '../../design/app_sheet.dart';
 import '../../design/app_text_field.dart';
 import '../../design/theme.dart';
@@ -34,7 +35,7 @@ Future<void> showPublishSheet(
         _PublishSheet(sharing: sharing, deck: deck, openCard: openCard),
   );
   if (message != null) {
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    messenger.showSnackBar(AppNotice(message));
   }
 }
 
@@ -316,7 +317,7 @@ class _PublishSheetState extends State<_PublishSheet> {
           : l10n.findingLinePassage(category, passage, place),
       trailing: card == null
           ? null
-          : Icon(LucideIcons.chevronRight, color: AppColors.of(context).muted),
+          : AppIcon(AppGlyph.chevronRight, color: AppColors.of(context).muted),
       onTap: card == null
           ? null
           : () {

@@ -90,7 +90,7 @@ void main() {
   );
 
   testWidgets(
-    'is met on 홈 alone: no character or hint on the 노트 tab, a note or 기록',
+    'is met on 홈 alone: no character or hint on the 노트 tab, a note or 분석',
     (tester) async {
       final home = await openHome(
         tester,
@@ -114,15 +114,19 @@ void main() {
       await tab('Notes');
       expect(entry, findsNothing);
       expect(shownText('Tap Malangi to chat any time'), findsNothing);
-      expect(shownText('New note'), findsOneWidget, reason: 'as with none');
+      expect(
+        find.byTooltip('New note'),
+        findsOneWidget,
+        reason: 'as with none',
+      );
       await tester.tap(shownText('Alpha'));
       await tester.pumpAndSettle();
       expect(find.byType(DeckScreen), findsOneWidget);
       expect(entry, findsNothing);
-      expect(shownText('Add card'), findsOneWidget, reason: 'as with none');
+      expect(shownText('Add card'), findsWidgets, reason: 'as with none');
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await tab('Record');
+      await tab('Analysis');
       expect(entry, findsNothing);
       await home.close();
     },

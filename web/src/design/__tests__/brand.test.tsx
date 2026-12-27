@@ -1,4 +1,4 @@
-import { act, render } from "@testing-library/react";
+import { act, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Mascot, type MascotExpression } from "@/design/brand";
@@ -99,7 +99,7 @@ const still = () => document.querySelector("img");
 const moving = () => document.querySelector("svg.mascot");
 
 function mascot(expression: MascotExpression) {
-  return render(<Mascot expression={expression} className="size-mascot-medium" />);
+  return render(<Mascot expression={expression} className="size-24" />);
 }
 
 beforeEach(() => {
@@ -171,18 +171,16 @@ describe("Mascot", () => {
     expect(svg?.getAttribute("data-eyes")).toBeNull();
   });
 
-  it("at 200 px wobbles the happy one inside the group that moves, its ground ticks outside it", () => {
+  it("at 128 px breathes the happy one as the thinking one, its eyes open, with no part of its own", () => {
     mascot("happy");
-    show(200);
+    show(128);
 
     const svg = moving();
     expect(svg?.getAttribute("data-motion")).toBe("full");
-    const tick = svg?.querySelector('path[d="M222 908L204 950"]');
-    // Control: the tick is drawn, and the arms move inside the group.
-    expect(tick).not.toBeNull();
-    expect(svg?.querySelector(".breath .arms")).not.toBeNull();
-    expect(tick?.closest(".breath")).toBeNull();
-    expect(svg?.querySelectorAll(".ground path")).toHaveLength(4);
+    expect(svg?.querySelectorAll(".breath .eye .pupil")).toHaveLength(2);
+    expect([...(svg?.children ?? [])].map((part) => part.getAttribute("class"))).toEqual([
+      "breath",
+    ]);
   });
 
   it("holds a sad blink for 160 ms", () => {
@@ -204,7 +202,7 @@ describe("Mascot", () => {
       ["thinking", 40, null],
       ["thinking", 41, "blink"],
       ["sad", 127, "blink"],
-      ["happy", 127, null],
+      ["happy", 127, "blink"],
       ["sleepy", 127, null],
       ["thinking", 128, "full"],
       ["happy", 128, "full"],
@@ -248,10 +246,10 @@ describe("Mascot", () => {
   });
 
   it("swaps the still image and the moving drawing in a box of the same classes, so nothing shifts", () => {
-    const { container } = render(<Mascot expression="thinking" className="size-mascot-medium" />);
+    const { container } = render(<Mascot expression="thinking" className="size-24" />);
     const classOf = () => (still() ?? moving())?.getAttribute("class") ?? "";
     show(140);
-    expect(classOf()).toContain("size-mascot-medium");
+    expect(classOf()).toContain("size-24");
     const moved = classOf().replace("mascot ", "");
     resize(30);
     expect(still()?.getAttribute("class")).toBe(moved);
@@ -259,7 +257,7 @@ describe("Mascot", () => {
   });
 
   it("keeps the still image of an expression with nothing to move at a size it is resized to", () => {
-    mascot("happy");
+    mascot("sleepy");
     show(100);
     expect(moving()).toBeNull();
     resize(140);
@@ -309,5 +307,102 @@ describe("Mascot", () => {
     expect(vi.getTimerCount()).toBe(0);
     expect(observers.every((o) => o.disconnected)).toBe(true);
     expect(resizers.every((o) => o.disconnected)).toBe(true);
+  });
+});
+
+describe("a Mascot that plays", () => {
+  /** Shows one 140 px across at the page's top left, inside a button that counts its clicks. */
+  function open(expression: MascotExpression = "thinking", width = 140) {
+    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance"] });
+    const clicked = vi.fn();
+    const view = render(
+      <button type="button" onClick={clicked}>
+        <Mascot plays expression={expression} className="size-mascot-hero" />
+      </button>,
+    );
+    show(width);
+    const drawing = moving();
+    if (drawing) {
+      drawing.getBoundingClientRect = () =>
+        ({ left: 0, top: 0, width: 140, height: 140 }) as DOMRect;
+    }
+    return { ...view, clicked, drawing };
+  }
+  const run = (ms: number) => {
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+  };
+  const style = (name: string, element: Element | null = moving()) =>
+    Number.parseFloat((element as SVGElement).style.getPropertyValue(name));
+
+  it("looks at the pointer anywhere on the page, and back once it has stood a while, asking for no frame after", () => {
+    open();
+    expect(vi.getTimerCount()).toBe(0);
+    fireEvent.pointerMove(document.body, { clientX: 400, clientY: 60 });
+    run(400);
+    const eye = document.querySelector(".mascot .eye");
+    expect(style("--look-x", eye)).toBeGreaterThan(5);
+    run(6000);
+    expect(Math.abs(style("--look-x", eye))).toBeLessThan(0.1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("gives under a press, smiling, and hops once it lifts, and the click goes through", () => {
+    const { drawing, clicked } = open();
+    if (!drawing) throw new Error("the mascot moves");
+    expect(drawing.getAttribute("data-mood")).toBe("still");
+    fireEvent.pointerDown(drawing, { clientX: 70, clientY: 70 });
+    run(300);
+    expect(drawing.getAttribute("data-mood")).toBe("smiling");
+    expect(style("--play-height")).toBeLessThan(0.9);
+    fireEvent.pointerUp(document.body);
+    fireEvent.click(drawing);
+    run(100);
+    expect(style("--play-rise")).toBeLessThan(-50);
+    expect(clicked).toHaveBeenCalledOnce();
+  });
+
+  it("does not hop where a scroll takes the press away, nor give under a press beside it", () => {
+    const { drawing } = open();
+    if (!drawing) throw new Error("the mascot moves");
+    fireEvent.pointerDown(drawing, { clientX: 70, clientY: 70 });
+    fireEvent.pointerCancel(document.body);
+    run(100);
+    expect(style("--play-rise")).toBe(0);
+    run(4000);
+    fireEvent.pointerDown(document.body, { clientX: 400, clientY: 70 });
+    run(300);
+    expect(drawing.getAttribute("data-mood")).toBe("still");
+    expect(style("--play-height")).toBeCloseTo(1, 2);
+  });
+
+  it("stands under an open dialog", () => {
+    open();
+    const dialog = document.body.appendChild(document.createElement("dialog"));
+    dialog.setAttribute("open", "");
+    fireEvent.pointerMove(document.body, { clientX: 400, clientY: 60 });
+    expect(vi.getTimerCount()).toBe(0);
+    dialog.remove();
+  });
+
+  it("is not played with where it is not the thinking one, is small, or motion is reduced, and lets go when it goes", () => {
+    const { unmount } = open("sleepy");
+    expect(moving()?.hasAttribute("data-mood")).toBe(false);
+    fireEvent.pointerMove(document.body, { clientX: 400, clientY: 60 });
+    expect(vi.getTimerCount()).toBe(0);
+    unmount();
+
+    observers.length = 0;
+    const small = open("thinking", 100);
+    expect(moving()?.hasAttribute("data-mood")).toBe(false);
+    small.unmount();
+
+    observers.length = 0;
+    const played = open();
+    fireEvent.pointerMove(document.body, { clientX: 400, clientY: 60 });
+    expect(vi.getTimerCount()).toBe(1);
+    played.unmount();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

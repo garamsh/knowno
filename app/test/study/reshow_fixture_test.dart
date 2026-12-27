@@ -14,7 +14,7 @@ import 'package:knowno/study/src/study_repository.dart';
 
 import 'fixtures.dart';
 
-// When a missed card is shown again, on the shared fixture
+// When a card answered today is shown again, on the shared fixture
 // supabase/fixtures/study-day/reshow.json, which
 // web/src/features/study/__tests__/reshow-fixture.test.ts reads too, so the
 // phone and the web show the same cards in the same order.
@@ -100,34 +100,46 @@ void main() {
   );
   for (final day in cases.map(_as<_Json>)) {
     test(_as<String>(day['name']), () async {
-      final missed = _as<List<Object?>>(day['missed']).map(_as<_Json>).toList();
+      final answered = _as<List<Object?>>(day['answered'])
+          .map(_as<_Json>)
+          .toList();
       await store([
         ..._as<List<Object?>>(day['new']).map(_as<String>),
-        for (final card in missed) _as<String>(card['card']),
+        for (final card in answered) _as<String>(card['card']),
       ]);
-      for (final card in missed) {
-        final id = _as<String>(card['card']);
-        final at = DateTime.parse(_as<String>(card['lastReview']));
+      if (day['model'] == 'fsrs6') {
+        await db
+            .into(db.scheduleModels)
+            .insert(
+              ScheduleModelsCompanion.insert(
+                since: DateTime.utc(2026),
+                model: 6,
+              ),
+            );
+      }
+      if (day['minutes'] case final int minutes) {
+        await study.setDailyMinutes(minutes, at: DateTime.utc(2026, 9));
+      }
+      for (final card in answered) {
+        final id = CardId(_as<String>(card['card']));
+        final answers = _as<List<Object?>>(card['answers'])
+            .map(_as<List<Object?>>)
+            .toList();
         await study.record(
-          CardId(id),
+          id,
           [
-            Review(
-              id: ReviewId('missed $id'),
-              cardId: CardId(id),
-              answer: Answer.dontKnow,
-              reviewedAt: at,
-              duration: Duration.zero,
-              fuzzFactor: FuzzFactor.draw(FirstDraw()),
-            ),
+            for (final (index, [at, known, ...took]) in answers.indexed)
+              Review(
+                id: ReviewId('${id.value} $index'),
+                cardId: id,
+                answer: _as<bool>(known) ? Answer.know : Answer.dontKnow,
+                reviewedAt: DateTime.parse(_as<String>(at)),
+                duration: Duration(seconds: _as<int>(took.firstOrNull ?? 0)),
+                fuzzFactor: FuzzFactor.draw(FirstDraw()),
+              ),
           ],
-          (_, _) async => CardState(
-            stability: _as<double>(card['stability']),
-            stabilityFast: _as<double>(card['stabilityFast']),
-            difficulty: _as<double>(card['difficulty']),
-            lastReview: at,
-            due: at.add(const Duration(days: 1)),
-          ),
-          at: at,
+          scheduler.fold,
+          at: DateTime.parse(_as<String>(answers.last.first)),
         );
       }
       now = DateTime.parse(_as<String>(day['now']));
@@ -147,6 +159,80 @@ void main() {
         shown.add(current(session));
       }
       expect(shown, day['shows']);
+      final done = switch (session.state) {
+        SessionStudying(:final progress) => progress.done,
+        SessionComplete(:final progress) => progress.done,
+        final state => fail('unexpected $state'),
+      };
+      expect(done, day['done']);
     });
   }
+
+  test('a known card comes back once its time has passed, with no answer '
+      'given since', () async {
+    await store(['card']);
+    now = DateTime.utc(2026, 10, 14, 8);
+    final first = await open();
+    first.answer(Answer.dontKnow);
+    now = now.add(const Duration(minutes: 5));
+    first.answer(Answer.know);
+    await first.settled;
+    expect(current(first), isNull);
+
+    now = now.add(const Duration(minutes: 15));
+    expect(current(await open()), isNull);
+    now = now.add(const Duration(minutes: 42));
+    expect(current(await open()), 'card');
+  });
+
+  test('past today\'s cards, a card missed and then known does not come back, '
+      'and their answers\' time leaves the day\'s minutes for a card known '
+      'today', () async {
+    await store([for (var i = 10; i < 60; i++) 'c$i']);
+    await study.setDailyMinutes(5, at: DateTime.utc(2026, 9));
+    now = DateTime.utc(2026, 10, 14, 8);
+    var session = await open();
+
+    // The day's first card is missed, then known, which holds it for nearly
+    // an hour.
+    session.answer(Answer.dontKnow);
+    while (current(session) != 'c10') {
+      session.answer(Answer.know);
+    }
+    now = now.add(const Duration(minutes: 5));
+    session.answer(Answer.know);
+    expect(session.state, isA<SessionComplete>());
+
+    await session.settled;
+    session = await open();
+    final missed = current(session);
+    session.answer(Answer.dontKnow);
+    final shown = <String?>[];
+    // More than the day's minutes, past the day's cards.
+    for (var i = 0; i < 12; i++) {
+      shown.add(current(session));
+      now = now.add(const Duration(seconds: 30));
+      session.answer(Answer.know);
+    }
+    expect(shown.where((card) => card == missed), hasLength(1));
+    expect(shown, isNot(contains('c10')));
+
+    now = now.add(const Duration(hours: 1));
+    session.answer(Answer.know);
+    expect(current(session), 'c10');
+    await session.settled;
+    // Opened again, the stored answers tell the same.
+    expect(current(await open()), 'c10');
+  });
+
+  test('with the clock set back before the study day, an answer '
+      'counts in it', () async {
+    await store(['card']);
+    now = DateTime.utc(2026, 10, 14, 8);
+    final session = await open();
+    now = DateTime.utc(2026, 10, 13, 8);
+    session.answer(Answer.know);
+    await session.settled;
+    expect((session.state as SessionComplete).progress.done, 1);
+  });
 }

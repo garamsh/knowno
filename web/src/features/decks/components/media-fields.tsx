@@ -1,19 +1,9 @@
 "use client";
 
-import {
-  ArrowDown,
-  ArrowLeft,
-  ArrowRight,
-  ArrowUp,
-  ChevronsDownUp,
-  ChevronsLeftRight,
-  ChevronsRightLeft,
-  ChevronsUpDown,
-  Volume2,
-} from "lucide-react";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { v7 } from "uuid";
 
+import { AppIcon } from "@/design/app-icon";
 import { buttonClass } from "@/design/button";
 
 import type { BoxDraft, CellDraft } from "../authoring";
@@ -70,7 +60,7 @@ export function PhotoFields({ draft, change }: { draft: Draft<"image">; change: 
     if (!file) return;
     setBusy(true);
     setUnreadable(false);
-    const prepared = await prepareImage(file, "whole");
+    const prepared = await prepareImage(file);
     setBusy(false);
     // The picker's button, or the one in its place once the photo is in, takes the focus back.
     const refocus = (name: string) => {
@@ -407,14 +397,14 @@ function BoxTools({
   remove: () => void;
 }) {
   const tools = [
-    ["왼쪽으로 옮기기", ArrowLeft, () => movedBox(boxes, index, -boxStep, 0)],
-    ["위로 옮기기", ArrowUp, () => movedBox(boxes, index, 0, -boxStep)],
-    ["아래로 옮기기", ArrowDown, () => movedBox(boxes, index, 0, boxStep)],
-    ["오른쪽으로 옮기기", ArrowRight, () => movedBox(boxes, index, boxStep, 0)],
-    ["가로 늘리기", ChevronsLeftRight, () => resizedBox(boxes, index, boxStep, 0)],
-    ["가로 줄이기", ChevronsRightLeft, () => resizedBox(boxes, index, -boxStep, 0)],
-    ["세로 늘리기", ChevronsUpDown, () => resizedBox(boxes, index, 0, boxStep)],
-    ["세로 줄이기", ChevronsDownUp, () => resizedBox(boxes, index, 0, -boxStep)],
+    ["왼쪽으로 옮기기", "left", () => movedBox(boxes, index, -boxStep, 0)],
+    ["위로 옮기기", "up", () => movedBox(boxes, index, 0, -boxStep)],
+    ["아래로 옮기기", "down", () => movedBox(boxes, index, 0, boxStep)],
+    ["오른쪽으로 옮기기", "right", () => movedBox(boxes, index, boxStep, 0)],
+    ["가로 늘리기", "wider", () => resizedBox(boxes, index, boxStep, 0)],
+    ["가로 줄이기", "narrower", () => resizedBox(boxes, index, -boxStep, 0)],
+    ["세로 늘리기", "taller", () => resizedBox(boxes, index, 0, boxStep)],
+    ["세로 줄이기", "shorter", () => resizedBox(boxes, index, 0, -boxStep)],
   ] as const;
   return (
     <div className="flex flex-col gap-2">
@@ -428,11 +418,11 @@ function BoxTools({
             const answer = event.target.value;
             change(boxes.map((each, at) => (at === index ? { ...each, answer } : each)));
           }}
-          className="min-h-field w-full rounded-field border border-outline bg-surface px-4 text-body text-ink focus:outline-2 focus:outline-ink"
+          className="min-h-field w-full rounded-field border border-outline bg-surface px-4 text-body text-ink focus:outline-2 focus:outline-accent"
         />
       </label>
       <div className="flex flex-wrap">
-        {tools.map(([label, Icon, moved]) => (
+        {tools.map(([label, icon, moved]) => (
           <button
             key={label}
             type="button"
@@ -443,7 +433,7 @@ function BoxTools({
             }}
             className="pressable flex size-12 items-center justify-center rounded-button text-ink-2 focus-visible:outline-2 focus-visible:outline-ink"
           >
-            <Icon aria-hidden className="size-6" strokeWidth={2} />
+            <AppIcon name={icon} className="size-6" />
           </button>
         ))}
       </div>
@@ -722,7 +712,7 @@ export function SoundPlay({ url, length }: { url: string | undefined; length: st
         }}
         className="pressable flex size-16 items-center justify-center rounded-full bg-brand-tint text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
       >
-        <Volume2 aria-hidden className="size-8" strokeWidth={2} />
+        <AppIcon name="sound" className="size-8" />
       </button>
       <span aria-hidden className="text-caption text-muted tabular-nums">
         {length}

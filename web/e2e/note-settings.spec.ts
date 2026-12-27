@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { createServerClient } from "@supabase/ssr";
@@ -117,7 +117,7 @@ test("renames, decorates, publishes, makes private and deletes a note as the use
     (
       await db
         .from("decks")
-        .select("name, icon, color, visibility, description, deleted_at")
+        .select("name, icon, visibility, description, deleted_at")
         .eq("id", deckId)
         .single()
     ).data;
@@ -145,16 +145,13 @@ test("renames, decorates, publishes, makes private and deletes a note as the use
   ).toBeVisible();
   expect(await stored()).toMatchObject({ name: "Français" });
 
-  // 노트 꾸미기's icon and colour.
+  // 노트 꾸미기's cover.
   await choose(page, "노트 꾸미기");
   const decorate = page.getByRole("dialog", { name: "노트 꾸미기" });
-  // Each radio is visually hidden inside its choice, which takes the pointer.
-  await decorate.getByRole("radio", { name: "별" }).check({ force: true });
-  await decorate.getByRole("radio", { name: "모래" }).check({ force: true });
   await capture(page, "decorate");
-  await decorate.getByRole("button", { name: "저장", exact: true }).click();
+  await decorate.getByRole("button", { name: "달팽이", exact: true }).click();
   await expect(decorate).toBeHidden();
-  expect(await stored()).toMatchObject({ icon: "star", color: "sand" });
+  expect(await stored()).toMatchObject({ icon: "cover:snail" });
 
   // 노트 공개, asking for the display name the first time.
   await choose(page, "노트 공개");
@@ -222,13 +219,13 @@ test("renames, decorates, publishes, makes private and deletes a note as the use
   expect(tombstones(otherId)).toEqual([null]);
 });
 
-/** A 1×1 PNG, which 노트 꾸미기 crops and encodes as a JPEG in the browser. */
+/** A 1×1 PNG, standing for a note's photo of before the covers. */
 const png = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==",
   "base64",
 );
 
-test("stores a note's photo in Storage, draws it on the 노트 page from a signed URL, releases the one it replaces and the last one with the note", async ({
+test("draws a note's photo of before the covers on the 노트 page from a signed URL, and releases it from 노트 꾸미기 and with the note", async ({
   page,
   context,
   baseURL,
@@ -246,13 +243,6 @@ test("stores a note's photo in Storage, draws it on the 노트 page from a signe
     updated_at: time,
   });
   expect(deck.error).toBeNull();
-  /** The deck's stored image id. */
-  const image = async (): Promise<string> => {
-    const read = await db.from("decks").select("image_media_id").eq("id", deckId).single();
-    const id: unknown = read.data?.image_media_id;
-    if (typeof id !== "string") throw new Error("the note holds no photo");
-    return id;
-  };
   /** Whether Storage holds the user's object [id], read as the user. */
   const held = async (id: string) =>
     (await db.storage.from("media").download(`${userId}/${id}`)).error === null;
@@ -260,23 +250,29 @@ test("stores a note's photo in Storage, draws it on the 노트 page from a signe
   const rows = async (): Promise<unknown[]> =>
     ((await db.from("media").select("id")).data ?? []).map((row): unknown => row.id);
 
-  /** Picks the PNG in 노트 꾸미기 through [picker], "다른 사진" once the note has one, and saves it. */
-  async function savePhoto(picker = "앨범에서 고르기") {
-    await choose(page, "노트 꾸미기");
-    const decorate = page.getByRole("dialog", { name: "노트 꾸미기" });
-    await decorate
-      .getByLabel(picker, { exact: true })
-      .setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
-    await expect(decorate.getByRole("button", { name: "사진 삭제", exact: true })).toBeVisible();
-    await decorate.getByRole("button", { name: "저장", exact: true }).click();
-    await expect(decorate).toBeHidden();
+  /** Gives the note a photo as an earlier version stored it: its row, its file, then the note. */
+  async function givePhoto(): Promise<string> {
+    const id = randomUUID();
+    const row = await db.from("media").insert({
+      id,
+      user_id: userId,
+      kind: "image",
+      mime_type: "image/png",
+      byte_size: png.byteLength,
+      sha256: createHash("sha256").update(png).digest("hex"),
+    });
+    expect(row.error).toBeNull();
+    const file = await db.storage
+      .from("media")
+      .upload(`${userId}/${id}`, png, { contentType: "image/png" });
+    expect(file.error).toBeNull();
+    const held = await db.from("decks").update({ image_media_id: id }).eq("id", deckId);
+    expect(held.error).toBeNull();
+    return id;
   }
 
-  await page.goto(`/decks/${deckId}`);
-  await savePhoto();
-  const first = await image();
+  const first = await givePhoto();
   expect(await held(first)).toBe(true);
-  expect(await rows()).toEqual([first]);
 
   // 노트 draws it from a URL Storage signed for the user, which the browser can read.
   await page.goto("/decks");
@@ -286,16 +282,19 @@ test("stores a note's photo in Storage, draws it on the 노트 page from a signe
   const signed = /url\("([^"]+)"\)/.exec(style)?.[1] ?? "";
   const fetched = await page.request.get(signed);
   expect(fetched.status()).toBe(200);
-  expect(fetched.headers()["content-type"]).toBe("image/jpeg");
+  expect(fetched.headers()["content-type"]).toBe("image/png");
 
-  // A new photo replaces it: the old object and row go, and the new one is readable.
+  // The cover pressed takes the photo's place, and lets the object and its row go.
   await page.goto(`/decks/${deckId}`);
-  await savePhoto("다른 사진");
-  const second = await image();
-  expect(second).not.toBe(first);
+  await choose(page, "노트 꾸미기");
+  const decorate = page.getByRole("dialog", { name: "노트 꾸미기" });
+  await decorate.getByRole("button", { name: "달팽이", exact: true }).click();
+  await expect(decorate).toBeHidden();
   expect(await held(first)).toBe(false);
-  expect(await held(second)).toBe(true);
-  expect(await rows()).toEqual([second]);
+  expect(await rows()).toEqual([]);
+
+  const second = await givePhoto();
+  await page.reload();
 
   // Deleting the note releases its photo, which nothing else holds.
   await choose(page, "노트 삭제");

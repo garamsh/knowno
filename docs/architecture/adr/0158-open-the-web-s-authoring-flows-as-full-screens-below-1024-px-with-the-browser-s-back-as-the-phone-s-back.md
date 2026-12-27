@@ -1,6 +1,6 @@
 # ADR 0158: Open the web's authoring flows as full screens below 1024 px, with the browser's back as the phone's back
 
-> Status: accepted
+> Status: accepted; 새 노트 among its full screens superseded by ADR-0337
 > Date: 2026-11-03
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

@@ -38,6 +38,10 @@ class MediaStore {
   /// The downloads under way, so a file shown twice is fetched once.
   final _reads = <MediaId, Future<Uint8List?>>{};
 
+  /// How many times [clear] has run: a file whose reading or writing began
+  /// before it is not kept.
+  var _clears = 0;
+
   /// The failure of each queued transfer the server refused, by media id, in
   /// memory, so a restart of the app tries each again.
   final _refused = <String, MediaRefused>{};
@@ -71,12 +75,13 @@ class MediaStore {
     String owner,
     Iterable<MediaId> ids,
   ) async {
+    final since = _clears;
     final fetched = <MediaId, FetchedMedia>{};
     final pending = ids.toSet().toList();
     for (var start = 0; start < pending.length; start += fetchesAtOnce) {
       await Future.wait([
         for (final id in pending.skip(start).take(fetchesAtOnce))
-          _fetch(owner, id).then((file) {
+          _fetch(owner, id, since).then((file) {
             if (file != null) fetched[id] = file;
           }),
       ]);
@@ -84,7 +89,7 @@ class MediaStore {
     return fetched;
   }
 
-  Future<FetchedMedia?> _fetch(String owner, MediaId id) async {
+  Future<FetchedMedia?> _fetch(String owner, MediaId id, int since) async {
     for (var attempt = 1; ; attempt++) {
       final Uint8List bytes;
       try {
@@ -102,7 +107,7 @@ class MediaStore {
       }
       if (mediaTypeOf(bytes) case (final kind, final mimeType)) {
         final copy = MediaId(_newId());
-        await _write(copy, bytes);
+        if (!await _write(copy, bytes, since)) return null;
         return FetchedMedia(
           id: copy,
           kind: kind,
@@ -137,8 +142,9 @@ class MediaStore {
     Uint8List bytes,
     String sha256,
   ) async {
+    final since = _clears;
     final id = MediaId(_newId());
-    await _write(id, bytes);
+    await _write(id, bytes, since);
     await _queue(id, kind, mimeType, bytes.length, sha256);
     return id;
   }
@@ -191,6 +197,8 @@ class MediaStore {
       await read(id) == null ? null : _file(id);
 
   Future<Uint8List?> _read(MediaId id) async {
+    // Before the first wait, so a clear during any of them is seen.
+    final since = _clears;
     final file = _file(id);
     if (await file.exists()) return file.readAsBytes();
     final Uint8List? bytes;
@@ -199,8 +207,18 @@ class MediaStore {
     } on MediaFailure {
       return null;
     }
-    if (bytes != null) await _write(id, bytes);
+    if (bytes != null) await _write(id, bytes, since);
     return bytes;
+  }
+
+  /// Deletes every file from the device, those still waiting to be uploaded
+  /// too: sign-out has sent the queue, or asked before it drops what was not.
+  /// The queues are rows, which go with the account's others.
+  void clear() {
+    _clears++;
+    _refused.clear();
+    // At once, so no file is written between the listing and the delete.
+    if (directory.existsSync()) directory.deleteSync(recursive: true);
   }
 
   /// Tries every transfer the server refused again on the next [drain].
@@ -256,11 +274,25 @@ class MediaStore {
   File _file(MediaId id) => File('${directory.path}/${id.value}');
 
   /// Writes [bytes] whole or not at all: a file under its id is complete.
-  Future<void> _write(MediaId id, Uint8List bytes) async {
-    await directory.create(recursive: true);
+  /// Returns whether it is kept, which it is not once [clear] has run after
+  /// the count [since] was read.
+  Future<bool> _write(MediaId id, Uint8List bytes, int since) async {
+    if (since != _clears) return false;
     final partial = File('${directory.path}/${id.value}.part');
-    await partial.writeAsBytes(bytes, flush: true);
-    await partial.rename(_file(id).path);
+    try {
+      await directory.create(recursive: true);
+      await partial.writeAsBytes(bytes, flush: true);
+    } on FileSystemException {
+      // A clear deletes the directory from under the write.
+      if (since == _clears) rethrow;
+    }
+    // At once, so no clear runs between the check and the rename.
+    if (since == _clears) {
+      partial.renameSync(_file(id).path);
+      return true;
+    }
+    if (partial.existsSync()) partial.deleteSync();
+    return false;
   }
 
   static MediaUpload _toUpload(MediaUploadRow row) => MediaUpload(

@@ -171,7 +171,7 @@ void main() {
 
       await tapAndSettle(tester, 'Continue with Google');
 
-      expect(find.text(message), findsOneWidget);
+      expect(shownText(message), findsOneWidget);
       expect(shownText('Continue with Google'), findsOneWidget);
     });
   }
@@ -316,7 +316,7 @@ void main() {
           await tester.pumpAndSettle();
 
           expect(service.appleSignIns, 1);
-          expect(find.text(message), findsOneWidget);
+          expect(shownText(message), findsOneWidget);
           expect(apple, findsOneWidget);
         },
         variant: iOS,
@@ -329,7 +329,7 @@ void main() {
     (ThemeMode.dark, AppColors.dark),
   ]) {
     testWidgets(
-      'the email button is Pretendard 16/24 medium in ink with a thin outline on the screen surface in the ${mode.name} theme, as wide as Google\'s and 12 under it off iOS',
+      'the email button is Pretendard 16/24 medium in ink with Google\'s stroke on the screen surface in the ${mode.name} theme, as wide as Google\'s and 12 under it off iOS',
       (tester) async {
         await pumpScreen(tester, FakeAccountService(), themeMode: mode);
 
@@ -347,7 +347,13 @@ void main() {
         );
         expect(surface.color, colors.surface);
         final side = (surface.shape! as RoundedRectangleBorder).side;
-        expect(side.color, colors.outline);
+        expect(
+          side.color,
+          (mode == ThemeMode.dark
+                  ? GoogleButtonStyle.dark
+                  : GoogleButtonStyle.light)
+              .stroke,
+        );
         expect(side.width, 1);
         final google = tester.getRect(find.byType(GoogleSignInButton));
         final email = tester.getRect(button);
@@ -597,7 +603,7 @@ void main() {
     await tapAndSettle(tester, 'Privacy Policy');
     expect(opened, [Uri.parse('https://knowno.app/privacy')]);
     expect(
-      find.text("Couldn't open the link. Please try again."),
+      shownText("Couldn't open the link. Please try again."),
       findsOneWidget,
     );
   });

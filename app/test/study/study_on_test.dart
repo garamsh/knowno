@@ -20,11 +20,13 @@ import 'fixtures.dart';
 /// know" ten minutes out, within the day, at once.
 class _InstantScheduler implements Scheduler {
   @override
-  DateTime? reshowAt(
+  DayRepeat? repeatAt(
     CardState? before,
-    List<({Answer answer, DateTime at})> answers,
-    List<ScheduleModelRow> models,
-  ) => null;
+    List<GivenAnswer> answers,
+    List<ScheduleModelRow> models, {
+    required DateTime dayStart,
+    required DateTime dayEnd,
+  }) => null;
 
   @override
   Future<List<CardState>> history(
@@ -186,10 +188,10 @@ const _dontKnow = Answer.dontKnow;
 const _today = 4;
 
 /// The day's reviews, at the same minutes and pace.
-const _todaysReviews = 28;
+const _todaysReviews = 30;
 
-/// The time a review takes at that pace.
-const _reviewTime = Duration(milliseconds: defaultReviewCardMs);
+/// The time an answer takes at that pace.
+const _answerTime = Duration(milliseconds: defaultAnswerMs);
 
 /// The fronts of a deck of [count] cards, created oldest first.
 List<String> _names(int count) => [
@@ -206,20 +208,19 @@ void _answerAll(StudySession session) {
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
-  test('past today\'s cards, going on takes the next new cards oldest first, each answer written and counted apart from the day\'s goal', () async {
+  test('past today\'s cards, the next session takes the next new cards oldest first, each answer written and counted apart from the day\'s goal', () async {
     final deck = await _Deck.open(_names(_today + 2));
-    final session = await deck.session();
-    _answerAll(session);
-    await session.settled;
+    final today = await deck.session();
+    _answerAll(today);
+    await today.settled;
 
-    final complete = session.state;
-    expect(complete, isA<SessionComplete>());
-    expect((complete as SessionComplete).more, isTrue);
+    final complete = today.state as SessionComplete;
     expect(complete.progress.total, _today);
+    expect(complete.finish.kind, FinishKind.goal);
     // Control: today's cards alone are written so far.
     expect((await deck.rows()).$1, hasLength(_today));
 
-    session.studyOn();
+    final session = await deck.session();
     expect(_current(session), 'c${_today.toString().padLeft(2, '0')}');
     session.answer(_know);
     expect(_current(session), 'c${(_today + 1).toString().padLeft(2, '0')}');
@@ -227,7 +228,8 @@ void main() {
     await session.settled;
 
     final done = session.state as SessionComplete;
-    expect(done.more, isFalse);
+    // The session's own two cards, past a goal met before it.
+    expect((done.finish.kind, done.finish.cards), (FinishKind.extra, 2));
     // The day's count stays at its plan; the two past it are counted apart.
     expect((done.progress.done, done.progress.total), (_today, _today));
     expect(done.progress.extra, 2);
@@ -261,9 +263,10 @@ void main() {
 
   test('ten cards past the day, five answered Don\'t know, leave the day done on return: its goal unchanged and the ten counted apart', () async {
     final deck = await _Deck.open(_names(_today + 10));
+    final planned = await deck.session();
+    _answerAll(planned);
+    await planned.settled;
     final first = await deck.session();
-    _answerAll(first);
-    first.studyOn();
     final seen = <String>{};
     while (seen.length < 10) {
       final front = _current(first);
@@ -327,9 +330,10 @@ void main() {
 
   test('past today\'s cards, a card answered today comes back only as the re-show after Don\'t know', () async {
     final deck = await _Deck.open(_names(_today + 2));
+    final planned = await deck.session();
+    _answerAll(planned);
+    await planned.settled;
     final session = await deck.session();
-    _answerAll(session);
-    session.studyOn();
 
     final shown = <String>[];
     for (final answer in [_dontKnow, _know, _know]) {
@@ -340,7 +344,6 @@ void main() {
     final second = 'c${(_today + 1).toString().padLeft(2, '0')}';
     expect(shown, [first, second, first]);
     expect(session.state, isA<SessionComplete>());
-    expect((session.state as SessionComplete).more, isFalse);
   });
 
   test('a session opened with no card left today starts on the next new cards, its size holding no card, under the day\'s last card answered earlier', () async {
@@ -405,7 +408,7 @@ void main() {
     expect(left, ['n1', 'n3', 'n4']);
   });
 
-  test('due cards past the day\'s reviews wait with their due time, and going on takes them, earliest due first, before the new cards', () async {
+  test('due cards past the day\'s reviews wait with their due time, and the next session takes them, earliest due first, before the new cards', () async {
     final names = _names(_todaysReviews + 2);
     final deck = await _Deck.open([...names, 'new']);
     // Each due an hour before the one before it, so the first two read wait.
@@ -413,7 +416,7 @@ void main() {
       await deck.answer(
         front,
         DateTime.utc(2026, 10, 12, 9).subtract(Duration(hours: index)),
-        duration: _reviewTime,
+        duration: _answerTime,
       );
     }
     final session = await deck.session();
@@ -425,23 +428,23 @@ void main() {
     }
     await session.settled;
     expect(studied, names.skip(2).toSet());
-    expect((session.state as SessionComplete).more, isTrue);
+    expect(session.state, isA<SessionComplete>());
     final waiting = await deck.card(names[1]);
     expect(
       (await deck.study.statesOf([waiting.id]))[waiting.id]?.due,
       DateTime.utc(2026, 10, 13, 8),
     );
 
-    session.studyOn();
+    final more = await deck.session();
     final after = <String>[];
-    while (session.state is SessionStudying) {
-      after.add(_current(session));
-      session.answer(_know);
+    while (more.state is SessionStudying) {
+      after.add(_current(more));
+      more.answer(_know);
     }
-    await session.settled;
+    await more.settled;
     expect(after, [names[1], names[0], 'new']);
     // Reopened too, the day is done and the three are counted apart.
-    for (final done in [session, await deck.session()]) {
+    for (final done in [more, await deck.session()]) {
       final progress = (done.state as SessionComplete).progress;
       expect(
         (progress.done, progress.total, progress.extra),
@@ -462,7 +465,7 @@ void main() {
       await deck.answer(
         front,
         DateTime.utc(2026, 10, 13 + index ~/ perDay, 5, index % perDay),
-        duration: _reviewTime,
+        duration: _answerTime,
       );
     }
     final firstShown = <String>[];
@@ -486,7 +489,8 @@ void main() {
         ).selected.cards)
           plainText(card.front),
       ];
-      expect(today, hasLength(_todaysReviews));
+      // None missed, a card takes less than that pace, so later days take more.
+      expect(today.length, greaterThanOrEqualTo(_todaysReviews));
       firstShown.addAll(
         names
             .where(
@@ -495,7 +499,7 @@ void main() {
             .toList(),
       );
       for (final front in today) {
-        await deck.answer(front, now, duration: _reviewTime);
+        await deck.answer(front, now, duration: _answerTime);
       }
     }
     expect(firstShown, names);
@@ -518,7 +522,7 @@ void main() {
       await deck.answer(
         front,
         DateTime.utc(2026, 10, 12, 5, index),
-        duration: _reviewTime,
+        duration: _answerTime,
       );
     }
     final session = await deck.session();
@@ -532,27 +536,20 @@ void main() {
     );
   });
 
-  test('with no new card left past today\'s, the completion sheet offers none and going on does nothing', () async {
+  test('reopened with no card left, today\'s or past it, a session tells of the whole day', () async {
     final deck = await _Deck.open(['a', 'b']);
     final session = await deck.session();
     _answerAll(session);
-    final complete = session.state as SessionComplete;
-    expect(complete.more, isFalse);
-
-    session.studyOn();
-    expect(session.state, isA<SessionComplete>());
-
-    // Reopened, with both answered today, it opens on the completion sheet.
     await session.settled;
     final again = await deck.session();
-    expect(again.state, isA<SessionComplete>());
-    expect((again.state as SessionComplete).more, isFalse);
+    final finish = (again.state as SessionComplete).finish;
+    expect((finish.kind, finish.cards), (FinishKind.goal, 2));
   });
 
   group("the day's last card from an earlier session", () {
     /// The front of the earlier answer [session] shows, or null.
     String? earlier(StudySession session) => switch (session.state) {
-      SessionStudying(:final earlier) || SessionComplete(:final earlier) =>
+      SessionStudying(:final earlier) =>
         earlier == null ? null : plainText(earlier.card.front),
       _ => null,
     };

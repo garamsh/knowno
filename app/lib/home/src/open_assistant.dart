@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../assistant/assistant.dart';
 import '../../deck/deck.dart';
+import '../../design/app_notice.dart';
 import '../../l10n/app_localizations.dart';
 import '../../sync/sync.dart';
 import 'above_menu.dart';
@@ -48,9 +49,7 @@ Future<void> _openNote(
     unawaited(sync);
   }
   if (deck == null) {
-    messenger.showSnackBar(
-      SnackBar(content: Text(l10n.assistantNoteNotSynced)),
-    );
+    messenger.showSnackBar(AppNotice(l10n.assistantNoteNotSynced));
     return;
   }
   final opened = deck;

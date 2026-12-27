@@ -14,7 +14,16 @@ const styles = new Map(
  * The styles a page's three sizes leave out (`design/principles.md` §One visual language): a large figure, with its unit
  * after it, a card's own content, a button's label, and Google's button.
  */
-const outside = new Set(["figure", "hero-figure", "front", "back", "button", "google"]);
+const outside = new Set([
+  "figure",
+  "hero-figure",
+  "hero-title",
+  "hero-words",
+  "front",
+  "back",
+  "button",
+  "google",
+]);
 
 /** The type style [element] draws in: its own base `text-*` style, else its nearest ancestor's. */
 function styleOf(element: Element | null): string | undefined {

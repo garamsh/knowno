@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../design/app_button.dart';
+import '../../design/app_notice.dart';
 import '../../design/theme.dart';
 import '../../l10n/app_localizations.dart';
 
@@ -35,7 +36,7 @@ Future<void> openLegalLink(BuildContext context, WidgetRef ref, Uri uri) async {
   final l10n = AppLocalizations.of(context);
   final opened = await ref.read(linkOpenerProvider)(uri);
   if (!opened) {
-    messenger.showSnackBar(SnackBar(content: Text(l10n.linkNotOpened)));
+    messenger.showSnackBar(AppNotice(l10n.linkNotOpened));
   }
 }
 

@@ -1,0 +1,178 @@
+[
+  {
+    "name": "no day yet",
+    "today": "2027-02-10",
+    "goals": {},
+    "answered": [],
+    "before": 0,
+    "streak": 0,
+    "best": 0,
+    "grass": 0,
+    "week": ["missed", "missed", "missed", "missed", "missed", "missed", "missed"]
+  },
+  {
+    "name": "days with an answer and no goal kept, as before goals were and on an older build",
+    "today": "2027-02-10",
+    "goals": {},
+    "answered": ["2027-02-06", "2027-02-08", "2027-02-09", "2027-02-10"],
+    "before": 2,
+    "streak": 3,
+    "best": 3,
+    "grass": 3,
+    "week": ["missed", "missed", "met", "missed", "met", "met", "met"]
+  },
+  {
+    "name": "days with an answer before goals were kept go on into the days whose goal was met",
+    "today": "2027-01-08",
+    "goals": {"2027-01-04": [10, 10, true], "2027-01-05": [10, 10, true], "2027-01-06": [10, 10, true], "2027-01-07": [10, 10, true], "2027-01-08": [10, 10, true]},
+    "answered": ["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03", "2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07", "2027-01-08"],
+    "before": 9,
+    "streak": 10,
+    "best": 10,
+    "grass": 10,
+    "week": ["met", "met", "met", "met", "met", "met", "met"]
+  },
+  {
+    "name": "a day studied on an older build alone, between days whose goal was kept, is met",
+    "today": "2027-01-09",
+    "goals": {"2027-01-04": [10, 10, true], "2027-01-05": [10, 10, true], "2027-01-08": [10, 10, true], "2027-01-09": [10, 10, true]},
+    "answered": ["2027-01-03", "2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07", "2027-01-08", "2027-01-09"],
+    "before": 6,
+    "streak": 7,
+    "best": 7,
+    "grass": 7,
+    "week": ["met", "met", "met", "met", "met", "met", "met"]
+  },
+  {
+    "name": "a day partly done ends the streak, though it has answers",
+    "today": "2027-02-10",
+    "goals": {"2027-02-07": [10, 10, true], "2027-02-08": [20, 5, false], "2027-02-09": [10, 10, true], "2027-02-10": [10, 10, true]},
+    "answered": ["2027-02-07", "2027-02-08", "2027-02-09", "2027-02-10"],
+    "before": 1,
+    "streak": 2,
+    "best": 2,
+    "grass": 2,
+    "week": ["missed", "missed", "missed", "met", 0.25, "met", "met"]
+  },
+  {
+    "name": "a day that held no card neither ends the streak nor adds to it",
+    "today": "2027-02-10",
+    "goals": {"2027-02-07": [10, 10, true], "2027-02-08": [0, 0, false], "2027-02-09": [10, 10, true], "2027-02-10": [4, 4, true]},
+    "answered": ["2027-02-07", "2027-02-09", "2027-02-10"],
+    "before": 2,
+    "streak": 3,
+    "best": 3,
+    "grass": 3,
+    "week": ["missed", "missed", "missed", "met", "rest", "met", "met"]
+  },
+  {
+    "name": "today not finished yet ends nothing",
+    "today": "2027-02-10",
+    "goals": {"2027-02-08": [10, 10, true], "2027-02-09": [10, 10, true], "2027-02-10": [10, 3, false]},
+    "answered": ["2027-02-08", "2027-02-09", "2027-02-10"],
+    "before": 2,
+    "streak": 2,
+    "best": 2,
+    "grass": 2,
+    "week": ["missed", "missed", "missed", "missed", "met", "met", 0.3]
+  },
+  {
+    "name": "today with no card ends nothing",
+    "today": "2027-02-10",
+    "goals": {"2027-02-08": [10, 10, true], "2027-02-09": [10, 10, true], "2027-02-10": [0, 0, false]},
+    "answered": ["2027-02-08", "2027-02-09"],
+    "before": 2,
+    "streak": 2,
+    "best": 2,
+    "grass": 2,
+    "week": ["missed", "missed", "missed", "missed", "met", "met", "rest"]
+  },
+  {
+    "name": "today not begun ends nothing",
+    "today": "2027-02-10",
+    "goals": {"2027-02-08": [10, 10, true], "2027-02-09": [10, 10, true]},
+    "answered": ["2027-02-08", "2027-02-09"],
+    "before": 2,
+    "streak": 2,
+    "best": 2,
+    "grass": 2,
+    "week": ["missed", "missed", "missed", "missed", "met", "met", "missed"]
+  },
+  {
+    "name": "a day finished before cards were added to it is met",
+    "today": "2027-02-10",
+    "goals": {"2027-02-09": [30, 20, true], "2027-02-10": [5, 5, true]},
+    "answered": ["2027-02-09", "2027-02-10"],
+    "before": 1,
+    "streak": 2,
+    "best": 2,
+    "grass": 2,
+    "week": ["missed", "missed", "missed", "missed", "missed", "met", "met"]
+  },
+  {
+    "name": "a day finished by deleting what was left is met",
+    "today": "2027-02-10",
+    "goals": {"2027-02-09": [0, 0, true], "2027-02-10": [5, 5, true]},
+    "answered": ["2027-02-09", "2027-02-10"],
+    "before": 1,
+    "streak": 2,
+    "best": 2,
+    "grass": 2,
+    "week": ["missed", "missed", "missed", "missed", "missed", "met", "met"]
+  },
+  {
+    "name": "an answer on a day another device took for one with no card makes it met",
+    "today": "2027-02-10",
+    "goals": {"2027-02-09": [0, 0, false], "2027-02-10": [5, 5, true]},
+    "answered": ["2027-02-09", "2027-02-10"],
+    "before": 1,
+    "streak": 2,
+    "best": 2,
+    "grass": 2,
+    "week": ["missed", "missed", "missed", "missed", "missed", "met", "met"]
+  },
+  {
+    "name": "a day answered with nothing known is partly done, none of it",
+    "today": "2027-02-10",
+    "goals": {"2027-02-09": [8, 0, false], "2027-02-10": [5, 5, true]},
+    "answered": ["2027-02-09", "2027-02-10"],
+    "before": 0,
+    "streak": 1,
+    "best": 1,
+    "grass": 1,
+    "week": ["missed", "missed", "missed", "missed", "missed", 0, "met"]
+  },
+  {
+    "name": "a goal kept for a day after today counts for nothing",
+    "today": "2027-02-10",
+    "goals": {"2027-02-09": [8, 8, true], "2027-02-10": [5, 5, true], "2027-02-11": [5, 5, true], "2027-02-12": [5, 5, true]},
+    "answered": ["2027-02-09", "2027-02-10"],
+    "before": 1,
+    "streak": 2,
+    "best": 2,
+    "grass": 2,
+    "week": ["missed", "missed", "missed", "missed", "missed", "met", "met"]
+  },
+  {
+    "name": "rest days in a row, then a day missed",
+    "today": "2027-02-10",
+    "goals": {"2027-02-04": [5, 5, true], "2027-02-06": [5, 5, true], "2027-02-07": [0, 0, false], "2027-02-08": [0, 0, false], "2027-02-09": [0, 0, false], "2027-02-10": [5, 5, true]},
+    "answered": ["2027-02-04", "2027-02-06", "2027-02-10"],
+    "before": 1,
+    "streak": 2,
+    "best": 2,
+    "grass": 2,
+    "week": ["met", "missed", "met", "rest", "rest", "rest", "met"]
+  },
+  {
+    "name": "the best streak is an earlier one, across a day that held no card",
+    "today": "2027-02-10",
+    "goals": {"2027-02-01": [5, 5, true], "2027-02-02": [5, 5, true], "2027-02-03": [0, 0, false], "2027-02-04": [5, 5, true], "2027-02-05": [5, 1, false], "2027-02-09": [5, 5, true], "2027-02-10": [5, 5, true]},
+    "answered": ["2027-02-01", "2027-02-02", "2027-02-04", "2027-02-05", "2027-02-09", "2027-02-10"],
+    "before": 1,
+    "streak": 2,
+    "best": 3,
+    "grass": 2,
+    "week": ["met", 0.2, "missed", "missed", "missed", "met", "met"]
+  }
+]

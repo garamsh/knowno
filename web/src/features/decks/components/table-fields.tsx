@@ -69,7 +69,7 @@ export function TableGroup({
   return (
     <div>
       {/* The phone's fixed toolbar: each control always drawn, off where it cannot act. */}
-      <div role="toolbar" aria-label="표 도구" className="flex flex-wrap gap-x-2 gap-y-3 px-3 py-2">
+      <div role="toolbar" aria-label="표 도구" className="flex flex-wrap gap-x-2 gap-y-3 px-4 py-2">
         <button
           type="button"
           onClick={() => {
@@ -137,7 +137,7 @@ export function TableGroup({
           ]}
         />
       </div>
-      <div className="overflow-x-auto px-3 pb-3">
+      <div className="overflow-x-auto px-4 pb-4">
         <table ref={grid} className="w-full border-collapse overflow-hidden rounded-field">
           <thead>
             <tr>
@@ -145,7 +145,7 @@ export function TableGroup({
                 <th
                   key={column}
                   scope="col"
-                  className={`min-w-36 border border-hairline bg-ground p-0 text-left font-bold ${cell?.row === -1 && cell.column === column ? "outline-2 -outline-offset-2 outline-ink" : ""}`}
+                  className={`min-w-36 border border-hairline bg-ground p-0 text-left font-bold ${cell?.row === -1 && cell.column === column ? "outline-2 -outline-offset-2 outline-accent" : ""}`}
                 >
                   <Field
                     shape="cell"
@@ -172,7 +172,7 @@ export function TableGroup({
                 {cells.map((text, column) => (
                   <td
                     key={column}
-                    className={`min-w-36 border border-hairline p-0 ${isBlank(row, column) ? "bg-brand-tint" : ""} ${column === 0 ? "font-bold" : ""} ${cell?.row === row && cell.column === column ? "outline-2 -outline-offset-2 outline-ink" : ""} ${showErrors && isBlank(row, column) && text.trim() === "" ? "outline-2 -outline-offset-2 outline-dont-know-text" : ""}`}
+                    className={`min-w-36 border border-hairline p-0 ${isBlank(row, column) ? "bg-brand-tint" : ""} ${column === 0 ? "font-bold" : ""} ${cell?.row === row && cell.column === column ? "outline-2 -outline-offset-2 outline-accent" : ""} ${showErrors && isBlank(row, column) && text.trim() === "" ? "outline-2 -outline-offset-2 outline-dont-know-text" : ""}`}
                   >
                     <Field
                       shape="cell"

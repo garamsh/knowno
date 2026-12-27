@@ -10,7 +10,7 @@
 -- daily sweep of uploads no job names, older than 24 hours. pg_net is not sent to: its queue is read inside the
 -- transaction, which rolls back before the background worker sees a row.
 begin;
-select plan(42);
+select plan(43);
 
 create function pg_temp.queued() returns bigint language sql as $$
   select count(*) from net.http_request_queue;
@@ -157,7 +157,15 @@ insert into storage.objects (bucket_id, name, created_at) values
   ('assistant-photos', '00000000-0000-4000-8000-00000000000c/e0000000-0000-4000-8000-000000000011',
     now() - interval '30 hours'),
   ('assistant-photos', '00000000-0000-4000-8000-00000000000c/e0000000-0000-4000-8000-000000000102',
-    now() - interval '1 hour');
+    now() - interval '1 hour'),
+  ('assistant-photos',
+    'pixels/00000000-0000-4000-8000-00000000000c/e0000000-0000-4000-8000-000000000011',
+    now() - interval '40 hours');
+select results_eq($$select name from public.assistant_unread_photos()$$,
+  $$values ('pixels/00000000-0000-4000-8000-00000000000c/e0000000-0000-4000-8000-000000000011'),
+    ('00000000-0000-4000-8000-00000000000c/e0000000-0000-4000-8000-000000000101')$$,
+  'a copy over 24 hours old is listed though a job names its photo, against that photo');
+update storage.objects set created_at = now() where name like 'pixels/%';
 select results_eq($$select name from public.assistant_unread_photos()$$,
   $$values ('00000000-0000-4000-8000-00000000000c/e0000000-0000-4000-8000-000000000101')$$,
   'only the object over 24 hours old that no job photo names is listed: not the one a job names or a fresh one');
@@ -170,7 +178,7 @@ delete from vault.secrets where name = 'project_url';
 select is(pg_temp.sweep_unread(), 0::bigint, 'the same object, the key and no project_url: nothing requested');
 select vault.create_secret('https://example.supabase.co', 'project_url');
 update storage.objects set created_at = now() where name like '%000000000101';
-select is((select count(*) from storage.objects where bucket_id = 'assistant-photos'), 3::bigint,
+select is((select count(*) from storage.objects where bucket_id = 'assistant-photos'), 4::bigint,
   'the sweep deleted nothing itself');
 select results_eq($$select schedule, command from cron.job
     where jobname = 'sweep-assistant-unread-photos'$$,
