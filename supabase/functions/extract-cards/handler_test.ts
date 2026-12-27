@@ -83,7 +83,7 @@ type Fake = {
   calls: { url: string; init: RequestInit | undefined }[];
   /** The bodies finish_extraction was called with. */
   finishes: Record<string, unknown>[];
-  /** The status finish_extraction answers with. */
+  /** The status finish_extraction and record_resumed_extraction answer with. */
   finishStatus: number;
   /** The bodies give_back_extraction was called with, and the status it answers with. */
   giveBacks: Record<string, unknown>[];
@@ -207,7 +207,9 @@ function fakeFetch(fake: Fake): typeof fetch {
     }
     if (url === `${SUPABASE_URL}/rest/v1/rpc/record_resumed_extraction`) {
       fake.resumedRecords.push(JSON.parse(String(init?.body)));
-      return Promise.resolve(new Response(null, { status: 204 }));
+      return Promise.resolve(
+        new Response(null, { status: fake.finishStatus }),
+      );
     }
     if (url === `${SUPABASE_URL}/rest/v1/rpc/mark_photo`) {
       // A photo is marked before the model reads it.
@@ -2143,6 +2145,17 @@ Deno.test("a cursor sent back once the month's photos have cost their won answer
     cache_read_tokens: 0,
     stopped: true,
   }]);
+  assert.equal(r.logs[0].outcome_recorded, true);
+  const unrecorded = await run({
+    body: resuming(["run", "river"]),
+    resume: { cards_read: 2, continuations: 1 },
+    replies: [],
+    readsOn: false,
+    setId,
+    finishStatus: 500,
+  });
+  assert.deepEqual(unrecorded.body, r.body);
+  assert.equal(unrecorded.logs[0].outcome_recorded, false);
   // One that is no longer taken is refused as ever.
   const refused = await run({
     body: resuming(["run", "river"]),

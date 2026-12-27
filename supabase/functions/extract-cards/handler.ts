@@ -496,7 +496,7 @@ async function resume(
     };
   }
   if (!await photoReadsOn(userId, supabase)) {
-    await recordResumed(resumed.usageId, {
+    const recorded = await recordResumed(resumed.usageId, {
       continuations: 0,
       cardsReturned: 0,
       truncated: true,
@@ -513,6 +513,7 @@ async function resume(
       setId: await openCardSet(resumed.usageId, supabase),
       partial: true,
       stopped: true,
+      recorded,
     };
   }
   const apiKey = await deps.keys.get(resumed.provider);
