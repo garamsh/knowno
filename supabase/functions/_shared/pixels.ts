@@ -228,7 +228,41 @@ function crc32(bytes: readonly number[]): number {
 }
 
 /** The WebP chunks that hold pixels, their colours or their frames. */
-const WEBP_CHUNKS = new Set(["VP8 ", "VP8L", "ALPH", "ANIM", "ANMF", "ICCP"]);
+const WEBP_CHUNKS = new Set(["VP8 ", "VP8L", "ALPH", "ANIM", "ICCP"]);
+
+/** Those a frame of an animation holds after its own fields. */
+const WEBP_FRAME_CHUNKS = new Set(["VP8 ", "VP8L", "ALPH"]);
+const WEBP_FRAME_FIELDS = 16;
+
+/** Keeps the frame that is the chunk from [at] to [end]: its fields and its pixels. */
+function keepWebpFrame(
+  bytes: Uint8Array,
+  view: DataView,
+  at: number,
+  end: number,
+  kept: Kept,
+): boolean {
+  const body = at + 8 + WEBP_FRAME_FIELDS;
+  if (body > end) return false;
+  const start = kept.length;
+  // Its size, at byte 4, is written once it is known.
+  kept.add(bytes.subarray(at, body));
+  for (let part = body; part < end;) {
+    if (part + 8 > end) return false;
+    const size = view.getUint32(part + 4, true);
+    const partEnd = part + 8 + size;
+    if (partEnd > end) return false;
+    const type = String.fromCharCode(...bytes.subarray(part, part + 4));
+    if (WEBP_FRAME_CHUNKS.has(type)) {
+      kept.add(bytes.subarray(part, partEnd));
+      if (size % 2 === 1) kept.add([0]);
+    }
+    part = partEnd + size % 2;
+  }
+  const size = kept.length - start - 8;
+  kept.bytes.set([size, size >>> 8, size >>> 16, size >>> 24], start + 4);
+  return true;
+}
 
 function keepWebp(bytes: Uint8Array, kept: Kept): boolean {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -244,7 +278,9 @@ function keepWebp(bytes: Uint8Array, kept: Kept): boolean {
     const end = at + 8 + size;
     if (end > bytes.length) return false;
     const type = String.fromCharCode(...bytes.subarray(at, at + 4));
-    if (type === "VP8X" || WEBP_CHUNKS.has(type)) {
+    if (type === "ANMF") {
+      if (!keepWebpFrame(bytes, view, at, end, kept)) return false;
+    } else if (type === "VP8X" || WEBP_CHUNKS.has(type)) {
       const start = kept.length;
       kept.add(bytes.subarray(at, end));
       // A chunk of an odd size is followed by one byte of padding.

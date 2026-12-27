@@ -75,7 +75,11 @@ void main() {
       // Their colours are Display P3 values, which the decoder does not
       // convert, so each is compared with its own source.
       final decoded = img.decodeImage(kept)!;
-      final source = img.decodeImage(picture(name))!;
+      // The decoder refuses the reserved segments of preview.jpg, which has
+      // the pixels of upright.jpg.
+      final source = img.decodeImage(
+        picture(name == 'preview.jpg' ? 'upright.jpg' : name),
+      )!;
       expect(decoded.getBytes(), source.getBytes(), reason: name);
       // The decoder reads no orientation from a PNG.
       if (name.endsWith('.png')) continue;
@@ -188,4 +192,34 @@ void main() {
       );
     },
   );
+
+  test('a WebP frame whose part runs past it is unreadable, where one that '
+      'fits is not', () {
+    List<int> part(String type, int size, int body) => [
+      ...type.codeUnits,
+      ...[size, 0, 0, 0],
+      ...Uint8List(body),
+    ];
+    Uint8List frame(List<int> inside) {
+      final file = Uint8List.fromList([
+        ...'RIFF\x00\x00\x00\x00WEBPANMF'.codeUnits,
+        ...[inside.length, 0, 0, 0],
+        ...inside,
+        ...part('ALPH', 0, 0),
+      ]);
+      ByteData.sublistView(file).setUint32(4, file.length - 8, Endian.little);
+      return file;
+    }
+
+    final fields = Uint8List(16);
+    final whole = frame([...fields, ...part('VP8L', 2, 2)]);
+    expect(pixelsOnly(whole), whole);
+    for (final inside in [
+      [...fields, ...part('VP8L', 4, 2)],
+      [...fields, ...'VP8L'.codeUnits],
+      Uint8List(14),
+    ]) {
+      expect(() => pixelsOnly(frame(inside)), throwsA(isA<MediaUnreadable>()));
+    }
+  });
 }

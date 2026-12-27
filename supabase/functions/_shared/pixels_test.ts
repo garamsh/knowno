@@ -111,3 +111,22 @@ Deno.test("a file cut off inside a part is refused, where the whole is not", () 
     );
   }
 });
+
+Deno.test("a WebP frame whose part runs past it is refused, where one that fits is not", () => {
+  const part = (type: string, size: number, body: number) =>
+    bytesOf(type, [size, 0, 0, 0], new Uint8Array(body));
+  const frame = (inside: Uint8Array) =>
+    webp(bytesOf("ANMF", [inside.length, 0, 0, 0], inside, part("ALPH", 0, 0)));
+  const fields = new Uint8Array(16);
+  const whole = frame(bytesOf(fields, part("VP8L", 2, 2)));
+  assert.deepEqual(kept(whole), whole);
+  for (
+    const inside of [
+      bytesOf(fields, part("VP8L", 4, 2)),
+      bytesOf(fields, "VP8L"),
+      new Uint8Array(14),
+    ]
+  ) {
+    assert.equal(pixelsOnly(frame(inside), "image/webp"), null);
+  }
+});

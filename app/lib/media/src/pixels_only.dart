@@ -182,7 +182,35 @@ Uint8List _png(Uint8List bytes) {
 }
 
 /// The WebP chunks that hold pixels, their colours or their frames.
-const _webPChunks = {'VP8 ', 'VP8L', 'ALPH', 'ANIM', 'ANMF', 'ICCP'};
+const _webPChunks = {'VP8 ', 'VP8L', 'ALPH', 'ANIM', 'ICCP'};
+
+/// Those a frame of an animation holds after its own fields.
+const _webPFrameChunks = {'VP8 ', 'VP8L', 'ALPH'};
+const _webPFrameFields = 16;
+
+/// Keeps the frame that is the chunk from [at] to [end]: its fields and its
+/// pixels.
+void _webPFrame(Uint8List bytes, ByteData data, int at, int end, _Kept kept) {
+  final body = at + 8 + _webPFrameFields;
+  RangeError.checkValidRange(at, body, end);
+  final start = kept.length;
+  // Its size, at byte 4, is written once it is known.
+  kept.add(Uint8List.sublistView(bytes, at, body));
+  for (var part = body; part < end;) {
+    RangeError.checkValidRange(part, part + 8, end);
+    final size = data.getUint32(part + 4, Endian.little);
+    final partEnd = part + 8 + size;
+    RangeError.checkValidRange(part, partEnd, end);
+    if (_webPFrameChunks.contains(
+      String.fromCharCodes(bytes, part, part + 4),
+    )) {
+      kept.add(Uint8List.sublistView(bytes, part, partEnd));
+      if (size.isOdd) kept.add([0]);
+    }
+    part = partEnd + size % 2;
+  }
+  kept.bytes.setAll(start + 4, _uint32(kept.length - start - 8, Endian.little));
+}
 
 Uint8List _webP(Uint8List bytes) {
   final data = ByteData.sublistView(bytes);
@@ -197,7 +225,9 @@ Uint8List _webP(Uint8List bytes) {
     final end = at + 8 + size;
     RangeError.checkValidRange(at, end, bytes.length);
     final type = String.fromCharCodes(bytes, at, at + 4);
-    if (type == 'VP8X' || _webPChunks.contains(type)) {
+    if (type == 'ANMF') {
+      _webPFrame(bytes, data, at, end, kept);
+    } else if (type == 'VP8X' || _webPChunks.contains(type)) {
       final start = kept.length;
       kept.add(Uint8List.sublistView(bytes, at, end));
       // A chunk of an odd size is followed by one byte of padding.
