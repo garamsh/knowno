@@ -6,8 +6,11 @@ import { parseDeckId } from "@/features/decks";
 import { classifyFailure, requestTimeoutMs, type ServerFailure } from "@/supabase/failure";
 import { createClient } from "@/supabase/server";
 
-/** What an admin action shows when it returns: whether it changed something, and the sentence. */
-export type ActionResult = { changed: boolean; message: string };
+/**
+ * What an admin action shows when it returns: whether it changed something, and the sentence.
+ * [reauth] says the server asks for a new sign-in first.
+ */
+export type ActionResult = { changed: boolean; message: string; reauth?: boolean };
 
 /** The sentence an admin action returns for each way it can fail. */
 export const failureMessages: Record<ServerFailure | "unreadable" | "malformed", string> = {
