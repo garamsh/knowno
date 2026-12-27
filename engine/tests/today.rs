@@ -47,9 +47,12 @@ fn know_after_dont_know_is_done() {
 }
 
 #[test]
-fn dont_know_after_know_is_left() {
-    let reviews = [at(1, Answer::Know), at(3, Answer::DontKnow)];
-    assert_eq!(today(due(TOMORROW), &reviews, DAY), Today::Left);
+fn a_card_known_once_today_stays_done_though_missed_after() {
+    let missed = [at(1, Answer::DontKnow), at(3, Answer::DontKnow)];
+    // Control: without the pass between them, the same misses leave it.
+    assert_eq!(today(due(TOMORROW), &missed, DAY), Today::Left);
+    let known = [missed[0], at(2, Answer::Know), missed[1]];
+    assert_eq!(today(due(TOMORROW), &known, DAY), Today::Done);
 }
 
 #[test]
@@ -68,19 +71,17 @@ fn a_card_due_today_and_failed_today_is_left_until_passed() {
 }
 
 #[test]
-fn the_latest_review_counts_whatever_their_order() {
-    let reviews = [at(5, Answer::Know), at(1, Answer::DontKnow)];
-    assert_eq!(today(due(TOMORROW), &reviews, DAY), Today::Done);
-    let reviews = [at(5, Answer::DontKnow), at(1, Answer::Know)];
-    assert_eq!(today(due(TOMORROW), &reviews, DAY), Today::Left);
-}
-
-#[test]
-fn of_two_reviews_at_one_time_the_later_given_counts() {
-    let reviews = [at(5, Answer::DontKnow), at(5, Answer::Know)];
-    assert_eq!(today(due(TOMORROW), &reviews, DAY), Today::Done);
-    let reviews = [at(5, Answer::Know), at(5, Answer::DontKnow)];
-    assert_eq!(today(due(TOMORROW), &reviews, DAY), Today::Left);
+fn a_pass_before_the_day_does_not_make_a_card_missed_in_it_done() {
+    let missed = at(1, Answer::DontKnow);
+    assert_eq!(
+        today(due(TOMORROW), &[at(-1, Answer::Know), missed], DAY),
+        Today::Left
+    );
+    // Control: the same pass within the day.
+    assert_eq!(
+        today(due(TOMORROW), &[at(0, Answer::Know), missed], DAY),
+        Today::Done
+    );
 }
 
 #[test]

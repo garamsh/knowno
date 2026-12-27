@@ -205,12 +205,13 @@ List<StudyDayTotal> totalsOf(
   return [for (final start in starts) _totalOf(byDay[start]!, start)];
 }
 
+/// [duration] in milliseconds, up to [answerCapMs].
+int cappedMs(Duration duration) => min(duration.inMilliseconds, answerCapMs);
+
 /// The total of [answers], those of the study day starting at [start].
 StudyDayTotal _totalOf(List<TimedAnswer> answers, DateTime start) {
-  int msOf(Iterable<TimedAnswer> some) => some.fold(
-    0,
-    (sum, answer) => sum + min(answer.duration.inMilliseconds, answerCapMs),
-  );
+  int msOf(Iterable<TimedAnswer> some) =>
+      some.fold(0, (sum, answer) => sum + cappedMs(answer.duration));
   final first = answers.where((answer) => !answer.firstAt.isBefore(answer.at));
   final later = answers.where((answer) => answer.firstAt.isBefore(answer.at));
   final ofReviewCards = answers.where(

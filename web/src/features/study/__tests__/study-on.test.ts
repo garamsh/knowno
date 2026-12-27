@@ -37,6 +37,8 @@ function session(
     day: { start: start - 43_200_000, end: start + 43_200_000 },
     queue: { cards: today.map(card), fresh: 0, backlog: false },
     relearn: [],
+    known: [],
+    history: {},
     model: "fsrs6",
     resumed: false,
     earlier,
@@ -44,6 +46,7 @@ function session(
     extra: extra as CardId[],
     before: {},
     pace: unknownPace,
+    dailyMinutes: 20,
     today: {
       answers: Array.from({ length: stored }, (_, index) => ({
         cardId: `stored${String(index)}` as CardId,
@@ -53,6 +56,7 @@ function session(
         reviewedAt: start - 1000,
         durationMs: 0,
       })),
+      studiedMs: 0,
       answeredAnyDeck: stored > 0,
       streakBefore: 0,
     },
@@ -156,6 +160,10 @@ describe("today's list in the session", () => {
       day: { start: start - 43_200_000, end: start + 43_200_000 },
       queue: { cards: queue.map(card), fresh: 0, backlog },
       relearn: relearn.map(card),
+      known: [],
+      history: Object.fromEntries(
+        relearn.map((front) => [front, [{ answer: "dontKnow" as const, at: start - 1000 }]]),
+      ),
       model: "fsrs6",
       resumed: true,
       earlier: null,
@@ -163,6 +171,7 @@ describe("today's list in the session", () => {
       extra: [],
       before: {},
       pace: unknownPace,
+      dailyMinutes: 20,
       today: {
         answers: relearn.map((front) => ({
           cardId: front as CardId,
@@ -170,6 +179,7 @@ describe("today's list in the session", () => {
           reviewedAt: start - 1000,
           durationMs: 0,
         })),
+        studiedMs: 0,
         answeredAnyDeck: relearn.length > 0,
         streakBefore: 0,
       },
