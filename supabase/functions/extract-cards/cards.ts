@@ -5,6 +5,7 @@ import {
   parseMarkup,
   unfinishedClozes,
 } from "../_shared/markup.ts";
+import type { Unread } from "./unread.ts";
 
 export const MAX_CARDS = 100;
 export const MAX_FIELD_CHARS = 500;
@@ -460,10 +461,14 @@ export class Refusal {
   constructor(readonly rule: CardRule) {}
 }
 
-/** A reply's cards that keep every rule, and the rule each dropped card broke, in reply order. */
+/**
+ * A reply's cards that keep every rule, and the rule each dropped card broke, in reply order; with
+ * the places not read, when its form asks for them.
+ */
 export type ParsedReply = {
   readonly cards: readonly Card[];
   readonly dropped: readonly CardRule[];
+  readonly unread?: readonly Unread[];
 };
 
 /**
@@ -478,8 +483,13 @@ export function parseReply(reply: string): ParsedReply | null {
   } catch {
     return null;
   }
-  if (!isRecord(value) || !hasOnlyKeys(value, ["cards"])) return null;
-  const items = value.cards;
+  return isRecord(value) && hasOnlyKeys(value, ["cards"])
+    ? parseItems(value.cards)
+    : null;
+}
+
+/** The cards of an envelope's list, or null when [items] is not one of at most `MAX_CARDS`. */
+export function parseItems(items: unknown): ParsedReply | null {
   if (!Array.isArray(items) || items.length > MAX_CARDS) return null;
   const cards: Card[] = [];
   const dropped: CardRule[] = [];
