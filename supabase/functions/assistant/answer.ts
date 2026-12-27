@@ -35,6 +35,7 @@ export type LogOutcome =
   | "not_found"
   | "too_large"
   | "rate_limited"
+  | "month_limit"
   | "busy"
   | "refused"
   | "not_open"
