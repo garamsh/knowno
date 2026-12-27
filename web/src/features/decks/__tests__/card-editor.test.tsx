@@ -2,6 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { iconDrawings, oneColourDrawings, type AppGlyph } from "@/design/icon-drawings";
 import { cardRow, deckRow, uuidOf } from "@/testing/library";
 import { FakePostgrest } from "@/testing/mocks/postgrest";
 import { server } from "@/testing/mocks/server";
@@ -30,6 +31,9 @@ beforeEach(async () => {
   setRequestCookies(await signedInCookies());
   db.rows.decks.push(deckRow("deck", "단어장"));
 });
+
+/** The paths of each icon in a row that draws [name] in one colour. */
+const drawn = (name: AppGlyph) => (oneColourDrawings[name] ?? iconDrawings[name]).map(({ d }) => d);
 
 /** Opens direct entry from the deck's "카드 추가". */
 async function newCard() {
@@ -107,15 +111,17 @@ describe("a new card", () => {
     expect(
       rows.map((row) => [
         row.textContent,
-        [...row.querySelectorAll("svg")].map((icon) => icon.getAttribute("class")?.split(" ")[1]),
+        [...row.querySelectorAll("svg")].map((icon) =>
+          [...icon.querySelectorAll("path")].map((path) => path.getAttribute("d")),
+        ),
       ]),
     ).toEqual([
-      ["글앞면과 뒷면에 글을 적어요", ["lucide-type"]],
-      ["단어단어와 뜻을 함께 적어요", ["lucide-book-a"]],
-      ["빈칸 문장문장 속 단어를 가려요", ["lucide-text-cursor-input"]],
-      ["표가릴 부분을 골라요", ["lucide-table"]],
-      ["사진사진 위에 가릴 곳을 그려요", ["lucide-image"]],
-      ["소리녹음하거나 파일을 넣어요", ["lucide-audio-lines"]],
+      ["글앞면과 뒷면에 글을 적어요", [drawn("text")]],
+      ["단어단어와 뜻을 함께 적어요", [drawn("senses")]],
+      ["빈칸 문장문장 속 단어를 가려요", [drawn("cloze")]],
+      ["표가릴 부분을 골라요", [drawn("table")]],
+      ["사진사진 위에 가릴 곳을 그려요", [drawn("photo")]],
+      ["소리녹음하거나 파일을 넣어요", [drawn("sound-block")]],
     ]);
     await userEvent.click(within(sheet).getByRole("button", { name: "표" }));
     expect(screen.getByRole("heading", { name: "표" })).toBeInTheDocument();

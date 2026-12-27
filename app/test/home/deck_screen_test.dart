@@ -5,10 +5,10 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart' hide Card;
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/design/app_button.dart';
+import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/app_list_row.dart';
 import 'package:knowno/design/app_text_field.dart';
 import 'package:knowno/design/bottom_actions.dart';
@@ -236,7 +236,7 @@ void main() {
       );
       final add = inTopBar(widgetWithShownText(AppButton, 'Add card'));
       expect(tester.widget<AppButton>(add).variant, AppButtonVariant.tonal);
-      expect(tester.widget<AppButton>(add).icon, LucideIcons.plus);
+      expect(tester.widget<AppButton>(add).glyph, AppGlyph.cardAdd);
       expect(
         tester
             .widgetList<AppButton>(find.byType(AppButton))

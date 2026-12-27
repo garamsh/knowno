@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/sharing/src/choices.dart';
 
@@ -59,8 +60,8 @@ void main() {
       ),
     );
 
-    final check = tester.getCenter(find.byType(Icon));
-    expect(find.byType(Icon), findsOneWidget);
+    final check = tester.getCenter(find.byType(AppIcon));
+    expect(find.byType(AppIcon), findsOneWidget);
     expect(check.dy, tester.getCenter(find.text('Two')).dy);
     await tester.tap(find.text('One'));
     expect(chosen, [1]);

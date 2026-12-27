@@ -1,9 +1,9 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { AppIcon } from "@/design/app-icon";
 import { buttonClass } from "@/design/button";
 import { Chip } from "@/design/chip";
 import { useMarkupReady } from "@/design/use-markup-ready";
@@ -175,7 +175,7 @@ function GroupView({
           className="pressable flex min-h-tap-target items-center justify-between gap-3 px-4 py-3 text-left text-body"
         >
           {count}
-          <ChevronRight aria-hidden className="size-5 text-muted" />
+          <AppIcon name="chevron-right" className="size-5 text-muted" />
         </button>
       )}
     </section>
@@ -245,7 +245,7 @@ export function ProposalView({
                 .join(" · ")}
             </span>
           </span>
-          <ChevronRight aria-hidden className="size-5 shrink-0 text-muted" />
+          <AppIcon name="chevron-right" className="size-5 shrink-0 text-muted" />
         </Link>
       )}
     </div>

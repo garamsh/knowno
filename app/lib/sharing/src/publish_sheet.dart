@@ -1,10 +1,10 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart' hide Card;
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../deck/deck.dart';
 import '../../design/app_button.dart';
+import '../../design/app_icon.dart';
 import '../../design/app_list_row.dart';
 import '../../design/app_notice.dart';
 import '../../design/app_sheet.dart';
@@ -317,7 +317,7 @@ class _PublishSheetState extends State<_PublishSheet> {
           : l10n.findingLinePassage(category, passage, place),
       trailing: card == null
           ? null
-          : Icon(LucideIcons.chevronRight, color: AppColors.of(context).muted),
+          : AppIcon(AppGlyph.chevronRight, color: AppColors.of(context).muted),
       onTap: card == null
           ? null
           : () {

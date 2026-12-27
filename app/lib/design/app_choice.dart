@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'app_icon.dart';
 import 'app_list_row.dart';
 import 'app_sheet.dart';
 import 'theme.dart';
@@ -35,7 +35,7 @@ Future<({T value})?> showAppChoice<T>(
             trailing: current == null
                 ? null
                 : option.value == current.value
-                ? Icon(LucideIcons.check, color: AppColors.of(context).ink)
+                ? AppIcon(AppGlyph.check, color: AppColors.of(context).ink)
                 : const SizedBox.shrink(),
             onTap: () => Navigator.of(context).pop((value: option.value)),
           ),
@@ -105,8 +105,8 @@ class AppChoiceRow extends StatelessWidget {
                         ),
                       ),
                     ),
-                  Icon(
-                    LucideIcons.chevronRight,
+                  AppIcon(
+                    AppGlyph.chevronRight,
                     color: enabled ? null : colors.muted,
                   ),
                 ],

@@ -1,8 +1,8 @@
 "use client";
 
-import { X } from "lucide-react";
 import { type ReactNode, useId } from "react";
 
+import { AppIcon } from "@/design/app-icon";
 import { useModalDialog } from "@/design/sheet";
 
 /**
@@ -51,7 +51,7 @@ export function MakingScreen({
             onClick={close}
             className="pressable flex size-tap-target shrink-0 items-center justify-center rounded-chip disabled:opacity-40"
           >
-            <X aria-hidden className="size-6" />
+            <AppIcon name="close" />
           </button>
           <div className="flex items-center gap-1">{bar}</div>
         </header>

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { AudioLines, BookA, Image, Table, TextCursorInput, Type } from "lucide-react";
 import { v7 } from "uuid";
 import { addCard, editCard, readStoredCard, storeCardMedia } from "../actions";
 import {
@@ -14,6 +13,7 @@ import {
 } from "../authoring";
 import { holdsBlank } from "../card-content";
 import type { Card, Deck } from "../library";
+import { AppIcon } from "@/design/app-icon";
 import { buttonClass } from "@/design/button";
 import { Confirm } from "@/design/confirm";
 import { Sheet } from "@/design/sheet";
@@ -27,12 +27,12 @@ import { WholeCells } from "./whole-card";
 
 // The phone's add sheet: each type its icon, its name and one line.
 const cellChoices = [
-  { kind: "text", Icon: Type, name: "글", line: "앞면과 뒷면에 글을 적어요" },
-  { kind: "word", Icon: BookA, name: "단어", line: "단어와 뜻을 함께 적어요" },
-  { kind: "anki", Icon: TextCursorInput, name: "빈칸 문장", line: "문장 속 단어를 가려요" },
-  { kind: "table", Icon: Table, name: "표", line: "가릴 부분을 골라요" },
-  { kind: "image", Icon: Image, name: "사진", line: "사진 위에 가릴 곳을 그려요" },
-  { kind: "audio", Icon: AudioLines, name: "소리", line: "녹음하거나 파일을 넣어요" },
+  { kind: "text", icon: "text", name: "글", line: "앞면과 뒷면에 글을 적어요" },
+  { kind: "word", icon: "senses", name: "단어", line: "단어와 뜻을 함께 적어요" },
+  { kind: "anki", icon: "cloze", name: "빈칸 문장", line: "문장 속 단어를 가려요" },
+  { kind: "table", icon: "table", name: "표", line: "가릴 부분을 골라요" },
+  { kind: "image", icon: "photo", name: "사진", line: "사진 위에 가릴 곳을 그려요" },
+  { kind: "audio", icon: "sound-block", name: "소리", line: "녹음하거나 파일을 넣어요" },
 ] as const;
 
 /** The editor's starting 칸: a stored card's, or one empty 글. */
@@ -308,7 +308,7 @@ function EditableCard({ deck, card, close }: { deck: Deck; card?: Card; close: (
           }}
         >
           <div className="divide-y divide-hairline overflow-hidden rounded-group bg-surface">
-            {cellChoices.map(({ kind, Icon, name, line }) => (
+            {cellChoices.map(({ kind, icon, name, line }) => (
               <button
                 key={kind}
                 type="button"
@@ -321,7 +321,7 @@ function EditableCard({ deck, card, close }: { deck: Deck; card?: Card; close: (
                 }}
                 className="pressable flex min-h-button w-full items-center gap-4 px-4 py-3 text-left text-body"
               >
-                <Icon aria-hidden className="size-6 shrink-0 text-ink-2" />
+                <AppIcon name={icon} className="size-6 text-ink-2" oneColour />
                 <span className="flex flex-col">
                   <span className="text-body-strong">{name}</span>
                   <span className="text-caption text-muted">{line}</span>

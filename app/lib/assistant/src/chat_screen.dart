@@ -4,12 +4,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../design/app_button.dart';
 import '../../design/app_choice.dart';
 import '../../design/app_chip.dart';
+import '../../design/app_icon.dart';
 import '../../design/app_menu.dart';
 import '../../design/app_notice.dart';
 import '../../design/app_sheet.dart';
@@ -452,7 +452,7 @@ class _Header extends StatelessWidget {
             ],
             builder: (context, controller, _) => IconButton(
               tooltip: l10n.assistantMenu,
-              icon: const Icon(LucideIcons.ellipsis),
+              icon: const AppIcon(AppGlyph.more),
               onPressed: () =>
                   controller.isOpen ? controller.close() : controller.open(),
               style: IconButton.styleFrom(
@@ -1192,8 +1192,8 @@ class _MessageField extends StatelessWidget {
                             color: colors.ink,
                             shape: BoxShape.circle,
                           ),
-                          child: Icon(
-                            LucideIcons.x,
+                          child: AppIcon(
+                            AppGlyph.close,
                             size: AppSize.checkIcon,
                             color: colors.onInk,
                           ),
@@ -1212,7 +1212,12 @@ class _MessageField extends StatelessWidget {
             if (onAttach != null)
               IconButton(
                 tooltip: l10n.assistantPhotoAttach,
-                icon: const Icon(LucideIcons.image),
+                // The picture has colours of its own, which a button
+                // that cannot be pressed does not take.
+                icon: AppIcon(
+                  AppGlyph.photo,
+                  color: busy ? Theme.of(context).disabledColor : null,
+                ),
                 onPressed: busy ? null : onAttach,
                 style: IconButton.styleFrom(
                   minimumSize: const Size.square(AppSize.field),
@@ -1235,8 +1240,8 @@ class _MessageField extends StatelessWidget {
               listenable: controller,
               builder: (context, _) => IconButton.filled(
                 tooltip: streaming ? l10n.assistantStop : l10n.assistantSend,
-                icon: Icon(
-                  streaming ? LucideIcons.square : LucideIcons.arrowUp,
+                icon: AppIcon(
+                  streaming ? AppGlyph.stop : AppGlyph.send,
                   size: AppSize.smallIcon,
                 ),
                 onPressed: streaming

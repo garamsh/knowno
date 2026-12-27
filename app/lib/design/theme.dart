@@ -2,7 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import 'app_icon.dart';
 
 /// The family of the bundled Pretendard, declared in `pubspec.yaml`: body
 /// text, and everything a user wrote, in any style.
@@ -1242,8 +1243,8 @@ ThemeData _theme(Brightness brightness, AppColors colors) {
     highlightColor: colors.pressed,
     // Stroke icons in place of Material's back and close glyphs.
     actionIconTheme: ActionIconThemeData(
-      backButtonIconBuilder: (_) => const Icon(LucideIcons.chevronLeft),
-      closeButtonIconBuilder: (_) => const Icon(LucideIcons.x),
+      backButtonIconBuilder: (_) => const AppIcon(AppGlyph.back),
+      closeButtonIconBuilder: (_) => const AppIcon(AppGlyph.close),
     ),
     appBarTheme: AppBarTheme(
       backgroundColor: colors.ground,
