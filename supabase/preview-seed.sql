@@ -142,6 +142,9 @@ insert into private.screening_violations (deck_id, owner_id, kind, at) values
 
 insert into private.admins (user_id, granted_by) values ('5eed0000-0000-4000-8000-0000000000a3', null);
 
+insert into private.test_accounts (user_id, marked_by) values
+  ('5eed0000-0000-4000-8000-0000000000a2', '5eed0000-0000-4000-8000-0000000000a3');
+
 insert into private.suspensions (user_id, reason, suspended_by) values
   ('5eed0000-0000-4000-8000-0000000000a4', 'Posted spam decks', '5eed0000-0000-4000-8000-0000000000a3');
 
