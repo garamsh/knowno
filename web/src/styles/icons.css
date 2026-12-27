@@ -1,0 +1,31 @@
+/* Written by tools/brand/generate.mjs from tools/brand/icons/; run make brand after changing one. */
+
+:root {
+  --icon-leaf: #3f9a6b;
+  --icon-coral: #fb7262;
+  --icon-paper: #ffffff;
+  --icon-eye: #3b2118;
+  --icon-yellow: #f2b84b;
+  --icon-blue: #2547d0;
+  --icon-clay: #d98c52;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --icon-leaf: #55b784;
+    --icon-coral: #fb7262;
+    --icon-paper: #ffffff;
+    --icon-eye: #3b2118;
+    --icon-yellow: #f2b84b;
+    --icon-blue: #7c9bff;
+    --icon-clay: #db9660;
+  }
+}
+:root[data-theme="dark"] {
+  --icon-leaf: #55b784;
+  --icon-coral: #fb7262;
+  --icon-paper: #ffffff;
+  --icon-eye: #3b2118;
+  --icon-yellow: #f2b84b;
+  --icon-blue: #7c9bff;
+  --icon-clay: #db9660;
+}

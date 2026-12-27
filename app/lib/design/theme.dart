@@ -71,6 +71,9 @@ abstract final class AppRadius {
   /// A chip, and a label before a meaning.
   static const chip = 16.0;
 
+  /// A note's cover, inside a row.
+  static const cover = 14.0;
+
   /// A field.
   static const field = 18.0;
 
