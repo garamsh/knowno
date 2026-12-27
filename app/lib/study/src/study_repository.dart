@@ -80,6 +80,28 @@ class StudyRepository {
         };
       });
 
+  /// The stored state of every reviewed card of [decks], deleted ones left out.
+  Future<Map<CardId, CardState>> statesIn(DeckSelection decks) => _read(
+    () async {
+      final query =
+          _db.select(_db.cardMemories).join([
+            innerJoin(
+              _db.cards,
+              _db.cards.id.equalsExp(_db.cardMemories.cardId),
+              useColumns: false,
+            ),
+          ])..where(
+            _db.cards.deckId.isIn([for (final deck in decks.ids) deck.value]) &
+                _db.cards.deletedAt.isNull(),
+          );
+      return {
+        for (final row in await query.get())
+          if (row.readTable(_db.cardMemories) case final memory)
+            CardId(memory.cardId): stateOf(memory),
+      };
+    },
+  );
+
   /// Stores [reviews] of [card], then the state [fold] computes from every
   /// stored review of it, in one transaction, each row edited [at] and left
   /// for sync to push. A review already stored under the same id is replaced,

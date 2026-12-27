@@ -99,6 +99,9 @@ class _StalledRepository implements StudyRepository {
   Future<Map<CardId, CardState>> statesOf(List<CardId> cards) async => {};
 
   @override
+  Future<Map<CardId, CardState>> statesIn(DeckSelection decks) async => {};
+
+  @override
   Future<void> record(
     CardId card,
     List<Review> reviews,
