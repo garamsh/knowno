@@ -2,7 +2,7 @@
 -- drawn and returned, what a purchase, a store notice and a gift taken back leave, what the
 -- recipient reads, the safety cap on a plan with no limit, and the revert.
 begin;
-select plan(81);
+select plan(84);
 
 delete from private.admin_audit;
 insert into private.provider_keys (provider, secret_id, last_four)
@@ -208,9 +208,14 @@ select results_eq($$select photo_limit, used from pg_temp.mine('f')$$, $$values 
 select pg_temp.sign_in('a');
 select results_eq($$select kind, amount, used from public.admin_user_gifts(pg_temp.id('f'))$$,
   $$values ('photos', 2, 2)$$, 'the admin reads the photos drawn, the returned one left out');
+select results_eq($$select amount, used from public.admin_user_plan(pg_temp.id('f'))$$,
+  $$values (12, 12)$$, 'the admin reads the limit with the gift in it');
 select is(pg_temp.take_back(pg_temp.gift('f', 'photos')), 'revoked', 'the photos taken back');
 select results_eq($$select photo_limit, used from pg_temp.mine('f')$$, $$values (10, 10)$$,
   'what was used is no debt');
+select pg_temp.sign_in('a');
+select results_eq($$select amount, used from public.admin_user_plan(pg_temp.id('f'))$$,
+  $$values (10, 10)$$, 'and the admin reads the plan''s alone again');
 
 -- A user past the plan's limit, after 40 photos on a purchase of Plus since refunded.
 
@@ -223,6 +228,9 @@ select is(pg_temp.read('4', 1), 0, 'and refused');
 select is(pg_temp.give('4', 'photos', 5), 'given', '5 photos given');
 select results_eq($$select photo_limit, used from pg_temp.mine('4')$$, $$values (45, 40)$$,
   'stated above what is already used');
+select pg_temp.sign_in('a');
+select results_eq($$select amount, used from public.admin_user_plan(pg_temp.id('4'))$$,
+  $$values (45, 40)$$, 'and to the admin alike');
 select is(pg_temp.read('4', 10, 'model_error'), 10, 'the gift is read past the plan''s limit');
 select results_eq($$select photo_limit, used from pg_temp.mine('4')$$, $$values (45, 40)$$,
   'its failed photos come back, as far as Free''s 10 a month');
