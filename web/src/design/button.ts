@@ -46,9 +46,12 @@ const fills: Record<ButtonVariant, string> = {
 /** A filled button's padding across; a text button keeps its words close to its tap target. */
 const unfilled = new Set<ButtonVariant>(["destructive", "text", "accentText"]);
 
+/** Jua sits high in its line: the padding down that leaves as much above a label as under it. */
+const levelJua = "pt-3 pb-1.5";
+
 const sizes: Record<ButtonSize, string> = {
-  regular: "min-h-button text-button",
-  cta: "min-h-cta text-button",
+  regular: `min-h-button text-button ${levelJua}`,
+  cta: `min-h-cta text-button ${levelJua}`,
   header: "min-h-tap-target text-label whitespace-nowrap",
   flat: "min-h-flat-button text-body font-semibold",
   panel: "min-h-tap-target text-note font-semibold",
