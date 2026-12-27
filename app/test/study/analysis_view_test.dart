@@ -92,6 +92,7 @@ Future<List<Deck>> _pump(
   WidgetTester tester,
   (AppDatabase, DeckRepository) seed, {
   double textScale = 1,
+  ThemeData? theme,
   Size size = const Size(390, 2400),
 }) async {
   final (db, cards) = seed;
@@ -119,7 +120,7 @@ Future<List<Deck>> _pump(
         deckStorageProvider.overrideWithValue(storage),
       ],
       child: MaterialApp(
-        theme: lightTheme,
+        theme: theme ?? lightTheme,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
@@ -322,4 +323,29 @@ void main() {
 
     expect(tester.takeException(), isNull);
   });
+
+  for (final (mode, theme) in [('light', lightTheme), ('dark', darkTheme)]) {
+    testWidgets('in the $mode theme the panels and the calendar meet the tap '
+        'target and contrast guidelines', (tester) async {
+      final semantics = tester.ensureSemantics();
+      Future<void> meetsGuidelines() async {
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+      }
+
+      final seed = (await tester.runAsync(
+        () => _seed(_thirty(4), recall: 0.5),
+      ))!;
+      await _pump(tester, seed, theme: theme);
+      await meetsGuidelines();
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+
+      // Its days are not held to 48: seven of them, inside the gutters and the
+      // panel, are narrower than that on a phone.
+      await tester.tap(_words('Calendar'));
+      await tester.pumpAndSettle();
+      await meetsGuidelines();
+      semantics.dispose();
+    });
+  }
 }

@@ -75,7 +75,7 @@ The study functions the database serves: each user's study settings, each study 
 - [ADR 0331](adr/0331-keep-each-study-day-s-goal-and-what-was-finished-of-it-so-a-streak-counts-the-days-a-goal-was-met.md) records why a study day's goal is stored, and why a function merges it.
 - [ADR 0043](adr/0043-set-each-day-s-new-cards-from-the-user-s-recency-weighted-study-time-and-pace-and-count-an-answer-s-time-only-in-the-foreground.md) records why the web reads a day's study days through `study_days_before`.
 - [ADR 0283](adr/0283-fill-each-day-s-new-cards-by-the-time-a-card-takes-in-a-day-with-the-reviews-averaged-over-two-weeks.md) records why it returns the review cards.
-- [ADR 0047](adr/0047-read-the-web-record-through-two-server-functions-and-fold-it-through-the-engine-on-the-server.md) records why the web's 기록 reads through two functions, and folds the cards through the engine on the server.
+- [ADR 0047](adr/0047-read-the-web-record-through-two-server-functions-and-fold-it-through-the-engine-on-the-server.md) records why the web's 분석 reads through two functions, and folds the cards through the engine on the server.
 - [ADR 0284](adr/0284-keep-fsrs-7-card-memories-in-new-tables-and-each-account-s-scheduling-model-over-time-on-the-server.md) records why FSRS-7 memories have their own table and why an account's model is kept over time.
 
 ## Open questions
