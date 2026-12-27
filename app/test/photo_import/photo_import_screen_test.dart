@@ -1627,6 +1627,32 @@ void main() {
       },
     );
 
+    testWidgets('a notice over the list of cards leaves the add button clear', (
+      tester,
+    ) async {
+      final import = await _Import.open(
+        tester,
+        report: (context, _) async =>
+            ScaffoldMessenger.of(context)
+                .showSnackBar(const SnackBar(content: Text('Reported'))),
+      );
+      await import.extract({'chat': 'cat'});
+
+      await import.openActions();
+      await import.tap(_shown('Report a card'));
+
+      final notice = find.ancestor(
+        of: _shown('Reported'),
+        matching: find.byType(Material),
+      );
+      final add = widgetWithShownText(AppButton, 'Add 1 card');
+      expect(
+        tester.getRect(notice.first).bottom,
+        lessThanOrEqualTo(tester.getRect(add).top),
+      );
+      await import.close();
+    });
+
     testWidgets(
       'adding photos reads them into the same list, keeping what was set on the earlier rows',
       (tester) async {

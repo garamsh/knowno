@@ -364,12 +364,16 @@ class _ImportListViewState extends State<ImportListView> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = AppColors.of(context);
-    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final sections = _list.sections;
     final actions = [
       if (widget.onRetake case final onRetake?) (widget.retakeLabel, onRetake),
       if (widget.onReport case final onReport?) (l10n.reportCardMenu, onReport),
     ];
+    final room =
+        MediaQuery.sizeOf(context).height -
+        MediaQuery.paddingOf(context).top -
+        AppButton.barHeight(context);
+    final stays = room >= MediaQuery.textScalerOf(context).scale(_listRoom);
     final menu = [
       ..._formMenu(l10n, sections),
       if (actions.isNotEmpty && _menuSection == null) ...[
@@ -383,6 +387,8 @@ class _ImportListViewState extends State<ImportListView> {
       ],
     ];
     return Scaffold(
+      // A sheet's keyboard over the list takes none of its room.
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         leading: IconButton(
           tooltip: l10n.close,
@@ -413,10 +419,6 @@ class _ImportListViewState extends State<ImportListView> {
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {
-          // A sheet's keyboard over the list takes none of its room.
-          final room = constraints.maxHeight + keyboard;
-          final stays =
-              room >= MediaQuery.textScalerOf(context).scale(_listRoom);
           final layout = cardLayoutOf(
             context,
             constraints.maxWidth - 2 * AppSpace.gutter,
@@ -460,21 +462,22 @@ class _ImportListViewState extends State<ImportListView> {
                   ),
                 ),
               ),
-              SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpace.gutter,
-                    AppSpace.s12,
-                    AppSpace.gutter,
-                    AppSpace.s16,
-                  ),
-                  child: _addButton(l10n),
-                ),
-              ),
             ],
           );
         },
+      ),
+      // Its place keeps a notice over the button, not on it.
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.gutter,
+            AppSpace.s12,
+            AppSpace.gutter,
+            AppSpace.s16,
+          ),
+          child: _addButton(l10n),
+        ),
       ),
     );
   }
