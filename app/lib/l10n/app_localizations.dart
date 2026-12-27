@@ -3324,6 +3324,12 @@ abstract class AppLocalizations {
   /// **'말랑이'**
   String get assistantName;
 
+  /// 설정's row that opens the conversation kept from before the chat was put away, and that screen's title.
+  ///
+  /// In ko, this message translates to:
+  /// **'지난 대화'**
+  String get assistantPast;
+
   /// The empty chat's line.
   ///
   /// In ko, this message translates to:
@@ -3573,7 +3579,7 @@ abstract class AppLocalizations {
   /// The commit was refused.
   ///
   /// In ko, this message translates to:
-  /// **'카드를 추가하지 못했어요. 말랑이에게 다시 만들어 달라고 해 주세요.'**
+  /// **'카드를 추가하지 못했어요.'**
   String get assistantCommitRefused;
 
   /// The commit found the session ended.

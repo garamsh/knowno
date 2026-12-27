@@ -1,15 +1,15 @@
 // Previews what this branch's migrations do to a database holding data: on a throwaway local stack,
-// applies main's migrations, loads main's supabase/preview-seed.sql, applies the migrations this
+// applies dev's migrations, loads dev's supabase/preview-seed.sql, applies the migrations this
 // branch adds, and writes the tables and columns added, dropped or altered and the rows added,
 // removed and changed per table: <out>.json as supabase/migration-preview.sql reports it, and
 // <out>.md for the pull request. The stack is stopped, with its data, however the run ends
-// (ADR 0014). Production data never reaches it (server.md). main is read as migration-base.ts
+// (ADR 0014). Production data never reaches it (server.md). dev is read as migration-base.ts
 // reads it. <out> is under the temporary directory, the one place the program may write.
 import {
   findBase,
   MIGRATIONS,
   namesHere,
-  namesOnMain,
+  namesOnBase,
 } from "./migration-base.ts";
 import {
   attached,
@@ -45,7 +45,7 @@ export type Report = {
   base: string;
   how: string;
   seeded: string;
-  main: number;
+  dev: number;
   new: string[];
   edited: string[];
 };
@@ -53,7 +53,7 @@ export type Report = {
 /** supabase/migration-preview.sql's report, refused unless it holds its tables and schemas. */
 export function parseReport(
   text: string,
-): Omit<Report, "base" | "how" | "seeded" | "main" | "new" | "edited"> {
+): Omit<Report, "base" | "how" | "seeded" | "dev" | "new" | "edited"> {
   const parsed: unknown = JSON.parse(text);
   const value = parsed as { tables?: unknown; schemas?: unknown } | null;
   if (!Array.isArray(value?.tables) || !Array.isArray(value?.schemas)) {
@@ -61,7 +61,7 @@ export function parseReport(
   }
   return parsed as Omit<
     Report,
-    "base" | "how" | "seeded" | "main" | "new" | "edited"
+    "base" | "how" | "seeded" | "dev" | "new" | "edited"
   >;
 }
 
@@ -93,13 +93,13 @@ export function markdown(r: Report): string {
   return [
     "# Migration preview",
     "",
-    `Applied main's ${r.main} migrations at \`${r.base}\` (${r.how}), loaded ${r.seeded}, then applied the ${r.new.length} migrations this branch adds:`,
+    `Applied dev's ${r.dev} migrations at \`${r.base}\` (${r.how}), loaded ${r.seeded}, then applied the ${r.new.length} migrations this branch adds:`,
     "",
     r.new.length === 0 ? "- None." : listed(r.new),
     "",
     ...(r.edited.length > 0
       ? [
-        "These migrations main has were changed here and not applied again, as production would not apply them again:\n\n" +
+        "These migrations dev has were changed here and not applied again, as production would not apply them again:\n\n" +
         listed(r.edited) + "\n",
       ]
       : []),
@@ -163,15 +163,15 @@ async function main(args: string[]): Promise<void> {
   const base = await findBase();
   if (base === undefined) {
     fail(
-      `found no base to preview ${MIGRATIONS}/ against: HEAD is no merge commit and origin/main is unknown`,
+      `found no base to preview ${MIGRATIONS}/ against: HEAD is no merge commit and origin/dev is unknown`,
     );
   }
-  const onMain = await namesOnMain(base.commit);
+  const onDev = await namesOnBase(base.commit);
   const here = await namesHere();
-  const fresh = here.filter((name) => !onMain.includes(name));
-  // A migration main has that this branch changed: the integration applies none it already applied.
+  const fresh = here.filter((name) => !onDev.includes(name));
+  // A migration dev has that this branch changed: the integration applies none it already applied.
   const edited: string[] = [];
-  for (const name of here.filter((name) => onMain.includes(name))) {
+  for (const name of here.filter((name) => onDev.includes(name))) {
     if (
       !(await succeeds("git", [
         "diff",
@@ -197,7 +197,7 @@ async function main(args: string[]): Promise<void> {
   const work = await Deno.makeTempDir({ prefix: "migration-preview." });
   stack.onStop(() => Deno.remove(work, { recursive: true }));
   await stack.run(async () => {
-    // main's supabase/ as the stack's project: its config, the email templates the config names,
+    // dev's supabase/ as the stack's project: its config, the email templates the config names,
     // when it has any, its migrations, and its empty seed.sql.
     const templates = (await captured("git", [
         "cat-file",
@@ -208,15 +208,15 @@ async function main(args: string[]): Promise<void> {
       : [];
     await attached("git", [
       "archive",
-      `--output=${work}/main.tar`,
+      `--output=${work}/dev.tar`,
       base.commit,
       "supabase/config.toml",
       ...templates,
       "supabase/seed.sql",
       MIGRATIONS,
     ]);
-    await attached("tar", ["-x", "-C", work, "-f", `${work}/main.tar`]);
-    await Deno.remove(`${work}/main.tar`);
+    await attached("tar", ["-x", "-C", work, "-f", `${work}/dev.tar`]);
+    await Deno.remove(`${work}/dev.tar`);
     const seed = await captured("git", [
       "show",
       `${base.commit}:supabase/preview-seed.sql`,
@@ -224,8 +224,8 @@ async function main(args: string[]): Promise<void> {
       quiet: true,
     });
     const seeded = seed.code === 0
-      ? "main's supabase/preview-seed.sql"
-      : "no rows: main has no supabase/preview-seed.sql";
+      ? "dev's supabase/preview-seed.sql"
+      : "no rows: dev has no supabase/preview-seed.sql";
     await Deno.writeTextFile(
       `${work}/preview-seed.sql`,
       seed.code === 0 ? seed.stdout : "",
@@ -273,14 +273,14 @@ async function main(args: string[]): Promise<void> {
       base: base.commit,
       how: base.how,
       seeded,
-      main: onMain.length,
+      dev: onDev.length,
       new: fresh,
       edited,
     };
     await Deno.writeTextFile(`${out}.json`, pretty(report));
     await Deno.writeTextFile(`${out}.md`, markdown(report));
     console.log(
-      `wrote ${given}.json and ${given}.md: ${fresh.length} new migrations applied over main's ${onMain.length} at ${base.commit} (${base.how}), ${
+      `wrote ${given}.json and ${given}.md: ${fresh.length} new migrations applied over dev's ${onDev.length} at ${base.commit} (${base.how}), ${
         report.tables.filter(moved).length
       } of ${report.tables.length} tables with rows or the table changed`,
     );

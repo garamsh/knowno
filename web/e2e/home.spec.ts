@@ -124,6 +124,28 @@ async function capture(page: Page, name: string) {
         `${name} at ${String(width)} scrolls sideways`,
       ).toEqual([]);
       expect(await clipped(page), `${name} at ${String(width)}`).toEqual([]);
+      // No cloud or tree of 홈's scene stands behind the mascot.
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() => {
+              const mascot = document.querySelector(".size-mascot-hero")?.getBoundingClientRect();
+              if (!mascot) return [];
+              return [...document.querySelectorAll<SVGElement>(".scene-cloud, .scene-tree")]
+                .filter((part) => {
+                  const box = part.getBoundingClientRect();
+                  return (
+                    box.left < mascot.right &&
+                    box.right > mascot.left &&
+                    box.top < mascot.bottom &&
+                    box.bottom > mascot.top
+                  );
+                })
+                .map((part) => part.dataset.part);
+            }),
+          { message: `${name} at ${String(width)}: parts behind the mascot` },
+        )
+        .toEqual([]);
       if (directory)
         await page.screenshot({
           path:
