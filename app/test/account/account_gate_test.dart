@@ -200,7 +200,7 @@ void main() {
       widgetWithShownText(AppTextField, 'Note name'),
       'French',
     );
-    await tapAndSettle(tester, shownText('Save'));
+    await tapAndSettle(tester, shownText('Create'));
   }
 
   /// Creates the deck "French" from the first-run home, which opens it on the
@@ -620,7 +620,7 @@ void main() {
               await showNotes(tester);
               await tapAndSettle(tester, find.byTooltip('New note'));
             },
-            () => find.byType(NewDeckScreen),
+            () => find.byType(NewDeckSheet),
           ),
           'account': (showSettings, () => find.byType(AccountScreen)),
         };

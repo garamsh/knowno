@@ -1,9 +1,11 @@
 export type { ActionResult } from "./action-call";
 export { dismissReports } from "./dismiss-reports";
+export { giveGift, type GiveGiftState } from "./give-gift";
 export { grantAdmin, type GrantState } from "./grant-admin";
 export { grantPlan, type GrantPlanState } from "./grant-plan";
 export { hideDeck } from "./hide-deck";
 export { revokeAdmin } from "./revoke-admin";
+export { revokeGift } from "./revoke-gift";
 export { revokePlan } from "./revoke-plan";
 export { createPlanVersion, type PlanFormState } from "./create-plan-version";
 export { unhideDeck } from "./unhide-deck";

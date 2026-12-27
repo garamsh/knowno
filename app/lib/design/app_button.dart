@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'app_icon.dart';
 import 'app_raised.dart';
 import 'theme.dart';
 import 'word_break.dart';
@@ -47,7 +48,7 @@ enum AppButtonVariant {
 
   /// An action the screen offers in passing, quieter than the content around
   /// it, such as "안내 다시 보기" under study's card: [AppColors.muted] text
-  /// in [AppType.micro], on one line, ellipsized, so its row keeps its
+  /// in [AppType.offer], on one line, ellipsized, so its row keeps its
   /// height.
   faint,
 
@@ -86,12 +87,16 @@ class AppButton extends StatelessWidget {
     this.working = false,
     this.dense = false,
     this.icon,
-  });
+    this.glyph,
+  }) : assert(icon == null || glyph == null, 'one icon before the label');
 
   final String label;
 
   /// An icon before the label.
   final IconData? icon;
+
+  /// An icon of our own before the label, in place of [icon].
+  final AppGlyph? glyph;
 
   /// Null disables the button.
   final VoidCallback? onPressed;
@@ -166,7 +171,7 @@ class AppButton extends StatelessWidget {
         ),
       ),
       (AppButtonVariant.accentText, _) => (small, EdgeInsets.zero),
-      (AppButtonVariant.faint, _) => (AppType.micro, null),
+      (AppButtonVariant.faint, _) => (AppType.offer, null),
       (AppButtonVariant.link, _) => (
         AppType.caption.copyWith(
           fontWeight: FontWeight.w600,
@@ -214,7 +219,6 @@ class AppButton extends StatelessWidget {
       AppButtonVariant.destructive => true,
       _ => false,
     };
-    final icon = this.icon;
     final mark = working
         ? ExcludeSemantics(
             child: SizedBox.square(
@@ -222,9 +226,20 @@ class AppButton extends StatelessWidget {
               child: CircularProgressIndicator(strokeWidth: 2, color: onFill),
             ),
           )
-        : icon == null
-        ? null
-        : Icon(icon, size: AppSize.smallIcon);
+        : switch ((icon, glyph)) {
+            (null, null) => null,
+            (_, final glyph?) => AppIcon(glyph, size: AppSize.smallIcon),
+            (final icon, null) => Icon(icon, size: AppSize.smallIcon),
+          };
+    // A faint button's row keeps one tap target's height.
+    final oneLine = variant == AppButtonVariant.faint;
+    final text = Text(
+      keepWords(label),
+      semanticsLabel: label,
+      textAlign: TextAlign.center,
+      maxLines: oneLine ? 1 : null,
+      overflow: oneLine ? TextOverflow.ellipsis : null,
+    );
     final child = loading
         ? SizedBox.square(
             dimension: AppSpace.s20,
@@ -240,29 +255,14 @@ class AppButton extends StatelessWidget {
         : Padding(
             padding: EdgeInsets.symmetric(vertical: quiet ? 0 : AppSpace.s8),
             child: switch (mark) {
-              final mark? => Row(
+              null => text,
+              final mark => Row(
                 mainAxisSize: MainAxisSize.min,
                 spacing: working ? AppSpace.s4 : AppSpace.s8,
                 children: [
                   mark,
-                  Flexible(
-                    child: Text(
-                      keepWords(label),
-                      semanticsLabel: label,
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
+                  Flexible(child: text),
                 ],
-              ),
-              null => Text(
-                keepWords(label),
-                semanticsLabel: label,
-                textAlign: TextAlign.center,
-                // A faint button's row keeps one tap target's height.
-                maxLines: variant == AppButtonVariant.faint ? 1 : null,
-                overflow: variant == AppButtonVariant.faint
-                    ? TextOverflow.ellipsis
-                    : null,
               ),
             },
           );
@@ -301,8 +301,8 @@ class AppButton extends StatelessWidget {
                 : null,
             backgroundColor: fill,
             foregroundColor: onFill,
-            disabledBackgroundColor: waiting?.$1,
-            disabledForegroundColor: waiting?.$2,
+            disabledBackgroundColor: waiting?.$1 ?? colors.brandTint,
+            disabledForegroundColor: waiting?.$2 ?? colors.muted,
           ),
           onPressed: pressed,
           child: child,

@@ -276,20 +276,23 @@ void main() {
   );
 
   testWidgets(
-    'Customize note in the menu opens the covers, and Save stores the one chosen, which the sheet then starts from',
+    'Customize note in the menu opens the covers, and a tap stores its cover, which the sheet then shows selected',
     (tester) async {
       final screens = await DeckScreens.open(tester, cards: cards);
       await screens.push((deck) => DeckScreen(deck: deck));
-      Cover previewed() =>
-          tester.widget<NoteCover>(find.byType(NoteCover)).cover;
+      Matcher selected(bool isSelected) => isSemantics(
+        isButton: true,
+        hasSelectedState: true,
+        isSelected: isSelected,
+      );
+      final lighthouse = find.bySemanticsLabel('Lighthouse');
       // The page draws no cover of its own.
       expect(find.byType(NoteCover), findsNothing);
 
       await screens.tap(find.byTooltip('Note settings'));
       await screens.tap(find.text('Customize note'));
-      expect(previewed(), isNot(Cover.lighthouse));
-      await screens.tap(find.bySemanticsLabel('Lighthouse'));
-      await screens.tap(shownText('Save'));
+      expect(tester.getSemantics(lighthouse), selected(false));
+      await screens.tap(lighthouse);
 
       expect(find.byType(BottomSheet), findsNothing);
       final stored = (await tester.runAsync(
@@ -298,7 +301,7 @@ void main() {
       expect(stored.icon, chosenCoverKey(Cover.lighthouse));
       await screens.tap(find.byTooltip('Note settings'));
       await screens.tap(find.text('Customize note'));
-      expect(previewed(), Cover.lighthouse);
+      expect(tester.getSemantics(lighthouse), selected(true));
       await screens.close();
     },
   );

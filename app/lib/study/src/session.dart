@@ -49,6 +49,7 @@ final class SessionStudying extends SessionState {
     this.current,
     this.previous,
     this.progress, {
+    required this.more,
     this.earlier,
   });
 
@@ -57,6 +58,10 @@ final class SessionStudying extends SessionState {
   /// Oldest first.
   final List<PreviousCard> previous;
   final SessionProgress progress;
+
+  /// Whether another card is left after [current]: one in the queue, or one of
+  /// the day's not known yet.
+  final bool more;
 
   /// Before the session's first answer, the day's last answer given in an
   /// earlier session; otherwise null.
@@ -361,6 +366,12 @@ class StudySession extends ChangeNotifier {
         _queue.first,
         previous,
         progress,
+        more:
+            _queue.length > 1 ||
+            today.entries.any(
+              (place) =>
+                  place.value != Today.done && place.key != _queue.first.id,
+            ),
         earlier: earlier,
       );
     }
