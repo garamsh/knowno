@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_button.dart';
 import '../../design/app_icon.dart';
+import '../../design/app_notice.dart';
 import '../../design/theme.dart';
 import 'undo_snack_bar.dart';
 import '../../l10n/app_localizations.dart';
@@ -70,7 +71,7 @@ Future<void> playAudio(BuildContext context, AudioContent audio) async {
     listen: false,
   ).read(audioPlaybackProvider);
   if (!await playback.play(audio.media)) {
-    messenger?.showSnackBar(SnackBar(content: Text(unplayable)));
+    messenger?.showSnackBar(AppNotice(unplayable));
   }
 }
 

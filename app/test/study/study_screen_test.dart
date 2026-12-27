@@ -174,7 +174,7 @@ class _StalledRepository implements StudyRepository {
   Future<List<ScheduleModelRow>> scheduleModels() async => [];
 
   @override
-  Future<List<ReviewRow>> reviews() async => [];
+  Future<List<StoredAnswer>> allAnswers() async => [];
 }
 
 /// Schedules as [_InstantScheduler] does, and keeps every answer it is asked

@@ -90,7 +90,7 @@ void main() {
   );
 
   testWidgets(
-    'is met on 홈 alone: no character or hint on the 노트 tab, a note or 기록',
+    'is met on 홈 alone: no character or hint on the 노트 tab, a note or 분석',
     (tester) async {
       final home = await openHome(
         tester,
@@ -126,7 +126,7 @@ void main() {
       expect(shownText('Add card'), findsWidgets, reason: 'as with none');
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await tab('Record');
+      await tab('Analysis');
       expect(entry, findsNothing);
       await home.close();
     },

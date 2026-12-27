@@ -434,7 +434,7 @@ class _Import {
   Future<bool> formHas(String title, String choice) async {
     await menu(title);
     final checked = tester
-        .getSemantics(find.widgetWithText(MenuItemButton, choice))
+        .getSemantics(widgetWithShownText(MenuItemButton, choice))
         .flagsCollection
         .isChecked;
     await tester.tapAt(Offset.zero);
@@ -444,7 +444,7 @@ class _Import {
 
   /// Picks the menu item reading [label].
   Future<void> pickItem(String label) =>
-      tap(find.widgetWithText(MenuItemButton, label));
+      tap(widgetWithShownText(MenuItemButton, label));
 
   /// Each card of [deck], as front → back with back lines joined by " / ".
   Future<List<(String, String, CardSource)>> cards(Deck deck) async => [
@@ -1470,7 +1470,7 @@ void main() {
         expect(full.client.calls, isEmpty);
         expect(
           _shown(
-            "You've used all 30 pages for today. You can use more tomorrow.",
+            "You've used all 30 pages for today.\nYou can use more tomorrow.",
           ),
           findsOneWidget,
         );
@@ -1627,7 +1627,7 @@ void main() {
         await import.openActions();
         expect(_shown('Choose another photo'), findsNothing);
         // Control: the menu is open, with the photos' forms.
-        expect(find.widgetWithText(MenuItemButton, 'Photo 2'), findsOneWidget);
+        expect(widgetWithShownText(MenuItemButton, 'Photo 2'), findsOneWidget);
         await import.close();
       },
     );
@@ -2887,11 +2887,11 @@ void main() {
 
         await import.menu('빈출 숙어');
         expect(
-          find.widgetWithText(MenuItemButton, 'Show pronunciation'),
+          widgetWithShownText(MenuItemButton, 'Show pronunciation'),
           findsNothing,
         );
         expect(
-          find.widgetWithText(MenuItemButton, 'Show synonyms and more'),
+          widgetWithShownText(MenuItemButton, 'Show synonyms and more'),
           findsNothing,
         );
         await tester.tapAt(Offset.zero);
@@ -2913,7 +2913,7 @@ void main() {
 
       await import.menu('모음조화');
       expect(
-        find.widgetWithText(MenuItemButton, 'Meaning on the front'),
+        widgetWithShownText(MenuItemButton, 'Meaning on the front'),
         findsNothing,
       );
       await import.pickItem('Swap front and back');
@@ -2964,12 +2964,12 @@ void main() {
 
         await import.menu('대명사');
         expect(
-          find.widgetWithText(MenuItemButton, 'Swap front and back'),
+          widgetWithShownText(MenuItemButton, 'Swap front and back'),
           findsNothing,
         );
         // Control: the menu is open, with its other item.
         expect(
-          find.widgetWithText(MenuItemButton, 'Leave out this group'),
+          widgetWithShownText(MenuItemButton, 'Leave out this group'),
           findsOneWidget,
         );
         await tester.tapAt(Offset.zero);
@@ -3848,7 +3848,7 @@ void main() {
       ),
       (
         const PhotoLimitReached(limit: 30, period: LimitPeriod.day),
-        "You've used all 30 pages for today. You can use more tomorrow.",
+        "You've used all 30 pages for today.\nYou can use more tomorrow.",
         false,
         false,
       ),
@@ -3866,13 +3866,13 @@ void main() {
       ),
       (
         const PhotoLimitReached(limit: 50, period: LimitPeriod.day),
-        "You've used all 50 pages for today. You can use more tomorrow.",
+        "You've used all 50 pages for today.\nYou can use more tomorrow.",
         false,
         false,
       ),
       (
         const PhotoLimitReached(limit: 10, period: LimitPeriod.month),
-        "You've used all 10 pages for this month. You can use more on the 1st of next month.",
+        "You've used all 10 pages for this month.\nYou can use more on the 1st of next month.",
         false,
         false,
       ),
@@ -4041,7 +4041,7 @@ void main() {
 
         expect(
           _shown(
-            "You've used all 30 pages for today. You can use more tomorrow.",
+            "You've used all 30 pages for today.\nYou can use more tomorrow.",
           ),
           findsOneWidget,
         );
@@ -4055,7 +4055,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(
           _shown(
-            "You've used all 30 pages for today. You can use more tomorrow.",
+            "You've used all 30 pages for today.\nYou can use more tomorrow.",
           ),
           findsOneWidget,
           reason: 'control: the limit is shown as before',

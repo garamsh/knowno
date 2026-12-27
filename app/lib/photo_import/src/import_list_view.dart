@@ -310,7 +310,7 @@ class _ImportListViewState extends State<ImportListView> {
           closeOnActivate: false,
           onPressed: () => setState(() => _menuSection = section),
           leadingIcon: const SizedBox(width: AppSize.smallIcon),
-          child: Text(
+          child: AppMenuLabel(
             [
               if (_list.photoCount > 1) _words.name(section.photo),
               if (_list.photoCount == 1 ||
@@ -371,7 +371,7 @@ class _ImportListViewState extends State<ImportListView> {
         MenuItemButton(
           onPressed: onRetake,
           leadingIcon: const SizedBox(width: AppSize.smallIcon),
-          child: Text(widget.retakeLabel),
+          child: AppMenuLabel(widget.retakeLabel),
         ),
       ],
     ];
@@ -611,7 +611,7 @@ List<Widget> _formItems(
             ? const AppIcon(AppGlyph.check, size: AppSize.smallIcon)
             : null,
       ),
-      child: Text(label),
+      child: AppMenuLabel(label),
     );
     // One node, so a screen reader hears a choice's state with its label.
     return checked == null

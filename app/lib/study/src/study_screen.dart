@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' hide Card;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../deck/deck.dart';
+import '../../design/app_notice.dart';
 import 'daily_minutes_sheet.dart';
 import 'study_coach.dart';
 import '../../design/app_chip.dart';
@@ -199,9 +200,7 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
       // The next session reads its cards after this one's answers are stored.
       every = await ref.read(deckRepositoryProvider).everyDeck();
     } on DeckFailure catch (failure) {
-      _messenger.showSnackBar(
-        SnackBar(content: Text(describeFailure(_l10n, failure))),
-      );
+      _messenger.showSnackBar(AppNotice(describeFailure(_l10n, failure)));
       return;
     }
     if (!mounted || every == null) return;
@@ -226,9 +225,8 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
     _session.answer(answer);
   }
 
-  void _report(StudyFailure failure) => _messenger.showSnackBar(
-    SnackBar(content: Text(describeStudyFailure(_l10n, failure))),
-  );
+  void _report(StudyFailure failure) =>
+      _messenger.showSnackBar(AppNotice(describeStudyFailure(_l10n, failure)));
 
   @override
   Widget build(BuildContext context) {

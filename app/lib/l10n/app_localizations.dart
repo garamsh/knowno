@@ -1744,13 +1744,13 @@ abstract class AppLocalizations {
   /// Photo import failure: the user's plan's daily extraction limit, which the server states, was reached.
   ///
   /// In ko, this message translates to:
-  /// **'오늘 {limit}장을 다 썼어요. 내일 다시 쓸 수 있어요.'**
+  /// **'오늘 {limit}장을 다 썼어요.\n내일 다시 쓸 수 있어요.'**
   String dailyLimitReachedOf(int limit);
 
   /// Photo import failure: the user's plan's monthly extraction limit, which the server states, was reached; it resets on the 1st at 00:00 Korean time.
   ///
   /// In ko, this message translates to:
-  /// **'이번 달 {limit}장을 다 썼어요. 다음 달 1일에 다시 쓸 수 있어요.'**
+  /// **'이번 달 {limit}장을 다 썼어요.\n다음 달 1일에 다시 쓸 수 있어요.'**
   String monthlyLimitReachedOf(int limit);
 
   /// Photo import failure: the model failed.
@@ -2266,7 +2266,7 @@ abstract class AppLocalizations {
   /// The bottom bar's third tab: the study record.
   ///
   /// In ko, this message translates to:
-  /// **'기록'**
+  /// **'분석'**
   String get tabRecord;
 
   /// What a screen reader calls the bottom bar of tabs.
@@ -2395,221 +2395,11 @@ abstract class AppLocalizations {
   /// **'밀린 복습 {count}장을 급한 것부터 해요. 새 카드는 잠시 쉬어요.'**
   String backlogBody(int count);
 
-  /// The 기록 tab's period selector, as a screen reader names it.
-  ///
-  /// In ko, this message translates to:
-  /// **'기간'**
-  String get statsPeriod;
-
-  /// The period of the last 7 study days.
-  ///
-  /// In ko, this message translates to:
-  /// **'7일'**
-  String get statsPeriodWeek;
-
-  /// The period of the last 30 study days.
-  ///
-  /// In ko, this message translates to:
-  /// **'30일'**
-  String get statsPeriodMonth;
-
-  /// The period of every study day.
-  ///
-  /// In ko, this message translates to:
-  /// **'전체'**
-  String get statsPeriodAll;
-
-  /// Over the retention figure: the share of scheduled reviews answered 안다.
-  ///
-  /// In ko, this message translates to:
-  /// **'복습에서 맞힌 비율'**
-  String get retentionTitle;
-
-  /// A percentage figure on the 기록 tab.
-  ///
-  /// In ko, this message translates to:
-  /// **'{percent}%'**
-  String retentionPercent(int percent);
-
-  /// The chip when retention is below the target, by whole percentage points.
-  ///
-  /// In ko, this message translates to:
-  /// **'목표보다 {points}% 낮아요'**
-  String retentionBelow(int points);
-
-  /// The chip when retention is above the target, by whole percentage points.
-  ///
-  /// In ko, this message translates to:
-  /// **'목표보다 {points}% 높아요'**
-  String retentionAbove(int points);
-
-  /// The chip when retention equals the target.
-  ///
-  /// In ko, this message translates to:
-  /// **'목표만큼 맞혔어요'**
-  String get retentionOnTarget;
-
-  /// The label on the chart's dashed target line.
-  ///
-  /// In ko, this message translates to:
-  /// **'목표 {percent}%'**
-  String retentionTargetLine(int percent);
-
-  /// Under the chart's left end: the period's first day.
-  ///
-  /// In ko, this message translates to:
-  /// **'{days}일 전'**
-  String retentionDaysAgo(int days);
-
-  /// Under the chart's right end: today.
-  ///
-  /// In ko, this message translates to:
-  /// **'오늘'**
-  String get statsToday;
-
-  /// The retention card when the period holds no scheduled review.
-  ///
-  /// In ko, this message translates to:
-  /// **'이 기간에 복습한 카드가 없어요.'**
-  String get retentionEmpty;
-
-  /// What a screen reader reads for the retention chart, before each day and its share.
-  ///
-  /// In ko, this message translates to:
-  /// **'복습에서 맞힌 비율, 목표 {target}%: {days}'**
-  String retentionSemantics(int target, String days);
-
-  /// One day of the retention chart as a screen reader reads it.
-  ///
-  /// In ko, this message translates to:
-  /// **'{date} {percent}%'**
-  String retentionDay(String date, int percent);
-
-  /// Heading of the recall bands: how well the cards are remembered now.
-  ///
-  /// In ko, this message translates to:
-  /// **'기억 상태'**
-  String get recallTitle;
-
-  /// Beside the recall heading: the mean probability of recall.
-  ///
-  /// In ko, this message translates to:
-  /// **'평균 {percent}%'**
-  String recallMean(int percent);
-
-  /// The band of cards recalled with at least 95% probability.
-  ///
-  /// In ko, this message translates to:
-  /// **'좋음'**
-  String get recallStrong;
-
-  /// The band of cards recalled with 80% up to 95% probability.
-  ///
-  /// In ko, this message translates to:
-  /// **'보통'**
-  String get recallFair;
-
-  /// The band of cards recalled with below 80% probability.
-  ///
-  /// In ko, this message translates to:
-  /// **'곧 잊음'**
-  String get recallFading;
-
-  /// A count of cards on the 기록 tab.
-  ///
-  /// In ko, this message translates to:
-  /// **'{count}장'**
-  String statsCards(int count);
-
-  /// What a screen reader reads for the recall bar.
-  ///
-  /// In ko, this message translates to:
-  /// **'{total}장 중 좋음 {strong}장, 보통 {fair}장, 곧 잊음 {fading}장, 평균 {mean}%'**
-  String recallSemantics(int total, int strong, int fair, int fading, int mean);
-
-  /// The recall card before any card has a stored review.
-  ///
-  /// In ko, this message translates to:
-  /// **'아직 복습한 카드가 없어요.'**
-  String get recallEmpty;
-
-  /// Heading of the mastered cards per week.
-  ///
-  /// In ko, this message translates to:
-  /// **'익힌 카드'**
-  String get masteredTitle;
-
-  /// Beside the mastered heading: how many more cards are mastered than at the end of the chart's first week, as many weeks ago as its first label says.
-  ///
-  /// In ko, this message translates to:
-  /// **'{weeks}주 전보다 +{count}장'**
-  String masteredGain(int weeks, int count);
-
-  /// What a screen reader reads for the mastered bars, before each week's count.
-  ///
-  /// In ko, this message translates to:
-  /// **'주별 익힌 카드, 7주 전부터 이번 주까지: {counts}'**
-  String masteredSemantics(String counts);
-
-  /// Heading of the study-day heatmap.
-  ///
-  /// In ko, this message translates to:
-  /// **'학습한 날'**
-  String get studyDaysTitle;
-
-  /// Beside the heatmap heading: the current and the best streak.
-  ///
-  /// In ko, this message translates to:
-  /// **'{current}일 연속 · 최고 {best}일'**
-  String studyDaysStreak(int current, int best);
-
-  /// Under the mastered cards' bars, at the first: how many weeks before this one it ends.
-  ///
-  /// In ko, this message translates to:
-  /// **'{weeks}주 전'**
-  String masteredWeeksAgo(int weeks);
-
-  /// Under the mastered cards' bars, at the last: this week.
-  ///
-  /// In ko, this message translates to:
-  /// **'이번 주'**
-  String get masteredThisWeek;
-
-  /// The study days' shade key, before its palest shade.
-  ///
-  /// In ko, this message translates to:
-  /// **'적게'**
-  String get studyDaysFewer;
-
-  /// The study days' shade key, after its darkest shade.
-  ///
-  /// In ko, this message translates to:
-  /// **'많이'**
-  String get studyDaysMore;
-
-  /// What a screen reader reads for the heatmap, before each studied day and its cards.
-  ///
-  /// In ko, this message translates to:
-  /// **'최근 12주 동안 {count}일 학습했어요: {days}'**
-  String studyDaysSemantics(int count, String days);
-
-  /// What a screen reader reads for the heatmap with no studied day.
-  ///
-  /// In ko, this message translates to:
-  /// **'최근 12주 동안 학습한 날이 없어요'**
-  String get studyDaysNone;
-
   /// One studied day of the heatmap as a screen reader reads it.
   ///
   /// In ko, this message translates to:
   /// **'{date} {count}장'**
   String studyDay(String date, int count);
-
-  /// The mastered card while no card was mastered in any of the eight weeks.
-  ///
-  /// In ko, this message translates to:
-  /// **'아직 익힌 카드가 없어요.'**
-  String get masteredEmpty;
 
   /// State while the one photo of an import is read, over a moving bar.
   ///
@@ -4265,6 +4055,246 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'연결한 AI는 노트와 카드를 읽고, 추가하고, 고치고, 지울 수 있어요. 연결할 수 있는 AI의 수와 기능은 각 서비스의 요금제에 따라 달라요.'**
   String get aiNote;
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'{name}에서 가장 자주 틀렸어요'**
+  String analysisSuggestStuck(String name);
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'{day}에 볼 카드가 가장 많아요'**
+  String analysisSuggestBusy(String day);
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'아직 알아 가는 중이에요'**
+  String get analysisLearningTitle;
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'더 공부하면 자주 막히는 노트를 보여 드려요'**
+  String get analysisLearningBody;
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'자주 막히는 노트'**
+  String get analysisStuckTitle;
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'공부하기'**
+  String get analysisStudy;
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'맞힌 비율'**
+  String get analysisKnownShare;
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'{percent}%'**
+  String analysisPercent(int percent);
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'자주 틀리는 카드'**
+  String get analysisWrongTitle;
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}장 모두 보기'**
+  String analysisSeeAll(int count);
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'번 틀림'**
+  String get analysisWrongSuffix;
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'지금 기억하는 카드'**
+  String get analysisRememberedTitle;
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}장'**
+  String analysisCards(int count);
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'배운 카드 {count}장 중'**
+  String analysisOfReviewed(int count);
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'익힘'**
+  String get analysisMasteredLabel;
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'외우는 중'**
+  String get analysisLearningLabel;
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'새 카드'**
+  String get analysisFreshLabel;
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'곧 잊을 카드'**
+  String get analysisFading;
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'앞으로 볼 카드'**
+  String get analysisUpcomingTitle;
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'내일'**
+  String get analysisTomorrow;
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'앞으로 7일 동안 볼 카드가 없어요'**
+  String get analysisUpcomingNone;
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'공부한 날'**
+  String get analysisStudiedTitle;
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'달력 보기'**
+  String get analysisCalendar;
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'적게'**
+  String get analysisLess;
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'많이'**
+  String get analysisMore;
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'이어서 공부'**
+  String get analysisStreakTitle;
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}일'**
+  String analysisDays(int count);
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'가장 길게 {count}일'**
+  String analysisBest(int count);
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'이번 주 공부'**
+  String get analysisWeekTitle;
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'{minutes}분'**
+  String analysisMinutes(int minutes);
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'{hours}시간 {minutes}분'**
+  String analysisHours(int hours, int minutes);
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'지난주보다 {time} 더'**
+  String analysisMoreThanLast(String time);
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'지난주보다 {time} 덜'**
+  String analysisLessThanLast(String time);
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'지난주와 같아요'**
+  String get analysisSameAsLast;
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'아직 공부한 기록이 없어요'**
+  String get analysisEmpty;
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'{date} {cards}장'**
+  String analysisDayCards(String date, int cards);
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'최근 {weeks}주 동안 {count}일 공부했어요'**
+  String analysisStudiedSemantics(int weeks, int count);
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'카드 {cards}장 · {time}'**
+  String analysisDayDetail(int cards, String time);
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'이전 달'**
+  String get analysisPreviousMonth;
+
+  /// The analysis screen.
+  ///
+  /// In ko, this message translates to:
+  /// **'다음 달'**
+  String get analysisNextMonth;
 
   /// Title of the sheet that asks whether to take a photo or choose from the album.
   ///

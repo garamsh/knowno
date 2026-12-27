@@ -270,10 +270,7 @@ void main() {
         if (!path.startsWith('lib/design/')) path: count,
     };
     expect(shapes, {
-      // 기록's period choice, the PM's call in #645.
-      'lib/study/src/stats_view.dart': 2,
-      // One segment of the control in the copy and the report sheet, 기록's
-      // shape.
+      // One segment of the control in the copy and the report sheet.
       'lib/sharing/src/choices.dart': 1,
       // Study's notice in the bar's place, a pill on the hero.
       'lib/study/src/study_screen.dart': 1,

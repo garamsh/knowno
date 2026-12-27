@@ -395,7 +395,7 @@ describe("the deck page", () => {
   it("marks a deck its owner published with 공개 beside its mastered count", async () => {
     // Control: the private deck says no 공개.
     await open("d-fr");
-    expect(screen.getByText("0장 익힘")).toBeInTheDocument();
+    expect(screen.getByText("2장 외우는 중")).toBeInTheDocument();
     cleanup();
 
     postgrest.seed("decks", deckRow("d-pub", "Shared", false, "public"));
