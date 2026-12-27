@@ -17,13 +17,23 @@ select is_empty(
       '알아몰라 공식', '알아몰라운영자', '알아몰라 운영팀', '알아몰라 관리자', '알아몰라 고객센터',
       'knowno official', 'Knowno_Admin', 'KNOWNO TEAM', '알아몰라 official', 'knowno 공식',
       '알아몰라 공식 운영팀', '공식 알아몰라', 'official knowno', '[운영자] 알아몰라',
-      '공식 knowno 고객센터']) as t (name)
+      '공식 knowno 고객센터', '알아몰라 팀', '알아몰라 운영', '알아몰라 계정', '알아몰라 공식계정', '알아몰라 고객지원',
+      '알아몰라 지원팀', '알아몰라 직원', '관리 알아몰라', '알아몰라1', '알아몰라 2026', '알아몰라 공식2', '알아몰라 10팀',
+      'knowno support', 'support knowno', 'Knowno Staff 3', 'knowno help', 'team knowno 01',
+      'kn0wn0', 'knowno 0fficial', 'knowno supp0rt', 'ḱńöẅñô', 'k̇n̈o̊ẇn̄ǫ', E'k\u0363n\u036Fowno',
+      'кноԝпо', 'КИОШНО', 'ҡnөѡnо', 'ӄnоwnо', 'knowno аԁміп', 'knowno һеӏр', 'knowno ѕtаff',
+      'knowno тeаm', 'knowno оffісіаl', 'κηοωησ', 'ΚΝΟΩΝΟ', 'knowno τεαμ', 'knowno offiςial',
+      'knowno ѕυρροrτ', 'knowno officιαl', 'ᴋɴᴏᴡɴᴏ', 'ᴋɴᴏᴡɴᴏ ᴏꜰꜰɪᴄɪᴀʟ', 'knowno ꜱᴜᴘᴘᴏʀᴛ', 'knowno ᴛᴇᴀᴍ',
+      'knowno ᴀᴅᴍɪɴ', 'knowno ʜᴇʟᴘ', 'ƙŋøwɲɵ', 'kn〇wn⓿', 'knowno ađmın', 'knowno ħełp', 'knowno ŧeam',
+      'knowno staƒf', '🅺🅽🅾🆆🅽🅾', '🅚🅝🅞🅦🅝🅞', '🇰🇳🇴🇼🇳🇴']) as t (name)
     where not private.reserved_display_name(name)$$,
-  'the name is the service''s however it is spaced, marked, cased or composed, with a role before or after it or none');
+  'the name is the service''s however it is spaced, marked, cased, composed or drawn, with a role before or after it, numbers after it, or neither');
 select is_empty(
   $$select name from unnest(array[
-      '알아몰라요', '나는알아몰라', '비공식 알아몰라', '알아', '몰라', '알아몰라 팬', '알아몰라공식적', '공식', 'admin', 'team',
-      'knownothing', 'knownoteams', 'iknowno', 'know', 'no', '가람', '★★']) as t (name)
+      '알아몰라요', '나는알아몰라', '비공식 알아몰라', '알아', '몰라', '알아몰라 팬', '알아몰라공식적',
+      '알아몰라팀장', '알아몰라 지원이', '알아몰라 1반', '2026 알아몰라', '알아볼라', '알아몰라 공식 팬클럽', '아몰라', '운영팀', '지원', '공식', 'admin', 'team',
+      'knownothing', 'knownoteams', 'knowno helper', 'knowno stafford', 'kn1wn1', 'knwn', 'support', 'к', 'Κώστας', 'Иван',
+      '각하', '값진 하루', '1234', 'iknowno', 'know', 'no', '가람', '★★']) as t (name)
     where private.reserved_display_name(name)$$,
   'a name that only holds it, or a role alone, is a user''s to take');
 

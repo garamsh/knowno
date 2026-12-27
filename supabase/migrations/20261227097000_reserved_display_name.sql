@@ -1,9 +1,13 @@
 -- The service's own name, alone or with a word that claims to speak for it, is not a user's to take
 -- as the display name shown with public decks. No existing row is read or changed.
 
--- Whether [name], in NFKC and lower case without anything that is no letter or digit, is the
--- service's name, a role before or after it or none. The four Hangul fillers are letters that draw
--- nothing, and the collation is named so that the answer does not follow the database's.
+-- Whether [name] is the service's name, a role before or after it or none, and numbers after it. It is
+-- compared taken apart by NFKD, so that accents and dots come off, in lower case, with the letters
+-- drawn like Latin ones read as those, without anything that is no letter or digit, and put together
+-- again, so that Hangul is whole. The letters are Cyrillic, Greek, small capitals, others, and the
+-- black squares, black circles and flags, each line beside the one it is read as. The four Hangul
+-- fillers are letters that draw nothing, some combining marks are letters too, and the collation is
+-- named so that the answer does not follow the database's.
 create function private.reserved_display_name(name text) returns boolean
 language sql
 immutable
@@ -11,11 +15,27 @@ set search_path = ''
 as $$
   select normalize(
     regexp_replace(
-      lower(normalize(name, nfkc) collate pg_catalog.pg_c_utf8),
-      '[^[:alnum:]]|[\u115F\u1160\u3164\uFFA0]', '', 'g'),
-    nfkc)
-    ~ ('^(공식|운영자|운영팀|관리자|고객센터|official|admin|team)*(알아몰라|knowno)'
-      || '(공식|운영자|운영팀|관리자|고객센터|official|admin|team)*$')
+      translate(
+        lower(normalize(name, nfkd) collate pg_catalog.pg_c_utf8),
+        'асԁеһікҡӄӏмнипоөрѕтшѡԝ'
+        || 'αςεηικμνοσρτυω'
+        || 'ᴀᴄᴅᴇꜰʜɪᴋʟᴍɴᴏᴘʀꜱᴛᴜᴡ'
+        || 'đƒħıƙłŋɲøɵŧ〇⓿'
+        || '🅰🅱🅲🅳🅴🅵🅶🅷🅸🅹🅺🅻🅼🅽🅾🅿🆀🆁🆂🆃🆄🆅🆆🆇🆈🆉'
+        || '🅐🅑🅒🅓🅔🅕🅖🅗🅘🅙🅚🅛🅜🅝🅞🅟🅠🅡🅢🅣🅤🅥🅦🅧🅨🅩'
+        || '🇦🇧🇨🇩🇪🇫🇬🇭🇮🇯🇰🇱🇲🇳🇴🇵🇶🇷🇸🇹🇺🇻🇼🇽🇾🇿',
+        'acdehikkklmnnnoopstwww'
+        || 'acenikmnooptuw'
+        || 'acdefhiklmnoprstuw'
+        || 'dfhiklnnootoo'
+        || 'abcdefghijklmnopqrstuvwxyz'
+        || 'abcdefghijklmnopqrstuvwxyz'
+        || 'abcdefghijklmnopqrstuvwxyz'),
+      '[^[:alnum:]]|[\u0300-\u036F\u115F\u1160\u3164\uFFA0]', '', 'g'),
+    nfc)
+    ~ ('^(' || roles || ')*(알아몰라|kn[o0]wn[o0])(' || roles || '|[[:digit:]])*$')
+  from (values ('공식|운영자|운영|관리자|관리|고객센터|고객지원|지원|직원|계정|팀'
+    || '|[o0]fficial|admin|team|supp[o0]rt|staff|help')) as words (roles)
 $$;
 
 -- Refuses the name to a signed-in user, whichever way the write came. A write with no user behind
