@@ -95,6 +95,33 @@ void main() {
             .isNotEmpty,
       );
 
+      // Counting reads no card's content, so one that cannot be decoded is
+      // counted as the rest are.
+      await tester.runAsync(
+        () => db
+            .into(db.cards)
+            .insert(
+              CardsCompanion.insert(
+                id: 'broken',
+                deckId: deck.value,
+                front: 'not json',
+                back: '[]',
+                cardKey: 'broken',
+                source: 'manual',
+                createdAt: now,
+                updatedAt: now,
+              ),
+            ),
+      );
+      await settleUntil(
+        tester,
+        'the card with unreadable content to be counted',
+        () => find
+            .text('3 cards, 1 mastered, 0 learning, 2 new')
+            .evaluate()
+            .isNotEmpty,
+      );
+
       // Unmounted, so no read or timer outlives the test.
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 1));

@@ -8,10 +8,17 @@ import {
   composeInstructions,
   OUTPUT_CONTRACT,
   type ParsedReply,
+  parseItems,
   parseReply,
 } from "./cards.ts";
 import { ADAPTERS, type ModelRequest, type Provider } from "./providers.ts";
 import type { Image, LanguageHints } from "./request.ts";
+import {
+  parseUnread,
+  type Unread,
+  UNREAD_CONTRACT,
+  unreadSchema,
+} from "./unread.ts";
 
 // Bounds one call's cost; a reply cut off at it keeps the cards it completed (ADR 0135).
 export const MAX_OUTPUT_TOKENS = 16384;
@@ -58,6 +65,7 @@ export type Attempt = {
  * How a call ended. `dropped` names the rule each dropped card broke: on `cards`, the cards the
  * reply returned beside those kept; on `invalid_output`, every card of a reply that kept none.
  * `cut` is whether the reply was cut off at the output cap, so only the cards it completed were read.
+ * `unread` is the places the reply says it could not read, when its form asks for them.
  */
 export type Extraction =
   | {
@@ -65,9 +73,14 @@ export type Extraction =
     readonly cards: readonly Card[];
     readonly dropped: readonly CardRule[];
     readonly cut: boolean;
+    readonly unread?: readonly Unread[];
     readonly attempts: readonly Attempt[];
   }
-  | { readonly kind: "no_cards"; readonly attempts: readonly Attempt[] }
+  | {
+    readonly kind: "no_cards";
+    readonly unread?: readonly Unread[];
+    readonly attempts: readonly Attempt[];
+  }
   | {
     readonly kind: "invalid_output";
     readonly dropped: readonly CardRule[];
@@ -93,6 +106,36 @@ export const CARD_LIST: ReplyForm = {
   schema: cardsSchema,
   contract: OUTPUT_CONTRACT,
   parse: parseReply,
+  maxTokens: MAX_OUTPUT_TOKENS,
+};
+
+/**
+ * `CARD_LIST` with the places of the photo not read. They come before the cards, so a reply cut at
+ * the cap still holds them.
+ */
+export const CARD_LIST_AND_UNREAD: ReplyForm = {
+  schema: {
+    ...cardsSchema,
+    properties: { unread: unreadSchema, ...cardsSchema.properties },
+    required: ["unread", ...cardsSchema.required],
+  },
+  contract: `${OUTPUT_CONTRACT}\n\n${UNREAD_CONTRACT}`,
+  parse: (reply) => {
+    let value: unknown;
+    try {
+      value = JSON.parse(reply);
+    } catch {
+      return null;
+    }
+    if (typeof value !== "object" || value === null || !("cards" in value)) {
+      return null;
+    }
+    const parsed = parseItems(value.cards);
+    return parsed === null ? null : {
+      ...parsed,
+      unread: parseUnread("unread" in value ? value.unread : undefined),
+    };
+  },
   maxTokens: MAX_OUTPUT_TOKENS,
 };
 
@@ -149,12 +192,12 @@ export async function extractCards(
   if (parsed === null) {
     return { kind: "invalid_output", dropped: [], cut, attempts };
   }
-  const { cards, dropped } = parsed;
+  const { cards, dropped, unread } = parsed;
   if (cards.length > 0) {
-    return { kind: "cards", cards, dropped, cut, attempts };
+    return { kind: "cards", cards, dropped, cut, unread, attempts };
   }
   return dropped.length === 0 && !cut
-    ? { kind: "no_cards", attempts }
+    ? { kind: "no_cards", unread, attempts }
     : { kind: "invalid_output", dropped, cut, attempts };
 }
 
