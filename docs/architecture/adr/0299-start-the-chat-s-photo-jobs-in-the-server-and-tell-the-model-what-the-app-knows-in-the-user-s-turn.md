@@ -1,4 +1,4 @@
-# ADR 0295: Start the chat's photo jobs in the server, and tell the model what the app knows in the user's turn
+# ADR 0299: Start the chat's photo jobs in the server, and tell the model what the app knows in the user's turn
 
 > Status: accepted
 > Date: 2026-12-27

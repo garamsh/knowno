@@ -1,5 +1,5 @@
 /**
- * The chat's photos (ADR 0198, ADR 0295): a job started over the photos a message attached, before
+ * The chat's photos (ADR 0198, ADR 0299): a job started over the photos a message attached, before
  * any model call, and what the latest job read handed to the model; and the tools that read a job
  * again and cancel it. A started job is shown to the user, whose client polls it; the photos are
  * read by the worker, not in the message.
@@ -64,7 +64,7 @@ function counts(job: Job): Record<string, number> {
   };
 }
 
-/** What a message's photos came to before 말랑이 is asked (ADR 0295). */
+/** What a message's photos came to before 말랑이 is asked (ADR 0299). */
 export type Attended =
   /** They are being read: the message ends with the job, and the next one brings what was read. */
   | { readonly kind: "started"; readonly id: string; readonly photos: number }

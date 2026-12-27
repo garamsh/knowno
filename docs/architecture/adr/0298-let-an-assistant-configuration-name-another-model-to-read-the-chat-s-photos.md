@@ -1,4 +1,4 @@
-# ADR 0294: Let an assistant configuration name another model to read the chat's photos
+# ADR 0298: Let an assistant configuration name another model to read the chat's photos
 
 > Status: accepted
 > Date: 2026-12-27

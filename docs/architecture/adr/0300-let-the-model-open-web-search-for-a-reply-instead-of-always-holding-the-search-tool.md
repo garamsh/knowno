@@ -1,4 +1,4 @@
-# ADR 0296: Let the model open web search for a reply instead of always holding the search tool
+# ADR 0300: Let the model open web search for a reply instead of always holding the search tool
 
 > Status: accepted
 > Date: 2026-12-27
