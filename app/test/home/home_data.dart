@@ -147,6 +147,14 @@ class UnreadableDecks extends DeckRepository {
     }
     return super.listCards(deck);
   }
+
+  @override
+  Future<List<DatedCard>> listDatedCards(DeckSelection decks) async {
+    if (decks.ids.any(unreadable.contains)) {
+      throw const StorageFailure(FormatException('unreadable'));
+    }
+    return super.listDatedCards(decks);
+  }
 }
 
 /// Stores one answer of [card] at [at], recorded as "Know".

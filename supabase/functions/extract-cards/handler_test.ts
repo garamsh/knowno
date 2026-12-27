@@ -22,6 +22,7 @@ import { vaultKeys } from "../_shared/keys.ts";
 import { ANTHROPIC_URL, OPENAI_URL, OPENROUTER_URL } from "./providers.ts";
 import { SYSTEM_PROMPT } from "./prompt_v8.ts";
 import { MAX_IMAGE_BYTES } from "./request.ts";
+import { UNREAD_CONTRACT } from "./unread.ts";
 
 const SUPABASE_URL = "https://project.supabase.test";
 const USER_ID = "00000000-0000-4000-8000-00000000000a";
@@ -1815,4 +1816,88 @@ Deno.test("an admin's trial names its configuration to begin_extraction, and a m
     assert.equal(refused.status, 400, String(configuration_id));
     assert.equal(usageCalls(refused).length, 0);
   }
+});
+
+const unreadPlace = {
+  kind: "handwriting",
+  row: "top",
+  column: "right",
+  left: 700,
+  top: 100,
+  right: 900,
+  bottom: 200,
+};
+const unreadAnswered = [{
+  line: "오른쪽 위 필기는 못 읽었어요",
+  kind: "필기",
+  box: { x: 0.62, y: 0.02, w: 0.36, h: 0.26 },
+}];
+
+Deno.test("a photo that asks for the places not read is answered with them, and one that does not is asked nothing of them", async () => {
+  const asked = await run({
+    body: { image: png(), unread: true },
+    replies: [{
+      content: JSON.stringify({ unread: [unreadPlace], cards: twoCards }),
+    }],
+  });
+  assert.equal(asked.status, 200);
+  assert.deepEqual(asked.body, {
+    cards: twoAnswered,
+    partial: false,
+    unread: unreadAnswered,
+  });
+  const [call] = asked.modelCalls;
+  assert.ok(call.messages[0].content.endsWith(UNREAD_CONTRACT));
+  assert.deepEqual(call.response_format.json_schema.schema.required, [
+    "unread",
+    "cards",
+  ]);
+
+  const plain = await run({ replies: [cardsReply(twoCards)] });
+  assert.equal("unread" in plain.body, false);
+  assert.ok(!plain.modelCalls[0].messages[0].content.includes(UNREAD_CONTRACT));
+});
+
+Deno.test("a request whose unread is not a boolean is refused 400 and not counted", async () => {
+  const r = await run({ body: { image: png(), unread: "yes" } });
+  assert.equal(r.status, 400);
+  assert.equal(usageCalls(r).length, 0);
+  const control = await run({
+    body: { image: png(), unread: false },
+    replies: [cardsReply(twoCards)],
+  });
+  assert.equal(control.status, 200);
+});
+
+Deno.test("a photo of no cards is answered 422 with the places not read, which it asked for", async () => {
+  const r = await run({
+    body: { image: png(), unread: true },
+    replies: [{
+      content: JSON.stringify({ unread: [unreadPlace], cards: [] }),
+    }],
+  });
+  assert.equal(r.status, 422);
+  assert.deepEqual(r.body, { error: "no_cards", unread: unreadAnswered });
+  assert.equal(r.fake.finishes[0].outcome, "no_cards");
+});
+
+Deno.test("a reply cut at the cap keeps its places not read, and reading on asks only for cards", async () => {
+  const whole = JSON.stringify({ unread: [unreadPlace], cards: twoCards });
+  const r = await run({
+    body: { image: png(), unread: true },
+    replies: [
+      { content: whole.slice(0, -20), finish: "length" },
+      cardsReply([]),
+    ],
+  });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body, {
+    cards: twoAnswered.slice(0, 2),
+    partial: false,
+    unread: unreadAnswered,
+  });
+  assert.deepEqual(
+    r.modelCalls[1].response_format.json_schema.schema.required,
+    ["cards"],
+  );
 });

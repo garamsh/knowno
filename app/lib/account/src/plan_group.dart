@@ -11,7 +11,6 @@ import 'legal.dart';
 import 'providers.dart';
 import 'plan.dart';
 import 'plan_controller.dart';
-import 'plus_sheet.dart';
 import 'purchase_store.dart';
 
 /// The name a user reads for [plan].
@@ -22,7 +21,8 @@ String planName(AppLocalizations l10n, Plan plan) => switch (plan) {
 };
 
 /// 설정's first group, "내 플랜", as the server answers it: on the free plan
-/// the plan, the photos used and the limit, and 플러스 알아보기; on a store
+/// the plan, the photos used and the limit, and 플러스 알아보기 where the
+/// build can sell; on a store
 /// subscription the plan, its next renewal, 구독 관리 and 구매 복원; for an
 /// admin and a 무제한 holder the plan alone, with nothing to buy.
 class PlanGroup extends ConsumerStatefulWidget {
@@ -44,6 +44,7 @@ class _PlanGroupState extends ConsumerState<PlanGroup> {
       return const SizedBox.shrink();
     }
     final view = ref.watch(planProvider);
+    final offer = ref.watch(purchaseOfferProvider);
     final rows = switch (view) {
       PlanLoading() => [
         AppListRow(
@@ -66,11 +67,11 @@ class _PlanGroupState extends ConsumerState<PlanGroup> {
           subtitle: _photos(l10n, standing),
         ),
         if (_end(l10n, standing) case final end?) AppListRow(title: end),
-        if (standing.canBuy)
+        if (offer != null)
           AppChoiceRow(
             title: l10n.planLearnPlus,
             value: null,
-            onTap: () => showPlusSheet(context),
+            onTap: () => offer(context),
           ),
         if (standing.fromStore) ...[
           AppListRow(

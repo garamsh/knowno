@@ -85,6 +85,15 @@ export 'src/content.dart'
 export 'src/card_text.dart' show CardScroll, cardSteps, steppedStyle;
 export 'src/content_view.dart'
     show CardFit, ContentView, ShrinkFit, StepFit, contentSpan, sensesSpan;
+export 'src/cover.dart'
+    show
+        Cover,
+        autoCoverKey,
+        chosenCoverKey,
+        coverOf,
+        coverOfCards,
+        coverOfName;
+export 'src/cover_tile.dart' show CoverTile;
 export 'src/deck_repository.dart'
     show CardSaved, DeckRepository, DuplicateFront, SaveCardResult;
 export 'src/deck_row.dart'
@@ -102,6 +111,7 @@ export 'src/model.dart'
         CardId,
         CardSource,
         CheckingDeck,
+        DatedCard,
         Deck,
         DeckColor,
         DeckIcon,
