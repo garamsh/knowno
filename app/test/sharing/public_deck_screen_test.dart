@@ -262,7 +262,7 @@ void main() {
         await app.tap(find.text('Mine').last);
         expect(
           tester
-              .widget<AppListRow>(find.widgetWithText(AppListRow, 'Skip'))
+              .widget<AppListRow>(widgetWithShownText(AppListRow, 'Skip'))
               .selected,
           isTrue,
         );
@@ -364,8 +364,8 @@ void main() {
       await app.tapText('Block');
 
       expect(shownText('Blocked Dee.'), findsOneWidget);
-      expect(find.text('Spanish'), findsNothing);
-      expect(find.text('German'), findsOneWidget);
+      expect(shownText('Spanish'), findsNothing);
+      expect(shownText('German'), findsOneWidget);
       expect(app.server.blocked, {_spanish.owner});
       await app.close();
     },

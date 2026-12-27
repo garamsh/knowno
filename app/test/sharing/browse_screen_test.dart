@@ -46,12 +46,12 @@ FakeSharingServer _server() => FakeSharingServer(
 List<String> _listed(WidgetTester tester) =>
     [
       for (final name in ['French', 'German', 'Spanish'])
-        if (find.text(name).evaluate().isNotEmpty) name,
+        if (shownText(name).evaluate().isNotEmpty) name,
     ]..sort(
       (a, b) => tester
-          .getTopLeft(find.text(a))
+          .getTopLeft(shownText(a))
           .dy
-          .compareTo(tester.getTopLeft(find.text(b)).dy),
+          .compareTo(tester.getTopLeft(shownText(b)).dy),
     );
 
 void main() {

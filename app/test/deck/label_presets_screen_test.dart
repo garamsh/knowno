@@ -44,7 +44,7 @@ Future<SharedPreferencesWithCache> _open(
       ),
     ),
   );
-  await tester.tap(find.text('Labels'));
+  await tester.tap(shownText('Labels'));
   await tester.pumpAndSettle();
   return storage;
 }

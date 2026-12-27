@@ -3049,12 +3049,12 @@ void main() {
         );
         expect(
           find.descendant(
-            of: find.widgetWithText(AppListRow, 'French'),
+            of: widgetWithShownText(AppListRow, 'French'),
             matching: find.byType(AppIcon),
           ),
           findsOneWidget,
         );
-        expect(find.widgetWithText(AppListRow, 'New note'), findsOneWidget);
+        expect(widgetWithShownText(AppListRow, 'New note'), findsOneWidget);
         await import.tap(_shown('Spanish'));
         expect(import.included('chat'), isTrue);
         expect(_shown('Already in the note'), findsNothing);

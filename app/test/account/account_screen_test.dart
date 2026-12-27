@@ -387,7 +387,7 @@ void main() {
             },
           );
           expect(
-            find.text('Plus'),
+            shownText('Plus'),
             findsOneWidget,
             reason: 'the plan was read as a store plan',
           );
@@ -412,7 +412,7 @@ void main() {
 
       testWidgets('is unchanged on an admin-given plan', (tester) async {
         await pumpScreen(tester, signedIn(), plans: FakePlanServer(adminPlan));
-        expect(find.text('Pro'), findsOneWidget);
+        expect(shownText('Pro'), findsOneWidget);
 
         await tapAndSettle(tester, 'Delete account');
         expect(shownTextContaining('store subscription'), findsNothing);

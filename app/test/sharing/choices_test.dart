@@ -4,6 +4,8 @@ import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/sharing/src/choices.dart';
 
+import '../word_breaks.dart';
+
 Future<void> _pump(WidgetTester tester, Widget child) => tester.pumpWidget(
   MaterialApp(
     theme: lightTheme,
@@ -14,7 +16,7 @@ Future<void> _pump(WidgetTester tester, Widget child) => tester.pumpWidget(
 Color? _fill(WidgetTester tester, String title) => tester
     .widget<Material>(
       find
-          .ancestor(of: find.text(title), matching: find.byType(Material))
+          .ancestor(of: shownText(title), matching: find.byType(Material))
           .first,
     )
     .color;
@@ -39,8 +41,8 @@ void main() {
 
     expect(_fill(tester, 'One'), AppColors.light.primary);
     expect(_fill(tester, 'Two'), AppColors.light.surface);
-    await tester.tap(find.text('Two'));
-    await tester.tap(find.text('Three'));
+    await tester.tap(shownText('Two'));
+    await tester.tap(shownText('Three'));
     expect(chosen, [2]);
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
@@ -62,8 +64,8 @@ void main() {
 
     final check = tester.getCenter(find.byType(AppIcon));
     expect(find.byType(AppIcon), findsOneWidget);
-    expect(check.dy, tester.getCenter(find.text('Two')).dy);
-    await tester.tap(find.text('One'));
+    expect(check.dy, tester.getCenter(shownText('Two')).dy);
+    await tester.tap(shownText('One'));
     expect(chosen, [1]);
   });
 }

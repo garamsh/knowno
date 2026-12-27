@@ -206,7 +206,7 @@ void main() {
       }
       await tester.pump();
       await tapVisible(tester, find.bySemanticsLabel('Add block'));
-      await tapVisible(tester, find.text('Sound').last);
+      await tapVisible(tester, shownText('Sound').last);
       return screens;
     }
 
@@ -416,7 +416,7 @@ void main() {
       (tester) async {
         await openWithSoundBlock(tester);
         await tapVisible(tester, find.bySemanticsLabel('Add block'));
-        await tapVisible(tester, find.text('Sound').last);
+        await tapVisible(tester, shownText('Sound').last);
         final record = widgetWithShownText(AppButton, 'Record');
         bool enabled(int at) =>
             tester.widget<AppButton>(record.at(at)).onPressed != null;
