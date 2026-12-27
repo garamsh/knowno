@@ -3,9 +3,11 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { v7 } from "uuid";
 import { readAllowance } from "../actions";
-import { preparePhoto, sendPhoto } from "../extract-photo";
+import { preparePhoto, readPhoto } from "../extract-photo";
+import { type MadeCards, withPhoto } from "../made-cards";
 import { describeFailure, isRetryable, type PhotoFailure } from "../photo-failure";
 import { appendCandidates, type Candidate } from "../photo-candidates";
+import type { UnreadPlace } from "../unread-place";
 
 /** A photo's place in the job, as the phone's `PhotoState`. */
 export type PhotoState =
@@ -13,111 +15,158 @@ export type PhotoState =
   | { kind: "reading" }
   | { kind: "read"; cards: Candidate[] }
   | { kind: "failed"; failure: PhotoFailure };
-/** A photo, with the cards read off its page so far when a failure stopped it before the end. */
+/** A photo, with what was read off its page so far when a failure stopped it before the end. */
 export type Photo = {
   id: string;
   file: File;
   url: string;
   upload?: File;
   readSoFar?: Candidate[];
+  /** The sets the function made of its cards, one for each time its page was read from the start. */
+  sets: string[];
+  /** What could not be read of it, without what the user has written by hand since. */
+  unread: UnreadPlace[];
+  /** Whether its page held more cards than were made. */
+  cut: boolean;
   state: PhotoState;
 };
 
 /** The most photos one import holds, as the phone's `maxPhotosPerImport`. */
 export const maxPhotos = 50;
+/** The most photos read at once, as the phone's `photosReadAtOnce`; the rest wait their turn. */
+const photosReadAtOnce = 3;
+
+/** [photo]'s cards; none until it is read. */
+export function cardsRead({ state }: Photo): Candidate[] {
+  return state.kind === "read" ? state.cards : [];
+}
 
 /**
- * The photo import's photos and their reading: [files] start it, read in order one call at a time
- * within the user's allowance, and the list opens once every photo is read. [say] shows a message
- * under the list, cleared as a batch starts and set when the allowance refuses one added there.
+ * The photo import's photos and their reading: [files] start it, read a few at a time in order
+ * within the user's allowance. The list opens once none is left to read, or on [showCards] once
+ * one is. [say] shows a message under the list, cleared as a batch starts and set when the
+ * allowance refuses one added there.
  */
 export function usePhotoReading(files: File[], say: (message: string) => void) {
   const [photos, setPhotos] = useState(() => photosOf(files, maxPhotos));
   const photosRef = useRef(photos);
+  // The photos read together now, whose progress the screen shows.
+  const [batch, setBatch] = useState<string[]>(() => photos.map((photo) => photo.id));
   const [jobFailure, setJobFailure] = useState<PhotoFailure | null>(null);
   const [note, setNote] = useState("");
-  const [listOpen, setListOpen] = useState(false);
-  const pumping = useRef(false);
+  const [showing, setShowing] = useState(false);
+  const reads = useRef(new Map<string, AbortController>());
   const closed = useRef(false);
   const started = useRef(false);
 
   function change(next: (current: Photo[]) => Photo[]) {
     photosRef.current = next(photosRef.current);
     setPhotos(photosRef.current);
-    // Once every photo is read, the list opens; photos added later return to it.
-    if (photosRef.current.length && photosRef.current.every((photo) => photo.state.kind === "read"))
-      setListOpen(true);
   }
   function update(id: string, fields: Partial<Photo>) {
     change((current) =>
       current.map((photo) => (photo.id === id ? { ...photo, ...fields } : photo)),
     );
   }
-  /** Leaves out the photos [keep] refuses, and returns the photos left. */
+  /** Leaves out the photos [keep] refuses, stopping their reads, and returns the photos left. */
   function remove(keep: (photo: Photo) => boolean): Photo[] {
-    for (const photo of photosRef.current) if (!keep(photo)) URL.revokeObjectURL(photo.url);
+    for (const photo of photosRef.current) {
+      if (keep(photo)) continue;
+      reads.current.get(photo.id)?.abort();
+      URL.revokeObjectURL(photo.url);
+    }
     change((current) => current.filter(keep));
     return photosRef.current;
   }
-  async function readOne(photo: Photo): Promise<PhotoState> {
+  /** Reads [photo] to its end and answers its cards or its failure; null once it was stopped. */
+  async function readOne(
+    photo: Photo,
+    signal: AbortSignal,
+  ): Promise<Candidate[] | { failure: PhotoFailure } | null> {
     let upload = photo.upload;
     if (!upload) {
       const prepared = await preparePhoto(photo.file);
-      if (!(prepared instanceof File)) return { kind: "failed", failure: prepared };
+      if (!(prepared instanceof File)) return { failure: prepared };
       upload = prepared;
       update(photo.id, { upload });
     }
-    // A page the function leaves unread past a request's cards is read on with its cursor, with the
-    // same photo, until it is read to its end (ADR 0138).
+    // A failure keeps the cards read so far: reading the photo again starts over and adds to them.
+    let { sets } = photo;
     let cards = photo.readSoFar ?? [];
-    let cursor: string | null = null;
-    do {
-      const result = await sendPhoto(upload, cursor);
-      if ("failure" in result) {
-        // The cursor is spent; reading the photo again starts over and adds to these cards.
-        update(photo.id, { readSoFar: cards });
-        return { kind: "failed", failure: result.failure };
-      }
-      cards = appendCandidates(cards, result.cards);
-      cursor = result.cursor;
-    } while (
-      cursor &&
-      !closed.current &&
-      photosRef.current.some((current) => current.id === photo.id)
-    );
-    return { kind: "read", cards };
+    for await (const part of readPhoto(upload, signal)) {
+      if (signal.aborted) return null;
+      if ("failure" in part) return part;
+      if (part.setId && !sets.includes(part.setId)) sets = [...sets, part.setId];
+      cards = appendCandidates(cards, part.cards);
+      update(photo.id, {
+        readSoFar: cards,
+        sets,
+        cut: part.cut,
+        ...(part.unread && { unread: part.unread }),
+      });
+      if (!part.more) return cards;
+    }
+    return null;
   }
-  // Reads the waiting photos in order, one call at a time, as Server Actions run one at a time.
-  async function pump() {
-    if (pumping.current) return;
-    pumping.current = true;
-    try {
-      for (;;) {
-        const next = photosRef.current.find((photo) => photo.state.kind === "waiting");
-        if (closed.current || !next) break;
-        update(next.id, { state: { kind: "reading" } });
-        const state = await readOne(next);
-        // A photo left out or cancelled while it was read keeps nothing of its answer.
-        if (photosRef.current.some((photo) => photo.id === next.id)) update(next.id, { state });
-      }
-    } finally {
-      pumping.current = false;
+  /** Reads the waiting photos in order, [photosReadAtOnce] of them at a time. */
+  function pump() {
+    while (!closed.current && reads.current.size < photosReadAtOnce) {
+      const next = photosRef.current.find((photo) => photo.state.kind === "waiting");
+      if (!next) return;
+      const read = new AbortController();
+      reads.current.set(next.id, read);
+      update(next.id, { state: { kind: "reading" } });
+      void readOne(next, read.signal)
+        .then((result) => {
+          // A photo left out while it was read keeps nothing of its answer.
+          if (!result || read.signal.aborted) return;
+          if ("failure" in result)
+            update(next.id, { state: { kind: "failed", failure: result.failure } });
+          else {
+            update(next.id, { state: { kind: "read", cards: [] }, readSoFar: undefined });
+            changeCards((lists) => withPhoto(lists, next.id, result));
+          }
+        })
+        .finally(() => {
+          reads.current.delete(next.id);
+          pump();
+        });
     }
   }
-  async function addBatch(chosen: File[]) {
-    const batch = photosOf(chosen, maxPhotos - photosRef.current.length);
-    if (!batch.length) return;
-    change((current) => [...current, ...batch]);
-    await startBatch(batch, true);
+  /** Each photo read, with its cards. */
+  function readCards(): MadeCards[] {
+    return photosRef.current
+      .filter((photo) => photo.state.kind === "read")
+      .map((photo) => ({ id: photo.id, cards: cardsRead(photo) }));
   }
-  async function startBatch(batch: Photo[], toList: boolean) {
+  /** Puts what [next] makes of the read photos' cards in their place. */
+  function changeCards(next: (lists: MadeCards[]) => MadeCards[]) {
+    const made = new Map(next(readCards()).map(({ id, cards }) => [id, cards]));
+    change((current) =>
+      current.map((photo) => {
+        const cards = made.get(photo.id);
+        return cards ? { ...photo, state: { kind: "read", cards } } : photo;
+      }),
+    );
+  }
+  async function addBatch(chosen: File[]) {
+    const added = photosOf(chosen, maxPhotos - photosRef.current.length);
+    if (!added.length) return;
+    // Photos added while others are read join them.
+    const under = photosRef.current.some((photo) => isUnderWay(photo));
+    setBatch((current) => [...(under ? current : []), ...added.map((photo) => photo.id)]);
+    setShowing(false);
+    change((current) => [...current, ...added]);
+    await startBatch(added, true);
+  }
+  async function startBatch(added: Photo[], toList: boolean) {
     say("");
     setNote("");
     // Where the allowance cannot be read every photo is sent, and a refusal shows on its photo.
     const allowance = await readAllowance().catch(() => null);
     if (closed.current) return;
-    if (allowance?.kind === "limited" && allowance.remaining < batch.length) {
-      const left = new Set(batch.slice(allowance.remaining).map((photo) => photo.id));
+    if (allowance?.kind === "limited" && allowance.remaining < added.length) {
+      const left = new Set(added.slice(allowance.remaining).map((photo) => photo.id));
       remove((photo) => !left.has(photo.id));
       if (allowance.remaining === 0) {
         const failure: PhotoFailure = {
@@ -134,19 +183,17 @@ export function usePhotoReading(files: File[], say: (message: string) => void) {
         `${allowance.period === "day" ? "오늘" : "이번 달"} ${count}장 더 만들 수 있어요. 처음 ${count}장만 읽어요.`,
       );
     }
-    void pump();
+    pump();
   }
+  /** Reads [chosen] in place of every photo and its cards. */
   function replace(chosen: File[]) {
     setJobFailure(null);
+    setShowing(false);
     remove(() => false);
-    const batch = photosOf(chosen, maxPhotos);
-    change(() => batch);
-    void startBatch(batch, false);
-  }
-  /** Reads [chosen] in place of the photos read, back on the reading screens. */
-  function retake(chosen: File[]) {
-    setListOpen(false);
-    replace(chosen);
+    const added = photosOf(chosen, maxPhotos);
+    setBatch(added.map((photo) => photo.id));
+    change(() => added);
+    void startBatch(added, false);
   }
   // The photos chosen before the sheet opened start the job, once.
   const begin = useEffectEvent(() => {
@@ -157,8 +204,10 @@ export function usePhotoReading(files: File[], say: (message: string) => void) {
   useEffect(() => {
     closed.current = false;
     begin();
+    const under = reads.current;
     return () => {
       closed.current = true;
+      for (const read of under.values()) read.abort();
     };
   }, []);
   useEffect(
@@ -168,50 +217,59 @@ export function usePhotoReading(files: File[], say: (message: string) => void) {
     [],
   );
 
-  function retry(photo: Photo) {
-    update(photo.id, { state: { kind: "waiting" } });
-    void pump();
-  }
-  // Sends every photo whose failure sending again can help, as one action beside each row's own.
+  /** Sends again every photo whose failure sending again can help. */
   function retryFailed() {
-    change((current) =>
-      current.map((photo) =>
-        photo.state.kind === "failed" && isRetryable(photo.state.failure)
-          ? { ...photo, state: { kind: "waiting" } }
-          : photo,
-      ),
+    const again = photosRef.current.filter(
+      ({ state }) => state.kind === "failed" && isRetryable(state.failure),
     );
-    void pump();
+    if (!photosRef.current.some((photo) => isUnderWay(photo)))
+      setBatch(again.map((photo) => photo.id));
+    for (const photo of again) update(photo.id, { state: { kind: "waiting" } });
+    pump();
+  }
+  /**
+   * Leaves out the photos not sent yet, which then count for nothing. Those sent are counted
+   * already, so they are read on and their cards join the others.
+   */
+  function stopSending() {
+    remove((photo) => photo.state.kind !== "waiting");
   }
   function changeCandidate(card: Candidate) {
-    change((current) =>
-      current.map((photo) =>
-        photo.state.kind === "read"
-          ? {
-              ...photo,
-              state: {
-                ...photo.state,
-                cards: photo.state.cards.map((item) => (item.id === card.id ? card : item)),
-              },
-            }
-          : photo,
-      ),
+    changeCards((lists) =>
+      lists.map((list) => ({
+        ...list,
+        cards: list.cards.map((item) => (item.id === card.id ? card : item)),
+      })),
     );
   }
 
   return {
     photos,
+    batch: photos.filter((photo) => batch.includes(photo.id)),
+    reading: photos.some((photo) => isUnderWay(photo)),
     jobFailure,
     note,
-    listOpen,
+    /** Whether the user chose to see the cards there are while others are read. */
+    showing,
+    showCards: () => {
+      setShowing(true);
+    },
     remove,
     addBatch,
     replace,
-    retake,
-    retry,
     retryFailed,
+    /** Null while no photo waits to be sent. */
+    stopSending: photos.some((photo) => photo.state.kind === "waiting") ? stopSending : null,
+    update,
+    readCards,
+    changeCards,
     changeCandidate,
   };
+}
+
+/** Whether [photo] is being read or waits to be. */
+function isUnderWay({ state }: Photo): boolean {
+  return state.kind === "waiting" || state.kind === "reading";
 }
 
 /** Up to [room] chosen files as photos waiting to be read, each with a URL for its thumbnail. */
@@ -220,6 +278,9 @@ function photosOf(files: File[], room: number): Photo[] {
     id: v7(),
     file,
     url: URL.createObjectURL(file),
+    sets: [],
+    unread: [],
+    cut: false,
     state: { kind: "waiting" },
   }));
 }

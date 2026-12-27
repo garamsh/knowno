@@ -25,3 +25,5 @@ export { NoteSettings } from "./components/note-settings";
 export { PhotoImports } from "./components/photo-imports";
 export { readDisplayName } from "./read-display-name";
 export { readRefusal } from "./read-refusal";
+export { forwardRefinement } from "./forward-refinement";
+export { streamPhoto } from "./stream-photo";

@@ -68,7 +68,7 @@ The `extract-cards` Edge Function that turns a photo of clear study material, su
 ### Web client
 
 - The web's `decks` feature reads the same signed-in allowance, a null limit as no limit, so a batch is never cut and no note shows, and calls the existing function through an authenticated Server Action with the current user session; it changes no model, plan, quota or function configuration. Returned cards remain candidates until the user reviews and explicitly adds them ([`web-decks.md`](web-decks.md), [ADR 0122](adr/0122-create-decks-and-reviewed-cards-on-the-web.md)).
-- Browser imports accept any image the browser decodes, prepare it as the app does, upright, at most 2048 px and JPEG, under a 3 MiB upload, and stay in the current browser tab: the import reads on across the tab's pages, study included, under the same bar and leaving rules as the app's, and closing or reloading the tab ends it ([`web-decks.md`](web-decks.md), #506, [ADR 0183](adr/0183-keep-a-photo-import-reading-over-every-screen-with-one-bar-at-the-top-on-both-clients.md)). Verification substitutes extraction responses; no test calls a paid model.
+- Browser imports accept any image the browser decodes, prepare it as the app does, upright, at most 2048 px and JPEG, under a 3 MiB upload, and stay in the current browser tab: the import reads on across the tab's pages, study included, under the same bar and leaving rules as the app's, and closing or reloading the tab, signing out or signing in as another user ends it ([`web-decks.md`](web-decks.md), #506, [ADR 0183](adr/0183-keep-a-photo-import-reading-over-every-screen-with-one-bar-at-the-top-on-both-clients.md)). Verification substitutes extraction responses; no test calls a paid model.
 
 ### Model call
 
@@ -402,7 +402,6 @@ The `extract-cards` Edge Function that turns a photo of clear study material, su
 
 ## Open questions
 
-- How the web's photo read meets the retry: it aborts at 90 s (`web/src/features/decks/read-photo.ts`), so a retry after a first call timed out at 60 s ends after the web has shown a failure, the photo counted and its cards lost (ADR 0130).
 - On Android, the system may end the app while the photo picker is open; the picked photo is then lost and the user picks again. `image_picker`'s `retrieveLostData` could recover it.
 - How to make prompt v10 as faithful as v9. The PM's run of `--prompts v9,v10` on 2026-10-31 gave both 0 invalid outputs, vocabulary F1 99.7 and 0 numbered fronts. v10 invented 7.8 against 0.0, gave unprinted labels 6.3 against 0.0, and dropped table blanks to 70.8 against 95.8 and cloze blanks to 0.0 against 100.0, so it is not activated (ADR 0124's measured result). A follow-up issue retunes it. The dry estimate still prices a fixed `TYPICAL_PROMPT_TOKENS` a call, which the contract's 5,880 characters do not change.
 - Whether samples 90 and 91 read every entry under `today`: the PM's paid run decides it.

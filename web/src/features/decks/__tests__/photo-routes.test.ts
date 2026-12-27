@@ -1,0 +1,281 @@
+import { http, HttpResponse } from "msw";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { POST as readPhotoRoute } from "@/app/api/photo-cards/route";
+import { POST as refineRoute } from "@/app/api/photo-cards/refine/route";
+import { readEvents } from "@/supabase/event-stream";
+import { supabaseUrl, testAccessToken } from "@/testing/mocks/handlers";
+import { server } from "@/testing/mocks/server";
+import { setRequestCookies } from "@/testing/next-headers";
+import { jpegBytes } from "@/testing/photos";
+import { signedInCookies } from "@/testing/session";
+
+vi.mock("next/headers", () => import("@/testing/next-headers"));
+
+const card = { kind: "note", type: "concept", front: "수도", answer: "서울", topic: "도시" };
+const image = Buffer.from(jpegBytes).toString("base64");
+const read = `${supabaseUrl}/functions/v1/extract-cards`;
+const refine = `${supabaseUrl}/functions/v1/assistant/refine`;
+const routes = [
+  ["the reading", readPhotoRoute, read, 3 * 1024 * 1024],
+  ["the refining", refineRoute, refine, 5 * 1024 * 1024],
+] as const;
+
+const log = vi.spyOn(console, "info");
+beforeEach(async () => {
+  log.mockReset().mockImplementation(() => undefined);
+  setRequestCookies(await signedInCookies());
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/** A request as the browser sends one from a page of [site]. */
+function request(body: BodyInit, init: RequestInit = {}, site = "same-origin") {
+  return new Request("https://knowno.test/api/photo-cards", {
+    method: "POST",
+    body,
+    headers: { "Sec-Fetch-Site": site },
+    ...init,
+  });
+}
+const photo = new Uint8Array(jpegBytes);
+
+/** The answers [response] streams, in their order. */
+async function answersOf(response: Response) {
+  if (!response.body) throw new Error("no stream");
+  const answers: unknown[] = [];
+  for await (const event of readEvents(response.body)) answers.push(JSON.parse(event.data));
+  return answers;
+}
+
+/** What the event [next] read holds. */
+function dataOf(next: IteratorResult<{ data: string }, void>): unknown {
+  if (next.done) throw new Error("the stream ended");
+  return JSON.parse(next.value.data);
+}
+
+describe.each(routes)("%s's address", (_, route, upstream, most) => {
+  /** Counts what reaches the function. */
+  function counted() {
+    const sent = { count: 0 };
+    server.use(
+      http.post(upstream, () => {
+        sent.count += 1;
+        return HttpResponse.json({ cards: [card] });
+      }),
+    );
+    return sent;
+  }
+  it("passes a signed-in user's own request on", async () => {
+    const sent = counted();
+    const response = await route(request(photo));
+    await response.text();
+    expect([response.status, sent.count]).toEqual([200, 1]);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+  });
+  it("refuses one with no session before the function is called", async () => {
+    const sent = counted();
+    setRequestCookies([]);
+    expect((await route(request(photo))).status).toBe(401);
+    expect(sent.count).toBe(0);
+  });
+  it.each(["cross-site", "same-site", "none"])(
+    "refuses one the browser says came %s, signed in or not",
+    async (site) => {
+      const sent = counted();
+      expect((await route(request(photo, {}, site))).status).toBe(403);
+      expect(sent.count).toBe(0);
+    },
+  );
+  it("takes a body of its bound and refuses one a byte past it", async () => {
+    const sent = counted();
+    const body = (size: number) => {
+      const bytes = new Uint8Array(size);
+      bytes.set(jpegBytes);
+      return bytes;
+    };
+    const taken = await route(request(body(most)));
+    await taken.text();
+    expect([taken.status, sent.count]).toEqual([200, 1]);
+    expect((await route(request(body(most + 1)))).status).toBe(413);
+    expect(sent.count).toBe(1);
+  });
+});
+
+describe("the reading of a photo", () => {
+  it("refuses what is no JPEG, PNG or WebP", async () => {
+    expect((await readPhotoRoute(request("text"))).status).toBe(415);
+    expect((await readPhotoRoute(request(""))).status).toBe(415);
+  });
+  it("streams each part of a page as it is read, sending the cursor back with the same photo", async () => {
+    const bodies: unknown[] = [];
+    const { promise: held, resolve: release } = Promise.withResolvers<void>();
+    const parts = [
+      { cards: [card], partial: true, cursor: "next" },
+      { cards: [], partial: false },
+    ];
+    server.use(
+      http.post(read, async ({ request }) => {
+        expect(request.headers.get("authorization")).toBe(`Bearer ${testAccessToken}`);
+        bodies.push(await request.json());
+        if (bodies.length === 2) await held;
+        return HttpResponse.json(parts[bodies.length - 1]);
+      }),
+    );
+    const response = await readPhotoRoute(request(photo));
+    expect(response.headers.get("Content-Type")).toBe("text/event-stream");
+    if (!response.body) throw new Error("no stream");
+    const events = readEvents(response.body);
+    // The first part comes while the second is still being read.
+    const first = await events.next();
+    expect(dataOf(first)).toEqual({ status: 200, body: parts[0] });
+    release();
+    const second = await events.next();
+    expect(dataOf(second)).toEqual({ status: 200, body: parts[1] });
+    expect((await events.next()).done).toBe(true);
+    expect(bodies).toEqual([
+      { image, unread: true },
+      { image, unread: true, cursor: "next" },
+    ]);
+  });
+  it("reads on only from a cursor beside partial true", async () => {
+    for (const body of [
+      { cards: [card], partial: "yes", cursor: "next" },
+      { cards: [card], partial: true },
+      { cards: [card], partial: true, cursor: "" },
+      { cards: [card], cursor: "next" },
+    ]) {
+      server.use(http.post(read, () => HttpResponse.json(body)));
+      expect(await answersOf(await readPhotoRoute(request(photo)))).toEqual([
+        { status: 200, body },
+      ]);
+    }
+  });
+  it("stops at the part under way once the browser goes, never asking for the rest of the page", async () => {
+    const { promise: arrived, resolve: arrive } = Promise.withResolvers<void>();
+    let count = 0;
+    server.use(
+      http.post(read, async () => {
+        count += 1;
+        if (count === 1) return HttpResponse.json({ cards: [card], partial: true, cursor: "a" });
+        arrive();
+        return new Promise<never>(() => undefined);
+      }),
+    );
+    const response = await readPhotoRoute(request(photo));
+    const reader = response.body?.getReader();
+    await reader?.read();
+    await arrived;
+    await reader?.cancel();
+    await vi.waitFor(() => {
+      expect(log).toHaveBeenCalledTimes(2);
+    });
+    expect(JSON.parse(String(log.mock.calls[1]?.[0]))).toMatchObject({ status: "left" });
+    expect(count).toBe(2);
+  });
+  it("passes a failure on with its body, sending the photo once", async () => {
+    let count = 0;
+    server.use(
+      http.post(read, () => {
+        count += 1;
+        return HttpResponse.json({ error: "model_error" }, { status: 502 });
+      }),
+    );
+    expect(await answersOf(await readPhotoRoute(request(photo)))).toEqual([
+      { status: 502, body: { error: "model_error" } },
+    ]);
+    expect(count).toBe(1);
+  });
+  it("sends a photo once more after no response, and logs one line without the photo or the token", async () => {
+    let count = 0;
+    server.use(
+      http.post(read, () => {
+        count += 1;
+        return count === 1 ? HttpResponse.error() : HttpResponse.json({ cards: [card] });
+      }),
+    );
+    expect(await answersOf(await readPhotoRoute(request(photo)))).toMatchObject([{ status: 200 }]);
+    expect(count).toBe(2);
+    expect(log).toHaveBeenCalledTimes(1);
+    const line = String(log.mock.calls[0]?.[0]);
+    expect(JSON.parse(line)).toMatchObject({
+      event: "read_photo",
+      status: 200,
+      attempts: 2,
+      cards: 1,
+      ms: expect.any(Number) as unknown,
+    });
+    expect(line).not.toContain(testAccessToken);
+    expect(line).not.toContain(image);
+  });
+  it("gives up after a second request with no response", async () => {
+    let count = 0;
+    server.use(
+      http.post(read, () => {
+        count += 1;
+        return HttpResponse.error();
+      }),
+    );
+    expect(await answersOf(await readPhotoRoute(request(photo)))).toMatchObject([{ status: 503 }]);
+    expect(count).toBe(2);
+  });
+  it("waits out the function's worst case, about 135 s, and stops before its 150 s wall clock, sending once", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    // Node's own timeout signal runs on a timer the fake clock does not move; this one does.
+    const timeouts = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+      const controller = new AbortController();
+      setTimeout(() => {
+        controller.abort(new DOMException("signal timed out", "TimeoutError"));
+      }, ms);
+      return controller.signal;
+    });
+    for (const [answersIn, status] of [
+      [139_000, 200],
+      [600_000, 503],
+    ] as const) {
+      let count = 0;
+      const { promise: arrived, resolve: arrive } = Promise.withResolvers<void>();
+      server.use(
+        http.post(read, async () => {
+          count += 1;
+          const answered = new Promise((done) => setTimeout(done, answersIn));
+          arrive();
+          await answered;
+          return HttpResponse.json({ cards: [card] });
+        }),
+      );
+      const answers = answersOf(await readPhotoRoute(request(photo)));
+      await arrived;
+      await vi.advanceTimersByTimeAsync(149_000);
+      expect(await answers).toMatchObject([{ status }]);
+      expect(count).toBe(1);
+    }
+    timeouts.mockRestore();
+  });
+});
+
+describe("the refining of cards", () => {
+  it("passes the body and the function's own status and answer through, logging neither", async () => {
+    let got: unknown;
+    server.use(
+      http.post(refine, async ({ request }) => {
+        got = await request.json();
+        return HttpResponse.json({ error: "no_changes" }, { status: 422 });
+      }),
+    );
+    const body = { set_ids: ["a"], cards: [], ask: { kind: "easier" } };
+    const response = await refineRoute(request(JSON.stringify(body)));
+    expect(response.status).toBe(422);
+    expect(await response.json()).toEqual({ error: "no_changes" });
+    expect(got).toEqual(body);
+    expect(JSON.parse(String(log.mock.calls[0]?.[0]))).toEqual({
+      event: "refine_cards",
+      status: 422,
+      ms: expect.any(Number) as unknown,
+    });
+  });
+  it("answers 503 where the function cannot be reached", async () => {
+    server.use(http.post(refine, () => HttpResponse.error()));
+    expect((await refineRoute(request("{}"))).status).toBe(503);
+  });
+});
