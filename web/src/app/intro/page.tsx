@@ -1,12 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
-import { LockupOnHero, Mascot } from "@/design/brand";
+import { LockupOnHero } from "@/design/brand";
 import { PageLoadLink } from "@/design/page-load-link";
 import { LegalLinks, SellerInfo } from "@/features/legal";
 
 import { listed } from "../site";
-import { PhotoScene, RecallScene, ReviewDaysScene } from "./_components/scenes";
+import { PhotoScene, RecallScene, ReviewDaysScene, SmilingFoot } from "./_components/scenes";
 
 const title = "알아몰라 - 잊을 때쯤 다시 보여 주는 암기 서비스";
 const description =
@@ -155,7 +155,7 @@ export default function IntroPage() {
           <h2 className="text-intro-heading text-balance">오늘 외울 것부터 시작해 보세요</h2>
           <StartLink className="mt-7 md:mt-10" />
           <div className="mt-10 aspect-[1024/640] w-65 max-w-full overflow-hidden md:mt-12 md:w-107">
-            <Mascot expression="happy" className="h-auto w-full" />
+            <SmilingFoot />
           </div>
         </section>
       </main>

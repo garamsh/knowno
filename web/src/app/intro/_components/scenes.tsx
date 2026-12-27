@@ -247,3 +247,12 @@ export function ReviewDaysScene() {
     </Scene>
   );
 }
+
+/** The mascot smiling under the page's last way in, cut off by the section's foot; it says nothing. */
+export function SmilingFoot() {
+  return (
+    <svg aria-hidden viewBox="0 0 1024 640" className="h-auto w-full">
+      <Character drawing="smiling" x={0} y={0} size={1024} />
+    </svg>
+  );
+}
