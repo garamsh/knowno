@@ -4,7 +4,7 @@ import { formOf } from "../../../supabase/functions/_shared/card_forms.ts";
 import type { Proposal } from "../../../supabase/functions/assistant/tools.ts";
 import type { Exchange, Reply } from "./chat.ts";
 import { fakeOpenRouter, listed } from "./fake_openrouter.ts";
-import { asks, grade, outOfTone } from "./grade.ts";
+import { asks, grade, outOfTone, saysAgain } from "./grade.ts";
 import { type Candidate, Provider, usageOf, worstUsd } from "./provider.ts";
 import { CANDIDATES, play, promptText } from "./run.ts";
 import { costOf, Ledger } from "./spend.ts";
@@ -273,6 +273,34 @@ Deno.test("a card said again in a later draft, one of an unread part and one tha
     ]),
     ["앱 사정을 말하지 않음"],
   );
+});
+
+Deno.test("a card repeats an earlier one by its facts, not by its sentence", () => {
+  const cases: [boolean, string, string][] = [
+    [
+      true,
+      "조선 세종 때 측우기를 만든 장영실은 어떤 신분이었나요? / 노비",
+      "조선에서 측우기를 만든 사람은 누구인가요? / 장영실—세종 때 노비 신분에서 발탁",
+    ],
+    [
+      true,
+      "고려 광종 때 호족을 누르는 계기가 된 제도는? / 노비안검법",
+      "고려에서 호족을 누른 제도와 왕은? / 광종 때 노비안검법으로 호족을 누름",
+    ],
+    [
+      false,
+      "사암과 석회암은 어떤 암석의 예인가요? / 퇴적암의 예예요.",
+      "현무암과 화강암은 어떤 암석의 예인가요? / 화성암의 예예요.",
+    ],
+    [
+      false,
+      "우심실의 역할은? / 폐로 혈액을 내보낸다.",
+      "좌심실의 역할과 특징은? / 온몸으로 혈액을 내보내며, 심장 벽이 가장 두껍다.",
+    ],
+  ];
+  for (const [again, card, other] of cases) {
+    assert.equal(saysAgain(card, other), again, card);
+  }
 });
 
 Deno.test("the notes after the conversation hold each card once", () => {

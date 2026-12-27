@@ -91,22 +91,54 @@ const SAME_FROM = 0.55;
 
 /** The pairs of neighbouring letters and digits of [text]. */
 function pairs(text: string): Set<string> {
-  const letters = [...text.normalize("NFKC").toLowerCase()].filter((c) =>
-    /[\p{L}\p{N}]/u.test(c)
-  );
+  const letters = [...squeezed(text)].filter((c) => /[\p{L}\p{N}]/u.test(c));
   return new Set(letters.slice(1).map((c, i) => `${letters[i]}${c}`));
 }
 
+/** Korean's question words, which say nothing of what a card is about. */
+const ASKING = /^(무엇|무슨|어떤|어떻|어느|어디|누구|언제|얼마|몇|왜)/;
+/** Particles and endings a word may close with, the longest first. */
+const ENDING =
+  /(?:으로부터|에서부터|이라는|이라고|이에요|에서는|에게서|인가요|으로는|라는|라고|에서|에게|으로|부터|까지|이며|이고|이다|예요|처럼|보다|에는|와의|과의|[은는이가을를의에와과도로란요며고])$/;
+
+/** The words of [text] that say what it is about, without particles and question words. */
+function subjects(text: string): string[] {
+  const words = text.normalize("NFKC").toLowerCase().match(/[\p{L}\p{N}]+/gu) ??
+    [];
+  const stems = words.filter((word) => !ASKING.test(word)).map((word) => {
+    const stem = word.replace(ENDING, "");
+    return stem.length >= 2 ? stem : word;
+  });
+  return [...new Set(stems.filter((stem) => /^\d+$|../u.test(stem)))];
+}
+
+/** The share of what [text] is about that [other] holds, a longer word by its first two letters. */
+function covered(text: string, other: string): number {
+  const said = squeezed(other);
+  const theirs = subjects(other);
+  const mine = subjects(text);
+  const found = mine.filter((word) =>
+    said.includes(word) ||
+    (word.length >= 3 &&
+      theirs.some((their) => their.startsWith(word.slice(0, 2))))
+  );
+  return found.length / Math.max(1, mine.length);
+}
+
 /**
- * Whether [card] says what [other] does, in other words or asked the other way round: most of their
- * letter pairs are the same, and so are half of its last part's, its answer, which tells it from a
- * card that asks the same of another thing.
+ * Whether [card] says what [other] does, in other words, in part or asked the other way round. What
+ * it is about must be there, which a card that asks the same of another thing fails, and so must its
+ * answer, its last part; the thresholds are read off every card of six full runs.
  */
 export function saysAgain(card: string, other: string): boolean {
-  const [a, b] = [pairs(card), pairs(other)];
-  const answer = pairs(card.split(" / ").at(-1) ?? "");
+  const answer = card.split(" / ").at(-1) ?? "";
+  const about = covered(card, other);
+  if (about < 0.6) return false;
+  const answered = covered(answer, other);
+  if (answered === 1 || (about >= 0.75 && answered >= 0.6)) return true;
+  const [a, b, c] = [pairs(card), pairs(other), pairs(answer)];
   return 2 * a.intersection(b).size >= SAME_FROM * (a.size + b.size) &&
-    2 * answer.intersection(b).size >= answer.size;
+    2 * c.intersection(b).size >= c.size;
 }
 
 /** The cards of each proposal that say what a card of an earlier one said, beside that card. */
