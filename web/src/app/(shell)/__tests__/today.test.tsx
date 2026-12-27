@@ -923,7 +923,7 @@ describe("홈 and the 노트 page", () => {
     // Its one action, the primary on the ground, opens the one note with its 카드 추가 sheet up.
     const add = screen.getByRole("link", { name: "카드 추가" });
     expect(add).toHaveClass("bg-primary");
-    expect(add).toHaveAttribute("href", `/decks/${uuidOf("d-fr")}?adding=1`);
+    expect(add).toHaveAttribute("href", `/decks/${uuidOf("d-fr")}#adding`);
     cleanup();
 
     // With several notes, it leads to the 노트 page instead.

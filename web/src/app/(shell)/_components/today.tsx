@@ -241,9 +241,7 @@ function AddCards({ decks }: { decks: Deck[] }) {
   const [only] = decks;
   return (
     <Link
-      href={
-        decks.length === 1 && only ? `/decks/${encodeURIComponent(only.id)}?adding=1` : "/decks"
-      }
+      href={decks.length === 1 && only ? `/decks/${encodeURIComponent(only.id)}#adding` : "/decks"}
       className={`${buttonClass("primary", "cta")} w-full`}
     >
       {decks.length === 1 ? "카드 추가" : "노트에서 카드 추가"}
