@@ -51,10 +51,8 @@ class AssistantChatScreen extends ConsumerStatefulWidget {
 }
 
 class _AssistantChatScreenState extends ConsumerState<AssistantChatScreen> {
-  late final _chat = ref.read(assistantProvider.notifier);
-  late final _text = TextEditingController(
-    text: ref.read(assistantProvider).conversation.draft,
-  );
+  late final AssistantController _chat;
+  late final TextEditingController _text;
 
   late final _past = !ref.read(assistantOfferedProvider);
 
@@ -64,6 +62,10 @@ class _AssistantChatScreenState extends ConsumerState<AssistantChatScreen> {
   @override
   void initState() {
     super.initState();
+    _chat = ref.read(assistantProvider.notifier);
+    _text = TextEditingController(
+      text: ref.read(assistantProvider).conversation.draft,
+    );
     if (!_past) unawaited(_chat.refreshAllowance());
   }
 
