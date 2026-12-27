@@ -206,11 +206,15 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
     required DeckVisibility visibility,
   }) {
     final query = _query.trim().toLowerCase();
+    // Reading every card's text takes long enough to drop frames in a large
+    // deck, so it is read only for a search.
     final rows = [
       for (final card in cards)
-        if ([card.front, card.back].any(
-          (side) => describeContent(l10n, side).toLowerCase().contains(query),
-        ))
+        if (query.isEmpty ||
+            [card.front, card.back].any(
+              (side) =>
+                  describeContent(l10n, side).toLowerCase().contains(query),
+            ))
           card,
     ];
     return [
