@@ -573,32 +573,17 @@ class StudySession extends ChangeNotifier {
   }
 
   /// Queues the rescheduling of [card] behind every earlier write to the
-  /// repository, this session's and any closed one's: its
-  /// written answers in this session, as they stand now, replayed from its
-  /// state when the session opened, then written with that state.
+  /// repository, this session's and any closed one's: its written answers in
+  /// this session, as they stand now, stored with the state all its answers
+  /// lead to.
   void _write(CardId card) {
     final history = [
       for (final answered in _answers)
         if (answered.card.id == card) answered.review,
     ];
-    final before = _before[card];
     _writes = _repository.queueWrite(() async {
       try {
-        var after = await _scheduler.review(
-          before,
-          history.first.answer,
-          history.first.reviewedAt,
-          fuzz: history.first.fuzzFactor,
-        );
-        for (final review in history.skip(1)) {
-          after = await _scheduler.review(
-            after,
-            review.answer,
-            review.reviewedAt,
-            fuzz: review.fuzzFactor,
-          );
-        }
-        await _repository.record(card, history, after, at: _clock());
+        await _repository.record(card, history, _scheduler.fold, at: _clock());
       } on StudyFailure catch (failure) {
         _onFailure(failure);
       }

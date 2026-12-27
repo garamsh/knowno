@@ -141,7 +141,7 @@ void main() {
       expect(await device.store.hasUnsynced(), isFalse);
       // Control: the queue is more than one request may hold.
       expect(sizes['cards']!.fold(0, (a, b) => a + b), greaterThan(500000));
-      expect(sizes.keys, containsAll(['decks', 'reviews', 'card_states']));
+      expect(sizes.keys, containsAll(['decks', 'reviews', 'card_memories']));
       for (final MapEntry(key: table, value: bytes) in sizes.entries) {
         expect(bytes.reduce(max), lessThan(250000), reason: table);
       }

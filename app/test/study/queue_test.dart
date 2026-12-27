@@ -93,7 +93,7 @@ class _Decks {
           fuzzFactor: FuzzFactor.draw(FirstDraw()),
         ),
       ],
-      state,
+      (_, _) async => state,
       at: DateTime.utc(2026, 9, 1),
     );
   }
@@ -122,7 +122,7 @@ class _Decks {
           fuzzFactor: FuzzFactor.draw(FirstDraw()),
         ),
       ],
-      CardState(
+      (_, _) async => CardState(
         stability: 7,
         difficulty: 5,
         lastReview: at,

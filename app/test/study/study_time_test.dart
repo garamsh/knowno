@@ -170,7 +170,8 @@ void main() {
               fuzzFactor: FuzzFactor.draw(FirstDraw()),
             ),
         ],
-        state ??
+        (_, _) async =>
+            state ??
             CardState(
               stability: 30,
               difficulty: 5,

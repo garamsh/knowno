@@ -15,7 +15,7 @@ import '../media/fakes.dart';
 /// One device: its own in-memory database and media directory, the
 /// repositories that write them, and the synchronizer that syncs it through
 /// [server], its media through [mediaServer]. [db] is a database already on the
-/// device; [refolded] has the states refolded once.
+/// device.
 class Device {
   Device(
     this.name,
@@ -24,7 +24,6 @@ class Device {
     int pageSize = 500,
     MediaServer? mediaServer,
     AppDatabase? db,
-    RefoldedAccounts? refolded,
   }) : db = db ?? AppDatabase(NativeDatabase.memory()),
        mediaDirectory = newMediaDirectory() {
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -43,12 +42,7 @@ class Device {
     );
     study = StudyRepository(this.db, newId: _newId);
     store = SyncStore(this.db, scheduler, clock: () => now);
-    synchronizer = Synchronizer(
-      store,
-      server,
-      refolded: refolded,
-      pageSize: pageSize,
-    );
+    synchronizer = Synchronizer(store, server, pageSize: pageSize);
   }
 
   final String name;
@@ -75,7 +69,7 @@ class Device {
   ];
 
   /// Rates [card] at [now] (`good` or `again`) and stores the review and the
-  /// state the engine folds the card's reviews into, unsynced, as a study
+  /// memory the engine folds the card's reviews into, unsynced, as a study
   /// session leaves them.
   Future<void> answer(CardId card, String rating, {double fuzz = 0.5}) async {
     await db
@@ -91,45 +85,24 @@ class Device {
             updatedAt: now,
           ),
         );
-    final state = (await foldOf(card))!;
-    await db
-        .into(db.cardStates)
-        .insertOnConflictUpdate(
-          CardStatesCompanion.insert(
-            cardId: card.value,
-            stability: state.stability,
-            difficulty: state.difficulty,
-            lastReview: state.lastReview,
-            due: state.due,
-            updatedAt: now,
-            dirty: const Value(true),
-          ),
-        );
+    await db.transaction(
+      () => storeMemory(db, card.value, scheduler.fold, at: now),
+    );
   }
 
-  /// The stored state of [card], as the engine's parts.
-  Future<CardStateRow?> stateOf(CardId card) => (db.select(
-    db.cardStates,
+  /// The stored memory of [card].
+  Future<CardMemoryRow?> stateOf(CardId card) => (db.select(
+    db.cardMemories,
   )..where((row) => row.cardId.equals(card.value))).getSingleOrNull();
 
-  /// The state the engine reaches folding every stored review of [card].
-  Future<
-    ({double stability, double difficulty, DateTime lastReview, DateTime due})?
-  >
-  foldOf(CardId card) async {
-    final reviews = await (db.select(
+  /// The state the engine reaches folding every stored review of [card] under
+  /// the models stored.
+  Future<CardState?> foldOf(CardId card) async => scheduler.fold(
+    await (db.select(
       db.reviews,
-    )..where((row) => row.cardId.equals(card.value))).get();
-    final state = await scheduler.fold(reviews);
-    return state == null
-        ? null
-        : (
-            stability: state.stability,
-            difficulty: state.difficulty,
-            lastReview: state.lastReview,
-            due: state.due,
-          );
-  }
+    )..where((row) => row.cardId.equals(card.value))).get(),
+    await db.select(db.scheduleModels).get(),
+  );
 
   Future<void> close() async {
     await db.close();

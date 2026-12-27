@@ -5,12 +5,13 @@ import 'package:flutter/foundation.dart';
 
 import '../../database/database.dart';
 import '../../deck/deck.dart';
+import 'card_memory.dart';
 import 'failure.dart';
 import 'model.dart';
 import 'queue.dart' show defaultDailyMinutes;
 
-/// Reads and writes the study domain's tables: card states, reviews and the
-/// study settings.
+/// Reads and writes the study domain's tables: card memories, reviews and the
+/// study settings, and reads the models the account has run.
 ///
 /// A failed read reaches the caller as [StudyStorageFailure], and a failed
 /// write as [AnswerNotSaved].
@@ -23,7 +24,7 @@ class StudyRepository {
   /// An event after each write to the cards, their states or the reviews,
   /// whoever writes: a session's answer, an edit or a sync's pull.
   Stream<void> get changes => _db.tableUpdates(
-    TableUpdateQuery.onAllTables([_db.cards, _db.cardStates, _db.reviews]),
+    TableUpdateQuery.onAllTables([_db.cards, _db.cardMemories, _db.reviews]),
   );
 
   /// The last write [queueWrite] queued while it runs; each runs after the
@@ -68,24 +69,29 @@ class StudyRepository {
 
   /// The stored state of each of [cards] that has one; a card never reviewed
   /// is absent.
-  Future<Map<CardId, CardState>> statesOf(
-    List<CardId> cards,
-  ) => _read(() async {
-    final query = _db.select(_db.cardStates)
-      ..where((row) => row.cardId.isIn([for (final card in cards) card.value]));
-    return {
-      for (final row in await query.get()) CardId(row.cardId): _toState(row),
-    };
-  });
+  Future<Map<CardId, CardState>> statesOf(List<CardId> cards) =>
+      _read(() async {
+        final query = _db.select(_db.cardMemories)
+          ..where(
+            (row) => row.cardId.isIn([for (final card in cards) card.value]),
+          );
+        return {
+          for (final row in await query.get()) CardId(row.cardId): stateOf(row),
+        };
+      });
 
-  /// Stores [reviews] of [card] and the card's [state] after the last of
-  /// them, in one transaction, each row edited [at] and left for sync to
-  /// push. A review already stored under the same id is replaced, which is how
-  /// a toggled answer is rewritten.
+  /// Stores [reviews] of [card], then the state [fold] computes from every
+  /// stored review of it, in one transaction, each row edited [at] and left
+  /// for sync to push. A review already stored under the same id is replaced,
+  /// which is how a toggled answer is rewritten; one a sync pulled meanwhile
+  /// is counted too.
+  ///
+  /// Throws the [SchedulingFailure] of reviews the engine refuses, and then
+  /// stores nothing.
   Future<void> record(
     CardId card,
     List<Review> reviews,
-    CardState state, {
+    Fold fold, {
     required DateTime at,
   }) async {
     try {
@@ -106,20 +112,10 @@ class StudyRepository {
                 ),
               );
         }
-        await _db
-            .into(_db.cardStates)
-            .insertOnConflictUpdate(
-              CardStateRow(
-                cardId: card.value,
-                stability: state.stability,
-                difficulty: state.difficulty,
-                lastReview: state.lastReview,
-                due: state.due,
-                updatedAt: at,
-                dirty: true,
-              ),
-            );
+        await storeMemory(_db, card.value, fold, at: at);
       });
+    } on StudyFailure {
+      rethrow;
     } on Exception catch (cause, stackTrace) {
       Error.throwWithStackTrace(AnswerNotSaved(cause), stackTrace);
     }
@@ -130,9 +126,9 @@ class StudyRepository {
 
   /// The stored state of every reviewed card, across every deck.
   Future<Map<CardId, CardState>> allStates() => _read(() async {
-    final query = _db.select(_db.cardStates);
+    final query = _db.select(_db.cardMemories);
     return {
-      for (final row in await query.get()) CardId(row.cardId): _toState(row),
+      for (final row in await query.get()) CardId(row.cardId): stateOf(row),
     };
   });
 
@@ -261,6 +257,10 @@ class StudyRepository {
     )..orderBy([(row) => OrderingTerm.asc(row.reviewedAt)])).get(),
   );
 
+  /// The models the account has run, each since a time.
+  Future<List<ScheduleModelRow>> scheduleModels() =>
+      _read(() => _db.select(_db.scheduleModels).get());
+
   Future<T> _read<T>(Future<T> Function() read) async {
     if (_writing case final writing?) await writing;
     try {
@@ -269,11 +269,4 @@ class StudyRepository {
       Error.throwWithStackTrace(StudyStorageFailure(cause), stackTrace);
     }
   }
-
-  CardState _toState(CardStateRow row) => CardState(
-    stability: row.stability,
-    difficulty: row.difficulty,
-    lastReview: row.lastReview,
-    due: row.due,
-  );
 }

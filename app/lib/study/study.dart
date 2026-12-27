@@ -4,6 +4,7 @@ library;
 
 export 'src/autoplay.dart' show AutoplayAudioRow;
 export 'src/card_preview_screen.dart' show CardPreviewScreen;
+export 'src/card_memory.dart' show storeMemory;
 export 'src/daily_minutes_sheet.dart' show DailyMinutesRow, FirstDailyMinutes;
 export 'src/markup_engine.dart' show BridgeMarkupEngine;
 export 'src/failure.dart' show SchedulingFailure;

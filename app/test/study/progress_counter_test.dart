@@ -70,10 +70,13 @@ void main() {
           DuplicateFront() => fail('the deck held no duplicate'),
         };
         await db
-            .into(db.cardStates)
+            .into(db.cardMemories)
             .insert(
-              CardStatesCompanion.insert(
+              CardMemoriesCompanion.insert(
                 cardId: known.value,
+
+                model: 6,
+                reviewCount: 1,
                 stability: 30,
                 difficulty: 5,
                 lastReview: now.subtract(const Duration(days: 30)),

@@ -41,9 +41,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MemoryParts dco_decode_box_autoadd_memory_parts(dynamic raw);
 
   @protected
-  MemoryStateParts dco_decode_box_autoadd_memory_state_parts(dynamic raw);
-
-  @protected
   Schedule dco_decode_box_autoadd_schedule(dynamic raw);
 
   @protected
@@ -113,9 +110,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MemoryParts dco_decode_memory_parts(dynamic raw);
 
   @protected
-  MemoryStateParts dco_decode_memory_state_parts(dynamic raw);
-
-  @protected
   Model dco_decode_model(dynamic raw);
 
   @protected
@@ -131,9 +125,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
 
   @protected
-  MemoryStateParts? dco_decode_opt_box_autoadd_memory_state_parts(dynamic raw);
-
-  @protected
   Schedule? dco_decode_opt_box_autoadd_schedule(dynamic raw);
 
   @protected
@@ -144,9 +135,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Schedule dco_decode_schedule(dynamic raw);
-
-  @protected
-  Scheduled dco_decode_scheduled(dynamic raw);
 
   @protected
   Today dco_decode_today(dynamic raw);
@@ -180,11 +168,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   MemoryParts sse_decode_box_autoadd_memory_parts(SseDeserializer deserializer);
-
-  @protected
-  MemoryStateParts sse_decode_box_autoadd_memory_state_parts(
-    SseDeserializer deserializer,
-  );
 
   @protected
   Schedule sse_decode_box_autoadd_schedule(SseDeserializer deserializer);
@@ -270,9 +253,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MemoryParts sse_decode_memory_parts(SseDeserializer deserializer);
 
   @protected
-  MemoryStateParts sse_decode_memory_state_parts(SseDeserializer deserializer);
-
-  @protected
   Model sse_decode_model(SseDeserializer deserializer);
 
   @protected
@@ -288,11 +268,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
 
   @protected
-  MemoryStateParts? sse_decode_opt_box_autoadd_memory_state_parts(
-    SseDeserializer deserializer,
-  );
-
-  @protected
   Schedule? sse_decode_opt_box_autoadd_schedule(SseDeserializer deserializer);
 
   @protected
@@ -303,9 +278,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Schedule sse_decode_schedule(SseDeserializer deserializer);
-
-  @protected
-  Scheduled sse_decode_scheduled(SseDeserializer deserializer);
 
   @protected
   Today sse_decode_today(SseDeserializer deserializer);
@@ -343,12 +315,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_memory_parts(
     MemoryParts self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_box_autoadd_memory_state_parts(
-    MemoryStateParts self,
     SseSerializer serializer,
   );
 
@@ -461,12 +427,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_memory_parts(MemoryParts self, SseSerializer serializer);
 
   @protected
-  void sse_encode_memory_state_parts(
-    MemoryStateParts self,
-    SseSerializer serializer,
-  );
-
-  @protected
   void sse_encode_model(Model self, SseSerializer serializer);
 
   @protected
@@ -485,12 +445,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_opt_box_autoadd_memory_state_parts(
-    MemoryStateParts? self,
-    SseSerializer serializer,
-  );
-
-  @protected
   void sse_encode_opt_box_autoadd_schedule(
     Schedule? self,
     SseSerializer serializer,
@@ -504,9 +458,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_schedule(Schedule self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_scheduled(Scheduled self, SseSerializer serializer);
 
   @protected
   void sse_encode_today(Today self, SseSerializer serializer);

@@ -20,33 +20,32 @@ import 'fixtures.dart';
 /// know" ten minutes out, within the day, at once.
 class _InstantScheduler implements Scheduler {
   @override
-  Future<CardState?> fold(List<ReviewRow> reviews) =>
-      throw UnimplementedError('sessions do not fold');
-
-  @override
-  Future<List<CardState>> history(List<ReviewRow> reviews) =>
-      throw UnimplementedError('sessions do not fold');
+  Future<List<CardState>> history(
+    List<ReviewRow> reviews,
+    List<ScheduleModelRow> models,
+  ) => throw UnimplementedError('sessions read no history');
 
   @override
   Future<double> retrievability(CardState state, DateTime at) =>
       throw UnimplementedError('sessions read no recall');
 
   @override
-  Future<CardState> review(
-    CardState? state,
-    Answer answer,
-    DateTime at, {
-    required FuzzFactor fuzz,
-  }) async => CardState(
-    stability: 1,
-    difficulty: 5,
-    lastReview: at,
-    due: at.add(
-      answer == Answer.know
-          ? const Duration(days: 1)
-          : const Duration(minutes: 10),
-    ),
-  );
+  Future<CardState?> fold(
+    List<ReviewRow> reviews,
+    List<ScheduleModelRow> models,
+  ) async {
+    final last = latestOf(reviews);
+    return CardState(
+      stability: 1,
+      difficulty: 5,
+      lastReview: last.reviewedAt,
+      due: last.reviewedAt.add(
+        last.rating == 'good'
+            ? const Duration(days: 1)
+            : const Duration(minutes: 10),
+      ),
+    );
+  }
 }
 
 /// UTC as the device's time zone.
@@ -139,7 +138,7 @@ class _Deck {
           fuzzFactor: FuzzFactor.draw(FirstDraw()),
         ),
       ],
-      CardState(
+      (_, _) async => CardState(
         stability: 1,
         difficulty: 5,
         lastReview: at,
@@ -150,8 +149,10 @@ class _Deck {
   }
 
   /// Every stored review and card state, as rows.
-  Future<(List<ReviewRow>, List<CardStateRow>)> rows() async =>
-      (await db.select(db.reviews).get(), await db.select(db.cardStates).get());
+  Future<(List<ReviewRow>, List<CardMemoryRow>)> rows() async => (
+    await db.select(db.reviews).get(),
+    await db.select(db.cardMemories).get(),
+  );
 }
 
 /// The front of the card on screen.
