@@ -466,8 +466,11 @@ void main() {
           await openWithSoundBlock(tester, themeMode: mode);
           await tapPick(tester, shownText('Choose a file'));
           await stored(tester);
-          // The form from its top, where the whole side fits, so no control
-          // is left half under the edge of the scroll view.
+          // The form from its top on a screen its whole side fits, so no
+          // control is left half under the edge of the scroll view.
+          tester.view.physicalSize *= 1.25;
+          addTearDown(tester.view.reset);
+          await tester.pumpAndSettle();
           tester
               .state<ScrollableState>(find.byType(Scrollable).first)
               .position

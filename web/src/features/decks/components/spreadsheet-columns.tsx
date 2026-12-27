@@ -93,7 +93,7 @@ export function SpreadsheetColumns({
             aria-labelledby="spreadsheet-header"
             disabled={locked}
             onClick={toggleHeader}
-            className={`pressable relative my-2 h-7 w-12 shrink-0 rounded-full transition-colors before:absolute before:-inset-2 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-50 ${header ? "bg-ink" : "bg-outline"}`}
+            className={`pressable relative my-2 h-7 w-12 shrink-0 rounded-full transition-colors before:absolute before:-inset-2 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-50 ${header ? "bg-accent" : "bg-outline"}`}
           >
             <span
               aria-hidden

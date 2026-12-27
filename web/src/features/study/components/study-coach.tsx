@@ -203,7 +203,7 @@ export function CoachDemo({
 }) {
   const demo = demos[answer];
   return (
-    <div data-testid="coach-demo" data-answer={answer} className="relative grid">
+    <div data-testid="coach-demo" data-answer={answer} className="relative grid grid-cols-1">
       {next && <NextCard />}
       <div
         aria-hidden
@@ -211,7 +211,7 @@ export function CoachDemo({
       >
         {grades[answer].name}
       </div>
-      <div className={`relative grid ${demo.card}`}>
+      <div className={`relative grid grid-cols-1 ${demo.card}`}>
         {children}
         {touch && (
           <Touch

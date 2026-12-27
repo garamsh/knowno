@@ -99,7 +99,7 @@ const still = () => document.querySelector("img");
 const moving = () => document.querySelector("svg.mascot");
 
 function mascot(expression: MascotExpression) {
-  return render(<Mascot expression={expression} className="size-mascot-medium" />);
+  return render(<Mascot expression={expression} className="size-24" />);
 }
 
 beforeEach(() => {
@@ -246,10 +246,10 @@ describe("Mascot", () => {
   });
 
   it("swaps the still image and the moving drawing in a box of the same classes, so nothing shifts", () => {
-    const { container } = render(<Mascot expression="thinking" className="size-mascot-medium" />);
+    const { container } = render(<Mascot expression="thinking" className="size-24" />);
     const classOf = () => (still() ?? moving())?.getAttribute("class") ?? "";
     show(140);
-    expect(classOf()).toContain("size-mascot-medium");
+    expect(classOf()).toContain("size-24");
     const moved = classOf().replace("mascot ", "");
     resize(30);
     expect(still()?.getAttribute("class")).toBe(moved);

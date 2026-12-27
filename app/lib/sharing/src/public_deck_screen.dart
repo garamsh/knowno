@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 import '../../deck/deck.dart';
 import '../../design/app_button.dart';
 import '../../design/bottom_actions.dart';
+import '../../design/app_icon.dart';
 import '../../design/app_list_row.dart';
+import '../../design/app_menu.dart';
 import '../../design/app_sheet.dart';
+import '../../design/raised_icon_button.dart';
 import '../../design/screen_skeleton.dart';
 import '../../design/theme.dart';
 import '../../l10n/app_localizations.dart';
@@ -34,8 +37,6 @@ class PublicDeckScreen extends StatefulWidget {
   State<PublicDeckScreen> createState() => _PublicDeckScreenState();
 }
 
-enum _Action { report, block }
-
 class _PublicDeckScreenState extends State<PublicDeckScreen> {
   late Future<List<PublicCard>> _cards = widget.sharing.preview(widget.deck.id);
 
@@ -53,16 +54,17 @@ class _PublicDeckScreenState extends State<PublicDeckScreen> {
     return ScreenSkeleton(
       title: deck.name,
       userTitle: true,
-      actions: PopupMenuButton<_Action>(
-        tooltip: l10n.deckActions,
-        onSelected: (action) => switch (action) {
-          _Action.report => _report(),
-          _Action.block => _block(),
-        },
-        itemBuilder: (_) => [
-          PopupMenuItem(value: _Action.report, child: Text(l10n.reportDeck)),
-          PopupMenuItem(value: _Action.block, child: Text(l10n.blockUser)),
+      actions: AppMenu(
+        items: [
+          MenuItemButton(onPressed: _report, child: Text(l10n.reportDeck)),
+          MenuItemButton(onPressed: _block, child: Text(l10n.blockUser)),
         ],
+        builder: (context, controller, _) => RaisedIconButton(
+          tooltip: l10n.deckActions,
+          icon: AppGlyph.more,
+          onPressed: () =>
+              controller.isOpen ? controller.close() : controller.open(),
+        ),
       ),
       body: [
         SliverList.list(

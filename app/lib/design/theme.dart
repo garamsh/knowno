@@ -187,9 +187,6 @@ abstract final class AppSize {
   /// The mascot on 홈's hill, in every state and on every screen (#742).
   static const mascotHero = 140.0;
 
-  /// The mascot over a card's or a screen's words.
-  static const mascotMedium = 96.0;
-
   /// The mascot beside words: the backlog card's, or a photo being read.
   static const mascotGuide = 64.0;
 
@@ -1310,7 +1307,7 @@ ThemeData _theme(Brightness brightness, AppColors colors) {
       ),
       border: _fieldBorder(colors.outline, 1),
       enabledBorder: _fieldBorder(colors.outline, 1),
-      focusedBorder: _fieldBorder(colors.ink, 2),
+      focusedBorder: _fieldBorder(colors.accent, 2),
       errorBorder: _fieldBorder(colors.dontKnowText, 1),
       focusedErrorBorder: _fieldBorder(colors.dontKnowText, 2),
       errorStyle: AppType.caption.copyWith(color: colors.dontKnowText),
@@ -1332,8 +1329,8 @@ ThemeData _theme(Brightness brightness, AppColors colors) {
         minimumSize: const Size(AppSize.tapTarget, AppSize.button),
         textStyle: AppType.label,
         foregroundColor: colors.ink,
-        selectedForegroundColor: colors.onInk,
-        selectedBackgroundColor: colors.ink,
+        selectedForegroundColor: colors.onPrimary,
+        selectedBackgroundColor: colors.primary,
         backgroundColor: colors.surface,
         side: BorderSide(color: colors.outline),
         shape: control,

@@ -1,6 +1,6 @@
 # ADR 0141: Polish the coral mascot, make coral the primary action, and place its expressions on both clients
 
-> Status: accepted; its colours and coral primary superseded by ADR-0147; its still mascot and its launcher icon and favicon on the cream superseded by ADR-0152; its happy mascot on the completion card superseded by ADR-0189; its drawing of the happy expression superseded by ADR-0336
+> Status: accepted; its colours and coral primary superseded by ADR-0147; its still mascot and its launcher icon and favicon on the cream superseded by ADR-0152; its happy mascot on the completion card superseded by ADR-0189; its drawing of the happy expression superseded by ADR-0336; its sleepy mascot in study with nothing today superseded by ADR-0348
 > Date: 2026-11-02
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

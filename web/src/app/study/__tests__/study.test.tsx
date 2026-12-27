@@ -1114,9 +1114,9 @@ describe("the study page", () => {
       await open("d1");
 
       expect(screen.getByText("오늘은 학습할 카드가 없어요")).toBeInTheDocument();
-      expect(document.querySelector('img[src*="knowno-sleepy"]')).not.toBeNull();
-      // Its way back is a button as well as the ✕, the screen's one coral fill.
-      expect(screen.getByRole("link", { name: "닫기" })).toHaveClass("bg-primary");
+      expect(document.querySelector('img[src*="knowno-"]')).toBeNull();
+      // Its way back is a button as well as the ✕.
+      expect(screen.getByRole("link", { name: "닫기" })).toHaveAttribute("href", "/");
       expect(screen.queryByRole("progressbar", { name: "진행" })).not.toBeInTheDocument();
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       expect(screen.queryByRole("group", { name: "앞면" })).not.toBeInTheDocument();
@@ -1128,7 +1128,18 @@ describe("the study page", () => {
       expect(screen.getByRole("heading", { name: "오늘 목표를 채웠어요" })).toBeInTheDocument();
       expect(screen.queryByRole("link", { name: "닫기" })).not.toBeInTheDocument();
       expect(screen.queryByText("오늘은 학습할 카드가 없어요")).not.toBeInTheDocument();
-      expect(document.querySelector('img[src*="knowno-sleepy"]')).toBeNull();
+    });
+
+    it("says a note has no card yet, not that today has none, where it holds none", async () => {
+      postgrest.seed("decks", deckRow("d1", "d1"), deckRow("d2", "d2"));
+      postgrest.seed("cards", cardRow("other", "d2", "other"));
+
+      await open("d1");
+
+      expect(screen.getByRole("heading", { name: "아직 카드가 없어요" })).toBeInTheDocument();
+      expect(screen.queryByText("오늘은 학습할 카드가 없어요")).not.toBeInTheDocument();
+      expect(document.querySelector('img[src*="knowno-thinking"]')).not.toBeNull();
+      expect(screen.getByRole("link", { name: "닫기" })).toHaveClass("bg-primary");
     });
   });
 

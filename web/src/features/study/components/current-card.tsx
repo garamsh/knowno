@@ -61,9 +61,9 @@ export function CurrentCard({
         style={{
           transform: `translateX(${String(offset)}px) rotate(${String(offset * tiltPerPixel)}rad)`,
         }}
-        className={`relative flex flex-1 rounded-card bg-surface shadow-row ${dragging ? "" : "motion-safe:transition-transform motion-safe:duration-300"}`}
+        className={`relative flex min-w-0 flex-1 rounded-card bg-surface shadow-row ${dragging ? "" : "motion-safe:transition-transform motion-safe:duration-300"}`}
       >
-        <div aria-label="앞면" role="group" className="flex min-h-0 flex-1 rounded-card">
+        <div aria-label="앞면" role="group" className="flex min-h-0 min-w-0 flex-1 rounded-card">
           <CardScroll length={card.frontLength}>
             {card.whole ? (
               <div className="w-full">{card.whole.empty}</div>

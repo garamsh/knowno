@@ -120,9 +120,12 @@ final class SessionComplete extends SessionState {
   final SessionProgress progress;
 }
 
-/// No card is left to take and none of the decks' cards was answered today.
+/// No card is left to take and none of the decks' cards was answered today,
+/// or the decks hold no card at all, [cardless].
 final class SessionEmpty extends SessionState {
-  const SessionEmpty();
+  const SessionEmpty({required this.cardless});
+
+  final bool cardless;
 }
 
 /// An answer given in this session, shown above the current card.
@@ -273,6 +276,9 @@ class StudySession extends ChangeNotifier {
   SessionLoadFailed? _loadFailure;
   bool _loaded = false;
 
+  /// Whether the decks held no card when the session opened.
+  bool _cardless = false;
+
   /// The card on screen, then the cards still to show.
   final _queue = <Card>[];
 
@@ -400,7 +406,7 @@ class StudySession extends ChangeNotifier {
     );
     if (_queue.isEmpty) {
       return answered.isEmpty
-          ? const SessionEmpty()
+          ? SessionEmpty(cardless: _cardless)
           : SessionComplete(_finish(), previous, progress);
     }
     return SessionStudying(
@@ -685,6 +691,7 @@ class StudySession extends ChangeNotifier {
         now,
         _offsetAt,
       );
+      _cardless = read.isEmpty;
       final byId = {for (final card in read) card.id: card};
       final storedSince = await _repository.answersSince(start);
       _storedToday = [

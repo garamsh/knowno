@@ -148,7 +148,7 @@ export function SectionMenu({
           role="menu"
           aria-label={section && sections.length > 1 ? section.title : `${noun} 작업`}
           onKeyDown={move}
-          className="absolute top-full right-0 z-10 mt-1 flex max-h-[70dvh] w-max max-w-[min(18rem,calc(100vw-2*var(--spacing-gutter)))] min-w-56 flex-col overflow-y-auto rounded-group bg-raised py-1 shadow-raised"
+          className="absolute top-full right-0 z-10 mt-1 flex max-h-[70dvh] w-max max-w-[min(18rem,calc(100vw-2*var(--spacing-gutter)))] min-w-56 flex-col overflow-y-auto rounded-chip bg-raised py-1 shadow-raised"
         >
           {groups.map((items, at) => (
             <div key={at} role="group" className={at > 0 ? "border-t-4 border-hairline" : ""}>
