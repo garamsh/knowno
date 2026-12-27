@@ -851,11 +851,13 @@ void main() {
         required bool sold,
         required List<String> says,
         required bool photos,
+        bool pdf = false,
       }) async {
         final db = AppDatabase(NativeDatabase.memory());
         addTearDown(db.close);
         var offers = 0;
         final imports = PhotoImports(
+          pdfs: FakePdfSource(),
           client: FakeExtractionClient()..todayAllowance = allowance,
           photos: FakePhotoSource(),
           preferences: await openPreferences(tester),
@@ -886,6 +888,7 @@ void main() {
           expect(shownText(line), findsOneWidget, reason: line);
         }
         expect(shownText('Photos'), photos ? findsOneWidget : findsNothing);
+        expect(shownText('PDF file'), pdf ? findsOneWidget : findsNothing);
         expect(shownText('Excel or CSV file'), findsOneWidget);
         expect(shownText('Enter by hand'), findsOneWidget);
         if (!photos && sold) {
@@ -904,6 +907,12 @@ void main() {
         used: used,
         photosAtOnce: 1,
       );
+      ExtractionAllowance withPdf(int used) => ExtractionAllowance(
+        limit: 100,
+        period: LimitPeriod.month,
+        used: used,
+        pdf: (pagesAtOnce: 20, megabytes: 20),
+      );
       ExtractionAllowance plus(int used, [LimitPeriod? period]) =>
           ExtractionAllowance(
             limit: 100,
@@ -921,6 +930,19 @@ void main() {
         sold: false,
         says: ['96 left this month'],
         photos: true,
+      );
+      await check(
+        withPdf(4),
+        sold: false,
+        says: ['96 left this month'],
+        photos: true,
+        pdf: true,
+      );
+      await check(
+        withPdf(100),
+        sold: false,
+        says: ['Available again on February 1'],
+        photos: false,
       );
       await check(
         free(1),

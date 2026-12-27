@@ -28,6 +28,21 @@ String describePick(AppLocalizations l10n, ExtractionAllowance? allowance) {
   };
 }
 
+/// How many pages of a PDF may be chosen under [allowance], and how much of it
+/// is left.
+String describePickPages(AppLocalizations l10n, ExtractionAllowance allowance) {
+  final atOnce = allowance.single
+      ? l10n.pagesOne
+      : l10n.pagesAtOnce(allowance.pdf?.pagesAtOnce ?? 1);
+  final left = switch ((allowance.left, allowance.period)) {
+    (null, _) => null,
+    _ when allowance.single => describeLeft(l10n, allowance),
+    (final left?, LimitPeriod.month) => l10n.pagesLeftMonth(left),
+    (final left?, LimitPeriod.day) => l10n.pagesLeftDay(left),
+  };
+  return [atOnce, ?left].join(', ');
+}
+
 /// That [allowance] is used up, and when it can be used again after [now]: the
 /// periods turn at midnight in Korea.
 ({String title, String again}) describeUsedUp(

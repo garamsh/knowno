@@ -2870,4 +2870,214 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get photosBackTomorrow => 'Available again tomorrow';
+
+  @override
+  String get pdfFrom => 'PDF file';
+
+  @override
+  String get pagesTitle => 'Choose pages';
+
+  @override
+  String pagesOf(String name, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pages',
+      one: '1 page',
+    );
+    return '$name, $_temp0';
+  }
+
+  @override
+  String pagesAtOnce(int count) {
+    return 'Up to $count pages at a time';
+  }
+
+  @override
+  String get pagesOne => 'You can choose 1 page';
+
+  @override
+  String pagesLeftMonth(int count) {
+    return '$count pages left this month';
+  }
+
+  @override
+  String pagesLeftDay(int count) {
+    return '$count pages left today';
+  }
+
+  @override
+  String get pagesPlus => 'Several pages with Plus';
+
+  @override
+  String makeCardsOfPages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pages',
+      one: '1 page',
+    );
+    return 'Make cards from $_temp0';
+  }
+
+  @override
+  String pagesPreparing(int done, int total) {
+    return 'Preparing $done/$total';
+  }
+
+  @override
+  String pagesNotDrawn(String pages) {
+    return 'Couldn\'t open page $pages. Choose another page.';
+  }
+
+  @override
+  String pageNumber(int page) {
+    return 'Page $page';
+  }
+
+  @override
+  String pageView(int page) {
+    return 'View page $page full screen';
+  }
+
+  @override
+  String get sourcePdf => 'Original PDF';
+
+  @override
+  String pageViewerTitle(int page) {
+    return 'Original PDF, page $page';
+  }
+
+  @override
+  String get pdfNote =>
+      'Your file is only used to make cards and isn\'t kept on the server';
+
+  @override
+  String pagesReadingTitle(int read, int total) {
+    return '$read of $total pages read';
+  }
+
+  @override
+  String pageBeingRead(int page) {
+    return 'Reading page $page';
+  }
+
+  @override
+  String pageFailed(int page) {
+    return 'Couldn\'t read page $page';
+  }
+
+  @override
+  String pagesFailed(int count) {
+    return 'Couldn\'t read $count pages';
+  }
+
+  @override
+  String importBarReadingPdf(int read, int total) {
+    return 'Reading PDF $read/$total';
+  }
+
+  @override
+  String importBarPausedPdf(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count PDF pages',
+      one: '1 PDF page',
+    );
+    return 'Resume reading $_temp0';
+  }
+
+  @override
+  String resumePdfTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count PDF pages',
+      one: '1 PDF page',
+    );
+    return 'Resume reading $_temp0?';
+  }
+
+  @override
+  String get resumePdfBody => 'Pages already read won\'t be sent again.';
+
+  @override
+  String get pdfActions => 'PDF actions';
+
+  @override
+  String get pickAnotherPage => 'Choose another page';
+
+  @override
+  String get pickAnotherFile => 'Choose another file';
+
+  @override
+  String get nothingToLearnPdf => 'Choose a page with clear text';
+
+  @override
+  String discardPdfBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'The $count cards found will',
+      one: 'The card found will',
+    );
+    return '$_temp0 be lost. Reading again counts against your limit again.';
+  }
+
+  @override
+  String pagesLeftToday(int count) {
+    return 'You can read $count more today, so only the first $count will be read.';
+  }
+
+  @override
+  String pagesLeftThisMonth(int count) {
+    return 'You can read $count more this month, so only the first $count will be read.';
+  }
+
+  @override
+  String get pageRefused => 'This page can\'t be sent. Choose another page.';
+
+  @override
+  String get pageNotKept =>
+      'Couldn\'t keep this page on your device. Check its storage and choose it again.';
+
+  @override
+  String get pdfUnavailable =>
+      'Can\'t make cards from a PDF right now. Add them yourself or from Excel or CSV.';
+
+  @override
+  String get pdfServiceFailed =>
+      'Can\'t make cards from a PDF right now. Try again later.';
+
+  @override
+  String get refineMoreFromPage => 'Page to make more cards from';
+
+  @override
+  String get unreadFieldPdf => 'What the PDF says';
+
+  @override
+  String get pdfTooLarge => 'This file is too large';
+
+  @override
+  String pdfTooLargeFree(int size, int limit) {
+    return 'It\'s $size MB. The free plan opens up to $limit MB';
+  }
+
+  @override
+  String pdfTooLargePlan(int size, int limit) {
+    return 'It\'s $size MB. You can open up to $limit MB';
+  }
+
+  @override
+  String get pdfPassword => 'This PDF has a password';
+
+  @override
+  String get pdfPasswordBody => 'Choose a file without the password';
+
+  @override
+  String get pdfUnreadable => 'Couldn\'t open the file';
+
+  @override
+  String get pdfUnreadableBody => 'The file may be damaged';
 }

@@ -119,6 +119,11 @@ abstract final class AppSize {
   static const placePhoto = Size(72, 52);
   static const placePhotoHeight = 150.0;
 
+  /// The shape of a PDF's page in the grid they are chosen from, and the ring
+  /// round one chosen.
+  static const pageCell = Size(3, 4);
+  static const pageRing = 2.5;
+
   /// A one-line field.
   static const field = 50.0;
 

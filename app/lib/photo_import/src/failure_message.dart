@@ -1,11 +1,17 @@
 import '../../l10n/app_localizations.dart';
 import 'failure.dart';
 
-/// The message a user reads for [failure].
+/// The message a user reads for [failure], of a page of a PDF where [pdf].
 String describePhotoImportFailure(
   AppLocalizations l10n,
-  PhotoImportFailure failure,
-) => switch (failure) {
+  PhotoImportFailure failure, {
+  bool pdf = false,
+}) => switch (failure) {
+  PhotoRefused() when pdf => l10n.pageRefused,
+  NoCardsFound() when pdf => l10n.nothingToLearnPdf,
+  ExtractionUnavailable() when pdf => l10n.pdfUnavailable,
+  ExtractionBusy() || ServiceFailed() when pdf => l10n.pdfServiceFailed,
+  PhotoNotKept() when pdf => l10n.pageNotKept,
   ExtractionOffline() => l10n.extractionOffline,
   PhotoRefused() => l10n.photoRefused,
   NoCardsFound() => l10n.noCardsFound,
@@ -64,11 +70,12 @@ bool isRetakeable(PhotoImportFailure failure) => switch (failure) {
 /// goes with it where the user could think it did.
 (String, String) describeNoCards(
   AppLocalizations l10n,
-  PhotoImportFailure failure,
-) => switch (failure) {
+  PhotoImportFailure failure, {
+  bool pdf = false,
+}) => switch (failure) {
   NoCardsFound() => (
     l10n.nothingToLearnTitle,
-    '${l10n.nothingToLearnBody}\n${l10n.photoNotCounted}',
+    '${pdf ? l10n.nothingToLearnPdf : l10n.nothingToLearnBody}\n${l10n.photoNotCounted}',
   ),
   ExtractionBusy() || ModelFailed() || ServiceFailed() => (
     l10n.makingFailedTitle,
@@ -78,7 +85,10 @@ bool isRetakeable(PhotoImportFailure failure) => switch (failure) {
     l10n.photoTakeFailedTitle,
     describePhotoImportFailure(l10n, failure),
   ),
-  _ => (l10n.makingFailedTitle, describePhotoImportFailure(l10n, failure)),
+  _ => (
+    l10n.makingFailedTitle,
+    describePhotoImportFailure(l10n, failure, pdf: pdf),
+  ),
 };
 
 /// The one reason [failures] share, in the order the photos have; one that says

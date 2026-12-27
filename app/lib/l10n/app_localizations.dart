@@ -4331,6 +4331,270 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'내일 다시 쓸 수 있어요'**
   String get photosBackTomorrow;
+
+  /// Row of the add sheet that makes cards from pages of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'PDF 파일'**
+  String get pdfFrom;
+
+  /// Title of the screen that shows a PDF's pages to choose from.
+  ///
+  /// In ko, this message translates to:
+  /// **'쪽 고르기'**
+  String get pagesTitle;
+
+  /// Under pagesTitle: the PDF's name and how many pages it has.
+  ///
+  /// In ko, this message translates to:
+  /// **'{name}, {count}쪽'**
+  String pagesOf(String name, int count);
+
+  /// Under pagesOf: the most pages one import takes.
+  ///
+  /// In ko, this message translates to:
+  /// **'한 번에 {count}쪽까지'**
+  String pagesAtOnce(int count);
+
+  /// pagesAtOnce on a plan that makes cards of one page at a time.
+  ///
+  /// In ko, this message translates to:
+  /// **'1쪽을 고를 수 있어요'**
+  String get pagesOne;
+
+  /// After pagesAtOnce: the pages the plan still lets through.
+  ///
+  /// In ko, this message translates to:
+  /// **'이번 달 {count}쪽 남았어요'**
+  String pagesLeftMonth(int count);
+
+  /// pagesLeftMonth on a plan counted by the day.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘 {count}쪽 남았어요'**
+  String pagesLeftDay(int count);
+
+  /// Over the button of the page picker, before planLearnPlus, on a plan that takes one page at a time.
+  ///
+  /// In ko, this message translates to:
+  /// **'여러 쪽은 플러스에서'**
+  String get pagesPlus;
+
+  /// Button that starts making cards of the chosen pages.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}쪽으로 카드 만들기'**
+  String makeCardsOfPages(int count);
+
+  /// Over the button while the chosen pages are turned into pictures.
+  ///
+  /// In ko, this message translates to:
+  /// **'준비하는 중 {done}/{total}'**
+  String pagesPreparing(int done, int total);
+
+  /// Snack bar: the numbers of the chosen pages that could not be drawn, such as 3 or 3, 5.
+  ///
+  /// In ko, this message translates to:
+  /// **'{pages}쪽은 열 수 없어요. 다른 쪽을 골라 주세요'**
+  String pagesNotDrawn(String pages);
+
+  /// Names a page of a PDF by its own number, as photoNumber names a photo.
+  ///
+  /// In ko, this message translates to:
+  /// **'{page}쪽'**
+  String pageNumber(int page);
+
+  /// photoView for a page of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'{page}쪽 크게 보기'**
+  String pageView(int page);
+
+  /// sourcePhotos for the pages chosen of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'원본 PDF'**
+  String get sourcePdf;
+
+  /// photoViewerTitle for one of several pages of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'원본 PDF {page}쪽'**
+  String pageViewerTitle(int page);
+
+  /// extractingNote for a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'파일은 카드를 만드는 데만 쓰고 서버에 남기지 않아요'**
+  String get pdfNote;
+
+  /// readingTitle for a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'{total}쪽 중 {read}쪽 읽음'**
+  String pagesReadingTitle(int read, int total);
+
+  /// photoBeingRead for a page of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'{page}쪽을 읽는 중'**
+  String pageBeingRead(int page);
+
+  /// readingFailed for one page of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'{page}쪽을 읽지 못했어요'**
+  String pageFailed(int page);
+
+  /// readingFailed for several pages of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'쪽 {count}개를 읽지 못했어요'**
+  String pagesFailed(int count);
+
+  /// importBarReading for a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'PDF 읽는 중 {read}/{total}'**
+  String importBarReadingPdf(int read, int total);
+
+  /// importBarPaused for a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'읽던 PDF {count}쪽 이어서 읽기'**
+  String importBarPausedPdf(int count);
+
+  /// resumeImportTitle for a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'읽던 PDF {count}쪽을 이어서 읽을까요?'**
+  String resumePdfTitle(int count);
+
+  /// resumeImportBody for a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'이미 읽은 쪽은 다시 보내지 않아요.'**
+  String get resumePdfBody;
+
+  /// importActions for a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'PDF 작업'**
+  String get pdfActions;
+
+  /// pickAnother for a PDF: goes back to its pages.
+  ///
+  /// In ko, this message translates to:
+  /// **'다른 쪽 고르기'**
+  String get pickAnotherPage;
+
+  /// Picks another PDF, in place of one that cannot be opened or is open no more.
+  ///
+  /// In ko, this message translates to:
+  /// **'다른 파일 고르기'**
+  String get pickAnotherFile;
+
+  /// nothingToLearnBody for a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'글씨가 잘 보이는 쪽으로 골라 주세요'**
+  String get nothingToLearnPdf;
+
+  /// discardImportBody for a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'찾은 카드 {count}장이 사라져요. 다시 읽으면 한도가 다시 쓰여요.'**
+  String discardPdfBody(int count);
+
+  /// photosLeftToday for a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘 {count}쪽 더 만들 수 있어요. 처음 {count}쪽만 읽어요.'**
+  String pagesLeftToday(int count);
+
+  /// photosLeftThisMonth for a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'이번 달 {count}쪽 더 만들 수 있어요. 처음 {count}쪽만 읽어요.'**
+  String pagesLeftThisMonth(int count);
+
+  /// photoRefused for a page of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 쪽은 보낼 수 없어요. 다른 쪽을 골라 주세요.'**
+  String get pageRefused;
+
+  /// photoNotKept for a page of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 쪽을 기기에 보관하지 못했어요. 저장 공간을 확인하고 다시 골라 주세요.'**
+  String get pageNotKept;
+
+  /// extractionUnavailable for a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'지금은 PDF로 카드를 만들 수 없어요. 직접 입력이나 엑셀·CSV로 추가해 주세요.'**
+  String get pdfUnavailable;
+
+  /// serviceFailed for a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'지금은 PDF로 카드를 만들 수 없어요. 잠시 후 다시 시도해 주세요.'**
+  String get pdfServiceFailed;
+
+  /// refineMoreFrom for a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'카드를 더 만들 쪽'**
+  String get refineMoreFromPage;
+
+  /// unreadField for a page of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'PDF에 적힌 내용'**
+  String get unreadFieldPdf;
+
+  /// Title of the sheet for a PDF over the plan's size.
+  ///
+  /// In ko, this message translates to:
+  /// **'파일이 너무 커요'**
+  String get pdfTooLarge;
+
+  /// Under pdfTooLarge, on the free plan.
+  ///
+  /// In ko, this message translates to:
+  /// **'{size}MB예요. 무료는 {limit}MB까지 열 수 있어요'**
+  String pdfTooLargeFree(int size, int limit);
+
+  /// Under pdfTooLarge, on any other plan.
+  ///
+  /// In ko, this message translates to:
+  /// **'{size}MB예요. {limit}MB까지 열 수 있어요'**
+  String pdfTooLargePlan(int size, int limit);
+
+  /// Title of the sheet for a PDF that asks for a password.
+  ///
+  /// In ko, this message translates to:
+  /// **'비밀번호가 걸린 PDF예요'**
+  String get pdfPassword;
+
+  /// Under pdfPassword.
+  ///
+  /// In ko, this message translates to:
+  /// **'비밀번호를 푼 파일로 골라 주세요'**
+  String get pdfPasswordBody;
+
+  /// Title of the sheet for a PDF that cannot be opened.
+  ///
+  /// In ko, this message translates to:
+  /// **'파일을 열 수 없어요'**
+  String get pdfUnreadable;
+
+  /// Under pdfUnreadable.
+  ///
+  /// In ko, this message translates to:
+  /// **'파일이 손상됐을 수 있어요'**
+  String get pdfUnreadableBody;
 }
 
 class _AppLocalizationsDelegate

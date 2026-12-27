@@ -97,10 +97,15 @@ ExtractionAllowance _free(int used) => ExtractionAllowance(
   period: LimitPeriod.month,
   used: used,
   photosAtOnce: 1,
+  pdf: (pagesAtOnce: 1, megabytes: 10),
 );
 
-ExtractionAllowance _plus(int used) =>
-    ExtractionAllowance(limit: 100, period: LimitPeriod.month, used: used);
+ExtractionAllowance _plus(int used) => ExtractionAllowance(
+  limit: 100,
+  period: LimitPeriod.month,
+  used: used,
+  pdf: (pagesAtOnce: 20, megabytes: 20),
+);
 
 /// How each state is reached, by its image's name.
 final _states = <String, Future<void> Function(_Stage)>{
@@ -124,6 +129,30 @@ final _states = <String, Future<void> Function(_Stage)>{
     await stage.press(find.byIcon(LucideIcons.plus));
   },
   'gather-free': (stage) => stage.gather(1, allowance: _free(0)),
+  'pages-4': (stage) => stage.choosePages(_plus(4), [2, 3, 4, 5]),
+  'pages-full': (stage) => stage.choosePages(_plus(98), [2, 3]),
+  'pages-free': (stage) => stage.choosePages(_free(0), [2]),
+  'pages-preparing': (stage) async {
+    final file = stage.file();
+    await stage.choosePages(_plus(4), [2, 3], file: file);
+    file.hold = Completer();
+    await stage.ask(stage.l10n.makeCardsOfPages(2));
+  },
+  'pdf-too-large': (stage) =>
+      stage.openPdf(_free(0), stage.file(bytes: 18 * 1024 * 1024)),
+  'pdf-password': (stage) =>
+      stage.openPdf(_plus(4), stage.file(refused: PdfRefusal.password)),
+  'making-pdf': (stage) async {
+    await stage.choosePages(_plus(4), [2, 5]);
+    await stage.ask(stage.l10n.makeCardsOfPages(2));
+    await stage.read(_biology);
+  },
+  'result-pdf': (stage) async {
+    await stage.choosePages(_plus(4), [2, 5]);
+    await stage.ask(stage.l10n.makeCardsOfPages(2));
+    await stage.read(_biology);
+    await stage.read(_words);
+  },
   'making': (stage) => stage.pick(1),
   'making-4': (stage) async {
     await stage.pick(4);
@@ -348,6 +377,7 @@ final class _Stage {
   final client = FakeExtractionClient();
   final refiner = FakeRefineClient();
   final FakePhotoSource _photos;
+  final pdfs = FakePdfSource();
   late final PhotoImports _imports;
   final l10n = lookupAppLocalizations(const Locale('ko'));
 
@@ -368,6 +398,7 @@ final class _Stage {
     final preferences = await openPreferences(tester);
     final stage = _Stage._(tester, pages, FakePhotoSource());
     final imports = stage._imports = PhotoImports(
+      pdfs: stage.pdfs,
       client: stage.client,
       photos: stage._photos,
       preferences: preferences,
@@ -392,11 +423,21 @@ final class _Stage {
           locale: const Locale('ko'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: Builder(
-            builder: (context) => TextButton(
-              onPressed: () =>
-                  importFromPhoto(context, imports: imports, deck: deck.id),
-              child: const Text('open'),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Column(
+                children: [
+                  for (final (label, start) in [
+                    ('open', importFromPhoto),
+                    ('open a PDF', importFromPdf),
+                  ])
+                    TextButton(
+                      onPressed: () =>
+                          start(context, imports: imports, deck: deck.id),
+                      child: Text(label),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -445,6 +486,38 @@ final class _Stage {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     await tester.tap(find.text(l10n.photoAlbum));
+    await tester.pumpAndSettle();
+  }
+
+  /// A PDF of 24 pages, each one of [pages].
+  FakePdf file({int bytes = 1024, PdfRefusal? refused}) => FakePdf(
+    name: '생명과학 3단원.pdf',
+    count: 24,
+    bytes: bytes,
+    refused: refused,
+    page: (page) => pages[page % pages.length],
+  );
+
+  Future<void> openPdf(ExtractionAllowance allowance, FakePdf file) async {
+    client.todayAllowance = allowance;
+    await _imports.readAllowance();
+    pdfs.picks.add(file);
+    await tester.tap(find.text('open a PDF'));
+    await tester.pumpAndSettle();
+  }
+
+  /// Opens a PDF and chooses the pages of these [numbers].
+  Future<void> choosePages(
+    ExtractionAllowance allowance,
+    List<int> numbers, {
+    FakePdf? file,
+  }) async {
+    await openPdf(allowance, file ?? this.file());
+    for (final number in numbers) {
+      await reach(find.text('$number'));
+      await press(find.text('$number'));
+    }
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 20000));
     await tester.pumpAndSettle();
   }
 

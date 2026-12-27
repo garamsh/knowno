@@ -17,7 +17,9 @@ import 'extraction_client.dart';
 import 'import_job.dart';
 import 'import_list.dart';
 import 'job_store.dart';
+import 'pdf_source.dart';
 import 'photo_source.dart';
+import 'source_words.dart';
 
 /// The section forms the device remembers, per deck and section, as JSON.
 const photoImportFormsKey = 'photoImportForms';
@@ -29,6 +31,7 @@ final class PhotoImports extends ChangeNotifier {
   PhotoImports({
     required this.client,
     required this.photos,
+    required this.pdfs,
     required this.preferences,
     required this.store,
     required this.decks,
@@ -44,6 +47,7 @@ final class PhotoImports extends ChangeNotifier {
   /// Names a 칸 the device keeps before a deck does.
   final String Function() newId;
   final PhotoSource photos;
+  final PdfSource pdfs;
 
   /// Device storage opened to cache [photoImportFormsKey].
   final SharedPreferencesWithCache preferences;
@@ -70,6 +74,10 @@ final class PhotoImports extends ChangeNotifier {
   /// not known, the function still refuses what is past the limit.
   int get pickable =>
       max(1, _allowance?.pickable ?? ExtractionAllowance.defaultPhotosAtOnce);
+
+  /// How many pages of a PDF the account may choose now, as [pickable] is of
+  /// photos.
+  int get pickablePages => max(1, _allowance?.pickablePages ?? 1);
 
   Future<void>? _reading;
 
@@ -196,8 +204,10 @@ Future<bool> offerPhotoImportResume(
   final resume = await showAppSheet<bool>(
     context,
     builder: (context) => AppSheet(
-      title: l10n.resumeImportTitle(unread),
-      body: l10n.resumeImportBody,
+      title: job.pdf
+          ? l10n.resumePdfTitle(unread)
+          : l10n.resumeImportTitle(unread),
+      body: job.pdf ? l10n.resumePdfBody : l10n.resumeImportBody,
       actions: [
         AppButton(
           label: l10n.discardImport,
@@ -291,19 +301,23 @@ class PhotoImportBar extends StatelessWidget {
       final l10n = AppLocalizations.of(context);
       final colors = AppColors.of(context);
       final total = job.batch.length;
+      final left = job.batch.where((photo) => photo.state is! PhotoRead).length;
       final (String label, double? progress) = switch (job) {
         ImportJob(paused: true) => (
-          l10n.importBarPaused(
-            job.batch.where((photo) => photo.state is! PhotoRead).length,
-          ),
+          job.pdf ? l10n.importBarPausedPdf(left) : l10n.importBarPaused(left),
           null,
         ),
         ImportJob(reading: true) => (
-          l10n.importBarReading(job.read, total),
+          job.pdf
+              ? l10n.importBarReadingPdf(job.read, total)
+              : l10n.importBarReading(job.read, total),
           total == 0 ? 0.0 : job.read / total,
         ),
         ImportJob(:final list?) => (l10n.importBarReady(list.cardCount), null),
-        _ => (l10n.readingFailed(job.failed.length), null),
+        _ => (
+          SourceWords.of(l10n, job.failed).notRead(job.failed.length),
+          null,
+        ),
       };
       return AnnotatedRegion<SystemUiOverlayStyle>(
         value: Theme.of(context).brightness == Brightness.dark

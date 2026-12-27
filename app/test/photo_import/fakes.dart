@@ -106,6 +106,73 @@ final class FakePhotoSource implements PhotoSource {
   }
 }
 
+/// A file picker that hands over the PDFs of [picks] in turn, and null, as a
+/// cancelled pick, once they are out.
+final class FakePdfSource implements PdfSource {
+  FakePdfSource([Iterable<FakePdf> picks = const []]) : picks = [...picks];
+
+  final List<FakePdf> picks;
+
+  @override
+  Future<PickedPdf?> pick() async => picks.isEmpty ? null : picks.removeAt(0);
+}
+
+/// A PDF of [count] pages, open once it is opened: the page numbered n draws
+/// as [page] of it, or as a photo 100 + n wide.
+final class FakePdf implements PickedPdf, PdfPages {
+  FakePdf({
+    this.name = 'cells.pdf',
+    this.bytes = 1024,
+    this.count = 6,
+    this.refused,
+    this.page,
+  });
+
+  @override
+  final String name;
+
+  @override
+  final int bytes;
+
+  @override
+  final int count;
+
+  /// Thrown by [open] instead of opening, when set.
+  final PdfRefusal? refused;
+
+  final JpegPhoto Function(int page)? page;
+
+  /// The pages that cannot be drawn.
+  final broken = <int>{};
+
+  /// Each page drawn, with its long side, in order.
+  final drawn = <(int, int)>[];
+
+  /// Holds each drawing until the test completes it; null holds none.
+  Completer<void>? hold;
+
+  int opened = 0;
+  int closed = 0;
+
+  @override
+  Future<PdfPages> open() async {
+    opened++;
+    if (refused case final refusal?) throw PdfRefused(refusal);
+    return this;
+  }
+
+  @override
+  Future<JpegPhoto> draw(int page, {required int longSide}) async {
+    drawn.add((page, longSide));
+    await hold?.future;
+    if (broken.contains(page)) throw const PageNotDrawn();
+    return this.page?.call(page) ?? photoOfWidth(100 + page);
+  }
+
+  @override
+  Future<void> close() async => closed++;
+}
+
 /// One extraction the test answers.
 final class PendingExtraction {
   PendingExtraction(this.photo, this.cancel, this.cursor);

@@ -2563,4 +2563,181 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get photosBackTomorrow => '내일 다시 쓸 수 있어요';
+
+  @override
+  String get pdfFrom => 'PDF 파일';
+
+  @override
+  String get pagesTitle => '쪽 고르기';
+
+  @override
+  String pagesOf(String name, int count) {
+    return '$name, $count쪽';
+  }
+
+  @override
+  String pagesAtOnce(int count) {
+    return '한 번에 $count쪽까지';
+  }
+
+  @override
+  String get pagesOne => '1쪽을 고를 수 있어요';
+
+  @override
+  String pagesLeftMonth(int count) {
+    return '이번 달 $count쪽 남았어요';
+  }
+
+  @override
+  String pagesLeftDay(int count) {
+    return '오늘 $count쪽 남았어요';
+  }
+
+  @override
+  String get pagesPlus => '여러 쪽은 플러스에서';
+
+  @override
+  String makeCardsOfPages(int count) {
+    return '$count쪽으로 카드 만들기';
+  }
+
+  @override
+  String pagesPreparing(int done, int total) {
+    return '준비하는 중 $done/$total';
+  }
+
+  @override
+  String pagesNotDrawn(String pages) {
+    return '$pages쪽은 열 수 없어요. 다른 쪽을 골라 주세요';
+  }
+
+  @override
+  String pageNumber(int page) {
+    return '$page쪽';
+  }
+
+  @override
+  String pageView(int page) {
+    return '$page쪽 크게 보기';
+  }
+
+  @override
+  String get sourcePdf => '원본 PDF';
+
+  @override
+  String pageViewerTitle(int page) {
+    return '원본 PDF $page쪽';
+  }
+
+  @override
+  String get pdfNote => '파일은 카드를 만드는 데만 쓰고 서버에 남기지 않아요';
+
+  @override
+  String pagesReadingTitle(int read, int total) {
+    return '$total쪽 중 $read쪽 읽음';
+  }
+
+  @override
+  String pageBeingRead(int page) {
+    return '$page쪽을 읽는 중';
+  }
+
+  @override
+  String pageFailed(int page) {
+    return '$page쪽을 읽지 못했어요';
+  }
+
+  @override
+  String pagesFailed(int count) {
+    return '쪽 $count개를 읽지 못했어요';
+  }
+
+  @override
+  String importBarReadingPdf(int read, int total) {
+    return 'PDF 읽는 중 $read/$total';
+  }
+
+  @override
+  String importBarPausedPdf(int count) {
+    return '읽던 PDF $count쪽 이어서 읽기';
+  }
+
+  @override
+  String resumePdfTitle(int count) {
+    return '읽던 PDF $count쪽을 이어서 읽을까요?';
+  }
+
+  @override
+  String get resumePdfBody => '이미 읽은 쪽은 다시 보내지 않아요.';
+
+  @override
+  String get pdfActions => 'PDF 작업';
+
+  @override
+  String get pickAnotherPage => '다른 쪽 고르기';
+
+  @override
+  String get pickAnotherFile => '다른 파일 고르기';
+
+  @override
+  String get nothingToLearnPdf => '글씨가 잘 보이는 쪽으로 골라 주세요';
+
+  @override
+  String discardPdfBody(int count) {
+    return '찾은 카드 $count장이 사라져요. 다시 읽으면 한도가 다시 쓰여요.';
+  }
+
+  @override
+  String pagesLeftToday(int count) {
+    return '오늘 $count쪽 더 만들 수 있어요. 처음 $count쪽만 읽어요.';
+  }
+
+  @override
+  String pagesLeftThisMonth(int count) {
+    return '이번 달 $count쪽 더 만들 수 있어요. 처음 $count쪽만 읽어요.';
+  }
+
+  @override
+  String get pageRefused => '이 쪽은 보낼 수 없어요. 다른 쪽을 골라 주세요.';
+
+  @override
+  String get pageNotKept => '이 쪽을 기기에 보관하지 못했어요. 저장 공간을 확인하고 다시 골라 주세요.';
+
+  @override
+  String get pdfUnavailable =>
+      '지금은 PDF로 카드를 만들 수 없어요. 직접 입력이나 엑셀·CSV로 추가해 주세요.';
+
+  @override
+  String get pdfServiceFailed => '지금은 PDF로 카드를 만들 수 없어요. 잠시 후 다시 시도해 주세요.';
+
+  @override
+  String get refineMoreFromPage => '카드를 더 만들 쪽';
+
+  @override
+  String get unreadFieldPdf => 'PDF에 적힌 내용';
+
+  @override
+  String get pdfTooLarge => '파일이 너무 커요';
+
+  @override
+  String pdfTooLargeFree(int size, int limit) {
+    return '${size}MB예요. 무료는 ${limit}MB까지 열 수 있어요';
+  }
+
+  @override
+  String pdfTooLargePlan(int size, int limit) {
+    return '${size}MB예요. ${limit}MB까지 열 수 있어요';
+  }
+
+  @override
+  String get pdfPassword => '비밀번호가 걸린 PDF예요';
+
+  @override
+  String get pdfPasswordBody => '비밀번호를 푼 파일로 골라 주세요';
+
+  @override
+  String get pdfUnreadable => '파일을 열 수 없어요';
+
+  @override
+  String get pdfUnreadableBody => '파일이 손상됐을 수 있어요';
 }

@@ -259,6 +259,7 @@ Future<_List> _open(
   final list = _List(tester, repository, created);
   final imports = importing
       ? PhotoImports(
+          pdfs: FakePdfSource(),
           client: list.extraction,
           photos: FakePhotoSource(),
           preferences: await openPreferences(tester),

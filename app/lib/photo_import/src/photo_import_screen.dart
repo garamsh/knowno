@@ -16,11 +16,16 @@ import 'import_job.dart';
 import 'import_list.dart';
 import 'import_list_view.dart';
 import 'making_view.dart';
+import 'open_pdf.dart';
+import 'pages_view.dart';
+import 'pdf_source.dart';
+import 'photo.dart';
 import 'photo_imports.dart';
 import 'photo_origins.dart';
 import 'photo_source.dart';
 import 'photo_viewer.dart';
 import 'providers.dart';
+import 'source_words.dart';
 
 /// The keys the storage given to photo import must be opened to cache.
 const photoImportStorageKeys = {photoImportFormsKey};
@@ -71,6 +76,40 @@ Future<PhotoImportOutcome?> importFromPhoto(
           _Taken(:final failure) => failure,
         },
       ),
+    ),
+  );
+}
+
+/// Lets the user pick a PDF over [context] and opens the screen that shows its
+/// pages, from which it goes on as [importFromPhoto] does from the photos
+/// gathered.
+Future<PhotoImportOutcome?> importFromPdf(
+  BuildContext context, {
+  required PhotoImports imports,
+  required DeckId? deck,
+}) async {
+  if (imports.job != null) return openPhotoImport(context, imports);
+  final user = imports.user;
+  if (user == null) return null;
+  final navigator = Navigator.of(context);
+  final pdf = await pickPdf(
+    context,
+    imports,
+    onLearnPlus: ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(photoLimitOfferProvider),
+  );
+  if (pdf == null) return null;
+  if (imports.user != user || !navigator.mounted) {
+    await pdf.close();
+    return null;
+  }
+  return imports.showScreen(
+    navigator,
+    MaterialPageRoute<PhotoImportOutcome>(
+      builder: (_) =>
+          PhotoImportScreen(imports: imports, job: null, deck: deck, pdf: pdf),
     ),
   );
 }
@@ -141,7 +180,7 @@ Future<_Take?> _takePhotos(
   }
 }
 
-/// A photo import's screen: the photos gathered, then, over [job], those being
+/// A photo import's screen: the photos gathered, or a PDF's pages, then, over [job], those being
 /// read, a failure, or the list. Leaving it leaves [job] reading, or
 /// ends it once every photo failed; "취소" ends it.
 class PhotoImportScreen extends ConsumerStatefulWidget {
@@ -151,6 +190,7 @@ class PhotoImportScreen extends ConsumerStatefulWidget {
     required this.job,
     required this.deck,
     this.picked = const [],
+    this.pdf,
     this.failure,
   });
 
@@ -165,6 +205,9 @@ class PhotoImportScreen extends ConsumerStatefulWidget {
   /// The photos it opens on, to gather more of before cards are made.
   final List<PickedPhoto> picked;
 
+  /// The PDF it opens on, to choose the pages of; the screen closes it.
+  final OpenPdf? pdf;
+
   /// The failure that came instead of a photo, before any job.
   final PhotoImportFailure? failure;
 
@@ -178,6 +221,16 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
 
   /// The photos gathered, until cards are made of them; null before and after.
   GatheredPhotos? _gathered;
+
+  /// The PDF whose pages are chosen, kept open while the screen is, so that
+  /// others can be chosen after those read; null for photos.
+  late OpenPdf? _pdf = widget.pdf;
+
+  /// The pages of [_pdf] chosen, while they are; null before and after.
+  late Set<int>? _pages = widget.pdf == null ? null : {};
+
+  /// How many of [_pages] are turned into pictures, while they are.
+  int? _preparing;
 
   /// Whether the job of the photos gathered is about to begin.
   bool _starting = false;
@@ -199,6 +252,7 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
   void dispose() {
     _job?.removeListener(_jobChanged);
     _gathered?.dispose();
+    unawaited(_pdf?.close());
     super.dispose();
   }
 
@@ -252,20 +306,72 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
   /// Makes cards of the photos gathered.
   Future<void> _make() async {
     final gathered = _gathered;
+    if (gathered == null) return;
+    await _begin([
+      for (final photo in gathered.photos.take(widget.imports.pickable))
+        photo.taken,
+    ]);
+  }
+
+  /// Chooses [page], or no longer; on a plan of one page at a time, in place of
+  /// the one chosen.
+  void _choose(int page) {
+    final chosen = _pages;
+    if (chosen == null) return;
+    setState(() {
+      if (chosen.remove(page)) return;
+      if (widget.imports.allowance?.single ?? false) chosen.clear();
+      chosen.add(page);
+    });
+  }
+
+  /// Makes cards of the pages chosen, in the file's order, once each is a
+  /// picture; those the device cannot draw are said and chosen no longer, and
+  /// nothing is sent.
+  Future<void> _makeOfPages() async {
+    final pdf = _pdf;
+    final chosen = _pages;
+    if (pdf == null || chosen == null || _preparing != null || _starting) {
+      return;
+    }
+    final pages = chosen.toList()..sort();
+    final drawn = <JpegPhoto>[];
+    final not = <int>[];
+    for (final (i, page) in pages.indexed) {
+      setState(() => _preparing = i);
+      try {
+        drawn.add(await pdf.pages.draw(page, longSide: maxLongSide));
+      } on PageNotDrawn {
+        not.add(page);
+      }
+      if (!mounted) return;
+    }
+    setState(() {
+      _preparing = null;
+      chosen.removeAll(not);
+    });
+    if (not.isNotEmpty) {
+      _say(AppLocalizations.of(context).pagesNotDrawn(not.join(', ')));
+      return;
+    }
+    await _begin([for (final photo in drawn) () async => photo], pages: pages);
+  }
+
+  /// Begins a job of [picked], [pages] of a PDF where given.
+  Future<void> _begin(List<PickedPhoto> picked, {List<int>? pages}) async {
     final imports = widget.imports;
     final user = imports.user;
-    if (gathered == null || user == null || _starting) return;
+    if (user == null || _starting) return;
     setState(() => _starting = true);
     final job = imports.create(user, widget.deck);
-    final failure = await job.add([
-      for (final photo in gathered.photos.take(imports.pickable)) photo.taken,
-    ]);
+    final failure = await job.add(picked, pages: pages);
     if (!mounted || failure != null || imports.user != user) {
       await job.end();
       if (!mounted) return;
       setState(() {
         _starting = false;
         _letGo();
+        _pages = null;
         _failure = failure;
       });
       return;
@@ -274,6 +380,7 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
     setState(() {
       _starting = false;
       _letGo();
+      _pages = null;
       _watch(job);
     });
   }
@@ -342,6 +449,23 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
         ),
       );
     }
+    if ((_pdf, _pages) case (final pdf?, final pages?)) {
+      return ListenableBuilder(
+        listenable: widget.imports,
+        builder: (context, _) => PagesView(
+          pdf: pdf,
+          chosen: pages,
+          allowance: widget.imports.allowance,
+          most: widget.imports.pickablePages,
+          preparing: _preparing,
+          starting: _starting,
+          onClose: () => Navigator.of(context).pop(),
+          onChoose: _choose,
+          onMake: _makeOfPages,
+          onLearnPlus: offer == null ? null : () => offer(context),
+        ),
+      );
+    }
     final decks = ref.watch(_decksProvider);
     final job = _job;
     final target = switch (decks) {
@@ -363,8 +487,14 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
       ];
       return FailureView(
         failure: failure,
+        pdf: _ofPdf,
         image: images.firstOrNull,
-        onOpenPhoto: () => showPhotoViewer(context, images, 0),
+        onOpenPhoto: () => showPhotoViewer(
+          context,
+          images,
+          0,
+          words: SourceWords.of(l10n, job?.photos ?? const []),
+        ),
         actions: _ways(l10n, failure),
       );
     }
@@ -392,13 +522,26 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
       onRetake: job.photos.length == 1 && !job.reading
           ? () => _retakeList(job)
           : null,
-      onAddPhotos: job.photos.length < maxPhotosPerImport && !job.reading
+      retakeLabel: _retakeLabel(l10n),
+      onAddPhotos:
+          job.photos.length < maxPhotosPerImport && !job.reading && !job.pdf
           ? () => _addPhotos(job)
           : null,
       onEditCells: ref.watch(cardEditingProvider),
       onSave: () => _save(job, list),
     );
   }
+
+  /// Whether what is read are pages of a PDF.
+  bool get _ofPdf => _pdf != null || (_job?.pdf ?? false);
+
+  /// What reading something else in place of what was read is called: a PDF no
+  /// longer open is picked again.
+  String _retakeLabel(AppLocalizations l10n) => _pdf != null
+      ? l10n.pickAnotherPage
+      : _ofPdf
+      ? l10n.pickAnotherFile
+      : l10n.pickAnother;
 
   /// What can be done about [failure], the best way first, two at most.
   List<FailureAction> _ways(AppLocalizations l10n, PhotoImportFailure failure) {
@@ -416,7 +559,7 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
             // Only the album is left where the camera cannot open.
             label: failure is CameraUnavailable
                 ? l10n.photoAlbum
-                : l10n.pickAnother,
+                : _retakeLabel(l10n),
             onTap: () => _retake(failure),
           )
         : null;
@@ -503,14 +646,41 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
     return showAppConfirm(
       context,
       title: l10n.discardImportTitle,
-      consequence: l10n.discardImportBody(count),
+      consequence: _ofPdf
+          ? l10n.discardPdfBody(count)
+          : l10n.discardImportBody(count),
       confirmLabel: l10n.discardImport,
     );
   }
 
-  /// Gathers other photos in place of those there are; a cancel leaves the
-  /// screen as it was.
+  /// Goes back to the PDF's pages, picking it again where it is open no more; a
+  /// cancel leaves the screen as it was.
+  Future<void> _retakePages() async {
+    final pdf =
+        _pdf ??
+        await pickPdf(
+          context,
+          widget.imports,
+          onLearnPlus: ref.read(photoLimitOfferProvider),
+        );
+    if (pdf == null) return;
+    if (!mounted) return pdf.close();
+    final job = _job;
+    _watch(null);
+    if (job != null) await widget.imports.end(job);
+    if (!mounted) return identical(pdf, _pdf) ? null : pdf.close();
+    setState(() {
+      _failure = null;
+      _pdf = pdf;
+      _pages = {};
+    });
+    unawaited(widget.imports.readAllowance());
+  }
+
+  /// Gathers other photos in place of those there are, or goes back to a PDF's
+  /// pages; a cancel leaves the screen as it was.
   Future<void> _retake(PhotoImportFailure? failure) async {
+    if (_ofPdf) return _retakePages();
     final take = await _askForPhotos(
       AppLocalizations.of(context).photosFrom,
       widget.imports.pickable,
@@ -598,14 +768,12 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
 
   void _showImportFailure(PhotoImportFailure failure) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          describePhotoImportFailure(AppLocalizations.of(context), failure),
-        ),
-      ),
-    );
+    _say(describePhotoImportFailure(AppLocalizations.of(context), failure));
   }
+
+  void _say(String words) =>
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(words)));
 
   Future<void> _save(ImportJob job, ImportList list) async {
     final l10n = AppLocalizations.of(context);

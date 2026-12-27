@@ -275,6 +275,8 @@ void main() {
       'lib/deck/src/label_presets_screen.dart': 1,
       // + among small photos, with their corners.
       'lib/photo_import/src/gather_view.dart': 1,
+      // The corners of a PDF's page.
+      'lib/photo_import/src/pages_view.dart': 1,
       // A small photo's corners, and the number on one.
       'lib/photo_import/src/photo_strip.dart': 2,
       // The corners of the pictures a panel stands beside.

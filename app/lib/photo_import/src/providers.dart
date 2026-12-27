@@ -46,6 +46,10 @@ typedef PhotoImport = Future<PhotoImportOutcome?> Function(
 /// it has a client.
 final photoImportProvider = Provider<PhotoImport?>((ref) => null);
 
+/// The import from a PDF's pages, as [photoImportProvider] is from photos; null
+/// while the app has no extraction client.
+final pdfImportProvider = Provider<PhotoImport?>((ref) => null);
+
 /// The app's photo import jobs, for the bar over the tab bar and the offer
 /// to resume a job a closed app left; null while the app has no extraction
 /// client. The composition site overrides it with the one [photoImportProvider]

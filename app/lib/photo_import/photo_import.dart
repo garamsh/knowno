@@ -34,9 +34,23 @@ export 'src/failure.dart'
         ServiceFailed,
         SignInRequired;
 export 'src/job_store.dart' show FileImportJobStore, ImportJobStore;
+export 'src/pdf_source.dart'
+    show
+        DevicePdf,
+        DevicePdfSource,
+        PageNotDrawn,
+        PdfPages,
+        PdfRefusal,
+        PdfRefused,
+        PdfSource,
+        PickedPdf;
 export 'src/photo.dart' show JpegPhoto;
 export 'src/photo_import_screen.dart'
-    show importFromPhoto, openPhotoImport, photoImportStorageKeys;
+    show
+        importFromPdf,
+        importFromPhoto,
+        openPhotoImport,
+        photoImportStorageKeys;
 export 'src/photo_imports.dart'
     show PhotoImportBar, PhotoImportFrame, PhotoImports, offerPhotoImportResume;
 export 'src/providers.dart' show photoLimitOfferProvider;
@@ -46,9 +60,11 @@ export 'src/providers.dart'
     show
         AddByHandInstead,
         AddFromSpreadsheetInstead,
+        PhotoImport,
         PhotoImportOutcome,
         PhotoImportSaved,
         cardEditingProvider,
+        pdfImportProvider,
         photoImportProvider,
         photoImportsProvider;
 export 'src/unread_place.dart' show UnreadPlace;

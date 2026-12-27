@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
 
 import '../../design/theme.dart';
-import '../../l10n/app_localizations.dart';
 
-/// "원본 사진" in the list's top bar, which opens the photos.
+/// [label], such as "원본 사진", in the list's top bar, which opens the photos.
 class SourcePhotosLink extends StatelessWidget {
-  const SourcePhotosLink({super.key, required this.icon, required this.onTap});
+  const SourcePhotosLink({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
 
   final IconData icon;
+  final String label;
   final VoidCallback onTap;
 
   @override
@@ -34,7 +39,7 @@ class SourcePhotosLink extends StatelessWidget {
                   Icon(icon, size: AppSpace.s20, color: colors.ink),
                   Flexible(
                     child: Text(
-                      AppLocalizations.of(context).sourcePhotos,
+                      label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppType.note.copyWith(

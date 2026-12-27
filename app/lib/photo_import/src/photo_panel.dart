@@ -11,6 +11,7 @@ import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
 import '../../refinement/refinement.dart';
 import 'import_job.dart';
+import 'source_words.dart';
 import 'unread_place.dart';
 
 /// Something of the photos the user is told of over the cards: a picture, what
@@ -264,13 +265,14 @@ class PlacePhoto extends StatelessWidget {
 
 /// Asks what [place] of [photo] says, starting from [draft]; resolves to the
 /// words once the user makes cards of them, and to null on a dismissal, with
-/// [onDraft] told of every change.
+/// [onDraft] told of every change. [words] calls it by its [index].
 Future<String?> showWritePlaceSheet(
   BuildContext context, {
   required JobPhoto photo,
   required ImageProvider image,
   required UnreadPlace place,
-  required int number,
+  required SourceWords words,
+  required int index,
   required String draft,
   required ValueChanged<String> onDraft,
   required VoidCallback onOpenPhoto,
@@ -279,7 +281,7 @@ Future<String?> showWritePlaceSheet(
   builder: (context) => _WordsSheet(
     title: AppLocalizations.of(context).unreadTitle,
     body: AppLocalizations.of(context).unreadBody,
-    label: AppLocalizations.of(context).unreadField,
+    label: words.written,
     action: AppLocalizations.of(context).unreadMake,
     maxLength: maxMaterialChars,
     draft: draft,
@@ -291,7 +293,7 @@ Future<String?> showWritePlaceSheet(
         place: place,
         width: constraints.maxWidth,
         height: AppSize.placePhotoHeight,
-        label: AppLocalizations.of(context).photoView(number),
+        label: words.view(index),
         onTap: onOpenPhoto,
       ),
     ),

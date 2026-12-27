@@ -11,11 +11,12 @@ import '../../photo_import/photo_import.dart';
 
 /// The ways the add sheet offers to add a card; [plus] leads to a plan with
 /// more photos.
-enum AddCardWay { photo, plus, spreadsheet, byHand }
+enum AddCardWay { photo, pdf, plus, spreadsheet, byHand }
 
 /// Asks how to add cards: from photos, the sheet's one primary, from a
 /// spreadsheet or by hand; null when it is dismissed. Without [photos] it offers
-/// only the last two. Where the plan's photos are used up it says so, and when
+/// only the last two, and it offers a PDF only where the plan takes one. Where the
+/// plan's photos are used up it says so, and when
 /// they are back, in the photos' place, with the way to a plan with more where
 /// [offersPlus].
 Future<AddCardWay?> showAddCardSheet(
@@ -60,6 +61,8 @@ Future<AddCardWay?> showAddCardSheet(
             AppGroup(
               children: [
                 for (final (way, icon, label) in [
+                  if (allowance?.pdf != null && !usedUp)
+                    (AddCardWay.pdf, LucideIcons.fileText, l10n.pdfFrom),
                   (
                     AddCardWay.spreadsheet,
                     LucideIcons.table,

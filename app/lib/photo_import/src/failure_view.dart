@@ -18,12 +18,16 @@ class FailureView extends StatelessWidget {
   const FailureView({
     super.key,
     required this.failure,
+    this.pdf = false,
     required this.image,
     required this.onOpenPhoto,
     required this.actions,
   });
 
   final PhotoImportFailure failure;
+
+  /// Whether it is of pages of a PDF.
+  final bool pdf;
 
   /// The photo that was not read; null where the failure came instead of one.
   final ImageProvider? image;
@@ -34,7 +38,7 @@ class FailureView extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = AppColors.of(context);
-    final (title, body) = describeNoCards(l10n, failure);
+    final (title, body) = describeNoCards(l10n, failure, pdf: pdf);
     final image = this.image;
     return Scaffold(
       appBar: AppBar(
@@ -80,7 +84,11 @@ class FailureView extends StatelessWidget {
                     if (image != null) ...[
                       const SizedBox(height: AppSpace.s20),
                       Expanded(
-                        child: LargePhoto(image: image, onTap: onOpenPhoto),
+                        child: LargePhoto(
+                          image: image,
+                          label: pdf ? l10n.sourcePdf : null,
+                          onTap: onOpenPhoto,
+                        ),
                       ),
                     ],
                   ],

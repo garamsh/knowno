@@ -4,16 +4,18 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../design/theme.dart';
 import '../../l10n/app_localizations.dart';
 import 'import_job.dart';
+import 'source_words.dart';
 
 /// A photo's thumbnail, [width] by [height], drawn in a tap target at least
 /// [AppSize.tapTarget] wide, that opens [photos] full screen on [index]; a
-/// screen reader hears "사진 i 크게 보기". A photo not yet prepared shows a
+/// screen reader hears [words] of it, such as "사진 i 크게 보기". A photo not yet prepared shows a
 /// plain tile and opens nothing.
 class PhotoThumbnail extends StatelessWidget {
   const PhotoThumbnail({
     super.key,
     required this.photos,
     required this.index,
+    required this.words,
     required this.width,
     required this.height,
   });
@@ -22,12 +24,14 @@ class PhotoThumbnail extends StatelessWidget {
   /// prepared yet.
   final List<ImageProvider?> photos;
   final int index;
+
+  /// What [photos] are called.
+  final SourceWords words;
   final double width;
   final double height;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     final colors = AppColors.of(context);
     final photo = photos[index];
     final tile = ClipRRect(
@@ -52,12 +56,12 @@ class PhotoThumbnail extends StatelessWidget {
     return Semantics(
       container: true,
       button: true,
-      label: l10n.photoView(index + 1),
+      label: words.view(index),
       excludeSemantics: true,
-      onTap: () => showPhotoViewer(context, photos, index),
+      onTap: () => showPhotoViewer(context, photos, index, words: words),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => showPhotoViewer(context, photos, index),
+        onTap: () => showPhotoViewer(context, photos, index, words: words),
         child: ConstrainedBox(
           constraints: BoxConstraints(
             minWidth: AppSize.tapTarget,
@@ -71,17 +75,19 @@ class PhotoThumbnail extends StatelessWidget {
 }
 
 /// Opens [photos] full screen on [index], over whatever is on screen, which
-/// goes on underneath, each as many quarters round as [turns] says, if given.
+/// goes on underneath, headed by [words] of it and each as many quarters round
+/// as [turns] says, if given.
 Future<void> showPhotoViewer(
   BuildContext context,
   List<ImageProvider?> photos,
   int index, {
+  required SourceWords words,
   List<int>? turns,
 }) => Navigator.of(context).push(
   PageRouteBuilder<void>(
     opaque: false,
     pageBuilder: (_, _, _) =>
-        PhotoViewer(photos: photos, initial: index, turns: turns),
+        PhotoViewer(photos: photos, initial: index, words: words, turns: turns),
     transitionsBuilder: (context, animation, _, child) =>
         FadeTransition(opacity: animation, child: child),
   ),
@@ -89,18 +95,19 @@ Future<void> showPhotoViewer(
 
 /// The import's photos full screen, one a page in pick order: a pinch zooms
 /// and a drag then pans; unzoomed, a swipe across turns the page and a swipe
-/// down closes, as the close button and Android's back do. "사진 i/n" heads
-/// it.
+/// down closes, as the close button and Android's back do.
 class PhotoViewer extends StatefulWidget {
   const PhotoViewer({
     super.key,
     required this.photos,
     required this.initial,
+    required this.words,
     this.turns,
   });
 
   final List<ImageProvider?> photos;
   final int initial;
+  final SourceWords words;
 
   /// The quarter turns clockwise each of [photos] is drawn round; null for none.
   final List<int>? turns;
@@ -138,9 +145,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
           header: true,
           liveRegion: true,
           child: Text(
-            widget.photos.length == 1
-                ? l10n.sourcePhotos
-                : l10n.photoViewerTitle(_page + 1, widget.photos.length),
+            widget.words.viewed(_page, widget.photos.length),
             style: AppType.note.copyWith(
               color: colors.ink,
               fontWeight: FontWeight.w600,

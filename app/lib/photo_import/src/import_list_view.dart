@@ -10,6 +10,7 @@ import '../../l10n/app_localizations.dart';
 import '../../refinement/refinement.dart';
 import 'card_edit_sheet.dart';
 import 'card_tile.dart';
+import 'faded_end.dart';
 import 'failure_message.dart';
 import 'import_job.dart';
 import 'import_list.dart';
@@ -17,6 +18,7 @@ import 'list_header.dart';
 import 'photo_panel.dart';
 import 'photo_viewer.dart';
 import 'source_photos_link.dart';
+import 'source_words.dart';
 import 'unread_place.dart';
 
 /// The least height, in the units of the text size, that leaves the list room
@@ -49,6 +51,7 @@ class ImportListView extends StatefulWidget {
     required this.saving,
     required this.onCancel,
     required this.onRetake,
+    required this.retakeLabel,
     required this.onAddPhotos,
     required this.onEditCells,
     required this.onSave,
@@ -72,6 +75,9 @@ class ImportListView extends StatefulWidget {
 
   /// Chooses other photos in place of the one there is; null with several.
   final VoidCallback? onRetake;
+
+  /// What [onRetake] is called.
+  final String retakeLabel;
 
   /// Adds more photos to the import; null once it holds as many as it can.
   final VoidCallback? onAddPhotos;
@@ -134,6 +140,9 @@ class _ImportListViewState extends State<ImportListView> {
     for (final photo in _job.listed) _job.imageOf(photo),
   ];
 
+  SourceWords get _words =>
+      SourceWords.of(AppLocalizations.of(context), _job.listed);
+
   Future<void> _askInWords() async {
     final asked = await showAskSheet(
       context,
@@ -149,15 +158,14 @@ class _ImportListViewState extends State<ImportListView> {
       for (final (i, photo) in _job.listed.indexed)
         if (_job.canRefine(photo)) (i, photo),
     ];
-    final l10n = AppLocalizations.of(context);
     final photo = photos.length == 1
         ? photos.single.$2
         : (await showAppChoice<JobPhoto>(
             context,
-            title: l10n.refineMoreFrom,
+            title: _words.moreFrom,
             options: [
               for (final (i, photo) in photos)
-                (title: l10n.photoNumber(i + 1), value: photo),
+                (title: _words.name(i), value: photo),
             ],
           ))?.value;
     if (photo != null) await _job.makeMore(photo);
@@ -173,10 +181,12 @@ class _ImportListViewState extends State<ImportListView> {
       photo: photo,
       image: image,
       place: place,
-      number: index + 1,
+      words: _words,
+      index: index,
       draft: _written[place] ?? '',
       onDraft: (draft) => _written[place] = draft,
-      onOpenPhoto: () => showPhotoViewer(context, _images, index),
+      onOpenPhoto: () =>
+          showPhotoViewer(context, _images, index, words: _words),
     );
     if (written != null) {
       await _job.makeMore(photo, place: place, written: written);
@@ -203,8 +213,9 @@ class _ImportListViewState extends State<ImportListView> {
             place: photo.unread.first,
             width: AppSize.placePhoto.width,
             height: AppSize.placePhoto.height,
-            label: l10n.photoView(index + 1),
-            onTap: () => showPhotoViewer(context, _images, index),
+            label: _words.view(index),
+            onTap: () =>
+                showPhotoViewer(context, _images, index, words: _words),
           ),
           message: l10n.unreadPlaces(photo.unread.length),
           actions: [
@@ -234,12 +245,12 @@ class _ImportListViewState extends State<ImportListView> {
         picture: PhotoPile(
           images: [for (final photo in _job.failed) _job.imageOf(photo)],
         ),
-        message: l10n.readingFailed(failures.length),
-        note: switch (describeNoCards(l10n, shared)) {
+        message: SourceWords.of(l10n, _job.failed).notRead(failures.length),
+        note: switch (describeNoCards(l10n, shared, pdf: _job.pdf)) {
           (final title, _)
               when title == l10n.makingFailedTitle && isRetryable(shared) =>
             l10n.photoNotCounted,
-          _ => describePhotoImportFailure(l10n, shared),
+          _ => describePhotoImportFailure(l10n, shared, pdf: _job.pdf),
         },
         actions: [
           if (failures.any(isRetryable))
@@ -270,7 +281,7 @@ class _ImportListViewState extends State<ImportListView> {
           leadingIcon: const SizedBox(width: AppSize.smallIcon),
           child: Text(
             [
-              if (_list.photoCount > 1) l10n.photoNumber(section.photo + 1),
+              if (_list.photoCount > 1) _words.name(section.photo),
               if (_list.photoCount == 1 ||
                   _list.sectionsOf(section.photo).length > 1)
                 _topicOf(l10n, section),
@@ -329,7 +340,7 @@ class _ImportListViewState extends State<ImportListView> {
         MenuItemButton(
           onPressed: onRetake,
           leadingIcon: const SizedBox(width: AppSize.smallIcon),
-          child: Text(l10n.pickAnother),
+          child: Text(widget.retakeLabel),
         ),
       ],
     ];
@@ -343,14 +354,15 @@ class _ImportListViewState extends State<ImportListView> {
         toolbarHeight: AppButton.barHeight(context),
         actions: [
           SourcePhotosLink(
-            icon: LucideIcons.image,
-            onTap: () => showPhotoViewer(context, _images, 0),
+            icon: _job.pdf ? LucideIcons.fileText : LucideIcons.image,
+            label: _words.source,
+            onTap: () => showPhotoViewer(context, _images, 0, words: _words),
           ),
           AppMenu(
             items: menu,
             onClose: () => setState(() => _menuSection = null),
             builder: (context, controller, _) => IconButton(
-              tooltip: l10n.importActions,
+              tooltip: _words.actions,
               icon: const Icon(LucideIcons.ellipsis),
               onPressed: () =>
                   controller.isOpen ? controller.close() : controller.open(),
@@ -390,7 +402,7 @@ class _ImportListViewState extends State<ImportListView> {
                   child: header,
                 ),
               Expanded(
-                child: _Faded(
+                child: FadedEnd(
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(
                       AppSpace.gutter,
@@ -451,7 +463,8 @@ class _ImportListViewState extends State<ImportListView> {
     ] else
       for (var photo = 0; photo < _list.photoCount; photo++) ...[
         _PhotoHeader(
-          number: photo + 1,
+          index: photo,
+          words: _words,
           photos: _images,
           rows: _list
               .sectionsOf(photo)
@@ -497,40 +510,6 @@ class _ImportListViewState extends State<ImportListView> {
       current: (value: widget.target?.id),
     );
     if (chosen != null) widget.onTarget(chosen.value);
-  }
-}
-
-/// [child], a list, fading out at its end into the ground.
-class _Faded extends StatelessWidget {
-  const _Faded({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final ground = AppColors.of(context).ground;
-    return Stack(
-      children: [
-        child,
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          height: AppSpace.s28,
-          child: IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [ground.withValues(alpha: 0), ground],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
   }
 }
 
@@ -694,7 +673,8 @@ String _topicOf(AppLocalizations l10n, ImportSection section) =>
 /// count, and a chevron; a tap collapses or expands the photo's sections.
 class _PhotoHeader extends StatelessWidget {
   const _PhotoHeader({
-    required this.number,
+    required this.index,
+    required this.words,
     required this.photos,
     required this.rows,
     required this.shared,
@@ -702,9 +682,12 @@ class _PhotoHeader extends StatelessWidget {
     required this.onToggle,
   });
 
-  final int number;
+  final int index;
 
-  /// Every photo of the import in pick order; this group's is [number]'s.
+  /// What [photos] are called.
+  final SourceWords words;
+
+  /// Every photo of the import in pick order; this group's is [index]'s.
   final List<ImageProvider?> photos;
   final int rows;
 
@@ -724,7 +707,7 @@ class _PhotoHeader extends StatelessWidget {
       header: true,
       button: true,
       expanded: expanded,
-      label: '${l10n.photoNumber(number)}, $cards',
+      label: '${words.name(index)}, $cards',
       excludeSemantics: true,
       onTap: onToggle,
       child: InkWell(
@@ -742,7 +725,7 @@ class _PhotoHeader extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      l10n.photoNumber(number),
+                      words.name(index),
                       style: AppType.bodyStrong.copyWith(color: colors.ink),
                     ),
                     Text(
@@ -767,7 +750,8 @@ class _PhotoHeader extends StatelessWidget {
       children: [
         PhotoThumbnail(
           photos: photos,
-          index: number - 1,
+          index: index,
+          words: words,
           width: 48,
           height: 56,
         ),

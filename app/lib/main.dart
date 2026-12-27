@@ -195,6 +195,7 @@ Widget composeApp(
           newId: uuid.v7,
           client: extraction,
           photos: const DevicePhotoSource(),
+          pdfs: const DevicePdfSource(),
           preferences: preferences,
           store: jobStore,
           decks: deckRepository,
@@ -228,6 +229,12 @@ Widget composeApp(
             ? null
             : (context, deck) =>
                   importFromPhoto(context, imports: imports, deck: deck),
+      ),
+      pdfImportProvider.overrideWithValue(
+        imports == null
+            ? null
+            : (context, deck) =>
+                  importFromPdf(context, imports: imports, deck: deck),
       ),
       photoImportsProvider.overrideWithValue(imports),
       studyRepositoryProvider.overrideWithValue(studyRepository),

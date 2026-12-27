@@ -65,9 +65,12 @@ final class PhotoFailed extends PhotoState {
 /// One photo of a job: prepared into the job's store, where it waits for its
 /// turn, so no more than a few photos are ever held in memory.
 final class JobPhoto {
-  JobPhoto._pending(PickedPhoto this._prepare);
+  JobPhoto._pending(PickedPhoto this._prepare, {this.page});
 
-  JobPhoto._stored(this._kept);
+  JobPhoto._stored(this._kept, {this.page});
+
+  /// The page of a PDF it is, by its number in the file; null for a photo.
+  final int? page;
 
   /// Prepares the photo; null once it is kept in the store.
   PickedPhoto? _prepare;
@@ -229,6 +232,9 @@ final class ImportJob extends ChangeNotifier {
   bool get reading =>
       photos.any((photo) => !photo._listed && photo.state is! PhotoFailed);
 
+  /// Whether the photos are pages of a PDF.
+  bool get pdf => photos.any((photo) => photo.page != null);
+
   /// The photos that failed.
   List<JobPhoto> get failed => [
     for (final photo in photos)
@@ -258,7 +264,11 @@ final class ImportJob extends ChangeNotifier {
   /// left it resolves to [PhotoLimitReached] and adds nothing; with fewer
   /// left than picked, only the first ones are added and [limitLeft] says
   /// so. Where no limit applies, or it cannot be read, every photo is added.
-  Future<PhotoLimitReached?> add(List<PickedPhoto> picked) async {
+  /// Those that are pages of a PDF come with their numbers, [pages].
+  Future<PhotoLimitReached?> add(
+    List<PickedPhoto> picked, {
+    List<int>? pages,
+  }) async {
     var take = picked;
     limitLeft = null;
     if (picked.length > 1 || list != null) {
@@ -274,7 +284,10 @@ final class ImportJob extends ChangeNotifier {
         }
       }
     }
-    photos.addAll([for (final photo in take) JobPhoto._pending(photo)]);
+    photos.addAll([
+      for (final (i, photo) in take.indexed)
+        JobPhoto._pending(photo, page: pages?[i]),
+    ]);
     _changed();
     return null;
   }
@@ -908,6 +921,7 @@ final class ImportJob extends ChangeNotifier {
             {
               if (photo._listed) 'listed': true,
               'key': key,
+              'page': ?photo.page,
               'width': width,
               'height': height,
               if (photo._sets.isNotEmpty) 'sets': photo._sets,
@@ -1013,15 +1027,22 @@ final class ImportJob extends ChangeNotifier {
             },
             _ => const PhotoWaiting(),
           };
-          final restored = JobPhoto._stored(stored)
-            ..state = state
-            .._sets = switch (photo['sets']) {
-              final List<Object?> sets => sets.whereType<String>().toList(),
-              _ => const [],
-            }
-            .._listed = photo['listed'] == true && state is PhotoRead
-            .._cut = photo['cut'] == true
-            .._unread = unreadPlaces(photo['unread']);
+          final restored =
+              JobPhoto._stored(
+                  stored,
+                  page: switch (photo['page']) {
+                    final int page => page,
+                    _ => null,
+                  },
+                )
+                ..state = state
+                .._sets = switch (photo['sets']) {
+                  final List<Object?> sets => sets.whereType<String>().toList(),
+                  _ => const [],
+                }
+                .._listed = photo['listed'] == true && state is PhotoRead
+                .._cut = photo['cut'] == true
+                .._unread = unreadPlaces(photo['unread']);
           // A page left unread past its cards goes on from its cursor; one
           // whose cards cannot be read back is read again from the start.
           if (photo['readSoFar'] case final List<Object?> cards

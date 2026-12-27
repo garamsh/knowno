@@ -15,6 +15,7 @@ import 'extraction_client.dart';
 import 'gathered_photos.dart';
 import 'photo_strip.dart';
 import 'photo_viewer.dart';
+import 'source_words.dart';
 
 /// The photos gathered before cards are made of them: one large, which can be
 /// turned or left out, and under it all of them in the order they are read in,
@@ -123,6 +124,7 @@ class GatherView extends StatelessWidget {
                           context,
                           [for (final photo in photos) photo.image],
                           shown,
+                          words: SourceWords.photos(l10n),
                           turns: [for (final photo in photos) photo.turns],
                         ),
                       ),
@@ -404,6 +406,7 @@ class _StripState extends State<_Strip> {
             padding: const EdgeInsets.only(right: AppSpace.s8),
             child: StripPhoto(
               number: i + 1,
+              name: AppLocalizations.of(context).photoNumber(i + 1),
               image: photos[i].image,
               turns: photos[i].turns,
               state: null,
@@ -483,6 +486,7 @@ class _One extends StatelessWidget {
             child: IgnorePointer(
               child: StripPhoto(
                 number: 1,
+                name: l10n.photoNumber(1),
                 image: image,
                 turns: turns,
                 state: null,

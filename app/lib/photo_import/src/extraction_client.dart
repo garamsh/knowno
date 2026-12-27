@@ -80,6 +80,7 @@ final class ExtractionAllowance {
     required this.period,
     required this.used,
     this.photosAtOnce = defaultPhotosAtOnce,
+    this.pdf,
   });
 
   /// How many photos are picked at once where the server does not say.
@@ -96,6 +97,10 @@ final class ExtractionAllowance {
   /// The most photos the plan takes in one pick.
   final int photosAtOnce;
 
+  /// What the plan takes of a PDF; null while making cards of one is closed to
+  /// the user, or the server does not say.
+  final ({int pagesAtOnce, int megabytes})? pdf;
+
   /// The photos left in the [period]; null when no limit applies.
   int? get left => switch (limit) {
     final limit? => max(0, limit - used),
@@ -111,16 +116,23 @@ final class ExtractionAllowance {
   /// How many photos may be picked now.
   int get pickable => min(photosAtOnce, left ?? photosAtOnce);
 
+  /// How many pages of a PDF may be chosen now; a page counts as a photo.
+  int get pickablePages {
+    final most = pdf?.pagesAtOnce ?? 0;
+    return min(most, left ?? most);
+  }
+
   @override
   bool operator ==(Object other) =>
       other is ExtractionAllowance &&
       other.limit == limit &&
       other.period == period &&
       other.used == used &&
-      other.photosAtOnce == photosAtOnce;
+      other.photosAtOnce == photosAtOnce &&
+      other.pdf == pdf;
 
   @override
-  int get hashCode => Object.hash(limit, period, used, photosAtOnce);
+  int get hashCode => Object.hash(limit, period, used, photosAtOnce, pdf);
 }
 
 /// The cards one request read off a page, and the [cursor] to send back with
@@ -488,6 +500,16 @@ ExtractionAllowance? parseAllowance(Object? rows) => switch (rows) {
         photosAtOnce: switch (row['pick_photos']) {
           final int photos when photos > 0 => photos,
           _ => ExtractionAllowance.defaultPhotosAtOnce,
+        },
+        pdf: switch (row) {
+          {
+            'pdf_open': true,
+            'pick_pdf_pages': final int pages,
+            'pdf_max_mb': final int megabytes,
+          }
+              when pages > 0 && megabytes > 0 =>
+            (pagesAtOnce: pages, megabytes: megabytes),
+          _ => null,
         },
       ),
       null => null,

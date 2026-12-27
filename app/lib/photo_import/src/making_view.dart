@@ -11,6 +11,7 @@ import 'failure.dart';
 import 'import_job.dart';
 import 'photo_strip.dart';
 import 'photo_viewer.dart';
+import 'source_words.dart';
 
 /// The photos of a job's batch while cards are made of them: one photo large,
 /// under what it is used for, and how far the reading is beside the mascot.
@@ -67,10 +68,15 @@ class _MakingViewState extends State<MakingView> {
     final images = [for (final photo in photos) job.imageOf(photo)];
     final several = photos.length > 1 || job.list != null;
     final shown = _shownOf(photos);
+    final words = SourceWords.of(l10n, photos);
     final status = several
-        ? l10n.readingTitle(job.read, photos.length)
-        : l10n.photoBeingRead;
+        ? words.readOf(job.read, photos.length)
+        : words.reading(shown);
     final limitNote = switch (job.limitLeft) {
+      (:final count, period: LimitPeriod.day) when words.pdf =>
+        l10n.pagesLeftToday(count),
+      (:final count, period: LimitPeriod.month) when words.pdf =>
+        l10n.pagesLeftThisMonth(count),
       (:final count, period: LimitPeriod.day) => l10n.photosLeftToday(count),
       (:final count, period: LimitPeriod.month) => l10n.photosLeftThisMonth(
         count,
@@ -132,7 +138,7 @@ class _MakingViewState extends State<MakingView> {
                             style: AppType.title.copyWith(color: colors.ink),
                           ),
                         ),
-                        for (final line in [l10n.extractingNote, ?limitNote])
+                        for (final line in [words.note, ?limitNote])
                           Text(
                             keepWords(line),
                             semanticsLabel: line,
@@ -148,7 +154,13 @@ class _MakingViewState extends State<MakingView> {
                       ),
                       child: LargePhoto(
                         image: images.elementAtOrNull(shown),
-                        onTap: () => showPhotoViewer(context, images, shown),
+                        label: words.pdf ? words.name(shown) : null,
+                        onTap: () => showPhotoViewer(
+                          context,
+                          images,
+                          shown,
+                          words: words,
+                        ),
                       ),
                     ),
                   ),
@@ -159,6 +171,7 @@ class _MakingViewState extends State<MakingView> {
                         for (final (i, photo) in photos.indexed)
                           (image: images[i], state: photo.state),
                       ],
+                      words: words,
                       shown: shown,
                       onShow: (i) => setState(() => _chosen = photos[i]),
                     ),

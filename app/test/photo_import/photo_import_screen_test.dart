@@ -1,4 +1,5 @@
-import 'dart:ui' show CheckedState;
+import 'dart:async';
+import 'dart:ui' show CheckedState, SemanticsAction;
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
@@ -52,6 +53,7 @@ class _Import {
   final Deck spanish;
   final SharedPreferencesWithCache preferences;
   final photos = FakePhotoSource();
+  final pdfs = FakePdfSource();
   final client = FakeExtractionClient();
 
   /// Refining, closed to the user until a test opens it.
@@ -63,6 +65,7 @@ class _Import {
 
   /// The app's photo import jobs, as the composition site makes them.
   late final imports = PhotoImports(
+    pdfs: pdfs,
     client: client,
     photos: photos,
     preferences: preferences,
@@ -161,15 +164,23 @@ class _Import {
           ),
           home: Builder(
             builder: (context) => Scaffold(
-              body: TextButton(
-                onPressed: () async {
-                  import.popped = await importFromPhoto(
-                    context,
-                    imports: import.imports,
-                    deck: target,
-                  );
-                },
-                child: const Text('open'),
+              body: Column(
+                children: [
+                  for (final (label, start) in [
+                    ('open', importFromPhoto),
+                    ('open a PDF', importFromPdf),
+                  ])
+                    TextButton(
+                      onPressed: () async {
+                        import.popped = await start(
+                          context,
+                          imports: import.imports,
+                          deck: target,
+                        );
+                      },
+                      child: Text(label),
+                    ),
+                ],
               ),
               bottomNavigationBar: PhotoImportBar(
                 imports: import.imports,
@@ -263,6 +274,16 @@ class _Import {
     ];
     await start(PhotoOrigin.album);
   }
+
+  /// Picks [files], one after another as the user is asked for another, and
+  /// opens the first that can be on its pages.
+  Future<void> openPdf(List<FakePdf> files) async {
+    pdfs.picks.addAll(files);
+    await tap(_shown('open a PDF'));
+  }
+
+  /// Chooses the page numbered [page], or no longer.
+  Future<void> page(int page) => tap(find.bySemanticsLabel('Page $page'));
 
   /// Asks for the cards of the photos gathered, and pumps frames, as [shoot]
   /// does.
@@ -1543,6 +1564,286 @@ void main() {
         expect(_shown('Choose another photo'), findsNothing);
         // Control: the menu is open, with the photos' forms.
         expect(find.widgetWithText(MenuItemButton, 'Photo 2'), findsOneWidget);
+        await import.close();
+      },
+    );
+  });
+
+  group('the pages of a PDF', () {
+    const plus = ExtractionAllowance(
+      limit: 100,
+      period: LimitPeriod.month,
+      used: 4,
+      pdf: (pagesAtOnce: 20, megabytes: 20),
+    );
+    const free = ExtractionAllowance(
+      limit: 1,
+      period: LimitPeriod.month,
+      used: 0,
+      photosAtOnce: 1,
+      pdf: (pagesAtOnce: 1, megabytes: 10),
+    );
+
+    Future<_Import> open(
+      WidgetTester tester,
+      ExtractionAllowance allowance, {
+      Future<void> Function(BuildContext context)? limitOffer,
+    }) => _Import.open(
+      tester,
+      before: (import) => import.client.todayAllowance = allowance,
+      limitOffer: limitOffer,
+    );
+
+    /// Whether each page of [pages] can be chosen or left.
+    Map<int, bool> pressable(WidgetTester tester, List<int> pages) => {
+      for (final page in pages)
+        page: tester
+            .getSemantics(find.bySemanticsLabel('Page $page'))
+            .getSemanticsData()
+            .hasAction(SemanticsAction.tap),
+    };
+
+    testWidgets(
+      'the pages chosen alone are drawn whole and read, in the file\'s order, each called by its own number',
+      (tester) async {
+        final import = await open(tester, plus);
+        final pdf = FakePdf(name: 'cells.pdf');
+        await import.openPdf([pdf]);
+        expect(_shown('Choose pages'), findsOneWidget);
+        expect(_shown('cells.pdf, 6 pages'), findsOneWidget);
+        expect(
+          _shown('Up to 20 pages at a time, 96 pages left this month'),
+          findsOneWidget,
+        );
+        expect(
+          tester.widget<AppButton>(_button('Make cards')).onPressed,
+          isNull,
+          reason: 'none is chosen',
+        );
+        await import.page(5);
+        await import.page(3);
+        await import.page(2);
+        await import.page(3);
+        pdf.drawn.clear();
+        await tester.tap(_shown('Make cards from 2 pages'));
+        await import.frames();
+
+        expect(pdf.drawn, [(2, 2048), (5, 2048)]);
+        expect(
+          [for (final call in import.client.calls) call.photo.width],
+          [102, 105],
+        );
+        expect(_shown('0 of 2 pages read'), findsOneWidget);
+        expect(
+          _shown(
+            "Your file is only used to make cards and isn't kept on the server",
+          ),
+          findsOneWidget,
+        );
+        expect(find.bySemanticsLabel('Page 5, Reading'), findsOneWidget);
+
+        await import.answerCall(0, {'chat': 'cat'});
+        await import.answerCall(1, {'chien': 'dog'});
+        await tester.pumpAndSettle();
+        expect(_shown('Page 2'), findsOneWidget);
+        expect(_shown('Page 5'), findsOneWidget);
+        expect(_shown('Original PDF'), findsOneWidget);
+        expect(_shown('Add more photos'), findsNothing);
+        await import.close();
+      },
+    );
+
+    testWidgets(
+      'once as many are chosen as are left, no other can be, until one is left out',
+      (tester) async {
+        final import = await open(
+          tester,
+          const ExtractionAllowance(
+            limit: 100,
+            period: LimitPeriod.month,
+            used: 98,
+            pdf: (pagesAtOnce: 20, megabytes: 20),
+          ),
+        );
+        await import.openPdf([FakePdf()]);
+        await import.page(1);
+        expect(pressable(tester, [1, 2, 3]), {1: true, 2: true, 3: true});
+        await import.page(2);
+        expect(pressable(tester, [1, 2, 3]), {1: true, 2: true, 3: false});
+        await import.page(1);
+        expect(pressable(tester, [1, 2, 3]), {1: true, 2: true, 3: true});
+        await import.close();
+      },
+    );
+
+    testWidgets(
+      'on a plan of one page, another takes the place of the one chosen, and the plan with more is offered',
+      (tester) async {
+        var offers = 0;
+        final import = await open(
+          tester,
+          free,
+          limitOffer: (_) async => offers++,
+        );
+        await import.openPdf([FakePdf()]);
+        expect(
+          _shown('You can choose 1 page, 1 left this month'),
+          findsOneWidget,
+        );
+        await import.page(2);
+        expect(pressable(tester, [1, 5]), {1: true, 5: true});
+        await import.page(5);
+        await import.tap(_shown('Learn about Plus'));
+        expect(offers, 1);
+        await tester.tap(_shown('Make cards'));
+        await import.frames();
+        expect(import.client.calls.single.photo.width, 105);
+        await import.close();
+      },
+    );
+
+    testWidgets(
+      'only the pages in sight are drawn, and those scrolled to after them',
+      (tester) async {
+        final import = await open(tester, plus);
+        final pdf = FakePdf(count: 300);
+        await import.openPdf([pdf]);
+        expect(pdf.drawn, isNotEmpty);
+        expect(pdf.drawn.length, lessThan(60));
+        expect(pdf.drawn.map((drawn) => drawn.$2).toSet(), {480});
+        expect(pdf.drawn.map((drawn) => drawn.$1), isNot(contains(300)));
+        await tester.drag(
+          find.byType(CustomScrollView),
+          const Offset(0, -100000),
+        );
+        await tester.pumpAndSettle();
+        expect(pdf.drawn.map((drawn) => drawn.$1), contains(300));
+        expect(pdf.drawn.length, lessThan(120));
+        await import.close();
+      },
+    );
+
+    testWidgets(
+      'while the pages are drawn it says how many are, and one that cannot be is said and nothing is sent',
+      (tester) async {
+        final import = await open(tester, plus);
+        final pdf = FakePdf()..broken.add(3);
+        await import.openPdf([pdf]);
+        await import.page(3);
+        await import.page(4);
+        pdf.hold = Completer();
+        await tester.tap(_shown('Make cards from 2 pages'));
+        await tester.pump();
+        expect(_shown('Preparing 0/2'), findsOneWidget);
+        pdf.hold!.complete();
+        await tester.pumpAndSettle();
+        expect(
+          _shown("Couldn't open page 3. Choose another page."),
+          findsOneWidget,
+        );
+        expect(import.client.calls, isEmpty);
+        expect(_shown('Make cards from 1 page'), findsOneWidget);
+        await import.close();
+      },
+    );
+
+    testWidgets(
+      'a file over the plan\'s size is not opened, one with a password and a broken one are told apart, and another can be picked after each',
+      (tester) async {
+        final import = await open(tester, plus);
+        const megabyte = 1024 * 1024;
+        final large = FakePdf(bytes: 20 * megabyte + 1);
+        await import.openPdf([
+          large,
+          FakePdf(refused: PdfRefusal.password),
+          FakePdf(refused: PdfRefusal.unreadable),
+          FakePdf(name: 'whole.pdf', bytes: 20 * megabyte),
+        ]);
+        expect(_shown('This file is too large'), findsOneWidget);
+        expect(_shown("It's 21 MB. You can open up to 20 MB"), findsOneWidget);
+        expect(large.opened, 0);
+        await import.tap(_shown('Choose another file'));
+        expect(_shown('This PDF has a password'), findsOneWidget);
+        await import.tap(_shown('Choose another file'));
+        expect(_shown("Couldn't open the file"), findsOneWidget);
+        await import.tap(_shown('Choose another file'));
+        expect(_shown('whole.pdf, 6 pages'), findsOneWidget);
+        await import.close();
+      },
+    );
+
+    testWidgets(
+      'the plan that opens larger files is offered on the free one, for its size alone',
+      (tester) async {
+        var offers = 0;
+        final import = await open(
+          tester,
+          free,
+          limitOffer: (_) async => offers++,
+        );
+        await import.openPdf([
+          FakePdf(refused: PdfRefusal.password),
+          FakePdf(bytes: 18 * 1024 * 1024),
+        ]);
+        expect(_shown('Learn about Plus'), findsNothing);
+        await import.tap(_shown('Choose another file'));
+        expect(
+          _shown("It's 18 MB. The free plan opens up to 10 MB"),
+          findsOneWidget,
+        );
+        await import.tap(_shown('Learn about Plus'));
+        expect(offers, 1);
+        expect(import.popped, isNull);
+        await import.close();
+      },
+    );
+
+    testWidgets(
+      'where a page holds nothing to learn, another is chosen of the same file, which is closed with the screen',
+      (tester) async {
+        final import = await open(tester, plus);
+        final pdf = FakePdf();
+        await import.openPdf([pdf]);
+        await import.page(2);
+        await tester.tap(_shown('Make cards from 1 page'));
+        await import.frames();
+        import.client.fail(const NoCardsFound());
+        await tester.pumpAndSettle();
+        expect(
+          _shown("Choose a page with clear text\nIt didn't use up a photo"),
+          findsOneWidget,
+        );
+        await import.tap(_shown('Choose another page'));
+        expect(_shown('cells.pdf, 6 pages'), findsOneWidget);
+        expect(import.imports.job, isNull);
+        expect((pdf.opened, pdf.closed), (1, 0));
+        await import.tap(find.byTooltip('Close'));
+        expect(pdf.closed, 1);
+        await import.close();
+      },
+    );
+
+    testWidgets(
+      'a job opened again after the file is closed picks a file in its place',
+      (tester) async {
+        final import = await open(tester, plus);
+        final pdf = FakePdf();
+        await import.openPdf([pdf]);
+        await import.page(2);
+        await tester.tap(_shown('Make cards from 1 page'));
+        await import.frames();
+        await import.back();
+        expect(pdf.closed, 1);
+        expect(import.bar, 'Reading PDF 0/1');
+        import.client.answer({'chat': 'cat'});
+        await tester.pumpAndSettle();
+        await import.reopen();
+        await tester.pumpAndSettle();
+        import.pdfs.picks.add(FakePdf(name: 'second.pdf'));
+        await import.tap(find.byTooltip('PDF actions'));
+        await import.tap(_shown('Choose another file'));
+        await import.tap(_shown('Discard'));
+        expect(_shown('second.pdf, 6 pages'), findsOneWidget);
         await import.close();
       },
     );
@@ -3780,5 +4081,8 @@ final _made = find.byWidgetPredicate(
 );
 
 Finder _shown(String text) => shownText(text);
+
+Finder _button(String label) =>
+    find.ancestor(of: _shown(label), matching: find.byType(AppButton));
 
 Finder _shownContaining(String part) => shownTextContaining(part);

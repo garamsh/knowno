@@ -10,6 +10,7 @@ import '../../l10n/app_localizations.dart';
 import '../../refinement/refinement.dart';
 import 'import_job.dart';
 import 'refine_message.dart';
+import 'source_words.dart';
 
 /// What stands over the made cards: the title, which counts them, or says what
 /// a refinement is doing, did, or why it did not; the note they go into, with
@@ -92,7 +93,9 @@ class ListHeader extends StatelessWidget {
           const SizedBox(height: AppSpace.s8),
         ],
         if (job.reading)
-          _Reading(l10n.readingTitle(job.read, job.batch.length))
+          _Reading(
+            SourceWords.of(l10n, job.batch).readOf(job.read, job.batch.length),
+          )
         else if (job.listed.any(job.canRefine))
           if (job.refineUsedUp)
             const _UsedUp()

@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../design/theme.dart';
 import '../../l10n/app_localizations.dart';
 import 'import_job.dart';
+import 'source_words.dart';
 
 /// Several photos in a row that scrolls sideways, each small, under its number
 /// or, once read or failed, under a mark of it; the one [shown] large
@@ -12,11 +13,15 @@ class PhotoStrip extends StatelessWidget {
   const PhotoStrip({
     super.key,
     required this.photos,
+    required this.words,
     required this.shown,
     required this.onShow,
   });
 
   final List<({ImageProvider? image, PhotoState state})> photos;
+
+  /// What [photos] are called.
+  final SourceWords words;
   final int shown;
   final ValueChanged<int> onShow;
 
@@ -33,7 +38,8 @@ class PhotoStrip extends StatelessWidget {
       children: [
         for (final (i, photo) in photos.indexed)
           StripPhoto(
-            number: i + 1,
+            number: words.number(i),
+            name: words.name(i),
             image: photo.image,
             state: photo.state,
             shown: i == shown,
@@ -44,12 +50,13 @@ class PhotoStrip extends StatelessWidget {
   );
 }
 
-/// One photo of a strip, by its [number]. A null [state] is a photo not sent
+/// One photo of a strip, called [name] and by its [number]. A null [state] is a photo not sent
 /// yet, which nothing is said of but its number.
 class StripPhoto extends StatelessWidget {
   const StripPhoto({
     super.key,
     required this.number,
+    required this.name,
     required this.image,
     required this.state,
     required this.shown,
@@ -58,6 +65,7 @@ class StripPhoto extends StatelessWidget {
   });
 
   final int number;
+  final String name;
   final ImageProvider? image;
   final PhotoState? state;
 
@@ -86,7 +94,7 @@ class StripPhoto extends StatelessWidget {
       container: true,
       button: true,
       selected: shown,
-      label: [l10n.photoNumber(number), ?status].join(', '),
+      label: [name, ?status].join(', '),
       excludeSemantics: true,
       onTap: onTap,
       child: GestureDetector(
@@ -188,6 +196,7 @@ class LargePhoto extends StatelessWidget {
     super.key,
     required this.image,
     required this.onTap,
+    this.label,
     this.turns = 0,
   });
 
@@ -201,6 +210,9 @@ class LargePhoto extends StatelessWidget {
   ];
 
   final ImageProvider? image;
+
+  /// What a screen reader calls it, where it is no photo taken or picked.
+  final String? label;
   final int turns;
   final VoidCallback onTap;
 
@@ -223,7 +235,7 @@ class LargePhoto extends StatelessWidget {
                   container: true,
                   button: true,
                   image: true,
-                  label: AppLocalizations.of(context).photoThumbnail,
+                  label: label ?? AppLocalizations.of(context).photoThumbnail,
                   excludeSemantics: true,
                   onTap: onTap,
                   child: GestureDetector(

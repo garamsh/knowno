@@ -835,6 +835,32 @@ void main() {
         ),
         reason: 'no limit applies, which is an allowance, not one unread',
       );
+      Map<String, Object?> row(Map<String, Object?> more) => {
+        'photo_limit': 100,
+        'period': 'month',
+        'used': 0,
+        ...more,
+      };
+      const values = {'pick_pdf_pages': 20, 'pdf_max_mb': 20};
+      expect(
+        (await read(
+          () async => [
+            row({...values, 'pdf_open': true}),
+          ],
+        ))?.pdf,
+        (pagesAtOnce: 20, megabytes: 20),
+      );
+      for (final more in <Map<String, Object?>>[
+        {},
+        values,
+        {...values, 'pdf_open': false},
+        {'pick_pdf_pages': 20, 'pdf_open': true},
+        {...values, 'pick_pdf_pages': 0, 'pdf_open': true},
+      ]) {
+        final allowance = await read(() async => [row(more)]);
+        expect(allowance?.limit, 100);
+        expect(allowance?.pdf, isNull, reason: 'closed under $more');
+      }
       for (final rows in <Object?>[
         null,
         [

@@ -267,7 +267,9 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
     if (!mounted) return;
     switch (way) {
       case AddCardWay.photo:
-        await _importPhoto();
+        await _import(photoImportProvider);
+      case AddCardWay.pdf:
+        await _import(pdfImportProvider);
       case AddCardWay.plus:
         await offer?.call(aboveMenu(context));
       case AddCardWay.spreadsheet:
@@ -279,14 +281,14 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
     }
   }
 
-  /// Starts photo import for this deck. When it saved into another deck, that
+  /// Starts the import [provider] holds for this deck. When it saved into another deck, that
   /// deck's list replaces this one; when the user chose to add the cards
   /// another way instead, that way opens here.
-  Future<void> _importPhoto() async {
-    final photoImport = ref.read(photoImportProvider);
-    if (photoImport == null) return;
+  Future<void> _import(Provider<PhotoImport?> provider) async {
+    final import = ref.read(provider);
+    if (import == null) return;
     final navigator = Navigator.of(context);
-    final outcome = await photoImport(aboveMenu(context), widget.deck.id);
+    final outcome = await import(aboveMenu(context), widget.deck.id);
     if (!mounted) return;
     switch (outcome) {
       case PhotoImportSaved(:final deck) when deck.id != widget.deck.id:

@@ -2321,6 +2321,7 @@ void main() {
                     onPressed: () => importFromPhoto(
                       context,
                       imports: PhotoImports(
+                        pdfs: FakePdfSource(),
                         client: client,
                         photos: photos,
                         preferences: preferences,
@@ -2665,6 +2666,7 @@ void main() {
                     onPressed: () => importFromPhoto(
                       context,
                       imports: PhotoImports(
+                        pdfs: FakePdfSource(),
                         client: client,
                         photos: photos,
                         preferences: preferences,
@@ -2871,6 +2873,7 @@ void main() {
           onPressed: () => importFromPhoto(
             context,
             imports: PhotoImports(
+              pdfs: FakePdfSource(),
               client: client,
               photos: photos,
               preferences: preferences,

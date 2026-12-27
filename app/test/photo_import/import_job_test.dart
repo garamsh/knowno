@@ -679,6 +679,24 @@ void main() {
   });
 
   group('a closed app', () {
+    test('has the pages of a PDF by their own numbers, and photos without '
+        'any', () async {
+      final jobs = _Jobs();
+      await jobs.job.add(
+        [() async => testPhoto, () async => testPhoto],
+        pages: [3, 7],
+      );
+      await _settle();
+      final again = (await jobs.restored())!;
+      expect([for (final photo in again.photos) photo.page], [3, 7]);
+      expect(again.pdf, isTrue);
+
+      final photos = _Jobs();
+      await photos.job.add([() async => testPhoto]);
+      await _settle();
+      expect((await photos.restored())!.pdf, isFalse);
+    });
+
     test('gets its list back as the user left it, refined cards, checks and '
         'unread places, and refines on in the same sets', () async {
       final jobs = _Jobs();
@@ -786,6 +804,7 @@ void main() {
     const other = UserId('00000000-0000-4000-8000-00000000000b');
 
     Future<PhotoImports> imports(_Jobs jobs) async => PhotoImports(
+      pdfs: FakePdfSource(),
       client: jobs.client,
       photos: FakePhotoSource(),
       preferences: await _preferences(),
