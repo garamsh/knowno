@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../design/theme.dart';
 
-/// [label], such as "원본 사진", in the list's top bar, which opens the photos.
+/// [label], such as "원본 사진", in the list's top bar, which opens the photos;
+/// faint while [onTap] is null.
 class SourcePhotosLink extends StatelessWidget {
   const SourcePhotosLink({
     super.key,
@@ -13,7 +14,7 @@ class SourcePhotosLink extends StatelessWidget {
 
   final IconData icon;
   final String label;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -21,6 +22,7 @@ class SourcePhotosLink extends StatelessWidget {
     return MergeSemantics(
       child: Semantics(
         button: true,
+        enabled: onTap != null,
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(AppRadius.chip),
@@ -32,23 +34,26 @@ class SourcePhotosLink extends StatelessWidget {
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.s4),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: AppSpace.s8,
-                children: [
-                  Icon(icon, size: AppSpace.s20, color: colors.ink),
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppType.note.copyWith(
-                        color: colors.ink,
-                        fontWeight: FontWeight.w600,
+              child: Opacity(
+                opacity: onTap == null ? AppFade.held : 1,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: AppSpace.s8,
+                  children: [
+                    Icon(icon, size: AppSpace.s20, color: colors.ink),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.note.copyWith(
+                          color: colors.ink,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

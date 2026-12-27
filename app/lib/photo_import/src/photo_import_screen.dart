@@ -423,10 +423,14 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
   /// Whether the screen, still mounted, is not closing.
   bool get _open => ModalRoute.of(context)?.isActive ?? false;
 
-  /// Closes the screen with [outcome], where it was not closed meanwhile: the
-  /// one below would close in its place.
+  /// Closes the screen with [outcome], and what is open over it, where it was
+  /// not closed meanwhile: the one below would close in its place.
   void _close([PhotoImportOutcome? outcome]) {
-    if (mounted && _open) Navigator.of(context).pop(outcome);
+    if (!mounted || !_open) return;
+    final screen = ModalRoute.of(context);
+    Navigator.of(context)
+      ..popUntil((route) => identical(route, screen))
+      ..pop(outcome);
   }
 
   /// Ends the job once the screen is left with it failed, by the close, the
@@ -845,7 +849,9 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
       _close(PhotoImportSaved(result.deck));
     } on DeckFailure catch (failure) {
       _showDeckFailure(failure);
-      if (mounted) setState(() => _saving = false);
+    } finally {
+      // One that closes stays still until it is gone.
+      if (mounted && _open) setState(() => _saving = false);
     }
   }
 

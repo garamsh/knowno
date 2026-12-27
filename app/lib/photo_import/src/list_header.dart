@@ -25,6 +25,7 @@ class ListHeader extends StatelessWidget {
     required this.cards,
     required this.deck,
     required this.stays,
+    required this.saving,
     required this.onDeck,
     required this.onAsk,
     required this.onMore,
@@ -41,6 +42,9 @@ class ListHeader extends StatelessWidget {
   /// text size, the way back goes under the note where it has no room beside.
   final bool stays;
 
+  /// Whether the cards are being saved, when nothing here can be pressed.
+  final bool saving;
+
   final VoidCallback onDeck;
   final ValueChanged<RefineAsk> onAsk;
   final VoidCallback onMore;
@@ -51,7 +55,7 @@ class ListHeader extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final colors = AppColors.of(context);
     final (title, more) = _said(l10n);
-    final deckLine = _DeckLine(name: deck, onTap: onDeck);
+    final deckLine = _DeckLine(name: deck, onTap: saving ? null : onDeck);
     final actions = _wayBack(l10n);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -103,7 +107,7 @@ class ListHeader extends StatelessWidget {
           else
             _RefineActions(
               asked: job.refining?.ask,
-              waits: job.changing,
+              waits: job.changing || saving,
               cards: job.refinableRows.isNotEmpty,
               onAsk: onAsk,
               onMore: onMore,
@@ -148,7 +152,7 @@ class ListHeader extends StatelessWidget {
           label: label,
           icon: icon,
           variant: AppButtonVariant.accentText,
-          onPressed: onPressed,
+          onPressed: saving ? null : onPressed,
         );
     if (job.reading) {
       // Those sent are read to their end.
@@ -179,13 +183,13 @@ class ListHeader extends StatelessWidget {
 }
 
 /// "`name` 노트에 추가돼요", or "새 노트에 추가돼요" while no deck is chosen, which
-/// opens the deck chooser.
+/// opens the deck chooser; faint while [onTap] is null.
 class _DeckLine extends StatelessWidget {
   const _DeckLine({required this.name, required this.onTap});
 
   /// The chosen deck's name, or null for a new deck made on saving.
   final String? name;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -198,6 +202,7 @@ class _DeckLine extends StatelessWidget {
     return MergeSemantics(
       child: Semantics(
         button: true,
+        enabled: onTap != null,
         hint: l10n.photoTargetTitle,
         child: InkWell(
           onTap: onTap,
@@ -205,23 +210,26 @@ class _DeckLine extends StatelessWidget {
             constraints: const BoxConstraints(
               minHeight: AppSize.tapTarget + AppSpace.s4,
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: AppSpace.s4,
-              children: [
-                Flexible(
-                  child: Text(
-                    keepWords(line),
-                    semanticsLabel: line,
-                    style: AppType.note.copyWith(color: colors.muted),
+            child: Opacity(
+              opacity: onTap == null ? AppFade.held : 1,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: AppSpace.s4,
+                children: [
+                  Flexible(
+                    child: Text(
+                      keepWords(line),
+                      semanticsLabel: line,
+                      style: AppType.note.copyWith(color: colors.muted),
+                    ),
                   ),
-                ),
-                Icon(
-                  LucideIcons.chevronDown,
-                  size: AppSize.smallIcon,
-                  color: colors.muted,
-                ),
-              ],
+                  Icon(
+                    LucideIcons.chevronDown,
+                    size: AppSize.smallIcon,
+                    color: colors.muted,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -245,7 +253,8 @@ class _RefineActions extends StatelessWidget {
 
   final RefineAsk? asked;
 
-  /// Whether the list waits for an answer, so that none can be pressed.
+  /// Whether the list waits for an answer, or is being saved, so that none can
+  /// be pressed.
   final bool waits;
 
   /// Whether there is a card to refine.

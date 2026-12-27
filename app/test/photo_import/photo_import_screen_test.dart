@@ -482,6 +482,9 @@ class _CountingDecks extends UnreadableDecks {
   /// Holds each [addCards] until the test completes it; null holds none.
   Completer<void>? hold;
 
+  /// Thrown by [addCards] in place of saving, when set.
+  Error? unforeseen;
+
   @override
   Future<CardsAdded> addCards(
     AddTarget target,
@@ -490,6 +493,7 @@ class _CountingDecks extends UnreadableDecks {
   }) async {
     addCalls++;
     await hold?.future;
+    if (unforeseen case final unforeseen?) throw unforeseen;
     return super.addCards(target, cards, source: source);
   }
 }
@@ -3095,6 +3099,107 @@ void main() {
         expect(_shown('open'), findsOneWidget, reason: 'the screen below');
         expect(import.repository.addCalls, 1);
         expect(await import.cards(import.french), hasLength(2));
+        await import.close();
+      },
+    );
+
+    testWidgets(
+      'while the cards are saved nothing on their screen opens, changes them or refines them',
+      (tester) async {
+        final import = await _Import.open(tester);
+        await import.refinable({'chat': 'cat', 'chien': 'dog'});
+        await tester.tap(_shown('Easier'));
+        await import.frames();
+        import.refiner.calls.last.answer.complete(
+          Refinement(
+            changed: {
+              0: [TextCell.literal(front: 'chat', back: 'a cat')],
+            },
+          ),
+        );
+        await tester.pumpAndSettle();
+        final asked = import.refiner.calls.length;
+        final hold = import.repository.hold = Completer();
+        await tester.tap(_shown('Add 2 cards'));
+        await import.frames();
+        for (final control in [
+          _shown('Original photo'),
+          find.byTooltip('Photo actions'),
+          _shown('Adds to the note French'),
+          _shown('Easier'),
+          _shown('More'),
+          _shown('Ask'),
+          _shown('Undo'),
+          _shown('chat'),
+        ]) {
+          expect(control, findsOneWidget);
+          await tester.tap(control, warnIfMissed: false);
+          await import.frames();
+          expect(
+            ModalRoute.of(tester.element(_shown('chat')))!.isCurrent,
+            isTrue,
+            reason: '$control',
+          );
+          expect(find.byType(MenuItemButton), findsNothing);
+        }
+        expect(import.refiner.calls, hasLength(asked));
+        expect(_shown('a cat'), findsOneWidget, reason: 'not undone');
+
+        hold.complete();
+        await tester.pumpAndSettle();
+        expect(import.popped, isA<PhotoImportSaved>());
+        expect(_shown('open'), findsOneWidget, reason: 'the screen below');
+        await import.close();
+      },
+    );
+
+    testWidgets(
+      'what stands over the screen once the cards are saved closes with it',
+      (tester) async {
+        final import = await _Import.open(tester);
+        await import.extract({'chat': 'cat'});
+        final hold = import.repository.hold = Completer();
+        await tester.tap(_shown('Add 1 card'));
+        await import.frames();
+        final navigator = Navigator.of(tester.element(_shown('chat')));
+        unawaited(
+          navigator.push(
+            MaterialPageRoute<void>(builder: (_) => const Text('over')),
+          ),
+        );
+        await import.frames();
+        expect(find.text('over'), findsOneWidget);
+
+        hold.complete();
+        await tester.pumpAndSettle();
+        expect(import.popped, isA<PhotoImportSaved>());
+        expect(find.text('over'), findsNothing);
+        expect(_shown('open'), findsOneWidget, reason: 'the screen below');
+        await import.close();
+      },
+    );
+
+    testWidgets(
+      'a save that fails in a way not foreseen can be left or tried again',
+      (tester) async {
+        final import = await _Import.open(tester);
+        await import.extract({'chat': 'cat'});
+        import.repository.unforeseen = StateError('unforeseen');
+        final thrown = <Object>[];
+        runZonedGuarded(
+          tester.widget<AppButton>(_button('Add 1 card')).onPressed!,
+          (error, _) => thrown.add(error),
+        );
+        await tester.pumpAndSettle();
+        expect(thrown, [isA<StateError>()]);
+        expect(import.hasPopped, isFalse);
+
+        import.repository.unforeseen = null;
+        await import.tap(_shown('Original photo'));
+        expect(find.byType(PhotoViewer), findsOneWidget);
+        await import.back();
+        await import.tap(_shown('Add 1 card'));
+        expect(import.popped, isA<PhotoImportSaved>());
         await import.close();
       },
     );

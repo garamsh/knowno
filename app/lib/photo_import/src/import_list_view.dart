@@ -383,7 +383,7 @@ class _ImportListViewState extends State<ImportListView> {
           SourcePhotosLink(
             icon: _job.pdf ? LucideIcons.fileText : LucideIcons.image,
             label: _words.source,
-            onTap: () => _openPhoto(0),
+            onTap: widget.saving ? null : () => _openPhoto(0),
           ),
           AppMenu(
             items: menu,
@@ -391,8 +391,11 @@ class _ImportListViewState extends State<ImportListView> {
             builder: (context, controller, _) => IconButton(
               tooltip: _words.actions,
               icon: const Icon(LucideIcons.ellipsis),
-              onPressed: () =>
-                  controller.isOpen ? controller.close() : controller.open(),
+              onPressed: widget.saving
+                  ? null
+                  : () => controller.isOpen
+                        ? controller.close()
+                        : controller.open(),
             ),
           ),
         ],
@@ -412,6 +415,7 @@ class _ImportListViewState extends State<ImportListView> {
             cards: _list.rows.length,
             deck: widget.target?.name,
             stays: stays,
+            saving: widget.saving,
             onDeck: () => _chooseTarget(context),
             onAsk: _job.refine,
             onMore: _more,
