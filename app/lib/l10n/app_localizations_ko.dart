@@ -615,7 +615,13 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String finishSummary(int cards, int minutes) {
-    return '$cards장, $minutes분 걸렸어요';
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes분',
+      zero: '1분도 안',
+    );
+    return '$cards장, $_temp0 걸렸어요';
   }
 
   @override

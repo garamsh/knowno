@@ -956,7 +956,7 @@ describe("the study page", () => {
       await userEvent.setup().keyboard("{ArrowRight}");
 
       expect(screen.getByRole("heading", { name: "이 노트는 다 했어요" })).toBeVisible();
-      expect(screen.getByText(/^1장, \d분 걸렸어요$/)).toBeVisible();
+      expect(screen.getByText("1장, 1분도 안 걸렸어요")).toBeVisible();
       expect(screen.getByText("오늘 2장 남았어요")).toBeVisible();
       expect(screen.getByText(/^약 \d+분이면 끝나요$/)).toBeVisible();
       expect(screen.queryByText(/^내일은/)).not.toBeInTheDocument();
@@ -980,7 +980,7 @@ describe("the study page", () => {
       await open("d1,d2");
       await answerAll("{ArrowRight}", 2);
       expect(goalMet()).toBeVisible();
-      expect(screen.getByText(/^3장, \d분 걸렸어요$/)).toBeVisible();
+      expect(screen.getByText("3장, 1분도 안 걸렸어요")).toBeVisible();
     });
 
     it("leaves the page's keys doing nothing on the finished screen but Esc, which leaves", async () => {
@@ -1087,7 +1087,7 @@ describe("the study page", () => {
 
       expect(screen.getByRole("heading", { name: "더 공부했어요" })).toBeVisible();
       // The two past the goal are the session's own.
-      expect(screen.getByText(/^2장, \d분 걸렸어요$/)).toBeVisible();
+      expect(screen.getByText("2장, 1분도 안 걸렸어요")).toBeVisible();
       expect(screen.queryByRole("link", { name: "이어서 학습" })).not.toBeInTheDocument();
       await waitFor(() => {
         expect(postgrest.rows.reviews).toHaveLength(todayNewCards + 2);

@@ -350,7 +350,7 @@ test("a signed-in user studies two cards, and the server holds their reviews and
   // their minutes and the streak.
   await expect(page.getByRole("heading", { name: "오늘 목표를 채웠어요" })).toBeVisible();
   await expect(front).toHaveCount(0);
-  await expect(page.getByText(/^2장, \d+분 걸렸어요$/)).toBeVisible();
+  await expect(page.getByText(/^2장, (1분도 안|\d+분) 걸렸어요$/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "1일 연속" })).toBeVisible();
   await shot(page, "06-study-complete");
   await atDoubleZoom(page, "06-study-complete");

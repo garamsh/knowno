@@ -106,7 +106,9 @@ export function FinishView({
             {titles[kind]}
           </h1>
           <p id="finish-summary" {...sceneClear} className="mt-1 text-body-strong break-keep">
-            {cards}장, {Math.ceil(timeSpentMs / 60_000)}분 걸렸어요
+            {cards}장,{" "}
+            {timeSpentMs < 60_000 ? "1분도 안" : `${String(Math.ceil(timeSpentMs / 60_000))}분`}{" "}
+            걸렸어요
           </p>
         </div>
         <div className={homeMascotRoom}>

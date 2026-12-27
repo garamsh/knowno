@@ -162,7 +162,9 @@ class _FinishViewState extends ConsumerState<FinishView> {
                   words(
                     l10n.finishSummary(
                       cards,
-                      (timeSpent.inSeconds / 60).ceil(),
+                      timeSpent < const Duration(minutes: 1)
+                          ? 0
+                          : (timeSpent.inMilliseconds / 60000).ceil(),
                     ),
                     AppType.bodyStrong,
                   ),

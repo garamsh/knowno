@@ -1123,10 +1123,10 @@ abstract class AppLocalizations {
   /// **'더 공부했어요'**
   String get finishExtra;
 
-  /// The finished screen's line under its title: the cards answered and their minutes on screen, rounded up.
+  /// The finished screen's line under its title: the cards answered and their minutes on screen, rounded up, 0 being less than a minute.
   ///
   /// In ko, this message translates to:
-  /// **'{cards}장, {minutes}분 걸렸어요'**
+  /// **'{cards}장, {minutes, plural, =0{1분도 안} other{{minutes}분}} 걸렸어요'**
   String finishSummary(int cards, int minutes);
 
   /// The finished screen's line under the week: what the next study day is expected to take.

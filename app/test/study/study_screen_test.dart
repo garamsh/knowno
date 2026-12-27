@@ -1530,7 +1530,7 @@ void main() {
         expect(tester.takeException(), isNull);
         for (final text in [
           _noteDone,
-          '1 card in 0 min',
+          '1 card in under a minute',
           '2 cards left today',
           'Done',
           'Keep studying',
@@ -1850,7 +1850,7 @@ void main() {
 
       expect(shownText(_noteDone), findsOneWidget);
       expect(shownText(_goalMet), findsNothing);
-      expect(shownText('1 card in 1 min'), findsOneWidget);
+      expect(shownText('1 card in under a minute'), findsOneWidget);
       expect(shownText('2 cards left today'), findsOneWidget);
       expect(shownTextContaining('Tomorrow'), findsNothing);
       // The day's goal is not met yet.
@@ -1944,13 +1944,13 @@ void main() {
         await study.know();
       }
       expect(shown, containsAll(['a front', 'b front']));
-      expect(shownText('2 cards in 0 min'), findsOneWidget);
+      expect(shownText('2 cards in under a minute'), findsOneWidget);
 
       // Answered Know, it leaves today's list: a reopen finds nothing left.
       await study.reopen();
       expect(study.current, isNull);
       expect(shownText(_goalMet), findsOneWidget);
-      expect(shownText('2 cards in 0 min'), findsOneWidget);
+      expect(shownText('2 cards in under a minute'), findsOneWidget);
     },
   );
 
@@ -1976,7 +1976,7 @@ void main() {
       expect(shownText('1/2'), findsOneWidget);
       expect(study.current, 'b front');
       await study.know();
-      expect(shownText('2 cards in 0 min'), findsOneWidget);
+      expect(shownText('2 cards in under a minute'), findsOneWidget);
       await study.close();
       final after = await study.overview();
       expect(after.count.total, 0);
@@ -2064,7 +2064,7 @@ void main() {
       expect(find.byType(FinishView), findsNothing);
       await study.know();
       expect(shownText(_goalMet), findsOneWidget);
-      expect(shownText('30 cards in 0 min'), findsOneWidget);
+      expect(shownText('30 cards in under a minute'), findsOneWidget);
       expect(widgetWithShownText(AppButton, 'Keep studying'), findsNothing);
 
       await study.reopen();
@@ -2081,7 +2081,7 @@ void main() {
       await study.settle();
       // The two past the goal are the session's own.
       expect(shownText(_studiedMore), findsOneWidget);
-      expect(shownText('2 cards in 0 min'), findsOneWidget);
+      expect(shownText('2 cards in under a minute'), findsOneWidget);
       expect(shownTextContaining('Tomorrow'), findsNothing);
       expect(widgetWithShownText(AppButton, 'Keep studying'), findsNothing);
       final reviews = await tester.runAsync(

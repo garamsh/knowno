@@ -170,7 +170,7 @@
   "finishGoal": "You met\ntoday's goal",
   "finishDecks": "This note\nis done",
   "finishExtra": "You studied some more",
-  "finishSummary": "{cards, plural, =1{1 card} other{{cards} cards}} in {minutes} min",
+  "finishSummary": "{cards, plural, =1{1 card} other{{cards} cards}} in {minutes, plural, =0{under a minute} other{{minutes} min}}",
   "finishTomorrow": "Tomorrow: {cards, plural, =1{1 card} other{{cards} cards}}, about {minutes} min",
   "finishLeft": "{cards, plural, =1{1 card} other{{cards} cards}} left today",
   "finishGoOn": "Keep studying",

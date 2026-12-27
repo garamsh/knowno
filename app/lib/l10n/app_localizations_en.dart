@@ -629,7 +629,13 @@ class AppLocalizationsEn extends AppLocalizations {
       other: '$cards cards',
       one: '1 card',
     );
-    return '$_temp0 in $minutes min';
+    String _temp1 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes min',
+      zero: 'under a minute',
+    );
+    return '$_temp0 in $_temp1';
   }
 
   @override
