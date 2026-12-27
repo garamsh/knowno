@@ -111,7 +111,7 @@ bool inView(WidgetTester tester, Finder finder) {
 /// Adds a 칸 of [type] through "+ 칸 추가" and its sheet.
 Future<void> addBlock(DeckScreens screens, String type) async {
   await tapVisible(screens, addRow);
-  await screens.tap(find.text(type).last);
+  await screens.tap(shownText(type).last);
 }
 
 /// Chooses [action] in the menu of the [number]th 칸.

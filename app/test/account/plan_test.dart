@@ -189,7 +189,7 @@ void main() {
 
       expect(shownText('Available until 12/10/2026'), findsOneWidget);
       expect(shownText('12/100 photos used'), findsOneWidget);
-      expect(find.textContaining('Renews'), findsNothing);
+      expect(shownTextContaining('Renews'), findsNothing);
       expect(shownText('Manage subscription'), findsOneWidget);
     },
   );
@@ -216,7 +216,7 @@ void main() {
     );
 
     expect(shownText('Plus'), findsOneWidget);
-    expect(find.textContaining('Available until'), findsNothing);
+    expect(shownTextContaining('Available until'), findsNothing);
   });
 
   test('the plan is named 무료, 플러스 and 프로', () {
