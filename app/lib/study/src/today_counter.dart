@@ -84,11 +84,9 @@ readToday(DeckSelection decks, WidgetRef ref) async {
     ref.read(deckRepositoryProvider),
     repository,
   );
-  final (:day, :load, :started, dailyMinutes: _) = await readStudyDay(
-    repository,
-    ref.read(studyClockProvider)(),
-    ref.read(studyZoneProvider),
-  );
+  final (:day, :load, :started, dailyMinutes: _) = await ref
+      .read(studyDayReaderProvider)
+      .read();
   final ids = {for (final card in cards) card.id};
   final plan = dayPlanOf(cards, states, day, [
     for (final answer in await repository.answersSince(day.start))

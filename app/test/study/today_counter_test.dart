@@ -60,6 +60,12 @@ class _UnreadableStates implements StudyRepository {
   Stream<void> get changes => const Stream.empty();
 
   @override
+  Stream<void> get dayChanges => const Stream.empty();
+
+  @override
+  Future<void> get written async {}
+
+  @override
   ReviewId newReviewId() => const ReviewId('unused');
 
   @override
