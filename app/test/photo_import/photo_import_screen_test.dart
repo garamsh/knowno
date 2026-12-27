@@ -1287,6 +1287,37 @@ void main() {
     );
 
     testWidgets(
+      'a refinement refused while an earlier one goes on says when to try again under the title, for a change and for more, where another failure has the title alone',
+      (tester) async {
+        const line =
+            "The last request hasn't finished yet. Try again in a minute or two";
+        final import = await _Import.open(tester);
+        await import.refinable({'chien': 'dog'});
+        for (final (ask, title) in [
+          ('Shorter', "Couldn't change them just now"),
+          ('More', "Couldn't make more just now"),
+        ]) {
+          for (final (failure, busy) in const [
+            (RefineBusy(), true),
+            (RefineModelFailed(), false),
+          ]) {
+            await import._pumpPast(_shown(ask));
+            import.refiner.calls.last.answer.completeError(failure);
+            await tester.pumpAndSettle();
+            expect(
+              find.bySemanticsLabel(busy ? '$title. $line' : title),
+              findsOneWidget,
+              reason: '$ask, $failure',
+            );
+            expect(_shown(line), busy ? findsOneWidget : findsNothing);
+            expect(_shown('Try again'), findsOneWidget);
+          }
+        }
+        await import.close();
+      },
+    );
+
+    testWidgets(
       'a refinement that ends short says why in the title, over the cards as they were, and one that can succeed is tried again',
       (tester) async {
         final import = await _Import.open(tester);

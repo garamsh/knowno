@@ -1029,6 +1029,8 @@
   "@refineNotDone": {"description": "Under the title that says what a refinement did: cards that were to change and could not be.", "placeholders": {"count": {"type": "int"}}},
   "refineFailed": "지금은 바꾸지 못했어요",
   "@refineFailed": {"description": "A refinement that failed and can be asked again, beside retry."},
+  "refineBusy": "앞에서 하던 일이 아직 끝나지 않았어요. 1~2분 뒤에 다시 시도해 주세요",
+  "@refineBusy": {"description": "Under refineFailed or refineMoreFailed, when an earlier refinement is still under way."},
   "refineMoreFailed": "지금은 더 만들지 못했어요",
   "@refineMoreFailed": {"description": "Making more cards failed and can be asked again, beside retry."},
   "refineNothing": "바꿀 카드가 없어요",

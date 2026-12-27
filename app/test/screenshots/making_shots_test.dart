@@ -232,6 +232,13 @@ final _states = <String, Future<void> Function(_Stage)>{
     stage.refiner.calls.last.answer.completeError(const RefineModelFailed());
     await stage.tester.pumpAndSettle();
   },
+  'refine-busy': (stage) async {
+    await stage.pick(1);
+    await stage.read(_biology);
+    await stage.ask(stage.l10n.refineEasier);
+    stage.refiner.calls.last.answer.completeError(const RefineBusy());
+    await stage.tester.pumpAndSettle();
+  },
   'refine-used-up': (stage) async {
     stage.refiner.standing = (open: true, notes: false, setLimit: 10, used: 10);
     await stage.pick(1);

@@ -130,7 +130,7 @@ class ListHeader extends StatelessWidget {
     final lines = [
       if (job.lastRefinement case final last?) ...[
         ...describeRefinement(l10n, last),
-        if (failure != null) describeRefineFailure(l10n, failure, last.ask),
+        if (failure != null) ...describeRefineFailure(l10n, failure, last.ask),
       ],
     ];
     return switch ((lines, job.reread)) {

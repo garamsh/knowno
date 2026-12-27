@@ -2857,6 +2857,12 @@ abstract class AppLocalizations {
   /// **'지금은 바꾸지 못했어요'**
   String get refineFailed;
 
+  /// Under refineFailed or refineMoreFailed, when an earlier refinement is still under way.
+  ///
+  /// In ko, this message translates to:
+  /// **'앞에서 하던 일이 아직 끝나지 않았어요. 1~2분 뒤에 다시 시도해 주세요'**
+  String get refineBusy;
+
   /// Making more cards failed and can be asked again, beside retry.
   ///
   /// In ko, this message translates to:

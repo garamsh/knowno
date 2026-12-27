@@ -1660,6 +1660,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get refineFailed => '지금은 바꾸지 못했어요';
 
   @override
+  String get refineBusy => '앞에서 하던 일이 아직 끝나지 않았어요. 1~2분 뒤에 다시 시도해 주세요';
+
+  @override
   String get refineMoreFailed => '지금은 더 만들지 못했어요';
 
   @override

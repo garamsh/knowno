@@ -1846,6 +1846,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get refineFailed => 'Couldn\'t change them just now';
 
   @override
+  String get refineBusy =>
+      'The last request hasn\'t finished yet. Try again in a minute or two';
+
+  @override
   String get refineMoreFailed => 'Couldn\'t make more just now';
 
   @override

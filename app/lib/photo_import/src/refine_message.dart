@@ -56,8 +56,17 @@ bool canAskAgain(RefineFailure failure) => switch (failure) {
   RefineRateLimited() => false,
 };
 
-/// The message a user reads for [failure] of [ask].
-String describeRefineFailure(
+/// What a user reads for [failure] of [ask], a line for each thing.
+List<String> describeRefineFailure(
+  AppLocalizations l10n,
+  RefineFailure failure,
+  RefineAsk ask,
+) => [
+  _refineFailureTitle(l10n, failure, ask),
+  if (failure is RefineBusy) l10n.refineBusy,
+];
+
+String _refineFailureTitle(
   AppLocalizations l10n,
   RefineFailure failure,
   RefineAsk ask,

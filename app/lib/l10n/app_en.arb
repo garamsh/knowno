@@ -476,6 +476,7 @@
   "refineOvertaken": "{count, plural, =1{Kept 1 card you edited meanwhile} other{Kept {count} cards you edited meanwhile}}",
   "refineNotDone": "{count, plural, =1{Couldn't change 1 card} other{Couldn't change {count} cards}}",
   "refineFailed": "Couldn't change them just now",
+  "refineBusy": "The last request hasn't finished yet. Try again in a minute or two",
   "refineMoreFailed": "Couldn't make more just now",
   "refineNothing": "Nothing to change",
   "refineNoMore": "Found nothing more to make",
