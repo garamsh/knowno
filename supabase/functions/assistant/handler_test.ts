@@ -1593,6 +1593,126 @@ Deno.test("revise_cards keeps a changed card's own id in a draft of changes, and
   );
 });
 
+/** Adds the first group of a draft for a new note, then sends "3번만 고쳐 줘" with the draft as it was. */
+async function askedOnceAdded(
+  change: (fake: Fake) => void,
+  tool: [string, Row] = ["revise_cards", { remove: [1] }],
+) {
+  const fake = seed();
+  const draft = { ...PROPOSAL, deck: { id: null, name: "영단어" } };
+  await send(fake, {
+    path: "/assistant/commit",
+    body: {
+      proposal: draft,
+      checked: {
+        [draft.groups[0]!.id]: draft.groups[0]!.cards.map((c) => c.id),
+      },
+    },
+  });
+  change(fake);
+  fake.replies.push(
+    calls_(tool[0], { proposal_id: draft.id, ...tool[1] }),
+    says("네"),
+  );
+  const run = await send(fake, {
+    body: {
+      messages: [
+        { role: "user", text: "영단어 카드 만들어 줘" },
+        { role: "assistant", text: "만들었어요.", proposals: [draft] },
+        { role: "user", text: "3번만 고쳐 줘" },
+      ],
+    },
+  });
+  return {
+    note: String(input(fake.requests[0]!).at(-1)!.content),
+    answer: answered(fake.requests.at(-1)!),
+    shown: run.events.some((e) => e.event === "proposal"),
+    deck: fake.decks.at(-1)!,
+  };
+}
+
+Deno.test("a draft the user added is told as its cards are in the note now, and is not shown again to be added twice", async () => {
+  const [dog, cat] = PROPOSAL.groups[0]!.cards;
+  const added = await askedOnceAdded((fake) => {
+    const stored = fake.cards.find((one) => one.id === dog!.id)!;
+    const [block] = stored.front as Row[];
+    stored.front = [{ ...block, payload: { front: "puppy", back: "강아지" } }];
+  });
+  assert.ok(
+    added.note.includes(
+      `2 of its 3 cards are in their note "영단어" (deck_id ${added.deck.id})`,
+    ),
+    "the note made, not the other of its name",
+  );
+  assert.match(
+    added.note,
+    new RegExp(`1\\. \\(card_id ${dog!.id}\\) .*"puppy".*"강아지"`),
+  );
+  assert.ok(!added.note.includes("dog"), "not as the draft had it");
+  assert.match(added.note, new RegExp(`2\\. \\(card_id ${cat!.id}\\) `));
+  assert.match(added.note, /\n3\. \{"front":"I run"/);
+  assert.match(added.answer, /has added that draft .* propose_changes/);
+  assert.ok(!added.shown);
+  const remade = await askedOnceAdded(() => {}, ["regenerate_group", {
+    group_id: PROPOSAL.groups[0]!.id,
+    format: "text",
+    cards: [card("cow", "소")],
+  }]);
+  assert.match(remade.answer, /has added that draft/);
+  // Control: with the note's cards deleted, the draft is open to change again.
+  const deleted = await askedOnceAdded((fake) => {
+    for (const one of fake.cards) one.deleted_at = "2026-11-01";
+  });
+  assert.ok(!deleted.note.includes("has added"));
+  assert.ok(deleted.shown);
+});
+
+Deno.test("a card added keeps its draft's id, against one whose id is taken", async () => {
+  const fake = seed();
+  const cards = PROPOSAL.groups[0]!.cards;
+  const once = await commitOf(fake, { id: null, name: "하나" }, cards);
+  assert.deepEqual(
+    once.json.added.map((a: Row) => a.id),
+    cards.map((c) => c.id),
+  );
+  for (const one of fake.cards) one.deleted_at = "2026-11-01";
+  const again = await commitOf(fake, { id: null, name: "둘" }, cards);
+  assert.equal(again.status, 200);
+  assert.equal(new Set(fake.cards.map((one) => one.id)).size, 5);
+});
+
+Deno.test("a message reads the user's notes for what was added only when it holds a draft", async () => {
+  const reads = async (proposals?: Proposal[]) => {
+    const fake = seed();
+    fake.replies.push(says("네"));
+    let count = 0;
+    const fetchOf = fakeFetch(fake);
+    const handler = handlerOf(fake, [], {
+      fetch: (url, init) => {
+        if (/\/rest\/v1\/(cards|decks)/.test(String(url))) count++;
+        return fetchOf(url, init);
+      },
+    });
+    const response = await handler(
+      new Request("http://localhost/assistant", {
+        method: "POST",
+        headers: { Authorization: "Bearer ada-token" },
+        body: JSON.stringify({
+          messages: [
+            { role: "user", text: "안녕" },
+            { role: "assistant", text: "네", ...(proposals && { proposals }) },
+            { role: "user", text: "그래" },
+          ],
+        }),
+      }),
+    );
+    await response.text();
+    return count;
+  };
+  assert.equal(await reads(), 0);
+  assert.equal(await reads([PROPOSAL]), 1);
+});
+
 Deno.test("a card's form is written out for the model once, in propose_deck", async () => {
   const fake = seed();
   fake.replies.push(says("네"));

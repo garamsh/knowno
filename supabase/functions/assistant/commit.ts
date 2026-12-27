@@ -4,7 +4,7 @@
  */
 
 import { SupabaseError } from "../_shared/auth.ts";
-import type { Store } from "../_shared/store.ts";
+import { type Store, takenCardIds } from "../_shared/store.ts";
 import { callTool, type ToolDeps } from "../_shared/tools.ts";
 import {
   type Answer,
@@ -16,7 +16,7 @@ import {
   refuseSuspended,
   storeOf,
 } from "./answer.ts";
-import { parseProposal, type Proposal } from "./tools.ts";
+import { parseProposal, type Proposal, type ProposedCard } from "./tools.ts";
 
 /** A commit's answer: what the write tool answered, or why nothing was written. */
 export type Committed =
@@ -40,13 +40,13 @@ export type Committed =
 function selection(
   proposal: Proposal,
   checked: unknown,
-): Record<string, unknown>[] | string {
+): ProposedCard[] | string {
   if (
     typeof checked !== "object" || checked === null || Array.isArray(checked)
   ) {
     return "checked must map each group's id to the ids of its cards to add.";
   }
-  const chosen: Record<string, unknown>[] = [];
+  const chosen: ProposedCard[] = [];
   for (const [groupId, ids] of Object.entries(checked)) {
     const group = proposal.groups.find((one) => one.id === groupId);
     if (group === undefined) return `the proposal has no group ${groupId}.`;
@@ -58,7 +58,7 @@ function selection(
       if (card === undefined) {
         return `group ${groupId} has no card ${String(id)}.`;
       }
-      chosen.push(card.card);
+      chosen.push(card);
     }
   }
   return chosen.length === 0 ? "no card is checked." : chosen;
@@ -71,8 +71,11 @@ export async function commit(
   store: Store,
   deps: ToolDeps,
 ): Promise<Committed> {
-  const cards = selection(proposal, checked);
-  if (typeof cards === "string") return { kind: "bad_request", message: cards };
+  const chosen = selection(proposal, checked);
+  if (typeof chosen === "string") {
+    return { kind: "bad_request", message: chosen };
+  }
+  const cards = chosen.map(({ card }) => card);
   const deckId = proposal.deck.id;
   if (proposal.kind === "changes") {
     if (deckId === null) {
@@ -90,6 +93,10 @@ export async function commit(
       }
       : { kind: "refused", message: reasons(changed.value) };
   }
+  // A card keeps its draft's id, by which a later message finds it (`added.ts`). An id taken, by a
+  // card added before or one deleted since, is not given again.
+  const taken = await takenCardIds(store, chosen.map(({ id }) => id));
+  const cardIds = chosen.map(({ id }) => taken.has(id) ? null : id);
   let deck = deckId === null ? null : { id: deckId, name: proposal.deck.name };
   if (deck === null) {
     const created = await callTool(
@@ -113,7 +120,7 @@ export async function commit(
     "add_cards",
     { deck_id: deck.id, cards },
     store,
-    deps,
+    { ...deps, cardIds },
   );
   if (added.kind === "result" && wrote(added.value, "added")) {
     return { kind: "written", deck, result: added.value };

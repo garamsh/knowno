@@ -15,6 +15,7 @@ import { type IdSource, uuidV7 } from "../_shared/cards.ts";
 import { keptOf, readCard } from "../_shared/input.ts";
 import { deckKeys, readCards, readDeck, type Store } from "../_shared/store.ts";
 import { callTool, MAX_CARDS, type ToolDeps, TOOLS } from "../_shared/tools.ts";
+import type { Added } from "./added.ts";
 import {
   cancelPhotoJob,
   type PhotoContext,
@@ -703,16 +704,35 @@ async function proposeChanges(
   );
 }
 
+/** The proposals a conversation showed, each in its latest version, and those the user has added. */
+export type Earlier = {
+  readonly proposals: readonly Proposal[];
+  readonly added: ReadonlyMap<string, Added>;
+};
+
+/**
+ * The draft of [earlier] with [id], or why it cannot be remade: one added is in the user's note, and
+ * shown again it would be added there a second time.
+ */
+function openDraft(id: unknown, earlier: Earlier): Proposal | Ran {
+  const proposal = earlier.proposals.find((one) => one.id === idOf(id));
+  if (proposal === undefined) {
+    return refuse("No proposal of this conversation has that proposal_id.");
+  }
+  const added = earlier.added.get(proposal.id);
+  return added === undefined ? proposal : refuse(
+    `The user has added that draft to their note "${added.deck.name}" (deck_id ${added.deck.id}): change its cards there with propose_changes, by the card_id the app's note gives each.`,
+  );
+}
+
 async function regenerateGroup(
   args: Record<string, unknown>,
   store: Store,
   deps: IdSource,
-  earlier: readonly Proposal[],
+  earlier: Earlier,
 ): Promise<Ran> {
-  const proposal = earlier.find((one) => one.id === idOf(args.proposal_id));
-  if (proposal === undefined) {
-    return refuse("No proposal of this conversation has that proposal_id.");
-  }
+  const proposal = openDraft(args.proposal_id, earlier);
+  if ("isError" in proposal) return proposal;
   const at = proposal.groups.findIndex((group) =>
     group.id === idOf(args.group_id)
   );
@@ -777,12 +797,10 @@ async function reviseCards(
   args: Record<string, unknown>,
   store: Store,
   deps: IdSource,
-  earlier: readonly Proposal[],
+  earlier: Earlier,
 ): Promise<Ran> {
-  const proposal = earlier.find((one) => one.id === idOf(args.proposal_id));
-  if (proposal === undefined) {
-    return refuse("No proposal of this conversation has that proposal_id.");
-  }
+  const proposal = openDraft(args.proposal_id, earlier);
+  if ("isError" in proposal) return proposal;
   const cards = proposal.groups.flatMap((group) =>
     group.cards.map((proposed) => ({ ...proposed, format: group.format }))
   );
@@ -901,7 +919,7 @@ function askChoice(args: Record<string, unknown>): Ran {
 }
 
 /**
- * Runs the tool [name] for the caller behind [store]; [earlier] is the conversation's proposals,
+ * Runs the tool [name] for the caller behind [store]; [earlier] is what the conversation showed,
  * [skills] the card forms' guides served to the caller, [photos] what the photo tools need and
  * [timeZone] the user's zone, when the message named it.
  */
@@ -910,7 +928,7 @@ export async function runTool(
   args: unknown,
   store: Store,
   deps: ToolDeps,
-  earlier: readonly Proposal[],
+  earlier: Earlier,
   skills: Skills,
   photos: PhotoContext,
   timeZone: string | null,

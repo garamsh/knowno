@@ -321,6 +321,19 @@ export async function readCards(
   )).map(storedCard);
 }
 
+/** Those of [ids] a card of the caller's has, deleted ones too. */
+export async function takenCardIds(
+  store: Store,
+  ids: readonly string[],
+): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const found = await rows(
+    store,
+    `cards?select=id&id=in.(${ids.join(",")})&user_id=eq.${store.userId}`,
+  );
+  return new Set(found.map((row) => text(row, "id")));
+}
+
 /** The live cards of the caller's deck [deckId], with their columns. */
 export async function deckCards(
   store: Store,

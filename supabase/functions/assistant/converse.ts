@@ -6,6 +6,7 @@
 import { SupabaseError } from "../_shared/auth.ts";
 import { cardFormIndex, type Skills } from "../_shared/card_forms.ts";
 import { readDeck, type Store } from "../_shared/store.ts";
+import { whatWasAdded } from "./added.ts";
 import type { HandlerDeps } from "./answer.ts";
 import { type Incoming, writeTurns } from "./history.ts";
 import { attendPhotos, type PhotoContext } from "./photo_tools.ts";
@@ -164,8 +165,9 @@ export async function converse(
         `\n\nThe user opened this chat inside their note "${deck.name}" (deck_id ${deck.id}).`;
     }
   }
+  const added = await whatWasAdded(incoming.proposals, store);
   const messages: unknown[] = adapter.history(
-    writeTurns(incoming, attended.jobs, attended.refused, deps),
+    writeTurns(incoming, attended.jobs, attended.refused, added, deps),
   );
   const proposals = [...incoming.proposals];
   const cited = new Set<string>();
@@ -282,7 +284,7 @@ export async function converse(
             call.input,
             store,
             deps,
-            proposals,
+            { proposals, added },
             skills,
             photos,
             incoming.timeZone,

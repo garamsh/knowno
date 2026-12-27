@@ -4,6 +4,7 @@
  */
 
 import type { IdSource } from "../_shared/cards.ts";
+import type { Added } from "./added.ts";
 import { readCard } from "../_shared/input.ts";
 import { MAX_JOB_PHOTOS } from "./jobs.ts";
 import { isRecord, UUID } from "./answer.ts";
@@ -79,28 +80,43 @@ const front = (card: Record<string, unknown>, ids: IdSource): string => {
 /**
  * A draft as the model reads it, at three lengths, longest first: every card whole, every card's
  * front, and its cards counted. Cards are numbered through the draft, as `revise_cards` takes them.
+ * One [added] to a note is told as it is there now, which its user may have changed since.
  */
-function drafted(proposal: Proposal, ids: IdSource): [string, string, string] {
+function drafted(
+  proposal: Proposal,
+  added: Added | undefined,
+  ids: IdSource,
+): [string, string, string] {
+  const count = proposal.groups.reduce((n, group) => n + group.cards.length, 0);
   const header = `Draft shown to the user, proposal ${proposal.id}: ${
     proposal.kind === "cards" ? "new cards" : "changes to cards"
   } for the ${
     proposal.deck.id === null ? "new " : ""
   }note "${proposal.deck.name}"`;
+  const became = added === undefined
+    ? ""
+    : ` The user has added it: ${added.cards.size} of its ${count} cards are in their note "${added.deck.name}" (deck_id ${added.deck.id}), given here with their card_id as they are there now. Change those with propose_changes. The others are not in the note; add cards to it with propose_cards.`;
   const listed = (line: (card: Record<string, unknown>) => string) => {
     let number = 0;
     return [
-      `${header}.`,
+      `${header}.${became}`,
       ...proposal.groups.flatMap((group) => [
         `Group ${group.id} "${group.title}", ${group.format} cards:`,
-        ...group.cards.map(({ card }) => `${++number}. ${line(card)}`),
+        ...group.cards.map(({ id, card }) => {
+          const { id: stored, ...now } = added?.cards.get(id) ?? {};
+          return `${++number}. ${
+            stored === undefined
+              ? line(card)
+              : `(card_id ${stored}) ${line(now)}`
+          }`;
+        }),
       ]),
     ].join("\n");
   };
-  const count = proposal.groups.reduce((n, group) => n + group.cards.length, 0);
   return [
     listed((card) => JSON.stringify(card)),
     listed((card) => front(card, ids)),
-    `${header}, ${count} cards.`,
+    `${header}, ${count} cards.${became}`,
   ];
 }
 
@@ -110,12 +126,14 @@ function drafted(proposal: Proposal, ids: IdSource): [string, string, string] {
  * `<app_notes>`: said in an assistant turn, a model takes it for its own words and writes more of
  * it. A draft shown again is described where it was last shown, and the drafts as they fit
  * `MAX_DESCRIBED`, the latest first. [jobs] says what was read by each photo job, and [refused] why
- * the unread photos are not being read, null when they were not asked for.
+ * the unread photos are not being read, null when they were not asked for; [added] says what
+ * the user has added of each draft.
  */
 export function writeTurns(
   incoming: Incoming,
   jobs: ReadonlyMap<string, string>,
   refused: string | null,
+  added: ReadonlyMap<string, Added>,
   ids: IdSource,
 ): Turn[] {
   const drafts = new Map<Part, string>();
@@ -132,7 +150,7 @@ export function writeTurns(
       continue;
     }
     described.add(id);
-    const lengths = drafted(part.proposal, ids);
+    const lengths = drafted(part.proposal, added.get(id), ids);
     const text = lengths.find((one) => [...one].length <= left) ?? lengths[2];
     left = Math.max(0, left - [...text].length);
     drafts.set(part, text);
