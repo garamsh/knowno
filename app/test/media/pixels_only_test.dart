@@ -84,6 +84,50 @@ void main() {
     }
   });
 
+  test('a file of a great many small parts keeps those listed, in their '
+      'order', () {
+    const count = 200000;
+    Uint8List times(List<int> part) =>
+        Uint8List.fromList([for (var i = 0; i < count; i++) ...part]);
+    Uint8List file(
+      List<int> start,
+      Uint8List parts, [
+      List<int> end = const [],
+    ]) => Uint8List.fromList([...start, ...parts, ...end]);
+
+    const restart = [0xFF, 0xDD, 0, 2];
+    const comment = [0xFF, 0xFE, 0, 2];
+    expect(
+      pixelsOnly(
+        file(
+          const [0xFF, 0xD8],
+          times([...restart, ...comment]),
+          const [0xFF, 0xD9],
+        ),
+      ),
+      file(const [0xFF, 0xD8], times(restart), const [0xFF, 0xD9]),
+    );
+
+    List<int> chunk(String type) => [0, 0, 0, 0, ...type.codeUnits, 0, 0, 0, 0];
+    final png = '\x89PNG\r\n\x1a\n'.codeUnits;
+    expect(
+      pixelsOnly(file(png, times([...chunk('IDAT'), ...chunk('tEXt')]))),
+      file(png, times(chunk('IDAT'))),
+    );
+
+    List<int> part(String type) => [...type.codeUnits, 0, 0, 0, 0];
+    Uint8List webP(Uint8List parts) {
+      final whole = file('RIFF\x00\x00\x00\x00WEBP'.codeUnits, parts);
+      ByteData.sublistView(whole).setUint32(4, whole.length - 8, Endian.little);
+      return whole;
+    }
+
+    expect(
+      pixelsOnly(webP(times([...part('ALPH'), ...part('XMP ')]))),
+      webP(times(part('ALPH'))),
+    );
+  });
+
   test('a JPEG and a WebP name their orientation and nothing else', () {
     for (final encode in [encoders['JPEG']!, encoders['WebP']!]) {
       for (var orientation = 2; orientation <= 8; orientation++) {

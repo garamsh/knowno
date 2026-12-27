@@ -68,34 +68,56 @@ export function pixelsOnly(
   bytes: Uint8Array,
   type: ImageType,
 ): Uint8Array<ArrayBuffer> | null {
-  const parts = type === "image/jpeg"
-    ? jpegParts(bytes)
+  const kept = new Kept(bytes);
+  const read = type === "image/jpeg"
+    ? keepJpeg(bytes, kept)
     : type === "image/png"
-    ? pngParts(bytes)
-    : webpParts(bytes);
-  return parts && joined(parts);
+    ? keepPng(bytes, kept)
+    : keepWebp(bytes, kept);
+  return read ? kept.bytes : null;
 }
 
-type Part = Uint8Array | readonly number[];
+/** What is kept of a file, written into one buffer as it is read. */
+class Kept {
+  readonly #out: Uint8Array<ArrayBuffer>;
+  /** How many bytes are kept so far. */
+  length = 0;
 
-function joined(parts: readonly Part[]): Uint8Array<ArrayBuffer> {
-  const out = new Uint8Array(
-    parts.reduce((size, part) => size + part.length, 0),
-  );
-  let at = 0;
-  for (const part of parts) {
-    out.set(part, at);
-    at += part.length;
+  /** For [source]: at most its bytes, one orientation block, an end marker and a padding byte. */
+  constructor(source: Uint8Array) {
+    this.#out = new Uint8Array(source.length + 64);
   }
-  return out;
+
+  add(part: ArrayLike<number>): void {
+    this.#out.set(part, this.length);
+    this.length += part.length;
+  }
+
+  /** What is kept, itself and not a copy, so a byte of it can still be changed. */
+  get bytes(): Uint8Array<ArrayBuffer> {
+    return this.#out.subarray(0, this.length);
+  }
 }
 
 const ascii = (text: string) => Array.from(text, (c) => c.charCodeAt(0));
 
-function jpegParts(bytes: Uint8Array): Part[] | null {
-  const parts: Part[] = [[0xff, 0xd8]];
+/**
+ * The JPEG segments that hold pixels: the frames, 0xc0 to 0xcf but for the reserved 0xc8, among
+ * them the Huffman (0xc4) and arithmetic (0xcc) tables, then the scan, the quantization tables, the
+ * line count, the restart interval, and a hierarchical file's two.
+ */
+const isJpegPixels = (marker: number) =>
+  marker >= 0xc0 && marker <= 0xcf && marker !== 0xc8 ||
+  marker >= 0xda && marker <= 0xdf;
+
+/** A JFIF segment's length without the small preview that may follow its fields. */
+const JFIF_SIZE = 16;
+
+function keepJpeg(bytes: Uint8Array, kept: Kept): boolean {
+  let oriented = false;
+  kept.add([0xff, 0xd8]);
   for (let at = 2; at < bytes.length;) {
-    if (bytes[at] !== 0xff) return null;
+    if (bytes[at] !== 0xff) return false;
     const marker = bytes[at + 1];
     if (marker === 0xff) {
       at += 1;
@@ -103,8 +125,14 @@ function jpegParts(bytes: Uint8Array): Part[] | null {
     }
     // The end of the image: what a camera appends after it is not drawn.
     if (marker === 0xd9) break;
-    if (at + 4 > bytes.length) return null;
-    let end = at + 2 + ((bytes[at + 2] << 8) | bytes[at + 3]);
+    // A marker that stands alone, with no length after it.
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) {
+      at += 2;
+      continue;
+    }
+    if (at + 4 > bytes.length) return false;
+    const size = (bytes[at + 2] << 8) | bytes[at + 3];
+    let end = at + 2 + size;
     // A scan's compressed pixels follow its header, up to the next marker that is neither a stuffed
     // byte nor a restart.
     if (marker === 0xda) {
@@ -118,32 +146,38 @@ function jpegParts(bytes: Uint8Array): Part[] | null {
       }
       if (end === -1) end = bytes.length;
     }
-    if (!(end <= bytes.length)) return null;
+    if (!(end <= bytes.length)) return false;
     const body = at + 4;
-    const kept = marker === 0xe0
-      ? opens(bytes, body, "JFIF\0")
-      : marker === 0xe2
-      ? opens(bytes, body, "ICC_PROFILE\0")
+    if (
+      isJpegPixels(marker) ||
+      (marker === 0xe2 && opens(bytes, body, "ICC_PROFILE\0")) ||
       // The colour transform of the pixels.
-      : marker === 0xee
-      ? opens(bytes, body, "Adobe")
-      : marker !== 0xfe && (marker < 0xe0 || marker > 0xef);
-    if (kept) {
-      parts.push(bytes.subarray(at, end));
-    } else if (marker === 0xe1 && opens(bytes, body, EXIF)) {
+      (marker === 0xee && opens(bytes, body, "Adobe"))
+    ) {
+      kept.add(bytes.subarray(at, end));
+    } else if (
+      marker === 0xe0 && size >= JFIF_SIZE && opens(bytes, body, "JFIF\0")
+    ) {
+      kept.add([0xff, 0xe0, 0, JFIF_SIZE]);
+      kept.add(bytes.subarray(body, at + JFIF_SIZE));
+      // The width and the height of the preview.
+      kept.add([0, 0]);
+    } else if (marker === 0xe1 && !oriented && opens(bytes, body, EXIF)) {
       const orientation = orientationAlone(
         bytes.subarray(0, end),
         body + EXIF.length,
       );
       if (orientation) {
-        const size = 2 + EXIF.length + orientation.length;
-        parts.push([0xff, 0xe1, 0, size], ascii(EXIF), orientation);
+        oriented = true;
+        kept.add([0xff, 0xe1, 0, 2 + EXIF.length + orientation.length]);
+        kept.add(ascii(EXIF));
+        kept.add(orientation);
       }
     }
     at = end;
   }
-  parts.push([0xff, 0xd9]);
-  return parts;
+  kept.add([0xff, 0xd9]);
+  return true;
 }
 
 /** The PNG chunks that hold pixels, their colours or their frames. */
@@ -154,32 +188,31 @@ const PNG_CHUNKS = new Set([
   "acTL", "fcTL", "fdAT",
 ]);
 
-function pngParts(bytes: Uint8Array): Part[] | null {
+function keepPng(bytes: Uint8Array, kept: Kept): boolean {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const parts: Part[] = [bytes.subarray(0, 8)];
+  let oriented = false;
+  kept.add(bytes.subarray(0, 8));
   for (let at = 8; at < bytes.length;) {
-    if (at + 12 > bytes.length) return null;
+    if (at + 12 > bytes.length) return false;
     const end = at + 12 + view.getUint32(at);
-    if (end > bytes.length) return null;
+    if (end > bytes.length) return false;
     const type = String.fromCharCode(...bytes.subarray(at + 4, at + 8));
     if (PNG_CHUNKS.has(type)) {
-      parts.push(bytes.subarray(at, end));
-    } else if (type === "eXIf") {
+      kept.add(bytes.subarray(at, end));
+    } else if (type === "eXIf" && !oriented) {
       const orientation = orientationAlone(bytes.subarray(0, end - 4), at + 8);
       if (orientation) {
+        oriented = true;
         const chunk = [...ascii(type), ...orientation];
-        const size = [0, 0, 0, orientation.length];
-        parts.push(
-          size,
-          chunk,
-          [24, 16, 8, 0].map((by) => (crc32(chunk) >>> by) & 0xff),
-        );
+        kept.add([0, 0, 0, orientation.length]);
+        kept.add(chunk);
+        kept.add([24, 16, 8, 0].map((by) => (crc32(chunk) >>> by) & 0xff));
       }
     }
     if (type === "IEND") break;
     at = end;
   }
-  return parts;
+  return true;
 }
 
 /** A PNG chunk's checksum of its type and data (PNG 3, annex D). */
@@ -197,41 +230,46 @@ function crc32(bytes: readonly number[]): number {
 /** The WebP chunks that hold pixels, their colours or their frames. */
 const WEBP_CHUNKS = new Set(["VP8 ", "VP8L", "ALPH", "ANIM", "ANMF", "ICCP"]);
 
-function webpParts(bytes: Uint8Array): Part[] | null {
+function keepWebp(bytes: Uint8Array, kept: Kept): boolean {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const parts: Part[] = [];
-  let extended: Uint8Array | null = null;
+  // Where the byte that says what the file holds is kept, once there is one.
+  let flags: number | null = null;
+  let oriented = false;
+  // Its size, at byte 4, is written once it is known.
+  kept.add(ascii("RIFF\0\0\0\0WEBP"));
   const fileEnd = 8 + view.getUint32(4, true);
   for (let at = 12; at < fileEnd;) {
-    if (at + 8 > bytes.length) return null;
+    if (at + 8 > bytes.length) return false;
     const size = view.getUint32(at + 4, true);
-    // A chunk of an odd size is followed by one byte of padding.
-    const end = at + 8 + size + size % 2;
-    if (end > bytes.length) return null;
+    const end = at + 8 + size;
+    if (end > bytes.length) return false;
     const type = String.fromCharCode(...bytes.subarray(at, at + 4));
-    if (type === "VP8X") {
-      extended = bytes.slice(at, end);
-      // No Exif, 0x08, and no XMP, 0x04.
-      extended[8] &= ~0x0c;
-      parts.push(extended);
-    } else if (WEBP_CHUNKS.has(type)) {
-      parts.push(bytes.subarray(at, end));
-    } else if (type === "EXIF" && extended) {
+    if (type === "VP8X" || WEBP_CHUNKS.has(type)) {
+      const start = kept.length;
+      kept.add(bytes.subarray(at, end));
+      // A chunk of an odd size is followed by one byte of padding.
+      if (size % 2 === 1) kept.add([0]);
+      if (type === "VP8X" && size > 0) {
+        flags = start + 8;
+        // No Exif, 0x08, and no XMP, 0x04.
+        kept.bytes[flags] &= ~0x0c;
+      }
+    } else if (type === "EXIF" && flags !== null && !oriented) {
       // Some writers open the chunk as a JPEG's segment opens.
       const body = at + 8 + (opens(bytes, at + 8, EXIF) ? EXIF.length : 0);
-      const orientation = orientationAlone(
-        bytes.subarray(0, at + 8 + size),
-        body,
-      );
+      const orientation = orientationAlone(bytes.subarray(0, end), body);
       if (orientation) {
-        extended[8] |= 0x08;
-        parts.push(ascii(type), [orientation.length, 0, 0, 0], orientation);
+        oriented = true;
+        kept.bytes[flags] |= 0x08;
+        kept.add(ascii(type));
+        kept.add([orientation.length, 0, 0, 0]);
+        kept.add(orientation);
       }
     }
-    at = end;
+    // Some writers leave out the padding of the last chunk.
+    at = end + size % 2;
   }
-  const size = 4 + parts.reduce((sum, part) => sum + part.length, 0);
-  const header = new Uint8Array(ascii("RIFF\0\0\0\0WEBP"));
-  new DataView(header.buffer).setUint32(4, size, true);
-  return [header, ...parts];
+  const file = kept.bytes;
+  new DataView(file.buffer).setUint32(4, file.length - 8, true);
+  return true;
 }

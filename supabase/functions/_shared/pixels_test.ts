@@ -43,6 +43,63 @@ for (const [name, digest] of Object.entries(stored)) {
   });
 }
 
+const bytesOf = (...parts: (string | ArrayLike<number>)[]) => {
+  const all = parts.map((part) =>
+    typeof part === "string"
+      ? Uint8Array.from(part, (c) => c.charCodeAt(0))
+      : Uint8Array.from(part)
+  );
+  const out = new Uint8Array(all.reduce((sum, part) => sum + part.length, 0));
+  let at = 0;
+  for (const part of all) {
+    out.set(part, at);
+    at += part.length;
+  }
+  return out;
+};
+
+/** [kept] and [dropped] in turn, [count] times over. */
+const inTurn = (count: number, kept: Uint8Array, dropped: Uint8Array) => {
+  const pair = bytesOf(kept, dropped);
+  const out = new Uint8Array(count * pair.length);
+  for (let i = 0; i < count; i++) out.set(pair, i * pair.length);
+  return out;
+};
+
+const times = (count: number, part: Uint8Array) =>
+  inTurn(count, part, new Uint8Array());
+
+/** A WebP file of [chunks]. */
+const webp = (chunks: Uint8Array) => {
+  const file = bytesOf("RIFF\0\0\0\0WEBP", chunks);
+  new DataView(file.buffer).setUint32(4, file.length - 8, true);
+  return file;
+};
+
+Deno.test("a file of a great many small parts keeps those listed, in their order", () => {
+  const count = 200_000;
+  const restart = bytesOf([0xff, 0xdd, 0, 2]);
+  const comment = bytesOf([0xff, 0xfe, 0, 2]);
+  const [start, end] = [[0xff, 0xd8], [0xff, 0xd9]];
+  assert.deepEqual(
+    kept(bytesOf(start, inTurn(count, restart, comment), end)),
+    bytesOf(start, times(count, restart), end),
+  );
+
+  const chunk = (type: string) => bytesOf([0, 0, 0, 0], type, [0, 0, 0, 0]);
+  const png = "\x89PNG\r\n\x1a\n";
+  assert.deepEqual(
+    kept(bytesOf(png, inTurn(count, chunk("IDAT"), chunk("tEXt")))),
+    bytesOf(png, times(count, chunk("IDAT"))),
+  );
+
+  const part = (type: string) => bytesOf(type, [0, 0, 0, 0]);
+  assert.deepEqual(
+    kept(webp(inTurn(count, part("ALPH"), part("XMP ")))),
+    webp(times(count, part("ALPH"))),
+  );
+});
+
 Deno.test("a file cut off inside a part is refused, where the whole is not", () => {
   for (const name of ["turned.png", "turned.webp", "turned.jpg"]) {
     const file = picture(name);
