@@ -27,7 +27,7 @@ import { WriteQueue } from "../write-queue";
 import { AnswerButtons } from "./answer-buttons";
 import { AnswerList } from "./answer-list";
 import { CardDetail } from "./card-detail";
-import { cardHeight, coachedCardHeight } from "./card-height";
+import { coachedHeight, currentHeight, previousHeight } from "./card-height";
 import { CompletionSheet } from "./completion-sheet";
 import { CurrentCard } from "./current-card";
 import { GradedCard } from "./graded-card";
@@ -47,7 +47,7 @@ function touchFirst(): boolean {
 }
 
 /**
- * The study screen: the progress bar, and two cards of one size, the card answered just before,
+ * The study screen: the progress bar, and two cards, the card answered just before,
  * its front over its back, above the current card, which shows its front alone, with the two
  * answer buttons under them where the page is used by a pointer. A click on the previous card
  * opens it whole; a touch swipe on it, Z or "마지막 응답 바꾸기" changes its answer. On a wide screen this session's answers are
@@ -255,16 +255,22 @@ function Session({
   const shown = newest ?? view.earlier;
   const demo = coach === "know" || coach === "dontKnow" ? coach : null;
   // By touch the caption takes the answers' row, so the cards keep their height.
-  const height = coach && !touch ? coachedCardHeight : cardHeight;
+  const coached = coach !== null && !touch;
   // Keyed by the answers given, so each answer shows the next card as a new one, at rest,
   // rather than easing it in from where a swipe let go.
   const currentCard = view.kind === "studying" && (
-    <CurrentCard key={view.previous.length} card={view.current} height={height} onAnswer={answer} />
+    <CurrentCard
+      key={view.previous.length}
+      card={view.current}
+      height={coached ? coachedHeight : currentHeight}
+      onAnswer={answer}
+      next={view.more && !demo}
+    />
   );
   const current: ReactNode =
     view.kind === "studying" ? (
       demo ? (
-        <CoachDemo answer={demo} touch={touch}>
+        <CoachDemo answer={demo} touch={touch} next={view.more}>
           {currentCard}
         </CoachDemo>
       ) : (
@@ -276,7 +282,7 @@ function Session({
     ) : null;
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col gap-6 px-gutter py-6">
+    <main className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col gap-3 px-gutter pb-6">
       <StudyHeader
         back={back}
         exit={exit}
@@ -309,7 +315,7 @@ function Session({
       <div className="flex flex-wrap items-start justify-center gap-7">
         <section
           aria-label="카드"
-          className="flex min-w-0 flex-[999_1_520px] flex-col items-center gap-5 pt-5"
+          className="flex min-w-0 flex-[999_1_520px] flex-col items-center gap-5"
         >
           {view.kind === "empty" ? (
             <div className="flex w-full max-w-list flex-col items-stretch gap-4 py-16">
@@ -327,15 +333,15 @@ function Session({
             </div>
           ) : (
             <>
-              {/* Two rows of one height: the previous card's place and the current card. The
-                  place holds the coach's sample in its last step; otherwise the card answered
+              {/* The previous card's place and the current card, with room under it for what shows
+                  of the next one. The place holds the coach's sample in its last step; otherwise the card answered
                   last, or the day's last card from an earlier session, or while studying an
                   outline. */}
-              <div className="grid w-full max-w-study auto-rows-fr gap-4">
+              <div className="mb-5 grid w-full max-w-study gap-5">
                 {/* One row the place's height, so a long card fits its face to it, stepping and
                     scrolling inside its border, rather than growing an auto row the place cuts. */}
                 <div
-                  className={`grid grid-rows-1 overflow-hidden ${height} motion-safe:transition-opacity ${demo ? "opacity-45" : ""}`}
+                  className={`grid grid-rows-1 overflow-hidden ${coached ? coachedHeight : previousHeight} motion-safe:transition-opacity ${demo ? "opacity-45" : ""}`}
                 >
                   {view.kind === "studying" && coach === "redecide" ? (
                     <CoachSample touch={touch} />

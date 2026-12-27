@@ -3,7 +3,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/study/src/card_preview_screen.dart';
-import 'package:knowno/study/src/study_style.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 
@@ -83,7 +82,8 @@ void main() {
       await tester.tap(find.byType(CardScroll));
       await tester.pumpAndSettle();
       final back = _drawn(tester, '광합성');
-      expect(back.text.style!.fontSize, StudyStyle.previousBack.fontSize);
+      // Never larger than the front over it.
+      expect(back.text.style!.fontSize, AppType.cardBody.fontSize);
       expect(
         back.localToGlobal(Offset.zero).dy,
         greaterThan(_drawn(tester, front).localToGlobal(Offset.zero).dy),

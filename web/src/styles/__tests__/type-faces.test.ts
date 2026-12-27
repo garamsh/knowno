@@ -35,9 +35,18 @@ describe("which text Jua draws", () => {
     expect(read("features/decks/components/deck-list.tsx")).toMatch(
       /className="[^"]*text-body-strong[^"]*">\s*\{deck\.name\}/,
     );
-    expect(read("features/study/components/card-side.tsx")).toContain("text-front");
+    expect(read("features/study/components/card-scroll.tsx")).toContain("text-front");
 
-    for (const style of ["deck-name", "front", "back", "whole-front", "card-body", "body-strong"]) {
+    for (const style of [
+      "deck-name",
+      "front",
+      "previous-front",
+      "previous-back",
+      "back",
+      "whole-front",
+      "card-body",
+      "body-strong",
+    ]) {
       expect(juaStyles).not.toContain(style);
     }
   });

@@ -8,10 +8,12 @@ import { revokePlan } from "../revoke-plan";
 import type { AdminUser } from "../read-admin";
 import { Email, type Fact, Parts } from "./admin-section";
 import { Meter, PageBody, PageHeader, Tag } from "./admin-ui";
+import { GiftForm } from "./gift-form";
 import { GrantPlanForm } from "./grant-plan-form";
 import { SheetButton } from "./sheet-button";
 import { SheetConfirm } from "./sheet-confirm";
 import { UserDecks } from "./user-decks";
+import { UserGifts } from "./user-gifts";
 import { planFacts } from "./user-plan";
 import { SuspensionActions, SuspensionState } from "./user-suspension";
 
@@ -50,7 +52,7 @@ function Part({ label, children }: { label: string; children: ReactNode }) {
 /**
  * Everything about one user: the account's facts with its plan, which 바꾸기 changes in the shared
  * sheet and 무료로 되돌리기 ends while a grant stands, its photos against its limit, every note,
- * and last the suspension. On its own page its email heads the page; as the users' side [panel] its
+ * what an admin gave, where the server gives gifts, and last the suspension. On its own page its email heads the page; as the users' side [panel] its
  * header holds 닫기 (ADR 0181).
  */
 export function UserView({
@@ -64,6 +66,11 @@ export function UserView({
   panel?: { close: string };
 }) {
   const { entitlement } = user.plan;
+  const { gifts, readAt } = user;
+  // Where the Plus gifts still held end, which the next one follows.
+  const plusEnds = (gifts ?? []).flatMap((gift) =>
+    gift.kind === "plus" && gift.revokedAt === null && gift.endsAt > readAt ? [gift.endsAt] : [],
+  );
   const account: Fact[] = [
     ["가입", formatDate(user.createdAt, timeZone)],
     [
@@ -146,6 +153,19 @@ export function UserView({
       <UserDecks decks={user.allDecks} />
     </Part>
   );
+  const given = gifts !== null && (
+    <Part label="선물">
+      <div className="px-5 pb-1.5">
+        <SheetButton label="지급하기" title="지급하기" description={user.email}>
+          <GiftForm
+            userId={user.id}
+            plusEndsAt={plusEnds.length === 0 ? null : Math.max(...plusEnds)}
+          />
+        </SheetButton>
+      </div>
+      <UserGifts gifts={gifts} email={user.email} timeZone={timeZone} now={readAt} />
+    </Part>
+  );
   const suspension = (
     <section
       aria-label="계정 정지"
@@ -165,6 +185,7 @@ export function UserView({
           <div className="grid items-start gap-4.5 xl:grid-cols-2">
             <div className="flex flex-col overflow-hidden rounded-lg border border-hairline bg-surface">
               {facts}
+              {given}
               {suspension}
             </div>
             <div className="flex flex-col overflow-hidden rounded-lg border border-hairline bg-surface [&>section]:border-t-0">
@@ -188,6 +209,7 @@ export function UserView({
         </nav>
       </header>
       {facts}
+      {given}
       {notes}
       {suspension}
     </>
