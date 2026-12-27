@@ -10,6 +10,7 @@ import {
   program,
   Ran,
   repository,
+  tempDir,
   write,
 } from "./testing.ts";
 
@@ -37,7 +38,7 @@ async function branchAdds(repo: string, names: string[]): Promise<void> {
 async function asCi(repo: string): Promise<Ran> {
   await git(repo, "checkout", "-q", "main");
   await git(repo, "merge", "-q", "--no-ff", "-m", "merge", "branch");
-  const clone = await Deno.makeTempDir();
+  const clone = await tempDir();
   await git(clone, "clone", "-q", "--depth", "2", `file://${repo}`, ".");
   await git(clone, "rev-parse", "-q", "--verify", "HEAD^2");
   await git(clone, "remote", "remove", "origin");

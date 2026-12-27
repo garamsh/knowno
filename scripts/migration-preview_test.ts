@@ -2,7 +2,15 @@
 // The preview on a real stack is scripts/test-migration-preview.ts, which make test-db runs.
 import assert from "node:assert/strict";
 import { markdown, parseReport, pretty, Report } from "./migration-preview.ts";
-import { commit, git, host, program, repository, run } from "./testing.ts";
+import {
+  commit,
+  git,
+  host,
+  program,
+  repository,
+  run,
+  tempDir,
+} from "./testing.ts";
 
 const REPORT: Report = {
   tables: [
@@ -112,7 +120,7 @@ async function base(): Promise<string> {
 
 Deno.test("refuses no report path, and one outside the temporary directory, with exit 2", async () => {
   const { path } = await host({});
-  const tmp = await Deno.makeTempDir();
+  const tmp = await tempDir();
   const none = await program(await base(), "migration-preview", [], {
     PATH: path,
     TMPDIR: tmp,
@@ -134,8 +142,8 @@ Deno.test("refuses no report path, and one outside the temporary directory, with
 
 Deno.test("accepts a report path through a symlink to the temporary directory, and refuses one outside it", async () => {
   const { path } = await host({});
-  const real = await Deno.makeTempDir();
-  const parent = await Deno.makeTempDir();
+  const real = await tempDir();
+  const parent = await tempDir();
   const linked = `${parent}/tmp-link`;
   const made = await run(parent, ["ln", "-s", real, linked]);
   assert.equal(made.code, 0, `setup: ${made.stderr}`);
@@ -166,7 +174,7 @@ Deno.test("accepts a report path through a symlink to the temporary directory, a
 
 Deno.test("fails without Docker, where the test of it skips, and fails where CI is set", async () => {
   const { path } = await host({});
-  const tmp = await Deno.makeTempDir();
+  const tmp = await tempDir();
   const preview = await program(await base(), "migration-preview", [
     `${tmp}/report`,
   ], { PATH: path, TMPDIR: tmp });
