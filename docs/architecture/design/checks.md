@@ -29,7 +29,7 @@ The tests and checks that hold the phone and the web to the design documents, ea
 
 - `app/test/screenshots/design_shots_test.dart` draws each frame of [`frames.md`](frames.md) from the phone's components in light, in Korean, at 390 wide and one pixel to a logical one, and compares it with its image in `docs/architecture/design/images/`. It fails on an image that differs from what is drawn, as a hand-edited one does, on an image with no frame that draws it, and on a frame with no image. The web's table has no image, since the phone draws no table. The ⋯ of `ListHeaderActions` is not in the skeleton's images, since the test may not import `home/`'s `src/`.
 - `make design-shots` writes the images, running the same test with `--update-goldens`; run it after a change to a component or a frame, and commit what it writes. Generate them on Linux, CI's platform. The comparison there is exact: a mean difference per channel of 0 in 255, since one changed glyph moves a mean by 0.008 and a changed word by 0.03, so no tolerance above 0 separates a changed word from nothing. On another platform the test allows a mean of 0.5, which a layout change exceeds (6 when a row was dropped from the sheet) and a changed word does not; the figure is a guess at the platform's text edges and has not been measured there. An image written on another platform can fail on Linux.
-- `.github/workflows/ci.yml`'s change filter treats every file but `*.md` as code, so a pull request that changes only an image runs `make test-app`.
+- A pull request that changes only an image runs `make test-app` ([`ci.md`](../ci.md)).
 
 ### Components
 

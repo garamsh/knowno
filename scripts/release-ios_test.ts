@@ -8,8 +8,6 @@ import {
   followed,
   NOTES_LIMIT,
   notesIn,
-  pullRequestOf,
-  unpassed,
   versionOf,
 } from "./release-ios.ts";
 import {
@@ -31,12 +29,6 @@ const KEY = {
   APP_STORE_CONNECT_KEY_ID: "KEY123",
   APP_STORE_CONNECT_ISSUER_ID: "issuer-1",
 };
-const success = (name: string) => ({
-  name,
-  status: "completed",
-  conclusion: "success",
-});
-
 Deno.test("versionOf takes v<major>.<minor>.<patch> alone or with -dev.N or -rc.N, and gives it without the suffix", () => {
   assert.equal(versionOf("v1.0.1"), "1.0.1");
   assert.equal(versionOf("v10.0.20"), "10.0.20");
@@ -101,34 +93,6 @@ Deno.test("notesIn takes a tag's message without its signature, up to the limit,
   });
 });
 
-Deno.test("pullRequestOf reads the number a squash merge ends its subject with", () => {
-  assert.equal(pullRequestOf("fix: draw the label (#730)"), 730);
-  assert.equal(pullRequestOf("fix: see #730 later"), undefined);
-  assert.equal(pullRequestOf("fix: draw (#730) the label"), undefined);
-});
-
-Deno.test("unpassed names each required check that has no successful latest run", () => {
-  assert.deepEqual(
-    unpassed([success("ci (ubuntu)"), success("ci (macos)")]),
-    [],
-  );
-  assert.deepEqual(
-    unpassed([
-      success("ci (ubuntu)"),
-      { name: "ci (macos)", status: "completed", conclusion: "failure" },
-    ]),
-    ["ci (macos): failure"],
-  );
-  assert.deepEqual(
-    unpassed([{
-      name: "ci (ubuntu)",
-      status: "in_progress",
-      conclusion: null,
-    }]),
-    ["ci (ubuntu): in_progress", "ci (macos): no run"],
-  );
-});
-
 Deno.test("entitlementKeys lists the keys of an entitlements plist", () => {
   assert.deepEqual(entitlementKeys(GRANTED), [
     "com.apple.developer.applesignin",
@@ -136,22 +100,20 @@ Deno.test("entitlementKeys lists the keys of an entitlements plist", () => {
 });
 
 /**
- * A repository whose main holds one commit landed by pull request #7, origin/main at it, tagged as
+ * A repository whose main holds one commit, origin/main at it, tagged as
  * v1.2.3's release candidate unless `candidate` is false.
  */
 async function landed(
-  subject = "feat: add the thing (#7)",
   { candidate = true } = {},
 ) {
   const repo = await repository();
   await write(repo, "README.md", "x\n");
-  await commit(repo, subject);
+  await commit(repo, "feat: add the thing");
   if (candidate) await git(repo, "tag", "v1.2.3-rc.1");
   await git(repo, "update-ref", "refs/remotes/origin/main", "HEAD");
   return {
     repo,
     sha: await git(repo, "rev-parse", "HEAD"),
-    tree: await git(repo, "rev-parse", "HEAD^{tree}"),
   };
 }
 
@@ -162,28 +124,18 @@ const NOTES = "학습 화면을 고쳤어요.\n\n- 저장이 빨라졌어요.";
 const tagged = (repo: string, tag: string, at = "HEAD") =>
   git(repo, "tag", "-a", "-m", NOTES, tag, at);
 
-/** A gh that answers the pull request, its head's tree and its head's check runs. */
-function gh(
-  pull: { merge: string; head: string },
-  tree: string,
-  macos = "success",
-): string {
-  const run = (name: string, conclusion: string) =>
-    JSON.stringify({ check_runs: [{ name, status: "completed", conclusion }] });
+/** A gh that answers what ci (full) concluded on the commit. */
+function gh(sha: string, conclusion = "success"): string {
+  const runs = JSON.stringify({
+    check_runs: [{
+      status: "completed",
+      conclusion,
+      started_at: "2026-12-27T00:00:00Z",
+    }],
+  });
   return `${RECORD}
 case "$2" in
-  repos/o/r/pulls/7) echo '${
-    JSON.stringify({ merge_commit_sha: pull.merge, head: { sha: pull.head } })
-  }' ;;
-  repos/o/r/git/commits/${pull.head}) echo '${
-    JSON.stringify({ tree: { sha: tree } })
-  }' ;;
-  *check_name=ci%20\\(ubuntu\\)*app_id=15368*) echo '${
-    run("ci (ubuntu)", "success")
-  }' ;;
-  *check_name=ci%20\\(macos\\)*app_id=15368*) echo '${
-    run("ci (macos)", macos)
-  }' ;;
+  repos/o/r/commits/${sha}/check-runs?check_name=ci%20\\(full\\)*app_id=15368*) echo '${runs}' ;;
   *) exit 1 ;;
 esac`;
 }
@@ -196,24 +148,24 @@ const checked = (repo: string, path: string, tag = "v1.2.3") =>
 
 const PASSED = /: releasing 1\.2\.3\n$/;
 
-Deno.test("check passes a tag on main whose pull request passed CI on the same tree", async () => {
-  const { repo, sha, tree } = await landed();
+Deno.test("check passes a tag on main where the whole check set passed", async () => {
+  const { repo, sha } = await landed();
   await tagged(repo, "v1.2.3");
-  const { path } = await host({ gh: gh({ merge: sha, head: "abc" }, tree) });
+  const { path } = await host({ gh: gh(sha) });
   const ran = await checked(repo, path);
   assert.equal(ran.code, 0, ran.stderr);
   assert.match(
     ran.stdout,
-    /landed by pull request #7, whose head abc holds the same tree .*: releasing 1\.2\.3\n$/,
+    / on main, where the whole check set passed: releasing 1\.2\.3\n$/,
   );
 });
 
 Deno.test("check refuses a tag not of the form before asking GitHub, and passes the form on the same commit", async () => {
-  const { repo, sha, tree } = await landed();
+  const { repo, sha } = await landed();
   await tagged(repo, "v1.2.3");
   await git(repo, "tag", "v1.2.3-rc1");
   const { path, log } = await host({
-    gh: gh({ merge: sha, head: "abc" }, tree),
+    gh: gh(sha),
   });
   const refused = await checked(repo, path, "v1.2.3-rc1");
   assert.equal(refused.code, 1);
@@ -229,8 +181,8 @@ Deno.test("check refuses a tag not of the form before asking GitHub, and passes 
 });
 
 Deno.test("check passes a -dev.N and an -rc.N tag with no other tag on the commit", async () => {
-  const { repo, sha, tree } = await landed(undefined, { candidate: false });
-  const { path } = await host({ gh: gh({ merge: sha, head: "abc" }, tree) });
+  const { repo, sha } = await landed({ candidate: false });
+  const { path } = await host({ gh: gh(sha) });
   for (const tag of ["v1.2.3-dev.1", "v1.2.3-rc.2"]) {
     await tagged(repo, tag);
     const ran = await checked(repo, path, tag);
@@ -241,7 +193,7 @@ Deno.test("check passes a -dev.N and an -rc.N tag with no other tag on the commi
 });
 
 Deno.test("check refuses a tag with no suffix where no -rc.N tag of its version is on the commit, and passes it where one is", async () => {
-  const { repo, sha, tree } = await landed(undefined, { candidate: false });
+  const { repo, sha } = await landed({ candidate: false });
   await write(repo, "README.md", "y\n");
   await commit(repo, "feat: the next thing (#7)");
   await git(repo, "tag", "v1.2.3-rc.1");
@@ -252,7 +204,7 @@ Deno.test("check refuses a tag with no suffix where no -rc.N tag of its version 
     await git(repo, "tag", tag, sha);
   }
   const { path, log } = await host({
-    gh: gh({ merge: sha, head: "abc" }, tree),
+    gh: gh(sha),
   });
   const refused = await checked(repo, path);
   assert.equal(refused.code, 1);
@@ -269,9 +221,9 @@ Deno.test("check refuses a tag with no suffix where no -rc.N tag of its version 
 });
 
 Deno.test("check refuses a tag with no release notes before asking GitHub, and passes it with some", async () => {
-  const { repo, sha, tree } = await landed();
+  const { repo, sha } = await landed();
   const { path, log } = await host({
-    gh: gh({ merge: sha, head: "abc" }, tree),
+    gh: gh(sha),
   });
   const refusal =
     'the tag "v1.2.3" has no release notes; write what changed as its message (git tag -a); nothing is released\n';
@@ -291,14 +243,14 @@ Deno.test("check refuses a tag with no release notes before asking GitHub, and p
 });
 
 Deno.test("check refuses a tag on a commit main does not hold, and passes one on main", async () => {
-  const { repo, sha, tree } = await landed();
+  const { repo, sha } = await landed();
   await tagged(repo, "v1.2.3");
   await write(repo, "README.md", "y\n");
   await commit(repo, "feat: off main (#7)");
   await git(repo, "tag", "v1.2.4");
   const off = await git(repo, "rev-parse", "HEAD");
   assert.equal(await git(repo, "rev-parse", "refs/remotes/origin/main"), sha);
-  const { path } = await host({ gh: gh({ merge: sha, head: "abc" }, tree) });
+  const { path } = await host({ gh: gh(sha) });
   const refused = await checked(repo, path, "v1.2.4");
   assert.equal(refused.code, 1);
   assert.equal(
@@ -311,72 +263,20 @@ Deno.test("check refuses a tag on a commit main does not hold, and passes one on
   assert.match(control.stdout, PASSED);
 });
 
-Deno.test("check refuses a commit whose subject names no pull request, and passes one that does", async () => {
-  const bare = await landed("feat: pushed straight to main");
-  await tagged(bare.repo, "v1.2.3");
-  const named = await landed();
-  await tagged(named.repo, "v1.2.3");
-  assert.equal(bare.tree, named.tree);
-  const { path } = await host({
-    gh: gh({ merge: named.sha, head: "abc" }, named.tree),
-  });
-  const refused = await checked(bare.repo, path);
-  assert.equal(refused.code, 1);
-  assert.match(
-    refused.stderr,
-    /names no pull request at the end of its subject/,
-  );
-
-  const control = await checked(named.repo, path);
-  assert.equal(control.code, 0, control.stderr);
-  assert.match(control.stdout, PASSED);
-});
-
-Deno.test("check refuses where the pull request merged as another commit, and passes where it merged as the tag's", async () => {
-  const { repo, sha, tree } = await landed();
+Deno.test("check refuses where the whole check set did not pass on the commit, and passes where it did", async () => {
+  const { repo, sha } = await landed();
   await tagged(repo, "v1.2.3");
-  const other = await host({ gh: gh({ merge: "f00", head: "abc" }, tree) });
-  const refused = await checked(repo, other.path);
-  assert.equal(refused.code, 1);
-  assert.match(refused.stderr, /^pull request #7 merged as f00, not /);
-
-  const same = await host({ gh: gh({ merge: sha, head: "abc" }, tree) });
-  const control = await checked(repo, same.path);
-  assert.equal(control.code, 0, control.stderr);
-  assert.match(control.stdout, PASSED);
-});
-
-Deno.test("check refuses where the pull request's head holds another tree, and passes where it holds the tag's", async () => {
-  const { repo, sha, tree } = await landed();
-  await tagged(repo, "v1.2.3");
-  const other = await host({ gh: gh({ merge: sha, head: "abc" }, "0ther") });
-  const refused = await checked(repo, other.path);
-  assert.equal(refused.code, 1);
-  assert.match(
-    refused.stderr,
-    /holds tree 0ther, .* so its CI run did not test what v1\.2\.3 builds\n$/,
-  );
-
-  const same = await host({ gh: gh({ merge: sha, head: "abc" }, tree) });
-  const control = await checked(repo, same.path);
-  assert.equal(control.code, 0, control.stderr);
-  assert.match(control.stdout, PASSED);
-});
-
-Deno.test("check refuses where a required check did not pass, and passes where both did", async () => {
-  const { repo, sha, tree } = await landed();
-  await tagged(repo, "v1.2.3");
-  const failing = await host({
-    gh: gh({ merge: sha, head: "abc" }, tree, "failure"),
-  });
+  const failing = await host({ gh: gh(sha, "failure") });
   const refused = await checked(repo, failing.path);
   assert.equal(refused.code, 1);
-  assert.equal(
+  assert.match(
     refused.stderr,
-    "pull request #7's CI did not pass on abc; nothing is released:\nci (macos): failure\n",
+    new RegExp(
+      `^ci \\(full\\) did not pass on ${sha}: failure\\..*; nothing is released\n$`,
+    ),
   );
 
-  const passing = await host({ gh: gh({ merge: sha, head: "abc" }, tree) });
+  const passing = await host({ gh: gh(sha) });
   const control = await checked(repo, passing.path);
   assert.equal(control.code, 0, control.stderr);
   assert.match(control.stdout, PASSED);
