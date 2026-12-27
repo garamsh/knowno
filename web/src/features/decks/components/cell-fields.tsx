@@ -305,7 +305,7 @@ export function CellFields({
     try {
       const response = await fetch(url);
       if (!response.ok) throw new Error(`the picture answered ${String(response.status)}`);
-      const prepared = await prepareImage(await response.blob(), "whole");
+      const prepared = await prepareImage(await response.blob());
       if (!prepared) throw new Error("the picture cannot be read");
       const { jpeg, sha256, width, height } = prepared;
       const photo = {

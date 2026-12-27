@@ -47,7 +47,7 @@ describe("the shell's menus", () => {
     },
   );
 
-  it("draw the current page in the accent and the others in ink-2, on both menus, the side menu's over a tinted pill", () => {
+  it("draw the current page in the accent and the others in ink-2, on both menus, each under or beside its icon, one colour but for the current one, the side menu's over a tinted pill", () => {
     path = "/decks/d-fr";
     render(
       <>
@@ -59,10 +59,13 @@ describe("the shell's menus", () => {
     expect(menus).toHaveLength(2);
     for (const menu of menus) {
       const current = within(menu).getByRole("link", { name: "노트" });
-      expect(current).toHaveClass("text-label", "text-accent");
+      expect(current).toHaveClass("text-accent");
+      expect(current.querySelector("[fill*='--icon-'], [stroke*='--icon-']")).not.toBeNull();
       // Control: another page takes neither.
       const other = within(menu).getByRole("link", { name: "기록" });
-      expect(other).toHaveClass("text-label", "text-ink-2");
+      expect(other).toHaveClass("text-ink-2");
+      expect(other.querySelector("svg")).toHaveClass("text-quiet-icon");
+      expect(other.querySelector("[fill*='--icon-'], [stroke*='--icon-']")).toBeNull();
       expect(other).not.toHaveClass("text-accent");
     }
     const [side, tabs] = menus;
@@ -71,8 +74,7 @@ describe("the shell's menus", () => {
       within(menu).getByRole("link", { name }).querySelector("svg")?.parentElement;
     expect(pill(side, "노트")).toHaveClass("bg-brand-tint");
     expect(pill(side, "기록")).not.toHaveClass("bg-brand-tint");
-    // The tab bar's tabs are their names alone.
-    expect(tabs.querySelector("svg")).toBeNull();
+    expect(tabs.querySelectorAll("svg")).toHaveLength(3);
   });
 
   it("hold the profile button at the side menu's foot, after its pages, and none in the tab bar", () => {

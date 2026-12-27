@@ -4,8 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { Deck } from "../library";
+import { AppIcon } from "@/design/app-icon";
 import { buttonClass } from "@/design/button";
-import { useArrival } from "@/design/use-address";
+import { raised } from "@/design/row-menu";
+import { useFragmentArrival } from "@/design/use-address";
 import { CardEditor } from "./card-editor";
 import { AddingSheet } from "./adding-sheet";
 import { NewNote } from "./new-note";
@@ -15,18 +17,18 @@ import { SpreadsheetImport } from "./spreadsheet-import";
 
 /**
  * With [deck], "+ 카드 추가" beside the note's ⋯, which opens the 카드 추가 sheet of the ways to add
- * a card (ADR 0150) and what each opens, open on arrival with `?adding=1`. Without one, "+ 새 노트"
- * beside the 노트 page's title, which opens 새 노트. It is the page's own action in the tonal fill,
- * the brand tint under an accent label on the edge a quiet button sits on, 44 high, as the phone's
- * header action.
+ * a card (ADR 0150) and what each opens, open on arrival with `#adding`, in the tonal fill, the
+ * brand tint under an accent label on the edge a quiet button sits on, 44 high. Without one, the
+ * icon of a new note alone, named "새 노트", beside the 노트 page's title, which opens 새 노트. Each
+ * is as the phone's header action.
  */
 export function AuthoringButton({ deck }: { deck?: Deck }) {
   const [screen, setScreen] = useState<"options" | "photos" | "manual" | "file" | "name" | null>(
     null,
   );
-  // `?adding=1` opens the sheet once, and leaves the address as it does.
-  useArrival("adding", (adding) => {
-    if (deck && adding === "1") setScreen("options");
+  // `#adding` opens the sheet once, and leaves the address as it does.
+  useFragmentArrival("adding", () => {
+    if (deck) setScreen("options");
   });
   const imports = usePhotoImports();
   const router = useRouter();
@@ -44,7 +46,7 @@ export function AuthoringButton({ deck }: { deck?: Deck }) {
     setScreen(null);
     imports.start(deck, picked, (way) => {
       if (mounted.current) setScreen(way);
-      else router.push(`/decks/${deck.id}?adding=1`);
+      else router.push(`/decks/${deck.id}#adding`);
     });
   }
   function pickPhotos(files: File[], camera: boolean) {
@@ -57,10 +59,17 @@ export function AuthoringButton({ deck }: { deck?: Deck }) {
         onClick={() => {
           setScreen(deck ? "options" : "name");
         }}
-        className={`${buttonClass("tonal", "header")} shrink-0`}
+        aria-label={deck ? undefined : "새 노트"}
+        className={deck ? `${buttonClass("tonal", "header")} shrink-0` : raised}
       >
-        <Plus aria-hidden className="size-5" strokeWidth={2.6} />
-        {deck ? "카드 추가" : "새 노트"}
+        {deck ? (
+          <>
+            <Plus aria-hidden className="size-5" strokeWidth={2.6} />
+            카드 추가
+          </>
+        ) : (
+          <AppIcon name="note-add" />
+        )}
       </button>
       {screen === "options" && deck && (
         <AddingSheet

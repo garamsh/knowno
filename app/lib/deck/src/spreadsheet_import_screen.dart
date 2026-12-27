@@ -219,10 +219,7 @@ class _SpreadsheetImportScreenState
       // A new deck is offered 노트 꾸미기 once it exists, as one made by hand is.
       if (target is AddToNewDeck && mounted) {
         setState(() => _saving = false);
-        final chosen = await showDeckAppearanceSheet(context, deck: added.deck);
-        if (chosen case (final icon, final color)) {
-          await repository.setAppearance(added.deck.id, icon, color);
-        }
+        await showDeckAppearanceSheet(context, deck: added.deck);
       }
       navigator.pop(added.deck);
     } on DeckFailure catch (failure) {

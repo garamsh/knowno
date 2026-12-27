@@ -63,17 +63,41 @@ describe("web authoring writes", () => {
       expect.objectContaining({ kind: "word", term: " Apple ", senses: appleSenses, ask: "term" }),
     ]);
   });
-  it("stores an offered note colour with a new deck, and refuses one it does not offer", async () => {
-    expect(await createDeck(uuidOf("peach"), "단어장", "violet")).toEqual({
+  it("stores the cover its owner chose with a new deck, and refuses one this version does not know", async () => {
+    expect(await createDeck(uuidOf("chosen"), "단어장", "snail")).toEqual({
       saved: true,
-      deckId: uuidOf("peach"),
+      deckId: uuidOf("chosen"),
     });
-    expect(db.rows.decks[0]).toMatchObject({ name: "단어장", color: "violet" });
-    // Control: a removed colour and an unknown key write nothing.
-    for (const color of ["sky", "constructor"]) {
-      expect(await createDeck(uuidOf(color), "단어장", color)).toMatchObject({ saved: false });
-    }
+    expect(db.rows.decks[0]).toMatchObject({ name: "단어장", icon: "cover:snail" });
+    // Control: an unknown cover writes nothing, and none chosen stores none.
+    for (const cover of ["rocket", "constructor"])
+      expect(await createDeck(uuidOf(cover), "단어장", cover)).toMatchObject({ saved: false });
     expect(db.rows.decks).toHaveLength(1);
+    expect(await createDeck(uuidOf("plain"), "단어장")).toMatchObject({ saved: true });
+    expect(db.rows.decks[1]).not.toHaveProperty("icon");
+  });
+  it("stores the cover the cards added say only where neither the owner nor the name chooses one", async () => {
+    db.seed(
+      "decks",
+      deckRow("unnamed", "3단원"),
+      { ...deckRow("chosen", "3단원"), icon: "cover:snail" },
+      deckRow("named", "화학 기초"),
+      deckRow("few", "3단원"),
+    );
+    const words = (deck: string, count: number) =>
+      ["かう", "たべる", "のむ", "みる"].slice(0, count).map((term, at) => ({
+        ...draft(term),
+        id: uuidOf(`${deck}${String(at)}`),
+      }));
+    for (const deck of ["unnamed", "chosen", "named"])
+      expect(await saveCards(uuidOf(deck), words(deck, 4), "manual")).toEqual({ saved: true });
+    expect(await saveCards(uuidOf("few"), words("few", 3), "manual")).toEqual({ saved: true });
+    expect(db.rows.decks.map((deck) => deck.icon ?? null)).toEqual([
+      "auto:daruma",
+      "cover:snail",
+      null,
+      null,
+    ]);
   });
   it("warns on the phone's normalized duplicate without overwriting it, and permits an explicit extra card", async () => {
     db.rows.decks.push(deckRow("deck", "Deck"));

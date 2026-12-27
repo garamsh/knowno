@@ -304,37 +304,20 @@ void main() {
       expect((await repository.watchDecks().first).single.name, 'French');
     });
 
-    test("setting a deck's appearance stores both keys, unsynced, and other decks keep the default", () async {
+    test("setting a deck's cover stores its key, unsynced, and other decks keep none", () async {
       final french = await repository.createDeck('French');
       final spanish = await repository.createDeck('Spanish');
       await db
           .update(db.decks)
           .write(const DecksCompanion(dirty: Value(false)));
 
-      await repository.setAppearance(
-        french.id,
-        DeckIcon.book,
-        DeckColor.violet,
-      );
+      await repository.setCover(french.id, Cover.fan);
 
-      final decks = {
-        for (final deck in await repository.watchDecks().first) deck.id: deck,
-      };
-      expect(
-        (decks[french.id]!.icon, decks[french.id]!.color),
-        (DeckIcon.book, DeckColor.violet),
-      );
-
-      // Saving an icon alone stores no colour, so none reads as chosen.
-      await repository.setAppearance(spanish.id, DeckIcon.star, null);
-      final spanishNow = await repository.getDeck(spanish.id);
-      expect(spanishNow.icon, DeckIcon.star);
-      expect(spanishNow.color, isNull);
-      expect((decks[spanish.id]!.icon, decks[spanish.id]!.color), (null, null));
+      expect((await repository.getDeck(spanish.id)).icon, isNull);
       final row = await (db.select(
         db.decks,
       )..where((deck) => deck.id.equals(french.id.value))).getSingle();
-      expect((row.icon, row.color, row.dirty), ('book', 'violet', true));
+      expect((row.icon, row.dirty), ('cover:fan', true));
       expect(row.updatedAt.isAfter(french.updatedAt), isTrue);
     });
 
@@ -770,16 +753,13 @@ void main() {
       });
     });
 
-    test('a key this build does not know reads as none, and the stored key is kept through an edit', () async {
+    test('a key this build does not know is kept through an edit', () async {
       final deck = await repository.createDeck('French');
       await (db.update(
         db.decks,
       )..where((row) => row.id.equals(deck.id.value))).write(
         const DecksCompanion(icon: Value('rocket'), color: Value('teal')),
       );
-
-      final read = await repository.getDeck(deck.id);
-      expect((read.icon, read.color), (null, null));
 
       // A rename writes the name alone, so a newer app's keys survive it.
       await repository.renameDeck(deck.id, 'Français');

@@ -652,7 +652,7 @@ describe("the making of cards from photos", () => {
       </PhotoImports>,
     );
     await userEvent.click(button("직접 입력"));
-    expect(testRouter.push).toHaveBeenCalledWith(`/decks/${deck.id}?adding=1`);
+    expect(testRouter.push).toHaveBeenCalledWith(`/decks/${deck.id}#adding`);
   });
   it("offers another photo and 직접 입력, and no retry, where a photo held nothing to learn", async () => {
     answer({ status: 422, body: { error: "no_cards" } });
