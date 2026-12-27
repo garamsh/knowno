@@ -120,11 +120,12 @@ const _uncounted = {
 };
 
 /// The large figures' sizes: a count's, today's on 홈's hero, and the words'
-/// in its place once the day is done.
+/// in its place once the day is done, or a session is.
 final _figureSizes = {
   AppType.figure.fontSize,
   AppType.heroFigure.fontSize,
   AppType.heroWords.fontSize,
+  AppType.heroTitle.fontSize,
 };
 
 /// Whether [element] draws text at a large figure's size: a figure's
