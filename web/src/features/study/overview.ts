@@ -25,14 +25,39 @@ export function progressOf(state: CardState | undefined): CardProgress {
   return state.due - state.lastReview >= masteredIntervalDays * day ? "mastered" : "learning";
 }
 
-/** How many of a selection's cards are mastered, learning and new. */
-export type DeckProgress = { mastered: number; learning: number; fresh: number };
+/** The least of a cover that is painted once a card was studied, and the most before every card is mastered. */
+export const leastPainted = 0.08;
+export const mostPainted = 0.92;
+
+/**
+ * How far a card whose stored state is [state] has come to 익힘, from 0 to 1: its current interval,
+ * as `progressOf` reads it, of the one that counts as mastered.
+ */
+function masteredShare(state: CardState | undefined): number {
+  if (!state) return 0;
+  return Math.min(1, Math.max(0, (state.due - state.lastReview) / (masteredIntervalDays * day)));
+}
+
+/**
+ * How many of a selection's cards are mastered, learning and new, and how much of the note's cover
+ * is `painted`, from 0 to 1: the mean of how far each card has come to mastered, none for no card
+ * studied, all for every card mastered, and else between the least and the most (ADR 0325).
+ */
+export type DeckProgress = { mastered: number; learning: number; fresh: number; painted: number };
 
 /** The progress of every one of [cards], from the stored [states] of those reviewed. */
 export function deckProgress(cards: Iterable<{ id: CardId }>, states: CardStates): DeckProgress {
   const progress = { mastered: 0, learning: 0, fresh: 0 };
-  for (const card of cards) progress[progressOf(states[card.id])] += 1;
-  return progress;
+  let shares = 0;
+  for (const card of cards) {
+    const state = states[card.id];
+    progress[progressOf(state)] += 1;
+    shares += masteredShare(state);
+  }
+  const total = progress.mastered + progress.learning + progress.fresh;
+  if (progress.fresh === total) return { ...progress, painted: 0 };
+  if (progress.mastered === total) return { ...progress, painted: 1 };
+  return { ...progress, painted: Math.min(mostPainted, Math.max(leastPainted, shares / total)) };
 }
 
 /**
