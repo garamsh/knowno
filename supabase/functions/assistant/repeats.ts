@@ -8,7 +8,7 @@ import type { Proposal } from "./tools.ts";
 
 /** The share of a card's letter pairs an earlier card holds, and of its answer's, from which on it is likely. */
 const CARD_FROM = 0.35;
-const ANSWER_FROM = 0.8;
+const ANSWER_FROM = 0.65;
 /** The share from which on the answer need not be there too, as when the same is asked the other way round. */
 const CARD_ALONE_FROM = 0.65;
 /** The most of a card's words shown to the model for it to tell the two apart. */
@@ -48,10 +48,10 @@ function wordsOf(card: Record<string, unknown>) {
   };
 }
 
-/** Whether [draft] is [held] made over: at least half of its cards may say what one of [held] does. */
-export function isMadeOver(draft: Proposal, held: Proposal): boolean {
+/** Whether [draft] is [other] made over: at least half of its cards may say what one of [other] does. */
+export function isMadeOver(draft: Proposal, other: Proposal): boolean {
   const cards = draft.groups.reduce((sum, { cards }) => sum + cards.length, 0);
-  return likelyRepeats(draft, [held]).length * 2 >= cards;
+  return likelyRepeats(draft, [other]).length * 2 >= cards;
 }
 
 export type Likeness = {

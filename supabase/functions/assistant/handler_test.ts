@@ -3521,14 +3521,21 @@ Deno.test("a question that leaves out what could not be read is asked again once
 });
 
 Deno.test("a draft with a card like an earlier one's is held back until the model says which repeat, and shown without them, against one of other cards", async () => {
+  const others = [
+    card("섬진강의 상류에 놓인 댐은?", "옥정호를 만든 댐"),
+    card("영산강 하구의 도시는?", "목포"),
+  ];
   const rivers = {
     ...PROPOSAL,
     groups: [{
       ...PROPOSAL.groups[0]!,
-      cards: [{
-        ...PROPOSAL.groups[0]!.cards[0]!,
-        card: card("한강이 흘러드는 바다와 길이는?", "황해, 494km"),
-      }],
+      cards: [
+        card("한강이 흘러드는 바다와 길이는?", "황해, 494km"),
+        ...others,
+      ].map((one, index) => ({
+        id: `00000000-0000-7000-8000-0000000000d${index}`,
+        card: one,
+      })),
     }],
   };
   const more = (...cards: Row[]) =>
@@ -3584,6 +3591,20 @@ Deno.test("a draft with a card like an earlier one's is held back until the mode
     says("더했어요."),
   );
   assert.deepEqual(anew.shown, [[again, fresh]], "proposed anew, shown once");
+  const changed = card("한강이 흘러드는 바다와 길이는?", "황해, 약 494km");
+  const instead = await play(
+    more(changed),
+    calls_("revise_cards", {
+      proposal_id: rivers.id,
+      cards: [{ number: 1, card: changed }],
+    }),
+    says("고쳤어요."),
+  );
+  assert.deepEqual(
+    instead.shown,
+    [[changed, ...others]],
+    "the earlier draft changed",
+  );
   const beside = await play(more(again), more(fresh), says("더했어요."));
   assert.deepEqual(beside.shown, [[fresh], [again]], "another draft is not it");
   const other = await play(more(fresh), says("더했어요."));

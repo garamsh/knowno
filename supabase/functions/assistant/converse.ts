@@ -102,7 +102,8 @@ ${
       `${number}. ${card}\n   already shown: ${earlier}`
     ).join("\n")
   }
-Call revise_cards with proposal_id ${id} and remove set to the numbers of the cards to take out, or to [] when there is none. Judge each card listed here: take it out when a learner who knows the earlier card can already answer it, also where the earlier one holds more; keep it when it asks for something the earlier one does not say. Take out any other card that repeats one or holds no fact too. That shows the draft. Write nothing before it, and nothing of this in your reply: the user has not seen these cards.`;
+When the user asked for a change to cards they were shown, this draft would stand beside those: change the earlier draft instead, by its own proposal_id, with revise_cards for single cards or regenerate_group for another form, and this one is left out.
+Otherwise call revise_cards with proposal_id ${id} and remove set to the numbers of the cards to take out, or to [] when there is none. Judge each card listed here: take it out when a learner who knows the earlier card can already answer it, also where the earlier one holds more; keep it when it asks for something the earlier one does not say. Take out any other card that repeats one or holds no fact too. That shows the draft. Write nothing before it, and nothing of this in your reply: the user has not seen these cards.`;
 
 const UNREACHABLE =
   "knowno's server did not answer. Nothing was read or shown by this call; try again in a moment.";
@@ -380,10 +381,12 @@ async function loop(
       searching ||= call.name === OPEN_SEARCH.name && !ran.isError;
       if (ran.shown?.kind === "proposal") {
         const shown = ran.shown.proposal;
-        // The held draft proposed anew, in place of an answer about it: only the new one is shown.
+        // The held draft proposed anew, or made into a change of the earlier draft it repeats, in
+        // place of an answer about it: only what came of it is shown.
         if (
           draft.held !== null && draft.held.id !== shown.id &&
-          shown.kind === "cards" && isMadeOver(shown, draft.held)
+          shown.kind === "cards" &&
+          (isMadeOver(shown, draft.held) || isMadeOver(draft.held, shown))
         ) {
           const { id } = draft.held;
           proposals.splice(proposals.findIndex((one) => one.id === id), 1);
