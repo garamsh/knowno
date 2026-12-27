@@ -113,7 +113,23 @@ describe("the privacy policy, on fixing and pasting with AI", () => {
       "붙여넣은 글에서 카드를 만들고, 요청대로 카드를 고쳐요.",
     );
     expect(screen.getByRole("region", { name: "시행일과 변경" })).toHaveTextContent(
-      "AI로 카드를 고치거나 붙여넣은 글로 카드를 만들 때 보내는 내용과 그 이용 목적을 더했어요.",
+      "새로 생기는 AI 카드 고치기와 글로 카드 만들기를 위해, 그때 보내는 내용과 이용 목적, 그 내용을 받는 곳의 설명을 더했어요.",
+    );
+  });
+});
+
+describe("the privacy policy, on who receives what AI fixing and pasting send", () => {
+  it("names the text and the card to fix for OpenRouter and the model providers", async () => {
+    await render(PrivacyPage, {});
+
+    const processors = screen.getByRole("region", { name: "개인정보 처리의 위탁" });
+    expect(processors).toHaveTextContent(
+      "OpenRouter: 사진 추출, 글로 카드 만들기, 카드 고치기, 말랑이와",
+    );
+    const overseas = screen.getByRole("region", { name: "개인정보의 국외 이전" });
+    expect(overseas).toHaveTextContent("카드로 만들 사진과 글, 고칠 카드, 말랑이의 내용을");
+    expect(overseas).toHaveTextContent(
+      "사진이나 글로 카드를 만들거나 카드를 고치거나 말랑이를 쓰지 않으면 그 사진, 글, 고칠 카드와 대화는",
     );
   });
 });
@@ -240,7 +256,9 @@ describe("the privacy policy", () => {
     for (const name of ["Google", "OpenAI"]) {
       expect(
         processors.getByText(
-          new RegExp(`^${name}: .*고른 AI 모델에 따라 OpenRouter를 거쳐 .*카드 내용 읽기와 말랑이`),
+          new RegExp(
+            `^${name}: .*고른 AI 모델에 따라 OpenRouter를 거쳐 .*카드 내용 읽기, 글로 카드 만들기, 카드 고치기와 말랑이`,
+          ),
         ),
       ).toBeInTheDocument();
       expect(
