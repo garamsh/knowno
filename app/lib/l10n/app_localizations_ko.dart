@@ -1932,6 +1932,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get assistantName => '말랑이';
 
   @override
+  String get assistantPast => '지난 대화';
+
+  @override
   String get assistantEmpty => '무엇을 외워 볼까요?';
 
   @override
@@ -2075,7 +2078,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get assistantUnreachable => '연결하지 못했어요. 연결을 확인하고 다시 시도해 주세요.';
 
   @override
-  String get assistantCommitRefused => '카드를 추가하지 못했어요. 말랑이에게 다시 만들어 달라고 해 주세요.';
+  String get assistantCommitRefused => '카드를 추가하지 못했어요.';
 
   @override
   String get assistantCommitSignIn => '로그인이 끝나 카드를 추가하지 못했어요. 다시 로그인해 주세요.';

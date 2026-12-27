@@ -203,6 +203,8 @@ type Offer = {
 /**
  * A card's 칸 as a column of groups; "+ 칸 추가" comes after the last, as on the phone. Every delete
  * acts at once and the snack offers the latest back (design/principles.md §Correct, don't confirm).
+ * Without [add] the card takes no further 칸 and no photo, as one not saved yet has nowhere to
+ * keep a file.
  */
 export function CellFields({
   drafts,
@@ -213,7 +215,7 @@ export function CellFields({
   drafts: CellDraft[];
   showErrors: boolean;
   change: (update: (drafts: CellDraft[]) => CellDraft[]) => void;
-  add: () => void;
+  add?: () => void;
 }) {
   // The 칸 recording, one at a time, as the phone's one recorder.
   const [recording, setRecording] = useState<string | null>(null);
@@ -256,7 +258,8 @@ export function CellFields({
    * the one pasted into, or in its place where that holds nothing, a table a 표, an image link a
    * 사진 whose picture is fetched into it, and the rest a 글.
    */
-  function paste(id: string, parts: PastePart[]) {
+  function paste(id: string, pasted: PastePart[]) {
+    const parts = add ? pasted : pasted.filter((part) => part.kind !== "image");
     const images: { id: string; url: string }[] = [];
     const made = parts.map((part): CellDraft => {
       switch (part.kind) {
@@ -284,7 +287,8 @@ export function CellFields({
         }
       }
     });
-    setPasteFailed(false);
+    setPasteFailed(parts.length < pasted.length);
+    if (!parts.length) return;
     change((current) => {
       const at = current.findIndex((item) => item.id === id);
       const source = current[at];
@@ -389,14 +393,16 @@ export function CellFields({
             }}
           />
         ))}
-        <button
-          ref={addButton}
-          type="button"
-          onClick={add}
-          className="pressable min-h-tap-target w-full px-1 text-left text-body text-ink-2"
-        >
-          + 칸 추가
-        </button>
+        {add && (
+          <button
+            ref={addButton}
+            type="button"
+            onClick={add}
+            className="pressable min-h-tap-target w-full px-1 text-left text-body text-ink-2"
+          >
+            + 칸 추가
+          </button>
+        )}
         {pasteFailed && (
           <p role="status" className="px-1 text-caption text-dont-know-text">
             붙여넣은 사진을 가져오지 못했어요
