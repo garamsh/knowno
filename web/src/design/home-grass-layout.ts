@@ -16,10 +16,18 @@ export const grownBy = (days: number) => Math.sqrt(Math.min(1, Math.max(0, days 
 /** How much of the way from the ground's colour to the meadow's a grass [grown] so far is. */
 export const meadowShare = (grown: number) => Math.min(1, grown * 1.25);
 
-/** How large [item] is drawn in a grass [grown] so far, from 0, not there yet, to 1. */
+/** The height under which a plant reads as a dot. */
+const least = 10;
+
+/**
+ * How large [item] is drawn in a grass [grown] so far, from 0, not there yet, to 1: from the first at
+ * least `least` high, or whole where it is lower than that.
+ */
 export function sizeAt(item: GrassItem, grown: number): number {
   const share = Math.min(1, Math.max(0, (grown - item.at) / 0.2));
-  return share * (2 - share);
+  if (share === 0) return 0;
+  const [, top, , bottom] = plants[item.shape].box;
+  return Math.max(Math.min(1, least / ((bottom - top) * item.scaleY)), share * (2 - share));
 }
 
 /** The frame's width, and how far apart its days stand. */

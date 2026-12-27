@@ -20,14 +20,14 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 ## Decision
 
 - The grass is a number from 0 to 60, counted over the last 365 study days. A day met adds 1. A day partly done, or missed, takes 3. A day that held no card changes nothing. Today adds its 1 once it is met, and takes nothing before it is over. What makes a day met is [ADR 0331](0331-keep-each-study-day-s-goal-and-what-was-finished-of-it-so-a-streak-counts-the-days-a-goal-was-met.md)'s.
-- It has grown by the square root of its share of 60, so the first days show. The ground takes the meadow's colours by that growth, and each plant appears at its own.
+- It has grown by the square root of its share of 60, so the first days show. The ground takes the meadow's colours by that growth, and each plant appears at its own, at once at least 10 high, or whole where it is lower: smaller, a young plant reads as a dot.
 - At 0 the ground is as it was before this decision.
 - A plant keeps to what it was drawn by: those on and below the crest to the ridge, those between and under the days to the row of days, those at the sides to the ground's foot. A plant that would touch a day or a word on the ground is left out. The words never move for it.
 - A ground wide enough for more than one frame has the drawing in its middle and mirrored ones beside it. The plants grow with it as the scene does.
 - The plants on the ridge stand behind the mascot, the others before it and under the words and actions. In the app the ground goes on behind the tab bar.
 - The screen a session ends on ([ADR 0343](0343-tell-on-home-s-own-sky-what-a-session-finished-the-day-its-note-or-cards-past-the-day.md)) has the same grass, and says "오늘만큼 풀이 자랐어요" where meeting the goal added a day to it. A full one does not.
 - The grass is decoration: a screen reader does not read it, and it takes no tap.
-- Both clients count and place it in code of their own, kept to one result by `supabase/fixtures/study-goals/` and `supabase/fixtures/home-scene/grass.json`.
+- Both clients count and place it in code of their own, kept to one result by `supabase/fixtures/study-goals/` and `supabase/fixtures/home-scene/`'s `grass.json` and `grass-sizes.json`.
 
 ## Consequences
 

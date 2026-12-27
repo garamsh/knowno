@@ -27,12 +27,15 @@ type Case = {
   plants: [item: number, x: number, y: number, flip: number][];
 };
 
-const cases = JSON.parse(
-  readFileSync(
-    path.join(import.meta.dirname, "../../../../supabase/fixtures/home-scene/grass.json"),
-    "utf8",
-  ),
-) as Case[];
+const read = (name: string): unknown =>
+  JSON.parse(
+    readFileSync(
+      path.join(import.meta.dirname, "../../../../supabase/fixtures/home-scene", name),
+      "utf8",
+    ),
+  );
+const cases = read("grass.json") as Case[];
+const sizes = read("grass-sizes.json") as { days: number; sizes: number[] }[];
 
 const box = ([left, top, right, bottom]: Sides): Box => ({ left, top, right, bottom });
 
@@ -62,13 +65,11 @@ describe("홈's grass", () => {
     expect([0, 0.4, 0.8, 1].map(meadowShare)).toEqual([0, 0.5, 1, 1]);
   });
 
-  it("shows each plant from its own time on, whole 0.2 later", () => {
-    const [item] = grassItems;
-    if (!item) throw new Error("no plant");
-    expect(sizeAt(item, item.at)).toBe(0);
-    expect(sizeAt(item, item.at + 0.1)).toBeCloseTo(0.75);
-    expect(sizeAt(item, 1)).toBe(1);
-    expect(grassItems.filter((each) => sizeAt(each, 0) > 0)).toEqual([]);
-    expect(grassItems.filter((each) => sizeAt(each, 1) < 1)).toEqual([]);
+  // supabase/fixtures/home-scene/grass-sizes.json, which the app's test reads too. A young plant is 10
+  // high, or whole where it is lower.
+  it.each(sizes)("draws each plant at its size after $days days", ({ days, sizes: expected }) => {
+    const drawn = grassItems.map((item) => sizeAt(item, grownBy(days)));
+    expect(drawn).toHaveLength(expected.length);
+    for (const [i, size] of drawn.entries()) expect(size).toBeCloseTo(expected[i] ?? -1, 2);
   });
 });

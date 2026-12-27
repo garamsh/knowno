@@ -14,6 +14,13 @@ const fullGrass = 60;
 /// How far a grass of [days], 0 to [fullGrass], has grown, from 0 to 1.
 double grownBy(int days) => sqrt((days / fullGrass).clamp(0.0, 1.0));
 
+/// How large each plant is drawn in a grass of [days], in the order of
+/// [PlacedPlant]'s item: 0 before it is there, to 1.
+@visibleForTesting
+List<double> plantSizes(int days) => [
+  for (final item in _items) item.sizeAt(grownBy(days)),
+];
+
 /// Where a plant is drawn: a point p of its drawing at [root] + p * [scale],
 /// [flip] mirroring it, [item] its place among the drawings. [root] is down
 /// from where the sky meets the ground at its sides.
@@ -48,10 +55,13 @@ final class _Item {
   final _Ink? flower;
 
   /// How large the plant is drawn in a grass [grown] so far, 0 while it is not
-  /// there yet.
+  /// there yet: from the first at least [_least] high, or whole where it is
+  /// lower than that.
   double sizeAt(double grown) {
     final share = ((grown - at) / 0.2).clamp(0.0, 1.0);
-    return share * (2 - share);
+    if (share == 0) return 0;
+    final least = min(1.0, _least / (plant.box.height * scaleY));
+    return max(least, share * (2 - share));
   }
 }
 
@@ -81,6 +91,9 @@ const _around = 2.0;
 
 /// How far past a side of the ground a plant still stands.
 const _past = 6.0;
+
+/// The height under which a plant reads as a dot.
+const _least = 10.0;
 
 /// The grass grows with a ground wider than 600, by half at most, as the scene
 /// over it does.

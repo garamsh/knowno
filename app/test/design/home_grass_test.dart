@@ -58,6 +58,19 @@ void main() {
     expect([0, 15, 60, 90].map(grownBy), [0, 0.5, 1, 1]);
   });
 
+  // supabase/fixtures/home-scene/grass-sizes.json, which the web's test reads
+  // too. A young plant is 10 high, or whole where it is lower.
+  for (final row in (jsonDecode(
+    File('../supabase/fixtures/home-scene/grass-sizes.json').readAsStringSync(),
+  ) as List).cast<Map<String, Object?>>()) {
+    test('draws each plant at its size after ${row['days']} days', () {
+      expect(plantSizes(row['days']! as int), [
+        for (final size in (row['sizes']! as List).cast<num>())
+          closeTo(size, 0.001),
+      ]);
+    });
+  }
+
   group('the ground', () {
     const ground = Size(400, 299);
     final edge = GlobalKey();
