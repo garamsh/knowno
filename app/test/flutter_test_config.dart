@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:knowno/deck/deck.dart';
+import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/mascot.dart';
 import 'package:knowno/study/study.dart';
 
@@ -11,5 +12,6 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   await Scheduler.load();
   installMarkupEngine(const BridgeMarkupEngine());
   mascotsMove = false;
+  iconsTurn = false;
   await testMain();
 }
