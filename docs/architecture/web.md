@@ -81,7 +81,7 @@ Sign-in and the account page are the `account` feature's ([`web-account.md`](web
 
 ### Addresses
 
-The rules every signed-in page and screen of the service follows, the admin area apart ([ADR 0292](adr/0292-keep-what-a-web-screen-shows-in-its-address.md)):
+The rules every signed-in page and screen of the service follows, the admin area apart ([ADR 0297](adr/0297-keep-what-a-web-screen-shows-in-its-address.md)):
 
 - Where the body changes to other content, a tab, a view, an opened item, a detail opened beside, a settings section or a search's results, the address changes too: the back button goes to the screen seen before, and a reload or a shared link to the same screen. Scroll position and the chosen item return on a back.
 - What changes a little at a time, a sort, a filter or a search as it is typed, is kept in the address without a history entry (`replaceState`).
@@ -90,7 +90,7 @@ The rules every signed-in page and screen of the service follows, the admin area
 - A tab over data already read changes the address alone, without asking the server again.
 - The study page keeps one address over its cards.
 
-`design/use-address.ts` is the one place a screen writes its own state into its address, through `history`, which Next.js keeps its router in step with: `?q=` for a search, `?card=` for the card open in the editor, `?period=` for 기록's period, each choice a history entry, and `?adding=1`, taken out as the sheet it names opens. The server renders without them and the browser reads them once hydrated. A search reaches the server only in the address of a reload or a shared link; the web has no analytics or error collection, and another site is sent this site's origin alone.
+`design/use-address.ts` is the one place a screen writes its own state into its address, through `history`, which Next.js keeps its router in step with: `?q=` for a search, which the address takes once typing rests for 300 ms or the field loses focus, `?card=` for the card open in the editor, `?period=` for 기록's period, each choice a history entry, and `?adding=1`, taken out as the sheet it names opens. The server renders without them and the browser reads them once hydrated. A search reaches the server only in the address of a reload or a shared link; the web has no analytics or error collection, and another site is sent this site's origin alone.
 
 ### Search engines
 
@@ -148,7 +148,7 @@ The foundations', the shell's and the end-to-end tests; each feature's document 
 - `web/src/design/__tests__/chip.test.tsx` — each tone's fill, line and text on the `chip` radius in the `section` type, and the leading mark. `web/src/testing/chip.ts`'s `chipTone` names the tone of the chip that draws a text: `today.test.tsx` checks a note row's, `record.test.tsx` the gap, `study.test.tsx` the extra count, `web/src/features/study/__tests__/grade-chip.test.tsx` the grade chips and `retention-preview.test.tsx` beside it the preview's gap.
 - `web/src/testing/type-sizes.ts`'s `typeSizesOf` lists the type sizes a rendered page draws at a phone's width, leaving out what §Shell leaves out of the count; `today.test.tsx` checks 홈 in each state, `deck.test.tsx` a note's page, `record.test.tsx` the record and `legal-documents.test.tsx` both legal documents.
 - `web/src/design/__tests__/fitted-line.test.tsx` — a line wider than its column zoomed to it against a narrower one at its size, and fitted again as the column narrows and widens. `web/src/testing/line-widths.ts`'s `layOutLines` gives the widths jsdom does not lay out: `completion-card.test.tsx` checks the completion tiles, `record.test.tsx` the band counts, `shell-menu.test.tsx` the tab bar, `study.test.tsx` the notice and `daily-minutes.test.tsx` the minutes, each shrunk only where wider.
-- `web/src/design/__tests__/use-address.test.tsx` — a search kept in the address without a history entry, an open item in the address closed by a back or its own button and reopened by a reload, one that asks before closing keeping its id, an id naming nothing opening nothing, a chosen view as a history entry, and an arrival taken out once.
+- `web/src/design/__tests__/use-address.test.tsx` — a search kept in the address without a history entry and written once typing rests, never to another screen's, an open item in the address closed by a back or its own button and reopened by a reload, one that asks before closing keeping its id, an id naming nothing opening nothing, a chosen view as a history entry, and an arrival taken out once.
 - `web/src/design/__tests__/encode-jpeg.test.ts` — a canvas's JPEG answered byte for byte at the quality asked, with the browser's encoder substituted; every canvas encode on the web goes through `encode-jpeg.ts` (#576).
 - `web/src/design/__tests__/theme.test.ts` — the head script and the store; `web/src/design/__tests__/theme-choice.test.tsx` — the theme choice's radio group.
 - `web/src/app/__tests__/skeletons.test.tsx` — each page's skeleton: busy, its sentence, hidden placeholders, the pulse under `motion-safe`; 홈's giving the browser's bar the sky's colour while it shows.

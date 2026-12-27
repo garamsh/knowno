@@ -1,10 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 // A screen's own state in its address's query, so a reload, a shared link and the back button come
 // to the same screen. It is written through `history`, which Next.js keeps its router in step with,
 // so the server is not asked again.
+
+/**
+ * How long typing rests before the address follows it. Browsers limit how often a page may write
+ * its history: past the limit Safari throws and Chrome drops the write.
+ */
+export const typingRestMs = 300;
 
 const listeners = new Set<() => void>();
 
@@ -46,18 +52,54 @@ function useRead(name: string): string {
 }
 
 /**
- * The text under [name] in the address, and its setter, for a value that changes a little at a
- * time, a search or a filter: it adds no history entry.
+ * A text typed a little at a time, a search or a filter, kept under [name] in the address without
+ * a history entry: the text, its setter, and a flush. The screen holds the text and the address
+ * follows once typing rests for [typingRestMs], or at the flush, which the field calls as it loses
+ * focus, so that a click leaving it finds the address written. A back, or leaving the screen,
+ * drops a write not yet made, and a text the address arrives with replaces the one held.
  */
-export function useAddressValue(name: string): [string, (value: string) => void] {
-  const value = useRead(name);
+export function useAddressValue(name: string): [string, (value: string) => void, () => void] {
+  const address = useRead(name);
+  const [text, setText] = useState(address);
+  const [seen, setSeen] = useState(address);
+  if (address !== seen) {
+    setSeen(address);
+    setText(address);
+  }
+  const pending = useRef<{ timer: number; run: () => void } | null>(null);
+  const cancel = useCallback(() => {
+    window.clearTimeout(pending.current?.timer);
+    pending.current = null;
+  }, []);
   const set = useCallback(
     (next: string) => {
-      write(name, next);
+      setText(next);
+      cancel();
+      const path = window.location.pathname;
+      const run = () => {
+        cancel();
+        // Another screen's address is left alone.
+        if (window.location.pathname === path) write(name, next);
+      };
+      pending.current = { timer: window.setTimeout(run, typingRestMs), run };
     },
-    [name],
+    [name, cancel],
   );
-  return [value, set];
+  const flush = useCallback(() => {
+    pending.current?.run();
+  }, []);
+  useEffect(() => {
+    const listener = () => {
+      cancel();
+      setText(read(name));
+    };
+    window.addEventListener("popstate", listener);
+    return () => {
+      window.removeEventListener("popstate", listener);
+      cancel();
+    };
+  }, [name, cancel]);
+  return [text, set, flush];
 }
 
 /**

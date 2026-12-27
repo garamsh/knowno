@@ -1,9 +1,15 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useBackEntry } from "../use-back-entry";
-import { useAddressChoice, useAddressItem, useAddressValue, useArrival } from "../use-address";
+import {
+  typingRestMs,
+  useAddressChoice,
+  useAddressItem,
+  useAddressValue,
+  useArrival,
+} from "../use-address";
 
 const items = [{ id: "a" }, { id: "b" }];
 
@@ -22,7 +28,7 @@ function Dialog({ id, keeps, close }: { id: string; keeps: boolean; close: () =>
 }
 
 function Screen({ keeps = false }: { keeps?: boolean }) {
-  const [search, setSearch] = useAddressValue("q");
+  const [search, setSearch, writeSearch] = useAddressValue("q");
   const [open, show, close] = useAddressItem("item", items);
   return (
     <>
@@ -32,6 +38,7 @@ function Screen({ keeps = false }: { keeps?: boolean }) {
         onChange={(event) => {
           setSearch(event.target.value);
         }}
+        onBlur={writeSearch}
       />
       {items.map((item) => (
         <button
@@ -70,6 +77,8 @@ function reload() {
 
 const dialog = () => screen.queryByRole("dialog")?.getAttribute("aria-label") ?? null;
 const field = () => screen.getByRole("textbox", { name: "검색" });
+/** Past the rest after which the address follows typing. */
+const rest = () => act(() => new Promise((done) => setTimeout(done, typingRestMs + 50)));
 
 describe("a screen's state in its address", () => {
   beforeEach(() => {
@@ -82,14 +91,55 @@ describe("a screen's state in its address", () => {
     const entries = window.history.length;
 
     await user.type(field(), "카드");
-    expect(address()).toBe(`/screen?q=${encodeURIComponent("카드")}`);
+    await waitFor(() => {
+      expect(address()).toBe(`/screen?q=${encodeURIComponent("카드")}`);
+    });
     expect(window.history.length).toBe(entries);
 
     reload();
     expect(field()).toHaveValue("카드");
 
     await user.clear(field());
-    expect(address()).toBe("/screen");
+    await waitFor(() => {
+      expect(address()).toBe("/screen");
+    });
+  });
+
+  it("keeps every character typed quickly, and writes the address a few times only", async () => {
+    const user = userEvent.setup();
+    render(<Screen />);
+    const writes = vi.spyOn(window.history, "replaceState");
+    const typed = "a search typed far faster than a browser lets a page write its history";
+
+    await user.type(field(), typed);
+    expect(field()).toHaveValue(typed);
+    await rest();
+    expect(new URLSearchParams(window.location.search).get("q")).toBe(typed);
+    expect(writes.mock.calls.length).toBeLessThan(5);
+    writes.mockRestore();
+  });
+
+  it("leaves another screen's address alone once that screen is shown", async () => {
+    const user = userEvent.setup();
+    render(<Screen />);
+    await user.type(field(), "x");
+    window.history.pushState(null, "", "/other");
+
+    await rest();
+    expect(address()).toBe("/other");
+  });
+
+  it("takes what a back arrives at into the field, and drops what was not yet written", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, "", "/screen?q=old");
+    window.history.pushState(null, "", "/screen?q=new");
+    render(<Screen />);
+    await user.type(field(), "er");
+
+    await back();
+    expect(field()).toHaveValue("old");
+    await rest();
+    expect(address()).toBe("/screen?q=old");
   });
 
   it("names the open item in the address, which a back closes to the screen's own", async () => {

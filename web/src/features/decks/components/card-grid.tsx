@@ -38,7 +38,7 @@ export function CardGrid({
   settings?: ReactNode;
 }) {
   const word = publicationWord(deck.publication);
-  const [search, setSearch] = useAddressValue("q");
+  const [search, setSearch, writeSearch] = useAddressValue("q");
   const [editing, edit, closeEditor] = useAddressItem("card", cards);
   const rows = cards.map((card) => {
     const whole = holdsBlank(card.cells);
@@ -78,6 +78,7 @@ export function CardGrid({
       onChange={(event) => {
         setSearch(event.target.value);
       }}
+      onBlur={writeSearch}
     />,
     <>
       {study}

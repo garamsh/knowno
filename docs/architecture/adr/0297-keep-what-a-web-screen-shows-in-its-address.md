@@ -1,4 +1,4 @@
-# ADR 0292: Keep what a web screen shows in its address
+# ADR 0297: Keep what a web screen shows in its address
 
 > Status: accepted
 > Date: 2026-12-27
