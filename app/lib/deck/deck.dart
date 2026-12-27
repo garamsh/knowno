@@ -111,6 +111,7 @@ export 'src/model.dart'
         CardId,
         CardSource,
         CheckingDeck,
+        DatedCard,
         Deck,
         DeckColor,
         DeckIcon,

@@ -103,7 +103,7 @@ final _notEnglish = RegExp(
   caseSensitive: false,
 );
 final _formula = RegExp(
-  r'[√∫∑]|\\(?:frac|sqrt|int|sum)|[a-z\d)] ?[+*/^-] ?[a-z\d(].*=|=.*[a-z\d)] ?[+*/^-] ?[a-z\d(]',
+  r'[\u221a\u222b\u2211]|\\(?:frac|sqrt|int|sum)|[a-z\d)] ?[+*/^-] ?[a-z\d(].*=|=.*[a-z\d)] ?[+*/^-] ?[a-z\d(]',
 );
 
 /// The cover more than half of [cards], each side as plain text, say: Japanese
