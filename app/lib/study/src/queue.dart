@@ -74,6 +74,17 @@ Future<(List<Card>, Map<CardId, CardState>)> readCards(
   return (read, states);
 }
 
+/// The cards of every deck in [decks] without their content, and the stored
+/// state of each one reviewed: what a count over them reads.
+///
+/// A failed read throws the [DeckFailure] or `StudyFailure` that reports it.
+Future<(List<DatedCard>, Map<CardId, CardState>)> readDatedCards(
+  DeckSelection decks,
+  DeckRepository cards,
+  StudyRepository repository,
+) async =>
+    (await cards.listDatedCards(decks), await repository.statesIn(decks));
+
 /// The decks are in backlog when more than this many days of reviews are due:
 /// the due count against this multiple of [dailyLoad].
 const backlogDays = 3;
@@ -185,7 +196,7 @@ final class StudyDay {
 }
 
 /// The cards a session studies, as [selectQueue] selects them.
-final class SelectedQueue {
+final class SelectedQueue<C extends DatedCard> {
   const SelectedQueue(
     this.cards, {
     required this.fresh,
@@ -195,14 +206,14 @@ final class SelectedQueue {
 
   /// The due cards the day takes, then as many new ones as it has left, oldest
   /// first. In a backlog the due cards come earliest due first.
-  final List<Card> cards;
+  final List<C> cards;
 
   /// How many of [cards], the last ones, are new.
   final int fresh;
 
   /// The due cards that wait for a later day ([StudyDay.waiting]), earliest
   /// due first.
-  final List<Card> waiting;
+  final List<C> waiting;
 
   /// Whether the decks are in backlog.
   final bool backlog;
@@ -228,12 +239,12 @@ double dailyLoad(Iterable<CardState> states) {
 /// with no state as [day] has left, oldest first by creation time. The cards
 /// are in backlog when more than [backlogDays] of [dailyLoad] are due, waiting
 /// or not: the due cards then come earliest due first, ties in the order read.
-SelectedQueue selectQueue(
-  List<Card> cards,
+SelectedQueue<C> selectQueue<C extends DatedCard>(
+  List<C> cards,
   Map<CardId, CardState> states,
   StudyDay day,
 ) {
-  final due = <({int position, Card card, DateTime due})>[];
+  final due = <({int position, C card, DateTime due})>[];
   final reviewed = <CardState>[];
   for (final (position, card) in cards.indexed) {
     final state = states[card.id];
@@ -269,7 +280,10 @@ SelectedQueue selectQueue(
 /// The cards of [cards] with no stored state in [states], oldest first by
 /// creation time, ties in the order read: the order the day's new cards are
 /// taken in, and those past them.
-List<Card> newCards(List<Card> cards, Map<CardId, CardState> states) {
+List<C> newCards<C extends DatedCard>(
+  List<C> cards,
+  Map<CardId, CardState> states,
+) {
   final fresh = [
     for (final (position, card) in cards.indexed)
       if (!states.containsKey(card.id)) (position: position, card: card),
@@ -291,7 +305,7 @@ List<Card> newCards(List<Card> cards, Map<CardId, CardState> states) {
 /// earlier due cards still come first. Each draw picks the card for the next
 /// place from those of its run not yet placed, the first of them on a draw of
 /// 0, so an all-zero [random] keeps [queue]'s order.
-List<Card> orderQueue(SelectedQueue queue, Random random) {
+List<C> orderQueue<C extends DatedCard>(SelectedQueue<C> queue, Random random) {
   final ordered = List.of(queue.cards);
   final due = ordered.length - queue.fresh;
   final run = queue.backlog ? backlogBucketSize : max(due, 1);

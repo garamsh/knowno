@@ -2,6 +2,7 @@
   {"name": "kana fronts are Japanese", "cards": [{"front": "ありがとう", "back": "고마워요"}, {"front": "水 (みず)", "back": "물"}, {"front": "カメラ", "back": "카메라"}, {"front": "三", "back": "셋"}], "cover": "daruma"},
   {"name": "English over Korean is English", "cards": [{"front": "run into", "back": "우연히 만나다"}, {"front": "give up", "back": "포기하다"}, {"front": "How are you?", "back": "어떻게 지내?"}, {"front": "apple", "back": "사과"}], "cover": "teapot"},
   {"name": "formulas are mathematics", "cards": [{"front": "합의 제곱", "back": "(a + b)^2 = a^2 + 2ab + b^2"}, {"front": "근의 공식", "back": "x = (-b ± √(b^2 - 4ac)) / 2a"}, {"front": "원의 넓이", "back": "S = pi*r^2"}, {"front": "집합", "back": "모임"}], "cover": "abacus"},
+  {"name": "a root, an integral and a sum sign are each mathematics", "cards": [{"front": "√9", "back": "3"}, {"front": "∫ f", "back": "넓이"}, {"front": "∑ a", "back": "합"}, {"front": "원주율", "back": "3.14"}], "cover": "abacus"},
   {"name": "three cards say nothing", "cards": [{"front": "run into", "back": "우연히 만나다"}, {"front": "give up", "back": "포기하다"}, {"front": "How are you?", "back": "어떻게 지내?"}], "cover": null},
   {"name": "half is not more than half", "cards": [{"front": "run into", "back": "우연히 만나다"}, {"front": "give up", "back": "포기하다"}, {"front": "사과", "back": "apple"}, {"front": "배", "back": "pear"}], "cover": null},
   {"name": "Korean on both sides says nothing", "cards": [{"front": "수도", "back": "서울"}, {"front": "산", "back": "한라산"}, {"front": "강", "back": "한강"}, {"front": "섬", "back": "제주도"}], "cover": null},

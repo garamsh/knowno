@@ -30,6 +30,8 @@ export type LanguageHints = {
 export type ExtractRequest = {
   readonly image: Image;
   readonly languages: LanguageHints;
+  /** Whether to answer the places of the photo that could not be read. */
+  readonly unread: boolean;
   /** Where to go on reading the photo from, or null for its first read. */
   readonly cursor: Cursor | null;
   /**
@@ -78,6 +80,8 @@ export async function parseRequest(
   const type = sniffType(base64);
   if (type === null) return refuse("unsupported_type");
 
+  const unread = value.unread ?? false;
+  if (typeof unread !== "boolean") return refuse("bad_request");
   const languages = parseLanguages(value.languages);
   if (languages === null) return refuse("bad_request");
   let cursor: Cursor | null = null;
@@ -96,7 +100,13 @@ export async function parseRequest(
   ) return refuse("bad_request");
   return {
     ok: true,
-    request: { image: { type, base64 }, languages, cursor, configuration },
+    request: {
+      image: { type, base64 },
+      languages,
+      unread,
+      cursor,
+      configuration,
+    },
   };
 }
 
