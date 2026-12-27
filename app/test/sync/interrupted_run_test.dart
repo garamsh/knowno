@@ -82,7 +82,7 @@ void main() {
       server.reviews.removeWhere(
         (_, stored) => stored.row.cardId == goneCard.id.value,
       );
-      server.cardStates.remove(goneCard.id.value);
+      server.cardMemories.remove(goneCard.id.value);
       server.purgedBelow = server.revision;
     }
     // Enough rows above the horizon to fill a page of each table.
@@ -107,12 +107,12 @@ void main() {
       'decks': sorted(await db.select(db.decks).get()),
       'cards': sorted(await db.select(db.cards).get()),
       'reviews': sorted(await db.select(db.reviews).get()),
-      'card states': sorted(await db.select(db.cardStates).get()),
+      'card memories': sorted(await db.select(db.cardMemories).get()),
       "server's decks": sorted(server.decks.values.map((s) => s.row)),
       "server's cards": sorted(server.cards.values.map((s) => s.row)),
       "server's reviews": sorted(server.reviews.values.map((s) => s.row)),
-      "server's card states": sorted(
-        server.cardStates.values.map((s) => s.row),
+      "server's card memories": sorted(
+        server.cardMemories.values.map((s) => s.row),
       ),
     };
   }
@@ -149,7 +149,7 @@ void main() {
     await phone.sync(_ada);
     final rows = await rowsOf(phone.db, server);
     // Every card's state is the one its reviews fold to.
-    for (final state in await phone.db.select(phone.db.cardStates).get()) {
+    for (final state in await phone.db.select(phone.db.cardMemories).get()) {
       final folded = await phone.foldOf(CardId(state.cardId));
       if (folded?.stability != state.stability ||
           folded?.due.isAtSameMomentAs(state.due) != true) {

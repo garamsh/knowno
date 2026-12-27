@@ -46,7 +46,10 @@ class FakeSyncServer implements SyncServer {
   final decks = <String, _Stored<DeckRow>>{};
   final cards = <String, _Stored<CardRow>>{};
   final reviews = <String, _Stored<ReviewRow>>{};
-  final cardStates = <String, _Stored<CardStateRow>>{};
+  final cardMemories = <String, _Stored<CardMemoryRow>>{};
+
+  /// The models each account has run, as `schedule_models` holds them.
+  final scheduleModels = <UserId, List<ScheduleModelRow>>{};
 
   /// Each account's study settings, as `study_settings` holds them.
   final studySettings = <UserId, StudySettingsRow>{};
@@ -103,7 +106,8 @@ class FakeSyncServer implements SyncServer {
     ..decks.addAll(decks)
     ..cards.addAll(cards)
     ..reviews.addAll(reviews)
-    ..cardStates.addAll(cardStates)
+    ..cardMemories.addAll(cardMemories)
+    ..scheduleModels.addAll(scheduleModels)
     ..studySettings.addAll(studySettings);
 
   @override
@@ -182,20 +186,10 @@ class FakeSyncServer implements SyncServer {
   }
 
   @override
-  Future<List<Pulled<CardStateRow>>> pullCardStates(
-    UserId owner,
-    int after,
-    int limit,
-  ) async {
-    await _answer('pullCardStates');
+  Future<List<ScheduleModelRow>> pullScheduleModels(UserId owner) async {
+    await _answer('pullScheduleModels');
     _own(owner);
-    return _pull(
-      cardStates,
-      owner,
-      after,
-      limit,
-      (row) => row.copyWith(dirty: false),
-    );
+    return [...?scheduleModels[owner]];
   }
 
   void _own(UserId owner) {
@@ -266,18 +260,18 @@ class FakeSyncServer implements SyncServer {
   }
 
   @override
-  Future<void> pushCardStates(UserId owner, List<CardStateRow> rows) async {
-    await beforePush?.call('card_states');
-    await _answer('pushCardStates');
+  Future<void> pushCardMemories(UserId owner, List<CardMemoryRow> rows) async {
+    await beforePush?.call('card_memories');
+    await _answer('pushCardMemories');
     _own(owner);
-    _check('card_states', rows);
+    _check('card_memories', rows);
     for (final row in rows) {
       _parent(cards, row.cardId, owner);
     }
     for (final row in rows) {
-      cardStates[row.cardId] = _stamp(row.copyWith(dirty: false), owner);
+      cardMemories[row.cardId] = _stamp(row.copyWith(dirty: false), owner);
     }
-    await onRequest?.call('pushCardStates', done: true);
+    await onRequest?.call('pushCardMemories', done: true);
   }
 
   @override

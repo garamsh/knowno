@@ -18,12 +18,10 @@ import 'fixtures.dart';
 /// throws an error that is not a `StudyFailure`.
 class _FirstCallBreaks implements Scheduler {
   @override
-  Future<CardState?> fold(List<ReviewRow> reviews) =>
-      throw UnimplementedError('sessions do not fold');
-
-  @override
-  Future<List<CardState>> history(List<ReviewRow> reviews) =>
-      throw UnimplementedError('sessions do not fold');
+  Future<List<CardState>> history(
+    List<ReviewRow> reviews,
+    List<ScheduleModelRow> models,
+  ) => throw UnimplementedError('sessions read no history');
 
   @override
   Future<double> retrievability(CardState state, DateTime at) =>
@@ -33,18 +31,17 @@ class _FirstCallBreaks implements Scheduler {
   var _calls = 0;
 
   @override
-  Future<CardState> review(
-    CardState? state,
-    Answer answer,
-    DateTime at, {
-    required FuzzFactor fuzz,
-  }) async {
+  Future<CardState?> fold(
+    List<ReviewRow> reviews,
+    List<ScheduleModelRow> models,
+  ) async {
     if (_calls++ == 0) throw unexpected;
+    final last = latestOf(reviews);
     return CardState(
       stability: 1,
       difficulty: 5,
-      lastReview: at,
-      due: at.add(const Duration(days: 1)),
+      lastReview: last.reviewedAt,
+      due: last.reviewedAt.add(const Duration(days: 1)),
     );
   }
 }
@@ -53,12 +50,10 @@ class _FirstCallBreaks implements Scheduler {
 /// review waits for it to be let go.
 class _HeldScheduler implements Scheduler {
   @override
-  Future<CardState?> fold(List<ReviewRow> reviews) =>
-      throw UnimplementedError('sessions do not fold');
-
-  @override
-  Future<List<CardState>> history(List<ReviewRow> reviews) =>
-      throw UnimplementedError('sessions do not fold');
+  Future<List<CardState>> history(
+    List<ReviewRow> reviews,
+    List<ScheduleModelRow> models,
+  ) => throw UnimplementedError('sessions read no history');
 
   @override
   Future<double> retrievability(CardState state, DateTime at) =>
@@ -73,22 +68,21 @@ class _HeldScheduler implements Scheduler {
   Completer<void> hold() => _held = Completer<void>();
 
   @override
-  Future<CardState> review(
-    CardState? state,
-    Answer answer,
-    DateTime at, {
-    required FuzzFactor fuzz,
-  }) async {
+  Future<CardState?> fold(
+    List<ReviewRow> reviews,
+    List<ScheduleModelRow> models,
+  ) async {
     if (_held case final held?) {
       waiting = true;
       await held.future;
       waiting = false;
     }
+    final last = latestOf(reviews);
     return CardState(
       stability: 1,
       difficulty: 5,
-      lastReview: at,
-      due: at.add(const Duration(days: 1)),
+      lastReview: last.reviewedAt,
+      due: last.reviewedAt.add(const Duration(days: 1)),
     );
   }
 }

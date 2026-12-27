@@ -297,14 +297,17 @@ void main() {
       dirty: false,
     );
     Future<void> writeState(String rating, DateTime editedAt) async {
-      final state = (await scheduler.fold([review(rating)]))!;
-      await web.from('card_states').upsert({
+      final state = (await scheduler.fold([review(rating)], const []))!;
+      await web.from('card_memories').upsert({
         'user_id': account.value,
         'card_id': card.id.value,
+        'model': 7,
         'stability': state.stability,
+        'stability_fast': state.stabilityFast,
         'difficulty': state.difficulty,
         'last_review': time(state.lastReview),
         'due': time(state.due),
+        'review_count': 1,
         'updated_at': time(editedAt),
       }, onConflict: 'user_id,card_id');
     }
@@ -380,6 +383,71 @@ void main() {
     expect(result.exitCode, 0, reason: '${result.stderr}');
     return (result.stdout as String).trim();
   }
+
+  test('the model the server moves the account to, and back, reaches both '
+      'devices, which hold and push the same memories under it and keep '
+      'every due time', () async {
+    final deck = await shared();
+    final cards = [
+      for (final front in ['chat', 'chien', 'oiseau'])
+        await addCard(a, deck, front),
+    ];
+    for (final (index, card) in cards.indexed) {
+      for (final rating in ['good', 'again', 'good'].skip(index)) {
+        a.now = a.now.add(const Duration(days: 2));
+        await a.answer(card.id, rating, fuzz: index / 4);
+      }
+    }
+    await a.sync(account);
+    await b.sync(account);
+
+    // The server answers with 15 digits of a number.
+    String? digits(num? value) => value?.toDouble().toStringAsPrecision(13);
+
+    /// Each card's model, stabilities, difficulty and due time on [device].
+    Future<Map<String, List<Object?>>> heldBy(Device device) async => {
+      for (final row in await device.db.select(device.db.cardMemories).get())
+        row.cardId: [
+          row.model,
+          digits(row.stability),
+          digits(row.stabilityFast),
+          digits(row.difficulty),
+          row.due.millisecondsSinceEpoch,
+        ],
+    };
+    Future<Map<String, List<Object?>>> stored() async => {
+      for (final row in await clients.first.from('card_memories').select())
+        row['card_id'] as String: [
+          row['model'],
+          digits(row['stability'] as num),
+          digits(row['stability_fast'] as num?),
+          digits(row['difficulty'] as num),
+          DateTime.parse(row['due'] as String).millisecondsSinceEpoch,
+        ],
+    };
+    final seven = await heldBy(a);
+    expect({for (final held in seven.values) held.first}, {7});
+    expect(await stored(), seven);
+
+    for (final model in [6, 7]) {
+      await psql(
+        "select private.set_schedule_model('${account.value}', $model)",
+      );
+      await a.sync(account);
+      await b.sync(account);
+
+      final held = await heldBy(a);
+      expect({for (final values in held.values) values.first}, {model});
+      expect(
+        {for (final MapEntry(:key, :value) in held.entries) key: value.last},
+        {for (final MapEntry(:key, :value) in seven.entries) key: value.last},
+        reason: 'the due times under FSRS-$model',
+      );
+      expect(await heldBy(b), held);
+      expect(await stored(), held);
+      if (model == 7) expect(held, seven);
+    }
+  }, skip: skip);
 
   test('a card the server holds in an old form is converted by '
       'private.migrate_card_markup, and a device that syncs holds it as text '

@@ -35,7 +35,7 @@ function answer(card: string, know: boolean, reviewedAt: number): RecordAnswer {
 
 /** A state last reviewed at [lastReview] and due [days] days later. */
 function state(lastReview: number, days: number): CardState {
-  return { stability: 5, difficulty: 5, lastReview, due: lastReview + days * day };
+  return { lastReview, due: lastReview + days * day };
 }
 
 describe("the retention", () => {

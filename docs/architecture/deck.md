@@ -54,7 +54,7 @@ The `deck` domain: decks, the cards inside them, card content, the card key, the
 
 ### Storage
 
-- The tables `decks` and `cards` are this domain's, held in the shared database `app/lib/database/database.dart`. The `reviews` and `card_states` tables there belong to the `study` domain ([`study.md`](study.md)).
+- The tables `decks` and `cards` are this domain's, held in the shared database `app/lib/database/database.dart`. The `reviews`, `card_memories` and `schedule_models` tables there belong to the `study` domain ([`study.md`](study.md)).
 - Every write sets the row's `updated_at` and leaves it unsynced (`dirty`), for sync to push ([`sync.md`](sync.md)).
 - `decks` holds `visibility` (`private` or `public`), `published_at` and `description`; `cards` holds `origin_deck_id`. `setVisibility` writes the first three; a private deck keeps its description for the next publish. A deleted deck refuses it with `DeckDeleted`.
 - A card side is stored as a JSON array of blocks, each `{type, v, id, payload}`: its kind, its version, its id and its payload. A new block type adds a discriminator value; stored rows need no migration, on the device or the server, whose columns hold any array ([ADR 0068](adr/0068-store-a-table-or-cloze-card-as-typed-content-blocks-and-draw-it-whole-its-blanks-filled-in-place-once-answered.md)).

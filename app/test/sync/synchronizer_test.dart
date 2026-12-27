@@ -23,7 +23,10 @@ class _RefusingScheduler implements Scheduler {
   final Scheduler _engine;
 
   @override
-  Future<CardState?> fold(List<ReviewRow> reviews) async {
+  Future<CardState?> fold(
+    List<ReviewRow> reviews,
+    List<ScheduleModelRow> models,
+  ) async {
     final at = DateTime.utc(2026);
     // No card has a negative stability, so the engine throws its refusal.
     await _engine.retrievability(
@@ -330,8 +333,11 @@ void main() {
         await a.sync(_ada);
         await b.sync(_ada);
         // A state the fold would not give, written as synced.
-        await (b.db.update(b.db.cardStates)).write(
-          const CardStatesCompanion(stability: Value(99), dirty: Value(false)),
+        await (b.db.update(b.db.cardMemories)).write(
+          const CardMemoriesCompanion(
+            stability: Value(99),
+            dirty: Value(false),
+          ),
         );
 
         await a.deck.renameDeck(deck.id, 'Renamed');
@@ -463,45 +469,40 @@ void main() {
   });
 
   group('a pulled review', () {
-    test('leaves nothing to push where the server already holds the state it '
-        'leads to', () async {
-      final deck = await a.deck.createDeck('French');
-      final card = await addCard(a, deck, 'chat');
-      await a.answer(card.id, 'good');
-      await a.sync(_ada);
-      server.requests.clear();
+    test(
+      'the engine refuses keeps the memory it had, holds back neither the '
+      'pull nor the push, and is counted again once the engine takes it',
+      () async {
+        final deck = await a.deck.createDeck('French');
+        final card = await addCard(a, deck, 'chat');
+        await a.answer(card.id, 'good');
+        await a.sync(_ada);
+        await b.sync(_ada);
+        final before = await b.stateOf(card.id);
+        a.now = a.now.add(const Duration(days: 1));
+        await a.answer(card.id, 'again');
+        await a.sync(_ada);
+        final refusing = Device(
+          'refusing',
+          server,
+          _RefusingScheduler(scheduler),
+          db: b.db,
+        );
+        final own = await addCard(refusing, deck, 'chien');
 
-      await b.sync(_ada);
+        for (var run = 0; run < 2; run++) {
+          await refusing.sync(_ada);
 
-      expect(server.requests.where((r) => r.startsWith('push')), isEmpty);
-      expect((await b.stateOf(card.id))!.dirty, isFalse);
-      expect(
-        (await b.stateOf(card.id))!.stability,
-        (await b.foldOf(card.id))!.stability,
-      );
-    });
-
-    test('the engine refuses keeps the server\'s state and does not hold the '
-        'pull', () async {
-      final deck = await a.deck.createDeck('French');
-      final card = await addCard(a, deck, 'chat');
-      await a.answer(card.id, 'good');
-      await a.sync(_ada);
-      final refusing = Device(
-        'refusing',
-        server,
-        _RefusingScheduler(scheduler),
-      );
-      addTearDown(refusing.close);
-
-      await refusing.sync(_ada);
-
-      expect(await refusing.db.select(refusing.db.reviews).get(), hasLength(1));
-      expect(
-        (await refusing.stateOf(card.id))!.stability,
-        (await a.stateOf(card.id))!.stability,
-      );
-    });
+          expect(await b.db.select(b.db.reviews).get(), hasLength(2));
+          expect(await b.stateOf(card.id), before);
+          expect(server.cards.keys, contains(own.id.value));
+          expect(await b.store.hasUnsynced(), isFalse);
+        }
+        // Control: an engine that takes the reviews counts both.
+        await b.sync(_ada);
+        expect((await b.stateOf(card.id))!.reviewCount, 2);
+      },
+    );
   });
 
   group('local purge', () {
@@ -535,7 +536,7 @@ void main() {
       expect(await a.db.select(a.db.reviews).get(), hasLength(1));
       expect(
         [
-          for (final row in await a.db.select(a.db.cardStates).get())
+          for (final row in await a.db.select(a.db.cardMemories).get())
             row.cardId,
         ],
         [studied.id.value],

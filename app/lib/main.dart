@@ -48,7 +48,6 @@ Future<void> main() async {
         ...studyStorageKeys,
         ...deckStorageKeys,
         ...assistantStorageKeys,
-        ...syncStorageKeys,
       },
     ),
   );
@@ -152,18 +151,14 @@ Widget composeApp(
   final syncStore = SyncStore(database, scheduler, clock: DateTime.now);
   final sync = SyncController(
     account: account,
-    synchronizer: Synchronizer(
-      syncStore,
-      server,
-      refolded: RefoldedAccounts(preferences),
-    ),
+    synchronizer: Synchronizer(syncStore, server),
     store: syncStore,
     edits: database.tableUpdates(
       TableUpdateQuery.onAllTables([
         database.decks,
         database.cards,
         database.reviews,
-        database.cardStates,
+        database.cardMemories,
         database.studySettings,
         database.mediaUploads,
         database.mediaDeletions,

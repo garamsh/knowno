@@ -11,6 +11,7 @@ import { readUserId } from "@/supabase/session";
 import { parseTimeZone, timeZoneCookie } from "./time-zone";
 
 import type { Answer } from "./answer-write";
+import { readCardStates } from "./card-memories";
 import {
   answerCapMs,
   type CardStates,
@@ -23,9 +24,8 @@ import {
   studyDayStart,
   studyDayWindow,
 } from "./queue";
-import { readCardStates } from "./read-states";
 import { type StudyDayCount, studyDayCounts } from "./stats";
-import { dailyNewCards, type Pace, paceOf, type StudyDayTotal } from "./study-time";
+import { dailyNewCards, type DayLoad, dayLoad, type StudyDayTotal } from "./study-time";
 
 /** An answer stored in today's study day. Times are milliseconds since the epoch. */
 export type TodayAnswer = {
@@ -37,7 +37,7 @@ export type TodayAnswer = {
 
 /**
  * Today's study day for the signed-in user: the day, with the new cards it has left, every
- * answer stored in it, across every deck, oldest first, the user's pace, and the stored state of
+ * answer stored in it, across every deck, oldest first, its load, and the stored state of
  * every reviewed card. `readAt` is the time before the reads, so an answer stored by then is in
  * them. With [streak], also how many study days in a
  * row before today hold an answer; with [week], the cards of each of the last seven study days,
@@ -47,11 +47,10 @@ export type TodayAnswer = {
 export type Today = {
   day: StudyDay;
   answers: TodayAnswer[];
-  pace: Pace;
+  /** The day as it stood when it started, at the user's pace. */
+  load: DayLoad;
   /** The daily study minutes the user set, or `defaultDailyMinutes` while none is stored. */
   dailyMinutes: number;
-  /** The reviews due today as the day stood when it started, which the minutes leave room for. */
-  dueAtStart: number;
   /** The cards first answered today, across every deck, which today's new cards include. */
   startedToday: number;
   states: CardStates;
@@ -96,7 +95,7 @@ export async function readToday(
         .abortSignal(AbortSignal.timeout(requestTimeoutMs)),
     ),
     options.streak ? readStreakBefore(supabase, start, timeZone) : { streak: 0 },
-    readCardStates(),
+    readCardStates(supabase, session.userId),
     readStudyDays(supabase, start, timeZone),
     readDailyMinutes(supabase, session.userId),
     options.week ? readWeek(supabase, now, timeZone) : { week: [] },
@@ -152,20 +151,16 @@ export async function readToday(
   const firstAnswers = [...firstToday].flatMap(([cardId, at]) =>
     lastBefore.has(cardId) ? [] : [{ cardId, at }],
   );
-  const pace = paceOf(window.days);
-  const due = dueAtStart(states.states, firstToday, lastBefore, start, timeZone);
+  const load = dayLoad(
+    window.days,
+    dueAtStart(states.states, firstToday, lastBefore, start, timeZone),
+  );
   return {
     today: {
-      day: studyDay(
-        now,
-        firstAnswers,
-        timeZone,
-        dailyNewCards({ minutes: minutes.dailyMinutes, due, pace }),
-      ),
+      day: studyDay(now, firstAnswers, timeZone, dailyNewCards(load, minutes.dailyMinutes)),
       answers,
-      pace,
+      load,
       dailyMinutes: minutes.dailyMinutes,
-      dueAtStart: due,
       startedToday: firstAnswers.length,
       states: states.states,
       readAt: now,
@@ -245,10 +240,19 @@ async function readStudyDays(
     const reviews = count(field(row, "reviews"));
     const firstMs = count(field(row, "first_ms"));
     const firstAnswers = count(field(row, "first_answers"));
-    if (reviewMs === null || reviews === null || firstMs === null || firstAnswers === null) {
+    const reviewCardMs = count(field(row, "review_card_ms"));
+    const reviewCards = count(field(row, "review_cards"));
+    if (
+      reviewMs === null ||
+      reviews === null ||
+      firstMs === null ||
+      firstAnswers === null ||
+      reviewCardMs === null ||
+      reviewCards === null
+    ) {
       return { failure: "unreadable" };
     }
-    days.push({ reviewMs, reviews, firstMs, firstAnswers });
+    days.push({ reviewMs, reviews, firstMs, firstAnswers, reviewCardMs, reviewCards });
   }
   return { days };
 }

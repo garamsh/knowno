@@ -26,11 +26,32 @@ export const paceHalfLife = 7;
 /** The most of one answer's duration the pace counts, in milliseconds. */
 export const answerCapMs = 30000;
 
-/** The fewest answers of a kind the window must hold for its pace to be read. */
+/**
+ * The fewest cards of a kind the window must hold for its pace to be read, and the fewest answers
+ * for the pace of an answer.
+ */
 export const paceMinimum = 20;
+
+/** The time a review card is taken to need in a day while its pace is unknown, in milliseconds. */
+export const defaultReviewCardMs = 12000;
+
+/** The time a new card is taken to need on its first day while its pace is unknown, in milliseconds. */
+export const defaultNewCardMs = 16000;
 
 /** The time one answer is taken to need while its kind's pace is unknown, in milliseconds. */
 export const defaultAnswerMs = 10000;
+
+/**
+ * How many study days, today the last, the reviews are averaged over to find the time left for new
+ * cards.
+ */
+export const reviewAverageDays = 14;
+
+/** How far past the daily minutes new cards may bring a day, in percent of them. */
+export const dayCeilingPercent = 115;
+
+/** How many review cards a day each new card a day is counted to bring later. */
+export const reviewsPerNewCard = 4;
 
 /** The local hour a study day starts at. */
 export const studyDayStartHour = 4;
@@ -53,10 +74,8 @@ export const backlogBucketSize = 10;
 /** A day, in milliseconds. */
 const day = 86_400_000;
 
-/** A reviewed card's stored scheduling state. Times are milliseconds since the epoch. */
+/** When a reviewed card was last reviewed and is next due, in milliseconds since the epoch. */
 export type CardState = {
-  stability: number;
-  difficulty: number;
   lastReview: number;
   due: number;
 };
@@ -181,15 +200,12 @@ export function streak(answers: Iterable<number>, now: number, timeZone: string)
   return count;
 }
 
-/**
- * What a session over some cards would study today. In a backlog, `fresh` is 0: new cards pause
- * until the reviews are done.
- */
+/** What a session over some cards would study today, and whether its reviews are a backlog. */
 export type TodayCount = { review: number; fresh: number; backlog: boolean };
 
 /**
- * The cards a session studies. In a backlog: every due card, earliest due first, and no new
- * card. Otherwise: every due card, then as many new ones as the day has left, oldest first.
+ * The cards a session studies: every due card, then as many new ones as the day has left, oldest
+ * first. In a backlog the due cards come earliest due first.
  */
 export type SelectedQueue<C> = { cards: C[]; backlog: boolean };
 
@@ -207,10 +223,10 @@ export function dailyLoad(states: Iterable<CardState>): number {
 
 /**
  * The cards a session in [day] studies, from [cards] and their stored [states]; a card is due
- * when it falls due before [day] ends. They are in backlog when more than [backlogDays] of
- * `dailyLoad` are due: the session then takes every due card, earliest due first, ties in the
- * order given, and no new card. Otherwise it takes every due card, then as many cards with no
- * state as [day] has left, oldest first by creation time, ties in the order given.
+ * when it falls due before [day] ends. It takes every due card, then as many cards with no state
+ * as [day] has left, oldest first by creation time, ties in the order given. The cards are in
+ * backlog when more than [backlogDays] of `dailyLoad` are due: the due cards then come earliest
+ * due first, ties in the order given.
  */
 export function selectQueue<C extends Queueable>(
   cards: readonly C[],
@@ -226,16 +242,14 @@ export function selectQueue<C extends Queueable>(
     if (state.due < day.end) due.push({ card, due: state.due });
   }
   // Array.prototype.sort is stable, so equal times keep the order given.
-  if (due.length > backlogDays * dailyLoad(reviewed)) {
-    due.sort((a, b) => a.due - b.due);
-    return { cards: due.map((entry) => entry.card), backlog: true };
-  }
+  const backlog = due.length > backlogDays * dailyLoad(reviewed);
+  if (backlog) due.sort((a, b) => a.due - b.due);
   return {
     cards: [
       ...due.map((entry) => entry.card),
       ...newCards(cards, states).slice(0, day.newCardsLeft),
     ],
-    backlog: false,
+    backlog,
   };
 }
 
@@ -251,7 +265,7 @@ export function newCards<C extends Queueable>(cards: readonly C[], states: CardS
 /**
  * [queue]'s cards in an order drawn from [random]. In a backlog, each run of
  * [backlogBucketSize] consecutive cards is shuffled in its place, so earlier due cards still
- * come first. Otherwise every order is equally likely: the due cards shuffled, with each new
+ * come first and new cards last. Otherwise every order is equally likely: the due cards shuffled, with each new
  * card at a random place among them. Each draw picks the next card from those of its run not
  * yet placed, the first of them on a draw of 0.
  */

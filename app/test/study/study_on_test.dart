@@ -20,33 +20,32 @@ import 'fixtures.dart';
 /// know" ten minutes out, within the day, at once.
 class _InstantScheduler implements Scheduler {
   @override
-  Future<CardState?> fold(List<ReviewRow> reviews) =>
-      throw UnimplementedError('sessions do not fold');
-
-  @override
-  Future<List<CardState>> history(List<ReviewRow> reviews) =>
-      throw UnimplementedError('sessions do not fold');
+  Future<List<CardState>> history(
+    List<ReviewRow> reviews,
+    List<ScheduleModelRow> models,
+  ) => throw UnimplementedError('sessions read no history');
 
   @override
   Future<double> retrievability(CardState state, DateTime at) =>
       throw UnimplementedError('sessions read no recall');
 
   @override
-  Future<CardState> review(
-    CardState? state,
-    Answer answer,
-    DateTime at, {
-    required FuzzFactor fuzz,
-  }) async => CardState(
-    stability: 1,
-    difficulty: 5,
-    lastReview: at,
-    due: at.add(
-      answer == Answer.know
-          ? const Duration(days: 1)
-          : const Duration(minutes: 10),
-    ),
-  );
+  Future<CardState?> fold(
+    List<ReviewRow> reviews,
+    List<ScheduleModelRow> models,
+  ) async {
+    final last = latestOf(reviews);
+    return CardState(
+      stability: 1,
+      difficulty: 5,
+      lastReview: last.reviewedAt,
+      due: last.reviewedAt.add(
+        last.rating == 'good'
+            ? const Duration(days: 1)
+            : const Duration(minutes: 10),
+      ),
+    );
+  }
 }
 
 /// UTC as the device's time zone.
@@ -139,7 +138,7 @@ class _Deck {
           fuzzFactor: FuzzFactor.draw(FirstDraw()),
         ),
       ],
-      CardState(
+      (_, _) async => CardState(
         stability: 1,
         difficulty: 5,
         lastReview: at,
@@ -150,8 +149,10 @@ class _Deck {
   }
 
   /// Every stored review and card state, as rows.
-  Future<(List<ReviewRow>, List<CardStateRow>)> rows() async =>
-      (await db.select(db.reviews).get(), await db.select(db.cardStates).get());
+  Future<(List<ReviewRow>, List<CardMemoryRow>)> rows() async => (
+    await db.select(db.reviews).get(),
+    await db.select(db.cardMemories).get(),
+  );
 }
 
 /// The front of the card on screen.
@@ -163,10 +164,10 @@ String _current(StudySession session) => switch (session.state) {
 const _know = Answer.know;
 const _dontKnow = Answer.dontKnow;
 
-/// The day's new cards: the 5 daily minutes [_Deck] stores, at 10 s a card,
-/// the pace while too few answers are stored. A deck of more cards stops short
-/// of them.
-const _today = 30;
+/// The day's new cards: what the 5 daily minutes [_Deck] stores take at the
+/// pace while too few answers are stored. A deck of more cards stops short of
+/// them.
+const _today = 4;
 
 /// The fronts of a deck of [count] cards, created oldest first.
 List<String> _names(int count) => [
@@ -257,8 +258,11 @@ void main() {
     final progress = (state as SessionComplete).progress;
     expect((progress.done, progress.total), (_today, _today));
     expect(progress.extra, 10);
-    final (:day, pace: _, due: _, started: _, dailyMinutes: _) =
-        await readStudyDay(deck.study, _now, _utc);
+    final (:day, load: _, started: _, dailyMinutes: _) = await readStudyDay(
+      deck.study,
+      _now,
+      _utc,
+    );
     final (cards, states) = await readCards(
       DeckSelection(deck.id),
       deck.cards,
@@ -281,8 +285,11 @@ void main() {
     final again = await deck.session();
     final progress = (again.state as SessionStudying).progress;
     expect((progress.done, progress.total, progress.extra), (0, _today, 0));
-    final (:day, pace: _, due: _, started: _, dailyMinutes: _) =
-        await readStudyDay(deck.study, _now, _utc);
+    final (:day, load: _, started: _, dailyMinutes: _) = await readStudyDay(
+      deck.study,
+      _now,
+      _utc,
+    );
     final (cards, states) = await readCards(
       DeckSelection(deck.id),
       deck.cards,

@@ -1,70 +1,157 @@
-import { defaultAnswerMs, paceHalfLife, paceMinimum } from "./queue";
+import {
+  dayCeilingPercent,
+  defaultAnswerMs,
+  defaultNewCardMs,
+  defaultReviewCardMs,
+  paceHalfLife,
+  paceMinimum,
+  reviewAverageDays,
+  reviewsPerNewCard,
+} from "./queue";
 
 // The day's new cards from the user's daily study minutes and pace, by the rules of study.md, as
 // app/lib/study/src/study_time.dart computes them.
 
 /**
  * One study day's answers, each counted up to `answerCapMs`: the time and number of the answers
- * that were not their card's first, and of those that were.
+ * that were not their card's first, and of those that were; and the time and number of the day's
+ * review cards, those with an answer before the day, every answer to one counted. A card first
+ * answered in the day is a new card, whose later answers in it are reviews too.
  */
 export type StudyDayTotal = {
   reviewMs: number;
   reviews: number;
   firstMs: number;
   firstAnswers: number;
+  reviewCardMs: number;
+  reviewCards: number;
 };
 
-/** How long the user takes over one answer, in whole milliseconds: a review, and a first answer. */
+/**
+ * How long one card takes the user in a study day, every answer to it counted, in whole
+ * milliseconds: a review card, and a new card on its first day.
+ */
 export type Pace = { reviewMs: number; firstMs: number };
 
-/** The pace while the user's own is unknown: `defaultAnswerMs` for both. */
-export const unknownPace: Pace = { reviewMs: defaultAnswerMs, firstMs: defaultAnswerMs };
+/** The pace while the user's own is unknown. */
+export const unknownPace: Pace = { reviewMs: defaultReviewCardMs, firstMs: defaultNewCardMs };
 
 /**
- * The user's pace over [days], the study days of the window, oldest first: for each kind, the
- * time of its answers over their number, each day weighted 0.5^(age / `paceHalfLife`), in whole
- * milliseconds; or `defaultAnswerMs` for a kind with fewer than `paceMinimum` answers.
+ * The time of one of a kind over [days], the study days of the window, oldest first: the sum of
+ * [ms] over the sum of [n], each day weighted 0.5^(age / `paceHalfLife`), in whole milliseconds; or
+ * [unknown] with fewer than `paceMinimum` of the kind.
+ */
+function weightedMs(
+  days: readonly StudyDayTotal[],
+  ms: (day: StudyDayTotal) => number,
+  n: (day: StudyDayTotal) => number,
+  unknown: number,
+): number {
+  let time = 0;
+  let number = 0;
+  let count = 0;
+  days.forEach((day, index) => {
+    const weight = 0.5 ** ((days.length - 1 - index) / paceHalfLife);
+    time += weight * ms(day);
+    number += weight * n(day);
+    count += n(day);
+  });
+  return count < paceMinimum ? unknown : Math.round(time / number);
+}
+
+/**
+ * The user's pace over [days], the study days of the window, oldest first, each kind's from its
+ * cards in them, or `unknownPace`'s with fewer than `paceMinimum` of them.
  */
 export function paceOf(days: readonly StudyDayTotal[]): Pace {
-  const kind = (ms: (day: StudyDayTotal) => number, n: (day: StudyDayTotal) => number) => {
-    let time = 0;
-    let answers = 0;
-    let count = 0;
-    days.forEach((day, index) => {
-      const weight = 0.5 ** ((days.length - 1 - index) / paceHalfLife);
-      time += weight * ms(day);
-      answers += weight * n(day);
-      count += n(day);
-    });
-    return count < paceMinimum ? defaultAnswerMs : Math.round(time / answers);
-  };
   return {
-    reviewMs: kind(
-      (day) => day.reviewMs,
-      (day) => day.reviews,
+    reviewMs: weightedMs(
+      days,
+      (day) => day.reviewCardMs,
+      (day) => day.reviewCards,
+      defaultReviewCardMs,
     ),
-    firstMs: kind(
-      (day) => day.firstMs,
+    firstMs: weightedMs(
+      days,
+      (day) => day.reviewMs + day.firstMs - day.reviewCardMs,
       (day) => day.firstAnswers,
+      defaultNewCardMs,
     ),
   };
 }
 
 /**
- * How many new cards a study day takes, across every deck: the [minutes] the user studies a day,
- * less the [due] reviews at the review pace of [pace], in whole milliseconds, divided by its
- * first-answer pace, rounded down, never below zero (ADR 0085).
+ * What a study day's new cards are counted from, as the day stood when it started, across every deck
+ * (ADR 0283).
  */
-export function dailyNewCards({
-  minutes,
-  due,
-  pace,
-}: {
-  minutes: number;
+export type DayLoad = {
+  /** The reviews due in the day. */
   due: number;
   pace: Pace;
-}): number {
-  return Math.max(0, Math.trunc((minutes * 60_000 - due * pace.reviewMs) / pace.firstMs));
+  /** The number of the study days before the day that its reviews are averaged with. */
+  pastDays: number;
+  /** The time of those days' review cards. */
+  pastReviewMs: number;
+  /** The time of one answer, which ADR 0085 counted a day's new cards by. */
+  answerMs: { review: number; first: number };
+};
+
+/** The load of a day with [due] reviews due, after [days], the window's study days, oldest first. */
+export function dayLoad(days: readonly StudyDayTotal[], due: number): DayLoad {
+  const past = days.slice(-(reviewAverageDays - 1));
+  return {
+    due,
+    pace: paceOf(days),
+    pastDays: past.length,
+    pastReviewMs: past.reduce((sum, day) => sum + day.reviewCardMs, 0),
+    answerMs: {
+      review: weightedMs(
+        days,
+        (day) => day.reviewMs,
+        (day) => day.reviews,
+        defaultAnswerMs,
+      ),
+      first: weightedMs(
+        days,
+        (day) => day.firstMs,
+        (day) => day.firstAnswers,
+        defaultAnswerMs,
+      ),
+    },
+  };
+}
+
+const minute = 60_000;
+
+/** How long new cards may bring a day to at [minutes] a day, in milliseconds. */
+function ceilingMs(minutes: number): number {
+  return Math.trunc((minutes * minute * dayCeilingPercent) / 100);
+}
+
+/**
+ * How many new cards a day of [load] takes at [minutes] a day, never below zero: the fewest of
+ *
+ * - those that fill the time the reviews leave, the reviews averaged over the `reviewAverageDays`
+ *   study days to this one, so that one heavy or light day does not move the new cards;
+ * - those that keep the day within `dayCeilingPercent` of the minutes;
+ * - those whose reviews, `reviewsPerNewCard` a day for each, will fit in the minutes with them;
+ * - those of ADR 0085's formula, so that a day finished by it stays finished when a client starts
+ *   counting by this one.
+ */
+export function dailyNewCards(load: DayLoad, minutes: number): number {
+  const { due, pace, pastDays, pastReviewMs, answerMs } = load;
+  const day = minutes * minute;
+  const reviews = due * pace.reviewMs;
+  const averagedDays = pastDays + 1;
+  return Math.max(
+    0,
+    Math.min(
+      Math.trunc((day * averagedDays - pastReviewMs - reviews) / (averagedDays * pace.firstMs)),
+      Math.trunc((ceilingMs(minutes) - reviews) / pace.firstMs),
+      Math.trunc(day / (pace.firstMs + reviewsPerNewCard * pace.reviewMs)),
+      Math.trunc((day - due * answerMs.review) / answerMs.first),
+    ),
+  );
 }
 
 /**
@@ -87,29 +174,25 @@ export function daysToStartAll({
 }
 
 /**
- * What a choice of daily study minutes means, across every deck: the reviews [due] as today stood
- * when it started, the cards [started] in it, the [unstarted] cards never answered, at the user's
- * [pace], and whether new cards pause for a [backlog].
+ * What a choice of daily study minutes means, across every deck: today's [load] as it stood when
+ * it started, the cards [started] in it, and the [unstarted] cards never answered.
  */
 export type MinutesPlan = {
-  due: number;
+  load: DayLoad;
   started: number;
   unstarted: number;
-  backlog: boolean;
-  pace: Pace;
 };
 
 /**
  * At [minutes] a day by [plan]: the new cards left today, and how many study days after today the
  * last unstarted card is first answered (`daysToStartAll`), null when none is left or they are
- * never all taken. In a backlog no new card is taken.
+ * never all taken.
  */
 export function minutesPreview(
   plan: MinutesPlan,
   minutes: number,
 ): { fresh: number; after: number | null } {
-  if (plan.backlog) return { fresh: 0, after: null };
-  const perDay = dailyNewCards({ minutes, due: plan.due, pace: plan.pace });
+  const perDay = dailyNewCards(plan.load, minutes);
   const fresh = Math.min(plan.unstarted, Math.max(0, perDay - plan.started));
   return {
     fresh,

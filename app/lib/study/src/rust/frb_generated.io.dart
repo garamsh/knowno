@@ -38,7 +38,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
 
   @protected
-  MemoryStateParts dco_decode_box_autoadd_memory_state_parts(dynamic raw);
+  MemoryParts dco_decode_box_autoadd_memory_parts(dynamic raw);
+
+  @protected
+  Schedule dco_decode_box_autoadd_schedule(dynamic raw);
 
   @protected
   EngineError dco_decode_engine_error(dynamic raw);
@@ -47,10 +50,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double dco_decode_f_64(dynamic raw);
 
   @protected
+  FuzzedReviewRecord dco_decode_fuzzed_review_record(dynamic raw);
+
+  @protected
   int dco_decode_i_32(dynamic raw);
 
   @protected
   PlatformInt64 dco_decode_i_64(dynamic raw);
+
+  @protected
+  List<FuzzedReviewRecord> dco_decode_list_fuzzed_review_record(dynamic raw);
 
   @protected
   List<List<MarkupInline>> dco_decode_list_list_markup_inline(dynamic raw);
@@ -66,6 +75,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<MarkupSubList> dco_decode_list_markup_sub_list(dynamic raw);
+
+  @protected
+  List<ModelChange> dco_decode_list_model_change(dynamic raw);
 
   @protected
   Uint32List dco_decode_list_prim_u_32_strict(dynamic raw);
@@ -95,7 +107,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MarkupSubList dco_decode_markup_sub_list(dynamic raw);
 
   @protected
-  MemoryStateParts dco_decode_memory_state_parts(dynamic raw);
+  MemoryParts dco_decode_memory_parts(dynamic raw);
+
+  @protected
+  Model dco_decode_model(dynamic raw);
+
+  @protected
+  ModelChange dco_decode_model_change(dynamic raw);
 
   @protected
   String? dco_decode_opt_String(dynamic raw);
@@ -107,7 +125,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
 
   @protected
-  MemoryStateParts? dco_decode_opt_box_autoadd_memory_state_parts(dynamic raw);
+  Schedule? dco_decode_opt_box_autoadd_schedule(dynamic raw);
 
   @protected
   Quantity dco_decode_quantity(dynamic raw);
@@ -116,7 +134,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ReviewRecord dco_decode_review_record(dynamic raw);
 
   @protected
-  Scheduled dco_decode_scheduled(dynamic raw);
+  Schedule dco_decode_schedule(dynamic raw);
 
   @protected
   Today dco_decode_today(dynamic raw);
@@ -149,9 +167,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
 
   @protected
-  MemoryStateParts sse_decode_box_autoadd_memory_state_parts(
-    SseDeserializer deserializer,
-  );
+  MemoryParts sse_decode_box_autoadd_memory_parts(SseDeserializer deserializer);
+
+  @protected
+  Schedule sse_decode_box_autoadd_schedule(SseDeserializer deserializer);
 
   @protected
   EngineError sse_decode_engine_error(SseDeserializer deserializer);
@@ -160,10 +179,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double sse_decode_f_64(SseDeserializer deserializer);
 
   @protected
+  FuzzedReviewRecord sse_decode_fuzzed_review_record(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   int sse_decode_i_32(SseDeserializer deserializer);
 
   @protected
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
+
+  @protected
+  List<FuzzedReviewRecord> sse_decode_list_fuzzed_review_record(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<List<MarkupInline>> sse_decode_list_list_markup_inline(
@@ -187,6 +216,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<MarkupSubList> sse_decode_list_markup_sub_list(
     SseDeserializer deserializer,
   );
+
+  @protected
+  List<ModelChange> sse_decode_list_model_change(SseDeserializer deserializer);
 
   @protected
   Uint32List sse_decode_list_prim_u_32_strict(SseDeserializer deserializer);
@@ -218,7 +250,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MarkupSubList sse_decode_markup_sub_list(SseDeserializer deserializer);
 
   @protected
-  MemoryStateParts sse_decode_memory_state_parts(SseDeserializer deserializer);
+  MemoryParts sse_decode_memory_parts(SseDeserializer deserializer);
+
+  @protected
+  Model sse_decode_model(SseDeserializer deserializer);
+
+  @protected
+  ModelChange sse_decode_model_change(SseDeserializer deserializer);
 
   @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
@@ -230,9 +268,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
 
   @protected
-  MemoryStateParts? sse_decode_opt_box_autoadd_memory_state_parts(
-    SseDeserializer deserializer,
-  );
+  Schedule? sse_decode_opt_box_autoadd_schedule(SseDeserializer deserializer);
 
   @protected
   Quantity sse_decode_quantity(SseDeserializer deserializer);
@@ -241,7 +277,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ReviewRecord sse_decode_review_record(SseDeserializer deserializer);
 
   @protected
-  Scheduled sse_decode_scheduled(SseDeserializer deserializer);
+  Schedule sse_decode_schedule(SseDeserializer deserializer);
 
   @protected
   Today sse_decode_today(SseDeserializer deserializer);
@@ -277,10 +313,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_box_autoadd_memory_state_parts(
-    MemoryStateParts self,
+  void sse_encode_box_autoadd_memory_parts(
+    MemoryParts self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_box_autoadd_schedule(Schedule self, SseSerializer serializer);
 
   @protected
   void sse_encode_engine_error(EngineError self, SseSerializer serializer);
@@ -289,10 +328,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_f_64(double self, SseSerializer serializer);
 
   @protected
+  void sse_encode_fuzzed_review_record(
+    FuzzedReviewRecord self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_i_32(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_fuzzed_review_record(
+    List<FuzzedReviewRecord> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_list_markup_inline(
@@ -321,6 +372,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_markup_sub_list(
     List<MarkupSubList> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_model_change(
+    List<ModelChange> self,
     SseSerializer serializer,
   );
 
@@ -367,10 +424,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_markup_sub_list(MarkupSubList self, SseSerializer serializer);
 
   @protected
-  void sse_encode_memory_state_parts(
-    MemoryStateParts self,
-    SseSerializer serializer,
-  );
+  void sse_encode_memory_parts(MemoryParts self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_model(Model self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_model_change(ModelChange self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);
@@ -385,8 +445,8 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_opt_box_autoadd_memory_state_parts(
-    MemoryStateParts? self,
+  void sse_encode_opt_box_autoadd_schedule(
+    Schedule? self,
     SseSerializer serializer,
   );
 
@@ -397,7 +457,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_review_record(ReviewRecord self, SseSerializer serializer);
 
   @protected
-  void sse_encode_scheduled(Scheduled self, SseSerializer serializer);
+  void sse_encode_schedule(Schedule self, SseSerializer serializer);
 
   @protected
   void sse_encode_today(Today self, SseSerializer serializer);

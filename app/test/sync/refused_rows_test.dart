@@ -65,7 +65,7 @@ void main() {
           device.db.decks,
           device.db.cards,
           device.db.reviews,
-          device.db.cardStates,
+          device.db.cardMemories,
           device.db.studySettings,
           device.db.mediaUploads,
         ]),
@@ -176,7 +176,7 @@ void main() {
     expect(server.reviews.values.map((stored) => stored.row.cardId), [
       cards[9].id.value,
     ]);
-    expect(server.cardStates.keys, [cards[9].id.value]);
+    expect(server.cardMemories.keys, [cards[9].id.value]);
     expect(server.studySettings[_ada]?.dailyMinutes, 30);
     expect(media.files.keys, [photo]);
     expect(controller.status.value, isNot(isA<Synced>()));
@@ -328,7 +328,7 @@ void main() {
     expect(server.decks.keys, [taken.id.value]);
     expect(server.cards.keys, [free.id.value]);
     expect(server.reviews, hasLength(1));
-    expect(server.cardStates.keys, [free.id.value]);
+    expect(server.cardMemories.keys, [free.id.value]);
     expect(controller.status.value, isA<SyncIncomplete>());
     expect(await device.db.select(device.db.cards).get(), hasLength(6));
     expect(await device.db.select(device.db.reviews).get(), hasLength(6));
@@ -348,7 +348,7 @@ void main() {
     expect(server.decks, hasLength(2));
     expect(server.cards, hasLength(6));
     expect(server.reviews, hasLength(6));
-    expect(server.cardStates, hasLength(6));
+    expect(server.cardMemories, hasLength(6));
     expect(controller.status.value, isA<Synced>());
   });
 

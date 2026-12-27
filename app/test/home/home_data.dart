@@ -56,7 +56,10 @@ var _reviews = 0;
 /// recalls every stored state at [homeRecall].
 class _UnusedScheduler extends Fake implements Scheduler {
   @override
-  Future<List<CardState>> history(List<ReviewRow> reviews) async => [];
+  Future<List<CardState>> history(
+    List<ReviewRow> reviews,
+    List<ScheduleModelRow> models,
+  ) async => [];
 
   @override
   Future<double> retrievability(CardState state, DateTime at) async =>
@@ -89,10 +92,13 @@ Future<void> storeState(
   required DateTime due,
   int days = 3,
 }) => db
-    .into(db.cardStates)
+    .into(db.cardMemories)
     .insert(
-      CardStatesCompanion.insert(
+      CardMemoriesCompanion.insert(
         cardId: card.value,
+
+        model: 6,
+        reviewCount: 1,
         stability: days.toDouble(),
         difficulty: 5,
         lastReview: due.subtract(Duration(days: days)),

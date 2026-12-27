@@ -37,11 +37,8 @@ final class UnavailableSyncServer implements SyncServer {
   ) async => _refuse();
 
   @override
-  Future<List<Pulled<CardStateRow>>> pullCardStates(
-    UserId owner,
-    int after,
-    int limit,
-  ) async => _refuse();
+  Future<List<ScheduleModelRow>> pullScheduleModels(UserId owner) async =>
+      _refuse();
 
   @override
   Future<void> pushDecks(UserId owner, List<DeckRow> rows) async => _refuse();
@@ -61,7 +58,7 @@ final class UnavailableSyncServer implements SyncServer {
       _refuse();
 
   @override
-  Future<void> pushCardStates(UserId owner, List<CardStateRow> rows) async =>
+  Future<void> pushCardMemories(UserId owner, List<CardMemoryRow> rows) async =>
       _refuse();
 }
 

@@ -500,8 +500,11 @@ class StudySession extends ChangeNotifier {
       final (read, states) = await readCards(decks, cards, _repository);
       final now = _clock();
       final start = studyDayStart(now, _offsetAt);
-      final (:day, :pace, due: _, started: _, dailyMinutes: _) =
-          await readStudyDay(_repository, now, _offsetAt);
+      final (:day, :load, started: _, dailyMinutes: _) = await readStudyDay(
+        _repository,
+        now,
+        _offsetAt,
+      );
       final byId = {for (final card in read) card.id: card};
       final storedSince = await _repository.answersSince(start);
       _storedToday = [
@@ -549,7 +552,10 @@ class StudySession extends ChangeNotifier {
       final fresh = _queue.where((card) => !states.containsKey(card.id)).length;
       _size = SessionSize(
         cards: _queue.length,
-        minutes: pace.minutes(reviews: _queue.length - fresh, fresh: fresh),
+        minutes: load.pace.minutes(
+          reviews: _queue.length - fresh,
+          fresh: fresh,
+        ),
         resumed: plan.done.isNotEmpty,
       );
       // Opening the screen with no card left today is the choice to go on.
@@ -573,32 +579,17 @@ class StudySession extends ChangeNotifier {
   }
 
   /// Queues the rescheduling of [card] behind every earlier write to the
-  /// repository, this session's and any closed one's: its
-  /// written answers in this session, as they stand now, replayed from its
-  /// state when the session opened, then written with that state.
+  /// repository, this session's and any closed one's: its written answers in
+  /// this session, as they stand now, stored with the state all its answers
+  /// lead to.
   void _write(CardId card) {
     final history = [
       for (final answered in _answers)
         if (answered.card.id == card) answered.review,
     ];
-    final before = _before[card];
     _writes = _repository.queueWrite(() async {
       try {
-        var after = await _scheduler.review(
-          before,
-          history.first.answer,
-          history.first.reviewedAt,
-          fuzz: history.first.fuzzFactor,
-        );
-        for (final review in history.skip(1)) {
-          after = await _scheduler.review(
-            after,
-            review.answer,
-            review.reviewedAt,
-            fuzz: review.fuzzFactor,
-          );
-        }
-        await _repository.record(card, history, after, at: _clock());
+        await _repository.record(card, history, _scheduler.fold, at: _clock());
       } on StudyFailure catch (failure) {
         _onFailure(failure);
       }

@@ -101,6 +101,28 @@ export function hideCloze(text, number) {
 }
 
 /**
+ * Probability of recall at `at` of a card whose memory the caller persisted as `memory`.
+ * @param {MemoryParts} memory
+ * @param {bigint} at
+ * @returns {Outcome<number>}
+ */
+export function memoryRetrievability(memory, at) {
+    try {
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+        wasm.memoryRetrievability(retptr, addHeapObject(memory), at);
+        var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+        var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+        var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+        if (r2) {
+            throw takeObject(r1);
+        }
+        return takeObject(r0);
+    } finally {
+        wasm.__wbindgen_add_to_stack_pointer(16);
+    }
+}
+
+/**
  * Parses a card text into its blocks. Every text parses: markup that is not closed, or not in
  * the subset, is literal text.
  * @param {string} text
@@ -233,6 +255,33 @@ export function reviewNewCard(answer, at, fuzzFactor) {
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
         wasm.reviewNewCard(retptr, addHeapObject(answer), at, !isLikeNone(fuzzFactor), isLikeNone(fuzzFactor) ? 0 : fuzzFactor);
+        var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+        var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+        var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+        if (r2) {
+            throw takeObject(r1);
+        }
+        return takeObject(r0);
+    } finally {
+        wasm.__wbindgen_add_to_stack_pointer(16);
+    }
+}
+
+/**
+ * Schedules a card from all its reviews, in the order they happened, under the models its account
+ * has run; `null` when it has none. Without a change the account runs FSRS-7.
+ * @param {FuzzedReviewRecord[]} history
+ * @param {ModelChange[]} changes
+ * @returns {Outcome<Schedule | null>}
+ */
+export function schedule(history, changes) {
+    try {
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+        const ptr0 = passArrayJsValueToWasm0(history, wasm.__wbindgen_export);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passArrayJsValueToWasm0(changes, wasm.__wbindgen_export);
+        const len1 = WASM_VECTOR_LEN;
+        wasm.schedule(retptr, ptr0, len0, ptr1, len1);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
@@ -397,6 +446,16 @@ function __wbg_get_imports() {
             const ret = result;
             return ret;
         },
+        __wbg_instanceof_Map_b2611749102d7ba3: function(arg0) {
+            let result;
+            try {
+                result = getObject(arg0) instanceof Map;
+            } catch (_) {
+                result = false;
+            }
+            const ret = result;
+            return ret;
+        },
         __wbg_instanceof_Uint8Array_828cef2aaacafc31: function(arg0) {
             let result;
             try {
@@ -473,6 +532,11 @@ function __wbg_get_imports() {
         __wbindgen_generic_0000000000000003: function(arg0, arg1) {
             // Cast intrinsic for `Ref(String) -> Externref`.
             const ret = getStringFromWasm0(arg0, arg1);
+            return addHeapObject(ret);
+        },
+        __wbindgen_generic_0000000000000004: function(arg0) {
+            // Cast intrinsic for `U64 -> Externref`.
+            const ret = BigInt.asUintN(64, arg0);
             return addHeapObject(ret);
         },
         __wbindgen_object_clone_ref: function(arg0) {

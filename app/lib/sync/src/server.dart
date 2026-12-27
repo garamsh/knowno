@@ -17,7 +17,7 @@ typedef Horizon = ({
   int watermark,
 });
 
-/// The server's copy of the four synced tables, for one signed-in account.
+/// The server's copy of the synced tables, for one signed-in account.
 ///
 /// Every method throws a [SyncFailure] on an expected failure. Rows pass as
 /// the local database's row classes; their `dirty` flag is not sent, and a
@@ -36,17 +36,15 @@ abstract interface class SyncServer {
     int after,
     int limit,
   );
-  Future<List<Pulled<CardStateRow>>> pullCardStates(
-    UserId owner,
-    int after,
-    int limit,
-  );
+
+  /// The models [owner] has run, all of them; none means FSRS-7.
+  Future<List<ScheduleModelRow>> pullScheduleModels(UserId owner);
 
   /// Inserts or replaces [rows] as [owner]'s. A request the server does not
   /// take for what it holds is refused as [SyncRefused].
   Future<void> pushDecks(UserId owner, List<DeckRow> rows);
   Future<void> pushCards(UserId owner, List<CardRow> rows);
-  Future<void> pushCardStates(UserId owner, List<CardStateRow> rows);
+  Future<void> pushCardMemories(UserId owner, List<CardMemoryRow> rows);
 
   /// [owner]'s study settings, or null while [owner] has set none.
   Future<StudySettingsRow?> pullStudySettings(UserId owner);
