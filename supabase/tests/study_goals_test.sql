@@ -1,7 +1,8 @@
 -- Each study day's goal (ADR 0331): a user reads its own rows alone and writes them only through
 -- save_study_goals, which merges two devices' copies of a day as the shared cases of
 -- supabase/fixtures/study-goals/merge.json say, handed over by scripts/test-db.ts as the database
--- setting `knowno.study_goal_merges`, and leaves out a day no time zone has begun.
+-- setting `knowno.study_goal_merges`, and leaves out a day before the first one kept and a day no
+-- time zone has begun.
 begin;
 
 create temp table merges as
@@ -11,7 +12,7 @@ from jsonb_array_elements(current_setting('knowno.study_goal_merges')::jsonb)
   with ordinality as each (item, number);
 grant select on merges to authenticated;
 
-select plan(18 + (select count(*)::int from merges));
+select plan(27 + (select count(*)::int from merges));
 
 insert into auth.users (id, email) values
   ('00000000-0000-4000-8000-00000000000a', 'a@example.com'),
@@ -42,6 +43,27 @@ $$;
 create function pg_temp.goal(day date, copy jsonb) returns jsonb language sql as $$
   select pg_temp.goal($1, ($2->>'goal')::integer, ($2->>'finished')::integer,
     ($2->>'met')::boolean, ($2->>'updatedAt')::timestamptz)
+$$;
+
+-- 2027-01-06 04:00 in UTC+14 is 14:00 UTC on the 5th.
+select results_eq(
+  $$select d::date from generate_series('2026-12-25'::date, '2027-01-20', '1 day') as d
+    where private.keeps_study_goal(d::date, '2027-01-05 13:59:59Z') order by 1$$,
+  $$values ('2027-01-04'::date), ('2027-01-05'::date)$$,
+  'the days kept are those from 4 January 2027 to the last begun in the first time zone');
+select ok(private.keeps_study_goal('2027-01-06', '2027-01-05 14:00Z'),
+  'which takes the next day in at 04:00 there');
+select ok(not private.keeps_study_goal('2027-01-03', '2027-06-01 12:00Z'),
+  'the day before the first is left out however late it is sent');
+
+-- The rest runs with an earlier first day, so that it can store rows whatever the date is. The last
+-- day is still the function's own, which the cases below read.
+alter function private.keeps_study_goal(date, timestamptz) rename to keeps_study_goal_from_2027;
+create function private.keeps_study_goal(day date, sent_at timestamptz) returns boolean
+language sql stable as $$
+  select $1 >= '2026-11-01' and private.keeps_study_goal_from_2027(
+    -- Moved on by whole weeks, day and time alike, until the first day is behind both.
+    $1 + 7 * 52, $2 + interval '364 days')
 $$;
 
 select pg_temp.sign_in('a');
@@ -81,6 +103,40 @@ select results_eq(
   'days no zone has begun are left out, and the day beside them is saved');
 select is_empty($$select 1 from public.study_goals as g, edge where g.day > edge.begun$$,
   'and none of them is stored');
+
+select results_eq(
+  $$select * from public.save_study_goals(jsonb_build_array(
+    pg_temp.goal('2026-10-31', 20, 1, false, now()),
+    pg_temp.goal('2026-11-05', 20, 2, false, now())))$$,
+  $$values ('2026-11-05'::date)$$,
+  'a day before the first is left out, and the day beside it is saved');
+select is_empty($$select 1 from public.study_goals as g where g.day < '2026-11-01'$$,
+  'and is not stored');
+
+select results_eq(
+  $$select * from public.save_study_goals(jsonb_build_array(
+    pg_temp.goal('2026-11-06', 20, 20, true, '2026-11-06 10:00Z'),
+    pg_temp.goal('2026-11-06', 25, 21, false, '2026-11-06 11:00Z'),
+    pg_temp.goal('2026-11-06', 0, 0, false, '2026-11-06 12:00Z')))$$,
+  $$values ('2026-11-06'::date)$$, 'a day given more than once is answered once');
+select results_eq(
+  $$select g.goal, g.finished, g.met, g.updated_at from public.study_goals as g
+    where g.day = '2026-11-06'$$,
+  $$values (25, 21, true, '2026-11-06 11:00Z'::timestamptz)$$,
+  'and stored as its copies merged');
+
+create temp table before as
+select g.day, g.revision from public.study_goals as g where g.day in ('2026-11-02', '2026-11-06');
+do $$ begin perform public.save_study_goals(jsonb_build_array(
+  pg_temp.goal('2026-11-06', 25, 21, true, '2026-11-06 11:00Z'),
+  pg_temp.goal('2026-11-02', 20, 20, true, '2026-11-02 10:00Z'),
+  pg_temp.goal('2026-11-05', 20, 3, false, now() + interval '1 second'))); end $$;
+select results_eq(
+  $$select g.day, g.revision from public.study_goals as g join before using (day) order by 1$$,
+  $$select * from before order by 1$$,
+  'a day sent again, or changed by nothing in it, keeps its revision');
+select is((select g.finished from public.study_goals as g where g.day = '2026-11-05'), 3,
+  'beside one that is written');
 
 select throws_ok(
   $$select public.save_study_goals(jsonb_build_array(

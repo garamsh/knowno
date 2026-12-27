@@ -15,7 +15,7 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
   - Storing only the days a goal was met. A day partly done could not be told from a day missed, nor a day with nothing to study from either.
   - A row an answer. The goal belongs to the day, and the answers are stored already.
   - A direct upsert from each client, the later edit winning. A device that was offline would undo a day finished on another.
-  - Refusing a request that holds a day yet to come. A device resends a refused request, so one clock set ahead would hold back every answer after it.
+  - Refusing a request that holds a day the server does not keep. A device resends a refused request, so one clock set ahead would hold back every answer after it.
 
 ## Decision
 
@@ -25,9 +25,10 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
   - a day stays met once either copy is, whatever is added to it later;
   - the counts are the later edit's;
   - a day that held no card never takes the place of one that did, whichever was written later, since a device behind on its sync may take a day for empty.
-- A day that has begun in no time zone is left out and named to no one as saved, and the rest of the request is stored.
+- A day given twice in one request is merged the same way, and a merge that changes nothing writes nothing, so the row's revision stays and no device pulls it again.
+- A study day before 2027-01-04, the day the privacy policy that names these rows takes effect, and a day that has begun in no time zone are left out and not answered as saved; the rest of the request is stored.
 - A day without a row is counted from its answers: one answer makes it a day met, as before this decision, so no streak shortens for days before it or on an older build.
-- The rows delete with the account. The clients write none for a study day before 2027-01-04, the day the privacy policy that names them takes effect.
+- The rows delete with the account. The clients write none for a day before the first one the server keeps.
 
 ## Consequences
 

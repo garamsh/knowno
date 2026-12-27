@@ -1,10 +1,10 @@
 -- What each study day asked of a user and how much of it they finished (ADR 0331,
 -- `server-study.md` §Study goals), synced between the phone and the web.
 --
--- Additive: it creates one table and one function, and changes no row. A day without a row is
+-- Additive: it creates one table and two functions, and changes no row. A day without a row is
 -- counted from its answers, as every day until now.
 --
--- Revert, while no client writes it: drop the function and the table.
+-- Revert, while no client writes it: drop the two functions and the table.
 
 -- One study day of a user: how many cards its plan held, how many of them were finished, and
 -- whether the plan was finished at any time in it. A day with a goal of 0 not [met] held no card.
@@ -33,50 +33,77 @@ grant select on public.study_goals to authenticated;
 create policy study_goals_select on public.study_goals for select to authenticated
   using ((select auth.uid()) = user_id);
 
--- Stores each of [goals], objects of `day`, `goal`, `finished`, `met` and `updated_at`, one a day,
--- as the caller's, and answers the days it took. A day stays met once either copy is; the counts
--- are the later edit's, but a day that held no card never takes the place of one that did.
+-- Whether save_study_goals keeps a row of [day] sent at [sent_at]: from the first study day whose
+-- goal is kept, the day the privacy policy that names these rows takes effect, to the last that has
+-- begun in any time zone. UTC+14 is the first zone a day begins in.
+create function private.keeps_study_goal(day date, sent_at timestamptz) returns boolean
+language sql
+stable
+set search_path = ''
+as $$
+  select day between '2027-01-04'
+    and (sent_at at time zone 'UTC' + interval '14 hours'
+      - make_interval(hours => public.study_day_start_hour()))::date;
+$$;
+
+revoke all on function private.keeps_study_goal(date, timestamptz) from public;
+
+-- Stores [goals], objects of `day`, `goal`, `finished`, `met` and `updated_at`, as the caller's, and
+-- answers the days it took. The copies of a day, the stored one and each in the request, become one:
+-- it is met once any copy is; the counts are the latest edit's, but a day that held no card never
+-- takes the place of one that did. A day this leaves as it was is not written, so its revision stays
+-- and no device pulls it again.
 --
--- A day that has begun in no time zone, which a device whose clock is ahead writes, is left out of
--- the answer and stops none of the others: a refused request would hold back the rest of a sync.
+-- A day private.keeps_study_goal refuses, such as one from a device whose clock is ahead, is left
+-- out of the answer and stops none of the others: a refused request would hold back the rest of a
+-- sync.
 create function public.save_study_goals(goals jsonb) returns setof date
 language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  owner constant uuid := auth.uid();
 begin
-  if (select auth.uid()) is null then
+  if owner is null then
     raise exception 'a signed-in user is required' using errcode = '42501';
   end if;
   if (select public.is_suspended()) then
     raise exception 'the account is suspended' using errcode = '42501';
   end if;
+  -- The lock private.set_revision takes, held before the stored copies are read, so a request
+  -- running beside this one cannot change them in between.
+  perform pg_advisory_xact_lock(hashtextextended(owner::text, 0));
   return query
     with taken as (
       select g.day, g.goal, g.finished, g.met, g.updated_at
       from jsonb_to_recordset(save_study_goals.goals)
         as g(day date, goal integer, finished integer, met boolean, updated_at timestamptz)
-      -- UTC+14 is the first zone a day begins in.
-      where g.day <= (now() at time zone 'UTC' + interval '14 hours'
-        - make_interval(hours => public.study_day_start_hour()))::date
+      where private.keeps_study_goal(g.day, now())
     ),
-    stored as (
+    copies as (
+      select t.*, false as is_stored from taken as t
+      union all
+      select s.day, s.goal, s.finished, s.met, s.updated_at, true
+      from public.study_goals as s
+      where s.user_id = owner and s.day in (select t.day from taken as t)
+    ),
+    merged as (
+      select distinct on (c.day) c.day, c.goal, c.finished,
+        bool_or(c.met) over (partition by c.day) as met, c.updated_at
+      from copies as c
+      order by c.day, (c.goal > 0 or c.met) desc, c.updated_at desc, c.is_stored desc
+    ),
+    written as (
       insert into public.study_goals as s (user_id, day, goal, finished, met, updated_at)
-      select (select auth.uid()), t.day, t.goal, t.finished, t.met, t.updated_at
-      from taken as t
+      select owner, m.day, m.goal, m.finished, m.met, m.updated_at from merged as m
       on conflict (user_id, day) do update
-        set (goal, finished, met, updated_at) = (
-          select kept.goal, kept.finished, s.met or excluded.met, kept.updated_at
-          from (values
-            (s.goal, s.finished, s.updated_at, s.goal > 0 or s.met, 1),
-            (excluded.goal, excluded.finished, excluded.updated_at,
-              excluded.goal > 0 or excluded.met, 0)
-          ) as kept (goal, finished, updated_at, held, stored)
-          order by kept.held desc, kept.updated_at desc, kept.stored desc
-          limit 1
-        )
+        set goal = excluded.goal, finished = excluded.finished, met = excluded.met,
+          updated_at = excluded.updated_at
+        where (s.goal, s.finished, s.met, s.updated_at)
+          is distinct from (excluded.goal, excluded.finished, excluded.met, excluded.updated_at)
     )
-    select t.day from taken as t;
+    select m.day from merged as m order by m.day;
 end;
 $$;
 

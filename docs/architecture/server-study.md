@@ -15,10 +15,11 @@ The study functions the database serves: each user's study settings, each study 
 
 - `public.study_goals` holds what each study day asked of a user: `user_id` and `day`, the key, the day's date where the user was, from 04:00 to 04:00; `goal`, the cards the day's plan held; `finished`, how many of them were finished, from 0 to `goal`; `met`, whether the plan was finished at any time in it; `updated_at`; and a server-set `revision`, indexed after `user_id`, the pull cursor ([ADR 0331](adr/0331-keep-each-study-day-s-goal-and-what-was-finished-of-it-so-a-streak-counts-the-days-a-goal-was-met.md)). A day whose `goal` is 0 and that is not `met` held no card. A row has no tombstone; it deletes with its user.
 - Row-level security lets a user select its own rows alone; no client role may insert, update or delete one. `public.save_study_goals(goals)`, `security definer`, executable by `authenticated` and not `anon`, takes a json array of days, one object a day, and refuses a suspended user.
-  - Where a day is stored already, it stays met once either copy is, and its counts are the later edit's, the stored one's on a tie; a day that held no card never takes the place of one that did. `supabase/fixtures/study-goals/merge.json` lists the cases.
-  - A day that has begun in no time zone, judged at UTC+14, is left out, so a clock set ahead refuses no request. The function answers the days it took.
+  - Where a day is stored already, it stays met once either copy is, and its counts are the later edit's, the stored one's on a tie; a day that held no card never takes the place of one that did. A day given more than once in a request is merged the same way. `supabase/fixtures/study-goals/merge.json` lists the cases.
+  - A day the merge leaves as it was is not written, so its `revision` stays.
+  - `private.keeps_study_goal(day, sent_at)` leaves out a day before 2027-01-04, the day the privacy policy that names these rows takes effect, and a day that has begun in no time zone, judged at UTC+14, so a clock set wrong refuses no request. The function answers the days it took.
 - No client writes a row yet, and the streaks below count answers alone.
-- Migration `20261227099000_study_goals.sql` creates the table, its policy and the function, and changes no row. Its header says how to revert it.
+- Migration `20261227099000_study_goals.sql` creates the table, its policy and the two functions, and changes no row. Its header says how to revert it.
 
 ### Study day start
 
