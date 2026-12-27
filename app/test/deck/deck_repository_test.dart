@@ -46,6 +46,18 @@ void main() {
     Future<List<Card>> cardsOf(DeckId deckId) =>
         repository.watchCards(deckId).first;
 
+    test('knows a deck it holds, deleted or not, and no other', () async {
+      final kept = await repository.createDeck('French');
+      final deleted = await repository.createDeck('German');
+      await repository.deleteDeck(deleted.id);
+
+      expect(await repository.knowsDecks({kept.id, deleted.id}), isTrue);
+      expect(
+        await repository.knowsDecks({kept.id, const DeckId('another')}),
+        isFalse,
+      );
+    });
+
     group('where the server has a deck', () {
       final at = DateTime.utc(2026, 10, 15);
 
