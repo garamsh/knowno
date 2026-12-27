@@ -155,6 +155,10 @@ const maxRereadSets = 50;
 /// How long an allowance is waited for before it is taken as not known.
 const _allowanceWait = Duration(seconds: 5);
 
+/// How long the answer of a photo is waited for: past the 100 seconds after
+/// which the function gives a photo back (ADR 0268).
+const _readWait = Duration(seconds: 120);
+
 /// How long the answer of a photo read again is waited for.
 const _rereadWait = Duration(seconds: 100);
 
@@ -262,11 +266,11 @@ final class HttpExtractionClient implements ExtractionClient {
     JpegPhoto photo, {
     String? cursor,
     required Future<void> cancel,
-  }) async => switch (await _post({
-    'image': base64Encode(photo.bytes),
-    'unread': true,
-    'cursor': ?cursor,
-  }, cancel: cancel)) {
+  }) async => switch (await _post(
+    {'image': base64Encode(photo.bytes), 'unread': true, 'cursor': ?cursor},
+    wait: _readWait,
+    cancel: cancel,
+  )) {
     final response? => parseExtraction(
       response.statusCode,
       response.body,
@@ -281,37 +285,30 @@ final class HttpExtractionClient implements ExtractionClient {
     JpegPhoto photo, {
     required String set,
     required Future<void> cancel,
-  }) async {
-    final expired = Completer<void>();
-    final timer = Timer(_rereadWait, expired.complete);
-    try {
-      final response = await _post({
-        'image': base64Encode(photo.bytes),
-        'reread': set,
-        'unread': true,
-      }, cancel: Future.any([cancel, expired.future]));
-      if (response == null && expired.isCompleted) {
-        throw const ServiceFailed('no answer in time');
-      }
-      return response == null
-          ? null
-          : parseReread(response.statusCode, response.body);
-    } finally {
-      timer.cancel();
-    }
-  }
+  }) async => switch (await _post(
+    {'image': base64Encode(photo.bytes), 'reread': set, 'unread': true},
+    wait: _rereadWait,
+    cancel: cancel,
+  )) {
+    final response? => parseReread(response.statusCode, response.body),
+    null => null,
+  };
 
-  /// The answer to [body], or null once [cancel] completes before it.
+  /// The answer to [body], or null once [cancel] completes before it. With none
+  /// after [wait] it is a [ServiceFailed].
   Future<http.Response?> _post(
     Map<String, Object> body, {
+    required Duration wait,
     required Future<void> cancel,
   }) async {
     final token = await accessToken();
     if (token == null) throw const SignInRequired();
+    final expired = Completer<void>();
+    final timer = Timer(wait, expired.complete);
     final request = http.AbortableRequest(
       'POST',
       functionUrl,
-      abortTrigger: cancel,
+      abortTrigger: Future.any([cancel, expired.future]),
     );
     request.headers['authorization'] = 'Bearer $token';
     request.headers['content-type'] = 'application/json';
@@ -319,12 +316,15 @@ final class HttpExtractionClient implements ExtractionClient {
     try {
       return await http.Response.fromStream(await _http.send(request));
     } on http.RequestAbortedException {
+      if (expired.isCompleted) throw const ServiceFailed('no answer in time');
       return null;
     } on http.ClientException catch (cause) {
       throw ExtractionOffline(cause);
     } on IOException catch (cause) {
       // A failed TLS handshake, among others, comes as it is.
       throw ExtractionOffline(cause);
+    } finally {
+      timer.cancel();
     }
   }
 }

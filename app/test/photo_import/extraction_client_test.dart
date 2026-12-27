@@ -777,6 +777,40 @@ void main() {
     expect(aborted.isCompleted, isTrue);
   });
 
+  testWidgets('a photo is given up after 120 seconds, and one read again after '
+      '100, as one that can be tried again', (tester) async {
+    final client = HttpExtractionClient(
+      MockClient.streaming((request, _) async {
+        await (request as http.Abortable).abortTrigger;
+        throw http.RequestAbortedException(request.url);
+      }),
+      functionUrl: _url,
+      accessToken: () async => 'user-token',
+      readAllowance: () async => null,
+      readRereadAllowance: (_) async => null,
+    );
+    final never = Completer<void>().future;
+    final ended = <String, Object?>{};
+    void follow(String which, Future<Extracted?> read) => unawaited(
+      read.then(
+        (read) => ended[which] = read,
+        onError: (Object failure) => ended[which] = failure,
+      ),
+    );
+    follow('read', client.extract(_photo, cancel: never));
+    follow('reread', client.reread(_photo, set: 'set1', cancel: never));
+    await tester.pump(const Duration(seconds: 99));
+    expect(ended, isEmpty);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(ended, {'reread': isA<ServiceFailed>()});
+    await tester.pump(const Duration(seconds: 19));
+    expect(ended, hasLength(1));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(ended['read'], isA<ServiceFailed>());
+  });
+
   testWidgets('an allowance not there after 5 seconds is not known', (
     tester,
   ) async {
@@ -888,34 +922,6 @@ void main() {
         await refused(403, {'error': 'suspended'}),
         isA<AccountSuspendedFailure>(),
       );
-    });
-
-    testWidgets('is given up after 100 seconds, as one that can be tried '
-        'again', (tester) async {
-      final client = HttpExtractionClient(
-        MockClient.streaming((request, _) async {
-          await (request as http.Abortable).abortTrigger;
-          throw http.RequestAbortedException(request.url);
-        }),
-        functionUrl: _url,
-        accessToken: () async => 'user-token',
-        readAllowance: () async => null,
-        readRereadAllowance: (_) async => null,
-      );
-      Object? ended;
-      unawaited(
-        reread(client).then(
-          (read) => ended = read,
-          onError: (Object failure) {
-            ended = failure;
-          },
-        ),
-      );
-      await tester.pump(const Duration(seconds: 99));
-      expect(ended, isNull);
-      await tester.pump(const Duration(seconds: 1));
-      await tester.pump();
-      expect(ended, isA<ServiceFailed>());
     });
 
     test('what may be read again is the one row reread_allowance answers for '
