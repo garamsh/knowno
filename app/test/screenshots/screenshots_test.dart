@@ -2475,7 +2475,7 @@ void main() {
       await shot(tester, '24-photo-failure');
 
       photos.cameraFailure = const PhotoAccessDenied('denied');
-      await tap(tester, shownText(ko.pickAnother));
+      await tap(tester, shownText(ko.imageRetake));
       await tap(tester, shownText(ko.photoCamera));
       await shot(tester, '25-photo-refused');
 
