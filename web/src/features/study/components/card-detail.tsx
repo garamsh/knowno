@@ -23,7 +23,7 @@ export function CardDetail({
 
   return (
     <Sheet title="카드" close={onClose}>
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4 pb-2">
         <p>
           <GradeChip answer={answer.answer} />
           <span className="sr-only">응답: {grades[answer.answer].name}</span>

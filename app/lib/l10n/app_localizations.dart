@@ -284,6 +284,12 @@ abstract class AppLocalizations {
   /// **'카드'**
   String get wholeCard;
 
+  /// Error under the cloze line on save when one of its blanks holds no text.
+  ///
+  /// In ko, this message translates to:
+  /// **'빈칸에 내용을 넣어 주세요'**
+  String get clozeBlankEmpty;
+
   /// Error under the cloze line on save when it has no blank holding text.
   ///
   /// In ko, this message translates to:

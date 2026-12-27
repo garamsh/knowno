@@ -137,6 +137,11 @@ export function useArrival(name: string, open: (value: string) => void, busy = f
   });
 }
 
+/** Does on this screen what arriving with [value] under [name] does ([useArrival]). */
+export function arriveWith(name: string, value: string): void {
+  write(name, value);
+}
+
 /**
  * The item of [items] open over the screen, its opener and its closer, with its id under [name] in
  * the address. The dialog that draws it holds the history entry (`useBackEntry`), and the id is

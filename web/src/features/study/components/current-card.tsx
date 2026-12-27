@@ -3,14 +3,13 @@
 import type { Answer } from "../answer-write";
 import { useSwipe } from "../hooks/use-swipe";
 import type { PreviousAnswer } from "../session";
-import { cardHeight } from "./card-height";
 import { CardScroll } from "./card-scroll";
 import { CardSide } from "./card-side";
 import { answerTints, grades, tiltPerPixel } from "./graded-card";
 import { SoundControls } from "./sound-controls";
 
 /**
- * The card under study, [cardHeight] high: its front alone, or a whole card's front with its
+ * The card under study, as high as [height] says: its front alone, or a whole card's front with its
  * blanks as hatched boxes, and the front's sounds' controls under it (ADR 0112), in the largest of
  * the front's sizes, from the one its length starts at, at which it fits, scrolling inside past
  * the last ([CardScroll], ADR 0123, #635); its back shows once answered, above. A horizontal
@@ -21,18 +20,17 @@ import { SoundControls } from "./sound-controls";
  */
 export function CurrentCard({
   card,
+  height,
   onAnswer,
 }: {
   card: PreviousAnswer["card"];
+  /** The class of its height, the previous card's place's too. */
+  height: string;
   onAnswer: (answer: Answer) => void;
 }) {
   const { offset, dragging, toward, handlers } = useSwipe({ onCommit: onAnswer });
   return (
-    <section
-      aria-label="현재 카드"
-      {...handlers}
-      className={`relative flex touch-pan-y ${cardHeight}`}
-    >
+    <section aria-label="현재 카드" {...handlers} className={`relative flex touch-pan-y ${height}`}>
       {toward && (
         <div
           aria-hidden

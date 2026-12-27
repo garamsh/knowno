@@ -5,3 +5,10 @@
  * reads the same value.
  */
 export const cardHeight = "h-[32dvh] max-h-75 min-h-52";
+
+/**
+ * [cardHeight] while the coach's caption stands between the cards and the answer buttons it names:
+ * half of what the screen has left beside the bar, the caption, the answers and the last step's
+ * "마지막 응답 바꾸기", so each control a step names is on screen.
+ */
+export const coachedCardHeight = "h-[calc((100dvh-31rem)/2)] max-h-75 min-h-36";

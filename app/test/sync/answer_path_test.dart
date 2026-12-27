@@ -31,7 +31,9 @@ void main() {
   setUpAll(() async => scheduler = await Scheduler.load());
 
   Future<void> tapAndSettle(WidgetTester tester, String text) async {
-    await tester.tap(shownText(text));
+    // An empty note offers adding a card twice, in its header and under its
+    // sentence; either opens the same sheet.
+    await tester.tap(shownText(text).first);
     await tester.pumpAndSettle();
   }
 
