@@ -38,7 +38,8 @@ async function main(): Promise<void> {
     // `supabase test db` mounts supabase/tests/ alone, so the dry run's file reaches its test,
     // card_frame_dry_run_test.sql, the frame's fixtures card_frame_migration_test.sql, the study
     // days' fixture study_days_fixture_test.sql, the goals' merges study_goals_test.sql, the
-    // streaks study_streak_test.sql and the restore's privilege list privileges_test.sql, as database settings each test's session reads.
+    // streaks study_streak_test.sql and the restore's privilege list privileges_test.sql, as
+    // database settings each test's session reads.
     await fed(
       "docker",
       [
