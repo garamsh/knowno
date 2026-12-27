@@ -10,6 +10,7 @@ import 'model.dart';
 import 'queue.dart';
 import 'rust/api/engine.dart';
 import 'scheduler.dart';
+import 'study_days.dart';
 import 'study_goals.dart';
 import 'study_repository.dart';
 import 'study_time.dart';
@@ -291,21 +292,19 @@ class StudySession extends ChangeNotifier {
   /// The cards those answers are to, each once, in the order first answered.
   var _answeredToday = const <Card>[];
 
-  /// When the study day the session opened in started.
-  late DateTime _openedDay;
-
   /// The study day the session opened in, which today's list reads.
   late StudyDay _day;
 
   /// How the day's goal over every deck stands as the session goes on.
   late SessionGoal _goal;
 
-  /// The time of every stored answer given since [_openedDay], in any deck,
-  /// for the streak.
-  var _storedTimes = const <DateTime>[];
+  /// The states of the study days before the one the session opened in, back
+  /// to the day that ends the streak, oldest first.
+  var _daysBefore = const <DayState>[];
 
-  /// How many study days in a row before [_openedDay] hold a stored answer.
-  var _daysBefore = 0;
+  /// Whether the day the session opened in was met, which it stays once it is
+  /// ([DayMet]).
+  var _met = false;
 
   /// The session's size when it opened.
   var _size = const SessionSize(cards: 0, minutes: 0);
@@ -380,16 +379,12 @@ class StudySession extends ChangeNotifier {
         for (final stored in _storedToday) stored.duration,
         for (final answered in written) answered.review.duration,
       ].fold(Duration.zero, (sum, duration) => sum + duration),
-      streak: streak(
-        [
-          for (final answered in written) answered.review.reviewedAt,
-          ..._storedTimes,
-        ],
-        _clock(),
-        since: _openedDay,
-        daysBefore: _daysBefore,
-        offsetAt: _offsetAt,
-      ),
+      streak: streakOf([
+        ..._daysBefore,
+        _met ? const DayMet() : const DayMissed(),
+        // Past the day's end it can no longer be met.
+        if (!_clock().isBefore(_day.end)) const DayMissed(),
+      ]),
     );
   }
 
@@ -590,14 +585,10 @@ class StudySession extends ChangeNotifier {
       if (_storedToday.lastOrNull case final last?) {
         _earlier = EarlierAnswer(byId[last.card]!, last.answer);
       }
-      _openedDay = start;
       _day = day;
-      _storedTimes = [for (final stored in storedSince) stored.at];
-      _daysBefore = await studyDaysBefore(
-        start,
-        _repository.latestAnswerBefore,
-        _offsetAt,
-      );
+      final days = await readRecentDays(_repository, now, offsetAt: _offsetAt);
+      _daysBefore = days.sublist(0, days.length - 1);
+      _met = days.last is DayMet;
       _before.addAll(states);
       final plan = dayPlanOf(read, states, day, [
         for (final stored in _storedToday)
@@ -685,6 +676,8 @@ class StudySession extends ChangeNotifier {
         if (answered.card.id == card) answered.review,
     ];
     final goal = _goal.at(_doneToday);
+    // A day whose goal is not kept is met by its first answer.
+    _met = _met || goal.met || !keepsGoal(goal.date);
     _writes = _repository.queueWrite(() async {
       try {
         await _repository.record(

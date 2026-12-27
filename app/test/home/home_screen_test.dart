@@ -17,6 +17,7 @@ import 'package:knowno/home/src/deck_screen.dart';
 import 'package:knowno/home/src/home_screen.dart';
 import 'package:knowno/home/src/progress_bar.dart';
 import 'package:knowno/home/src/home_tab.dart';
+import 'package:knowno/home/src/streak_days.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 import 'package:knowno/media/media.dart';
 import 'package:knowno/photo_import/photo_import.dart';
@@ -328,6 +329,11 @@ Future<void> _scrollThrough(WidgetTester tester) async {
   }
 }
 
+/// A day drawn in [state], today's or not.
+Matcher _isDay(Matcher state, Object today) => isA<(DayState, bool)>()
+    .having((day) => day.$1, 'state', state)
+    .having((day) => day.$2, 'today', today);
+
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
@@ -522,7 +528,7 @@ void main() {
     );
 
     testWidgets(
-      'on the ground, the streak in the accent over a dot a day for the last seven days, a studied day filled in the accent and today outlined in the today mark over its label',
+      'on the ground, the streak over a circle a day for the last seven days, a day with an answer and no goal met and today partly done',
       (tester) async {
         // Studied today and four days before: a streak of one day, with
         // cards still left today.
@@ -551,47 +557,49 @@ void main() {
           }
           return true;
         });
-        expect(spans.firstWhere((span) => span.$1 == '1').$2, colors.accent);
+        expect(
+          spans.firstWhere((span) => span.$1 == '1').$2,
+          colors.streakNumber,
+        );
         expect(
           spans.firstWhere((span) => span.$1 != '1').$2,
-          isNot(colors.accent),
+          isNot(colors.streakNumber),
         );
-        // Each day is read with its cards, today's last.
+        // Each day is read as it stands to its goal, today's last.
         final week = find.bySemanticsLabel(
           RegExp(
-            r'^\w+: 0 cards, \w+: 0 cards, \w+: 3 cards, \w+: 0 cards, \w+: 0 cards, \w+: 0 cards, Today: 2 cards$',
+            r'^\w+: not studied\. \w+: not studied\. \w+: goal met\. \w+: not studied\. \w+: not studied\. \w+: not studied\. Today: 2 of 5 cards$',
           ),
         );
         expect(week, findsOneWidget);
-        List<BoxDecoration> dots(Finder week) => [
-          for (final box in tester.widgetList<DecoratedBox>(
-            find.descendant(of: week, matching: find.byType(DecoratedBox)),
+        List<(DayState, bool)> days(Finder week) => [
+          for (final paint in tester.widgetList<CustomPaint>(
+            find.descendant(of: week, matching: find.byType(CustomPaint)),
           ))
-            box.decoration as BoxDecoration,
+            if (paint.painter case DayPainter(:final state, :final today))
+              (state, today),
         ];
-        final days = dots(week);
-        expect(days, hasLength(7));
-        // The day studied four days ago filled in the accent; the days with
-        // no study outlined; today, not yet done, outlined in the today mark.
         expect(
-          [for (final day in days) day.color],
-          [null, null, colors.accent, null, null, null, null],
+          days(week),
+          [
+            for (var day = 0; day < 6; day++)
+              (day == 2 ? isA<DayMet>() : isA<DayMissed>(), false),
+            (isA<DayPartly>(), true),
+          ].map((day) => _isDay(day.$1, day.$2)),
         );
-        expect(days.first.border?.top.color, colors.outline);
-        expect(days.last.border?.top.color, colors.todayMark);
         final today = tester.widget<Text>(
           find.descendant(of: week, matching: shownText('Today')),
         );
         expect(today.style?.color, colors.todayText);
         await list.close();
 
-        // Control: a week with no study fills no day, on no streak.
+        // Control: a week with no study is met on no day, on no streak.
         final fresh = await _open(tester, fresh: {'Alpha': 1});
         expect(find.text('0-day streak', findRichText: true), findsOneWidget);
-        final none = find.bySemanticsLabel(RegExp(r'Today: 0 cards$'));
-        expect([
-          for (final day in dots(none)) day.color,
-        ], List<Color?>.filled(7, null));
+        expect(
+          days(find.bySemanticsLabel(RegExp(r'Today: 0 of 1 card$'))),
+          everyElement(isNot(_isDay(isA<DayMet>(), anything))),
+        );
         await fresh.close();
       },
     );
@@ -639,7 +647,7 @@ void main() {
     );
 
     testWidgets(
-      'once today\'s cards are done the sky says so with the cards done over the sleepy mascot, today\'s dot is filled and Study is secondary',
+      'once today\'s cards are done the sky says so with the cards done over the sleepy mascot, today is met and Study is secondary',
       (tester) async {
         final list = await _open(tester, answeredToday: {'Alpha': 2});
         final colors = AppColors.of(tester.element(find.byType(HomeTab)));
@@ -650,13 +658,11 @@ void main() {
           tester.widget<Mascot>(find.byType(Mascot).first).expression,
           MascotExpression.sleepy,
         );
-        final week = find.bySemanticsLabel(RegExp(r'Today: 2 cards$'));
-        final today = tester
-            .widgetList<DecoratedBox>(
-              find.descendant(of: week, matching: find.byType(DecoratedBox)),
-            )
-            .last;
-        expect((today.decoration as BoxDecoration).color, colors.todayMark);
+        final week = find.bySemanticsLabel(RegExp(r'Today: goal met$'));
+        final today = tester.widget<Text>(
+          find.descendant(of: week, matching: shownText('Today')),
+        );
+        expect(today.style?.color, colors.dayText);
         final study = tester.widget<AppButton>(
           widgetWithShownText(AppButton, 'Study'),
         );

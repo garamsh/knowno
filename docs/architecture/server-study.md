@@ -18,7 +18,7 @@ The study functions the database serves: each user's study settings, each study 
   - Where a day is stored already, it stays met once either copy is, and its counts are the later edit's, or of two edits at one time, those with more finished, then the larger goal; a day that held no card never takes the place of one that did. A day given more than once in a request is merged the same way. `supabase/fixtures/study-goals/merge.json` lists the cases.
   - A day the merge leaves as it was is not written, so its `revision` stays.
   - `private.keeps_study_goal(day, sent_at)` leaves out a day before 2027-01-04, the day the privacy policy that names these rows takes effect, and a day that has begun in no time zone, judged at UTC+14, so a clock set wrong refuses no request. The function answers the days it took.
-- The app writes a day with each answer and syncs it ([`sync.md`](sync.md)), and the web with each answer ([`web-study.md`](web-study.md)). The streaks below count answers alone still.
+- The app writes a day with each answer and syncs it ([`sync.md`](sync.md)), and the web with each answer ([`web-study.md`](web-study.md)).
 - Migration `20261227099000_study_goals.sql` creates the table, its policy and the two functions, and changes no row. Its header says how to revert it.
 
 ### Study day start
@@ -30,10 +30,11 @@ The study functions the database serves: each user's study settings, each study 
 
 ### Streak
 
-- `public.study_streak_before(time_zone, before)` returns how many study days in a row before the one holding `before` hold one of the caller's answers, with days from 04:00 to 04:00 in the zone named, as `web/src/features/study/queue.ts` counts them, starting at `study_day_start_hour()` ([ADR 0034](adr/0034-key-synced-rows-by-client-made-uuids-purge-tombstones-past-a-revision-horizon-and-index-each-query.md) §4). The web's `readToday` calls it ([`web-study.md`](web-study.md)).
-- It walks back one day at a time from local 04:00 to local 04:00, so a day across a change of offset keeps both ends, and stops at the first day without an answer. Each day is one backward probe of `reviews_user_id_reviewed_at` for its latest answer.
+- `public.study_streak_before(time_zone, before)` returns how many study days in a row before the one holding `before` the caller met the goal of ([ADR 0331](adr/0331-keep-each-study-day-s-goal-and-what-was-finished-of-it-so-a-streak-counts-the-days-a-goal-was-met.md)), with days from 04:00 to 04:00 in the zone named, starting at `study_day_start_hour()` ([ADR 0034](adr/0034-key-synced-rows-by-client-made-uuids-purge-tombstones-past-a-revision-horizon-and-index-each-query.md) §4). The web's `readToday` calls it ([`web-study.md`](web-study.md)).
+- It walks back one date at a time, each day from local 04:00 to local 04:00, so a day across a change of offset keeps both ends, and stops at the first day partly done or missed. A day is met as its `study_goals` row says; without a row, or where the row says it held no card, one answer makes it met, looked for in `reviews_user_id_reviewed_at`; and a day that held no card is passed over, adding nothing.
+- `supabase/fixtures/study-goals/streak.json` lists the cases, which the phone and the web count too.
 - It is `security invoker`, so row-level security decides what it reads, `stable`, and sets `search_path = ''`. `execute` is revoked from `public` and `anon` and granted to `authenticated`. A zone Postgres does not know raises `22023`.
-- Migration `20261017090000_study_streak.sql` added it, changing no row.
+- Migration `20261017090000_study_streak.sql` added it, and `20261227099100_streak_by_goal.sql` made it count the goals met in place of the days with an answer, under the same signature, which installed apps and the web call. Neither changes a row.
 
 ### Study days
 

@@ -1,7 +1,14 @@
 import { http, HttpResponse } from "msw";
 
 import type { CardId } from "@/features/decks";
-import { recordDays, streak, studyDayStart } from "@/features/study";
+import {
+  dateAfter,
+  dayStates,
+  recordDays,
+  streakOf,
+  studyDateOf,
+  studyDayStart,
+} from "@/features/study";
 import { pageSize } from "@/supabase/select-all";
 
 import { bearerUser, supabaseUrl, testUser } from "./handlers";
@@ -300,7 +307,7 @@ type Held = { release: () => void; released: Promise<void> };
  * count `Prefer: count=exact` asks for, the server's revision on every write, an upsert's
  * `resolution`, the rows a write returns under `Prefer: return=representation`, a `profiles`
  * row's `user_id` defaulting to the caller as the server's does, and the reviews' column grant. It answers `study_streak_before` from the seeded
- * reviews with the web's own `streak`, as the server counts the same days, and
+ * reviews and goals with the web's own `streakOf`, as the server counts the same days, and
  * `study_days_before` with the web's own `studyDayStart`, as the server groups the same days;
  * `study_record_days` with the web's own `recordDays`, as the server counts the same days; and
  * `study_record_memories` from the seeded decks, cards, memories and reviews, as the server joins
@@ -493,8 +500,20 @@ export class FakePostgrest {
         .filter((row) => row.user_id === user.id)
         .map((row) => Date.parse(String(row.reviewed_at)))
         .filter((at) => at < start);
-      // The day holding [start] has no answer here, so the count starts from the day before it.
-      return HttpResponse.json(streak(answers, start, timeZone));
+      const goals = (this.rows.study_goals as unknown as (GoalCopy & { user_id: string })[]).filter(
+        (row) => row.user_id === user.id,
+      );
+      const answered = answers.map((at) => studyDateOf(studyDayStart(at, timeZone), timeZone));
+      const yesterday = dateAfter(studyDateOf(start, timeZone), -1);
+      const first = [yesterday, ...answered, ...goals.map(({ day }) => day)].sort()[0] ?? yesterday;
+      const days = dayStates(
+        new Map(goals.map((goal) => [goal.day, goal])),
+        new Set(answered),
+        first,
+        yesterday,
+      );
+      // The day holding [start] is not counted, so the one before it is no longer today.
+      return HttpResponse.json(streakOf([...days, "missed"]));
     }),
     http.post(`${supabaseUrl}/rest/v1/rpc/study_days_before`, async ({ request }) => {
       const refused = await this.gate("reviews");

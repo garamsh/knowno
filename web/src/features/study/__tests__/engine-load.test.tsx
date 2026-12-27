@@ -50,7 +50,7 @@ const plan: SessionPlan = {
   before: {},
   pace: unknownPace,
   goal: null,
-  today: { answers: [], answeredAnyDeck: false, streakBefore: 0 },
+  today: { answers: [], met: false, streakBefore: 0 },
 };
 
 describe("the study screen's engine", () => {

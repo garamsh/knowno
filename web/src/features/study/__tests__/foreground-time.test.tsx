@@ -44,7 +44,7 @@ const plan: SessionPlan = {
   goal: null,
   today: {
     answers: [],
-    answeredAnyDeck: false,
+    met: false,
     streakBefore: 0,
   },
 };

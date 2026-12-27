@@ -228,6 +228,40 @@ void main() {
       expect(await device.days(), {'2026-10-14': (2, 2, true)});
     });
 
+    test('counts the day it opened in for the streak once every deck is done, '
+        'and ends the streak once that day is over and not met', () async {
+      int streak(StudySession session) =>
+          (session.state as SessionComplete).completion.streak;
+      final device = _Device();
+      final french = await device.deck('French', 1);
+      final spanish = await device.deck('Spanish', 1);
+      // Met the day before.
+      await device.study.saveGoal(
+        DayGoal(
+          date: DateTime.utc(2026, 10, 13),
+          done: 2,
+          left: 0,
+          answered: true,
+        ),
+        at: _now,
+      );
+
+      final first = await device.session(french);
+      first.answer(Answer.know);
+      await first.settled;
+      expect(streak(first), 1);
+      device.now = DateTime.utc(2026, 10, 15, 4, 1);
+      expect(streak(first), 0);
+
+      device.now = _now;
+      final second = await device.session(spanish);
+      second.answer(Answer.know);
+      await second.settled;
+      expect(streak(second), 2);
+      device.now = DateTime.utc(2026, 10, 15, 4, 1);
+      expect(streak(second), 2);
+    });
+
     test('stores no goal for an answer that was not stored', () async {
       final device = _Device();
       final session = await device.session(await device.deck('French', 1));

@@ -152,6 +152,9 @@ class _StalledRepository implements StudyRepository {
   Future<DateTime?> latestAnswerBefore(DateTime end) async => null;
 
   @override
+  Future<Map<String, StudyGoalRow>> goals() async => {};
+
+  @override
   Future<List<ScheduleModelRow>> scheduleModels() async => [];
 
   @override

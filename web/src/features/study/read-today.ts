@@ -47,7 +47,7 @@ export type TodayAnswer = {
  * answer stored in it, across every deck, oldest first, its load, and the stored state of
  * every reviewed card. `readAt` is the time before the reads, so an answer stored by then is in
  * them. With [streak], also how many study days in a
- * row before today hold an answer; with [week], the cards of each of the last seven study days,
+ * row before today were met; with [week], the cards of each of the last seven study days,
  * counted as 기록 counts them; with [model], the FSRS version its account runs. The day is read in the zone the browser names in its cookie, or
  * `fallbackTimeZone` without one.
  */
@@ -323,10 +323,10 @@ async function readWeek(
 }
 
 /**
- * How many study days in a row end the day before [start] with an answer, which the server's
+ * How many study days in a row were met up to the day before [start], which the server's
  * `study_streak_before` counts in one request.
  */
-async function readStreakBefore(
+export async function readStreakBefore(
   supabase: Awaited<ReturnType<typeof createClient>>,
   start: number,
   timeZone: string,

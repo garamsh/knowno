@@ -317,6 +317,13 @@ class StudyRepository {
   Future<void> saveGoal(DayGoal goal, {required DateTime at}) =>
       _read(() => _db.transaction(() => storeGoal(_db, goal, at: at)));
 
+  /// Every study day's stored goal, by its day.
+  Future<Map<String, StudyGoalRow>> goals() => _read(
+    () async => {
+      for (final row in await _db.select(_db.studyGoals).get()) row.day: row,
+    },
+  );
+
   /// Every review, oldest first, whether or not its card is
   /// live.
   Future<List<ReviewRow>> reviews() => _read(

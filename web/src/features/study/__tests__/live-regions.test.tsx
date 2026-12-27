@@ -40,7 +40,7 @@ function plan(resumed: boolean): SessionPlan {
       answers: resumed
         ? [{ cardId: "done" as CardId, answer: "know", reviewedAt: start - 1000, durationMs: 0 }]
         : [],
-      answeredAnyDeck: resumed,
+      met: false,
       streakBefore: 0,
     },
   };

@@ -25,7 +25,7 @@ import { textContent } from "@/testing/content";
 /** A day with no answer stored in it before the session. */
 const noAnswerToday = {
   answers: [],
-  answeredAnyDeck: false,
+  met: false,
   streakBefore: 0,
 };
 

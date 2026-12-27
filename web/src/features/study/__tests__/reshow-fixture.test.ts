@@ -86,7 +86,7 @@ describe("a missed card shown again", () => {
             reviewedAt: Date.parse(lastReview),
             durationMs: 0,
           })),
-          answeredAnyDeck: missed.length > 0,
+          met: false,
           streakBefore: 0,
         },
       },

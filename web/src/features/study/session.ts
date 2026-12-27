@@ -86,9 +86,9 @@ export type SessionPlan = {
   today: {
     /** The answers stored today for the decks' cards before the session opened. */
     answers: { cardId: CardId; answer: Answer; reviewedAt: number; durationMs: number }[];
-    /** Whether an answer is stored today in any deck. */
-    answeredAnyDeck: boolean;
-    /** Study days in a row before today holding an answer. */
+    /** Whether the day's goal was met before the session opened. */
+    met: boolean;
+    /** Study days in a row before today whose goal was met. */
     streakBefore: number;
   };
 };
@@ -124,7 +124,7 @@ export type Completion = {
   cards: number;
   /** The time the cards were on screen before their answers. */
   timeSpentMs: number;
-  /** Study days in a row with an answer, across every deck. */
+  /** Study days in a row whose goal was met, today's included once it is. */
   streak: number;
 };
 
@@ -197,6 +197,8 @@ export class StudySession {
   private pausedAt: number | null = null;
   /** The time hidden since the card on screen was shown, up to `pausedAt`. */
   private awayMs = 0;
+  /** Whether the day's goal was met at any time. */
+  private met = false;
   private snapshot: SessionView;
 
   constructor(
@@ -407,11 +409,13 @@ export class StudySession {
       ...this.plan.today.answers,
       ...written.map(({ review }) => ({ durationMs: review.durationMs })),
     ];
-    const studiedToday = this.plan.today.answeredAnyDeck || written.length > 0;
+    const met = this.met;
+    // Past the day's end it can no longer be met.
+    const before = met || this.clock() < this.plan.day.end ? this.plan.today.streakBefore : 0;
     return {
       cards,
       timeSpentMs: answers.reduce((sum, { durationMs }) => sum + durationMs, 0),
-      streak: this.plan.today.streakBefore + (studiedToday ? 1 : 0),
+      streak: before + (met ? 1 : 0),
     };
   }
 
@@ -438,6 +442,10 @@ export class StudySession {
       this.plan.day,
     );
     const done = [...places.values()].filter((place) => place === "done").length;
+    // A day once met stays so, and one whose goal is not kept is met by its first answer.
+    this.met ||=
+      this.plan.today.met ||
+      (this.answers.length > 0 && (!this.plan.goal || goalWith(this.plan.goal, done).met));
     const earlier = this.answers.length === 0 ? this.plan.earlier : null;
     const answered = new Set([
       ...this.plan.today.answers.map(({ cardId }) => cardId),

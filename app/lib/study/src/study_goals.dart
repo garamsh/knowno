@@ -16,6 +16,9 @@ import 'today.dart';
 @visibleForTesting
 DateTime firstGoalDay = DateTime.utc(2027, 1, 4);
 
+/// Whether the goal of the study day of [date] is kept.
+bool keepsGoal(DateTime date) => !date.isBefore(firstGoalDay);
+
 /// How many study days back [settlePastGoals] looks for a day that two
 /// devices finished between them.
 const _settledDays = 14;
@@ -81,7 +84,7 @@ Future<void> storeGoal(
   DayGoal goal, {
   required DateTime at,
 }) async {
-  if (goal.date.isBefore(firstGoalDay)) return;
+  if (!keepsGoal(goal.date)) return;
   final day = goalDay(goal.date);
   final stored = await (db.select(
     db.studyGoals,

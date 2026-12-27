@@ -100,7 +100,7 @@ export async function Study({
       sounds: { front: sounds(card.front), back: sounds(card.back) },
     }),
   }));
-  const { day, answers, states, readAt, load, streakBefore, dailyMinutes, model } = today.today;
+  const { day, answers, states, readAt, load, dailyMinutes, model } = today.today;
   // A signed address differs on every read of the same card.
   const version = createHash("sha256")
     .update(
@@ -118,8 +118,8 @@ export async function Study({
   // The day's goal is over every deck, whichever ones are studied (ADR 0331).
   const date = studyDateOf(day.start, today.today.timeZone);
   const every = dayPlanOf(whole.library.cards, states, day, answers);
-  const unkept = await keepGoals(today.today, whole.library.cards, every);
-  if (unkept) return <Failure failure={unkept} back={back} />;
+  const goals = await keepGoals(today.today, whole.library.cards, every);
+  if ("failure" in goals) return <Failure failure={goals.failure} back={back} />;
   const taken = new Set([...plan.selected.cards, ...plan.relearn].map((card) => card.id));
   const more = [
     ...plan.selected.waiting,
@@ -175,8 +175,8 @@ export async function Study({
             reviewedAt,
             durationMs,
           })),
-          answeredAnyDeck: answers.length > 0,
-          streakBefore,
+          met: goals.kept.met,
+          streakBefore: goals.kept.streakBefore,
         },
       }}
     />

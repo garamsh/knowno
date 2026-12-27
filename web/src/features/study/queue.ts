@@ -199,25 +199,6 @@ export function studyDay(
   };
 }
 
-/**
- * How many study days in a row in [timeZone] hold one of [answers]: counted back from the day
- * holding [now] when it holds one, otherwise from the day before, so a day not yet studied
- * breaks nothing until it ends.
- */
-export function streak(answers: Iterable<number>, now: number, timeZone: string): number {
-  const days = new Set<number>();
-  for (const answer of answers) days.add(studyDayStart(answer, timeZone));
-  const before = (day: number) => studyDayStart(day - 1000, timeZone);
-  let day = studyDayStart(now, timeZone);
-  if (!days.has(day)) day = before(day);
-  let count = 0;
-  while (days.has(day)) {
-    count += 1;
-    day = before(day);
-  }
-  return count;
-}
-
 /** What a session over some cards would study today, and whether its reviews are a backlog. */
 export type TodayCount = { review: number; fresh: number; backlog: boolean };
 

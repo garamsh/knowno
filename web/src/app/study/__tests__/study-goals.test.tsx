@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -221,5 +221,40 @@ describe("the days' goals", () => {
     expect(new Set(postgrest.rows.study_goals.map((row) => row.user_id))).toEqual(
       new Set([testUser.id]),
     );
+  });
+
+  it("carry the streak on 홈 over the days just found to have held no card, and end it at one partly done", async () => {
+    seedStudied("fr", start - 5 * day, start + 9 * day);
+    await render(Today, {});
+    const week = () => within(screen.getByRole("region", { name: /일 연속$/ })).getByRole("img");
+    expect(screen.getByRole("heading", { name: "1일 연속" })).toBeVisible();
+    expect(week()).toHaveAccessibleName(
+      /^\S+, 안 함\. \S+, 채움\. (?:\S+, 볼 카드 없음\. ){4}오늘, 볼 카드 없음$/,
+    );
+
+    // Control: with the day answered in partly done, no day is met.
+    postgrest.seed("study_goals", {
+      day: "2026-01-10",
+      goal: 4,
+      finished: 1,
+      met: false,
+      updated_at: new Date(start - 5 * day).toISOString(),
+    });
+    cleanup();
+    await render(Today, {});
+    expect(screen.getByRole("heading", { name: "0일 연속" })).toBeVisible();
+    expect(week()).toHaveAccessibleName(/^\S+, 안 함\. \S+, 4장 중 1장\. /);
+  });
+
+  it("add today to the streak once every deck's cards are done, and not before", async () => {
+    seedDeck(postgrest, "fr", ["chat"]);
+    seedDeck(postgrest, "es", ["gato"]);
+    await open("fr");
+    await press("{ArrowRight}");
+    // The session's cards are done, and the day's are not.
+    expect(await screen.findByRole("dialog")).toHaveAccessibleDescription(/ · 0일 연속$/);
+    await open("es");
+    await press("{ArrowRight}");
+    expect(await screen.findByRole("dialog")).toHaveAccessibleDescription(/ · 1일 연속$/);
   });
 });

@@ -54,7 +54,7 @@ function session(
         reviewedAt: start - 1000,
         durationMs: 0,
       })),
-      answeredAnyDeck: stored > 0,
+      met: false,
       streakBefore: 0,
     },
   };
@@ -172,7 +172,7 @@ describe("today's list in the session", () => {
           reviewedAt: start - 1000,
           durationMs: 0,
         })),
-        answeredAnyDeck: relearn.length > 0,
+        met: false,
         streakBefore: 0,
       },
     };
