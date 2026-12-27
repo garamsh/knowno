@@ -5,12 +5,13 @@ import 'package:flutter/material.dart';
 import '../../design/app_icon.dart';
 import '../../design/app_list_row.dart';
 import '../../design/app_search_field.dart';
+import '../../design/empty_state.dart';
 import '../../design/screen_skeleton.dart';
 import '../../design/theme.dart';
 import '../../l10n/app_localizations.dart';
+import 'choices.dart';
 import 'failure.dart';
 import 'failure_message.dart';
-import 'list_message.dart';
 import 'model.dart';
 import 'public_deck_screen.dart';
 import 'sharing_service.dart';
@@ -30,6 +31,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
   /// How long typing pauses before the search runs.
   static const _searchDelay = Duration(milliseconds: 300);
 
+  final _field = TextEditingController();
   late final StreamSubscription<bool> _online;
 
   /// Whether the device is online; null until the first report.
@@ -53,6 +55,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
   void dispose() {
     _typing?.cancel();
     _online.cancel();
+    _field.dispose();
     super.dispose();
   }
 
@@ -67,6 +70,13 @@ class _BrowseScreenState extends State<BrowseScreen> {
       _search = search;
       _load();
     });
+  }
+
+  void _clearSearch() {
+    _typing?.cancel();
+    _field.clear();
+    _search = '';
+    _load();
   }
 
   Future<void> _open(PublicDeckSummary deck) async {
@@ -85,6 +95,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
       title: l10n.browse,
       search: AppSearchField(
         hint: l10n.searchPublicDecks,
+        controller: _field,
         onChanged: _onSearch,
         onSubmitted: (search) {
           _typing?.cancel();
@@ -94,82 +105,94 @@ class _BrowseScreenState extends State<BrowseScreen> {
       ),
       body: [
         SliverToBoxAdapter(
-          child: SegmentedButton<BrowseSort>(
-            showSelectedIcon: false,
-            segments: [
-              ButtonSegment(
-                value: BrowseSort.newest,
-                label: Text(l10n.sortNewest),
-              ),
-              ButtonSegment(
-                value: BrowseSort.mostCopied,
-                label: Text(l10n.sortMostCopied),
-              ),
+          child: Segments(
+            choices: [
+              (title: l10n.sortNewest, value: BrowseSort.newest),
+              (title: l10n.sortMostCopied, value: BrowseSort.mostCopied),
             ],
-            selected: {_sort},
-            onSelectionChanged: (selected) {
-              _sort = selected.single;
+            chosen: _sort,
+            onChosen: (sort) {
+              if (sort == _sort) return;
+              _sort = sort;
               _load();
             },
           ),
         ),
         SliverPadding(
           padding: const EdgeInsets.only(top: AppSpace.s16),
-          sliver: SliverList.list(children: _results(l10n)),
+          sliver: _results(l10n),
         ),
       ],
     );
   }
 
-  List<Widget> _results(AppLocalizations l10n) {
+  Widget _results(AppLocalizations l10n) {
     if (_isOnline == false) {
-      return [ListMessage(l10n.browseOffline, icon: AppGlyph.offline)];
+      return SliverEmptyState(
+        title: l10n.browseOffline,
+        line: l10n.browseOfflineLine,
+      );
     }
     final decks = _decks;
-    if (decks == null) return [const _Progress()];
-    return [
-      FutureBuilder(
-        future: decks,
-        builder: (context, snapshot) => switch (snapshot) {
-          AsyncSnapshot(hasData: true, :final data?) when data.isEmpty =>
-            ListMessage(
-              _search.trim().isEmpty
-                  ? l10n.noPublicDecks
-                  : l10n.noPublicMatches,
-            ),
-          AsyncSnapshot(hasData: true, :final data?) => Column(
-            children: [
-              for (final deck in data)
-                AppListRow(
-                  title: deck.name,
-                  subtitle: l10n.publicDeckLine(
-                    deck.ownerName.value,
-                    deck.cardCount,
-                    deck.copyCount,
-                  ),
-                  trailing: AppIcon(
-                    AppGlyph.chevronRight,
-                    color: AppColors.of(context).muted,
-                  ),
-                  onTap: () => _open(deck),
+    if (decks == null) return const _Progress();
+    return FutureBuilder(
+      future: decks,
+      builder: (context, snapshot) => switch (snapshot) {
+        // A read under way keeps the last one's rows, but not what it said of
+        // another search.
+        AsyncSnapshot(
+          connectionState: ConnectionState.done,
+          hasData: true,
+          :final data?,
+        )
+            when data.isEmpty =>
+          _empty(l10n),
+        AsyncSnapshot(hasData: true, :final data?) => SliverList.list(
+          children: [
+            for (final deck in data)
+              AppListRow(
+                title: deck.name,
+                subtitle: l10n.publicDeckLine(
+                  deck.ownerName.value,
+                  deck.cardCount,
+                  deck.copyCount,
                 ),
-            ],
-          ),
-          AsyncSnapshot(:final error?, :final stackTrace) => ListMessage(
-            switch (error) {
-              SharingFailure() => describeSharingFailure(l10n, error),
-              _ => Error.throwWithStackTrace(
-                error,
-                stackTrace ?? StackTrace.current,
+                trailing: AppIcon(
+                  AppGlyph.chevronRight,
+                  color: AppColors.of(context).muted,
+                ),
+                onTap: () => _open(deck),
               ),
-            },
-            icon: error is SharingOffline ? AppGlyph.offline : null,
-            onRetry: _load,
-          ),
-          _ => const _Progress(),
-        },
-      ),
-    ];
+          ],
+        ),
+        AsyncSnapshot(:final error?, :final stackTrace) => SliverEmptyState(
+          title: l10n.browseFailed,
+          line: switch (error) {
+            SharingFailure() => describeSharingFailure(l10n, error),
+            _ => Error.throwWithStackTrace(
+              error,
+              stackTrace ?? StackTrace.current,
+            ),
+          },
+          action: (label: l10n.retry, onPressed: _load),
+        ),
+        _ => const _Progress(),
+      },
+    );
+  }
+
+  Widget _empty(AppLocalizations l10n) {
+    final search = _search.trim();
+    return search.isEmpty
+        ? SliverEmptyState(
+            title: l10n.noPublicDecks,
+            line: l10n.noPublicDecksLine,
+          )
+        : SliverEmptyState(
+            title: l10n.noDeckMatches(search),
+            line: l10n.searchOtherWords,
+            action: (label: l10n.clearSearch, onPressed: _clearSearch),
+          );
   }
 }
 
@@ -178,11 +201,13 @@ class _Progress extends StatelessWidget {
   const _Progress();
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => SliverPadding(
     padding: const EdgeInsets.symmetric(vertical: AppSpace.s40),
-    child: Center(
-      child: CircularProgressIndicator(
-        semanticsLabel: AppLocalizations.of(context).loading,
+    sliver: SliverToBoxAdapter(
+      child: Center(
+        child: CircularProgressIndicator(
+          semanticsLabel: AppLocalizations.of(context).loading,
+        ),
       ),
     ),
   );

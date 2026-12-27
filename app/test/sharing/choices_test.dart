@@ -49,6 +49,41 @@ void main() {
     await expectLater(tester, meetsGuideline(textContrastGuideline));
   });
 
+  testWidgets('a segment of one line is as high as one that takes two', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await _pump(
+      tester,
+      // As on a screen, where the height is not bounded.
+      SingleChildScrollView(
+        child: Segments(
+          choices: const [
+            (title: 'One', value: 1),
+            (title: 'A title far too long for one line of its half', value: 2),
+          ],
+          chosen: 1,
+          onChosen: (_) {},
+        ),
+      ),
+    );
+    final [one, two] = [
+      for (final title in [
+        'One',
+        'A title far too long for one line of its half',
+      ])
+        tester.getSize(
+          find
+              .ancestor(of: find.text(title), matching: find.byType(Material))
+              .first,
+        ),
+    ];
+    expect(two.height, greaterThan(kMinInteractiveDimension));
+    expect(one.height, two.height);
+  });
+
   testWidgets('the chosen row alone has a check, and a tap chooses a row', (
     tester,
   ) async {

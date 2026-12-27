@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:knowno/design/app_button.dart';
 import 'package:knowno/design/app_text_field.dart';
+import 'package:knowno/design/mascot.dart';
 import 'package:knowno/sharing/sharing.dart';
 
 import '../word_breaks.dart';
@@ -134,7 +136,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
     expect(_listed(tester), isEmpty);
-    expect(shownText('No notes match. Try other words.'), findsOneWidget);
+    // What was searched, with the one way on, which empties the field.
+    expect(shownText('No note matches ‘italian’'), findsOneWidget);
+    expect(find.byType(Mascot), findsNothing);
+    final clear = tester.widget<AppButton>(find.byType(AppButton));
+    expect(clear.variant, AppButtonVariant.secondary);
+    await app.tapText('Clear search');
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '',
+    );
+    expect(_listed(tester), ['French', 'German', 'Spanish']);
     await app.close();
   });
 
@@ -144,10 +156,12 @@ void main() {
     final app = await SharingApp.open(tester, server: _server(), online: false);
     await app.browse();
 
+    expect(shownText("You're offline"), findsOneWidget);
     expect(
-      shownText("You're offline. Public notes appear once you're connected."),
+      shownText("Public notes appear once you're connected"),
       findsOneWidget,
     );
+    expect(find.byType(AppButton), findsNothing, reason: 'it lists by itself');
     expect(_listed(tester), isEmpty);
     expect(app.server.listings, isEmpty);
 
@@ -165,6 +179,7 @@ void main() {
     final app = await SharingApp.open(tester, server: server);
     await app.browse();
 
+    expect(shownText("Couldn't load public notes"), findsOneWidget);
     expect(
       shownText("You're offline. Check your connection and try again."),
       findsOneWidget,

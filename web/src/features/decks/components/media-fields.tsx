@@ -418,7 +418,7 @@ function BoxTools({
             const answer = event.target.value;
             change(boxes.map((each, at) => (at === index ? { ...each, answer } : each)));
           }}
-          className="min-h-field w-full rounded-field border border-outline bg-surface px-4 text-body text-ink focus:outline-2 focus:outline-ink"
+          className="min-h-field w-full rounded-field border border-outline bg-surface px-4 text-body text-ink focus:outline-2 focus:outline-accent"
         />
       </label>
       <div className="flex flex-wrap">

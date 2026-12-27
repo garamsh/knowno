@@ -108,7 +108,7 @@ function CardRow({
       >
         <span
           aria-hidden
-          className={`mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border text-body ${selected ? "border-ink bg-ink text-on-ink" : "border-outline"}`}
+          className={`mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border text-body ${selected ? "border-accent bg-accent text-on-primary" : "border-outline"}`}
         >
           {selected ? "✓" : ""}
         </span>

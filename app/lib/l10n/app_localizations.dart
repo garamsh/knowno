@@ -1852,20 +1852,32 @@ abstract class AppLocalizations {
   /// Browse screen with no public deck.
   ///
   /// In ko, this message translates to:
-  /// **'아직 공개된 노트가 없어요. 내 노트를 공개해 처음으로 나눠 보세요.'**
+  /// **'아직 공개된 노트가 없어요'**
   String get noPublicDecks;
 
-  /// Browse search with no match.
+  /// Under noPublicDecks.
   ///
   /// In ko, this message translates to:
-  /// **'찾는 노트가 없어요. 다른 단어로 검색해 보세요.'**
-  String get noPublicMatches;
+  /// **'내 노트를 공개해 처음으로 나눠 보세요'**
+  String get noPublicDecksLine;
+
+  /// Browse screen whose list could not be read, over why and a retry.
+  ///
+  /// In ko, this message translates to:
+  /// **'공개 노트를 불러오지 못했어요'**
+  String get browseFailed;
 
   /// Browse screen while offline.
   ///
   /// In ko, this message translates to:
-  /// **'인터넷에 연결되지 않았어요. 연결되면 공개 노트를 볼 수 있어요.'**
+  /// **'인터넷에 연결되지 않았어요'**
   String get browseOffline;
+
+  /// Under browseOffline.
+  ///
+  /// In ko, this message translates to:
+  /// **'연결되면 공개 노트를 볼 수 있어요'**
+  String get browseOfflineLine;
 
   /// Label of a progress indicator.
   ///
@@ -4026,7 +4038,7 @@ abstract class AppLocalizations {
   /// **'서버 주소를 복사했어요'**
   String get aiServerCopied;
 
-  /// Subtitle of a locked AI connection row on the free plan.
+  /// The AI connection group's one row on the free plan; a tap opens the purchase sheet.
   ///
   /// In ko, this message translates to:
   /// **'플러스에서 쓸 수 있어요'**

@@ -9,7 +9,7 @@ import { Sheet } from "@/design/sheet";
 import { RowMenu } from "@/design/row-menu";
 
 const fieldClass =
-  "mt-2 min-h-field w-full rounded-field border border-outline bg-surface px-4 py-3 text-body text-ink focus:outline-2 focus:outline-ink";
+  "mt-2 min-h-field w-full rounded-field border border-outline bg-surface px-4 py-3 text-body text-ink focus:outline-2 focus:outline-accent";
 
 /** A meaning as the sheet edits it: its own key, so its row moves with it, and whether it is kept. */
 type SenseDraft = { key: number; sense: Sense; meaning: string; kept: boolean };
@@ -178,7 +178,7 @@ function SenseRow({
       >
         <span
           aria-hidden
-          className={`flex size-6 items-center justify-center rounded-full border ${draft.kept ? "border-ink bg-ink text-on-ink" : "border-outline"}`}
+          className={`flex size-6 items-center justify-center rounded-full border ${draft.kept ? "border-accent bg-accent text-on-primary" : "border-outline"}`}
         >
           {draft.kept && <AppIcon name="check" className="size-4" />}
         </span>

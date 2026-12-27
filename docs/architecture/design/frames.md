@@ -27,7 +27,7 @@ The phone draws it as `ScreenSkeleton` (`app/lib/design/screen_skeleton.dart`), 
 
 - 홈 (`home_tab.dart`): the day's hero on its sky with the profile button, no title, list or primary of the frame.
 - Chat with 말랑이 (`chat_screen.dart`): a header with the character's face, a reversed list that grows from its foot and a composer, not a title over a body.
-- Study (`study_screen.dart`), the card preview (`card_preview_screen.dart`), the card editor (`card_editor_screen.dart`) and the spreadsheet import (`spreadsheet_import_screen.dart`): a top bar of their own (a close, the progress and count, or "미리보기") in place of the back bar; the editor's title is `ScreenTitle` at the head of its form, as the skeleton draws it.
+- Study (`study_screen.dart`), the card preview (`card_preview_screen.dart`), the card editor (`card_editor_screen.dart`) and the spreadsheet import (`spreadsheet_import_screen.dart`): a top bar of their own (a close, the progress and count, or "미리보기") in place of the back bar; the preview's title is `ScreenTitle` over its card, and the editor's at the head of its form, as the skeleton draws it.
 - Photo import (`photo_import/`, with the photo viewer): a full-screen flow with a close in its top bar and a bottom bar of its own table.
 - The daily-minutes screen (`daily_minutes_sheet.dart`): the picker, a sheet or a screen with its two buttons, whose title the picker draws.
 - Sign-in and sign-in by email: shown before the user is signed in; sign-in by email has its `ScreenTitle` under the way back.

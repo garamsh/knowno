@@ -160,7 +160,7 @@ How the setting the day's new cards fill is changed: in the first-run step, and 
 
 ### The card editor's preview
 
-- `CardPreviewScreen` is the card editor's "미리보기" ([ADR 0168](adr/0168-draw-the-card-editor-s-preview-with-study-s-own-faces-at-study-s-size-exported-by-study-and-handed-to-the-editor-by-home.md), [ADR 0117](adr/0117-draw-the-card-editor-as-one-group-per-side-with-a-full-screen-preview-and-every-action-in-words-or-a-row-menu.md)): a full screen titled "미리보기" with a close button, holding one card over the editor's 칸, centred, and a line under it saying what a tap does.
+- `CardPreviewScreen` is the card editor's "미리보기" ([ADR 0168](adr/0168-draw-the-card-editor-s-preview-with-study-s-own-faces-at-study-s-size-exported-by-study-and-handed-to-the-editor-by-home.md), [ADR 0117](adr/0117-draw-the-card-editor-as-one-group-per-side-with-a-full-screen-preview-and-every-action-in-words-or-a-row-menu.md)): a full screen titled "미리보기" with a close button, holding one card over the editor's 칸, centred under the title, and a line under it saying what a tap does.
 - The card is drawn by study's own faces, at the size `StudyStyle.cardHeight` gives study's cards, under a top bar of study's height:
   - first the current card's face, its front alone or a whole card's 칸 with each blank a box on the hatch, in the size its length gives, with "카드를 탭하면 답이 보여요";
   - after a tap, the previous card's face, front over back or the 칸 revealed, on the theme's `edge` in place of a grade's line, with "다시 탭하면 앞면으로 돌아가요", or "다시 탭하면 빈칸으로 돌아가요" for a card drawn whole.

@@ -1170,15 +1170,19 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get noPublicDecks =>
-      'No public notes yet. Publish one of yours to be the first.';
+  String get noPublicDecks => 'No public notes yet';
 
   @override
-  String get noPublicMatches => 'No notes match. Try other words.';
+  String get noPublicDecksLine => 'Publish one of yours to be the first';
 
   @override
-  String get browseOffline =>
-      'You\'re offline. Public notes appear once you\'re connected.';
+  String get browseFailed => 'Couldn\'t load public notes';
+
+  @override
+  String get browseOffline => 'You\'re offline';
+
+  @override
+  String get browseOfflineLine => 'Public notes appear once you\'re connected';
 
   @override
   String get loading => 'Loading';

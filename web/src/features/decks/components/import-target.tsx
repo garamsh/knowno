@@ -87,7 +87,7 @@ export function NewTargetSheet({
             onChange={(event) => {
               rename(event.target.value);
             }}
-            className="mt-2 min-h-field w-full rounded-field border border-outline bg-surface px-4 text-body text-ink focus:outline-2 focus:outline-ink"
+            className="mt-2 min-h-field w-full rounded-field border border-outline bg-surface px-4 text-body text-ink focus:outline-2 focus:outline-accent"
           />
         </label>
         {message && (

@@ -13,9 +13,9 @@ import 'word_break.dart';
 ///
 /// Where the user has made nothing yet, [first], the thinking mascot stands
 /// over it and the action is the screen's primary. A search that finds nothing
-/// draws no mascot, and its action is a secondary button. A failure draws none
-/// either: its [picture] is what it failed on, and its actions, at the
-/// screen's foot, leave [action] null. Both say so as they come.
+/// draws no mascot, and its action is a secondary button, as the retry of a
+/// failed read is. A photo that failed is the [picture], and its actions, at
+/// the screen's foot, leave [action] null. Both say so as they come.
 class SliverEmptyState extends StatelessWidget {
   const SliverEmptyState({
     super.key,
