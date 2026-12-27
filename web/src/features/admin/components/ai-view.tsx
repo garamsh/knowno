@@ -374,7 +374,7 @@ function Panel({
   draft: AiConfiguration | null;
   versions: PromptVersion[];
   diff: { before: string; after: string } | null;
-  /** Where ✕ and 취소 lead. */
+  /** Where 닫기 and 취소 lead. */
   close: string;
   timeZone: string;
 }) {
