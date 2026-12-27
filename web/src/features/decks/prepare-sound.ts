@@ -1,4 +1,5 @@
 import { sha256Of } from "./prepare-image";
+import { soundOnly } from "./sound-only";
 
 /** The phone's `maxAudioDuration` and `maxAudioBytes`: a sound's limits (ADR 0112). */
 export const maxSoundMs = 60_000;
@@ -12,9 +13,9 @@ export type SoundProblem = "unreadable" | "tooLarge";
 
 /**
  * Prepares a sound as the phone's `prepareAudio` holds it to its limits: a recording of
- * [durationMs], or a picked `.m4a` or `.mp3` kept as it is, its length read by [lengthOf], the
- * browser's player unless a test passes one. One past 60 seconds or 5 MiB is `tooLarge`; one of
- * another kind, or that no player reads, `unreadable`.
+ * [durationMs], or a picked `.m4a` or `.mp3` as [soundOnly] leaves it, its length read by
+ * [lengthOf], the browser's player unless a test passes one. One past 60 seconds or 5 MiB is
+ * `tooLarge`; one of another kind, cut short, or that no player reads, `unreadable`.
  */
 export async function prepareSound(
   file: Blob,
@@ -25,10 +26,22 @@ export async function prepareSound(
     return "unreadable";
   if (file.size === 0) return "unreadable";
   if (file.size > maxSoundBytes) return "tooLarge";
-  const length = durationMs ?? (await lengthOf(file));
+  const sound = durationMs === undefined ? await picked(file) : file;
+  if (!sound) return "unreadable";
+  const length = durationMs ?? (await lengthOf(sound));
   if (length === null || !Number.isFinite(length) || length <= 0) return "unreadable";
   if (length > maxSoundMs) return "tooLarge";
-  return { file, sha256: await sha256Of(file), durationMs: Math.max(1, Math.round(length)) };
+  return {
+    file: sound,
+    sha256: await sha256Of(sound),
+    durationMs: Math.max(1, Math.round(length)),
+  };
+}
+
+/** [file] as [soundOnly] leaves it, of its own type; null where it cannot be read. */
+async function picked(file: Blob): Promise<Blob | null> {
+  const bytes = soundOnly(new Uint8Array(await file.arrayBuffer()));
+  return bytes && new Blob([bytes], { type: file.type });
 }
 
 /** How long the browser's player says [file] plays, in milliseconds; null where it cannot. */

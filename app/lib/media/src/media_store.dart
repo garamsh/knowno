@@ -9,6 +9,7 @@ import 'failure.dart';
 import 'model.dart';
 import 'pixels_only.dart';
 import 'server.dart';
+import 'sound_only.dart';
 
 /// The user's media on this device: each file kept in [directory] under its
 /// id, the queue of files waiting to be uploaded and the queue of files the
@@ -60,7 +61,7 @@ class MediaStore {
   /// The files of [ids] in [owner]'s folder, each copied onto the device
   /// under a new id as it arrives, so only the files in flight are held in
   /// memory, and not yet queued (ADR 0113). A picture is kept as [pixelsOnly]
-  /// leaves it. An id is absent when the server holds no file the user may
+  /// leaves it and a sound as [soundOnly] does. An id is absent when the server holds no file the user may
   /// read, its bytes are of no type the bucket takes or cannot be read, or
   /// the network fails [fetchAttempts] times.
   ///
@@ -89,7 +90,10 @@ class MediaStore {
       try {
         final file = await _server.download(id, owner: owner);
         if (file == null) return null;
-        bytes = pixelsOnly(file);
+        bytes = switch (mediaTypeOf(file)) {
+          (MediaKind.audio, _) => soundOnly(file),
+          _ => pixelsOnly(file),
+        };
       } on MediaUnreadable {
         return null;
       } on MediaFailure {

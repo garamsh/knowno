@@ -4,7 +4,12 @@
  */
 
 import { SupabaseError } from "../_shared/auth.ts";
-import type { Store } from "../_shared/store.ts";
+import {
+  type Deck,
+  listDecks,
+  type Store,
+  takenCardIds,
+} from "../_shared/store.ts";
 import { callTool, type ToolDeps } from "../_shared/tools.ts";
 import {
   type Answer,
@@ -16,7 +21,7 @@ import {
   refuseSuspended,
   storeOf,
 } from "./answer.ts";
-import { parseProposal, type Proposal } from "./tools.ts";
+import { parseProposal, type Proposal, type ProposedCard } from "./tools.ts";
 
 /** A commit's answer: what the write tool answered, or why nothing was written. */
 export type Committed =
@@ -40,13 +45,13 @@ export type Committed =
 function selection(
   proposal: Proposal,
   checked: unknown,
-): Record<string, unknown>[] | string {
+): ProposedCard[] | string {
   if (
     typeof checked !== "object" || checked === null || Array.isArray(checked)
   ) {
     return "checked must map each group's id to the ids of its cards to add.";
   }
-  const chosen: Record<string, unknown>[] = [];
+  const chosen: ProposedCard[] = [];
   for (const [groupId, ids] of Object.entries(checked)) {
     const group = proposal.groups.find((one) => one.id === groupId);
     if (group === undefined) return `the proposal has no group ${groupId}.`;
@@ -58,10 +63,25 @@ function selection(
       if (card === undefined) {
         return `group ${groupId} has no card ${String(id)}.`;
       }
-      chosen.push(card.card);
+      chosen.push(card);
     }
   }
   return chosen.length === 0 ? "no card is checked." : chosen;
+}
+
+/**
+ * The live note of [proposal]'s name made since it was proposed, or null. The chat goes on with a new
+ * note's draft in another of the same name, so the first of them added makes the note of both.
+ */
+async function noteMadeSince(
+  proposal: Proposal,
+  store: Store,
+): Promise<Deck | null> {
+  // Both ids are version 7 uuids made here, which sort by the time they were made.
+  const made = (await listDecks(store)).find(({ id, name }) =>
+    name === proposal.deck.name && id > proposal.id
+  );
+  return made === undefined ? null : { id: made.id, name: made.name };
 }
 
 /** Writes the checked cards of [proposal] for the caller behind [store]. */
@@ -71,8 +91,11 @@ export async function commit(
   store: Store,
   deps: ToolDeps,
 ): Promise<Committed> {
-  const cards = selection(proposal, checked);
-  if (typeof cards === "string") return { kind: "bad_request", message: cards };
+  const chosen = selection(proposal, checked);
+  if (typeof chosen === "string") {
+    return { kind: "bad_request", message: chosen };
+  }
+  const cards = chosen.map(({ card }) => card);
   const deckId = proposal.deck.id;
   if (proposal.kind === "changes") {
     if (deckId === null) {
@@ -90,7 +113,14 @@ export async function commit(
       }
       : { kind: "refused", message: reasons(changed.value) };
   }
-  let deck = deckId === null ? null : { id: deckId, name: proposal.deck.name };
+  // A card keeps its draft's id, by which a later message finds it (`added.ts`). An id taken, by a
+  // card added before or one deleted since, is not given again.
+  const taken = await takenCardIds(store, chosen.map(({ id }) => id));
+  const cardIds = chosen.map(({ id }) => taken.has(id) ? null : id);
+  let deck = deckId === null
+    ? await noteMadeSince(proposal, store)
+    : { id: deckId, name: proposal.deck.name };
+  const making = deck === null;
   if (deck === null) {
     const created = await callTool(
       "create_deck",
@@ -113,7 +143,7 @@ export async function commit(
     "add_cards",
     { deck_id: deck.id, cards },
     store,
-    deps,
+    { ...deps, cardIds },
   );
   if (added.kind === "result" && wrote(added.value, "added")) {
     return { kind: "written", deck, result: added.value };
@@ -122,7 +152,7 @@ export async function commit(
     ? added.message
     : reasons(added.value);
   // A note this commit made is not left empty, so a retry makes no second one.
-  if (deckId === null) {
+  if (making) {
     const deleted = await callTool(
       "delete_deck",
       { deck_id: deck.id },

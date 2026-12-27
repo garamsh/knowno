@@ -1,7 +1,6 @@
 /**
  * The photo jobs' worker (ADR 0198): one invocation of `POST /assistant/jobs/work` reads photos off
- * the queue in three lanes, each photo one model call with the plan's assistant configuration, for
- * as long as the platform's wall clock leaves room for a whole read, and then hands what is left to
+ * the queue in three lanes, each photo read by the model its step names, for as long as the platform's wall clock leaves room for a whole read, and then hands what is left to
  * a fresh invocation.
  */
 
@@ -26,6 +25,7 @@ import {
   type StepUsage,
   unclearedJobs,
   unreadPhotos,
+  UNSURE_HEADING,
 } from "./jobs.ts";
 import {
   ADAPTERS,
@@ -37,6 +37,13 @@ import {
   sseEvents,
   StreamError,
 } from "./providers.ts";
+import {
+  jpegAddress,
+  liesAs,
+  LYING_RULE,
+  QUARTERS,
+  turned,
+} from "./upright.ts";
 
 /**
  * How long one invocation takes steps for, under the 150 s wall clock of the Free plan and the
@@ -63,9 +70,22 @@ Write down what the page teaches, faithfully and completely, in Markdown:
 - keep its headings and sections, such as a unit or a chapter, as headings;
 - lists as lists, and tables as Markdown tables with their rows and columns;
 - each word or term with its meaning, example or note as the page gives them;
+- every map and diagram, however small and also where the text beside it seems to say the same, under a heading of its own and in sentences: for each arrow, from where to where it goes and what it carries; for each label, what it belongs to;
 - handwriting, highlights and marks the learner made, noted as such;
-- a part you cannot read as [?].
-Write only what the photo holds: do not make cards, summarise, translate or add facts.`;
+- a part you cannot read as [?], never as a guess.
+Write only what the photo holds: do not make cards, summarise, translate or add facts.
+Then look over what you wrote down, the handwriting first, and always end with a section headed "${UNSURE_HEADING}": one line for each place that teaches something and that you could not read, or whose words as you wrote them make no sense together. Say where on the page it is and what it is about, from its title or the words around it, in the page's language. A place you did read is not one, however small or faint it is, nor is an answer key or a page number. When there is none, write "none".`;
+
+/** A photo's first read, which also asks how the photo lies. */
+const ASKING_PROMPT = `${READING_PROMPT}\n\n${LYING_RULE}`;
+
+/** How many times a photo is turned and asked for again before it is read as it lies. */
+const MAX_TURNS_TRIED = 2;
+/**
+ * The largest photo sent again in a request's body: base64 makes it the 5 MB that Anthropic's vision
+ * guide gives as the most for one image on Amazon Bedrock, the lowest of its platforms' limits.
+ */
+const MAX_TURNED_BYTES = 3_750_000;
 
 export type WorkerDeps = {
   readonly supabase: SupabaseDeps;
@@ -105,6 +125,8 @@ export async function kick(supabase: SupabaseDeps): Promise<boolean> {
 /** What a read of one photo came to. */
 type Read = {
   readonly outcome: StepOutcome;
+  /** The model calls it took. */
+  readonly calls: number;
   readonly usage: StepUsage;
   readonly reading: string | null;
   /** Seconds the provider asked to wait before the photo is read again, when it refused with 429 or 529. */
@@ -136,9 +158,26 @@ const counted = (call: CallUsage): StepUsage => ({
   inputTokens: call.inputTokens,
   outputTokens: call.outputTokens,
   reasoningTokens: call.reasoningTokens,
+  cacheReadTokens: call.cacheReadTokens,
+  cacheWriteTokens: call.cacheWriteTokens,
 });
 
 const NOTHING: StepUsage = counted(NO_USAGE);
+
+const NOT_SENT: Read = {
+  outcome: "not_sent",
+  calls: 0,
+  usage: NOTHING,
+  reading: null,
+};
+
+const sum = (a: StepUsage, b: StepUsage): StepUsage => ({
+  inputTokens: a.inputTokens + b.inputTokens,
+  outputTokens: a.outputTokens + b.outputTokens,
+  reasoningTokens: a.reasoningTokens + b.reasoningTokens,
+  cacheReadTokens: a.cacheReadTokens + b.cacheReadTokens,
+  cacheWriteTokens: a.cacheWriteTokens + b.cacheWriteTokens,
+});
 
 /** The instructions the user gave the job, as the read's user turn carries them. */
 function readingRequest(step: Step): string {
@@ -150,28 +189,15 @@ function readingRequest(step: Step): string {
   }`;
 }
 
-/** Reads [step]'s photo with one model call of its job's configuration. */
-async function read(step: Step, deps: WorkerDeps): Promise<Read> {
-  let apiKey;
-  try {
-    apiKey = await deps.keys.get(step.provider);
-  } catch (error) {
-    if (!(error instanceof SupabaseError)) throw error;
-    apiKey = null;
-  }
-  if (apiKey === null) {
-    return { outcome: "not_sent", usage: NOTHING, reading: null };
-  }
-  let url;
-  try {
-    url = await photoUrl(step.userId, step.photoId, deps.supabase);
-  } catch (error) {
-    if (!(error instanceof SupabaseError)) throw error;
-    return { outcome: "not_sent", usage: NOTHING, reading: null };
-  }
-  if (url === null) {
-    return { outcome: "unreadable", usage: NOTHING, reading: null };
-  }
+/** One call that reads the photo at [address] by [prompt], within [limitMs]. */
+async function readOnce(
+  step: Step,
+  address: string,
+  prompt: string,
+  apiKey: string,
+  limitMs: number,
+  deps: WorkerDeps,
+): Promise<Read> {
   const adapter = ADAPTERS[step.provider];
   const started = deps.now();
   const body = JSON.stringify(adapter.body({
@@ -180,23 +206,23 @@ async function read(step: Step, deps: WorkerDeps): Promise<Read> {
       provider: step.provider,
       model: step.model,
       promptVersionId: 0,
-      prompt: READING_PROMPT,
+      prompt,
       webSearch: false,
       maxSearches: 0,
       effort: step.effort,
     },
-    system: READING_PROMPT,
+    system: prompt,
     messages: adapter.history([{
       role: "user",
       text: readingRequest(step),
-      photo: url,
+      photo: address,
     }]),
     tools: [],
+    resent: false,
   }));
   const broke = (reported: CallUsage, failure: ProviderFailure): Read => ({
-    outcome: deps.now() - started >= STEP_LIMIT_MS
-      ? "time_limit"
-      : "model_error",
+    outcome: deps.now() - started >= limitMs ? "time_limit" : "model_error",
+    calls: 1,
     usage: counted({
       ...reported,
       inputTokens: Math.max(
@@ -211,7 +237,7 @@ async function read(step: Step, deps: WorkerDeps): Promise<Read> {
   try {
     response = await deps.fetch(adapter.url, {
       method: "POST",
-      signal: deps.timeout(STEP_LIMIT_MS),
+      signal: deps.timeout(limitMs),
       headers: adapter.headers(apiKey),
       body,
     });
@@ -226,6 +252,7 @@ async function read(step: Step, deps: WorkerDeps): Promise<Read> {
       : undefined;
     return {
       outcome: "model_error",
+      calls: 1,
       usage: NOTHING,
       reading: null,
       failure,
@@ -244,9 +271,91 @@ async function read(step: Step, deps: WorkerDeps): Promise<Read> {
   }
   return {
     outcome: result.stop === "cut" ? "cut" : "ok",
+    calls: 1,
     usage: counted(result.usage),
-    reading: [...text].slice(0, MAX_READING).join(""),
+    reading: text,
   };
+}
+
+/** The bytes of the photo at [address], null when they cannot be had or are too many to send. */
+async function photoAt(
+  address: string,
+  deps: WorkerDeps,
+): Promise<Uint8Array | null> {
+  try {
+    const response = await deps.supabase.fetch(address);
+    if (!response.ok) {
+      await response.body?.cancel();
+      return null;
+    }
+    const photo = new Uint8Array(await response.arrayBuffer());
+    return photo.length > MAX_TURNED_BYTES ? null : photo;
+  } catch (error) {
+    if (!fetchFailed(error)) throw error;
+    return null;
+  }
+}
+
+/**
+ * Reads [step]'s photo with the model it names. A photo the model says lies on its side is turned and
+ * asked for again, up to `MAX_TURNS_TRIED` times, each answer added to the turn before: a model that
+ * takes left for right then sees the page upside down, and says so. Only a page it then calls upright
+ * is read turned; any other is read as it lies, so a wrong word on how it lies costs calls and never
+ * the page.
+ */
+async function read(step: Step, deps: WorkerDeps): Promise<Read> {
+  let apiKey;
+  let address;
+  try {
+    apiKey = await deps.keys.get(step.provider);
+    if (apiKey === null) return NOT_SENT;
+    address = await photoUrl(step.userId, step.photoId, deps.supabase);
+  } catch (error) {
+    if (!(error instanceof SupabaseError)) throw error;
+    return NOT_SENT;
+  }
+  if (address === null) return { ...NOT_SENT, outcome: "unreadable" };
+  const key = apiKey;
+  const started = deps.now();
+  let calls = 0;
+  let usage = NOTHING;
+  const attempt = async (photo: string, prompt: string) => {
+    const left = Math.max(1, STEP_LIMIT_MS - (deps.now() - started));
+    const one = await readOnce(step, photo, prompt, key, left, deps);
+    calls += one.calls;
+    usage = sum(usage, one.usage);
+    return one;
+  };
+  const kept = (done: Read, reading: string | null): Read => ({
+    ...done,
+    calls,
+    usage,
+    reading: reading && [...reading].slice(0, MAX_READING).join(""),
+  });
+  let photo: Uint8Array | null = null;
+  let quarters = 0;
+  let shown = address;
+  for (let turns = 0; turns <= MAX_TURNS_TRIED; turns++) {
+    const one = await attempt(shown, ASKING_PROMPT);
+    if (turns === 0 && one.reading === null) return kept(one, null);
+    const { lies, reading } = liesAs(one.reading ?? "");
+    // As it was sent, a photo is read whichever way it lies unless the model says to turn it.
+    if (
+      lies === "top" || (turns === 0 && (lies === null || lies === "unsure"))
+    ) {
+      return kept(one, reading);
+    }
+    if (lies === null || lies === "unsure") break;
+    quarters = (quarters + QUARTERS[lies]) % 4;
+    photo ??= await photoAt(address, deps);
+    const set = photo === null || quarters === 0
+      ? null
+      : turned(photo, quarters);
+    if (set === null) break;
+    shown = jpegAddress(set);
+  }
+  const plain = await attempt(address, READING_PROMPT);
+  return kept(plain, plain.reading);
 }
 
 /** Logs the line of a call to Supabase that failed, one the queue and the sweep outlive. */
@@ -261,6 +370,8 @@ function unavailable(deps: WorkerDeps, started: number): void {
     input_tokens: null,
     output_tokens: null,
     reasoning_tokens: null,
+    cache_read_tokens: null,
+    cache_write_tokens: null,
     web_search_requests: null,
     latency_ms: Math.round(deps.now() - started),
     outcome_recorded: null,
@@ -346,12 +457,12 @@ async function take(step: Step, deps: WorkerDeps): Promise<void> {
     plan: step.plan,
     provider: step.provider,
     model: step.model,
-    model_calls: done.outcome === "unreadable" || done.outcome === "not_sent"
-      ? 0
-      : 1,
+    model_calls: done.calls,
     input_tokens: done.usage.inputTokens,
     output_tokens: done.usage.outputTokens,
     reasoning_tokens: done.usage.reasoningTokens,
+    cache_read_tokens: done.usage.cacheReadTokens,
+    cache_write_tokens: done.usage.cacheWriteTokens,
     web_search_requests: 0,
     latency_ms: Math.round(deps.now() - started),
     outcome_recorded: recorded,

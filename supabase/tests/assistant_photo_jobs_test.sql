@@ -504,6 +504,13 @@ select results_eq(
   $$values (array[pg_temp.job(2)], 7::bigint)$$,
   'once recorded, a job begun over 7 days ago is deleted with its photos, and its steps stay with no job');
 
+-- The reading model's and the cache tokens' reverts run before them
+-- (assistant_reading_model_test.sql and assistant_cache_tokens_test.sql test them).
+select private.revert_assistant_reading_model();
+drop function private.revert_assistant_reading_model();
+select private.revert_assistant_cache_tokens();
+drop function private.revert_assistant_cache_tokens();
+
 -- The retry-after revert comes first: it puts the cleanup's `finish_assistant_job_step` back, with
 -- the steps of outcome `not_sent` read as `model_error`.
 
