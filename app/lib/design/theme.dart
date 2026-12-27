@@ -157,6 +157,9 @@ abstract final class AppSize {
   /// How high a pull-down menu floats, which sets its shadow.
   static const menuElevation = 12.0;
 
+  /// The shadow under a notice, light enough to end above what is under it.
+  static const noticeElevation = 2.0;
+
   /// The stacked lockup's width on the sign-in screen.
   static const stackedLockupWidth = 150.0;
 
@@ -591,7 +594,6 @@ final class AppColors extends ThemeExtension<AppColors> {
     required this.outline,
     required this.line,
     required this.lineOnTint,
-    required this.accentOnInk,
     required this.brandTint,
     required this.hatch,
     required this.hatchStripe,
@@ -654,7 +656,6 @@ final class AppColors extends ThemeExtension<AppColors> {
     outline: Color(0xFFC9D6FB),
     line: Color(0xFFC9D6FB),
     lineOnTint: Color(0xFFA9BCF3),
-    accentOnInk: Color(0xFFC9D6FB),
     brandTint: Color(0xFFDCE5FD),
     hatch: Color(0xFFEEF3FF),
     hatchStripe: Color(0xFFDCE5FD),
@@ -717,7 +718,6 @@ final class AppColors extends ThemeExtension<AppColors> {
     outline: Color(0xFF34405F),
     line: Color(0xFF4A587D),
     lineOnTint: Color(0xFF6377A6),
-    accentOnInk: Color(0xFF172E94),
     brandTint: Color(0xFF34405F),
     hatch: Color(0xFF2B3757),
     hatchStripe: Color(0xFF354262),
@@ -816,9 +816,6 @@ final class AppColors extends ThemeExtension<AppColors> {
 
   /// [line] on [brandTint], the fill of a card just changed.
   final Color lineOnTint;
-
-  /// An action's words on [ink], the fill of a bar that says what was done.
-  final Color accentOnInk;
 
   /// A quiet tint of the ground: a chip, an avatar's circle, a filled blank.
   final Color brandTint;
@@ -958,7 +955,6 @@ final class AppColors extends ThemeExtension<AppColors> {
     Color? outline,
     Color? line,
     Color? lineOnTint,
-    Color? accentOnInk,
     Color? brandTint,
     Color? hatch,
     Color? hatchStripe,
@@ -1017,7 +1013,6 @@ final class AppColors extends ThemeExtension<AppColors> {
     outline: outline ?? this.outline,
     line: line ?? this.line,
     lineOnTint: lineOnTint ?? this.lineOnTint,
-    accentOnInk: accentOnInk ?? this.accentOnInk,
     brandTint: brandTint ?? this.brandTint,
     hatch: hatch ?? this.hatch,
     hatchStripe: hatchStripe ?? this.hatchStripe,
@@ -1082,7 +1077,6 @@ final class AppColors extends ThemeExtension<AppColors> {
       outline: mix(outline, other.outline),
       line: mix(line, other.line),
       lineOnTint: mix(lineOnTint, other.lineOnTint),
-      accentOnInk: mix(accentOnInk, other.accentOnInk),
       brandTint: mix(brandTint, other.brandTint),
       hatch: mix(hatch, other.hatch),
       hatchStripe: mix(hatchStripe, other.hatchStripe),
@@ -1271,6 +1265,7 @@ ThemeData _theme(Brightness brightness, AppColors colors) {
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
+      elevation: AppSize.noticeElevation,
       backgroundColor: colors.notice,
       shape: control.copyWith(side: BorderSide(color: colors.noticeLine)),
       contentTextStyle: AppType.secondary.copyWith(color: colors.ink),

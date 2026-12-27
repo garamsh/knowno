@@ -22,7 +22,6 @@
   --color-outline: #c9d6fb;
   --color-line: #c9d6fb;
   --color-line-on-tint: #a9bcf3;
-  --color-accent-on-ink: #c9d6fb;
   --color-notice: #ffffff;
   --color-notice-line: #c9d6fb;
   --color-notice-button: #dce5fd;
@@ -482,7 +481,6 @@
     --color-outline: #34405f;
     --color-line: #4a587d;
     --color-line-on-tint: #6377a6;
-    --color-accent-on-ink: #172e94;
     --color-notice: #34405f;
     --color-notice-line: #5a6a95;
     --color-notice-button: #4b5a85;
@@ -547,7 +545,6 @@
   --color-outline: #34405f;
   --color-line: #4a587d;
   --color-line-on-tint: #6377a6;
-  --color-accent-on-ink: #172e94;
   --color-notice: #34405f;
   --color-notice-line: #5a6a95;
   --color-notice-button: #4b5a85;
