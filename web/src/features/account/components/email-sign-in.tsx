@@ -10,7 +10,7 @@ import { codeLength, type SendCodeState } from "../email-sign-in";
 import type { VerifyCodeState } from "../verify-email-code";
 
 const field =
-  "min-h-field w-full rounded-field border border-outline bg-surface px-4 py-3 text-body text-ink placeholder:text-muted focus:outline-2 focus:outline-ink";
+  "min-h-field w-full rounded-field border border-outline bg-surface px-4 py-3 text-body text-ink placeholder:text-muted focus:outline-2 focus:outline-accent";
 
 // The entry button, one of the sign-in group's three 48 high buttons beside Google's and Apple's
 // (ADR 0265): the body type on the page's ground with a thin outline and no press edge, which the

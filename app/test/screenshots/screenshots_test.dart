@@ -3141,6 +3141,12 @@ void main() {
       await largest(tester, '28b-notes-menu');
       await tap(tester, shownText(ko.browsePublicDecks));
       await shot(tester, '29-browse');
+      await tester.enterText(find.byType(TextField), '아이슬란드어');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      await shot(tester, '29b-browse-no-match');
+      await largest(tester, '29b-browse-no-match');
+      await tap(tester, shownText(ko.clearSearch));
       await tap(tester, shownText('스페인어 동물'));
       await shot(tester, '30-public-deck');
       await largest(tester, '30-public-deck');

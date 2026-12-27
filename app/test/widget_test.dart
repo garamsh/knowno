@@ -505,10 +505,7 @@ void main() {
     await pumpApp(tester, sharing: FakeSharingServer());
     await tester.tap(shownText('Browse public notes'));
     await tester.pumpAndSettle();
-    expect(
-      shownText('No public notes yet. Publish one of yours to be the first.'),
-      findsOneWidget,
-    );
+    expect(shownText('No public notes yet'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
     await createDeckAndOpen(tester, 'French');
@@ -549,10 +546,7 @@ void main() {
       expect(shownText('Create a note'), findsOneWidget);
       await tester.tap(shownText('Browse public notes'));
       await tester.pumpAndSettle();
-      expect(
-        shownText('No public notes yet. Publish one of yours to be the first.'),
-        findsOneWidget,
-      );
+      expect(shownText('No public notes yet'), findsOneWidget);
       await unmountApp(tester);
     },
   );

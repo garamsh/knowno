@@ -1308,18 +1308,6 @@ ThemeData _theme(Brightness brightness, AppColors colors) {
       ),
       clipBehavior: Clip.antiAlias,
     ),
-    segmentedButtonTheme: SegmentedButtonThemeData(
-      style: SegmentedButton.styleFrom(
-        minimumSize: const Size(AppSize.tapTarget, AppSize.button),
-        textStyle: AppType.label,
-        foregroundColor: colors.ink,
-        selectedForegroundColor: colors.onPrimary,
-        selectedBackgroundColor: colors.primary,
-        backgroundColor: colors.surface,
-        side: BorderSide(color: colors.outline),
-        shape: control,
-      ),
-    ),
     // On, the accent track; off, a muted thumb and outline, each at least
     // 3:1 on the ground.
     switchTheme: SwitchThemeData(
