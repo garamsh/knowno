@@ -1159,8 +1159,8 @@ final class ImportJob extends ChangeNotifier {
   /// The job [_store] keeps, as [_keep] wrote it: paused while it holds
   /// photos still to read, and with its list as the user left it, or, where the
   /// list was not kept or cannot be read, made again from the cards; null when
-  /// none is kept or it cannot be read. One that is not [owner]'s, or names no
-  /// one, is no longer kept.
+  /// none is kept. One that is not [owner]'s, that names no one or that cannot
+  /// be read is no longer kept.
   static Future<ImportJob?> restore({
     required UserId owner,
     required ExtractionClient client,
@@ -1177,21 +1177,19 @@ final class ImportJob extends ChangeNotifier {
       return null;
     }
     if (state == null) return null;
-    final Object? json;
+    Object? json;
     try {
       json = jsonDecode(state);
     } on FormatException {
-      return null;
+      // Not one of this owner's either.
     }
-    if (json is Map<String, Object?> && json['owner'] != owner.value) {
-      try {
-        await store.clear();
-      } on Exception {
-        // It is asked for and refused again at the next open.
-      }
-      return null;
-    }
-    if (json case {'version': 1, 'photos': final List<Object?> kept}) {
+    if (json
+        case {
+          'version': 1,
+          'owner': final String kept,
+          'photos': final List<Object?> photos,
+        }
+        when kept == owner.value) {
       final target = switch (json['target']) {
         final String id => DeckId(id),
         _ => null,
@@ -1206,7 +1204,7 @@ final class ImportJob extends ChangeNotifier {
         refiner: refiner,
         newId: newId,
       );
-      for (final photo in kept) {
+      for (final photo in photos) {
         if (photo is! Map<String, Object?>) continue;
         final stored = switch (photo) {
           {
@@ -1261,7 +1259,7 @@ final class ImportJob extends ChangeNotifier {
           job.photos.add(restored);
         }
       }
-      if (job.photos.isEmpty) return null;
+      if (job.photos.isEmpty) return _refused(store);
       store.claim(job);
       if (job.listed.isNotEmpty) {
         job.list = decodeImportList(
@@ -1282,6 +1280,16 @@ final class ImportJob extends ChangeNotifier {
       unawaited(job._readRefineAllowance());
       unawaited(job._readRereadAllowance());
       return job;
+    }
+    return _refused(store);
+  }
+
+  /// No job, what [store] keeps being forgotten.
+  static Future<ImportJob?> _refused(ImportJobStore store) async {
+    try {
+      await store.clear();
+    } on Exception {
+      // It is asked for and refused again at the next open.
     }
     return null;
   }

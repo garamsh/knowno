@@ -1235,6 +1235,19 @@ void main() {
       },
     );
 
+    test('one that cannot be read is forgotten with its photos', () async {
+      for (final state in ['{"version":1,"own', '[]', '{"version":2}']) {
+        final (jobs, app) = await reading();
+        await app.openFor(null);
+        expect(jobs.store.photos, isNotEmpty);
+        jobs.store.state = state;
+        await app.openFor(testUser);
+        expect(app.job, isNull);
+        expect(jobs.store.state, isNull, reason: state);
+        expect(jobs.store.photos, isEmpty, reason: state);
+      }
+    });
+
     test('one that names no account is no one\'s and is forgotten', () async {
       final (jobs, app) = await reading();
       await app.openFor(null);
