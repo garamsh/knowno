@@ -125,7 +125,7 @@ The `extract-cards` Edge Function that turns a photo of clear study material, su
 
 - Each plan version's limit of extractions per user, counted in `public.extraction_usage` over its period in Asia/Seoul ([`server-plans.md`](server-plans.md) §Plans, [ADR 0097](adr/0097-give-each-plan-versions-of-its-terms-with-a-start-free-10-a-month-pro-100-a-day-and-max-unlimited-to-1000-a-day-each-grant-taking-the-latest-at-its-monthly-renewal.md)):
   - Free, 10 a calendar month, from the 1st at 00:00;
-  - Pro, 100 a day;
+  - Pro, 100 a calendar month (seeded at 100 a day; an admin's later version changed it);
   - Max, unlimited with a fair-use cap of 1,000 a day.
   - 스페셜, no limit at all, Max's fair-use cap included ([ADR 0177](adr/0177-make-unlimited-use-the-plan-special-that-no-user-sees-put-every-admin-on-it-and-move-each-unlimited-grant-onto-it.md), [`server-plans.md`](server-plans.md) §Plans): every admin, and a user an admin gave it to until its end, on 스페셜's model. The server decides it in `begin_extraction`, which still records each such photo, so spend stays counted, and answers no `photo_limit`; the function answers such a user as any other, its answer naming no plan. A 스페셜 that has ended leaves the user on Free. Neither client can give it, and nothing a user reads names it.
 - A photo counts when its call is about to start: the count is taken before the model is called, and a photo never sent is never counted.
