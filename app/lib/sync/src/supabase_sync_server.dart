@@ -11,6 +11,10 @@ import 'server.dart';
 /// The server's tables, reached through PostgREST with the session the
 /// `account` domain signed in, whose row-level security limits every request
 /// to the session's own rows.
+///
+/// The client asks for a read again by itself, within seconds; both reads here
+/// turn that off, since a refused run is retried by the controller, which
+/// knows how long the server asked to wait (ADR 0278).
 final class SupabaseSyncServer implements SyncServer {
   SupabaseSyncServer(
     this._client, {
@@ -73,7 +77,8 @@ final class SupabaseSyncServer implements SyncServer {
         .eq('user_id', owner.value)
         .gt('revision', after)
         .order('revision', ascending: true)
-        .limit(limit);
+        .limit(limit)
+        .retry(enabled: false);
     return [
       for (final row in rows)
         (row: decode(_Fields(row)), revision: _Fields(row).integer('revision')),
@@ -169,6 +174,7 @@ final class SupabaseSyncServer implements SyncServer {
             .from('study_settings')
             .select()
             .eq('user_id', owner.value)
+            .retry(enabled: false)
             .maybeSingle();
         if (row == null) return null;
         final fields = _Fields(row);

@@ -135,15 +135,31 @@ void main() {
   group('card states', () {
     test('an unsynced local state is kept, never merged', () {
       expect(
-        mergeCardState(_state(dirty: true), _state(dirty: false)),
+        mergeCardState(
+          _state(dirty: true),
+          _state(dirty: false).copyWith(stability: 9),
+        ),
         Kept.local,
       );
       // Control: a synced local state gives way to the server's.
       expect(
-        mergeCardState(_state(dirty: false), _state(dirty: false)),
+        mergeCardState(
+          _state(dirty: false),
+          _state(dirty: false).copyWith(stability: 9),
+        ),
         Kept.remote,
       );
     });
+
+    test(
+      'an unsynced local state the server already holds counts as synced',
+      () {
+        expect(
+          mergeCardState(_state(dirty: true), _state(dirty: false)),
+          Kept.remote,
+        );
+      },
+    );
   });
 
   group('study settings', () {

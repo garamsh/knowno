@@ -1,11 +1,16 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:knowno/account/account.dart';
 import 'package:knowno/study/study.dart';
 import 'package:knowno/sync/sync.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
 import '../account/fake_account_service.dart';
 import '../media/fakes.dart';
@@ -27,6 +32,22 @@ Future<void> until(
   status.addListener(check);
   check();
   return reached.future.whenComplete(() => status.removeListener(check));
+}
+
+/// Draws [value] every time.
+class _Drawn implements Random {
+  const _Drawn(this.value);
+
+  final double value;
+
+  @override
+  double nextDouble() => value;
+
+  @override
+  Never nextInt(int max) => throw UnimplementedError();
+
+  @override
+  Never nextBool() => throw UnimplementedError();
 }
 
 void main() {
@@ -185,6 +206,205 @@ void main() {
     expect(await device.deckNames(), isEmpty);
     expect(await device.db.select(device.db.decks).get(), isEmpty);
     expect(await device.store.owner(), isNull);
+  });
+
+  group('while the server asks to be left alone', () {
+    late Duration wait;
+
+    setUp(() async {
+      controller.dispose();
+      wait = Duration.zero;
+      controller = SyncController(
+        account: account,
+        synchronizer: device.synchronizer,
+        store: device.store,
+        media: device.media,
+        edits: device.db.tableUpdates(
+          TableUpdateQuery.onAllTables([device.db.decks]),
+        ),
+        serverWait: () => wait,
+        editDelay: const Duration(milliseconds: 20),
+        firstRetry: const Duration(milliseconds: 20),
+      )..start();
+      await account.signInWithGoogle();
+      await until(controller.status, (status) => status is Synced);
+      server.requests.clear();
+      wait = const Duration(milliseconds: 300);
+    });
+
+    /// Whether the server gets no request for [time].
+    Future<void> expectQuiet(Duration time) async {
+      await Future<void>.delayed(time);
+      expect(server.requests, isEmpty);
+    }
+
+    test('an edit and a resume send nothing until that time has passed, and '
+        'then the edit goes', () async {
+      final sinceAsked = Stopwatch()..start();
+      await device.deck.createDeck('French');
+      final binding = TestWidgetsFlutterBinding.instance;
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        binding.handleAppLifecycleStateChanged(state);
+      }
+      await expectQuiet(const Duration(milliseconds: 150));
+
+      wait = Duration.zero;
+      while (server.decks.isEmpty) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(sinceAsked.elapsedMilliseconds, greaterThanOrEqualTo(300));
+    });
+
+    test(
+      'a retry that comes due waits again when the server asks for longer',
+      () async {
+        wait = const Duration(milliseconds: 50);
+        await device.deck.createDeck('French');
+        await expectQuiet(const Duration(milliseconds: 250));
+        wait = Duration.zero;
+        await until(controller.status, (status) => status is Syncing);
+      },
+    );
+
+    test(
+      'a trigger during the run the server stopped starts no other',
+      () async {
+        wait = Duration.zero;
+        final entered = Completer<void>();
+        final gate = Completer<void>();
+        server.beforePush = (_) async {
+          if (!entered.isCompleted) entered.complete();
+          await gate.future;
+        };
+        await device.deck.createDeck('French');
+        await entered.future;
+        final ended = controller.sync();
+        var asked = 0;
+        server.onRequest = (_, {required done}) {
+          asked++;
+          wait = const Duration(seconds: 5);
+          throw const SyncFailed(FormatException('429'));
+        };
+        gate.complete();
+        await ended;
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        expect(asked, 1, reason: 'the push the server refused');
+      },
+    );
+
+    test('the retry button and sign-out still send', () async {
+      await device.deck.createDeck('French');
+      await controller.retry();
+      expect(server.decks, hasLength(1));
+
+      await device.deck.createDeck('German');
+      expect(await controller.push(), isTrue);
+      expect(server.decks, hasLength(2));
+    });
+
+    test('no file is sent, and the run is not shown as synced', () async {
+      final deck = await device.deck.createDeck('French');
+      final image = await device.media.addImage(preparedImage(1));
+      await device.deck.setImage(deck.id, image);
+
+      await controller.sync();
+
+      expect(media.files, isEmpty);
+      expect(controller.status.value, isA<SyncInterrupted>());
+      wait = Duration.zero;
+      await controller.sync();
+      expect(media.files.keys, [image]);
+    });
+  });
+
+  test('a 429 that names a time stops sync until it, through the client the '
+      'app sends with', () async {
+    var requests = 0;
+    var now = DateTime.utc(2026, 12, 27);
+    final retryAfter = RetryAfterClient(
+      MockClient((request) async {
+        requests++;
+        return http.Response(
+          'rate limited',
+          429,
+          headers: {'retry-after': '60'},
+          request: request,
+        );
+      }),
+      clock: () => now,
+    );
+    final client = SupabaseClient(
+      'https://example.test',
+      'anon-key',
+      httpClient: retryAfter,
+    );
+    addTearDown(client.dispose);
+    final limited = Device('limited', SupabaseSyncServer(client), scheduler);
+    addTearDown(limited.close);
+    await account.signInWithGoogle();
+    await until(controller.status, (status) => status is Synced);
+    controller.dispose();
+    controller = SyncController(
+      account: account,
+      synchronizer: limited.synchronizer,
+      store: limited.store,
+      media: limited.media,
+      edits: limited.db.tableUpdates(
+        TableUpdateQuery.onAllTables([limited.db.decks]),
+      ),
+      serverWait: () => retryAfter.remaining,
+      editDelay: const Duration(milliseconds: 10),
+      firstRetry: const Duration(milliseconds: 10),
+    )..start();
+    await until(controller.status, (status) => status is SyncInterrupted);
+    expect(requests, 1);
+
+    await limited.deck.createDeck('French');
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(requests, 1);
+    // Control: the same edit is sent once the time has passed.
+    now = now.add(const Duration(seconds: 61));
+    await limited.deck.createDeck('German');
+    while (requests < 2) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+  });
+
+  test('devices that fail together retry apart, half to one and a half times '
+      'the backoff later', () async {
+    controller.dispose();
+    server.failure = const SyncOffline('no route to host');
+    await account.signInWithGoogle();
+    Future<int> retriedAfter(double drawn) async {
+      final device = Device('$drawn', server, scheduler);
+      addTearDown(device.close);
+      final apart = SyncController(
+        account: account,
+        synchronizer: device.synchronizer,
+        store: device.store,
+        media: device.media,
+        edits: const Stream.empty(),
+        random: _Drawn(drawn),
+        firstRetry: const Duration(milliseconds: 400),
+      )..start();
+      addTearDown(apart.dispose);
+      await until(apart.status, (status) => status is SyncInterrupted);
+      final waited = Stopwatch()..start();
+      await until(apart.status, (status) => status is Syncing);
+      return waited.elapsedMilliseconds;
+    }
+
+    final [early, late] = await Future.wait([
+      retriedAfter(0),
+      retriedAfter(0.99),
+    ]);
+    // A timer never fires early, but reads up to a millisecond short.
+    expect(early, greaterThanOrEqualTo(199));
+    expect(late, greaterThanOrEqualTo(595));
+    expect(early, lessThan(late));
   });
 
   group('a run under way as the controller is disposed', () {

@@ -12,6 +12,8 @@ export 'src/failure.dart'
         SyncRefused,
         SyncRejected;
 export 'src/providers.dart' show syncControllerProvider;
+export 'src/refolded_accounts.dart' show RefoldedAccounts, syncStorageKeys;
+export 'src/retry_after_client.dart' show RetryAfterClient;
 export 'src/server.dart' show Horizon, Pulled, SyncServer;
 export 'src/status.dart'
     show SyncIdle, SyncIncomplete, SyncInterrupted, SyncStatus, Synced, Syncing;

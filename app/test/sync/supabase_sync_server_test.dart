@@ -28,6 +28,33 @@ DeckRow _deck(String id, String visibility) => DeckRow(
 );
 
 void main() {
+  test(
+    'a read is asked once on a 503, which may name a time to wait',
+    () async {
+      var requests = 0;
+      final client = SupabaseClient(
+        'https://example.test',
+        'anon-key',
+        httpClient: MockClient((request) async {
+          requests++;
+          return http.Response('', 503, request: request);
+        }),
+      );
+      addTearDown(client.dispose);
+      final server = SupabaseSyncServer(client);
+      const owner = UserId('owner');
+
+      for (final read in [
+        () => server.pullDecks(owner, 0, 500),
+        () => server.pullStudySettings(owner),
+      ]) {
+        requests = 0;
+        await expectLater(read(), throwsA(isA<SyncOffline>()));
+        expect(requests, 1);
+      }
+    },
+  );
+
   test('a deck row that says public is pushed without a visibility or a '
       'publication time, a private one with both', () async {
     final sent = <List<Map<String, dynamic>>>[];

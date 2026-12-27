@@ -33,7 +33,11 @@ Future<void> main() async {
   final scheduler = await Scheduler.load();
   // After the engine library, which the parser is in too.
   installMarkupEngine(const BridgeMarkupEngine());
-  final account = await connectAccount(accountDefines());
+  final retryAfter = RetryAfterClient(http.Client());
+  final account = await connectAccount(
+    accountDefines(),
+    httpClient: retryAfter,
+  );
   final package = await PackageInfo.fromPlatform();
   final support = await getApplicationSupportDirectory();
   final preferences = await SharedPreferencesWithCache.create(
@@ -44,6 +48,7 @@ Future<void> main() async {
         ...studyStorageKeys,
         ...deckStorageKeys,
         ...assistantStorageKeys,
+        ...syncStorageKeys,
       },
     ),
   );
@@ -75,6 +80,7 @@ Future<void> main() async {
       },
       Directory('${support.path}/media'),
       package.version,
+      serverWait: () => retryAfter.remaining,
       plans: switch (account.client) {
         final client? => SupabasePlanServer.of(client),
         null => null,
@@ -108,7 +114,7 @@ Future<void> main() async {
 /// absence hides every way into the chat, and are kept in [preferences]. The
 /// plan is read from [plans], and 플러스 is bought through [purchases]; without
 /// them the app reads no plan and says purchases are not ready. Sync starts at
-/// once.
+/// once, and starts no run by itself while [serverWait] is above zero.
 Widget composeApp(
   QueryExecutor executor,
   Scheduler scheduler,
@@ -122,6 +128,7 @@ Widget composeApp(
   MediaServer mediaServer,
   Directory mediaDirectory,
   String version, {
+  Duration Function()? serverWait,
   AssistantClient? assistant,
   PlanServer? plans,
   PurchaseStore? purchases,
@@ -145,7 +152,11 @@ Widget composeApp(
   final syncStore = SyncStore(database, scheduler, clock: DateTime.now);
   final sync = SyncController(
     account: account,
-    synchronizer: Synchronizer(syncStore, server),
+    synchronizer: Synchronizer(
+      syncStore,
+      server,
+      refolded: RefoldedAccounts(preferences),
+    ),
     store: syncStore,
     edits: database.tableUpdates(
       TableUpdateQuery.onAllTables([
@@ -159,6 +170,7 @@ Widget composeApp(
       ]),
     ),
     media: media,
+    serverWait: serverWait,
   )..start();
   final imports = extraction == null
       ? null

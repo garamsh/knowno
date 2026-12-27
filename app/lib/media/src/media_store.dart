@@ -201,12 +201,16 @@ class MediaStore {
   /// queues are empty. A transfer that fails stays queued, and the others
   /// still run; one the server refused is passed over until [retryRefused].
   /// Of the failures that left a transfer queued, one a later run may not
-  /// meet is returned before a [MediaRefused].
-  Future<MediaFailure?> drain() async {
+  /// meet is returned before a [MediaRefused]. Nothing is sent while [paused]
+  /// says so.
+  Future<MediaFailure?> drain({bool Function()? paused}) async {
     MediaFailure? left;
     Future<void> transfer(String id, Future<void> Function() send) async {
       try {
         if (_refused[id] case final refused?) throw refused;
+        if (paused?.call() ?? false) {
+          throw const MediaTransferFailed('the server asked to wait');
+        }
         await send();
       } on MediaFailure catch (failure) {
         if (failure is MediaRefused) _refused[id] = failure;
