@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:image/image.dart' as img;
 import 'package:knowno/media/media.dart';
+import 'package:knowno/media/src/sound_only.dart';
 
 /// The media server in memory: one account's rows and files, by id. Shared
 /// by two stores, it is that account on two devices.
@@ -198,15 +199,9 @@ PreparedAudio preparedAudio(int milliseconds) => prepareAudio(
   duration: Duration(milliseconds: milliseconds),
 );
 
-/// The first bytes of an MPEG-4 file, its `ftyp` box, then [fill], standing
-/// for a recorded sound as it reaches the server.
-Uint8List mp4Bytes(int fill) => Uint8List.fromList([
-  0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x4D, 0x34, 0x41, 0x20, //
-  ...List.filled(20, fill),
-]);
+/// The sound files `supabase/fixtures/sound/` shares with the web, by name.
+Uint8List soundFixture(String name) =>
+    File('../supabase/fixtures/sound/$name').readAsBytesSync();
 
-/// The first bytes of an MP3 file with an ID3 tag, then [fill].
-Uint8List mp3Bytes(int fill) => Uint8List.fromList([
-  0x49, 0x44, 0x33, 4, 0, //
-  ...List.filled(20, fill),
-]);
+/// An MPEG-4 sound as the app stores it.
+Uint8List storedSound() => soundOnly(soundFixture('moov-last.m4a'));

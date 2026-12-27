@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:knowno/database/database.dart';
 import 'package:knowno/media/media.dart';
+import 'package:knowno/media/src/sound_only.dart';
 import 'package:uuid/uuid.dart';
 
 import 'fakes.dart';
@@ -221,12 +222,11 @@ void main() {
 
     setUp(() {
       server.shared[(owner, photo)] = image.bytes;
-      server.shared[(owner, recording)] = mp4Bytes(1);
-      server.shared[(owner, picked)] = mp3Bytes(2);
+      server.shared[(owner, recording)] = soundFixture('moov-last.m4a');
+      server.shared[(owner, picked)] = soundFixture('tagged.mp3');
       server.shared[(owner, unknown)] = Uint8List.fromList([1, 2, 3, 4]);
-      // An ADTS AAC header, its layer bits 00, and an MP3 frame, layer III.
-      server.shared[(owner, adts)] = Uint8List.fromList([0xFF, 0xF1, 0x50, 0]);
-      server.shared[(owner, untagged)] = Uint8List.fromList([0xFF, 0xFB, 0, 0]);
+      server.shared[(owner, adts)] = soundOnly(soundFixture('tagged.aac'));
+      server.shared[(owner, untagged)] = soundOnly(soundFixture('tagged.mp3'));
       server.shared[(owner, png)] = img.encodePng(takenPhoto());
       server.shared[(owner, webp)] = img.encodeWebP(takenPhoto());
       // A RIFF file of another form, which the bucket does not take.
@@ -310,6 +310,36 @@ void main() {
         }
       },
     );
+
+    test('a copied sound is stored and uploaded as its sound alone, and one cut short is left out', () async {
+      final whole = soundFixture('moov-last.m4a');
+      server.shared[(owner, untagged)] = Uint8List.sublistView(
+        whole,
+        0,
+        whole.length - 1,
+      );
+
+      final fetched = await store.fetchShared(owner, [
+        recording,
+        picked,
+        untagged,
+      ]);
+      for (final file in fetched.values) {
+        await store.addFetched(file);
+      }
+      expect(await store.drain(), isNull);
+
+      expect(fetched.keys, unorderedEquals([recording, picked]));
+      for (final MapEntry(key: id, value: file) in fetched.entries) {
+        final uploaded = server.files[file.id]!;
+        expect(uploaded, soundOnly(server.shared[(owner, id)]!));
+        final row = server.rows[file.id]!;
+        expect(
+          (row.byteSize, row.sha256),
+          (uploaded.length, sha256.convert(uploaded).toString()),
+        );
+      }
+    });
 
     test('a fetched file is kept on the device under a new id, unqueued, until it is queued for upload or discarded', () async {
       final fetched = await store.fetchShared(owner, [photo, recording]);
