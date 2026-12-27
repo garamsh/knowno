@@ -1,4 +1,5 @@
 import {
+  answerCapMs,
   dayCeilingPercent,
   defaultAnswerMs,
   defaultNewCardMs,
@@ -32,6 +33,11 @@ export type StudyDayTotal = {
  * milliseconds: a review card, and a new card on its first day.
  */
 export type Pace = { reviewMs: number; firstMs: number };
+
+/** An answer's time as the day's study time and the pace count it, up to `answerCapMs`. */
+export function cappedMs(durationMs: number): number {
+  return Math.min(durationMs, answerCapMs);
+}
 
 /** The pace while the user's own is unknown. */
 export const unknownPace: Pace = { reviewMs: defaultReviewCardMs, firstMs: defaultNewCardMs };
