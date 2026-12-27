@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Image as PhotoIcon } from "lucide-react";
 import { v7 } from "uuid";
@@ -114,6 +114,15 @@ export function PhotoImport({
   const retakeInput = useRef<HTMLInputElement>(null);
   const [pending, start] = useTransition();
   const busy = useRef(false);
+  // Whether the import ended, as on signing out, which a save under way neither goes on after nor
+  // takes for its own to close.
+  const ended = useRef(false);
+  useEffect(() => {
+    ended.current = false;
+    return () => {
+      ended.current = true;
+    };
+  }, []);
   const newDeckId = useRef(v7());
   const [created, setCreated] = useState(false);
   const router = useRouter();
@@ -176,6 +185,8 @@ export function PhotoImport({
     else then();
   }
   function leave() {
+    // The cards being saved are neither lost nor left: the save closes the import itself.
+    if (busy.current) return;
     discardThen(close);
   }
   /** Sends no more photos and shows the cards there are, which those being read still join. */
@@ -223,12 +234,14 @@ export function PhotoImport({
         }
         setNaming(false);
         for (let offset = 0; offset < toSave.length; offset += 25) {
+          if (ended.current) return;
           const result = await savePhotoCards(deckId, toSave.slice(offset, offset + 25));
           if (!result.saved) {
             setMessage(result.message);
             return;
           }
         }
+        if (ended.current) return;
         rememberForms(
           deckId,
           Object.fromEntries(sections.map((section) => [section.key, formOf(section)])),
@@ -480,7 +493,7 @@ export function PhotoImport({
               })),
             )}
             retake={
-              photos.length === 1 && !reading
+              photos.length === 1 && !reading && !pending
                 ? {
                     label: retakeLabel,
                     pick: () => {
@@ -541,6 +554,7 @@ export function PhotoImport({
         </div>
       }
       close={reading ? hide : leave}
+      held={pending}
     >
       <input
         ref={retakeInput}

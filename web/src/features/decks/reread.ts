@@ -44,8 +44,12 @@ export async function rereadPhoto(
 ): Promise<PhotoPart | { failure: RereadFailure } | "otherUser" | null> {
   for await (const answer of answersTo(`/api/photo-cards?reread=${set}`, upload, owner, signal)) {
     if ("status" in answer && isOtherUser(answer.status, answer.body)) return "otherUser";
-    const part = "lost" in answer || answer.status !== 200 ? null : parsePart(answer.body, false);
-    return part ?? { failure: failureOf(answer) };
+    try {
+      const part = "lost" in answer || answer.status !== 200 ? null : parsePart(answer.body, false);
+      return part ?? { failure: failureOf(answer) };
+    } catch {
+      return { failure: "passing" };
+    }
   }
   return null;
 }

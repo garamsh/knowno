@@ -99,13 +99,29 @@ function blocksOf(front: Block[], back: Block[], added = ""): Block[] {
   ]);
 }
 
+/** What each candidate made last, and in which form; a candidate changed is another object. */
+const made = new WeakMap<Candidate, { form: string; cards: CellsDraft[] }>();
+
+/**
+ * The cards [card] saves in [form] (`makeCards`), the very ones made before while neither changes,
+ * so a list of many is not made anew each time it is drawn.
+ */
+export function cardsOf(card: Candidate, form: SectionForm): CellsDraft[] {
+  const key = JSON.stringify(form);
+  const last = made.get(card);
+  if (last?.form === key) return last.cards;
+  const cards = makeCards(card, form);
+  made.set(card, { form: key, cards });
+  return cards;
+}
+
 /**
  * The cards [card] saves in [form], as the phone's `ImportRow.cards`, each its stored 칸: a table
  * or cloze card alone in any form; a vocabulary entry's 단어, asking its word, its meaning, or both
  * under the second's own id, with a 글 of a back alone of its pronunciation and extras when shown;
  * a note's 글 as given or swapped. A card of its own 칸 saves them alone.
  */
-export function cardsOf(card: Candidate, form: SectionForm): CellsDraft[] {
+function makeCards(card: Candidate, form: SectionForm): CellsDraft[] {
   const { id, reverseId, front, back, cells } = card;
   if (cells) return [{ id, blocks: cells }];
   if (isWhole(card)) return [{ id, blocks: blocksOf(front, back) }];

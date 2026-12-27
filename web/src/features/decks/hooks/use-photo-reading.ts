@@ -18,7 +18,7 @@ export type PhotoState =
   | { kind: "reading"; resting?: boolean }
   | { kind: "read"; cards: Candidate[] }
   | { kind: "failed"; failure: PhotoFailure };
-/** A photo, with what was read off its page so far when a failure stopped it before the end. */
+/** A photo, with what was read off its page so far while the rest of it is read. */
 export type Photo = {
   id: string;
   file: File;
@@ -108,9 +108,8 @@ export function usePhotoReading(
       upload = prepared;
       update(photo.id, { upload });
     }
-    // A failure keeps the cards read so far: reading the photo again starts over and adds to them.
     let { sets } = photo;
-    let cards = photo.readSoFar ?? [];
+    let cards: Candidate[] = [];
     let cursor: string | null = null;
     for (let resends = 0; ; resends += 1) {
       let busy = false;
@@ -151,6 +150,17 @@ export function usePhotoReading(
     }
   }
   /**
+   * Ends the reading of photo [id] with the cards it gave so far, as one whose page held more, and
+   * answers whether there were any: the function counted it with the first of them.
+   */
+  function keepSoFar(id: string): boolean {
+    const cards = photosRef.current.find((photo) => photo.id === id)?.readSoFar;
+    if (!cards?.length) return false;
+    update(id, { state: { kind: "read", cards: [] }, readSoFar: undefined, cut: true });
+    changeCards((lists) => withPhoto(lists, id, cards));
+    return true;
+  }
+  /**
    * Reads the waiting photos in order, [photosReadAtOnce] of them at a time; none while the
    * function rests, nor before those it was too busy to take are sent again.
    */
@@ -170,12 +180,15 @@ export function usePhotoReading(
       reads.current.set(next.id, read);
       update(next.id, { state: { kind: "reading" } });
       void readOne(next, sentBy, read.signal)
+        // Whatever went wrong, the photo is not left as being read.
+        .catch(() => ({ failure: { kind: "service" } as const }))
         .then((result) => {
           // A photo left out while it was read keeps nothing of its answer.
           if (!result || read.signal.aborted) return;
-          if ("failure" in result)
-            update(next.id, { state: { kind: "failed", failure: result.failure } });
-          else {
+          if ("failure" in result) {
+            if (!keepSoFar(next.id))
+              update(next.id, { state: { kind: "failed", failure: result.failure } });
+          } else {
             update(next.id, { state: { kind: "read", cards: [] }, readSoFar: undefined });
             changeCards((lists) => withPhoto(lists, next.id, result));
           }
@@ -320,12 +333,8 @@ export function usePhotoReading(
    * others; one whose page waits to be read on keeps the cards it has.
    */
   function stopSending() {
-    for (const { id, readSoFar } of photosRef.current.filter(isResting)) {
-      if (!readSoFar?.length) continue;
-      reads.current.get(id)?.abort();
-      update(id, { state: { kind: "read", cards: [] }, readSoFar: undefined, cut: true });
-      changeCards((lists) => withPhoto(lists, id, readSoFar));
-    }
+    for (const { id } of photosRef.current.filter(isResting))
+      if (keepSoFar(id)) reads.current.get(id)?.abort();
     remove((photo) => photo.state.kind !== "waiting" && !isResting(photo));
   }
   function changeCandidate(card: Candidate) {
