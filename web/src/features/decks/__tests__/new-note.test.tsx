@@ -101,7 +101,7 @@ describe("새 노트", () => {
       expect(testRouter.push).toHaveBeenCalledOnce();
     });
     const id = String(db.rows.decks[0]?.id);
-    expect(testRouter.push).toHaveBeenCalledWith(`/decks/${id}?adding=1`);
+    expect(testRouter.push).toHaveBeenCalledWith(`/decks/${id}#adding`);
   });
 
   it("lays 저장 and 저장하고 카드 추가 out as a pair whose first is sized to its label", async () => {
