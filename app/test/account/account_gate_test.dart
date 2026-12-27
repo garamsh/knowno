@@ -15,6 +15,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:knowno/account/account.dart';
+import 'package:knowno/assistant/assistant.dart'
+    show assistantStorageKeys, assistantStorageProvider;
 import 'package:knowno/account/src/account_service.dart';
 import 'package:knowno/account/src/email_button.dart';
 import 'package:knowno/account/src/email_sign_in_screen.dart';
@@ -111,6 +113,7 @@ void main() {
             ...photoImportStorageKeys,
             ...studyStorageKeys,
             ...deckStorageKeys,
+            ...assistantStorageKeys,
           },
         ),
       ),
@@ -342,6 +345,26 @@ void main() {
       await unmountApp(tester);
     },
   );
+
+  testWidgets('signing out forgets the conversation with 말랑이', (tester) async {
+    final account = FakeAccountService(
+      const SignedIn(userId: _ada, email: 'ada@example.com'),
+    );
+    await pumpApp(tester, account);
+    final storage = ProviderScope.containerOf(
+      tester.element(find.byType(AccountGate)),
+    ).read(assistantStorageProvider);
+    await storage.setString('assistant.owner', _ada.value);
+    await storage.setString('assistant.draft', '쓰던 말');
+
+    await showSettings(tester);
+    await tapAndSettle(tester, shownText('Sign out'));
+
+    expect(find.byType(SignInScreen), findsOneWidget);
+    await storage.reloadCache();
+    expect(storage.keys.where((key) => key.startsWith('assistant.')), isEmpty);
+    await unmountApp(tester);
+  });
 
   testWidgets('signing out from the account screen returns to the gate', (
     tester,

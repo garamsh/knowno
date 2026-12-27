@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:knowno/account/account.dart';
 import 'package:knowno/assistant/assistant.dart';
 import 'package:knowno/assistant/src/assistant_client.dart';
 import 'package:knowno/assistant/src/conversation.dart';
@@ -15,6 +16,8 @@ import 'package:knowno/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
+import '../account/fake_account_service.dart';
 
 /// What a scripted message does when it is sent: answers with an outcome.
 typedef Script = FutureOr<SendOutcome> Function(Future<void> abort);
@@ -152,14 +155,24 @@ Proposal proposalOf({
   ],
 );
 
+/// The account signed in unless a test signs in another, whose conversation
+/// [openAssistantStorage] holds.
+const ada = SignedIn(
+  userId: UserId('00000000-0000-4000-8000-00000000000a'),
+  email: 'ada@example.com',
+);
+
 /// Device storage over memory, opened as the composition site opens it,
-/// holding [values].
+/// holding [values] as [ada]'s.
 Future<SharedPreferencesWithCache> openAssistantStorage(
   WidgetTester tester, [
   Map<String, Object> values = const {},
 ]) async {
   SharedPreferencesAsyncPlatform.instance =
-      InMemorySharedPreferencesAsync.withData(values);
+      InMemorySharedPreferencesAsync.withData({
+        'assistant.owner': ada.userId.value,
+        ...values,
+      });
   return (await tester.runAsync(
     () => SharedPreferencesWithCache.create(
       cacheOptions: const SharedPreferencesWithCacheOptions(
@@ -181,10 +194,14 @@ Future<ProviderContainer> pumpChat(
   ThemeMode themeMode = ThemeMode.light,
   double textScale = 1,
   PhotoSource? photoSource,
+  FakeAccountService? account,
 }) async {
   opened.clear();
   final container = ProviderContainer(
     overrides: [
+      accountServiceProvider.overrideWithValue(
+        account ?? FakeAccountService(ada),
+      ),
       assistantClientProvider.overrideWithValue(client),
       assistantStorageProvider.overrideWithValue(storage),
       assistantPhotoSourceProvider.overrideWithValue(photoSource),

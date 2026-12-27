@@ -1,19 +1,23 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { AssistantChat, readAllowance } from "@/features/assistant";
+import { AssistantChat, readAllowance, readOwner } from "@/features/assistant";
 
+import { ReadFailureMessage, unreachableMessage } from "@/design/read-failure";
 import { Skeleton, SkeletonLine } from "@/design/skeleton";
 
 export const metadata: Metadata = { title: "말랑이 · 알아몰라" };
 
 async function Chat() {
-  return <AssistantChat allowance={await readAllowance()} />;
+  const [owner, allowance] = await Promise.all([readOwner(), readAllowance()]);
+  if (owner === null) return <ReadFailureMessage message={unreachableMessage} next="retry" />;
+  // Another account signing in starts its own chat, whatever this one held.
+  return <AssistantChat key={owner} owner={owner} allowance={allowance} />;
 }
 
 /**
- * 말랑이's chat (#722): the conversation is this browser's, so the server reads only the day's
- * tokens left, under a skeleton of the chat's bar and message field.
+ * 말랑이's chat (#722): the conversation is this browser's, so the server reads only whose it is
+ * and the day's tokens left, under a skeleton of the chat's bar and message field.
  */
 export default function AssistantPage() {
   return (

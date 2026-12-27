@@ -2,11 +2,15 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { setRequestCookies } from "@/testing/next-headers";
 import { render } from "@/testing/render";
+import { signedInCookies } from "@/testing/session";
 
 import LoginPage from "../page";
+
+vi.mock("next/headers", () => import("@/testing/next-headers"));
 
 vi.mock("@/supabase/browser", () => ({
   createClient: () => ({ auth: { signInWithOAuth: vi.fn() } }),
@@ -87,5 +91,38 @@ describe("the login page", () => {
     expect(group?.parentElement?.contains(screen.getByRole("link", { name: "이용약관" }))).toBe(
       true,
     );
+  });
+});
+
+describe("the conversation with 말랑이 this browser keeps, on the login page", () => {
+  const storageKey = "knowno.assistant";
+  const open = (searchParams: Record<string, string>) =>
+    render(LoginPage, {
+      params: Promise.resolve({}),
+      searchParams: Promise.resolve(searchParams),
+    });
+
+  beforeEach(() => {
+    setRequestCookies([]);
+    window.localStorage.setItem(storageKey, "kept");
+  });
+
+  it.each([
+    ["signing out", { signedOut: "1" }],
+    ["deleting the account", { deleted: "1" }],
+  ])("is forgotten after %s", async (_, searchParams) => {
+    await open(searchParams);
+    expect(window.localStorage.getItem(storageKey)).toBeNull();
+  });
+
+  it("stays where a session ended by itself led here", async () => {
+    await open({});
+    expect(window.localStorage.getItem(storageKey)).toBe("kept");
+  });
+
+  it("stays where the page is opened while signed in", async () => {
+    setRequestCookies(await signedInCookies());
+    await open({ signedOut: "1" });
+    expect(window.localStorage.getItem(storageKey)).toBe("kept");
   });
 });

@@ -2,10 +2,10 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AssistantClient, JobPoll, SendResult } from "../assistant-client";
-import { jobDoneMessage, parseConversation } from "../conversation";
+import { claimedEvent, jobDoneMessage, parseConversation } from "../conversation";
 import type { AssistantEvent } from "../protocol";
 import { busyRetryMs, jobPollMs, useAssistantChat } from "../use-assistant-chat";
-import { fakeClient, proposal, stream, usage } from "./fake-client";
+import { fakeClient, owner, proposal, stream, usage } from "./fake-client";
 
 // jsdom decodes no image: the preparation is design/'s own, and here gives a fixed JPEG.
 vi.mock("@/design/prepare-photo", () => ({
@@ -35,7 +35,7 @@ afterEach(() => {
 });
 
 function open(client: AssistantClient, readAllowance = allowance as typeof allowance | null) {
-  return renderHook(() => useAssistantChat(client, readAllowance));
+  return renderHook(() => useAssistantChat(client, owner, readAllowance));
 }
 type Chat = ReturnType<typeof open>;
 
@@ -872,4 +872,71 @@ describe("photos", () => {
     expect(asked).toEqual(["j1"]);
     expect(replyOf(reopened).job?.finished).toBe(2);
   });
+});
+
+describe("a conversation forgotten in another tab, as signing out does", () => {
+  const forgottenElsewhere = () => {
+    window.localStorage.removeItem(storageKey);
+    window.dispatchEvent(new StorageEvent("storage", { key: storageKey, newValue: null }));
+  };
+
+  it("is dropped here too, a reply still streaming with it, and is not stored again", async () => {
+    const { client } = fakeClient([
+      stream([{ type: "text", delta: "좋아요" }], new Promise<void>(() => undefined)),
+    ]);
+    const chat = open(client);
+    act(() => {
+      chat.result.current.send("영단어 만들어 줘");
+    });
+    await waitFor(() => {
+      expect(chat.result.current.turns).toHaveLength(2);
+    });
+    // Control: another tab's change that leaves the conversation leaves this one.
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: storageKey }));
+    });
+    expect(chat.result.current.turns).toHaveLength(2);
+
+    act(forgottenElsewhere);
+    await settled(chat);
+    expect(chat.result.current.turns).toEqual([]);
+    expect(window.localStorage.getItem(storageKey)).toBeNull();
+  });
+
+  it("is dropped where the next account's took its place, which it does not write over", async () => {
+    const { client } = fakeClient([]);
+    const chat = open(client);
+    act(() => {
+      chat.result.current.setDraft("쓰던 말");
+    });
+    expect(window.localStorage.getItem(storageKey)).toContain("쓰던 말");
+
+    const others = JSON.stringify({ version: 1, owner: "user-bob", draft: "밥의 말", turns: [] });
+    window.localStorage.setItem(storageKey, others);
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: storageKey, newValue: others }));
+    });
+    expect(chat.result.current.draft).toBe("");
+    act(() => {
+      chat.result.current.setDraft("다시 쓴 말");
+    });
+    expect(window.localStorage.getItem(storageKey)).toBe(others);
+  });
+});
+
+it("draws the conversation this browser kept once it is known to be the account's", () => {
+  window.localStorage.setItem(
+    storageKey,
+    JSON.stringify({ version: 1, draft: "예전 말", turns: [] }),
+  );
+  const chat = open(fakeClient([]).client);
+  expect(chat.result.current.draft).toBe("");
+  window.localStorage.setItem(
+    storageKey,
+    JSON.stringify({ version: 1, owner, draft: "예전 말", turns: [] }),
+  );
+  act(() => {
+    window.dispatchEvent(new Event(claimedEvent));
+  });
+  expect(chat.result.current.draft).toBe("예전 말");
 });

@@ -1,7 +1,12 @@
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { supabaseUnreachable, supabaseUrl, testAccessToken } from "@/testing/mocks/handlers";
+import {
+  supabaseUnreachable,
+  supabaseUrl,
+  testAccessToken,
+  testUser,
+} from "@/testing/mocks/handlers";
 import { server } from "@/testing/mocks/server";
 import { setRequestCookies } from "@/testing/next-headers";
 import { signedInCookies } from "@/testing/session";
@@ -10,6 +15,7 @@ import { cancelPhotoJob } from "../cancel-job";
 import { forwardJobPoll } from "../forward-job";
 import { forwardMessage } from "../forward-message";
 import { commitProposal } from "../commit-proposal";
+import { ownsDecks } from "../owns-decks";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
 const refresh = vi.hoisted(() => vi.fn());
@@ -297,5 +303,33 @@ describe("cancelling a photo job", () => {
     setRequestCookies([]);
     expect(await cancelPhotoJob(jobId)).toBe(false);
     expect(asked).toEqual([]);
+  });
+});
+
+describe("asking whether notes are the user's", () => {
+  const mine = "0b7e4a52-0000-4000-8000-000000000001";
+  const others = "0b7e4a52-0000-4000-8000-000000000002";
+
+  it("reads the user's own rows, deleted ones too, and answers for every note asked", async () => {
+    const asked: URLSearchParams[] = [];
+    server.use(
+      http.get(`${supabaseUrl}/rest/v1/decks`, ({ request }) => {
+        const query = new URL(request.url).searchParams;
+        asked.push(query);
+        return HttpResponse.json(query.get("id")?.includes(mine) ? [{ id: mine }] : []);
+      }),
+    );
+    expect(await ownsDecks([mine, mine.toUpperCase()])).toBe(true);
+    expect(await ownsDecks([mine, others])).toBe(false);
+    expect(asked[0]?.get("user_id")).toBe(`eq.${testUser.id}`);
+    expect(asked[0]?.has("deleted_at")).toBe(false);
+  });
+
+  it("cannot say while Supabase or the session cannot be read", async () => {
+    server.use(http.get(`${supabaseUrl}/rest/v1/decks`, () => HttpResponse.error()));
+    expect(await ownsDecks([mine])).toBeNull();
+    setRequestCookies([]);
+    expect(await ownsDecks([mine])).toBeNull();
+    expect(await ownsDecks("all")).toBeNull();
   });
 });
