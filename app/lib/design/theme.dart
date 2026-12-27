@@ -250,6 +250,16 @@ abstract final class AppType {
     fontWeight: FontWeight.w400,
   );
 
+  /// Words in a figure's place on 홈's hero, "다 했어요": 44/68, Jua, on the
+  /// count's line, narrow enough for the clouds beside them.
+  static const heroWords = TextStyle(
+    fontFamily: appDisplayFontFamily,
+    fontFamilyFallback: _displayFallback,
+    fontSize: 44,
+    height: 68 / 44,
+    fontWeight: FontWeight.w400,
+  );
+
   /// A section's title and a figure's unit: 20/28, Jua.
   static const headline = TextStyle(
     fontFamily: appDisplayFontFamily,
@@ -659,9 +669,9 @@ final class AppColors extends ThemeExtension<AppColors> {
     hatchStripe: Color(0xFF354262),
     hero: Color(0xFF1A2F78),
     onHero: Color(0xFFFFFFFF),
-    onHeroEdge: Color(0xFF4A78D6),
-    heroButton: Color(0xFF8AB4FF),
-    onHeroButton: Color(0xFF0D1424),
+    onHeroEdge: Color(0xFFC9D6FB),
+    heroButton: Color(0xFFFFFFFF),
+    onHeroButton: Color(0xFF2547D0),
     bar: Color(0xFF2C3A60),
     quietIcon: Color(0xFF7F8DBA),
     scrim: Color(0x99000000),

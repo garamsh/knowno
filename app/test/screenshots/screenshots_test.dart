@@ -115,8 +115,13 @@ const _uncounted = {
   'GoogleSignInButton',
 };
 
-/// The large figures' sizes: a count's, and today's on 홈's hero.
-final _figureSizes = {AppType.figure.fontSize, AppType.heroFigure.fontSize};
+/// The large figures' sizes: a count's, today's on 홈's hero, and the words'
+/// in its place once the day is done.
+final _figureSizes = {
+  AppType.figure.fontSize,
+  AppType.heroFigure.fontSize,
+  AppType.heroWords.fontSize,
+};
 
 /// Whether [element] draws text at a large figure's size: a figure's
 /// paragraph, or the field it is typed in.

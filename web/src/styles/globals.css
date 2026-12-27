@@ -2,6 +2,7 @@
 @import "./admin.css";
 @import "./covers.css";
 @import "./icons.css";
+@import "./home-scene.css";
 
 /* The tokens of app/lib/design/theme.dart (docs/architecture/design/theme.md), light first. */
 @theme {
@@ -96,6 +97,9 @@
   --text-hero-figure: 58px;
   --text-hero-figure--line-height: 68px;
   --text-hero-figure--font-weight: 800;
+  --text-hero-words: 44px;
+  --text-hero-words--line-height: 68px;
+  --text-hero-words--font-weight: 800;
   --text-headline: 20px;
   --text-headline--line-height: 28px;
   --text-headline--font-weight: 800;
@@ -461,9 +465,9 @@
     --color-hatch-stripe: #354262;
     --color-hero: #1a2f78;
     --color-on-hero: #ffffff;
-    --color-on-hero-edge: #4a78d6;
-    --color-hero-button: #8ab4ff;
-    --color-on-hero-button: #0d1424;
+    --color-on-hero-edge: #c9d6fb;
+    --color-hero-button: #ffffff;
+    --color-on-hero-button: #2547d0;
     --color-bar: #2c3a60;
     --color-quiet-icon: #7f8dba;
     --color-scrim: #00000099;
@@ -520,9 +524,9 @@
   --color-hatch-stripe: #354262;
   --color-hero: #1a2f78;
   --color-on-hero: #ffffff;
-  --color-on-hero-edge: #4a78d6;
-  --color-hero-button: #8ab4ff;
-  --color-on-hero-button: #0d1424;
+  --color-on-hero-edge: #c9d6fb;
+  --color-hero-button: #ffffff;
+  --color-on-hero-button: #2547d0;
   --color-bar: #2c3a60;
   --color-quiet-icon: #7f8dba;
   --color-scrim: #00000099;
@@ -774,5 +778,45 @@
   100% {
     opacity: 0;
     transform: translate(10px, -40px);
+  }
+}
+
+/* 홈's scene (ADR 0327): each cloud and tree fades in once it has its place, and then drifts 10 px
+   to either side or leans 1.5 degrees about its foot, out and back over its own --scene-period
+   from the middle, as a sine does. Under reduce motion they stand in the middle. */
+@media (prefers-reduced-motion: no-preference) {
+  .scene-cloud,
+  .scene-tree {
+    animation:
+      scene-in 300ms ease-out,
+      var(--scene-move) calc(var(--scene-period) / 2) cubic-bezier(0.37, 0, 0.63, 1)
+        calc(var(--scene-period) / -4) infinite alternate;
+  }
+  .scene-cloud {
+    --scene-move: scene-drift;
+  }
+  .scene-tree {
+    --scene-move: scene-lean;
+  }
+}
+@keyframes scene-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes scene-drift {
+  from {
+    transform: translateX(-10px);
+  }
+  to {
+    transform: translateX(10px);
+  }
+}
+@keyframes scene-lean {
+  from {
+    transform: rotate(-1.5deg);
+  }
+  to {
+    transform: rotate(1.5deg);
   }
 }

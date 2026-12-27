@@ -445,19 +445,15 @@ void main() {
           due: {'Alpha': 1, 'Beta': 3},
         );
         final colors = AppColors.of(tester.element(find.byType(HomeTab)));
-        final sky = tester.widget<DecoratedBox>(
+        final sky = tester.widget<ColoredBox>(
           find
               .ancestor(
                 of: shownText('7 cards'),
-                matching: find.byWidgetPredicate(
-                  (widget) =>
-                      widget is DecoratedBox &&
-                      widget.decoration is ShapeDecoration,
-                ),
+                matching: find.byType(ColoredBox),
               )
               .first,
         );
-        expect((sky.decoration as ShapeDecoration).color, colors.hero);
+        expect(sky.color, colors.hero);
         expect(shownText('Today'), findsWidgets);
         expect(
           tester.getRect(shownText('Today').first).bottom,

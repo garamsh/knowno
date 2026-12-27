@@ -68,16 +68,43 @@ async function capture(page: Page, name: string) {
     await page.setViewportSize({ width, height });
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
-      // What reaches past the viewport's right edge, named by its tag and classes.
+      // What reaches past the viewport's right edge, named by its tag and classes. 홈's scene is
+      // left out but for its own box, which cuts the mountains drawn past the sky's sides.
       expect(
         await page.evaluate(() =>
           [...document.querySelectorAll<HTMLElement>("body *")]
-            .filter((element) => element.getBoundingClientRect().right > window.innerWidth + 0.5)
+            .filter(
+              (element) =>
+                !element.parentElement?.closest("[data-scene]") &&
+                element.getBoundingClientRect().right > window.innerWidth + 0.5,
+            )
             .map((element) => `${element.tagName} ${element.className}`),
         ),
         `${name} at ${String(width)} scrolls sideways`,
       ).toEqual([]);
       expect(await clipped(page), `${name} at ${String(width)}`).toEqual([]);
+      // No cloud or tree of 홈's scene stands behind the mascot.
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() => {
+              const mascot = document.querySelector(".size-mascot-hero")?.getBoundingClientRect();
+              if (!mascot) return [];
+              return [...document.querySelectorAll<SVGElement>(".scene-cloud, .scene-tree")]
+                .filter((part) => {
+                  const box = part.getBoundingClientRect();
+                  return (
+                    box.left < mascot.right &&
+                    box.right > mascot.left &&
+                    box.top < mascot.bottom &&
+                    box.bottom > mascot.top
+                  );
+                })
+                .map((part) => part.dataset.part);
+            }),
+          { message: `${name} at ${String(width)}: parts behind the mascot` },
+        )
+        .toEqual([]);
       if (directory)
         await page.screenshot({
           path:
@@ -172,6 +199,24 @@ async function untilMascotSettled(mascot: Locator): Promise<void> {
       ),
     )
     .toBe(true);
+}
+
+/** Waits until every animation on [page] that ends has: 홈's clouds and trees fade in once placed. */
+async function untilFadedIn(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter(
+              (animation) =>
+                animation.effect?.getTiming().iterations !== Infinity &&
+                animation.playState !== "finished",
+            ).length,
+      ),
+    )
+    .toBe(0);
 }
 
 /** How many lines [button]'s label takes. */
@@ -557,10 +602,12 @@ test("draws 홈 as one screen with the owner's 481 cards over four notes on a 19
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
       const at = `at ${String(width)} × ${String(height)} in ${colorScheme}`;
-      if (directory)
+      if (directory) {
+        await untilFadedIn(page);
         await page.screenshot({
           path: `${directory}/${colorScheme}/web-home-owner-${String(height)}.png`,
         });
+      }
       const [panel, button, drawn, streak, tabBar] = await Promise.all([
         sky.boundingBox(),
         start.boundingBox(),
@@ -592,12 +639,37 @@ test("draws 홈 as one screen with the owner's 481 cards over four notes on a 19
     }
   }
   // From 1024 px the same screen in the content column, beside the side menu, with nothing to
-  // scroll.
-  await page.setViewportSize({ width: 1280, height: 800 });
-  for (const colorScheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme });
-    if (directory)
-      await page.screenshot({ path: `${directory}/${colorScheme}/web-home-owner-1280.png` });
+  // scroll, its scene placed again across the whole sky.
+  for (const [width, height] of [
+    [1024, 768],
+    [1920, 1080],
+    [1280, 800],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const box = (part: string) =>
+            document.querySelector(`[data-scene] [data-part="${part}"]`)?.getBoundingClientRect();
+          const scene = document.querySelector("[data-scene]")?.getBoundingClientRect();
+          const [mountain, first, last] = [box("mid"), box("tree-2"), box("tree-4")];
+          if (!scene || !mountain || !first || !last) return "not all drawn";
+          // The outer trees stand in at most their own width, and a mountain runs off the side.
+          if (first.left - scene.left > first.width) return "the first tree is off its side";
+          if (scene.right - last.right > last.width) return "the last tree is off its side";
+          if (mountain.right < scene.right) return "the mountain ends inside the sky";
+          return mountain.top < scene.bottom - 64 ? "placed" : "the mountain is under the ground";
+        }),
+      )
+      .toBe("placed");
+    if (!directory) continue;
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await untilFadedIn(page);
+      await page.screenshot({
+        path: `${directory}/${colorScheme}/web-home-owner-${String(width)}.png`,
+      });
+    }
   }
   const [panel, button, column, dots] = await Promise.all([
     sky.boundingBox(),
