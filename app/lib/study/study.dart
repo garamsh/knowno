@@ -30,7 +30,8 @@ export 'src/scheduler.dart' show Scheduler;
 export 'src/stats_view.dart' show StatsView;
 export 'src/study_days.dart'
     show DayMet, DayMissed, DayPartly, DayRest, DayState;
-export 'src/study_goals.dart' show mergeStudyGoals, settlePastGoals;
+export 'src/study_goals.dart'
+    show DayGoal, firstGoalDay, mergeStudyGoals, settlePastGoals, storeGoal;
 export 'src/study_repository.dart' show StudyRepository;
 export 'src/study_screen.dart' show StudyScreen, openStudy;
 export 'src/today_overview.dart'
