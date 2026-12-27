@@ -969,12 +969,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String dailyLimitReachedOf(int limit) {
-    return '오늘 $limit장을 다 썼어요. 내일 다시 쓸 수 있어요.';
+    return '오늘 $limit장을 다 썼어요.\n내일 다시 쓸 수 있어요.';
   }
 
   @override
   String monthlyLimitReachedOf(int limit) {
-    return '이번 달 $limit장을 다 썼어요. 다음 달 1일에 다시 쓸 수 있어요.';
+    return '이번 달 $limit장을 다 썼어요.\n다음 달 1일에 다시 쓸 수 있어요.';
   }
 
   @override

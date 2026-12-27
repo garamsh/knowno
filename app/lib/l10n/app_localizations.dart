@@ -1756,13 +1756,13 @@ abstract class AppLocalizations {
   /// Photo import failure: the user's plan's daily extraction limit, which the server states, was reached.
   ///
   /// In ko, this message translates to:
-  /// **'오늘 {limit}장을 다 썼어요. 내일 다시 쓸 수 있어요.'**
+  /// **'오늘 {limit}장을 다 썼어요.\n내일 다시 쓸 수 있어요.'**
   String dailyLimitReachedOf(int limit);
 
   /// Photo import failure: the user's plan's monthly extraction limit, which the server states, was reached; it resets on the 1st at 00:00 Korean time.
   ///
   /// In ko, this message translates to:
-  /// **'이번 달 {limit}장을 다 썼어요. 다음 달 1일에 다시 쓸 수 있어요.'**
+  /// **'이번 달 {limit}장을 다 썼어요.\n다음 달 1일에 다시 쓸 수 있어요.'**
   String monthlyLimitReachedOf(int limit);
 
   /// Photo import failure: the model failed.

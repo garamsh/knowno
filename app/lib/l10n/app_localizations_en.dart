@@ -1050,7 +1050,7 @@ class AppLocalizationsEn extends AppLocalizations {
       other: '$limit pages',
       one: '1 page',
     );
-    return 'You\'ve used all $_temp0 for today. You can use more tomorrow.';
+    return 'You\'ve used all $_temp0 for today.\nYou can use more tomorrow.';
   }
 
   @override
@@ -1061,7 +1061,7 @@ class AppLocalizationsEn extends AppLocalizations {
       other: '$limit pages',
       one: '1 page',
     );
-    return 'You\'ve used all $_temp0 for this month. You can use more on the 1st of next month.';
+    return 'You\'ve used all $_temp0 for this month.\nYou can use more on the 1st of next month.';
   }
 
   @override
