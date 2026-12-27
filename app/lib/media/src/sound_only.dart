@@ -40,17 +40,24 @@ final class _Mpeg4 {
   static bool opens(Uint8List bytes) =>
       bytes.length >= 8 && String.fromCharCodes(bytes, 4, 8) == 'ftyp';
 
-  /// The boxes kept in each box, and in the file, `''`. Any other is blanked.
+  /// The boxes kept in each box, in the file, `''`, and in a sample
+  /// description, `'entry'`. Any other is blanked.
   static const _kept = {
     '': {'ftyp', 'styp', 'moov', 'moof', 'mdat', 'sidx'},
     'moov': {'mvhd', 'trak', 'mvex', 'iods'},
     'trak': {'tkhd', 'edts', 'mdia'},
+    'edts': {'elst'},
     'mdia': {'mdhd', 'hdlr', 'elng', 'minf'},
     'minf': {'smhd', 'dinf', 'stbl'},
     'stbl': {
       'stsd', 'stts', 'ctts', 'stsc', 'stsz', 'stz2', 'stco', 'co64', //
       'stss', 'sdtp', 'sgpd', 'sbgp', 'subs', 'saiz', 'saio',
     },
+    'entry': {
+      'esds', 'alac', 'dac3', 'dec3', 'dac4', 'dfLa', 'dOps', 'pcmC', //
+      'wave', 'enda', 'chan', 'chnl', 'srat', 'btrt', _terminator,
+    },
+    'wave': {'frma', 'mp4a', 'esds', 'alac', 'enda', 'chan', _terminator},
     'mvex': {'mehd', 'trex'},
     'moof': {'mfhd', 'traf'},
     'traf': {
@@ -58,6 +65,9 @@ final class _Mpeg4 {
       'saio',
     },
   };
+
+  /// The type of the empty box that ends a QuickTime list.
+  static const _terminator = '\x00\x00\x00\x00';
 
   Uint8List blanked() {
     final file = _boxes(0, _bytes.length);
@@ -79,15 +89,17 @@ final class _Mpeg4 {
     for (final fragment in file.where((box) => box.type == 'moof')) {
       _readFragment(fragment);
     }
-    _keepIn('', file);
+    _keepEach('', file);
     _keepSoundIn([...file.where((box) => box.type == 'mdat')]);
     return _bytes;
   }
 
-  /// The boxes that fill [start] to [end] exactly.
-  List<_Box> _boxes(int start, int end) {
+  /// The boxes that fill [start] to [end] exactly, or but for the few bytes
+  /// QuickTime may leave after them where [padded].
+  List<_Box> _boxes(int start, int end, {bool padded = false}) {
     final boxes = <_Box>[];
     for (var at = start; at < end;) {
+      if (padded && end - at < 8) break;
       var body = at + 8;
       var size = _data.getUint32(at);
       if (size == 1) {
@@ -121,13 +133,21 @@ final class _Mpeg4 {
       ..fillRange(box.body, box.end, 0);
   }
 
+  /// Blanks what the boxes of [parent], from [start] to [end], hold beside the
+  /// sound, and what follows them.
+  void _keepIn(String parent, int start, int end) {
+    final boxes = _boxes(start, end, padded: true);
+    _keepEach(parent, boxes);
+    _bytes.fillRange(boxes.isEmpty ? start : boxes.last.end, end, 0);
+  }
+
   /// Blanks what [boxes] of [parent] hold beside the sound.
-  void _keepIn(String parent, List<_Box> boxes) {
+  void _keepEach(String parent, List<_Box> boxes) {
     for (final box in boxes) {
       if (!_kept[parent]!.contains(box.type)) {
         _blank(box);
       } else if (_kept.containsKey(box.type)) {
-        _keepIn(box.type, _boxes(box.body, box.end));
+        _keepIn(box.type, box.body, box.end);
       } else if (box.type case 'mvhd' || 'tkhd' || 'mdhd') {
         // When it was made and changed, in 8 bytes each from version 1.
         final times = _bytes[box.body] == 0 ? 8 : 16;
@@ -135,7 +155,45 @@ final class _Mpeg4 {
       } else if (box.type == 'hdlr') {
         // The name after the track's type.
         _bytes.fillRange(box.body + 24, box.end, 0);
+      } else if (box.type == 'dinf') {
+        _keepReferences(box);
+      } else if (box.type == 'stsd') {
+        _keepDescriptions(box);
+      } else if (box.type == _terminator) {
+        _bytes.fillRange(box.body, box.end, 0);
       }
+    }
+  }
+
+  /// Blanks what the references of [information] name: the sound is in the
+  /// file itself, which their flags state.
+  void _keepReferences(_Box information) {
+    final references = _only(_boxes(information.body, information.end), 'dref');
+    for (final box in _boxes(references.body + 8, references.end)) {
+      _bytes.fillRange(box.body + 4, box.end, 0);
+    }
+  }
+
+  /// Blanks what the sample descriptions of [table] hold beside what decodes
+  /// the sound.
+  void _keepDescriptions(_Box table) {
+    for (final entry in _boxes(table.body + 8, table.end, padded: true)) {
+      // Only a table of version 0 holds QuickTime's longer entries.
+      final version = _bytes[table.body] == 0
+          ? _data.getUint16(entry.body + 8)
+          : 0;
+      final start =
+          entry.body +
+          switch (version) {
+            0 => 28,
+            1 => 44,
+            2 => 64,
+            _ => throw const MediaUnreadable('an entry of an unknown version'),
+          };
+      if (_boxes(start, entry.end, padded: true).any((b) => b.type == 'sinf')) {
+        throw const MediaUnreadable('an encrypted sound');
+      }
+      _keepIn('entry', start, entry.end);
     }
   }
 

@@ -1,10 +1,13 @@
 {
-  "about": "Sounds of 0.4 s made with ffmpeg 9.1, each with a title, an artist, an album, a comment and two chapter names that hold \"Halcyon\"; the moov-*.m4a and tagged.mp3 also have a cover. `stored` is the SHA-256 of the bytes the app and the web store of each.",
+  "about": "Sounds of 0.4 s made with ffmpeg 9.1, all but the entry*.m4a with a title, an artist, an album, a comment and two chapter names that hold \"Halcyon\"; the moov-*.m4a and tagged.mp3 also have a cover. The entry*.m4a hold \"Halcyon\" in parts added to the sound's sample description, of each length a QuickTime file may have, and in its data reference. `stored` is the SHA-256 of the bytes the app and the web store of each.",
   "stored": {
     "moov-last.m4a": "89c6a078b8a7ec737e972e724628f25bac2c62d2dd2cadd3743303c8c9055215",
     "moov-first.m4a": "4e341b6463d7f746a9c9cd2f96d21176dd6c5daf387855bc9752f3f51b227b34",
     "fragmented.m4a": "8f484f6770685b1d294592807b2d5e383baa6eb3e6a245efd32aba48b4c56edb",
     "fragmented-relative.m4a": "085119419a1aa5afb930b3c0fbe23de4f26eb0af28be99782b0aad916495c00d",
+    "entry.m4a": "beb0e333171f33c25efc4c812941bda9b97a2c53c01590c0c5ea2448ed63a2dd",
+    "entry-quicktime-1.m4a": "b4d8664159eed3042876c6342afa02c54069d74a919bdb9d83c16e964f6a28e3",
+    "entry-quicktime-2.m4a": "69d9e8f1ed82f83137ac30e8240abc8492a2d4ea8a55f616d4a7b5b68bd27b58",
     "tagged.mp3": "e24196c18bbc31048c185e38514354e8f40143427b02d780244d7c168908aea6",
     "ape.mp3": "351274d7fe47fb2ce114b47985364bec51b79d10681fd0e17c3f151aede9e593",
     "tagged.aac": "9643489ccc6e7c2ef2d9d4c32119ad8bf95e00b0e2a25f19d32df29d72f38752"

@@ -29,11 +29,18 @@ function textAt(bytes: Uint8Array, at: number, length: number): string {
   return String.fromCharCode(...bytes.subarray(at, at + length));
 }
 
-/** The boxes kept in each box, and in the file, `""`. Any other is blanked. */
+/** The type of the empty box that ends a QuickTime list. */
+const terminator = "\0\0\0\0";
+
+/**
+ * The boxes kept in each box, in the file, `""`, and in a sample description, `"entry"`. Any other
+ * is blanked.
+ */
 const kept = new Map<string, readonly string[]>([
   ["", ["ftyp", "styp", "moov", "moof", "mdat", "sidx"]],
   ["moov", ["mvhd", "trak", "mvex", "iods"]],
   ["trak", ["tkhd", "edts", "mdia"]],
+  ["edts", ["elst"]],
   ["mdia", ["mdhd", "hdlr", "elng", "minf"]],
   ["minf", ["smhd", "dinf", "stbl"]],
   [
@@ -44,6 +51,15 @@ const kept = new Map<string, readonly string[]>([
       "stss", "sdtp", "sgpd", "sbgp", "subs", "saiz", "saio",
     ],
   ],
+  [
+    "entry",
+    // prettier-ignore
+    [
+      "esds", "alac", "dac3", "dec3", "dac4", "dfLa", "dOps", "pcmC",
+      "wave", "enda", "chan", "chnl", "srat", "btrt", terminator,
+    ],
+  ],
+  ["wave", ["frma", "mp4a", "esds", "alac", "enda", "chan", terminator]],
   ["mvex", ["mehd", "trex"]],
   ["moof", ["mfhd", "traf"]],
   ["traf", ["tfhd", "tfdt", "trun", "sdtp", "sgpd", "sbgp", "subs", "saiz", "saio"]],
@@ -75,15 +91,19 @@ class Mpeg4 {
       }
     }
     for (const box of file) if (box.type === "moof") this.#readFragment(box);
-    this.#keepIn("", file);
+    this.#keepEach("", file);
     this.#keepSoundIn(file.filter((box) => box.type === "mdat"));
     return this.#bytes;
   }
 
-  /** The boxes that fill [start] to [end] exactly. */
-  #boxes(start: number, end: number): Box[] {
+  /**
+   * The boxes that fill [start] to [end] exactly, or but for the few bytes QuickTime may leave
+   * after them where [padded].
+   */
+  #boxes(start: number, end: number, padded = false): Box[] {
     const boxes: Box[] = [];
     for (let at = start; at < end;) {
+      if (padded && end - at < 8) break;
       let body = at + 8;
       let size = this.#data.getUint32(at);
       if (size === 1) {
@@ -120,13 +140,23 @@ class Mpeg4 {
     this.#bytes.fill(0, from, to);
   }
 
+  /**
+   * Blanks what the boxes of [parent], from [start] to [end], hold beside the sound, and what
+   * follows them.
+   */
+  #keepIn(parent: string, start: number, end: number): void {
+    const boxes = this.#boxes(start, end, true);
+    this.#keepEach(parent, boxes);
+    this.#clear(boxes.at(-1)?.end ?? start, end);
+  }
+
   /** Blanks what [boxes] of [parent] hold beside the sound. */
-  #keepIn(parent: string, boxes: readonly Box[]): void {
+  #keepEach(parent: string, boxes: readonly Box[]): void {
     for (const box of boxes) {
       if (!kept.get(parent)?.includes(box.type)) {
         this.#blank(box);
       } else if (kept.has(box.type)) {
-        this.#keepIn(box.type, this.#boxes(box.body, box.end));
+        this.#keepIn(box.type, box.body, box.end);
       } else if (["mvhd", "tkhd", "mdhd"].includes(box.type)) {
         // When it was made and changed, in 8 bytes each from version 1.
         const times = this.#data.getUint8(box.body) === 0 ? 8 : 16;
@@ -134,7 +164,38 @@ class Mpeg4 {
       } else if (box.type === "hdlr") {
         // The name after the track's type.
         this.#clear(box.body + 24, box.end);
+      } else if (box.type === "dinf") {
+        this.#keepReferences(box);
+      } else if (box.type === "stsd") {
+        this.#keepDescriptions(box);
+      } else if (box.type === terminator) {
+        this.#clear(box.body, box.end);
       }
+    }
+  }
+
+  /**
+   * Blanks what the references of [information] name: the sound is in the file itself, which their
+   * flags state.
+   */
+  #keepReferences(information: Box): void {
+    const references = only(this.#boxes(information.body, information.end), "dref");
+    for (const box of this.#boxes(references.body + 8, references.end))
+      this.#clear(box.body + 4, box.end);
+  }
+
+  /** Blanks what the sample descriptions of [table] hold beside what decodes the sound. */
+  #keepDescriptions(table: Box): void {
+    const data = this.#data;
+    for (const entry of this.#boxes(table.body + 8, table.end, true)) {
+      // Only a table of version 0 holds QuickTime's longer entries.
+      const version = data.getUint8(table.body) === 0 ? data.getUint16(entry.body + 8) : 0;
+      const head = [28, 44, 64][version];
+      if (head === undefined) throw new Unreadable("an entry of an unknown version");
+      const start = entry.body + head;
+      if (this.#boxes(start, entry.end, true).some((box) => box.type === "sinf"))
+        throw new Unreadable("an encrypted sound");
+      this.#keepIn("entry", start, entry.end);
     }
   }
 

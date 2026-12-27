@@ -21,6 +21,7 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 
 - A picked or copied sound is stored as its frames and what plays them, on the phone and on the web. The frames are not encoded again.
 - An MPEG-4 file keeps its length. Of its boxes, only those listed as finding, timing or decoding a sound are kept. Every other box becomes an empty `free` box where it stands, every byte of `mdat` that no sound track names becomes 0, and so do the times and names in the boxes that stay. This holds for a fragmented file too.
+- The boxes inside a sample description follow the same rule: only those listed as decoding a sound are kept. A description that says its sound is encrypted is refused.
 - Of an MP3 or an ADTS AAC file, only the frames are kept.
 - A file cut short, or whose sound cannot be told apart, is refused as one no player reads, with the same words. A copy leaves it out. Of an MP3 or ADTS AAC file only a last frame cut short is left out, a fraction of a second: such files are common, and play.
 - A recording made in the app or on the web is stored as the recorder wrote it.

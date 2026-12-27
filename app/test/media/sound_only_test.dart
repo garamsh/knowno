@@ -58,6 +58,13 @@ void main() {
     expect(() => soundOnly(file), throwsA(isA<MediaUnreadable>()));
   });
 
+  test('an MPEG-4 file whose sound is encrypted is unreadable', () {
+    final file = soundFixture('entry.m4a');
+    file.setAll(latin1.decode(file).indexOf('pinf'), latin1.encode('sinf'));
+
+    expect(() => soundOnly(file), throwsA(isA<MediaUnreadable>()));
+  });
+
   test('an MP3 file loses a last frame cut short and keeps the others', () {
     final stored = soundOnly(soundFixture('tagged.mp3'));
 

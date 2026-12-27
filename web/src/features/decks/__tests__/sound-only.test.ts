@@ -50,6 +50,13 @@ describe("a sound file, as the phone's soundOnly", () => {
     expect(soundOnly(file)).toBeNull();
   });
 
+  it("refuses an MPEG-4 file whose sound is encrypted", () => {
+    const file = fixture("entry.m4a");
+    file.set(Buffer.from("sinf"), text(file).indexOf("pinf"));
+
+    expect(soundOnly(file)).toBeNull();
+  });
+
   it("loses an MP3 file's last frame cut short and keeps the others", () => {
     const sound = stored(fixture("tagged.mp3"));
 
