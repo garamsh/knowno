@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import '../../deck/deck.dart' show CardId;
@@ -204,12 +205,13 @@ List<StudyDayTotal> totalsOf(
   return [for (final start in starts) _totalOf(byDay[start]!, start)];
 }
 
+/// [duration] in milliseconds, up to [answerCapMs].
+int cappedMs(Duration duration) => min(duration.inMilliseconds, answerCapMs);
+
 /// The total of [answers], those of the study day starting at [start].
 StudyDayTotal _totalOf(List<TimedAnswer> answers, DateTime start) {
-  int msOf(Iterable<TimedAnswer> some) => some.fold(
-    0,
-    (sum, answer) => sum + min(answer.duration.inMilliseconds, answerCapMs),
-  );
+  int msOf(Iterable<TimedAnswer> some) =>
+      some.fold(0, (sum, answer) => sum + cappedMs(answer.duration));
   final first = answers.where((answer) => !answer.firstAt.isBefore(answer.at));
   final later = answers.where((answer) => answer.firstAt.isBefore(answer.at));
   final ofReviewCards = answers.where(
@@ -246,6 +248,14 @@ Future<List<StudyDayTotal>> readStudyDays(
   return totalsOf(await repository.answersBetween(first, before), offsetAt);
 }
 
+/// What [readStudyDay] reads.
+typedef StudyDayRead = ({
+  StudyDay day,
+  DayLoad load,
+  int started,
+  int dailyMinutes,
+});
+
 /// Today's [StudyDay] at [now], its [load] as it stood when it started, the
 /// cards [started] in it, first answered in it, and the [dailyMinutes] it
 /// takes, read through [repository] from the stored reviews, card states and
@@ -259,8 +269,7 @@ Future<List<StudyDayTotal>> readStudyDays(
 /// change of the minutes applies at once.
 ///
 /// A failed read throws the `StudyFailure` that reports it.
-Future<({StudyDay day, DayLoad load, int started, int dailyMinutes})>
-readStudyDay(
+Future<StudyDayRead> readStudyDay(
   StudyRepository repository,
   DateTime now, [
   UtcOffsetAt offsetAt = localOffsetAt,
@@ -312,4 +321,48 @@ readStudyDay(
     started: firstAnswers.length,
     dailyMinutes: minutes,
   );
+}
+
+/// Reads the study day once for every count that shows it, since it is the same
+/// for every deck and read from every reviewed card: the 노트 tab counts each
+/// deck it draws. The day read is kept until a row it comes from is written or
+/// another study day starts.
+class StudyDayReader {
+  StudyDayReader(this._repository, this._clock, this._offsetAt) {
+    _changes = _repository.dayChanges.listen((_) => _kept = null);
+  }
+
+  final StudyRepository _repository;
+  final DateTime Function() _clock;
+  final UtcOffsetAt _offsetAt;
+  late final StreamSubscription<void> _changes;
+
+  ({DateTime start, DateTime end, Future<StudyDayRead> read})? _kept;
+
+  /// Today's study day, holding every answer given before the call.
+  ///
+  /// A failed read throws the `StudyFailure` that reports it, and is not kept.
+  Future<StudyDayRead> read() async {
+    await _repository.written;
+    final now = _clock();
+    final start = studyDayStart(now, _offsetAt);
+    final end = studyDayEnd(start, _offsetAt);
+    if (_kept case final kept? when kept.start == start && kept.end == end) {
+      return kept.read;
+    }
+    final kept = (
+      start: start,
+      end: end,
+      read: readStudyDay(_repository, now, _offsetAt),
+    );
+    _kept = kept;
+    try {
+      return await kept.read;
+    } on Object {
+      if (identical(_kept?.read, kept.read)) _kept = null;
+      rethrow;
+    }
+  }
+
+  void close() => unawaited(_changes.cancel());
 }

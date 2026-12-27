@@ -23,11 +23,13 @@ import 'study_storage.dart';
 /// Schedules every review one day out, at once.
 class _InstantScheduler implements Scheduler {
   @override
-  DateTime? reshowAt(
+  DayRepeat? repeatAt(
     CardState? before,
-    List<({Answer answer, DateTime at})> answers,
-    List<ScheduleModelRow> models,
-  ) => null;
+    List<GivenAnswer> answers,
+    List<ScheduleModelRow> models, {
+    required DateTime dayStart,
+    required DateTime dayEnd,
+  }) => null;
 
   @override
   Future<List<CardState>> history(
@@ -60,6 +62,12 @@ class _UnreadableStates implements StudyRepository {
   Stream<void> get changes => const Stream.empty();
 
   @override
+  Stream<void> get dayChanges => const Stream.empty();
+
+  @override
+  Future<void> get written async {}
+
+  @override
   ReviewId newReviewId() => const ReviewId('unused');
 
   @override
@@ -69,6 +77,14 @@ class _UnreadableStates implements StudyRepository {
   @override
   Future<Map<CardId, CardState>> statesOf(List<CardId> cards) async =>
       throw const StudyStorageFailure(FormatException('unreadable'));
+
+  @override
+  Future<Map<CardId, CardState>> statesIn(DeckSelection decks) async =>
+      throw const StudyStorageFailure(FormatException('unreadable'));
+
+  @override
+  Future<Map<CardId, List<GivenAnswer>>> answersTo(List<CardId> cards) =>
+      throw UnimplementedError();
 
   @override
   Future<void> record(

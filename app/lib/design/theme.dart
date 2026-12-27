@@ -71,6 +71,9 @@ abstract final class AppRadius {
   /// A chip, and a label before a meaning.
   static const chip = 16.0;
 
+  /// A note's cover, inside a row.
+  static const cover = 14.0;
+
   /// A field.
   static const field = 18.0;
 
@@ -555,8 +558,8 @@ final class AppColors extends ThemeExtension<AppColors> {
     hairline: Color(0xFFDCE5FD),
     outline: Color(0xFFC9D6FB),
     brandTint: Color(0xFFDCE5FD),
-    hatch: Color(0xFFEEF2FC),
-    hatchStripe: Color(0xFFE2E8F8),
+    hatch: Color(0xFFEEF3FF),
+    hatchStripe: Color(0xFFDCE5FD),
     hero: Color(0xFF2547D0),
     onHero: Color(0xFFFFFFFF),
     onHeroEdge: Color(0xFFC9D6FB),
