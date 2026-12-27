@@ -570,9 +570,12 @@ class _TableFieldsState extends State<TableFields> {
             enabledBorder: error
                 ? border(colors.dontKnowText, 2)
                 : selected
-                ? border(colors.ink, 2)
+                ? border(colors.accent, 2)
                 : border(colors.outline, 1),
-            focusedBorder: border(error ? colors.dontKnowText : colors.ink, 2),
+            focusedBorder: border(
+              error ? colors.dontKnowText : colors.accent,
+              2,
+            ),
           ),
         ),
       ),
