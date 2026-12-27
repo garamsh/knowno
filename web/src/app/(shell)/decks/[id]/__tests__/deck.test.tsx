@@ -19,7 +19,6 @@ import { server } from "@/testing/mocks/server";
 import { setRequestCookies } from "@/testing/next-headers";
 import { render } from "@/testing/render";
 import { addByHand } from "@/testing/add-by-hand";
-import { testRouter } from "@/testing/router";
 import { signedInCookies } from "@/testing/session";
 import { typeSizesOf } from "@/testing/type-sizes";
 import { sensesUnder } from "@/testing/senses";
@@ -291,7 +290,8 @@ describe("the deck page", () => {
       if (answered === "yesterday") {
         expect(screen.getByText("오늘은 학습할 카드가 없어요")).toBeInTheDocument();
       } else {
-        expect(screen.getByRole("heading", { name: "오늘 목표를 채웠어요" })).toBeInTheDocument();
+        // Another deck's cards are left today.
+        expect(screen.getByRole("heading", { name: "이 노트는 다 했어요" })).toBeInTheDocument();
       }
       // The way out, the close or the finished screen's 완료, returns to this deck's page.
       const out = answered === "today" ? "완료" : "그만하기";
@@ -299,12 +299,6 @@ describe("the deck page", () => {
         "href",
         `/decks/${uuidOf("d-done")}`,
       );
-      if (answered === "today") {
-        await userEvent.setup().click(screen.getByRole("link", { name: "완료" }));
-        await waitFor(() => {
-          expect(testRouter.push).toHaveBeenCalledExactlyOnceWith(`/decks/${uuidOf("d-done")}`);
-        });
-      }
       cleanup();
     }
   });

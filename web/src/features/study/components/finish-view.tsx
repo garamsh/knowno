@@ -22,10 +22,19 @@ import type { SessionFinish } from "../session";
 import { StreakDays } from "./streak-days";
 
 /** The title of each finish, in the lines it breaks into. */
-const titles: Record<SessionFinish["kind"], string[]> = {
-  goal: ["오늘 목표를", "채웠어요"],
-  decks: ["이 노트는", "다 했어요"],
-  extra: ["더 공부했어요"],
+const titles: Record<SessionFinish["kind"], ReactNode> = {
+  goal: (
+    <>
+      오늘 목표를 <br />
+      채웠어요
+    </>
+  ),
+  decks: (
+    <>
+      이 노트는 <br />다 했어요
+    </>
+  ),
+  extra: "더 공부했어요",
 };
 
 /**
@@ -94,17 +103,7 @@ export function FinishView({
         <HomeScene />
         <div className={homeWords}>
           <h1 id="finish-title" {...sceneClear} className="font-display text-hero-title break-keep">
-            {titles[kind].map((words, index) => (
-              <span key={words}>
-                {index > 0 && (
-                  <>
-                    {" "}
-                    <br />
-                  </>
-                )}
-                {words}
-              </span>
-            ))}
+            {titles[kind]}
           </h1>
           <p id="finish-summary" {...sceneClear} className="mt-1 text-body-strong break-keep">
             {cards}장, {Math.ceil(timeSpentMs / 60_000)}분 걸렸어요

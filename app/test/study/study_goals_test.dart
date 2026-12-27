@@ -29,6 +29,15 @@ class _Scheduler extends Fake implements Scheduler {
   bool refuses = false;
 
   @override
+  DayRepeat? repeatAt(
+    CardState? before,
+    List<GivenAnswer> answers,
+    List<ScheduleModelRow> models, {
+    required DateTime dayStart,
+    required DateTime dayEnd,
+  }) => null;
+
+  @override
   Future<CardState?> fold(
     List<ReviewRow> reviews,
     List<ScheduleModelRow> models,

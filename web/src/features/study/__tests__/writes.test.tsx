@@ -392,7 +392,12 @@ describe("a study session's writes", () => {
           startedAt: start,
           version: "v1",
           day: { start: start - day / 2, end: start + day / 2 },
-          queue: { cards: [card], fresh: 0, backlog: false },
+          // A new card after it, so that its answer does not end the session.
+          queue: {
+            cards: [card, { ...card, id: uuidOf("next") as CardId }],
+            fresh: 1,
+            backlog: false,
+          },
           relearn: [],
           known: [],
           history: {},
@@ -545,7 +550,12 @@ describe("a study session's writes", () => {
           startedAt: start,
           version: "v1",
           day: { start: start - day / 2, end: start + day / 2 },
-          queue: { cards: [card], fresh: 0, backlog: false },
+          // A new card after it, so that its answer does not end the session.
+          queue: {
+            cards: [card, { ...card, id: uuidOf("next") as CardId }],
+            fresh: 1,
+            backlog: false,
+          },
           relearn: [],
           known: [],
           history: {},

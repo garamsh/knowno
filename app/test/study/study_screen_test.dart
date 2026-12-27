@@ -639,7 +639,7 @@ void main() {
       expect(find.bySemanticsLabel(_placeholder), findsOneWidget);
       // No card, label or notice of an earlier session.
       expect(shownText(_earlier), findsNothing);
-      expect(find.textContaining('Picking up'), findsNothing);
+      expect(shownTextContaining('Picking up'), findsNothing);
 
       await study.know();
       expect(find.byType(PreviousPlaceholder), findsNothing);
@@ -709,7 +709,7 @@ void main() {
       expect(shownText(_earlier), findsOneWidget);
       expect(find.byType(PreviousPlaceholder), findsNothing);
       // No card is left of the day's, so nothing goes on to announce.
-      expect(find.textContaining('Picking up'), findsNothing);
+      expect(shownTextContaining('Picking up'), findsNothing);
 
       await study.know();
       expect(study.current, 'c31 front');
@@ -1276,7 +1276,7 @@ void main() {
     (tester) async {
       final study = await _open(
         tester,
-        ['mixed'],
+        ['mixed', 'next'],
         sides: {
           'mixed': (
             const [
@@ -1331,7 +1331,7 @@ void main() {
     (tester) async {
       final study = await _open(
         tester,
-        ['back'],
+        ['back', 'next'],
         sides: {
           'back': (
             const [TextContent('Capitals')],
@@ -1391,7 +1391,7 @@ void main() {
     (tester) async {
       final study = await _open(
         tester,
-        ['empty'],
+        ['empty', 'next'],
         sides: {
           'empty': (
             const <Content>[],
@@ -1817,7 +1817,7 @@ void main() {
       expect(shownText('2 cards in 2 min'), findsOneWidget);
       expect(tester.widget<StreakDays>(find.byType(StreakDays)).streak, 1);
       // Both cards fall due again a day later.
-      expect(find.textContaining(RegExp('Tomorrow: ')), findsOneWidget);
+      expect(shownTextContaining('Tomorrow: 2 cards'), findsOneWidget);
       expect(widgetWithShownText(AppButton, 'Keep studying'), findsNothing);
       final done = tester.widget<AppButton>(
         widgetWithShownText(AppButton, 'Done'),
@@ -1841,6 +1841,9 @@ void main() {
   testWidgets(
     "with cards left in another note, the finished screen says the note is done and what is left today, and Keep studying goes on with it",
     (tester) async {
+      // The day is met by its goal, not by its first answer.
+      firstGoalDay = DateTime.utc(2026, 10);
+      addTearDown(() => firstGoalDay = DateTime.utc(2027, 1, 4));
       final study = await _open(tester, ['a'], leftElsewhere: 2);
       await study.know(elapsed: const Duration(seconds: 10));
       await study.settle();
@@ -1849,7 +1852,7 @@ void main() {
       expect(shownText(_goalMet), findsNothing);
       expect(shownText('1 card in 1 min'), findsOneWidget);
       expect(shownText('2 cards left today'), findsOneWidget);
-      expect(find.textContaining('Tomorrow'), findsNothing);
+      expect(shownTextContaining('Tomorrow'), findsNothing);
       // The day's goal is not met yet.
       expect(tester.widget<StreakDays>(find.byType(StreakDays)).streak, 0);
       final done = widgetWithShownText(AppButton, 'Done');
@@ -1870,7 +1873,7 @@ void main() {
 
       // The other note's two finish the day: its three cards are told.
       expect(shownText(_goalMet), findsOneWidget);
-      expect(find.textContaining('3 cards in'), findsOneWidget);
+      expect(shownTextContaining('3 cards in'), findsOneWidget);
       expect(tester.widget<StreakDays>(find.byType(StreakDays)).streak, 1);
 
       // The session took the finished one's place, so Done leaves both.
@@ -2045,7 +2048,7 @@ void main() {
       expect(shownText('0/3'), findsOneWidget);
       expect(find.byType(PreviousPlaceholder), findsOneWidget);
       expect(shownText(_earlier), findsNothing);
-      expect(find.textContaining('Picking up'), findsNothing);
+      expect(shownTextContaining('Picking up'), findsNothing);
     },
   );
 
@@ -2079,7 +2082,7 @@ void main() {
       // The two past the goal are the session's own.
       expect(shownText(_studiedMore), findsOneWidget);
       expect(shownText('2 cards in 0 min'), findsOneWidget);
-      expect(find.textContaining('Tomorrow'), findsNothing);
+      expect(shownTextContaining('Tomorrow'), findsNothing);
       expect(widgetWithShownText(AppButton, 'Keep studying'), findsNothing);
       final reviews = await tester.runAsync(
         () => study.db.select(study.db.reviews).get(),
@@ -2572,7 +2575,7 @@ void main() {
   testWidgets(
     "a session reopened the same day shows the day's last card from an earlier session, graded, under its label, opened by a tap and not changed by a drag, and says it goes on for 3 s",
     (tester) async {
-      final study = await _open(tester, ['a', 'b', 'c']);
+      final study = await _open(tester, ['a', 'b', 'c', 'd']);
       await study.know(elapsed: const Duration(seconds: 5));
       await study.know(elapsed: const Duration(seconds: 5));
       await study.reopen();
@@ -2591,7 +2594,7 @@ void main() {
       expectScreenTextReadable(tester);
 
       // The notice, a status a screen reader announces as it shows.
-      const notice = 'Picking up · 1 left · about 1 min';
+      const notice = 'Picking up · 2 left · about 1 min';
       expect(shownText(notice), findsOneWidget);
       final semantics = tester.ensureSemantics();
       expect(
@@ -2667,7 +2670,7 @@ void main() {
       ThemeMode themeMode = ThemeMode.light,
     }) => _open(
       tester,
-      ['whole'],
+      ['whole', 'next'],
       sides: {
         'whole': (front, [TextContent(plainText(front))]),
       },
@@ -2687,7 +2690,7 @@ void main() {
         );
         final study = await _open(
           tester,
-          ['front photo', 'back photo'],
+          ['front photo', 'back photo', 'next'],
           sides: {
             'front photo': ([photo], [const TextContent('France')]),
             'back photo': ([const TextContent('Where is it?')], [photo]),
@@ -2780,13 +2783,13 @@ void main() {
           find.descendant(of: _currentCard, matching: shownText('Paris')),
           findsNothing,
         );
-        expect(shownText('0/1'), findsOneWidget);
+        expect(shownText('0/2'), findsOneWidget);
 
         // "Don't know" shows it again, so the session goes on, its previous
         // card open to a tap, rather than ending on the finished screen.
         await study.dontKnow();
 
-        expect(shownText('0/1'), findsOneWidget);
+        expect(shownText('0/2'), findsOneWidget);
         expect(hatchedBlanksUnder(_previousCard), ['Paris']);
         expect(
           find.descendant(
@@ -2836,11 +2839,15 @@ void main() {
           find.descendant(of: _currentCard, matching: shownText('Paris')),
           findsNothing,
         );
-        expect(shownText('0/1'), findsOneWidget, reason: 'one card, as before');
+        expect(
+          shownText('0/2'),
+          findsOneWidget,
+          reason: 'one card, and the next',
+        );
 
         await study.dontKnow();
 
-        expect(shownText('0/1'), findsOneWidget);
+        expect(shownText('0/2'), findsOneWidget);
         expect(hatchedBlanksUnder(_previousCard), [
           'France',
           'Paris',
@@ -2911,11 +2918,11 @@ void main() {
           _label(tester, _cardNode),
           'Front: Capitals. Capital, Country. blank, France. blank, Germany',
         );
-        expect(shownText('0/1'), findsOneWidget);
+        expect(shownText('0/2'), findsOneWidget);
 
         await study.know();
 
-        expect(shownText('1/1'), findsOneWidget);
+        expect(shownText('1/2'), findsOneWidget);
         expect(
           find.descendant(of: _previousCard, matching: find.byType(Table)),
           findsOneWidget,
@@ -3217,7 +3224,11 @@ void main() {
       testWidgets(
         'a $kind card: the preview\'s front is study\'s current card and its turned side study\'s previous card, in size, text, type size and place, on the theme\'s edge',
         (tester) async {
-          final study = await _open(tester, [kind], sides: {kind: sides});
+          final study = await _open(
+            tester,
+            [kind, 'next'],
+            sides: {kind: sides},
+          );
           final cells = drawnCellsOf(
             tester.widget<CurrentCard>(_currentCard).card,
           );

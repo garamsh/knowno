@@ -26,7 +26,7 @@ export function useLeave(writes: WriteQueue, unsaved: boolean) {
   if (unsaved && !holdsBack) setHoldsBack(true);
   /** The control that asked to leave, which takes the focus back if the user stays. */
   const leaveFrom = useRef<HTMLElement | null>(null);
-  /** Whether a back is sending the answers, so a second one does nothing. */
+  /** Whether a leave is sending the answers or going, so a second one does nothing. */
   const exiting = useRef(false);
   /** Goes to [to] once the history entries held over this page are dropped. */
   function go(to: Destination) {
@@ -54,8 +54,11 @@ export function useLeave(writes: WriteQueue, unsaved: boolean) {
       if (!holdsBack || elsewhere) return;
     }
     event.preventDefault();
+    if (exiting.current) return;
+    exiting.current = true;
     leaveFrom.current = event.currentTarget;
     void writes.flush().then((saved) => {
+      if (!saved) exiting.current = false;
       if (saved) go({ href, replace });
       else setLeaving({ href, replace });
     });
@@ -83,6 +86,7 @@ export function useLeave(writes: WriteQueue, unsaved: boolean) {
   useEffect(
     () => () => {
       setHoldsBack(false);
+      exiting.current = false;
     },
     [],
   );

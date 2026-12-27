@@ -265,6 +265,10 @@ async function answerAll(key: string, count: number) {
 
 describe("the study page", () => {
   let postgrest: FakePostgrest;
+  /** Seeds the newest card of "d1", so that answering the ones before it does not end the session. */
+  const seedNext = () => {
+    postgrest.seed("cards", cardRow("next", "d1", "next", 0));
+  };
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     // The coach has shown in this browser, unless a test clears it for a first session.
@@ -410,12 +414,12 @@ describe("the study page", () => {
         "2",
       );
       // 5 minutes take four new cards, two of them done.
-      const shown = await answerAll("{ArrowRight}", 3);
-
       expect(screen.getByRole("progressbar", { name: "진행" })).toHaveAttribute(
         "aria-valuemax",
         "5",
       );
+      const shown = await answerAll("{ArrowRight}", 3);
+
       expect([...shown].sort()).toEqual(["due", ...news.slice(2, 4)].sort());
       expect(screen.getByRole("heading", { name: "오늘 목표를 채웠어요" })).toBeInTheDocument();
     });
@@ -792,7 +796,7 @@ describe("the study page", () => {
       fronts.push(currentFront());
       await user.keyboard("{ArrowRight}");
       expect(fronts.sort()).toEqual(["deux", "un"]);
-      expect(screen.getByText("3/3")).toBeInTheDocument();
+      expect(screen.getByText(/^3장, /)).toBeInTheDocument();
     });
 
     it("says in the progress bar's place, as a status, that it goes on with the day when a card of it is done, and nothing on the day's first session", async () => {
@@ -881,7 +885,9 @@ describe("the study page", () => {
 
       recover();
       postgrest.fail("decks", 500);
-      const reads = () => postgrest.requests.filter((request) => request === "GET decks").length;
+      // Read with the decks, whose own failing reads are not counted.
+      const reads = () =>
+        postgrest.requests.filter((request) => request === "GET study_settings").length;
       const before = reads();
       await user.click(screen.getByRole("button", { name: "다시 시도" }));
       await waitFor(() => {
@@ -2190,6 +2196,7 @@ describe("the study page", () => {
         reviewRow(`r-${front}`, `d1-${String(index)}`, start - hour + index * 1_000, 1_000),
       );
     }
+    seedNext();
     await open("d1");
 
     const label = "지난번 마지막 카드. 앞면: deux. 뒷면: deux back. 응답: 안다";
@@ -2251,6 +2258,7 @@ describe("the study page", () => {
         },
       ],
     });
+    seedNext();
     await open("d1");
     const user = userEvent.setup();
     await user.keyboard("{ArrowRight}");
@@ -2326,6 +2334,7 @@ describe("the study page", () => {
 
     it("signs the user's sounds once, plays nothing on its own, and plays the front's from 소리 듣기, then the back's from the opened card", async () => {
       signEach();
+      seedNext();
       await open("d1");
 
       expect(signed).toEqual([[`${testUser.id}/m1`, `${testUser.id}/m2`]]);
@@ -2359,6 +2368,7 @@ describe("the study page", () => {
 
     it("pauses a sound still playing when its card leaves", async () => {
       signEach();
+      seedNext();
       await open("d1");
       const user = userEvent.setup();
       const current = screen.getByRole("region", { name: "현재 카드" });
@@ -2407,6 +2417,7 @@ describe("the study page", () => {
         if (!expected) throw new Error("no drawing for this placement");
         postgrest.seed("decks", deckRow("d1", "d1"));
         postgrest.seed("cards", { ...cardRow("d1-0", "d1", "card"), ...row(placement) });
+        seedNext();
         await open("d1");
 
         const front = screen.getByRole("group", { name: "앞면" });
@@ -2434,6 +2445,7 @@ describe("the study page", () => {
         front: side("Fill it"),
         back: [{ type: "cloze", v: 2, payload: { text: "{{c1::Rose}} is red." } }],
       });
+      seedNext();
       await open("d1");
 
       const current = screen.getByRole("group", { name: "Fill it. 빈칸 is red." });
@@ -2456,6 +2468,7 @@ describe("the study page", () => {
         front: side("before"),
         back: [{ type: "chart", payload: {} }],
       });
+      seedNext();
       await open("d1");
       expect(currentFront()).toBe("before");
 
@@ -2513,16 +2526,17 @@ describe("the study page", () => {
 
     it("shows a cloze card's sentence with its blank empty, and once answered, as one card, fills it in place on the previous card and in its dialog", async () => {
       seedWhole(cloze);
+      seedNext();
       await open("d1");
       const current = screen.getByRole("group", { name: "The capital of France is 빈칸" });
       expect(boxedBlanksUnder(current)).toBe(1);
       expect(current.textContent).not.toContain("Paris");
-      expect(screen.getByText("0/1")).toBeInTheDocument();
+      expect(screen.getByText("0/2")).toBeInTheDocument();
 
       const user = userEvent.setup();
       await user.keyboard("{ArrowRight}");
 
-      expect(screen.getByText("1/1")).toBeInTheDocument();
+      expect(screen.getByText("1/2")).toBeInTheDocument();
       expect(shown()).toEqual([
         "방금 본 카드, 안다. 앞면: The capital of France is 빈칸. 뒷면: The capital of France is Paris",
       ]);
@@ -2547,6 +2561,7 @@ describe("the study page", () => {
         ],
         back: side("The capital of France is Paris"),
       });
+      seedNext();
       await open("d1");
 
       const current = screen.getByRole("group", { name: "The capital of 빈칸 is 빈칸" });
@@ -2554,12 +2569,12 @@ describe("the study page", () => {
       expect(boxes.map((box) => box.textContent)).toEqual(["country", ""]);
       expect(current.textContent).not.toContain("France");
       expect(current.textContent).not.toContain("Paris");
-      expect(screen.getByText("0/1")).toBeInTheDocument();
+      expect(screen.getByText("0/2")).toBeInTheDocument();
 
       await answerKnow();
 
       // One card whatever the numbers it holds: one answer, one state.
-      expect(screen.getByText("1/1")).toBeInTheDocument();
+      expect(screen.getByText("1/2")).toBeInTheDocument();
       expect(hatchedBlanksUnder(within(cards()).getByRole("article"))).toEqual(["France", "Paris"]);
       expect(postgrest.rows.card_memories).toHaveLength(1);
     });
@@ -2576,6 +2591,7 @@ describe("the study page", () => {
         template: "free",
         template_version: 2,
       });
+      seedNext();
       await open("d1");
 
       expect(screen.getByText("*literal*")).toBeInTheDocument();
@@ -2598,6 +2614,7 @@ describe("the study page", () => {
 
     it("shows a table card whole with its headers and its cells to recall empty, and once answered, as one card, fills every one", async () => {
       seedWhole(table);
+      seedNext();
       await open("d1");
       const current = screen.getByRole("group", {
         name: "Capitals. Capital, Country. 빈칸, France. 빈칸, Germany",
@@ -2610,7 +2627,7 @@ describe("the study page", () => {
 
       await userEvent.setup().keyboard("{ArrowRight}");
 
-      expect(screen.getByText("1/1")).toBeInTheDocument();
+      expect(screen.getByText("1/2")).toBeInTheDocument();
       expect(hatchedBlanksUnder(within(cards()).getByRole("article"))).toEqual(["Paris", "Berlin"]);
     });
   });
