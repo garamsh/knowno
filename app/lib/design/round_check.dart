@@ -9,14 +9,17 @@ import 'theme.dart';
 class RoundCheck extends StatelessWidget {
   const RoundCheck({super.key, required this.on});
 
+  /// Its width and height.
+  static const size = AppSpace.s20 + AppSpace.s4;
+
   final bool on;
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     return Container(
-      width: AppSpace.s20 + AppSpace.s4,
-      height: AppSpace.s20 + AppSpace.s4,
+      width: size,
+      height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: on ? colors.ink : null,

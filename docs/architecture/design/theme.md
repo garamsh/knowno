@@ -25,8 +25,9 @@ The colours are cobalt ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-
 | `edge` | `#C9D6FB` | `#0A1020` | a solid object's hard edge; decoration, carries nothing |
 | `ink` | `#13224A` | `#EEF2FF` | text; the quiet fill of a selection, the segmented control and a snack bar, under `onInk` |
 | `ink2`, `muted` | `#44527A` | `#B3BEDC` | quieter text |
-| `line`, `brandTint` | `#DCE5FD` | `#34405F` | `brandTint`: a tonal fill, a blank, a selected chip |
+| `hairline`, `brandTint` | `#DCE5FD` | `#34405F` | `brandTint`: a tonal fill, a blank, a selected chip |
 | `outline` | `#C9D6FB` | `#34405F` | a table's lines, a field's border, the empty previous card's dashed place |
+| `line`, `lineOnTint` | `#C9D6FB`, `#A9BCF3` | `#4A587D`, `#6377A6` | the light line between a made card's front and its answer, and between a bar's actions: `line` on the surface, `lineOnTint` on `brandTint`; decoration, the two sides being two texts |
 | `know` | `#14683F` | `#8CE6BC` | "Know" |
 | `dontKnowText` | `#A3202F` | `#FFA8BA` | "Don't know", red text |
 | `knowLine` | `#1D8A54` | `#55B784` | the line and the mark of the card answered "Know" just before, 3:1 on the surface and the ground, never text ([ADR 0339](../adr/0339-draw-the-answered-card-flat-with-a-mark-of-its-grade-show-the-next-card-s-edge-and-align-a-card-s-text-by-its-lines.md)) |
@@ -62,7 +63,7 @@ The colours are cobalt ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-
 
 ### Type
 
-`AppType`, Jua for what we write and Pretendard for what a user wrote, and the theme's `TextTheme` built from it ([ADR 0027](../adr/0027-draw-both-clients-in-the-smartman-brand-and-the-v2-screens.md)). Below the titles the roles take two sizes, the body's 16 and the caption's 13 ([ADR 0119](../adr/0119-draw-every-screen-from-one-radius-scale-one-chip-three-type-sizes-a-press-dim-and-three-haptics-and-a-hidden-blank-as-an-empty-underlined-gap.md)); the web's classes are `text-` and the role in kebab case.
+`AppType`, Jua for what we write and Pretendard for what a user wrote, and the theme's `TextTheme` built from it ([ADR 0027](../adr/0027-draw-both-clients-in-the-smartman-brand-and-the-v2-screens.md)). Below the titles the roles take two sizes, the body's 16 and the caption's 13, but in the making of cards from photos, whose lines and bars take `note`'s 15 ([ADR 0119](../adr/0119-draw-every-screen-from-one-radius-scale-one-chip-three-type-sizes-a-press-dim-and-three-haptics-and-a-hidden-blank-as-an-empty-underlined-gap.md)); the web's classes are `text-` and the role in kebab case.
 
 | Role | Size / line / weight | Use |
 |---|---|---|
@@ -78,6 +79,7 @@ The colours are cobalt ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-
 | bodyStrong | 16 / 24 / 700 | a row's title, a photo group's header, the record tab's target, a card row's front |
 | label | 16 / 24, Jua | a tab, a chart's heading, a text button |
 | button | 23 / 28, Jua | a primary or quiet button's label |
+| note | 15 / 22 / 500 | a line under a making screen's title, and a bar's words and actions |
 | secondary | 13 / 18 / 400 | a sheet's body, a line under a title, a card row's back |
 | caption | 13 / 18 / 400 | a row's second line, a note, an error |
 | section | 13 / 18 / 600 | a section label, a field's label, a chip |

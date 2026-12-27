@@ -16,6 +16,7 @@ import 'package:knowno/account/account.dart';
 import 'package:knowno/assistant/assistant.dart' show assistantStorageKeys;
 import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
+import 'package:knowno/design/app_button.dart';
 import 'package:knowno/design/app_chip.dart';
 import 'package:knowno/design/app_text_field.dart';
 import 'package:knowno/design/keyboard_dismissal.dart';
@@ -208,6 +209,22 @@ List<double> _chromeSizes(WidgetTester tester) {
     sizes.addAll(own);
   }
   return sizes.toList()..sort();
+}
+
+/// Takes photos by the sheet's [source] row, and asks for the cards of the
+/// photos gathered; the reading then goes on, so it pumps frames.
+Future<void> makeCardsFrom(WidgetTester tester, String source) async {
+  await tester.pumpAndSettle();
+  await tester.tap(shownText(source));
+  await tester.pumpAndSettle();
+  final cards = find.byWidgetPredicate(
+    (widget) => widget is AppButton && widget.size == AppButtonSize.cta,
+  );
+  if (cards.evaluate().isEmpty) return;
+  await tester.tap(cards.last);
+  for (var frame = 0; frame < 5; frame++) {
+    await tester.pump(const Duration(milliseconds: 200));
+  }
 }
 
 void main() {
@@ -2331,14 +2348,16 @@ void main() {
                     onPressed: () => importFromPhoto(
                       context,
                       imports: PhotoImports(
+                        pdfs: FakePdfSource(),
                         client: client,
                         photos: photos,
                         preferences: preferences,
                         store: MemoryImportJobStore(),
                         decks: repository,
-                      ),
+                        refiner: null,
+                        newId: () => throw UnimplementedError('not called'),
+                      )..openFor(testUser),
                       deck: deck.id,
-                      origin: PhotoOrigin.camera,
                     ),
                     child: const Text('open'),
                   ),
@@ -2353,9 +2372,7 @@ void main() {
       /// extraction.
       Future<void> shoot(Finder finder) async {
         await tester.tap(finder);
-        for (var frame = 0; frame < 5; frame++) {
-          await tester.pump(const Duration(milliseconds: 200));
-        }
+        await makeCardsFrom(tester, ko.photoCamera);
       }
 
       await shoot(shownText('open'));
@@ -2406,21 +2423,22 @@ void main() {
       ]);
       await tester.pumpAndSettle();
       await shot(tester, '22a-photo-list');
-      await tap(tester, find.bySemanticsLabel(RegExp('^최빈출 단어 카드 모양')));
+      await tap(tester, find.byTooltip(ko.importActions));
+      await tap(tester, widgetWithShownText(MenuItemButton, '최빈출 단어'));
       await shot(tester, '22b-photo-list-menu');
       await largest(tester, '22b-photo-list-menu');
       await tap(tester, widgetWithShownText(MenuItemButton, ko.importBoth));
       await tap(tester, shownText('face'));
       await shot(tester, '22c-photo-edit');
       await tap(tester, shownText(ko.editDone));
-      await tap(tester, shownText('영단어 기본'));
+      await tap(tester, shownText(ko.importDeck('영단어 기본')));
       await shot(tester, '21-photo-deck-sheet');
       await dismissSheet(tester);
 
       // The retake waits in the top bar's ⋯.
       await tap(tester, find.byTooltip(ko.importActions));
       await shot(tester, '22e-photo-list-actions');
-      await tap(tester, shownText(ko.retake));
+      await tap(tester, shownText(ko.pickAnother));
       await shot(tester, '22d-photo-discard');
       await shoot(shownText(ko.discardImport));
       client.answerCards(const [
@@ -2450,14 +2468,15 @@ void main() {
       await shot(tester, '23-photo-notes');
 
       await tap(tester, find.byTooltip(ko.importActions));
-      await tap(tester, shownText(ko.retake));
+      await tap(tester, shownText(ko.pickAnother));
       await shoot(shownText(ko.discardImport));
       client.fail(const ModelFailed());
       await tester.pumpAndSettle();
       await shot(tester, '24-photo-failure');
 
       photos.cameraFailure = const PhotoAccessDenied('denied');
-      await tap(tester, shownText(ko.retake));
+      await tap(tester, shownText(ko.imageRetake));
+      await tap(tester, shownText(ko.photoCamera));
       await shot(tester, '25-photo-refused');
 
       await unmount(tester);
@@ -2637,7 +2656,11 @@ void main() {
         () => repository.createDeck('영단어 기본'),
       ))!;
       final client = FakeExtractionClient()
-        ..todayAllowance = (limit: 30, period: LimitPeriod.day, used: 27);
+        ..todayAllowance = const ExtractionAllowance(
+          limit: 30,
+          period: LimitPeriod.day,
+          used: 27,
+        );
       final photos = FakePhotoSource()
         ..libraryPhotos = [for (var i = 0; i < 4; i++) Future.value(testPhoto)];
       final preferences = await openPreferences(tester);
@@ -2657,14 +2680,16 @@ void main() {
                     onPressed: () => importFromPhoto(
                       context,
                       imports: PhotoImports(
+                        pdfs: FakePdfSource(),
                         client: client,
                         photos: photos,
                         preferences: preferences,
                         store: MemoryImportJobStore(),
                         decks: repository,
-                      ),
+                        refiner: null,
+                        newId: () => throw UnimplementedError('not called'),
+                      )..openFor(testUser),
                       deck: deck.id,
-                      origin: PhotoOrigin.album,
                     ),
                     child: const Text('open'),
                   ),
@@ -2683,7 +2708,7 @@ void main() {
       }
 
       await tester.tap(shownText('open'));
-      await frames();
+      await makeCardsFrom(tester, ko.photoAlbum);
       client.calls[0].answer.complete([
         word(front: 'face', meaning: '직면하다', partOfSpeech: '[동]'),
         word(front: 'include', meaning: '포함하다', partOfSpeech: '[동]'),
@@ -2692,6 +2717,9 @@ void main() {
       client.calls[1].answer.completeError(const ModelFailed());
       await frames();
       await shot(tester, '26-photo-reading');
+      await tester.tap(shownText(ko.makingShowCards(2)));
+      await frames();
+      await shot(tester, '26d-photo-reading-list');
 
       client.calls[2].answer.complete([
         word(front: 'strategy', meaning: '전략, 계획', partOfSpeech: '[명]'),
@@ -2795,7 +2823,7 @@ void main() {
       final decks = (await tester.runAsync(
         () => container.read(deckRepositoryProvider).watchDecks().first,
       ))!;
-      final job = imports.create(decks.single.id, PhotoOrigin.album);
+      final job = imports.create(testUser, decks.single.id);
       imports.attach(job);
       await job.add([for (var i = 0; i < 3; i++) () async => testPhoto]);
       await frames();
@@ -2859,14 +2887,16 @@ void main() {
           onPressed: () => importFromPhoto(
             context,
             imports: PhotoImports(
+              pdfs: FakePdfSource(),
               client: client,
               photos: photos,
               preferences: preferences,
               store: MemoryImportJobStore(),
               decks: repository,
-            ),
+              refiner: null,
+              newId: () => throw UnimplementedError('not called'),
+            )..openFor(testUser),
             deck: deck.id,
-            origin: origin,
           ),
           child: Text(origin.name),
         ),
@@ -2894,7 +2924,10 @@ void main() {
         );
         client.calls.clear();
         await tester.tap(shownText(origin.name));
-        await frames();
+        await makeCardsFrom(
+          tester,
+          origin == PhotoOrigin.camera ? ko.photoCamera : ko.photoAlbum,
+        );
         // Each photo read in its turn fails as the function answers 503.
         while (client.open.isNotEmpty) {
           client.open.first.answer.completeError(const ExtractionUnavailable());
@@ -2943,6 +2976,7 @@ void main() {
         })
         ..state = jsonEncode({
           'version': 1,
+          'owner': testUser.value,
           'target': null,
           'origin': 'album',
           'photos': [
