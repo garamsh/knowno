@@ -1,8 +1,8 @@
 /* The app's name under its icon. */
 "CFBundleDisplayName" = "knowno";
 /* Shown when the app first opens the system camera. */
-"NSCameraUsageDescription" = "The camera takes photos to make cards from, to add to a card or a note, or to show Malangi.";
+"NSCameraUsageDescription" = "The camera takes photos to make cards from, or to add to a card or a note.";
 /* Shown if the photo library is asked for; the picker itself needs no permission. */
-"NSPhotoLibraryUsageDescription" = "Photos you choose from your library are used to make cards, are added to a card or a note, or are shown to Malangi.";
+"NSPhotoLibraryUsageDescription" = "Photos you choose from your library are used to make cards, or are added to a card or a note.";
 /* Shown the first time a sound block records from the microphone (ADR 0112). */
 "NSMicrophoneUsageDescription" = "The microphone records a sound you add to a card.";

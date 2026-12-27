@@ -11,7 +11,12 @@ program=${1:-}
 # The temporary directory by its real path, which is how Deno compares a grant.
 TMPDIR=$(cd "${TMPDIR:-/tmp}" && pwd -P)
 export TMPDIR
-allow=$(sed -n "s|^$program: ||p" scripts/grants.txt | sed "s|<tmp>|$TMPDIR|g")
+# Where the stack programs reserve ports: one directory for the host, whatever TMPDIR is, so that two
+# runs see each other's (ADR 0307).
+KNOWNO_RESERVATIONS=${KNOWNO_RESERVATIONS:-/tmp/knowno-test-db}
+export KNOWNO_RESERVATIONS
+allow=$(sed -n "s|^$program: ||p" scripts/grants.txt |
+	sed "s|<tmp>|$TMPDIR|g;s|<reservations>|$KNOWNO_RESERVATIONS|g")
 if [ -z "$allow" ]; then
 	echo "usage: $0 <program> [arguments]; no program is named ${program:-here}" >&2
 	exit 2

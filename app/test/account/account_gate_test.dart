@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:drift/drift.dart' show QueryExecutor;
 import 'package:drift/native.dart';
@@ -99,6 +100,8 @@ void main() {
     WidgetTester tester,
     AccountService account, {
     FakeSyncServer? server,
+    MediaServer mediaServer = const UnavailableMediaServer(),
+    Directory? mediaDirectory,
   }) async {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.withData({
@@ -130,8 +133,8 @@ void main() {
         MemoryImportJobStore(),
         null,
         FakeReachability(),
-        const UnavailableMediaServer(),
-        unusedMediaDirectory,
+        mediaServer,
+        mediaDirectory ?? unusedMediaDirectory,
         '1.0.0',
       ),
     );
@@ -187,7 +190,7 @@ void main() {
       widgetWithShownText(AppTextField, 'Note name'),
       'French',
     );
-    await tapAndSettle(tester, shownText('Save'));
+    await tapAndSettle(tester, shownText('Create'));
   }
 
   /// Creates the deck "French" from the first-run home, which opens it on the
@@ -366,6 +369,118 @@ void main() {
     await unmountApp(tester);
   });
 
+  testWidgets(
+    'the notes\' forms go at sign-out, the labels wait for their account until it is deleted, and the theme stays',
+    (tester) async {
+      for (final (row, confirm, kept) in [
+        ('Sign out', null, true),
+        ('Delete account', 'Delete', false),
+      ]) {
+        final account = FakeAccountService(
+          const SignedIn(userId: _ada, email: 'ada@example.com'),
+        );
+        await pumpApp(tester, account);
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(AccountGate)),
+        );
+        final storage = container.read(deckStorageProvider);
+        final theme = themeStorageKeys.single;
+        expect(container.read(labelOwnerProvider), _ada.value);
+        await storage.setString(
+          'labelPresets',
+          jsonEncode({
+            _ada.value: [
+              {'label': '명', 'name': ''},
+            ],
+          }),
+        );
+        await storage.setString('photoImportForms', '{}');
+        await storage.setString(theme, 'dark');
+
+        await showSettings(tester);
+        await tapAndSettle(tester, shownText(row));
+        if (confirm != null) await tapAndSettle(tester, shownText(confirm));
+
+        expect(find.byType(SignInScreen), findsOneWidget);
+        await storage.reloadCache();
+        expect(storage.getString('photoImportForms'), isNull);
+        expect(storage.getString(theme), 'dark');
+        expect(container.read(labelOwnerProvider), isNull);
+        expect(storage.getString('labelPresets')!.contains(_ada.value), kept);
+        await unmountApp(tester);
+      }
+    },
+  );
+
+  for (final (kind, add) in [
+    ('photo', (MediaStore media) => media.addImage(preparedImage(1))),
+    ('sound', (MediaStore media) => media.addAudio(preparedAudio(1000))),
+  ]) {
+    testWidgets(
+      'a $kind not yet uploaded asks before sign-out deletes it, and one uploaded signs out unasked',
+      (tester) async {
+        final question = shownText('Sign out without syncing?');
+        for (final offline in [true, false]) {
+          final account = FakeAccountService(
+            const SignedIn(userId: _ada, email: 'ada@example.com'),
+          );
+          final server = FakeMediaServer()..offline = offline;
+          final directory = Directory.systemTemp.createTempSync('knowno_gate');
+          addTearDown(() {
+            if (directory.existsSync()) directory.deleteSync(recursive: true);
+          });
+          await pumpApp(
+            tester,
+            account,
+            mediaServer: server,
+            mediaDirectory: directory,
+          );
+          final media = ProviderScope.containerOf(
+            tester.element(find.byType(AccountGate)),
+          ).read(mediaStoreProvider);
+          final id = (await tester.runAsync(() => add(media)))!;
+          final file = File('${directory.path}/${id.value}');
+          await showSettings(tester);
+
+          // Reading the file to send it takes real time, and the progress shown
+          // meanwhile, behind the question too, never settles.
+          Future<void> tapUntil(String label, bool Function() reached) async {
+            await tester.tap(shownText(label));
+            for (var i = 0; i < 200 && !reached(); i++) {
+              await tester.runAsync(
+                () => Future<void>.delayed(const Duration(milliseconds: 5)),
+              );
+              await tester.pump(const Duration(milliseconds: 50));
+            }
+            expect(reached(), isTrue, reason: 'after "$label"');
+            await tester.pump(const Duration(seconds: 1));
+          }
+
+          bool asked() => question.evaluate().isNotEmpty;
+          bool signedOut() => find.byType(SignInScreen).evaluate().isNotEmpty;
+
+          await tester.ensureVisible(shownText('Sign out'));
+          await tester.pumpAndSettle();
+          if (offline) {
+            await tapUntil('Sign out', asked);
+            await tapUntil('Cancel', () => !asked());
+            expect(account.state, isA<SignedIn>());
+            expect(file.existsSync(), isTrue);
+            await tapUntil('Sign out', asked);
+            await tapUntil('Sign out anyway', signedOut);
+            expect(server.files, isEmpty);
+          } else {
+            await tapUntil('Sign out', () => asked() || signedOut());
+            expect(asked(), isFalse);
+            expect(server.files.keys, [id]);
+          }
+          expect(file.existsSync(), isFalse);
+          await unmountApp(tester);
+        }
+      },
+    );
+  }
+
   testWidgets('signing out from the account screen returns to the gate', (
     tester,
   ) async {
@@ -446,7 +561,7 @@ void main() {
             (tester) async {
               await showNotes(tester);
               await tapAndSettle(tester, shownText('French'));
-              await tapAndSettle(tester, shownText('Add card'));
+              await tapAndSettle(tester, shownText('Add card').first);
               await tapAndSettle(tester, shownText('Enter by hand'));
             },
             () => find.byType(CardEditorScreen),
@@ -465,9 +580,9 @@ void main() {
           'new note': (
             (tester) async {
               await showNotes(tester);
-              await tapAndSettle(tester, shownText('New note'));
+              await tapAndSettle(tester, find.byTooltip('New note'));
             },
-            () => find.byType(NewDeckScreen),
+            () => find.byType(NewDeckSheet),
           ),
           'account': (showSettings, () => find.byType(AccountScreen)),
         };
@@ -480,7 +595,7 @@ void main() {
         );
         await pumpApp(tester, account);
         await createAndOpenDeck(tester);
-        await tapAndSettle(tester, shownText('Add card'));
+        await tapAndSettle(tester, shownText('Add card').first);
         // With photo import, Add card asks how.
         await tapAndSettle(tester, shownText('Enter by hand'));
         // A new card's two Text blocks, the front's and the back's.

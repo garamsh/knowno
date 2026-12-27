@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -29,6 +29,8 @@ import { signedInCookies } from "@/testing/session";
 import { AdminGate } from "../_components/admin-gate";
 import {
   AdminsContent,
+  AiContent,
+  AssistantContent,
   DeckContent,
   LogContent,
   NotesContent,
@@ -249,7 +251,7 @@ describe("개요", () => {
         created_by: null,
       });
     }
-    await render(OverviewContent, {});
+    await render(OverviewContent, { searchParams: Promise.resolve({}) });
 
     const waiting = within(screen.getByRole("list", { name: "처리할 일" }));
     const [report, ...drafts] = waiting.getAllByRole("listitem");
@@ -271,7 +273,7 @@ describe("개요", () => {
 
   it("draws a rate of 5% in ink, and says what is true with no report, no recorded call and no test", async () => {
     admin.decks.length = 0;
-    await render(OverviewContent, {});
+    await render(OverviewContent, { searchParams: Promise.resolve({}) });
     expect(screen.getByText("처리할 일이 없어요.")).toBeInTheDocument();
     expect(kpi("사진 읽기 실패율, 7일")).toHaveTextContent("–기록된 추출이 없어요");
 
@@ -291,19 +293,14 @@ describe("개요", () => {
         unrecorded: 0,
       },
     ];
-    await render(OverviewContent, {});
+    await render(OverviewContent, { searchParams: Promise.resolve({}) });
     const rate = screen.getByText("5.0%");
     expect(rate).toHaveClass("text-ink");
     expect(rate).not.toHaveClass("text-bad");
   });
 
   it("compares the last 7 days with the 7 before: new users, the daily average who studied, and the photos and their cost", async () => {
-    admin.weekActivity = {
-      new_users_this: 56,
-      new_users_last: 41,
-      studied_this: 21,
-      studied_last: 14,
-    };
+    admin.activity = activity({ newUsers: [41, 56], studied: [14, 21] });
     // Haiku, the Free plan's model, is measured at $0.0018 a photo.
     admin.breakdown = [
       {
@@ -315,29 +312,154 @@ describe("개요", () => {
       },
       { day: utcDay(-8), plan: null, model: null, prompt_version_id: null, photos: 10 },
     ];
-    await render(OverviewContent, {});
+    await render(OverviewContent, { searchParams: Promise.resolve({}) });
 
-    expect(kpi("새 사용자, 7일")).toHaveTextContent("56+37%지난주 41");
-    expect(kpi("학습한 사용자, 하루 평균")).toHaveTextContent("3+50%지난주 2");
-    expect(kpi("읽은 사진, 7일")).toHaveTextContent("5−50%지난주 10");
-    expect(kpi("사진 읽기 비용, 7일")).toHaveTextContent("$0.01지난주 $0.02");
-    expect(admin.calls).toContain('admin_week_activity {"time_zone":"UTC"}');
-    expect(admin.calls).toContain('admin_extraction_breakdown {"days":14}');
+    expect(kpi("새 사용자, 7일")).toHaveTextContent("56+37%그 전 7일 41");
+    expect(kpi("학습한 사용자, 하루 평균")).toHaveTextContent("3+50%그 전 7일 2");
+    expect(kpi("읽은 사진, 7일")).toHaveTextContent("5−50%그 전 7일 10");
+    expect(kpi("AI 예상 비용, 7일")).toHaveTextContent(
+      "$0.01사진 $0.01, 말랑이 $0.00, 신고 AI $0.00",
+    );
+    expect(admin.calls).toContain('admin_daily_activity {"time_zone":"UTC","days":7}');
+    // The two spans, or this UTC month's days so far where they are more.
+    const days = Math.max(14, Number(utcDay().slice(8, 10)));
+    expect(admin.calls).toContain(`admin_extraction_breakdown {"days":${String(days)}}`);
   });
 
   it("shows no change beside a figure whose week before was 0", async () => {
-    admin.weekActivity = { new_users_this: 3, new_users_last: 0, studied_this: 0, studied_last: 0 };
-    await render(OverviewContent, {});
-    expect(kpi("새 사용자, 7일")).toHaveTextContent(/^새 사용자, 7일3지난주 0$/);
+    admin.activity = activity({ newUsers: [0, 3], studied: [0, 0] });
+    await render(OverviewContent, { searchParams: Promise.resolve({}) });
+    expect(kpi("새 사용자, 7일")).toHaveTextContent(/^새 사용자, 7일3그 전 7일 0$/);
+  });
+
+  it("reads the span the address names, and compares no photos where the days before are not kept", async () => {
+    await render(OverviewContent, { searchParams: Promise.resolve({ days: "90" }) });
+    expect(admin.calls).toContain('admin_daily_activity {"time_zone":"UTC","days":90}');
+    expect(admin.calls).toContain('admin_extraction_failures {"days":90}');
+    expect(admin.calls).toContain('admin_assistant_cost {"days":90}');
+    expect(kpi("읽은 사진, 90일")).toHaveTextContent("비교할 기록이 없어요");
+    expect(screen.getByRole("link", { name: "90일" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("adds the photos, 말랑이 and the triage into the cost and names a model left out for want of a price", async () => {
+    const used = { provider: "openrouter", calls: 3, input_tokens: 10, output_tokens: 5 };
+    admin.assistantCosts.set(7, [
+      {
+        ...used,
+        model: "vendor/priced",
+        web_searches: 0,
+        cost_usd: 1.5,
+        input_usd: 1,
+        output_usd: 2,
+        search_usd: 3,
+        cache_read_usd: 0.1,
+        priced_at: "2026-10-19T00:00:00Z",
+      },
+      { ...used, model: "vendor/unpriced", web_searches: 0, cost_usd: null, priced_at: null },
+    ]);
+    admin.triageCosts.set(7, 0.25);
+    await render(OverviewContent, { searchParams: Promise.resolve({}) });
+    expect(kpi("AI 예상 비용, 7일")).toHaveTextContent(
+      "$1.75사진 $0.00, 말랑이 $1.50, 신고 AI $0.25",
+    );
+    // The footnote holds more than the sentence, so a part of it is matched.
+    expect(screen.getByText(/vendor\/unpriced\)은 합계에서 빠졌어요/)).toBeInTheDocument();
+    expect(
+      screen.getByText("UTC 달력 기준이고, 캐시에 쓸 때 더 붙는 값은 빠져 있어요."),
+    ).toBeInTheDocument();
+  });
+
+  it("shows how OpenRouter and each scheduled job stand, a failed run alone in red", async () => {
+    admin.openRouter = {
+      state: "ok",
+      latency_ms: 300,
+      remaining_usd: 12.5,
+      usage_usd: 20,
+      month_usage_usd: 3,
+    };
+    admin.jobs = [
+      { job: "fine", schedule: "* * * * *", last_run_at: "2026-10-19T00:00:00Z", succeeded: true },
+      {
+        job: "broken",
+        schedule: "* * * * *",
+        last_run_at: "2026-10-19T00:00:00Z",
+        succeeded: false,
+      },
+    ];
+    await overview();
+    const lines = within(await screen.findByRole("list", { name: "서비스 상태" })).getAllByRole(
+      "listitem",
+    );
+    const [provider, fine, broken] = lines;
+    // Each line holds a name and its detail, so each is matched by a part.
+    expect(provider).toHaveTextContent("남은 한도 $12.50 · 이번 달 $3.00 사용 · 응답 0.3초");
+    expect(fine).toHaveTextContent("마지막 실행");
+    expect(fine).not.toHaveTextContent("실패");
+    expect(broken).toHaveTextContent("실패");
+  });
+
+  it("shows its figures while the provider has yet to answer", async () => {
+    let answer = () => {};
+    admin.statusAnswers = new Promise((resolve) => {
+      answer = resolve;
+    });
+    await overview();
+    expect(kpi("새 사용자, 7일")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "서비스 상태" })).not.toBeInTheDocument();
+    answer();
+    expect(await screen.findByRole("list", { name: "서비스 상태" })).toBeInTheDocument();
+  });
+
+  it("names each job by what it does, green only after a run that succeeded", async () => {
+    admin.jobs = [
+      { job: "purge-tombstones", schedule: "* * * * *", last_run_at: null, succeeded: null },
+      {
+        job: "new-job",
+        schedule: "* * * * *",
+        last_run_at: "2026-10-19T00:00:00Z",
+        succeeded: true,
+      },
+    ];
+    await overview();
+    const [, never, ran] = within(
+      await screen.findByRole("list", { name: "서비스 상태" }),
+    ).getAllByRole("listitem");
+    // Each line holds a name and its detail, so each is matched by a part.
+    expect(never).toHaveTextContent("지운 항목 정리");
+    expect(ran).toHaveTextContent("new-job");
+    // The dot says nothing to a screen reader, so its colour is read off its class.
+    expect(never?.firstElementChild).not.toHaveClass("bg-ok");
+    expect(ran?.firstElementChild).toHaveClass("bg-ok");
   });
 
   it("says a user who is not an admin may not see it", async () => {
     await signIn(otherUser);
-    await render(OverviewContent, {});
+    await render(OverviewContent, { searchParams: Promise.resolve({}) });
     expect(screen.getByRole("alert")).toHaveTextContent("관리자만 볼 수 있어요.");
     expect(screen.queryByRole("region", { name: "새 신고" })).not.toBeInTheDocument();
   });
 });
+
+/**
+ * 개요 drawn inside an awaited `act`, without which React does not return to the card that waits
+ * for the status.
+ */
+const overview = () =>
+  act(async () => {
+    await render(OverviewContent, { searchParams: Promise.resolve({}) });
+  });
+
+/**
+ * 14 study days as `admin_daily_activity` answers them for a span of 7, each of [newUsers] and
+ * [studied] the total of the week before and of the last week, set on one day of it.
+ */
+function activity(totals: { newUsers: [number, number]; studied: [number, number] }) {
+  return Array.from({ length: 14 }, (_, index) => ({
+    day: utcDay(index - 13),
+    new_users: index % 7 === 6 ? totals.newUsers[Math.floor(index / 7)] : 0,
+    studied_users: index % 7 === 6 ? totals.studied[Math.floor(index / 7)] : 0,
+  }));
+}
 
 const notes = (params: Record<string, string> = {}) =>
   render(NotesContent, {
@@ -779,6 +901,12 @@ const listedEmails = () =>
     .map((link) => link.textContent);
 
 /** The users' table's row of [email], whose cells carry more than the email, so a substring is right. */
+/** Replaces fields of the fake's user with [id]. */
+function changeUser(id: string, fields: Partial<(typeof admin.users)[number]>) {
+  const index = admin.users.findIndex((entry) => entry.id === id);
+  admin.users.splice(index, 1, { ...admin.users[index]!, ...fields });
+}
+
 const userRow = (email: string) => screen.getByRole("row", { name: new RegExp(email) });
 
 describe("the users pages", () => {
@@ -793,14 +921,26 @@ describe("the users pages", () => {
       within(screen.getByRole("table", { name: "사용자 목록" }))
         .getAllByRole("columnheader")
         .map((cell) => cell.textContent),
-    ).toEqual(["이메일", "가입", "마지막 학습", "요금제", "노트", "카드", "상태"]);
+    ).toEqual([
+      "선택",
+      "이메일",
+      "가입",
+      "마지막 학습",
+      "요금제",
+      "이번 달 사진",
+      "노트",
+      "카드",
+      "상태",
+    ]);
     expect(listedEmails()).toEqual([otherUser.email, testUser.email]);
     const other = within(userRow(otherUser.email));
     expect(other.getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
+      "",
       otherUser.email,
-      "가입 10.15",
-      "마지막 학습 10.18",
+      expect.stringMatching(/^가입 10\.15 \d{2}:\d{2}$/),
+      expect.stringMatching(/^마지막 학습 10\.18 \d{2}:\d{2}$/),
       "요금제 무료",
+      "이번 달 사진 0",
       "노트 2",
       "카드 3",
       "상태 정지됨",
@@ -808,10 +948,12 @@ describe("the users pages", () => {
     // The admin is on 스페셜, shown like any plan, with no hidden badge (ADR 0177).
     const self = within(userRow(testUser.email));
     expect(self.getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
+      "",
       testUser.email,
-      "가입 10.01",
+      expect.stringMatching(/^가입 10\.01 \d{2}:\d{2}$/),
       "마지막 학습 없음",
       "요금제 스페셜",
+      "이번 달 사진 0",
       "노트 0",
       "카드 0",
       "상태 관리자",
@@ -970,7 +1112,9 @@ describe("the users pages", () => {
       "/users?status=active",
     );
     expect(panel.queryByRole("link", { name: "크게 보기" })).not.toBeInTheDocument();
-    expect(panel.getByText("가입").nextSibling).toHaveTextContent(/^\d{4}\.\d{2}\.\d{2}$/);
+    expect(panel.getByText("가입").nextSibling).toHaveTextContent(
+      /^\d{4}\.\d{2}\.\d{2} \d{2}:\d{2}$/,
+    );
     // 요금제 바꾸기 stands beside the plan.
     expect(
       within(panel.getByRole("region", { name: "요금제" }))
@@ -1052,6 +1196,118 @@ describe("the users pages", () => {
     const decks = within(screen.getByRole("region", { name: "노트" }));
     expect(decks.getByRole("link", { name: /Diary/ })).toHaveAttribute("href", `/decks/${diary}`);
     expect(decks.getByRole("link", { name: /French/ })).toHaveTextContent("카드 2장");
+  });
+});
+
+describe("test accounts and the list's new filters", () => {
+  const list = (params: Record<string, string> = {}) =>
+    render(UsersContent, { searchParams: Promise.resolve(params) });
+
+  it("marks the ticked accounts together, records each, and then lists them only when asked", async () => {
+    const user = userEvent.setup();
+    await list();
+    await user.click(screen.getByRole("button", { name: "시험 계정으로 표시" }));
+    expect(await screen.findByText("계정을 골라 주세요.")).toBeInTheDocument();
+    expect(admin.testAccounts.size).toBe(0);
+
+    await user.click(screen.getByRole("checkbox", { name: `${otherUser.email} 고르기` }));
+    await user.click(screen.getByRole("checkbox", { name: `${testUser.email} 고르기` }));
+    await user.click(screen.getByRole("button", { name: "시험 계정으로 표시" }));
+    expect(await screen.findByText("2명을 시험 계정으로 표시했어요.")).toBeInTheDocument();
+    expect([...admin.testAccounts].toSorted()).toEqual([otherUser.id, testUser.id].toSorted());
+    expect(admin.audit.map((entry) => entry.action)).toEqual([
+      "mark_test_account",
+      "mark_test_account",
+    ]);
+
+    cleanup();
+    await list();
+    expect(screen.queryByRole("link", { name: otherUser.email })).not.toBeInTheDocument();
+    cleanup();
+    await list({ tests: "1" });
+    // The row holds every column, so its mark is matched within it.
+    expect(within(userRow(otherUser.email)).getByText("시험")).toBeInTheDocument();
+  });
+
+  it("asks for the order and the users at the limit the address names", async () => {
+    changeUser(otherUser.id, { limitReached: true, monthPhotos: 30 });
+    await list({ status: "limit", sort: "studied" });
+    expect(listedEmails()).toEqual([otherUser.email]);
+    expect(within(userRow(otherUser.email)).getByText("한도 도달")).toBeInTheDocument();
+    expect(admin.calls.find((call) => call.startsWith("admin_users "))).toContain(
+      '"status":null,"at_limit":true,"sort":"studied","test_accounts":false',
+    );
+  });
+
+  it("shows how a user signed up and what was done about their account beside the list", async () => {
+    changeUser(otherUser.id, { providers: ["google", "apple"] });
+    admin.testAccounts.add(otherUser.id);
+    await list({ tests: "1", user: otherUser.id });
+    const panel = within(screen.getByRole("complementary", { name: otherUser.email }));
+    expect(panel.getByText("가입 방법").nextSibling).toHaveTextContent("Google, Apple");
+    expect(panel.getByRole("button", { name: "시험 표시 풀기" })).toBeInTheDocument();
+    expect(panel.getByText("이 사용자에게 한 작업이 없어요.")).toBeInTheDocument();
+    expect(admin.calls).toContain(`admin_audit_log {"target_user":"${otherUser.id}"}`);
+  });
+});
+
+describe("the failures", () => {
+  it("lists each failed call by time, plan and kind, and reads the older ones before the last", async () => {
+    admin.failures = Array.from({ length: 50 }, (_, index) => ({
+      occurred_at: `2026-10-19T00:00:${String(59 - index).padStart(2, "0")}+00:00`,
+      plan: "free",
+      kind: "photo_model_error",
+    }));
+    await render(AiContent, { searchParams: Promise.resolve({ view: "failures" }) });
+    const table = within(screen.getByRole("table", { name: "실패 기록" }));
+    expect(table.getAllByRole("row")).toHaveLength(51);
+    expect(table.getAllByText("사진 읽기: 모델 오류")).toHaveLength(50);
+    expect(screen.getByRole("link", { name: "이전 기록 보기" })).toHaveAttribute(
+      "href",
+      "/ai?view=failures&before=2026-10-19T00%3A00%3A10%2B00%3A00",
+    );
+
+    cleanup();
+    await render(AiContent, {
+      searchParams: Promise.resolve({ view: "failures", before: "2026-10-19T00:00:10+00:00" }),
+    });
+    expect(admin.calls).toContain(
+      'admin_failures {"before":"2026-10-19T00:00:10+00:00","page_size":50}',
+    );
+  });
+});
+
+describe("말랑이's cost", () => {
+  it("shows a model without a price as such and saves the price entered for it", async () => {
+    const user = userEvent.setup();
+    admin.assistantCosts.set(null, [
+      {
+        provider: "openrouter",
+        model: "vendor/unpriced",
+        calls: 3,
+        input_tokens: 1200,
+        output_tokens: 300,
+        web_searches: 0,
+        cost_usd: null,
+        priced_at: null,
+      },
+    ]);
+    await render(AssistantContent, { searchParams: Promise.resolve({}) });
+    const table = within(screen.getByRole("table", { name: "모델별 사용량" }));
+    expect(table.getByText("단가 없음")).toBeInTheDocument();
+    expect(table.getByText("1,200")).toBeInTheDocument();
+
+    await user.click(table.getByRole("button", { name: "단가 입력" }));
+    const form = within(screen.getByRole("form", { name: "vendor/unpriced 단가" }));
+    await user.type(form.getByRole("spinbutton", { name: /^입력/ }), "1.5");
+    await user.type(form.getByRole("spinbutton", { name: /캐시/ }), "0.15");
+    await user.type(form.getByRole("spinbutton", { name: /출력/ }), "6");
+    await user.type(form.getByRole("spinbutton", { name: /웹 검색/ }), "10");
+    await user.click(form.getByRole("button", { name: "단가 저장" }));
+    expect(await form.findByText("단가를 저장했어요.")).toBeInTheDocument();
+    expect(admin.calls).toContain(
+      'admin_set_model_price {"provider":"openrouter","model":"vendor/unpriced","input_usd":1.5,"output_usd":6,"search_usd":10,"cache_read_usd":0.15}',
+    );
   });
 });
 
@@ -1251,6 +1507,61 @@ function form(fields: Record<string, string>): FormData {
 }
 
 describe("the plans page", () => {
+  const rereadTerms = (plan: string, open: boolean, month: number | null) => ({
+    plan,
+    open,
+    month_limit: month,
+    day_limit: null,
+    set_by_email: null,
+    set_at: "2026-12-27T00:00:00Z",
+  });
+
+  it("leaves the reread settings out on a server without their functions", async () => {
+    await render(PlansContent, { searchParams: Promise.resolve({}) });
+    expect(screen.getByRole("table", { name: "요금제 목록" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "다시 읽기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("asks before it opens a plan's reread and saves an empty limit as none", async () => {
+    const user = userEvent.setup();
+    admin.rereadTerms = [rereadTerms("free", false, null), rereadTerms("max", false, 10)];
+    await render(PlansContent, { searchParams: Promise.resolve({}) });
+    const list = within(screen.getByRole("list", { name: "다시 읽기 설정" }));
+    expect(list.getByText("프로 · 닫힘 · 한 달 10번 · 하루 제한 없음")).toBeInTheDocument();
+    await user.click(list.getAllByRole("button", { name: "바꾸기" })[1]!);
+    const form = within(screen.getByRole("form", { name: "프로 다시 읽기" }));
+    await user.click(form.getByRole("checkbox", { name: "열림" }));
+    await user.click(form.getByRole("button", { name: "저장" }));
+    const asked = within(screen.getByRole("dialog", { name: "프로 다시 읽기를 열까요?" }));
+    expect(
+      asked.getByText("처리방침 시행일(2027-01-04) 전에는 시험용 요금제(프로)만 엽니다"),
+    ).toBeInTheDocument();
+    const sent = () => admin.calls.filter((call) => call.startsWith("admin_set_reread_terms"));
+    expect(sent()).toEqual([]);
+    await user.click(asked.getByRole("button", { name: "열기" }));
+    expect(await screen.findByText("다시 읽기 설정을 저장했어요.")).toBeInTheDocument();
+    expect(sent()).toEqual([
+      'admin_set_reread_terms {"plan":"max","open":true,"month_limit":10,"day_limit":null}',
+    ]);
+  });
+
+  it("offers the price form for a reread model without a price", async () => {
+    const user = userEvent.setup();
+    admin.rereadTerms = [rereadTerms("free", false, null)];
+    admin.rereadAnswers.model = "unpriced";
+    await render(PlansContent, { searchParams: Promise.resolve({}) });
+    await user.click(screen.getByRole("button", { name: "모델 바꾸기" }));
+    const form = within(screen.getByRole("form", { name: "다시 읽는 모델" }));
+    await user.clear(form.getByRole("textbox", { name: "모델 ID" }));
+    await user.type(form.getByRole("textbox", { name: "모델 ID" }), "anthropic/claude-opus-5.6");
+    await user.click(form.getByRole("button", { name: "모델 저장" }));
+    expect(
+      await screen.findByRole("form", { name: "anthropic/claude-opus-5.6 단가" }),
+    ).toBeInTheDocument();
+    expect(form.getByRole("textbox", { name: "모델 ID" })).toHaveValue("anthropic/claude-opus-5.6");
+  });
+
   it("shows the terms each plan's new subscribers take, and opens a plan's versions and its form for a new one in a sheet, the model changed in AI", async () => {
     const user = userEvent.setup();
     admin.planVersions.push({
@@ -1444,9 +1755,9 @@ describe("the plans page", () => {
         photos: 1,
       },
     ];
-    await render(OverviewContent, {});
+    await render(OverviewContent, { searchParams: Promise.resolve({}) });
     expect(kpi("읽은 사진, 7일")).toHaveTextContent("5");
-    expect(kpi("사진 읽기 비용, 7일")).toHaveTextContent("$0.00");
+    expect(kpi("AI 예상 비용, 7일")).toHaveTextContent("사진 $0.00");
     expect(
       screen.getByText(/측정하지 않은 모델\(openai\/gpt-6-luna\)의 사진은 비용에서 빠졌어요/),
     ).toBeInTheDocument();
@@ -1483,7 +1794,6 @@ describe("스페셜", () => {
     );
     expect(choices.getAllByRole("option").map((option) => option.textContent)).toEqual([
       "플러스",
-      "프로",
       "스페셜",
     ]);
 
@@ -1770,5 +2080,101 @@ describe("a user's plan", () => {
       "요금제 새 버전 · 플러스 · 하루 200장",
     ]);
     expect(screen.getByRole("link", { name: "플러스" })).toHaveAttribute("href", "/plans");
+  });
+});
+
+describe("a user's gifts", () => {
+  async function open() {
+    const user = userEvent.setup();
+    await render(UserContent, { params: Promise.resolve({ id: otherUser.id }) });
+    await user.click(screen.getByRole("button", { name: "지급하기" }));
+    return { user, sheet: within(screen.getByRole("dialog", { name: "지급하기" })) };
+  }
+
+  async function fill({ user, sheet }: Awaited<ReturnType<typeof open>>, amount: string) {
+    await user.type(sheet.getByRole("spinbutton"), amount);
+    await user.type(sheet.getByRole("textbox", { name: "이유 (관리자만 봐요)" }), "늦은 답");
+  }
+
+  /** The request numbers the server was sent, one for each attempt it answered. */
+  function requests() {
+    return admin.calls
+      .filter((call) => call.startsWith("admin_give_gift "))
+      .map(
+        (call) =>
+          (JSON.parse(call.slice("admin_give_gift ".length)) as { request_id: string }).request_id,
+      );
+  }
+
+  it("shows the last day before giving, gives with a new number each time, and takes it back", async () => {
+    const opened = await open();
+    const { user, sheet } = opened;
+    expect(sheet.queryByText(/밤 12시\(서울\)까지예요/)).not.toBeInTheDocument();
+    await fill(opened, "7");
+    expect(sheet.getByText(/밤 12시\(서울\)까지예요/)).toBeInTheDocument();
+    await user.click(sheet.getByRole("button", { name: "지급" }));
+    expect(await sheet.findByText("지급했어요.")).toBeInTheDocument();
+    await user.click(sheet.getByRole("button", { name: "지급" }));
+    await waitFor(() => {
+      expect(requests()).toHaveLength(2);
+    });
+    expect(new Set(requests()).size).toBe(2);
+    cleanup();
+
+    await render(UserContent, { params: Promise.resolve({ id: otherUser.id }) });
+    const gifts = within(screen.getByRole("region", { name: "선물" }));
+    expect(gifts.getAllByText(/^플러스 7일 · .*까지$/)).toHaveLength(2);
+    await user.click(gifts.getAllByRole("button", { name: "거두기" })[0] as HTMLElement);
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "거두기" }));
+    expect(await gifts.findByText("거뒀어요.")).toBeInTheDocument();
+    expect(admin.gifts.filter((gift) => gift.revoked_at !== null)).toHaveLength(1);
+  });
+
+  it("sends an attempt that got no answer again under its number", async () => {
+    server.use(
+      http.post(
+        `${supabaseUrl}/rest/v1/rpc/admin_give_gift`,
+        async ({ request }) => {
+          admin.calls.push(`admin_give_gift ${await request.text()}`);
+          return HttpResponse.json({ code: "XX000", message: "down" }, { status: 503 });
+        },
+        { once: true },
+      ),
+    );
+    const opened = await open();
+    const { user, sheet } = opened;
+    await fill(opened, "3");
+    await user.click(sheet.getByRole("button", { name: "지급" }));
+    expect(await sheet.findByText(/서버에 연결할 수 없어요/)).toBeInTheDocument();
+    await user.click(sheet.getByRole("button", { name: "지급" }));
+    expect(await sheet.findByText("지급했어요.")).toBeInTheDocument();
+    const [first, second] = requests();
+    expect(second).toBe(first);
+  });
+
+  it("says why the server refused", async () => {
+    admin.storeGrants.set(otherUser.id, {
+      plan: "pro",
+      endsAt: "2099-01-01T00:00:00Z",
+      renews: true,
+    });
+    const opened = await open();
+    const { user, sheet } = opened;
+    await fill(opened, "3");
+    await user.click(sheet.getByRole("button", { name: "지급" }));
+    expect(
+      await sheet.findByText("결제한 플러스에는 날을 줄 수 없어요. 사진을 지급해 주세요."),
+    ).toBeInTheDocument();
+    await user.click(sheet.getByRole("radio", { name: "사진 몇 장" }));
+    await user.click(sheet.getByRole("button", { name: "지급" }));
+    expect(await sheet.findByText("지급했어요.")).toBeInTheDocument();
+    expect(admin.gifts).toMatchObject([{ kind: "photos", amount: 3 }]);
+  });
+
+  it("shows no gifts where the server gives none", async () => {
+    admin.givesGifts = false;
+    await render(UserContent, { params: Promise.resolve({ id: otherUser.id }) });
+    expect(screen.getByRole("region", { name: "요금제" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "선물" })).not.toBeInTheDocument();
   });
 });

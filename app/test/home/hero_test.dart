@@ -26,14 +26,29 @@ void main() {
     );
 
     test(
-      '$name: 홈\'s today label meets WCAG AA on the ground, where its dot, decoration beside it, need not',
+      '$name: the labels of 홈\'s days meet WCAG AA on the ground, and what tells the days apart 3:1',
       () {
-        expect(
-          contrast(colors.todayText, colors.ground),
-          greaterThanOrEqualTo(4.5),
-        );
-        // Control: the dot's coral itself fails 4.5:1 on the light ground, so
-        // the label cannot be drawn in it.
+        for (final text in [
+          colors.todayText,
+          colors.dayText,
+          colors.streakNumber,
+        ]) {
+          expect(contrast(text, colors.ground), greaterThanOrEqualTo(4.5));
+        }
+        // A day met against the ground, its check on it, and the ring of any
+        // other against the ground and the day's own.
+        for (final (mark, under) in [
+          (colors.dayFull, colors.ground),
+          (colors.dayCheck, colors.dayFull),
+          (colors.dayRing, colors.ground),
+          (colors.dayRing, colors.dayEmpty),
+          (colors.todayRing, colors.ground),
+          (colors.todayRing, colors.dayEmpty),
+        ]) {
+          expect(contrast(mark, under), greaterThanOrEqualTo(3));
+        }
+        // Control: the coral that fills today fails 4.5:1 on the light ground,
+        // so the label cannot be drawn in it.
         if (name == 'light') {
           expect(contrast(colors.todayMark, colors.ground), lessThan(4.5));
         }

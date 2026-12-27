@@ -47,24 +47,3 @@ const heatLevels = 4;
 /// 1 to [most] it falls in.
 int heatLevel(int cards, int most) =>
     cards <= 0 ? 0 : (3 * cards / most).ceil().clamp(1, heatLevels - 1);
-
-/// The most study days in a row that hold one of [answers], in the time zone
-/// [offsetAt] gives.
-int bestStreak(
-  Iterable<DateTime> answers, {
-  UtcOffsetAt offsetAt = localOffsetAt,
-}) {
-  final days = {for (final at in answers) studyDayStart(at, offsetAt)}.toList()
-    ..sort();
-  var best = 0;
-  var run = 0;
-  DateTime? previous;
-  for (final day in days) {
-    run = previous != null && studyDayEnd(previous, offsetAt) == day
-        ? run + 1
-        : 1;
-    if (run > best) best = run;
-    previous = day;
-  }
-  return best;
-}

@@ -43,8 +43,12 @@ class ProposalView extends StatelessWidget {
 
   final ShownProposal shown;
   final bool disabled;
-  final void Function(String groupId, List<String> ids) onCheck;
-  final void Function(ProposalGroup group, CardForm form) onRemake;
+
+  /// Null draws no check: nothing of the proposal can be added.
+  final void Function(String groupId, List<String> ids)? onCheck;
+
+  /// Null draws no "다른 형식으로".
+  final void Function(ProposalGroup group, CardForm form)? onRemake;
   final void Function(String deckId) onOpenNote;
 
   @override
@@ -78,10 +82,21 @@ class ProposalView extends StatelessWidget {
                 key: ValueKey(group.id),
                 group: group,
                 checked: shown.checked[group.id] ?? const [],
-                added: added != null,
                 disabled: disabled,
-                onCheck: (ids) => onCheck(group.id, ids),
-                onRemake: (form) => onRemake(group, form),
+                onCheck: switch (onCheck) {
+                  final onCheck? when added == null => (ids) => onCheck(
+                    group.id,
+                    ids,
+                  ),
+                  _ => null,
+                },
+                onRemake: switch (onRemake) {
+                  final onRemake? when added == null => (form) => onRemake(
+                    group,
+                    form,
+                  ),
+                  _ => null,
+                },
               ),
           ],
         ),
@@ -104,13 +119,13 @@ class ProposalView extends StatelessWidget {
 /// One group of a proposal: its check over its cards, its title and form
 /// chip, "다른 형식으로", which offers the other forms, and its cards, each
 /// with its own check, collapsed to "카드 n장 · form" from [collapsedFrom]
-/// cards until opened. Once [added], the checks are gone.
+/// cards until opened. Without [onCheck] it draws no check, and without
+/// [onRemake] no "다른 형식으로", as once its proposal is added.
 class _GroupView extends StatefulWidget {
   const _GroupView({
     super.key,
     required this.group,
     required this.checked,
-    required this.added,
     required this.disabled,
     required this.onCheck,
     required this.onRemake,
@@ -118,10 +133,9 @@ class _GroupView extends StatefulWidget {
 
   final ProposalGroup group;
   final List<String> checked;
-  final bool added;
   final bool disabled;
-  final ValueChanged<List<String>> onCheck;
-  final ValueChanged<CardForm> onRemake;
+  final ValueChanged<List<String>>? onCheck;
+  final ValueChanged<CardForm>? onRemake;
 
   @override
   State<_GroupView> createState() => _GroupViewState();
@@ -136,6 +150,7 @@ class _GroupViewState extends State<_GroupView> {
     final l10n = AppLocalizations.of(context);
     final colors = AppColors.of(context);
     final group = widget.group;
+    final onCheck = widget.onCheck;
     final all = [for (final card in group.cards) card.id];
     final allChecked = widget.checked.length == all.length;
     final form = formName(l10n, group.form);
@@ -152,11 +167,11 @@ class _GroupViewState extends State<_GroupView> {
           child: Row(
             spacing: AppSpace.s12,
             children: [
-              if (!widget.added)
+              if (onCheck != null)
                 _CheckBox(
                   on: allChecked,
                   label: l10n.assistantSelectAll(group.title),
-                  onChanged: () => widget.onCheck(allChecked ? [] : all),
+                  onChanged: () => onCheck(allChecked ? [] : all),
                 ),
               Expanded(
                 child: Semantics(
@@ -174,7 +189,7 @@ class _GroupViewState extends State<_GroupView> {
             ],
           ),
         ),
-        if (!widget.added)
+        if (widget.onRemake case final onRemake?)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.s8),
             child: Wrap(
@@ -199,7 +214,7 @@ class _GroupViewState extends State<_GroupView> {
                           ? null
                           : () {
                               setState(() => _remaking = false);
-                              widget.onRemake(other);
+                              onRemake(other);
                             },
                     ),
               ],
@@ -210,8 +225,8 @@ class _GroupViewState extends State<_GroupView> {
             _CardRow(
               card: card,
               on: widget.checked.contains(card.id),
-              added: widget.added,
-              onChanged: () => widget.onCheck(
+              added: onCheck == null,
+              onChanged: () => onCheck?.call(
                 widget.checked.contains(card.id)
                     ? [
                         for (final id in widget.checked)

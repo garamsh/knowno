@@ -354,12 +354,8 @@ class _Stuck extends StatelessWidget {
               child: Row(
                 spacing: AppSpace.s12,
                 children: [
-                  CoverTile(
-                    cover: coverOf(
-                      id: note.deck.id,
-                      name: note.deck.name,
-                      icon: note.deck.icon?.name,
-                    ),
+                  NoteCover.of(
+                    note.deck,
                     painted: note.progress.painted,
                     size: AnalysisStyle.cover,
                   ),

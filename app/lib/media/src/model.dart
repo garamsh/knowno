@@ -36,17 +36,8 @@ final class MediaUpload {
   final DateTime createdAt;
 }
 
-/// The shape an image is stored in.
-enum ImageShape {
-  /// Its centred square, as a deck's tile shows it.
-  square,
-
-  /// Whole, at its own aspect ratio, as a card's image block shows it.
-  whole,
-}
-
-/// An image made ready to store: in its [ImageShape], scaled to at most
-/// [maxImageSide] on a side, and encoded as JPEG.
+/// An image made ready to store: whole, scaled to at most [maxImageSide] on
+/// its longer side, and encoded as JPEG.
 final class PreparedImage {
   const PreparedImage(
     this.bytes,

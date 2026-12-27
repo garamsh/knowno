@@ -90,12 +90,14 @@ void main() {
     };
     // Controls: the scan reads the theme file, where every colour is written,
     // Google's button, whose colours are Google's, and the drawings of the
-    // mascot, the covers and the icons, whose colours tools/brand/ writes.
+    // mascot, the covers, the icons and 홈's scene, whose colours tools/brand/
+    // writes.
     expect(colour.hasMatch(sources['lib/design/theme.dart'] ?? ''), isTrue);
     expect(colour.hasMatch(sources[_googleButton] ?? ''), isTrue);
     expect(colour.hasMatch(sources[_mascotDrawing] ?? ''), isTrue);
     expect(colour.hasMatch(sources[_coverDrawings] ?? ''), isTrue);
     expect(colour.hasMatch(sources[_iconDrawings] ?? ''), isTrue);
+    expect(colour.hasMatch(sources[_sceneDrawings] ?? ''), isTrue);
 
     expect([
       for (final MapEntry(key: path, value: source) in sources.entries)
@@ -104,6 +106,7 @@ void main() {
             path != _mascotDrawing &&
             path != _coverDrawings &&
             path != _iconDrawings &&
+            path != _sceneDrawings &&
             colour.hasMatch(source))
           path,
     ], isEmpty);
@@ -265,8 +268,6 @@ void main() {
         if (!path.startsWith('lib/design/')) path: count,
     };
     expect(shapes, {
-      // RaisedIconButton, a round icon button (home.md).
-      'lib/home/src/above_menu.dart': 1,
       // Study's notice in the bar's place, a pill on the hero.
       'lib/study/src/study_screen.dart': 1,
       // Photo import's skeleton line while a photo is read.
@@ -314,7 +315,7 @@ void main() {
 
   test('no screen builds a search field of its own, so every search is '
       'AppSearchField', () {
-    final search = RegExp(r'\b(?:LucideIcons|Icons)\.search\w*');
+    final search = RegExp(r'\b(?:LucideIcons|Icons|AppGlyph)\.search\w*');
     final sources = _appSources();
     // Controls: the expression finds Material's magnifiers and
     // AppSearchField's own, and not the search's height.
@@ -329,6 +330,7 @@ void main() {
     expect([
       for (final MapEntry(key: path, value: source) in sources.entries)
         if (path != 'lib/design/app_search_field.dart' &&
+            path != _iconDrawings &&
             search.hasMatch(source))
           path,
     ], isEmpty);
@@ -473,16 +475,6 @@ void main() {
         (colors.onDontKnowText, colors.dontKnowText),
         (colors.dontKnowText, colors.surface),
         (colors.dontKnowText, colors.ground),
-        // A deck tile's icon on each colour of the deck palette.
-        for (final fill in [
-          colors.deckBlue,
-          colors.deckSky,
-          colors.deckPeach,
-          colors.deckAmber,
-          colors.deckSlate,
-          colors.deckSand,
-        ])
-          (colors.ink, fill),
         // The answers' words on the green and red tints behind a dragged
         // card.
         (colors.onKnowTint, colors.tintGreen),
@@ -499,6 +491,13 @@ void main() {
       for (final (mark, ground) in [
         (colors.know, colors.ground),
         (colors.dontKnowText, colors.ground),
+        // A previous card's line, and its mark on the surface inside it.
+        for (final under in [colors.surface, colors.ground]) ...[
+          (colors.knowLine, under),
+          (colors.dontKnowLine, under),
+        ],
+        // Study's progress on its track.
+        (colors.accent, colors.hairline),
       ]) {
         expect(
           contrast(mark, ground),
@@ -556,6 +555,9 @@ const _coverDrawings = 'lib/deck/src/cover_drawings.dart';
 
 /// The icons' drawings, which `make brand` writes from `tools/brand/icons/`.
 const _iconDrawings = 'lib/design/app_icon_drawings.dart';
+
+/// 홈's scene, which `make brand` writes from `tools/brand/home-scene/`.
+const _sceneDrawings = 'lib/home/src/home_scene_drawings.dart';
 
 /// `CardText`, which fits a card side's text by scaling the `AppType` style
 /// it is given; it is `deck`'s, since `deck` alone draws cards.

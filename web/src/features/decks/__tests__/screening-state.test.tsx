@@ -24,7 +24,7 @@ describe("a note's screening state on the 노트 list", () => {
         <DeckList rows={[{ deck: deckOf(publication), cards: 0, today: 0 }]} />,
       );
       const row = screen.getByRole("link", { name: /^French/ });
-      expect(row).toHaveAccessibleName(`French, 카드 0장, ${word}`);
+      expect(row).toHaveAccessibleName(`French, ${word}, 0장`);
       expect(within(row).getByText(word)).toBeVisible();
       expect(within(row).queryByText("공개")).not.toBeInTheDocument();
       unmount();
@@ -33,9 +33,7 @@ describe("a note's screening state on the 노트 list", () => {
 
   it("marks a public note 공개 and no other state, against one that is none", () => {
     render(<DeckList rows={[{ deck: deckOf("public"), cards: 0, today: 0 }]} />);
-    expect(screen.getByRole("link", { name: /^French/ })).toHaveAccessibleName(
-      "French, 카드 0장, 공개",
-    );
+    expect(screen.getByRole("link", { name: /^French/ })).toHaveAccessibleName("French, 공개, 0장");
   });
 });
 

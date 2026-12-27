@@ -15,6 +15,7 @@ function candidate(topic: string, kind: Candidate["kind"], identify = false): Ca
     front: [],
     back: [],
     selected: !identify,
+    printed: "",
   };
 }
 

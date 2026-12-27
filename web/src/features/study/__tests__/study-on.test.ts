@@ -4,7 +4,7 @@ import type { CardId, DeckId } from "@/features/decks";
 
 import { loadEngine } from "../engine";
 import { type SessionPlan, type StudyCard, StudySession } from "../session";
-import { unknownPace } from "../study-time";
+import { paceOf } from "../study-time";
 import { textContent } from "@/testing/content";
 
 const start = Date.UTC(2026, 0, 15, 9);
@@ -45,7 +45,8 @@ function session(
     more: more.map(card),
     extra: extra as CardId[],
     before: {},
-    pace: unknownPace,
+    pace: paceOf([], "fsrs7"),
+    goal: null,
     dailyMinutes: 20,
     today: {
       answers: Array.from({ length: stored }, (_, index) => ({
@@ -57,7 +58,7 @@ function session(
         durationMs: 0,
       })),
       studiedMs: 0,
-      answeredAnyDeck: stored > 0,
+      met: false,
       streakBefore: 0,
     },
   };
@@ -170,7 +171,8 @@ describe("today's list in the session", () => {
       more: [],
       extra: [],
       before: {},
-      pace: unknownPace,
+      pace: paceOf([], "fsrs7"),
+      goal: null,
       dailyMinutes: 20,
       today: {
         answers: relearn.map((front) => ({
@@ -180,7 +182,7 @@ describe("today's list in the session", () => {
           durationMs: 0,
         })),
         studiedMs: 0,
-        answeredAnyDeck: relearn.length > 0,
+        met: false,
         streakBefore: 0,
       },
     };

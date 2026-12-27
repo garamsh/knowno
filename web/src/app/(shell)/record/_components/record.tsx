@@ -1,4 +1,4 @@
-import { coverOf, CoverTile, ReadFailure } from "@/features/decks";
+import { NoteCover, ReadFailure } from "@/features/decks";
 import {
   AnalysisView,
   countDay,
@@ -30,10 +30,16 @@ export async function RecordContent() {
     analysis.stuck.flatMap(({ deckId }) => {
       const note = notes.get(deckId);
       if (!note) return [];
-      const { id, name, icon } = note.deck;
-      const cover = coverOf({ id, name, icon });
       return [
-        [deckId, <CoverTile key={id} cover={cover} painted={note.progress.painted} size="size-11" />],
+        [
+          deckId,
+          <NoteCover
+            key={deckId}
+            deck={note.deck}
+            painted={note.progress.painted}
+            size="size-11"
+          />,
+        ],
       ];
     }),
   );

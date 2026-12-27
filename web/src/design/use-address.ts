@@ -128,13 +128,44 @@ export function useAddressChoice<Choice extends string>(
  * for what [open] puts up to push its own history entry over an address without it, so closing it
  * leaves [name] behind. Nothing is taken while [busy].
  */
-export function useArrival(name: string, open: (value: string) => void, busy = false): void {
+function useArrival(name: string, open: (value: string) => void, busy = false): void {
   const value = useRead(name);
   useEffect(() => {
     if (busy || !value) return;
     write(name, "");
     open(value);
   });
+}
+
+/**
+ * Calls [open] once when the screen arrives with `#name` in its address, and takes it out, for a
+ * link that opens something on arrival. It is the fragment and not the query because Next.js keeps
+ * the query a page was read with in its router's tree: taken out with `history`, it left that tree
+ * apart from the address, two backs in a row then each found the server's answer mismatched, and
+ * the router loaded the page they stood on again, over the one a save had just opened.
+ */
+export function useFragmentArrival(name: string, open: () => void): void {
+  const arrived = useSyncExternalStore(
+    subscribe,
+    () => window.location.hash === `#${name}`,
+    () => false,
+  );
+  useEffect(() => {
+    if (!arrived) return;
+    const address = new URL(window.location.href);
+    address.hash = "";
+    window.history.replaceState(null, "", address);
+    for (const listener of listeners) listener();
+    open();
+  });
+}
+
+/** Does on this screen what arriving with `#name` does ([useFragmentArrival]). */
+export function arriveAt(name: string): void {
+  const address = new URL(window.location.href);
+  address.hash = name;
+  window.history.replaceState(null, "", address);
+  for (const listener of listeners) listener();
 }
 
 /**

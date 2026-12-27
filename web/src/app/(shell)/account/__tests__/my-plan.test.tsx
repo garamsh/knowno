@@ -13,8 +13,8 @@ import { Profile } from "../_components/profile";
 vi.mock("next/headers", () => import("@/testing/next-headers"));
 
 const lock = /AI 연결은 플러스부터 쓸 수 있어요/;
-const buy = "플러스는 knowno 앱의 내 플랜에서 시작할 수 있어요.";
-const managed = "구독은 구매한 곳에서 관리해요. 지금은 App Store예요.";
+const buy = "플러스는 알아몰라 앱의 내 플랜에서 시작할 수 있어요.";
+const managed = "구독은 구매한 스토어에서 관리해요.";
 
 async function profile(kind: Parameters<typeof planRow>[0] | null, fields = {}) {
   server.use(...new FakePostgrest().handlers);
@@ -39,6 +39,15 @@ describe("내 플랜 on the account page", () => {
     expect(plan().queryByRole("button")).not.toBeInTheDocument();
   });
 
+  it("says the photos are used up where more were read than the plan allows, as after 플러스 ended", async () => {
+    await profile("free", { used: 30, photo_limit: 1 });
+    expect(plan().getByText("사진 1장을 다 썼어요")).toBeVisible();
+    expect(plan().queryByText(/30/)).not.toBeInTheDocument();
+    document.body.innerHTML = "";
+    await profile("free", { used: 1, photo_limit: 1 });
+    expect(plan().getByText("사진 1/1장 사용"), "control: at the limit").toBeVisible();
+  });
+
   it("shows a store plan's name, renewal date and where it is managed, and its end when it does not renew", async () => {
     await profile("plus-store");
     expect(plan().getByText("플러스")).toBeVisible();
@@ -59,7 +68,7 @@ describe("내 플랜 on the account page", () => {
       expect(plan().getByText("제한 없이 쓸 수 있어요")).toBeVisible();
       expect(plan().queryByText(/플러스/)).not.toBeInTheDocument();
       expect(plan().queryByText(/App Store/)).not.toBeInTheDocument();
-      expect(plan().queryByText(/knowno 앱/)).not.toBeInTheDocument();
+      expect(plan().queryByText(/알아몰라 앱/)).not.toBeInTheDocument();
       expect(screen.queryByText(lock)).not.toBeInTheDocument();
     }
   });
@@ -77,7 +86,7 @@ describe("AI 연결 on the account page", () => {
     await profile("free");
     expect(connection().getByText(lock)).toBeVisible();
     expect(
-      connection().getByText(/플러스는 knowno 앱의 내 플랜에서 시작할 수 있어요/),
+      connection().getByText(/플러스는 알아몰라 앱의 내 플랜에서 시작할 수 있어요/),
     ).toBeVisible();
     expect(connection().queryByText("서버 주소")).not.toBeInTheDocument();
     expect(screen.queryByText(/functions\/v1\/mcp/)).not.toBeInTheDocument();

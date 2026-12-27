@@ -22,8 +22,9 @@ import { analyse, type Analysis, type AnalysisAnswer, type AnalysisCard } from "
 import { parseAnswers, readModels, stateOf } from "./card-memories";
 import { type ModelChange, readyServerEngine, recallAt, scheduleOf } from "./engine-server";
 import { type DeckProgress, deckProgress, progressOf } from "./overview";
-import { type CardStates, streak, studyDayStart } from "./queue";
-import { bestStreak, calendarDate } from "./stats";
+import { type CardStates, studyDateOf, studyDayStart } from "./queue";
+import { calendarDate } from "./stats";
+import { bestStreakOf, dayStates, parseGoal, streakOf } from "./study-days";
 import { parseTimeZone, timeZoneCookie } from "./time-zone";
 
 /** A note the 분석 page names, with its cards counted. */
@@ -64,14 +65,16 @@ export async function readAnalysis(): Promise<
     (await cookies()).getAll().find((cookie) => cookie.name === timeZoneCookie)?.value,
   );
   const now = Date.now();
-  const [library, answered, ran, engine] = await Promise.all([
+  const [library, answered, goals, ran, engine] = await Promise.all([
     readDeckList(),
     readAnswers(supabase),
+    readGoals(supabase, session.userId),
     readModels(supabase, session.userId),
     readyServerEngine(),
   ]);
   if ("failure" in library) return library;
   if ("failure" in answered) return answered;
+  if ("failure" in goals) return goals;
   if ("failure" in ran) return ran;
   if ("failure" in engine) return engine;
 
@@ -106,7 +109,14 @@ export async function readAnalysis(): Promise<
   const wrong = await readWrong(analysis, library.library.cards);
   if ("failure" in wrong) return wrong;
 
-  const times = answers.map((answer) => answer.reviewedAt);
+  const today = studyDateOf(studyDayStart(now, timeZone), timeZone);
+  const studied = new Set(
+    answers.map(({ reviewedAt }) =>
+      studyDateOf(studyDayStart(reviewedAt, timeZone), timeZone),
+    ),
+  );
+  const first = [today, ...studied, ...goals.goals.keys()].sort()[0] ?? today;
+  const days = dayStates(goals.goals, studied, first, today);
   return {
     cards: library.library.cards,
     read: {
@@ -120,10 +130,28 @@ export async function readAnalysis(): Promise<
       wrong: wrong.wrong,
       hasCards: cards.length > 0,
       today: calendarDate(studyDayStart(now, timeZone), timeZone),
-      streak: streak(times, now, timeZone),
-      bestStreak: bestStreak(times, timeZone),
+      streak: streakOf(days),
+      bestStreak: bestStreakOf(days),
     },
   };
+}
+
+/** The stored goals of the signed-in user by study day. */
+async function readGoals(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
+  const read = await selectAll((from, to, counted) =>
+    supabase
+      .from("study_goals")
+      .select("day, goal, finished, met", counted ? { count: "exact" } : {})
+      .eq("user_id", userId)
+      .order("day")
+      .range(from, to)
+      .abortSignal(AbortSignal.timeout(requestTimeoutMs)),
+  );
+  if ("failure" in read) return read;
+  const rows = read.rows.map(parseGoal);
+  const goals = rows.flatMap((row) => (row ? [row] : []));
+  if (goals.length !== rows.length) return { failure: "unreadable" as const };
+  return { goals: new Map(goals.map((goal) => [goal.day, goal])) };
 }
 
 /** The cards [analysis] names as often missed, in its order, with their content. */

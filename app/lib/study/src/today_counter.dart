@@ -34,7 +34,7 @@ final class TodayCounted extends TodayCount {
   const TodayCounted({
     required this.review,
     required this.fresh,
-    this.pace = Pace.unknown,
+    required this.pace,
     this.backlog = false,
   });
 

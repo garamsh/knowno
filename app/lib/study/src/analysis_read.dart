@@ -4,7 +4,7 @@ import 'model.dart';
 import 'overview.dart';
 import 'queue.dart';
 import 'scheduler.dart';
-import 'stats.dart';
+import 'study_days.dart';
 import 'study_repository.dart';
 
 /// A note the 분석 screen names, with its cards counted.
@@ -43,8 +43,9 @@ final class AnalysisRead {
 /// Reads the [AnalysisRead] of [decks] at [now] in the time zone [offsetAt]
 /// gives.
 ///
-/// The study days, the time and both streaks count every stored answer,
-/// whether or not its card is still in a note.
+/// The study days and the time count every stored answer, whether or not its
+/// card is still in a note, and both streaks the days whose goal was met
+/// ([DayState]).
 ///
 /// A failed read throws the [DeckFailure] or `StudyFailure` that reports it,
 /// and a refused review the `SchedulingFailure`.
@@ -85,8 +86,22 @@ Future<AnalysisRead> readAnalysis(
     byDeck.putIfAbsent(card.deckId, () => []).add(card);
   }
   final today = studyDayStart(now, offsetAt);
-  final wall = today.toUtc().add(offsetAt(today));
-  final times = [for (final answer in answers) answer.at];
+  final date = studyDateOf(today, offsetAt);
+  final answered = {
+    for (final answer in answers)
+      studyDateOf(studyDayStart(answer.at, offsetAt), offsetAt),
+  };
+  final goals = await repository.goals();
+  final days = dayStates(
+    goals: goals,
+    answered: answered,
+    first: [
+      date,
+      ...answered,
+      for (final day in goals.keys) DateTime.parse('${day}T00:00:00Z'),
+    ].reduce((a, b) => a.isBefore(b) ? a : b),
+    today: date,
+  );
   return AnalysisRead(
     analysis: Analysis.of(read, answers, now, offsetAt: offsetAt),
     notes: {
@@ -97,14 +112,8 @@ Future<AnalysisRead> readAnalysis(
         ),
     },
     cards: {for (final card in live) card.id: card},
-    today: DateTime.utc(wall.year, wall.month, wall.day),
-    streak: streak(
-      times,
-      now,
-      since: DateTime.utc(1970),
-      daysBefore: 0,
-      offsetAt: offsetAt,
-    ),
-    bestStreak: bestStreak(times, offsetAt: offsetAt),
+    today: date,
+    streak: streakOf(days),
+    bestStreak: bestStreakOf(days),
   );
 }

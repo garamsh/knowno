@@ -128,71 +128,41 @@ abstract class AppLocalizations {
   /// **'노트 이름 바꾸기'**
   String get renameDeck;
 
-  /// The deck menu's item, and the title of the sheet in which the user chooses the icon and colour of a deck's tile.
+  /// The deck menu's item, and the title of the sheet in which the user chooses a note's cover.
   ///
   /// In ko, this message translates to:
   /// **'노트 꾸미기'**
   String get deckAppearance;
 
-  /// In the 노트 꾸미기 sheet: the heading over the icons a deck's tile can hold.
+  /// On 새 노트: the button under the note's cover, and the title of the covers it leads to.
   ///
   /// In ko, this message translates to:
-  /// **'아이콘'**
-  String get deckAppearanceIcon;
+  /// **'표지 바꾸기'**
+  String get changeCover;
 
-  /// In the 노트 꾸미기 sheet: the heading over the colours a deck's tile can take.
+  /// Over the covers a note can have.
   ///
   /// In ko, this message translates to:
-  /// **'색'**
-  String get deckAppearanceColor;
+  /// **'외운 만큼 색이 칠해져요'**
+  String get coversPaintAsLearned;
 
-  /// In the 노트 꾸미기 sheet: the heading over the ways to put a photo on a deck's tile in place of its icon.
+  /// Over the covers, for a note that shows a photo in place of one.
   ///
   /// In ko, this message translates to:
-  /// **'사진'**
-  String get deckAppearanceImage;
+  /// **'표지를 고르면 지금 사진은 지워져요'**
+  String get coverReplacesPhoto;
 
-  /// In the 노트 꾸미기 sheet: the button that picks the tile's photo from the photo library.
+  /// On 새 노트: the button that makes the note.
   ///
   /// In ko, this message translates to:
-  /// **'앨범에서 고르기'**
-  String get deckImageFromAlbum;
+  /// **'만들기'**
+  String get makeDeck;
 
-  /// In the 노트 꾸미기 sheet: the button that takes the tile's photo with the camera.
+  /// What a screen reader calls a cover among the choices of 노트 꾸미기 and 새 노트, by the cover's name in the code.
   ///
   /// In ko, this message translates to:
-  /// **'사진 찍기'**
-  String get deckImageFromCamera;
-
-  /// In the 노트 꾸미기 choices, while the tile shows a photo: the button that picks another from the photo library.
-  ///
-  /// In ko, this message translates to:
-  /// **'다른 사진'**
-  String get deckImageAnother;
-
-  /// In the 노트 꾸미기 sheet: the button that takes the photo off the tile, which then shows its icon again.
-  ///
-  /// In ko, this message translates to:
-  /// **'사진 삭제'**
-  String get deckImageRemove;
-
-  /// In the 노트 꾸미기 sheet: shown when the picked photo, the camera or the photo library could not be read.
-  ///
-  /// In ko, this message translates to:
-  /// **'사진을 불러오지 못했어요. 다시 시도해 주세요.'**
-  String get deckImageUnreadable;
-
-  /// What a screen reader calls an icon in the 노트 꾸미기 sheet, by the icon's stored key.
-  ///
-  /// In ko, this message translates to:
-  /// **'{icon, select, layers{카드 묶음} book{책} languages{언어} pencil{연필} flask{실험} calculator{계산기} globe{지구본} music{음악} palette{팔레트} brain{두뇌} code{코드} landmark{건축물} briefcase{서류 가방} star{별} other{아이콘}}'**
-  String deckIconName(String icon);
-
-  /// What a screen reader calls a colour in the 노트 꾸미기 sheet, by the colour's stored key.
-  ///
-  /// In ko, this message translates to:
-  /// **'{color, select, blue{파랑} sky{하늘} violet{복숭아} sand{모래} amber{노랑} slate{회색} other{색}}'**
-  String deckColorName(String color);
+  /// **'{cover, select, teapot{주전자} daruma{다루마} lantern{홍등} wordCards{낱말카드} fan{부채} eraser{지우개} inkstone{벼루} combPot{토기} camel{낙타} lighthouse{등대} coinPurse{동전지갑} peas{완두} candle{양초} yoyo{요요} abacus{주판} mortar{약절구} stamp{도장} oldMonitor{옛 모니터} janggu{장구} bundle{보따리} answerSheet{답안지} acorn{도토리} mushroom{버섯} radish{순무} shell{조개} mitten{벙어리장갑} snail{달팽이} other{표지}}'**
+  String coverName(String cover);
 
   /// Menu item for deleting a deck.
   ///
@@ -283,6 +253,12 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'카드'**
   String get wholeCard;
+
+  /// Error under the cloze line on save when one of its blanks holds no text.
+  ///
+  /// In ko, this message translates to:
+  /// **'빈칸에 내용을 넣어 주세요'**
+  String get clozeBlankEmpty;
 
   /// Error under the cloze line on save when it has no blank holding text.
   ///
@@ -1363,11 +1339,11 @@ abstract class AppLocalizations {
   /// **'카드 {count}장'**
   String cardCount(int count);
 
-  /// Chip on a deck row: how many of its cards a session would study now.
+  /// At the right of a deck row's name: how many of its cards a session would study now, the number drawn in the accent.
   ///
   /// In ko, this message translates to:
   /// **'오늘 {count}'**
-  String todayChip(int count);
+  String todayCount(String count);
 
   /// Hint of the card list search field.
   ///
@@ -2209,7 +2185,7 @@ abstract class AppLocalizations {
   /// **'노트에서 카드 추가'**
   String get addCardsInDecks;
 
-  /// Home screen heading before the user has any deck.
+  /// On the home screen and the 노트 tab before the user has any deck, over the button that makes one.
   ///
   /// In ko, this message translates to:
   /// **'첫 노트를 만들어 볼까요?'**
@@ -2227,7 +2203,7 @@ abstract class AppLocalizations {
   /// **'공개 노트 둘러보기'**
   String get browsePublicDecks;
 
-  /// The entry that opens the new-deck sheet: the 노트 tab's button under the rows and the first-run home's primary.
+  /// The entry that opens the new-deck sheet: the primary of the 노트 tab with no note and of the first-run home.
   ///
   /// In ko, this message translates to:
   /// **'새 노트 만들기'**
@@ -2299,17 +2275,23 @@ abstract class AppLocalizations {
   /// **'찾는 노트가 없어요. 다른 단어로 검색해 보세요.'**
   String get noDeckMatches;
 
-  /// Under a deck row's name and on the deck page's today card, over the progress bar: how many of the deck's cards are mastered (interval of 21 days or more).
+  /// Under a deck row's name: how many of its cards are mastered (interval of 21 days or more). The count is deckProgressCount, drawn in bold.
   ///
   /// In ko, this message translates to:
-  /// **'{cards}장 중 {mastered}장 익힘'**
-  String deckMastered(int cards, int mastered);
+  /// **'{cards}장 중 {count} 익힘'**
+  String deckMastered(int cards, String count);
 
-  /// In place of deckMastered while no card is mastered and some are being learned: how many.
+  /// In place of deckMastered while no card of the deck is mastered and some have been studied: how many have. The count is deckProgressCount, drawn in bold.
   ///
   /// In ko, this message translates to:
-  /// **'{cards}장 중 {learning}장 외우는 중'**
-  String deckLearning(int cards, int learning);
+  /// **'{cards}장 중 {count} 외우는 중'**
+  String deckLearning(int cards, String count);
+
+  /// The count in deckMastered and deckLearning, drawn in bold.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}장'**
+  String deckProgressCount(int count);
 
   /// Under a deck row's name on the 노트 tab while its progress is read, and for a deck with no card: how many cards the deck holds.
   ///
@@ -2347,7 +2329,7 @@ abstract class AppLocalizations {
   /// **'외 {count}행'**
   String moreRows(int count);
 
-  /// A streak chip: study days in a row with an answer.
+  /// 홈's streak: study days in a row whose goal was met.
   ///
   /// In ko, this message translates to:
   /// **'{days}일 연속'**
@@ -3007,29 +2989,11 @@ abstract class AppLocalizations {
   /// **'{count}장 익힘'**
   String deckMasteredShort(int count);
 
-  /// In place of deckMasteredShort while no card is mastered and some are being learned.
-  ///
-  /// In ko, this message translates to:
-  /// **'{count}장 외우는 중'**
-  String deckLearningShort(int count);
-
-  /// The placeholder of the new note screen's name field.
-  ///
-  /// In ko, this message translates to:
-  /// **'예: 토익 단어'**
-  String get deckNameHint;
-
   /// The 노트 tab's ⋯ menu, as a screen reader names it.
   ///
   /// In ko, this message translates to:
   /// **'노트 탭 메뉴'**
   String get notesActions;
-
-  /// Saves the new note and opens it with the add-card sheet up.
-  ///
-  /// In ko, this message translates to:
-  /// **'저장하고 카드 추가'**
-  String get saveAndAddCards;
 
   /// Accessibility label of the previous study card, the card answered just before the current one: its grade first, then its sides; changed is 'yes' when the answer differs from the one first given.
   ///
@@ -3054,11 +3018,29 @@ abstract class AppLocalizations {
   /// **'노트'**
   String get tabNotes;
 
-  /// What a screen reader reads for one of the week card's bars: the day and its cards.
+  /// What a screen reader reads for a day of 홈's streak whose goal was met.
   ///
   /// In ko, this message translates to:
-  /// **'{day} {count}장'**
-  String weekDayCards(String day, int count);
+  /// **'{day}, 채움'**
+  String weekDayMet(String day);
+
+  /// What a screen reader reads for a day of 홈's streak partly done: the cards finished of the day's goal.
+  ///
+  /// In ko, this message translates to:
+  /// **'{day}, {goal}장 중 {finished}장'**
+  String weekDayPartly(String day, int goal, int finished);
+
+  /// What a screen reader reads for a day of 홈's streak that held no card.
+  ///
+  /// In ko, this message translates to:
+  /// **'{day}, 볼 카드 없음'**
+  String weekDayRest(String day);
+
+  /// What a screen reader reads for a day of 홈's streak whose cards were not studied.
+  ///
+  /// In ko, this message translates to:
+  /// **'{day}, 안 함'**
+  String weekDayMissed(String day);
 
   /// 홈's mascot and the chat's name for a screen reader: opens the chat.
   ///
@@ -3101,6 +3083,12 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'말랑이'**
   String get assistantName;
+
+  /// 설정's row that opens the conversation kept from before the chat was put away, and that screen's title.
+  ///
+  /// In ko, this message translates to:
+  /// **'지난 대화'**
+  String get assistantPast;
 
   /// The empty chat's line.
   ///
@@ -3351,7 +3339,7 @@ abstract class AppLocalizations {
   /// The commit was refused.
   ///
   /// In ko, this message translates to:
-  /// **'카드를 추가하지 못했어요. 말랑이에게 다시 만들어 달라고 해 주세요.'**
+  /// **'카드를 추가하지 못했어요.'**
   String get assistantCommitRefused;
 
   /// The commit found the session ended.
@@ -3498,6 +3486,12 @@ abstract class AppLocalizations {
   /// **'사진 {used}/{limit}장 사용'**
   String planPhotosUsed(int used, int limit);
 
+  /// Plan card: more photos were read in the period than the plan's limit, as after a plan with a larger one ended.
+  ///
+  /// In ko, this message translates to:
+  /// **'사진 {limit}장을 다 썼어요'**
+  String planPhotosGone(int limit);
+
   /// Plan card: the account's plan has no photo limit.
   ///
   /// In ko, this message translates to:
@@ -3567,38 +3561,62 @@ abstract class AppLocalizations {
   /// Title of the purchase sheet.
   ///
   /// In ko, this message translates to:
-  /// **'플러스'**
+  /// **'알아몰라 플러스'**
   String get plusSheetTitle;
 
   /// Body of the purchase sheet.
   ///
   /// In ko, this message translates to:
-  /// **'사진으로 더 많은 카드를 만들고, AI 연결을 쓸 수 있어요.'**
+  /// **'한 달에 사진 100장까지 카드로 만들고, AI 연결을 쓸 수 있어요.'**
   String get plusSheetBody;
 
-  /// Price of the subscription per week, the most prominent line of the purchase sheet.
-  ///
-  /// In ko, this message translates to:
-  /// **'주 {price}'**
-  String plusPricePerWeek(String price);
-
-  /// Price of the subscription per month, the most prominent line of the purchase sheet.
+  /// Price of the monthly subscription, under its name in the purchase sheet.
   ///
   /// In ko, this message translates to:
   /// **'월 {price}'**
   String plusPricePerMonth(String price);
 
-  /// Price of the subscription per year, the most prominent line of the purchase sheet.
+  /// Price of the yearly subscription, under its name in the purchase sheet.
   ///
   /// In ko, this message translates to:
   /// **'연 {price}'**
   String plusPricePerYear(String price);
 
-  /// Purchase sheet: the subscription renews until cancelled in the store.
+  /// Purchase sheet: the subscription paid each month.
   ///
   /// In ko, this message translates to:
-  /// **'구독은 취소하기 전까지 매 기간 자동으로 갱신돼요. 스토어의 구독 설정에서 언제든 취소할 수 있어요.'**
-  String get plusAutoRenew;
+  /// **'월간'**
+  String get plusMonthly;
+
+  /// Purchase sheet: the subscription paid each year.
+  ///
+  /// In ko, this message translates to:
+  /// **'연간'**
+  String get plusYearly;
+
+  /// Purchase sheet, after the yearly price: what it comes to per month, in won.
+  ///
+  /// In ko, this message translates to:
+  /// **'한 달 약 {amount}원'**
+  String plusWonPerMonth(int amount);
+
+  /// Purchase sheet, monthly chosen: the price is charged today and each month until cancelled.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘 {price}이 결제되고, 해지하기 전까지 매달 자동으로 갱신돼요.'**
+  String plusRenewsMonthly(String price);
+
+  /// Purchase sheet, yearly chosen: the price is charged today and each year until cancelled.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘 {price}이 결제되고, 해지하기 전까지 매년 자동으로 갱신돼요.'**
+  String plusRenewsYearly(String price);
+
+  /// Purchase sheet: where the subscription is cancelled, and that it lasts to the end of the period paid for.
+  ///
+  /// In ko, this message translates to:
+  /// **'해지는 설정의 구독 관리에서 언제든 할 수 있고, 결제한 기간이 끝날 때까지 쓸 수 있어요.'**
+  String get plusCancel;
 
   /// Purchase sheet, before the buy button: withdrawal is not possible for the part of Plus already begun, and a refund is requested from the store the purchase was made in.
   ///
@@ -3629,6 +3647,12 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'결제 승인을 기다리고 있어요. 끝나면 플랜이 바뀌어요.'**
   String get plusPending;
+
+  /// Purchase sheet when the store account already holds the subscription, bought with another account of the app.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 스토어 계정에 이미 구독이 있어요. 구매 복원을 누르면 이 계정으로 옮겨지고, 쓰던 계정에서는 꺼져요.'**
+  String get plusOwned;
 
   /// Purchase sheet after a failed payment.
   ///

@@ -69,22 +69,6 @@ void main() {
       );
       expect(heatLevel(1, 1), 3);
     });
-
-    test('the best streak is the longest run of study days with an answer, from 04:00', () {
-      final best = bestStreak([
-        DateTime.utc(2026, 10, 1, 9),
-        DateTime.utc(2026, 10, 2, 9),
-        DateTime.utc(2026, 10, 3, 9),
-        // 03:59 on 5 October ends 4 October's study day: a fourth day in a row.
-        DateTime.utc(2026, 10, 5, 3, 59),
-        // Control: after a gap, a run of two.
-        DateTime.utc(2026, 10, 9, 4),
-        DateTime.utc(2026, 10, 10, 9),
-      ], offsetAt: _utc);
-
-      expect(best, 4);
-      expect(bestStreak(const [], offsetAt: _utc), 0);
-    });
   });
 
   group('read from the device', () {

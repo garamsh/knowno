@@ -82,22 +82,6 @@ export function heatLevel(cards: number, most: number): number {
   return Math.min(heatLevels - 1, Math.max(1, Math.ceil((3 * cards) / most)));
 }
 
-/** The most study days in a row in [timeZone] that hold one of [answers]. */
-export function bestStreak(answers: Iterable<number>, timeZone: string): number {
-  const days = [...new Set([...answers].map((at) => studyDayStart(at, timeZone)))].sort(
-    (a, b) => a - b,
-  );
-  let best = 0;
-  let run = 0;
-  let previous: number | null = null;
-  for (const start of days) {
-    run = previous !== null && studyDayEnd(previous, timeZone) === start ? run + 1 : 1;
-    best = Math.max(best, run);
-    previous = start;
-  }
-  return best;
-}
-
 /** The start of the study day before the one starting at [start] in [timeZone]. */
 function dayBefore(start: number, timeZone: string): number {
   return studyDayStart(start - 1000, timeZone);

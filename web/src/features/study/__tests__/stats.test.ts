@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import type { CardId } from "@/features/decks";
 
 import {
-  bestStreak,
   heatLevel,
   type RecordAnswer,
   recordDays,
@@ -54,24 +53,5 @@ describe("the study days", () => {
       0, 1, 1, 2, 2, 3, 3,
     ]);
     expect(heatLevel(1, 1)).toBe(3);
-  });
-
-  it("give the best streak as the longest run of study days with an answer, from 04:00", () => {
-    const best = bestStreak(
-      [
-        at(10, 1),
-        at(10, 2),
-        at(10, 3),
-        // 03:59 on 5 October ends 4 October's study day: a fourth day in a row.
-        at(10, 5, 3, 59),
-        // Control: after a gap, a run of two.
-        at(10, 9, 4),
-        at(10, 10),
-      ],
-      "UTC",
-    );
-
-    expect(best).toBe(4);
-    expect(bestStreak([], "UTC")).toBe(0);
   });
 });
