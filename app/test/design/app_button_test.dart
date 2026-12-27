@@ -4,9 +4,11 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/design/app_button.dart';
+import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/app_raised.dart';
 import 'package:knowno/design/theme.dart';
 
+import '../find_glyph.dart';
 import '../contrast.dart';
 import 'harness.dart';
 import '../word_breaks.dart';
@@ -172,7 +174,7 @@ void main() {
           tester,
           AppButton(
             label: 'tonal',
-            icon: Icons.add,
+            glyph: AppGlyph.plus,
             variant: AppButtonVariant.tonal,
             size: AppButtonSize.header,
             onPressed: () {},
@@ -195,16 +197,7 @@ void main() {
           colors.accent,
         );
         expect(
-          tester
-              .widget<RichText>(
-                find.descendant(
-                  of: find.byIcon(Icons.add),
-                  matching: find.byType(RichText),
-                ),
-              )
-              .text
-              .style!
-              .color,
+          IconTheme.of(tester.element(findGlyph(AppGlyph.plus))).color,
           colors.accent,
         );
         final raised = tester.widget<AppRaised>(find.byType(AppRaised));
@@ -549,4 +542,36 @@ void main() {
       },
     );
   }
+  testWidgets(
+    'a picture icon keeps its colours, and takes the label\'s one on a '
+    'filled button and on one that cannot be pressed',
+    (tester) async {
+      await pumpComponent(
+        tester,
+        Column(
+          children: [
+            AppButton(label: 'filled', glyph: AppGlyph.photo, onPressed: () {}),
+            AppButton(
+              label: 'tonal',
+              glyph: AppGlyph.photoAdd,
+              variant: AppButtonVariant.tonal,
+              onPressed: () {},
+            ),
+            const AppButton(
+              label: 'held',
+              glyph: AppGlyph.cardAdd,
+              variant: AppButtonVariant.tonal,
+              onPressed: null,
+            ),
+          ],
+        ),
+      );
+      Color? one(AppGlyph glyph) =>
+          tester.widget<AppIcon>(findGlyph(glyph)).color;
+
+      expect(one(AppGlyph.photo), AppColors.light.onPrimary);
+      expect(one(AppGlyph.photoAdd), isNull);
+      expect(one(AppGlyph.cardAdd), AppColors.light.muted);
+    },
+  );
 }

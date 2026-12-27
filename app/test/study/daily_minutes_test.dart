@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/design/app_choice.dart';
+import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 import 'package:knowno/study/src/daily_minutes.dart';
@@ -16,6 +16,7 @@ import 'package:knowno/study/src/rust/api/engine.dart' show Model;
 import 'package:knowno/study/src/study_repository.dart';
 import 'package:knowno/study/src/study_time.dart';
 
+import '../find_glyph.dart';
 import '../home/home_data.dart';
 import 'minutes_sheet.dart';
 import 'study_storage.dart';
@@ -106,7 +107,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(AppChoiceRow),
-          matching: find.byType(Icon),
+          matching: find.byType(AppIcon),
         ),
         findsOneWidget,
         reason: 'its chevron alone',
@@ -164,10 +165,13 @@ void main() {
       await tester.pumpAndSettle();
       await waitForPicker(tester);
       IconButton step(String tooltip) => tester.widget<IconButton>(
-        find.widgetWithIcon(IconButton, switch (tooltip) {
-          '5 minutes less' => LucideIcons.minus,
-          _ => LucideIcons.plus,
-        }),
+        find.ancestor(
+          of: findGlyph(switch (tooltip) {
+            '5 minutes less' => AppGlyph.minus,
+            _ => AppGlyph.plus,
+          }),
+          matching: find.byType(IconButton),
+        ),
       );
 
       expect(find.byTooltip('5 minutes less'), findsOneWidget);
@@ -212,27 +216,32 @@ void main() {
       await tester.enterText(find.byType(TextField), '175');
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
-      FocusNode node(IconData icon) => tester
-          .widget<IconButton>(find.widgetWithIcon(IconButton, icon))
+      FocusNode node(AppGlyph glyph) => tester
+          .widget<IconButton>(
+            find.ancestor(
+              of: findGlyph(glyph),
+              matching: find.byType(IconButton),
+            ),
+          )
           .focusNode!;
-      node(LucideIcons.plus).requestFocus();
+      node(AppGlyph.plus).requestFocus();
       await tester.pump();
-      expect(node(LucideIcons.plus).hasFocus, isTrue);
+      expect(node(AppGlyph.plus).hasFocus, isTrue);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
 
       expect(shownText('180'), findsOneWidget);
-      expect(node(LucideIcons.minus).hasFocus, isTrue);
+      expect(node(AppGlyph.minus).hasFocus, isTrue);
       // Control: a step that does not reach a bound keeps the focus.
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(shownText('175'), findsOneWidget);
-      expect(node(LucideIcons.minus).hasFocus, isTrue);
+      expect(node(AppGlyph.minus).hasFocus, isTrue);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(shownText('170'), findsOneWidget);
-      expect(node(LucideIcons.minus).hasFocus, isTrue);
+      expect(node(AppGlyph.minus).hasFocus, isTrue);
     },
   );
 

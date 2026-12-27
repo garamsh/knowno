@@ -1,9 +1,9 @@
 "use client";
 
-import { ChevronRight, Minus, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 
+import { AppIcon } from "@/design/app-icon";
 import { FittedLine } from "@/design/fitted-line";
 import { buttonClass } from "@/design/button";
 import { Sheet } from "@/design/sheet";
@@ -36,7 +36,7 @@ export function DailyMinutes({ minutes, plan }: { minutes: number; plan: Minutes
         하루 학습 시간
         <span className="flex items-center gap-1 text-secondary font-normal text-ink-2">
           {minutes}분
-          <ChevronRight aria-hidden className="size-5" strokeWidth={2} />
+          <AppIcon name="chevron-right" className="size-5" />
         </span>
       </button>
       {open && (
@@ -148,7 +148,7 @@ function MinutesDialog({
             }}
             className={stepClass}
           >
-            <Minus aria-hidden className="size-5" strokeWidth={2} />
+            <AppIcon name="minus" className="size-5" />
           </button>
           {!editing ? (
             <button
@@ -204,7 +204,7 @@ function MinutesDialog({
             }}
             className={stepClass}
           >
-            <Plus aria-hidden className="size-5" strokeWidth={2} />
+            <AppIcon name="plus" className="size-5" />
           </button>
         </div>
         {outOfRange && (

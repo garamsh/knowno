@@ -91,16 +91,13 @@ class AppButton extends StatelessWidget {
     this.loadingLabel,
     this.working = false,
     this.dense = false,
-    this.icon,
     this.glyph,
-  }) : assert(icon == null || glyph == null, 'one icon before the label');
+  });
 
   final String label;
 
-  /// An icon before the label.
-  final IconData? icon;
-
-  /// An icon of our own before the label, in place of [icon].
+  /// An icon before the label, in the label's colour on a filled button and on
+  /// one that cannot be pressed.
   final AppGlyph? glyph;
 
   /// Null disables the button.
@@ -228,6 +225,12 @@ class AppButton extends StatelessWidget {
       AppButtonVariant.destructive => true,
       _ => false,
     };
+    final filled = switch (variant) {
+      AppButtonVariant.primary ||
+      AppButtonVariant.onHero ||
+      AppButtonVariant.destructiveFinal => true,
+      _ => false,
+    };
     final mark = working
         ? ExcludeSemantics(
             child: SizedBox.square(
@@ -235,10 +238,17 @@ class AppButton extends StatelessWidget {
               child: CircularProgressIndicator(strokeWidth: 2, color: onFill),
             ),
           )
-        : switch ((icon, glyph)) {
-            (null, null) => null,
-            (_, final glyph?) => AppIcon(glyph, size: AppSize.smallIcon),
-            (final icon, null) => Icon(icon, size: AppSize.smallIcon),
+        : switch (glyph) {
+            null => null,
+            final glyph => Builder(
+              builder: (context) => AppIcon(
+                glyph,
+                size: AppSize.smallIcon,
+                color: pressed == null || filled
+                    ? IconTheme.of(context).color
+                    : null,
+              ),
+            ),
           };
     // A faint button's row keeps one tap target's height.
     final oneLine = variant == AppButtonVariant.faint;

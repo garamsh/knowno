@@ -1,7 +1,7 @@
 "use client";
 
-import { X } from "lucide-react";
 import { type ReactNode, useId } from "react";
+import { AppIcon } from "@/design/app-icon";
 import { useModalDialog } from "@/design/sheet";
 
 /** A pair of buttons on one line at a phone's width: the first sized to its label. */
@@ -42,7 +42,7 @@ export function AuthoringScreen({
             onClick={close}
             className="pressable flex size-tap-target shrink-0 items-center justify-center rounded-button"
           >
-            <X aria-hidden className="size-6" />
+            <AppIcon name="close" className="size-6" />
           </button>
           {heading === "bar" && (
             <h2 id={titleId} className="min-w-0 text-title break-keep">

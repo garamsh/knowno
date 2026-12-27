@@ -1,8 +1,8 @@
 "use client";
 
-import { LoaderCircle } from "lucide-react";
 import { useActionState, useEffect, useState } from "react";
 
+import { AppIcon } from "@/design/app-icon";
 import { buttonClass } from "@/design/button";
 
 import { sendEmailCode, verifyEmailCode } from "../actions";
@@ -97,7 +97,7 @@ export function EmailSignIn() {
           className={`${buttonClass("primary")} gap-2`}
         >
           코드 받기
-          {sending && <LoaderCircle aria-hidden className="size-5 motion-safe:animate-spin" />}
+          {sending && <AppIcon name="reading" className="size-5" />}
         </button>
         {sent.message !== null && (
           <p role="alert" className="text-caption text-dont-know-text">
@@ -132,7 +132,7 @@ export function EmailSignIn() {
           className={`${buttonClass("primary")} gap-2`}
         >
           로그인
-          {verifying && <LoaderCircle aria-hidden className="size-5 motion-safe:animate-spin" />}
+          {verifying && <AppIcon name="reading" className="size-5" />}
         </button>
         {verified.message !== null && (
           <p role="alert" className="text-caption text-dont-know-text">

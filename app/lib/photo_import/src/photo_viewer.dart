@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../design/app_icon.dart';
 import '../../design/theme.dart';
 import '../../l10n/app_localizations.dart';
 import 'import_job.dart';
@@ -167,7 +167,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
         ),
         leading: IconButton(
           tooltip: l10n.close,
-          icon: Icon(LucideIcons.x, color: colors.ink),
+          icon: AppIcon(AppGlyph.close, color: colors.ink),
           onPressed: close,
         ),
       ),

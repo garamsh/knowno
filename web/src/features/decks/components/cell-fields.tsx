@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { v7 } from "uuid";
-import { type CellDraft, cellProblem, type MediaFile } from "../authoring";
+import { builtCells, type CellDraft, cellProblem, type MediaFile } from "../authoring";
 import type { CellSide } from "../card-content";
 import type { PastePart } from "../markdown-paste";
 import { prepareImage } from "../prepare-image";
@@ -21,30 +21,38 @@ import { RowMenu } from "@/design/row-menu";
 import { TableGroup } from "./table-fields";
 import { WordGroup } from "./word-fields";
 
+/** What the card as a whole lacks, said under one 칸, or under its row of [side]. */
+type CardProblem = { message: string; side?: CellSide };
+
 function TextGroup({
   draft,
+  problem,
   change,
   paste,
 }: {
   draft: Draft<"text">;
+  problem: CardProblem | null;
   change: (next: CellDraft) => void;
   paste: (parts: PastePart[]) => void;
 }) {
   return (
     <div className="divide-y divide-hairline">
       {(["front", "back"] as const).map((side) => (
-        <div key={side} className="flex items-start gap-1 px-3 py-1">
-          <span aria-hidden className="w-10 shrink-0 px-1 py-2 text-body text-muted">
-            {side === "front" ? "앞면" : "뒷면"}
-          </span>
-          <MarkupField
-            label={side === "front" ? "앞면" : "뒷면"}
-            value={draft[side]}
-            paste={paste}
-            change={(value) => {
-              change({ ...draft, [side]: value });
-            }}
-          />
+        <div key={side} data-side={side}>
+          <div className="flex items-start gap-1 px-3 py-1">
+            <span aria-hidden className="w-10 shrink-0 px-1 py-2 text-body text-muted">
+              {side === "front" ? "앞면" : "뒷면"}
+            </span>
+            <MarkupField
+              label={side === "front" ? "앞면" : "뒷면"}
+              value={draft[side]}
+              paste={paste}
+              change={(value) => {
+                change({ ...draft, [side]: value });
+              }}
+            />
+          </div>
+          {problem?.side === side && <Problem>{problem.message}</Problem>}
         </div>
       ))}
     </div>
@@ -97,6 +105,7 @@ function CellGroup({
   at,
   count,
   showErrors,
+  cardProblem,
   recorder,
   change,
   paste,
@@ -107,6 +116,7 @@ function CellGroup({
   at: number;
   count: number;
   showErrors: boolean;
+  cardProblem: CardProblem | null;
   recorder: { taken: boolean; hold: (holding: boolean) => void };
   change: CellChange;
   paste: (parts: PastePart[]) => void;
@@ -143,7 +153,9 @@ function CellGroup({
             ]}
           />
         </div>
-        {draft.kind === "text" && <TextGroup draft={draft} change={change} paste={paste} />}
+        {draft.kind === "text" && (
+          <TextGroup draft={draft} problem={cardProblem} change={change} paste={paste} />
+        )}
         {draft.kind === "word" && (
           <WordGroup draft={draft} showErrors={showErrors} change={change} />
         )}
@@ -171,6 +183,7 @@ function CellGroup({
           </>
         )}
         {showErrors && problem && draft.kind !== "word" && <Problem>{problem}</Problem>}
+        {cardProblem && !cardProblem.side && <Problem>{cardProblem.message}</Problem>}
       </div>
     </section>
   );
@@ -203,6 +216,8 @@ type Offer = {
 /**
  * A card's 칸 as a column of groups; "+ 칸 추가" comes after the last, as on the phone. Every delete
  * acts at once and the snack offers the latest back (design/principles.md §Correct, don't confirm).
+ * With [showErrors] what keeps the card from saving is said where it is answered, under a 칸 or a
+ * row of a 글, and under the column where the card has no 칸.
  * Without [add] the card takes no further 칸 and no photo, as one not saved yet has nowhere to
  * keep a file.
  */
@@ -325,6 +340,7 @@ export function CellFields({
     }
   }
   const shown = offer?.offer.valid(drafts) ? offer : null;
+  const { message, place } = showErrors ? builtCells(drafts) : { message: null };
   return (
     <EditingContext value={editing}>
       <div className="flex flex-col gap-3">
@@ -335,6 +351,7 @@ export function CellFields({
             at={at}
             count={drafts.length}
             showErrors={showErrors}
+            cardProblem={message && place?.cell === draft.id ? { message, side: place.side } : null}
             recorder={{
               taken: recording !== null && recording !== draft.id,
               hold: (holding) => {
@@ -403,6 +420,7 @@ export function CellFields({
             + 칸 추가
           </button>
         )}
+        {message && !place && <Problem>{message}</Problem>}
         {pasteFailed && (
           <p role="status" className="px-1 text-caption text-dont-know-text">
             붙여넣은 사진을 가져오지 못했어요

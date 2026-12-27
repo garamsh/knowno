@@ -1,5 +1,5 @@
-import { render, screen } from "@testing-library/react";
-import { createRef } from "react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { Activity, createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { FinishView } from "../components/finish-view";
@@ -7,27 +7,28 @@ import type { SessionFinish } from "../session";
 
 vi.mock("../read-tomorrow", () => ({ readTomorrow: vi.fn() }));
 
-function show(finish: Partial<SessionFinish>) {
-  render(
-    <FinishView
-      finish={{
-        kind: "extra",
-        cards: 2,
-        timeSpentMs: 0,
-        days: { streak: 0, week: [], grass: 0, grew: false },
-        left: { cards: 0, minutes: 0 },
-        ...finish,
-      }}
-      saved={false}
-      back="/"
-      every="/study"
-      exit={vi.fn()}
-      doneLink={createRef()}
-    >
-      {null}
-    </FinishView>,
-  );
-}
+const view = (finish: Partial<SessionFinish>) => (
+  <FinishView
+    finish={{
+      kind: "extra",
+      cards: 2,
+      timeSpentMs: 0,
+      days: { streak: 0, week: [], grass: 0, grew: false },
+      left: { cards: 0, minutes: 0 },
+      metFrom: null,
+      ...finish,
+    }}
+    saved={false}
+    back="/"
+    every="/study"
+    exit={vi.fn()}
+    doneLink={createRef()}
+  >
+    {null}
+  </FinishView>
+);
+
+const show = (finish: Partial<SessionFinish>) => render(view(finish));
 
 describe("FinishView", () => {
   it.each([
@@ -49,5 +50,48 @@ describe("FinishView", () => {
   ] as const)("after %s, the grass grown %s, says so %i times", (kind, grew, times) => {
     show({ kind, days: { streak: 0, week: [], grass: 0, grew } });
     expect(screen.queryAllByText("오늘만큼 풀이 자랐어요")).toHaveLength(times);
+  });
+
+  const met = {
+    days: {
+      streak: 2,
+      week: [{ date: Date.UTC(2027, 0, 5), state: "met" as const }],
+      grass: 5,
+      grew: true,
+    },
+    metFrom: 0.4,
+  };
+  const moving = () => ({
+    day: document.querySelectorAll("[class*=met-]").length > 0,
+    grass: document.querySelectorAll("[class*=grass-shade-grows]").length > 0,
+  });
+
+  it("moves a day just met and the grass, until the lines under them show", () => {
+    show(met);
+    expect(moving()).toEqual({ day: true, grass: true });
+    // The name React knows it by in jsdom, which has no animations.
+    fireEvent(
+      document.querySelector(".met-line") as Element,
+      new Event("webkitAnimationEnd", { bubbles: true }),
+    );
+    expect(moving()).toEqual({ day: false, grass: false });
+  });
+
+  it("leaves a full grass still, and all where the session did not meet the day", () => {
+    const { unmount } = show({ ...met, days: { ...met.days, grew: false } });
+    expect(moving()).toEqual({ day: true, grass: false });
+    unmount();
+    show({ ...met, metFrom: null });
+    expect(moving()).toEqual({ day: false, grass: false });
+  });
+
+  it("does not move again where the page is left and come back to", async () => {
+    const page = (mode: "visible" | "hidden") => <Activity mode={mode}>{view(met)}</Activity>;
+    const { rerender } = render(page("visible"));
+    await act(() => new Promise((drawn) => requestAnimationFrame(drawn)));
+    expect(moving().day).toBe(true);
+    rerender(page("hidden"));
+    rerender(page("visible"));
+    expect(moving()).toEqual({ day: false, grass: false });
   });
 });

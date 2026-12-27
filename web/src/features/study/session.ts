@@ -174,6 +174,11 @@ export type SessionFinish = {
    * session opened in was over, they are the new day's over every deck; null as [days] is.
    */
   left: { cards: number; minutes: number } | null;
+  /**
+   * How far today's goal was done when the session opened, from 0 to 1, where the session's own
+   * answers then met it, and null otherwise, as after an answer given once that day was over.
+   */
+  metFrom: number | null;
 };
 
 /**
@@ -245,6 +250,8 @@ export class StudySession {
   private met = false;
   /** What the server counted after the day was over, null until it has; undefined before. */
   private daysNow: CountedToday | null | undefined;
+  /** How far the day's goal was done when the session opened, from 0 to 1. */
+  private readonly openedAt: number;
   private snapshot: SessionView;
 
   constructor(
@@ -275,6 +282,8 @@ export class StudySession {
     }
     this.shownAt = plan.startedAt;
     this.snapshot = this.build();
+    const opened = plan.goal && goalWith(plan.goal, this.snapshot.done);
+    this.openedAt = opened && opened.goal > 0 ? opened.finished / opened.goal : 0;
   }
 
   /** What the screen shows now; the same object until the session changes. */
@@ -512,6 +521,10 @@ export class StudySession {
             }
           : this.daysNow,
       left,
+      metFrom:
+        this.daysNow === undefined && this.met && !today.met && own.length > 0
+          ? this.openedAt
+          : null,
     };
   }
 

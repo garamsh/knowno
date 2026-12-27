@@ -12,6 +12,16 @@ const refreshAfterSave = {
   message: "Refresh the screen after a save with refresh() (docs/convention/stack-nextjs.md).",
 };
 
+// The icons a user sees are our own; the admin area alone draws Lucide's.
+const ownIcons = {
+  regex: "^lucide",
+  message: "Draw AppIcon from @/design/app-icon (docs/architecture/design/brand.md).",
+};
+const throughIndex = {
+  regex: "^@/features/[^/]+/(?!index$|actions$)",
+  message: "Import a feature through its index.ts or actions.ts (docs/architecture/structure.md).",
+};
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -34,15 +44,15 @@ const eslintConfig = defineConfig([
         "error",
         {
           paths: [refreshAfterSave],
-          patterns: [
-            {
-              regex: "^@/features/[^/]+/(?!index$|actions$)",
-              message:
-                "Import a feature through its index.ts or actions.ts (docs/architecture/structure.md).",
-            },
-          ],
+          patterns: [throughIndex, ownIcons],
         },
       ],
+    },
+  },
+  {
+    files: ["src/features/admin/**"],
+    rules: {
+      "no-restricted-imports": ["error", { paths: [refreshAfterSave], patterns: [throughIndex] }],
     },
   },
   {
@@ -58,6 +68,7 @@ const eslintConfig = defineConfig([
               message:
                 "src/design/, src/supabase/ and src/env.ts import no feature or route (docs/architecture/structure.md).",
             },
+            ownIcons,
           ],
         },
       ],

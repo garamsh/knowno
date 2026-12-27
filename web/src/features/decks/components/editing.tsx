@@ -46,6 +46,14 @@ export function firstField(container: Element | null | undefined) {
   );
 }
 
+/** Brings the first problem [form] says into view, and focuses the field it is said under. */
+export function revealProblem(form: Element | null) {
+  const alert = form?.querySelector("[role=alert]");
+  if (!alert) return;
+  if ("scrollIntoView" in alert) alert.scrollIntoView({ block: "nearest" });
+  firstField(alert.closest("[data-side], [data-cell]"))?.focus();
+}
+
 /** Whether the focus left the page's controls, or is still inside [container]. */
 export function focusLost(container: Element | null) {
   const now = document.activeElement;

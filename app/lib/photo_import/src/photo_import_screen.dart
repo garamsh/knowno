@@ -5,6 +5,7 @@ import 'package:flutter/material.dart' hide Card;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../deck/deck.dart';
+import '../../design/app_notice.dart';
 import '../../design/app_sheet.dart';
 import '../../l10n/app_localizations.dart';
 import 'failure.dart';
@@ -776,7 +777,7 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final l10n = AppLocalizations.of(context);
     if (!await widget.imports.photos.openSettings()) {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.settingsNotOpened)));
+      messenger.showSnackBar(AppNotice(l10n.settingsNotOpened));
     }
   }
 
@@ -805,8 +806,7 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
   }
 
   void _say(String words) =>
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(words)));
+      ScaffoldMessenger.of(context).showSnackBar(AppNotice(words));
 
   Future<void> _save(ImportJob job, ImportList list) async {
     if (_saving) return;
@@ -858,9 +858,7 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
   void _showDeckFailure(DeckFailure failure) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(describeFailure(AppLocalizations.of(context), failure)),
-      ),
+      AppNotice(describeFailure(AppLocalizations.of(context), failure)),
     );
   }
 }

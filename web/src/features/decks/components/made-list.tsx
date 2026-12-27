@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { AppIcon } from "@/design/app-icon";
 
 import { cardsRead, type Photo } from "../hooks/use-photo-reading";
 import type { Candidate } from "../photo-candidates";
@@ -201,7 +201,6 @@ function GroupHeader({
     shared > 0
       ? `카드 ${String(count)}장, 겹친 ${String(shared)}장은 합쳤어요`
       : `카드 ${String(count)}장`;
-  const Chevron = expanded ? ChevronUp : ChevronDown;
   return (
     <div className="flex items-center gap-2 pt-2 pb-2">
       <button
@@ -223,7 +222,10 @@ function GroupHeader({
             <span className="text-body-strong">{name}</span>
             <span className="text-note text-ink-2">{cards}</span>
           </span>
-          <Chevron aria-hidden className="size-small-icon shrink-0 text-ink-2" />
+          <AppIcon
+            name={expanded ? "chevron-up" : "chevron-down"}
+            className="size-small-icon text-ink-2"
+          />
         </button>
       </h3>
     </div>

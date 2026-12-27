@@ -1,9 +1,9 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 
+import { AppIcon } from "@/design/app-icon";
 import { Section } from "@/design/section";
 
 import { ownConversation, storedText, subscribeToStored } from "../conversation";
@@ -23,7 +23,7 @@ export function PastConversationSection({ owner }: { owner: string }) {
           className="pressable flex min-h-cta items-center justify-between gap-3 rounded-group px-4 text-body-strong"
         >
           지난 대화
-          <ChevronRight aria-hidden className="size-5" strokeWidth={2} />
+          <AppIcon name="chevron-right" className="size-5" />
         </Link>
       </div>
     </Section>
