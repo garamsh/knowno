@@ -37,45 +37,87 @@ final deckStorageProvider = Provider<SharedPreferencesWithCache>(
   ),
 );
 
-/// The presets in the user's order: those stored, or none when none are
-/// stored or the stored value cannot be read (ADR 0184).
-List<LabelPreset> labelPresets(SharedPreferencesWithCache storage) {
+/// The id of the account whose label presets are read and kept; null while
+/// none is signed in. The composition site overrides it, so this domain does
+/// not depend on `account`.
+final labelOwnerProvider = Provider<String?>((ref) => null);
+
+/// Whose presets are kept while no account is known: shown to no account.
+const _noOwner = '';
+
+/// The stored presets by the id of their account. A list, as an older build
+/// kept them for the device, is no account's.
+Map<String, Object?> _byOwner(SharedPreferencesWithCache storage) {
   final stored = storage.getString(labelPresetsKey);
-  if (stored == null) return const [];
+  if (stored == null) return const {};
   try {
-    final decoded = jsonDecode(stored);
-    if (decoded is! List<Object?>) return const [];
-    return [
-      for (final preset in decoded)
-        if (preset case {
-          'label': final String label,
-          'name': final String name,
-        })
-          LabelPreset(label, name),
-    ];
+    return switch (jsonDecode(stored)) {
+      final Map<String, Object?> byOwner => byOwner,
+      final List<Object?> unnamed => {_noOwner: unnamed},
+      _ => const {},
+    };
   } on FormatException {
-    return const [];
+    return const {};
   }
 }
 
-/// Stores [presets] as the user's, in their order; a write the device
-/// refuses is a [StorageFailure].
+/// Names the presets an older build kept for the device as [owner]'s, the
+/// account signed in as this build first opens. With none they stay kept and
+/// are shown to no account. Changes nothing from then on.
+Future<void> nameLabelPresets(
+  SharedPreferencesWithCache storage,
+  String? owner,
+) async {
+  if (!(storage.getString(labelPresetsKey)?.startsWith('[') ?? false)) return;
+  await storage.setString(
+    labelPresetsKey,
+    jsonEncode({owner ?? _noOwner: _byOwner(storage)[_noOwner]}),
+  );
+}
+
+/// The presets of [owner] in the user's order: those stored, or none when
+/// none are stored or the stored value cannot be read (ADR 0184).
+List<LabelPreset> labelPresets(
+  SharedPreferencesWithCache storage,
+  String? owner,
+) => [
+  if (_byOwner(storage)[owner ?? _noOwner] case final List<Object?> presets)
+    for (final preset in presets)
+      if (preset case {'label': final String label, 'name': final String name})
+        LabelPreset(label, name),
+];
+
+/// Stores [presets] as [owner]'s, in their order, beside every other
+/// account's; a write the device refuses is a [StorageFailure].
 Future<void> saveLabelPresets(
   SharedPreferencesWithCache storage,
+  String? owner,
   List<LabelPreset> presets,
 ) async {
   try {
     await storage.setString(
       labelPresetsKey,
-      jsonEncode([
-        for (final preset in presets)
-          {'label': preset.label, 'name': preset.name},
-      ]),
+      jsonEncode({
+        ..._byOwner(storage),
+        owner ?? _noOwner: [
+          for (final preset in presets)
+            {'label': preset.label, 'name': preset.name},
+        ],
+      }),
     );
   } on Exception catch (cause) {
     throw StorageFailure(cause);
   }
 }
+
+/// Deletes the presets of [owner], whose account was deleted.
+Future<void> deleteLabelPresets(
+  SharedPreferencesWithCache storage,
+  String owner,
+) => storage.setString(
+  labelPresetsKey,
+  jsonEncode({..._byOwner(storage)}..remove(owner)),
+);
 
 /// The labels [text] names, one per word, each without the brackets a card
 /// shows it in: a part of speech where a word is one of the short forms,

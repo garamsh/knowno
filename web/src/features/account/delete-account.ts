@@ -1,8 +1,10 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { env } from "@/env";
+import { consentCookie } from "@/supabase/consent-cookie";
 import { createClient } from "@/supabase/server";
 import { readUserId } from "@/supabase/session";
 
@@ -38,5 +40,6 @@ export async function deleteAccount(): Promise<DeleteAccountState> {
   if (response.status !== 204) return { error: response.status >= 500 ? unreachable : rejected };
   // The account is gone: a session that cannot be ended here belongs to no user.
   await client.auth.signOut({ scope: "local" });
+  (await cookies()).delete(consentCookie);
   redirect("/login?deleted=1");
 }

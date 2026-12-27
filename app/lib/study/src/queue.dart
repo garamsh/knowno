@@ -25,21 +25,30 @@ const paceHalfLife = 7;
 /// The most of one answer's duration the pace counts, in milliseconds.
 const answerCapMs = 30000;
 
-/// The fewest cards of a kind the window must hold for its pace to be read,
-/// and the fewest answers for the pace of an answer.
+/// How many answers each default below counts as beside the user's own, so it
+/// gives way to them as they come (ADR 0335), and the fewest answers of a kind
+/// for ADR 0085's pace of an answer.
 const paceMinimum = 20;
 
-/// The time a review card is taken to need in a day while its pace is unknown,
-/// in milliseconds.
-const defaultReviewCardMs = 12000;
-
-/// The time a new card is taken to need on its first day while its pace is
-/// unknown, in milliseconds.
-const defaultNewCardMs = 16000;
-
-/// The time one answer is taken to need while its kind's pace is unknown, in
+/// The time one answer is taken to need before the user's own are known, in
 /// milliseconds.
 const defaultAnswerMs = 10000;
+
+/// How many new cards in a hundred are taken to be missed at their first
+/// answer before the user's own are known.
+const defaultNewMissPercent = 24;
+
+/// How many review cards in a hundred are taken to be missed at their first
+/// answer of a day before the user's own are known.
+const defaultReviewMissPercent = 10;
+
+/// The recall, in percent, a missed card is shown again at: the engine's
+/// `RESHOW_RECALL`.
+const missedRecallPercent = 85;
+
+/// The recall, in percent, a known card is shown again at: the engine's
+/// desired retention.
+const knownRecallPercent = 90;
 
 /// How many study days, today the last, the reviews are averaged over to find
 /// the time left for new cards.

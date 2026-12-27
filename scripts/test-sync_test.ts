@@ -2,7 +2,13 @@
 import assert from "node:assert/strict";
 import { flutterPassed } from "./test-sync.ts";
 import { DOCKER, reservationsLeft, SUPABASE } from "./stacks_testing.ts";
-import { host, program, RECORD, repository as bare } from "./testing.ts";
+import {
+  host,
+  program,
+  RECORD,
+  repository as bare,
+  tempDir,
+} from "./testing.ts";
 
 async function repository(): Promise<string> {
   const repo = await bare();
@@ -17,7 +23,7 @@ const stubs = () => ({ docker: DOCKER, supabase: SUPABASE, flutter: FLUTTER });
 
 Deno.test("runs the stack tests with the stack's URL, key and container, on two reserved ports", async () => {
   const { path, log } = await host(stubs());
-  const tmp = await Deno.makeTempDir();
+  const tmp = await tempDir();
   const ran = await program(await repository(), "test-sync", [], {
     PATH: path,
     TMPDIR: tmp,
@@ -60,7 +66,7 @@ Deno.test("fails when a test skipped, and when the stack gave no endpoint, stopp
   const skipped = await host(stubs());
   const ran = await program(await repository(), "test-sync", [], {
     PATH: skipped.path,
-    TMPDIR: await Deno.makeTempDir(),
+    TMPDIR: await tempDir(),
     FLUTTER_SUMMARY: "00:05 +2 ~1: All tests passed!",
   });
   assert.equal(ran.code, 1);
@@ -72,7 +78,7 @@ Deno.test("fails when a test skipped, and when the stack gave no endpoint, stopp
   const bare = await host(stubs());
   const none = await program(await repository(), "test-sync", [], {
     PATH: bare.path,
-    TMPDIR: await Deno.makeTempDir(),
+    TMPDIR: await tempDir(),
     NO_ENDPOINT: "1",
   });
   assert.equal(none.code, 1);
@@ -89,7 +95,7 @@ Deno.test("without Docker it skips, naming the tests", async () => {
   const { path } = await host({ supabase: SUPABASE, flutter: FLUTTER });
   const ran = await program(await repository(), "test-sync", [], {
     PATH: path,
-    TMPDIR: await Deno.makeTempDir(),
+    TMPDIR: await tempDir(),
   });
   assert.equal(ran.code, 0, ran.stderr);
   assert.match(

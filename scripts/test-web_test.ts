@@ -4,7 +4,15 @@
 import assert from "node:assert/strict";
 import { playwrightSummary, specsThatPassed } from "./test-web.ts";
 import { DOCKER, reservationsLeft, SUPABASE } from "./stacks_testing.ts";
-import { commit, host, program, RECORD, repository, write } from "./testing.ts";
+import {
+  commit,
+  host,
+  program,
+  RECORD,
+  repository,
+  tempDir,
+  write,
+} from "./testing.ts";
 
 const NODE = `${RECORD}
 here="$(dirname "$0")"
@@ -48,7 +56,7 @@ const SCOPE =
 
 Deno.test("runs every spec against the app built for its stack, then stops the server and the stack", async () => {
   const { path, log } = await host(stubs());
-  const tmp = await Deno.makeTempDir();
+  const tmp = await tempDir();
   const ran = await program(await fixture(), "test-web", [], {
     PATH: path,
     TMPDIR: tmp,
@@ -89,7 +97,7 @@ Deno.test("tries the next port when the server finds its port taken", async () =
   await Deno.writeTextFile(`${path}/taken`, "");
   const ran = await program(await fixture(), "test-web", [], {
     PATH: path,
-    TMPDIR: await Deno.makeTempDir(),
+    TMPDIR: await tempDir(),
   });
   assert.equal(ran.code, 0, ran.stderr);
   assert.match(
@@ -102,7 +110,7 @@ Deno.test("fails when a spec ran no test, or a test skipped", async () => {
   const { path } = await host(stubs());
   const missed = await program(await fixture(), "test-web", [], {
     PATH: path,
-    TMPDIR: await Deno.makeTempDir(),
+    TMPDIR: await tempDir(),
     PLAYWRIGHT:
       "  ✓  1 [chromium] › e2e/a.spec.ts:3:1 › works\n\n  1 passed (1s)",
   });
@@ -115,7 +123,7 @@ Deno.test("fails when a spec ran no test, or a test skipped", async () => {
   const skipping = await host(stubs());
   const skipped = await program(await fixture(), "test-web", [], {
     PATH: skipping.path,
-    TMPDIR: await Deno.makeTempDir(),
+    TMPDIR: await tempDir(),
     PLAYWRIGHT: `${PASSED}\n  1 skipped`,
   });
   assert.equal(skipped.code, 1);
@@ -133,7 +141,7 @@ Deno.test("passes its arguments to playwright test, which then selects what runs
     ["e2e/a.spec.ts", "--repeat-each", "2"],
     {
       PATH: path,
-      TMPDIR: await Deno.makeTempDir(),
+      TMPDIR: await tempDir(),
       PLAYWRIGHT:
         "  ✓  1 [chromium] › e2e/a.spec.ts:3:1 › works\n  ✓  2 [chromium] › e2e/a.spec.ts:3:1 › works\n\n  2 passed (1s)",
     },
@@ -159,7 +167,7 @@ Deno.test("a failing run prints the specs' output and the app's log", async () =
   const { path } = await host(stubs());
   const ran = await program(await fixture(), "test-web", [], {
     PATH: path,
-    TMPDIR: await Deno.makeTempDir(),
+    TMPDIR: await tempDir(),
     PLAYWRIGHT: "  1 failed",
     PLAYWRIGHT_EXIT: "1",
   });
@@ -174,7 +182,7 @@ Deno.test("fails with no spec selected, and skips without node, Deno's own node 
   const { path } = await host(stubs());
   const empty = await program(await repository(), "test-web", [], {
     PATH: path,
-    TMPDIR: await Deno.makeTempDir(),
+    TMPDIR: await tempDir(),
   });
   assert.equal(empty.code, 1);
   assert.equal(empty.stderr, `no e2e spec was selected by: ${SCOPE}\n`);
@@ -184,7 +192,7 @@ Deno.test("fails with no spec selected, and skips without node, Deno's own node 
   const bare = await host(noNode);
   const ran = await program(await fixture(), "test-web", [], {
     PATH: bare.path,
-    TMPDIR: await Deno.makeTempDir(),
+    TMPDIR: await tempDir(),
   });
   assert.equal(ran.code, 0, ran.stderr);
   assert.equal(
