@@ -44,7 +44,9 @@ class HomeTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final assistant = ref.watch(assistantClientProvider) == null
+    final assistant =
+        !ref.watch(assistantOfferedProvider) ||
+            ref.watch(assistantClientProvider) == null
         ? null
         : _Assistant(
             onOpen: () => unawaited(openAssistant(context)),
@@ -92,7 +94,7 @@ class HomeTab extends ConsumerWidget {
   }
 
   /// Before the first deck: "첫 노트를 만들어 볼까요?", "말랑이와 첫 노트
-  /// 만들기", or "새 노트 만들기" where the app has no assistant, and, with
+  /// 만들기", or "새 노트 만들기" where the app offers no chat, and, with
   /// sharing, the public decks.
   _Face _firstRun(BuildContext context, WidgetRef ref, _Assistant? assistant) {
     final l10n = AppLocalizations.of(context);
@@ -282,7 +284,7 @@ class _Home extends StatelessWidget {
 
   final _Face? face;
 
-  /// 말랑이's way in, or null where the app has no assistant.
+  /// 말랑이's way in, or null where the app offers no chat.
   final _Assistant? assistant;
 
   /// Whether any deck holds a card, before which the first-run step waits.
