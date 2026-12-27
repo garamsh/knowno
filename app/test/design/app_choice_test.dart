@@ -217,7 +217,7 @@ void main() {
 
     await open();
     AppListRow row(String title) =>
-        tester.widget<AppListRow>(find.widgetWithText(AppListRow, title));
+        tester.widget<AppListRow>(widgetWithShownText(AppListRow, title));
     expect(
       [
         for (final title in ['None', 'A', 'B']) row(title).selected,
@@ -229,7 +229,7 @@ void main() {
         for (final title in ['None', 'A', 'B'])
           find
               .descendant(
-                of: find.widgetWithText(AppListRow, title),
+                of: widgetWithShownText(AppListRow, title),
                 matching: findGlyph(AppGlyph.check),
               )
               .evaluate()
@@ -238,10 +238,10 @@ void main() {
       [false, true, false],
       reason: 'the current one alone is checked',
     );
-    await tester.tap(find.text('None'));
+    await tester.tap(shownText('None'));
     await tester.pumpAndSettle();
     await open();
-    await tester.tap(find.text('B'));
+    await tester.tap(shownText('B'));
     await tester.pumpAndSettle();
     await open();
     await tester.tapAt(const Offset(8, 8));

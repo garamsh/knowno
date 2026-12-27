@@ -251,7 +251,6 @@ export function AnkiImport({ close }: { close: () => void }) {
   return (
     <AuthoringScreen
       title="노트 확인"
-      heading="body"
       close={leave}
       actions={
         <button

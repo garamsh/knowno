@@ -1047,13 +1047,19 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get noPublicDecks => '아직 공개된 노트가 없어요. 내 노트를 공개해 처음으로 나눠 보세요.';
+  String get noPublicDecks => '아직 공개된 노트가 없어요';
 
   @override
-  String get noPublicMatches => '찾는 노트가 없어요. 다른 단어로 검색해 보세요.';
+  String get noPublicDecksLine => '내 노트를 공개해 처음으로 나눠 보세요';
 
   @override
-  String get browseOffline => '인터넷에 연결되지 않았어요. 연결되면 공개 노트를 볼 수 있어요.';
+  String get browseFailed => '공개 노트를 불러오지 못했어요';
+
+  @override
+  String get browseOffline => '인터넷에 연결되지 않았어요';
+
+  @override
+  String get browseOfflineLine => '연결되면 공개 노트를 볼 수 있어요';
 
   @override
   String get loading => '불러오는 중';
@@ -1738,7 +1744,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get dailyMinutesNoTime => '이 시간은 복습으로 차서 새 카드는 시작하지 않아요';
 
   @override
-  String get dailyMinutesAllStarted => '새 카드를 모두 시작했어요';
+  String get dailyMinutesAllStarted => '새 카드는 모두 시작했어요';
 
   @override
   String get dailyMinutesSkip => '건너뛰기';
@@ -1779,12 +1785,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get dailyMinutesAllTitle => '새 카드 모두 시작';
-
-  @override
-  String dailyMinutesAfterDays(int days) {
-    return '$days일 뒤';
-  }
+  String get dailyMinutesAllTitle => '새 카드를 다 시작하는 날';
 
   @override
   String get dailyMinutesAfterToday => '오늘';

@@ -11,9 +11,10 @@ export async function readInitial(): Promise<string | null> {
 }
 
 /**
- * The account's [initial] in a round button over its edge, which opens 설정, as the phone's
- * profile button: a person's outline without one. On the hero [onHero] it takes the hero's
- * button colours and is named 설정; in the side menu, [labelled], 설정 is written beside it.
+ * The account's [initial] in a round button, which opens 설정, as the phone's profile button: a
+ * person's outline without one. On the hero [onHero] it stands over its edge in the hero's button
+ * colours and is named 설정; in the side menu, [labelled], it is flat on the current item's tint,
+ * since the menu is as white as a raised button, and 설정 is written beside it.
  */
 export function ProfileButton({
   initial,
@@ -27,7 +28,7 @@ export function ProfileButton({
   const circle = (
     <span
       aria-hidden
-      className={`flex size-tap-target shrink-0 items-center justify-center rounded-full text-body-strong ${onHero ? "bg-hero-button text-on-hero-button shadow-[0_var(--spacing-edge-row)_0_var(--color-on-hero-edge)]" : "bg-surface text-accent shadow-row"}`}
+      className={`flex size-tap-target shrink-0 items-center justify-center rounded-full text-body-strong ${onHero ? "bg-hero-button text-on-hero-button shadow-[0_var(--spacing-edge-row)_0_var(--color-on-hero-edge)]" : "bg-brand-tint text-accent"}`}
     >
       {initial ?? <AppIcon name="person" className="size-5" />}
     </span>

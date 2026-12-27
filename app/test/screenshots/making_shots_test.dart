@@ -547,7 +547,7 @@ final class _Stage {
     ];
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n.photoAlbum));
+    await tester.tap(shownText(l10n.photoAlbum));
     await tester.pumpAndSettle();
   }
 

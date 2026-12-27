@@ -37,12 +37,15 @@ class Segments<T> extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppSpace.s4),
-        child: Row(
-          spacing: AppSpace.s4,
-          children: [
-            for (final (:title, :value) in choices)
-              Expanded(child: _segment(colors, title, value)),
-          ],
+        // Each as high as the highest, where one takes two lines.
+        child: IntrinsicHeight(
+          child: Row(
+            spacing: AppSpace.s4,
+            children: [
+              for (final (:title, :value) in choices)
+                Expanded(child: _segment(colors, title, value)),
+            ],
+          ),
         ),
       ),
     );

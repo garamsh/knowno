@@ -271,7 +271,7 @@ function PagePicker({
                   </span>
                   <span
                     aria-hidden
-                    className="absolute right-2 bottom-2 flex size-6 items-center justify-center rounded-full border-2 border-ink-2 bg-surface text-transparent peer-checked:border-ink peer-checked:bg-ink peer-checked:text-on-ink"
+                    className="absolute right-2 bottom-2 flex size-6 items-center justify-center rounded-full border-2 border-ink-2 bg-surface text-transparent peer-checked:border-accent peer-checked:bg-accent peer-checked:text-on-primary"
                   >
                     <AppIcon name="check" className="size-4" />
                   </span>

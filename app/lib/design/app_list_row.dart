@@ -211,7 +211,8 @@ class AppListRow extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        title,
+                        keepWords(title),
+                        semanticsLabel: title,
                         style: destructive
                             ? AppType.bodyStrong.copyWith(
                                 color: colors.dontKnowText,

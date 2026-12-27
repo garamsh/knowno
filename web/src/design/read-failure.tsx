@@ -14,14 +14,17 @@ export const unreachableMessage = "서버에 연결할 수 없어요. 연결을 
 export function ReadFailureMessage({
   message,
   next,
+  onSurface,
 }: {
   message: string;
   next: "retry" | "login" | "none";
+  /** Whether it stands on a white surface, not on the ground. */
+  onSurface?: boolean;
 }) {
   return (
     <div role="alert" className="flex flex-col gap-3">
       <p className="text-body text-dont-know-text">{message}</p>
-      {next === "retry" && <RetryButton />}
+      {next === "retry" && <RetryButton onSurface={onSurface} />}
       {next === "login" && (
         <Link href="/login" className="font-semibold underline">
           로그인

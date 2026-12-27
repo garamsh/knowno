@@ -8,6 +8,7 @@ import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/design/app_choice.dart';
 import 'package:knowno/design/app_icon.dart';
+import 'package:knowno/design/screen_skeleton.dart' show ScreenTitle;
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 import 'package:knowno/study/src/daily_minutes.dart';
@@ -25,6 +26,7 @@ import '../word_breaks.dart';
 /// A plan at the unknown pace, with [unstarted] cards never answered.
 MinutesPlan _plan({int due = 0, int started = 0, required int unstarted}) =>
     MinutesPlan(
+      today: DateTime.utc(2026, 10, 15),
       minutes: null,
       load: DayLoad.of(const [], due: due, model: Model.fsrs7),
       started: started,
@@ -32,10 +34,13 @@ MinutesPlan _plan({int due = 0, int started = 0, required int unstarted}) =>
     );
 
 /// Shows [DailyMinutesRow] over an in-memory database at [homeNow], on a
-/// phone's screen, in [locale].
+/// phone's screen, in [locale], over [unstarted] cards never answered and
+/// [due] reviews due today.
 Future<AppDatabase> _pumpRow(
   WidgetTester tester, {
   Locale locale = const Locale('en'),
+  int unstarted = 0,
+  int due = 0,
 }) async {
   // A phone's screen, so the sheet's choices are on it.
   tester.view.physicalSize = const Size(390, 844);
@@ -48,12 +53,24 @@ Future<AppDatabase> _pumpRow(
     await tester.pump(const Duration(seconds: 1));
   });
   final storage = await openStudyStorage(tester);
+  var ids = 0;
+  final decks = DeckRepository(
+    db,
+    clock: () => homeNow,
+    newId: () => 'id${ids++}',
+  );
+  if (unstarted + due > 0) {
+    await tester.runAsync(() async {
+      final cards = await storeNewCards(decks, unstarted + due);
+      for (final card in cards.take(due)) {
+        await storeState(db, card, due: homeNow);
+      }
+    });
+  }
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        deckRepositoryProvider.overrideWithValue(
-          DeckRepository(db, clock: () => homeNow, newId: () => 'deck'),
-        ),
+        deckRepositoryProvider.overrideWithValue(decks),
         ...homeOverrides(db, storage: storage),
       ],
       child: MaterialApp(
@@ -120,7 +137,7 @@ void main() {
       expect(find.byType(BottomSheet), findsNothing);
       expect(
         find.descendant(
-          of: find.byType(AppBar),
+          of: find.byType(ScreenTitle),
           matching: shownText('Daily study time'),
         ),
         findsOneWidget,
@@ -147,6 +164,64 @@ void main() {
       expect(find.byType(DailyMinutesPicker), findsNothing);
       expect(await stored(), 45);
       expect(shownText('45 min'), findsOneWidget);
+    },
+  );
+
+  /// Opens the picker from the row in Korean and sets [minutes] in it.
+  Future<void> typeMinutes(WidgetTester tester, int minutes) async {
+    await tester.tap(find.bySemanticsLabel(RegExp('눌러서 직접 입력')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '$minutes');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openPicker(WidgetTester tester) async {
+    await tester.tap(shownText('하루 학습 시간'));
+    await tester.pumpAndSettle();
+    await waitForPicker(tester, more: '5분 늘리기');
+  }
+
+  testWidgets(
+    'the date the last new card starts on follows the minutes, with its year from a year away',
+    (tester) async {
+      await _pumpRow(tester, locale: const Locale('ko'), unstarted: 1600);
+      await openPicker(tester);
+
+      expect(shownText('새 카드를 다 시작하는 날'), findsOneWidget);
+      // 19 on October 15, the other 1581 at 19 a day: 84 more days.
+      expect(shownText('1월 7일'), findsOneWidget);
+      await typeMinutes(tester, 5);
+      // 4 a day: 399 more days.
+      expect(shownText('2027년 11월 18일'), findsOneWidget);
+      expect(shownText('1월 7일'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'one line takes the place of the tiles where every new card is started, or where the reviews fill the minutes',
+    (tester) async {
+      await _pumpRow(tester, locale: const Locale('ko'));
+      await openPicker(tester);
+      expect(shownText('새 카드는 모두 시작했어요'), findsOneWidget);
+      expect(shownText('하루 새 카드'), findsNothing);
+      expect(shownText('새 카드를 다 시작하는 날'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+
+      await _pumpRow(
+        tester,
+        locale: const Locale('ko'),
+        unstarted: 30,
+        due: 60,
+      );
+      await openPicker(tester);
+      await typeMinutes(tester, 5);
+      expect(shownText('이 시간은 복습으로 차서 새 카드는 시작하지 않아요'), findsOneWidget);
+      expect(shownText('하루 새 카드'), findsNothing);
+      // Control: with time left after the reviews the tiles are back.
+      await typeMinutes(tester, 60);
+      expect(shownText('하루 새 카드'), findsOneWidget);
+      expect(shownText('오늘'), findsOneWidget);
     },
   );
 

@@ -104,7 +104,7 @@ export function StudyScreen({
             >
               다시 시도
             </button>
-            <Link href={back} className={buttonClass("secondary")}>
+            <Link href={back} className={buttonClass("tonal")}>
               그만하기
             </Link>
           </div>
@@ -496,7 +496,7 @@ function Session({
                   className={
                     touch
                       ? "sr-only"
-                      : `${buttonClass("secondary")} ${coach === "redecide" ? coachHighlight : ""}`
+                      : `${buttonClass("text", "header")} ${coach === "redecide" ? coachHighlight : ""}`
                   }
                 >
                   마지막 응답 바꾸기 <Hint>Z</Hint>

@@ -785,7 +785,7 @@ void main() {
       await pumpChat(tester, FakeAssistantClient(), storage);
       final list = find.byType(ListView);
       await tester.dragUntilVisible(
-        find.text('영단어 노트'),
+        shownText('영단어 노트'),
         list,
         const Offset(0, 300),
       );
@@ -800,7 +800,7 @@ void main() {
         greaterThan(500),
         reason: 'the chat was scrolled away from its end',
       );
-      await tester.tap(find.text('영단어 노트'));
+      await tester.tap(shownText('영단어 노트'));
       await tester.pumpAndSettle();
       expect(opened, ['deck-7']);
       expect(find.text('note deck-7'), findsOneWidget);

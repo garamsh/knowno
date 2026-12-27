@@ -1170,15 +1170,19 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get noPublicDecks =>
-      'No public notes yet. Publish one of yours to be the first.';
+  String get noPublicDecks => 'No public notes yet';
 
   @override
-  String get noPublicMatches => 'No notes match. Try other words.';
+  String get noPublicDecksLine => 'Publish one of yours to be the first';
 
   @override
-  String get browseOffline =>
-      'You\'re offline. Public notes appear once you\'re connected.';
+  String get browseFailed => 'Couldn\'t load public notes';
+
+  @override
+  String get browseOffline => 'You\'re offline';
+
+  @override
+  String get browseOfflineLine => 'Public notes appear once you\'re connected';
 
   @override
   String get loading => 'Loading';
@@ -2005,18 +2009,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get dailyMinutesAllTitle => 'All new cards started';
-
-  @override
-  String dailyMinutesAfterDays(int days) {
-    String _temp0 = intl.Intl.pluralLogic(
-      days,
-      locale: localeName,
-      other: 'In $days days',
-      one: 'In 1 day',
-    );
-    return '$_temp0';
-  }
+  String get dailyMinutesAllTitle => 'Day every new card is started';
 
   @override
   String get dailyMinutesAfterToday => 'Today';

@@ -4,6 +4,8 @@ import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/sharing/src/choices.dart';
 
+import '../word_breaks.dart';
+
 Future<void> _pump(WidgetTester tester, Widget child) => tester.pumpWidget(
   MaterialApp(
     theme: lightTheme,
@@ -14,7 +16,7 @@ Future<void> _pump(WidgetTester tester, Widget child) => tester.pumpWidget(
 Color? _fill(WidgetTester tester, String title) => tester
     .widget<Material>(
       find
-          .ancestor(of: find.text(title), matching: find.byType(Material))
+          .ancestor(of: shownText(title), matching: find.byType(Material))
           .first,
     )
     .color;
@@ -39,12 +41,47 @@ void main() {
 
     expect(_fill(tester, 'One'), AppColors.light.primary);
     expect(_fill(tester, 'Two'), AppColors.light.surface);
-    await tester.tap(find.text('Two'));
-    await tester.tap(find.text('Three'));
+    await tester.tap(shownText('Two'));
+    await tester.tap(shownText('Three'));
     expect(chosen, [2]);
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     await expectLater(tester, meetsGuideline(textContrastGuideline));
+  });
+
+  testWidgets('a segment of one line is as high as one that takes two', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await _pump(
+      tester,
+      // As on a screen, where the height is not bounded.
+      SingleChildScrollView(
+        child: Segments(
+          choices: const [
+            (title: 'One', value: 1),
+            (title: 'A title far too long for one line of its half', value: 2),
+          ],
+          chosen: 1,
+          onChosen: (_) {},
+        ),
+      ),
+    );
+    final [one, two] = [
+      for (final title in [
+        'One',
+        'A title far too long for one line of its half',
+      ])
+        tester.getSize(
+          find
+              .ancestor(of: find.text(title), matching: find.byType(Material))
+              .first,
+        ),
+    ];
+    expect(two.height, greaterThan(kMinInteractiveDimension));
+    expect(one.height, two.height);
   });
 
   testWidgets('the chosen row alone has a check, and a tap chooses a row', (
@@ -62,8 +99,8 @@ void main() {
 
     final check = tester.getCenter(find.byType(AppIcon));
     expect(find.byType(AppIcon), findsOneWidget);
-    expect(check.dy, tester.getCenter(find.text('Two')).dy);
-    await tester.tap(find.text('One'));
+    expect(check.dy, tester.getCenter(shownText('Two')).dy);
+    await tester.tap(shownText('One'));
     expect(chosen, [1]);
   });
 }

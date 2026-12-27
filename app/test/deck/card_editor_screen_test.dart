@@ -304,7 +304,7 @@ void main() {
         await tapVisible(screens, find.byTooltip(ko.blockMenu(1)));
         await screens.tap(find.text(ko.deleteBlock).last);
         await tapVisible(screens, find.bySemanticsLabel(ko.addBlock));
-        await screens.tap(find.text(ko.blockSenses).last);
+        await screens.tap(shownText(ko.blockSenses).last);
         await storeLabelPresets(tester, const [
           LabelPreset('명', '명사'),
           LabelPreset('동', '동사'),
