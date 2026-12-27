@@ -9,7 +9,13 @@ import { isRetakeable, isRetryable, sharedFailure } from "../photo-failure";
 import type { Candidate } from "../photo-candidates";
 import type { Deck } from "../library";
 import { cardsOf, isWhole, rememberForms, type Section, sectionsOf } from "../section-form";
-import { cardsRead, maxPhotos, type Photo, usePhotoReading } from "../hooks/use-photo-reading";
+import {
+  cardsRead,
+  type ChosenPhoto,
+  maxPhotos,
+  type Photo,
+  usePhotoReading,
+} from "../hooks/use-photo-reading";
 import { usePhotoReview } from "../hooks/use-photo-review";
 import { useImportOwner } from "../hooks/use-import-owner";
 import { useRefinement } from "../hooks/use-refinement";
@@ -50,7 +56,8 @@ import { WordsSheet } from "./words-sheet";
 export function PhotoImport({
   deck,
   camera,
-  files,
+  chosen,
+  firstOwner,
   shown,
   open,
   hide,
@@ -59,7 +66,9 @@ export function PhotoImport({
 }: {
   deck: Deck;
   camera: boolean;
-  files: File[];
+  chosen: ChosenPhoto[];
+  /** The user [chosen] is of already; null where the server could not say. */
+  firstOwner: string | null;
   shown: boolean;
   open: () => void;
   hide: () => void;
@@ -67,7 +76,7 @@ export function PhotoImport({
   addInstead: (way: "manual" | "file") => void;
 }) {
   const [message, setMessage] = useState("");
-  const owner = useImportOwner(close);
+  const owner = useImportOwner(close, firstOwner);
   const { hidden, confirm } = owner;
   const {
     photos,
@@ -86,7 +95,7 @@ export function PhotoImport({
     readCards,
     changeCards,
     changeCandidate,
-  } = usePhotoReading(files, setMessage, owner);
+  } = usePhotoReading(chosen, setMessage, owner);
   const [name, setName] = useState("");
   const [naming, setNaming] = useState(false);
   const [choosing, setChoosing] = useState(false);

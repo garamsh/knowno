@@ -5,20 +5,13 @@ import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { Deck } from "../library";
 import { buttonClass } from "@/design/button";
-import { Sheet } from "@/design/sheet";
 import { useArrival } from "@/design/use-address";
 import { CardEditor } from "./card-editor";
+import { AddingSheet } from "./adding-sheet";
 import { NewNote } from "./new-note";
+import { PhotoSourceSheet } from "./photo-source";
 import { usePhotoImports } from "./photo-imports";
 import { SpreadsheetImport } from "./spreadsheet-import";
-
-// The ways to add a card, each its name alone (ADR 0150): the web has all four.
-const choices = [
-  { choice: "직접 입력", open: "manual" },
-  { choice: "사진 찍기", open: "camera" },
-  { choice: "앨범에서 고르기", open: "album" },
-  { choice: "엑셀·CSV 파일", open: "file" },
-] as const;
 
 /**
  * With [deck], "+ 카드 추가" beside the note's ⋯, which opens the 카드 추가 sheet of the ways to add
@@ -28,7 +21,9 @@ const choices = [
  * header action.
  */
 export function AuthoringButton({ deck }: { deck?: Deck }) {
-  const [screen, setScreen] = useState<"options" | "manual" | "file" | "name" | null>(null);
+  const [screen, setScreen] = useState<"options" | "photos" | "manual" | "file" | "name" | null>(
+    null,
+  );
   // `?adding=1` opens the sheet once, and leaves the address as it does.
   useArrival("adding", (adding) => {
     if (deck && adding === "1") setScreen("options");
@@ -44,6 +39,14 @@ export function AuthoringButton({ deck }: { deck?: Deck }) {
       mounted.current = false;
     };
   }, []);
+  function pick(files: File[], camera: boolean) {
+    if (!deck) return;
+    setScreen(null);
+    imports.start(deck, camera, files, (way) => {
+      if (mounted.current) setScreen(way);
+      else router.push(`/decks/${deck.id}?adding=1`);
+    });
+  }
   return (
     <>
       <button
@@ -57,68 +60,24 @@ export function AuthoringButton({ deck }: { deck?: Deck }) {
         {deck ? "카드 추가" : "새 노트"}
       </button>
       {screen === "options" && deck && (
-        <Sheet
-          title="카드 추가"
+        <AddingSheet
+          importing={imports.open}
+          pick={pick}
+          open={setScreen}
           close={() => {
             setScreen(null);
           }}
-        >
-          <div className="flex flex-col gap-3 pb-2">
-            {choices.map(({ choice, open }) =>
-              (open === "camera" || open === "album") && imports.open ? (
-                // One import at a time: while one is under way, the photo rows open it.
-                <button
-                  type="button"
-                  key={choice}
-                  className="pressable flex min-h-cta w-full items-center rounded-row bg-surface px-4 text-left text-body-strong"
-                  onClick={() => {
-                    setScreen(null);
-                    imports.open?.();
-                  }}
-                >
-                  {choice}
-                </button>
-              ) : open === "camera" || open === "album" ? (
-                // The picker opens from the row itself, as the phone's does; a cancel opens nothing.
-                <label
-                  key={choice}
-                  className="pressable flex min-h-cta w-full cursor-pointer items-center rounded-row bg-surface px-4 text-left text-body-strong focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ink"
-                >
-                  {choice}
-                  <input
-                    aria-label={choice}
-                    type="file"
-                    accept="image/*"
-                    capture={open === "camera" ? "environment" : undefined}
-                    multiple={open === "album"}
-                    onChange={(event) => {
-                      const chosen = Array.from(event.currentTarget.files ?? []);
-                      event.currentTarget.value = "";
-                      if (!chosen.length) return;
-                      setScreen(null);
-                      imports.start(deck, open === "camera", chosen, (way) => {
-                        if (mounted.current) setScreen(way);
-                        else router.push(`/decks/${deck.id}?adding=1`);
-                      });
-                    }}
-                    className="sr-only"
-                  />
-                </label>
-              ) : (
-                <button
-                  type="button"
-                  key={choice}
-                  className="pressable flex min-h-cta w-full items-center rounded-row bg-surface px-4 text-left text-body-strong"
-                  onClick={() => {
-                    setScreen(open);
-                  }}
-                >
-                  {choice}
-                </button>
-              ),
-            )}
-          </div>
-        </Sheet>
+        />
+      )}
+      {screen === "photos" && deck && (
+        <PhotoSourceSheet
+          title="사진"
+          multiple
+          pick={pick}
+          close={() => {
+            setScreen(null);
+          }}
+        />
       )}
       {screen === "name" && (
         <NewNote

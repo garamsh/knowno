@@ -1557,7 +1557,7 @@ test("creates a deck and a card on mobile, warns on a duplicate and keeps saved 
   await page.getByRole("button", { name: "버리기", exact: true }).click();
   expect((await client.from("cards").select("id").eq("user_id", userId)).data).toHaveLength(1);
   await addByHand(page);
-  await expect(page.getByLabel("앨범에서 고르기", { exact: true })).toBeAttached();
+  await expect(page.getByRole("button", { name: "사진", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "카드 추가", exact: true })).toBeFocused();
 });

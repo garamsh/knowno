@@ -89,11 +89,3 @@ export function describeRereadFailure(failure: RereadFailure): string {
       return "이 사진은 다시 읽을 수 없어요";
   }
 }
-
-/** The day the month's rereads start again after [now], as the service counts months: in Seoul. */
-export function nextMonthStart(now: Date): string {
-  const month = Number(
-    new Intl.DateTimeFormat("en", { month: "numeric", timeZone: "Asia/Seoul" }).format(now),
-  );
-  return `${String((month % 12) + 1)}월 1일`;
-}

@@ -3,7 +3,8 @@
 import { buttonClass } from "@/design/button";
 import type { Photo } from "../hooks/use-photo-reading";
 import type { useReread } from "../hooks/use-reread";
-import { describeRereadFailure, nextMonthStart } from "../reread";
+import { nextMonthStart } from "../photo-allowance";
+import { describeRereadFailure } from "../reread";
 import type { Told } from "./told";
 
 type Reread = ReturnType<typeof useReread>;

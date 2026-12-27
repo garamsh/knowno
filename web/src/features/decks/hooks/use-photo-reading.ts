@@ -6,6 +6,7 @@ import { readAllowance } from "../actions";
 import { preparePhoto, readPhoto } from "../extract-photo";
 import { type MadeCards, withPhoto } from "../made-cards";
 import { describeFailure, isRetryable, type PhotoFailure } from "../photo-failure";
+import { roomIn } from "../photo-allowance";
 import { appendCandidates, type Candidate } from "../photo-candidates";
 import type { UnreadPlace } from "../unread-place";
 import type { ImportOwner } from "./use-import-owner";
@@ -33,6 +34,9 @@ export type Photo = {
   state: PhotoState;
 };
 
+/** A photo to read: the [file] chosen, and what is sent of it where that was prepared already. */
+export type ChosenPhoto = { file: File; upload?: File };
+
 /** The most photos one import holds, as the phone's `maxPhotosPerImport`. */
 export const maxPhotos = 50;
 /** The most photos read at once, as the phone's `photosReadAtOnce`; the rest wait their turn. */
@@ -47,14 +51,18 @@ export function cardsRead({ state }: Photo): Candidate[] {
 }
 
 /**
- * The photo import's photos and their reading: [files] start it, read a few at a time in order
+ * The photo import's photos and their reading: the photos [chosen] start it, read a few at a time in order
  * within the user's allowance. The list opens once none is left to read, or on [showCards] once
  * one is. [say] shows a message under the list, cleared as a batch starts and set when the
  * allowance refuses one added there. No photo is sent before [owner] says whose the import is, and
  * one refused as another user's ends it.
  */
-export function usePhotoReading(files: File[], say: (message: string) => void, owner: ImportOwner) {
-  const [photos, setPhotos] = useState(() => photosOf(files, maxPhotos));
+export function usePhotoReading(
+  chosen: ChosenPhoto[],
+  say: (message: string) => void,
+  owner: ImportOwner,
+) {
+  const [photos, setPhotos] = useState(() => photosOf(chosen, maxPhotos));
   const photosRef = useRef(photos);
   // The photos read together now, whose progress the screen shows.
   const [batch, setBatch] = useState<string[]>(() => photos.map((photo) => photo.id));
@@ -217,8 +225,11 @@ export function usePhotoReading(files: File[], say: (message: string) => void, o
       }),
     );
   }
-  async function addBatch(chosen: File[]) {
-    const added = photosOf(chosen, maxPhotos - photosRef.current.length);
+  async function addBatch(files: File[]) {
+    const added = photosOf(
+      files.map((file) => ({ file })),
+      maxPhotos - photosRef.current.length,
+    );
     if (!added.length) return;
     // Photos added while others are read join them.
     const under = photosRef.current.some((photo) => isUnderWay(photo));
@@ -234,10 +245,11 @@ export function usePhotoReading(files: File[], say: (message: string) => void, o
     // Where the allowance cannot be read every photo is sent, and a refusal shows on its photo.
     const allowance = await readAllowance().catch(() => null);
     if (closed.current) return;
-    if (allowance?.kind === "limited" && allowance.remaining < added.length) {
-      const left = new Set(added.slice(allowance.remaining).map((photo) => photo.id));
+    const room = roomIn(allowance);
+    if (allowance && room < added.length) {
+      const left = new Set(added.slice(room).map((photo) => photo.id));
       remove((photo) => !left.has(photo.id));
-      if (allowance.remaining === 0) {
+      if (allowance.kind === "limited" && allowance.remaining === 0) {
         const failure: PhotoFailure = {
           kind: "limit",
           limit: allowance.limit,
@@ -247,19 +259,24 @@ export function usePhotoReading(files: File[], say: (message: string) => void, o
         else setJobFailure(failure);
         return;
       }
-      const count = String(allowance.remaining);
+      const count = String(room);
       setNote(
-        `${allowance.period === "day" ? "오늘" : "이번 달"} ${count}장 더 만들 수 있어요. 처음 ${count}장만 읽어요.`,
+        allowance.kind === "limited" && room === allowance.remaining
+          ? `${allowance.period === "day" ? "오늘" : "이번 달"} ${count}장 더 만들 수 있어요. 처음 ${count}장만 읽어요.`
+          : `한 번에 ${count}장까지 만들 수 있어요. 처음 ${count}장만 읽어요.`,
       );
     }
     pump();
   }
-  /** Reads [chosen] in place of every photo and its cards. */
-  function replace(chosen: File[]) {
+  /** Reads [files] in place of every photo and its cards. */
+  function replace(files: File[]) {
     setJobFailure(null);
     setShowing(false);
     remove(() => false);
-    const added = photosOf(chosen, maxPhotos);
+    const added = photosOf(
+      files.map((file) => ({ file })),
+      maxPhotos,
+    );
     setBatch(added.map((photo) => photo.id));
     change(() => added);
     void startBatch(added, false);
@@ -360,12 +377,13 @@ function pause(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** Up to [room] chosen files as photos waiting to be read, each with a URL for its thumbnail. */
-function photosOf(files: File[], room: number): Photo[] {
-  return files.slice(0, Math.max(0, room)).map((file) => ({
+/** Up to [room] of [chosen] as photos waiting to be read, each with a URL for its thumbnail. */
+function photosOf(chosen: ChosenPhoto[], room: number): Photo[] {
+  return chosen.slice(0, Math.max(0, room)).map(({ file, upload }) => ({
     id: v7(),
     file,
-    url: URL.createObjectURL(file),
+    upload,
+    url: URL.createObjectURL(upload ?? file),
     sets: [],
     unread: [],
     cut: false,

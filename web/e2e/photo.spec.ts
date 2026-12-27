@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 
@@ -72,6 +72,35 @@ async function answerPhotos(page: Page, answerTo: (photo: Buffer) => Promise<Ans
       body: `event: answer\ndata: ${JSON.stringify(answer)}\n\n`,
     });
   });
+}
+
+/** Gathers [files] from the album on the open 카드 추가 sheet of a narrow page. */
+async function gather(
+  page: Page,
+  files: Exclude<Parameters<Locator["setInputFiles"]>[0], string | readonly string[]>,
+) {
+  await page.getByRole("button", { name: "사진", exact: true }).click();
+  await page.getByLabel("앨범에서 고르기", { exact: true }).setInputFiles(files);
+}
+
+/** The photos gathered, each by the URL it is drawn from, in the order of the strip. */
+const orderOf = (page: Page) =>
+  page
+    .locator("[data-place] button")
+    .evaluateAll((places) => places.map((place) => (place as HTMLElement).style.backgroundImage));
+
+/** Drags the photo at [from] of the strip to the place of the one at [to]. */
+async function drag(page: Page, from: number, to: number) {
+  const centre = async (at: number) => {
+    const box = await page.locator("[data-place]").nth(at).boundingBox();
+    if (!box) throw new Error("the strip draws no such photo");
+    return [box.x + box.width / 2, box.y + box.height / 2] as const;
+  };
+  const end = await centre(to);
+  await page.mouse.move(...(await centre(from)));
+  await page.mouse.down();
+  await page.mouse.move(...end, { steps: 12 });
+  await page.mouse.up();
 }
 
 /** The function's answer of [cards], and its answer when the provider failed. */
@@ -217,7 +246,7 @@ test("normalises each photo, tells of a 502 over the cards of the rest, retries 
   await page.getByRole("textbox", { name: "노트 이름", exact: true }).fill("임시");
   await page.getByRole("button", { name: "저장하고 카드 추가", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "카드 추가", exact: true })).toBeVisible();
-  await page.getByLabel("앨범에서 고르기", { exact: true }).setInputFiles([
+  await gather(page, [
     { name: "large.jpg", mimeType: "image/jpeg", buffer: largeBytes },
     {
       name: "rotated.jpg",
@@ -226,6 +255,22 @@ test("normalises each photo, tells of a 502 over the cards of the rest, retries 
     },
     { name: "small.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") },
   ]);
+  // The three are put in order by dragging, in either direction, before any is sent.
+  await expect(page.getByRole("heading", { name: "사진 3장", exact: true })).toBeVisible();
+  const [first, middle, last] = await orderOf(page);
+  await drag(page, 1, 2);
+  expect(await orderOf(page)).toEqual([first, last, middle]);
+  await expect(
+    page.getByRole("button", { name: "사진 3 크게 보기", exact: true }).first(),
+    "the photo dragged is the one shown",
+  ).toBeVisible();
+  await drag(page, 2, 0);
+  expect(await orderOf(page)).toEqual([middle, first, last]);
+  await drag(page, 0, 1);
+  expect(await orderOf(page)).toEqual([first, middle, last]);
+  await capture(page, "gathering");
+  expect(sizes).toEqual([]);
+  await page.getByRole("button", { name: "3장으로 카드 만들기", exact: true }).click();
   await allReached;
   await expect(
     page.getByRole("heading", { name: "카드를 만들고 있어요", exact: true }),
@@ -346,14 +391,18 @@ test("leaves a failed photo import by the browser's back in one step, and the ne
     const context = canvas.getContext("2d");
     if (!context) throw new Error("no canvas");
     context.fillStyle = "#c00";
-    context.fillRect(0, 0, 600, 400);
+    context.fillRect(0, 0, 300, 400);
+    context.fillStyle = "#00c";
+    context.fillRect(300, 0, 300, 400);
     const data = canvas.toDataURL("image/jpeg", 0.9);
     return data.slice(data.indexOf(",") + 1);
   });
   // The first read fails as the provider's; the next one reads a card.
   let calls = 0;
-  await answerPhotos(page, () => {
+  const sent: Buffer[] = [];
+  await answerPhotos(page, (photo) => {
     calls += 1;
+    sent.push(photo);
     return calls === 1 ? providerFailed : cardsOf(note("서울", "한국의 수도"));
   });
 
@@ -364,11 +413,30 @@ test("leaves a failed photo import by the browser's back in one step, and the ne
   const sheet = page.getByRole("dialog", { name: "카드 추가", exact: true });
   await expect(sheet).toBeVisible();
   const photo = { name: "page.jpg", mimeType: "image/jpeg", buffer: Buffer.from(jpeg, "base64") };
-  await page.getByLabel("앨범에서 고르기", { exact: true }).setInputFiles([photo]);
+  await gather(page, [photo]);
+  // Turned a quarter to the right, it is sent so: its left side is then its top.
+  await page.getByRole("button", { name: "돌리기", exact: true }).click();
+  await page.getByRole("button", { name: "카드 만들기", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "카드를 만들지 못했어요", exact: true }),
   ).toBeVisible();
   await capture(page, "failed-one");
+  expect(jpegSize(sent[0] ?? Buffer.alloc(0))).toEqual({ width: 400, height: 600 });
+  const top = await page.evaluate(
+    async (data) => {
+      const image = new Image();
+      image.src = `data:image/jpeg;base64,${data}`;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("no canvas");
+      context.drawImage(image, 0, 0);
+      return Array.from(context.getImageData(100, 50, 1, 1).data);
+    },
+    sent[0]?.toString("base64") ?? "",
+  );
+  expect(top[0], "red, as its left side was").toBeGreaterThan(150);
+  expect(top[2]).toBeLessThan(80);
 
   // One step out, with no question: nothing read would be lost (#690).
   await page.goBack();
@@ -377,7 +445,8 @@ test("leaves a failed photo import by the browser's back in one step, and the ne
 
   await addByHand(page);
   await expect(sheet).toBeVisible();
-  await page.getByLabel("앨범에서 고르기", { exact: true }).setInputFiles([photo]);
+  await gather(page, [photo]);
+  await page.getByRole("button", { name: "카드 만들기", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "카드 1장을 만들었어요", exact: true }),
   ).toBeVisible();
@@ -450,16 +519,16 @@ test("reads on while the user studies, its bar heading each page and covering no
     mimeType: "image/jpeg",
     buffer: Buffer.from(jpeg, "base64"),
   });
-  await page.getByLabel("앨범에서 고르기", { exact: true }).setInputFiles([photo("one.jpg")]);
+  await gather(page, [photo("one.jpg")]);
+  await page.getByRole("button", { name: "카드 만들기", exact: true }).click();
   await page.getByRole("button", { name: "카드 1장 추가", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   // The second import, closed while it reads.
   await addByHand(page);
   await expect(sheet).toBeVisible();
-  await page
-    .getByLabel("앨범에서 고르기", { exact: true })
-    .setInputFiles([photo("two.jpg"), photo("three.jpg")]);
+  await gather(page, [photo("two.jpg"), photo("three.jpg")]);
+  await page.getByRole("button", { name: "2장으로 카드 만들기", exact: true }).click();
   await expect(page.getByText("사진 2장 중 0장 읽음", { exact: true })).toBeVisible();
   await expect(
     page.getByText("이 탭을 닫거나 새로 고치면 읽기를 멈춰요", { exact: true }),

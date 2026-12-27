@@ -206,18 +206,13 @@ describe("the deck page", () => {
     // The address keeps no trace of it, so a reload or a back does not open the sheet again.
     expect(window.location.search).toBe("");
     const sheet = within(screen.getByRole("dialog", { name: "카드 추가" }));
-    // Its rows are their names alone, the four ways the web has.
+    // 사진 first, then the other two ways the web has.
     expect(
       sheet
         .getAllByRole("button")
         .filter((row) => row.getAttribute("aria-label") !== "닫기")
         .map((row) => row.textContent),
-    ).toEqual(["직접 입력", "엑셀·CSV 파일"]);
-    expect(
-      ["사진 찍기", "앨범에서 고르기"].map(
-        (name) => sheet.getByLabelText(name, { selector: "input" }).closest("label")?.textContent,
-      ),
-    ).toEqual(["사진 찍기", "앨범에서 고르기"]);
+    ).toEqual(["사진", "엑셀·CSV 파일", "직접 입력"]);
   });
 
   it("opens the 카드 추가 sheet from the header's 카드 추가", async () => {

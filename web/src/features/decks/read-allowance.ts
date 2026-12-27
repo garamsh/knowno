@@ -3,22 +3,19 @@
 import { createClient } from "@/supabase/server";
 import { readUserId } from "@/supabase/session";
 import { field } from "@/supabase/row";
+import { readMyPlan } from "@/features/account";
 import { requestTimeoutMs } from "@/supabase/failure";
 
-/**
- * The current plan's period and remaining photos, or `unlimited` when no limit applies to the user
- * (스페셜, which every admin is on; ADR 0177).
- */
-export type Allowance =
-  | { kind: "limited"; remaining: number; limit: number; period: "day" | "month" }
-  | { kind: "unlimited" };
+import { type Allowance, defaultPick } from "./photo-allowance";
+
 /** Reads the same allowance as the phone, or null while the read fails; the extraction function enforces the quota. */
 export async function readAllowance(): Promise<Allowance | null> {
   const client = await createClient();
   if ("failure" in (await readUserId(client))) return null;
-  const result = await client
-    .rpc("extraction_allowance")
-    .abortSignal(AbortSignal.timeout(requestTimeoutMs));
+  const [result, plan] = await Promise.all([
+    client.rpc("extraction_allowance").abortSignal(AbortSignal.timeout(requestTimeoutMs)),
+    readMyPlan().catch(() => null),
+  ]);
   const row: unknown = Array.isArray(result.data) ? result.data[0] : null;
   const limit = field(row, "photo_limit");
   const used = field(row, "used");
@@ -32,6 +29,10 @@ export async function readAllowance(): Promise<Allowance | null> {
     (period !== "day" && period !== "month")
   )
     return null;
-  if (limit === null) return { kind: "unlimited" };
-  return { kind: "limited", remaining: Math.max(0, limit - used), limit, period };
+  const picked = field(row, "pick_photos");
+  const pick =
+    typeof picked === "number" && Number.isInteger(picked) && picked > 0 ? picked : defaultPick;
+  if (limit === null) return { kind: "unlimited", pick };
+  const free = plan?.plan === "free" && plan.source === "none";
+  return { kind: "limited", remaining: Math.max(0, limit - used), limit, period, pick, free };
 }

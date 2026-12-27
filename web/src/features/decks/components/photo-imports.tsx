@@ -2,18 +2,32 @@
 
 import { createContext, type ReactNode, use, useState } from "react";
 import type { Deck } from "../library";
+import type { ChosenPhoto } from "../hooks/use-photo-reading";
+import { PhotoGathering } from "./photo-gathering";
 import { PhotoImport } from "./photo-import";
 
 /** Another way to add a note's cards, which an unavailable photo import offers in its place. */
 export type AddInstead = (way: "manual" | "file") => void;
 
-/** The tab's one photo import: the deck it adds to and the photos it reads. */
-type Job = { id: number; deck: Deck; camera: boolean; files: File[]; addInstead: AddInstead };
+/**
+ * The tab's one photo import: the deck it adds to, the files picked for it, and the photos it reads
+ * once the user has gathered them.
+ */
+type Job = {
+  id: number;
+  deck: Deck;
+  camera: boolean;
+  files: File[];
+  chosen?: ChosenPhoto[];
+  /** The user it is of; null until the server has said. */
+  owner: string | null;
+  addInstead: AddInstead;
+};
 
 type PhotoImportsValue = {
   /**
-   * Starts reading [files] into [deck] and shows the import, or, while one is under way, shows that
-   * one and reads nothing new.
+   * Shows [files] to gather photos from, which are then read into [deck], or, while an import is
+   * under way, shows that one and takes nothing new.
    */
   start: (deck: Deck, camera: boolean, files: File[], addInstead: AddInstead) => void;
   /** Shows the import under way; null while there is none. */
@@ -35,7 +49,7 @@ export function PhotoImports({ children }: { children: ReactNode }) {
   const value: PhotoImportsValue = {
     start(deck, camera, files, addInstead) {
       if (!job) {
-        setJob({ id: next, deck, camera, files, addInstead });
+        setJob({ id: next, deck, camera, files, owner: null, addInstead });
         setNext(next + 1);
       }
       setShown(true);
@@ -48,12 +62,26 @@ export function PhotoImports({ children }: { children: ReactNode }) {
   };
   return (
     <PhotoImportsContext value={value}>
-      {job && (
+      {job && !job.chosen && (
+        <PhotoGathering
+          key={`gathering ${String(job.id)}`}
+          files={job.files}
+          make={(chosen, owner) => {
+            setJob({ ...job, chosen, owner });
+          }}
+          close={() => {
+            setJob(null);
+            setShown(false);
+          }}
+        />
+      )}
+      {job?.chosen && (
         <PhotoImport
           key={job.id}
           deck={job.deck}
           camera={job.camera}
-          files={job.files}
+          chosen={job.chosen}
+          firstOwner={job.owner}
           shown={shown}
           open={() => {
             setShown(true);
