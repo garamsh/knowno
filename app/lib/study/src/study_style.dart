@@ -181,7 +181,7 @@ abstract final class StudyStyle {
 
   /// The heights of the two cards in a body [body] high under the top bar:
   /// what the gaps and the guide's row leave, shared as [previousHeight] to
-  /// [currentHeight], the completion card's place included.
+  /// [currentHeight].
   static ({double previous, double current}) cardHeights(double body) {
     final left = body - topGap - cardGap - guideRow - currentBottomGap;
     if (left <= 0) return (previous: 0, current: 0);

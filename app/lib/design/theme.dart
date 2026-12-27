@@ -288,6 +288,15 @@ abstract final class AppType {
     fontWeight: FontWeight.w400,
   );
 
+  /// What a session finished, in two lines on the sky: 40/50, Jua.
+  static const heroTitle = TextStyle(
+    fontFamily: appDisplayFontFamily,
+    fontFamilyFallback: _displayFallback,
+    fontSize: 40,
+    height: 50 / 40,
+    fontWeight: FontWeight.w400,
+  );
+
   /// A section's title and a figure's unit: 20/28, Jua.
   static const headline = TextStyle(
     fontFamily: appDisplayFontFamily,

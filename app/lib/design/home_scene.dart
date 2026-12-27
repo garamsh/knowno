@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 
-import '../../design/theme.dart';
+import 'theme.dart';
 
 part 'home_scene_drawings.dart';
 
@@ -17,6 +17,10 @@ bool homeSceneMoves = true;
 
 /// How high the ground's crest rises above the sky's foot at its sides.
 const homeHill = 32.0;
+
+/// How far over the sky's foot the mascot's box ends, its feet a little below
+/// the hill's crest.
+const homeMascotFoot = homeHill - AppSpace.s8;
 
 /// How far below the ridge a tree stands.
 const _sink = 2.0;

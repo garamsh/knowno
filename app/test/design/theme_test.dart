@@ -560,7 +560,7 @@ const _coverDrawings = 'lib/deck/src/cover_drawings.dart';
 const _iconDrawings = 'lib/design/app_icon_drawings.dart';
 
 /// 홈's scene, which `make brand` writes from `tools/brand/home-scene/`.
-const _sceneDrawings = 'lib/home/src/home_scene_drawings.dart';
+const _sceneDrawings = 'lib/design/home_scene_drawings.dart';
 
 /// `CardText`, which fits a card side's text by scaling the `AppType` style
 /// it is given; it is `deck`'s, since `deck` alone draws cards.

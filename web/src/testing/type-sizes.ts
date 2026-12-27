@@ -17,6 +17,7 @@ const styles = new Map(
 const outside = new Set([
   "figure",
   "hero-figure",
+  "hero-title",
   "hero-words",
   "front",
   "back",

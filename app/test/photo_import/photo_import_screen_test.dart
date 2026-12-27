@@ -1465,7 +1465,9 @@ void main() {
         await tester.pumpAndSettle();
         expect(full.client.calls, isEmpty);
         expect(
-          _shown("You've used today's 30 photos. Try again tomorrow."),
+          _shown(
+            "You've used all 30 pages for today. You can use more tomorrow.",
+          ),
           findsOneWidget,
         );
         await full.close();
@@ -1526,7 +1528,7 @@ void main() {
         await import.answerCall(1, {'chien': 'dog'});
         await tester.pumpAndSettle();
         expect(
-          _shownContaining("You've used today's 30 photos."),
+          _shownContaining("You've used all 30 pages for today."),
           findsOneWidget,
         );
         expect(_shown('Try again'), findsNothing, reason: 'no retry past it');
@@ -3827,7 +3829,7 @@ void main() {
       ),
       (
         const PhotoLimitReached(limit: 30, period: LimitPeriod.day),
-        "You've used today's 30 photos. Try again tomorrow.",
+        "You've used all 30 pages for today. You can use more tomorrow.",
         false,
         false,
       ),
@@ -3845,13 +3847,13 @@ void main() {
       ),
       (
         const PhotoLimitReached(limit: 50, period: LimitPeriod.day),
-        "You've used today's 50 photos. Try again tomorrow.",
+        "You've used all 50 pages for today. You can use more tomorrow.",
         false,
         false,
       ),
       (
         const PhotoLimitReached(limit: 10, period: LimitPeriod.month),
-        "You've used this month's 10 photos. Try again on the 1st of next month.",
+        "You've used all 10 pages for this month. You can use more on the 1st of next month.",
         false,
         false,
       ),
@@ -4019,7 +4021,9 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          _shown("You've used today's 30 photos. Try again tomorrow."),
+          _shown(
+            "You've used all 30 pages for today. You can use more tomorrow.",
+          ),
           findsOneWidget,
         );
         await import.tap(_shown('Learn about Plus'));
@@ -4031,7 +4035,9 @@ void main() {
         none.client.fail(limit);
         await tester.pumpAndSettle();
         expect(
-          _shown("You've used today's 30 photos. Try again tomorrow."),
+          _shown(
+            "You've used all 30 pages for today. You can use more tomorrow.",
+          ),
           findsOneWidget,
           reason: 'control: the limit is shown as before',
         );
