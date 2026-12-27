@@ -315,7 +315,7 @@ The `extract-cards` Edge Function that turns a photo of clear study material, su
 #### Photo
 
 - The camera and the library are `image_picker`'s system camera and its multi-image picker with a limit, each asked for at most 2048 px per side, without full metadata so the library needs no photo-library permission. The settings page is iOS's `app-settings:` address, opened through `url_launcher`.
-- Every photo is decoded, turned upright by its EXIF orientation, scaled so its long side is at most 2048 px keeping its aspect ratio, and encoded as JPEG at quality 85, stepping down to 40 until it is at most 6 MiB. This runs on a background isolate with the pure-Dart `image` package.
+- Every photo is decoded, turned upright by its EXIF orientation, scaled so its long side is at most 2048 px keeping its aspect ratio, and encoded as JPEG at quality 85, stepping down to 40 until it is at most 6 MiB. It holds the pixels and their colour profile, and no EXIF ([ADR 0298](adr/0298-let-a-picture-leave-as-its-pixels-their-colours-and-its-orientation-alone.md)). This runs on a background isolate with the pure-Dart `image` package.
 - A file `image` cannot decode, such as a HEIC photo, is `PhotoUnreadable`.
 
 #### Request and failures
@@ -357,7 +357,7 @@ The `extract-cards` Edge Function that turns a photo of clear study material, su
 - `app/test/widget_test.dart` composes the app with and without an extraction client and checks that the photo button follows, and that a photo import a closed app left is offered on opening and reads only its unread photo when resumed. Over the composed app, an import left reading goes on while the user studies: its bar is not drawn over the import it opens, heads study with study laid out below it, counts while a card is answered, ends with no dialog and study still open, and opens the read cards; a failure while the user is away shows in the bar, which opens it.
 - In `photo_import_screen_test.dart`, the bar says how many photos failed once only failed ones are left, against one still reading, and an import started while one reads opens the one reading and takes no photo.
 - `app/test/photo_import/job_store_test.dart` runs `FileImportJobStore` over a temporary directory: a photo that cannot be written and one whose file is gone are `PhotoNotKept`, against one written and read back.
-- `app/test/photo_import/photo_test.dart` checks the downscaling: aspect ratio, long side, size limit and orientation.
+- `app/test/photo_import/photo_test.dart` checks the downscaling: aspect ratio, long side, size limit, each of the eight orientations, and nothing sent beside the pixels and their colour profile.
 - `app/test/photo_import/permissions_test.dart` reads `Info.plist`, both `InfoPlist.strings`, the Xcode project and the Android manifest: the camera, library and microphone descriptions present, and no camera permission on Android.
 - No test or CI job calls the deployed function.
 
