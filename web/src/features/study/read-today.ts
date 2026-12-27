@@ -94,6 +94,13 @@ export const weekDays = 7;
 /** How many card ids one request filters on, so its URL stays short. */
 const idsPerRequest = 100;
 
+/** The time zone the browser names in its cookie, or `fallbackTimeZone`. */
+export async function readTimeZone(): Promise<string> {
+  return parseTimeZone(
+    (await cookies()).getAll().find((cookie) => cookie.name === timeZoneCookie)?.value,
+  );
+}
+
 /** Reads [Today], or a server failure, or `unreadable` for a row this version cannot read. */
 export async function readToday(
   options: { streak?: boolean; week?: boolean } = {},
@@ -101,9 +108,7 @@ export async function readToday(
   const supabase = await createClient();
   const session = await readUserId(supabase);
   if ("failure" in session) return session;
-  const timeZone = parseTimeZone(
-    (await cookies()).getAll().find((cookie) => cookie.name === timeZoneCookie)?.value,
-  );
+  const timeZone = await readTimeZone();
   const now = Date.now();
   const start = studyDayStart(now, timeZone);
   const reviews = (columns: string, counted: boolean) =>

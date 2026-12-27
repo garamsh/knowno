@@ -233,10 +233,11 @@ class StudySession extends ChangeNotifier {
     required this._random,
     required this._onFailure,
     this._offsetAt = localOffsetAt,
-  }) {
+  }) : _cards = cards {
     _load(decks, cards);
   }
 
+  final DeckRepository _cards;
   final StudyRepository _repository;
   final Random _random;
   final Scheduler _scheduler;
@@ -638,7 +639,7 @@ class StudySession extends ChangeNotifier {
       final every = await cards.everyDeck();
       final whole = every == null || setEquals(every.ids, decks.ids)
           ? plan
-          : await _planOver(every, cards, storedSince);
+          : await _planOver(_repository, every, _day, storedSince);
       _queue.addAll(orderQueue(plan.selected, _random));
       _models = await _repository.scheduleModels();
       plan.relearn.forEach(_putBack);
@@ -687,16 +688,17 @@ class StudySession extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
-  /// The day's plan over [decks], the decks of the account, with the [stored]
-  /// answers of the day.
+  /// The plan of [day] over [decks], the decks of the account, with the
+  /// [stored] answers of the day.
   Future<DayPlan> _planOver(
+    StudyRepository repository,
     DeckSelection decks,
-    DeckRepository cards,
+    StudyDay day,
     List<StoredAnswer> stored,
   ) async {
-    final (read, states) = await readDatedCards(decks, cards, _repository);
+    final (read, states) = await readDatedCards(decks, _cards, repository);
     final ids = {for (final card in read) card.id};
-    return dayPlanOf(read, states, _day, [
+    return dayPlanOf(read, states, day, [
       for (final answer in stored)
         if (ids.contains(answer.card))
           (card: answer.card, answer: answer.answer, at: answer.at),
@@ -710,9 +712,32 @@ class StudySession extends ChangeNotifier {
     super.dispose();
   }
 
+  /// The goal of the study day holding [now] over every deck, from what
+  /// [repository] reads, or null while the day holds no answer.
+  Future<DayGoal?> _goalOn(StudyRepository repository, DateTime now) async {
+    final (:day, load: _, started: _, dailyMinutes: _) = await readStudyDay(
+      repository,
+      now,
+      _offsetAt,
+    );
+    final stored = await repository.answersSince(day.start);
+    if (stored.isEmpty) return null;
+    final every = await _cards.everyDeck();
+    if (every == null) return null;
+    final plan = await _planOver(repository, every, day, stored);
+    return DayGoal(
+      date: studyDateOf(day.start, _offsetAt),
+      done: plan.done.length,
+      left: plan.left,
+      answered: true,
+    );
+  }
+
   /// Meets the day once its goal is, before the listeners read the streak. A
-  /// day whose goal is not kept is met by its first answer.
+  /// day whose goal is not kept is met by its first answer. An answer too long
+  /// after the day meets it no more ([stillFinishes]).
   void _meet() {
+    if (!stillFinishes(_day.end, _clock())) return;
     final goal = _goal.at(_doneToday);
     _met = _met || goal.met || !keepsGoal(goal.date);
   }
@@ -720,13 +745,16 @@ class StudySession extends ChangeNotifier {
   /// Queues the rescheduling of [card] behind every earlier write to the
   /// repository, this session's and any closed one's: its written answers in
   /// this session, as they stand now, stored with the state all its answers
-  /// lead to and the day's goal as they leave it.
+  /// lead to and the day's goal as they leave it: of the day the session opened
+  /// in, or once an answer finishes that one no more ([stillFinishes]), of the
+  /// day it is given in.
   void _write(CardId card) {
     final history = [
       for (final answered in _answers)
         if (answered.card.id == card) answered.review,
     ];
-    final goal = _goal.at(_doneToday);
+    final now = _clock();
+    final opened = stillFinishes(_day.end, now) ? _goal.at(_doneToday) : null;
     _writes = _repository.queueWrite(() async {
       try {
         await _repository.record(
@@ -734,7 +762,7 @@ class StudySession extends ChangeNotifier {
           history,
           _scheduler.fold,
           at: _clock(),
-          goal: goal,
+          goal: (repository) async => opened ?? await _goalOn(repository, now),
         );
       } on StudyFailure catch (failure) {
         _onFailure(failure);

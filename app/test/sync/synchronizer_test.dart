@@ -676,7 +676,8 @@ void main() {
       DateTime date, {
       required int done,
       required int left,
-    }) => device.study.saveGoal(
+    }) => storeGoal(
+      device.db,
       DayGoal(date: date, done: done, left: left, answered: true),
       at: device.now,
     );

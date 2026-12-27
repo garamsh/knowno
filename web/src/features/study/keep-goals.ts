@@ -1,16 +1,24 @@
 import "server-only";
 
-import type { CardId } from "@/features/decks";
+import { type CardId, type LibraryFailure, readDeckList } from "@/features/decks";
 import { classifyFailure, requestTimeoutMs, type ServerFailure } from "@/supabase/failure";
 import { field, parseTime } from "@/supabase/row";
 import { createClient } from "@/supabase/server";
 import { readUserId } from "@/supabase/session";
 
+import { readyServerEngine } from "./engine-server";
 import { studyDateOf, studyDayEnd, studyDayStart } from "./queue";
-import { newCardsOn, readStreakBefore, type Today, weekDays } from "./read-today";
+import {
+  newCardsOn,
+  readStreakBefore,
+  readTimeZone,
+  readToday,
+  type Today,
+  weekDays,
+} from "./read-today";
 import { parseGoal } from "./study-days";
 import { type DayGoal, firstGoalDay, goalOf, goalRow, restDay } from "./study-goals";
-import { type DayPlan, leftOf } from "./today-list";
+import { type DayPlan, dayPlanOf, leftOf } from "./today-list";
 
 /** What the goals kept say of the days up to today. */
 export type KeptDays = {
@@ -123,6 +131,28 @@ export async function keepGoals(
   // The days kept now held no card, so the streak before them goes on over them.
   const before = await readStreakBefore(supabase, day.start, timeZone);
   return "failure" in before ? before : kept(before.streak);
+}
+
+/**
+ * Keeps today's goal as the answers stored now leave it, for an answer that came with none: one given
+ * too long after the day its session opened in (`stillFinishes`). Returns why it could not, or null.
+ */
+export async function keepToday(): Promise<LibraryFailure | null> {
+  const timeZone = await readTimeZone();
+  if (studyDateOf(studyDayStart(Date.now(), timeZone), timeZone) < firstGoalDay) return null;
+  const [whole, today, engine] = await Promise.all([
+    readDeckList(),
+    readToday(),
+    readyServerEngine(),
+  ]);
+  if ("failure" in whole) return whole.failure;
+  if ("failure" in today) return today.failure;
+  if ("failure" in engine) return engine.failure;
+  const { answers, states, day } = today.today;
+  if (answers.length === 0) return null;
+  const { cards } = whole.library;
+  const kept = await keepGoals(today.today, cards, dayPlanOf(cards, states, day, answers));
+  return "failure" in kept ? kept.failure : null;
 }
 
 /**

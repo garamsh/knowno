@@ -18,6 +18,14 @@ export function goalOf(day: string, done: number, left: number): DayGoal {
   return { day, goal: done + left, finished: done, met: left === 0 };
 }
 
+/** How long after its study day ended a session still finishes it: until 07:00. */
+const finishedLateMs = 3 * 3_600_000;
+
+/** Whether an answer given at [now] still finishes the study day that ended at [end], in a session opened in it. */
+export function stillFinishes(end: number, now: number): boolean {
+  return now < end + finishedLateMs;
+}
+
 /** A [day] that held no card. */
 export function restDay(day: string): DayGoal {
   return { day, goal: 0, finished: 0, met: false };

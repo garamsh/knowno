@@ -5,7 +5,7 @@ import type { Card, CardId } from "@/features/decks";
 import type { Answer, AnswerWrite, SessionReview } from "./answer-write";
 import { type CardStates, orderQueue, reinsert, type SelectedQueue } from "./queue";
 import { type Random, seededRandom } from "./random";
-import { type DayGoal, goalWith, type SessionGoal } from "./study-goals";
+import { type DayGoal, goalWith, type SessionGoal, stillFinishes } from "./study-goals";
 import { cappedMs, type Pace, sessionMinutes } from "./study-time";
 import { todayOf } from "./today-list";
 import { type GivenAnswer, type Model, repeatAt, WaitingCards } from "./waiting-cards";
@@ -277,12 +277,18 @@ export class StudySession {
     this.bringWaiting(now);
     this.show(now);
     this.snapshot = this.build();
-    return { cardId: card.id, review, change: "answer", editedAt: now, ...this.dayGoal() };
+    return { cardId: card.id, review, change: "answer", editedAt: now, ...this.dayGoal(now) };
   }
 
-  /** The day's goal as the session's answers leave it, for the write that changed it. */
-  private dayGoal(): { goal?: DayGoal } {
-    return this.plan.goal ? { goal: goalWith(this.plan.goal, this.snapshot.done) } : {};
+  /**
+   * The day's goal as the session's answers leave it, for the write that changed it at [now]. Once
+   * an answer finishes the day no more (`stillFinishes`) there is none, and the server counts the
+   * day the answer is given in.
+   */
+  private dayGoal(now: number): { goal?: DayGoal } {
+    return this.plan.goal && stillFinishes(this.plan.day.end, now)
+      ? { goal: goalWith(this.plan.goal, this.snapshot.done) }
+      : {};
   }
 
   /**
@@ -395,7 +401,7 @@ export class StudySession {
       review: answered.review,
       change: "toggle",
       editedAt: now,
-      ...this.dayGoal(),
+      ...this.dayGoal(now),
     };
   }
 
@@ -475,10 +481,13 @@ export class StudySession {
       this.plan.day,
     );
     const done = [...places.values()].filter((place) => place === "done").length;
-    // A day once met stays so, and one whose goal is not kept is met by its first answer.
+    // A day once met stays so, and one whose goal is not kept is met by its first answer. An answer
+    // too long after the day meets it no more.
     this.met ||=
       this.plan.today.met ||
-      (this.answers.length > 0 && (!this.plan.goal || goalWith(this.plan.goal, done).met));
+      (this.answers.length > 0 &&
+        stillFinishes(this.plan.day.end, this.clock()) &&
+        (!this.plan.goal || goalWith(this.plan.goal, done).met));
     const earlier = this.answers.length === 0 ? this.plan.earlier : null;
     const answered = new Set([
       ...this.plan.today.answers.map(({ cardId }) => cardId),

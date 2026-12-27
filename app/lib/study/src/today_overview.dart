@@ -135,6 +135,7 @@ class _TodayOverviewReaderState extends ConsumerState<TodayOverviewReader>
           answered: true,
         ),
         at: now,
+        offsetAt: zone,
       );
     }
     final days = <DateTime>[start];

@@ -94,14 +94,18 @@ class _UnreadableStates implements StudyRepository {
     List<Review> reviews,
     Fold fold, {
     required DateTime at,
-    DayGoal? goal,
+    Future<DayGoal?> Function(StudyRepository repository)? goal,
   }) => throw UnimplementedError();
 
   @override
   Future<void> settleGoals(DateTime now, UtcOffsetAt offsetAt) async {}
 
   @override
-  Future<void> saveGoal(DayGoal goal, {required DateTime at}) async {}
+  Future<void> saveGoal(
+    DayGoal goal, {
+    required DateTime at,
+    UtcOffsetAt offsetAt = localOffsetAt,
+  }) async {}
 
   @override
   Future<int?> dailyMinutes() => throw UnimplementedError();
