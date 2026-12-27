@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../design/app_button.dart';
+import '../../design/app_notice.dart';
 import '../../design/bottom_actions.dart';
 import '../../design/app_sheet.dart';
 import '../../design/screen_skeleton.dart';
@@ -195,7 +196,7 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
       _mediaStored(media);
       setState(() => draft.image.choose(media, picked));
     } on MediaUnreadable {
-      messenger.showSnackBar(SnackBar(content: Text(failed)));
+      messenger.showSnackBar(AppNotice(failed));
     }
   }
 

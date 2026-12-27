@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../deck/deck.dart';
 import '../../design/app_button.dart';
 import '../../design/app_list_row.dart';
+import '../../design/app_notice.dart';
 import '../../design/app_sheet.dart';
 import '../../design/app_text_field.dart';
 import '../../design/theme.dart';
@@ -34,7 +35,7 @@ Future<void> showPublishSheet(
         _PublishSheet(sharing: sharing, deck: deck, openCard: openCard),
   );
   if (message != null) {
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    messenger.showSnackBar(AppNotice(message));
   }
 }
 

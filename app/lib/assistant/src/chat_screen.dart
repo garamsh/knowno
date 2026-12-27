@@ -11,6 +11,7 @@ import '../../design/app_button.dart';
 import '../../design/app_choice.dart';
 import '../../design/app_chip.dart';
 import '../../design/app_menu.dart';
+import '../../design/app_notice.dart';
 import '../../design/app_sheet.dart';
 import '../../design/app_text_field.dart';
 import '../../design/mascot.dart';
@@ -125,9 +126,7 @@ class _AssistantChatScreenState extends ConsumerState<AssistantChatScreen> {
           }
       }
     } on PhotoImportFailure {
-      messenger.showSnackBar(
-        SnackBar(content: Text(l10n.assistantPhotoPickFailed)),
-      );
+      messenger.showSnackBar(AppNotice(l10n.assistantPhotoPickFailed));
     }
     if (!mounted) return;
     setState(() => _staged.addAll(added.take(room)));
@@ -989,7 +988,7 @@ Future<void> _openLink(BuildContext context, Uri uri) async {
   } on PlatformException {
     // Said below, as a link that did not open.
   }
-  messenger.showSnackBar(SnackBar(content: Text(notOpened)));
+  messenger.showSnackBar(AppNotice(notOpened));
 }
 
 /// A line of what is true under a reply, read as a status while [status].
