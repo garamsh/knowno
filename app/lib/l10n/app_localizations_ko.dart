@@ -979,12 +979,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String dailyLimitReachedOf(int limit) {
-    return '오늘 사진으로 만들 수 있는 $limit장을 다 썼어요. 내일 다시 시도해 주세요.';
+    return '오늘 $limit장을 다 썼어요. 내일 다시 쓸 수 있어요.';
   }
 
   @override
   String monthlyLimitReachedOf(int limit) {
-    return '이번 달 사진으로 만들 수 있는 $limit장을 다 썼어요. 다음 달 1일에 다시 시도해 주세요.';
+    return '이번 달 $limit장을 다 썼어요. 다음 달 1일에 다시 쓸 수 있어요.';
   }
 
   @override
@@ -1035,7 +1035,13 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String publicDeckLine(String owner, int cards, int copies) {
-    return '$owner · 카드 $cards장 · 가져오기 $copies회';
+    String _temp0 = intl.Intl.pluralLogic(
+      copies,
+      locale: localeName,
+      other: ' · 가져오기 $copies회',
+      zero: '',
+    );
+    return '$owner · 카드 $cards장$_temp0';
   }
 
   @override
