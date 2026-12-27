@@ -513,7 +513,7 @@ describe("the privacy policy", () => {
     const purposes = within(screen.getByRole("region", { name: "개인정보의 이용 목적" }));
     expect(
       purposes.getByText(
-        "학습 기록(답한 때, 걸린 시간, “안다” 또는 “모른다”)으로 무엇을 자주 틀리는지, 공부가 어떻게 이어지는지 보여 줘요.",
+        "학습 기록(답한 때, 걸린 시간, “안다” 또는 “모른다”, 날마다의 목표 장수와 마친 장수)으로 무엇을 자주 틀리는지, 공부가 어떻게 이어지는지 보여 줘요.",
       ),
     ).toBeInTheDocument();
     const changes = within(screen.getByRole("region", { name: "시행일과 변경" }));
