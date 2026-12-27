@@ -74,7 +74,10 @@ abstract final class AppRadius {
   /// A note's cover, inside a row.
   static const cover = 14.0;
 
-  /// A field.
+  /// The tab bar.
+  static const bar = 28.0;
+
+  /// A field, and a button that is its icon alone in a screen's header.
   static const field = 18.0;
 
   /// A pull-down menu, such as a photo import section's form menu.
@@ -125,8 +128,11 @@ abstract final class AppSize {
   /// A sheet's drag handle.
   static const handle = Size(44, 5);
 
-  /// A deck row's initial tile.
-  static const deckTile = 46.0;
+  /// A note's cover on its row.
+  static const cover = 56.0;
+
+  /// A button of a list screen's header that is its icon alone.
+  static const headerButton = 48.0;
 
   /// The height a photo is drawn at in a note's card list, its width
   /// following from its aspect ratio (#629).
@@ -339,14 +345,48 @@ abstract final class AppType {
     fontWeight: FontWeight.w400,
   );
 
-  /// A study card's front: 42/46, extra bold Pretendard, never Jua, so a
+  /// An action the screen offers in passing: 14/20, semibold.
+  static const offer = TextStyle(
+    fontFamily: appFontFamily,
+    fontSize: 14,
+    height: 20 / 14,
+    fontWeight: FontWeight.w600,
+  );
+
+  /// Study's count of the day's cards beside its bar: 16/20, medium, the cards
+  /// done in extra bold.
+  static const count = TextStyle(
+    fontFamily: appFontFamily,
+    fontSize: 16,
+    height: 20 / 16,
+    fontWeight: FontWeight.w500,
+  );
+
+  /// A study card's front: 42/50, extra bold Pretendard, never Jua, so a
   /// card's text is one face whatever its script.
   static const front = TextStyle(
     fontFamily: appFontFamily,
     fontSize: 42,
-    height: 46 / 42,
+    height: 50 / 42,
     fontWeight: FontWeight.w800,
     letterSpacing: -0.6,
+  );
+
+  /// The front of the card answered last, over its back: 30/38, extra bold.
+  static const previousFront = TextStyle(
+    fontFamily: appFontFamily,
+    fontSize: 30,
+    height: 38 / 30,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.6,
+  );
+
+  /// The back of the card answered last, under its front: 19/28, medium.
+  static const previousBack = TextStyle(
+    fontFamily: appFontFamily,
+    fontSize: 19,
+    height: 28 / 19,
+    fontWeight: FontWeight.w500,
   );
 
   /// A study card's back: 20/28, semibold.
@@ -553,6 +593,7 @@ final class AppColors extends ThemeExtension<AppColors> {
     required this.heroButton,
     required this.onHeroButton,
     required this.bar,
+    required this.quietIcon,
     required this.scrim,
     required this.brand,
     required this.know,
@@ -561,6 +602,8 @@ final class AppColors extends ThemeExtension<AppColors> {
     required this.dontKnowText,
     required this.dontKnowEdge,
     required this.onDontKnowText,
+    required this.knowLine,
+    required this.dontKnowLine,
     required this.shadow,
     required this.chartQuiet,
     required this.recallStrong,
@@ -585,12 +628,7 @@ final class AppColors extends ThemeExtension<AppColors> {
     required this.dayText,
     required this.todayRing,
     required this.streakNumber,
-    required this.deckBlue,
-    required this.deckSky,
     required this.deckPeach,
-    required this.deckAmber,
-    required this.deckSlate,
-    required this.deckSand,
   });
 
   /// Light tokens: navy ink on white surfaces over a pale blue ground, each
@@ -622,6 +660,7 @@ final class AppColors extends ThemeExtension<AppColors> {
     heroButton: Color(0xFFFFFFFF),
     onHeroButton: Color(0xFF2547D0),
     bar: Color(0xFFFFFFFF),
+    quietIcon: Color(0xFF8492BE),
     scrim: Color(0x66000000),
     brand: Color(0xFF2547D0),
     know: Color(0xFF14683F),
@@ -630,6 +669,8 @@ final class AppColors extends ThemeExtension<AppColors> {
     dontKnowText: Color(0xFFA3202F),
     dontKnowEdge: Color(0xFF7A1622),
     onDontKnowText: Color(0xFFFFFFFF),
+    knowLine: Color(0xFF1D8A54),
+    dontKnowLine: Color(0xFFD4483A),
     shadow: Color(0xFF13224A),
     chartQuiet: Color(0xFF6F86D9),
     recallStrong: Color(0xFF1E9E6A),
@@ -654,12 +695,7 @@ final class AppColors extends ThemeExtension<AppColors> {
     dayText: Color(0xFF26325C),
     todayRing: Color(0xFFCF4434),
     streakNumber: Color(0xFF2140C0),
-    deckBlue: Color(0xFFDCE6FF),
-    deckSky: Color(0xFFE0F0FA),
     deckPeach: Color(0xFFFFE3DC),
-    deckAmber: Color(0xFFFFE9A8),
-    deckSlate: Color(0xFFE3E8F2),
-    deckSand: Color(0xFFF2EAD8),
   );
 
   /// Dark tokens: pale ink on deep navy surfaces, the primary lightened, and
@@ -691,6 +727,7 @@ final class AppColors extends ThemeExtension<AppColors> {
     heroButton: Color(0xFFFFFFFF),
     onHeroButton: Color(0xFF2547D0),
     bar: Color(0xFF2C3A60),
+    quietIcon: Color(0xFF7F8DBA),
     scrim: Color(0x99000000),
     brand: Color(0xFF1A2F78),
     know: Color(0xFF8CE6BC),
@@ -699,6 +736,8 @@ final class AppColors extends ThemeExtension<AppColors> {
     dontKnowText: Color(0xFFFFA8BA),
     dontKnowEdge: Color(0xFFD97C92),
     onDontKnowText: Color(0xFF1D1833),
+    knowLine: Color(0xFF55B784),
+    dontKnowLine: Color(0xFFFF9C8C),
     shadow: Color(0xFF000000),
     chartQuiet: Color(0xFF6890E2),
     recallStrong: Color(0xFF4FD69C),
@@ -723,12 +762,7 @@ final class AppColors extends ThemeExtension<AppColors> {
     dayText: Color(0xFFD5DEF5),
     todayRing: Color(0xFFFF9C8C),
     streakNumber: Color(0xFF9CC0FF),
-    deckBlue: Color(0xFF2C3A66),
-    deckSky: Color(0xFF1D3A50),
     deckPeach: Color(0xFF4A3330),
-    deckAmber: Color(0xFF4A3B1E),
-    deckSlate: Color(0xFF323B52),
-    deckSand: Color(0xFF433C30),
   );
 
   /// The screen's background, under every surface.
@@ -813,6 +847,9 @@ final class AppColors extends ThemeExtension<AppColors> {
   /// the dark.
   final Color bar;
 
+  /// The icon of a tab that is not the current one.
+  final Color quietIcon;
+
   /// What a sheet or a dialog dims the screen behind it with: black at 40% in
   /// the light theme and 60% in the dark, never a brand tint (issue #717).
   final Color scrim;
@@ -833,6 +870,13 @@ final class AppColors extends ThemeExtension<AppColors> {
   /// The edge a destructive fill sits on.
   final Color dontKnowEdge;
   final Color onDontKnowText;
+
+  /// The line around a card answered "Know" and the mark at its corner; 3:1 on
+  /// [surface] and [ground], never text (ADR 0339).
+  final Color knowLine;
+
+  /// The same of a card answered "Don't know".
+  final Color dontKnowLine;
 
   /// The colour of every shadow, before its opacity.
   final Color shadow;
@@ -900,15 +944,8 @@ final class AppColors extends ThemeExtension<AppColors> {
   /// Derived, so the web's token set needs no colour of its own.
   Color get pressed => ink.withValues(alpha: 0.1);
 
-  /// The deck palette, the colours a deck's tile takes: blue, sky, peach,
-  /// amber, slate and sand, none green or red, which mean "Know" and "Don't
-  /// know".
-  final Color deckBlue;
-  final Color deckSky;
+  /// The peach behind 말랑이's face beside the chat.
   final Color deckPeach;
-  final Color deckAmber;
-  final Color deckSlate;
-  final Color deckSand;
 
   /// The tokens of [context]'s theme.
   static AppColors of(BuildContext context) =>
@@ -943,6 +980,7 @@ final class AppColors extends ThemeExtension<AppColors> {
     Color? heroButton,
     Color? onHeroButton,
     Color? bar,
+    Color? quietIcon,
     Color? scrim,
     Color? brand,
     Color? know,
@@ -951,6 +989,8 @@ final class AppColors extends ThemeExtension<AppColors> {
     Color? dontKnowText,
     Color? dontKnowEdge,
     Color? onDontKnowText,
+    Color? knowLine,
+    Color? dontKnowLine,
     Color? shadow,
     Color? chartQuiet,
     Color? recallStrong,
@@ -975,12 +1015,7 @@ final class AppColors extends ThemeExtension<AppColors> {
     Color? dayText,
     Color? todayRing,
     Color? streakNumber,
-    Color? deckBlue,
-    Color? deckSky,
     Color? deckPeach,
-    Color? deckAmber,
-    Color? deckSlate,
-    Color? deckSand,
   }) => AppColors(
     ground: ground ?? this.ground,
     surface: surface ?? this.surface,
@@ -1008,6 +1043,7 @@ final class AppColors extends ThemeExtension<AppColors> {
     heroButton: heroButton ?? this.heroButton,
     onHeroButton: onHeroButton ?? this.onHeroButton,
     bar: bar ?? this.bar,
+    quietIcon: quietIcon ?? this.quietIcon,
     scrim: scrim ?? this.scrim,
     brand: brand ?? this.brand,
     know: know ?? this.know,
@@ -1016,6 +1052,8 @@ final class AppColors extends ThemeExtension<AppColors> {
     dontKnowText: dontKnowText ?? this.dontKnowText,
     dontKnowEdge: dontKnowEdge ?? this.dontKnowEdge,
     onDontKnowText: onDontKnowText ?? this.onDontKnowText,
+    knowLine: knowLine ?? this.knowLine,
+    dontKnowLine: dontKnowLine ?? this.dontKnowLine,
     shadow: shadow ?? this.shadow,
     chartQuiet: chartQuiet ?? this.chartQuiet,
     recallStrong: recallStrong ?? this.recallStrong,
@@ -1040,12 +1078,7 @@ final class AppColors extends ThemeExtension<AppColors> {
     dayText: dayText ?? this.dayText,
     todayRing: todayRing ?? this.todayRing,
     streakNumber: streakNumber ?? this.streakNumber,
-    deckBlue: deckBlue ?? this.deckBlue,
-    deckSky: deckSky ?? this.deckSky,
     deckPeach: deckPeach ?? this.deckPeach,
-    deckAmber: deckAmber ?? this.deckAmber,
-    deckSlate: deckSlate ?? this.deckSlate,
-    deckSand: deckSand ?? this.deckSand,
   );
 
   @override
@@ -1079,6 +1112,7 @@ final class AppColors extends ThemeExtension<AppColors> {
       heroButton: mix(heroButton, other.heroButton),
       onHeroButton: mix(onHeroButton, other.onHeroButton),
       bar: mix(bar, other.bar),
+      quietIcon: mix(quietIcon, other.quietIcon),
       scrim: mix(scrim, other.scrim),
       brand: mix(brand, other.brand),
       know: mix(know, other.know),
@@ -1087,6 +1121,8 @@ final class AppColors extends ThemeExtension<AppColors> {
       dontKnowText: mix(dontKnowText, other.dontKnowText),
       dontKnowEdge: mix(dontKnowEdge, other.dontKnowEdge),
       onDontKnowText: mix(onDontKnowText, other.onDontKnowText),
+      knowLine: mix(knowLine, other.knowLine),
+      dontKnowLine: mix(dontKnowLine, other.dontKnowLine),
       shadow: mix(shadow, other.shadow),
       chartQuiet: mix(chartQuiet, other.chartQuiet),
       recallStrong: mix(recallStrong, other.recallStrong),
@@ -1111,12 +1147,7 @@ final class AppColors extends ThemeExtension<AppColors> {
       dayText: mix(dayText, other.dayText),
       todayRing: mix(todayRing, other.todayRing),
       streakNumber: mix(streakNumber, other.streakNumber),
-      deckBlue: mix(deckBlue, other.deckBlue),
-      deckSky: mix(deckSky, other.deckSky),
       deckPeach: mix(deckPeach, other.deckPeach),
-      deckAmber: mix(deckAmber, other.deckAmber),
-      deckSlate: mix(deckSlate, other.deckSlate),
-      deckSand: mix(deckSand, other.deckSand),
     );
   }
 }

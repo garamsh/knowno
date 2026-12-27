@@ -9,6 +9,7 @@ import 'card_key.dart';
 import 'card_frame.dart';
 import 'card_template.dart';
 import 'content.dart';
+import 'cover.dart';
 import 'failure.dart';
 import 'model.dart';
 
@@ -67,30 +68,28 @@ class DeckRepository {
     );
   }
 
-  /// Makes a private deck named [name], with [icon], [color] and [image]
-  /// when given, in one write.
-  Future<Deck> createDeck(
-    String name, {
-    DeckIcon? icon,
-    DeckColor? color,
-    MediaId? image,
-  }) => _guard(() async {
-    final now = _clock();
-    final row = DeckRow(
-      id: _newId(),
-      name: name,
-      icon: icon?.key,
-      color: color?.key,
-      imageMediaId: image?.value,
-      visibility: _visibilityName(const PrivateDeck()),
-      publication: _publicationName(const PrivateDeck()),
-      createdAt: now,
-      updatedAt: now,
-      dirty: true,
-    );
-    await _db.into(_db.decks).insert(row);
-    return _toDeck(row);
-  });
+  /// An id for a deck not yet made, whose cover can so be shown before
+  /// [createDeck] makes it.
+  DeckId newDeckId() => DeckId(_newId());
+
+  /// Makes a private deck named [name], under [id] and with the [cover] its
+  /// owner chose when given, in one write.
+  Future<Deck> createDeck(String name, {DeckId? id, Cover? cover}) =>
+      _guard(() async {
+        final now = _clock();
+        final row = DeckRow(
+          id: (id ?? newDeckId()).value,
+          name: name,
+          icon: cover == null ? null : chosenCoverKey(cover),
+          visibility: _visibilityName(const PrivateDeck()),
+          publication: _publicationName(const PrivateDeck()),
+          createdAt: now,
+          updatedAt: now,
+          dirty: true,
+        );
+        await _db.into(_db.decks).insert(row);
+        return _toDeck(row);
+      });
 
   Future<void> renameDeck(DeckId id, String name) => _guard(() async {
     await (_db.update(
@@ -104,21 +103,18 @@ class DeckRepository {
     );
   });
 
-  /// Stores [icon] and [color] as the deck's appearance, no colour leaving
-  /// the deck with none chosen.
-  Future<void> setAppearance(DeckId id, DeckIcon icon, DeckColor? color) =>
-      _guard(() async {
-        await (_db.update(
-          _db.decks,
-        )..where((deck) => deck.id.equals(id.value))).write(
-          DecksCompanion(
-            icon: Value(icon.key),
-            color: Value(color?.key),
-            updatedAt: Value(_clock()),
-            dirty: const Value(true),
-          ),
-        );
-      });
+  /// Stores [cover] as the one the deck's owner chose.
+  Future<void> setCover(DeckId id, Cover cover) => _guard(() async {
+    await (_db.update(
+      _db.decks,
+    )..where((deck) => deck.id.equals(id.value))).write(
+      DecksCompanion(
+        icon: Value(chosenCoverKey(cover)),
+        updatedAt: Value(_clock()),
+        dirty: const Value(true),
+      ),
+    );
+  });
 
   /// Stores [image] as the deck's image, or none when it is null, and
   /// releases the image it replaces unless another holds it.
@@ -567,7 +563,11 @@ class DeckRepository {
               break;
           }
         }
-        return CardsAdded(deck: deck, added: added, merged: merged);
+        return CardsAdded(
+          deck: await _coveredBy(cards, deck),
+          added: added,
+          merged: merged,
+        );
       });
     } on Object {
       // Nothing the transaction wrote holds a fetched file.
@@ -580,6 +580,31 @@ class DeckRepository {
     ]);
     return result;
   });
+
+  /// [deck] with the cover [cards], just added to it, say, stored where
+  /// nothing else chooses one: neither its owner nor its name (ADR 0325).
+  Future<Deck> _coveredBy(List<IncomingCard> cards, Deck deck) async {
+    if (deck.icon != null || coverOfName(deck.name) != null) return deck;
+    String words(List<Content> side) => plainText([
+      for (final block in side)
+        if (block is! ImageContent && block is! AudioContent) block,
+    ]);
+    final cover = coverOfCards([
+      for (final card in cards)
+        (front: words(card.front), back: words(card.back)),
+    ]);
+    if (cover == null) return deck;
+    await (_db.update(
+      _db.decks,
+    )..where((row) => row.id.equals(deck.id.value))).write(
+      DecksCompanion(
+        icon: Value(autoCoverKey(cover)),
+        updatedAt: Value(_clock()),
+        dirty: const Value(true),
+      ),
+    );
+    return getDeck(deck.id);
+  }
 
   /// Whether the device holds a row of every deck of [ids], a deleted one's
   /// included.
@@ -743,8 +768,7 @@ class DeckRepository {
     updatedAt: row.updatedAt,
     visibility: _visibilityOf(row),
     description: row.description,
-    icon: DeckIcon.fromKey(row.icon),
-    color: DeckColor.fromKey(row.color),
+    icon: row.icon,
     image: switch (row.imageMediaId) {
       final image? => MediaId(image),
       null => null,

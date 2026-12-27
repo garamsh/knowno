@@ -1,4 +1,4 @@
-import { cardHeight } from "@/features/study";
+import { currentHeight, previousHeight } from "@/features/study";
 import { Skeleton, SkeletonLine } from "@/design/skeleton";
 
 /**
@@ -8,22 +8,22 @@ import { Skeleton, SkeletonLine } from "@/design/skeleton";
  */
 export function StudySkeleton() {
   return (
-    <main className="mx-auto w-full max-w-6xl px-gutter py-6">
-      <Skeleton status="카드를 불러오는 중이에요." className="flex flex-col gap-6">
-        <div className="flex items-center gap-4">
-          <span className="size-tap-target shrink-0" />
-          <span className="h-progress flex-1 rounded-full bg-hairline" />
+    <main className="mx-auto w-full max-w-6xl px-gutter pb-6">
+      <Skeleton status="카드를 불러오는 중이에요." className="flex flex-col gap-3">
+        <div className="-ml-3.5 flex min-h-16 items-center gap-3.5">
+          <span className="-mr-3 size-12 shrink-0" />
+          <span className="h-3 flex-1 rounded-full bg-hairline" />
           <span className="hidden min-h-button w-24 rounded-button bg-surface lg:block" />
         </div>
         <span
-          className={`mx-auto mt-5 w-full max-w-study rounded-previous border-[1.5px] border-dashed border-outline ${cardHeight}`}
+          className={`mx-auto w-full max-w-study rounded-previous border-[1.5px] border-dashed border-outline ${previousHeight}`}
         />
         <div
-          className={`mx-auto -mt-2 flex w-full max-w-study items-center justify-center rounded-card bg-surface p-6 shadow-raised ${cardHeight}`}
+          className={`mx-auto mt-2 flex w-full max-w-study items-center justify-center rounded-card bg-surface p-6 shadow-row ${currentHeight}`}
         >
           <SkeletonLine text="text-front" width="w-1/3" />
         </div>
-        <div className="mx-auto -mt-1 flex w-full max-w-study gap-3 pointer-coarse:invisible">
+        <div className="mx-auto mt-7 flex w-full max-w-study gap-3 pointer-coarse:invisible">
           <span className="min-h-cta flex-1 rounded-button bg-tint-red" />
           <span className="min-h-cta flex-1 rounded-button bg-tint-green" />
         </div>

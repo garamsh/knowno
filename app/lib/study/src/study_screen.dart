@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart' hide Card;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../deck/deck.dart';
 import 'daily_minutes_sheet.dart';
 import 'study_coach.dart';
 import '../../design/app_chip.dart';
+import '../../design/app_icon.dart';
 import '../../design/app_button.dart';
 import '../../design/app_sheet.dart';
 import '../../design/mascot.dart';
@@ -310,6 +310,7 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
             },
             demoProgress: _demoProgress(context),
             coach: _coachCaption(),
+            next: state.more,
           ),
         ),
       ),
@@ -410,7 +411,7 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
     final dimmed = _coach == _CoachStep.know || _coach == _CoachStep.dontKnow;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final card = StudyStyle.cardHeight(constraints.maxHeight);
+        final heights = StudyStyle.cardHeights(constraints.maxHeight);
         return Padding(
           padding: const EdgeInsets.fromLTRB(
             StudyStyle.cardMargin,
@@ -422,7 +423,7 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SizedBox(
-                height: card,
+                height: heights.previous,
                 child: AnimatedOpacity(
                   opacity: dimmed ? StudyStyle.coachDim : 1,
                   duration: StudyStyle.fadeDuration,
@@ -501,6 +502,25 @@ class _TopBar extends StatelessWidget {
   final String? notice;
   final VoidCallback onClose;
 
+  /// How far the close button's tap target reaches past its icon.
+  static const _closeOverhang =
+      (kMinInteractiveDimension - StudyStyle.closeIcon) / 2;
+
+  /// "15/20", the cards done in bold.
+  static TextSpan _count(AppLocalizations l10n, SessionProgress progress) {
+    final count = l10n.studyProgress(progress.done, progress.total);
+    final done = '${progress.done}';
+    return TextSpan(
+      children: [
+        TextSpan(
+          text: done,
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+        TextSpan(text: count.substring(done.length)),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -511,15 +531,25 @@ class _TopBar extends StatelessWidget {
       child: SizedBox(
         height: StudyStyle.topBarHeight,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.s8),
+          // The close button's tap target reaches past its icon on each side.
+          padding: const EdgeInsets.only(
+            left: StudyStyle.topBarLeft - _TopBar._closeOverhang,
+            right: StudyStyle.topBarRight,
+          ),
           child: LayoutBuilder(
             builder: (context, bar) => Row(
-              spacing: AppSpace.s12,
               children: [
                 IconButton(
                   tooltip: l10n.close,
-                  icon: const Icon(LucideIcons.x),
+                  icon: AppIcon(
+                    AppGlyph.close,
+                    size: StudyStyle.closeIcon,
+                    color: colors.ink,
+                  ),
                   onPressed: onClose,
+                ),
+                const SizedBox(
+                  width: StudyStyle.topBarGap - _TopBar._closeOverhang,
                 ),
                 Expanded(
                   child: _ResumeNotice(
@@ -532,7 +562,7 @@ class _TopBar extends StatelessWidget {
                                 : progress.done / progress.total,
                             minHeight: StudyStyle.progressHeight,
                             color: colors.accent,
-                            backgroundColor: colors.edge,
+                            backgroundColor: colors.hairline,
                             borderRadius: BorderRadius.circular(
                               StudyStyle.progressHeight,
                             ),
@@ -544,46 +574,40 @@ class _TopBar extends StatelessWidget {
                   ),
                 ),
                 if (progress != null) ...[
+                  const SizedBox(width: StudyStyle.topBarGap),
                   // On one line in at most half the bar, shrunk only where a
                   // large text size makes the counts wider or taller than that.
                   ConstrainedBox(
                     constraints: BoxConstraints(maxWidth: bar.maxWidth / 2),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Padding(
-                        padding: const EdgeInsets.only(right: AppSpace.s12),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: AppSpace.s8,
-                          children: [
-                            ExcludeSemantics(
-                              child: Text(
-                                l10n.studyProgress(
-                                  progress.done,
-                                  progress.total,
-                                ),
-                                style: AppType.secondary.copyWith(
-                                  color: colors.ink,
-                                  fontWeight: FontWeight.w700,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: AppSpace.s8,
+                        children: [
+                          ExcludeSemantics(
+                            child: Text.rich(
+                              _count(l10n, progress),
+                              style: AppType.count.copyWith(
+                                color: colors.ink,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
                               ),
                             ),
-                            // Cards past the day's plan are counted apart, so the
-                            // day's bar never shrinks as they are taken.
-                            if (progress.extra > 0)
-                              Semantics(
-                                label: l10n.studyExtraSemantics(progress.extra),
-                                excludeSemantics: true,
-                                child: AppChip(
-                                  label: l10n.studyExtra(progress.extra),
-                                  tone: AppChipTone.brand,
-                                ),
+                          ),
+                          // Cards past the day's plan are counted apart, so the
+                          // day's bar never shrinks as they are taken.
+                          if (progress.extra > 0)
+                            Semantics(
+                              label: l10n.studyExtraSemantics(progress.extra),
+                              excludeSemantics: true,
+                              child: AppChip(
+                                label: l10n.studyExtra(progress.extra),
+                                tone: AppChipTone.brand,
                               ),
-                          ],
-                        ),
+                            ),
+                        ],
                       ),
                     ),
                   ),

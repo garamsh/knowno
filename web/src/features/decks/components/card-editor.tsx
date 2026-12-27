@@ -55,7 +55,9 @@ function ReadOnlyCard({ card, close }: { card: Card; close: () => void }) {
     <AuthoringScreen title="카드 편집" close={close}>
       <div className="flex flex-col gap-2 rounded-group bg-surface p-4">
         {holdsBlank(card.cells) ? (
-          <WholeCells cells={card.cells} revealed />
+          <div className="text-center">
+            <WholeCells cells={card.cells} revealed />
+          </div>
         ) : (
           <>
             <span className="text-body-strong break-words">

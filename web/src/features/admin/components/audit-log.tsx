@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { shortTime } from "../format";
+import { giftLabel } from "../gift-terms";
 import {
   actionLabels,
   cardFormLabels,
@@ -85,6 +86,13 @@ export function detailOf({ detail }: AuditEntry): string {
   }
   if ("daily_tokens" in detail) said.push(tokenBudgetLabel(detail.daily_tokens));
   if (typeof enabled === "boolean") said.push(enabled ? "켜기" : "끄기");
+  const { kind, cap } = detail;
+  if ((kind === "plus" || kind === "photos") && typeof amount === "number") {
+    said.unshift(giftLabel(kind, amount));
+  }
+  if (typeof cap === "number") {
+    said.push(kind === "photos" ? `사진 ${cap.toLocaleString("ko-KR")}장` : tokenBudgetLabel(cap));
+  }
   if (detail.applies_to_all === true) said.push("기존 사용자도 적용");
   return said.join(" · ");
 }

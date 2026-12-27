@@ -188,6 +188,16 @@ select '5eed0000-0000-4000-8000-0000000000a5', 'pro', null, '5eed0000-0000-4000-
 from private.plan_versions where plan = 'pro';
 insert into private.user_plans_before_versions (user_id, plan, ends_at, granted_by, granted_at) values
   ('5eed0000-0000-4000-8000-0000000000a2', 'pro', null, '5eed0000-0000-4000-8000-0000000000a3', now() - interval '20 days');
+-- A gift of Plus days still running and a gift of photos taken back.
+insert into private.gifts
+  (user_id, kind, amount, starts_at, ends_at, version_id, reason, request_id, given_by, seen_at)
+select '5eed0000-0000-4000-8000-0000000000a4', 'plus', 7, now() - interval '1 day', now() + interval '6 days', max(id),
+  'Seed gift of days', gen_random_uuid(), '5eed0000-0000-4000-8000-0000000000a3', now()
+from private.plan_versions where plan = 'pro';
+insert into private.gifts
+  (user_id, kind, amount, starts_at, ends_at, reason, request_id, given_by, revoked_at) values
+  ('5eed0000-0000-4000-8000-0000000000a1', 'photos', 20, now() - interval '2 days', now() + interval '20 days',
+   'Seed gift of photos', gen_random_uuid(), '5eed0000-0000-4000-8000-0000000000a3', now() - interval '1 day');
 
 -- Three photos, each recorded with the plan, model and prompt version that served it.
 with usage as (

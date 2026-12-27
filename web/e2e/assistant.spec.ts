@@ -82,9 +82,12 @@ async function capture(page: Page, name: string) {
     await page.setViewportSize({ width, height });
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
+      // What reaches past the viewport's right edge, but for what a box cuts: 홈's scene clips the
+      // mountains drawn past the sky's sides, and its own box is still measured, as in home.spec.
       expect(
         await page.evaluate(() =>
           [...document.querySelectorAll<HTMLElement>("body *")]
+            .filter((element) => !element.parentElement?.closest("[data-scene]"))
             // A table or a code block wider than its bubble scrolls inside it, and its cells are clipped there.
             .filter((element) => element.closest('[role="region"][aria-label="표"], pre') === null)
             .filter((element) => element.getBoundingClientRect().right > window.innerWidth + 0.5)

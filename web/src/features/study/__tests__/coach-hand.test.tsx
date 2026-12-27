@@ -18,7 +18,7 @@ describe("the coach's hand", () => {
   it("draws the brand's hand from its generated paths, in the surface on its edge with its creases, on a demonstrated card and on the sample", () => {
     render(
       <>
-        <CoachDemo answer="know" touch>
+        <CoachDemo answer="know" touch next={false}>
           <p>chat</p>
         </CoachDemo>
         <CoachSample touch />
