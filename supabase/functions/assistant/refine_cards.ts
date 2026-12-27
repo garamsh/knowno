@@ -343,7 +343,10 @@ export class Revision {
     };
     for (const entry of cards) {
       const source = find(isRecord(entry) ? entry.number : null);
-      if (source === undefined || this.#changed.has(source.number)) continue;
+      if (
+        source === undefined || this.#changed.has(source.number) ||
+        this.#removed.has(source.number)
+      ) continue;
       const refused = this.#change(
         source,
         isRecord(entry) ? entry.becomes : null,

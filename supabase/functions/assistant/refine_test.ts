@@ -218,6 +218,8 @@ async function refine(
   fake: Fake,
   body: unknown,
   clock: { now?: () => number } = {},
+  over: { fetch?: typeof fetch; background?: (task: Promise<void>) => void } =
+    {},
 ) {
   const logs: LogEntry[] = [];
   let time = 0;
@@ -230,7 +232,7 @@ async function refine(
         SUPABASE_SERVICE_ROLE_KEY: "service-role-key",
       })[name]
     ),
-    fetch: fetchOf(fake),
+    fetch: over.fetch ?? fetchOf(fake),
     log: (entry) => logs.push(entry),
     keys: {
       get: () => Promise.resolve(fake.keyed ? "sk-test" : null),
@@ -241,7 +243,7 @@ async function refine(
     resolve: () => Promise.resolve([]),
     timeout: () => new AbortController().signal,
     skills: cardFormSkills(() => 0),
-    background: () => {},
+    background: over.background ?? (() => {}),
     wait: () => Promise.resolve(),
     keepAliveMs: 60_000,
   });
@@ -479,6 +481,79 @@ Deno.test("a card refused is asked for once more, those that were right kept", a
   assert.equal(stubborn.asked.length, 2);
   assert.deepEqual(partly.changed.map((one: Row) => one.id), [MEMBRANE.id]);
   assert.deepEqual(partly.not_done, [STROMA.id]);
+});
+
+Deno.test("a card taken out in the first answer is not changed by the second", async () => {
+  const fake = fakeOf(({ told }) => ({
+    call: told === null
+      ? {
+        cards: [change(1, made("명반응이 일어나는 곳", "엽록체"))],
+        remove: [2],
+      }
+      : {
+        cards: [
+          change(1, made("광합성의 장소", "엽록체")),
+          change(2, made("명반응의 장소", "틸라코이드 막")),
+        ],
+      },
+  }));
+  const { json } = await refine(
+    fake,
+    asks("명반응 카드는 빼 줘", LIGHT, MEMBRANE, STROMA),
+  );
+  assert.equal(fake.asked.length, 2);
+  assert.deepEqual(json.changed.map((one: Row) => one.id), [LIGHT.id]);
+  assert.deepEqual(json.removed, [MEMBRANE.id]);
+  assert.deepEqual(json.not_done, []);
+});
+
+Deno.test("what is begun is kept running to its record, whether or not its caller waits", async () => {
+  const fake = fakeOf(answer({
+    cards: [change(2, made("명반응이 일어나는 곳", EASY))],
+  }));
+  const inner = fetchOf(fake);
+  const release = Promise.withResolvers<void>();
+  const held = Promise.withResolvers<{ readonly task: Promise<void> }>();
+  const answered = refine(fake, easier(LIGHT, MEMBRANE), {}, {
+    fetch: async (input, init) => {
+      if (String(input) === OPENROUTER_URL) await release.promise;
+      return await inner(input, init);
+    },
+    background: (task) => held.resolve({ task }),
+  });
+  // The invocation holds the work while the model has not answered, and until it is recorded.
+  const { task } = await held.promise;
+  assert.equal(fake.finished.length, 0);
+  release.resolve();
+  await task;
+  assert.equal(fake.finished.length, 1);
+  assert.equal(fake.finished[0]!.model_calls, 1);
+  assert.equal((await answered).status, 200);
+});
+
+Deno.test("an error in one call is recorded with what the others used, once they end", async () => {
+  const fake = fakeOf(everyCard);
+  const inner = fetchOf(fake);
+  let calls = 0;
+  const tasks: Promise<void>[] = [];
+  await assert.rejects(
+    refine(fake, easier(...many(BATCH.cards * 2)), {}, {
+      fetch: async (input, init) => {
+        if (String(input) === OPENROUTER_URL) {
+          if (++calls === 1) throw new RangeError("a fault of our own");
+          await new Promise((resolve) => setTimeout(resolve, 5));
+        }
+        return await inner(input, init);
+      },
+      background: (task) => tasks.push(task),
+    }),
+    RangeError,
+  );
+  await Promise.all(tasks);
+  assert.equal(fake.finished.length, 1);
+  assert.equal(fake.finished[0]!.changed, false);
+  assert.equal(fake.finished[0]!.outcome, "model_error");
+  assert.equal(fake.finished[0]!.model_calls, 1);
 });
 
 Deno.test("a front that now says the answer is refused, against one that said it before or was asked to", async () => {

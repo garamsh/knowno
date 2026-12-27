@@ -28,6 +28,7 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 
 - A client needs no conversation, and a refinement costs one call for each 25 cards.
 - The count is of requests against a set, and what a request costs is held by the day's token budget.
+- The server does not know whether the cards sent are of the sets named; the request and its tokens are counted all the same.
 - A refinement and a chat message of one user do not run at once, since both hold the assistant's one running message.
 - A change of the prompt is a deploy, not an admin's edit.
 - `private.refinements.reads_photo` tells which model of the configuration the tokens are of, so a cost can be put on each.

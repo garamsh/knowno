@@ -192,7 +192,18 @@ type Failure = {
   readonly provider?: ProviderFailure;
 };
 
-/** Refines the cards by the model of [start], in calls that run beside each other. */
+/** Waits for every one of [tasks], then throws the first error among them. */
+async function allDone(tasks: readonly Promise<void>[]): Promise<void> {
+  const failed = (await Promise.allSettled(tasks)).find((task) =>
+    task.status === "rejected"
+  );
+  if (failed !== undefined) throw failed.reason;
+}
+
+/**
+ * Refines the cards by the model of [start], in calls that run beside each other. An error thrown
+ * is answered as `thrown` with the usage until then, which its record needs.
+ */
 async function refine(
   { sources, ask, material }: Refinement,
   start: Extract<RefinementStart, { kind: "started" }>,
@@ -309,7 +320,7 @@ async function refine(
       if ("outcome" in result) {
         if (result.outcome === "cut" && halves && batch.length > 1) {
           const middle = Math.ceil(batch.length / 2);
-          await Promise.all([
+          await allDone([
             work(batch.slice(0, middle), false),
             work(batch.slice(middle), false),
           ]);
@@ -348,13 +359,18 @@ async function refine(
   const batches = ask.kind === "more"
     ? [[...sources]]
     : batchesOf(sources.filter(({ open }) => open), BATCH.cards, BATCH.text);
-  await Promise.all(batches.map((batch) => work(batch, ask.kind !== "more")));
-  return { revision, usage, failures };
+  let thrown: { readonly error: unknown } | null = null;
+  try {
+    await allDone(batches.map((batch) => work(batch, ask.kind !== "more")));
+  } catch (error) {
+    thrown = { error };
+  }
+  return { revision, usage, failures, thrown };
 }
 
 /** Answers a refinement: its changes, or why there are none. */
 export async function refineRequest(caller: Caller): Promise<Answer> {
-  const { deps, service, entry, userId, started } = caller;
+  const { deps, entry } = caller;
   const body = await readBody(caller.request, MAX_REQUEST_BYTES, entry);
   if ("answer" in body) return body.answer;
   const read = readRefinement(body.body);
@@ -364,7 +380,18 @@ export async function refineRequest(caller: Caller): Promise<Answer> {
   }
   const suspended = await refuseSuspended(caller);
   if (suspended !== null) return suspended;
-  const { refinement } = read;
+  // A caller who leaves does not end what was begun, so that it is recorded and holds up no other.
+  const done = answerRefinement(read.refinement, caller);
+  deps.background(done.then(() => {}, () => {}));
+  return await done;
+}
+
+/** Begins [refinement], runs it, records how it ended and answers it. */
+async function answerRefinement(
+  refinement: Refinement,
+  caller: Caller,
+): Promise<Answer> {
+  const { deps, service, entry, userId, started } = caller;
   let start;
   try {
     start = await beginRefinement(
@@ -413,8 +440,9 @@ export async function refineRequest(caller: Caller): Promise<Answer> {
     ? null
     : await refine(refinement, start, apiKey, caller);
   const usage = ran?.usage ?? ZERO;
-  const changed = ran?.revision.any ?? false;
-  const failure: Failure | undefined = ran === null
+  const thrown = ran?.thrown ?? null;
+  const changed = thrown === null && (ran?.revision.any ?? false);
+  const failure: Failure | undefined = ran === null || thrown !== null
     ? { outcome: "model_error" }
     : ran.failures[0];
   const outcome: Outcome = changed || failure === undefined
@@ -434,6 +462,7 @@ export async function refineRequest(caller: Caller): Promise<Answer> {
     if (!(error instanceof SupabaseError)) throw error;
     recorded = false;
   }
+  if (thrown !== null) throw thrown.error;
   const line = {
     ...planned,
     provider: start.model.provider,
