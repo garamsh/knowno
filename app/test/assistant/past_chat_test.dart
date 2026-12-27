@@ -142,6 +142,23 @@ void main() {
     expect(client.sent, isEmpty);
   });
 
+  testWidgets('keeps what was said, and the draft, when left by back', (
+    tester,
+  ) async {
+    final storage = await openAssistantStorage(tester, _kept);
+    final container = await pumpChat(
+      tester,
+      FakeAssistantClient(),
+      storage,
+      offered: false,
+    );
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(shownText('open chat'), findsOneWidget);
+    expect(container.read(pastConversationProvider), isTrue);
+    expect(storage.getString('assistant.draft'), 'half a message');
+  });
+
   testWidgets('closes once cleared, and keeps nothing', (tester) async {
     final storage = await openAssistantStorage(tester, _kept);
     final container = await pumpChat(
