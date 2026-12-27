@@ -1,4 +1,4 @@
-# ADR 0345: Report a draft's push under check names nothing requires
+# ADR 0347: Report a draft's push under check names nothing requires
 
 > Status: accepted
 > Date: 2026-12-27
