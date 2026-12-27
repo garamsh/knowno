@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../deck/deck.dart';
 import '../../design/app_button.dart';
 import '../../design/app_icon.dart';
+import '../../design/empty_state.dart';
 import '../../design/mascot.dart';
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
@@ -79,11 +80,11 @@ class _AnalysisViewState extends ConsumerState<AnalysisView> with StudyRereads {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = AppColors.of(context);
-    return SliverToBoxAdapter(
-      child: FutureBuilder(
-        future: _read,
-        builder: (context, read) => switch (read) {
-          AsyncSnapshot(hasError: true, :final error?) => Text(switch (error) {
+    return FutureBuilder(
+      future: _read,
+      builder: (context, read) => switch (read) {
+        AsyncSnapshot(hasError: true, :final error?) => SliverToBoxAdapter(
+          child: Text(switch (error) {
             DeckFailure() => describeFailure(l10n, error),
             StudyFailure() => describeStudyFailure(l10n, error),
             _ => Error.throwWithStackTrace(
@@ -91,18 +92,18 @@ class _AnalysisViewState extends ConsumerState<AnalysisView> with StudyRereads {
               read.stackTrace ?? StackTrace.empty,
             ),
           }, style: AppType.body.copyWith(color: colors.ink)),
-          AsyncSnapshot<AnalysisRead>(:final data?) =>
-            data.analysis.firstAnswer == null
-                ? AnalysisEmpty(
-                    onStudy: data.cards.isEmpty
-                        ? null
-                        : () => openStudy(context, decks),
-                  )
-                : _panels(context, data),
-          // A read of the device's own data: nothing to wait on shown.
-          _ => const SizedBox.shrink(),
-        },
-      ),
+        ),
+        AsyncSnapshot<AnalysisRead>(:final data?) =>
+          data.analysis.firstAnswer == null
+              ? AnalysisEmpty(
+                  onStudy: data.cards.isEmpty
+                      ? null
+                      : () => openStudy(context, decks),
+                )
+              : SliverToBoxAdapter(child: _panels(context, data)),
+        // A read of the device's own data: nothing to wait on shown.
+        _ => const SliverToBoxAdapter(),
+      },
     );
   }
 
@@ -156,8 +157,8 @@ class _AnalysisViewState extends ConsumerState<AnalysisView> with StudyRereads {
   }
 }
 
-/// The 분석 screen of someone who has answered nothing: that, and a button to
-/// start where there is a card to study.
+/// The 분석 screen of someone who has answered nothing, as a sliver: that, and
+/// a button to start where there is a card to study.
 class AnalysisEmpty extends StatelessWidget {
   const AnalysisEmpty({super.key, this.onStudy});
 
@@ -166,28 +167,13 @@ class AnalysisEmpty extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final colors = AppColors.of(context);
     final onStudy = this.onStudy;
-    return AnalysisPanel(
-      children: [
-        const Center(
-          child: Mascot(
-            expression: MascotExpression.thinking,
-            size: AnalysisStyle.mascot,
-          ),
-        ),
-        const SizedBox(height: AppSpace.s16),
-        Text(
-          keepWords(l10n.analysisEmpty),
-          semanticsLabel: l10n.analysisEmpty,
-          textAlign: TextAlign.center,
-          style: AnalysisStyle.title.copyWith(color: colors.ink),
-        ),
-        if (onStudy != null) ...[
-          const SizedBox(height: AppSpace.s16),
-          AppButton(label: l10n.analysisStudy, onPressed: onStudy),
-        ],
-      ],
+    return SliverEmptyState(
+      first: true,
+      title: l10n.analysisEmpty,
+      action: onStudy == null
+          ? null
+          : (label: l10n.analysisStudy, onPressed: onStudy),
     );
   }
 }

@@ -51,6 +51,7 @@ const plan: SessionPlan = {
     met: false,
     streakBefore: 0,
     weekBefore: [],
+    grassBefore: 0,
     date: 0,
   },
   elsewhere: { cards: 0, timeSpentMs: 0, left: { cards: 0, minutes: 0 } },

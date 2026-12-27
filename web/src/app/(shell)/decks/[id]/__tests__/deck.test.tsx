@@ -321,14 +321,14 @@ describe("the deck page", () => {
     expect(empty).toContainElement(primary ?? null);
     expect(primary).toHaveClass("bg-primary");
     expect(screen.queryByRole("searchbox", { name: "카드 검색" })).not.toBeInTheDocument();
-    // The sleepy mascot over the words (ADR 0141).
-    expect(empty.querySelector('img[src*="knowno-sleepy"]')).not.toBeNull();
+    // The thinking mascot over the words (ADR 0348).
+    expect(empty.querySelector('img[src*="knowno-thinking"]')).not.toBeNull();
     // Control: a deck with cards lists them instead, with no mascot, under the search.
     cleanup();
     await open("d-fr");
     expect(screen.getAllByRole("button", { name: "카드 추가" })).toHaveLength(1);
     expect(screen.getByRole("searchbox", { name: "카드 검색" })).toBeInTheDocument();
-    expect(document.querySelector('img[src*="knowno-sleepy"]')).toBeNull();
+    expect(document.querySelector('img[src*="knowno-thinking"]')).toBeNull();
     expect(screen.queryByRole("region", { name: "아직 카드가 없어요" })).not.toBeInTheDocument();
   });
 
@@ -435,10 +435,19 @@ describe("the deck page", () => {
 
     await user.clear(searchBox());
     await user.type(searchBox(), "zèbre");
-    expect(rows()).toEqual([]);
+    expect(screen.queryByRole("region", { name: "카드" })).not.toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent(
-      "찾는 카드가 없어요. 다른 단어로 검색해 보세요.",
+      "‘zèbre’ 카드가 없어요다른 낱말로 찾아 보세요",
     );
+    // It stands alone: nothing counts or studies the cards the search left out.
+    expect(screen.queryByRole("heading", { name: "카드 3" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^이 노트 학습/ })).not.toBeInTheDocument();
+    expect(typeSizesOf(document.body)).toEqual([16, 28]);
+    await user.click(screen.getByRole("button", { name: "검색 지우기" }));
+    expect(searchBox()).toHaveValue("");
+    expect(searchBox()).toHaveFocus();
+    expect(rows()).toHaveLength(3);
+    expect(screen.getByRole("link", { name: /^이 노트 학습/ })).toBeInTheDocument();
   });
 
   it("opens a card in the editor on a click, as on the phone, and leaves every back as it was", async () => {
@@ -526,7 +535,7 @@ describe("the deck page", () => {
     // Control: a word no 칸 holds finds nothing.
     await user.clear(search);
     await user.type(search, "Berlin");
-    expect(rows()).toEqual([]);
+    expect(screen.queryByRole("region", { name: "카드" })).not.toBeInTheDocument();
     // Control: a split card's back is searched.
     await user.clear(search);
     await user.type(search, "chien back");

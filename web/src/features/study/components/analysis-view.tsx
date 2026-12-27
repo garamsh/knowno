@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { type ReactNode, useId, useState } from "react";
 
 import { AppIcon } from "@/design/app-icon";
 import { Mascot } from "@/design/brand";
-import { buttonClass } from "@/design/button";
+import { EmptyState } from "@/design/empty-state";
 import type { AppGlyph } from "@/design/icon-drawings";
 import { Sheet } from "@/design/sheet";
 
@@ -143,18 +144,24 @@ function ActionButton({ onClick, children }: { onClick: () => void; children: st
   );
 }
 
-/** For someone who has answered nothing: that, and a link to start where there is a card. */
+/** For someone who has answered nothing: that, and a button to start where there is a card. */
 function Empty({ hasCards, studyHref }: AnalysisViewProps) {
+  const router = useRouter();
   return (
-    <div className="flex flex-col items-center gap-4 rounded-panel bg-surface p-5 text-center">
-      <Mascot expression="thinking" className="size-23" />
-      <p className="text-body-strong break-keep text-ink">아직 공부한 기록이 없어요</p>
-      {hasCards && (
-        <Link href={studyHref} className={`${buttonClass("primary")} self-stretch`}>
-          공부하기
-        </Link>
-      )}
-    </div>
+    <EmptyState
+      first
+      title="아직 공부한 기록이 없어요"
+      action={
+        hasCards
+          ? {
+              label: "공부하기",
+              press: () => {
+                router.push(studyHref);
+              },
+            }
+          : undefined
+      }
+    />
   );
 }
 

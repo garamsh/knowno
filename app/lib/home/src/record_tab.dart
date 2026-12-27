@@ -19,7 +19,7 @@ class RecordTab extends StatelessWidget {
     title: AppLocalizations.of(context).tabRecord,
     body: [
       if (decks.isEmpty)
-        const SliverToBoxAdapter(child: AnalysisEmpty())
+        const AnalysisEmpty()
       else
         AnalysisView(
           all: decks,

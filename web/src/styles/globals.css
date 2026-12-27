@@ -3,6 +3,7 @@
 @import "./covers.css";
 @import "./icons.css";
 @import "./home-scene.css";
+@import "./home-grass.css";
 
 /* The tokens of app/lib/design/theme.dart (docs/architecture/design/theme.md), light first. */
 @theme {

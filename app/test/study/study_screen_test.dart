@@ -19,6 +19,7 @@ import 'package:knowno/study/src/coach_hand_drawing.dart';
 import 'package:knowno/study/src/finish_view.dart';
 import 'package:knowno/study/src/streak_days.dart';
 import 'package:knowno/study/src/study_coach.dart';
+import 'package:knowno/design/home_grass.dart';
 import 'package:knowno/design/mascot.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/design/word_break.dart';
@@ -164,6 +165,9 @@ class _StalledRepository implements StudyRepository {
 
   @override
   Future<Map<String, StudyGoalRow>> goals() async => {};
+
+  @override
+  Future<List<DateTime>> answerMinutesSince(DateTime since) async => [];
 
   @override
   Future<List<ScheduleModelRow>> scheduleModels() async => [];
@@ -1907,6 +1911,8 @@ void main() {
       expect(tester.widget<StreakDays>(find.byType(StreakDays)).streak, 1);
       // Both cards fall due again a day later.
       expect(shownTextContaining('Tomorrow: 2 cards'), findsOneWidget);
+      expect(shownText('The grass grew a little today'), findsOneWidget);
+      expect(tester.widget<HomeGrass>(find.byType(HomeGrass)).days, 1);
       expect(widgetWithShownText(AppButton, 'Keep studying'), findsNothing);
       final done = tester.widget<AppButton>(
         widgetWithShownText(AppButton, 'Done'),

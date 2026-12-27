@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 
+import 'home_grass.dart';
 import 'theme.dart';
 
 part 'home_scene_drawings.dart';
@@ -206,7 +207,7 @@ class SceneClearance extends ChangeNotifier {
   void _resized() => notifyListeners();
 
   /// The boxes as they stand on [scene].
-  List<Rect> _on(RenderBox scene) => [
+  List<Rect> on(RenderBox scene) => [
     for (final box in _boxes)
       if (box.hasSize)
         MatrixUtils.transformRect(
@@ -267,15 +268,19 @@ class RenderKeepClear extends RenderProxyBox {
 
 /// 홈's scene, filling the sky it is given: clouds, mountains and trees, and
 /// the ground's hill at its foot, on whatever colour is behind it (ADR 0327).
-/// Decorative and hidden from screen readers.
+/// Decorative and hidden from screen readers. The hill takes the meadow's
+/// colour, with its plants, as far as [grass] days have grown it (ADR 0342).
 ///
 /// The clouds drift and the trees lean, repainting this layer alone. They
 /// stand still under reduce motion, where a [TickerMode] above is off, as on a
 /// tab or a route not shown, and while the app is not in the foreground.
 class HomeScene extends StatefulWidget {
-  const HomeScene({super.key, required this.clearance});
+  const HomeScene({super.key, required this.clearance, this.grass = 0});
 
   final SceneClearance clearance;
+
+  /// How many days have grown the hill's grass ([HomeGrass]).
+  final int grass;
 
   @override
   State<HomeScene> createState() => _HomeSceneState();
@@ -340,6 +345,7 @@ class _HomeSceneState extends State<HomeScene>
     return _SceneBox(
       seconds: _seconds,
       clearance: widget.clearance,
+      grass: widget.grass,
       brightness: Theme.of(context).brightness,
       ground: colors.ground,
     );
@@ -350,12 +356,14 @@ class _SceneBox extends LeafRenderObjectWidget {
   const _SceneBox({
     required this.seconds,
     required this.clearance,
+    required this.grass,
     required this.brightness,
     required this.ground,
   });
 
   final ValueListenable<double> seconds;
   final SceneClearance clearance;
+  final int grass;
   final Brightness brightness;
   final Color ground;
 
@@ -372,6 +380,21 @@ class _RenderScene extends RenderBox {
 
   /// The placed parts, until the sky, the words on it or the scene changes.
   List<PlacedPart>? _placed;
+
+  /// The ridge's plants, drawn once until the sky or the grass changes.
+  ui.Picture? _ridgePlants;
+
+  ui.Picture _drawRidgePlants() {
+    final recorder = ui.PictureRecorder();
+    paintPlants(
+      Canvas(recorder),
+      Offset(0, size.height),
+      placeRidge(size.width),
+      days: _scene.grass,
+      brightness: _scene.brightness,
+    );
+    return recorder.endRecording();
+  }
 
   _SceneBox _scene;
   set scene(_SceneBox value) {
@@ -394,6 +417,7 @@ class _RenderScene extends RenderBox {
 
   void _placeAgain() {
     _placed = null;
+    _ridgePlants = null;
     markNeedsPaint();
   }
 
@@ -422,11 +446,12 @@ class _RenderScene extends RenderBox {
   void performResize() {
     super.performResize();
     _placed = null;
+    _ridgePlants = null;
   }
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    final placed = _placed ??= placeScene(size, _scene.clearance._on(this));
+    final placed = _placed ??= placeScene(size, _scene.clearance.on(this));
     final canvas = context.canvas
       ..save()
       ..clipRect(offset & size)
@@ -451,9 +476,15 @@ class _RenderScene extends RenderBox {
         ..drawPicture(_picture(part, _scene.brightness))
         ..restore();
     }
-    canvas
-      ..drawPath(_ridge(size), Paint()..color = _scene.ground)
-      ..restore();
+    final _SceneBox(:grass, :brightness, :ground) = _scene;
+    canvas.drawPath(
+      _ridge(size),
+      Paint()..color = hillColor(grass, brightness, ground),
+    );
+    if (grass > 0) {
+      canvas.drawPicture(_ridgePlants ??= _drawRidgePlants());
+    }
+    canvas.restore();
   }
 }
 

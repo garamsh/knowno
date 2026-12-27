@@ -10,7 +10,7 @@ export { loadEngine } from "./engine";
 export { readyServerEngine } from "./engine-server";
 export { readToday } from "./read-today";
 export { daysNow, keepGoals } from "./keep-goals";
-export { dateAfter, type DayState, dayStates, streakOf } from "./study-days";
+export { dateAfter, type DayState, dayStates, grassBefore, streakOf } from "./study-days";
 export { firstGoalDay } from "./study-goals";
 export { countDay, dayPlanOf, leftOf } from "./today-list";
 export { repeatAt } from "./waiting-cards";

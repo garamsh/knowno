@@ -620,6 +620,9 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get finishGrew => '오늘만큼 풀이 자랐어요';
+
+  @override
   String finishLeft(int cards) {
     return '오늘 $cards장 남았어요';
   }
@@ -755,7 +758,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get searchCards => '카드 검색';
 
   @override
-  String get noMatches => '찾는 카드가 없어요. 다른 단어로 검색해 보세요.';
+  String noCardMatches(String search) {
+    return '‘$search’ 카드가 없어요';
+  }
 
   @override
   String get saveAndNext => '저장하고 다음 카드';
@@ -1315,7 +1320,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get searchDecks => '노트 검색';
 
   @override
-  String get noDeckMatches => '찾는 노트가 없어요. 다른 단어로 검색해 보세요.';
+  String noDeckMatches(String search) {
+    return '‘$search’ 노트가 없어요';
+  }
+
+  @override
+  String get searchOtherWords => '다른 낱말로 찾아 보세요';
+
+  @override
+  String get clearSearch => '검색 지우기';
 
   @override
   String deckMastered(int cards, String count) {

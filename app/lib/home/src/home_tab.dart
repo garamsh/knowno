@@ -10,6 +10,7 @@ import '../../account/account.dart';
 import '../../assistant/assistant.dart';
 import '../../deck/deck.dart';
 import '../../design/app_button.dart';
+import '../../design/home_grass.dart';
 import '../../design/home_scene.dart';
 import '../../design/mascot.dart';
 import '../../design/sky_over_ground.dart';
@@ -79,6 +80,10 @@ class HomeTab extends ConsumerWidget {
                     message: message,
                   ),
                   OverviewPending() => null,
+                },
+                grass: switch (overview) {
+                  TodayOverview(:final grass) when !cardless => grass,
+                  _ => 0,
                 },
                 onSettings: onSettings,
               );
@@ -275,6 +280,7 @@ class _Home extends StatelessWidget {
     required this.cards,
     required this.assistant,
     this.ground,
+    this.grass = 0,
     required this.onSettings,
   });
 
@@ -286,6 +292,9 @@ class _Home extends StatelessWidget {
   /// Whether any deck holds a card, before which the first-run step waits.
   final bool cards;
   final Widget? ground;
+
+  /// How many days have grown the grass on the ground.
+  final int grass;
   final VoidCallback onSettings;
 
   @override
@@ -297,22 +306,29 @@ class _Home extends StatelessWidget {
       assistant: assistant,
       // The first-run step asks for the minutes once a day with cards shows.
       step: face != null && cards ? const FirstDailyMinutes() : null,
+      grass: grass,
       onSettings: onSettings,
     );
-    final below = Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpace.gutter,
-        AppSpace.s4,
-        AppSpace.gutter,
-        AppSpace.s16,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpace.s16,
-        children: [
-          Expanded(child: Center(child: ground)),
-          ...?face?.actions,
-        ],
+    // The tab bar's height, which the ground goes on behind.
+    final bar = MediaQuery.paddingOf(context).bottom;
+    final below = HomeGrass(
+      days: grass,
+      below: bar,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.gutter,
+          AppSpace.s4,
+          AppSpace.gutter,
+          AppSpace.s16,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpace.s16,
+          children: [
+            Expanded(child: Center(child: ground)),
+            ...?face?.actions,
+          ],
+        ),
       ),
     );
     // The sky is drawn under the status bar, whose glyphs are light on it.
@@ -320,12 +336,16 @@ class _Home extends StatelessWidget {
       value: AppStatusBar.over(Brightness.dark),
       child: Scaffold(
         backgroundColor: colors.ground,
-        body: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            child: SkyOverGround(
-              viewport: constraints.maxHeight,
-              sky: MediaQuery.sizeOf(context).height * SkyOverGround.skyShare,
-              children: [sky, below],
+        body: Padding(
+          padding: EdgeInsets.only(bottom: bar),
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              clipBehavior: Clip.none,
+              child: SkyOverGround(
+                viewport: constraints.maxHeight,
+                sky: MediaQuery.sizeOf(context).height * SkyOverGround.skyShare,
+                children: [sky, below],
+              ),
             ),
           ),
         ),
@@ -342,12 +362,14 @@ class _Sky extends StatefulWidget {
     required this.face,
     required this.assistant,
     this.step,
+    required this.grass,
     required this.onSettings,
   });
 
   final _Face? face;
   final _Assistant? assistant;
   final Widget? step;
+  final int grass;
   final VoidCallback onSettings;
 
   @override
@@ -394,7 +416,9 @@ class _SkyState extends State<_Sky> {
       color: colors.hero,
       child: Stack(
         children: [
-          Positioned.fill(child: HomeScene(clearance: _clearance)),
+          Positioned.fill(
+            child: HomeScene(clearance: _clearance, grass: widget.grass),
+          ),
           Padding(
             padding: EdgeInsets.fromLTRB(
               AppSpace.gutter,

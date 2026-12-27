@@ -321,6 +321,22 @@ class StudyRepository {
     return row.readNullable<DateTime>('latest');
   });
 
+  /// The minutes, each its start, in which a card was answered at or after
+  /// [since], in no order.
+  Future<List<DateTime>> answerMinutesSince(DateTime since) => _read(() async {
+    final rows = await _db
+        .customSelect(
+          'SELECT DISTINCT substr(reviewed_at, 1, 16) AS at FROM reviews '
+          'WHERE reviewed_at >= ?',
+          variables: [Variable<DateTime>(storedTime(since))],
+          readsFrom: {_db.reviews},
+        )
+        .get();
+    return [
+      for (final row in rows) DateTime.parse('${row.read<String>('at')}Z'),
+    ];
+  });
+
   /// The daily study minutes the user set, on any device; null while none is
   /// stored, when the day takes [defaultDailyMinutes].
   Future<int?> dailyMinutes() => _read(() async {

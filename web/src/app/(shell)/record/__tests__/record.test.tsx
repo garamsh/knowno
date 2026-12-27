@@ -12,6 +12,8 @@ import { signedInCookies } from "@/testing/session";
 import { RecordContent } from "../_components/record";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
 /** A review of [card] [ago] before [start], "안다" unless [know] is false. */
 function answer(id: string, card: string, ago: number, know = true) {
@@ -132,13 +134,14 @@ describe("the 분석 page", () => {
   it("says nothing was studied, with a way to start only where there is a card", async () => {
     await render(RecordContent, {});
     expect(screen.getByText("아직 공부한 기록이 없어요")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "공부하기" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "공부하기" })).toBeNull();
     cleanup();
 
     postgrest.seed("decks", deckRow("deck", "French"));
     postgrest.seed("cards", cardRow("a", "deck", "chat"));
     await render(RecordContent, {});
-    expect(screen.getByRole("link", { name: "공부하기" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "공부하기" }));
+    expect(push).toHaveBeenCalledWith(expect.stringMatching(/^\/study\?decks=./));
   });
 
   it("shows the failure where the answers cannot be read", async () => {
