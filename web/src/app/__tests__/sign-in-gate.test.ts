@@ -334,6 +334,7 @@ describe("the admin host", () => {
       "/favicon.svg",
       "/brand/knowno-happy.svg",
       "/google/g-mark-dark.png",
+      "/pdfjs/6.5.438/cmaps/KSCms-UHC-H.bcmap",
       "/manifest.webmanifest",
     ]) {
       expect((await respond(file)).matched, file).toBe(false);

@@ -7,9 +7,17 @@ import 'theme.dart';
 /// anchor on the screen's gutter, as a header's ⋯ is, the menu keeps
 /// [AppSpace.gutter] from the screen's side as the screen's content does.
 class AppMenu extends StatelessWidget {
-  const AppMenu({super.key, required this.items, required this.builder});
+  const AppMenu({
+    super.key,
+    required this.items,
+    required this.builder,
+    this.onClose,
+  });
 
   final List<Widget> items;
+
+  /// Called once the menu has closed.
+  final VoidCallback? onClose;
   final MenuAnchorChildBuilder builder;
 
   @override
@@ -25,6 +33,7 @@ class AppMenu extends StatelessWidget {
         TextDirection.rtl => TextDirection.ltr,
       },
       child: MenuAnchor(
+        onClose: onClose,
         alignmentOffset: const Offset(0, AppSpace.s4),
         menuChildren: [
           for (final item in items)

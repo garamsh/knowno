@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'app_icon.dart';
 import 'app_text_field.dart';
 import 'theme.dart';
 
@@ -11,11 +11,15 @@ class AppSearchField extends StatelessWidget {
   const AppSearchField({
     super.key,
     required this.hint,
+    this.controller,
     required this.onChanged,
     this.onSubmitted,
   });
 
   final String hint;
+
+  /// Holds what is typed, for a screen that clears it.
+  final TextEditingController? controller;
   final ValueChanged<String> onChanged;
   final ValueChanged<String>? onSubmitted;
 
@@ -31,9 +35,10 @@ class AppSearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AppTextField(
     hint: hint,
+    controller: controller,
     prefixIcon: const Padding(
       padding: EdgeInsetsDirectional.only(start: _iconStart, end: _iconEnd),
-      child: Icon(LucideIcons.search, size: _iconSize),
+      child: AppIcon(AppGlyph.search, size: _iconSize),
     ),
     height: AppSize.search,
     textInputAction: TextInputAction.search,

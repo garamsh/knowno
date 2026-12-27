@@ -11,6 +11,7 @@ async function fixture(): Promise<{ repo: string; tmp: string }> {
   await write(repo, "supabase/fixtures/card-frame/conversion.json", "[1]\n");
   await write(repo, "supabase/fixtures/study-day/plan.json", "[2]\n");
   await write(repo, "supabase/fixtures/study-goals/merge.json", "[3]\n");
+  await write(repo, "supabase/fixtures/study-goals/streak.json", "[4]\n");
   await write(repo, "supabase/restore/privileges.sql", "select 2;\n");
   return { repo, tmp: await tempDir() };
 }
@@ -38,7 +39,7 @@ Deno.test("runs the pgTAP tests on a stack of its own, counts them, then stops i
   );
   assert.ok(
     calls.includes(
-      `-v query=select 1; -v fixtures=[1] -v study_days=[2] -v study_goal_merges=[3] -v privileges=select 2;\n`,
+      `-v query=select 1; -v fixtures=[1] -v study_days=[2] -v study_goal_merges=[3] -v study_streaks=[4] -v privileges=select 2;\n`,
     ),
     calls,
   );

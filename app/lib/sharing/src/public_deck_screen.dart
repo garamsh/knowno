@@ -3,11 +3,15 @@ import 'package:flutter/material.dart';
 import '../../deck/deck.dart';
 import '../../design/app_button.dart';
 import '../../design/bottom_actions.dart';
+import '../../design/app_icon.dart';
 import '../../design/app_list_row.dart';
+import '../../design/app_menu.dart';
 import '../../design/app_sheet.dart';
+import '../../design/raised_icon_button.dart';
 import '../../design/screen_skeleton.dart';
 import '../../design/theme.dart';
 import '../../l10n/app_localizations.dart';
+import 'choices.dart';
 import 'failure.dart';
 import 'failure_message.dart';
 import 'list_message.dart';
@@ -33,8 +37,6 @@ class PublicDeckScreen extends StatefulWidget {
   State<PublicDeckScreen> createState() => _PublicDeckScreenState();
 }
 
-enum _Action { report, block }
-
 class _PublicDeckScreenState extends State<PublicDeckScreen> {
   late Future<List<PublicCard>> _cards = widget.sharing.preview(widget.deck.id);
 
@@ -52,16 +54,17 @@ class _PublicDeckScreenState extends State<PublicDeckScreen> {
     return ScreenSkeleton(
       title: deck.name,
       userTitle: true,
-      actions: PopupMenuButton<_Action>(
-        tooltip: l10n.deckActions,
-        onSelected: (action) => switch (action) {
-          _Action.report => _report(),
-          _Action.block => _block(),
-        },
-        itemBuilder: (_) => [
-          PopupMenuItem(value: _Action.report, child: Text(l10n.reportDeck)),
-          PopupMenuItem(value: _Action.block, child: Text(l10n.blockUser)),
+      actions: AppMenu(
+        items: [
+          MenuItemButton(onPressed: _report, child: Text(l10n.reportDeck)),
+          MenuItemButton(onPressed: _block, child: Text(l10n.blockUser)),
         ],
+        builder: (context, controller, _) => RaisedIconButton(
+          tooltip: l10n.deckActions,
+          icon: AppGlyph.more,
+          onPressed: () =>
+              controller.isOpen ? controller.close() : controller.open(),
+        ),
       ),
       body: [
         SliverList.list(
@@ -216,25 +219,16 @@ class _ReportSheetState extends State<_ReportSheet> {
     final reason = _reason;
     return AppSheet(
       title: l10n.reportTitle,
-      content: RadioGroup<ReportReason>(
-        groupValue: reason,
-        onChanged: (value) => setState(() => _reason = value),
-        child: Column(
-          children: [
-            for (final option in ReportReason.values)
-              RadioListTile<ReportReason>(
-                value: option,
-                contentPadding: EdgeInsets.zero,
-                title: Text(switch (option) {
-                  ReportReason.inappropriate => l10n.reportInappropriate,
-                  ReportReason.sexual => l10n.reportSexual,
-                  ReportReason.spam => l10n.reportSpam,
-                  ReportReason.copyright => l10n.reportCopyright,
-                  ReportReason.other => l10n.reportOther,
-                }, style: AppType.body),
-              ),
-          ],
-        ),
+      content: ChoiceRows<ReportReason>(
+        choices: [
+          (title: l10n.reportInappropriate, value: ReportReason.inappropriate),
+          (title: l10n.reportSexual, value: ReportReason.sexual),
+          (title: l10n.reportSpam, value: ReportReason.spam),
+          (title: l10n.reportCopyright, value: ReportReason.copyright),
+          (title: l10n.reportOther, value: ReportReason.other),
+        ],
+        chosen: reason,
+        onChosen: (value) => setState(() => _reason = value),
       ),
       actions: [
         AppButton(

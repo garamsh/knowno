@@ -175,7 +175,6 @@ Model _model(ScheduleModelRow row) => switch (row.model) {
 };
 
 /// The model the account runs now: the latest of [models], or FSRS-7 with none.
-/// The model of the account's latest of [models], FSRS-7 with none.
 Model latestModel(List<ScheduleModelRow> models) => models.isEmpty
     ? Model.fsrs7
     : _model(models.reduce((a, b) => b.since.isBefore(a.since) ? a : b));

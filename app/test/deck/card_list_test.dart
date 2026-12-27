@@ -72,6 +72,67 @@ void main() {
   );
 
   testWidgets(
+    'a row starts a cloze near its first blank where two lines would not '
+    'reach it, and as written where they do',
+    (tester) async {
+      Future<RichText> row(String text) async {
+        await pumpComponent(
+          tester,
+          Center(
+            child: SizedBox(
+              width: 360,
+              child: CardBackRow(front: [ClozeContent(text)], back: const []),
+            ),
+          ),
+        );
+        return tester.widget<RichText>(
+          find.descendant(
+            of: find.byType(CardBackRow),
+            matching: find.byType(RichText),
+          ),
+        );
+      }
+
+      /// Whether the blank's last character ends inside the two lines shown.
+      bool shows(String answer) {
+        final text = tester.renderObject<RenderParagraph>(
+          find.descendant(
+            of: find.byType(CardBackRow),
+            matching: find.byType(RichText),
+          ),
+        );
+        final plain = text.text.toPlainText();
+        final end = plain.indexOf(answer) + answer.length;
+        final boxes = text.getBoxesForSelection(
+          TextSelection(baseOffset: end - 1, extentOffset: end),
+        );
+        return boxes.isNotEmpty && boxes.last.bottom <= text.size.height + 1;
+      }
+
+      final far = await row(
+        'one two three four five six seven eight nine ten eleven twelve '
+        'thirteen fourteen the {{c1::moon}} rose',
+      );
+      final plain = far.text.toPlainText().replaceAll('\u2060', '');
+      expect(far.maxLines, 2);
+      expect(plain, startsWith('…'));
+      expect(plain, endsWith('the  moon  rose'));
+      expect(hatchedBlanksUnder(find.byType(CardBackRow)), ['moon']);
+      expect(shows('n'), isTrue);
+
+      // Control: a blank the two lines reach leaves the text as written.
+      final near = await row(
+        'one {{c1::moon}} two three four five six seven eight nine ten '
+        'eleven twelve thirteen fourteen fifteen sixteen',
+      );
+      expect(
+        near.text.toPlainText().replaceAll('\u2060', ''),
+        startsWith('one  moon  two'),
+      );
+    },
+  );
+
+  testWidgets(
     'a row given nothing to open is no button and has no hint, read as its '
     'front then its back, where one given a callback is a button that edits',
     (tester) async {

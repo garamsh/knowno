@@ -2,6 +2,9 @@
 /// reviews and saves into a deck.
 library;
 
+export 'src/account_data_with_photo_import.dart'
+    show AccountDataWithPhotoImport;
+export 'src/allowance_words.dart' show describeLeft, describeUsedUp;
 export 'src/extraction_client.dart'
     show
         CandidateCard,
@@ -12,7 +15,8 @@ export 'src/extraction_client.dart'
         ExtractionAllowance,
         ExtractionClient,
         extractCardsUrl,
-        HttpExtractionClient;
+        HttpExtractionClient,
+        RereadAllowance;
 export 'src/failure.dart'
     show
         AccountSuspendedFailure,
@@ -21,6 +25,7 @@ export 'src/failure.dart'
         ExtractionUnavailable,
         LimitPeriod,
         ModelFailed,
+        NoAnswerInTime,
         NoCardsFound,
         PhotoAccessDenied,
         PhotoImportFailure,
@@ -28,14 +33,35 @@ export 'src/failure.dart'
         PhotoRefused,
         PhotoNotKept,
         PhotoUnreadable,
+        RereadLimitReached,
+        RereadRefused,
         ServiceFailed,
         SignInRequired;
 export 'src/job_store.dart' show FileImportJobStore, ImportJobStore;
+export 'src/pdf_source.dart'
+    show
+        DevicePdf,
+        DevicePdfSource,
+        PageNotDrawn,
+        PdfPages,
+        PdfRefusal,
+        PdfRefused,
+        PdfSource,
+        PickedPdf;
 export 'src/photo.dart' show JpegPhoto;
 export 'src/photo_import_screen.dart'
-    show importFromPhoto, openPhotoImport, photoImportStorageKeys;
+    show
+        importFromPdf,
+        importFromPhoto,
+        openPhotoImport,
+        photoImportStorageKeys;
 export 'src/photo_imports.dart'
-    show PhotoImportBar, PhotoImportFrame, PhotoImports, offerPhotoImportResume;
+    show
+        PhotoImportBar,
+        PhotoImportFrame,
+        PhotoImports,
+        offerPhotoImportResume,
+        photoImportFormsKey;
 export 'src/providers.dart' show photoLimitOfferProvider;
 export 'src/photo_source.dart'
     show DevicePhotoSource, PhotoOrigin, PhotoSource, PickedPhoto;
@@ -43,7 +69,11 @@ export 'src/providers.dart'
     show
         AddByHandInstead,
         AddFromSpreadsheetInstead,
+        PhotoImport,
         PhotoImportOutcome,
         PhotoImportSaved,
+        cardEditingProvider,
+        pdfImportProvider,
         photoImportProvider,
         photoImportsProvider;
+export 'src/unread_place.dart' show UnreadPlace;

@@ -24,6 +24,11 @@ void main() {
     testWidgets(
       'in ${mode.name} each variant draws its fill and meets the guidelines',
       (tester) async {
+        // Room for every variant under the others.
+        tester.view
+          ..physicalSize = const Size(800, 900)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
         await pumpComponent(
           tester,
           Column(
@@ -89,7 +94,7 @@ void main() {
 
   for (final MapEntry(key: mode, value: colors) in themeModes.entries) {
     testWidgets(
-      'in ${mode.name} a faint action is muted micro text on one line and a '
+      'in ${mode.name} a faint action is small ink2 text at w600 on one line and a '
       'link underlined caption at w600 in ink2, each a tap target high with no '
       'fill, and both meet the guidelines',
       (tester) async {
@@ -133,8 +138,8 @@ void main() {
         );
         final faint = style('show the guide again, please');
         expect(
-          (faint.color, faint.fontSize),
-          (colors.muted, AppType.micro.fontSize),
+          (faint.color, faint.fontSize, faint.fontWeight),
+          (colors.ink2, AppType.offer.fontSize, FontWeight.w600),
         );
         expect(
           size('show the guide again, please').height,

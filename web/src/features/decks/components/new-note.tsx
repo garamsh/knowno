@@ -1,68 +1,66 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { v7 } from "uuid";
-import { createDeck, decorateDeck } from "../actions";
-import { leaveThen } from "@/design/use-back-entry";
+
 import { buttonClass } from "@/design/button";
-import { AuthoringScreen, pairClass } from "./authoring-sheet";
-import { DeckAppearanceFields, type Look, lookedTile, setPhoto } from "./deck-appearance";
-import { DeckTile } from "./deck-tile";
+import { Sheet } from "@/design/sheet";
+import { leaveThen } from "@/design/use-back-entry";
+
+import { createDeck } from "../actions";
+import { type Cover, coverOf } from "../cover";
+import { CoverChoices } from "./cover-choices";
+import { CoverTile } from "./cover-tile";
+
+/** How long the typing rests before the cover follows the name, so it does not change with every letter. */
+const rest = 300;
 
 /**
- * 새 노트, the shape of 새 카드 (ADR 0150), as the phone's: the tile the note will get, at twice its
- * size, over its name as typed; "노트 이름" in a group, focused, with its hint; and 노트 꾸미기's
- * choices (`DeckAppearanceFields`), blue first; over "저장", which opens the new note, and
- * "저장하고 카드 추가", which opens it with its 카드 추가 sheet up. An icon or a photo chosen is
- * stored as 노트 꾸미기 stores it, once the note is made; a retry keeps the note's id, so it makes
- * no second note.
+ * 새 노트, as the phone's (ADR 0337): the note's name over "만들기", which makes it and opens it.
+ * The cover over the name is the one the note will get, unpainted; "표지 바꾸기" shows the covers
+ * in the same sheet, and the one chosen there no longer changes with the name. Only a cover chosen
+ * is stored; a retry keeps the note's id, so it makes no second note.
  */
 export function NewNote({ close }: { close: () => void }) {
   const [name, setName] = useState("");
-  const [look, setLook] = useState<Look>({
-    icon: "layers",
-    color: "blue",
-    photo: { kind: "none" },
-  });
+  const [id] = useState(() => v7());
+  const [named, setNamed] = useState(() => coverOf({ id, name: "" }));
+  const [chosen, setChosen] = useState<Cover | null>(null);
+  const [choosing, setChoosing] = useState(false);
   const [message, setMessage] = useState("");
   const [pending, start] = useTransition();
-  const id = useRef(v7());
   const busy = useRef(false);
   const router = useRouter();
-  const formId = useId();
-  const nameId = useId();
   const nameField = useRef<HTMLInputElement>(null);
   const typed = name.trim();
-  // After the dialog opens, whose focusing steps would move an autofocus away.
+  // On opening, after the dialog's focusing steps, which would move an autofocus away, and on
+  // coming back from the covers.
   useEffect(() => {
-    nameField.current?.focus();
-  }, []);
-  function save(adding: boolean) {
-    if (busy.current) return;
+    if (!choosing) nameField.current?.focus();
+  }, [choosing]);
+  useEffect(() => {
+    const resting = setTimeout(() => {
+      setNamed(coverOf({ id, name: typed }));
+    }, rest);
+    return () => {
+      clearTimeout(resting);
+    };
+  }, [id, typed]);
+  function make() {
+    if (busy.current || !typed) return;
     busy.current = true;
+    setMessage("");
     start(async () => {
       try {
-        const result = await createDeck(id.current, name, look.color);
+        const result = await createDeck(id, typed, chosen ?? undefined);
         if (!result.saved) {
           setMessage(result.message);
           return;
         }
-        if (look.icon !== "layers" || look.photo.kind === "picked") {
-          const form = new FormData();
-          form.set("deck", result.deckId);
-          form.set("icon", look.icon);
-          form.set("color", look.color ?? "");
-          setPhoto(form, look.photo);
-          const decorated = await decorateDeck(form);
-          if (!decorated.saved) {
-            setMessage(decorated.message);
-            return;
-          }
-        }
         leaveThen(() => {
           close();
-          router.push(`/decks/${result.deckId}${adding ? "#adding" : ""}`);
+          router.push(`/decks/${result.deckId}`);
         });
       } catch {
         setMessage("노트를 만들지 못했어요. 다시 시도해 주세요.");
@@ -71,80 +69,68 @@ export function NewNote({ close }: { close: () => void }) {
       }
     });
   }
+  const back = () => {
+    setChoosing(false);
+  };
   return (
-    <AuthoringScreen
-      title="새 노트"
-      back
-      close={close}
-      actions={
-        <div className={pairClass}>
-          <button
-            form={formId}
-            value="saved"
-            disabled={pending}
-            className={buttonClass("secondary", "cta")}
-          >
-            저장
-          </button>
-          <button
-            form={formId}
-            value="adding"
-            disabled={pending}
-            className={buttonClass("primary", "cta")}
-          >
-            {pending ? "만드는 중" : "저장하고 카드 추가"}
-          </button>
-        </div>
-      }
+    <Sheet
+      title={choosing ? "표지 바꾸기" : "새 노트"}
+      description={choosing ? "외운 만큼 색이 칠해져요" : undefined}
+      close={choosing ? back : close}
     >
-      <form
-        id={formId}
-        onSubmit={(event) => {
-          event.preventDefault();
-          const submitter = event.nativeEvent.submitter;
-          save(submitter instanceof HTMLButtonElement && submitter.value === "adding");
-        }}
-        className="flex flex-col gap-3"
-      >
-        <div aria-hidden className="flex flex-col items-center gap-2 pt-1 pb-1">
-          <DeckTile deck={lookedTile(look)} size="size-[calc(var(--spacing-deck-tile)*2)]" />
-          <span
-            className={`max-w-full text-center text-body-strong break-words ${typed ? "text-ink" : "text-muted"}`}
-          >
-            {typed || "노트 이름"}
-          </span>
+      {choosing ? (
+        <div className="pt-4 pb-2">
+          <CoverChoices
+            selected={chosen ?? named}
+            choose={(cover) => {
+              setChosen(cover);
+              back();
+            }}
+          />
         </div>
-        <div className="flex flex-col gap-2 rounded-group bg-surface px-4 py-4">
-          <label htmlFor={nameId} className="text-caption text-muted">
-            노트 이름
-          </label>
+      ) : (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            make();
+          }}
+          className="flex flex-col gap-4 pb-2"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setNamed(coverOf({ id, name: typed }));
+              setChoosing(true);
+            }}
+            className="pressable flex cursor-pointer flex-col items-center gap-2 self-center rounded-cover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          >
+            <CoverTile cover={chosen ?? named} painted={0} size="size-cover-preview" />
+            <span className="text-caption font-semibold text-accent">표지 바꾸기</span>
+          </button>
           <input
             ref={nameField}
-            id={nameId}
-            required
+            aria-label="노트 이름"
             maxLength={500}
-            placeholder="예: 토익 단어"
+            placeholder="노트 이름"
             value={name}
             onChange={(event) => {
               setName(event.target.value);
             }}
-            className="min-h-field w-full rounded-field bg-ground px-4 text-body text-ink placeholder:text-muted focus:outline-2 focus:outline-ink"
+            className="min-h-field w-full rounded-field border border-outline bg-surface px-4 text-body text-ink placeholder:text-muted focus:outline-2 focus:outline-accent"
           />
-        </div>
-        <DeckAppearanceFields
-          look={look}
-          change={(next) => {
-            setLook(next);
-            setMessage("");
-          }}
-          busy={pending}
-        />
-        {message && (
-          <p role="alert" className="text-caption text-dont-know-text">
-            {message}
-          </p>
-        )}
-      </form>
-    </AuthoringScreen>
+          {message && (
+            <p role="alert" className="text-caption text-dont-know-text">
+              {message}
+            </p>
+          )}
+          <button
+            disabled={!typed || pending}
+            className={`${buttonClass("primary", "cta")} w-full`}
+          >
+            만들기
+          </button>
+        </form>
+      )}
+    </Sheet>
   );
 }

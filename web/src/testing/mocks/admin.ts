@@ -28,6 +28,11 @@ export type FakeUser = {
   decks: number;
   cards: number;
   extractionsToday: number;
+  /** The sign-in providers linked to the account; Google where unset. */
+  providers?: string[];
+  /** The photos counted this month, 0 where unset, and whether they reached the plan's amount. */
+  monthPhotos?: number;
+  limitReached?: boolean;
 };
 
 const text = (value: string | unknown[]) =>
@@ -112,8 +117,22 @@ export class FakeAdmin {
   /** The banned words, as `private.screening_terms` keeps the live ones. */
   readonly terms: { id: number; term: string; created_at: string }[] = [];
   private nextTerm = 1;
-  /** What `admin_week_activity` answers: the last 7 study days and the 7 before. */
-  weekActivity: Row = { new_users_this: 1, new_users_last: 0, studied_this: 7, studied_last: 14 };
+  /** The rows `admin_daily_activity` answers, oldest first. */
+  activity: Row[] = [];
+  /** The accounts marked as made for testing. */
+  readonly testAccounts = new Set<string>();
+  /** The rows `admin_failures` answers, newest first. */
+  failures: Row[] = [];
+  /** The rows `admin_assistant_cost` answers for each number of days, null for this month. */
+  readonly assistantCosts = new Map<number | null, Row[]>();
+  /** What `admin_triage_cost` answers for each number of days, null for this month. */
+  readonly triageCosts = new Map<number | null, number>();
+  /** The rows `admin_job_status` answers. */
+  jobs: Row[] = [];
+  /** What the `admin-status` function says of OpenRouter. */
+  openRouter: Row = { state: "no_key" };
+  /** `admin-status` answers once this settles. */
+  statusAnswers: Promise<void> = Promise.resolve();
   /** The rows `admin_extraction_breakdown` answers: each UTC day's photos by plan, model and version. */
   breakdown: Row[] = [];
   /**
@@ -165,6 +184,24 @@ export class FakeAdmin {
   readonly storeSecrets = new Map<string, { value: string; setBy: string }>();
   /** Whether the admin's session is from a sign-in within the last 10 minutes. */
   recentSignIn = true;
+
+  /** The rows `admin_reread_terms` answers; null on a server without the reread functions. */
+  rereadTerms: Row[] | null = null;
+
+  /** The row `admin_reread_model` answers. */
+  rereadModel: Row = {
+    provider: "openrouter",
+    model: "anthropic/claude-sonnet-5.6",
+    priced: true,
+    set_by_email: null,
+    set_at: "2026-12-27T00:00:00Z",
+  };
+
+  /** The words the reread setters answer. */
+  rereadAnswers = { terms: "set", model: "set" };
+  /** Whether this server has the gift functions (ADR 0308). */
+  givesGifts = true;
+  readonly gifts: (Row & { user_id: string; request_id: string })[] = [];
   /** The saved prompt versions, oldest first; the seed, prompt v8, is version 1. */
   readonly prompts: { id: number; text: string; note: string; by: string | null }[] = [
     { id: 1, text: "Prompt v8.\nKeep each fact.", note: "prompt v8", by: null },
@@ -390,8 +427,28 @@ export class FakeAdmin {
   private answer(name: string, args: Row, admin: string): unknown {
     const deckOf = (id: unknown) => this.decks.find((deck) => deck.id === id);
     switch (name) {
-      case "admin_week_activity":
-        return [this.weekActivity];
+      case "admin_daily_activity":
+        return this.activity;
+      case "admin_failures":
+        return this.failures;
+      case "admin_assistant_cost":
+        return this.assistantCosts.get(args.days == null ? null : Number(args.days)) ?? [];
+      case "admin_triage_cost":
+        return this.triageCosts.get(args.days == null ? null : Number(args.days)) ?? 0;
+      case "admin_job_status":
+        return this.jobs;
+      case "admin_set_model_price":
+        return "saved";
+      case "admin_set_test_account": {
+        const id = String(args.user_id);
+        const user = this.users.find((candidate) => candidate.id === id);
+        if (!user || this.testAccounts.has(id) === args.test) return false;
+        if (args.test) this.testAccounts.add(id);
+        else this.testAccounts.delete(id);
+        const action = args.test ? "mark_test_account" : "unmark_test_account";
+        this.record(admin, action, "user", id, { email: user.email });
+        return true;
+      }
       case "admin_extraction_breakdown":
         return this.breakdown;
       case "admin_extraction_failures":
@@ -469,6 +526,8 @@ export class FakeAdmin {
             cards: user.cards,
             extractions_today: user.extractionsToday,
             admin: this.admins.has(user.id),
+            providers: user.providers ?? ["google"],
+            test: this.testAccounts.has(user.id),
           },
         ];
       }
@@ -480,19 +539,32 @@ export class FakeAdmin {
           granted_by_email: this.users.find((user) => user.id === grant.grantedBy)?.email ?? null,
         }));
       case "admin_audit_log":
-        return this.audit;
+        return args.target_user === undefined
+          ? this.audit
+          : this.audit.filter(
+              (entry) => entry.target_kind === "user" && entry.target_id === args.target_user,
+            );
       case "admin_users": {
         // Every user that matches, newest sign-up first, as the server pages them (ADR 0181).
         const query = typeof args.query === "string" ? args.query.trim().toLowerCase() : "";
         const matches = this.users
           .filter((user) => query === "" || user.email.toLowerCase().includes(query))
           .filter((user) => args.plan == null || this.planOf(user.id) === args.plan)
+          .filter((user) => args.test_accounts === true || !this.testAccounts.has(user.id))
+          .filter((user) => args.at_limit !== true || user.limitReached === true)
           .filter(
             (user) =>
               args.status == null ||
               (args.status === "suspended") === this.suspensions.has(user.id),
           )
-          .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
+          .toSorted(
+            (a, b) =>
+              (args.sort === "studied"
+                ? (b.lastAnswerAt ?? "").localeCompare(a.lastAnswerAt ?? "")
+                : 0) ||
+              b.createdAt.localeCompare(a.createdAt) ||
+              a.id.localeCompare(b.id),
+          );
         const offset = Number(args.page_offset ?? 0);
         const size = Math.min(Math.max(Number(args.page_size ?? 20), 1), 100);
         return matches.slice(offset, offset + size).map((user) => ({
@@ -506,6 +578,9 @@ export class FakeAdmin {
           admin: this.admins.has(user.id),
           suspended: this.suspensions.has(user.id),
           total: matches.length,
+          month_photos: user.monthPhotos ?? 0,
+          limit_reached: user.limitReached ?? false,
+          test: this.testAccounts.has(user.id),
         }));
       }
       case "admin_user_suspension": {
@@ -788,6 +863,14 @@ export class FakeAdmin {
         });
         return true;
       }
+      case "admin_reread_terms":
+        return this.rereadTerms;
+      case "admin_reread_model":
+        return [this.rereadModel];
+      case "admin_set_reread_terms":
+        return this.rereadAnswers.terms;
+      case "admin_set_reread_model":
+        return this.rereadAnswers.model;
       case "admin_assistant_token_budgets":
         return [...this.assistantTokenBudgets].map(([plan, daily]) => ({
           plan,
@@ -921,6 +1004,50 @@ export class FakeAdmin {
           amount_before: previous?.amount ?? null,
         });
         return "created";
+      }
+      case "admin_user_gifts":
+        return this.gifts
+          .filter((gift) => gift.user_id === args.user_id)
+          .map(({ user_id: _user, request_id: _request, ...gift }) => gift)
+          .reverse();
+      case "admin_give_gift": {
+        const id = String(args.user_id);
+        const user = this.users.find((candidate) => candidate.id === id);
+        if (!this.recentSignIn) return "reauth";
+        if (!user) return "no_user";
+        if (this.gifts.some((gift) => gift.request_id === args.request_id)) return "given";
+        const { plan, source } = this.entitlementOf(id);
+        if (this.admins.has(id) || plan === "max" || plan === "special") return "not_eligible";
+        if (args.kind === "plus" && source === "store") return "paid";
+        if (args.kind === "plus" && source === "admin") return "has_plan";
+        this.gifts.push({
+          user_id: id,
+          request_id: String(args.request_id),
+          id: this.gifts.length + 1,
+          kind: args.kind,
+          amount: args.amount,
+          used: args.kind === "photos" ? 0 : null,
+          starts_at: "2026-10-19T03:00:00Z",
+          ends_at: "2099-12-31T15:00:00Z",
+          reason: args.reason,
+          given_by_email: this.users.find((candidate) => candidate.id === admin)?.email ?? null,
+          created_at: "2026-10-19T03:00:00Z",
+          revoked_at: null,
+        });
+        this.record(admin, "give_gift", "user", id, {
+          email: user.email,
+          kind: args.kind,
+          amount: args.amount,
+          reason: args.reason,
+        });
+        return "given";
+      }
+      case "admin_revoke_gift": {
+        if (!this.recentSignIn) return "reauth";
+        const gift = this.gifts.find((candidate) => candidate.id === args.gift_id);
+        if (!gift || gift.revoked_at !== null) return "none";
+        gift.revoked_at = "2026-10-20T03:00:00Z";
+        return "revoked";
       }
       case "admin_user_plan": {
         const user = this.users.find((candidate) => candidate.id === args.user_id);
@@ -1272,6 +1399,17 @@ export class FakeAdmin {
   }
 
   readonly handlers = [
+    http.post(`${supabaseUrl}/functions/v1/admin-status`, async ({ request }) => {
+      await this.statusAnswers;
+      const user = bearerUser(request.headers.get("authorization"));
+      if (!user || !this.admins.has(user.id)) {
+        return HttpResponse.json({ error: "forbidden" }, { status: 403 });
+      }
+      return HttpResponse.json({
+        checked_at: new Date().toISOString(),
+        openrouter: this.openRouter,
+      });
+    }),
     http.post(`${supabaseUrl}/rest/v1/rpc/:name`, async ({ request, params }) => {
       const name = String(params.name);
       if (name !== "is_admin" && !name.startsWith("admin_")) return undefined;
@@ -1279,6 +1417,9 @@ export class FakeAdmin {
       const body = await request.text();
       const args = (body ? JSON.parse(body) : {}) as Row;
       this.calls.push(`${name} ${JSON.stringify(args)}`);
+      if (name.includes("reread") && this.rereadTerms === null) {
+        return HttpResponse.json({ code: "PGRST202", message: "not found" }, { status: 404 });
+      }
       if (name === "is_admin") {
         if (!user) {
           return HttpResponse.json(
@@ -1292,6 +1433,12 @@ export class FakeAdmin {
         return HttpResponse.json(
           { code: "42501", message: "only an admin may call this" },
           { status: 403 },
+        );
+      }
+      if (!this.givesGifts && name.includes("gift")) {
+        return HttpResponse.json(
+          { code: "PGRST202", message: "no such function" },
+          { status: 404 },
         );
       }
       return new HttpResponse(JSON.stringify(this.answer(name, args, user.id)), {

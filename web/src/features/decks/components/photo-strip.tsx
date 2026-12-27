@@ -1,11 +1,13 @@
 "use client";
 
 import { Check, CircleAlert } from "lucide-react";
+import type { ComponentProps, ReactNode } from "react";
 
 import type { Photo } from "../hooks/use-photo-reading";
+import { nameOf } from "../photo-name";
 
 /** What a screen reader hears of where a photo stands. */
-function stateWords({ state }: Photo): string {
+function stateWords({ state }: Pick<Photo, "state">): string {
   switch (state.kind) {
     case "waiting":
       return "기다리는 중";
@@ -28,11 +30,17 @@ export function PhotoStrip({
   shown,
   show,
   marked = false,
+  drag,
+  end,
 }: {
-  photos: Photo[];
+  photos: Pick<Photo, "id" | "url" | "state" | "page">[];
   shown: string;
   show: (photo: string) => void;
   marked?: boolean;
+  /** What lets each photo be dragged to another place, given that place. */
+  drag?: (at: number) => ComponentProps<"li">;
+  /** What stands after the last photo. */
+  end?: ReactNode;
 }) {
   return (
     // Room for the ring around the photos.
@@ -40,17 +48,19 @@ export function PhotoStrip({
       {photos.map((photo, at) => {
         const kind = marked ? photo.state.kind : "waiting";
         return (
-          <li key={photo.id} className="shrink-0">
+          <li
+            key={photo.id}
+            {...drag?.(at)}
+            className="shrink-0 select-none data-dragged:opacity-60"
+          >
             <button
               type="button"
               aria-pressed={photo.id === shown}
-              aria-label={[`사진 ${String(at + 1)}`, ...(marked ? [stateWords(photo)] : [])].join(
-                ", ",
-              )}
+              aria-label={[nameOf(photo, at), ...(marked ? [stateWords(photo)] : [])].join(", ")}
               onClick={() => {
                 show(photo.id);
               }}
-              className="relative block h-19.5 w-15 overflow-hidden rounded-chip bg-hairline bg-cover bg-top outline-offset-2 outline-accent focus-visible:outline-2 focus-visible:outline-ink aria-pressed:outline-3"
+              className={`relative block h-19.5 w-15 overflow-hidden rounded-chip bg-hairline bg-cover bg-top outline-offset-2 outline-accent focus-visible:outline-2 focus-visible:outline-ink aria-pressed:outline-3 ${drag || end ? "lg:h-31 lg:w-24" : ""}`}
               style={{ backgroundImage: `url(${photo.url})` }}
             >
               {kind === "read" || kind === "failed" ? (
@@ -63,13 +73,14 @@ export function PhotoStrip({
                   aria-hidden
                   className="absolute top-1 left-1 flex h-5.5 min-w-5.5 items-center justify-center rounded-full bg-ink px-1 text-section text-on-ink"
                 >
-                  {at + 1}
+                  {photo.page ?? at + 1}
                 </span>
               )}
             </button>
           </li>
         );
       })}
+      {end}
     </ul>
   );
 }

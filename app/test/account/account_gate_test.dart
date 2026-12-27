@@ -72,7 +72,7 @@ String _expiredSession() {
   });
 }
 
-/// An extraction client the test never calls.
+/// An extraction client that reads no photo and knows no allowance.
 final class _NoExtraction implements ExtractionClient {
   @override
   Future<Extracted?> extract(
@@ -82,8 +82,18 @@ final class _NoExtraction implements ExtractionClient {
   }) => throw UnimplementedError('not called');
 
   @override
-  Future<ExtractionAllowance?> allowance() =>
+  Future<Extracted?> reread(
+    JpegPhoto photo, {
+    required String set,
+    required Future<void> cancel,
+  }) => throw UnimplementedError('not called');
+
+  @override
+  Future<RereadAllowance?> rereadAllowance(List<String> sets) =>
       throw UnimplementedError('not called');
+
+  @override
+  Future<ExtractionAllowance?> allowance() async => null;
 }
 
 void main() {
@@ -190,7 +200,7 @@ void main() {
       widgetWithShownText(AppTextField, 'Note name'),
       'French',
     );
-    await tapAndSettle(tester, shownText('Save'));
+    await tapAndSettle(tester, shownText('Create'));
   }
 
   /// Creates the deck "French" from the first-run home, which opens it on the
@@ -412,6 +422,34 @@ void main() {
     },
   );
 
+  testWidgets('the copies of the PDFs picked go at sign-out', (tester) async {
+    final account = FakeAccountService(
+      const SignedIn(userId: _ada, email: 'ada@example.com'),
+    );
+    await pumpApp(tester, account);
+    final storage = ProviderScope.containerOf(
+      tester.element(find.byType(AccountGate)),
+    ).read(deckStorageProvider);
+    final directory = Directory.systemTemp.createTempSync('knowno_gate');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    final copy = File('${directory.path}/cells.pdf')..writeAsBytesSync([1]);
+    await storage.setStringList('pickedPdfs', [copy.path]);
+
+    await showSettings(tester);
+    await tester.tap(shownText('Sign out'));
+    for (var i = 0; i < 200 && storage.keys.contains('pickedPdfs'); i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 5)),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.pumpAndSettle();
+    expect(find.byType(SignInScreen), findsOneWidget);
+    expect(copy.existsSync(), isFalse);
+    expect(storage.keys, isNot(contains('pickedPdfs')));
+    await unmountApp(tester);
+  });
+
   for (final (kind, add) in [
     ('photo', (MediaStore media) => media.addImage(preparedImage(1))),
     ('sound', (MediaStore media) => media.addAudio(preparedAudio(1000))),
@@ -561,7 +599,7 @@ void main() {
             (tester) async {
               await showNotes(tester);
               await tapAndSettle(tester, shownText('French'));
-              await tapAndSettle(tester, shownText('Add card'));
+              await tapAndSettle(tester, shownText('Add card').first);
               await tapAndSettle(tester, shownText('Enter by hand'));
             },
             () => find.byType(CardEditorScreen),
@@ -580,9 +618,9 @@ void main() {
           'new note': (
             (tester) async {
               await showNotes(tester);
-              await tapAndSettle(tester, shownText('New note'));
+              await tapAndSettle(tester, find.byTooltip('New note'));
             },
-            () => find.byType(NewDeckScreen),
+            () => find.byType(NewDeckSheet),
           ),
           'account': (showSettings, () => find.byType(AccountScreen)),
         };
@@ -595,7 +633,7 @@ void main() {
         );
         await pumpApp(tester, account);
         await createAndOpenDeck(tester);
-        await tapAndSettle(tester, shownText('Add card'));
+        await tapAndSettle(tester, shownText('Add card').first);
         // With photo import, Add card asks how.
         await tapAndSettle(tester, shownText('Enter by hand'));
         // A new card's two Text blocks, the front's and the back's.

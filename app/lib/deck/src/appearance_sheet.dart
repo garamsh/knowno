@@ -1,29 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../design/app_button.dart';
 import '../../design/app_sheet.dart';
 import '../../design/theme.dart';
 import '../../l10n/app_localizations.dart';
-import '../../media/media.dart';
-import 'deck_appearance.dart';
+import 'cover.dart';
+import 'cover_choices.dart';
 import 'deck_row.dart';
 import 'failure.dart';
 import 'failure_message.dart';
 import 'model.dart';
 import 'providers.dart';
 
-/// Asks for [deck]'s icon, colour and photo in the 노트 꾸미기 sheet, previewed
-/// on its tile. On "저장" it stores the photo chosen, or its removal, and
-/// returns the icon and colour for the caller to store; null when the sheet
-/// is dismissed, which stores nothing.
-Future<(DeckIcon, DeckColor?)?> showDeckAppearanceSheet(
+/// Asks for [deck]'s cover in the 노트 꾸미기 sheet, which holds the covers 새
+/// 노트 offers. The one tapped is stored and closes the sheet; a dismissal
+/// stores nothing. A note with a photo of before the covers shows it over
+/// them, and the cover chosen takes its place.
+Future<void> showDeckAppearanceSheet(
   BuildContext context, {
   required Deck deck,
-}) => showAppSheet<(DeckIcon, DeckColor?)>(
-  context,
-  builder: (_) => _AppearanceSheet(deck: deck),
-);
+}) => showAppSheet<void>(context, builder: (_) => _AppearanceSheet(deck: deck));
 
 class _AppearanceSheet extends ConsumerStatefulWidget {
   const _AppearanceSheet({required this.deck});
@@ -35,16 +31,13 @@ class _AppearanceSheet extends ConsumerStatefulWidget {
 }
 
 class _AppearanceSheetState extends ConsumerState<_AppearanceSheet> {
-  late var _look = DeckLook.of(widget.deck);
-
   /// While the choice is stored.
   var _busy = false;
 
-  /// Why storing the choice failed, shown under the photo's buttons; null
-  /// while it did not.
+  /// Why storing the choice failed; null while it did not.
   String? _problem;
 
-  Future<void> _save() async {
+  Future<void> _store(Cover cover) async {
     final l10n = AppLocalizations.of(context);
     final deck = widget.deck;
     final decks = ref.read(deckRepositoryProvider);
@@ -53,14 +46,8 @@ class _AppearanceSheetState extends ConsumerState<_AppearanceSheet> {
       _problem = null;
     });
     try {
-      switch (_look.image) {
-        case PickedTileImage(:final image):
-          final id = await ref.read(mediaStoreProvider).addImage(image);
-          await decks.setImage(deck.id, id);
-        case NoTileImage() when deck.image != null:
-          await decks.setImage(deck.id, null);
-        case _:
-      }
+      await decks.setCover(deck.id, cover);
+      if (deck.image != null) await decks.setImage(deck.id, null);
     } on DeckFailure catch (failure) {
       if (mounted) {
         setState(() {
@@ -70,36 +57,44 @@ class _AppearanceSheetState extends ConsumerState<_AppearanceSheet> {
       }
       return;
     }
-    if (mounted) Navigator.of(context).pop((_look.icon, _look.color));
+    if (mounted) Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final deck = widget.deck;
+    final photo = deck.image != null;
     return AppSheet(
       title: l10n.deckAppearance,
+      body: photo ? l10n.coverReplacesPhoto : l10n.coversPaintAsLearned,
+      onClose: () => Navigator.of(context).pop(),
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpace.s12,
         children: [
-          Center(
-            child: DeckTile(look: _look, size: AppSize.deckTile * 2),
-          ),
-          DeckAppearanceFields(
-            look: _look,
-            enabled: !_busy,
-            problem: _problem,
-            onChanged: (look) => setState(() => _look = look),
+          if (photo)
+            Center(
+              child: NoteCover.of(deck, painted: 1, size: AppSize.coverPreview),
+            ),
+          if (_problem case final problem?)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                problem,
+                style: AppType.caption.copyWith(
+                  color: AppColors.of(context).dontKnowText,
+                ),
+              ),
+            ),
+          CoverChoices(
+            selected: photo
+                ? null
+                : coverOf(id: deck.id, name: deck.name, icon: deck.icon),
+            onChosen: _busy ? null : _store,
           ),
         ],
       ),
-      actions: [
-        AppButton(
-          label: l10n.save,
-          size: AppButtonSize.cta,
-          onPressed: _busy ? null : _save,
-        ),
-      ],
     );
   }
 }

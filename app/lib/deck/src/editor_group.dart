@@ -1,10 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../design/app_icon.dart';
 import '../../design/theme.dart';
-
-/// The width of a focused field's ink outline inside a group (#454).
-const _focusRing = 1.5;
 
 /// The space around a label chip's text, as the "라벨" screen draws it.
 const _labelChipPadding = EdgeInsets.symmetric(
@@ -16,14 +13,13 @@ const _labelChipPadding = EdgeInsets.symmetric(
 /// padding.
 const labelChipHeight = 24 + 2 * AppSpace.s4;
 
-/// The space between a group's edge and the fields in its rows, so a focused
-/// field's outline stays inside the group's corners.
+/// The space between a group's sides and the fields in its rows.
 const groupInset = AppSpace.s4;
 
 /// One white group of rows: a 칸 of a card in the editor, or the label
 /// presets. Its [children] are separated by a hairline, never boxed one by
-/// one, and its fields are drawn without a border until they have the
-/// focus, when a 1.5 px ink outline shows (#454).
+/// one, and its fields are drawn without a border, the caret alone showing
+/// which one is typed in (ADR 0349).
 class EditorGroup extends StatelessWidget {
   const EditorGroup({super.key, required this.children});
 
@@ -35,24 +31,18 @@ class EditorGroup extends StatelessWidget {
     final theme = Theme.of(context);
     return Theme(
       data: theme.copyWith(inputDecorationTheme: groupFieldTheme(colors)),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadius.group),
-          boxShadow: AppShadow.card(colors),
-        ),
-        child: Material(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.group),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final (index, child) in children.indexed) ...[
-                if (index > 0) const Divider(height: 1, thickness: 1),
-                child,
-              ],
+      child: Material(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.group),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (index, child) in children.indexed) ...[
+              if (index > 0) const Divider(height: 1, thickness: 1),
+              child,
             ],
-          ),
+          ],
         ),
       ),
     );
@@ -64,14 +54,9 @@ class EditorGroup extends StatelessWidget {
 /// it will not be.
 typedef Removal = ({VoidCallback undo, VoidCallback forget});
 
-/// A field inside a group: no border and no fill of its own while it rests,
-/// the 1.5 px ink outline while it has the focus, and red in place of ink
-/// while it shows an error.
+/// A field inside a group: no border, with the focus or an error too, whose
+/// words stand under it.
 InputDecorationTheme groupFieldTheme(AppColors colors) {
-  OutlineInputBorder ring(Color color) => OutlineInputBorder(
-    borderRadius: BorderRadius.circular(AppRadius.group - groupInset),
-    borderSide: BorderSide(color: color, width: _focusRing),
-  );
   const none = OutlineInputBorder(borderSide: BorderSide.none);
   return InputDecorationTheme(
     filled: true,
@@ -84,19 +69,18 @@ InputDecorationTheme groupFieldTheme(AppColors colors) {
     border: none,
     enabledBorder: none,
     errorBorder: none,
-    focusedBorder: ring(colors.ink),
-    focusedErrorBorder: ring(colors.dontKnowText),
+    focusedBorder: none,
+    focusedErrorBorder: none,
     errorStyle: AppType.caption.copyWith(color: colors.dontKnowText),
   );
 }
 
 /// A label typed before a meaning, drawn as a small chip a line of body text
-/// high on `brandTint` with the label chip's radius; the 1.5 px ink outline
-/// while it has the focus.
+/// high on `brandTint` with the label chip's radius.
 InputDecoration labelChipDecoration(AppColors colors, String hint) {
-  OutlineInputBorder border(BorderSide side) => OutlineInputBorder(
+  final border = OutlineInputBorder(
     borderRadius: BorderRadius.circular(AppRadius.chip),
-    borderSide: side,
+    borderSide: BorderSide.none,
   );
   return InputDecoration(
     hintText: hint,
@@ -107,9 +91,9 @@ InputDecoration labelChipDecoration(AppColors colors, String hint) {
     fillColor: colors.brandTint,
     isDense: true,
     contentPadding: _labelChipPadding,
-    border: border(BorderSide.none),
-    enabledBorder: border(BorderSide.none),
-    focusedBorder: border(BorderSide(color: colors.ink, width: _focusRing)),
+    border: border,
+    enabledBorder: border,
+    focusedBorder: border,
   );
 }
 
@@ -194,7 +178,7 @@ class RowMenu extends StatelessWidget {
     return PopupMenuButton<RowAction>(
       tooltip: label,
       enabled: enabled,
-      icon: Icon(LucideIcons.ellipsis, color: colors.muted),
+      icon: AppIcon(AppGlyph.more, color: colors.muted),
       onSelected: onAction,
       itemBuilder: (_) => [
         PopupMenuItem(
