@@ -746,7 +746,7 @@ describe("홈 and the 노트 page", () => {
     await waitFor(() => {
       expect(screen.queryByText("카드를 불러오는 중이에요.")).not.toBeInTheDocument();
     });
-    expect(screen.getByText("1/2")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar").nextElementSibling).toHaveTextContent("1/2");
     expect(screen.getByRole("group", { name: "앞면" })).toHaveTextContent("b");
   });
 

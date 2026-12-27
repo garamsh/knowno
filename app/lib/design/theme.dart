@@ -345,14 +345,48 @@ abstract final class AppType {
     fontWeight: FontWeight.w400,
   );
 
-  /// A study card's front: 42/46, extra bold Pretendard, never Jua, so a
+  /// An action the screen offers in passing: 14/20, semibold.
+  static const offer = TextStyle(
+    fontFamily: appFontFamily,
+    fontSize: 14,
+    height: 20 / 14,
+    fontWeight: FontWeight.w600,
+  );
+
+  /// Study's count of the day's cards beside its bar: 16/20, medium, the cards
+  /// done in extra bold.
+  static const count = TextStyle(
+    fontFamily: appFontFamily,
+    fontSize: 16,
+    height: 20 / 16,
+    fontWeight: FontWeight.w500,
+  );
+
+  /// A study card's front: 42/50, extra bold Pretendard, never Jua, so a
   /// card's text is one face whatever its script.
   static const front = TextStyle(
     fontFamily: appFontFamily,
     fontSize: 42,
-    height: 46 / 42,
+    height: 50 / 42,
     fontWeight: FontWeight.w800,
     letterSpacing: -0.6,
+  );
+
+  /// The front of the card answered last, over its back: 30/38, extra bold.
+  static const previousFront = TextStyle(
+    fontFamily: appFontFamily,
+    fontSize: 30,
+    height: 38 / 30,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.6,
+  );
+
+  /// The back of the card answered last, under its front: 19/28, medium.
+  static const previousBack = TextStyle(
+    fontFamily: appFontFamily,
+    fontSize: 19,
+    height: 28 / 19,
+    fontWeight: FontWeight.w500,
   );
 
   /// A study card's back: 20/28, semibold.
@@ -568,6 +602,8 @@ final class AppColors extends ThemeExtension<AppColors> {
     required this.dontKnowText,
     required this.dontKnowEdge,
     required this.onDontKnowText,
+    required this.knowLine,
+    required this.dontKnowLine,
     required this.shadow,
     required this.chartQuiet,
     required this.recallStrong,
@@ -625,6 +661,8 @@ final class AppColors extends ThemeExtension<AppColors> {
     dontKnowText: Color(0xFFA3202F),
     dontKnowEdge: Color(0xFF7A1622),
     onDontKnowText: Color(0xFFFFFFFF),
+    knowLine: Color(0xFF1D8A54),
+    dontKnowLine: Color(0xFFD4483A),
     shadow: Color(0xFF13224A),
     chartQuiet: Color(0xFF6F86D9),
     recallStrong: Color(0xFF1E9E6A),
@@ -682,6 +720,8 @@ final class AppColors extends ThemeExtension<AppColors> {
     dontKnowText: Color(0xFFFFA8BA),
     dontKnowEdge: Color(0xFFD97C92),
     onDontKnowText: Color(0xFF1D1833),
+    knowLine: Color(0xFF55B784),
+    dontKnowLine: Color(0xFFFF9C8C),
     shadow: Color(0xFF000000),
     chartQuiet: Color(0xFF6890E2),
     recallStrong: Color(0xFF4FD69C),
@@ -807,6 +847,13 @@ final class AppColors extends ThemeExtension<AppColors> {
   final Color dontKnowEdge;
   final Color onDontKnowText;
 
+  /// The line around a card answered "Know" and the mark at its corner; 3:1 on
+  /// [surface] and [ground], never text (ADR 0339).
+  final Color knowLine;
+
+  /// The same of a card answered "Don't know".
+  final Color dontKnowLine;
+
   /// The colour of every shadow, before its opacity.
   final Color shadow;
 
@@ -902,6 +949,8 @@ final class AppColors extends ThemeExtension<AppColors> {
     Color? dontKnowText,
     Color? dontKnowEdge,
     Color? onDontKnowText,
+    Color? knowLine,
+    Color? dontKnowLine,
     Color? shadow,
     Color? chartQuiet,
     Color? recallStrong,
@@ -955,6 +1004,8 @@ final class AppColors extends ThemeExtension<AppColors> {
     dontKnowText: dontKnowText ?? this.dontKnowText,
     dontKnowEdge: dontKnowEdge ?? this.dontKnowEdge,
     onDontKnowText: onDontKnowText ?? this.onDontKnowText,
+    knowLine: knowLine ?? this.knowLine,
+    dontKnowLine: dontKnowLine ?? this.dontKnowLine,
     shadow: shadow ?? this.shadow,
     chartQuiet: chartQuiet ?? this.chartQuiet,
     recallStrong: recallStrong ?? this.recallStrong,
@@ -1014,6 +1065,8 @@ final class AppColors extends ThemeExtension<AppColors> {
       dontKnowText: mix(dontKnowText, other.dontKnowText),
       dontKnowEdge: mix(dontKnowEdge, other.dontKnowEdge),
       onDontKnowText: mix(onDontKnowText, other.onDontKnowText),
+      knowLine: mix(knowLine, other.knowLine),
+      dontKnowLine: mix(dontKnowLine, other.dontKnowLine),
       shadow: mix(shadow, other.shadow),
       chartQuiet: mix(chartQuiet, other.chartQuiet),
       recallStrong: mix(recallStrong, other.recallStrong),

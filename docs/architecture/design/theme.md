@@ -29,6 +29,8 @@ The colours are cobalt ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-
 | `outline` | `#C9D6FB` | `#34405F` | a table's lines, a field's border, the empty previous card's dashed place |
 | `know` | `#14683F` | `#8CE6BC` | "Know" |
 | `dontKnowText` | `#A3202F` | `#FFA8BA` | "Don't know", red text |
+| `knowLine` | `#1D8A54` | `#55B784` | the line and the mark of the card answered "Know" just before, 3:1 on the surface and the ground, never text ([ADR 0339](../adr/0339-draw-the-answered-card-flat-with-a-mark-of-its-grade-show-the-next-card-s-edge-and-align-a-card-s-text-by-its-lines.md)) |
+| `dontKnowLine` | `#D4483A` | `#FF9C8C` | the same of a card answered "Don't know" |
 | `primary` | `#2547D0` on `#172E94` | `#8AB4FF` on `#4A78D6` | the one fill, under `onPrimary`, white light and `#0D1424` dark |
 | `accent` | `#2547D0` | `#8AB4FF` | every coloured word and mark; 7.26:1 on the surface light and 6.33:1 dark |
 | `hero` | `#2547D0` | `#1A2F78` | a full-screen colour surface, under white `onHero` |
@@ -39,7 +41,7 @@ The colours are cobalt ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-
 - Every modal's barrier is `scrim` alone: the phone's `bottomSheetTheme.modalBarrierColor`, the web's `backdrop:bg-scrim` on `Sheet` and `AuthoringScreen`. `theme_test.dart` and the web's `class-rules.ts` refuse any other barrier or `backdrop:` colour (issue #717).
 - `accent` is the current tab's label, a count, a progress bar's fill, a chart's today bar, a selected ring, a quiet button's label on a coloured ground and the on switch.
 - `primary` is the one fill; [`principles.md`](principles.md) §One primary action per screen says how many.
-- Green and red mean "안다" and "모른다" alone: answers and grades. No grade has a fill of its own: a previous card's grade is a 3 px line on the surface, `know` or `dontKnowText` ([ADR 0151](../adr/0151-draw-the-previous-study-card-as-one-centred-scrolling-column-on-a-grade-line-put-the-mascot-between-the-cards-finish-on-a-hero-panel-and-redraw-the-record.md)). Words on the green and red tints, the coach's demonstration's, are `onKnowTint` (`#14683F` light, `#8CE6BC` dark) and `onDontKnowTint` (`#A3202F` light, `#FFA8BA` dark). No screen draws a streak flame, so no token holds one.
+- Green and red mean "안다" and "모른다" alone: answers and grades. No grade has a fill of its own: a previous card's grade is a 2.5 px line on the surface and a mark at its corner, `knowLine` or `dontKnowLine` ([ADR 0339](../adr/0339-draw-the-answered-card-flat-with-a-mark-of-its-grade-show-the-next-card-s-edge-and-align-a-card-s-text-by-its-lines.md)). Words on the green and red tints, the coach's demonstration's, are `onKnowTint` (`#14683F` light, `#8CE6BC` dark) and `onDontKnowTint` (`#A3202F` light, `#FFA8BA` dark). No screen draws a streak flame, so no token holds one.
 - The hatch ([ADR 0175](../adr/0175-show-every-card-whole-in-a-note-s-card-list-and-mark-what-study-hides-with-one-hatch.md), [ADR 0176](../adr/0176-start-study-s-front-at-a-size-its-length-gives-and-draw-what-study-hides-on-the-hatch.md)): a note's card list, study's cards and the card editor's preview mark everything study hides until the reveal, and nothing else, with one light diagonal hatch, stripes 6 wide every 12 across them, running up to the right, `hatchStripe` over `hatch`: light `#DCE5FD` over `#EEF3FF`, the hairline over the ground, dark `#354262` over `#2B3757`. The phone draws it with `AppHatch` and `HatchDecoration`, the web with the `hatch` utility in `globals.css`. Text on it is `ink` or `ink2`, 4.5:1 on either colour in both themes.
 - 홈's sky is `hero` with its words in `onHero`, up behind the status bar, whose glyphs are light over it, and on the web below 1024 px the browser bar's `theme-color` in the theme the page is drawn in; the profile button is in `heroButton`; on the ground the streak's count in `accent`, a studied day's dot `accent`, a day without one outlined in `outline`, today's `todayMark` over its label in `todayText`, and the one action in `primary` or, once the day is done, the secondary's `surface` ([ADR 0193](../adr/0193-make-home-one-screen-of-sky-over-ground-with-the-mascot-on-a-hill-the-streak-s-days-and-one-action.md)). A learning share of a progress bar is `chartQuiet`, and a progress bar's counts are always in text beside it ([ADR 0036](../adr/0036-organise-the-app-in-today-decks-and-record-tabs-and-define-the-daily-goal-forecast-and-card-progress.md)).
 - `deckPeach`, `#FFE3DC` light and `#4A3330` dark, is the ground behind 말랑이's face beside the chat, and the last of the six colours a deck's tile took before the covers ([ADR 0330](../adr/0330-list-the-notes-by-their-covers-and-two-lines-of-words-and-put-the-menu-s-icons-over-its-names.md)). A cover holds its own colours.
@@ -70,11 +72,15 @@ The colours are cobalt ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-
 | bodyStrong | 16 / 24 / 700 | a row's title, a photo group's header, the record tab's target, a card row's front |
 | label | 16 / 24, Jua | a tab, a chart's heading, a text button |
 | button | 23 / 28, Jua | a primary or quiet button's label |
-| secondary | 13 / 18 / 400 | a sheet's body, a line under a title, a card row's back, the study count at 700 |
+| secondary | 13 / 18 / 400 | a sheet's body, a line under a title, a card row's back |
 | caption | 13 / 18 / 400 | a row's second line, a note, an error |
 | section | 13 / 18 / 600 | a section label, a field's label, a chip |
-| micro | 13 / 18 / 400 | a small note: the tab bar's labels, the day bars' figures and labels, a chart's scale, the study card's guide button |
-| front | 42 / 46 / 800, −0.6 | a study card's front, in Pretendard |
+| micro | 13 / 18 / 400 | a small note: the tab bar's labels, the day bars' figures and labels, a chart's scale |
+| offer | 14 / 20 / 600 | an action offered in passing: study's "안내 다시 보기" |
+| count | 16 / 20 / 500, tabular digits | study's count beside its bar, the cards done at 800 |
+| front | 42 / 50 / 800, −0.6 | a study card's front, in Pretendard |
+| previousFront | 30 / 38 / 800, −0.6 | the front of the card answered just before |
+| previousBack | 19 / 28 / 500 | its back |
 | back | 20 / 28 / 600 | a study card's back |
 | wholeFront | 20 / 28 / 700 | a 글's front on a whole card ([ADR 0145](../adr/0145-redraw-the-screens-for-the-coral-mascot-rounder-with-one-current-tab-two-chart-colours-and-one-way-out-of-an-empty-state.md)) |
 | wholeAdded | 18 / 26 / 600 | the part the reveal adds to a whole card |

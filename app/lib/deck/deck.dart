@@ -82,7 +82,8 @@ export 'src/content.dart'
         encodeContent,
         decodeSense,
         plainText;
-export 'src/card_text.dart' show CardScroll, cardSteps, steppedStyle;
+export 'src/card_text.dart'
+    show CardScroll, cardAlign, cardLines, cardSteps, steppedStyle;
 export 'src/content_view.dart'
     show CardFit, ContentView, ShrinkFit, StepFit, contentSpan, sensesSpan;
 export 'src/cover.dart'
