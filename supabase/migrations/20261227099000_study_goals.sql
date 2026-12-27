@@ -50,8 +50,9 @@ revoke all on function private.keeps_study_goal(date, timestamptz) from public;
 
 -- Stores [goals], objects of `day`, `goal`, `finished`, `met` and `updated_at`, as the caller's, and
 -- answers the days it took. The copies of a day, the stored one and each in the request, become one:
--- it is met once any copy is; the counts are the latest edit's, but a day that held no card never
--- takes the place of one that did. A day this leaves as it was is not written, so its revision stays
+-- it is met once any copy is; the counts are the latest edit's, or of edits at one time, those with
+-- more finished, then the larger goal; but a day that held no card never takes the place of one that
+-- did. A day this leaves as it was is not written, so its revision stays
 -- and no device pulls it again.
 --
 -- A day private.keeps_study_goal refuses, such as one from a device whose clock is ahead, is left
@@ -71,6 +72,14 @@ begin
   if (select public.is_suspended()) then
     raise exception 'the account is suspended' using errcode = '42501';
   end if;
+  -- Checked here, since a merge with the stored copy would hide it.
+  if exists (
+    select from jsonb_to_recordset(save_study_goals.goals)
+      as g(day date, goal integer, finished integer, met boolean, updated_at timestamptz)
+    where not (g is not null)
+  ) then
+    raise exception 'a study goal is missing a part' using errcode = '23502';
+  end if;
   -- The lock private.set_revision takes, held before the stored copies are read, so a request
   -- running beside this one cannot change them in between.
   perform pg_advisory_xact_lock(hashtextextended(owner::text, 0));
@@ -82,9 +91,9 @@ begin
       where private.keeps_study_goal(g.day, now())
     ),
     copies as (
-      select t.*, false as is_stored from taken as t
+      select t.* from taken as t
       union all
-      select s.day, s.goal, s.finished, s.met, s.updated_at, true
+      select s.day, s.goal, s.finished, s.met, s.updated_at
       from public.study_goals as s
       where s.user_id = owner and s.day in (select t.day from taken as t)
     ),
@@ -92,7 +101,8 @@ begin
       select distinct on (c.day) c.day, c.goal, c.finished,
         bool_or(c.met) over (partition by c.day) as met, c.updated_at
       from copies as c
-      order by c.day, (c.goal > 0 or c.met) desc, c.updated_at desc, c.is_stored desc
+      order by c.day, (c.goal > 0 or c.met) desc, c.updated_at desc,
+        c.finished desc, c.goal desc
     ),
     written as (
       insert into public.study_goals as s (user_id, day, goal, finished, met, updated_at)

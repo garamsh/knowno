@@ -23,7 +23,7 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 - It does not hold the time a goal was met, which nothing reads.
 - A user reads its own rows and writes them only through `save_study_goals`, which merges a day's two copies:
   - a day stays met once either copy is, whatever is added to it later;
-  - the counts are the later edit's;
+  - the counts are the later edit's; of two edits at one time, those with more finished, then the larger goal;
   - a day that held no card never takes the place of one that did, whichever was written later, since a device behind on its sync may take a day for empty.
 - A day given twice in one request is merged the same way, and a merge that changes nothing writes nothing, so the row's revision stays and no device pulls it again.
 - A study day before 2027-01-04, the day the privacy policy that names these rows takes effect, and a day that has begun in no time zone are left out and not answered as saved; the rest of the request is stored.

@@ -42,9 +42,21 @@
     "kept": {"goal": 0, "finished": 0, "met": true, "updatedAt": "2026-12-01T10:00:00.000Z"}
   },
   {
-    "name": "two edits at one time",
+    "name": "two edits at one time, the one with more finished sent later",
     "stored": {"goal": 30, "finished": 5, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"},
     "saved": {"goal": 30, "finished": 9, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"},
-    "kept": {"goal": 30, "finished": 5, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"}
+    "kept": {"goal": 30, "finished": 9, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"}
+  },
+  {
+    "name": "two edits at one time, the one with more finished sent first",
+    "stored": {"goal": 30, "finished": 9, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"},
+    "saved": {"goal": 40, "finished": 5, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"},
+    "kept": {"goal": 30, "finished": 9, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"}
+  },
+  {
+    "name": "two edits at one time, as many finished of two goals",
+    "stored": {"goal": 30, "finished": 5, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"},
+    "saved": {"goal": 40, "finished": 5, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"},
+    "kept": {"goal": 40, "finished": 5, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"}
   }
 ]

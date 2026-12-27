@@ -12,7 +12,7 @@ from jsonb_array_elements(current_setting('knowno.study_goal_merges')::jsonb)
   with ordinality as each (item, number);
 grant select on merges to authenticated;
 
-select plan(27 + (select count(*)::int from merges));
+select plan(33 + (select count(*)::int from merges));
 
 insert into auth.users (id, email) values
   ('00000000-0000-4000-8000-00000000000a', 'a@example.com'),
@@ -148,6 +148,13 @@ select throws_ok(
 select throws_ok(
   $$select public.save_study_goals('[{"day": "2026-11-03", "goal": 5, "finished": 1}]')$$, '23502',
   null, 'and a day with a part missing');
+select throws_ok(
+  format($$select public.save_study_goals(jsonb_build_array(
+    pg_temp.goal('2026-11-05', 20, 4, false, now() + interval '1 hour') - %L))$$, part),
+  '23502', null, 'as a day stored already is, without its ' || part)
+from unnest(array['day', 'goal', 'finished', 'met', 'updated_at']) as part;
+select is((select g.finished from public.study_goals as g where g.day = '2026-11-05'), 3,
+  'which stays as it was');
 select throws_ok(
   $$insert into public.study_goals (user_id, day, goal, finished, met, updated_at)
     values ('00000000-0000-4000-8000-00000000000a', '2026-11-04', 1, 1, true, now())$$,
