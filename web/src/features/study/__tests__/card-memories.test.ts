@@ -61,7 +61,15 @@ describe("readCardStates", () => {
     expect(stored).toHaveLength(1);
     expect(stored[0]).toMatchObject({ card_id: uuidOf("card0"), model: 7, review_count: 1 });
     expect(first).toEqual({
-      [uuidOf("card0")]: { lastReview: start - day, due: Date.parse(String(stored[0]?.due)) },
+      [uuidOf("card0")]: {
+        lastReview: start - day,
+        due: Date.parse(String(stored[0]?.due)),
+        fsrs7: {
+          stability: stored[0]?.stability,
+          stabilityFast: stored[0]?.stability_fast,
+          difficulty: stored[0]?.difficulty,
+        },
+      },
     });
 
     postgrest.requests.length = 0;
@@ -81,7 +89,14 @@ describe("readCardStates", () => {
 
     postgrest.seed("schedule_models", { since: new Date(start).toISOString(), model: 7 });
     const before = structuredClone(postgrest.rows.reviews);
-    expect((await read())[id]).toEqual(six);
+    expect((await read())[id]).toEqual({
+      ...six,
+      fsrs7: {
+        stability: expect.any(Number) as number,
+        stabilityFast: expect.any(Number) as number,
+        difficulty: expect.any(Number) as number,
+      },
+    });
     expect(postgrest.rows.card_memories[0]).toMatchObject({ model: 7 });
     expect(postgrest.rows.card_memories[0]?.stability_fast).not.toBeNull();
     expect(postgrest.rows.reviews).toEqual(before);

@@ -45,7 +45,7 @@ export async function readCardStates(
     supabase
       .from("card_memories")
       .select(
-        "card_id, last_review, due, cards!inner(deleted_at, decks!inner(deleted_at))",
+        "card_id, stability, stability_fast, difficulty, last_review, due, cards!inner(deleted_at, decks!inner(deleted_at))",
         counted ? { count: "exact" } : {},
       )
       .eq("user_id", userId)
@@ -60,13 +60,27 @@ export async function readCardStates(
     const cardId = field(row, "card_id");
     const lastReview = parseTime(field(row, "last_review"));
     const due = parseTime(field(row, "due"));
-    if (typeof cardId !== "string" || lastReview === null || due === null) {
+    const stability = field(row, "stability");
+    const stabilityFast = field(row, "stability_fast");
+    const difficulty = field(row, "difficulty");
+    if (
+      typeof cardId !== "string" ||
+      lastReview === null ||
+      due === null ||
+      typeof stability !== "number" ||
+      typeof difficulty !== "number" ||
+      (stabilityFast !== null && typeof stabilityFast !== "number")
+    ) {
       return { failure: "unreadable" };
     }
     if (field(field(field(row, "cards"), "decks"), "deleted_at") !== null) {
       delete states[cardId as CardId];
     } else {
-      states[cardId as CardId] ??= { lastReview, due };
+      states[cardId as CardId] ??= {
+        lastReview,
+        due,
+        ...(stabilityFast !== null && { fsrs7: { stability, stabilityFast, difficulty } }),
+      };
     }
   }
   return { states };
@@ -335,11 +349,18 @@ function memoryOf(
   };
 }
 
-/** When a card of [schedule] was last reviewed and is next due. */
-export function stateOf(schedule: Schedule): CardState {
+/** When a card of [schedule] was last reviewed and is next due, with its memory under FSRS-7. */
+export function stateOf({ memory, due }: Schedule): CardState {
   return {
-    lastReview: toMilliseconds(schedule.memory.lastReview),
-    due: toMilliseconds(schedule.due),
+    lastReview: toMilliseconds(memory.lastReview),
+    due: toMilliseconds(due),
+    ...(memory.model === "fsrs7" && {
+      fsrs7: {
+        stability: memory.stability,
+        stabilityFast: memory.stabilityFast,
+        difficulty: memory.difficulty,
+      },
+    }),
   };
 }
 
