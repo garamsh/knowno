@@ -76,6 +76,8 @@ describe("the study screen's engine", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "앞면" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "그만하기" })).toHaveAttribute("href", "/");
+    // The alert is white, where a white button does not show.
+    expect(screen.getByRole("link", { name: "그만하기" })).toHaveClass("bg-brand-tint");
 
     await userEvent.setup().click(screen.getByRole("button", { name: "다시 시도" }));
 
