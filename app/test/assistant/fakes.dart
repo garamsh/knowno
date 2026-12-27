@@ -199,6 +199,7 @@ Future<ProviderContainer> pumpChat(
   double textScale = 1,
   PhotoSource? photoSource,
   FakeAccountService? account,
+  bool offered = true,
 }) async {
   opened.clear();
   final container = ProviderContainer(
@@ -206,6 +207,7 @@ Future<ProviderContainer> pumpChat(
       accountServiceProvider.overrideWithValue(
         account ?? FakeAccountService(ada),
       ),
+      assistantOfferedProvider.overrideWithValue(offered),
       assistantClientProvider.overrideWithValue(client),
       assistantStorageProvider.overrideWithValue(storage),
       assistantPhotoSourceProvider.overrideWithValue(photoSource),

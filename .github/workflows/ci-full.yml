@@ -21,6 +21,7 @@ concurrency:
 
 jobs:
   moved:
+    concurrency: { group: lane-gate, queue: max, cancel-in-progress: false }
     name: has dev moved
     runs-on: ubuntu-24.04
     outputs:
@@ -51,6 +52,7 @@ jobs:
     uses: ./.github/workflows/ci.yml
 
   full:
+    concurrency: { group: lane-verdict, queue: max, cancel-in-progress: false }
     name: ci (full)
     needs: [moved, set]
     if: ${{ always() && needs.moved.outputs.run != 'false' }}
