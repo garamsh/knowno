@@ -1199,8 +1199,8 @@ test.describe("in UTC, where a study day runs from 04:00 to 04:00 UTC", () => {
     await page.goto("/login");
     const userId = await signUpInBrowser(context, baseURL, email, password);
 
-    // The phone has synced one card, answered 24 and 48 hours ago: once on each of the two study
-    // days before today.
+    // The phone has synced two cards. One was answered 24 and 48 hours ago, once on each of the two
+    // study days before today, and is due on a later day; the other is new, today's one card.
     const phone = createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false } });
     expect((await phone.auth.signInWithPassword({ email, password })).error).toBeNull();
     const deckId = randomUUID();
@@ -1221,17 +1221,22 @@ test.describe("in UTC, where a study day runs from 04:00 to 04:00 UTC", () => {
     ).toBeNull();
     expect(
       (
-        await phone.from("cards").insert({
-          id: cardId,
-          user_id: userId,
-          deck_id: deckId,
-          front: side("lundi"),
-          back: side("Monday"),
-          card_key: "lundi",
-          source: "manual",
-          created_at: iso(now - 3 * 86_400_000),
-          updated_at: iso(now),
-        })
+        await phone.from("cards").insert(
+          [
+            { id: cardId, front: "lundi", back: "Monday" },
+            { id: randomUUID(), front: "mardi", back: "Tuesday" },
+          ].map(({ id, front, back }) => ({
+            id,
+            user_id: userId,
+            deck_id: deckId,
+            front: side(front),
+            back: side(back),
+            card_key: front,
+            source: "manual",
+            created_at: iso(now - 3 * 86_400_000),
+            updated_at: iso(now),
+          })),
+        )
       ).error,
     ).toBeNull();
     expect(
@@ -1251,7 +1256,7 @@ test.describe("in UTC, where a study day runs from 04:00 to 04:00 UTC", () => {
     ).toBeNull();
 
     await page.goto(`/study?decks=${deckId}`);
-    await expect(page.getByRole("group", { name: "앞면", exact: true })).toHaveText("lundi");
+    await expect(page.getByRole("group", { name: "앞면", exact: true })).toHaveText("mardi");
     const completion = page.getByRole("dialog", { name: "오늘 학습을 다 했어요", exact: true });
     await untilReacted(
       () => page.keyboard.press("ArrowRight"),
