@@ -631,30 +631,64 @@ Deno.test("build removes every key a removal can, reports the one it cannot, and
   );
 });
 
-Deno.test("upload publishes the built ipa through the locked tools with the API key alone, removed after, and the tag's notes for the testers", async () => {
+/** Runs upload over a built ipa and a tag with notes; `asc` is added to the app-store-connect stub. */
+async function uploaded(asc = "") {
   const { repo, tmp } = await appRepo();
   await commit(repo, "feat: a thing (#7)");
   await tagged(repo, "v1.2.3-rc.1");
   await write(repo, IPA, "ipa");
-  const { path, log } = await host(buildTools("1.2.3", "8", "x"));
+  const stubs = buildTools("1.2.3", "8", "x");
+  const { path, log } = await host({
+    ...stubs,
+    "app-store-connect": `${stubs["app-store-connect"]}\n${asc}`,
+  });
   const ran = await program(repo, "release-ios", ["upload", "v1.2.3-rc.1"], {
     PATH: path,
     TMPDIR: tmp,
     ...KEY,
   });
+  return { ran, repo, tmp, calls: await log() };
+}
+
+Deno.test("upload publishes the built ipa through the locked tools with the API key alone, then sets the tag's notes without uploading again, and removes the key", async () => {
+  const { ran, repo, tmp, calls } = await uploaded("exit 0");
   assert.equal(ran.code, 0, ran.stderr);
   const key = `${tmp}/release-ios/api_key.p8`;
   const whatsNew = `${tmp}/release-ios/whats_new.txt`;
   assert.equal(await Deno.readTextFile(whatsNew), NOTES);
-  const call =
-    `app-store-connect publish --path ${IPA} --locale ko --whats-new @file:${whatsNew} --issuer-id @env:APP_STORE_CONNECT_ISSUER_ID --key-id @env:APP_STORE_CONNECT_KEY_ID --private-key @file:${key} --disable-jwt-cache`;
+  const publish =
+    `app-store-connect publish --path ${IPA} --issuer-id @env:APP_STORE_CONNECT_ISSUER_ID --key-id @env:APP_STORE_CONNECT_KEY_ID --private-key @file:${key} --disable-jwt-cache`;
+  const notes =
+    `${publish} --skip-package-upload --locale ko --whats-new @file:${whatsNew}`;
   assert.equal(
-    await log(),
-    `${
-      tools(repo)
-    } ${call}\n${call}\napi key mode -rw-------, holds secret\nkeys in env: no no\n`,
+    calls,
+    [publish, notes].map((call) =>
+      `${
+        tools(repo)
+      } ${call}\n${call}\napi key mode -rw-------, holds secret\nkeys in env: no no\n`
+    ).join(""),
   );
+  assert.doesNotMatch(ran.stdout, /::warning/);
   assert.equal(await exists(key), false);
+});
+
+Deno.test("upload passes with a warning where only the notes fail, and fails without trying them where the upload does", async () => {
+  const notes = await uploaded(
+    'case " $* " in *" --skip-package-upload "*) exit 3 ;; esac',
+  );
+  assert.equal(notes.ran.code, 0, notes.ran.stderr);
+  assert.match(
+    notes.ran.stdout,
+    /^::warning title=TestFlight has no release notes::the build is uploaded, but setting its "What to Test" exited 3; /m,
+  );
+  assert.equal(
+    await exists(`${notes.tmp}/release-ios/api_key.p8`),
+    false,
+  );
+
+  const upload = await uploaded("exit 4");
+  assert.equal(upload.ran.code, 4);
+  assert.doesNotMatch(upload.calls, /--skip-package-upload/);
 });
 
 Deno.test("cleanup restores the login keychain, deletes the signing keychain and removes the work directory, and fails when the restore fails", async () => {

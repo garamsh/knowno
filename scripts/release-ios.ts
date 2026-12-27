@@ -10,7 +10,8 @@
 //                             matches it, and builds the ipa; with no tag, an unsigned dry run as
 //                             0.0.0 that reads no key
 //   upload <tag>              publishes the ipa to App Store Connect, the tag's release notes as
-//                             TestFlight's "What to Test" in Korean
+//                             TestFlight's "What to Test" in Korean; notes that cannot be set
+//                             are a warning, as the build is uploaded
 //   cleanup                   restores the login keychain, deletes the signing keychain and removes
 //                             what the steps wrote
 // Each key file is written under TMPDIR readable by its owner alone, dropped from the environment
@@ -288,20 +289,27 @@ function apiKey(path: string): string[] {
 const API_KEY = "APP_STORE_CONNECT_KEY_P8";
 const CERTIFICATE_KEY = "IOS_DISTRIBUTION_CERT_PRIVATE_KEY";
 
-/** Runs one of Codemagic CLI tools at the release tools/release/uv.lock pins. */
+/** uv's arguments that run one of Codemagic CLI tools at the release tools/release/uv.lock pins. */
+const locked = (tool: string, args: string[]) => [
+  "run",
+  "--project",
+  TOOLS,
+  "--locked",
+  tool,
+  ...args,
+];
+
+/** Runs one of Codemagic CLI tools; a failure ends the program with its code. */
 function codemagic(
   tool: string,
   args: string[],
   options: { cwd?: string } = {},
 ): Promise<void> {
-  return attached("uv", [
-    "run",
-    "--project",
-    TOOLS,
-    "--locked",
-    tool,
-    ...args,
-  ], options.cwd ? { cwd: options.cwd } : {});
+  return attached(
+    "uv",
+    locked(tool, args),
+    options.cwd ? { cwd: options.cwd } : {},
+  );
 }
 
 const keychain = () => `${work()}/signing.keychain-db`;
@@ -466,6 +474,10 @@ async function verify(
   );
 }
 
+/**
+ * Uploads the ipa, then sets its notes apart from it. An uploaded build number cannot be uploaded
+ * again, so a failure of the notes alone must not fail a job whose rerun could not pass.
+ */
 async function upload(tag: string): Promise<void> {
   const ipa = await theIpa();
   const notes = await notesOf(tag);
@@ -476,20 +488,26 @@ async function upload(tag: string): Promise<void> {
     { [API_KEY]: "api_key.p8" },
     async (paths) => {
       await Deno.writeTextFile(whatsNew, notes);
-      await codemagic("app-store-connect", [
-        "publish",
-        "--path",
-        ipa,
-        "--locale",
-        "ko",
-        "--whats-new",
-        `@file:${whatsNew}`,
-        ...apiKey(paths[API_KEY]),
-      ]);
+      const publish = ["publish", "--path", ipa, ...apiKey(paths[API_KEY])];
+      await codemagic("app-store-connect", publish);
+      console.log(`uploaded ${ipa} to App Store Connect`);
+      const code = await status(
+        "uv",
+        locked("app-store-connect", [
+          ...publish,
+          "--skip-package-upload",
+          "--locale",
+          "ko",
+          "--whats-new",
+          `@file:${whatsNew}`,
+        ]),
+      );
+      console.log(
+        code === 0
+          ? `set the release notes of ${tag} as its "What to Test"`
+          : `::warning title=TestFlight has no release notes::the build is uploaded, but setting its "What to Test" exited ${code}; write the message of ${tag} there in App Store Connect, and do not rerun this job`,
+      );
     },
-  );
-  console.log(
-    `uploaded ${ipa} to App Store Connect, with the release notes of ${tag}`,
   );
 }
 

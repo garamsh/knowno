@@ -22,6 +22,7 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 
 - A release tag is annotated, and its message is the release notes, in Korean. Google Play shows it as the release's notes in `ko-KR`, and TestFlight as "What to Test" in `ko`.
 - `make release-check` refuses any release tag, `-dev.N` tags included, whose message is missing, is the tag's own name, or is over 500 characters, so nothing is built or uploaded.
+- TestFlight's notes are set in a run of the tool after the upload's. Their failure is a warning and does not fail the job: App Store Connect refuses a build number twice, so a rerun could not pass.
 - The release's name in Play Console is the tag without its `v`, then the version code: `1.1.3-rc.3 (77)`. The version name users see stays `1.1.3`.
 
 This supersedes ADR 0280's one name in Play Console for a version's candidates and its final build. The rest of it stands.
@@ -32,10 +33,10 @@ This supersedes ADR 0280's one name in Play Console for a version's candidates a
 - Whoever tags writes the notes first. A tag made without them is deleted and made again.
 - The final tag needs notes of its own, which may repeat its candidate's.
 - A tag pushed before this decision whose message is its name cannot be released again.
-- The iOS job takes up to 10 minutes longer, and fails after the upload succeeded where the build does not appear in that time or the notes are refused.
+- The iOS job holds its macOS runner up to 10 minutes longer. A build whose notes were not set is on TestFlight without them until someone writes them there.
 
 ## Signs the decision was wrong
 
 - Tags are pushed with a filler message to pass the check.
-- The iOS job fails on the notes after an upload that succeeded, more than rarely.
+- Builds reach TestFlight without their notes more than rarely.
 - Testers of one store need notes the other's do not.
