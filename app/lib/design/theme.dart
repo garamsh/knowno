@@ -80,6 +80,9 @@ abstract final class AppRadius {
   /// A chip, and a label before a meaning.
   static const chip = 16.0;
 
+  /// A small photo standing alone.
+  static const smallPhoto = 12.0;
+
   /// A field.
   static const field = 18.0;
 
@@ -105,6 +108,10 @@ abstract final class AppSize {
   /// A bar beside a state, and the least a photo shown large takes.
   static const stateBar = 6.0;
   static const largePhotoMin = 240.0;
+
+  /// The photo no card came of, and the round mark at its corner.
+  static const failedPhoto = Size(106, 122);
+  static const failedMark = 32.0;
 
   /// A photo in a pile of those that failed.
   static const pilePhoto = Size(46, 58);

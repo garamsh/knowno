@@ -488,6 +488,11 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
       return FailureView(
         failure: failure,
         pdf: _ofPdf,
+        unread: switch (job) {
+          null => null,
+          ImportJob(pdf: false, photos: [_]) => l10n.photoUnread,
+          _ => SourceWords.of(l10n, job.photos).notRead(job.photos.length),
+        },
         image: images.firstOrNull,
         onOpenPhoto: () => showPhotoViewer(
           context,
@@ -584,9 +589,14 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
       ],
       NoCardsFound() => [?retake, ?byHand],
       _ => [
-        if (job != null && isRetryable(failure))
-          (label: l10n.retry, onTap: job.retryFailed),
-        ?retake,
+        if (job != null && isRetryable(failure)) ...[
+          (label: l10n.reread, onTap: job.retryFailed),
+          (
+            label: _ofPdf ? _retakeLabel(l10n) : l10n.imageRetake,
+            onTap: () => _retake(failure),
+          ),
+        ] else
+          ?retake,
       ],
     };
   }

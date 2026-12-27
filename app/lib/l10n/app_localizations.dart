@@ -2623,10 +2623,16 @@ abstract class AppLocalizations {
   /// **'카드를 만들지 못했어요'**
   String get makingFailedTitle;
 
-  /// Under makingFailedTitle, followed by photoNotCounted.
+  /// Title when the one photo of an import could not be read.
   ///
   /// In ko, this message translates to:
-  /// **'잠시 뒤에 다시 시도해 주세요.'**
+  /// **'이 사진을 읽지 못했어요'**
+  String get photoUnread;
+
+  /// Under photoUnread and makingFailedTitle, over photoNotCounted.
+  ///
+  /// In ko, this message translates to:
+  /// **'잠시 뒤에 다시 해 주세요'**
   String get makingFailedBody;
 
   /// Title when the photos hold nothing to make cards of.

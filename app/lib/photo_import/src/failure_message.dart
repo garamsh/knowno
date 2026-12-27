@@ -86,19 +86,25 @@ bool isRetakeable(PhotoImportFailure failure) => switch (failure) {
 };
 
 /// Why no card was made, as a title and what to do: that a try cost nothing
-/// goes with it where the user could think it did.
+/// goes with it where the user could think it did. [unread], that the photo was
+/// not read, is the title where that is the reason.
 (String, String) describeNoCards(
   AppLocalizations l10n,
   PhotoImportFailure failure, {
   bool pdf = false,
+  String? unread,
 }) => switch (failure) {
   NoCardsFound() => (
     l10n.nothingToLearnTitle,
     '${pdf ? l10n.nothingToLearnPdf : l10n.nothingToLearnBody}\n${l10n.photoNotCounted}',
   ),
   ExtractionBusy() || ModelFailed() || ServiceFailed() => (
-    l10n.makingFailedTitle,
-    '${l10n.makingFailedBody} ${l10n.photoNotCounted}',
+    unread ?? l10n.makingFailedTitle,
+    '${l10n.makingFailedBody}\n${l10n.photoNotCounted}',
+  ),
+  ExtractionOffline() || PhotoRefused() || PhotoNotKept() => (
+    unread ?? l10n.makingFailedTitle,
+    describePhotoImportFailure(l10n, failure, pdf: pdf),
   ),
   CameraUnavailable() || PhotoAccessDenied() || PhotoUnreadable() => (
     l10n.photoTakeFailedTitle,

@@ -1657,7 +1657,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get makingFailedTitle => 'Couldn\'t make cards';
 
   @override
-  String get makingFailedBody => 'Please try again in a moment.';
+  String get photoUnread => 'Couldn\'t read this photo';
+
+  @override
+  String get makingFailedBody => 'Please try again in a moment';
 
   @override
   String get nothingToLearnTitle => 'Found nothing to learn';

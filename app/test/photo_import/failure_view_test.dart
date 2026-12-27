@@ -50,12 +50,12 @@ void main() {
       final buttons = tester.widgetList<AppButton>(find.byType(AppButton));
       expect(
         [for (final button in buttons) button.variant],
-        [AppButtonVariant.primary, AppButtonVariant.flat],
+        [AppButtonVariant.secondary, AppButtonVariant.primary],
       );
       for (final button in buttons) {
         button.onPressed!();
       }
-      expect(taps, ['first', 'second']);
+      expect(taps, ['second', 'first'], reason: 'the first is the primary');
     });
   }
 

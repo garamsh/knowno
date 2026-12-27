@@ -3606,13 +3606,15 @@ void main() {
           await tester.pumpAndSettle();
 
           expect(_shown(message), findsOneWidget);
-          expect(_shown('Try again'), retry ? findsOneWidget : findsNothing);
+          expect(_shown('Read again'), retry ? findsOneWidget : findsNothing);
+          expect(_shown('Take again'), retry ? findsOneWidget : findsNothing);
           expect(
             _shown('Choose another photo'),
-            retake ? findsOneWidget : findsNothing,
+            retake && !retry ? findsOneWidget : findsNothing,
           );
           if (retry) {
-            await tester.tap(_shown('Try again'));
+            expect(_shown("Couldn't read this photo"), findsOneWidget);
+            await tester.tap(_shown('Read again'));
             await tester.pump();
             expect(import.client.calls, hasLength(2));
             expect(import.client.calls.last.photo.bytes, testPhoto.bytes);
@@ -3700,7 +3702,7 @@ void main() {
                 const PhotoLimitReached(limit: 30, period: LimitPeriod.day),
               );
           await failed.frames();
-          expect(_shown("Couldn't make cards"), findsOneWidget);
+          expect(_shown("Couldn't read 2 photos"), findsOneWidget);
 
           await leave(failed);
 
@@ -3816,7 +3818,7 @@ void main() {
         );
         expect(_shown('Excel or CSV file'), findsNothing);
 
-        await tester.tap(_shown('Try again'));
+        await tester.tap(_shown('Read again'));
         await tester.pump();
         import.client.fail(const ExtractionUnavailable());
         await tester.pumpAndSettle();
@@ -4045,10 +4047,10 @@ void main() {
           await import.retake();
           import.client.fail(const ModelFailed());
           await tester.pumpAndSettle();
-          expect(_shown('Try again'), findsOneWidget);
+          expect(_shown('Read again'), findsOneWidget);
           await check();
           import.photos.cameraFailure = const PhotoAccessDenied('denied');
-          await import.tap(_shown('Choose another photo'));
+          await import.tap(_shown('Take again'));
           await import.tap(_shown('Take photo'));
           expect(_shown('Open Settings'), findsOneWidget);
           await check();
@@ -4200,7 +4202,7 @@ void main() {
 }
 
 /// What a failure that trying again may get past says.
-const _tryAgainLater = "Please try again in a moment. It didn't use up a photo";
+const _tryAgainLater = "Please try again in a moment\nIt didn't use up a photo";
 
 /// The list's title, which counts the cards made.
 final _made = find.byWidgetPredicate(

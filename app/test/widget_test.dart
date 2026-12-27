@@ -445,7 +445,7 @@ void main() {
 
         await tester.tap(find.byType(PhotoImportBar));
         await tester.pumpAndSettle();
-        expect(shownText("Couldn't make cards"), findsOneWidget);
+        expect(shownText("Couldn't read this photo"), findsOneWidget);
         await unmountApp(tester);
       },
     );

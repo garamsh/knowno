@@ -1525,7 +1525,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get makingFailedTitle => '카드를 만들지 못했어요';
 
   @override
-  String get makingFailedBody => '잠시 뒤에 다시 시도해 주세요.';
+  String get photoUnread => '이 사진을 읽지 못했어요';
+
+  @override
+  String get makingFailedBody => '잠시 뒤에 다시 해 주세요';
 
   @override
   String get nothingToLearnTitle => '배울 내용을 찾지 못했어요';
