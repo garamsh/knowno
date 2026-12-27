@@ -1,0 +1,114 @@
+[
+  {
+    "name": "a missed card waits for its time, though three others have passed",
+    "now": "2026-10-14T09:00:00Z",
+    "new": ["n1", "n2", "n3", "n4", "n5", "n6", "n7", "n8", "n9", "n10", "n11", "n12"],
+    "missed": [],
+    "steps": [[5, false], [2, true], [2, true], [2, true], [2, true], [2, true], [1, true], [5, true]],
+    "shows": ["n1", "n2", "n3", "n4", "n5", "n6", "n7", "n1", "n8"]
+  },
+  {
+    "name": "a missed card waits for three others, though its time has come",
+    "now": "2026-10-14T09:00:00Z",
+    "new": ["n1", "n2", "n3", "n4", "n5", "n6", "n7", "n8", "n9", "n10", "n11", "n12"],
+    "missed": [],
+    "steps": [[5, false], [11, true], [5, true], [5, true], [5, true]],
+    "shows": ["n1", "n2", "n3", "n4", "n1", "n5"]
+  },
+  {
+    "name": "of two whose time has come, the earlier missed comes first",
+    "now": "2026-10-14T09:00:00Z",
+    "new": ["n1", "n2", "n3", "n4", "n5", "n6", "n7", "n8", "n9", "n10", "n11", "n12"],
+    "missed": [],
+    "steps": [[5, false], [5, false], [11, true], [5, true], [5, true], [5, true], [5, true]],
+    "shows": ["n1", "n2", "n3", "n4", "n1", "n2", "n5", "n6"]
+  },
+  {
+    "name": "missed again, it waits from that answer on",
+    "now": "2026-10-14T09:00:00Z",
+    "new": ["n1", "n2", "n3", "n4", "n5", "n6", "n7", "n8", "n9", "n10", "n11", "n12"],
+    "missed": [],
+    "steps": [[5, false], [3, true], [3, true], [5, true], [5, false], [5, true], [5, true], [5, true]],
+    "shows": ["n1", "n2", "n3", "n4", "n1", "n5", "n6", "n7", "n1"]
+  },
+  {
+    "name": "with nothing else to show, the earliest missed comes at once",
+    "now": "2026-10-14T09:00:00Z",
+    "new": ["n1", "n2"],
+    "missed": [],
+    "steps": [[5, false], [5, false], [5, false], [5, true], [5, true]],
+    "shows": ["n1", "n2", "n1", "n2", "n1", null]
+  },
+  {
+    "name": "opened again, the time stands and three others are counted from the start",
+    "now": "2026-10-14T09:00:00Z",
+    "new": ["n1", "n2", "n3", "n4", "n5", "n6", "n7", "n8", "n9", "n10", "n11", "n12"],
+    "missed": [{"card": "m1", "stability": 0.1104, "stabilityFast": 0.08832000000000001, "difficulty": 6.1686, "lastReview": "2026-10-14T08:59:44Z"}],
+    "steps": [[5, true], [5, true], [5, true], [5, true]],
+    "shows": ["n1", "n2", "n3", "m1", "n4"]
+  },
+  {
+    "name": "opened again before its time, a missed card waits for it",
+    "now": "2026-10-14T09:00:00Z",
+    "new": ["n1", "n2", "n3", "n4", "n5", "n6", "n7", "n8", "n9", "n10", "n11", "n12"],
+    "missed": [{"card": "m1", "stability": 1.2219533795123128, "stabilityFast": 0.265418016182936, "difficulty": 8.727797339892474, "lastReview": "2026-10-14T08:59:00Z"}],
+    "steps": [[603, true], [603, true], [603, true], [605, true], [1, true], [5, true]],
+    "shows": ["n1", "n2", "n3", "n4", "n5", "m1", "n6"]
+  },
+  {
+    "name": "opened again with nothing else to show, it comes at once",
+    "now": "2026-10-14T09:00:00Z",
+    "new": [],
+    "missed": [{"card": "m1", "stability": 1.2219533795123128, "stabilityFast": 0.265418016182936, "difficulty": 8.727797339892474, "lastReview": "2026-10-14T08:59:00Z"}],
+    "steps": [[5, true]],
+    "shows": ["m1", null]
+  },
+  {
+    "name": "a clock set back holds no missed card past three others",
+    "now": "2026-10-14T09:00:00Z",
+    "new": ["n1", "n2", "n3", "n4", "n5", "n6", "n7", "n8", "n9", "n10", "n11", "n12"],
+    "missed": [],
+    "steps": [[5, false], [-86400, true], [5, true], [5, true], [5, true]],
+    "shows": ["n1", "n2", "n3", "n4", "n1", "n5"]
+  },
+  {
+    "name": "missed on a clock set back, a card waits from that answer on",
+    "now": "2026-10-14T09:00:00Z",
+    "new": ["n1", "n2", "n3", "n4", "n5", "n6", "n7"],
+    "missed": [{"card": "m1", "stability": 0.1104, "stabilityFast": 0.08832000000000001, "difficulty": 6.1686, "lastReview": "2026-10-14T08:59:30Z"}],
+    "steps": [[-86400, false], [3, true], [3, true], [5, true], [5, true]],
+    "shows": ["n1", "n2", "n3", "m1", "n1", "n4"]
+  },
+  {
+    "name": "missed again on a clock set back before its last answer, a card waits from the new one",
+    "now": "2026-10-14T09:00:00Z",
+    "new": ["n1", "n2", "n3", "n4", "n5", "n6", "n7", "n8", "n9", "n10", "n11", "n12"],
+    "missed": [{"card": "m1", "stability": 1.2217482710390961, "stabilityFast": 0.26531727160550167, "difficulty": 8.728876857657799, "lastReview": "2026-10-14T08:17:45Z"}],
+    "steps": [[5, true], [5, true], [5, true], [-86400, false], [0, true], [0, true], [0, true], [2, true], [1, true], [5, true]],
+    "shows": ["n1", "n2", "n3", "m1", "n4", "n5", "n6", "n7", "n8", "m1", "n9"]
+  },
+  {
+    "name": "changed to known, a missed card is not shown again",
+    "now": "2026-10-14T09:00:00Z",
+    "new": ["n1", "n2", "n3", "n4", "n5", "n6", "n7"],
+    "missed": [],
+    "steps": [[5, false], [5, true], [5, true], [0, 0], [11, true], [5, true], [5, true]],
+    "shows": ["n1", "n2", "n3", "n4", "n4", "n5", "n6", "n7"]
+  },
+  {
+    "name": "an earlier answer changed sets the time of the last miss anew",
+    "now": "2026-10-14T09:00:00Z",
+    "new": ["n1", "n2", "n3", "n4", "n5", "n6", "n7", "n8", "n9", "n10", "n11", "n12"],
+    "missed": [],
+    "steps": [[5, false], [3, true], [3, true], [5, true], [0, false], [0, 0], [74, true], [74, true], [74, true], [74, true], [1, true], [5, true]],
+    "shows": ["n1", "n2", "n3", "n4", "n1", "n5", "n5", "n6", "n7", "n8", "n9", "n1", "n10"]
+  },
+  {
+    "name": "changed to missed, a card counts its time and the others from its answer",
+    "now": "2026-10-14T09:00:00Z",
+    "new": ["n1", "n2", "n3", "n4", "n5", "n6", "n7", "n8", "n9", "n10", "n11", "n12"],
+    "missed": [],
+    "steps": [[5, true], [5, true], [5, true], [0, 0], [11, true], [5, true]],
+    "shows": ["n1", "n2", "n3", "n4", "n4", "n1", "n5"]
+  }
+]

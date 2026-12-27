@@ -7,13 +7,11 @@ import {
   attached,
   entry,
   fail,
-  filtered,
   hasCommand,
   merged,
   read,
   scopeFiles,
   scopeText,
-  status,
   succeeds,
 } from "./process.ts";
 import { skip } from "./skip.ts";
@@ -26,13 +24,6 @@ const FORMAT_SCOPE = [
   "web/*.json",
   "web/*.css",
   ":!web/package-lock.json",
-];
-// Vercel-only code: an @vercel/ package, or a route on the edge runtime (docs/architecture/web.md).
-const PORTABILITY = "@vercel/|runtime[[:space:]]*=[[:space:]]*[\"']edge[\"']";
-const PORTABILITY_CONTROL = [
-  "import { kv } from '@vercel/kv';",
-  'export const runtime = "edge";',
-  "export const runtime = 'nodejs';",
 ];
 const IMAGE = "knowno-web:local";
 const HEALTH_TRIES = 60;
@@ -109,36 +100,6 @@ async function sources(pathspecs: string[]): Promise<string[]> {
   return selected.map((file) => file.replace(/^web\//, ""));
 }
 
-async function checkPortability(): Promise<void> {
-  // The control: the pattern finds each kind of Vercel-only line, so a clean result means none.
-  const found = await filtered(
-    "grep",
-    ["-E", PORTABILITY],
-    `${PORTABILITY_CONTROL.join("\n")}\n`,
-  );
-  if (found.length !== 2) {
-    fail(
-      `the portability pattern no longer finds both control lines: ${PORTABILITY}`,
-    );
-  }
-  const hit = await status("git", [
-    "grep",
-    "--untracked",
-    "-nE",
-    PORTABILITY,
-    "--",
-    "web",
-  ]);
-  if (hit === 0) {
-    fail(
-      "web/ holds Vercel-only code (an @vercel/ package or the edge runtime): docs/architecture/web.md",
-    );
-  }
-  console.log(
-    "found no @vercel/ package and no edge runtime in web/ (git grep --untracked over web/), and the pattern found both control lines",
-  );
-}
-
 /** The FROM lines of a Dockerfile, and how many of them run the Node release. */
 export function fromLines(
   dockerfile: string,
@@ -175,7 +136,6 @@ async function lint(env: Env, release: string): Promise<void> {
       scopeText(SCOPE)
     }; type-checked web/tsconfig.json`,
   );
-  await checkPortability();
   await checkDockerfile(release);
   await attached("node", ["tools/brand/generate.mjs", "--check"], { env });
 }

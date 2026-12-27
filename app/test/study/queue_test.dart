@@ -294,21 +294,6 @@ void main() {
       },
     );
 
-    test('a card still missed from earlier in the day comes back within its gap, before the due cards and the new ones left', () {
-      final again = textCard('again', createdAt: _now);
-      for (final queue in [
-        selected,
-        SelectedQueue(fresh, fresh: fresh.length, backlog: false),
-      ]) {
-        for (var seed = 0; seed < 100; seed++) {
-          final ordered = orderQueue(queue, Random(seed), relearn: [again]);
-
-          expect(ordered.indexOf(again), inInclusiveRange(3, 5));
-          expect(ordered, hasLength(queue.cards.length + 1));
-        }
-      }
-    });
-
     test('a card put back comes after 3 to 5 other cards, each gap drawn, or after all that remain', () {
       expect((reshowGapMin, reshowGapMax), (3, 5));
       final again = textCard('again', createdAt: _now);
