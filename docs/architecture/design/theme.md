@@ -34,7 +34,7 @@ The colours are cobalt ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-
 | `hero` | `#2547D0` | `#1A2F78` | a full-screen colour surface, under white `onHero` |
 | `todayMark` | `#FB7262` | `#FB7262` | today's dot on 홈, the mascot's coral: decoration beside its label, which says it is today, so not held to 3:1 ([ADR 0193](../adr/0193-make-home-one-screen-of-sky-over-ground-with-the-mascot-on-a-hill-the-streak-s-days-and-one-action.md)) |
 | `todayText` | `#C2412F` | `#FF9C8C` | today's "오늘" under its dot on 홈, 4.62:1 on the ground light and 8.58:1 dark |
-| `heroButton` | white | `#8AB4FF` | a button or chip on the hero, under `onHeroButton` (`#2547D0` light, `#0D1424` dark), on `onHeroEdge` (`#C9D6FB` light, `#4A78D6` dark) |
+| `heroButton` | white | white | a button or chip on the hero, under `onHeroButton` (`#2547D0`), on `onHeroEdge` (`#C9D6FB`), alike in both themes ([ADR 0327](../adr/0327-fill-home-s-sky-with-a-scene-whose-parts-each-keep-their-own-place.md)) |
 
 - Every modal's barrier is `scrim` alone: the phone's `bottomSheetTheme.modalBarrierColor`, the web's `backdrop:bg-scrim` on `Sheet` and `AuthoringScreen`. `theme_test.dart` and the web's `class-rules.ts` refuse any other barrier or `backdrop:` colour (issue #717).
 - `accent` is the current tab's label, a count, the progress bars' fill, a chart's today bar, a selected ring, a quiet button's label on a coloured ground and the on switch.

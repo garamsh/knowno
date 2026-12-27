@@ -24,6 +24,7 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 - The clouds drift 10 to either side and the trees lean 1.5 degrees about their foot, each at its own pace. They stand still under reduce motion, and stop while 홈 is not shown or the app is not in the foreground.
 - The scene is decoration: a screen reader does not read it.
 - "다 했어요" is drawn at 44 in place of today's count at 58, so that it stands clear of the cloud beside it.
+- The profile button is white on the dark sky as on the light one: `heroButton`, `onHeroButton` and `onHeroEdge` are alike in both themes, in place of the light blue [ADR 0147](0147-draw-both-clients-in-cobalt-with-solid-surfaces-on-hard-edges-jua-for-what-we-write-and-pretendard-for-what-a-user-wrote.md) set.
 - Both clients place the parts by the same rule in code of their own, kept to one result by `supabase/fixtures/home-scene/layout.json`.
 - This adds to ADR 0193, whose screen, hill, words and mascot stand.
 

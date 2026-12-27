@@ -636,13 +636,36 @@ test("draws 홈 as one screen with the owner's 481 cards over four notes on a 19
     }
   }
   // From 1024 px the same screen in the content column, beside the side menu, with nothing to
-  // scroll.
-  await page.setViewportSize({ width: 1280, height: 800 });
-  for (const colorScheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme });
-    if (directory) {
+  // scroll, its scene placed again across the whole sky.
+  for (const [width, height] of [
+    [1024, 768],
+    [1920, 1080],
+    [1280, 800],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const box = (part: string) =>
+            document.querySelector(`[data-scene] [data-part="${part}"]`)?.getBoundingClientRect();
+          const scene = document.querySelector("[data-scene]")?.getBoundingClientRect();
+          const [mountain, first, last] = [box("mid"), box("tree-1"), box("tree-4")];
+          if (!scene || !mountain || !first || !last) return "not all drawn";
+          // The outer trees stand in at most their own width, and a mountain runs off the side.
+          if (first.left - scene.left > first.width) return "the first tree is off its side";
+          if (scene.right - last.right > last.width) return "the last tree is off its side";
+          if (mountain.right < scene.right) return "the mountain ends inside the sky";
+          return mountain.top < scene.bottom - 64 ? "placed" : "the mountain is under the ground";
+        }),
+      )
+      .toBe("placed");
+    if (!directory) continue;
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
       await untilFadedIn(page);
-      await page.screenshot({ path: `${directory}/${colorScheme}/web-home-owner-1280.png` });
+      await page.screenshot({
+        path: `${directory}/${colorScheme}/web-home-owner-${String(width)}.png`,
+      });
     }
   }
   const [panel, button, column, dots] = await Promise.all([
