@@ -1,8 +1,9 @@
 -- The admin area's cost figures (ADR 0296): each function refuses a signed-in user who is not an
 -- admin and anon, a price is appended after a recent sign-in, a call is costed at the price of
--- its time, and a model without a price has no cost.
+-- its time, input read from the cache at its own price, a photo read under the reading model,
+-- and a model without a price has no cost.
 begin;
-select plan(19);
+select plan(21);
 
 delete from private.admin_audit;
 delete from private.model_prices;
@@ -30,9 +31,10 @@ values ('pro', 'openai', 'unpriced-model', :prompt_id, false, 1, 'none') returni
 -- A price from two days ago and a later one from a day ago: a call three days ago is costed at
 -- the first, one now at the second.
 insert into private.model_prices
-  (provider, model, input_usd, output_usd, search_usd, starts_at)
-values ('openai', 'priced-model', 1, 2, 10, now() - interval '2 days'),
-  ('openai', 'priced-model', 3, 4, 20, now() - interval '1 day');
+  (provider, model, input_usd, output_usd, search_usd, cache_read_usd, starts_at)
+values ('openai', 'priced-model', 1, 2, 10, 0.5, now() - interval '2 days'),
+  ('openai', 'priced-model', 3, 4, 20, 1, now() - interval '1 day'),
+  ('anthropic', 'reading-model', 5, 10, 0, 0.5, now() - interval '1 day');
 
 insert into private.assistant_messages (user_id, plan, configuration_id, created_at, outcome,
   model_calls, input_tokens, output_tokens, reasoning_tokens, web_search_requests, latency_ms)
@@ -71,13 +73,13 @@ select throws_ok('select * from public.admin_assistant_cost()', '42501', null,
   'a user who is not an admin reads no assistant cost');
 select throws_ok('select public.admin_triage_cost()', '42501', null,
   'nor the triage cost');
-select throws_ok($$ select public.admin_set_model_price('openai', 'm', 1, 1, 1) $$, '42501', null,
+select throws_ok($$ select public.admin_set_model_price('openai', 'm', 1, 1, 1, 1) $$, '42501', null,
   'nor sets a price');
 select pg_temp.sign_in(null);
 select throws_ok('select * from public.admin_assistant_cost()', '42501', null,
   'anon reads no assistant cost');
 select throws_ok('select public.admin_triage_cost()', '42501', null, 'nor the triage cost');
-select throws_ok($$ select public.admin_set_model_price('openai', 'm', 1, 1, 1) $$, '42501', null,
+select throws_ok($$ select public.admin_set_model_price('openai', 'm', 1, 1, 1, 1) $$, '42501', null,
   'nor sets a price');
 
 select pg_temp.sign_in('a');
@@ -100,24 +102,44 @@ select results_eq(
 select is(public.admin_triage_cost(90), 0.25, 'triage answers what its ledger holds in range');
 
 select pg_temp.sign_in('a', 700);
-select is(public.admin_set_model_price('openai', 'unpriced-model', 1, 1, 1), 'reauth',
+select is(public.admin_set_model_price('openai', 'unpriced-model', 1, 1, 1, 1), 'reauth',
   'an old sign-in sets no price');
 select pg_temp.sign_in('a');
-select is(public.admin_set_model_price('openai', 'bad model', 1, 1, 1), 'bad_model',
+select is(public.admin_set_model_price('openai', 'bad model', 1, 1, 1, 1), 'bad_model',
   'a model name the provider cannot have is refused');
-select is(public.admin_set_model_price('openai', 'unpriced-model', -1, 1, 1), 'bad_price',
+select is(public.admin_set_model_price('openai', 'unpriced-model', -1, 1, 1, 1), 'bad_price',
   'a negative price is refused');
-select is(public.admin_set_model_price('openai', 'unpriced-model', 1, null, 1), 'bad_price',
+select is(public.admin_set_model_price('openai', 'unpriced-model', 1, null, 1, 1), 'bad_price',
   'a missing price is refused');
-select is(public.admin_set_model_price('openai', 'unpriced-model', 1000000, 1, 1), 'bad_price',
+select is(public.admin_set_model_price('openai', 'unpriced-model', 1000000, 1, 1, 1), 'bad_price',
   'a price above the bound is refused');
-select is(public.admin_set_model_price('openai', 'unpriced-model', 10, 20, 0), 'saved',
+select is(public.admin_set_model_price('openai', 'unpriced-model', 1, 1, 1, null), 'bad_price',
+  'so is a missing cache-read price');
+select is(public.admin_set_model_price('openai', 'unpriced-model', 10, 20, 0, 1), 'saved',
   'an admin sets a price');
-select is(public.admin_set_model_price('openai', 'unpriced-model', 10, 20, 0), 'unchanged',
+select is(public.admin_set_model_price('openai', 'unpriced-model', 10, 20, 0, 1), 'unchanged',
   'the same price again is not appended');
 select is(
   (select cost_usd from public.admin_assistant_cost(90) where model = 'unpriced-model'),
   0.0013, 'a first price covers the calls made before it');
+
+-- A configuration that reads photos with another model: its read is costed as that model, the
+-- 600000 read from the cache at the cache-read price: 2 + 0.3 + 1. Its message stays its own.
+reset role;
+insert into private.assistant_configurations
+  (plan, provider, model, prompt_version_id, web_search, max_searches, reasoning_effort,
+    reading_provider, reading_model, reading_effort)
+values ('free', 'openai', 'priced-model', :prompt_id, false, 1, 'none',
+  'anthropic', 'reading-model', 'low') returning id \gset reads_
+insert into private.assistant_job_steps (user_id, position, plan, configuration_id, outcome,
+  input_tokens, output_tokens, reasoning_tokens, cache_read_tokens, latency_ms)
+values (pg_temp.id('b'), 2, 'free', :reads_id, 'ok', 1000000, 100000, 0, 600000, 1);
+select pg_temp.sign_in('a');
+select results_eq(
+  $$ select calls, input_tokens, cache_read_tokens, cost_usd, cache_read_usd
+    from public.admin_assistant_cost(90) where model = 'reading-model' $$,
+  $$ values (1::bigint, 1000000::bigint, 600000::bigint, 3.3::numeric, 0.5::numeric) $$,
+  'a photo read is costed under the reading model, its cached input at the cache-read price');
 
 reset role;
 select results_eq(
