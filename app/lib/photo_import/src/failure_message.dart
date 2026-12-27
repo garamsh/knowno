@@ -34,11 +34,13 @@ String describePhotoImportFailure(
   CameraUnavailable() => l10n.cameraUnavailable,
 };
 
-/// Whether sending the same photo again can succeed.
+/// Whether sending the same photo again can succeed. A session out of date is
+/// renewed soon after the app is back in front; one that ends closes the import.
 bool isRetryable(PhotoImportFailure failure) => switch (failure) {
   ExtractionOffline() ||
   ExtractionBusy() ||
   ModelFailed() ||
+  SignInRequired() ||
   ServiceFailed() => true,
   PhotoRefused() ||
   NoCardsFound() ||
@@ -47,7 +49,6 @@ bool isRetryable(PhotoImportFailure failure) => switch (failure) {
   ExtractionUnavailable() ||
   RereadRefused() ||
   RereadLimitReached() ||
-  SignInRequired() ||
   PhotoUnreadable() ||
   PhotoNotKept() ||
   PhotoAccessDenied() ||
@@ -68,7 +69,6 @@ String describeRereadFailure(
 /// Whether a new photo can succeed where this one failed.
 bool isRetakeable(PhotoImportFailure failure) => switch (failure) {
   PhotoLimitReached() ||
-  SignInRequired() ||
   AccountSuspendedFailure() ||
   RereadRefused() ||
   RereadLimitReached() ||
@@ -76,6 +76,7 @@ bool isRetakeable(PhotoImportFailure failure) => switch (failure) {
   ExtractionOffline() ||
   ExtractionBusy() ||
   ModelFailed() ||
+  SignInRequired() ||
   ServiceFailed() ||
   PhotoRefused() ||
   NoCardsFound() ||
@@ -102,7 +103,10 @@ bool isRetakeable(PhotoImportFailure failure) => switch (failure) {
     unread ?? l10n.makingFailedTitle,
     '${l10n.makingFailedBody}\n${l10n.photoNotCounted}',
   ),
-  ExtractionOffline() || PhotoRefused() || PhotoNotKept() => (
+  ExtractionOffline() ||
+  PhotoRefused() ||
+  PhotoNotKept() ||
+  SignInRequired() => (
     unread ?? l10n.makingFailedTitle,
     describePhotoImportFailure(l10n, failure, pdf: pdf),
   ),

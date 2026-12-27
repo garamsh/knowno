@@ -3713,8 +3713,8 @@ void main() {
       (
         const SignInRequired(),
         'You need to sign in. Sign in again from Settings.',
-        false,
-        false,
+        true,
+        true,
       ),
       (const ServiceFailed('HTTP 503'), _tryAgainLater, true, true),
     ];
