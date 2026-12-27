@@ -61,6 +61,9 @@ type Fake = {
   lookup: number | null;
   /** Storage's answer to a listing or a delete, or "offline" for a request that never arrives. */
   storage: number | "offline";
+  /** How many deletions find their page already gone, or stay without effect while it is still there. */
+  overtaken: number;
+  idle: boolean;
   /** The names of the objects in the media bucket, and in the chat photos' bucket. */
   objects: Set<string>;
   photos: Set<string>;
@@ -104,6 +107,11 @@ async function fakeStorage(
   if (
     method === "DELETE" && url === `${SUPABASE_URL}/storage/v1/object/${bucket}`
   ) {
+    if (fake.idle) return Response.json([]);
+    if (fake.overtaken > 0) {
+      fake.overtaken--;
+      for (const name of request.prefixes) objects.delete(name);
+    }
     const gone: string[] = request.prefixes.filter((name: string) =>
       objects.delete(name)
     );
@@ -189,6 +197,8 @@ async function run(
     admin?: number | "offline";
     lookup?: number;
     storage?: number | "offline";
+    overtaken?: number;
+    idle?: boolean;
     objects?: string[];
     photos?: string[];
     env?: Record<string, string | undefined>;
@@ -200,6 +210,8 @@ async function run(
     admin: options.admin ?? 200,
     lookup: options.lookup ?? null,
     storage: options.storage ?? 200,
+    overtaken: options.overtaken ?? 0,
+    idle: options.idle ?? false,
     objects: new Set(options.objects ?? []),
     photos: new Set(options.photos ?? []),
     calls: [],
@@ -352,13 +364,19 @@ Deno.test("the user's media objects are deleted page by page before the user, an
   );
 });
 
-Deno.test("the user's chat photos are deleted before the user, and no one else's", async () => {
+Deno.test("the user's chat photos and the copies made of them are deleted before the user, and no one else's", async () => {
   const own = `${ADA}/e0000000-0000-4000-8000-000000000001`;
   const other = `${GRACE}/e0000000-0000-4000-8000-000000000002`;
-  const r = await run({ photos: [own, other] });
+  const r = await run({
+    photos: [own, other, `pixels/${own}`, `pixels/${other}`],
+  });
   assert.equal(r.status, 204);
-  assert.deepEqual([...r.fake.photos], [other], "only Grace's photo is left");
-  const photoDelete = r.fake.calls.findIndex((c) =>
+  assert.deepEqual(
+    [...r.fake.photos],
+    [other, `pixels/${other}`],
+    "only Grace's photo and its copy are left",
+  );
+  const photoDelete = r.fake.calls.findLastIndex((c) =>
     c.method === "DELETE" &&
     c.url.endsWith("/storage/v1/object/assistant-photos")
   );
@@ -366,6 +384,16 @@ Deno.test("the user's chat photos are deleted before the user, and no one else's
     c.url.includes("/auth/v1/admin/users/")
   );
   assert.ok(photoDelete !== -1 && photoDelete < userDelete);
+});
+
+Deno.test("a page something else deleted once it was listed is listed again and the user deleted, against a Storage that deletes nothing", async () => {
+  const copy = `pixels/${ADA}/e0000000-0000-4000-8000-000000000001`;
+  const overtaken = await run({ photos: [copy], overtaken: 1 });
+  assert.equal(overtaken.status, 204);
+  assert.deepEqual(overtaken.deleted, [ADA]);
+  const idle = await run({ photos: [copy], idle: true });
+  assert.equal(idle.status, 502);
+  assert.deepEqual(idle.deleted, []);
 });
 
 Deno.test("a media deletion Storage refuses or never receives answers 502 and deletes no user", async () => {
