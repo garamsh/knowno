@@ -1,6 +1,5 @@
 import Link from "next/link";
 
-import { Chip } from "@/design/chip";
 import { Section } from "@/design/section";
 
 import { activateAssistantConfiguration } from "../activate-assistant-configuration";
@@ -24,6 +23,7 @@ import type {
 import { saveAssistantPrompt } from "../save-assistant-prompt";
 import { button, group, Parts, row } from "./admin-section";
 import { AdminTable, CellLabel, cellClass, rowClass } from "./admin-table";
+import { Tag } from "./admin-ui";
 import { AssistantBudgetForm } from "./assistant-budget-form";
 import { AssistantConfigurationForm } from "./assistant-configuration-form";
 import { ConfirmAction } from "./confirm-action";
@@ -109,7 +109,7 @@ function budgetWords(budget: AssistantBudget | undefined): string {
 /**
  * 말랑이 (ADR 0190, ADR 0196): each plan's active assistant configuration, its provider, model,
  * prompt version, web search, reasoning effort and daily token budget, with its draft; the chosen
- * plan's draft against it, its prompt's lines, 테스트 끝내기 and 모두에게 적용, the form for a new
+ * plan's draft against it, its prompt's lines, 시험 끝내기 and 모두에게 적용, the form for a new
  * draft, and its budget's form; beside them the assistant's prompt versions, with the form for a
  * new version while [write] is open, and the card forms' skills (ADR 0212), with a form's panel
  * above the plan's while [skill] names it.
@@ -181,7 +181,7 @@ export function AssistantView({
                 </td>
                 <td className={cellClass({ align: "center" })}>
                   <CellLabel>초안</CellLabel>
-                  {draft === null ? "—" : <Chip>테스트 중</Chip>}
+                  {draft === null ? "—" : <Tag tone="warn">시험 중</Tag>}
                 </td>
                 <td className={`${cellClass()} max-lg:basis-full`}>
                   <Link href={assistantHref(shown)} className={`${button.row} my-1`}>
@@ -241,7 +241,7 @@ export function AssistantView({
 
 /**
  * One plan's panel: its draft against its active configuration, the lines its prompt changes,
- * collapsed, 테스트 끝내기 and 모두에게 적용, each asked first, then the form for a new draft;
+ * collapsed, 시험 끝내기 and 모두에게 적용, each asked first, then the form for a new draft;
  * without a draft, its active configuration and the same form.
  */
 function Panel({
@@ -264,7 +264,7 @@ function Panel({
   const after = draft === null ? undefined : textOf(draft.promptVersionId);
   return (
     <Section
-      label={draft === null ? `${name} · 사용 중인 구성` : `${name} · 초안 (관리자만 테스트 중)`}
+      label={draft === null ? `${name} · 사용 중인 구성` : `${name} · 초안 (관리자만 시험 중)`}
     >
       <div className={group}>
         <div className={row}>
@@ -306,8 +306,8 @@ function Panel({
         {draft !== null && (
           <div className="flex flex-wrap items-start gap-2 px-4 py-3">
             <ConfirmAction
-              label="테스트 끝내기"
-              question="테스트를 끝낼까요? 관리자도 지금 구성을 쓰게 돼요."
+              label="시험 끝내기"
+              question="시험을 끝낼까요? 관리자도 지금 구성을 쓰게 돼요."
               confirmLabel="끝내기"
               action={clearAssistantTest.bind(null, plan)}
             />

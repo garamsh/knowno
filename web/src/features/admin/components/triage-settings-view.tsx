@@ -48,9 +48,7 @@ function Configuration({
   children?: React.ReactNode;
 }) {
   return (
-    <Section
-      label={configuration.label === "test" ? "초안 (관리자만 테스트 중)" : "사용 중인 구성"}
-    >
+    <Section label={configuration.label === "test" ? "초안 (관리자만 시험 중)" : "사용 중인 구성"}>
       <Facts
         facts={[
           ["먼저 보는 모델", tierWords(configuration.cheap)],
@@ -213,8 +211,8 @@ export function TriageSettingsView({
         <Configuration configuration={draft} timeZone={timeZone}>
           <div className="flex flex-wrap items-start gap-2">
             <ConfirmAction
-              label="테스트 끝내기"
-              question="테스트를 끝낼까요? 초안은 쓰이지 않아요."
+              label="시험 끝내기"
+              question="시험을 끝낼까요? 초안은 쓰이지 않아요."
               confirmLabel="끝내기"
               action={clearTriageTest}
             />

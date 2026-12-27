@@ -22,7 +22,7 @@ export async function AdminGate({ children }: { children: ReactNode }) {
   if (admin !== true) throw new Error(`the admin check failed: ${admin.failure}`);
   return (
     <AdminShell
-      // A count that could not be read shows none; 처리할 일 says what failed.
+      // A count that could not be read shows none; 개요 says what failed.
       openReports={"failure" in reports ? null : reports.data.notes}
       email={session.kind === "signed-in" ? session.email : ""}
       serviceUrl={request.get(serviceOriginHeader)}

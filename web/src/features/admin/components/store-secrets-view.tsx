@@ -1,12 +1,10 @@
 import Link from "next/link";
 
-import { Chip } from "@/design/chip";
-import { Section } from "@/design/section";
-
 import { clearStoreSecret } from "../clear-store-secret";
 import { formatTime } from "../format";
 import type { StoreSecret, StoreSecretName } from "../read-admin";
-import { button, group, row } from "./admin-section";
+import { button, row } from "./admin-section";
+import { Card, Tag } from "./admin-ui";
 import { ConfirmAction } from "./confirm-action";
 import { StoreSecretForm } from "./store-secret-form";
 
@@ -30,20 +28,21 @@ export function StoreSecretsView({
   timeZone: string;
 }) {
   return (
-    <Section
-      label="스토어 비밀값"
-      note="RevenueCat의 값이에요. 저장한 뒤 다시 볼 수 없고, 설정 여부만 보여요. 저장과 삭제는 10분 안에 로그인한 관리자만 할 수 있어요."
-    >
-      <ul aria-label="스토어 비밀값" className={group}>
+    <Card title="스토어 비밀값">
+      <p className="border-b border-hairline px-4 py-2.5 text-caption text-muted">
+        RevenueCat의 값이에요. 저장한 뒤 다시 볼 수 없고, 설정 여부만 보여요. 저장과 삭제는 10분
+        안에 로그인한 관리자만 할 수 있어요.
+      </p>
+      <ul aria-label="스토어 비밀값" className="divide-y divide-hairline">
         {secrets.map((entry) => {
           const label = labels[entry.name];
           return (
             <li key={entry.name} className={`${row} gap-2`}>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-body-strong">{label}</span>
-                <Chip tone={entry.set === null ? "neutral" : "brand"}>
+                <Tag tone={entry.set === null ? "neutral" : "ok"}>
                   {entry.set === null ? "없음" : "설정됨"}
-                </Chip>
+                </Tag>
               </div>
               {entry.set !== null && (
                 <p className="text-caption text-muted">
@@ -64,13 +63,13 @@ export function StoreSecretsView({
                         action={clearStoreSecret.bind(null, entry.name)}
                       />
                     )}
-                    <Link href="/plans" className={button.row}>
+                    <Link href="/keys" className={button.row}>
                       닫기
                     </Link>
                   </div>
                 </>
               ) : (
-                <Link href={`/plans?secret=${entry.name}`} className={button.row}>
+                <Link href={`/keys?secret=${entry.name}`} className={button.row}>
                   {entry.set === null ? "값 저장" : "값 바꾸기"}
                 </Link>
               )}
@@ -78,6 +77,6 @@ export function StoreSecretsView({
           );
         })}
       </ul>
-    </Section>
+    </Card>
   );
 }

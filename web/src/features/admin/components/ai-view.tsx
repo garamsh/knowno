@@ -1,7 +1,5 @@
+import { X } from "lucide-react";
 import Link from "next/link";
-
-import { Chip } from "@/design/chip";
-import { Section } from "@/design/section";
 
 import { activateAiConfiguration } from "../activate-ai-configuration";
 import { clearAiTest } from "../clear-ai-test";
@@ -9,44 +7,30 @@ import { formatTime } from "../format";
 import { labelOf, planLabels, providerLabels } from "../labels";
 import { estimatedCost, usdPerPhoto } from "../model-costs";
 import { failureAlarm, percent } from "../outcomes";
-import type {
-  AiConfiguration,
-  ConfigurationResult,
-  PlanId,
-  PromptVersion,
-  Provider,
-  ProviderKey,
-} from "../read-admin";
-import { removeProviderKey } from "../remove-provider-key";
+import type { AiConfiguration, ConfigurationResult, PlanId, PromptVersion } from "../read-admin";
 import { savePrompt } from "../save-prompt";
-import { button, Empty, group, Parts, row } from "./admin-section";
+import { Parts, row } from "./admin-section";
 import { AdminTable, CellLabel, cellClass, rowClass } from "./admin-table";
+import { Card, DayBars, type DayValue, Tag } from "./admin-ui";
 import { AiConfigurationForm } from "./ai-configuration-form";
 import { AiTrial } from "./ai-trial";
 import { ConfirmAction } from "./confirm-action";
 import { PromptChanges } from "./prompt-changes";
 import { PromptForm } from "./prompt-form";
 import { PromptVersions } from "./prompt-versions";
-import { ProviderKeyForm } from "./provider-key-form";
+import { ChosenColumn } from "./side-panel";
 
 const aiPlans: readonly PlanId[] = ["free", "pro", "max", "special"];
 
-/** The model a provider's key is checked with when no active configuration names one. */
-const checkModels: Record<Provider, string> = {
-  openrouter: "anthropic/claude-haiku-5.5",
-  openai: "",
-  anthropic: "claude-haiku-5-5",
-};
-
 const plansHead = [
-  { label: "요금제" },
-  { label: "제공자" },
-  { label: "모델" },
-  { label: "프롬프트" },
-  { label: "사진당 비용", align: "end" },
-  { label: "실패율 · 7일", align: "center" },
-  { label: "초안", align: "center" },
-  { label: "작업" },
+  { label: "요금제", width: "9%" },
+  { label: "제공자", width: "13%" },
+  { label: "모델", width: "25%" },
+  { label: "프롬프트", width: "10%" },
+  { label: "사진당 비용", align: "end", width: "12%" },
+  { label: "읽은 사진", align: "end", width: "10%" },
+  { label: "실패율", align: "end", width: "10%" },
+  { label: "초안", width: "11%" },
 ] as const;
 
 const resultsHead = [
@@ -58,15 +42,26 @@ const resultsHead = [
   { label: "실패율", align: "end" },
 ] as const;
 
-/**
- * AI's address with [plan]'s panel open and, with [write], the new version's form from it, or with
- * [key], that provider's key form.
- */
-function aiHref(plan: PlanId, write?: number | "active", key?: Provider): string {
-  const params = new URLSearchParams({ plan });
+/** How many UTC days the 사진 읽기 page's table and results may cover, the first the default. */
+export const aiSpans = [7, 30] as const;
+
+export type AiSpan = (typeof aiSpans)[number];
+
+/** What 사진 읽기's address holds besides the plan's panel and the new version's form. */
+export type AiAddress = { view: "results" | "prompts"; span: AiSpan };
+
+/** 사진 읽기's address for [address], with [plan]'s panel open and the new version's form from [write]. */
+export function aiHref(
+  { view, span }: AiAddress,
+  { plan, write }: { plan?: PlanId; write?: number | "active" } = {},
+): string {
+  const params = new URLSearchParams();
+  if (view !== "results") params.set("view", view);
+  if (span !== aiSpans[0]) params.set("span", String(span));
+  if (plan !== undefined) params.set("plan", plan);
   if (write !== undefined) params.set("write", write === "active" ? "" : String(write));
-  if (key !== undefined) params.set("key", key);
-  return `/ai?${params.toString()}`;
+  const search = params.toString();
+  return search === "" ? "/ai" : `/ai?${search}`;
 }
 
 /** Whether [result] counts the photos [configuration] served: the same provider, model and prompt. */
@@ -80,9 +75,7 @@ function serves(configuration: AiConfiguration, result: ConfigurationResult): bo
 
 /** A rate in words, drawn red over 5%. */
 function Rate({ rate }: { rate: number }) {
-  return (
-    <span className={rate > failureAlarm ? "text-dont-know-text" : undefined}>{percent(rate)}</span>
-  );
+  return <span className={rate > failureAlarm ? "text-bad" : undefined}>{percent(rate)}</span>;
 }
 
 /** [configuration] in words: its provider, model and prompt version. */
@@ -115,196 +108,256 @@ function changes(active: AiConfiguration | null, draft: AiConfiguration): string
 }
 
 /**
- * AI (ADR 0162, #650): each plan's active configuration, its provider, model and prompt version,
- * with its cost per photo, its week's failure rate and its draft; the chosen plan's draft against
- * it, its prompt's lines, the trial on one photo, 테스트 끝내기 and 모두에게 적용, and the form for a
- * new draft; beside them the providers' keys and the prompt versions, with the form for a new
- * version while [write] is open; then each configuration's results over 30 days.
+ * 사진 읽기 (ADR 0162, #650): under its tabs, each plan's active configuration, its provider, model
+ * and prompt version, with its cost per photo, its photos and failure rate over the span and its
+ * draft; the photos read and the failure rate of each day; each configuration's results over the
+ * span; and beside them the chosen plan's panel and the prompt versions. The 프롬프트 tab holds the
+ * form for a new version and the versions.
  */
 export function AiView({
   configurations,
   versions,
-  week,
-  month,
-  keys,
+  results,
+  photos,
+  planPhotos,
+  rates,
   plan,
+  chosen,
+  address,
   diff,
   write,
-  editing,
   timeZone,
 }: {
   configurations: AiConfiguration[];
   /** Every prompt version, newest first. */
   versions: PromptVersion[];
-  /** Each configuration's results over the last 7 UTC days. */
-  week: ConfigurationResult[];
-  /** Each configuration's results over the last 30 UTC days. */
-  month: ConfigurationResult[];
-  keys: ProviderKey[];
+  /** Each configuration's results over the address's span of UTC days. */
+  results: ConfigurationResult[];
+  /** The photos read each day, oldest first. */
+  photos: readonly DayValue[];
+  /** Each plan's photos over the span. */
+  planPhotos: Record<PlanId, number>;
+  /** Each day's failure rate in percent, oldest first. */
+  rates: readonly DayValue[];
   /** The plan whose panel is shown. */
   plan: PlanId;
+  /** Whether the address names the plan, rather than the page choosing it. */
+  chosen: boolean;
+  address: AiAddress;
   /** The texts of the chosen plan's active prompt and its draft's, while the two differ. */
   diff: { before: string; after: string } | null;
   /** The new version's form, from the text it starts with, while the address opens it. */
   write: { text: string; basis: string } | null;
-  /** The provider whose key form the address opens, or null. */
-  editing: Provider | null;
   timeZone: string;
 }) {
   const find = (of: PlanId, label: "active" | "test") =>
     configurations.find((c) => c.plan === of && c.label === label) ?? null;
-  return (
-    <div className="flex flex-col gap-section-gap">
-      <Section label="요금제별 사용 중인 구성">
-        <AdminTable label="요금제별 사용 중인 구성" head={plansHead}>
-          {aiPlans.map((shown) => {
-            const active = find(shown, "active");
-            const draft = find(shown, "test");
-            const usd = active === null ? null : usdPerPhoto(active.model);
-            const result = active === null ? undefined : week.find((r) => serves(active, r));
-            return (
-              <tr key={shown} className={rowClass({ current: shown === plan })}>
-                <td className={`${cellClass({ lead: true })} text-body-strong`}>
-                  {planLabels[shown] ?? shown}
-                </td>
-                <td className={cellClass()}>
-                  <CellLabel>제공자</CellLabel>
-                  {active === null ? "구성 없음" : labelOf(providerLabels, active.provider)}
-                </td>
-                <td className={`${cellClass()} break-words`}>
-                  <CellLabel>모델</CellLabel>
-                  <Parts text={active?.model ?? "—"} />
-                </td>
-                <td className={cellClass()}>
-                  <CellLabel>프롬프트</CellLabel>
-                  {active === null ? "—" : `v${String(active.promptVersionId)}`}
-                </td>
-                <td className={cellClass({ align: "end" })}>
-                  <CellLabel>사진당 비용</CellLabel>
-                  {usd === null ? "측정 없음" : estimatedCost(1, usd)}
-                </td>
-                <td className={cellClass({ align: "center" })}>
-                  <CellLabel>실패율 · 7일</CellLabel>
-                  {result?.failureRate == null ? (
-                    <Chip>기록 없음</Chip>
-                  ) : (
-                    <Chip tone={result.failureRate > failureAlarm ? "dontKnow" : "neutral"}>
-                      {percent(result.failureRate)}
-                    </Chip>
-                  )}
-                </td>
-                <td className={cellClass({ align: "center" })}>
-                  <CellLabel>초안</CellLabel>
-                  {draft === null ? "—" : <Chip>테스트 중</Chip>}
-                </td>
-                <td className={`${cellClass()} max-lg:basis-full`}>
-                  <Link href={aiHref(shown)} className={`${button.row} my-1`}>
-                    {draft === null ? "바꾸기" : "초안 보기"}
-                  </Link>
-                </td>
-              </tr>
-            );
-          })}
-        </AdminTable>
-      </Section>
-      <div className="grid grid-cols-1 items-start gap-section-gap lg:grid-cols-[minmax(0,1fr)_--spacing(90)] lg:gap-4">
-        <div className="flex min-w-0 flex-col gap-section-gap">
-          {write !== null && (
+  const prompts = (
+    <PromptVersions
+      versions={versions}
+      writeHref={(from) => aiHref({ ...address, view: "prompts" }, { write: from })}
+      timeZone={timeZone}
+    />
+  );
+  if (address.view === "prompts") {
+    return (
+      <div className="grid grid-cols-1 items-start gap-4.5 xl:grid-cols-[minmax(0,1fr)_--spacing(110)]">
+        <div className="min-w-0">
+          {write === null ? (
+            <p className="text-muted">버전을 누르면 그 버전에서 새 버전을 써요.</p>
+          ) : (
             <PromptForm
               initialText={write.text}
               note={`${write.basis}에서 시작해요. 저장해도 바로 쓰이지 않아요: 초안의 프롬프트로 골라 시험하고 적용해요. 모든 버전 뒤에는 함수에 고정된 출력 계약(카드의 필드와 규칙)이 함께 보내져서, 카드의 형식과 검사는 여기서 바뀌지 않아요.`}
               save={savePrompt}
             />
           )}
-          <Panel
-            plan={plan}
-            active={find(plan, "active")}
-            draft={find(plan, "test")}
-            versions={versions}
-            diff={diff}
-            timeZone={timeZone}
-          />
         </div>
-        <div className="flex min-w-0 flex-col gap-section-gap">
-          <ProviderKeys
-            keys={keys}
-            configurations={configurations}
-            plan={plan}
-            editing={editing}
-            timeZone={timeZone}
-          />
-          <PromptVersions
-            versions={versions}
-            writeHref={(from) => aiHref(plan, from)}
-            timeZone={timeZone}
-          />
-        </div>
+        {prompts}
       </div>
-      <Section
-        label="결과 · 30일 (구성별)"
-        note="UTC 날짜 기준이에요. 어느 요금제에서 쓰였든 합쳐요."
+    );
+  }
+  return (
+    <div className="grid grid-cols-1 items-start gap-4.5 2xl:grid-cols-[minmax(0,1fr)_--spacing(110)]">
+      <div className="flex min-w-0 flex-col gap-4.5">
+        <Card title="요금제별 구성">
+          <div className="lg:[&_table]:table-fixed lg:[&>div]:border-0">
+            <AdminTable label="요금제별 사용 중인 구성" head={plansHead}>
+              {aiPlans.map((shown) => {
+                const active = find(shown, "active");
+                const draft = find(shown, "test");
+                const usd = active === null ? null : usdPerPhoto(active.model);
+                const result = active === null ? undefined : results.find((r) => serves(active, r));
+                return (
+                  <tr key={shown} className={rowClass({ current: shown === plan, linked: true })}>
+                    <td className={cellClass({ lead: true })}>
+                      <Link
+                        href={aiHref(address, { plan: shown })}
+                        aria-current={shown === plan ? "true" : undefined}
+                        className="after:absolute after:inset-0 focus-visible:outline-none after:focus-visible:outline-2 after:focus-visible:-outline-offset-2 after:focus-visible:outline-ink"
+                      >
+                        {planLabels[shown] ?? shown}
+                      </Link>
+                    </td>
+                    <td className={cellClass()}>
+                      <CellLabel>제공자</CellLabel>
+                      {active === null ? "구성 없음" : labelOf(providerLabels, active.provider)}
+                    </td>
+                    <td className={`${cellClass()} break-words`}>
+                      <CellLabel>모델</CellLabel>
+                      <Parts text={active?.model ?? "—"} />
+                    </td>
+                    <td className={cellClass()}>
+                      <CellLabel>프롬프트</CellLabel>
+                      {active === null ? "—" : `v${String(active.promptVersionId)}`}
+                    </td>
+                    <td className={cellClass({ align: "end" })}>
+                      <CellLabel>사진당 비용</CellLabel>
+                      {usd === null ? "측정 없음" : estimatedCost(1, usd)}
+                    </td>
+                    <td className={cellClass({ align: "end" })}>
+                      <CellLabel>읽은 사진</CellLabel>
+                      {planPhotos[shown].toLocaleString("ko-KR")}
+                    </td>
+                    <td className={cellClass({ align: "end" })}>
+                      <CellLabel>실패율</CellLabel>
+                      {result?.failureRate == null ? (
+                        <span className="text-muted">기록 없음</span>
+                      ) : (
+                        <Rate rate={result.failureRate} />
+                      )}
+                    </td>
+                    <td className={cellClass()}>
+                      <CellLabel>초안</CellLabel>
+                      {draft === null ? (
+                        <span className="text-muted">없음</span>
+                      ) : (
+                        <Tag tone="warn">시험 중</Tag>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </AdminTable>
+          </div>
+        </Card>
+        <div className="grid gap-4.5 xl:grid-cols-2">
+          <Card title="읽은 사진">
+            <div className="px-4 py-3">
+              <DayBars label="읽은 사진" days={photos} width={540} height={220} />
+            </div>
+          </Card>
+          <Card title="실패율" action={<span className="text-caption text-muted">기준 5%</span>}>
+            <div className="px-4 py-3">
+              <DayBars label="실패율" days={rates} width={540} height={220} unit="%" quiet />
+            </div>
+          </Card>
+        </div>
+        <Card
+          title={`결과 · ${String(address.span)}일 (구성별)`}
+          meta={<span className="text-caption text-muted">UTC 날짜 기준</span>}
+        >
+          {results.length === 0 ? (
+            <p className="px-4 py-3 text-muted">
+              최근 {address.span}일에 기록된 추출이 없어요. 사진으로 카드를 만들면 여기에 쌓여요.
+            </p>
+          ) : (
+            <div className="lg:[&>div]:border-0">
+              <ResultsTable
+                label={`결과 · ${String(address.span)}일 (구성별)`}
+                results={results}
+                configurations={configurations}
+              />
+            </div>
+          )}
+        </Card>
+      </div>
+      <ChosenColumn
+        label={`${planLabels[plan] ?? plan} 구성`}
+        chosen={chosen}
+        close={aiHref(address)}
       >
-        {month.length === 0 ? (
-          <Empty>최근 30일에 기록된 추출이 없어요. 사진으로 카드를 만들면 여기에 쌓여요.</Empty>
-        ) : (
-          <AdminTable label="결과 · 30일 (구성별)" head={resultsHead}>
-            {month.map((result) => {
-              const marks = [
-                ...(configurations.some((c) => c.label === "active" && serves(c, result))
-                  ? ["(사용 중)"]
-                  : []),
-                ...(configurations.some((c) => c.label === "test" && serves(c, result))
-                  ? ["(테스트)"]
-                  : []),
-              ];
-              return (
-                <tr
-                  key={`${result.provider} ${result.model} ${String(result.promptVersionId)}`}
-                  className={rowClass()}
-                >
-                  <td className={`${cellClass({ lead: true })} break-words`}>
-                    <Parts
-                      text={[
-                        labelOf(providerLabels, result.provider),
-                        result.model,
-                        `v${String(result.promptVersionId)}`,
-                      ].join(" · ")}
-                    />
-                    {marks.length === 0 ? "" : ` ${marks.join(" ")}`}
-                  </td>
-                  <td className={cellClass({ align: "end" })}>
-                    <CellLabel>호출</CellLabel>
-                    {result.calls.toLocaleString("ko-KR")}
-                  </td>
-                  <td className={cellClass({ align: "end" })}>
-                    <CellLabel>카드 없음</CellLabel>
-                    {result.noCards.toLocaleString("ko-KR")}
-                  </td>
-                  <td className={cellClass({ align: "end" })}>
-                    <CellLabel>형식 오류</CellLabel>
-                    {result.invalidOutput.toLocaleString("ko-KR")}
-                  </td>
-                  <td className={cellClass({ align: "end" })}>
-                    <CellLabel>모델 오류</CellLabel>
-                    {result.modelError.toLocaleString("ko-KR")}
-                  </td>
-                  <td className={`${cellClass({ align: "end" })} text-body-strong`}>
-                    <CellLabel>실패율</CellLabel>
-                    {result.failureRate === null ? "기록 없음" : <Rate rate={result.failureRate} />}
-                  </td>
-                </tr>
-              );
-            })}
-          </AdminTable>
-        )}
-      </Section>
+        <Panel
+          plan={plan}
+          active={find(plan, "active")}
+          draft={find(plan, "test")}
+          versions={versions}
+          diff={diff}
+          close={aiHref(address)}
+          timeZone={timeZone}
+        />
+        {prompts}
+      </ChosenColumn>
     </div>
+  );
+}
+
+/** Each configuration's [results], the active ones and the drafts marked. */
+function ResultsTable({
+  label,
+  results,
+  configurations,
+}: {
+  label: string;
+  results: ConfigurationResult[];
+  configurations: AiConfiguration[];
+}) {
+  return (
+    <AdminTable label={label} head={resultsHead}>
+      {results.map((result) => {
+        const marks = [
+          ...(configurations.some((c) => c.label === "active" && serves(c, result))
+            ? ["(사용 중)"]
+            : []),
+          ...(configurations.some((c) => c.label === "test" && serves(c, result))
+            ? ["(시험)"]
+            : []),
+        ];
+        return (
+          <tr
+            key={`${result.provider} ${result.model} ${String(result.promptVersionId)}`}
+            className={rowClass()}
+          >
+            <td className={`${cellClass({ lead: true })} break-words`}>
+              <Parts
+                text={[
+                  labelOf(providerLabels, result.provider),
+                  result.model,
+                  `v${String(result.promptVersionId)}`,
+                ].join(" · ")}
+              />
+              {marks.length === 0 ? "" : ` ${marks.join(" ")}`}
+            </td>
+            <td className={cellClass({ align: "end" })}>
+              <CellLabel>호출</CellLabel>
+              {result.calls.toLocaleString("ko-KR")}
+            </td>
+            <td className={cellClass({ align: "end" })}>
+              <CellLabel>카드 없음</CellLabel>
+              {result.noCards.toLocaleString("ko-KR")}
+            </td>
+            <td className={cellClass({ align: "end" })}>
+              <CellLabel>형식 오류</CellLabel>
+              {result.invalidOutput.toLocaleString("ko-KR")}
+            </td>
+            <td className={cellClass({ align: "end" })}>
+              <CellLabel>모델 오류</CellLabel>
+              {result.modelError.toLocaleString("ko-KR")}
+            </td>
+            <td className={`${cellClass({ align: "end" })} text-body-strong`}>
+              <CellLabel>실패율</CellLabel>
+              {result.failureRate === null ? "기록 없음" : <Rate rate={result.failureRate} />}
+            </td>
+          </tr>
+        );
+      })}
+    </AdminTable>
   );
 }
 
 /**
  * One plan's panel: its draft against its active configuration, the lines its prompt changes,
- * collapsed, the trial, 테스트 끝내기 and 모두에게 적용, each asked first, then the form for a new
+ * collapsed, the trial, 시험 끝내기 and 모두에게 적용, each asked first, then the form for a new
  * draft; without a draft, its active configuration and the same form.
  */
 function Panel({
@@ -313,6 +366,7 @@ function Panel({
   draft,
   versions,
   diff,
+  close,
   timeZone,
 }: {
   plan: PlanId;
@@ -320,18 +374,29 @@ function Panel({
   draft: AiConfiguration | null;
   versions: PromptVersion[];
   diff: { before: string; after: string } | null;
+  /** Where 닫기 and 취소 lead. */
+  close: string;
   timeZone: string;
 }) {
   const name = planLabels[plan] ?? plan;
   const basis = draft ?? active;
   const usd = active === null ? null : usdPerPhoto(active.model);
   return (
-    <Section
-      label={draft === null ? `${name} · 사용 중인 구성` : `${name} · 초안 (관리자만 테스트 중)`}
+    <Card
+      title={draft === null ? `${name} 구성 바꾸기` : `${name} · 초안 (관리자만 시험 중)`}
+      action={
+        <Link
+          href={close}
+          aria-label="닫기"
+          className="flex size-8.5 items-center justify-center rounded-md text-muted focus-visible:outline-2 focus-visible:outline-ink"
+        >
+          <X aria-hidden className="size-4.5" />
+        </Link>
+      }
     >
-      <div className={group}>
+      <div className="flex flex-col divide-y divide-hairline border-b border-hairline">
         <div className={row}>
-          <h3 className="text-headline break-words">
+          <h3 className="text-body-strong break-words">
             <Parts
               text={
                 draft === null
@@ -372,8 +437,8 @@ function Panel({
         {draft !== null && (
           <div className="flex flex-wrap items-start gap-2 px-4 py-3">
             <ConfirmAction
-              label="테스트 끝내기"
-              question="테스트를 끝낼까요? 관리자도 지금 구성을 쓰게 돼요."
+              label="시험 끝내기"
+              question="시험을 끝낼까요? 관리자도 지금 구성을 쓰게 돼요."
               confirmLabel="끝내기"
               action={clearAiTest.bind(null, plan)}
             />
@@ -387,7 +452,7 @@ function Panel({
           </div>
         )}
       </div>
-      <h3 className="mt-3 px-1 text-section text-muted">새 초안</h3>
+      <h3 className="px-4 pt-3 text-body-strong">새 초안</h3>
       <AiConfigurationForm
         key={plan}
         plan={plan}
@@ -396,83 +461,9 @@ function Panel({
         model={basis?.model ?? ""}
         promptVersionId={basis?.promptVersionId ?? versions[0]?.id ?? 0}
         versions={versions.map((version) => version.id)}
+        drafted={draft !== null}
+        close={close}
       />
-    </Section>
-  );
-}
-
-/** 제공자 키: each provider's key by its last four characters, with its form and its removal. */
-function ProviderKeys({
-  keys,
-  configurations,
-  plan,
-  editing,
-  timeZone,
-}: {
-  keys: ProviderKey[];
-  configurations: AiConfiguration[];
-  plan: PlanId;
-  editing: Provider | null;
-  timeZone: string;
-}) {
-  return (
-    <Section
-      label="제공자 키"
-      note="키는 저장한 뒤 다시 볼 수 없고, 끝 네 자리만 보여요. 저장과 삭제는 10분 안에 로그인한 관리자만 할 수 있어요."
-    >
-      <ul aria-label="제공자 키" className={group}>
-        {keys.map((entry) => {
-          const name = labelOf(providerLabels, entry.provider);
-          const model =
-            configurations.find((c) => c.label === "active" && c.provider === entry.provider)
-              ?.model ?? checkModels[entry.provider];
-          return (
-            <li key={entry.provider} className={`${row} gap-2`}>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-body-strong">{name}</span>
-                {entry.inUse && <Chip tone="brand">사용 중</Chip>}
-              </div>
-              <p className="text-caption text-muted">
-                {entry.key === null
-                  ? "키 없음 · 이 제공자는 쓸 수 없어요"
-                  : `끝자리 ${entry.key.lastFour} · ${formatTime(entry.key.setAt, timeZone)}${
-                      entry.key.setByEmail === null ? "" : ` · ${entry.key.setByEmail}`
-                    }`}
-              </p>
-              {editing === entry.provider ? (
-                <>
-                  <ProviderKeyForm
-                    provider={entry.provider}
-                    name={name}
-                    model={model}
-                    replacing={entry.key !== null}
-                  />
-                  {/* One row of one size; a question opened in place takes a line of its own. */}
-                  <div className="flex flex-wrap items-start gap-2 [&>*:has([role=group])]:basis-full">
-                    {entry.key !== null && (
-                      <ConfirmAction
-                        compact
-                        label="키 삭제"
-                        question={`${name} 키를 삭제할까요?`}
-                        confirmLabel="삭제"
-                        disabled={entry.inUse}
-                        action={removeProviderKey.bind(null, entry.provider)}
-                      />
-                    )}
-                    <Link href={aiHref(plan)} className={button.row}>
-                      닫기
-                    </Link>
-                  </div>
-                </>
-              ) : (
-                <Link href={aiHref(plan, undefined, entry.provider)} className={button.row}>
-                  {entry.key === null ? "키 저장" : "키 바꾸기"}
-                </Link>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </Section>
+    </Card>
   );
 }

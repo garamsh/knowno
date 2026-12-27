@@ -11,7 +11,9 @@ import type { Page } from "@playwright/test";
  * but an edge past a scrolling menu's foot is. One lies outside when its box leaves the padding of
  * the nearest ancestor drawn as a surface, a fill or an edge, as a switch's current item whose edge
  * hangs past its bar. While a modal dialog is open, only what is inside it
- * is looked at, as the rest lies under it. Each is named by its tag and label.
+ * is looked at, as the rest lies under it, and the same of a `data-over-page` column while it is
+ * fixed over the page; and what a shut `details` holds is not drawn, though it
+ * keeps a box. Each is named by its tag and label.
  */
 export async function overlaps(page: Page): Promise<string[]> {
   return await page.evaluate(() => {
@@ -21,7 +23,10 @@ export async function overlaps(page: Page): Promise<string[]> {
     const modal = [...document.querySelectorAll("dialog")].find((dialog) =>
       dialog.matches(":modal"),
     );
-    const scope = modal ?? document.body;
+    const over = [...document.querySelectorAll("[data-over-page]")].find(
+      (column) => getComputedStyle(column).position === "fixed",
+    );
+    const scope = modal ?? over ?? document.body;
     const name = (element: Element) =>
       `${element.tagName} "${(element.getAttribute("aria-label") ?? element.textContent).replace(/\s+/g, " ").trim().slice(0, 24)}"`;
     const clear = (colour: string) => colour === "transparent" || /[,/]\s*0\)$/.test(colour);
@@ -47,6 +52,7 @@ export async function overlaps(page: Page): Promise<string[]> {
       const style = getComputedStyle(element);
       // A visually hidden element, as a skip link at rest, is one pixel wide.
       if (rect.width <= 1 || rect.height <= 1 || style.visibility !== "visible") return [];
+      if (!element.checkVisibility()) return [];
       const edge = edgeOf(style);
       return [
         {
