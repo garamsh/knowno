@@ -492,7 +492,7 @@ describe("the deck page", () => {
     });
     await open("d-fr");
 
-    const filledCard = screen.getByRole("button", {
+    const filledCard = screen.getByRole("link", {
       name: "The capital of France is 빈칸, 뒷면 The capital of France is Paris",
     });
     expect(hatchedBlanksUnder(filledCard)).toEqual(["Paris"]);
@@ -605,7 +605,7 @@ describe("the deck page", () => {
     expect(rows()).toContain("Lyon, 뒷면 a city");
     expect(rows()).toContain("Colour. 빈칸 is red., 뒷면 Colour. A hue.. Rose is red.. A flower.");
     expect(rows()).toContain("Fill it. 빈칸 is blue., 뒷면 Fill it. Sky is blue.");
-    const blanked = screen.getByRole("button", {
+    const blanked = screen.getByRole("link", {
       name: "Fill it. 빈칸 is blue., 뒷면 Fill it. Sky is blue.",
     });
     expect(hatchedBlanksUnder(blanked)).toEqual(["Sky"]);

@@ -1411,6 +1411,15 @@ test("creates a deck and a card on mobile, warns on a duplicate and keeps saved 
   await page.getByRole("button", { name: "저장", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "apple, 뒷면 사과", exact: true })).toBeVisible();
+  // The open card is in the address: a reload comes back to its editor, and the back closes it.
+  await page.getByRole("link", { name: "apple, 뒷면 사과", exact: true }).click();
+  await expect(page).toHaveURL(/\?card=[0-9a-f-]+$/);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page).not.toHaveURL(/card=/);
   const client = createClient(url, key, { auth: { persistSession: false } });
   expect((await client.auth.signInWithPassword({ email, password })).error).toBeNull();
   const read = await client

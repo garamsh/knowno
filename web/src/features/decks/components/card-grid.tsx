@@ -132,14 +132,7 @@ export function CardGrid({
             ))}
           </ul>
         )}
-        {editing && (
-          <CardEditor
-            key={editing.id}
-            deck={deck}
-            card={editing}
-            close={closeEditor}
-          />
-        )}
+        {editing && <CardEditor key={editing.id} deck={deck} card={editing} close={closeEditor} />}
       </section>
     </>,
   );

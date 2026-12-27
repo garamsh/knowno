@@ -39,9 +39,7 @@ describe("a note's card list row (#629)", () => {
     );
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
     expect(screen.queryByText("뒷면 보기")).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "조선의 최고 법전은?, 뒷면 경국대전" }),
-    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "조선의 최고 법전은?, 뒷면 경국대전" })).toBeVisible();
   });
 
   it("shows a 글's front, then its back in a hatched box", () => {

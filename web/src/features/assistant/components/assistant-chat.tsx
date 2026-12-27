@@ -3,7 +3,15 @@
 import { ArrowUp, ChevronLeft, ImagePlus, Square, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type MouseEvent, type ReactNode, lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
+import {
+  type MouseEvent,
+  type ReactNode,
+  lazy,
+  Suspense,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import type { MascotExpression } from "@/design/brand";
 import { buttonClass } from "@/design/button";

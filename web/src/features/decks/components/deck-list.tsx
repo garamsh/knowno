@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { type ReactNode, } from "react";
+import { type ReactNode } from "react";
 
 import { Chip } from "@/design/chip";
 import { ScreenSkeleton } from "@/design/screen-skeleton";
