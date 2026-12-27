@@ -2196,7 +2196,6 @@ describe("a user's gifts", () => {
 
   it("offers a new sign-in for a stale one, keeping this page's address and nothing typed", async () => {
     const page = `/users/${otherUser.id}`;
-    window.history.replaceState(null, "", page);
     const opened = await open();
     const { user, sheet } = opened;
     await fill(opened, "3");
@@ -2206,6 +2205,8 @@ describe("a user's gifts", () => {
       await sheet.findByText("보안을 위해 다시 로그인한 뒤 지급해 주세요."),
     ).toBeInTheDocument();
     expect(sheet.getByRole("spinbutton")).toHaveValue(3);
+    // Set now: an earlier test's closed sheet goes back in the history late, moving the address.
+    window.history.replaceState(null, "", page);
     await user.click(sheet.getByRole("button", { name: "다시 로그인" }));
     await waitFor(() => {
       expect(signInAgain).toHaveBeenCalledWith({ error: null }, page);
