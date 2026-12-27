@@ -4,9 +4,9 @@ import 'package:flutter/gestures.dart'
     show DeviceGestureSettings, DragStartBehavior, kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../design/app_button.dart';
+import '../../design/app_icon.dart';
 import '../../design/app_text_field.dart';
 import '../../design/theme.dart';
 import 'undo_snack_bar.dart';
@@ -728,10 +728,10 @@ class _ImageBlockFieldsState extends ConsumerState<ImageBlockFields> {
     final l10n = AppLocalizations.of(context);
     final colors = AppColors.of(context);
     final box = _draft.boxes[index];
-    Widget tool(String tooltip, IconData icon, VoidCallback action) =>
+    Widget tool(String tooltip, AppGlyph icon, VoidCallback action) =>
         IconButton(
           tooltip: tooltip,
-          icon: Icon(icon, color: colors.ink2),
+          icon: AppIcon(icon, color: colors.ink2),
           onPressed: () => _change(action),
         );
     return Column(
@@ -751,28 +751,28 @@ class _ImageBlockFieldsState extends ConsumerState<ImageBlockFields> {
         ),
         Wrap(
           children: [
-            tool(l10n.imageBoxLeft, LucideIcons.arrowLeft, () {
+            tool(l10n.imageBoxLeft, AppGlyph.left, () {
               _draft.move(index, -_step, 0);
             }),
-            tool(l10n.imageBoxUp, LucideIcons.arrowUp, () {
+            tool(l10n.imageBoxUp, AppGlyph.up, () {
               _draft.move(index, 0, -_step);
             }),
-            tool(l10n.imageBoxDown, LucideIcons.arrowDown, () {
+            tool(l10n.imageBoxDown, AppGlyph.down, () {
               _draft.move(index, 0, _step);
             }),
-            tool(l10n.imageBoxRight, LucideIcons.arrowRight, () {
+            tool(l10n.imageBoxRight, AppGlyph.right, () {
               _draft.move(index, _step, 0);
             }),
-            tool(l10n.imageBoxWider, LucideIcons.chevronsLeftRight, () {
+            tool(l10n.imageBoxWider, AppGlyph.wider, () {
               _draft.resize(index, _step, 0);
             }),
-            tool(l10n.imageBoxNarrower, LucideIcons.chevronsRightLeft, () {
+            tool(l10n.imageBoxNarrower, AppGlyph.narrower, () {
               _draft.resize(index, -_step, 0);
             }),
-            tool(l10n.imageBoxTaller, LucideIcons.chevronsUpDown, () {
+            tool(l10n.imageBoxTaller, AppGlyph.taller, () {
               _draft.resize(index, 0, _step);
             }),
-            tool(l10n.imageBoxShorter, LucideIcons.chevronsDownUp, () {
+            tool(l10n.imageBoxShorter, AppGlyph.shorter, () {
               _draft.resize(index, 0, -_step);
             }),
           ],

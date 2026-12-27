@@ -2,7 +2,7 @@
 
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 
-import { meadowColour, RidgeGrass } from "./home-grass";
+import { meadowShade, RidgeGrass } from "./home-grass";
 import { drifts, type PlacedPart, placeScene, type ScenePart } from "./home-scene-layout";
 import { sceneFoot, sceneParts } from "./home-scene-drawings";
 
@@ -24,9 +24,10 @@ const periods: Partial<Record<ScenePart, number>> = {
  * The mountains are drawn by the server. Once the browser has measured the sky and what is marked
  * with `sceneClear` in it, every part has its place (`placeScene`), and the clouds and trees fade
  * in. They move in CSS alone, each in its own layer, and stand still under reduce motion. The hill
- * takes the meadow's colour, with its plants, as far as [grass] days have grown it (ADR 0342).
+ * takes the meadow's colour, with its plants, as far as [grass] days have grown it (ADR 0342), the
+ * last of them growing on it while [growing] (ADR 0351).
  */
-export function HomeScene({ grass = 0 }: { grass?: number }) {
+export function HomeScene({ grass = 0, growing = false }: { grass?: number; growing?: boolean }) {
   const root = useRef<HTMLDivElement>(null);
   const [scene, setScene] = useState<{
     width: number;
@@ -77,8 +78,10 @@ export function HomeScene({ grass = 0 }: { grass?: number }) {
       ) : (
         <Mountains />
       )}
-      <Hill grass={grass} />
-      {scene && grass > 0 && <RidgeGrass width={scene.width} height={scene.height} days={grass} />}
+      <Hill grass={grass} growing={growing} />
+      {scene && grass > 0 && (
+        <RidgeGrass width={scene.width} height={scene.height} days={grass} growing={growing} />
+      )}
     </div>
   );
 }
@@ -144,13 +147,14 @@ function Mountains() {
 }
 
 /** The hill at the sky's foot: the ground rising to a crest at its centre, a quadratic curve. */
-function Hill({ grass = 0 }: { grass?: number }) {
+function Hill({ grass = 0, growing = false }: { grass?: number; growing?: boolean }) {
+  const shade = grass > 0 ? meadowShade(1, grass, growing) : null;
   return (
     <svg
       viewBox="0 0 100 32"
       preserveAspectRatio="none"
-      className="absolute inset-x-0 bottom-0 h-8 w-full fill-ground"
-      style={grass > 0 ? { fill: meadowColour(1, grass) } : undefined}
+      className={`absolute inset-x-0 bottom-0 h-8 w-full ${shade ? `fill-current ${shade.className}` : "fill-ground"}`}
+      style={shade?.style}
     >
       {/* A quadratic's peak is half its control point's height. */}
       <path d="M0 32Q50-32 100 32Z" />

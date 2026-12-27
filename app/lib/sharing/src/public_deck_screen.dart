@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../deck/deck.dart';
 import '../../design/app_button.dart';
+import '../../design/app_notice.dart';
 import '../../design/bottom_actions.dart';
 import '../../design/app_icon.dart';
 import '../../design/app_list_row.dart';
@@ -156,7 +157,7 @@ class _PublicDeckScreenState extends State<PublicDeckScreen> {
       deck: widget.deck,
     );
     if (message != null) {
-      messenger.showSnackBar(SnackBar(content: Text(message)));
+      messenger.showSnackBar(AppNotice(message));
     }
   }
 
@@ -174,7 +175,7 @@ class _PublicDeckScreenState extends State<PublicDeckScreen> {
         ReportOutcome.alreadyReported => l10n.alreadyReported,
       };
     });
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    messenger.showSnackBar(AppNotice(message));
   }
 
   Future<void> _block() async {
@@ -196,7 +197,7 @@ class _PublicDeckScreenState extends State<PublicDeckScreen> {
       blocked = true;
       return l10n.blocked(name);
     });
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    messenger.showSnackBar(AppNotice(message));
     if (blocked) navigator.pop(true);
   }
 }

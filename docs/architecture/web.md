@@ -16,7 +16,7 @@ The web app in `web/`: its stack, the rules that keep it portable, how it is dep
   - the plugin calls `fast-glob` only from `no-html-link-for-pages`, through `dist/utils/get-root-dirs.js` in `@next/eslint-plugin-next` 16.4.1, and only when `settings.next.rootDir` is set. `web/eslint.config.mjs` sets no `settings`, so `braces` never parses a pattern.
 - `web/src/` holds the closed list of top-level folders [`structure.md`](structure.md) names ([ADR 0039](adr/0039-name-every-top-level-folder-by-its-responsibility-compose-across-domains-in-a-home-shell-and-keep-seams-off-screens.md)): the routes in `app/`, with the legal documents in a `(legal)` route group; the features `account`, `admin`, `assistant`, `decks`, `study` and `legal` under `features/`; the foundations `design/`, whose components and helpers [`structure.md`](structure.md) lists, and `supabase/` (the Supabase adapter); `styles/`, `testing/` and `__tests__/`; and `env.ts` and `proxy.ts`.
 - Every user-facing string is Korean, in 해요체, written where it is rendered; the root layout declares `lang="ko"`.
-- Icons are `lucide-react`'s, pinned exactly like every package ([ADR 0027](adr/0027-draw-both-clients-in-the-smartman-brand-and-the-v2-screens.md)).
+- Icons are our own, drawn by `AppIcon` in `src/design/app-icon.tsx`; the admin area alone draws `lucide-react`'s, pinned exactly like every package ([design/brand.md](design/brand.md)).
 
 ### Portability
 

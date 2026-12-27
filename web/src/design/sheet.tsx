@@ -1,6 +1,5 @@
 "use client";
 
-import { X } from "lucide-react";
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -11,6 +10,7 @@ import {
   useRef,
 } from "react";
 
+import { AppIcon } from "@/design/app-icon";
 import { keepFocusInside } from "./focus-trap";
 import { useBackEntry } from "./use-back-entry";
 
@@ -114,7 +114,7 @@ export function Sheet({
             onClick={close}
             className="pressable flex size-tap-target shrink-0 items-center justify-center rounded-button"
           >
-            <X aria-hidden className="size-5" />
+            <AppIcon name="close" className="size-5" />
           </button>
         </header>
         <div className="min-h-0 overflow-y-auto overscroll-contain px-gutter pb-4">

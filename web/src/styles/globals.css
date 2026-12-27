@@ -828,3 +828,66 @@
     transform: rotate(1.5deg);
   }
 }
+
+/* Today met as a session finishes (ADR 0351), as the phone draws it: its circle fills for 500 ms,
+   its check comes over it for 200 ms with the new count, the grass grows from the day before's for
+   800 ms, and then the lines under them show. Under reduce motion all are as they end. */
+.met-count-before {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .met-fill {
+    animation: met-fill 500ms ease-in-out;
+  }
+  .met-check {
+    animation: met-hidden 200ms linear 500ms backwards;
+  }
+  .met-line {
+    animation: met-hidden 200ms linear 1500ms backwards;
+  }
+  .grass-grows {
+    animation: grass-grows 800ms ease-in-out 700ms backwards;
+  }
+  .grass-shade-grows {
+    animation: grass-shade-grows 800ms ease-in-out 700ms backwards;
+  }
+  .met-count {
+    animation: met-hidden 500ms step-end;
+  }
+  .met-count-before {
+    animation: met-shown 500ms step-end;
+  }
+  .met-name {
+    animation: met-name 500ms step-end;
+  }
+}
+@keyframes met-fill {
+  from {
+    transform: translateY(var(--met-from));
+  }
+}
+@keyframes met-hidden {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes met-shown {
+  from {
+    opacity: 1;
+  }
+}
+@keyframes met-name {
+  from {
+    color: var(--color-today-text);
+  }
+}
+@keyframes grass-grows {
+  from {
+    transform: scale(var(--grass-from));
+  }
+}
+@keyframes grass-shade-grows {
+  from {
+    color: var(--grass-from);
+  }
+}

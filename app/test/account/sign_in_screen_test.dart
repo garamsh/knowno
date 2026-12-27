@@ -171,7 +171,7 @@ void main() {
 
       await tapAndSettle(tester, 'Continue with Google');
 
-      expect(find.text(message), findsOneWidget);
+      expect(shownText(message), findsOneWidget);
       expect(shownText('Continue with Google'), findsOneWidget);
     });
   }
@@ -316,7 +316,7 @@ void main() {
           await tester.pumpAndSettle();
 
           expect(service.appleSignIns, 1);
-          expect(find.text(message), findsOneWidget);
+          expect(shownText(message), findsOneWidget);
           expect(apple, findsOneWidget);
         },
         variant: iOS,
@@ -597,7 +597,7 @@ void main() {
     await tapAndSettle(tester, 'Privacy Policy');
     expect(opened, [Uri.parse('https://knowno.app/privacy')]);
     expect(
-      find.text("Couldn't open the link. Please try again."),
+      shownText("Couldn't open the link. Please try again."),
       findsOneWidget,
     );
   });

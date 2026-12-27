@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../design/app_icon.dart';
 import '../../design/app_list_row.dart';
 import '../../design/app_sheet.dart';
 import '../../design/theme.dart';
@@ -21,11 +21,11 @@ Future<PhotoOrigin?> showPhotoOrigins(
       content: AppGroup(
         children: [
           for (final (origin, icon, label) in [
-            (PhotoOrigin.camera, LucideIcons.camera, l10n.photoCamera),
-            (PhotoOrigin.album, LucideIcons.image, l10n.photoAlbum),
+            (PhotoOrigin.camera, AppGlyph.camera, l10n.photoCamera),
+            (PhotoOrigin.album, AppGlyph.photo, l10n.photoAlbum),
           ])
             AppListRow(
-              leading: Icon(icon, color: AppColors.of(context).ink2),
+              leading: AppIcon(icon, color: AppColors.of(context).ink2),
               title: label,
               onTap: () => Navigator.of(context).pop(origin),
             ),

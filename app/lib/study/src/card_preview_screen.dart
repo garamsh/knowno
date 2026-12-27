@@ -1,9 +1,9 @@
 import 'dart:math' show pi;
 
 import 'package:flutter/material.dart' hide Card;
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../deck/deck.dart';
+import '../../design/app_icon.dart';
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
@@ -78,7 +78,7 @@ class _CardPreviewScreenState extends State<CardPreviewScreen>
         toolbarHeight: StudyStyle.topBarHeight,
         leading: IconButton(
           tooltip: l10n.close,
-          icon: const Icon(LucideIcons.x),
+          icon: const AppIcon(AppGlyph.close),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
         title: Text(l10n.previewCard),

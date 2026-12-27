@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../design/app_notice.dart';
 import '../../l10n/app_localizations.dart';
 import 'failure.dart';
 
@@ -22,9 +23,7 @@ Future<void> reportingFailure(
   try {
     await action();
   } on DeckFailure catch (failure) {
-    messenger.showSnackBar(
-      SnackBar(content: Text(describeFailure(l10n, failure))),
-    );
+    messenger.showSnackBar(AppNotice(describeFailure(l10n, failure)));
   }
 }
 

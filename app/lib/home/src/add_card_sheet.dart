@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../design/app_button.dart';
+import '../../design/app_icon.dart';
 import '../../design/app_list_row.dart';
 import '../../design/app_sheet.dart';
 import '../../design/theme.dart';
@@ -54,7 +54,7 @@ Future<AddCardWay?> showAddCardSheet(
             ] else if (photos)
               AppButton(
                 label: l10n.photosFrom,
-                icon: LucideIcons.image,
+                glyph: AppGlyph.photo,
                 size: AppButtonSize.cta,
                 onPressed: () => choose(AddCardWay.photo),
               ),
@@ -62,16 +62,16 @@ Future<AddCardWay?> showAddCardSheet(
               children: [
                 for (final (way, icon, label) in [
                   if (allowance?.pdf != null && !usedUp)
-                    (AddCardWay.pdf, LucideIcons.fileText, l10n.pdfFrom),
+                    (AddCardWay.pdf, AppGlyph.pdf, l10n.pdfFrom),
                   (
                     AddCardWay.spreadsheet,
-                    LucideIcons.table,
+                    AppGlyph.spreadsheet,
                     l10n.spreadsheetPick,
                   ),
-                  (AddCardWay.byHand, LucideIcons.pencil, l10n.createManually),
+                  (AddCardWay.byHand, AppGlyph.write, l10n.createManually),
                 ])
                   AppListRow(
-                    leading: Icon(icon, color: AppColors.of(context).ink2),
+                    leading: AppIcon(icon, color: AppColors.of(context).ink2),
                     title: label,
                     onTap: () => choose(way),
                   ),

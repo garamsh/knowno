@@ -17,4 +17,5 @@ export { readAllowance } from "./read-allowance";
 export { readRefineAllowance } from "./read-refine-allowance";
 export { readRereadAllowance } from "./read-reread-allowance";
 export { readCardKeys } from "./read-card-keys";
+export { readStoredCard } from "./read-stored-card";
 export { readSignedInUser } from "./read-signed-in-user";

@@ -150,7 +150,7 @@ void main() {
     await app.tapText(_appeal);
 
     expect(
-      find.text("You're offline. Check your connection and try again."),
+      shownText("You're offline. Check your connection and try again."),
       findsOneWidget,
     );
     expect(shownText(_appeal), findsOneWidget);

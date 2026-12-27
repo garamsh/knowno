@@ -1,9 +1,9 @@
 "use client";
 
-import { Check } from "lucide-react";
 import { useId, useState } from "react";
 import { block, type Block, type CardDraft } from "../authoring";
 import { labelShown, parseContent, type Sense } from "../card-content";
+import { AppIcon } from "@/design/app-icon";
 import { buttonClass } from "@/design/button";
 import { Sheet } from "@/design/sheet";
 import { RowMenu } from "@/design/row-menu";
@@ -180,7 +180,7 @@ function SenseRow({
           aria-hidden
           className={`flex size-6 items-center justify-center rounded-full border ${draft.kept ? "border-ink bg-ink text-on-ink" : "border-outline"}`}
         >
-          {draft.kept && <Check className="size-4" />}
+          {draft.kept && <AppIcon name="check" className="size-4" />}
         </span>
       </button>
       <div className="min-w-0 flex-1">

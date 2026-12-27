@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../design/app_icon.dart';
 import '../../design/app_list_row.dart';
+import '../../design/app_notice.dart';
 import '../../design/app_section_label.dart';
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
@@ -31,7 +32,7 @@ class AiConnectionGroup extends ConsumerWidget {
     final offer = ref.watch(purchaseOfferProvider);
     final locked = plan is PlanKnown && plan.standing.canBuy;
     if (locked && offer == null) return const SizedBox.shrink();
-    final lock = Icon(LucideIcons.lock, color: colors.muted);
+    final lock = AppIcon(AppGlyph.lock, color: colors.muted);
     VoidCallback? unlock() => offer == null ? null : () => offer(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -76,6 +77,6 @@ class AiConnectionGroup extends ConsumerWidget {
   Future<void> _copy(BuildContext context, AppLocalizations l10n) async {
     final messenger = ScaffoldMessenger.of(context);
     await Clipboard.setData(ClipboardData(text: mcpServerUrl));
-    messenger.showSnackBar(SnackBar(content: Text(l10n.aiServerCopied)));
+    messenger.showSnackBar(AppNotice(l10n.aiServerCopied));
   }
 }

@@ -50,7 +50,9 @@ const titles: Record<SessionFinish["kind"], ReactNode> = {
  * goal, its notes alone or cards past the goal, over the cards answered and their minutes; the
  * mascot on the hill, and the streak over the week, where 홈 has them; and under them what is left
  * today or, at the day's goal, what tomorrow is expected to take, read once the answers are
- * [saved] and left out where it cannot be.
+ * [saved] and left out where it cannot be. Where the session met the goal, today fills, its check
+ * comes with the new count, the grass grows by the day, and then the lines under them show (ADR
+ * 0351), once: not again where the browser goes back to this page.
  *
  * "완료", [doneLink], leaves for [back]; while other notes have cards left today, "이어서 학습"
  * beside it opens [every] in this page's place. Both go through [exit]. The primary of the two
@@ -74,12 +76,27 @@ export function FinishView({
   doneLink: RefObject<HTMLAnchorElement | null>;
   children: ReactNode;
 }) {
-  const { kind, cards, timeSpentMs, days, left } = finish;
+  const { kind, cards, timeSpentMs, days, left, metFrom } = finish;
   const goesOn = kind === "decks" && left !== null;
   const goOn = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
     (goOn.current ?? doneLink.current)?.focus();
   }, [doneLink, goesOn]);
+
+  // The router keeps a page it leaves, hidden, and its styles would start the movement over.
+  const [over, setOver] = useState(false);
+  useEffect(() => {
+    let drawn = false;
+    const frame = requestAnimationFrame(() => {
+      drawn = true;
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      if (drawn) setOver(true);
+    };
+  }, []);
+  const moves = metFrom !== null && !over;
+  const grows = moves && days?.grew === true;
 
   const [tomorrow, setTomorrow] = useState<{ cards: number; minutes: number } | null>(null);
   const reads = kind === "goal" && saved;
@@ -108,7 +125,7 @@ export function FinishView({
     <main className="mx-auto flex min-h-dvh w-full max-w-content flex-col px-gutter lg:px-8 lg:pt-8 lg:pb-12">
       <SkyThemeColor />
       <section aria-labelledby="finish-title" className={homeSky}>
-        <HomeScene grass={days?.grass ?? 0} />
+        <HomeScene grass={days?.grass ?? 0} growing={grows} />
         <div className={homeWords}>
           <h1 id="finish-title" {...sceneClear} className="font-display text-hero-title break-keep">
             {titles[kind]}
@@ -127,12 +144,23 @@ export function FinishView({
       </section>
       {/* 홈's ground, the lines and the actions in its action's and the tab bar's place. */}
       <div className={homeGroundRoom}>
-        <HomeGrass days={days?.grass ?? 0} className="-inset-x-gutter bottom-0 lg:inset-x-0" />
+        <HomeGrass
+          days={days?.grass ?? 0}
+          growing={grows}
+          className="-inset-x-gutter bottom-0 lg:inset-x-0"
+        />
         <div className="flex min-h-[42dvh] flex-col gap-3 pr-[max(0px,calc(env(safe-area-inset-right)-var(--spacing-gutter)))] pb-[calc(1rem+env(safe-area-inset-bottom))] pl-[max(0px,calc(env(safe-area-inset-left)-var(--spacing-gutter)))] lg:mx-auto lg:min-h-[calc(42dvh-5rem)] lg:w-full lg:max-w-sm">
           <div className="flex flex-1 items-center justify-center">
-            {days && <StreakDays streak={days.streak} week={days.week} />}
+            {days && (
+              <StreakDays streak={days.streak} week={days.week} metFrom={over ? null : metFrom} />
+            )}
           </div>
-          <div className="flex min-h-21 flex-col items-center gap-1 text-center break-keep lg:min-h-12">
+          <div
+            onAnimationEnd={() => {
+              setOver(true);
+            }}
+            className={`flex min-h-21 flex-col items-center gap-1 text-center break-keep lg:min-h-12 ${moves ? "met-line" : ""}`}
+          >
             {goesOn && (
               <p {...grassClear} className="text-body-strong">
                 오늘 {left.cards}장 남았어요

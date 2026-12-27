@@ -313,4 +313,28 @@ describe("today's list in the session", () => {
     study.answer("know");
     expect(current(study)).toBe("today");
   });
+
+  it("tells the finish how far the day was done when the session opened, where it then met it", () => {
+    const own = plan(["a"], [], false);
+    const metFrom = (changes: Partial<SessionPlan>) => {
+      const study = new StudySession(
+        { ...own, ...changes },
+        () => start,
+        () => "review1",
+      );
+      study.answer("know");
+      const view = study.view();
+      if (view.kind !== "complete") throw new Error(`the session goes on: ${view.kind}`);
+      return view.finish.metFrom;
+    };
+    const day = "2027-01-05";
+    expect(metFrom({ goal: { day, done: 1, total: 4 } }), "with two left elsewhere").toBeNull();
+    expect(metFrom({ goal: { day, done: 3, total: 4 } })).toBe(0.75);
+    // A day whose goal is not kept is met by its first answer.
+    expect(metFrom({ goal: null })).toBe(0);
+    expect(
+      metFrom({ goal: { day, done: 3, total: 4 }, today: { ...own.today, met: true } }),
+      "met before it opened",
+    ).toBeNull();
+  });
 });

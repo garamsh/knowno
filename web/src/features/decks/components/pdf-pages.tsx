@@ -1,8 +1,8 @@
 "use client";
 
-import { Check } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
+import { AppIcon } from "@/design/app-icon";
 import { buttonClass } from "@/design/button";
 import { type OpenPdf, openPdf, type PdfRefusal } from "@/design/open-pdf";
 import { maxLongSide } from "@/design/prepare-photo";
@@ -273,7 +273,7 @@ function PagePicker({
                     aria-hidden
                     className="absolute right-2 bottom-2 flex size-6 items-center justify-center rounded-full border-2 border-ink-2 bg-surface text-transparent peer-checked:border-ink peer-checked:bg-ink peer-checked:text-on-ink"
                   >
-                    <Check className="size-4" strokeWidth={3} />
+                    <AppIcon name="check" className="size-4" />
                   </span>
                 </label>
               </li>

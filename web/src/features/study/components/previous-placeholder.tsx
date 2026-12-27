@@ -1,4 +1,4 @@
-import { ArrowUp } from "lucide-react";
+import { AppIcon } from "@/design/app-icon";
 
 /**
  * The previous card's place while it holds no card: a dashed outline with no fill, so it never
@@ -10,7 +10,7 @@ export function PreviousPlaceholder() {
       aria-label="응답한 카드가 여기에 쌓여요"
       className="flex w-full flex-col items-center justify-center gap-2 rounded-previous border-[1.5px] border-dashed border-outline px-5 py-4 text-muted"
     >
-      <ArrowUp aria-hidden className="size-7" strokeWidth={1.8} />
+      <AppIcon name="swipe-up" className="size-7" />
       <p aria-hidden className="text-secondary">
         응답한 카드가 여기에 쌓여요
       </p>

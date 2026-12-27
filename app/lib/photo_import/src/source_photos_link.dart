@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../design/app_icon.dart';
 import '../../design/theme.dart';
 
 /// [label], such as "원본 사진", in the list's top bar, which opens the photos;
@@ -12,7 +13,7 @@ class SourcePhotosLink extends StatelessWidget {
     required this.onTap,
   });
 
-  final IconData icon;
+  final AppGlyph icon;
   final String label;
   final VoidCallback? onTap;
 
@@ -40,7 +41,7 @@ class SourcePhotosLink extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   spacing: AppSpace.s8,
                   children: [
-                    Icon(icon, size: AppSpace.s20, color: colors.ink),
+                    AppIcon(icon, size: AppSpace.s20, color: colors.ink),
                     Flexible(
                       child: Text(
                         label,

@@ -1,8 +1,8 @@
 "use client";
 
-import { Check, CircleAlert } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 
+import { AppIcon } from "@/design/app-icon";
 import type { Photo } from "../hooks/use-photo-reading";
 import { nameOf } from "../photo-name";
 
@@ -66,7 +66,7 @@ export function PhotoStrip({
               {kind === "read" || kind === "failed" ? (
                 // White over the scrim in both themes, as on the hero.
                 <span className="absolute inset-0 flex items-center justify-center bg-scrim text-on-hero">
-                  {kind === "read" ? <Check aria-hidden /> : <CircleAlert aria-hidden />}
+                  <AppIcon name={kind === "read" ? "check" : "alert"} />
                 </span>
               ) : (
                 <span

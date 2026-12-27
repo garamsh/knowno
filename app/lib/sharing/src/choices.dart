@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../design/app_icon.dart';
 import '../../design/app_list_row.dart';
 import '../../design/theme.dart';
 
@@ -111,7 +111,7 @@ class ChoiceRows<T> extends StatelessWidget {
           title: title,
           selected: value == chosen,
           trailing: value == chosen
-              ? Icon(LucideIcons.check, color: AppColors.of(context).ink)
+              ? AppIcon(AppGlyph.check, color: AppColors.of(context).ink)
               : const SizedBox.shrink(),
           onTap: () => onChosen(value),
         ),
