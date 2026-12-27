@@ -14,7 +14,7 @@ import {
 } from "./answer-write";
 import { refreshMemory } from "./card-memories";
 import { keepsToday, keepToday } from "./keep-goals";
-import type { CountedDays } from "./study-days";
+import type { CountedToday } from "./study-days";
 import { type DayGoal, goalRow } from "./study-goals";
 
 /**
@@ -79,7 +79,7 @@ export async function recordAnswer(input: AnswerWrite): Promise<WriteResult> {
     return refuse(classifyFailure(reviewWrite.error, reviewWrite.status), reviewWrite.error.code);
   }
   await refreshMemory(supabase, userId, answer.cardId);
-  let days: CountedDays | undefined;
+  let days: CountedToday | undefined;
   if (answer.dayOver || (!answer.goal && (await keepsToday()))) {
     const kept = await keepToday();
     if ("days" in kept) days = kept.days;

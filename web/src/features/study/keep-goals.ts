@@ -16,9 +16,17 @@ import {
   type Today,
   weekDays,
 } from "./read-today";
-import { type CountedDays, dateAfter, dayStateOf, parseGoal, todayState } from "./study-days";
+import {
+  type CountedDays,
+  type CountedToday,
+  dateAfter,
+  dayStateOf,
+  parseGoal,
+  todayState,
+} from "./study-days";
 import { type DayGoal, firstGoalDay, goalOf, goalRow, restDay } from "./study-goals";
-import { type DayPlan, dayPlanOf, leftOf } from "./today-list";
+import { sessionMinutes } from "./study-time";
+import { countDay, type DayPlan, dayPlanOf, leftOf } from "./today-list";
 
 /** What the goals kept say of the days up to today. */
 export type KeptDays = {
@@ -181,9 +189,10 @@ export async function keepsToday(): Promise<boolean> {
 
 /**
  * Keeps today's goal as the answers stored now leave it, for an answer given after the day its
- * session opened in or one that came with no goal. Returns the streak and its week then, or why it could not.
+ * session opened in or one that came with no goal. Returns the streak, its week and what today
+ * has left then, or why it could not.
  */
-export async function keepToday(): Promise<{ days: CountedDays } | { failure: LibraryFailure }> {
+export async function keepToday(): Promise<{ days: CountedToday } | { failure: LibraryFailure }> {
   const [whole, today, engine] = await Promise.all([
     readDeckList(),
     readToday({ streak: true, week: true }),
@@ -192,10 +201,14 @@ export async function keepToday(): Promise<{ days: CountedDays } | { failure: Li
   if ("failure" in whole) return whole;
   if ("failure" in today) return today;
   if ("failure" in engine) return engine;
-  const { answers, states, day } = today.today;
+  const { answers, states, day, load } = today.today;
   const { cards } = whole.library;
-  const kept = await keepGoals(today.today, cards, dayPlanOf(cards, states, day, answers));
-  return "failure" in kept ? kept : { days: kept.kept.days };
+  const plan = dayPlanOf(cards, states, day, answers);
+  const kept = await keepGoals(today.today, cards, plan);
+  if ("failure" in kept) return kept;
+  const { review, fresh } = countDay(plan, states);
+  const left = { cards: review + fresh, minutes: sessionMinutes(review, fresh, load.pace) };
+  return { days: { ...kept.kept.days, left } };
 }
 
 /**

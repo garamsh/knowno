@@ -283,7 +283,9 @@ void main() {
             atLeast: chartDays,
           );
           expect(streakOf(days), streak);
-          final week = (session.state as SessionComplete).finish.week;
+          final shown = (session.state as SessionComplete).finish;
+          expect(shown.kind, FinishKind.goal);
+          final week = shown.week;
           expect(week.last.date, DateTime.utc(2026, 10, 15));
           expect(
             [for (final day in week) day.state.runtimeType],
@@ -307,7 +309,12 @@ void main() {
             '2026-10-14': (2, 1, false),
             '2026-10-15': (2, 1, false),
           });
-          expect((session.state as SessionComplete).finish.streak, 0);
+          final shown = (session.state as SessionComplete).finish;
+          expect(shown.streak, 0);
+          // Its own day has the card answered on the 14th left, whatever the
+          // session finished.
+          expect(shown.kind, FinishKind.decks);
+          expect(shown.left?.cards, 1);
 
           // A change of the evening's own answer meets the 14th no more either.
           session

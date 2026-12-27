@@ -5,7 +5,13 @@ import type { Card, CardId } from "@/features/decks";
 import type { Answer, AnswerWrite, SessionReview } from "./answer-write";
 import { type CardStates, orderQueue, reinsert, type SelectedQueue } from "./queue";
 import { type Random, seededRandom } from "./random";
-import { type CountedDays, type DayState, type StudiedDay, streakOf } from "./study-days";
+import {
+  type CountedDays,
+  type CountedToday,
+  type DayState,
+  type StudiedDay,
+  streakOf,
+} from "./study-days";
 import { type DayGoal, goalWith, type SessionGoal, stillFinishes } from "./study-goals";
 import { cappedMs, type Pace, sessionMinutes } from "./study-time";
 import { todayOf } from "./today-list";
@@ -158,8 +164,11 @@ export type SessionFinish = {
   timeSpentMs: number;
   /** The streak and its week, today's last; null while the server has yet to count them. */
   days: CountedDays | null;
-  /** The cards other decks have left today, and the whole minutes they take. */
-  left: { cards: number; minutes: number };
+  /**
+   * The cards left today, and the whole minutes they take. After an answer given once the day the
+   * session opened in was over, they are the new day's over every deck; null as [days] is.
+   */
+  left: { cards: number; minutes: number } | null;
 };
 
 /**
@@ -228,7 +237,7 @@ export class StudySession {
   /** Whether the day's goal was met at any time. */
   private met = false;
   /** What the server counted after the day was over, null until it has; undefined before. */
-  private daysNow: CountedDays | null | undefined;
+  private daysNow: CountedToday | null | undefined;
   private snapshot: SessionView;
 
   constructor(
@@ -326,7 +335,7 @@ export class StudySession {
   }
 
   /** Takes the [days] the server counted once an answer given after the day was stored. */
-  counted(days: CountedDays): void {
+  counted(days: CountedToday): void {
     this.daysNow = days;
     this.snapshot = this.build();
   }
@@ -468,8 +477,10 @@ export class StudySession {
       cardId: card.id,
       durationMs: review.durationMs,
     }));
+    const left = this.daysNow === undefined ? elsewhere.left : (this.daysNow?.left ?? null);
+    // Its own cards are done, whatever the day has left.
     const kind =
-      elsewhere.left.cards > 0 ? "decks" : unfinished || own.length === 0 ? "goal" : "extra";
+      left === null || left.cards > 0 ? "decks" : unfinished || own.length === 0 ? "goal" : "extra";
     // A session with no answer of its own has the day's to tell.
     const answers = kind === "goal" || own.length === 0 ? [...today.answers, ...own] : own;
     const others = kind === "goal" ? elsewhere : { cards: 0, timeSpentMs: 0 };
@@ -490,7 +501,7 @@ export class StudySession {
               week: [...today.weekBefore, { date: today.date, state }],
             }
           : this.daysNow,
-      left: elsewhere.left,
+      left,
     };
   }
 

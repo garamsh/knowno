@@ -67,10 +67,11 @@ export function FinishView({
   children: ReactNode;
 }) {
   const { kind, cards, timeSpentMs, days, left } = finish;
+  const goesOn = kind === "decks" && left !== null;
   const goOn = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
     (goOn.current ?? doneLink.current)?.focus();
-  }, [doneLink]);
+  }, [doneLink, goesOn]);
 
   const [tomorrow, setTomorrow] = useState<{ cards: number; minutes: number } | null>(null);
   const reads = kind === "goal" && saved;
@@ -89,12 +90,11 @@ export function FinishView({
     };
   }, [reads]);
 
-  const line =
-    kind === "decks"
-      ? `약 ${String(left.minutes)}분이면 끝나요`
-      : tomorrow && tomorrow.cards > 0
-        ? `내일은 ${String(tomorrow.cards)}장, 약 ${String(tomorrow.minutes)}분이에요`
-        : null;
+  const line = goesOn
+    ? `약 ${String(left.minutes)}분이면 끝나요`
+    : tomorrow && tomorrow.cards > 0
+      ? `내일은 ${String(tomorrow.cards)}장, 약 ${String(tomorrow.minutes)}분이에요`
+      : null;
   const described = "finish-title finish-summary";
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-content flex-col px-gutter lg:px-8 lg:pt-8 lg:pb-12">
@@ -123,7 +123,7 @@ export function FinishView({
           {days && <StreakDays streak={days.streak} week={days.week} />}
         </div>
         <div className="flex min-h-21 flex-col items-center gap-1 text-center break-keep lg:min-h-12">
-          {kind === "decks" && <p className="text-body-strong">오늘 {left.cards}장 남았어요</p>}
+          {goesOn && <p className="text-body-strong">오늘 {left.cards}장 남았어요</p>}
           {line !== null && <p className="text-label text-day-text">{line}</p>}
         </div>
         {children}
@@ -132,15 +132,15 @@ export function FinishView({
             ref={doneLink}
             href={back}
             prefetch={false}
-            aria-describedby={kind === "decks" ? undefined : described}
+            aria-describedby={goesOn ? undefined : described}
             onClick={(event) => {
               exit(event, back);
             }}
-            className={`${buttonClass(kind === "decks" ? "secondary" : "primary", "cta")} grow`}
+            className={`${buttonClass(goesOn ? "secondary" : "primary", "cta")} grow`}
           >
             완료
           </Link>
-          {kind === "decks" && (
+          {goesOn && (
             <Link
               ref={goOn}
               href={every}

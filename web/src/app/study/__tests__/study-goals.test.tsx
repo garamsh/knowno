@@ -158,14 +158,20 @@ describe("the days' goals", () => {
       expect(days()).toEqual({ "2026-01-15": [2, 1, false], "2026-01-16": [1, 1, true] });
     });
     // The answer finished its own day, over every deck.
+    expect(await screen.findByRole("heading", { name: "오늘 목표를 채웠어요" })).toBeVisible();
     await matchesHome(1);
   });
 
   it("count an answer given too late over every deck of its own day", async () => {
-    seedDeck(postgrest, "es", ["gato"]);
+    // The day the session opened in has nothing in es, and the answer's own has one card.
+    seedStudied("es", start - 5 * day, start + day);
     await finish(16 * hour);
+    // The note is done and that day is not, which 홈 tells too.
+    expect(await screen.findByText("오늘 1장 남았어요")).toBeVisible();
+    expect(screen.getByRole("heading", { name: "이 노트는 다 했어요" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "이어서 학습" })).toHaveFocus();
     await waitFor(() => {
-      expect(days()).toEqual({ "2026-01-15": [3, 1, false], "2026-01-16": [2, 1, false] });
+      expect(days()).toMatchObject({ "2026-01-15": [2, 1, false], "2026-01-16": [2, 1, false] });
     });
     await matchesHome(0);
   });

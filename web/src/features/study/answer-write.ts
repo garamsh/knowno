@@ -1,6 +1,6 @@
 import type { CardId } from "@/features/decks";
 
-import type { CountedDays } from "./study-days";
+import type { CountedToday } from "./study-days";
 import type { DayGoal } from "./study-goals";
 
 /** The app's two answers: "안다" and "모른다". */
@@ -35,10 +35,11 @@ export type AnswerWrite = {
 
 /**
  * Whether a write reached the server: once stored, the server's time then, and after the day the
- * session opened in the streak and its week as 홈 shows them, where they could be counted; when not, the sentence the user reads.
+ * session opened in the streak, its week and what
+ * today has left as 홈 shows them, where they could be counted; when not, the sentence the user reads.
  */
 export type WriteResult =
-  { saved: true; savedAt: number; days?: CountedDays } | { saved: false; message: string };
+  { saved: true; savedAt: number; days?: CountedToday } | { saved: false; message: string };
 
 /** Why a write did not reach the server, as the user is told. */
 export const writeFailureMessages = {
