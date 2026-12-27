@@ -9,7 +9,7 @@ import { textContent } from "@/testing/content";
 import { loadEngine } from "../engine";
 import { type CardStates, defaultDailyMinutes } from "../queue";
 import { type StudyCard, StudySession } from "../session";
-import { unknownPace } from "../study-time";
+import { paceOf } from "../study-time";
 import { type GivenAnswer, type Model, repeatAt } from "../waiting-cards";
 
 // When a card answered today is shown again, on the shared fixture
@@ -103,7 +103,7 @@ describe("a card shown again in its day", () => {
         extra: [],
         before,
         model,
-        pace: unknownPace,
+        pace: paceOf([], "fsrs7"),
         dailyMinutes: rest.minutes ?? defaultDailyMinutes,
         today: {
           answers: today,

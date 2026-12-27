@@ -16,6 +16,8 @@ import { orderQueue } from "../queue";
 import type { Random } from "../random";
 import { readToday } from "../read-today";
 import { dailyNewCards, dailyReviews, paceOf, type StudyDayTotal } from "../study-time";
+import { tomorrowOf } from "../tomorrow";
+import type { Model } from "../waiting-cards";
 import { timeZoneCookie } from "../time-zone";
 import { dayPlanOf, leftOf } from "../today-list";
 
@@ -54,12 +56,16 @@ type FixtureDay = {
   /** The cards left today, and those with the cards done. */
   left: number;
   total: number;
+  /** The cards the next day is expected to take, and their minutes, after the day's answers. */
+  tomorrow: { cards: number; minutes: number };
 };
 
 type FixtureHistory = {
   name: string;
   timeZone: string;
   before: string;
+  /** FSRS-7 when it names none. */
+  model?: Model;
   answers: FixtureAnswer[];
   days: (StudyDayTotal & { start: string })[];
   pace: { reviewMs: number; firstMs: number };
@@ -82,7 +88,7 @@ const rows = (answers: readonly FixtureAnswer[]) =>
 
 beforeAll(loadEngine);
 
-describe.each(histories)("$name", ({ timeZone, answers, days, pace, cases }) => {
+describe.each(histories)("$name", ({ timeZone, model = "fsrs7", answers, days, pace, cases }) => {
   let postgrest: FakePostgrest;
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -91,13 +97,16 @@ describe.each(histories)("$name", ({ timeZone, answers, days, pace, cases }) => 
     server.use(...postgrest.handlers);
     postgrest.seed("decks", deckRow("deck", "French"));
     postgrest.seed("reviews", ...rows(answers));
+    if (model === "fsrs6") {
+      postgrest.seed("schedule_models", { since: "2026-01-01T00:00:00Z", model: 6 });
+    }
   });
   afterEach(() => {
     vi.useRealTimers();
   });
 
   it("has the pace of its study days", () => {
-    expect(paceOf(days)).toEqual(pace);
+    expect(paceOf(days, model)).toEqual(pace);
   });
 
   it.each(cases)("$name", async (day) => {
@@ -148,6 +157,7 @@ describe.each(histories)("$name", ({ timeZone, answers, days, pace, cases }) => 
       order: orderQueue(plan.selected, firstDraw).map(({ name }) => name),
       left,
       total: left + plan.done.size,
+      tomorrow: tomorrowOf(read.today, cards.filter(({ id }) => !read.today.states[id]).length),
     }).toEqual({
       due: day.due,
       newCards: day.newCards,
@@ -161,6 +171,7 @@ describe.each(histories)("$name", ({ timeZone, answers, days, pace, cases }) => 
       order: day.order,
       left: day.left,
       total: day.total,
+      tomorrow: day.tomorrow,
     });
   });
 });
