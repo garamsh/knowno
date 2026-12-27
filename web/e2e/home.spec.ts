@@ -1064,3 +1064,5 @@ test("draws 알아몰라 once on 홈 from 1024 px, the side menu's lockup, and s
     );
   }
 });
+
+// ci split probe
