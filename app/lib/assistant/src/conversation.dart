@@ -310,6 +310,21 @@ final class Conversation {
         : null;
   }
 
+  /// The id of every note the turns name.
+  Set<String> get deckIds => {
+    for (final turn in turns)
+      ...switch (turn) {
+        UserTurn() => const <String>[],
+        ContextTurn(:final deckId) => [deckId],
+        AssistantTurn(:final proposals) => [
+          for (final one in proposals) ...[
+            ?one.proposal.deckId,
+            ?one.added?.deckId,
+          ],
+        ],
+      },
+  };
+
   /// The reply that started a photo job still reading, the latest one.
   AssistantTurn? get runningJob => turns
       .whereType<AssistantTurn>()

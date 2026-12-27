@@ -14,9 +14,12 @@ import { browserTimeZone } from "./browser-time-zone";
 import {
   type AssistantTurn,
   checkedCount,
+  claimedEvent,
   type Conversation,
+  conversationKey,
   emptyConversation,
   ended,
+  isForgotten,
   jobDoneMessage,
   lastMessage,
   loadConversation,
@@ -67,12 +70,17 @@ const noChange = () => () => undefined;
  * The one conversation with 말랑이 as the chat reads it: its turns kept in this browser, its
  * status, the day's allowance, the photos staged, and the actions that send, retry, stop, add and
  * clear (ADR 0251, as the phone's `AssistantController`). The component draws it and calls the
- * actions. [readAllowance] is the day's tokens as the page read them; [client] is the assistant.
+ * actions. [owner] is the account signed in, whose conversation it is; [readAllowance] is the day's
+ * tokens as the page read them; [client] is the assistant.
  */
-export function useAssistantChat(client: AssistantClient, readAllowance: Allowance | null) {
+export function useAssistantChat(
+  client: AssistantClient,
+  owner: string,
+  readAllowance: Allowance | null,
+) {
   // The conversation is this browser's: read as the page starts here, drawn once hydrated.
   const [conversation, setConversation] = useState<Conversation>(() =>
-    typeof window === "undefined" ? emptyConversation : loadConversation(),
+    typeof window === "undefined" ? emptyConversation : loadConversation(owner),
   );
   const hydrated = useSyncExternalStore(
     noChange,
@@ -108,8 +116,29 @@ export function useAssistantChat(client: AssistantClient, readAllowance: Allowan
   );
 
   useEffect(() => {
-    if (hydrated) storeConversation(conversation);
-  }, [conversation, hydrated]);
+    if (hydrated) storeConversation(conversation, owner);
+  }, [conversation, hydrated, owner]);
+
+  // Another tab forgot the conversation, as signing out does: this page drops what it holds of it.
+  useEffect(() => {
+    const changed = (event: StorageEvent) => {
+      if ((event.key !== null && event.key !== conversationKey) || !isForgotten(owner)) return;
+      abort.current?.abort();
+      update(() => emptyConversation);
+    };
+    // A conversation this browser kept with no account named turned out to be this one's.
+    const claimed = () => {
+      update((before) =>
+        before.turns.length === 0 && before.draft === "" ? loadConversation(owner) : before,
+      );
+    };
+    window.addEventListener("storage", changed);
+    window.addEventListener(claimedEvent, claimed);
+    return () => {
+      window.removeEventListener("storage", changed);
+      window.removeEventListener(claimedEvent, claimed);
+    };
+  }, [owner, update]);
 
   const replyTo = useCallback(async () => {
     const turns = latest.current.turns;

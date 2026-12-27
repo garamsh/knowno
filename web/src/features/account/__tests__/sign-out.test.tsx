@@ -18,7 +18,7 @@ describe("signOut", () => {
     setRequestCookies(await signedInCookies());
   });
 
-  it("ends only this browser's session, clears its cookies and redirects to /login", async () => {
+  it("ends only this browser's session, clears its cookies and redirects to /login, telling it so", async () => {
     const scopes: (string | null)[] = [];
     server.use(
       http.post(`${supabaseUrl}/auth/v1/logout`, ({ request }) => {
@@ -28,7 +28,7 @@ describe("signOut", () => {
     );
     expect(currentCookies()).not.toEqual([]);
 
-    expect(await redirectTarget(signOut({ error: null }))).toBe("/login");
+    expect(await redirectTarget(signOut({ error: null }))).toBe("/login?signedOut=1");
 
     expect(scopes).toEqual(["local"]);
     expect(currentCookies()).toEqual([]);
@@ -38,7 +38,7 @@ describe("signOut", () => {
     server.use(supabaseUnreachable);
 
     expect(await signOut({ error: null })).toEqual(failure);
-    expect(await redirectTarget(signOut({ error: null }))).toBe("/login");
+    expect(await redirectTarget(signOut({ error: null }))).toBe("/login?signedOut=1");
     expect(currentCookies()).toEqual([]);
   });
 });

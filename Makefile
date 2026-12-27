@@ -1,8 +1,8 @@
-.PHONY: lint format test build ci lint-repo lint-code bridge test-app design-shots test-db test-sync test-web build-ios build-apk build-engine-web preview-migrations brand release-check release-ios release-upload release-processed release-cleanup release-android release-android-upload
+.PHONY: lint format test build ci lint-repo lint-code bridge test-app design-shots test-db test-sync test-web test-web-unit test-web-e2e test-web-e2e-changed build-ios build-apk build-engine-web preview-migrations brand release-check release-ios release-upload release-processed release-cleanup release-android release-android-upload
 
 # lint and test are each the sum of their parts, run in this order. CI runs the parts as parallel
-# jobs; lint-repo reads only the repository's files and needs no toolchain, so CI runs it on every
-# pull request, one touching only *.md files included.
+# jobs, on a pull request those that read what it changes (docs/architecture/ci.md); lint-repo reads
+# only the repository's files and needs no toolchain, so CI runs it on every pull request.
 
 # Every Dart file under app/ that git tracks or would track; ignored output such as
 # build/ and .dart_tool/ stays out. Printed beside each count so the coverage reads true.
@@ -156,11 +156,23 @@ release-android-upload:
 test-sync: bridge
 	scripts/run.sh test-sync
 
-test-web:
+test-web: test-web-unit test-web-e2e
+
+test-web-unit:
 	scripts/run.sh web test
+
+test-web-e2e:
+	scripts/run.sh web e2e
 	scripts/run.sh test-web
 
-# build is the sum of its parts; CI runs build-apk and build-ios build-engine-web as parallel jobs.
+# The e2e specs that differ from $(BASE), or import a file that does, against the local stack. Not part
+# of make ci, whose test-web-e2e runs every spec; it fails where no spec was selected.
+BASE := origin/main
+test-web-e2e-changed:
+	scripts/run.sh web install
+	scripts/run.sh test-web --only-changed=$(BASE)
+
+# build is the sum of its parts, which CI runs as parallel jobs.
 ifeq ($(BUILD),all)
 build: build-ios build-apk build-engine-web
 else

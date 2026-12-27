@@ -14,6 +14,7 @@ import 'deck_screen.dart';
 import 'home_tab.dart';
 import 'notes_tab.dart';
 import 'record_tab.dart';
+import 'unnamed_conversation.dart';
 
 /// The tabs, in the order the bar shows them.
 enum _Tab { record, home, notes }
@@ -61,6 +62,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       imports.opener = () => _openImport(imports);
     }
     unawaited(_offerResume());
+    unawaited(settleUnnamedConversation(ref));
   }
 
   @override

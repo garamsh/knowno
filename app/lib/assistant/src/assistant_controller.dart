@@ -1,18 +1,33 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../account/account.dart';
 import 'assistant_client.dart';
 import 'conversation.dart';
 import 'protocol.dart';
 import 'providers.dart';
 
-/// Where the turns and the draft are kept in the app's preferences.
-const assistantStorageKeys = {_turnsKey, _draftKey, inviteDayKey};
+/// Where the turns, the draft and the account they belong to are kept in the
+/// app's preferences.
+const assistantStorageKeys = {
+  _ownerKey,
+  _turnsKey,
+  _draftKey,
+  _unclaimedKey,
+  inviteDayKey,
+};
+const _ownerKey = 'assistant.owner';
 const _turnsKey = 'assistant.conversation';
 const _draftKey = 'assistant.draft';
+
+/// A conversation an older build kept with no account named, not known to be
+/// anyone's: kept, and read by nothing.
+const _unclaimedKey = 'assistant.unclaimed';
 
 /// The local day 홈's chat bubble last showed, kept per device.
 const inviteDayKey = 'assistant.inviteDay';
@@ -28,6 +43,41 @@ const jobDoneMessage = '사진 읽기가 끝났어요. 이어서 해 주세요.'
 /// how many times it is.
 const busyRetryDelay = Duration(seconds: 3);
 const _busyRetries = 3;
+
+/// Whether [storage] keeps a conversation that names no account, as one an
+/// older build kept.
+bool _keepsUnnamed(SharedPreferencesWithCache storage) =>
+    storage.getString(_ownerKey) == null &&
+    (storage.containsKey(_turnsKey) || storage.containsKey(_draftKey));
+
+/// Moves a conversation that names no account out of the chat's way, keeping
+/// it unread, as the composition site does at a start with no account signed
+/// in.
+Future<void> setAsideUnnamedConversation(
+  SharedPreferencesWithCache storage,
+) async {
+  if (!_keepsUnnamed(storage)) return;
+  final aside = jsonEncode({
+    'conversation': storage.getString(_turnsKey),
+    'draft': storage.getString(_draftKey),
+  });
+  // The cache changes at once, the device in this order after it.
+  await Future.wait([
+    storage.setString(_unclaimedKey, aside),
+    storage.remove(_turnsKey),
+    storage.remove(_draftKey),
+  ]);
+}
+
+/// Forgets the conversation [storage] keeps for the account it names. The
+/// cache [storage] reads from changes at once, the device after it.
+Future<void> forgetConversation(SharedPreferencesWithCache storage) =>
+    Future.wait([
+      setAsideUnnamedConversation(storage),
+      storage.remove(_turnsKey),
+      storage.remove(_draftKey),
+      storage.remove(_ownerKey),
+    ]);
 
 /// What the chat is doing.
 sealed class ChatStatus {
@@ -98,16 +148,37 @@ final class ChatState {
   );
 }
 
-/// The one conversation with 말랑이, kept on the device, its messages sent
-/// and its replies read.
+/// The one conversation with 말랑이, kept on the device for the account signed
+/// in, its messages sent and its replies read. Another account's is forgotten
+/// before it is read, as sync clears another account's rows; a session that
+/// ends leaves it for the same account's return.
 class AssistantController extends Notifier<ChatState> {
   Completer<void>? _abort;
   Timer? _poll;
+  UserId? _owner;
 
   @override
   ChatState build() {
     final storage = ref.watch(assistantStorageProvider);
-    ref.onDispose(() => _poll?.cancel());
+    final owner = _owner = ref.watch(
+      accountStateProvider.select(
+        (account) => account is SignedIn ? account.userId : null,
+      ),
+    );
+    ref.onDispose(() {
+      stop();
+      _stopWatching();
+    });
+    if (owner == null) return const ChatState(conversation: Conversation());
+    // Read as no one's until [settleUnnamed] says whose it is.
+    if (_keepsUnnamed(storage)) {
+      return const ChatState(conversation: Conversation());
+    }
+    final kept = storage.getString(_ownerKey);
+    if (kept != owner.value) {
+      if (kept != null) unawaited(forgetConversation(storage));
+      unawaited(storage.setString(_ownerKey, owner.value));
+    }
     final conversation = Conversation.parse(
       storage.getString(_turnsKey),
       draft: storage.getString(_draftKey) ?? '',
@@ -117,13 +188,46 @@ class AssistantController extends Notifier<ChatState> {
     return ChatState(conversation: conversation);
   }
 
+  /// The notes named by a conversation the device keeps with no account
+  /// named; null when it keeps none.
+  Set<String>? get unnamedDecks {
+    final storage = ref.read(assistantStorageProvider);
+    if (_owner == null || !_keepsUnnamed(storage)) return null;
+    return Conversation.parse(storage.getString(_turnsKey), draft: '').deckIds;
+  }
+
+  /// Makes the conversation kept with no account named the signed-in one's
+  /// where it is its [own], and draws it; sets it aside otherwise.
+  void settleUnnamed({required bool own}) {
+    final storage = ref.read(assistantStorageProvider);
+    final owner = _owner;
+    if (owner == null || !_keepsUnnamed(storage)) return;
+    if (!own) unawaited(setAsideUnnamedConversation(storage));
+    unawaited(storage.setString(_ownerKey, owner.value));
+    if (own) ref.invalidateSelf();
+  }
+
+  /// Whether the account the conversation belongs to is signed in now. The
+  /// provider hears of a sign-out after the account service does, and what is
+  /// still under way must not write back what sign-out cleared.
+  bool get _ownerSignedIn => switch (ref.read(accountServiceProvider).state) {
+    SignedIn(:final userId) => userId == _owner,
+    _ => false,
+  };
+
   AssistantClient get _client => ref.read(assistantClientProvider)!;
 
   void _set(ChatState next, {bool store = true}) {
     final before = state.conversation;
     state = next;
-    if (!store) return;
+    if (!store || !_ownerSignedIn) return;
     final storage = ref.read(assistantStorageProvider);
+    if (_keepsUnnamed(storage)) {
+      if (next.conversation.turns.isEmpty && next.conversation.draft.isEmpty) {
+        return;
+      }
+      settleUnnamed(own: false);
+    }
     if (!identical(before.turns, next.conversation.turns)) {
       unawaited(storage.setString(_turnsKey, next.conversation.encode()));
     }
@@ -152,6 +256,7 @@ class AssistantController extends Notifier<ChatState> {
   /// and streams the reply in. False when nothing was sent, a photo that did
   /// not upload included: the text and the photos are then still the user's.
   Future<bool> send(String text, {List<Uint8List> photos = const []}) async {
+    final ref = this.ref;
     final message = text.trim();
     if ((message.isEmpty && photos.isEmpty) || state.busy) return false;
     final ids = <String>[];
@@ -165,7 +270,10 @@ class AssistantController extends Notifier<ChatState> {
       );
       for (final bytes in photos) {
         final id = const Uuid().v4();
-        if (!await _client.uploadPhoto(id, bytes)) {
+        final uploaded = await _client.uploadPhoto(id, bytes);
+        // Another account's conversation takes no message begun in this one.
+        if (!ref.mounted) return false;
+        if (!uploaded) {
           _set(
             state.copyWith(status: const ChatRefused(PhotoUploadFailed())),
             store: false,
