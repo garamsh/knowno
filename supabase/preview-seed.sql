@@ -145,6 +145,9 @@ insert into private.admins (user_id, granted_by) values ('5eed0000-0000-4000-800
 insert into private.test_accounts (user_id, marked_by) values
   ('5eed0000-0000-4000-8000-0000000000a2', '5eed0000-0000-4000-8000-0000000000a3');
 
+insert into private.model_prices (provider, model, input_usd, output_usd, search_usd, set_by) values
+  ('openai', 'preview-model', 1, 2, 10, '5eed0000-0000-4000-8000-0000000000a3');
+
 insert into private.suspensions (user_id, reason, suspended_by) values
   ('5eed0000-0000-4000-8000-0000000000a4', 'Posted spam decks', '5eed0000-0000-4000-8000-0000000000a3');
 
