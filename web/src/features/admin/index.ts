@@ -14,6 +14,7 @@ export { SidePanel } from "./components/side-panel";
 export { shortTime } from "./format";
 export { AssistantView } from "./components/assistant-view";
 export { userListAddress } from "./user-list-address";
+export { CardReportList } from "./components/card-report-list";
 export { NoteList } from "./components/note-list";
 export { TriageActionsView } from "./components/triage-actions-view";
 export { TriageSettingsView } from "./components/triage-settings-view";
@@ -43,6 +44,7 @@ export {
   readDeck,
   readExtractionBreakdown,
   readIsAdmin,
+  readCardReports,
   readNotes,
   readAiConfigurations,
   readAssistantConfigurations,

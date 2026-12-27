@@ -319,6 +319,43 @@ async function readPublicDecks(owner: string): Promise<AdminRead<PublicDeck[]>> 
   return parsed(await call("admin_public_decks", { owner }), parsePublicDeck);
 }
 
+/** A card row's two sides as text, or null when either cannot be read. */
+function readSides(row: unknown): { front: string; back: string } | null {
+  // The calls return no template: a front that is a 칸 list reads as one, and any other front is
+  // an earlier card's side of blocks. A 칸 card's stored back is empty.
+  const front = field(row, "front");
+  const cells = parseCells(front);
+  const sides = cells ? sidesOf(cells) : { front: parseContent(front), back: [] };
+  const back = parseContent(field(row, "back"));
+  if (!sides.front || !back) return null;
+  return { front: describeContent(sides.front), back: describeContent([...sides.back, ...back]) };
+}
+
+/** One report of a card a model made, sent before the card was saved. */
+export type CardReport = {
+  id: string;
+  reporter: { id: string; email: string };
+  reason: string;
+  front: string;
+  back: string;
+  createdAt: number;
+};
+
+/** The latest card reports, newest first. */
+export async function readCardReports(): Promise<AdminRead<CardReport[]>> {
+  return parsed(await call("admin_card_reports"), (row) => {
+    const id = text(field(row, "report_id"));
+    const reporterId = text(field(row, "reporter_id"));
+    const email = text(field(row, "reporter_email"));
+    const reason = text(field(row, "reason"));
+    const sides = readSides(row);
+    const createdAt = parseTime(field(row, "created_at"));
+    if (id === null || reporterId === null || email === null) return null;
+    if (reason === null || !sides || createdAt === null) return null;
+    return { id, reporter: { id: reporterId, email }, reason, ...sides, createdAt };
+  });
+}
+
 /** Any deck with its live cards and its removal from sharing, or null for a deck that does not exist. */
 export async function readDeck(id: string): Promise<AdminRead<AdminDeck | null>> {
   const [deckRead, cardsRead] = await Promise.all([
@@ -345,17 +382,11 @@ export async function readDeck(id: string): Promise<AdminRead<AdminDeck | null>>
   if (removalReason !== null && removal === null) return { failure: "unreadable" };
   const cards = rows(cardsRead.data, (cardRow) => {
     const cardId = text(field(cardRow, "card_id"));
-    // The call returns no template: a front that is a 칸 list reads as one, and any other front is
-    // an earlier card's side of blocks. A 칸 card's stored back is empty.
-    const front = field(cardRow, "front");
-    const cells = parseCells(front);
-    const sides = cells ? sidesOf(cells) : { front: parseContent(front), back: [] };
-    const back = parseContent(field(cardRow, "back"));
-    if (cardId === null || !sides.front || !back) return null;
+    const sides = readSides(cardRow);
+    if (cardId === null || !sides) return null;
     return {
       id: cardId,
-      front: describeContent(sides.front),
-      back: describeContent([...sides.back, ...back]),
+      ...sides,
     };
   });
   if (name === null || (description !== null && typeof description !== "string")) {

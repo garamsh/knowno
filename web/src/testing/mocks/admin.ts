@@ -302,6 +302,17 @@ export class FakeAdmin {
   readonly calls: string[] = [];
 
   /** Adds [deck] to the server. */
+  /** The rows `admin_card_reports` answers, newest first. */
+  cardReports: {
+    report_id: string;
+    reporter_id: string;
+    reporter_email: string;
+    reason: string;
+    front: unknown[];
+    back: unknown[];
+    created_at: string;
+  }[] = [];
+
   seedDeck(deck: Partial<FakeDeck> & Pick<FakeDeck, "id" | "name">) {
     this.decks.push({
       ownerId: otherUser.id,
@@ -472,6 +483,8 @@ export class FakeAdmin {
           },
         ];
       }
+      case "admin_card_reports":
+        return this.cardReports;
       case "admin_admins":
         return [...this.admins].map(([id, grant]) => ({
           user_id: id,

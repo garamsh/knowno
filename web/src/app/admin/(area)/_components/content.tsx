@@ -14,6 +14,7 @@ import {
   AiView,
   AssistantView,
   AuditLog,
+  CardReportList,
   DeckView,
   GrantAdminForm,
   NoteList,
@@ -41,6 +42,7 @@ import {
   readAssistantPrompts,
   readCardFormSkills,
   readAuditLog,
+  readCardReports,
   readConfigurationResults,
   readDeck,
   readExtractionBreakdown,
@@ -261,10 +263,11 @@ export async function NotesContent({
       : null;
   const triaged = shown.view === "triage";
   const triageSettings = shown.view === "triage-settings";
-  const [read, reports, review, queue, terms, verdicts, acted, configured, timeZone] =
+  const [read, reports, cards, review, queue, terms, verdicts, acted, configured, timeZone] =
     await Promise.all([
       listed === null ? null : readNotes(listed, ""),
       readOpenReports(),
+      shown.view === "cards" ? readCardReports() : null,
       shown.view === "held" ? readScreeningReview() : null,
       shown.view === "held" ? null : readScreeningQueue(),
       shown.view === "terms" ? readScreeningTerms() : null,
@@ -296,6 +299,12 @@ export async function NotesContent({
           }))}
       />
       <PageBody>
+        {cards !== null &&
+          ("failure" in cards ? (
+            <AdminFailureMessage failure={cards.failure} />
+          ) : (
+            <CardReportList reports={cards.data} empty={shown.empty} timeZone={timeZone} />
+          ))}
         {review !== null &&
           ("failure" in review ? (
             <AdminFailureMessage failure={review.failure} />
