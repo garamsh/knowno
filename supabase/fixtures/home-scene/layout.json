@@ -1,0 +1,158 @@
+[
+  {
+    "name": "the frame's own size, as it was drawn",
+    "sky": [400,413],
+    "clear": [[135,100,265,168],[130,249,270,389]],
+    "parts": [
+      {"part":"cloud-1","x":0,"y":0,"scale":1},
+      {"part":"cloud-2","x":0,"y":0,"scale":1},
+      {"part":"cloud-3","x":0,"y":0,"scale":1},
+      {"part":"far-1","x":0,"y":0,"scale":1},
+      {"part":"far-2","x":0,"y":0,"scale":1},
+      {"part":"mid","x":0,"y":0,"scale":1},
+      {"part":"near","x":0,"y":0,"scale":1},
+      {"part":"tree-1","x":0,"y":-0.2,"scale":1},
+      {"part":"tree-2","x":0,"y":0.22,"scale":1},
+      {"part":"tree-3","x":0,"y":0.5,"scale":1},
+      {"part":"tree-4","x":0,"y":0.12,"scale":1}
+    ]
+  },
+  {
+    "name": "words short of a cloud on either side by less than it drifts",
+    "sky": [400,413],
+    "clear": [[70,100,290,168],[130,249,270,389]],
+    "parts": [
+      {"part":"cloud-3","x":0,"y":0,"scale":1},
+      {"part":"far-1","x":0,"y":0,"scale":1},
+      {"part":"far-2","x":0,"y":0,"scale":1},
+      {"part":"mid","x":0,"y":0,"scale":1},
+      {"part":"near","x":0,"y":0,"scale":1},
+      {"part":"tree-1","x":0,"y":-0.2,"scale":1},
+      {"part":"tree-2","x":0,"y":0.22,"scale":1},
+      {"part":"tree-3","x":0,"y":0.5,"scale":1},
+      {"part":"tree-4","x":0,"y":0.12,"scale":1}
+    ]
+  },
+  {
+    "name": "the smallest phone, whose trees stand clear of the mascot",
+    "sky": [375,387],
+    "clear": [[122,90,253,158],[117.5,223,257.5,363]],
+    "parts": [
+      {"part":"cloud-1","x":0,"y":-7.3,"scale":1},
+      {"part":"cloud-2","x":-25,"y":-10.07,"scale":1},
+      {"part":"cloud-3","x":0,"y":-14.29,"scale":1},
+      {"part":"far-1","x":0,"y":-26,"scale":1},
+      {"part":"far-2","x":-25,"y":-26,"scale":1},
+      {"part":"mid","x":-25,"y":-26,"scale":1},
+      {"part":"near","x":0,"y":-26,"scale":1},
+      {"part":"tree-1","x":0,"y":-27.12,"scale":1},
+      {"part":"tree-2","x":0,"y":-26.26,"scale":1},
+      {"part":"tree-3","x":-25,"y":-26.48,"scale":1},
+      {"part":"tree-4","x":-25,"y":-26.42,"scale":1}
+    ]
+  },
+  {
+    "name": "a window 280 wide, whose two inner trees would stand behind the mascot",
+    "sky": [280,330],
+    "clear": [[75,70,205,138],[70,166,210,306]],
+    "parts": [
+      {"part":"cloud-1","x":0,"y":-23.31,"scale":1},
+      {"part":"far-1","x":0,"y":-83,"scale":1},
+      {"part":"far-2","x":-120,"y":-83,"scale":1},
+      {"part":"mid","x":-120,"y":-83,"scale":1},
+      {"part":"near","x":0,"y":-83,"scale":1},
+      {"part":"tree-2","x":0,"y":-85.78,"scale":1},
+      {"part":"tree-4","x":-120,"y":-86.24,"scale":1}
+    ]
+  },
+  {
+    "name": "the tallest phone",
+    "sky": [430,541],
+    "clear": [[16,71,100,105],[366,71,410,115],[150,190,280,258],[145,377,285,517]],
+    "parts": [
+      {"part":"cloud-1","x":0,"y":35.95,"scale":1},
+      {"part":"cloud-2","x":25.2,"y":49.59,"scale":1},
+      {"part":"cloud-3","x":6,"y":70.35,"scale":1},
+      {"part":"far-1","x":0,"y":128,"scale":1},
+      {"part":"far-2","x":30,"y":128,"scale":1},
+      {"part":"mid","x":30,"y":128,"scale":1},
+      {"part":"near","x":0,"y":128,"scale":1},
+      {"part":"tree-1","x":0,"y":128.78,"scale":1},
+      {"part":"tree-2","x":0,"y":128.73,"scale":1},
+      {"part":"tree-3","x":30,"y":129.57,"scale":1},
+      {"part":"tree-4","x":30,"y":128.69,"scale":1}
+    ]
+  },
+  {
+    "name": "words as wide as the sky, which leave no room for a cloud beside them",
+    "sky": [400,700],
+    "clear": [[20,150,380,480],[130,536,270,676]],
+    "parts": [
+      {"part":"far-1","x":0,"y":287,"scale":1},
+      {"part":"far-2","x":0,"y":287,"scale":1},
+      {"part":"mid","x":0,"y":287,"scale":1},
+      {"part":"near","x":0,"y":287,"scale":1},
+      {"part":"tree-1","x":0,"y":286.8,"scale":1},
+      {"part":"tree-2","x":0,"y":287.22,"scale":1},
+      {"part":"tree-3","x":0,"y":287.5,"scale":1},
+      {"part":"tree-4","x":0,"y":287.12,"scale":1}
+    ]
+  },
+  {
+    "name": "words that end just above a cloud",
+    "sky": [400,413],
+    "clear": [[20,0,380,94],[130,249,270,389]],
+    "parts": [
+      {"part":"cloud-1","x":0,"y":0,"scale":1},
+      {"part":"cloud-2","x":0,"y":0,"scale":1},
+      {"part":"cloud-3","x":0,"y":0,"scale":1},
+      {"part":"far-1","x":0,"y":0,"scale":1},
+      {"part":"far-2","x":0,"y":0,"scale":1},
+      {"part":"mid","x":0,"y":0,"scale":1},
+      {"part":"near","x":0,"y":0,"scale":1},
+      {"part":"tree-1","x":0,"y":-0.2,"scale":1},
+      {"part":"tree-2","x":0,"y":0.22,"scale":1},
+      {"part":"tree-3","x":0,"y":0.5,"scale":1},
+      {"part":"tree-4","x":0,"y":0.12,"scale":1}
+    ]
+  },
+  {
+    "name": "a tablet, with one more far mountain between the two",
+    "sky": [820,684],
+    "clear": [[330,200,490,268],[340,520,480,660]],
+    "parts": [
+      {"part":"cloud-1","x":0,"y":33.58,"scale":1.3666999999999998},
+      {"part":"cloud-2","x":229.6,"y":46.32,"scale":1.3666999999999998},
+      {"part":"cloud-3","x":54.67,"y":65.72,"scale":1.3666999999999998},
+      {"part":"far-1","x":0,"y":119.57,"scale":1.3666999999999998},
+      {"part":"far-2","x":10.93,"y":119.57,"scale":1.3666999999999998},
+      {"part":"far-2","x":273.33,"y":119.57,"scale":1.3666999999999998},
+      {"part":"mid","x":273.33,"y":119.57,"scale":1.3666999999999998},
+      {"part":"near","x":0,"y":119.57,"scale":1.3666999999999998},
+      {"part":"tree-1","x":0,"y":130.6,"scale":1.3666999999999998},
+      {"part":"tree-2","x":0,"y":125.19,"scale":1.3666999999999998},
+      {"part":"tree-3","x":273.33,"y":132.9,"scale":1.3666999999999998},
+      {"part":"tree-4","x":273.33,"y":125.79,"scale":1.3666999999999998}
+    ]
+  },
+  {
+    "name": "a wide window, with two",
+    "sky": [1040,522],
+    "clear": [[440,130,600,198],[450,358,590,498]],
+    "parts": [
+      {"part":"cloud-1","x":0,"y":-27.38,"scale":1.5},
+      {"part":"cloud-2","x":369.6,"y":-37.77,"scale":1.5},
+      {"part":"cloud-3","x":88,"y":-53.59,"scale":1.5},
+      {"part":"far-1","x":0,"y":-97.5,"scale":1.5},
+      {"part":"far-2","x":-37.33,"y":-97.5,"scale":1.5},
+      {"part":"far-1","x":477.33,"y":-97.5,"scale":1.5},
+      {"part":"far-2","x":440,"y":-97.5,"scale":1.5},
+      {"part":"mid","x":440,"y":-97.5,"scale":1.5},
+      {"part":"near","x":0,"y":-97.5,"scale":1.5},
+      {"part":"tree-1","x":0,"y":-82.72,"scale":1.5},
+      {"part":"tree-2","x":0,"y":-90.12,"scale":1.5},
+      {"part":"tree-3","x":440,"y":-79.85,"scale":1.5},
+      {"part":"tree-4","x":440,"y":-89.3,"scale":1.5}
+    ]
+  }
+]

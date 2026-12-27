@@ -1,8 +1,8 @@
 // The release workflow's steps for the iOS app (docs/architecture/release.md, ADR 0192), through
 // Codemagic CLI tools as Flutter's "Build and release an iOS app" shows them:
 //   check <tag>               refuses unless the tag is v<major>.<minor>.<patch>, or that with -dev.N
-//                             or -rc.N, on a commit of main that a pull request landed with
-//                             ci (ubuntu) and ci (macos) passed on its tree; a tag with no suffix
+//                             or -rc.N, on a commit of main, or for -dev.N of dev, that the whole
+//                             check set passed on (full-run.ts); a tag with no suffix
 //                             also needs an -rc.N tag of its version on that commit, and every tag
 //                             needs its release notes, its message
 //   build <run> <config> [tag]  fetches the App Store signing files into a signing keychain, creating
@@ -18,6 +18,7 @@
 // Each key file is written under TMPDIR readable by its owner alone, dropped from the environment
 // before any tool starts, and removed when the step ends. The signing keychain holds the
 // certificate's private key until cleanup deletes it.
+import { fullRunRefusal } from "./full-run.ts";
 import {
   attached,
   entry,
@@ -27,12 +28,6 @@ import {
   status,
   Stop,
 } from "./process.ts";
-
-/** The checks a pull request must have passed on the tree a release builds. */
-export const REQUIRED_CHECKS = ["ci (ubuntu)", "ci (macos)"];
-
-/** The GitHub Actions app, the one branch protection requires those checks from. */
-const GITHUB_ACTIONS_APP = 15368;
 
 /** Added to the workflow's run number, so the first build number is 2: TestFlight holds 1.0.0 (1). */
 export const BUILD_NUMBER_OFFSET = 1;
@@ -118,25 +113,6 @@ export function buildNumberOf(run: string): number | undefined {
   return /^[1-9]\d*$/.test(run) ? Number(run) + BUILD_NUMBER_OFFSET : undefined;
 }
 
-/** The pull request a squash merge names at the end of its subject, as `(#123)`. */
-export function pullRequestOf(subject: string): number | undefined {
-  const found = /\(#(\d+)\)$/.exec(subject);
-  return found ? Number(found[1]) : undefined;
-}
-
-type CheckRun = { name: string; status: string; conclusion: string | null };
-
-/** The required checks whose latest run did not succeed, each with what it reported. */
-export function unpassed(runs: CheckRun[]): string[] {
-  return REQUIRED_CHECKS.flatMap((name) => {
-    const run = runs.find((r) => r.name === name);
-    if (run === undefined) return [`${name}: no run`];
-    return run.conclusion === "success"
-      ? []
-      : [`${name}: ${run.conclusion ?? run.status}`];
-  });
-}
-
 function required(name: string): string {
   const value = Deno.env.get(name);
   if (value === undefined || value === "") fail(`${name} is not set`);
@@ -144,10 +120,6 @@ function required(name: string): string {
 }
 
 const work = () => `${required("TMPDIR")}/release-ios`;
-
-async function gh(path: string): Promise<unknown> {
-  return JSON.parse(await read("gh", ["api", path]));
-}
 
 async function check(tag: string): Promise<void> {
   const version = versionOf(tag);
@@ -158,14 +130,15 @@ async function check(tag: string): Promise<void> {
   const sha =
     (await read("git", ["rev-parse", "--verify", `refs/tags/${tag}^{commit}`]))
       .trim();
-  const onMain = await status("git", [
+  const branch = tag.startsWith(`v${version}-dev.`) ? "dev" : "main";
+  const held = await status("git", [
     "merge-base",
     "--is-ancestor",
     sha,
-    "refs/remotes/origin/main",
+    `refs/remotes/origin/${branch}`,
   ]);
-  if (onMain !== 0) {
-    fail(`${tag} is ${sha}, which is not on main; nothing is released`);
+  if (held !== 0) {
+    fail(`${tag} is ${sha}, which is not on ${branch}; nothing is released`);
   }
   if (tag === `v${version}`) {
     const here = (await read("git", ["tag", "--points-at", sha])).split("\n");
@@ -181,53 +154,10 @@ async function check(tag: string): Promise<void> {
 
   await notesOf(tag);
 
-  const subject = (await read("git", ["log", "-1", "--format=%s", sha])).trim();
-  const number = pullRequestOf(subject);
-  if (number === undefined) {
-    fail(
-      `${sha} names no pull request at the end of its subject, so no CI run vouches for it: ${subject}`,
-    );
-  }
-  const pull = await gh(`repos/${repo}/pulls/${number}`) as {
-    merge_commit_sha: string | null;
-    head: { sha: string };
-  };
-  if (pull.merge_commit_sha !== sha) {
-    fail(
-      `pull request #${number} merged as ${pull.merge_commit_sha}, not ${sha}; nothing is released`,
-    );
-  }
-  const head = pull.head.sha;
-  const tree = (await read("git", ["rev-parse", `${sha}^{tree}`])).trim();
-  const headTree =
-    (await gh(`repos/${repo}/git/commits/${head}`) as { tree: { sha: string } })
-      .tree.sha;
-  if (headTree !== tree) {
-    fail(
-      `pull request #${number}'s head ${head} holds tree ${headTree}, and ${sha} holds ${tree}, so its CI run did not test what ${tag} builds`,
-    );
-  }
-  const runs: CheckRun[] = [];
-  for (const name of REQUIRED_CHECKS) {
-    const found = await gh(
-      `repos/${repo}/commits/${head}/check-runs?check_name=${
-        encodeURIComponent(name)
-      }&filter=latest&app_id=${GITHUB_ACTIONS_APP}`,
-    ) as { check_runs: CheckRun[] };
-    runs.push(...found.check_runs);
-  }
-  const failed = unpassed(runs);
-  if (failed.length > 0) {
-    fail(
-      `pull request #${number}'s CI did not pass on ${head}; nothing is released:\n${
-        failed.join("\n")
-      }`,
-    );
-  }
+  const refusal = await fullRunRefusal(repo, sha);
+  if (refusal !== undefined) fail(`${refusal}; nothing is released`);
   console.log(
-    `${tag} is ${sha} on main, landed by pull request #${number}, whose head ${head} holds the same tree and passed ${
-      REQUIRED_CHECKS.join(" and ")
-    }: releasing ${version}`,
+    `${tag} is ${sha} on ${branch}, where the whole check set passed: releasing ${version}`,
   );
 }
 

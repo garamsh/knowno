@@ -6,8 +6,13 @@ import 'account_state.dart';
 import 'config.dart';
 import 'purchase_store.dart';
 
-/// The package the purchase sheet sells, in RevenueCat's current offering.
-const plusPackageId = r'$rc_monthly';
+/// The packages the purchase sheet sells, by RevenueCat's identifiers, and the
+/// entitlement each gives.
+const plusPackageIds = {
+  PlusPeriod.month: r'$rc_monthly',
+  PlusPeriod.year: r'$rc_annual',
+};
+const _plusEntitlement = 'plus';
 
 /// Google Play's page of the subscriptions of the signed-in Play account,
 /// opened for this app when RevenueCat names no management page.
@@ -17,11 +22,13 @@ final playSubscriptionsUrl = Uri.https(
   {'package': 'app.knowno'},
 );
 
-/// The package of the plus subscription in [offering], or null when the
-/// offering is missing or holds none under [plusPackageId]. No store product
-/// id is read: RevenueCat maps the package to each store's product.
-Package? plusPackageOf(Offering? offering) =>
-    offering?.getPackage(plusPackageId);
+/// The packages of the plus subscription in [offering] under
+/// [plusPackageIds], in their order. No store product id is read: RevenueCat
+/// maps a package to each store's product.
+Map<PlusPeriod, Package> plusPackagesOf(Offering? offering) => {
+  for (final MapEntry(key: period, value: id) in plusPackageIds.entries)
+    period: ?offering?.getPackage(id),
+};
 
 /// The page that manages the subscription: RevenueCat's when it gives one,
 /// else the store's own [fallback].
@@ -37,30 +44,42 @@ final class RevenueCatPurchaseStore implements PurchaseStore {
 
   /// The store's own management page, for when RevenueCat names none.
   final Uri? managementFallback;
+  UserId? _user;
   var _configured = false;
-  final _packages = <String, Package>{};
+  var _packages = const <PlusPeriod, Package>{};
 
   @override
   bool get ready => true;
 
   @override
   Future<void> signIn(UserId user) async {
+    _user = user;
+    await _named();
+  }
+
+  /// Whether the store's customer is the signed-in user, naming it first when
+  /// it is not: a sale or a restore under another name gives that one the plan.
+  Future<bool> _named() async {
+    final user = _user;
+    if (user == null) return false;
     try {
       if (!_configured) {
         await Purchases.configure(
           PurchasesConfiguration(_apiKey)..appUserID = user.value,
         );
         _configured = true;
-      } else {
+      } else if (await Purchases.appUserID != user.value) {
         await Purchases.logIn(user.value);
       }
+      return await Purchases.appUserID == user.value && _user == user;
     } on PlatformException {
-      // The sheet finds the store unready and says so.
+      return false;
     }
   }
 
   @override
   Future<void> signOut() async {
+    _user = null;
     if (!_configured) return;
     try {
       if (!await Purchases.isAnonymous) await Purchases.logOut();
@@ -70,31 +89,28 @@ final class RevenueCatPurchaseStore implements PurchaseStore {
   }
 
   @override
-  Future<PlusPackage?> offer() async {
-    if (!_configured) return null;
+  Future<List<PlusPackage>> offer() async {
+    if (!await _named()) return const [];
     try {
-      final package = plusPackageOf((await Purchases.getOfferings()).current);
-      if (package == null) return null;
-      _packages[package.identifier] = package;
-      return PlusPackage(
-        id: package.identifier,
-        price: package.storeProduct.priceString,
-        period: switch (package.storeProduct.subscriptionPeriod) {
-          'P1W' || 'P7D' => PlusPeriod.week,
-          'P1M' => PlusPeriod.month,
-          'P1Y' => PlusPeriod.year,
-          _ => null,
-        },
-      );
+      _packages = plusPackagesOf((await Purchases.getOfferings()).current);
+      return [
+        for (final MapEntry(key: period, value: package) in _packages.entries)
+          PlusPackage(
+            period: period,
+            price: package.storeProduct.priceString,
+            amount: package.storeProduct.price,
+            currency: package.storeProduct.currencyCode,
+          ),
+      ];
     } on PlatformException {
-      return null;
+      return const [];
     }
   }
 
   @override
   Future<PurchaseOutcome> buy(PlusPackage package) async {
-    final bought = _packages[package.id];
-    if (bought == null) return const PurchaseFailed();
+    final bought = _packages[package.period];
+    if (bought == null || !await _named()) return const PurchaseFailed();
     try {
       await Purchases.purchase(PurchaseParams.package(bought));
       return const Purchased();
@@ -102,6 +118,9 @@ final class RevenueCatPurchaseStore implements PurchaseStore {
       return switch (PurchasesErrorHelper.getErrorCode(error)) {
         PurchasesErrorCode.purchaseCancelledError => const PurchaseCancelled(),
         PurchasesErrorCode.paymentPendingError => const PurchasePending(),
+        PurchasesErrorCode.productAlreadyPurchasedError ||
+        PurchasesErrorCode.receiptAlreadyInUseError =>
+          const PurchaseAlreadyOwned(),
         _ => const PurchaseFailed(),
       };
     }
@@ -109,7 +128,7 @@ final class RevenueCatPurchaseStore implements PurchaseStore {
 
   @override
   Future<RestoreOutcome> restore() async {
-    if (!_configured) return RestoreOutcome.failed;
+    if (!await _named()) return RestoreOutcome.failed;
     try {
       await Purchases.restorePurchases();
       return RestoreOutcome.restored;
@@ -119,8 +138,19 @@ final class RevenueCatPurchaseStore implements PurchaseStore {
   }
 
   @override
+  Future<bool> holdsPlus() async {
+    if (!await _named()) return false;
+    try {
+      final customer = await Purchases.getCustomerInfo();
+      return customer.entitlements.active.containsKey(_plusEntitlement);
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  @override
   Future<Uri?> managementUrl() async {
-    if (!_configured) return managementFallback;
+    if (!await _named()) return managementFallback;
     try {
       final url = (await Purchases.getCustomerInfo()).managementURL;
       return managementPage(url, managementFallback);

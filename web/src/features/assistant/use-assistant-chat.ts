@@ -14,9 +14,12 @@ import { browserTimeZone } from "./browser-time-zone";
 import {
   type AssistantTurn,
   checkedCount,
+  claimedEvent,
   type Conversation,
+  conversationKey,
   emptyConversation,
   ended,
+  isForgotten,
   jobDoneMessage,
   lastMessage,
   loadConversation,
@@ -67,12 +70,19 @@ const noChange = () => () => undefined;
  * The one conversation with 말랑이 as the chat reads it: its turns kept in this browser, its
  * status, the day's allowance, the photos staged, and the actions that send, retry, stop, add and
  * clear (ADR 0251, as the phone's `AssistantController`). The component draws it and calls the
- * actions. [readAllowance] is the day's tokens as the page read them; [client] is the assistant.
+ * actions. [owner] is the account signed in, whose conversation it is; [readAllowance] is the day's
+ * tokens as the page read them; [client] is the assistant. In the [past] chat, which sends nothing,
+ * no photo job is asked after, since the answer would send a message.
  */
-export function useAssistantChat(client: AssistantClient, readAllowance: Allowance | null) {
+export function useAssistantChat(
+  client: AssistantClient,
+  owner: string,
+  readAllowance: Allowance | null,
+  past = false,
+) {
   // The conversation is this browser's: read as the page starts here, drawn once hydrated.
   const [conversation, setConversation] = useState<Conversation>(() =>
-    typeof window === "undefined" ? emptyConversation : loadConversation(),
+    typeof window === "undefined" ? emptyConversation : loadConversation(owner),
   );
   const hydrated = useSyncExternalStore(
     noChange,
@@ -108,8 +118,29 @@ export function useAssistantChat(client: AssistantClient, readAllowance: Allowan
   );
 
   useEffect(() => {
-    if (hydrated) storeConversation(conversation);
-  }, [conversation, hydrated]);
+    if (hydrated) storeConversation(conversation, owner);
+  }, [conversation, hydrated, owner]);
+
+  // Another tab forgot the conversation, as signing out does: this page drops what it holds of it.
+  useEffect(() => {
+    const changed = (event: StorageEvent) => {
+      if ((event.key !== null && event.key !== conversationKey) || !isForgotten(owner)) return;
+      abort.current?.abort();
+      update(() => emptyConversation);
+    };
+    // A conversation this browser kept with no account named turned out to be this one's.
+    const claimed = () => {
+      update((before) =>
+        before.turns.length === 0 && before.draft === "" ? loadConversation(owner) : before,
+      );
+    };
+    window.addEventListener("storage", changed);
+    window.addEventListener(claimedEvent, claimed);
+    return () => {
+      window.removeEventListener("storage", changed);
+      window.removeEventListener(claimedEvent, claimed);
+    };
+  }, [owner, update]);
 
   const replyTo = useCallback(async () => {
     const turns = latest.current.turns;
@@ -324,14 +355,14 @@ export function useAssistantChat(client: AssistantClient, readAllowance: Allowan
 
   const runningId = runningJob(conversation.turns)?.job?.id;
   useEffect(() => {
-    if (!hydrated || !runningId) return;
+    if (!hydrated || !runningId || past) return;
     const timer = window.setInterval(() => {
       void askAfterJob(runningId);
     }, jobPollMs);
     return () => {
       window.clearInterval(timer);
     };
-  }, [hydrated, runningId, askAfterJob]);
+  }, [hydrated, runningId, askAfterJob, past]);
 
   /** Cancels the photo job the conversation reads; one the function refuses keeps running, and a failed call is kept in [cancelFailure]. */
   const cancelJob = useCallback(async () => {
@@ -390,18 +421,18 @@ export function useAssistantChat(client: AssistantClient, readAllowance: Allowan
     (status.kind === "streaming" || status.kind === "waiting") &&
     (last?.role === "user" || (last?.role === "assistant" && last.ending === null && !last.text));
 
-  /** Adds the open proposal's checked cards; a refusal is kept in [commitFailure] to add again. */
-  const commit = async () => {
-    if (!open || open.count === 0) return;
+  /** Adds the checked cards of [target], the open proposal unless another is given; a refusal is kept in [commitFailure] to add again. */
+  const commit = async (target = open) => {
+    if (!target || target.count === 0) return;
     setCommitting(true);
     setCommitFailure(null);
-    const result = await client.commit(open.shown.proposal, open.shown.checked);
+    const result = await client.commit(target.shown.proposal, target.shown.checked);
     setCommitting(false);
     if (result.kind === "failed") {
       setCommitFailure(result.message);
       return;
     }
-    editProposal(open.turnId, open.shown.proposal.id, (one) => ({
+    editProposal(target.turnId, target.shown.proposal.id, (one) => ({
       ...one,
       added: {
         deck: result.deck,

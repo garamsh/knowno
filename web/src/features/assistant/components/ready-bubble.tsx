@@ -4,30 +4,22 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { useReducedMotion } from "@/design/brand";
 
-import { checkedCount, conversationKey, parseConversation, readyProposal } from "../conversation";
-
-function subscribe(changed: () => void) {
-  window.addEventListener("storage", changed);
-  return () => {
-    window.removeEventListener("storage", changed);
-  };
-}
-
-function storedText(): string | null {
-  try {
-    return window.localStorage.getItem(conversationKey);
-  } catch {
-    return null;
-  }
-}
+import {
+  checkedCount,
+  ownConversation,
+  readyProposal,
+  storedText,
+  subscribeToStored,
+} from "../conversation";
 
 /**
  * How many cards 말랑이 has ready to add: those checked in the proposal not yet added, read from
- * the chat this browser keeps; 0 for none, and on the server, which keeps no chat.
+ * the chat this browser keeps for [owner]; 0 for none, for no [owner], and on the server, which
+ * keeps no chat.
  */
-export function useReadyCards(): number {
-  const stored = useSyncExternalStore(subscribe, storedText, () => null);
-  const ready = stored === null ? null : readyProposal(parseConversation(stored));
+export function useReadyCards(owner: string | null): number {
+  const stored = useSyncExternalStore(subscribeToStored, storedText, () => null);
+  const ready = owner === null ? null : readyProposal(ownConversation(stored, owner));
   return ready && ready.proposal.kind === "cards" ? checkedCount(ready) : 0;
 }
 
@@ -35,8 +27,8 @@ export function useReadyCards(): number {
  * The speech bubble over 홈's mascot while 말랑이 has new cards ready (#722): "카드 n장 만들어
  * 뒀어요"; nothing otherwise.
  */
-export function ReadyBubble({ className }: { className: string }) {
-  const count = useReadyCards();
+export function ReadyBubble({ className, owner }: { className: string; owner: string | null }) {
+  const count = useReadyCards(owner);
   if (count === 0) return null;
   return (
     <span className={className}>
@@ -92,8 +84,16 @@ function keepShownDay(day: string) {
  * reduced motion. It waits while the ready bubble shows, and the day is spent only once it has
  * shown. It is decorative: the mascot's link already says it opens the chat.
  */
-export function ChatBubble({ className, line }: { className: string; line: ChatLine }) {
-  const ready = useReadyCards();
+export function ChatBubble({
+  className,
+  line,
+  owner,
+}: {
+  className: string;
+  line: ChatLine;
+  owner: string | null;
+}) {
+  const ready = useReadyCards(owner);
   const reduced = useReducedMotion();
   const [phase, setPhase] = useState<"idle" | "shown" | "fading">("idle");
   useEffect(() => {

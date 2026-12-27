@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:knowno/account/account.dart';
+import 'package:knowno/assistant/assistant.dart' show assistantStorageKeys;
 import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/design/app_chip.dart';
@@ -117,8 +118,13 @@ const _uncounted = {
   'GoogleSignInButton',
 };
 
-/// The large figures' sizes: a count's, and today's on 홈's hero.
-final _figureSizes = {AppType.figure.fontSize, AppType.heroFigure.fontSize};
+/// The large figures' sizes: a count's, today's on 홈's hero, and the words'
+/// in its place once the day is done.
+final _figureSizes = {
+  AppType.figure.fontSize,
+  AppType.heroFigure.fontSize,
+  AppType.heroWords.fontSize,
+};
 
 /// Whether [element] draws text at a large figure's size: a figure's
 /// paragraph, or the field it is typed in.
@@ -347,6 +353,7 @@ void main() {
         PhotoSource? photos,
         String? heroState,
         bool invite = false,
+        bool? offered = true,
       }) async {
         // The banner is off before the app is built, the phone's size after.
         phone(tester);
@@ -363,6 +370,7 @@ void main() {
           themeMode: theme,
           locale: const Locale('ko'),
           photoSource: photos,
+          offered: offered,
         );
         phone(tester);
         if (invite) {
@@ -405,6 +413,25 @@ void main() {
           await tester.pump();
         }
       }
+
+      // The app as it is, with no chat: 홈's first run, 설정's way to the
+      // conversation kept from before, and that conversation.
+      await open(offered: null);
+      await take('22-home-first-run-no-chat');
+      await unmount(tester);
+      await open(
+        offered: null,
+        decks: ['영단어 기본'],
+        cards: 5,
+        stored: storedChatShowcase(),
+      );
+      await tap(tester, find.byTooltip(ko.accountTitle));
+      await tester.scrollUntilVisible(shownText(ko.assistantPast), 100);
+      await tester.pumpAndSettle();
+      await take('23-settings-past-chat');
+      await tap(tester, shownText(ko.assistantPast));
+      await take('24-past-chat');
+      await unmount(tester);
 
       // 홈: the first run's way in, and the bubble over the mascot.
       await open();
@@ -535,6 +562,7 @@ void main() {
               ...photoImportStorageKeys,
               ...studyStorageKeys,
               ...deckStorageKeys,
+              ...assistantStorageKeys,
             },
           ),
         ),
@@ -1006,6 +1034,7 @@ void main() {
               ...photoImportStorageKeys,
               ...studyStorageKeys,
               ...deckStorageKeys,
+              ...assistantStorageKeys,
             },
           ),
         ),
@@ -2703,6 +2732,7 @@ void main() {
               ...photoImportStorageKeys,
               ...studyStorageKeys,
               ...deckStorageKeys,
+              ...assistantStorageKeys,
             },
           ),
         ),
@@ -2913,6 +2943,7 @@ void main() {
               ...photoImportStorageKeys,
               ...studyStorageKeys,
               ...deckStorageKeys,
+              ...assistantStorageKeys,
             },
           ),
         ),

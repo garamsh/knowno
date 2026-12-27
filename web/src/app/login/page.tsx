@@ -11,6 +11,8 @@ import {
   SignInButton,
 } from "@/features/account";
 
+import { KeptConversation } from "./_components/kept-conversation";
+
 export const metadata: Metadata = { title: "로그인 · 알아몰라" };
 
 /**
@@ -37,6 +39,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
           <Suspense>
             <CallbackError searchParams={searchParams} />
             <DeletedNotice searchParams={searchParams} />
+            <KeptConversation searchParams={searchParams} />
           </Suspense>
         </div>
         <div className="flex flex-col text-center">

@@ -23,12 +23,14 @@ import 'providers.dart';
 
 /// The settings screen: the plan, the signed-in account with [syncStatus]
 /// under its email and sign-out, the study settings, how to connect an AI,
-/// the theme the app is drawn in, and, last, deleting the account.
+/// [pastConversation], the theme the app is drawn in, and, last, deleting the
+/// account.
 class AccountScreen extends ConsumerStatefulWidget {
   const AccountScreen({
     super.key,
     required this.syncStatus,
     required this.studySettings,
+    this.pastConversation = const SizedBox.shrink(),
   });
 
   /// Where sync stands, as its caller draws it.
@@ -36,6 +38,10 @@ class AccountScreen extends ConsumerStatefulWidget {
 
   /// The study settings' rows, as their callers draw them, under "학습".
   final List<Widget> studySettings;
+
+  /// The way to the conversation kept from before, as its caller draws it, its
+  /// label and the gap after it included; it may draw nothing.
+  final Widget pastConversation;
 
   @override
   ConsumerState<AccountScreen> createState() => _AccountScreenState();
@@ -92,6 +98,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
             AppGroup(children: widget.studySettings),
             const SizedBox(height: AppSpace.sectionGap),
             const AiConnectionGroup(),
+            widget.pastConversation,
             AppSectionLabel(l10n.displaySection),
             const AppGroup(children: [_ThemeRow()]),
             const SizedBox(height: AppSpace.sectionGap),

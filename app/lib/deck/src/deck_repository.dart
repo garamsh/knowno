@@ -262,6 +262,26 @@ class DeckRepository {
     return (await query.get()).map(_toCard).toList();
   });
 
+  /// The cards of [decks] without their content, in no set order. Counting a
+  /// deck reads these, since decoding every card's content takes far longer
+  /// than counting does.
+  Future<List<DatedCard>> listDatedCards(DeckSelection decks) =>
+      _guard(() async {
+        final query = _db.selectOnly(_db.cards)
+          ..addColumns([_db.cards.id, _db.cards.createdAt])
+          ..where(
+            _db.cards.deckId.isIn([for (final deck in decks.ids) deck.value]) &
+                _db.cards.deletedAt.isNull(),
+          );
+        return [
+          for (final row in await query.get())
+            DatedCard(
+              id: CardId(row.read(_db.cards.id)!),
+              createdAt: row.readWithConverter(_db.cards.createdAt)!,
+            ),
+        ];
+      });
+
   /// The card key of every card in [deckId].
   Future<Set<CardKey>> listKeys(DeckId deckId) => _guard(() async {
     final query = _db.selectOnly(_db.cards)
@@ -549,6 +569,15 @@ class DeckRepository {
         if (!copies.containsKey(key)) value,
     ]);
     return result;
+  });
+
+  /// Whether the device holds a row of every deck of [ids], a deleted one's
+  /// included.
+  Future<bool> knowsDecks(Set<DeckId> ids) => _guard(() async {
+    final query = _db.selectOnly(_db.decks)
+      ..addColumns([_db.decks.id])
+      ..where(_db.decks.id.isIn([for (final id in ids) id.value]));
+    return (await query.get()).length == ids.length;
   });
 
   /// The deck, unless it was deleted; then [DeckDeleted].

@@ -1,7 +1,12 @@
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { supabaseUnreachable, supabaseUrl, testAccessToken } from "@/testing/mocks/handlers";
+import {
+  supabaseUnreachable,
+  supabaseUrl,
+  testAccessToken,
+  testUser,
+} from "@/testing/mocks/handlers";
 import { server } from "@/testing/mocks/server";
 import { setRequestCookies } from "@/testing/next-headers";
 import { signedInCookies } from "@/testing/session";
@@ -10,6 +15,7 @@ import { cancelPhotoJob } from "../cancel-job";
 import { forwardJobPoll } from "../forward-job";
 import { forwardMessage } from "../forward-message";
 import { commitProposal } from "../commit-proposal";
+import { ownsDecks } from "../owns-decks";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
 const refresh = vi.hoisted(() => vi.fn());
@@ -109,6 +115,34 @@ describe("a message on its way to the function", () => {
     expect(received).toHaveLength(1);
   });
 
+  it("reads nothing of a visitor's message, and no more of a user's than its bound", async () => {
+    functionAnswers("", () => new HttpResponse("", { status: 200 }));
+    let taken = 0;
+    const endless = () =>
+      forwardMessage(
+        new Request("http://localhost:3000/api/assistant", {
+          method: "POST",
+          body: new ReadableStream<Uint8Array>(
+            {
+              pull(controller) {
+                taken += 1;
+                controller.enqueue(new Uint8Array(1024 * 1024));
+              },
+            },
+            { highWaterMark: 0 },
+          ),
+          duplex: "half",
+        } as RequestInit),
+      );
+    setRequestCookies([]);
+    expect((await endless()).status).toBe(401);
+    expect(taken).toBe(0);
+    setRequestCookies(await signedInCookies());
+    expect((await endless()).status).toBe(413);
+    expect(taken).toBe(3);
+    expect(received).toEqual([]);
+  });
+
   it("answers unavailable when Supabase cannot be reached", async () => {
     server.use(supabaseUnreachable);
     const response = await send();
@@ -197,7 +231,7 @@ describe("adding a proposal", () => {
     );
     expect(await commitProposal(proposal, { g1: ["c1"] })).toEqual({
       kind: "failed",
-      message: "카드를 추가하지 못했어요. 말랑이에게 다시 만들어 달라고 해 주세요.",
+      message: "카드를 추가하지 못했어요.",
     });
     expect(received).toHaveLength(1);
     expect(await commitProposal({ id: "p1" }, { g1: ["c1"] })).toMatchObject({ kind: "failed" });
@@ -297,5 +331,37 @@ describe("cancelling a photo job", () => {
     setRequestCookies([]);
     expect(await cancelPhotoJob(jobId)).toBe(false);
     expect(asked).toEqual([]);
+  });
+});
+
+describe("asking whether notes are the user's", () => {
+  const mine = "0b7e4a52-0000-4000-8000-000000000001";
+  const others = "0b7e4a52-0000-4000-8000-000000000002";
+
+  it("reads the user's own rows, deleted ones too, and answers for every note asked", async () => {
+    const asked: URLSearchParams[] = [];
+    server.use(
+      http.get(`${supabaseUrl}/rest/v1/decks`, ({ request }) => {
+        const query = new URL(request.url).searchParams;
+        asked.push(query);
+        return HttpResponse.json(query.get("id")?.includes(mine) ? [{ id: mine }] : []);
+      }),
+    );
+    expect(await ownsDecks([mine, mine.toUpperCase()])).toBe(true);
+    expect(await ownsDecks([mine, others])).toBe(false);
+    expect(asked[0]?.get("user_id")).toBe(`eq.${testUser.id}`);
+    expect(asked[0]?.has("deleted_at")).toBe(false);
+  });
+
+  it("cannot say while Supabase or the session cannot be read", async () => {
+    server.use(
+      http.get(`${supabaseUrl}/rest/v1/decks`, () =>
+        HttpResponse.json({ code: "57014" }, { status: 500 }),
+      ),
+    );
+    expect(await ownsDecks([mine])).toBeNull();
+    setRequestCookies([]);
+    expect(await ownsDecks([mine])).toBeNull();
+    expect(await ownsDecks("all")).toBeNull();
   });
 });

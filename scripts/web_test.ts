@@ -234,9 +234,9 @@ Deno.test("a failed image build prints its whole log", async () => {
   );
 });
 
-Deno.test("test runs the specs against the image, as non-root, and stops it", async () => {
+Deno.test("e2e runs the specs against the image, as non-root, and stops it", async () => {
   const { path, log } = await host(stubs());
-  const ran = await program(await fixture(), "web", ["test"], { PATH: path });
+  const ran = await program(await fixture(), "web", ["e2e"], { PATH: path });
   assert.equal(ran.code, 0, ran.stderr);
   assert.ok(
     ran.stdout.includes(
@@ -259,9 +259,9 @@ Deno.test("test runs the specs against the image, as non-root, and stops it", as
   assert.ok(calls.includes("docker stop the-container\n"), calls);
 });
 
-Deno.test("test refuses an image running as root, and stops it", async () => {
+Deno.test("e2e refuses an image running as root, and stops it", async () => {
   const { path, log } = await host(stubs());
-  const ran = await program(await fixture(), "web", ["test"], {
+  const ran = await program(await fixture(), "web", ["e2e"], {
     PATH: path,
     IMAGE_UID: "0",
   });
@@ -272,23 +272,42 @@ Deno.test("test refuses an image running as root, and stops it", async () => {
   assert.ok(calls.includes("docker stop the-container\n"), calls);
 });
 
-Deno.test("test without Docker skips the specs, and fails where CI is set", async () => {
+Deno.test("e2e without Docker skips the specs, and fails where CI is set", async () => {
   const { path } = await host(without("docker"));
   const repo = await fixture();
-  const local = await program(repo, "web", ["test"], { PATH: path });
+  const local = await program(repo, "web", ["e2e"], { PATH: path });
   assert.equal(local.code, 0, local.stderr);
-  assert.ok(
-    local.stdout.startsWith("ran the tests vitest selects in web/"),
-    local.stdout,
-  );
   assert.ok(
     local.stdout.endsWith(
       "skipped the e2e specs in web/e2e/: they run against the image, and docker or docker buildx does not answer\n",
     ),
     local.stdout,
   );
-  const ci = await program(repo, "web", ["test"], { PATH: path, CI: "true" });
+  const ci = await program(repo, "web", ["e2e"], { PATH: path, CI: "true" });
   assert.equal(ci.code, 1);
+});
+
+Deno.test("test runs the Vitest suite alone, and needs no Docker", async () => {
+  const { path, log } = await host(without("docker"));
+  const ran = await program(await fixture(), "web", ["test"], {
+    PATH: path,
+    CI: "true",
+  });
+  assert.equal(ran.code, 0, ran.stderr);
+  assert.match(ran.stdout, /^ran the tests vitest selects in web\//);
+  const calls = await log();
+  assert.ok(calls.includes("npx vitest run\n"), calls);
+  assert.ok(!calls.includes("playwright"), calls);
+});
+
+Deno.test("install installs the packages an older install lacks, and runs no tool", async () => {
+  const { path, log } = await host(stubs());
+  const repo = await fixture();
+  const ahead = new Date(Date.now() + 60_000);
+  await Deno.utime(`${repo}/web/package-lock.json`, ahead, ahead);
+  const ran = await program(repo, "web", ["install"], { PATH: path });
+  assert.equal(ran.code, 0, ran.stderr);
+  assert.equal(await log(), "npm ci --no-audit --no-fund\n");
 });
 
 Deno.test("refuses an unknown task with exit 2", async () => {
@@ -299,7 +318,7 @@ Deno.test("refuses an unknown task with exit 2", async () => {
   assert.equal(ran.code, 2);
   assert.equal(
     ran.stderr,
-    "usage: scripts/run.sh web lint|format|test|build\n",
+    "usage: scripts/run.sh web install|lint|format|test|e2e|build\n",
   );
 });
 

@@ -34,3 +34,7 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 - A figure an operator needs is wrong because an account's records are gone.
 - The estimate and a provider's invoice differ by more than the operator can act on.
 - A question about the service is asked about an hour already past.
+
+## Note, 2026-12-27
+
+The consequence that cached input is not stored no longer holds: ADR 0305's record keeps each message's and photo read's tokens read from the prompt cache. The estimate costs them at a cache-read price the admin enters. A write to the cache is still costed as input, so the estimate reads low where a provider charges more for it.

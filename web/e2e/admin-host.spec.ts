@@ -293,7 +293,7 @@ test.describe("signed in", () => {
     await page.goto(`${admin}/`);
     await untilReacted(
       () => page.getByRole("button", { name: "로그아웃", exact: true }).click(),
-      () => Promise.resolve(page.url() === `${admin}/login`),
+      () => Promise.resolve(page.url() === `${admin}/login?signedOut=1`),
     );
     await page.goto(`${admin}/users`);
     await expect(page).toHaveURL(`${admin}/login`);
@@ -661,7 +661,7 @@ test.describe("signed in", () => {
     await page.goto(`${admin}/`);
     await untilReacted(
       () => page.getByRole("button", { name: "다른 계정으로 로그인", exact: true }).click(),
-      () => Promise.resolve(page.url() === `${admin}/login`),
+      () => Promise.resolve(page.url() === `${admin}/login?signedOut=1`),
     );
     await context.close();
   });

@@ -211,6 +211,18 @@ export function lastMessage(turns: readonly Turn[]): UserTurn | AssistantTurn | 
   return turns.findLast((turn): turn is UserTurn | AssistantTurn => turn.role !== "context");
 }
 
+/**
+ * Whether [turn] is the last to show the proposal [id]: one shown again, a group remade, stands in
+ * place of the one before it.
+ */
+export function showsLast(turns: readonly Turn[], turn: AssistantTurn, id: string): boolean {
+  return (
+    turns.findLast(
+      (one) => one.role === "assistant" && one.proposals.some((shown) => shown.proposal.id === id),
+    ) === turn
+  );
+}
+
 /** The reply whose photo job is still reading, the latest, or undefined. */
 export function runningJob(turns: readonly Turn[]): AssistantTurn | undefined {
   return turns.findLast(
@@ -344,13 +356,137 @@ export function parseConversation(text: string | null): Conversation {
   };
 }
 
-/** The conversation this browser keeps, or the empty one where storage cannot be read. */
-export function loadConversation(): Conversation {
+/** The account [text], a stored conversation, names as its owner; null where it names none. */
+function ownerOf(text: string): string | null {
   try {
-    return parseConversation(window.localStorage.getItem(storageKey));
+    const value: unknown = JSON.parse(text);
+    return isFields(value) && isText(value.owner) ? value.owner : null;
+  } catch {
+    return null;
+  }
+}
+
+/** [text] read as [owner]'s stored conversation: the empty one where it does not name [owner]. */
+export function ownConversation(text: string | null, owner: string): Conversation {
+  return text !== null && ownerOf(text) === owner ? parseConversation(text) : emptyConversation;
+}
+
+/** What this browser keeps as the conversation, or null where it keeps none or cannot be read. */
+export function storedText(): string | null {
+  try {
+    return window.localStorage.getItem(storageKey);
+  } catch {
+    return null;
+  }
+}
+
+/** Calls [changed] when another tab, or an account's claim, changes what [storedText] reads. */
+export function subscribeToStored(changed: () => void) {
+  window.addEventListener("storage", changed);
+  window.addEventListener(claimedEvent, changed);
+  return () => {
+    window.removeEventListener("storage", changed);
+    window.removeEventListener(claimedEvent, changed);
+  };
+}
+
+/** The conversation this browser keeps for [owner], or the empty one where storage cannot be read. */
+export function loadConversation(owner: string): Conversation {
+  try {
+    return ownConversation(window.localStorage.getItem(storageKey), owner);
   } catch {
     return emptyConversation;
   }
+}
+
+/** Whether this browser keeps no conversation of [owner]'s; false where storage cannot be read. */
+export function isForgotten(owner: string): boolean {
+  try {
+    const text = window.localStorage.getItem(storageKey);
+    return text === null || ownerOf(text) !== owner;
+  } catch {
+    return false;
+  }
+}
+
+/** Where conversations stored with no account named, and not known to be anyone's, are kept unread. */
+const unclaimedKey = "knowno.assistant.unclaimed";
+
+/** Moves a kept conversation that names no account out of the chat's way, keeping it unread. */
+export function setAsideUnnamed() {
+  try {
+    const text = window.localStorage.getItem(storageKey);
+    if (text === null || ownerOf(text) !== null) return;
+    let aside: unknown = null;
+    try {
+      aside = JSON.parse(window.localStorage.getItem(unclaimedKey) ?? "null");
+    } catch {
+      // Nothing readable was set aside before.
+    }
+    const before: unknown[] = Array.isArray(aside) ? aside : [];
+    window.localStorage.setItem(unclaimedKey, JSON.stringify([...before, text]));
+    window.localStorage.removeItem(storageKey);
+  } catch {
+    // Storage refused: the conversation stays where it is, read as no one's.
+  }
+}
+
+/** Forgets the conversation this browser keeps for the account it names, and where its list stood. */
+export function forgetConversation() {
+  setAsideUnnamed();
+  try {
+    window.localStorage.removeItem(storageKey);
+    window.sessionStorage.removeItem(scrollKey);
+  } catch {
+    // Storage refused: it keeps no conversation either.
+  }
+}
+
+/** Every note the turns of [conversation] name by its id. */
+function deckIdsOf(conversation: Conversation): string[] {
+  const ids = conversation.turns.flatMap((turn) => {
+    if (turn.role === "context") return [turn.deckId];
+    if (turn.role === "user") return [];
+    return turn.proposals.flatMap(({ proposal, added }) => [proposal.deck.id, added?.deck.id]);
+  });
+  return [...new Set(ids.filter((id) => typeof id === "string"))];
+}
+
+/**
+ * Leaves this browser no conversation but [owner]'s, the account signed in: another account's is
+ * forgotten. One stored before conversations named their account is named [owner]'s, unless it
+ * names a note [ownsDecks] finds is not [owner]'s: that one is set aside. While that cannot be
+ * known, it waits for the next page, read as no one's.
+ */
+export async function claimConversation(
+  owner: string,
+  ownsDecks: (ids: string[]) => Promise<boolean | null>,
+) {
+  const read = () => {
+    try {
+      return window.localStorage.getItem(storageKey);
+    } catch {
+      return null;
+    }
+  };
+  const text = read();
+  if (text === null) return;
+  const named = ownerOf(text);
+  if (named !== null) {
+    if (named !== owner) forgetConversation();
+    return;
+  }
+  const conversation = parseConversation(text);
+  const decks = deckIdsOf(conversation);
+  const owns = decks.length === 0 || (await ownsDecks(decks));
+  // Another tab, or a message sent meanwhile, may have settled it.
+  if (owns === null || read() !== text) return;
+  if (!owns) {
+    setAsideUnnamed();
+    return;
+  }
+  keep(conversation, owner);
+  window.dispatchEvent(new Event(claimedEvent));
 }
 
 /** [conversation] as it is stored: the reply alone, no turn's passing status line. */
@@ -363,17 +499,34 @@ function stored(conversation: Conversation): Conversation {
   };
 }
 
-/** Keeps [conversation] in this browser; whether the browser kept it. */
-export function storeConversation(conversation: Conversation): boolean {
+/** Writes [conversation] as [owner]'s; whether the browser kept it. */
+function keep(conversation: Conversation, owner: string): boolean {
   try {
-    if (conversation.turns.length === 0 && conversation.draft === "")
-      window.localStorage.removeItem(storageKey);
-    else
-      window.localStorage.setItem(
-        storageKey,
-        JSON.stringify({ version: 1, ...stored(conversation) }),
-      );
+    window.localStorage.setItem(
+      storageKey,
+      JSON.stringify({ version: 1, owner, ...stored(conversation) }),
+    );
     return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Keeps [conversation] in this browser as [owner]'s; whether the browser kept it. A page left open
+ * under an account that signed out writes nothing over the next one's.
+ */
+export function storeConversation(conversation: Conversation, owner: string): boolean {
+  try {
+    const text = window.localStorage.getItem(storageKey);
+    const named = text === null ? owner : ownerOf(text);
+    if (named !== null && named !== owner) return false;
+    if (conversation.turns.length === 0 && conversation.draft === "") {
+      if (named !== null) window.localStorage.removeItem(storageKey);
+      return true;
+    }
+    if (named === null) setAsideUnnamed();
+    return keep(conversation, owner);
   } catch {
     return false;
   }
@@ -381,3 +534,9 @@ export function storeConversation(conversation: Conversation): boolean {
 
 /** The storage key, for a listener that hears another tab change it. */
 export const conversationKey = storageKey;
+
+/** What this tab hears once the kept conversation, which named no account, is the signed-in one's. */
+export const claimedEvent = "knowno.assistant.claimed";
+
+/** Where the message list's scroll is kept while the chat is left for a note (#711). */
+export const scrollKey = "knowno.assistant.scroll";

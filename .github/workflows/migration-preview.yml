@@ -1,15 +1,16 @@
 name: migration preview
 
-# On a pull request that touches supabase/migrations/, make preview-migrations applies main's
+# On a pull request that touches supabase/migrations/, make preview-migrations applies dev's
 # migrations to a throwaway local stack, loads supabase/preview-seed.sql, applies the pull request's
 # migrations and writes what changed, which this job posts as its summary on the pull request
 # (server.md). It is not a required check: it fails when a migration fails on the seeded data, and
-# its report is for the reviewer. It reads only the repository, so it holds no secret.
+# its report is for the reviewer. A draft is not previewed. It reads only the repository, so it holds no secret.
 #
 # Dependabot moves the `uses:` pins. The runner label and the CLI and Deno versions are those of
 # ci.yml's ubuntu jobs, and move in the same pull request as theirs.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'supabase/migrations/**'
 
@@ -17,10 +18,12 @@ permissions: read-all
 
 jobs:
   preview:
+    concurrency: { group: lane-web-e2e, queue: max, cancel-in-progress: false }
     name: make preview-migrations
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     steps:
-      # The script reads main as the merge commit's first parent, as scripts/check-migration-order.ts does.
+      # The script reads dev as the merge commit's first parent, as scripts/check-migration-order.ts does.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2

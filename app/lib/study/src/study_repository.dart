@@ -27,6 +27,21 @@ class StudyRepository {
     TableUpdateQuery.onAllTables([_db.cards, _db.cardMemories, _db.reviews]),
   );
 
+  /// An event after each write to a row the study day is read from, before the
+  /// write's own future completes.
+  Stream<void> get dayChanges => _db.tableUpdates(
+    TableUpdateQuery.onAllTables([
+      _db.decks,
+      _db.cards,
+      _db.cardMemories,
+      _db.reviews,
+      _db.studySettings,
+    ]),
+  );
+
+  /// Completes once every write [queueWrite] was given has finished.
+  Future<void> get written async => _writing;
+
   /// The last write [queueWrite] queued while it runs; each runs after the
   /// one before.
   Future<void>? _writing;
@@ -79,6 +94,28 @@ class StudyRepository {
           for (final row in await query.get()) CardId(row.cardId): stateOf(row),
         };
       });
+
+  /// The stored state of every reviewed card of [decks], deleted ones left out.
+  Future<Map<CardId, CardState>> statesIn(DeckSelection decks) => _read(
+    () async {
+      final query =
+          _db.select(_db.cardMemories).join([
+            innerJoin(
+              _db.cards,
+              _db.cards.id.equalsExp(_db.cardMemories.cardId),
+              useColumns: false,
+            ),
+          ])..where(
+            _db.cards.deckId.isIn([for (final deck in decks.ids) deck.value]) &
+                _db.cards.deletedAt.isNull(),
+          );
+      return {
+        for (final row in await query.get())
+          if (row.readTable(_db.cardMemories) case final memory)
+            CardId(memory.cardId): stateOf(memory),
+      };
+    },
+  );
 
   /// Stores [reviews] of [card], then the state [fold] computes from every
   /// stored review of it, in one transaction, each row edited [at] and left
@@ -223,6 +260,30 @@ class StudyRepository {
         ),
     ];
   });
+
+  /// Every answer to each of [cards], in the order `Scheduler.fold` takes them;
+  /// a card without one is absent.
+  Future<Map<CardId, List<GivenAnswer>>> answersTo(List<CardId> cards) =>
+      _read(() async {
+        final rows =
+            await (_db.select(_db.reviews)..where(
+                  (row) =>
+                      row.cardId.isIn([for (final card in cards) card.value]),
+                ))
+                .get();
+        rows.sort((a, b) {
+          final byTime = a.reviewedAt.compareTo(b.reviewedAt);
+          return byTime != 0 ? byTime : a.id.compareTo(b.id);
+        });
+        final answers = <CardId, List<GivenAnswer>>{};
+        for (final row in rows) {
+          (answers[CardId(row.cardId)] ??= []).add((
+            answer: answerOf(row.rating),
+            at: row.reviewedAt,
+          ));
+        }
+        return answers;
+      });
 
   /// The time of the latest answer given before [end], or null
   /// when there is none: one probe of the index on `reviewed_at`.

@@ -20,6 +20,9 @@ final purchaseStoreProvider = Provider<PurchaseStore>(
   (ref) => const UnavailablePurchaseStore(),
 );
 
+/// The time now, against which a plan's renewal is past; tests replace it.
+final planClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
 /// What the app knows of the account's plan.
 sealed class PlanView {
   const PlanView();
@@ -44,8 +47,9 @@ final class PlanUnknown extends PlanView {
 }
 
 /// The account's plan, kept as the server answers it: read when an account
-/// signs in and again after a purchase or a restore. It names the store's
-/// customer as the signed-in user and forgets it at sign-out.
+/// signs in and again after a purchase or a restore. Where the answer is behind
+/// the store, the server is asked to sync. It names the store's customer as the
+/// signed-in user and forgets it at sign-out.
 final planProvider = NotifierProvider<PlanController, PlanView>(
   PlanController.new,
 );
@@ -84,7 +88,27 @@ class PlanController extends Notifier<PlanView> {
     }
   }
 
+  /// Reads the plan and, once, has the server sync and reads again where the
+  /// answer is behind the store: a notice that never came is made up for here.
   Future<void> _read(UserId user, int epoch) async {
+    await _ask(user, epoch);
+    if (epoch != _epoch || !await _behindStore(state)) return;
+    if (epoch != _epoch) return;
+    await ref.read(planServerProvider).sync();
+    await _ask(user, epoch);
+  }
+
+  /// Whether [view] shows a renewal that is past, or the free plan to a user
+  /// the store says holds 플러스.
+  Future<bool> _behindStore(PlanView view) async {
+    if (view is! PlanKnown) return false;
+    final standing = view.standing;
+    if (standing.canBuy) return ref.read(purchaseStoreProvider).holdsPlus();
+    final renews = standing.renewsOn;
+    return renews != null && renews.isBefore(ref.read(planClockProvider)());
+  }
+
+  Future<void> _ask(UserId user, int epoch) async {
     PlanView next;
     try {
       next = PlanKnown(await ref.read(planServerProvider).read(user));
@@ -132,12 +156,15 @@ String? restoreMessage(AppLocalizations l10n, PlanView view) => switch (view) {
   PlanLoading() || PlanUnknown() => null,
 };
 
-/// Opens the purchase sheet for the photo import's limit, or null while the
-/// plan is not the free one: an admin, a 무제한 holder, a paid plan and an
-/// unknown plan are never offered a purchase.
+/// Opens the purchase sheet, or null where there is nothing to offer: a build
+/// whose store cannot sell, and an admin, a 무제한 holder, a paid plan or an
+/// unknown plan. Everything that leads to a purchase asks here.
 final purchaseOfferProvider = Provider<Future<void> Function(BuildContext)?>((
   ref,
 ) {
   final plan = ref.watch(planProvider);
-  return plan is PlanKnown && plan.standing.canBuy ? showPlusSheet : null;
+  final sells = ref.watch(purchaseStoreProvider).ready;
+  return sells && plan is PlanKnown && plan.standing.canBuy
+      ? showPlusSheet
+      : null;
 });

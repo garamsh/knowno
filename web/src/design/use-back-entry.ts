@@ -9,7 +9,15 @@ type Layer = {
   back: () => void;
   /** Whether the history entry pushed for it is still in the history. */
   held: boolean;
+  /** The path its entry was pushed on. */
+  path: string;
 };
+
+/**
+ * Whether the history stands on another page than [layer]'s, as after a back over several entries
+ * at once: its entry is behind, and no traversal or push for it is made.
+ */
+const left = (layer: Layer) => layer.path !== window.location.pathname;
 
 const layers: Layer[] = [];
 /** Entries of dialogs that closed in this commit, which a dialog opening in it takes over. */
@@ -34,6 +42,7 @@ function onPopState() {
   const top = layers.at(-1);
   if (!top?.held) return;
   top.held = false;
+  if (left(top)) return;
   // Rendered at once, so a dialog that closed has left `layers` before it is looked for.
   flushSync(top.back);
   if (layers.includes(top)) {
@@ -64,13 +73,14 @@ export function useBackEntry(back: () => void): void {
         latest.current();
       },
       held: true,
+      path: window.location.pathname,
     };
     if (spare > 0) spare -= 1;
     else window.history.pushState(null, "");
     layers.push(layer);
     return () => {
       layers.splice(layers.indexOf(layer), 1);
-      if (!layer.held) return;
+      if (!layer.held || left(layer)) return;
       spare += 1;
       // After the commit's other effects, so a dialog opening in it has taken its entry over.
       queueMicrotask(() => {
