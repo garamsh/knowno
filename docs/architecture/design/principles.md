@@ -85,7 +85,7 @@ Applied today:
 - A large figure is `figure`, about −2% tracking and tabular digits, its unit, such as 장 or 분, right after it, smaller and `muted`.
 - Coral is the mascot's alone, but for today's dot on 홈 and its label (`todayMark`, `todayText`); `accent` the one coloured word and mark; `primary` the one fill. Green and red mean 안다 and 모른다 alone; a selection, sync and a read photo take `accent` or the word alone.
 - Hidden content shows as nothing, never as a grey bar that reads as loading: an empty blank is a gap over an underline; on study's cards and the card list, what study hides is on the hatch, never a solid fill ([ADR 0176](../adr/0176-start-study-s-front-at-a-size-its-length-gives-and-draw-what-study-hides-on-the-hatch.md)).
-- The web's intro page is no screen of the app: its illustrations, its type sizes and the green and red tints as its cards' paper are its own ([ADR 0307](../adr/0307-open-the-intro-page-at-the-root-to-a-visitor-with-no-session-through-the-proxy.md), [`web-intro.md`](../web-intro.md)).
+- The web's intro page is no screen of the app: its illustrations, its type sizes, its amber button and the green and red tints as its cards' paper are its own ([ADR 0307](../adr/0307-open-the-intro-page-at-the-root-to-a-visitor-with-no-session-through-the-proxy.md), [`web-intro.md`](../web-intro.md)).
 - Never: a gradient, glass blur, or an emoji or illustration as decoration, the mascot's expressions at [`brand.md`](brand.md)'s moments being the one exception ([ADR 0141](../adr/0141-polish-the-coral-mascot-make-coral-the-primary-action-and-place-its-expressions-on-both-clients.md)); an icon in a tinted square; a second chip style; everything centred.
 - Targets are at least `AppSize.tapTarget`.
 

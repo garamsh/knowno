@@ -23,7 +23,7 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 - The response is `private, no-store`, set by the proxy over what Next.js sends for a prerendered page.
 - Only a page load gets the page. The client router's moves and prefetches of `/`, which the browser marks `Sec-Fetch-Dest: empty`, go to `/login`, and the links between this page, `/login` and the legal pages load the page anew. The router therefore never holds the intro page as `/` when a sign-in opens 홈 there.
 - The page is listed by search engines at `https://knowno.app/`.
-- The page's design departs from the screens' rules where the owner's drawing does, and nowhere else does: its sentences are in 합쇼체, its three type sizes are its own, it draws the mascot more than once and in two drawings of its own, and its pictures use the green and red tints as paper.
+- The page's design departs from the screens' rules where the owner's drawing does, and nowhere else does: its sentences are in 합쇼체, its four type sizes are its own, its button is amber in both themes, flat and in Pretendard rather than the shared one, it draws the mascot more than once and in two drawings of its own, and its pictures use the green and red tints as paper.
 
 ## Consequences
 

@@ -40,7 +40,6 @@ const pairs: [string, string, string][] = [
   ["a card list's revealed part on the hatch's ground", "ink-2", "hatch"],
   ["a card list's revealed part on the hatch's stripes", "ink-2", "hatch-stripe"],
   ["the intro page's words on the hero", "on-hero", "hero"],
-  ["the intro page's start button's label on its fill", "on-hero-button", "hero-button"],
   ["the intro page's sentence on the surface", "ink-2", "surface"],
   ["a word on the intro page's amber paper", "ink", "tint-amber"],
   ["a word on the intro page's green paper", "ink", "tint-green"],
@@ -131,6 +130,26 @@ const statePairs: [string, string, string, string][] = [
   ["the coach's 다음 on its fill", "on-primary", "primary", "on-primary"],
   ["Google's label on its fill", "google-label", "google-fill", "google-label"],
 ];
+
+/** The intro page's start button, amber in both themes by a fill of its own in each. */
+const startButton = {
+  light: { label: "ink", fill: "tint-amber" },
+  dark: { label: "on-ink", fill: "recall-fair" },
+} as const;
+
+describe("the intro page's start button", () => {
+  it.each(["light", "dark"] as const)(
+    "meets WCAG AA at rest, hovered and pressed, and 3:1 against the hero, in the %s theme",
+    (theme) => {
+      const set = themes[theme];
+      const label = set.get(startButton[theme].label) ?? "";
+      const fill = set.get(startButton[theme].fill) ?? "";
+      expect(contrast(label, fill)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(label, layered(fill, label, stateShare))).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(fill, set.get("hero") ?? "")).toBeGreaterThanOrEqual(3);
+    },
+  );
+});
 
 describe("the text of a hovered or pressed control", () => {
   it("is measured under a layer that darkens its fill", () => {

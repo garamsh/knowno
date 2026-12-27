@@ -78,7 +78,7 @@ The colours are cobalt ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-
 | wholeFront | 20 / 28 / 700 | a 글's front on a whole card ([ADR 0145](../adr/0145-redraw-the-screens-for-the-coral-mascot-rounder-with-one-current-tab-two-chart-colours-and-one-way-out-of-an-empty-state.md)) |
 | wholeAdded | 18 / 26 / 600 | the part the reveal adds to a whole card |
 
-The web's intro page alone has three more, in Pretendard and in `rem`, each growing with the window between a phone's size and a wide screen's ([ADR 0307](../adr/0307-open-the-intro-page-at-the-root-to-a-visitor-with-no-session-through-the-proxy.md)): `intro-title` from 46 to 94 at 800, `intro-heading` from 34 to 58 at 800, and `intro-body` from 18 to 24 at 500.
+The web's intro page alone has four more, in Pretendard and in `rem`, each growing with the window between a phone's size and a wide screen's ([ADR 0307](../adr/0307-open-the-intro-page-at-the-root-to-a-visitor-with-no-session-through-the-proxy.md)): `intro-title` from 46 to 94 at 800, `intro-heading` from 34 to 58 at 800, `intro-body` from 18 to 24 at 500, and `intro-action`, its button's, from 20 to 28 at 800.
 
 ### Scales
 

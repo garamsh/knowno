@@ -24,7 +24,10 @@ test.describe("without a session", () => {
     test(`/ answers ${reader} with the intro page, listed and kept by no cache`, async ({
       request,
     }) => {
-      const options = { maxRedirects: 0, headers: userAgent ? { "user-agent": userAgent } : {} };
+      const options = {
+        maxRedirects: 0,
+        ...(userAgent && { headers: { "user-agent": userAgent } }),
+      };
       const response = await request.get("/", options);
       expect(response.status()).toBe(200);
       expect(response.headers()["cache-control"]).toMatch(/^private,.*no-store/);
@@ -166,11 +169,23 @@ test.describe("around a session", () => {
     baseURL,
   }) => {
     if (!baseURL) throw new Error("baseURL is unset");
-    const cookie = (await session()).map(({ name, value }) => `${name}=${value}`).join("; ");
+    const { hostname } = new URL(baseURL);
     const visitor = await playwright.request.newContext({ baseURL });
     const user = await playwright.request.newContext({
       baseURL,
-      extraHTTPHeaders: { cookie },
+      // In the cookie jar: a cookie header of our own is dropped when a redirect is followed.
+      storageState: {
+        cookies: (await session()).map((cookie) => ({
+          ...cookie,
+          domain: hostname,
+          path: "/",
+          expires: -1,
+          httpOnly: false,
+          secure: false,
+          sameSite: "Lax" as const,
+        })),
+        origins: [],
+      },
     });
     const kinds: Record<string, string>[] = [
       { "sec-fetch-dest": "document" },
@@ -198,8 +213,14 @@ test.describe("around a session", () => {
         }
       };
       const asUser = async () => {
-        const response = await user.get("/", { headers, maxRedirects: 0 });
-        expect(response.status()).toBe(200);
+        // Next.js first sends a router's request to the same path with its `_rsc` key.
+        const response = await user.get("/", { headers });
+        // Next.js answers 404 to a whole page asked for ahead where parts of it are drawn on request,
+        // so a prefetch of `/` is held to what another of the user's pages answers.
+        const other = await user.get("/account", { headers });
+        expect({ headers, status: response.status() }).toEqual({ headers, status: other.status() });
+        if (!("next-router-prefetch" in headers)) expect(response.status()).toBe(200);
+        expect(new URL(response.url()).pathname).toBe("/");
         const body = await response.text();
         expect(body).not.toContain(sentence);
         if (headers["sec-fetch-dest"] === "document") {

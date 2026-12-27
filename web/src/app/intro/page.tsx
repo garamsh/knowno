@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
 import { LockupOnHero, Mascot } from "@/design/brand";
-import { buttonClass } from "@/design/button";
 import { PageLoadLink } from "@/design/page-load-link";
 import { LegalLinks, SellerInfo } from "@/features/legal";
 
@@ -65,11 +64,12 @@ const prices = [
   ["사진으로 카드 만들기", "한 달 1장까지 무료"],
 ] as const;
 
+/** The drawing's button, amber on the hero with no edge under it, where the shared one is white on an edge (ADR 0307). */
 function StartLink({ className }: { className: string }) {
   return (
     <PageLoadLink
       href="/login"
-      className={`${buttonClass("onHero", "cta")} w-60 max-w-full ${className}`}
+      className={`pressable inline-block max-w-full rounded-chip bg-tint-amber px-8 py-4 text-center text-intro-action break-keep text-ink outline-offset-2 outline-on-hero focus-visible:outline-2 md:px-10 md:py-5 dark:bg-recall-fair dark:text-on-ink ${className}`}
     >
       무료로 시작하기
     </PageLoadLink>
@@ -85,7 +85,7 @@ export default function IntroPage() {
           <LockupOnHero className="h-auto w-34 min-w-0 md:w-41" />
           <PageLoadLink
             href="/login"
-            className="flex min-h-tap-target shrink-0 items-center text-headline outline-on-hero focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="flex min-h-tap-target shrink-0 items-center text-body-strong font-extrabold md:text-whole-front outline-on-hero focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             로그인
           </PageLoadLink>
