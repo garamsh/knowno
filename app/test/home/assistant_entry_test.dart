@@ -114,7 +114,11 @@ void main() {
       await tab('Notes');
       expect(entry, findsNothing);
       expect(shownText('Tap Malangi to chat any time'), findsNothing);
-      expect(shownText('New note'), findsOneWidget, reason: 'as with none');
+      expect(
+        find.byTooltip('New note'),
+        findsOneWidget,
+        reason: 'as with none',
+      );
       await tester.tap(shownText('Alpha'));
       await tester.pumpAndSettle();
       expect(find.byType(DeckScreen), findsOneWidget);

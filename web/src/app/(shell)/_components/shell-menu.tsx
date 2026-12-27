@@ -1,39 +1,49 @@
 "use client";
 
-import { ChartColumn, House, type LucideIcon, NotebookText } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { AppIcon } from "@/design/app-icon";
 import { BrandMark } from "@/design/brand";
 import { FittedLine } from "@/design/fitted-line";
+import type { AppGlyph } from "@/design/icon-drawings";
 
 /** A page the menus open, and whether a path is that page or below it. */
-type Item = { href: string; label: string; Icon: LucideIcon; current: (path: string) => boolean };
+type Item = { href: string; label: string; icon: AppGlyph; current: (path: string) => boolean };
 
 // 홈 sits in the middle; 노트 is current on a note's page too (ADR 0165).
 const items: readonly Item[] = [
   {
     href: "/record",
     label: "기록",
-    Icon: ChartColumn,
+    icon: "analysis",
     current: (path) => path.startsWith("/record"),
   },
   {
     href: "/",
     label: "홈",
-    Icon: House,
+    icon: "home",
     current: (path) => path === "/",
   },
   {
     href: "/decks",
     label: "노트",
-    Icon: NotebookText,
+    icon: "notes",
     current: (path) => path.startsWith("/decks"),
   },
 ];
 
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
+
+/** A menu item's icon: the current one's in its own colours, another's in one quiet colour. */
+function ItemIcon({ icon, selected }: { icon: AppGlyph; selected: boolean }) {
+  return selected ? (
+    <AppIcon name={icon} />
+  ) : (
+    <AppIcon name={icon} oneColour className="size-6 text-quiet-icon" />
+  );
+}
 
 /** The place of a menu item's icon, the current one's a quiet tint of the primary. */
 function Pill({ selected, children }: { selected: boolean; children: ReactNode }) {
@@ -75,7 +85,7 @@ export function SideMenuAt({ path, profile }: { path: string | null; profile?: R
         >
           <BrandMark mark="lockup" alt="" className="h-7 w-auto" />
         </Link>
-        {items.map(({ href, label, Icon, current }) => {
+        {items.map(({ href, label, icon, current }) => {
           const selected = path !== null && current(path);
           return (
             <Link
@@ -85,7 +95,7 @@ export function SideMenuAt({ path, profile }: { path: string | null; profile?: R
               className={`pressable flex min-h-tap-target items-center gap-3 rounded-field text-label ${selected ? "text-accent" : "text-ink-2"} ${focus}`}
             >
               <Pill selected={selected}>
-                <Icon aria-hidden className="size-5" strokeWidth={selected ? 2.2 : 2} />
+                <ItemIcon icon={icon} selected={selected} />
               </Pill>
               {label}
             </Link>
@@ -97,7 +107,10 @@ export function SideMenuAt({ path, profile }: { path: string | null; profile?: R
   );
 }
 
-/** The menu below 1024 px wide: 기록, 홈 and 노트, their names alone, in a bar floating on its edge. */
+/**
+ * The menu below 1024 px wide: 기록, 홈 and 노트, each its icon over its name, the current one's in
+ * its own colours over its name in the accent, in a bar floating on its edge.
+ */
 export function TabBar() {
   return <TabBarAt path={usePathname()} />;
 }
@@ -107,17 +120,18 @@ export function TabBarAt({ path }: { path: string | null }) {
   return (
     <nav
       aria-label="주 메뉴"
-      className="fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1rem,env(safe-area-inset-bottom))] left-[max(1rem,env(safe-area-inset-left))] z-10 grid min-h-tab-bar grid-cols-3 rounded-button bg-bar shadow-row lg:hidden"
+      className="fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1rem,env(safe-area-inset-bottom))] left-[max(1rem,env(safe-area-inset-left))] z-10 grid min-h-tab-bar grid-cols-3 rounded-bar bg-bar shadow-row lg:hidden"
     >
-      {items.map(({ href, label, current }) => {
+      {items.map(({ href, label, icon, current }) => {
         const selected = path !== null && current(path);
         return (
           <Link
             key={href}
             href={href}
             aria-current={selected ? "page" : undefined}
-            className={`pressable flex items-center justify-center rounded-button text-label ${selected ? "text-accent" : "text-ink-2"} ${focus} focus-visible:-outline-offset-2`}
+            className={`pressable flex flex-col items-center justify-center gap-1 rounded-bar text-caption ${selected ? "text-accent" : "text-ink-2"} ${focus} focus-visible:-outline-offset-2`}
           >
+            <ItemIcon icon={icon} selected={selected} />
             <FittedLine className="text-center">{label}</FittedLine>
           </Link>
         );

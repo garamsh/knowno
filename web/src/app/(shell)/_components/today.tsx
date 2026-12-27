@@ -241,9 +241,7 @@ function AddCards({ decks }: { decks: Deck[] }) {
   const [only] = decks;
   return (
     <Link
-      href={
-        decks.length === 1 && only ? `/decks/${encodeURIComponent(only.id)}?adding=1` : "/decks"
-      }
+      href={decks.length === 1 && only ? `/decks/${encodeURIComponent(only.id)}#adding` : "/decks"}
       className={`${buttonClass("primary", "cta")} w-full`}
     >
       {decks.length === 1 ? "카드 추가" : "노트에서 카드 추가"}
@@ -278,7 +276,7 @@ function Home({
   // A block, so that what the scene keeps clear of is the mascot's whole box.
   const figure = (
     <span {...sceneClear} className="block">
-      <Mascot expression={mascot} className={homeMascot} />
+      <Mascot plays expression={mascot} className={homeMascot} />
     </span>
   );
   return (

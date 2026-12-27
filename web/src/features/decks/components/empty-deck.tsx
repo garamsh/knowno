@@ -1,6 +1,6 @@
 import { Mascot } from "@/design/brand";
 import { buttonClass } from "@/design/button";
-import { arriveWith } from "@/design/use-address";
+import { arriveAt } from "@/design/use-address";
 
 /**
  * A deck's page while the deck holds no card: the sleepy mascot at `mascot-medium` over the phone's
@@ -20,7 +20,7 @@ export function EmptyDeck() {
       <button
         type="button"
         onClick={() => {
-          arriveWith("adding", "1");
+          arriveAt("adding");
         }}
         className={`${buttonClass("primary", "cta")} w-full`}
       >

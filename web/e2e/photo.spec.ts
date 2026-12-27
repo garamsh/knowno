@@ -293,6 +293,12 @@ test("normalises each photo, tells of a 502 over the cards of the rest, retries 
   await page.getByRole("radio", { name: "새 노트", exact: true }).click();
   await page.getByRole("button", { name: "카드 5장 추가", exact: true }).click();
   await page.getByRole("textbox", { name: "이름", exact: true }).fill("사진 노트");
+  // The router's reads answer late, as under load: the backs that close the sheets then come
+  // one after another before any of them lands (the save once ended on the note it left).
+  await page.route(/[?&]_rsc=/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    await route.continue();
+  });
   await page.getByRole("button", { name: "만들기", exact: true }).click();
   await expect(page.getByRole("heading", { name: "사진 노트", exact: true })).toBeVisible();
 
