@@ -219,6 +219,9 @@ Widget composeApp(
       photoLimitOfferProvider.overrideWith(
         (ref) => ref.watch(purchaseOfferProvider),
       ),
+      cardReportProvider.overrideWith(
+        (ref) => ref.watch(sharingServiceProvider)?.reportMadeCard,
+      ),
       appVersionProvider.overrideWithValue(version),
       accountDataProvider.overrideWithValue(sync),
       syncControllerProvider.overrideWithValue(sync),

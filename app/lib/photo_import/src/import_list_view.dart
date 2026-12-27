@@ -30,6 +30,7 @@ class ImportListView extends StatefulWidget {
     required this.onCancel,
     required this.onRetake,
     required this.retakeLabel,
+    required this.onReport,
     required this.onAddPhotos,
     required this.onSave,
   });
@@ -59,6 +60,9 @@ class ImportListView extends StatefulWidget {
   /// What the retake is called: "다시 찍기", or "다시 선택" for a photo
   /// from the album.
   final String retakeLabel;
+
+  /// Reports one of the cards; null where the app cannot.
+  final VoidCallback? onReport;
 
   /// Adds more photos to the import; null once it holds as many as it can.
   final VoidCallback? onAddPhotos;
@@ -148,13 +152,22 @@ class _ImportListViewState extends State<ImportListView> {
           onPressed: widget.onCancel,
         ),
         actions: [
-          if (widget.onRetake case final onRetake?)
+          if (widget.onRetake != null || widget.onReport != null)
             PopupMenuButton<VoidCallback>(
               tooltip: l10n.importActions,
               icon: const Icon(LucideIcons.ellipsisVertical),
               onSelected: (action) => action(),
               itemBuilder: (_) => [
-                PopupMenuItem(value: onRetake, child: Text(widget.retakeLabel)),
+                if (widget.onRetake case final onRetake?)
+                  PopupMenuItem(
+                    value: onRetake,
+                    child: Text(widget.retakeLabel),
+                  ),
+                if (widget.onReport case final onReport?)
+                  PopupMenuItem(
+                    value: onReport,
+                    child: Text(l10n.reportCardMenu),
+                  ),
               ],
             ),
         ],

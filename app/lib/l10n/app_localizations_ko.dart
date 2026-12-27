@@ -1064,6 +1064,21 @@ class AppLocalizationsKo extends AppLocalizations {
   String get reportDeck => '노트 신고';
 
   @override
+  String get reportCardMenu => '만든 카드 신고하기';
+
+  @override
+  String get reportCardPick => '신고할 카드';
+
+  @override
+  String get reportCardNext => '다음';
+
+  @override
+  String get reportCardReason => '신고 이유';
+
+  @override
+  String get reportCardSent => '만든 카드의 내용도 함께 보내요';
+
+  @override
   String get reportConfirm => '신고';
 
   @override

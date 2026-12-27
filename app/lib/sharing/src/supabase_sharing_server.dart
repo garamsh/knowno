@@ -111,6 +111,19 @@ final class SupabaseSharingServer implements SharingServer {
       });
 
   @override
+  Future<void> reportCard(
+    ReportReason reason, {
+    required List<Content> front,
+    required List<Content> back,
+  }) => _request(() async {
+    await _client.from('card_reports').insert({
+      'reason': reason.name,
+      'front': jsonDecode(encodeContent(front)),
+      'back': jsonDecode(encodeContent(back)),
+    });
+  });
+
+  @override
   Future<AiHidden?> aiHidden(DeckId deck) => _request(() async {
     final state = await _client.rpc<Object?>(
       'my_triage_state',

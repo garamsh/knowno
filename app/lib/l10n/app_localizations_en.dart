@@ -1161,6 +1161,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reportDeck => 'Report note';
 
   @override
+  String get reportCardMenu => 'Report a card';
+
+  @override
+  String get reportCardPick => 'Which card?';
+
+  @override
+  String get reportCardNext => 'Next';
+
+  @override
+  String get reportCardReason => 'Why are you reporting this card?';
+
+  @override
+  String get reportCardSent => 'What the card says is sent with your report.';
+
+  @override
   String get reportConfirm => 'Report';
 
   @override
