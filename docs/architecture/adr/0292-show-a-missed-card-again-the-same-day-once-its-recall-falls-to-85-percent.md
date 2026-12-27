@@ -1,6 +1,6 @@
 # ADR 0292: Show a missed card again the same day once its recall falls to 85%
 
-> Status: accepted
+> Status: accepted; its card known next shown on a later day superseded by ADR-0329
 > Date: 2026-12-27
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

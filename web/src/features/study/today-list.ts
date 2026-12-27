@@ -18,9 +18,9 @@ export type DayAnswer = { cardId: CardId; answer: Answer; reviewedAt: number };
 /**
  * Where each of [cards] stands in [day]'s list, through the engine's `today` (engine.md): from
  * the due time of its stored state in [states], none for a card never reviewed, and its
- * [answers] of the day, in any order. A card is "left" when its latest answer in the day is
- * "모른다", or when it has none and falls due before the day ends; "done" when its latest answer
- * in the day is "안다"; otherwise "absent". The engine counts whole seconds, so times are
+ * [answers] of the day, in any order. A card is "done" when an answer in the day is
+ * "안다", whatever the answers after it; "left" when every one is "모른다", or when it has none and
+ * falls due before the day ends; otherwise "absent". The engine counts whole seconds, so times are
  * truncated. The engine module must be loaded: `loadEngine` in the browser, `loadServerEngine`
  * on the server.
  */
@@ -62,9 +62,9 @@ export function todayOf(
 export type DayPlan<C> = {
   /** The queue, and the due cards that wait for a later day, earliest due first. */
   selected: SelectedQueue<C> & { waiting: C[] };
-  /** The cards answered "모른다" last today, which their state no longer makes due. */
+  /** The cards answered "모른다" every time today, which their state no longer makes due. */
   relearn: C[];
-  /** The cards of the day's plan answered "안다" last today. */
+  /** The cards of the day's plan with an "안다" today: one shown again and missed after it stays (ADR 0329). */
   done: Set<CardId>;
   /**
    * The cards studied past the day's plan (`StudyDay.extra`), whatever their latest answer:

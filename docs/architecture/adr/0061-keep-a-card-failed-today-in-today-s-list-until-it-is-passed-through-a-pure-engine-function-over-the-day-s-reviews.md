@@ -1,6 +1,6 @@
 # ADR 0061: Keep a card failed today in today's list until it is passed, through a pure engine function over the day's reviews
 
-> Status: accepted
+> Status: accepted; its card done by the day's latest review superseded by ADR-0329
 > Date: 2026-10-18
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

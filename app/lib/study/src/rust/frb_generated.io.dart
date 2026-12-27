@@ -41,6 +41,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MemoryParts dco_decode_box_autoadd_memory_parts(dynamic raw);
 
   @protected
+  Repeat dco_decode_box_autoadd_repeat(dynamic raw);
+
+  @protected
   Schedule dco_decode_box_autoadd_schedule(dynamic raw);
 
   @protected
@@ -128,10 +131,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MemoryParts? dco_decode_opt_box_autoadd_memory_parts(dynamic raw);
 
   @protected
+  Repeat? dco_decode_opt_box_autoadd_repeat(dynamic raw);
+
+  @protected
   Schedule? dco_decode_opt_box_autoadd_schedule(dynamic raw);
 
   @protected
   Quantity dco_decode_quantity(dynamic raw);
+
+  @protected
+  Repeat dco_decode_repeat(dynamic raw);
 
   @protected
   ReviewRecord dco_decode_review_record(dynamic raw);
@@ -171,6 +180,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   MemoryParts sse_decode_box_autoadd_memory_parts(SseDeserializer deserializer);
+
+  @protected
+  Repeat sse_decode_box_autoadd_repeat(SseDeserializer deserializer);
 
   @protected
   Schedule sse_decode_box_autoadd_schedule(SseDeserializer deserializer);
@@ -276,10 +288,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  Repeat? sse_decode_opt_box_autoadd_repeat(SseDeserializer deserializer);
+
+  @protected
   Schedule? sse_decode_opt_box_autoadd_schedule(SseDeserializer deserializer);
 
   @protected
   Quantity sse_decode_quantity(SseDeserializer deserializer);
+
+  @protected
+  Repeat sse_decode_repeat(SseDeserializer deserializer);
 
   @protected
   ReviewRecord sse_decode_review_record(SseDeserializer deserializer);
@@ -325,6 +343,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     MemoryParts self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_box_autoadd_repeat(Repeat self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_schedule(Schedule self, SseSerializer serializer);
@@ -459,6 +480,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_repeat(
+    Repeat? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_schedule(
     Schedule? self,
     SseSerializer serializer,
@@ -466,6 +493,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_quantity(Quantity self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_repeat(Repeat self, SseSerializer serializer);
 
   @protected
   void sse_encode_review_record(ReviewRecord self, SseSerializer serializer);
