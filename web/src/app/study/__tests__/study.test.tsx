@@ -674,6 +674,58 @@ describe("the study page", () => {
       go.mockRestore();
     });
 
+    it("stays, keeping its answers, on a back where the study page is the tab's first entry, and holds the next back again", async () => {
+      seedDeck(postgrest, "d1", ["un", "deux", "trois"]);
+      await open("d1");
+      await userEvent.setup().keyboard("{ArrowRight}");
+      await answersSettled();
+      // A browser's back does nothing on a tab's first entry, which jsdom's history, shared by
+      // this file's tests, cannot be brought to.
+      const back = vi.spyOn(window.history, "back").mockImplementation(() => undefined);
+
+      browserBack();
+      await waitFor(() => {
+        expect(back).toHaveBeenCalledOnce();
+      });
+      expect(testRouter.push).not.toHaveBeenCalled();
+      expect(postgrest.rows.reviews).toHaveLength(1);
+
+      const pushed = vi.spyOn(window.history, "pushState");
+      await userEvent.setup().keyboard("{ArrowRight}");
+      await answersSettled();
+      expect(pushed).toHaveBeenCalledOnce();
+      expect(postgrest.rows.reviews).toHaveLength(2);
+      await exits.close();
+      await waitFor(() => {
+        expect(testRouter.push).toHaveBeenCalledExactlyOnceWith("/");
+      });
+      pushed.mockRestore();
+      back.mockRestore();
+    });
+
+    it("stays where a back over several entries goes, and saves the answer being sent", async () => {
+      window.history.pushState(null, "", "/decks");
+      window.history.pushState(null, "", "/");
+      window.history.pushState(null, "", "/study");
+      seedDeck(postgrest, "d1", ["un", "deux"]);
+      await open("d1");
+      const release = postgrest.hold("reviews");
+      await userEvent.setup().keyboard("{ArrowRight}");
+
+      // Back past the page's held entry and the page itself, to the entry before them.
+      act(() => {
+        window.history.go(-2);
+      });
+      await act(() => new Promise((done) => setTimeout(done, 100)));
+      expect(window.location.pathname).toBe("/");
+      expect(confirm()).not.toBeInTheDocument();
+
+      act(release);
+      await answersSettled();
+      expect(postgrest.rows.reviews).toHaveLength(1);
+      expect(window.location.pathname).toBe("/");
+    });
+
     it("sends the waiting answers and then returns to the deck page the session was opened from", async () => {
       seedDeck(postgrest, "d1", ["un", "deux"]);
       vi.setSystemTime(start);

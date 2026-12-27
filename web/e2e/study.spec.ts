@@ -606,6 +606,102 @@ test("an answer given just before the browser's back counts on 홈 once back the
   expect(reviews.data).toHaveLength(1);
 });
 
+test("a back over two entries from study ends there, and the answer being saved is kept", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  if (!supabaseUrl || !supabaseKey || !baseURL) throw new Error("skipped above");
+  const email = `web-study-long-back-${randomUUID()}@example.com`;
+  const password = "web-study-password";
+  await page.goto("/login");
+  const userId = await signUpInBrowser(context, baseURL, email, password);
+
+  const phone = createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false } });
+  expect((await phone.auth.signInWithPassword({ email, password })).error).toBeNull();
+  const deckId = randomUUID();
+  const now = new Date().toISOString();
+  const side = (text: string) => [{ type: "text", v: 3, payload: { text } }];
+  expect(
+    (
+      await phone
+        .from("decks")
+        .insert({ id: deckId, user_id: userId, name: "French", created_at: now, updated_at: now })
+    ).error,
+  ).toBeNull();
+  expect(
+    (
+      await phone.from("cards").insert(
+        ["chat", "chien"].map((front) => ({
+          id: randomUUID(),
+          user_id: userId,
+          deck_id: deckId,
+          front: side(front),
+          back: side("animal"),
+          card_key: front,
+          source: "manual",
+          created_at: now,
+          updated_at: now,
+        })),
+      )
+    ).error,
+  ).toBeNull();
+
+  // 노트, then 홈, then study, each a move inside the app.
+  await page.goto("/decks");
+  const front = page.getByRole("group", { name: "앞면", exact: true });
+  const start = page.getByRole("link", { name: "시작", exact: true });
+  await untilReacted(
+    () =>
+      page
+        .getByRole("navigation", { name: "주 메뉴" })
+        .last()
+        .getByRole("link", { name: "홈", exact: true })
+        .click(),
+    () => start.isVisible(),
+  );
+  await untilReacted(
+    () => start.click(),
+    () => front.isVisible(),
+  );
+  const first = (await front.textContent()) ?? "";
+
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let writes = 0;
+  await page.route(
+    (url) => url.pathname === "/study",
+    async (route) => {
+      if (route.request().method() === "POST") {
+        writes += 1;
+        await held;
+      }
+      await route.continue();
+    },
+  );
+  await untilReacted(
+    () => page.keyboard.press("ArrowRight"),
+    async () => (await front.textContent()) !== first,
+  );
+  await expect.poll(() => writes, { message: "the setup: the answer's write is held" }).toBe(1);
+
+  // Past the entry the page holds and the page itself, as a choice from the back button's list.
+  await page.evaluate(() => {
+    window.history.go(-2);
+  });
+  const home = new URL("/", baseURL).href;
+  await expect(page).toHaveURL(home);
+  release();
+  await expect
+    .poll(async () => (await phone.from("reviews").select("card_id")).data?.length)
+    .toBe(1);
+  // Nothing moves the browser on once the answer is saved.
+  await page.waitForTimeout(1_000);
+  await expect(page).toHaveURL(home);
+});
+
 test("a user with no deck is invited to make one, and the theme they choose survives a reload", async ({
   page,
   context,

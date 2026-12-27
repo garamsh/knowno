@@ -261,7 +261,8 @@ test("comes back to a long note where it was scrolled to, from a card and from a
       template_version: 2,
       card_key: `낱말 ${String(index)}`,
       source: "manual",
-      created_at: now,
+      // One instant for all would leave their order to their random ids.
+      created_at: new Date(Date.parse(now) + index).toISOString(),
       updated_at: now,
     })),
   );
