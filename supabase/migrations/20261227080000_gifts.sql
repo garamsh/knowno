@@ -158,7 +158,7 @@ as $$
       select u.id, u.created_at, c.plus_gift_id, c.photo_gift_id,
         u.given_back_at is not null
           or coalesce(c.outcome in ('no_cards', 'invalid_output', 'model_error'), false)
-          -- A request runs 300 s at most (server.md), so none is still reading by then.
+          -- A request ends in about 135 s (ADR 0130); an outcome recorded later counts by itself.
           or (c.usage_id is not null and c.outcome is null
             and u.created_at < now() - interval '5 minutes') as returned
       from public.extraction_usage as u
@@ -483,7 +483,7 @@ begin
       and case
         when not coalesce(admin_users.at_limit, false) then true
         when (select count(*) from public.extraction_usage as x
-          where x.user_id = f.id and x.created_at >= month_start and x.given_back_at is null)
+          where x.user_id = f.id and x.created_at >= month_start)
           < least_amount then false
         else private.photo_limit_reached(f.id)
       end
