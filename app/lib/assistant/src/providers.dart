@@ -12,6 +12,11 @@ import 'protocol.dart';
 /// every way into the chat. The composition site overrides it.
 final assistantClientProvider = Provider<AssistantClient?>((ref) => null);
 
+/// Whether the app offers the chat with 말랑이: it does not, so 홈 draws no way
+/// in and the chat shows what was said before, to read, add its cards or
+/// clear (ADR 0313). A test of the chat overrides it.
+final assistantOfferedProvider = Provider<bool>((ref) => false);
+
 /// Where the conversation and its draft are kept. The composition site
 /// overrides it with the app's preferences; it is read only once
 /// [assistantClientProvider] holds a client.
@@ -24,6 +29,17 @@ final assistantStorageProvider = Provider<SharedPreferencesWithCache>(
 /// The chat: its conversation, what it is doing and the day's tokens.
 final assistantProvider = NotifierProvider<AssistantController, ChatState>(
   AssistantController.new,
+);
+
+/// Whether the device keeps a conversation to look back on, now that the chat
+/// is not offered.
+final pastConversationProvider = Provider<bool>(
+  (ref) =>
+      !ref.watch(assistantOfferedProvider) &&
+      ref.watch(assistantClientProvider) != null &&
+      ref.watch(
+        assistantProvider.select((chat) => chat.conversation.turns.isNotEmpty),
+      ),
 );
 
 /// How many cards 말랑이 has ready, for 홈's bubble; 0 for none.
