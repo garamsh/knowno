@@ -52,6 +52,7 @@ final class SessionStudying extends SessionState {
     this.current,
     this.previous,
     this.progress, {
+    required this.more,
     this.earlier,
   });
 
@@ -60,6 +61,10 @@ final class SessionStudying extends SessionState {
   /// Oldest first.
   final List<PreviousCard> previous;
   final SessionProgress progress;
+
+  /// Whether another card is left after [current]: one in the queue, or one of
+  /// the day's not known yet.
+  final bool more;
 
   /// Before the session's first answer, the day's last answer given in an
   /// earlier session; otherwise null.
@@ -387,12 +392,18 @@ class StudySession extends ChangeNotifier {
       _queue.first,
       previous,
       progress,
+      more:
+          _queue.length > 1 ||
+          _today.entries.any(
+            (place) =>
+                place.value != Today.done && place.key != _queue.first.id,
+          ),
       earlier: _answers.isEmpty ? _earlier : null,
     );
   }
 
-  /// How many of the day's cards are done, as today's list places them.
-  int get _doneToday => todayOf(_dayCards, _before, [
+  /// Today's list: where each of the day's cards stands.
+  Map<CardId, Today> get _today => todayOf(_dayCards, _before, [
     for (final stored in _storedToday)
       (card: stored.card, answer: stored.answer, at: stored.at),
     // The session's own answers count in the day it opened in, whatever
@@ -403,7 +414,11 @@ class StudySession extends ChangeNotifier {
         answer: answered.answer,
         at: _inDay(answered.review.reviewedAt),
       ),
-  ], _day).values.where((place) => place == Today.done).length;
+  ], _day);
+
+  /// How many of the day's cards are done.
+  int get _doneToday =>
+      _today.values.where((place) => place == Today.done).length;
 
   /// What the session finished, once no card of its own is left.
   SessionFinish _finish() {

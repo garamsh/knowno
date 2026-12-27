@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import 'dart:ui' as ui;
@@ -7,6 +8,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:knowno/design/mascot.dart';
+import 'package:knowno/design/mascot_play.dart';
 import 'package:knowno/design/theme.dart';
 
 import 'harness.dart';
@@ -320,6 +322,173 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump();
     expect(tester.hasRunningAnimations, isTrue);
+  });
+
+  group('a mascot that plays', () {
+    /// One [size] across under a button, over which [over] is pushed, if any.
+    Future<int Function()> open(
+      WidgetTester tester, {
+      MascotExpression expression = MascotExpression.thinking,
+      double size = AppSize.mascotHero,
+      bool disableAnimations = false,
+      GlobalKey<NavigatorState>? navigator,
+    }) async {
+      var taps = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: navigator,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(disableAnimations: disableAnimations),
+            child: child!,
+          ),
+          home: Center(
+            child: GestureDetector(
+              onTap: () => taps++,
+              child: RepaintBoundary(
+                key: const ValueKey('mascot'),
+                child: Mascot(expression: expression, size: size, plays: true),
+              ),
+            ),
+          ),
+        ),
+      );
+      return () => taps;
+    }
+
+    MascotPlayPose pose(WidgetTester tester) => mascotPoseOf(
+      tester
+          .widget<CustomPaint>(
+            find.descendant(
+              of: find.byType(Mascot),
+              matching: find.byType(CustomPaint),
+            ),
+          )
+          .painter!,
+    ).play;
+
+    Future<void> frames(WidgetTester tester, int count) async {
+      for (var i = 0; i < count; i++) {
+        await tester.pump(_ms * 16);
+      }
+    }
+
+    testWidgets('looks at a finger anywhere on the screen, and back once it '
+        'has stood a while', (tester) async {
+      await open(tester);
+      await tester.pump();
+      final finger = await tester.startGesture(const Offset(20, 20));
+      await frames(tester, 20);
+      expect(pose(tester).left.dx, lessThan(-20));
+      expect(pose(tester).mood, MascotMood.still);
+      await finger.up();
+      await frames(tester, 240);
+      expect(pose(tester).left.distance, lessThan(0.1));
+    });
+
+    testWidgets('gives under a press, smiling, and hops once it lifts, and '
+        'the tap goes through', (tester) async {
+      final taps = await open(tester);
+      await tester.pump();
+      final finger = await tester.startGesture(
+        tester.getCenter(find.byType(Mascot)),
+      );
+      await frames(tester, 20);
+      expect(pose(tester).mood, MascotMood.smiling);
+      expect(pose(tester).height, lessThan(0.9));
+      await finger.up();
+      await frames(tester, 6);
+      expect(pose(tester).rise, lessThan(-50));
+      expect(taps(), 1);
+    });
+
+    testWidgets('does not hop where the press is taken away', (tester) async {
+      await open(tester);
+      await tester.pump();
+      final finger = await tester.startGesture(
+        tester.getCenter(find.byType(Mascot)),
+      );
+      await frames(tester, 6);
+      await finger.cancel();
+      await frames(tester, 6);
+      expect(pose(tester).rise, 0);
+      expect(pose(tester).mood, MascotMood.smiling);
+    });
+
+    testWidgets('does not look at a finger on a screen over it', (
+      tester,
+    ) async {
+      final navigator = GlobalKey<NavigatorState>();
+      await open(tester, navigator: navigator);
+      await tester.pump();
+      unawaited(
+        navigator.currentState!.push(
+          DialogRoute<void>(
+            context: navigator.currentContext!,
+            builder: (_) => const SizedBox(),
+          ),
+        ),
+      );
+      await frames(tester, 30);
+      await tester.startGesture(const Offset(20, 20));
+      await frames(tester, 20);
+      expect(pose(tester).left, Offset.zero);
+    });
+
+    testWidgets('is not played with where it is not the thinking one, is '
+        'small, or motion is reduced', (tester) async {
+      for (final (expression, size, reduced) in [
+        (MascotExpression.sleepy, AppSize.mascotHero, false),
+        (MascotExpression.thinking, 100.0, false),
+        (MascotExpression.thinking, AppSize.mascotHero, true),
+      ]) {
+        await open(
+          tester,
+          expression: expression,
+          size: size,
+          disableAnimations: reduced,
+        );
+        await tester.pump();
+        expect(
+          find.descendant(
+            of: find.byType(Mascot),
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Listener && widget.onPointerDown != null,
+            ),
+          ),
+          findsNothing,
+          reason: '$expression at $size, reduced $reduced',
+        );
+      }
+    });
+
+    testWidgets('at rest paints the thinking one as it stands', (tester) async {
+      Future<img.Image> painted({required bool plays}) async {
+        final key = Key('plays $plays');
+        // A muted ticker holds the moving mascot at rest.
+        await pumpComponent(
+          tester,
+          TickerMode(
+            enabled: false,
+            child: RepaintBoundary(
+              key: key,
+              child: Mascot(
+                expression: MascotExpression.thinking,
+                size: 200,
+                plays: plays,
+              ),
+            ),
+          ),
+          settle: false,
+        );
+        return _painted(tester, key);
+      }
+
+      expect(
+        _difference(await painted(plays: true), await painted(plays: false)),
+        lessThan(0.5),
+      );
+    });
   });
 
   group('a blink', () {

@@ -32,6 +32,7 @@
   --color-hero-button: #ffffff;
   --color-on-hero-button: #2547d0;
   --color-bar: #ffffff;
+  --color-quiet-icon: #8492be;
   --color-scrim: #00000066;
   --color-brand: #2547d0;
   --color-know: #14683f;
@@ -40,6 +41,8 @@
   --color-dont-know-text: #a3202f;
   --color-dont-know-edge: #7a1622;
   --color-on-dont-know-text: #ffffff;
+  --color-know-line: #1d8a54;
+  --color-dont-know-line: #d4483a;
   --color-shadow: #13224a;
   --color-chart-quiet: #6f86d9;
   --color-recall-strong: #1e9e6a;
@@ -65,12 +68,7 @@
   --color-day-text: #26325c;
   --color-today-ring: #cf4434;
   --color-streak-number: #2140c0;
-  --color-deck-blue: #dce6ff;
-  --color-deck-sky: #e0f0fa;
   --color-deck-peach: #ffe3dc;
-  --color-deck-amber: #ffe9a8;
-  --color-deck-slate: #e3e8f2;
-  --color-deck-sand: #f2ead8;
 
   /* Google's button (GoogleButtonStyle in app/lib/account/src/google_button.dart): its guidelines' colours, not the brand's. */
   --color-google-fill: #ffffff;
@@ -86,6 +84,7 @@
   --radius-chip: 16px;
   --radius-field: 18px;
   --radius-cover: 14px;
+  --radius-bar: 28px;
   --radius-panel: 40px;
 
   /* The type scale of AppType in theme.dart: size, line height, weight and tracking. */
@@ -144,10 +143,23 @@
   --text-micro: 13px;
   --text-micro--line-height: 18px;
   --text-micro--font-weight: 400;
+  --text-offer: 14px;
+  --text-offer--line-height: 20px;
+  --text-offer--font-weight: 600;
+  --text-count: 16px;
+  --text-count--line-height: 20px;
+  --text-count--font-weight: 500;
   --text-front: 42px;
-  --text-front--line-height: 46px;
+  --text-front--line-height: 50px;
   --text-front--font-weight: 800;
   --text-front--letter-spacing: -0.6px;
+  --text-previous-front: 30px;
+  --text-previous-front--line-height: 38px;
+  --text-previous-front--font-weight: 800;
+  --text-previous-front--letter-spacing: -0.6px;
+  --text-previous-back: 19px;
+  --text-previous-back--line-height: 28px;
+  --text-previous-back--font-weight: 500;
   --text-back: 20px;
   --text-back--line-height: 28px;
   --text-back--font-weight: 600;
@@ -178,11 +190,12 @@
   --spacing-field: 50px;
   --spacing-search: 48px;
   --spacing-tap-target: 44px;
+  --spacing-cover: 56px;
+  --spacing-header-button: 48px;
   --spacing-flat-button: 56px;
   --spacing-bar: 48px;
   --spacing-card-row: 52px;
   --spacing-large-photo-min: 240px;
-  --spacing-deck-tile: 46px;
   --spacing-listed-photo: 96px;
   --spacing-small-icon: 18px;
   --spacing-mascot-medium: 96px;
@@ -482,6 +495,7 @@
     --color-hero-button: #ffffff;
     --color-on-hero-button: #2547d0;
     --color-bar: #2c3a60;
+    --color-quiet-icon: #7f8dba;
     --color-scrim: #00000099;
     --color-brand: #1a2f78;
     --color-know: #8ce6bc;
@@ -490,6 +504,8 @@
     --color-dont-know-text: #ffa8ba;
     --color-dont-know-edge: #d97c92;
     --color-on-dont-know-text: #1d1833;
+    --color-know-line: #55b784;
+    --color-dont-know-line: #ff9c8c;
     --color-shadow: #000000;
     --color-chart-quiet: #6890e2;
     --color-recall-strong: #4fd69c;
@@ -514,12 +530,7 @@
     --color-day-text: #d5def5;
     --color-today-ring: #ff9c8c;
     --color-streak-number: #9cc0ff;
-    --color-deck-blue: #2c3a66;
-    --color-deck-sky: #1d3a50;
     --color-deck-peach: #4a3330;
-    --color-deck-amber: #4a3b1e;
-    --color-deck-slate: #323b52;
-    --color-deck-sand: #433c30;
     --color-google-fill: #131314;
     --color-google-stroke: #8e918f;
     --color-google-label: #e3e3e3;
@@ -553,6 +564,7 @@
   --color-hero-button: #ffffff;
   --color-on-hero-button: #2547d0;
   --color-bar: #2c3a60;
+  --color-quiet-icon: #7f8dba;
   --color-scrim: #00000099;
   --color-brand: #1a2f78;
   --color-know: #8ce6bc;
@@ -561,6 +573,8 @@
   --color-dont-know-text: #ffa8ba;
   --color-dont-know-edge: #d97c92;
   --color-on-dont-know-text: #1d1833;
+  --color-know-line: #55b784;
+  --color-dont-know-line: #ff9c8c;
   --color-shadow: #000000;
   --color-chart-quiet: #6890e2;
   --color-recall-strong: #4fd69c;
@@ -585,12 +599,7 @@
   --color-day-text: #d5def5;
   --color-today-ring: #ff9c8c;
   --color-streak-number: #9cc0ff;
-  --color-deck-blue: #2c3a66;
-  --color-deck-sky: #1d3a50;
   --color-deck-peach: #4a3330;
-  --color-deck-amber: #4a3b1e;
-  --color-deck-slate: #323b52;
-  --color-deck-sand: #433c30;
   --color-google-fill: #131314;
   --color-google-stroke: #8e918f;
   --color-google-label: #e3e3e3;
@@ -709,6 +718,33 @@
   .mascot .pupil {
     transform: translate(var(--glance-x, 0px), var(--glance-y, 0px));
     transition: transform 260ms cubic-bezier(0.3, 0.7, 0.3, 1);
+  }
+  /* One played with (ADR 0341): use-mascot-play.ts sets data-mood and the --play and --look
+     lengths frame by frame. The feet stay on the ground but for a hop, the body gives and leans
+     between them, and the face shifts over the body. */
+  .mascot .hop {
+    transform: translateY(var(--play-rise, 0px));
+  }
+  .mascot :is([data-part="body"], [data-part="face"]) {
+    transform-box: view-box;
+    transform-origin: 512px 958px;
+    transform: skewX(var(--play-lean, 0deg)) scale(var(--play-width, 1), var(--play-height, 1))
+      translate(var(--play-face-x, 0px), var(--play-face-y, 0px));
+  }
+  .mascot [data-part="body"] {
+    --play-face-x: 0px;
+    --play-face-y: 0px;
+  }
+  .mascot[data-mood] .pupil {
+    translate: var(--look-x, 0px) var(--look-y, 0px);
+  }
+  .mascot[data-mood="surprised"] .eye {
+    transform: scale(1.12);
+  }
+  .mascot[data-mood="still"] [data-moods]:not([data-moods~="still"]),
+  .mascot[data-mood="smiling"] [data-moods]:not([data-moods~="smiling"]),
+  .mascot[data-mood="surprised"] [data-moods]:not([data-moods~="surprised"]) {
+    display: none;
   }
   .mascot[data-motion="full"] .breath {
     animation: mascot-breath 3s ease-in-out infinite;

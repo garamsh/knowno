@@ -1,5 +1,6 @@
-import { Search } from "lucide-react";
 import type { ComponentProps } from "react";
+
+import { AppIcon } from "./app-icon";
 
 /**
  * The one search over a list, as the phone's `AppTextField` draws a search: `search` high on the
@@ -15,7 +16,7 @@ export function SearchField({
 >) {
   return (
     <label className="flex h-search items-center gap-2 rounded-field border border-outline bg-surface px-4 focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-ink">
-      <Search aria-hidden className="size-5 shrink-0 text-ink-2" strokeWidth={2.4} />
+      <AppIcon name="search" className="size-5 text-ink-2" />
       <input
         {...input}
         type="search"

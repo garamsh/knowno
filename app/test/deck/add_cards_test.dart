@@ -65,6 +65,29 @@ void main() {
     );
   });
 
+  test('the cards added store the cover they say only where neither the '
+      "owner nor the note's name chooses one", () async {
+    List<IncomingCard> words(int count) => [
+      for (final word in ['かう', 'たべる', 'のむ', 'みる'].take(count))
+        _card(word, '뜻'),
+    ];
+    Future<String?> iconAfter(
+      String name, {
+      int cards = 4,
+      Cover? cover,
+    }) async {
+      final deck = await repository.createDeck(name, cover: cover);
+      final added = await repository.addCards(AddToDeck(deck.id), words(cards));
+      expect(added.deck.icon, (await repository.getDeck(deck.id)).icon);
+      return added.deck.icon;
+    }
+
+    expect(await iconAfter('3단원'), 'auto:daruma');
+    expect(await iconAfter('3단원', cover: Cover.snail), 'cover:snail');
+    expect(await iconAfter('화학 기초'), isNull);
+    expect(await iconAfter('3단원', cards: 3), isNull);
+  });
+
   test('a failed card rolls back the whole import, deck included', () async {
     await db.customStatement(
       "CREATE TEMP TRIGGER refuse BEFORE INSERT ON cards WHEN NEW.front LIKE '%refused%' "

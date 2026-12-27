@@ -143,7 +143,7 @@ test("shows a note 새 노트 makes on the 노트 page a back returns to", async
   await expect(fresh).toBeVisible();
   await page.goBack();
   await expect(notes).toBeVisible();
-  await expect(row(/^Fresh, 카드 0장/)).toBeVisible();
+  await expect(row(/^Fresh, 0장/)).toBeVisible();
   await page.goForward();
   await expect(fresh).toBeVisible();
 });
@@ -169,11 +169,11 @@ test("shows a card added and edited on the note, the 노트 page and 홈, and on
   await expect(editor).toBeHidden();
   await expect(page.getByRole("link", { name: /^apple/ })).toBeVisible();
   await tab(page, "노트", notes);
-  await expect(row(/^Fresh, 카드 1장/)).toBeVisible();
+  await expect(row(/^Fresh, .*1장 중 0장/)).toBeVisible();
   await tab(page, "홈", start);
   await expect(noCard).toHaveCount(0);
   await page.goBack();
-  await expect(row(/^Fresh, 카드 1장/)).toBeVisible();
+  await expect(row(/^Fresh, .*1장 중 0장/)).toBeVisible();
   await page.goBack();
   await expect(fresh).toBeVisible();
   await expect(page.getByRole("link", { name: /^apple/ })).toBeVisible();
@@ -213,7 +213,7 @@ test("shows a rename on the note, the 노트 page and a back to the note, and a 
   const renamed = page.getByRole("heading", { level: 1, name: "Renamed", exact: true });
   await expect(renamed).toBeVisible();
   await tab(page, "노트", notes);
-  await expect(row(/^Renamed, 카드 1장/)).toBeVisible();
+  await expect(row(/^Renamed, .*1장 중 0장/)).toBeVisible();
   await expect(row(/^Fresh, /)).toHaveCount(0);
   await page.goBack();
   await expect(renamed).toBeVisible();

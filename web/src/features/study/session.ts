@@ -195,6 +195,8 @@ export type SessionView = {
   | {
       kind: "studying";
       current: StudyCard;
+      /** Whether another card is left after it: one in the queue, or one of the day's not known. */
+      more: boolean;
     }
   | {
       kind: "complete";
@@ -546,7 +548,12 @@ export class StudySession {
     const extra = [...this.extraCards].filter((id) => answered.has(id)).length;
     const counts = { previous, done, total: this.dayCards.size, extra, earlier };
     const current = this.queue[0];
-    if (current) return { ...counts, kind: "studying", current };
+    if (current) {
+      const more =
+        this.queue.length > 1 ||
+        [...places].some(([id, place]) => place !== "done" && id !== current.id);
+      return { ...counts, kind: "studying", current, more };
+    }
     if (this.plan.today.answers.length === 0 && this.answers.length === 0) {
       return { ...counts, kind: "empty" };
     }

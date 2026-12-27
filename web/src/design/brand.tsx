@@ -3,7 +3,8 @@
 import Image from "next/image";
 import { useEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
 
-import { mascotDrawings } from "./mascot-drawings";
+import { mascotDrawings, playingDrawing } from "./mascot-drawings";
+import { useMascotPlay } from "./use-mascot-play";
 
 /** The brand's lockup, 알아몰라 beside or under the mark, in its light-ground and dark-ground files under public/brand/. */
 type Mark = "lockup" | "stacked";
@@ -98,21 +99,28 @@ const ahead: { shut: boolean; glance: [number, number] | null } = { shut: false,
  * more it blinks and breathes, and the sleepy one dozes; from 41 to 127 px it
  * only blinks. At 40 px or less, under reduce motion, off screen, and where its expression has
  * nothing to move at its size, it is the still image, as it is wherever a screen keeps it [still].
+ *
+ * One that [plays], a thinking one at 128 px and more, also looks at the pointer, gives under a
+ * press and answers a tap (`useMascotPlay`, ADR 0341).
  */
 export function Mascot({
   expression,
   className,
   still = false,
+  plays = false,
 }: {
   expression: MascotExpression;
   className: string;
   still?: boolean;
+  plays?: boolean;
 }) {
   const reduced = useReducedMotion() || still;
   const [element, setElement] = useState<Element | null>(null);
   const [seen, setSeen] = useState({ onScreen: false, width: 0 });
   const [eyes, setEyes] = useState(ahead);
   const motion = reduced || !seen.onScreen ? null : motionOf(expression, seen.width);
+  const played = plays && motion === "full" && expression === "thinking";
+  const playing = useMascotPlay(element, played);
 
   // One observer tells whether the mascot is on screen, and how wide it is drawn.
   useEffect(() => {
@@ -169,6 +177,10 @@ export function Mascot({
     };
     const next = () => {
       later(3000 + Math.random() * 4000, () => {
+        if (playing.current?.awake) {
+          next();
+          return;
+        }
         const roll = Math.random();
         if (roll < 0.2) blink(true);
         else if (roll >= 0.32) blink(false);
@@ -187,7 +199,7 @@ export function Mascot({
       for (const timer of timers) window.clearTimeout(timer);
       setEyes(ahead);
     };
-  }, [motion, expression]);
+  }, [motion, expression, playing]);
 
   if (!motion) {
     return (
@@ -217,8 +229,9 @@ export function Mascot({
       data-expression={expression}
       data-motion={motion}
       data-eyes={eyes.shut ? "shut" : undefined}
+      data-mood={played ? "still" : undefined}
       style={glance}
-      dangerouslySetInnerHTML={{ __html: mascotDrawings[expression] }}
+      dangerouslySetInnerHTML={{ __html: played ? playingDrawing : mascotDrawings[expression] }}
     />
   );
 }

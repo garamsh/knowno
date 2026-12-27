@@ -28,64 +28,48 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deckAppearance => 'Customize note';
 
   @override
-  String get deckAppearanceIcon => 'Icon';
+  String get deckAppearanceCover => 'Cover';
 
   @override
-  String get deckAppearanceColor => 'Color';
+  String coverName(String cover) {
+    String _temp0 = intl.Intl.selectLogic(cover, {
+      'teapot': 'Teapot',
+      'daruma': 'Daruma',
+      'lantern': 'Lantern',
+      'wordCards': 'Word cards',
+      'fan': 'Fan',
+      'eraser': 'Eraser',
+      'inkstone': 'Inkstone',
+      'combPot': 'Clay pot',
+      'camel': 'Camel',
+      'lighthouse': 'Lighthouse',
+      'coinPurse': 'Coin purse',
+      'peas': 'Peas',
+      'candle': 'Candle',
+      'yoyo': 'Yo-yo',
+      'abacus': 'Abacus',
+      'mortar': 'Mortar',
+      'stamp': 'Stamp',
+      'oldMonitor': 'Old monitor',
+      'janggu': 'Janggu drum',
+      'bundle': 'Cloth bundle',
+      'answerSheet': 'Answer sheet',
+      'acorn': 'Acorn',
+      'mushroom': 'Mushroom',
+      'radish': 'Radish',
+      'shell': 'Shell',
+      'mitten': 'Mitten',
+      'snail': 'Snail',
+      'other': 'Cover',
+    });
+    return '$_temp0';
+  }
 
   @override
   String get deckAppearanceImage => 'Photo';
 
   @override
-  String get deckImageFromAlbum => 'Choose from album';
-
-  @override
-  String get deckImageFromCamera => 'Take a photo';
-
-  @override
-  String get deckImageAnother => 'Another photo';
-
-  @override
   String get deckImageRemove => 'Remove photo';
-
-  @override
-  String get deckImageUnreadable => 'Couldn\'t load the photo. Try again.';
-
-  @override
-  String deckIconName(String icon) {
-    String _temp0 = intl.Intl.selectLogic(icon, {
-      'layers': 'Cards',
-      'book': 'Book',
-      'languages': 'Languages',
-      'pencil': 'Pencil',
-      'flask': 'Flask',
-      'calculator': 'Calculator',
-      'globe': 'Globe',
-      'music': 'Music',
-      'palette': 'Palette',
-      'brain': 'Brain',
-      'code': 'Code',
-      'landmark': 'Landmark',
-      'briefcase': 'Briefcase',
-      'star': 'Star',
-      'other': 'Icon',
-    });
-    return '$_temp0';
-  }
-
-  @override
-  String deckColorName(String color) {
-    String _temp0 = intl.Intl.selectLogic(color, {
-      'blue': 'Blue',
-      'sky': 'Sky',
-      'violet': 'Peach',
-      'sand': 'Sand',
-      'amber': 'Amber',
-      'slate': 'Slate',
-      'other': 'Color',
-    });
-    return '$_temp0';
-  }
 
   @override
   String get deleteDeck => 'Delete note';
@@ -797,7 +781,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String todayChip(int count) {
+  String todayCount(String count) {
     return 'Today $count';
   }
 
@@ -1432,8 +1416,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noDeckMatches => 'No note matches. Try other words.';
 
   @override
-  String deckMastered(int cards, int mastered) {
-    return '$mastered of $cards mastered';
+  String deckMastered(int cards, String count) {
+    return '$count of $cards mastered';
+  }
+
+  @override
+  String deckLearning(int cards, String count) {
+    return '$count of $cards in progress';
+  }
+
+  @override
+  String deckProgressCount(int count) {
+    return '$count';
   }
 
   @override
