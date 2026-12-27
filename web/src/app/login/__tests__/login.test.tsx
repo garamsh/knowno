@@ -8,6 +8,7 @@ import { setRequestCookies } from "@/testing/next-headers";
 import { render } from "@/testing/render";
 import { signedInCookies } from "@/testing/session";
 
+import { KeptConversation } from "../_components/kept-conversation";
 import LoginPage from "../page";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
@@ -96,15 +97,13 @@ describe("the login page", () => {
 
 describe("the conversation with 말랑이 this browser keeps, on the login page", () => {
   const storageKey = "knowno.assistant";
+  const kept = JSON.stringify({ version: 1, owner: "user-ada", draft: "쓰던 말", turns: [] });
   const open = (searchParams: Record<string, string>) =>
-    render(LoginPage, {
-      params: Promise.resolve({}),
-      searchParams: Promise.resolve(searchParams),
-    });
+    render(KeptConversation, { searchParams: Promise.resolve(searchParams) });
 
   beforeEach(() => {
     setRequestCookies([]);
-    window.localStorage.setItem(storageKey, "kept");
+    window.localStorage.setItem(storageKey, kept);
   });
 
   it.each([
@@ -117,12 +116,12 @@ describe("the conversation with 말랑이 this browser keeps, on the login page"
 
   it("stays where a session ended by itself led here", async () => {
     await open({});
-    expect(window.localStorage.getItem(storageKey)).toBe("kept");
+    expect(window.localStorage.getItem(storageKey)).toBe(kept);
   });
 
   it("stays where the page is opened while signed in", async () => {
     setRequestCookies(await signedInCookies());
     await open({ signedOut: "1" });
-    expect(window.localStorage.getItem(storageKey)).toBe("kept");
+    expect(window.localStorage.getItem(storageKey)).toBe(kept);
   });
 });

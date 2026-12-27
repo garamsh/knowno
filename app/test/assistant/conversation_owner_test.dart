@@ -239,7 +239,7 @@ void main() {
       final uploading = Completer<void>();
       final account = FakeAccountService(ada);
       final storage = await openAssistantStorage(tester);
-      final client = _HeldUpload(uploading.future);
+      final client = FakeAssistantClient()..uploadGate = uploading;
       final container = _open(account, storage, client);
       final sent = container
           .read(assistantProvider.notifier)
@@ -258,17 +258,4 @@ void main() {
       expect(client.sent, isEmpty);
     },
   );
-}
-
-/// An assistant whose photo uploads wait for [held].
-final class _HeldUpload extends FakeAssistantClient {
-  _HeldUpload(this.held);
-
-  final Future<void> held;
-
-  @override
-  Future<bool> uploadPhoto(String photoId, Uint8List bytes) async {
-    await held;
-    return super.uploadPhoto(photoId, bytes);
-  }
 }

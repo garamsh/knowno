@@ -326,7 +326,11 @@ describe("asking whether notes are the user's", () => {
   });
 
   it("cannot say while Supabase or the session cannot be read", async () => {
-    server.use(http.get(`${supabaseUrl}/rest/v1/decks`, () => HttpResponse.error()));
+    server.use(
+      http.get(`${supabaseUrl}/rest/v1/decks`, () =>
+        HttpResponse.json({ code: "57014" }, { status: 500 }),
+      ),
+    );
     expect(await ownsDecks([mine])).toBeNull();
     setRequestCookies([]);
     expect(await ownsDecks([mine])).toBeNull();

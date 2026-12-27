@@ -2,16 +2,16 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { BrandMark } from "@/design/brand";
-import { SignedOutConversation } from "@/features/assistant";
 import { LegalLinks, SellerInfo } from "@/features/legal";
 import {
   AppleSignInButton,
   CallbackError,
   DeletedNotice,
   EmailSignIn,
-  getSession,
   SignInButton,
 } from "@/features/account";
+
+import { KeptConversation } from "./_components/kept-conversation";
 
 export const metadata: Metadata = { title: "로그인 · 알아몰라" };
 
@@ -52,15 +52,4 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
       </div>
     </main>
   );
-}
-
-/**
- * The conversation with 말랑이 this browser keeps, seen with no account signed in: forgotten where
- * signing out or deleting the account led here, and kept for the same account's return where its
- * session ended by itself. A link here opened while signed in changes nothing.
- */
-async function KeptConversation({ searchParams }: Pick<PageProps<"/login">, "searchParams">) {
-  const [{ signedOut, deleted }, session] = await Promise.all([searchParams, getSession()]);
-  if (session.kind !== "signed-out") return null;
-  return <SignedOutConversation left={signedOut === "1" || deleted === "1"} />;
 }

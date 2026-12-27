@@ -882,7 +882,7 @@ describe("a conversation forgotten in another tab, as signing out does", () => {
 
   it("is dropped here too, a reply still streaming with it, and is not stored again", async () => {
     const { client } = fakeClient([
-      stream([{ type: "text", delta: "좋아요" }], new Promise<void>(() => undefined)),
+      (signal) => stream([{ type: "text", delta: "좋아요" }], signal, Promise.resolve()),
     ]);
     const chat = open(client);
     act(() => {

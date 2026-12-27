@@ -91,8 +91,12 @@ final class FakeAssistantClient implements AssistantClient {
     return await scripts.removeAt(0)(abort);
   }
 
+  /// Holds an upload until it completes, when set.
+  Completer<void>? uploadGate;
+
   @override
   Future<bool> uploadPhoto(String photoId, Uint8List bytes) async {
+    await uploadGate?.future;
     if (uploadsWork) uploaded[photoId] = bytes;
     return uploadsWork;
   }
@@ -288,6 +292,14 @@ Map<String, Object> storedChatWithProposal({
     ).encode(),
   };
 }
+
+/// The device's storage of a chat holding one line of an older build's, which
+/// names the note [deckId].
+Map<String, Object> storedNoteLine(String deckId) => {
+  'assistant.conversation': Conversation(
+    turns: [ContextTurn(id: 'c', deckId: deckId, text: '영단어')],
+  ).encode(),
+};
 
 /// The device's storage of a chat for the screenshots: a request for a note's
 /// cards answered with a proposal of three groups in three forms, one of them

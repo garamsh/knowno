@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/account/account.dart';
 import 'package:knowno/assistant/assistant.dart';
-import 'package:knowno/assistant/src/conversation.dart';
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/home/src/unnamed_conversation.dart';
 import 'package:knowno/sync/sync.dart';
@@ -33,7 +32,7 @@ final class _Sync extends Fake implements SyncController {
   var runs = 0;
 
   @override
-  final status = ValueNotifier<SyncStatus>(const SyncIdle());
+  final ValueNotifier<SyncStatus> status = ValueNotifier(const SyncIdle());
 
   @override
   Future<void> sync() async {
@@ -86,11 +85,7 @@ void main() {
     testWidgets('a conversation kept with no account named $name', (
       tester,
     ) async {
-      final storage = await openAssistantStorage(tester, {
-        'assistant.conversation': const Conversation(
-          turns: [ContextTurn(id: 'c1', deckId: 'd1', text: '영단어')],
-        ).encode(),
-      });
+      final storage = await openAssistantStorage(tester, storedNoteLine('d1'));
       await storage.remove('assistant.owner');
       final decks = _Decks({...known});
       final sync = _Sync(decks, pulled, end);
