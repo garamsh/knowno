@@ -1912,8 +1912,23 @@ class AppLocalizationsKo extends AppLocalizations {
   String get tabNotes => '노트';
 
   @override
-  String weekDayCards(String day, int count) {
-    return '$day $count장';
+  String weekDayMet(String day) {
+    return '$day, 채움';
+  }
+
+  @override
+  String weekDayPartly(String day, int goal, int finished) {
+    return '$day, $goal장 중 $finished장';
+  }
+
+  @override
+  String weekDayRest(String day) {
+    return '$day, 볼 카드 없음';
+  }
+
+  @override
+  String weekDayMissed(String day) {
+    return '$day, 안 함';
   }
 
   @override

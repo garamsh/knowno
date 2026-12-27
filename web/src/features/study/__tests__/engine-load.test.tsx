@@ -51,8 +51,9 @@ const plan: SessionPlan = {
   extra: [],
   before: {},
   pace: paceOf([], "fsrs7"),
+  goal: null,
   dailyMinutes: 20,
-  today: { answers: [], studiedMs: 0, answeredAnyDeck: false, streakBefore: 0 },
+  today: { answers: [], studiedMs: 0, met: false, streakBefore: 0 },
 };
 
 describe("the study screen's engine", () => {

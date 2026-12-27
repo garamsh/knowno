@@ -196,6 +196,8 @@ class SyncState extends Table {
   IntColumn get decksRevision => integer()();
   IntColumn get cardsRevision => integer()();
   IntColumn get reviewsRevision => integer()();
+  IntColumn get studyGoalsRevision =>
+      integer().withDefault(const Constant(0))();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -215,6 +217,25 @@ class StudySettings extends Table {
 
   @override
   Set<Column<Object>> get primaryKey => {id};
+}
+
+/// What each study day asked of the user, owned by the study domain and synced
+/// (ADR 0331): how many cards the day's plan held, how many were finished, and
+/// whether the plan was finished at any time in the day. A day whose goal is 0
+/// and that is not met held no card.
+@DataClassName('StudyGoalRow')
+class StudyGoals extends Table {
+  /// The day's date where the user was, as `2027-01-04`.
+  TextColumn get day => text()();
+  IntColumn get goal => integer()();
+  IntColumn get finished =>
+      integer().check(const CustomExpression('finished BETWEEN 0 AND goal'))();
+  BoolColumn get met => boolean()();
+  DateTimeColumn get updatedAt => dateTime().map(const StoredTime())();
+  BoolColumn get dirty => boolean().withDefault(const Constant(true))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {day};
 }
 
 /// Media this device stored, owned by the media domain: each row waits for
@@ -255,6 +276,7 @@ class MediaDeletions extends Table {
     ScheduleModels,
     SyncState,
     StudySettings,
+    StudyGoals,
     MediaUploads,
     MediaDeletions,
   ],
@@ -263,7 +285,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 16;
+  int get schemaVersion => 17;
 
   @override
   MigrationStrategy get migration {
@@ -506,6 +528,13 @@ class AppDatabase extends _$AppDatabase {
         );
         await m.deleteTable('card_states');
         await m.alterTable(TableMigration(schema.syncState));
+      },
+      from16To17: (m, schema) async {
+        await m.createTable(schema.studyGoals);
+        await m.addColumn(
+          schema.syncState,
+          schema.syncState.studyGoalsRevision,
+        );
       },
     );
     return MigrationStrategy(

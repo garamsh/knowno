@@ -1,7 +1,14 @@
 import { http, HttpResponse } from "msw";
 
 import type { CardId } from "@/features/decks";
-import { recordDays, streak, studyDayStart } from "@/features/study";
+import {
+  dateAfter,
+  dayStates,
+  recordDays,
+  streakOf,
+  studyDateOf,
+  studyDayStart,
+} from "@/features/study";
 import { pageSize } from "@/supabase/select-all";
 
 import { bearerUser, supabaseUrl, testUser } from "./handlers";
@@ -15,7 +22,8 @@ type Table =
   | "card_states"
   | "schedule_models"
   | "media"
-  | "profiles";
+  | "profiles"
+  | "study_goals";
 
 const tables: readonly Table[] = [
   "decks",
@@ -26,6 +34,7 @@ const tables: readonly Table[] = [
   "schedule_models",
   "media",
   "profiles",
+  "study_goals",
 ];
 
 /** The columns each table's primary key holds, as server.md lists them. */
@@ -38,6 +47,7 @@ const keys: Record<Table, readonly string[]> = {
   schedule_models: ["user_id", "since"],
   media: ["user_id", "id"],
   profiles: ["user_id"],
+  study_goals: ["user_id", "day"],
 };
 
 /** The columns a client may update in each table: every one but a review's, as server.md grants. */
@@ -50,6 +60,7 @@ const updatable: Record<Table, readonly string[] | null> = {
   schedule_models: [],
   media: [],
   profiles: ["display_name"],
+  study_goals: [],
 };
 
 /**
@@ -96,6 +107,7 @@ const columns: Record<Table, readonly string[] | null> = {
   schedule_models: ["user_id", "since", "model"],
   media: ["user_id", "id", "kind", "mime_type", "byte_size", "sha256", "created_at"],
   profiles: ["user_id", "display_name", "created_at"],
+  study_goals: ["user_id", "day", "goal", "finished", "met", "updated_at", "revision"],
 };
 
 /** PostgREST's answer to a request naming a column [table] lacks, or null when it names none. */
@@ -153,6 +165,8 @@ function passes(row: Row, column: string, filter: string): boolean {
       return typeof value === "number" && value > Number(operand);
     case "lt":
       return typeof value === "string" && Date.parse(value) < Date.parse(operand);
+    case "lte":
+      return typeof value === "string" && Date.parse(value) <= Date.parse(operand);
     case "gte":
       return typeof value === "string" && Date.parse(value) >= Date.parse(operand);
     default:
@@ -253,6 +267,33 @@ function columnsOf(answers: Row[]): Row {
   };
 }
 
+/** One copy of a study day's goal, as `save_study_goals` takes it. */
+export type GoalCopy = {
+  day: string;
+  goal: number;
+  finished: number;
+  met: boolean;
+  updated_at: string;
+};
+
+/**
+ * The one row two copies of a day make, as the server's `save_study_goals` merges them;
+ * supabase/fixtures/study-goals/merge.json holds both to it.
+ */
+export function mergeGoals(stored: GoalCopy, saved: GoalCopy): GoalCopy {
+  const order = (copy: GoalCopy) => [
+    copy.goal > 0 || copy.met ? 1 : 0,
+    Date.parse(copy.updated_at),
+    copy.finished,
+    copy.goal,
+  ];
+  const mine = order(stored);
+  const differs = order(saved)
+    .map((value, i) => value - (mine[i] ?? 0))
+    .find((difference) => difference !== 0);
+  return { ...((differs ?? 0) > 0 ? saved : stored), met: stored.met || saved.met };
+}
+
 /** A request that waits until the test releases it. */
 type Held = { release: () => void; released: Promise<void> };
 
@@ -266,13 +307,14 @@ type Held = { release: () => void; released: Promise<void> };
  * count `Prefer: count=exact` asks for, the server's revision on every write, an upsert's
  * `resolution`, the rows a write returns under `Prefer: return=representation`, a `profiles`
  * row's `user_id` defaulting to the caller as the server's does, and the reviews' column grant. It answers `study_streak_before` from the seeded
- * reviews with the web's own `streak`, as the server counts the same days, and
+ * reviews and goals with the web's own `streakOf`, as the server counts the same days, and
  * `study_days_before` with the web's own `studyDayStart`, as the server groups the same days;
  * `study_record_days` with the web's own `recordDays`, as the server counts the same days; and
  * `study_record_memories` from the seeded decks, cards, memories and reviews, as the server joins
  * them; and `stale_card_memories` by the server's rule, a page at a time.
  * It holds each user's `study_settings` row, which a user reads only its own of, and answers
- * `save_study_settings` as the server does: the later edit wins.
+ * `save_study_settings` as the server does: the later edit wins; and `save_study_goals` by the
+ * server's merge, [mergeGoals].
  */
 export class FakePostgrest {
   readonly rows: Record<Table, Row[]> = {
@@ -284,6 +326,7 @@ export class FakePostgrest {
     schedule_models: [],
     media: [],
     profiles: [],
+    study_goals: [],
   };
   /** Each user's study settings, by user id, as `public.study_settings` holds them. */
   readonly studySettings = new Map<string, { daily_minutes: number; updated_at: string }>();
@@ -425,6 +468,23 @@ export class FakePostgrest {
       });
       return HttpResponse.json(true);
     }),
+    http.post(`${supabaseUrl}/rest/v1/rpc/save_study_goals`, async ({ request }) => {
+      const refused = await this.gate("study_goals");
+      if (refused) return refused;
+      const user = bearerUser(request.headers.get("authorization"));
+      if (!user) {
+        return HttpResponse.json({ code: "42501", message: "permission denied" }, { status: 401 });
+      }
+      this.requests.push("POST rpc/save_study_goals");
+      const { goals } = (await request.json()) as { goals: GoalCopy[] };
+      for (const saved of goals) {
+        const rows = this.rows.study_goals;
+        const at = rows.findIndex((row) => row.user_id === user.id && row.day === saved.day);
+        const kept = at === -1 ? saved : mergeGoals(rows[at] as GoalCopy, saved);
+        rows[at === -1 ? rows.length : at] = this.stamp({ user_id: user.id, ...kept });
+      }
+      return HttpResponse.json(goals.map(({ day }) => day));
+    }),
     http.post(`${supabaseUrl}/rest/v1/rpc/study_streak_before`, async ({ request }) => {
       const refused = await this.gate("reviews");
       if (refused) return refused;
@@ -442,8 +502,20 @@ export class FakePostgrest {
         .filter((row) => row.user_id === user.id)
         .map((row) => Date.parse(String(row.reviewed_at)))
         .filter((at) => at < start);
-      // The day holding [start] has no answer here, so the count starts from the day before it.
-      return HttpResponse.json(streak(answers, start, timeZone));
+      const goals = (this.rows.study_goals as unknown as (GoalCopy & { user_id: string })[]).filter(
+        (row) => row.user_id === user.id,
+      );
+      const answered = answers.map((at) => studyDateOf(studyDayStart(at, timeZone), timeZone));
+      const yesterday = dateAfter(studyDateOf(start, timeZone), -1);
+      const first = [yesterday, ...answered, ...goals.map(({ day }) => day)].sort()[0] ?? yesterday;
+      const days = dayStates(
+        new Map(goals.map((goal) => [goal.day, goal])),
+        new Set(answered),
+        first,
+        yesterday,
+      );
+      // The day holding [start] is not counted, so the one before it is no longer today.
+      return HttpResponse.json(streakOf([...days, "missed"]));
     }),
     http.post(`${supabaseUrl}/rest/v1/rpc/study_days_before`, async ({ request }) => {
       const refused = await this.gate("reviews");
