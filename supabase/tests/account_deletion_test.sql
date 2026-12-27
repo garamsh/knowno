@@ -47,6 +47,7 @@ insert into public.media (id, user_id, kind, mime_type, byte_size, sha256) value
 insert into public.deck_reports (deck_id, reporter_id, reason) values
   ('d0000000-0000-4000-8000-00000000000b', '00000000-0000-4000-8000-00000000000a', 'spam'),
   ('d0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-00000000000b', 'spam');
+update private.triage_settings set card_reports_from = now() - interval '1 day';
 insert into public.card_reports (reporter_id, reason, front, back) values
   ('00000000-0000-4000-8000-00000000000a', 'other', '[]', '[]');
 insert into public.user_blocks (blocker_id, blocked_id) values

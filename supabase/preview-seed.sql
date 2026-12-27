@@ -117,6 +117,8 @@ update public.decks set copy_count = 1 where id = '5eed0000-0000-4000-8000-00000
 insert into public.deck_reports (deck_id, reporter_id, reason) values
   ('5eed0000-0000-4000-8000-0000000000d4', '5eed0000-0000-4000-8000-0000000000a1', 'spam');
 
+-- A card report is refused before this day.
+update private.triage_settings set card_reports_from = '2026-01-01 00:00+09';
 insert into public.card_reports (reporter_id, reason, front, back) values
   ('5eed0000-0000-4000-8000-0000000000a1', 'other',
    '[{"type":"text","v":1,"payload":{"text":"run"}}]',

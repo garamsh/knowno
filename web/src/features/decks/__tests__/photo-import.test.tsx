@@ -1468,7 +1468,7 @@ describe("the list of cards made", () => {
     answer({ status: 200, body: { cards: [card, { ...river, type: "identify" }] } });
     server.use(
       http.post(`${supabaseUrl}/rest/v1/card_reports`, () =>
-        HttpResponse.json({ code: "53400", message: "limit" }, { status: 400 }),
+        HttpResponse.json({ code: "55000", message: "not taken yet" }, { status: 500 }),
       ),
     );
     await choose(1);

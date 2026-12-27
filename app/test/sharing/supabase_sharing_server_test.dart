@@ -98,6 +98,24 @@ void main() {
     });
   });
 
+  test('a card report the server does not take has failed, neither refusing '
+      'the session nor offline', () async {
+    for (final (code, status) in [('53400', 503), ('55000', 500)]) {
+      final server = SupabaseSharingServer(
+        _clientAnswering(
+          [],
+          (_) => _json({'code': code, 'message': 'not taken'}, status),
+        ),
+      );
+
+      await expectLater(
+        server.reportCard(ReportReason.other, front: const [], back: const []),
+        throwsA(isA<SharingFailed>()),
+        reason: code,
+      );
+    }
+  });
+
   group("the owner's view of an AI action", () {
     Future<AiHidden?> read(Object state) {
       final sent = <http.Request>[];

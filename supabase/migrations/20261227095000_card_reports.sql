@@ -8,10 +8,16 @@
 -- reporter's account. The cap is `private.triage_settings.reporter_daily_cap`, counted apart from
 -- the note reports.
 --
--- Changes no row: additive for the deployed web and apps.
+-- Adds `private.triage_settings.card_reports_from`, the day the privacy policy that covers a card
+-- report takes effect: the trigger refuses a report before it, and takes one from it on.
 --
--- Revert: drop `admin_card_reports`, the table `public.card_reports` and
--- `private.cap_card_reports`.
+-- Changes no row but that new column's: additive for the deployed web and apps.
+--
+-- Revert: drop `admin_card_reports`, the table `public.card_reports`,
+-- `private.cap_card_reports` and the column `private.triage_settings.card_reports_from`.
+
+alter table private.triage_settings
+  add column card_reports_from timestamptz not null default '2027-01-04 00:00+09';
 
 create table public.card_reports (
   id uuid primary key default gen_random_uuid(),
@@ -37,13 +43,17 @@ create policy card_reports_not_suspended_insert on public.card_reports
   as restrictive for insert to authenticated
   with check (not (select public.is_suspended()));
 
--- The lock makes one reporter's concurrent reports count one after another.
+-- Refuses a report before `card_reports_from`, and one past the day's cap. The lock makes one
+-- reporter's concurrent reports count one after another.
 create function private.cap_card_reports() returns trigger
 language plpgsql
 security definer
 set search_path = ''
 as $$
 begin
+  if (select now() >= s.card_reports_from from private.triage_settings as s) is not true then
+    raise exception 'card reports are not taken yet' using errcode = '55000';
+  end if;
   perform pg_advisory_xact_lock(hashtextextended(new.reporter_id::text, 11));
   if (select count(*) from public.card_reports as r
       where r.reporter_id = new.reporter_id and r.created_at >= private.triage_day_start())
