@@ -353,6 +353,11 @@ async function storage(
   });
 }
 
+/** Lets go of [response]'s body, unread; one its signal has broken off is gone already. */
+async function dismiss(response: Response): Promise<void> {
+  await response.body?.cancel().catch(() => {});
+}
+
 /**
  * An https address the bucket's object [name] is fetched at for `PHOTO_URL_SECONDS`, or null when
  * Storage holds no such object.
@@ -371,14 +376,16 @@ export async function photoUrl(
   );
   // Storage answers a missing object 400 or 404, by its version.
   if (response.status === 400 || response.status === 404) {
-    await response.body?.cancel();
+    await dismiss(response);
     return null;
   }
   if (!response.ok) {
-    await response.body?.cancel();
+    await dismiss(response);
     throw new SupabaseError(`storage answered ${response.status}`);
   }
-  const signed: unknown = await response.json();
+  const signed: unknown = await response.json().catch((cause: unknown) => {
+    throw new SupabaseError("storage's answer broke off", { cause });
+  });
   if (!isRecord(signed) || typeof signed.signedURL !== "string") {
     throw new SupabaseError("storage signed no address");
   }
@@ -409,7 +416,7 @@ export async function storeObject(
   ).catch((cause: unknown) => {
     throw new SupabaseError("storage could not be reached", { cause });
   });
-  await response.body?.cancel();
+  await dismiss(response);
   if (!response.ok) {
     throw new SupabaseError(`storage answered ${response.status}`);
   }
@@ -419,12 +426,17 @@ export async function storeObject(
 export async function deleteObjects(
   names: readonly string[],
   deps: SupabaseDeps,
+  signal?: AbortSignal,
 ): Promise<void> {
   if (names.length === 0) return;
-  const response = await storage(deps, `object/${PHOTO_BUCKET}`, "DELETE", {
-    prefixes: names,
-  });
-  await response.body?.cancel();
+  const response = await storage(
+    deps,
+    `object/${PHOTO_BUCKET}`,
+    "DELETE",
+    { prefixes: names },
+    signal,
+  );
+  await dismiss(response);
   if (!response.ok) {
     throw new SupabaseError(`storage answered ${response.status}`);
   }

@@ -17,6 +17,7 @@ import { STALE_MS } from "./poll.ts";
 import { LATER_PAGE, READ_PAGE } from "./photo_tools.ts";
 import {
   ASSISTANT_PHOTO_ESTIMATE_TOKENS,
+  MIN_READ_MS,
   READING_PROMPT,
   retryAfterSeconds,
   STEP_LIMIT_MS,
@@ -102,6 +103,13 @@ type Fake = {
   signed: Row[];
   /** The bytes of every uploaded photo, null for a Storage that does not give them. */
   photo: Uint8Array | null;
+  /** Answers a call to Storage in place of it, or null to leave it to it. */
+  storage: (
+    method: string,
+    path: string,
+    signal: AbortSignal,
+    body: Row,
+  ) => Promise<Response> | null;
   /** The objects the function stored, by name, and how many it stored in all. */
   copies: Map<string, Uint8Array>;
   copied: number;
@@ -244,6 +252,7 @@ function seed(): Fake {
     signDown: false,
     signed: [],
     photo: JPEG,
+    storage: () => null,
     copies: new Map(),
     copied: 0,
     copyDown: null,
@@ -593,6 +602,13 @@ function fakeFetch(fake: Fake): typeof fetch {
         : Response.json({ id: user });
     }
     const bytes = init?.body instanceof Uint8Array ? init.body : null;
+    const instead = fake.storage(
+      method,
+      url.pathname,
+      init?.signal ?? new AbortController().signal,
+      body,
+    );
+    if (instead !== null) return await instead;
     const stored = photoStorage(fake, url, method, body, bytes);
     if (stored !== null) {
       // A signed address holds its own right to the photo.
@@ -837,10 +853,11 @@ function handlerOf(
     timeout: clocks.timeout ?? (() => new AbortController().signal),
     skills: cardFormSkills(() => clock),
     background: (task) => fake.tasks.push(task),
-    wait: (ms) => {
+    wait: async (ms) => {
       fake.waited.push(ms);
+      // What runs beside the wait goes on first: a lane with nothing to read takes no other's time.
+      await new Promise((done) => setTimeout(done));
       clock += ms;
-      return Promise.resolve();
     },
     keepAliveMs: clocks.keepAliveMs ?? 60_000,
   });
@@ -3319,13 +3336,18 @@ const reads = (body: Row) => {
 /** Runs the worker route as the function asks for it, and waits for its work. */
 async function runWorker(
   fake: Fake,
-  options: { token?: string; now?: () => number } = {},
+  options: {
+    token?: string;
+    now?: () => number;
+    timeout?: (ms: number) => AbortSignal;
+  } = {},
 ) {
   const run = await send(fake, {
     path: "/assistant/jobs/work",
     token: options.token ?? "service-role-key",
     body: {},
     now: options.now,
+    timeout: options.timeout,
   });
   await Promise.all(fake.tasks.splice(0));
   return run;
@@ -4194,7 +4216,14 @@ Deno.test("a copy a killed worker or a refused deletion left goes with its job's
   assert.equal(cancelled.copies.size, 0);
 });
 
-Deno.test("photos read at once are prepared one after another, and one whose turn comes after its step's time is not sent", async () => {
+/**
+ * The work's whole time once [fake]'s first step is recorded, so the worker takes no more, or once
+ * its lanes have waited so often that none will be.
+ */
+const overOnceRead = (fake: Fake) =>
+  fake.steps[0]?.outcome || fake.waited.length > 1_000 ? WORK_LIMIT_MS : 0;
+
+Deno.test("photos read at once are prepared one after another, and one left with too little of its step's time to be read is not sent, uncharged, against one with just enough", async () => {
   const fake = seed();
   jobOf(fake, ADA, [photoOf(1), photoOf(2), photoOf(3)]);
   let held = 0;
@@ -4215,21 +4244,155 @@ Deno.test("photos read at once are prepared one after another, and one whose tur
   assert.equal(fake.copied, 3, "setup: every photo was copied");
   assert.equal(most, 1);
 
-  const slow = seed();
-  jobOf(slow, ADA, [photoOf(1), photoOf(2)]);
+  const room = STEP_LIMIT_MS - MIN_READ_MS;
+  for (
+    const [took, outcome] of [
+      [room, "ok"],
+      [room + 1, "not_sent"],
+    ] as const
+  ) {
+    for (const photo of [JPEG, REMARKED]) {
+      const slow = seed();
+      jobOf(slow, ADA, [photoOf(1)]);
+      let clock = 0;
+      Object.defineProperty(slow, "photo", {
+        get: () => {
+          clock += took;
+          return photo;
+        },
+      });
+      const read = outcome === "ok";
+      if (read) slow.replies.push(reads);
+      await runWorker(slow, { now: () => clock + overOnceRead(slow) });
+      assert.deepEqual(slow.steps.map((step) => step.outcome), [outcome]);
+      assert.equal(slow.requests.length, read ? 1 : 0);
+      assert.equal(slow.charged, read ? 120 : 0);
+      assert.equal(slow.copies.size, 0);
+    }
+  }
+});
+
+Deno.test("a photo whose turn comes with too little of its step's time left is not asked of Storage", async () => {
+  const fake = seed();
+  jobOf(fake, ADA, [photoOf(1), photoOf(2)]);
   let clock = 0;
-  Object.defineProperty(slow, "photo", {
+  let given = 0;
+  Object.defineProperty(fake, "photo", {
     get: () => {
-      clock += STEP_LIMIT_MS + 1;
+      given++;
+      clock += STEP_LIMIT_MS - MIN_READ_MS + 1;
       return JPEG;
     },
   });
-  slow.replies.push(reads);
-  await runWorker(slow, { now: () => clock });
+  await runWorker(fake, { now: () => clock + overOnceRead(fake) });
   assert.deepEqual(
-    slow.steps.map((step) => step.outcome).sort(),
-    ["not_sent", "ok"],
+    fake.steps.map((step) => step.outcome),
+    ["not_sent", "not_sent"],
   );
+  assert.equal(given, 1);
+});
+
+Deno.test("a photo with too little of its step's time left once its bytes are had to be turned is not sent again, charged its first call alone", async () => {
+  const fake = seed();
+  jobOf(fake, ADA, [photoOf(1)]);
+  let clock = 0;
+  fake.replies.push(() => {
+    Object.defineProperty(fake, "photo", {
+      get: () => {
+        clock += STEP_LIMIT_MS - MIN_READ_MS + 1;
+        return JPEG;
+      },
+    });
+    return says("Top edge: right")();
+  });
+  await runWorker(fake, { now: () => clock + overOnceRead(fake) });
+  assert.equal(fake.requests.length, 1);
+  assert.equal(fake.steps[0]!.outcome, "not_sent");
+  assert.equal(fake.charged, 120);
+});
+
+/** An answer that never comes: it fails once [signal] aborts, as `fetch` does. */
+const never = (signal: AbortSignal) =>
+  new Promise<Response>((_, fail) => {
+    const abort = () => fail(signal.reason);
+    if (signal.aborted) abort();
+    else signal.addEventListener("abort", abort);
+  });
+
+/** An answer whose body never comes, and breaks off once [signal] aborts. */
+const bodiless = (signal: AbortSignal) =>
+  Promise.resolve(
+    new Response(
+      new ReadableStream({
+        start: (body) =>
+          signal.addEventListener("abort", () => body.error(signal.reason)),
+      }),
+    ),
+  );
+
+/** [ms] of the function's as so many of 1,000: a time limit that runs out within a test. */
+const soon = (ms: number) => AbortSignal.timeout(Math.ceil(ms / 1000));
+
+Deno.test("a Storage that never answers holds up no other photo: its step is recorded, and the photo of another user after it is read", async () => {
+  const hangs: [string, Fake["storage"], string][] = [
+    [
+      "storing and deleting the copy",
+      (method, path, signal) =>
+        (method === "POST" && path.includes("/object/assistant-photos/")) ||
+          method === "DELETE"
+          ? never(signal)
+          : null,
+      "not_sent",
+    ],
+    [
+      "deleting the copy once read",
+      (method, _, signal) => method === "DELETE" ? never(signal) : null,
+      "ok",
+    ],
+    [
+      "the body of the signed address",
+      (method, path, signal) =>
+        method === "POST" && path.includes("/object/sign/")
+          ? bodiless(signal)
+          : null,
+      "not_sent",
+    ],
+    [
+      "the body of the photo",
+      (method, path, signal) =>
+        method === "GET" && path.includes("/object/sign/")
+          ? bodiless(signal)
+          : null,
+      "not_sent",
+    ],
+  ];
+  for (const [name, storage, outcome] of hangs) {
+    const fake = seed();
+    fake.photo = REMARKED;
+    jobOf(fake, ADA, [photoOf(1)]);
+    jobOf(fake, GRACE, [photoOf(2)]);
+    fake.storage = (method, path, signal, body) =>
+      path.includes(ADA) ||
+        (method === "DELETE" && String(body.prefixes) === COPY_OF_1)
+        ? storage(method, path, signal, body)
+        : null;
+    fake.replies.push(reads, reads);
+    // The queue is read once by each lane.
+    let clock = 0;
+    const run = runWorker(fake, {
+      now: () => clock,
+      timeout: soon,
+    });
+    const stop = setTimeout(() => clock = WORK_LIMIT_MS, 200);
+    const late = Promise.withResolvers<false>();
+    const stuck = setTimeout(() => late.resolve(false), 3_000);
+    const ended = await Promise.race([run.then(() => true), late.promise]);
+    clearTimeout(stop);
+    clearTimeout(stuck);
+    assert.ok(ended, `${name}: the worker ends`);
+    assert.equal(fake.steps[0]!.outcome, outcome, name);
+    assert.equal(fake.steps[1]!.outcome, "ok", `${name}: Grace's is read`);
+  }
 });
 
 Deno.test("a photo read records the cache tokens its call read and wrote", async () => {

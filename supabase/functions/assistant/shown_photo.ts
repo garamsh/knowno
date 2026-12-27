@@ -18,6 +18,8 @@ import { fetchFailed } from "./providers.ts";
 
 /** How long Storage may take over one photo: to give it, and to store its copy and sign it. */
 export const PREPARE_LIMIT_MS = 15_000;
+/** How long Storage may take to delete a copy, a time of its own: one is dropped after the other ran out. */
+export const DROP_LIMIT_MS = 5_000;
 
 /** The deps of preparing a photo. */
 export type PhotoDeps = {
@@ -64,8 +66,8 @@ const same = (a: Uint8Array, b: Uint8Array) =>
 
 /**
  * [step]'s photo as its provider is given it, or null when Storage holds no such photo or its parts
- * cannot be told apart. [late] says, once the photos before it are done, whether the step has no
- * time left. Throws [SupabaseError], leaving no copy Storage would delete, when [late] or when
+ * cannot be told apart. [late] says, once the photos before it are done, whether the step has too
+ * little time left to read it. Throws [SupabaseError], leaving no copy Storage would delete, when [late] or when
  * Storage fails.
  */
 export function shownPhoto(
@@ -95,7 +97,7 @@ export function shownPhoto(
       return { address, copied: true };
     } catch (error) {
       // A copy Storage stored without saying so. Where it cannot be deleted now, the job's end does.
-      await dropCopy(step, deps.supabase).catch((cause: unknown) => {
+      await dropCopy(step, deps).catch((cause: unknown) => {
         if (!(cause instanceof SupabaseError)) throw cause;
       });
       throw error;
@@ -103,12 +105,17 @@ export function shownPhoto(
   });
 }
 
-/** The pixels, colours and orientation of the photo at [address], null when they cannot be had. */
+/**
+ * The pixels, colours and orientation of the photo at [address], null when they cannot be had or
+ * when, once the photos before it are done, it is [late].
+ */
 export function pixelsAt(
   address: string,
   deps: PhotoDeps,
+  late: () => boolean,
 ): Promise<Uint8Array | null> {
   return alone(async () => {
+    if (late()) return null;
     try {
       const file = await fileAt(address, deps, deps.timeout(PREPARE_LIMIT_MS));
       const type = imageTypeOf(file);
@@ -121,6 +128,10 @@ export function pixelsAt(
 }
 
 /** Deletes the copy of [step]'s photo; one never made is no failure. */
-export function dropCopy(step: Step, supabase: SupabaseDeps): Promise<void> {
-  return deleteObjects([copyName(step.userId, step.photoId)], supabase);
+export function dropCopy(step: Step, deps: PhotoDeps): Promise<void> {
+  return deleteObjects(
+    [copyName(step.userId, step.photoId)],
+    deps.supabase,
+    deps.timeout(DROP_LIMIT_MS),
+  );
 }

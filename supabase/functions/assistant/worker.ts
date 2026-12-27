@@ -58,6 +58,11 @@ export const WORK_LIMIT_MS = 120_000;
 /** How long one photo's read may take; a step begins only while this much of the work's time is left. */
 export const STEP_LIMIT_MS = 60_000;
 /**
+ * The least of a step's time a photo is read with once it is prepared, which waits for the photos
+ * before it: with less, no call is made that would be charged and broken off.
+ */
+export const MIN_READ_MS = 30_000;
+/**
  * The input tokens a photo read that fails after its request was sent is charged: 4,784, the most
  * visual tokens Anthropic's documentation gives an image on any model (ADR 0219), as
  * `private.assistant_photo_estimate_tokens` holds it for the sweep's closing of a killed step.
@@ -291,23 +296,22 @@ async function readOnce(
  */
 async function read(step: Step, deps: WorkerDeps): Promise<Read> {
   const started = deps.now();
+  const late = () => deps.now() - started > STEP_LIMIT_MS - MIN_READ_MS;
   let apiKey;
   let photo;
   try {
     apiKey = await deps.keys.get(step.provider);
     if (apiKey === null) return NOT_SENT;
-    photo = await shownPhoto(
-      step,
-      deps,
-      () => deps.now() - started >= STEP_LIMIT_MS,
-    );
+    photo = await shownPhoto(step, deps, late);
   } catch (error) {
     if (!(error instanceof SupabaseError)) throw error;
     return NOT_SENT;
   }
   if (photo === null) return { ...NOT_SENT, outcome: "unreadable" };
   try {
-    return await readShown(step, photo, apiKey, started, deps);
+    return late()
+      ? NOT_SENT
+      : await readShown(step, photo, apiKey, started, late, deps);
   } finally {
     if (photo.copied) await forgetCopy(step, started, deps);
   }
@@ -323,19 +327,24 @@ async function forgetCopy(
   deps: WorkerDeps,
 ): Promise<void> {
   try {
-    await dropCopy(step, deps.supabase);
+    await dropCopy(step, deps);
   } catch (error) {
     if (!(error instanceof SupabaseError)) throw error;
     unavailable(deps, started);
   }
 }
 
-/** Reads [step]'s photo at [address], turning it as `read` says, within the step's time from [started]. */
+/**
+ * Reads [step]'s photo at [address], turning it as `read` says, within the step's time from
+ * [started]. A photo it is [late] for once its bytes are had to be turned is `not_sent`, charged the
+ * calls made before.
+ */
 async function readShown(
   step: Step,
   { address }: ShownPhoto,
   key: string,
   started: number,
+  late: () => boolean,
   deps: WorkerDeps,
 ): Promise<Read> {
   let calls = 0;
@@ -368,7 +377,10 @@ async function readShown(
     }
     if (lies === null || lies === "unsure") break;
     quarters = (quarters + QUARTERS[lies]) % 4;
-    photo ??= await pixelsAt(address, deps);
+    if (photo === null) {
+      photo = await pixelsAt(address, deps, late);
+      if (late()) return kept(NOT_SENT, null);
+    }
     const set = photo === null || photo.length > MAX_TURNED_BYTES ||
         quarters === 0
       ? null

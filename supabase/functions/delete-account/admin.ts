@@ -52,7 +52,8 @@ const MEDIA_PAGE = 1000;
 /**
  * Deletes every object in each of the user's folders, a page at a time, through the Storage
  * API: the database refuses a direct delete, which would leave the bytes behind. Throws
- * [SupabaseError] when Storage cannot be reached, refuses, or deletes none of a listed page.
+ * [SupabaseError] when Storage cannot be reached, refuses, or twice in a row deletes none of a listed
+ * page: once, the assistant's worker may have deleted what was listed.
  */
 export async function deleteMedia(
   userId: UserId,
@@ -60,15 +61,18 @@ export async function deleteMedia(
 ): Promise<void> {
   for (const { bucket, under } of FOLDERS) {
     const folder = `${under}${userId}`;
+    let none = false;
     for (;;) {
       const names = await listMedia(bucket, folder, deps);
       if (names.length === 0) break;
       const deleted = await storage(deps, `object/${bucket}`, "DELETE", {
         prefixes: names.map((name) => `${folder}/${name}`),
       });
-      if (!Array.isArray(deleted) || deleted.length === 0) {
+      const gone = Array.isArray(deleted) && deleted.length > 0;
+      if (!gone && none) {
         throw new SupabaseError("storage deleted none of the listed media");
       }
+      none = !gone;
     }
   }
 }

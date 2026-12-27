@@ -21,6 +21,7 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 - A copy is deleted when its read ends, however it ends. One left is deleted with its job's photos, and by the daily sweep of uploads no job names once it is 24 hours old. Deleting an account deletes its copies.
 - A file whose parts cannot be told apart is `unreadable`. Storage failing to give the upload or to keep the copy is `not_sent`, given back as a read not sent is. Neither makes a call.
 - The worker prepares one photo at a time, across the jobs it runs.
+- Storage has a time limit on every call of preparing a photo and of deleting its copy, so one user's photo holds up no other's for longer. Once prepared, a photo with less than half of its step's 60 s left is `not_sent` and no call is made: the photos before it took its time, and a call broken off is charged.
 - A photo turned upright ([ADR 0303](0303-set-a-photo-that-lies-on-its-side-upright-by-the-reading-model-s-word-and-an-exif-tag.md)) is turned from what `pixelsOnly` gives of it, and still sent in the request.
 
 ## Consequences
