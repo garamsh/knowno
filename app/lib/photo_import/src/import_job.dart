@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show FileSystemException;
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -844,7 +845,19 @@ final class ImportJob extends ChangeNotifier {
   Future<void> end() async {
     if (_ended) return;
     await leave();
-    await _store.clear(of: this);
+    try {
+      await _store.clear(of: this);
+    } on FileSystemException {
+      // Nothing reads it any more; the next job, or signing out, forgets it.
+    }
+  }
+
+  /// Takes note on the device that the cards were saved into [deck], so a job
+  /// left by an app closed before it [end]s does not save them into another.
+  Future<void> savedInto(DeckId deck) async {
+    target = deck;
+    _keep();
+    await _writing;
   }
 
   /// Cancels the reads in progress of [these], and those to be sent again.

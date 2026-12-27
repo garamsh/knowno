@@ -3100,6 +3100,30 @@ void main() {
     );
 
     testWidgets(
+      'cards saved into a new deck whose import cannot be deleted close the screen, and an app closed then offers them into that deck, as there already',
+      (tester) async {
+        final import = await _Import.open(tester, deck: (_) => null);
+        await import.extract({'chat': 'cat'});
+        import.store.refuseClear = true;
+        await import.tap(_shown('Add 1 card'));
+        await tester.enterText(find.byType(TextField), 'Italian');
+        await import.tap(_shown('Create'));
+        await import.back();
+        final saved = import.popped;
+        expect(saved, isA<PhotoImportSaved>());
+        final deck = (saved! as PhotoImportSaved).deck;
+        expect(import.imports.job, isNull);
+
+        await import.imports.openFor(null);
+        await import.imports.openFor(testUser);
+        final again = import.imports.job!;
+        expect(again.target, deck.id);
+        expect(again.list!.cardCount, 0, reason: 'the deck holds it');
+        await import.close();
+      },
+    );
+
+    testWidgets(
       'dismissing 노트 꾸미기 after a new deck is named keeps its default look, and the cards are saved',
       (tester) async {
         final import = await _Import.open(tester, deck: (_) => null);

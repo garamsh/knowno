@@ -824,6 +824,7 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
       final result = await ref
           .read(deckRepositoryProvider)
           .addCards(target, list.toImport());
+      await job.savedInto(result.deck.id);
       // The cards are saved; a form that cannot be stored says so and is
       // used only until the app closes.
       try {

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show FileSystemException;
 
 import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
@@ -412,6 +413,9 @@ final class MemoryImportJobStore implements ImportJobStore {
     this.state = state;
   }
 
+  /// Whether [clear] fails, as where the files cannot be deleted.
+  bool refuseClear = false;
+
   Object? _kept;
 
   @override
@@ -420,6 +424,7 @@ final class MemoryImportJobStore implements ImportJobStore {
   @override
   Future<void> clear({Object? of}) async {
     if (of != null && !identical(of, _kept)) return;
+    if (refuseClear) throw const FileSystemException('not deleted');
     photos.clear();
     state = null;
   }
