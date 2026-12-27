@@ -145,6 +145,22 @@ describe("the terms of service", () => {
   });
 });
 
+describe("the privacy policy, on reporting a card AI made", () => {
+  it("says the card is received with the report, and why", async () => {
+    await render(PrivacyPage, {});
+
+    expect(
+      screen.getByRole("region", { name: "수집하는 개인정보 항목과 수집 방법" }),
+    ).toHaveTextContent("AI로 만든 카드를 신고하면 그 카드 한 장의 내용도 함께 받아요.");
+    expect(screen.getByRole("region", { name: "개인정보의 이용 목적" })).toHaveTextContent(
+      "AI로 만든 카드의 신고를 받아 확인해요.",
+    );
+    expect(screen.getByRole("region", { name: "시행일과 변경" })).toHaveTextContent(
+      "AI로 만든 카드를 신고할 때 받는 내용과 그 이용 목적을 더했어요.",
+    );
+  });
+});
+
 describe("the terms of service, on who may join and how", () => {
   it("lets in from 14, by an emailed code or Google, and by Apple on iOS and the web", async () => {
     await render(TermsPage, {});
