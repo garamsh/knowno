@@ -85,7 +85,7 @@ class FailureView extends StatelessWidget {
                         label: pdf ? l10n.sourcePdf : l10n.photoThumbnail,
                         onTap: onOpenPhoto,
                       ),
-                      const SizedBox(height: AppSpace.s16),
+                      const SizedBox(height: AppSpace.s20),
                     ],
                     Semantics(
                       header: true,
