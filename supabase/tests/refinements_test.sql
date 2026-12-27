@@ -3,7 +3,7 @@
 -- message of the assistant and counted against its sets only once it changed a card; the terms,
 -- the allowance, the privileges and the revert.
 begin;
-select plan(58);
+select plan(59);
 
 -- A is an admin, B and C are on Free, D on Max, whose terms a test account is given.
 insert into auth.users (id, email, created_at) values
@@ -269,6 +269,9 @@ select pg_temp.finish('b', false);
 select results_eq(
   $$select model, reasoning_effort from pg_temp.start('b', array[pg_temp.set_of('two')], true)$$,
   $$values ('vendor/reads', 'none')$$, 'and the reading model those beside a photo');
+select results_eq(
+  $$select reads_photo from private.refinements order by message_id desc limit 2$$,
+  $$values (true), (false)$$, 'and the record tells which of the two models its tokens are of');
 select pg_temp.finish('b', false);
 delete from private.provider_keys;
 select is((select verdict from pg_temp.start('b', array[pg_temp.set_of('two')])), 'unavailable',

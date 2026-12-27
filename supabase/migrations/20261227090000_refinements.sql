@@ -34,11 +34,13 @@ insert into private.refinement_terms (plan, open, set_limit, notes) values
   ('free', false, 10, false), ('pro', false, null, false),
   ('max', false, null, false), ('special', false, null, false);
 
--- The message that is a refinement: the sets it refined, null for a note's cards, and once it
--- ended whether it changed a card, which is what counts.
+-- The message that is a refinement: the sets it refined, null for a note's cards; whether it read a
+-- photo, so its tokens are the reading model's; and once it ended whether it changed a card, which is
+-- what counts.
 create table private.refinements (
   message_id bigint primary key references private.assistant_messages on delete cascade,
   set_ids uuid[],
+  reads_photo boolean not null,
   changed boolean
 );
 
@@ -147,8 +149,8 @@ begin
     return;
   end if;
   if message.allowed then
-    insert into private.refinements (message_id, set_ids)
-      values (message.message_id, begin_refinement.set_ids);
+    insert into private.refinements (message_id, set_ids, reads_photo)
+      values (message.message_id, begin_refinement.set_ids, begin_refinement.reads_photo);
   end if;
   select c.* into config from private.assistant_configurations as c
     where c.id = message.configuration_id;
