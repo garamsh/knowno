@@ -28,11 +28,14 @@ async function openDialog() {
 }
 
 describe("계정 삭제 on the account page", () => {
-  it("is the last row of 계정, under 로그아웃", async () => {
+  it("stands alone in the last group, away from 로그아웃 in 계정", async () => {
     await profile("free");
 
     const rows = within(screen.getByRole("region", { name: "계정" })).getAllByRole("button");
-    expect(rows.map((row) => row.textContent)).toEqual(["로그아웃", "계정 삭제"]);
+    expect(rows.map((row) => row.textContent)).toEqual(["로그아웃"]);
+    const last = screen.getAllByRole("button").at(-1);
+    expect(last).toHaveTextContent("계정 삭제");
+    expect(last?.closest(".rounded-group.bg-surface")).toHaveTextContent(/^계정 삭제$/);
   });
 
   it("warns that a store subscription is not cancelled while the plan's source is the store", async () => {

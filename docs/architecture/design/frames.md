@@ -107,7 +107,7 @@ What a screen shows in place of content it has none of, or could not read.
 
 1. Mascot, where [`brand.md`](brand.md) §Mascot names the moment: one, never beside an error's red.
 2. One sentence, [`copy.md`](copy.md) §Forms's empty state or screen's error, wrapped between words.
-3. The one action that leads out: an empty state's is the screen's primary ([ADR 0145](../adr/0145-redraw-the-screens-for-the-coral-mascot-rounder-with-one-current-tab-two-chart-colours-and-one-way-out-of-an-empty-state.md)); a read failure's is "다시 시도" (`RetryButton` on the web).
+3. The one action that leads out: an empty state's is the screen's primary before the first of what it holds, and a secondary button otherwise, as in study with nothing today ([ADR 0348](../adr/0348-say-what-is-missing-in-one-sentence-over-one-action-in-the-middle-of-the-screen.md)); a read failure's is "다시 시도" (`RetryButton` on the web).
 
 A search with nothing found names what was searched, with no mascot, over the secondary "검색 지우기", which empties the field ([ADR 0348](../adr/0348-say-what-is-missing-in-one-sentence-over-one-action-in-the-middle-of-the-screen.md)).
 

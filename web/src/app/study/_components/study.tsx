@@ -167,6 +167,7 @@ export async function Study({
       loading={<StudySkeleton />}
       plan={{
         startedAt: readAt,
+        cardless: cards.length === 0,
         version,
         day: { start: day.start, end: day.end },
         queue: {

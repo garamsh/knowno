@@ -25,7 +25,7 @@ export function DeleteAccountForm({ storePlan }: { storePlan: boolean }) {
           setError(null);
           setOpen(true);
         }}
-        className="pressable flex min-h-button items-center justify-between gap-3 rounded-b-group px-4 py-3 text-left text-body-strong text-dont-know-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
+        className="pressable flex min-h-button items-center justify-between gap-3 rounded-group px-4 py-3 text-left text-body-strong text-dont-know-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
       >
         계정 삭제
       </button>
