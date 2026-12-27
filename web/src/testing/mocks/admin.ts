@@ -199,6 +199,9 @@ export class FakeAdmin {
 
   /** The words the reread setters answer. */
   rereadAnswers = { terms: "set", model: "set" };
+  /** Whether this server has the gift functions (ADR 0308). */
+  givesGifts = true;
+  readonly gifts: (Row & { user_id: string; request_id: string })[] = [];
   /** The saved prompt versions, oldest first; the seed, prompt v8, is version 1. */
   readonly prompts: { id: number; text: string; note: string; by: string | null }[] = [
     { id: 1, text: "Prompt v8.\nKeep each fact.", note: "prompt v8", by: null },
@@ -1002,6 +1005,50 @@ export class FakeAdmin {
         });
         return "created";
       }
+      case "admin_user_gifts":
+        return this.gifts
+          .filter((gift) => gift.user_id === args.user_id)
+          .map(({ user_id: _user, request_id: _request, ...gift }) => gift)
+          .reverse();
+      case "admin_give_gift": {
+        const id = String(args.user_id);
+        const user = this.users.find((candidate) => candidate.id === id);
+        if (!this.recentSignIn) return "reauth";
+        if (!user) return "no_user";
+        if (this.gifts.some((gift) => gift.request_id === args.request_id)) return "given";
+        const { plan, source } = this.entitlementOf(id);
+        if (this.admins.has(id) || plan === "max" || plan === "special") return "not_eligible";
+        if (args.kind === "plus" && source === "store") return "paid";
+        if (args.kind === "plus" && source === "admin") return "has_plan";
+        this.gifts.push({
+          user_id: id,
+          request_id: String(args.request_id),
+          id: this.gifts.length + 1,
+          kind: args.kind,
+          amount: args.amount,
+          used: args.kind === "photos" ? 0 : null,
+          starts_at: "2026-10-19T03:00:00Z",
+          ends_at: "2099-12-31T15:00:00Z",
+          reason: args.reason,
+          given_by_email: this.users.find((candidate) => candidate.id === admin)?.email ?? null,
+          created_at: "2026-10-19T03:00:00Z",
+          revoked_at: null,
+        });
+        this.record(admin, "give_gift", "user", id, {
+          email: user.email,
+          kind: args.kind,
+          amount: args.amount,
+          reason: args.reason,
+        });
+        return "given";
+      }
+      case "admin_revoke_gift": {
+        if (!this.recentSignIn) return "reauth";
+        const gift = this.gifts.find((candidate) => candidate.id === args.gift_id);
+        if (!gift || gift.revoked_at !== null) return "none";
+        gift.revoked_at = "2026-10-20T03:00:00Z";
+        return "revoked";
+      }
       case "admin_user_plan": {
         const user = this.users.find((candidate) => candidate.id === args.user_id);
         if (!user) return [];
@@ -1386,6 +1433,12 @@ export class FakeAdmin {
         return HttpResponse.json(
           { code: "42501", message: "only an admin may call this" },
           { status: 403 },
+        );
+      }
+      if (!this.givesGifts && name.includes("gift")) {
+        return HttpResponse.json(
+          { code: "PGRST202", message: "no such function" },
+          { status: 404 },
         );
       }
       return new HttpResponse(JSON.stringify(this.answer(name, args, user.id)), {

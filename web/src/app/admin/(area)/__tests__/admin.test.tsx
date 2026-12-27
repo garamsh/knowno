@@ -1794,7 +1794,6 @@ describe("스페셜", () => {
     );
     expect(choices.getAllByRole("option").map((option) => option.textContent)).toEqual([
       "플러스",
-      "프로",
       "스페셜",
     ]);
 
@@ -2081,5 +2080,101 @@ describe("a user's plan", () => {
       "요금제 새 버전 · 플러스 · 하루 200장",
     ]);
     expect(screen.getByRole("link", { name: "플러스" })).toHaveAttribute("href", "/plans");
+  });
+});
+
+describe("a user's gifts", () => {
+  async function open() {
+    const user = userEvent.setup();
+    await render(UserContent, { params: Promise.resolve({ id: otherUser.id }) });
+    await user.click(screen.getByRole("button", { name: "지급하기" }));
+    return { user, sheet: within(screen.getByRole("dialog", { name: "지급하기" })) };
+  }
+
+  async function fill({ user, sheet }: Awaited<ReturnType<typeof open>>, amount: string) {
+    await user.type(sheet.getByRole("spinbutton"), amount);
+    await user.type(sheet.getByRole("textbox", { name: "이유 (관리자만 봐요)" }), "늦은 답");
+  }
+
+  /** The request numbers the server was sent, one for each attempt it answered. */
+  function requests() {
+    return admin.calls
+      .filter((call) => call.startsWith("admin_give_gift "))
+      .map(
+        (call) =>
+          (JSON.parse(call.slice("admin_give_gift ".length)) as { request_id: string }).request_id,
+      );
+  }
+
+  it("shows the last day before giving, gives with a new number each time, and takes it back", async () => {
+    const opened = await open();
+    const { user, sheet } = opened;
+    expect(sheet.queryByText(/밤 12시\(서울\)까지예요/)).not.toBeInTheDocument();
+    await fill(opened, "7");
+    expect(sheet.getByText(/밤 12시\(서울\)까지예요/)).toBeInTheDocument();
+    await user.click(sheet.getByRole("button", { name: "지급" }));
+    expect(await sheet.findByText("지급했어요.")).toBeInTheDocument();
+    await user.click(sheet.getByRole("button", { name: "지급" }));
+    await waitFor(() => {
+      expect(requests()).toHaveLength(2);
+    });
+    expect(new Set(requests()).size).toBe(2);
+    cleanup();
+
+    await render(UserContent, { params: Promise.resolve({ id: otherUser.id }) });
+    const gifts = within(screen.getByRole("region", { name: "선물" }));
+    expect(gifts.getAllByText(/^플러스 7일 · .*까지$/)).toHaveLength(2);
+    await user.click(gifts.getAllByRole("button", { name: "거두기" })[0] as HTMLElement);
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "거두기" }));
+    expect(await gifts.findByText("거뒀어요.")).toBeInTheDocument();
+    expect(admin.gifts.filter((gift) => gift.revoked_at !== null)).toHaveLength(1);
+  });
+
+  it("sends an attempt that got no answer again under its number", async () => {
+    server.use(
+      http.post(
+        `${supabaseUrl}/rest/v1/rpc/admin_give_gift`,
+        async ({ request }) => {
+          admin.calls.push(`admin_give_gift ${await request.text()}`);
+          return HttpResponse.json({ code: "XX000", message: "down" }, { status: 503 });
+        },
+        { once: true },
+      ),
+    );
+    const opened = await open();
+    const { user, sheet } = opened;
+    await fill(opened, "3");
+    await user.click(sheet.getByRole("button", { name: "지급" }));
+    expect(await sheet.findByText(/서버에 연결할 수 없어요/)).toBeInTheDocument();
+    await user.click(sheet.getByRole("button", { name: "지급" }));
+    expect(await sheet.findByText("지급했어요.")).toBeInTheDocument();
+    const [first, second] = requests();
+    expect(second).toBe(first);
+  });
+
+  it("says why the server refused", async () => {
+    admin.storeGrants.set(otherUser.id, {
+      plan: "pro",
+      endsAt: "2099-01-01T00:00:00Z",
+      renews: true,
+    });
+    const opened = await open();
+    const { user, sheet } = opened;
+    await fill(opened, "3");
+    await user.click(sheet.getByRole("button", { name: "지급" }));
+    expect(
+      await sheet.findByText("결제한 플러스에는 날을 줄 수 없어요. 사진을 지급해 주세요."),
+    ).toBeInTheDocument();
+    await user.click(sheet.getByRole("radio", { name: "사진 몇 장" }));
+    await user.click(sheet.getByRole("button", { name: "지급" }));
+    expect(await sheet.findByText("지급했어요.")).toBeInTheDocument();
+    expect(admin.gifts).toMatchObject([{ kind: "photos", amount: 3 }]);
+  });
+
+  it("shows no gifts where the server gives none", async () => {
+    admin.givesGifts = false;
+    await render(UserContent, { params: Promise.resolve({ id: otherUser.id }) });
+    expect(screen.getByRole("region", { name: "요금제" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "선물" })).not.toBeInTheDocument();
   });
 });
