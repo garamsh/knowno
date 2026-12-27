@@ -22,7 +22,12 @@ final class AccountDataWithPhotoImport implements AccountData {
     } on FileSystemException catch (cause) {
       failure = cause;
     }
-    await others.clear();
+    try {
+      await others.clear();
+    } finally {
+      // Last, so a copy that cannot be deleted leaves nothing else behind.
+      await imports.pdfs.forget();
+    }
     if (failure != null) throw AccountDataNotCleared(failure);
   }
 }

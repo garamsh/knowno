@@ -1303,7 +1303,6 @@ void main() {
       await _settle();
       expect(app.job, isNull);
       expect(app.preferences.getString(photoImportFormsKey), isNull);
-      expect((app.pdfs as FakePdfSource).forgotten, 1);
       expect(jobs.store.state, isNull);
       expect(jobs.store.photos, isEmpty);
 
@@ -1321,6 +1320,23 @@ void main() {
         await data.clear();
         expect(synced.cleared, isTrue);
         expect(jobs.store.state, isNull);
+        expect((app.pdfs as FakePdfSource).forgotten, 1);
+      },
+    );
+
+    test(
+      'PDF files that cannot be forgotten leave nothing else behind',
+      () async {
+        final (jobs, app) = await reading();
+        (app.pdfs as FakePdfSource).refused = StateError('unforeseen');
+        final synced = _Synced();
+        await expectLater(
+          AccountDataWithPhotoImport(synced, app).clear(),
+          throwsStateError,
+        );
+        expect(synced.cleared, isTrue);
+        expect(jobs.store.state, isNull);
+        expect(jobs.store.photos, isEmpty);
       },
     );
 

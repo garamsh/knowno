@@ -117,11 +117,17 @@ final class FakePdfSource implements PdfSource {
   /// How often every file picked was forgotten.
   int forgotten = 0;
 
+  /// Thrown by [forget] instead of forgetting, when set.
+  Error? refused;
+
   @override
   Future<PickedPdf?> pick() async => picks.isEmpty ? null : picks.removeAt(0);
 
   @override
-  Future<void> forget() async => forgotten++;
+  Future<void> forget() async {
+    if (refused case final refused?) throw refused;
+    forgotten++;
+  }
 }
 
 /// A PDF of [count] pages, open once it is opened: the page numbered n draws
