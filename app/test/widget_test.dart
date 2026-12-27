@@ -208,7 +208,7 @@ void main() {
       await tester.tap(shownText('Create a note'));
     } else {
       await showNotes(tester);
-      await tester.tap(shownText('New note'));
+      await tester.tap(find.byTooltip('New note'));
     }
     await tester.pumpAndSettle();
     await enterText(tester, 'Note name', name);
@@ -495,7 +495,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     await showNotes(tester);
-    expect(shownText('New note'), findsOneWidget);
+    expect(find.byTooltip('New note'), findsOneWidget);
     expect(find.byTooltip('Notes menu'), findsNothing);
     expect(shownText('Browse public notes'), findsNothing);
     await unmountApp(tester);
@@ -1055,7 +1055,7 @@ void main() {
         await meetsGuidelines();
         await tester.tap(shownText('Create a note'));
         await tester.pumpAndSettle();
-        // 새 노트, its name field and the four colours.
+        // 새 노트, its name field and the covers.
         expect(shownText('New note'), findsOneWidget);
         await meetsGuidelines();
         await enterText(tester, 'Note name', 'French');

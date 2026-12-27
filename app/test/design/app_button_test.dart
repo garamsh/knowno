@@ -24,6 +24,11 @@ void main() {
     testWidgets(
       'in ${mode.name} each variant draws its fill and meets the guidelines',
       (tester) async {
+        // Room for every variant under the others.
+        tester.view
+          ..physicalSize = const Size(800, 900)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
         await pumpComponent(
           tester,
           Column(

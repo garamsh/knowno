@@ -144,8 +144,8 @@ final class PhotoImports extends ChangeNotifier {
   Future<void> get restored => _restored;
 
   /// Forgets the job on the device with its photos and cards and the sections'
-  /// forms, as the account that signs out has them; [PdfSource.forget] forgets
-  /// the files picked.
+  /// forms, as the account that signs out has them; [DevicePdfSource.forget]
+  /// forgets the files picked.
   Future<void> forget() async {
     await openFor(null);
     try {

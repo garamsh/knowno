@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../design/app_icon.dart';
 import '../../design/app_button.dart';
 import '../../design/app_sheet.dart';
 import '../../design/app_text_field.dart';
@@ -136,7 +136,7 @@ class _CardEditSheetState extends State<_CardEditSheet> {
                   // so nothing needs a drag.
                   PopupMenuButton<int>(
                     tooltip: l10n.editMoveSense(i + 1),
-                    icon: Icon(LucideIcons.ellipsis, color: colors.muted),
+                    icon: AppIcon(AppGlyph.more, color: colors.muted),
                     onSelected: (to) =>
                         setState(() => _senses.insert(to, _senses.removeAt(i))),
                     itemBuilder: (_) => [

@@ -2,7 +2,8 @@
 
 use knowno_engine::{
     Error, Fsrs7State, FuzzFactor, FuzzedReview, Memory, Model, ModelChange, Quantity, Rating,
-    Review, Schedule, StudyDay, Timestamp, Today, replay, reshow_at, review, schedule, today,
+    Repeat, Review, Schedule, StudyDay, Timestamp, Today, repeat_at, replay, review, schedule,
+    today,
 };
 
 const MINUTE: i64 = 60;
@@ -229,54 +230,162 @@ fn missed() -> Vec<Vec<Review>> {
         .collect()
 }
 
+/// A study day long enough to hold every review of [`histories`].
+const LONG_DAY: StudyDay = StudyDay {
+    start: Timestamp(0),
+    end: Timestamp(400 * DAY),
+};
+
+/// The day holding the first review of a card at second 0.
+const FIRST_DAY: StudyDay = StudyDay {
+    start: Timestamp(0),
+    end: Timestamp(DAY),
+};
+
+fn answers(steps: &[(Rating, i64)]) -> Vec<Review> {
+    reviewed(steps).iter().map(|step| step.review).collect()
+}
+
+fn repeat(reviews: &[Review]) -> Option<Repeat> {
+    repeat_at(None, reviews, FIRST_DAY, Model::Fsrs7).expect("the reviews are in order")
+}
+
+fn recall(reviews: &[Review], at: i64) -> f64 {
+    let history: Vec<FuzzedReview> = reviews
+        .iter()
+        .map(|&review| FuzzedReview { review, fuzz: None })
+        .collect();
+    scheduled(&history, &[])
+        .memory
+        .retrievability(Timestamp(at))
+        .expect("after the last answer")
+}
+
 #[test]
 fn a_missed_card_is_shown_again_as_its_recall_falls_to_85_percent() {
     assert_eq!(missed().len(), 3);
     for reviews in missed() {
-        let at = reshow_at(None, &reviews, Model::Fsrs7)
+        let Repeat { at, .. } = repeat_at(None, &reviews, LONG_DAY, Model::Fsrs7)
             .expect("the reviews are in order")
-            .expect("a reviewed card");
-        let memory = scheduled(
-            &reviews
-                .iter()
-                .map(|&review| FuzzedReview { review, fuzz: None })
-                .collect::<Vec<_>>(),
-            &[],
-        )
-        .memory;
-        let recall = |at| {
-            memory
-                .retrievability(Timestamp(at))
-                .expect("after the miss")
-        };
+            .expect("missed in the day");
         assert!(at > reviews[reviews.len() - 1].at);
-        assert!(recall(at.0) <= 0.85 + 1e-6, "{}", recall(at.0));
-        assert!(recall(at.0 - 1) > 0.85 - 1e-6, "{}", recall(at.0 - 1));
+        assert!(recall(&reviews, at.0) <= 0.85 + 1e-6);
+        assert!(recall(&reviews, at.0 - 1) > 0.85 - 1e-6);
     }
 }
 
 #[test]
-fn a_reshow_from_a_stored_memory_is_the_one_from_every_review() {
+fn a_card_missed_then_known_is_shown_again_as_its_recall_falls_to_the_desired_retention() {
+    let reviews = answers(&[(Rating::Again, 0), (Rating::Good, MINUTE)]);
+    let repeat = repeat(&reviews).expect("within the day");
+    assert!(repeat.known);
+    assert!(!repeat.early);
+    assert!(recall(&reviews, repeat.at.0) <= 0.9 + 1e-3);
+    assert!(recall(&reviews, repeat.at.0 - 1) > 0.9 - 1e-3);
+}
+
+#[test]
+fn a_new_card_known_at_first_is_not_shown_again_in_the_day() {
+    assert_eq!(repeat(&answers(&[(Rating::Good, 0)])), None);
+    // Control: missed first, the same answer brings it back in the day.
+    let missed_first = answers(&[(Rating::Again, 0), (Rating::Good, MINUTE)]);
+    assert!(repeat(&missed_first).is_some());
+}
+
+#[test]
+fn a_known_card_whose_time_comes_after_the_day_is_not_shown_again_in_it() {
+    let reviews = answers(&[(Rating::Again, 0), (Rating::Good, MINUTE)]);
+    let at = repeat(&reviews).expect("within the day").at;
+    let ending = |end| StudyDay {
+        start: Timestamp(0),
+        end: Timestamp(end),
+    };
+    assert_eq!(
+        repeat_at(None, &reviews, ending(at.0), Model::Fsrs7),
+        Ok(None)
+    );
+    let later = repeat_at(None, &reviews, ending(at.0 + 1), Model::Fsrs7).expect("in order");
+    assert_eq!(later.map(|later| later.at), Some(at));
+}
+
+#[test]
+fn a_card_known_answered_before_its_time_was_shown_early() {
+    let known = answers(&[(Rating::Again, 0), (Rating::Good, MINUTE)]);
+    let at = repeat(&known).expect("within the day").at;
+    let then = |rating, at| {
+        let mut reviews = known.clone();
+        reviews.push(Review { rating, at });
+        repeat(&reviews).expect("within the day")
+    };
+    assert!(then(Rating::Good, Timestamp(at.0 - 1)).early);
+    assert!(!then(Rating::Good, at).early);
+    let missed = then(Rating::Again, Timestamp(at.0 - 1));
+    assert!(missed.early && missed.known);
+    // Shown early once, it stays so whatever answers follow, each at its time.
+    let mut reviews = known.clone();
+    reviews.push(Review {
+        rating: Rating::Good,
+        at: Timestamp(at.0 - 1),
+    });
+    let next = repeat(&reviews).expect("within the day").at;
+    reviews.push(Review {
+        rating: Rating::Again,
+        at: next,
+    });
+    assert!(repeat(&reviews).expect("missed").early);
+    // A card still missed is answered again before its time without counting as early.
+    let twice = answers(&[(Rating::Again, 0), (Rating::Again, 1)]);
+    assert!(!repeat(&twice).expect("missed").early);
+}
+
+#[test]
+fn a_card_answered_only_before_the_day_is_not_shown_again_in_it() {
+    let reviews = answers(&[(Rating::Again, 0), (Rating::Good, MINUTE)]);
+    let next = StudyDay {
+        start: Timestamp(MINUTE + 1),
+        end: Timestamp(DAY),
+    };
+    assert_eq!(repeat_at(None, &reviews, next, Model::Fsrs7), Ok(None));
+    let missed_in_it = answers(&[(Rating::Good, 0), (Rating::Again, 2 * MINUTE)]);
+    let repeat = repeat_at(None, &missed_in_it, next, Model::Fsrs7).expect("in order");
+    assert!(!repeat.expect("missed in the day").known);
+}
+
+#[test]
+fn a_repeat_from_a_stored_memory_is_the_one_from_every_review() {
     for reviews in missed() {
-        let whole = reshow_at(None, &reviews, Model::Fsrs7).expect("in order");
-        for count in 1..=reviews.len() {
+        let start = reviews[reviews.len() - 1].at;
+        let day = StudyDay {
+            start,
+            end: LONG_DAY.end,
+        };
+        let whole = repeat_at(None, &reviews, day, Model::Fsrs7).expect("in order");
+        assert!(whole.is_some());
+        for count in 1..reviews.len() {
             let (stored, since) = reviews.split_at(count);
             let stored: Vec<FuzzedReview> = stored
                 .iter()
                 .map(|&review| FuzzedReview { review, fuzz: None })
                 .collect();
             let before = scheduled(&stored, &[]).memory;
-            assert_eq!(reshow_at(Some(&before), since, Model::Fsrs7), Ok(whole));
+            assert_eq!(
+                repeat_at(Some(&before), since, day, Model::Fsrs7),
+                Ok(whole)
+            );
         }
     }
 }
 
 #[test]
-fn fsrs_6_gives_no_reshow_time_and_neither_does_a_card_without_a_review() {
-    let [_, learned, _] = histories();
-    let reviews = [learned[0].review];
-    let six = scheduled(&learned[..1], &FSRS6).memory;
-    assert_eq!(reshow_at(None, &reviews, Model::Fsrs6), Ok(None));
-    assert_eq!(reshow_at(Some(&six), &[], Model::Fsrs7), Ok(None));
-    assert_eq!(reshow_at(None, &[], Model::Fsrs7), Ok(None));
+fn fsrs_6_gives_no_repeat_and_neither_does_a_card_without_a_review() {
+    let missed = answers(&[(Rating::Again, 0)]);
+    assert!(repeat(&missed).is_some());
+    assert_eq!(repeat_at(None, &missed, FIRST_DAY, Model::Fsrs6), Ok(None));
+    let six = scheduled(&reviewed(&[(Rating::Again, 0)]), &FSRS6).memory;
+    let again = answers(&[(Rating::Again, 1)]);
+    assert_eq!(
+        repeat_at(Some(&six), &again, FIRST_DAY, Model::Fsrs7),
+        Ok(None)
+    );
+    assert_eq!(repeat(&[]), None);
 }

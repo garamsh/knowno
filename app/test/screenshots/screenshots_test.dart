@@ -67,10 +67,7 @@ final class _OnePick implements ImagePick {
   final PreparedImage photo;
 
   @override
-  Future<PreparedImage?> pick(
-    ImageOrigin origin, {
-    ImageShape shape = ImageShape.square,
-  }) async => photo;
+  Future<PreparedImage?> pick(ImageOrigin origin) async => photo;
 }
 
 /// Hands out [file] as the file picked.
@@ -119,8 +116,13 @@ const _uncounted = {
   'GoogleSignInButton',
 };
 
-/// The large figures' sizes: a count's, and today's on 홈's hero.
-final _figureSizes = {AppType.figure.fontSize, AppType.heroFigure.fontSize};
+/// The large figures' sizes: a count's, today's on 홈's hero, and the words'
+/// in its place once the day is done.
+final _figureSizes = {
+  AppType.figure.fontSize,
+  AppType.heroFigure.fontSize,
+  AppType.heroWords.fontSize,
+};
 
 /// Whether [element] draws text at a large figure's size: a figure's
 /// paragraph, or the field it is typed in.
@@ -365,6 +367,7 @@ void main() {
         PhotoSource? photos,
         String? heroState,
         bool invite = false,
+        bool? offered = true,
       }) async {
         // The banner is off before the app is built, the phone's size after.
         phone(tester);
@@ -381,6 +384,7 @@ void main() {
           themeMode: theme,
           locale: const Locale('ko'),
           photoSource: photos,
+          offered: offered,
         );
         phone(tester);
         if (invite) {
@@ -423,6 +427,25 @@ void main() {
           await tester.pump();
         }
       }
+
+      // The app as it is, with no chat: 홈's first run, 설정's way to the
+      // conversation kept from before, and that conversation.
+      await open(offered: null);
+      await take('22-home-first-run-no-chat');
+      await unmount(tester);
+      await open(
+        offered: null,
+        decks: ['영단어 기본'],
+        cards: 5,
+        stored: storedChatShowcase(),
+      );
+      await tap(tester, find.byTooltip(ko.accountTitle));
+      await tester.scrollUntilVisible(shownText(ko.assistantPast), 100);
+      await tester.pumpAndSettle();
+      await take('23-settings-past-chat');
+      await tap(tester, shownText(ko.assistantPast));
+      await take('24-past-chat');
+      await unmount(tester);
 
       // 홈: the first run's way in, and the bubble over the mascot.
       await open();
@@ -609,7 +632,6 @@ void main() {
       await tap(tester, shownText(ko.newDeckTitle));
       await tester.enterText(find.byType(EditableText), '영단어 기본');
       await tester.pumpAndSettle();
-      await tap(tester, find.bySemanticsLabel(ko.deckColorName('blue')));
       await shot(tester, '03-new-deck');
       // Saving opens the deck, empty, adding a card its one primary.
       await tap(tester, shownText(ko.save));
@@ -621,10 +643,9 @@ void main() {
       await shot(tester, '16-today-no-cards');
       await largest(tester, '16-today-no-cards');
       await showNotes(tester);
-      await tap(tester, shownText(ko.newDeck));
+      await tap(tester, find.byTooltip(ko.newDeck));
       await tester.enterText(find.byType(EditableText), '일본어 N3 한자');
       await tester.pumpAndSettle();
-      await tap(tester, find.bySemanticsLabel(ko.deckColorName('violet')));
       await tap(tester, shownText(ko.save));
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -682,7 +703,7 @@ void main() {
       await shot(tester, '08b-deck-menu');
       await largest(tester, '08b-deck-menu');
       await tap(tester, shownText(ko.deckAppearance));
-      await tap(tester, find.bySemanticsLabel(ko.deckIconName('languages')));
+      await tap(tester, find.bySemanticsLabel(ko.coverName('snail')));
       await shot(tester, '03c-deck-appearance');
       await tap(tester, shownText(ko.save));
       await tap(tester, find.byTooltip(ko.deckActions));
@@ -2604,25 +2625,9 @@ void main() {
           return;
         }
         await tester.enterText(find.byType(EditableText), '화학 기초');
-        await tap(tester, find.bySemanticsLabel(ko.deckIconName('flask')));
-        await tester.ensureVisible(
-          find.bySemanticsLabel(ko.deckColorName('violet')),
-        );
-        await tester.pumpAndSettle();
-        await tap(tester, find.bySemanticsLabel(ko.deckColorName('violet')));
-        await tester.drag(find.byType(Scrollable).first, const Offset(0, 900));
-        await tester.pumpAndSettle();
+        await shot(tester, '03e-new-deck-named');
+        await tap(tester, find.bySemanticsLabel(ko.coverName('snail')));
         await shot(tester, '03e-new-deck-chosen');
-        await tester.ensureVisible(shownText(ko.deckImageFromAlbum));
-        await tester.pumpAndSettle();
-        await tester.tap(shownText(ko.deckImageFromAlbum));
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)),
-        );
-        await tester.pumpAndSettle();
-        await tester.drag(find.byType(Scrollable).first, const Offset(0, 900));
-        await tester.pumpAndSettle();
-        await shot(tester, '03f-new-deck-photo');
         await unmount(tester);
       });
     }

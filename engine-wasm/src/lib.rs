@@ -130,6 +130,29 @@ pub enum MemoryParts {
     },
 }
 
+/// A card's next showing within the study day it was answered in.
+#[derive(Tsify, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[tsify(large_number_types_as_bigints)]
+pub struct Repeat {
+    /// When it is shown again.
+    pub at: i64,
+    /// Whether an answer of the day was "Know".
+    pub known: bool,
+    /// Whether it was answered in the day before the time an earlier "Know" of the day set.
+    pub early: bool,
+}
+
+impl From<engine::Repeat> for Repeat {
+    fn from(repeat: engine::Repeat) -> Self {
+        Repeat {
+            at: repeat.at.0,
+            known: repeat.known,
+            early: repeat.early,
+        }
+    }
+}
+
 /// A reviewed card's memory, and when it is next due.
 #[derive(Tsify, Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -160,9 +183,9 @@ pub enum Today {
     /// Not in today's list: not due before the day ends and not answered in it.
     Absent,
     /// Still to study today: due before the day ends and not answered in it, or answered
-    /// "Don't know" last in it.
+    /// "Don't know" every time in it.
     Left,
-    /// Done today: answered "Know" last in it.
+    /// Done today: answered "Know" in it, whatever the answers after it.
     Done,
 }
 
@@ -315,28 +338,35 @@ pub fn memory_retrievability(
     Ok(outcome(recall).into_ts()?)
 }
 
-/// When a card is shown again the same day after its last answer, a miss: the first second its
-/// recall is down to 0.85. `before` is its memory before `answers`, `null` for a new card, and
-/// `answers` those given since, in the order they happened. `null` under FSRS-6, `model` being the
-/// account's latest, and for a card with no review.
-#[wasm_bindgen(js_name = reshowAt, unchecked_return_type = "Outcome<bigint | null>")]
-pub fn reshow_at(
+/// When a card is shown again in the study day from `dayStart`, inclusive, to `dayEnd`, exclusive.
+///
+/// `before` is its memory before `answers`, `null` for a new card or when `answers` are all its
+/// reviews; `answers` are in the order they happened and hold every answer of the day. `null` when
+/// it is not shown again in the day, and under FSRS-6, `model` being the account's latest.
+#[wasm_bindgen(js_name = repeatAt, unchecked_return_type = "Outcome<Repeat | null>")]
+pub fn repeat_at(
     #[wasm_bindgen(unchecked_param_type = "MemoryParts | null")] before: Option<Ts<MemoryParts>>,
     answers: Vec<Ts<ReviewRecord>>,
+    #[wasm_bindgen(js_name = dayStart)] day_start: i64,
+    #[wasm_bindgen(js_name = dayEnd)] day_end: i64,
     model: Ts<Model>,
-) -> Result<Ts<Outcome<Option<i64>>>, JsError> {
+) -> Result<Ts<Outcome<Option<Repeat>>>, JsError> {
     let before = before.map(|before| before.to_rust()).transpose()?;
     let answers = answers
         .into_iter()
         .map(|answer| answer.to_rust().map(engine::Review::from))
         .collect::<Result<Vec<_>, _>>()?;
+    let day = engine::StudyDay {
+        start: engine::Timestamp(day_start),
+        end: engine::Timestamp(day_end),
+    };
     let model = engine::Model::from(model.to_rust()?);
-    let at = before
+    let repeat = before
         .map(engine::Memory::try_from)
         .transpose()
-        .and_then(|before| engine::reshow_at(before.as_ref(), &answers, model))
-        .map(|at| at.map(|at| at.0));
-    Ok(outcome(at).into_ts()?)
+        .and_then(|before| engine::repeat_at(before.as_ref(), &answers, day, model))
+        .map(|repeat| repeat.map(Repeat::from));
+    Ok(outcome(repeat).into_ts()?)
 }
 
 /// Where each card stands in the list of the study day from `dayStart`, inclusive, to `dayEnd`,

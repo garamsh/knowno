@@ -9,14 +9,14 @@ import { setRequestCookies } from "@/testing/next-headers";
 import { signedInCookies } from "@/testing/session";
 
 import { loadEngine } from "../engine";
-import { defaultReviewCardMs } from "../queue";
+import { defaultAnswerMs } from "../queue";
 import { readToday } from "../read-today";
 import { dayPlanOf } from "../today-list";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
 
 /** The reviews a day of 5 minutes takes at the pace while too few answers are stored. */
-const todaysReviews = 28;
+const todaysReviews = 30;
 const minute = 60_000;
 /** 09:00 UTC. */
 const now = Date.UTC(2026, 9, 14, 9);
@@ -58,7 +58,7 @@ describe("reviews past what a day takes", () => {
 
   /** Stores "안다" to the card [name] at [at], due again a day later. */
   function answer(name: string, at: number) {
-    postgrest.seed("reviews", reviewRow(`${name} ${String(at)}`, name, at, defaultReviewCardMs));
+    postgrest.seed("reviews", reviewRow(`${name} ${String(at)}`, name, at, defaultAnswerMs));
     postgrest.rows.card_memories = postgrest.rows.card_memories.filter(
       (row) => row.card_id !== uuidOf(name),
     );
@@ -88,7 +88,8 @@ describe("reviews past what a day takes", () => {
       // not shown yet.
       expect((at - now) / day).toBeLessThan(Math.ceil((2 * names.length) / todaysReviews));
       const today = await studies(names, at);
-      expect(today).toHaveLength(todaysReviews);
+      // None missed, a card takes less than that pace, so later days take more.
+      expect(today.length).toBeGreaterThanOrEqual(todaysReviews);
       firstShown.push(...today.filter((name) => !firstShown.includes(name)).sort());
       today.forEach((name, index) => {
         answer(name, at + index * 1000);
@@ -96,6 +97,26 @@ describe("reviews past what a day takes", () => {
       vi.setSystemTime(at + minute);
     }
     expect(firstShown).toEqual(names);
+  });
+
+  it("leave their answers' time out of the day's, which counts each other answer up to 30 seconds", async () => {
+    const names = Array.from({ length: 12 }, (_, index) => nameOf(index));
+    postgrest.seed("cards", ...names.map((name) => cardRow(name, "deck", name)));
+    names.forEach((name, index) => {
+      const at = now - 60 * minute + index * minute;
+      const seconds = index === 0 ? 60 : 10;
+      postgrest.seed("reviews", reviewRow(name, name, at, seconds * 1000));
+      postgrest.seed(
+        "card_memories",
+        memoryRow(name, { stability: 1, difficulty: 5, lastReview: at, due: at + day }, 1),
+      );
+    });
+    vi.setSystemTime(now);
+    const read = await readToday();
+    if (!("today" in read)) throw new Error("the read succeeds");
+    const { day: today, studiedMs } = read.today;
+    expect(today.extra.size).toBeGreaterThan(0);
+    expect(studiedMs).toBe(30_000 + (names.length - 1 - today.extra.size) * 10_000);
   });
 
   it("are the latest due of every deck, whichever deck is studied first", async () => {
@@ -128,10 +149,7 @@ describe("reviews past what a day takes", () => {
       ...names.map((name) => cardRow(name, "deck", name)),
     );
     for (const name of ["stored", "stale"]) answer(name, now - 3 * day);
-    postgrest.seed(
-      "reviews",
-      reviewRow("later", "stale", now - 3 * day + 1000, defaultReviewCardMs),
-    );
+    postgrest.seed("reviews", reviewRow("later", "stale", now - 3 * day + 1000, defaultAnswerMs));
     names.forEach((name, index) => {
       answer(name, now - 2 * day + index * minute);
     });

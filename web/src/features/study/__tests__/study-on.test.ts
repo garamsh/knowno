@@ -4,7 +4,7 @@ import type { CardId, DeckId } from "@/features/decks";
 
 import { loadEngine } from "../engine";
 import { type SessionPlan, type StudyCard, StudySession } from "../session";
-import { unknownPace } from "../study-time";
+import { paceOf } from "../study-time";
 import { textContent } from "@/testing/content";
 
 const start = Date.UTC(2026, 0, 15, 9);
@@ -37,13 +37,16 @@ function session(
     day: { start: start - 43_200_000, end: start + 43_200_000 },
     queue: { cards: today.map(card), fresh: 0, backlog: false },
     relearn: [],
+    known: [],
+    history: {},
     model: "fsrs6",
     resumed: false,
     earlier,
     more: more.map(card),
     extra: extra as CardId[],
     before: {},
-    pace: unknownPace,
+    pace: paceOf([], "fsrs7"),
+    dailyMinutes: 20,
     today: {
       answers: Array.from({ length: stored }, (_, index) => ({
         cardId: `stored${String(index)}` as CardId,
@@ -53,6 +56,7 @@ function session(
         reviewedAt: start - 1000,
         durationMs: 0,
       })),
+      studiedMs: 0,
       answeredAnyDeck: stored > 0,
       streakBefore: 0,
     },
@@ -156,13 +160,18 @@ describe("today's list in the session", () => {
       day: { start: start - 43_200_000, end: start + 43_200_000 },
       queue: { cards: queue.map(card), fresh: 0, backlog },
       relearn: relearn.map(card),
+      known: [],
+      history: Object.fromEntries(
+        relearn.map((front) => [front, [{ answer: "dontKnow" as const, at: start - 1000 }]]),
+      ),
       model: "fsrs6",
       resumed: true,
       earlier: null,
       more: [],
       extra: [],
       before: {},
-      pace: unknownPace,
+      pace: paceOf([], "fsrs7"),
+      dailyMinutes: 20,
       today: {
         answers: relearn.map((front) => ({
           cardId: front as CardId,
@@ -170,6 +179,7 @@ describe("today's list in the session", () => {
           reviewedAt: start - 1000,
           durationMs: 0,
         })),
+        studiedMs: 0,
         answeredAnyDeck: relearn.length > 0,
         streakBefore: 0,
       },
@@ -238,5 +248,54 @@ describe("today's list in the session", () => {
     now = start + 43_200_000 + 60_000;
     study.answer("know");
     expect(study.view()).toMatchObject({ done: 2, total: 2 });
+  });
+
+  it("counts an answer in the day with the clock set back before it", () => {
+    let now = start;
+    const study = new StudySession(
+      plan(["a"], [], false),
+      () => now,
+      () => "review1",
+    );
+    now = start - 86_400_000;
+    study.answer("know");
+    expect(study.view()).toMatchObject({ kind: "complete", done: 1 });
+  });
+
+  it("past today's cards, does not bring back a card missed and then known, and leaves the day's minutes to a card known today", () => {
+    let now = start;
+    let id = 0;
+    const study = new StudySession(
+      {
+        ...plan(["today"], [], false),
+        model: "fsrs7",
+        dailyMinutes: 5,
+        more: Array.from({ length: 20 }, (_, index) => card(`more${String(index)}`)),
+      },
+      () => now,
+      () => `review${String((id += 1))}`,
+    );
+    // Missed, then known, which holds it for nearly an hour.
+    study.answer("dontKnow");
+    now += 5 * 60_000;
+    study.answer("know");
+    expect(study.view().kind).toBe("complete");
+
+    study.studyOn();
+    const missed = current(study);
+    study.answer("dontKnow");
+    const shown: string[] = [];
+    // More than the day's minutes, past the day's cards.
+    for (let index = 0; index < 12; index += 1) {
+      shown.push(current(study));
+      now += 30_000;
+      study.answer("know");
+    }
+    expect(shown.filter((name) => name === missed)).toHaveLength(1);
+    expect(shown).not.toContain("today");
+
+    now += 3_600_000;
+    study.answer("know");
+    expect(current(study)).toBe("today");
   });
 });

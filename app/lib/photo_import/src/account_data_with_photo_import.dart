@@ -15,19 +15,14 @@ final class AccountDataWithPhotoImport implements AccountData {
   Future<bool> push() => others.push();
 
   @override
-  Future<void> clear() async {
+  Future<void> clear({UserId? deleted}) async {
     FileSystemException? failure;
     try {
       await imports.forget();
     } on FileSystemException catch (cause) {
       failure = cause;
     }
-    try {
-      await others.clear();
-    } finally {
-      // Last, so a copy that cannot be deleted leaves nothing else behind.
-      await imports.pdfs.forget();
-    }
+    await others.clear(deleted: deleted);
     if (failure != null) throw AccountDataNotCleared(failure);
   }
 }

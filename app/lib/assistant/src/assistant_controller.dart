@@ -183,8 +183,12 @@ class AssistantController extends Notifier<ChatState> {
       storage.getString(_turnsKey),
       draft: storage.getString(_draftKey) ?? '',
     );
-    // A job still reading when the app closed goes on being asked about.
-    if (conversation.runningJob != null) Future.microtask(_watchJob);
+    // A job still reading when the app closed goes on being asked about, for
+    // the message that follows it.
+    if (conversation.runningJob != null &&
+        ref.watch(assistantOfferedProvider)) {
+      Future.microtask(_watchJob);
+    }
     return ChatState(conversation: conversation);
   }
 
@@ -547,7 +551,7 @@ class AssistantController extends Notifier<ChatState> {
     );
   }
 
-  /// Adds the cards checked in the open proposal of [turnId]'s reply.
+  /// Adds the cards checked in the proposal [open] of [turnId]'s reply.
   Future<void> commit(String turnId, ShownProposal open) async {
     if (state.committing || open.checkedCount == 0) return;
     _set(

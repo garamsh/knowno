@@ -3,6 +3,7 @@ import 'package:flutter/material.dart' hide Card;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:knowno/deck/deck.dart';
+import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/app_chip.dart';
 import 'package:knowno/design/app_sheet.dart';
 import 'package:knowno/deck/src/undo_snack_bar.dart';
@@ -59,12 +60,12 @@ void main() {
       );
       expect(
         [
-          for (final icon in tester.widgetList<Icon>(
-            find.descendant(of: blockList, matching: find.byType(Icon)),
+          for (final icon in tester.widgetList<AppIcon>(
+            find.descendant(of: blockList, matching: find.byType(AppIcon)),
           ))
-            icon.icon,
+            icon.glyph,
         ],
-        [LucideIcons.ellipsis],
+        [AppGlyph.more],
         reason: 'the menu alone',
       );
     },

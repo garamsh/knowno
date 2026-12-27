@@ -10,9 +10,9 @@ typedef DayAnswer = ({CardId card, Answer answer, DateTime at});
 /// (`engine.md`): from the due time of its stored state in [states], none for
 /// a card never reviewed, and its [answers] of the day, in any order.
 ///
-/// A card is [Today.left] when its latest answer in the day is "Don't know",
-/// or when it has none and falls due before the day ends; [Today.done] when
-/// its latest answer in the day is "Know"; otherwise [Today.absent]. The
+/// A card is [Today.done] when an answer in the day is "Know", whatever the
+/// answers after it; [Today.left] when every one is "Don't know", or when it
+/// has none and falls due before the day ends; otherwise [Today.absent]. The
 /// engine counts time in whole seconds, so each time is truncated.
 Map<CardId, Today> todayOf(
   Iterable<CardId> cards,
@@ -68,10 +68,11 @@ final class DayPlan<C extends DatedCard> {
   final SelectedQueue<C> selected;
 
   /// The cards today's list keeps left that the rules did not select: those
-  /// answered "Don't know" last today, which their state no longer makes due.
+  /// answered "Don't know" every time today, which their state no longer makes due.
   final List<C> relearn;
 
-  /// The cards of the day's plan answered "Know" last today.
+  /// The cards of the day's plan with a "Know" today: one shown again and missed
+  /// after it stays done (ADR 0329).
   final Set<CardId> done;
 
   /// The cards studied past the day's plan ([StudyDay.extra]), whatever

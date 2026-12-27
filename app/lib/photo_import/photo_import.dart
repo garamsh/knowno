@@ -56,7 +56,12 @@ export 'src/photo_import_screen.dart'
         openPhotoImport,
         photoImportStorageKeys;
 export 'src/photo_imports.dart'
-    show PhotoImportBar, PhotoImportFrame, PhotoImports, offerPhotoImportResume;
+    show
+        PhotoImportBar,
+        PhotoImportFrame,
+        PhotoImports,
+        offerPhotoImportResume,
+        photoImportFormsKey;
 export 'src/providers.dart' show photoLimitOfferProvider;
 export 'src/photo_source.dart'
     show DevicePhotoSource, PhotoOrigin, PhotoSource, PickedPhoto;

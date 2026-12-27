@@ -43,12 +43,6 @@ async function signUp(context: BrowserContext, baseURL: string, name: string) {
   return { userId, db };
 }
 
-/** A one-pixel PNG, the photo 새 노트 picks. */
-const png = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==",
-  "base64",
-);
-
 const text = (id: string, front: string, back = "") => ({
   type: "text",
   v: 3,
@@ -74,16 +68,43 @@ async function capture(page: Page, name: string) {
     await page.setViewportSize({ width, height });
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
-      // What reaches past the viewport's right edge, named by its tag and classes.
+      // What reaches past the viewport's right edge, named by its tag and classes. 홈's scene is
+      // left out but for its own box, which cuts the mountains drawn past the sky's sides.
       expect(
         await page.evaluate(() =>
           [...document.querySelectorAll<HTMLElement>("body *")]
-            .filter((element) => element.getBoundingClientRect().right > window.innerWidth + 0.5)
+            .filter(
+              (element) =>
+                !element.parentElement?.closest("[data-scene]") &&
+                element.getBoundingClientRect().right > window.innerWidth + 0.5,
+            )
             .map((element) => `${element.tagName} ${element.className}`),
         ),
         `${name} at ${String(width)} scrolls sideways`,
       ).toEqual([]);
       expect(await clipped(page), `${name} at ${String(width)}`).toEqual([]);
+      // No cloud or tree of 홈's scene stands behind the mascot.
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() => {
+              const mascot = document.querySelector(".size-mascot-hero")?.getBoundingClientRect();
+              if (!mascot) return [];
+              return [...document.querySelectorAll<SVGElement>(".scene-cloud, .scene-tree")]
+                .filter((part) => {
+                  const box = part.getBoundingClientRect();
+                  return (
+                    box.left < mascot.right &&
+                    box.right > mascot.left &&
+                    box.top < mascot.bottom &&
+                    box.bottom > mascot.top
+                  );
+                })
+                .map((part) => part.dataset.part);
+            }),
+          { message: `${name} at ${String(width)}: parts behind the mascot` },
+        )
+        .toEqual([]);
       if (directory)
         await page.screenshot({
           path:
@@ -178,6 +199,24 @@ async function untilMascotSettled(mascot: Locator): Promise<void> {
       ),
     )
     .toBe(true);
+}
+
+/** Waits until every animation on [page] that ends has: 홈's clouds and trees fade in once placed. */
+async function untilFadedIn(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter(
+              (animation) =>
+                animation.effect?.getTiming().iterations !== Infinity &&
+                animation.playState !== "finished",
+            ).length,
+      ),
+    )
+    .toBe(0);
 }
 
 /** How many lines [button]'s label takes. */
@@ -296,32 +335,24 @@ test("draws the first-run home, 홈 with its streak, the 노트 page, a note, it
   expect(
     await fieldHeight(page.getByRole("searchbox", { name: "노트 검색" }).locator("xpath=..")),
   ).toBe(48);
-  // The bar runs to the row's inner end, where the "오늘 n" chip ends too, as the phone's row does:
-  // the row is padded 12 at its end. Saved with the shots, in px, when E2E_SCREENSHOTS names a directory.
-  const measures: Record<string, { bar: number; chip: number; inner: number }[]> = {};
+  // "오늘 n" ends at the row's inner end, as the phone's row does: the row is padded 16 at its end.
+  // Saved with the shots, in px, when E2E_SCREENSHOTS names a directory.
+  const measures: Record<string, { today: number; inner: number }[]> = {};
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     const rows = page.getByRole("region", { name: "노트 목록" }).getByRole("link");
-    const found: { bar: number; chip: number; inner: number }[] = [];
+    const found: { today: number; inner: number }[] = [];
     for (let at = 0; at < (await rows.count()); at++) {
       const row = rows.nth(at);
-      const [box, bar, chip] = await Promise.all([
+      const [box, today] = await Promise.all([
         row.boundingBox(),
-        row.locator(".bg-edge").boundingBox(),
         row.getByText(/^오늘 \d+$/).boundingBox(),
       ]);
-      if (!box || !bar || !chip) throw new Error("the row draws its bar and its chip");
-      found.push({
-        bar: bar.x + bar.width,
-        chip: chip.x + chip.width,
-        inner: box.x + box.width - 12,
-      });
+      if (!box || !today) throw new Error("the row draws its count of today");
+      found.push({ today: today.x + today.width, inner: box.x + box.width - 16 });
     }
     expect(found.length).toBeGreaterThan(0);
-    for (const { bar, chip, inner } of found) {
-      expect(bar).toBeCloseTo(inner, 0);
-      expect(chip).toBeCloseTo(inner, 0);
-    }
+    for (const { today, inner } of found) expect(today).toBeCloseTo(inner, 0);
     measures[String(width)] = found;
   }
   if (process.env.E2E_SCREENSHOTS)
@@ -364,23 +395,18 @@ test("draws the first-run home, 홈 with its streak, the 노트 page, a note, it
     expect(await labelLines(note.getByRole("button", { name: label, exact: true })), label).toBe(1);
   }
   await expectScreenAtWidths(page, note);
-  // The radio is visually hidden inside its swatch, which takes the pointer.
-  await note.getByRole("radio", { name: "모래" }).check({ force: true });
-  await capture(page, "new-note");
-  // A photo folds the icon and the colour, and the note is made with it.
+  // The radio is visually hidden inside its cover, which takes the pointer.
   await note
-    .getByLabel("앨범에서 고르기")
-    .setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
-  await expect(note.getByRole("button", { name: "사진 삭제", exact: true })).toBeVisible();
-  await expect(note.getByRole("group", { name: "색" })).toHaveCount(0);
-  await capture(page, "new-note-photo");
-  // 저장하고 카드 추가 opens the new note with its 카드 추가 sheet up, its colour and photo stored.
+    .locator("label")
+    .filter({ has: page.getByRole("radio", { name: "달팽이" }) })
+    .click();
+  await expect(note.getByRole("radio", { name: "달팽이" })).toBeChecked();
+  await capture(page, "new-note");
+  // 저장하고 카드 추가 opens the new note with its 카드 추가 sheet up, its cover stored.
   await note.getByRole("button", { name: "저장하고 카드 추가", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "카드 추가" })).toBeVisible();
-  const stored = await db.from("decks").select("name,color,image_media_id").eq("name", "토익 900");
-  expect(stored.data).toEqual([
-    { name: "토익 900", color: "sand", image_media_id: expect.any(String) as unknown },
-  ]);
+  const stored = await db.from("decks").select("name,icon").eq("name", "토익 900");
+  expect(stored.data).toEqual([{ name: "토익 900", icon: "cover:snail" }]);
 });
 
 test("answers the browser's back on an authoring screen as the phone's back, and leaves 새 노트 for its note", async ({
@@ -576,10 +602,12 @@ test("draws 홈 as one screen with the owner's 481 cards over four notes on a 19
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
       const at = `at ${String(width)} × ${String(height)} in ${colorScheme}`;
-      if (directory)
+      if (directory) {
+        await untilFadedIn(page);
         await page.screenshot({
           path: `${directory}/${colorScheme}/web-home-owner-${String(height)}.png`,
         });
+      }
       const [panel, button, drawn, streak, tabBar] = await Promise.all([
         sky.boundingBox(),
         start.boundingBox(),
@@ -611,12 +639,37 @@ test("draws 홈 as one screen with the owner's 481 cards over four notes on a 19
     }
   }
   // From 1024 px the same screen in the content column, beside the side menu, with nothing to
-  // scroll.
-  await page.setViewportSize({ width: 1280, height: 800 });
-  for (const colorScheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme });
-    if (directory)
-      await page.screenshot({ path: `${directory}/${colorScheme}/web-home-owner-1280.png` });
+  // scroll, its scene placed again across the whole sky.
+  for (const [width, height] of [
+    [1024, 768],
+    [1920, 1080],
+    [1280, 800],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const box = (part: string) =>
+            document.querySelector(`[data-scene] [data-part="${part}"]`)?.getBoundingClientRect();
+          const scene = document.querySelector("[data-scene]")?.getBoundingClientRect();
+          const [mountain, first, last] = [box("mid"), box("tree-2"), box("tree-4")];
+          if (!scene || !mountain || !first || !last) return "not all drawn";
+          // The outer trees stand in at most their own width, and a mountain runs off the side.
+          if (first.left - scene.left > first.width) return "the first tree is off its side";
+          if (scene.right - last.right > last.width) return "the last tree is off its side";
+          if (mountain.right < scene.right) return "the mountain ends inside the sky";
+          return mountain.top < scene.bottom - 64 ? "placed" : "the mountain is under the ground";
+        }),
+      )
+      .toBe("placed");
+    if (!directory) continue;
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await untilFadedIn(page);
+      await page.screenshot({
+        path: `${directory}/${colorScheme}/web-home-owner-${String(width)}.png`,
+      });
+    }
   }
   const [panel, button, column, dots] = await Promise.all([
     sky.boundingBox(),

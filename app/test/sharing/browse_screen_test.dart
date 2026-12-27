@@ -64,7 +64,7 @@ void main() {
         myDecks: {'Mine': {}},
       );
       final mine = tester.getRect(shownText('Mine'));
-      final create = tester.getRect(shownText('New note'));
+      final create = tester.getRect(find.byTooltip('New note'));
       final menu = tester.getRect(find.byTooltip('Notes menu'));
       expect(create.bottom, lessThan(mine.top));
       expect(menu.bottom, lessThan(mine.top));
@@ -77,7 +77,7 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      await app.tapText('New note');
+      await app.tap(find.byTooltip('New note'));
       expect(widgetWithShownText(AppTextField, 'Note name'), findsOneWidget);
       await app.close();
     },

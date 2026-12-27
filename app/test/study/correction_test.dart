@@ -108,16 +108,17 @@ void main() {
     await untilLoaded(session);
 
     // The due card first, then the new cards; its Don't know brings it back
-    // after the three new cards.
+    // after the three new cards. Known six hours on, it is next due in over
+    // 30 minutes, which completes the session.
     final times = <DateTime>[];
-    for (final answer in [
-      Answer.dontKnow,
-      Answer.know,
-      Answer.know,
-      Answer.know,
-      Answer.know,
+    for (final (answer, after) in const [
+      (Answer.dontKnow, Duration(minutes: 1)),
+      (Answer.know, Duration(minutes: 1)),
+      (Answer.know, Duration(minutes: 1)),
+      (Answer.know, Duration(minutes: 1)),
+      (Answer.know, Duration(hours: 6)),
     ]) {
-      now = now.add(const Duration(minutes: 1));
+      now = now.add(after);
       times.add(now);
       session.answer(answer);
     }

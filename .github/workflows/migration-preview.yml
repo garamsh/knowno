@@ -18,6 +18,7 @@ permissions: read-all
 
 jobs:
   preview:
+    concurrency: { group: lane-web-e2e, queue: max, cancel-in-progress: false }
     name: make preview-migrations
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04

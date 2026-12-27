@@ -12,7 +12,7 @@ import { signedInCookies } from "@/testing/session";
 import { StudyScreen } from "../components/study-screen";
 import { loadEngine } from "../engine";
 import { type SessionPlan, type StudyCard, StudySession } from "../session";
-import { unknownPace } from "../study-time";
+import { paceOf } from "../study-time";
 import { textContent } from "@/testing/content";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
@@ -34,15 +34,19 @@ const plan: SessionPlan = {
   day: { start: start - day / 2, end: start + day / 2 },
   queue: { cards: [card("a"), card("b")], fresh: 0, backlog: false },
   relearn: [],
+  known: [],
+  history: {},
   model: "fsrs6",
   resumed: false,
   earlier: null,
   more: [],
   extra: [],
   before: {},
-  pace: unknownPace,
+  pace: paceOf([], "fsrs7"),
+  dailyMinutes: 20,
   today: {
     answers: [],
+    studiedMs: 0,
     answeredAnyDeck: false,
     streakBefore: 0,
   },

@@ -39,9 +39,6 @@ final class PageNotDrawn implements Exception {
 abstract interface class PdfSource {
   /// The file picked; null when the picker is cancelled. Throws [PdfRefused].
   Future<PickedPdf?> pick();
-
-  /// Forgets every file picked that the device still keeps for the app.
-  Future<void> forget();
 }
 
 /// A PDF picked and not opened yet, so one too large is told by its [bytes]
@@ -115,7 +112,7 @@ final class DevicePdfSource implements PdfSource {
     }
   }
 
-  @override
+  /// Forgets every file picked that the device still keeps for the app.
   Future<void> forget() async {
     for (final copy in _copies.toList()) {
       await _delete(copy);

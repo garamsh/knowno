@@ -3078,14 +3078,14 @@ void main() {
       await import.tap(_shown('Create'));
 
       // 노트 꾸미기 follows the naming, as for a deck made by hand, and the
-      // pair it saves is stored on the new deck.
+      // cover it saves is stored on the new deck.
       expect(_shown('Customize note'), findsOneWidget);
       expect(import.hasPopped, isFalse);
-      await import.tap(find.bySemanticsLabel('Star'));
+      await import.tap(find.bySemanticsLabel('Snail'));
       await import.tap(_shown('Save'));
 
       expect(await import.deckNames(), ['French', 'Page 12', 'Spanish']);
-      expect((await import.deck('Page 12')).icon, DeckIcon.star);
+      expect((await import.deck('Page 12')).icon, chosenCoverKey(Cover.snail));
       expect(await import.cards((import.popped! as PhotoImportSaved).deck), [
         ('chien', 'dog', CardSource.import),
         ('chat', 'cat', CardSource.import),
@@ -3245,7 +3245,7 @@ void main() {
     );
 
     testWidgets(
-      'dismissing 노트 꾸미기 after a new deck is named keeps its default look, and the cards are saved',
+      'dismissing 노트 꾸미기 after a new deck is named stores no cover, and the cards are saved',
       (tester) async {
         final import = await _Import.open(tester, deck: (_) => null);
         await import.extract({'chien': 'dog'});
@@ -3259,7 +3259,7 @@ void main() {
 
         expect(_shown('Customize note'), findsNothing);
         final deck = await import.deck('Page 13');
-        expect((deck.icon, deck.color), (null, null));
+        expect(deck.icon, isNull);
         expect((import.popped! as PhotoImportSaved).deck.id, deck.id);
         expect(await import.cards(deck), [('chien', 'dog', CardSource.import)]);
         await import.close();

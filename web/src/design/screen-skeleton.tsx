@@ -41,7 +41,7 @@ export function ScreenSkeleton({
       {topLevel ? (
         <header
           data-slot="header"
-          className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2"
+          className="flex min-h-header-button flex-wrap items-center justify-between gap-x-3 gap-y-2"
         >
           {name}
           {actions}
@@ -49,7 +49,7 @@ export function ScreenSkeleton({
       ) : (
         <header data-slot="header" className="flex flex-col gap-2">
           {actions && (
-            <div className="flex min-h-tap-target items-center justify-end gap-2">{actions}</div>
+            <div className="flex min-h-header-button items-center justify-end gap-2">{actions}</div>
           )}
           {name}
         </header>

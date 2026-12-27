@@ -1,167 +1,60 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../design/app_button.dart';
 import '../../design/app_section_label.dart';
 import '../../design/theme.dart';
 import '../../l10n/app_localizations.dart';
-import '../../media/media.dart';
-import 'deck_row.dart';
+import 'cover.dart';
+import 'cover_tile.dart';
 import 'editor_group.dart';
-import 'model.dart';
 
-/// The choices of a deck's look, as 노트 꾸미기 and 새 노트 offer them, each
-/// a group: "아이콘", the fourteen icons, "색", the offered colours, and
-/// "사진", "앨범에서 고르기" and "사진 찍기"; while [look] holds a photo, the
-/// icon and colour fold and "사진" offers "다른 사진" and "사진 삭제". Each
-/// choice hands the new look to [onChanged]. A photo that cannot be read
-/// says so under the photo's buttons, where [problem], the caller's own
-/// failure, shows too.
-class DeckAppearanceFields extends ConsumerStatefulWidget {
-  const DeckAppearanceFields({
+/// The covers a note can have, as 노트 꾸미기 and 새 노트 offer them: every one
+/// painted whole, [selected] ringed, a tap handing its cover to [onChanged].
+class CoverChoices extends StatelessWidget {
+  const CoverChoices({
     super.key,
-    required this.look,
+    required this.selected,
     required this.onChanged,
-    this.enabled = true,
-    this.problem,
   });
 
-  final DeckLook look;
-  final ValueChanged<DeckLook> onChanged;
+  final Cover selected;
 
-  /// False while the caller stores the choice.
-  final bool enabled;
-
-  final String? problem;
-
-  @override
-  ConsumerState<DeckAppearanceFields> createState() =>
-      _DeckAppearanceFieldsState();
-}
-
-class _DeckAppearanceFieldsState extends ConsumerState<DeckAppearanceFields> {
-  /// While a photo is being picked.
-  var _picking = false;
-
-  /// Why the last pick failed; null while it did not.
-  String? _unreadable;
-
-  Future<void> _pick(ImageOrigin origin) async {
-    final l10n = AppLocalizations.of(context);
-    setState(() {
-      _picking = true;
-      _unreadable = null;
-    });
-    try {
-      final picked = await ref.read(imagePickProvider).pick(origin);
-      if (picked != null && mounted) {
-        widget.onChanged(widget.look.withImage(PickedTileImage(picked)));
-      }
-    } on MediaUnreadable {
-      if (mounted) setState(() => _unreadable = l10n.deckImageUnreadable);
-    } finally {
-      if (mounted) setState(() => _picking = false);
-    }
-  }
+  /// Null while the caller stores the choice.
+  final ValueChanged<Cover>? onChanged;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final colors = AppColors.of(context);
-    final look = widget.look;
-    final enabled = widget.enabled && !_picking;
-    final problem = widget.problem ?? _unreadable;
-    final photo = look.image is! NoTileImage;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpace.s12,
-      children: [
-        // A photo covers the icon and the colour, so they fold while one
-        // is shown.
-        if (!photo) ...[
-          _Group(
-            label: l10n.deckAppearanceIcon,
-            child: Wrap(
-              spacing: AppSpace.s8,
-              runSpacing: AppSpace.s8,
-              children: [
-                for (final icon in DeckIcon.values)
-                  _Option(
-                    label: l10n.deckIconName(icon.key),
-                    selected: icon == look.icon,
-                    onTap: () => widget.onChanged(look.withIcon(icon)),
-                    fill: icon == look.icon ? colors.brandTint : colors.ground,
-                    child: Icon(deckIconData(icon), color: colors.ink),
-                  ),
-              ],
-            ),
-          ),
-          _Group(
-            label: l10n.deckAppearanceColor,
-            child: Wrap(
-              spacing: AppSpace.s8,
-              runSpacing: AppSpace.s8,
-              children: [
-                for (final color in DeckColor.offered)
-                  _Option(
-                    label: l10n.deckColorName(color.key),
-                    selected: color == look.color,
-                    onTap: () => widget.onChanged(look.withColor(color)),
-                    fill: deckTileColor(colors, color),
-                  ),
-              ],
-            ),
-          ),
-        ],
-        _Group(
-          label: l10n.deckAppearanceImage,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.s8,
-            children: [
-              AppButton(
-                label: photo ? l10n.deckImageAnother : l10n.deckImageFromAlbum,
-                icon: LucideIcons.image,
-                variant: AppButtonVariant.secondary,
-                onPressed: enabled ? () => _pick(ImageOrigin.album) : null,
+    return AppearanceGroup(
+      label: l10n.deckAppearanceCover,
+      child: GridView.extent(
+        // The widest a column gets: a cover in its ring, and a gap.
+        maxCrossAxisExtent: AppSize.cover + 4 * _Option._ring + AppSpace.s8,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        padding: EdgeInsets.zero,
+        mainAxisSpacing: AppSpace.s8,
+        crossAxisSpacing: AppSpace.s8,
+        children: [
+          for (final cover in Cover.values)
+            Center(
+              child: _Option(
+                cover: cover,
+                selected: cover == selected,
+                onTap: switch (onChanged) {
+                  final onChanged? => () => onChanged(cover),
+                  null => null,
+                },
               ),
-              if (photo)
-                AppButton(
-                  label: l10n.deckImageRemove,
-                  variant: AppButtonVariant.secondary,
-                  onPressed: enabled
-                      ? () => widget.onChanged(
-                          look.withImage(const NoTileImage()),
-                        )
-                      : null,
-                )
-              else
-                AppButton(
-                  label: l10n.deckImageFromCamera,
-                  icon: LucideIcons.camera,
-                  variant: AppButtonVariant.secondary,
-                  onPressed: enabled ? () => _pick(ImageOrigin.camera) : null,
-                ),
-              if (problem != null)
-                Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    problem,
-                    style: AppType.caption.copyWith(color: colors.dontKnowText),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ],
+            ),
+        ],
+      ),
     );
   }
 }
 
-/// One white group of the choices, headed by [label].
-class _Group extends StatelessWidget {
-  const _Group({required this.label, required this.child});
+/// One white group of a note's look, headed by [label].
+class AppearanceGroup extends StatelessWidget {
+  const AppearanceGroup({super.key, required this.label, required this.child});
 
   final String label;
   final Widget child;
@@ -181,48 +74,47 @@ class _Group extends StatelessWidget {
   );
 }
 
-/// One choice: a rounded target at least 48 square, named by [label] and
-/// read as selected or not, ringed while [selected].
+/// One cover to choose, named for a screen reader and read as selected or
+/// not, in a ring while [selected].
 class _Option extends StatelessWidget {
   const _Option({
-    required this.label,
+    required this.cover,
     required this.selected,
     required this.onTap,
-    this.fill,
-    this.child,
   });
 
-  final String label;
+  /// The ring and the gap between it and the cover.
+  static const _ring = 2.0;
+
+  final Cover cover;
   final bool selected;
-  final VoidCallback onTap;
-  final Color? fill;
-  final Widget? child;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final radius = BorderRadius.circular(AppRadius.field);
+    final radius = BorderRadius.circular(AppRadius.cover + 2 * _ring);
     return Semantics(
       button: true,
+      enabled: onTap != null,
       selected: selected,
-      label: label,
+      label: AppLocalizations.of(context).coverName(cover.name),
       excludeSemantics: true,
-      child: Material(
-        color: fill ?? colors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: radius,
-          side: BorderSide(
-            color: selected ? colors.accent : colors.outline,
-            width: selected ? 2 : 1,
+      onTap: onTap,
+      child: InkWell(
+        borderRadius: radius,
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(_ring),
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            border: Border.all(
+              color: selected
+                  ? AppColors.of(context).accent
+                  : AppColors.of(context).surface,
+              width: _ring,
+            ),
           ),
-        ),
-        child: InkWell(
-          borderRadius: radius,
-          onTap: onTap,
-          child: SizedBox.square(
-            dimension: AppSize.tapTarget + AppSpace.s4,
-            child: Center(child: child),
-          ),
+          child: CoverTile(cover: cover, painted: 1, size: AppSize.cover),
         ),
       ),
     );

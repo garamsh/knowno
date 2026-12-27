@@ -1,0 +1,25 @@
+{
+  "foot": 413,
+  "pivots": {
+    "cloud-1": [20, 116],
+    "cloud-2": [328, 160],
+    "cloud-3": [54, 227],
+    "tree-1": [64, 398],
+    "tree-2": [26, 407],
+    "tree-3": [325, 395],
+    "tree-4": [370, 406]
+  },
+  "colours": {
+    "home-far": ["#3052D7", "#1F3782"],
+    "home-mid": ["#4164DE", "#264191"],
+    "home-mid-line": ["#3051CC", "#1C3278"],
+    "home-near": ["#5B7AE6", "#3452A4"],
+    "home-cloud": ["#6F8CF0", "#3A56A8"],
+    "home-cloud-line": ["#5170DF", "#2B4490"],
+    "home-leaf": ["#3F9A6B", "#3B8A63"],
+    "home-leaf-line": ["#2F7D55", "#2C6C4D"],
+    "home-gold": ["#F2B84B", "#D9A443"],
+    "home-gold-line": ["#D4962B", "#B4832E"],
+    "home-trunk": ["#A8673A", "#8C5A38"]
+  }
+}

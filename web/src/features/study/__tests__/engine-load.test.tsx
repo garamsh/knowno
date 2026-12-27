@@ -6,7 +6,7 @@ import type { CardId, DeckId } from "@/features/decks";
 
 import { StudyScreen } from "../components/study-screen";
 import type { SessionPlan, StudyCard } from "../session";
-import { unknownPace } from "../study-time";
+import { paceOf } from "../study-time";
 import { textContent } from "@/testing/content";
 
 // The engine's first load fails, as a dropped connection would fail its fetch; a retry loads it.
@@ -42,14 +42,17 @@ const plan: SessionPlan = {
   day: { start: start - 43_200_000, end: start + 43_200_000 },
   queue: { cards: [card], fresh: 0, backlog: false },
   relearn: [],
+  known: [],
+  history: {},
   model: "fsrs6",
   resumed: false,
   earlier: null,
   more: [],
   extra: [],
   before: {},
-  pace: unknownPace,
-  today: { answers: [], answeredAnyDeck: false, streakBefore: 0 },
+  pace: paceOf([], "fsrs7"),
+  dailyMinutes: 20,
+  today: { answers: [], studiedMs: 0, answeredAnyDeck: false, streakBefore: 0 },
 };
 
 describe("the study screen's engine", () => {

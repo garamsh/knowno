@@ -13,8 +13,6 @@ import 'package:knowno/photo_import/photo_import.dart';
 import 'package:knowno/photo_import/src/failure.dart';
 import 'package:knowno/photo_import/src/import_job.dart';
 import 'package:knowno/photo_import/src/import_list.dart';
-import 'package:knowno/photo_import/src/photo_imports.dart'
-    show photoImportFormsKey;
 import 'package:knowno/refinement/refinement.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -1320,23 +1318,6 @@ void main() {
         await data.clear();
         expect(synced.cleared, isTrue);
         expect(jobs.store.state, isNull);
-        expect((app.pdfs as FakePdfSource).forgotten, 1);
-      },
-    );
-
-    test(
-      'PDF files that cannot be forgotten leave nothing else behind',
-      () async {
-        final (jobs, app) = await reading();
-        (app.pdfs as FakePdfSource).refused = StateError('unforeseen');
-        final synced = _Synced();
-        await expectLater(
-          AccountDataWithPhotoImport(synced, app).clear(),
-          throwsStateError,
-        );
-        expect(synced.cleared, isTrue);
-        expect(jobs.store.state, isNull);
-        expect(jobs.store.photos, isEmpty);
       },
     );
 
@@ -1374,5 +1355,5 @@ final class _Synced implements AccountData {
   Future<bool> push() async => true;
 
   @override
-  Future<void> clear() async => cleared = true;
+  Future<void> clear({UserId? deleted}) async => cleared = true;
 }
