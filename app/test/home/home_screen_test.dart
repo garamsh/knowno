@@ -139,7 +139,7 @@ Future<_List> _open(
   Map<int, int> answeredBefore = const {},
   Map<String, int> mastered = const {},
   Set<String> unreadable = const {},
-  Widget Function(DeckId? deck, PhotoOrigin origin)? photoImport,
+  Widget Function(DeckId? deck)? photoImport,
   SpreadsheetPick? spreadsheet,
   List<String> decks = const ['Alpha', 'Beta', 'Gamma'],
   bool minutesAsked = true,
@@ -149,15 +149,12 @@ Future<_List> _open(
   int? dailyMinutes,
   bool importing = false,
 }) async {
-  Future<PhotoImportOutcome?> pushed(
-    BuildContext context,
-    DeckId? deck,
-    PhotoOrigin origin,
-  ) => Navigator.of(context).push(
-    MaterialPageRoute<PhotoImportOutcome>(
-      builder: (_) => photoImport!(deck, origin),
-    ),
-  );
+  Future<PhotoImportOutcome?> pushed(BuildContext context, DeckId? deck) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<PhotoImportOutcome>(
+          builder: (_) => photoImport!(deck),
+        ),
+      );
   // A phone's screen, so the 오늘 tab's decks are on it.
   tester.view.physicalSize = screen;
   tester.view.devicePixelRatio = 1;
@@ -249,14 +246,17 @@ Future<_List> _open(
   final list = _List(tester, db, repository, created);
   final imports = importing
       ? PhotoImports(
+          pdfs: FakePdfSource(),
           client: list.extraction,
           photos: FakePhotoSource(),
           preferences: await openPreferences(tester),
           store: MemoryImportJobStore(),
           decks: repository,
+          refiner: null,
+          newId: () => throw UnimplementedError('not called'),
         )
       : null;
-  await tester.runAsync(() async => imports?.restore());
+  await tester.runAsync(() async => imports?.openFor(testUser));
   list.imports = imports;
   final storage = await openStudyStorage(tester, minutesAsked: minutesAsked);
   await tester.pumpWidget(
@@ -413,7 +413,7 @@ void main() {
         (tester) async {
           final list = await _open(tester, importing: true);
           final imports = list.imports!;
-          final job = imports.create(list.ids['Beta'], PhotoOrigin.camera);
+          final job = imports.create(testUser, list.ids['Beta']);
           imports.attach(job);
           await job.add([() async => testPhoto]);
           await tester.pump();

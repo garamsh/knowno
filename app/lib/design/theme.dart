@@ -43,6 +43,15 @@ abstract final class AppSpace {
   static const sectionGap = s28;
 }
 
+/// How much of what cannot be pressed for now shows.
+abstract final class AppFade {
+  /// A row of a list, or an accent button's fill.
+  static const held = 0.5;
+
+  /// An accent button's label.
+  static const heldLabel = 0.45;
+}
+
 /// The corner radii of the app's rounded surfaces, on one scale: group and
 /// card 28, button 24, row 22, sheet 32, and a chip and a field 16 to 18
 /// (ADR 0147).
@@ -70,6 +79,9 @@ abstract final class AppRadius {
 
   /// A chip, and a label before a meaning.
   static const chip = 16.0;
+
+  /// A small photo standing alone.
+  static const smallPhoto = 12.0;
 
   /// A note's cover, inside a row.
   static const cover = 14.0;
@@ -103,6 +115,10 @@ abstract final class AppSize {
   static const stateBar = 6.0;
   static const largePhotoMin = 240.0;
 
+  /// The photo no card came of, and the round mark at its corner.
+  static const failedPhoto = Size(106, 122);
+  static const failedMark = 32.0;
+
   /// A photo in a pile of those that failed.
   static const pilePhoto = Size(46, 58);
 
@@ -115,6 +131,11 @@ abstract final class AppSize {
   static const stripNumber = 22.0;
   static const placePhoto = Size(72, 52);
   static const placePhotoHeight = 150.0;
+
+  /// The shape of a PDF's page in the grid they are chosen from, and the ring
+  /// round one chosen.
+  static const pageCell = Size(3, 4);
+  static const pageRing = 2.5;
 
   /// A one-line field.
   static const field = 50.0;
