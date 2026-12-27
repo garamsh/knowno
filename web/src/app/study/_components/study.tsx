@@ -49,10 +49,7 @@ export async function Study({
   const named = studyDecks(decks);
   if (named.length === 0) notFound();
   const back = studyReturn(from, named);
-  const [read, today] = await Promise.all([
-    readLibrary(named),
-    readToday({ streak: true, model: true }),
-  ]);
+  const [read, today] = await Promise.all([readLibrary(named), readToday({ streak: true })]);
   if ("failure" in read) return <Failure failure={read.failure} back={back} />;
   if ("failure" in today) return <Failure failure={today.failure} back={back} />;
   if (!read.library.decks.some((deck) => named.includes(deck.id))) notFound();

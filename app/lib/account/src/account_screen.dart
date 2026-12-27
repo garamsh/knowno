@@ -171,6 +171,10 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     }
     if (!mounted) return;
     setState(() => _busy = _Action.deleting);
+    final deleted = switch (service.state) {
+      SignedIn(:final userId) => userId,
+      _ => null,
+    };
     try {
       try {
         // Cancelling the Apple sheet cancels the deletion: nothing is deleted
@@ -182,20 +186,22 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
         );
         return;
       }
-      await _endSession(service, data, messenger, l10n);
+      await _endSession(service, data, messenger, l10n, deleted: deleted);
     } finally {
       if (mounted) setState(() => _busy = null);
     }
   }
 
-  /// Signs out, then clears the device's data. Signing out makes the gate
+  /// Signs out, then clears the device's data, that of an account just
+  /// [deleted] whole. Signing out makes the gate
   /// close this screen, so nothing here may depend on it staying mounted.
   static Future<void> _endSession(
     AccountService service,
     AccountData data,
     ScaffoldMessengerState messenger,
-    AppLocalizations l10n,
-  ) async {
+    AppLocalizations l10n, {
+    UserId? deleted,
+  }) async {
     try {
       await service.signOut();
     } on AccountFailure catch (failure) {
@@ -206,7 +212,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     // A failed sign-out still ends the session on the device.
     if (service.state is! SignedIn) {
       try {
-        await data.clear();
+        await data.clear(deleted: deleted);
       } on AccountDataNotCleared {
         messenger.showSnackBar(SnackBar(content: Text(l10n.dataNotCleared)));
       }

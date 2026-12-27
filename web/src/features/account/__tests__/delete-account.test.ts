@@ -36,10 +36,13 @@ function functionAnswering(status: number, calls: Call[]) {
 
 describe("deleteAccount", () => {
   beforeEach(async () => {
-    setRequestCookies(await signedInCookies());
+    setRequestCookies([
+      ...(await signedInCookies()),
+      { name: "smartman-oauth-consent", value: "authorization-1" },
+    ]);
   });
 
-  it("posts to the function with the session's token and no body, ends this browser's session and opens /login saying so", async () => {
+  it("posts to the function with the session's token and no body, ends this browser's session, drops a waiting consent and opens /login saying so", async () => {
     const calls: Call[] = [];
     const scopes: (string | null)[] = [];
     server.use(

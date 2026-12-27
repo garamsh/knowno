@@ -3702,6 +3702,12 @@ abstract class AppLocalizations {
   /// **'사진 {used}/{limit}장 사용'**
   String planPhotosUsed(int used, int limit);
 
+  /// Plan card: more photos were read in the period than the plan's limit, as after a plan with a larger one ended.
+  ///
+  /// In ko, this message translates to:
+  /// **'사진 {limit}장을 다 썼어요'**
+  String planPhotosGone(int limit);
+
   /// Plan card: the account's plan has no photo limit.
   ///
   /// In ko, this message translates to:
@@ -3771,38 +3777,62 @@ abstract class AppLocalizations {
   /// Title of the purchase sheet.
   ///
   /// In ko, this message translates to:
-  /// **'플러스'**
+  /// **'알아몰라 플러스'**
   String get plusSheetTitle;
 
   /// Body of the purchase sheet.
   ///
   /// In ko, this message translates to:
-  /// **'사진으로 더 많은 카드를 만들고, AI 연결을 쓸 수 있어요.'**
+  /// **'한 달에 사진 100장까지 카드로 만들고, AI 연결을 쓸 수 있어요.'**
   String get plusSheetBody;
 
-  /// Price of the subscription per week, the most prominent line of the purchase sheet.
-  ///
-  /// In ko, this message translates to:
-  /// **'주 {price}'**
-  String plusPricePerWeek(String price);
-
-  /// Price of the subscription per month, the most prominent line of the purchase sheet.
+  /// Price of the monthly subscription, under its name in the purchase sheet.
   ///
   /// In ko, this message translates to:
   /// **'월 {price}'**
   String plusPricePerMonth(String price);
 
-  /// Price of the subscription per year, the most prominent line of the purchase sheet.
+  /// Price of the yearly subscription, under its name in the purchase sheet.
   ///
   /// In ko, this message translates to:
   /// **'연 {price}'**
   String plusPricePerYear(String price);
 
-  /// Purchase sheet: the subscription renews until cancelled in the store.
+  /// Purchase sheet: the subscription paid each month.
   ///
   /// In ko, this message translates to:
-  /// **'구독은 취소하기 전까지 매 기간 자동으로 갱신돼요. 스토어의 구독 설정에서 언제든 취소할 수 있어요.'**
-  String get plusAutoRenew;
+  /// **'월간'**
+  String get plusMonthly;
+
+  /// Purchase sheet: the subscription paid each year.
+  ///
+  /// In ko, this message translates to:
+  /// **'연간'**
+  String get plusYearly;
+
+  /// Purchase sheet, after the yearly price: what it comes to per month, in won.
+  ///
+  /// In ko, this message translates to:
+  /// **'한 달 약 {amount}원'**
+  String plusWonPerMonth(int amount);
+
+  /// Purchase sheet, monthly chosen: the price is charged today and each month until cancelled.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘 {price}이 결제되고, 해지하기 전까지 매달 자동으로 갱신돼요.'**
+  String plusRenewsMonthly(String price);
+
+  /// Purchase sheet, yearly chosen: the price is charged today and each year until cancelled.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘 {price}이 결제되고, 해지하기 전까지 매년 자동으로 갱신돼요.'**
+  String plusRenewsYearly(String price);
+
+  /// Purchase sheet: where the subscription is cancelled, and that it lasts to the end of the period paid for.
+  ///
+  /// In ko, this message translates to:
+  /// **'해지는 설정의 구독 관리에서 언제든 할 수 있고, 결제한 기간이 끝날 때까지 쓸 수 있어요.'**
+  String get plusCancel;
 
   /// Purchase sheet, before the buy button: withdrawal is not possible for the part of Plus already begun, and a refund is requested from the store the purchase was made in.
   ///
@@ -3833,6 +3863,12 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'결제 승인을 기다리고 있어요. 끝나면 플랜이 바뀌어요.'**
   String get plusPending;
+
+  /// Purchase sheet when the store account already holds the subscription, bought with another account of the app.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 스토어 계정에 이미 구독이 있어요. 구매 복원을 누르면 이 계정으로 옮겨지고, 쓰던 계정에서는 꺼져요.'**
+  String get plusOwned;
 
   /// Purchase sheet after a failed payment.
   ///

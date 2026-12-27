@@ -12,7 +12,7 @@ describe("the daily minutes dialog", () => {
         <DailyMinutes
           minutes={20}
           plan={{
-            load: dayLoad([], 0),
+            load: dayLoad([], 0, "fsrs7"),
             started: 0,
             unstarted: 30,
           }}

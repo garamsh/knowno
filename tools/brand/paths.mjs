@@ -35,12 +35,16 @@ export function segments(d, where) {
 
 const hundredth = (n) => Math.round(n * 100) / 100;
 
-/** [parts] turned and moved as an SVG [transform] of rotate(a x y) and translate(x y) says, to a hundredth. */
+/** [parts] turned, moved and scaled as an SVG [transform] of rotate(a x y), translate(x y) and scale(x y) says, to a hundredth. */
 export function moved(parts, transform = "", where) {
   const moves = [...transform.matchAll(/(\w+)\(([^)]*)\)/g)].map(([, name, list]) => {
     const [a, b, c] = list.trim().split(/[\s,]+/).map(Number);
     if (name === "translate") return ([x, y]) => [x + a, y + (b ?? 0)];
-    if (name !== "rotate") throw new Error(`${where}: ${name} is no turn or move`);
+    if (name === "scale") {
+      if (parts.some(({ command }) => command === "A")) throw new Error(`${where}: an arc is not scaled`);
+      return ([x, y]) => [x * a, y * (b ?? a)];
+    }
+    if (name !== "rotate") throw new Error(`${where}: ${name} is no turn, move or scale`);
     const [sin, cos] = [Math.sin((a * Math.PI) / 180), Math.cos((a * Math.PI) / 180)];
     const [cx, cy] = [b ?? 0, c ?? 0];
     return ([x, y]) => [cx + (x - cx) * cos - (y - cy) * sin, cy + (x - cx) * sin + (y - cy) * cos];

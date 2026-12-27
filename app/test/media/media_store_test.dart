@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -66,6 +67,31 @@ void main() {
       ('image/jpeg', image.bytes.length, image.sha256),
     );
     expect(await db.select(db.mediaUploads).get(), isEmpty);
+  });
+
+  test('clear leaves no file on the device, a sent one, one still queued and one whose download is under way alike', () async {
+    final sent = await store.addImage(preparedImage(1));
+    expect(await store.drain(), isNull);
+    server.offline = true;
+    await store.addImage(preparedImage(2));
+    expect(directory.listSync(), hasLength(2));
+
+    store.clear();
+    expect(directory.existsSync(), isFalse);
+
+    server.offline = false;
+    final downloads = server.holdDownloads = Completer<void>();
+    final reading = store.read(sent);
+    await pumpEventQueue();
+    store.clear();
+    downloads.complete();
+    expect(await reading, isNotNull);
+    expect(directory.existsSync(), isFalse);
+
+    // Control: a read begun after it keeps its file, and an added one too.
+    expect(await store.read(sent), isNotNull);
+    await store.addImage(preparedImage(3));
+    expect(directory.listSync(), hasLength(2));
   });
 
   test('an added sound is uploaded as audio of its own type, and another device keeps the file it plays from after the first read (ADR 0112)', () async {
