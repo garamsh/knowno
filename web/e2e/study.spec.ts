@@ -1688,9 +1688,10 @@ test("creates a deck and a card on mobile, warns on a duplicate and keeps saved 
   await page.getByRole("textbox", { name: "앞면", exact: true }).fill("ＡPPLE");
   await page.getByRole("textbox", { name: "뒷면", exact: true }).fill("different");
   await page.getByRole("button", { name: "저장", exact: true }).click();
-  await expect(page.getByRole("dialog").getByRole("alert")).toHaveText(
-    "이 노트에 이미 있는 카드예요",
-  );
+  const repeated = page.getByRole("dialog", { name: "이 노트에 이미 있는 카드예요" });
+  await expect(repeated.getByRole("button", { name: "기존 카드 열기" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(repeated).toBeHidden();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "버리기", exact: true }).click();
   expect((await client.from("cards").select("id").eq("user_id", userId)).data).toHaveLength(1);

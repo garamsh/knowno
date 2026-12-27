@@ -223,18 +223,45 @@ void main() {
     const before = 'Add something to show on the front';
     const added = 'Add a back or a blank';
 
+    /// [message] stands right under the [row]th field, over the next one's,
+    /// and that field has the focus.
+    void expectSaidUnder(
+      WidgetTester tester,
+      String message, {
+      required int row,
+    }) {
+      final said = tester.getRect(shownText(message));
+      final field = tester.getRect(blockField(row));
+      expect(said.top, greaterThanOrEqualTo(field.top));
+      expect(said.top - field.bottom, lessThan(16));
+      if (row == 0) {
+        expect(
+          said.bottom,
+          lessThanOrEqualTo(tester.getRect(blockField(1)).top),
+        );
+      }
+      final text = find.descendant(
+        of: blockField(row),
+        matching: find.byType(EditableText),
+        matchRoot: true,
+      );
+      expect(tester.widget<EditableText>(text).focusNode.hasFocus, isTrue);
+    }
+
     testWidgets(
-      'that shows nothing before the reveal is refused under the column, with nothing else said, and saves once it does',
+      'that shows nothing before the reveal is refused under the empty front, which takes the focus, with nothing else said, and saves once it does',
       (tester) async {
         final screens = await openNew(tester);
         await tapVisible(screens, shownText('Save'));
         expect(shownText(before), findsOneWidget, reason: 'an empty 글');
         expect(shownText(added), findsNothing);
+        expectSaidUnder(tester, before, row: 0);
         expect(await screens.cards(), isEmpty);
 
         await typeBlock(tester, 'a back alone', 1);
         await tapVisible(screens, shownText('Save'));
         expect(shownText(before), findsOneWidget, reason: 'a back alone');
+        expectSaidUnder(tester, before, row: 0);
         expect(await screens.cards(), isEmpty);
 
         await actOnBlock(screens, 1, 'Delete');
@@ -254,13 +281,14 @@ void main() {
     );
 
     testWidgets(
-      'that adds nothing by the reveal is refused under the column, and a blank counts for both',
+      'that adds nothing by the reveal is refused under the empty back, which takes the focus, and a blank counts for both',
       (tester) async {
         final screens = await openNew(tester);
         await typeBlock(tester, 'Chat');
         await tapVisible(screens, shownText('Save'));
         expect(shownText(added), findsOneWidget);
         expect(shownText(before), findsNothing);
+        expectSaidUnder(tester, added, row: 1);
         expect(await screens.cards(), isEmpty);
 
         await replaceFirstBlock(screens, 'Cloze sentence');
@@ -293,6 +321,20 @@ void main() {
         ], reason: 'the empty 글 is dropped');
       },
     );
+
+    testWidgets('with no empty 글 is refused under the last 칸', (tester) async {
+      final screens = await openNew(tester);
+      await replaceFirstBlock(screens, 'Word');
+      await tapVisible(screens, shownText('Save'));
+      await typeInto(tester, labelledField('Meaning'), 'a meaning');
+      await tapVisible(screens, shownText('Save'));
+      final said = find.ancestor(
+        of: shownText(before),
+        matching: find.byType(EditorGroup),
+      );
+      expect(said, findsOneWidget, reason: 'inside the 단어');
+      expect(await screens.cards(), isEmpty);
+    });
 
     testWidgets('no line speaks of an empty back beside a blank', (
       tester,
