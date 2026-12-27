@@ -7,7 +7,7 @@ import 'package:flutter/material.dart' hide Card;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:knowno/design/app_icon.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
@@ -39,6 +39,7 @@ import 'package:knowno/study/src/today_overview.dart';
 import '../contrast.dart';
 import '../deck/two_sides.dart';
 import '../deck/whole_cards.dart';
+import '../find_glyph.dart';
 import '../media/fakes.dart';
 import '../word_breaks.dart';
 import 'fixtures.dart';
@@ -585,7 +586,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(PreviousPlaceholder),
-          matching: find.byIcon(LucideIcons.arrowUp),
+          matching: findGlyph(AppGlyph.swipeUp),
         ),
         findsOneWidget,
       );

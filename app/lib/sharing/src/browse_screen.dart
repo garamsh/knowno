@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../design/app_icon.dart';
 import '../../design/app_list_row.dart';
 import '../../design/app_search_field.dart';
 import '../../design/screen_skeleton.dart';
@@ -123,7 +123,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
 
   List<Widget> _results(AppLocalizations l10n) {
     if (_isOnline == false) {
-      return [ListMessage(l10n.browseOffline, icon: LucideIcons.cloudOff)];
+      return [ListMessage(l10n.browseOffline, icon: AppGlyph.offline)];
     }
     final decks = _decks;
     if (decks == null) return [const _Progress()];
@@ -147,8 +147,8 @@ class _BrowseScreenState extends State<BrowseScreen> {
                     deck.cardCount,
                     deck.copyCount,
                   ),
-                  trailing: Icon(
-                    LucideIcons.chevronRight,
+                  trailing: AppIcon(
+                    AppGlyph.chevronRight,
                     color: AppColors.of(context).muted,
                   ),
                   onTap: () => _open(deck),
@@ -163,7 +163,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
                 stackTrace ?? StackTrace.current,
               ),
             },
-            icon: error is SharingOffline ? LucideIcons.cloudOff : null,
+            icon: error is SharingOffline ? AppGlyph.offline : null,
             onRetry: _load,
           ),
           _ => const _Progress(),

@@ -4,9 +4,9 @@ import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart' hide Card;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../deck/deck.dart';
+import '../../design/app_icon.dart';
 import 'study_coach.dart';
 import '../../design/app_section_label.dart';
 import '../../design/app_sheet.dart';
@@ -314,14 +314,14 @@ class _Reveal extends StatelessWidget {
       Answer.know => (
         colors.tintGreen,
         colors.onKnowTint,
-        LucideIcons.check,
+        AppGlyph.check,
         l10n.changingToKnow,
         Alignment.centerLeft,
       ),
       Answer.dontKnow => (
         colors.tintRed,
         colors.onDontKnowTint,
-        LucideIcons.x,
+        AppGlyph.close,
         l10n.changingToDontKnow,
         Alignment.centerRight,
       ),
@@ -339,7 +339,7 @@ class _Reveal extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             spacing: AppSpace.s8,
             children: [
-              Icon(icon, size: AppSize.smallIcon, color: text),
+              AppIcon(icon, size: AppSize.smallIcon, color: text),
               Flexible(
                 child: Text(
                   label,

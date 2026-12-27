@@ -1,6 +1,7 @@
-import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+
+import { AppIcon } from "@/design/app-icon";
 
 import { SellerInfo } from "./seller-info";
 
@@ -31,7 +32,7 @@ export function LegalDocument({
             aria-label="처음으로"
             className="-ml-3 flex size-tap-target items-center justify-center rounded-full text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           >
-            <ChevronLeft aria-hidden className="size-6" strokeWidth={2} />
+            <AppIcon name="back" className="size-6" />
           </Link>
           <h1 className="text-title">{title}</h1>
         </div>

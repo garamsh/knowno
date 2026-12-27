@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
+import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/app_list_row.dart';
 import 'package:knowno/design/app_sheet.dart';
 import 'package:knowno/design/mascot.dart';
@@ -1944,14 +1945,14 @@ void main() {
         expect(
           find.descendant(
             of: find.byType(AppListRow),
-            matching: find.byType(Icon),
+            matching: find.byType(AppIcon),
           ),
           findsOneWidget,
         );
         expect(
           find.descendant(
             of: find.widgetWithText(AppListRow, 'French'),
-            matching: find.byType(Icon),
+            matching: find.byType(AppIcon),
           ),
           findsOneWidget,
         );

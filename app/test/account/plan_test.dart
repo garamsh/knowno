@@ -8,17 +8,18 @@ import 'package:knowno/account/src/plan.dart';
 import 'package:knowno/account/src/plan_controller.dart';
 import 'package:knowno/account/src/plus_sheet.dart';
 import 'package:knowno/account/src/purchase_store.dart';
+import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/app_list_row.dart';
 import 'package:knowno/design/app_sheet.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/design/theme_choice.dart';
 import 'package:knowno/l10n/app_localizations.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import '../contrast.dart';
+import '../find_glyph.dart';
 import '../word_breaks.dart';
 import 'fake_account_data.dart';
 import 'fake_account_service.dart';
@@ -137,7 +138,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder lock() => find.byIcon(LucideIcons.lock);
+  Finder lock() => findGlyph(AppGlyph.lock);
 
   testWidgets(
     'on the free plan 내 플랜 comes first with the plan, the photos used of the limit and 플러스 알아보기, in Korean',
@@ -698,7 +699,7 @@ void main() {
       await pumpScreen(tester, standing: standing, sells: false);
 
       expect(shownText(_mcpServer), findsOneWidget, reason: '$standing');
-      expect(find.byIcon(LucideIcons.lock), findsNothing, reason: '$standing');
+      expect(findGlyph(AppGlyph.lock), findsNothing, reason: '$standing');
       expect(shownText('Learn about Plus'), findsNothing, reason: '$standing');
     }
   });

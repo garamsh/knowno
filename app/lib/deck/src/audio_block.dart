@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../design/app_button.dart';
+import '../../design/app_icon.dart';
 import '../../design/theme.dart';
 import 'undo_snack_bar.dart';
 import '../../l10n/app_localizations.dart';
@@ -45,7 +45,7 @@ class AudioBlockView extends StatelessWidget {
               foregroundColor: colors.ink,
             ),
             iconSize: audioControlSize / 2,
-            icon: const Icon(LucideIcons.volume2),
+            icon: const AppIcon(AppGlyph.sound),
             onPressed: () => playAudio(context, audio),
           ),
         ),

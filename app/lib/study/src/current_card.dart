@@ -3,7 +3,6 @@ import 'package:flutter/material.dart' hide Card;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../deck/deck.dart';
 import 'study_coach.dart';
@@ -275,7 +274,7 @@ class _Demo extends StatelessWidget {
         1.0,
         colors.tintGreen,
         colors.onKnowTint,
-        LucideIcons.check,
+        AppGlyph.check,
         l10n.know,
         Alignment.centerLeft,
       ),
@@ -283,7 +282,7 @@ class _Demo extends StatelessWidget {
         -1.0,
         colors.tintRed,
         colors.onDontKnowTint,
-        LucideIcons.x,
+        AppGlyph.close,
         l10n.dontKnow,
         Alignment.centerRight,
       ),
@@ -310,7 +309,7 @@ class _Demo extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       spacing: AppSpace.s8,
                       children: [
-                        Icon(icon, size: AppSize.smallIcon, color: text),
+                        AppIcon(icon, size: AppSize.smallIcon, color: text),
                         Text(
                           label,
                           style: AppType.secondary.copyWith(

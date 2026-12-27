@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../design/app_icon.dart';
 import 'dashed_outline.dart';
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
@@ -33,7 +33,7 @@ class PreviousPlaceholder extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 spacing: AppSpace.s8,
                 children: [
-                  Icon(LucideIcons.arrowUp, color: colors.muted),
+                  AppIcon(AppGlyph.swipeUp, color: colors.muted),
                   Text(
                     keepWords(l10n.previousPlaceholder),
                     textAlign: TextAlign.center,

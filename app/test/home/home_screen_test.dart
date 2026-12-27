@@ -6,7 +6,6 @@ import 'package:flutter/material.dart' hide Card;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:knowno/account/account.dart';
 import 'package:knowno/database/database.dart' hide DeckRow;
 import 'package:knowno/deck/deck.dart';
@@ -24,6 +23,7 @@ import 'package:knowno/photo_import/photo_import.dart';
 import 'package:knowno/study/study.dart';
 
 import '../contrast.dart';
+import '../find_glyph.dart';
 import '../photo_import/fakes.dart';
 import 'home_data.dart';
 import '../study/minutes_sheet.dart';
@@ -1092,7 +1092,10 @@ void main() {
         expect(
           tester
               .widget<IconButton>(
-                find.widgetWithIcon(IconButton, LucideIcons.minus),
+                find.ancestor(
+                  of: findGlyph(AppGlyph.minus),
+                  matching: find.byType(IconButton),
+                ),
               )
               .onPressed,
           isNull,

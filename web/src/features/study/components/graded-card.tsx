@@ -1,8 +1,8 @@
 "use client";
 
-import { Check, X } from "lucide-react";
 import type { ReactNode, Ref } from "react";
 
+import { AppIcon } from "@/design/app-icon";
 import { Chip } from "@/design/chip";
 
 import type { Answer } from "../answer-write";
@@ -20,14 +20,14 @@ export const grades = {
     line: "border-know-line text-know-line",
     mark: "M2.4 9.8L6.8 14L15.6 4.4",
     tone: "know",
-    Mark: Check,
+    icon: "check",
   },
   dontKnow: {
     name: "모른다",
     line: "border-dont-know-line text-dont-know-line",
     mark: "M4 4L14 14M14 4L4 14",
     tone: "dontKnow",
-    Mark: X,
+    icon: "close",
   },
 } as const;
 
@@ -128,10 +128,10 @@ export function GradedFace({
  * session's list. A previous card shows its grade by its line and mark (ADR 0339).
  */
 export function GradeChip({ answer }: { answer: Answer }) {
-  const { name, tone, Mark } = grades[answer];
+  const { name, tone, icon } = grades[answer];
   return (
     <span aria-hidden>
-      <Chip tone={tone} leading={<Mark className="size-3" strokeWidth={3} />}>
+      <Chip tone={tone} leading={<AppIcon name={icon} className="size-3" />}>
         {name}
       </Chip>
     </span>
