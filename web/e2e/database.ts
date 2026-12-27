@@ -18,3 +18,10 @@ export function runSql(sql: string) {
     ]),
   );
 }
+
+/** Puts the user [id] on Plus, whose photos a pick are more than the one Free has (ADR 0316). */
+export function putOnPlus(id: string) {
+  runSql(`insert into private.user_plans (user_id, plan, version_id)
+    select '${id}', 'pro', v.id from private.plan_versions as v
+    where v.plan = 'pro' and v.starts_at <= now() order by v.starts_at desc, v.id desc limit 1`);
+}
