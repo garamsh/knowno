@@ -54,6 +54,7 @@ The `extract-cards` Edge Function that turns a photo of study material into cand
 | 401 | `unauthenticated` | no bearer token, an invalid one, the anon key, or an anonymous sign-in |
 | 403 | `suspended` | an admin suspended the user ([ADR 0072](adr/0072-suspend-a-user-through-supabase-auth-s-ban-and-restrictive-write-policies-remove-a-public-deck-from-sharing-for-good-and-read-any-deck-in-the-admin-area.md)) |
 | 405 | `method_not_allowed` | a method other than `POST` |
+| 408 | `timeout` | the self-hosted router received nothing of the body for 30 s, or not all of it in 120 s ([`server.md`](server.md)) |
 | 413 | `too_large` | the image is over 6 MiB decoded, or the body is larger than such an image could make it |
 | 415 | `unsupported_type` | the image is not JPEG, PNG or WebP |
 | 422 | `no_cards` | the model found no card on the page |
@@ -62,6 +63,7 @@ The `extract-cards` Edge Function that turns a photo of study material into cand
 | 502 | `model_error` | the provider failed, timed out or returned invalid output, on the first call and on its retry where one was made; for a request with a cursor, on each of its calls |
 | 503 | `not_configured` | a platform variable is missing, or the caller's plan has no version, configuration or active prompt, or names a malformed model ID |
 | 503 | `unavailable` | the provider of the configuration serving the photo has no key in Vault ([ADR 0162](adr/0162-choose-each-plan-s-ai-provider-in-admin-keep-provider-keys-in-vault-and-apply-a-configuration-only-after-a-check-call-and-an-admin-s-trial.md)); the photo is not counted |
+| 503 | `busy` | the self-hosted router holds as many request bytes as it takes ([`server.md`](server.md)); answered with `Retry-After` before the function runs, so nothing is counted. The app and the web show that photo as failed, to be sent again |
 
 - A request is checked in this order: method, configuration, user, body, suspension, the plan with its photo limit, or for a request with a cursor the cursor, model. A refused request never reaches the model, and one refused before the plan never reaches the count.
 - `config.toml` sets `verify_jwt = true` for the function, so the platform refuses a request without a valid JWT first. The function then asks Supabase Auth for the token's user, which refuses the anon key, and refuses a user with `is_anonymous`.
