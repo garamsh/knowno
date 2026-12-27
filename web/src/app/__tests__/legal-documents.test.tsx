@@ -507,6 +507,23 @@ describe("the privacy policy", () => {
     }
   });
 
+  it("lists showing what is often missed and how study goes among the purposes and the changes", async () => {
+    await render(PrivacyPage, {});
+
+    const purposes = within(screen.getByRole("region", { name: "개인정보의 이용 목적" }));
+    expect(
+      purposes.getByText(
+        "학습 기록(답한 때, 걸린 시간, “안다” 또는 “모른다”)으로 무엇을 자주 틀리는지, 공부가 어떻게 이어지는지 보여 줘요.",
+      ),
+    ).toBeInTheDocument();
+    const changes = within(screen.getByRole("region", { name: "시행일과 변경" }));
+    expect(
+      changes.getByText(
+        "학습 기록으로 무엇을 자주 틀리는지, 공부가 어떻게 이어지는지 보여 준다는 이용 목적을 더했어요. 새로 모으는 것은 없어요.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("lets in from 14, and lists that among the changes", async () => {
     await render(PrivacyPage, {});
 
