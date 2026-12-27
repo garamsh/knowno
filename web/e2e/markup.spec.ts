@@ -148,7 +148,7 @@ test("draws a 글 of version 3 and a cloze of version 2 in the note's list and i
   await expect(page.getByRole("heading", { name: "마크업 노트", exact: true })).toBeVisible();
   const list = page.getByRole("region", { name: "카드" });
   // A version 3 글: bold, italic and code, each line of the text on a line of its own.
-  const markup = list.getByRole("button", { name: /^Paris is the capital/ });
+  const markup = list.getByRole("link", { name: /^Paris is the capital/ });
   await expect(markup.locator("strong")).toHaveText("Paris");
   await expect(markup.locator("em")).toHaveText("capital");
   await expect(markup.locator("code")).toHaveText("France");
@@ -157,7 +157,7 @@ test("draws a 글 of version 3 and a cloze of version 2 in the note's list and i
   await expect(markup.locator("[data-markup]")).toHaveCount(6);
   await expect(markup.locator("br")).toHaveCount(1);
   // A cloze of version 2 shows its spans filled on the hatch, a cloze of none as a placeholder.
-  const anki = list.getByRole("button", { name: /^빈칸 is the capital of 빈칸/ });
+  const anki = list.getByRole("link", { name: /^빈칸 is the capital of 빈칸/ });
   await expect(anki.locator('[data-blank="marked"]')).toHaveText(["Paris", "France", "2 million"]);
   await expect(anki).not.toContainText("{{");
   await expect(list).toContainText("[이 버전에서 표시할 수 없는 내용: cloze]");
