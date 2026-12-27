@@ -594,7 +594,7 @@ export function PhotoImport({
           >
             {pending ? "저장 중" : `카드 ${String(cardCount)}장 추가`}
           </button>
-          <p role="status" className="text-center text-note break-keep text-ink-2">
+          <p role="status" className="text-center text-note break-keep text-ink-2 not-empty:pt-3">
             {reported}
           </p>
           {message && !naming && (
