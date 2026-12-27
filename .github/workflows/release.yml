@@ -67,6 +67,7 @@ concurrency:
 
 jobs:
   dry-run:
+    concurrency: { group: lane-ios, queue: max, cancel-in-progress: false }
     name: release dry run
     if: github.event_name == 'pull_request' && !github.event.pull_request.draft
     runs-on: macos-26
@@ -201,6 +202,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
   dry-run-android:
+    concurrency: { group: lane-android, queue: max, cancel-in-progress: false }
     name: release dry run android
     if: github.event_name == 'pull_request' && !github.event.pull_request.draft
     runs-on: ubuntu-24.04

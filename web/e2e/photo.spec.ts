@@ -1,10 +1,9 @@
 import { randomUUID } from "node:crypto";
 
-import { expect, type Page, type Request, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 
-import { expectScreenAtWidths } from "./authoring-screen";
 import { addByHand } from "./add-by-hand";
 
 // The local stack scripts/test-web.ts starts, whose URL and publishable key the app was built with.
@@ -53,13 +52,31 @@ function jpegSize(bytes: Buffer): { width: number; height: number } | null {
   return null;
 }
 
-/** The photo a `readPhoto` call uploads: the JPEG inside its multipart body, or null for another action. */
-function uploadOf(request: Request): Buffer | null {
-  const body = request.postDataBuffer();
-  if (!request.headers()["next-action"] || !body) return null;
-  const start = body.indexOf(Buffer.from([0xff, 0xd8, 0xff]));
-  return start < 0 ? null : body.subarray(start);
+/** An answer of the extraction function: its status and body. */
+type Answer = { status: number; body: unknown };
+
+/**
+ * Answers each photo the page sends with what [answerTo] gives for its bytes. The photo reaches the
+ * built app's own route, and only what the extraction function said of it is replaced.
+ */
+async function answerPhotos(page: Page, answerTo: (photo: Buffer) => Promise<Answer> | Answer) {
+  await page.route("**/api/photo-cards", async (route) => {
+    const photo = route.request().postDataBuffer();
+    if (!photo) throw new Error("the page sent no photo");
+    // Asked at once, so that the function's start, some seconds long, is over while the test looks on.
+    const [answer, response] = await Promise.all([answerTo(photo), route.fetch()]);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"]).toBe("text/event-stream");
+    await route.fulfill({
+      response,
+      body: `event: answer\ndata: ${JSON.stringify(answer)}\n\n`,
+    });
+  });
 }
+
+/** The function's answer of [cards], and its answer when the provider failed. */
+const cardsOf = (...cards: object[]): Answer => ({ status: 200, body: { cards } });
+const providerFailed: Answer = { status: 502, body: { error: "model_error" } };
 
 /** A JPEG with an EXIF orientation of 6, rotated 90° clockwise to show upright. */
 function withOrientation6(jpeg: Buffer): Buffer {
@@ -74,55 +91,35 @@ function withOrientation6(jpeg: Buffer): Buffer {
   return Buffer.concat([jpeg.subarray(0, 2), app1, exif, jpeg.subarray(2)]);
 }
 
-const text = (value: string) => ({
-  type: "text",
-  v: 3,
-  id: randomUUID(),
-  payload: { text: value },
+/** A note card of the function's answer. */
+const note = (front: string, answer: string) => ({
+  kind: "note",
+  type: "concept",
+  topic: "도시",
+  front,
+  answer,
 });
 
-/** A card the action returns, as `parseCandidates` makes it. */
-function candidate(front: string, back: string) {
-  return {
-    id: randomUUID(),
-    reverseId: randomUUID(),
-    topic: "도시",
-    kind: "note",
-    identify: false,
-    pronunciation: null,
-    extras: [],
-    front: [text(front)],
-    back: [text(back)],
-    selected: true,
-  };
-}
+/** A vocabulary card of the function's answer, with two senses, a pronunciation and an extra. */
+const apple = {
+  kind: "vocabulary",
+  type: "concept",
+  topic: "단어",
+  front: "apple",
+  answer: "사과",
+  pronunciation: "ˈæpəl",
+  extras: [{ label: "유의어", text: "pome" }],
+  senses: [
+    {
+      labels: [{ kind: "part_of_speech", category: "noun", text: "명" }],
+      meaning: "사과",
+      examples: [],
+    },
+    { labels: [], meaning: "사과나무", examples: [] },
+  ],
+};
 
-/** A vocabulary entry the action returns, with two senses, a pronunciation and an extra. */
-function entry(word: string) {
-  const sense = (meaning: string, labels: unknown[]) => ({ labels, meaning, examples: [] });
-  return {
-    ...candidate(word, ""),
-    topic: "단어",
-    kind: "vocabulary",
-    pronunciation: "ˈæpəl",
-    extras: [{ label: "유의어", text: "pome" }],
-    back: [
-      {
-        type: "senses",
-        v: 1,
-        id: randomUUID(),
-        payload: {
-          senses: [
-            sense("사과", [{ kind: "part_of_speech", category: "noun", text: "명" }]),
-            sense("사과나무", []),
-          ],
-        },
-      },
-    ],
-  };
-}
-
-test("normalises each photo, shows a 502 on its row, retries it in place, and saves the cards", async ({
+test("normalises each photo, tells of a 502 over the cards of the rest, retries that photo in its place, and saves the cards", async ({
   page,
   context,
   baseURL,
@@ -192,45 +189,29 @@ test("normalises each photo, shows a 502 on its row, retries it in place, and sa
   const largeBytes = Buffer.from(large, "base64");
   expect(largeBytes.length).toBeGreaterThan(6 * 1024 * 1024);
 
-  // The extraction is substituted at the Server Action: each call reaches the built app, and the
-  // value it returns is replaced by the one readPhoto gives for the function's answer below.
-  const answers = [
-    { failure: { kind: "model" } },
-    { cards: [candidate("서울", "한국의 수도")] },
-    { cards: [candidate("도쿄", "일본의 수도")] },
-    { cards: [candidate("파리", "프랑스의 수도"), entry("apple")] },
-  ];
-  const sizes: ({ width: number; height: number } | null)[] = [];
+  // Three photos are read at once, so each is known by its size. The large one fails once.
+  const sizes: string[] = [];
   let release: () => void = () => undefined;
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
-  let reachedFirst: () => void = () => undefined;
-  const firstReached = new Promise<void>((resolve) => {
-    reachedFirst = resolve;
+  let reachedAll: () => void = () => undefined;
+  const allReached = new Promise<void>((resolve) => {
+    reachedAll = resolve;
   });
-  await page.route("**/decks**", async (route) => {
-    const photo = uploadOf(route.request());
-    if (route.request().method() !== "POST" || !photo) {
-      await route.fallback();
-      return;
-    }
-    const call = sizes.length;
-    sizes.push(jpegSize(photo));
-    if (call === 0) {
-      reachedFirst();
-      await held;
-    }
-    const response = await route.fetch();
-    const body = (await response.text()).replace(
-      /^(\d+:)\{"(?:failure|cards)".*$/mu,
-      (_, row: string) => `${row}${JSON.stringify(answers[call])}`,
-    );
-    await route.fulfill({ response, body });
+  await answerPhotos(page, async (photo) => {
+    const size = jpegSize(photo);
+    const name = size ? `${String(size.width)}x${String(size.height)}` : "no JPEG";
+    const again = sizes.includes(name);
+    sizes.push(name);
+    if (sizes.length === 3) reachedAll();
+    await held;
+    if (name === "400x600") return cardsOf(note("도쿄", "일본의 수도"));
+    if (name === "800x600") return cardsOf(note("파리", "프랑스의 수도"), apple);
+    return again ? cardsOf(note("서울", "한국의 수도")) : providerFailed;
   });
 
   // A first note, opened with its 카드 추가 sheet up; the photos' cards then go to a new one.
-  // First-run 홈 now offers "말랑이와 첫 노트 만들기" (#711); manual creation is the 노트 page's.
   await page.goto("/decks");
   await addByHand(page, "노트 메뉴");
   await page.getByRole("textbox", { name: "노트 이름", exact: true }).fill("임시");
@@ -245,54 +226,79 @@ test("normalises each photo, shows a 502 on its row, retries it in place, and sa
     },
     { name: "small.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") },
   ]);
-  await firstReached;
+  await allReached;
   await expect(
-    page.getByRole("heading", { name: "사진 3장 중 0장 읽음", exact: true }),
+    page.getByRole("heading", { name: "카드를 만들고 있어요", exact: true }),
   ).toBeVisible();
-  await expect(page.getByText("읽는 중", { exact: true })).toBeVisible();
+  await expect(page.getByText("사진 3장 중 0장 읽음", { exact: true })).toBeVisible();
   await capture(page, "reading");
   release();
 
   await expect(
-    page.getByRole("heading", { name: "사진 1장을 읽지 못했어요", exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByText("카드를 읽지 못했어요. 잠시 후 다시 시도해 주세요.", { exact: true }),
-  ).toBeVisible();
-  await expect(page.getByText("카드 1장", { exact: true })).toHaveCount(2);
+    page.getByRole("heading", { name: "카드 3장을 만들었어요", exact: true }),
+    "the first requests to the function wait for its start",
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("사진 1장을 읽지 못했어요", { exact: true })).toBeVisible();
   await capture(page, "failed");
-  await page.getByRole("button", { name: "사진 1 다시 시도", exact: true }).click();
+  await page.getByRole("button", { name: "다시 시도", exact: true }).click();
 
   await expect(
     page.getByRole("heading", { name: "카드 4장을 만들었어요", exact: true }),
   ).toBeVisible();
-  expect(sizes).toEqual([
-    { width: 2048, height: 1536 },
-    { width: 400, height: 600 },
-    { width: 800, height: 600 },
-    { width: 2048, height: 1536 },
-  ]);
-  await expect(page.getByText("노트 '임시'에 추가돼요", { exact: true })).toBeVisible();
-  await expectScreenAtWidths(page, page.getByRole("dialog"));
+  expect(sizes.slice(0, 3).sort()).toEqual(["2048x1536", "400x600", "800x600"]);
+  expect(sizes.slice(3), "only the failed photo is sent again").toEqual(["2048x1536"]);
+  const target = page.getByRole("button", { name: "임시 노트에 추가돼요", exact: true });
+  await expect(target).toBeVisible();
   await capture(page, "list");
-  await page.getByRole("button", { name: "사진 2, 카드 1장", exact: true }).click();
-  await expect(page.getByRole("button", { name: "사진 2, 카드 1장", exact: true })).toHaveAttribute(
-    "aria-expanded",
-    "false",
-  );
+
+  // The list is the whole window at either width, with the photo beside it from 1024 px alone.
+  const add = page.getByRole("button", { name: "카드 4장 추가", exact: true });
+  const beside = page.getByRole("button", { name: "사진 1", exact: true });
+  for (const [width, height] of [
+    [390, 844],
+    [1280, 900],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    // It takes the window's height as the browser tells of the resize, a moment later.
+    await expect
+      .poll(() => page.getByRole("dialog").boundingBox())
+      .toEqual({ x: 0, y: 0, width, height });
+    const foot = await add.boundingBox();
+    if (!foot) throw new Error("the list draws its action");
+    expect(height - (foot.y + foot.height), "the action at the foot").toBeLessThanOrEqual(33);
+    await expect(beside).toBeVisible({ visible: width >= 1024 });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  const second = page.getByRole("button", { name: "사진 2, 카드 1장", exact: true });
+  await second.click();
+  await expect(second).toHaveAttribute("aria-expanded", "false");
   await capture(page, "collapsed");
-  await page.getByRole("button", { name: "단어 카드 모양, 앞면에 단어", exact: true }).click();
+
+  // The third photo's words, by the one menu of the list.
+  const menuButton = page.getByRole("button", { name: "사진 작업", exact: true });
+  const openWords = async () => {
+    await menuButton.click();
+    await page.getByRole("menuitem", { name: "사진 3, 단어", exact: true }).click();
+  };
+  await openWords();
   await page.getByRole("menuitemcheckbox", { name: "발음 표시", exact: true }).click();
-  await page.getByRole("button", { name: "단어 카드 모양, 앞면에 단어", exact: true }).click();
-  await expect(page.getByRole("menu", { name: "단어 카드 모양", exact: true })).toBeVisible();
+  await openWords();
+  await expect(page.getByRole("menu", { name: "사진 3, 단어", exact: true })).toBeVisible();
   // The menu stays open through each capture: a viewport change does not close it.
   await capture(page, "menu");
   await page.getByRole("menuitemradio", { name: "양쪽 방향 모두", exact: true }).click();
-  await page.getByRole("button", { name: "임시", exact: true }).click();
+  await target.click();
   await capture(page, "deck-choice");
   await page.getByRole("radio", { name: "새 노트", exact: true }).click();
   await page.getByRole("button", { name: "카드 5장 추가", exact: true }).click();
   await page.getByRole("textbox", { name: "이름", exact: true }).fill("사진 노트");
+  // The router's reads answer late, as under load: the backs that close the sheets then come
+  // one after another before any of them lands (the save once ended on the note it left).
+  await page.route(/[?&]_rsc=/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    await route.continue();
+  });
   await page.getByRole("button", { name: "만들기", exact: true }).click();
   await expect(page.getByRole("heading", { name: "사진 노트", exact: true })).toBeVisible();
 
@@ -351,24 +357,12 @@ test("leaves a failed photo import by the browser's back in one step, and the ne
     return data.slice(data.indexOf(",") + 1);
   });
   // The first read fails as the provider's; the next one reads a card.
-  const answers = [{ failure: { kind: "model" } }, { cards: [candidate("서울", "한국의 수도")] }];
   let calls = 0;
-  await page.route("**/decks**", async (route) => {
-    if (route.request().method() !== "POST" || !uploadOf(route.request())) {
-      await route.fallback();
-      return;
-    }
-    const answer = answers[Math.min(calls, answers.length - 1)];
+  await answerPhotos(page, () => {
     calls += 1;
-    const response = await route.fetch();
-    const body = (await response.text()).replace(
-      /^(\d+:)\{"(?:failure|cards)".*$/mu,
-      (_, row: string) => `${row}${JSON.stringify(answer)}`,
-    );
-    await route.fulfill({ response, body });
+    return calls === 1 ? providerFailed : cardsOf(note("서울", "한국의 수도"));
   });
 
-  // First-run 홈 now offers "말랑이와 첫 노트 만들기" (#711); manual creation is the 노트 page's.
   await page.goto("/decks");
   await addByHand(page, "노트 메뉴");
   await page.getByRole("textbox", { name: "노트 이름", exact: true }).fill("임시");
@@ -378,7 +372,7 @@ test("leaves a failed photo import by the browser's back in one step, and the ne
   const photo = { name: "page.jpg", mimeType: "image/jpeg", buffer: Buffer.from(jpeg, "base64") };
   await page.getByLabel("앨범에서 고르기", { exact: true }).setInputFiles([photo]);
   await expect(
-    page.getByText("카드를 읽지 못했어요. 잠시 후 다시 시도해 주세요.", { exact: true }),
+    page.getByRole("heading", { name: "카드를 만들지 못했어요", exact: true }),
   ).toBeVisible();
   await capture(page, "failed-one");
 
@@ -434,34 +428,23 @@ test("reads on while the user studies, its bar heading each page and covering no
     return data.slice(data.indexOf(",") + 1);
   });
   // The first import reads the note's one card; the second's two photos wait until released.
-  const answers = [
-    { cards: [candidate("서울", "한국의 수도")] },
-    { cards: [candidate("도쿄", "일본의 수도")] },
-    { cards: [candidate("파리", "프랑스의 수도")] },
-  ];
   let calls = 0;
   let release: () => void = () => undefined;
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
-  // A Server Action posts to the page it is called from, and reading goes on from 홈 and study.
-  await page.route("**/*", async (route) => {
-    if (route.request().method() !== "POST" || !uploadOf(route.request())) {
-      await route.fallback();
-      return;
-    }
-    const call = calls;
+  const cities = [
+    note("서울", "한국의 수도"),
+    note("도쿄", "일본의 수도"),
+    note("파리", "프랑스의 수도"),
+  ];
+  await answerPhotos(page, async () => {
+    const city = cities[calls];
     calls += 1;
-    if (call > 0) await held;
-    const response = await route.fetch();
-    const body = (await response.text()).replace(
-      /^(\d+:)\{"(?:failure|cards)".*$/mu,
-      (_, row: string) => `${row}${JSON.stringify(answers[call])}`,
-    );
-    await route.fulfill({ response, body });
+    if (calls > 1) await held;
+    return city ? cardsOf(city) : providerFailed;
   });
 
-  // First-run 홈 now offers "말랑이와 첫 노트 만들기" (#711); manual creation is the 노트 page's.
   await page.goto("/decks");
   await addByHand(page, "노트 메뉴");
   await page.getByRole("textbox", { name: "노트 이름", exact: true }).fill("수도");
@@ -483,9 +466,7 @@ test("reads on while the user studies, its bar heading each page and covering no
   await page
     .getByLabel("앨범에서 고르기", { exact: true })
     .setInputFiles([photo("two.jpg"), photo("three.jpg")]);
-  await expect(
-    page.getByRole("heading", { name: "사진 2장 중 0장 읽음", exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("사진 2장 중 0장 읽음", { exact: true })).toBeVisible();
   await expect(
     page.getByText("이 탭을 닫거나 새로 고치면 읽기를 멈춰요", { exact: true }),
   ).toBeVisible();

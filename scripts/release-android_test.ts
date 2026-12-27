@@ -10,6 +10,7 @@ import {
   program,
   RECORD,
   repository,
+  tempDir,
   write,
 } from "./testing.ts";
 
@@ -77,7 +78,7 @@ esac`,
 async function appRepo(): Promise<{ repo: string; tmp: string }> {
   const repo = await repository();
   await Deno.mkdir(`${repo}/app`);
-  return { repo, tmp: await Deno.realPath(await Deno.makeTempDir()) };
+  return { repo, tmp: await Deno.realPath(await tempDir()) };
 }
 
 const built = (

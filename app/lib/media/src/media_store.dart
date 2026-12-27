@@ -38,6 +38,9 @@ class MediaStore {
   /// The downloads under way, so a file shown twice is fetched once.
   final _reads = <MediaId, Future<Uint8List?>>{};
 
+  /// How many times [clear] has run: a download begun before it is not kept.
+  var _clears = 0;
+
   /// The failure of each queued transfer the server refused, by media id, in
   /// memory, so a restart of the app tries each again.
   final _refused = <String, MediaRefused>{};
@@ -193,14 +196,25 @@ class MediaStore {
   Future<Uint8List?> _read(MediaId id) async {
     final file = _file(id);
     if (await file.exists()) return file.readAsBytes();
+    final clears = _clears;
     final Uint8List? bytes;
     try {
       bytes = await _server.download(id);
     } on MediaFailure {
       return null;
     }
-    if (bytes != null) await _write(id, bytes);
+    if (bytes != null && clears == _clears) await _write(id, bytes);
     return bytes;
+  }
+
+  /// Deletes every file from the device, those still waiting to be uploaded
+  /// too: sign-out has sent the queue, or asked before it drops what was not.
+  /// The queues are rows, which go with the account's others.
+  void clear() {
+    _clears++;
+    _refused.clear();
+    // At once, so no file is written between the listing and the delete.
+    if (directory.existsSync()) directory.deleteSync(recursive: true);
   }
 
   /// Tries every transfer the server refused again on the next [drain].

@@ -20,6 +20,12 @@ insert into public.study_settings (user_id, daily_minutes, updated_at) values
   ('5eed0000-0000-4000-8000-0000000000a1', 20, now() - interval '30 days'),
   ('5eed0000-0000-4000-8000-0000000000a2', 45, now() - interval '5 days');
 
+insert into public.study_goals (user_id, day, goal, finished, met, updated_at) values
+  ('5eed0000-0000-4000-8000-0000000000a1', current_date - 3, 24, 24, true, now() - interval '3 days'),
+  ('5eed0000-0000-4000-8000-0000000000a1', current_date - 2, 0, 0, false, now() - interval '1 day'),
+  ('5eed0000-0000-4000-8000-0000000000a1', current_date - 1, 31, 12, false, now() - interval '1 day'),
+  ('5eed0000-0000-4000-8000-0000000000a2', current_date - 1, 18, 18, true, now() - interval '1 day');
+
 insert into public.media (user_id, id, kind, mime_type, byte_size, sha256) values
   ('5eed0000-0000-4000-8000-0000000000a2', '5eed0000-0000-4000-8000-0000000000e1', 'image', 'image/jpeg', 182344,
    repeat('a1', 32)),

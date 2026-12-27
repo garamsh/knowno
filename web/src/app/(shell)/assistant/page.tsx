@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { AssistantChat, readAllowance, readOwner } from "@/features/assistant";
+import { AssistantChat, chatOffered, readAllowance, readOwner } from "@/features/assistant";
 
 import { ReadFailureMessage, unreachableMessage } from "@/design/read-failure";
 import { Skeleton, SkeletonLine } from "@/design/skeleton";
@@ -17,9 +18,11 @@ async function Chat() {
 
 /**
  * 말랑이's chat (#722): the conversation is this browser's, so the server reads only whose it is
- * and the day's tokens left, under a skeleton of the chat's bar and message field.
+ * and the day's tokens left, under a skeleton of the chat's bar and message field. While the web
+ * does not offer the chat, the address leads to 홈.
  */
 export default function AssistantPage() {
+  if (!chatOffered) redirect("/");
   return (
     <Suspense
       fallback={

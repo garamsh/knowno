@@ -5,7 +5,7 @@ import { createClient } from "@/supabase/browser";
 import { cancelPhotoJob } from "./cancel-job";
 import { type CommitResult, commitProposal } from "./commit-proposal";
 import type { RequestTurn } from "./conversation";
-import { readEvents } from "./event-stream";
+import { readEvents } from "@/supabase/event-stream";
 import {
   type AssistantEvent,
   type JobProgress,
