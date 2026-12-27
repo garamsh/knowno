@@ -20,6 +20,9 @@
   --color-muted: #44527a;
   --color-hairline: #dce5fd;
   --color-outline: #c9d6fb;
+  --color-line: #c9d6fb;
+  --color-line-on-tint: #a9bcf3;
+  --color-accent-on-ink: #c9d6fb;
   --color-brand-tint: #dce5fd;
   --color-hatch: #eef3ff;
   --color-hatch-stripe: #dce5fd;
@@ -126,6 +129,9 @@
   --text-button: 23px;
   --text-button--line-height: 28px;
   --text-button--font-weight: 800;
+  --text-note: 15px;
+  --text-note--line-height: 22px;
+  --text-note--font-weight: 500;
   --text-secondary: 13px;
   --text-secondary--line-height: 18px;
   --text-secondary--font-weight: 400;
@@ -172,6 +178,10 @@
   --spacing-field: 50px;
   --spacing-search: 48px;
   --spacing-tap-target: 44px;
+  --spacing-flat-button: 56px;
+  --spacing-bar: 48px;
+  --spacing-card-row: 52px;
+  --spacing-large-photo-min: 240px;
   --spacing-deck-tile: 46px;
   --spacing-listed-photo: 96px;
   --spacing-small-icon: 18px;
@@ -198,6 +208,9 @@
   --container-list: 560px;
   --container-study: 720px;
   --container-content: 1040px;
+  /* The making of cards: one column while they are made, and the photo beside the cards made. */
+  --container-making: 600px;
+  --container-made: 1200px;
   /* Both sign-in buttons: the widest Apple's script draws its button (appleid.auth.js 1.5.7). */
   --container-sign-in: 375px;
 
@@ -380,6 +393,17 @@
   }
 }
 
+/*
+ * A window short for its text, as at a large browser zoom, where what stands over a scrolling list
+ * would leave it no room; and one of a few lines.
+ */
+@custom-variant short {
+  @media (max-height: 32rem), (max-height: 40rem) and (max-width: 19rem) {
+    @slot;
+  }
+}
+@custom-variant tiny (@media (max-height: 20rem));
+
 @theme inline {
   --font-sans: var(--font-pretendard), ui-sans-serif, system-ui, sans-serif;
   /* Jua, then Pretendard ExtraBold for a character it lacks: the styles below ask for 800. */
@@ -446,6 +470,9 @@
     --color-muted: #b3bedc;
     --color-hairline: #34405f;
     --color-outline: #34405f;
+    --color-line: #4a587d;
+    --color-line-on-tint: #6377a6;
+    --color-accent-on-ink: #172e94;
     --color-brand-tint: #34405f;
     --color-hatch: #2b3757;
     --color-hatch-stripe: #354262;
@@ -514,6 +541,9 @@
   --color-muted: #b3bedc;
   --color-hairline: #34405f;
   --color-outline: #34405f;
+  --color-line: #4a587d;
+  --color-line-on-tint: #6377a6;
+  --color-accent-on-ink: #172e94;
   --color-brand-tint: #34405f;
   --color-hatch: #2b3757;
   --color-hatch-stripe: #354262;

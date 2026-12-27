@@ -97,16 +97,18 @@ const ahead: { shut: boolean; glance: [number, number] | null } = { shut: false,
  * On screen it moves, drawn inline from the parts `make brand` writes (ADR 0152): at 128 px and
  * more it blinks and breathes, and the sleepy one dozes; from 41 to 127 px it
  * only blinks. At 40 px or less, under reduce motion, off screen, and where its expression has
- * nothing to move at its size, it is the still image.
+ * nothing to move at its size, it is the still image, as it is wherever a screen keeps it [still].
  */
 export function Mascot({
   expression,
   className,
+  still = false,
 }: {
   expression: MascotExpression;
   className: string;
+  still?: boolean;
 }) {
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotion() || still;
   const [element, setElement] = useState<Element | null>(null);
   const [seen, setSeen] = useState({ onScreen: false, width: 0 });
   const [eyes, setEyes] = useState(ahead);
