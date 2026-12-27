@@ -1,3 +1,5 @@
+import 'unread_place.dart';
+
 /// A failure of photo import that the user is shown.
 sealed class PhotoImportFailure implements Exception {
   const PhotoImportFailure();
@@ -24,9 +26,12 @@ final class PhotoRefused extends PhotoImportFailure {
   String toString() => 'PhotoRefused: HTTP $status';
 }
 
-/// The model found no card on the page (`422`).
+/// The model found no card on the page (`422`), and could not read the places
+/// [unread] names on a photo.
 final class NoCardsFound extends PhotoImportFailure {
-  const NoCardsFound();
+  const NoCardsFound({this.unread = const []});
+
+  final List<UnreadPlace> unread;
 
   @override
   String toString() => 'NoCardsFound';
@@ -67,6 +72,17 @@ final class ExtractionUnavailable extends PhotoImportFailure {
   String toString() => 'ExtractionUnavailable';
 }
 
+/// The service had no room for the photo and read nothing of it (`503`,
+/// `busy`); it asks for a wait of [retryAfter] before the next request.
+final class ExtractionBusy extends PhotoImportFailure {
+  const ExtractionBusy(this.retryAfter);
+
+  final Duration retryAfter;
+
+  @override
+  String toString() => 'ExtractionBusy: ${retryAfter.inSeconds} s';
+}
+
 /// The model failed or answered invalidly twice (`502`).
 final class ModelFailed extends PhotoImportFailure {
   const ModelFailed();
@@ -84,7 +100,7 @@ final class SignInRequired extends PhotoImportFailure {
 }
 
 /// The service answered with a status or body the contract does not give
-/// this request: `400`, `405`, `500`, `503`, or an unreadable success.
+/// this request: `400`, `405`, `500`, another `503`, or an unreadable success.
 final class ServiceFailed extends PhotoImportFailure {
   const ServiceFailed(this.reason);
 
@@ -92,6 +108,35 @@ final class ServiceFailed extends PhotoImportFailure {
 
   @override
   String toString() => 'ServiceFailed: $reason';
+}
+
+/// The service did not answer in time. Whether the photo was counted is not
+/// known.
+final class NoAnswerInTime extends PhotoImportFailure {
+  const NoAnswerInTime();
+
+  @override
+  String toString() => 'NoAnswerInTime';
+}
+
+/// The service reads this photo no more after its first time: it was read again
+/// already, too long has passed, or reading again is closed (`403`, `404`,
+/// `409`, `410`).
+final class RereadRefused extends PhotoImportFailure {
+  const RereadRefused();
+
+  @override
+  String toString() => 'RereadRefused';
+}
+
+/// The user read as many photos again as the [period] lets them (`429`).
+final class RereadLimitReached extends PhotoImportFailure {
+  const RereadLimitReached(this.period);
+
+  final LimitPeriod period;
+
+  @override
+  String toString() => 'RereadLimitReached(${period.name})';
 }
 
 /// The chosen file could not be decoded as an image.

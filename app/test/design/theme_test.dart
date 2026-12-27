@@ -272,19 +272,27 @@ void main() {
       'lib/study/src/stats_view.dart': 2,
       // Study's notice in the bar's place, a pill on the hero.
       'lib/study/src/study_screen.dart': 1,
-      // Photo import's skeleton line while a photo is read.
-      'lib/photo_import/src/extracting_view.dart': 1,
       // A meaning's label field, a text field drawn as its chip.
       'lib/deck/src/editor_group.dart': 1,
       // What study hides, in a card list's row.
       'lib/deck/src/hatched_box.dart': 1,
       // The 라벨 screen's labels, which become AppChips after #706.
       'lib/deck/src/label_presets_screen.dart': 1,
+      // + among small photos, with their corners.
+      'lib/photo_import/src/gather_view.dart': 1,
+      // The corners of a PDF's page.
+      'lib/photo_import/src/pages_view.dart': 1,
+      // A small photo's corners, and the number on one.
+      'lib/photo_import/src/photo_strip.dart': 2,
+      // The corners of the pictures a panel stands beside.
+      'lib/photo_import/src/photo_panel.dart': 2,
+      // The press of "원본 사진" in a top bar.
+      'lib/photo_import/src/source_photos_link.dart': 1,
     });
   });
 
   test('no screen draws a button with Material\'s TextButton, so every '
-      'button is AppButton, but the two photo import names', () {
+      'button is AppButton', () {
     final textButton = RegExp(r'(?<![\w.])TextButton(?:\.icon)?\(');
     // Controls: the expression finds a TextButton, with an icon or not,
     // AppButton's own among them, and not its style or theme.
@@ -301,18 +309,11 @@ void main() {
       isFalse,
     );
 
-    expect(
-      {
-        for (final MapEntry(key: path, value: source) in _appSources().entries)
-          if (!path.startsWith('lib/design/') && textButton.hasMatch(source))
-            path: textButton.allMatches(source).length,
-      },
-      {
-        // The note's name inside its sentence, and a section's form menu
-        // anchor (components.md).
-        'lib/photo_import/src/import_list_view.dart': 2,
-      },
-    );
+    expect({
+      for (final MapEntry(key: path, value: source) in _appSources().entries)
+        if (!path.startsWith('lib/design/') && textButton.hasMatch(source))
+          path: textButton.allMatches(source).length,
+    }, isEmpty);
   });
 
   test('no screen builds a search field of its own, so every search is '

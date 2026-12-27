@@ -73,6 +73,46 @@ void main() {
     });
   });
 
+  group('a card of another photo', () {
+    CandidateCard note(String front, String answer) =>
+        CandidateCard(front: front, answer: answer, topic: '생물');
+
+    test('with the same front and answer is not added again, and is of both '
+        'photos', () {
+      final list = ImportList([note('가', '하나')], const {});
+      list.addPhoto([note(' 가', '하나 '), note('나', '둘')]);
+      expect(_sides(list), [('가', '하나'), ('나', '둘')]);
+      expect(list.rows.first.alsoOn, {1});
+      expect((list.sharedOf(0), list.sharedOf(1)), (0, 1));
+    });
+
+    test('with another answer is a card of its own', () {
+      final list = ImportList([note('가', '하나')], const {});
+      list.addPhoto([note('가', '둘')]);
+      expect(_sides(list), [('가', '하나'), ('가', '둘')]);
+    });
+
+    test('is compared as the photo gave it, whatever became of the first', () {
+      final list = ImportList([note('가', '하나')], const {});
+      list.rows.single
+        ..answer = '고친 답'
+        ..included = false;
+      list.addPhoto([note('가', '하나')]);
+      expect(list.rows.single.answer, '고친 답');
+      expect(list.rows.single.included, isFalse);
+    });
+
+    test('keeps its photos when one is added before them', () {
+      final list = ImportList([note('가', '하나')], const {});
+      list
+        ..addPhoto([note('가', '하나'), note('나', '둘')])
+        ..addPhoto([note('다', '셋')], at: 0);
+      expect(_sides(list), [('다', '셋'), ('가', '하나'), ('나', '둘')]);
+      expect(list.sections.map((section) => section.photo), [0, 1, 2]);
+      expect(list.sharedOf(2), 1);
+    });
+  });
+
   test('the count is one per card key, as cards of one key merge into one', () {
     final list = ImportList([
       _word('big', [(null, '크다')]),
@@ -91,6 +131,55 @@ void main() {
       direction: Direction.both,
     );
     expect(distinct.cardCount, 4);
+  });
+
+  test('the count and what the deck holds follow every change of a row, its '
+      'form and the deck', () {
+    final list = ImportList([
+      _word('big', [('[동]', '크다'), (null, '커다란')]),
+      _word('small', [(null, '작다')]),
+    ], _keys(['tiny']));
+    final section = list.sections.single;
+    final [big, small] = section.rows;
+
+    /// The count, once it is checked against the cards saved.
+    int counted() {
+      final saved = {
+        for (final card in list.toImport())
+          CardKey.fromFront(plainText(card.front)),
+      };
+      expect(list.cardCount, saved.length);
+      return list.cardCount;
+    }
+
+    expect(counted(), 2);
+    small.front = 'tiny';
+    expect(list.isDuplicate(small), isTrue);
+    expect(counted(), 1);
+    small.front = 'big';
+    expect(counted(), 1, reason: 'both are of one key');
+
+    section.form = const VocabularyForm(
+      direction: Direction.backward,
+      showPos: false,
+    );
+    expect(counted(), 2);
+    small.senses.single.meaning = '크다';
+    expect(counted(), 2);
+    big.senses.last.kept = false;
+    expect(counted(), 1, reason: 'both ask the same meaning');
+    big.senses.last.kept = true;
+    expect(counted(), 2);
+    final before = big.keys(section.form).single;
+    big.senses.insert(0, big.senses.removeLast());
+    expect(big.keys(section.form).single, isNot(before));
+    big.cells = const [TextCell(front: 'tiny', back: '작은')];
+    expect(list.isDuplicate(big), isTrue);
+    expect(counted(), 1);
+    list.existingKeys = const {};
+    expect(counted(), 2);
+    big.included = false;
+    expect(counted(), 1);
   });
 
   test("an edit is kept when the section's form changes after it", () {

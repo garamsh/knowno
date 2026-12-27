@@ -102,6 +102,14 @@ final class DevicePhotoSource implements PhotoSource {
         _ => PhotoUnreadable(error),
       };
 
-  static Future<JpegPhoto> _prepare(XFile file) async =>
-      preparePhoto(await file.readAsBytes());
+  static Future<JpegPhoto> _prepare(XFile file) async {
+    final Uint8List encoded;
+    try {
+      encoded = await file.readAsBytes();
+    } on Exception catch (cause) {
+      // The picker's copy may be gone by the photo's turn.
+      throw PhotoUnreadable(cause);
+    }
+    return preparePhoto(encoded);
+  }
 }
