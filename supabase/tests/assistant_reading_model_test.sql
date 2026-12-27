@@ -146,6 +146,9 @@ select is(pg_temp.activate('special'), 'activated', 'control: with the key it is
 
 select private.revert_refinements();
 drop function private.revert_refinements();
+-- The later cost function reads the reading model, so its revert runs first.
+select private.revert_admin_costs();
+drop function private.revert_admin_costs();
 select lives_ok($$select private.revert_assistant_reading_model()$$, 'the revert runs');
 select results_eq(
   $$select (select count(*) from information_schema.columns

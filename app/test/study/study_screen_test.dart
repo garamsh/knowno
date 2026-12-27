@@ -83,6 +83,12 @@ class _StalledRepository implements StudyRepository {
   @override
   Stream<void> get changes => const Stream.empty();
 
+  @override
+  Stream<void> get dayChanges => const Stream.empty();
+
+  @override
+  Future<void> get written async {}
+
   var _ids = 0;
   final records = <CardId>[];
 
@@ -97,6 +103,9 @@ class _StalledRepository implements StudyRepository {
 
   @override
   Future<Map<CardId, CardState>> statesOf(List<CardId> cards) async => {};
+
+  @override
+  Future<Map<CardId, CardState>> statesIn(DeckSelection decks) async => {};
 
   @override
   Future<void> record(
