@@ -38,7 +38,10 @@ final class DeckProgress {
 
   /// The progress of every one of [cards], from the stored [states] of those
   /// reviewed.
-  factory DeckProgress.of(Iterable<Card> cards, Map<CardId, CardState> states) {
+  factory DeckProgress.of(
+    Iterable<DatedCard> cards,
+    Map<CardId, CardState> states,
+  ) {
     var mastered = 0;
     var learning = 0;
     var fresh = 0;

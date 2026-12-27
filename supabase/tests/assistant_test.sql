@@ -140,6 +140,7 @@ select results_eq(
     from pg_proc as p join pg_namespace as n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.proname ~ 'assistant' order by p.proname$$,
   $$values ('admin_activate_assistant_configuration', true), ('admin_assistant_configurations', true),
+    ('admin_assistant_cost', true),
     ('admin_assistant_prompts', true), ('admin_assistant_token_budgets', true),
     ('admin_clear_assistant_test', true), ('admin_save_assistant_prompt', true),
     ('admin_set_assistant_token_budget', true), ('assistant_allowance', true), ('assistant_effort_fits', true),
@@ -489,6 +490,8 @@ select results_eq(
 -- job cleanup's, the sweeper's and the photo jobs' reverts run before them
 -- (assistant_reading_model_test.sql, assistant_cache_tokens_test.sql,
 -- assistant_job_sweeper_test.sql and assistant_photo_jobs_test.sql test them).
+select private.revert_admin_costs();
+drop function private.revert_admin_costs();
 select private.revert_assistant_cached_charge();
 drop function private.revert_assistant_cached_charge();
 select private.revert_assistant_reading_model();

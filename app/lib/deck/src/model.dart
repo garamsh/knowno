@@ -191,8 +191,17 @@ final class Deck {
 /// [import], and a copy of another user's public deck [copy].
 enum CardSource { manual, import, copy }
 
+/// A card without its content: what a day's count and a deck's progress are
+/// made from.
+final class DatedCard {
+  const DatedCard({required this.id, required this.createdAt});
+
+  final CardId id;
+  final DateTime createdAt;
+}
+
 /// A card inside a deck.
-final class Card {
+final class Card implements DatedCard {
   const Card({
     required this.id,
     required this.deckId,
@@ -208,12 +217,14 @@ final class Card {
     this.cells,
   });
 
+  @override
   final CardId id;
   final DeckId deckId;
   final List<Content> front;
   final List<Content> back;
   final CardKey cardKey;
   final CardSource source;
+  @override
   final DateTime createdAt;
   final DateTime updatedAt;
 
