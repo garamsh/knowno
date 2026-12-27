@@ -94,7 +94,9 @@ function drafted(
     proposal.deck.id === null ? "new " : ""
   }note "${proposal.deck.name}"`;
   const became = added === undefined
-    ? ""
+    ? proposal.deck.id === null
+      ? " It is not added, so it has no deck_id: for more cards in that note, call propose_deck with the same name and only the new cards."
+      : ""
     : ` The user has added it: ${added.cards.size} of its ${count} cards are in their note "${added.deck.name}" (deck_id ${added.deck.id}), given here with their card_id as they are there now. Change those with propose_changes. The others are not in the note; add cards to it with propose_cards.`;
   const listed = (line: (card: Record<string, unknown>) => string) => {
     let number = 0;

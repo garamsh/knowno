@@ -4,7 +4,12 @@
  */
 
 import { SupabaseError } from "../_shared/auth.ts";
-import { type Store, takenCardIds } from "../_shared/store.ts";
+import {
+  type Deck,
+  listDecks,
+  type Store,
+  takenCardIds,
+} from "../_shared/store.ts";
 import { callTool, type ToolDeps } from "../_shared/tools.ts";
 import {
   type Answer,
@@ -64,6 +69,21 @@ function selection(
   return chosen.length === 0 ? "no card is checked." : chosen;
 }
 
+/**
+ * The live note of [proposal]'s name made since it was proposed, or null. The chat goes on with a new
+ * note's draft in another of the same name, so the first of them added makes the note of both.
+ */
+async function noteMadeSince(
+  proposal: Proposal,
+  store: Store,
+): Promise<Deck | null> {
+  // Both ids are version 7 uuids made here, which sort by the time they were made.
+  const made = (await listDecks(store)).find(({ id, name }) =>
+    name === proposal.deck.name && id > proposal.id
+  );
+  return made === undefined ? null : { id: made.id, name: made.name };
+}
+
 /** Writes the checked cards of [proposal] for the caller behind [store]. */
 export async function commit(
   proposal: Proposal,
@@ -97,7 +117,10 @@ export async function commit(
   // card added before or one deleted since, is not given again.
   const taken = await takenCardIds(store, chosen.map(({ id }) => id));
   const cardIds = chosen.map(({ id }) => taken.has(id) ? null : id);
-  let deck = deckId === null ? null : { id: deckId, name: proposal.deck.name };
+  let deck = deckId === null
+    ? await noteMadeSince(proposal, store)
+    : { id: deckId, name: proposal.deck.name };
+  const making = deck === null;
   if (deck === null) {
     const created = await callTool(
       "create_deck",
@@ -129,7 +152,7 @@ export async function commit(
     ? added.message
     : reasons(added.value);
   // A note this commit made is not left empty, so a retry makes no second one.
-  if (deckId === null) {
+  if (making) {
     const deleted = await callTool(
       "delete_deck",
       { deck_id: deck.id },

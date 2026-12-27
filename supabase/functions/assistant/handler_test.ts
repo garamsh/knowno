@@ -1681,6 +1681,21 @@ Deno.test("a card added keeps its draft's id, against one whose id is taken", as
   assert.equal(new Set(fake.cards.map((one) => one.id)).size, 5);
 });
 
+Deno.test("two drafts for one new note make one note, whichever is added first, against a note of the name made before them", async () => {
+  const fake = seed();
+  const [first, second] = PROPOSAL.groups[0]!.cards;
+  // The note of that name the user had is older than the drafts.
+  const older = "00000000-0000-7000-8000-000000000001";
+  fake.decks.push({ ...fake.decks[0], id: older, name: "동물" });
+  const deck = { id: null, name: "동물" };
+  const one = await commitOf(fake, deck, [second!]);
+  const two = await commitOf(fake, deck, [first!, second!]);
+  assert.notEqual(one.json.deck.id, older);
+  assert.equal(two.json.deck.id, one.json.deck.id);
+  assert.deepEqual(two.json.added.map((a: Row) => a.front), ["dog"]);
+  assert.equal(live(fake, "동물").length, 2);
+});
+
 Deno.test("a message reads the user's notes for what was added only when it holds a draft", async () => {
   const reads = async (proposals?: Proposal[]) => {
     const fake = seed();
@@ -3564,6 +3579,12 @@ Deno.test("a photo read as lying on its side is read again turned, each answer a
   const right = await readOf(["Top edge: right", "Top edge: top\n# 1단원"]);
   assert.equal(right.reading, "# 1단원");
   assert.deepEqual(right.shown, ["as sent", 8]);
+  const explained = await readOf([
+    "The title runs down the right side.\n\nTop edge: right",
+    "# 1단원\n\nTop edge: top",
+  ]);
+  assert.equal(explained.reading, "# 1단원");
+  assert.deepEqual(explained.shown, ["as sent", 8]);
   assert.equal(right.calls, 2);
   assert.equal(right.charged, 240, "both calls are charged");
   // A page whose top points left, first taken for right: turned that way it stands on its head.
@@ -3578,12 +3599,6 @@ Deno.test("a photo read as lying on its side is read again turned, each answer a
   assert.deepEqual(head.shown, ["as sent", 3]);
 });
 
-  const explained = await readOf([
-    "The title runs down the right side.\n\nTop edge: right",
-    "# 1단원\n\nTop edge: top",
-  ]);
-  assert.equal(explained.reading, "# 1단원");
-  assert.deepEqual(explained.shown, ["as sent", 8]);
 Deno.test("a photo with Exif of its own is turned from how that shows it, its Exif replaced", async () => {
   const said = ["Top edge: right", "Top edge: top\n# 1단원"];
   const app = await readOf(said, APP_JPEG);
