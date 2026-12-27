@@ -6,6 +6,7 @@ import { ChevronDown, Image as PhotoIcon } from "lucide-react";
 import { v7 } from "uuid";
 import { createDeck, savePhotoCards } from "../actions";
 import { isRetakeable, isRetryable, sharedFailure } from "../photo-failure";
+import { describeProgress, nameOf } from "../photo-name";
 import type { Candidate } from "../photo-candidates";
 import type { Deck } from "../library";
 import { cardsOf, isWhole, rememberForms, type Section, sectionsOf } from "../section-form";
@@ -62,6 +63,7 @@ export function PhotoImport({
   open,
   hide,
   close,
+  pickPages,
   addInstead,
 }: {
   deck: Deck;
@@ -73,6 +75,8 @@ export function PhotoImport({
   open: () => void;
   hide: () => void;
   close: () => void;
+  /** Goes back to the pages of the PDF [chosen] came of; null for photos. */
+  pickPages: (() => void) | null;
   addInstead: (way: "manual" | "file") => void;
 }) {
   const [message, setMessage] = useState("");
@@ -266,14 +270,15 @@ export function PhotoImport({
         )
       : null);
   const retakeLabel = camera ? "다시 찍기" : "다른 사진 고르기";
+  const noun = pickPages ? "쪽" : "사진";
 
   if (hidden) return null;
   if (!shown) {
     const done = batch.filter((photo) => photo.state.kind === "read").length;
     const label = reading
-      ? `사진 읽는 중 ${String(done)}/${String(batch.length)}`
+      ? `${pickPages ? "PDF" : "사진"} 읽는 중 ${String(done)}/${String(batch.length)}`
       : failure
-        ? "사진을 읽지 못했어요"
+        ? `${pickPages ? "PDF를" : "사진을"} 읽지 못했어요`
         : `카드 ${String(cardCount)}장 확인하기`;
     return (
       <ImportBar
@@ -300,6 +305,7 @@ export function PhotoImport({
     <PhotoViewer
       urls={photos.map((photo) => photo.url)}
       at={photos.findIndex((photo) => photo.id === viewed)}
+      page={photos.find((photo) => photo.id === viewed)?.page}
       turn={(at) => {
         setViewed(photos[at]?.id ?? null);
       }}
@@ -316,7 +322,13 @@ export function PhotoImport({
       ...(isRetryable(failure) && photos.length
         ? [{ label: "다시 시도", press: retryFailed }]
         : []),
-      ...(isRetakeable(failure) ? [{ label: retakeLabel, press: "pick" as const }] : []),
+      ...(isRetakeable(failure)
+        ? [
+            pickPages
+              ? { label: "다른 쪽 고르기", press: pickPages }
+              : { label: retakeLabel, press: "pick" as const },
+          ]
+        : []),
       ...(["noCards", "limit", "unavailable"].includes(failure.kind)
         ? [
             {
@@ -399,8 +411,8 @@ export function PhotoImport({
   const told: Told | null = reading
     ? null
     : reread.rereading || reread.failure
-      ? tellReread(reread)
-      : (tellRefinement(refinement) ?? tellReread(reread));
+      ? tellReread(reread, noun)
+      : (tellRefinement(refinement) ?? tellReread(reread, noun));
   const readCount = batch.filter((photo) => photo.state.kind === "read").length;
   const makeMore = () => {
     const [only, ...others] = refinablePhotos;
@@ -469,14 +481,15 @@ export function PhotoImport({
             className="pressable flex min-h-tap-target items-center gap-2 rounded-field px-2 text-note font-semibold outline-ink focus-visible:outline-2 lg:hidden"
           >
             <PhotoIcon aria-hidden className="size-small-icon shrink-0" />
-            <span className="max-[15rem]:sr-only">원본 사진</span>
+            <span className="max-[15rem]:sr-only">원본 {pickPages ? "PDF" : "사진"}</span>
           </button>
           <SectionMenu
+            noun={noun}
             sections={groups.flatMap((group, at) =>
               group.sections.map((section) => ({
                 id: section.id,
                 title: [
-                  ...(several ? [`사진 ${String(at + 1)}`] : []),
+                  ...(several ? [nameOf(group.photo, at)] : []),
                   ...(!several || group.sections.length > 1 ? [topicOf(section)] : []),
                 ].join(", "),
                 form: formOf(section),
@@ -493,7 +506,7 @@ export function PhotoImport({
               })),
             )}
             retake={
-              photos.length === 1 && !reading && !pending
+              photos.length === 1 && !reading && !pending && !pickPages
                 ? {
                     label: retakeLabel,
                     pick: () => {
@@ -510,7 +523,7 @@ export function PhotoImport({
           <>
             <LargePhoto
               url={large.url}
-              label={`사진 ${String(read.indexOf(large) + 1)} 크게 보기`}
+              label={`${nameOf(large, read.indexOf(large))} 크게 보기`}
               open={() => {
                 setViewed(large.id);
               }}
@@ -532,12 +545,7 @@ export function PhotoImport({
       }
       actions={
         <div className="px-gutter lg:px-0">
-          {reading && (
-            <ReadingBar
-              label={`사진 ${String(batch.length)}장 중 ${String(readCount)}장 읽음`}
-              stop={stopSending}
-            />
-          )}
+          {reading && <ReadingBar label={describeProgress(batch, readCount)} stop={stopSending} />}
           <button
             type="button"
             disabled={pending || working || toSave.length === 0}
@@ -619,7 +627,7 @@ export function PhotoImport({
               : []),
           ]}
         />
-        {!reading && photos.length < maxPhotos && (
+        {!reading && !pickPages && photos.length < maxPhotos && (
           <div className="flex pt-3">
             <PhotoPicker
               label="사진 더 추가"
@@ -660,7 +668,7 @@ export function PhotoImport({
         <WordsSheet
           title="못 읽은 글씨"
           body="적은 내용으로 카드를 더 만들어요"
-          label="사진에 적힌 내용"
+          label={`${noun}에 적힌 내용`}
           action="카드 만들기"
           maxLength={maxMaterialChars}
           draft={written.get(writing.place) ?? ""}
@@ -671,7 +679,10 @@ export function PhotoImport({
             <PlacePhoto
               url={writing.photo.url}
               place={writing.place}
-              label={`사진 ${String(read.findIndex(({ id }) => id === writing.photo.id) + 1)} 크게 보기`}
+              label={`${nameOf(
+                writing.photo,
+                read.findIndex(({ id }) => id === writing.photo.id),
+              )} 크게 보기`}
               className="h-37.5 w-full"
               open={() => {
                 setViewed(writing.photo.id);
@@ -689,7 +700,7 @@ export function PhotoImport({
       )}
       {choosingMore && (
         <Sheet
-          title="카드를 더 만들 사진"
+          title={`카드를 더 만들 ${noun}`}
           close={() => {
             setChoosingMore(false);
           }}
@@ -705,7 +716,7 @@ export function PhotoImport({
                   }}
                   className="pressable min-h-button w-full px-4 py-3 text-left text-body"
                 >
-                  사진 {read.indexOf(photo) + 1}
+                  {nameOf(photo, read.indexOf(photo))}
                 </button>
               </li>
             ))}

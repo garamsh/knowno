@@ -1,7 +1,6 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, Plus, RotateCw } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { v7 } from "uuid";
 
@@ -14,6 +13,7 @@ import type { ChosenPhoto } from "../hooks/use-photo-reading";
 import { type Allowance, defaultPick, describeAllowance, roomIn } from "../photo-allowance";
 import { describeFailure } from "../photo-failure";
 import { MakingScreen } from "./making-screen";
+import { PlusLink } from "./plus-link";
 import { PhotoSourceButton, PhotoSourceSheet } from "./photo-source";
 import { LargePhoto, PhotoStrip } from "./photo-strip";
 import { PhotoViewer } from "./photo-viewer";
@@ -316,16 +316,4 @@ function withObject(number: number): string {
 /** That only the first [count] of the photos chosen were kept. */
 function keptOnly(count: number): string {
   return `처음 ${String(count)}장만 담았어요`;
-}
-
-/** "플러스 알아보기", which opens 내 플랜. */
-function PlusLink() {
-  return (
-    <Link
-      href="/account"
-      className="pressable flex min-h-tap-target w-fit items-center rounded-field font-semibold text-accent outline-ink focus-visible:outline-2"
-    >
-      플러스 알아보기
-    </Link>
-  );
 }

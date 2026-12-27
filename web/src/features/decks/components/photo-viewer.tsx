@@ -15,11 +15,14 @@ const stepClass =
 export function PhotoViewer({
   urls,
   at,
+  page,
   turn,
   foot,
   close,
 }: {
   urls: string[];
+  /** The page of a PDF shown, where it is one. */
+  page?: number;
   at: number;
   turn: (at: number) => void;
   foot?: ReactNode;
@@ -27,8 +30,13 @@ export function PhotoViewer({
 }) {
   const dialog = useModalDialog(close);
   const heading = useId();
+  const noun = page === undefined ? "사진" : "쪽";
   const title =
-    urls.length > 1 ? `원본 사진 ${String(at + 1)}/${String(urls.length)}` : "원본 사진";
+    page !== undefined
+      ? `원본 ${String(page)}쪽`
+      : urls.length > 1
+        ? `원본 사진 ${String(at + 1)}/${String(urls.length)}`
+        : "원본 사진";
   return (
     <dialog
       {...dialog}
@@ -52,7 +60,7 @@ export function PhotoViewer({
             <div className="flex justify-end">
               <button
                 type="button"
-                aria-label="앞 사진"
+                aria-label={`앞 ${noun}`}
                 disabled={at === 0}
                 onClick={() => {
                   turn(at - 1);
@@ -63,7 +71,7 @@ export function PhotoViewer({
               </button>
               <button
                 type="button"
-                aria-label="다음 사진"
+                aria-label={`다음 ${noun}`}
                 disabled={at === urls.length - 1}
                 onClick={() => {
                   turn(at + 1);

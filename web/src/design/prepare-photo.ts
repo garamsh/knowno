@@ -6,6 +6,16 @@ export const maxLongSide = 2048;
 export const maxUploadBytes = 3 * 1024 * 1024;
 const qualities = [0.85, 0.7, 0.55, 0.4];
 
+/** [canvas] as a JPEG under [maxUploadBytes]; null for one too large even at the lowest quality. */
+export function encodeUpload(canvas: HTMLCanvasElement): File | null {
+  for (const quality of qualities) {
+    const blob = encodeJpeg(canvas, quality);
+    if (blob && blob.size <= maxUploadBytes)
+      return new File([blob], "photo.jpg", { type: "image/jpeg" });
+  }
+  return null;
+}
+
 /**
  * Prepares any chosen photo as the phone's `downscalePhoto` does: decoded upright by its EXIF
  * orientation, scaled to at most [maxLongSide] on its long side, and JPEG-encoded under
@@ -41,12 +51,7 @@ export async function downscalePhoto(
       context.translate(-width / 2, -height / 2);
     }
     context.drawImage(image, 0, 0, width, height);
-    for (const quality of qualities) {
-      const blob = encodeJpeg(canvas, quality);
-      if (blob && blob.size <= maxUploadBytes)
-        return new File([blob], "photo.jpg", { type: "image/jpeg" });
-    }
-    return "refused";
+    return encodeUpload(canvas) ?? "refused";
   } finally {
     image.close();
   }

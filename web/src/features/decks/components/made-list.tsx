@@ -6,6 +6,7 @@ import { cardsRead, type Photo } from "../hooks/use-photo-reading";
 import type { Candidate } from "../photo-candidates";
 import { describeFailure, isRetryable, sharedFailure } from "../photo-failure";
 import { cardsOf, type Section, type SectionForm } from "../section-form";
+import { describeUnread, nameOf } from "../photo-name";
 import type { UnreadPlace } from "../unread-place";
 import { MadeCard } from "./made-card";
 import { type PanelAction, PhotoPanel, PhotoPile, PlacePhoto } from "./photo-panel";
@@ -66,11 +67,11 @@ export function MadeList({
         const [place] = photo.unread;
         const expanded = !several || !collapsed.has(photo.id);
         return (
-          <section key={photo.id} aria-label={several ? `사진 ${String(at + 1)}` : undefined}>
+          <section key={photo.id} aria-label={several ? nameOf(photo, at) : undefined}>
             {several && (
               <GroupHeader
                 photo={photo}
-                number={at + 1}
+                name={nameOf(photo, at)}
                 shared={groups
                   .flatMap((group) => cardsRead(group.photo))
                   .reduce((sum, card) => sum + (card.alsoOn?.includes(photo.id) ? 1 : 0), 0)}
@@ -95,7 +96,7 @@ export function MadeList({
                   <PlacePhoto
                     url={photo.url}
                     place={place}
-                    label={`사진 ${String(at + 1)} 크게 보기`}
+                    label={`${nameOf(photo, at)} 크게 보기`}
                     className="h-13 w-18"
                     open={() => {
                       openPhoto(photo.id);
@@ -155,7 +156,7 @@ function FailedPanel({
   return (
     <PhotoPanel
       picture={<PhotoPile urls={photos.map(({ url }) => url)} />}
-      message={`사진 ${String(photos.length)}장을 읽지 못했어요`}
+      message={describeUnread(photos)}
       note={
         shared.kind === "model" || shared.kind === "service"
           ? "횟수는 쓰지 않았어요"
@@ -172,14 +173,14 @@ function FailedPanel({
 /** One photo's heading: its thumbnail, "사진 n" and its cards, and the chevron that folds them. */
 function GroupHeader({
   photo,
-  number,
+  name,
   shared,
   expanded,
   toggle,
   open,
 }: {
   photo: Photo;
-  number: number;
+  name: string;
   /** How many more of its cards stand under another photo. */
   shared: number;
   expanded: boolean;
@@ -196,7 +197,7 @@ function GroupHeader({
     <div className="flex items-center gap-2 pt-2 pb-2">
       <button
         type="button"
-        aria-label={`사진 ${String(number)} 크게 보기`}
+        aria-label={`${name} 크게 보기`}
         onClick={open}
         className="h-14 w-12 shrink-0 cursor-zoom-in rounded-chip bg-hairline bg-cover bg-top outline-offset-2 outline-ink focus-visible:outline-2"
         style={{ backgroundImage: `url(${photo.url})` }}
@@ -204,13 +205,13 @@ function GroupHeader({
       <h3 className="min-w-0 flex-1">
         <button
           type="button"
-          aria-label={`사진 ${String(number)}, ${cards}`}
+          aria-label={`${name}, ${cards}`}
           aria-expanded={expanded}
           onClick={toggle}
           className="pressable flex min-h-tap-target w-full items-center gap-3 rounded-field px-1 text-left outline-ink focus-visible:outline-2"
         >
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-body-strong">사진 {number}</span>
+            <span className="text-body-strong">{name}</span>
             <span className="text-note text-ink-2">{cards}</span>
           </span>
           <Chevron aria-hidden className="size-small-icon shrink-0 text-ink-2" />

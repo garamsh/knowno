@@ -6,11 +6,12 @@ import path from "node:path";
 import dockerignore from "@balena/dockerignore";
 import { DockerfileParser } from "dockerfile-ast";
 import { Copy } from "dockerfile-ast/lib/instructions/copy";
+import { PHASE_PRODUCTION_SERVER } from "next/constants";
 import picomatch from "picomatch";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 
-import nextConfig from "../../next.config";
+import config from "../../next.config";
 
 // Each filter of .github/workflows/cluster-images.yml against what its image's build reads
 // (docs/architecture/cluster-images.md). It lives here for next.config.ts, which it imports.
@@ -142,9 +143,9 @@ function webReaches(inputs: string[]): string[] {
   const links = inputs
     .filter((file) => lstatSync(path.join(top, file)).isSymbolicLink())
     .map((link) => path.join(path.dirname(link), readlinkSync(path.join(top, link))));
-  const roots = Object.values(nextConfig.experimental?.turbopackAdditionalRoots ?? {}).map((root) =>
-    path.relative(top, root.path),
-  );
+  const roots = Object.values(
+    config(PHASE_PRODUCTION_SERVER).experimental?.turbopackAdditionalRoots ?? {},
+  ).map((root) => path.relative(top, root.path));
   const packages = linkedPackages(JSON.parse(text("web/package-lock.json")) as Lockfile).map(
     (directory) => path.join("web", directory),
   );

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import type { Photo } from "../hooks/use-photo-reading";
 import { describeNoCards, type PhotoFailure } from "../photo-failure";
+import { areOfPdf, nameOf } from "../photo-name";
 import { MakingScreen } from "./making-screen";
 import { LargePhoto } from "./photo-strip";
 
@@ -24,7 +25,7 @@ export function NoCardsView({
   actions: ReactNode;
   close: () => void;
 }) {
-  const { title, body } = describeNoCards(failure);
+  const { title, body } = describeNoCards(failure, photo !== undefined && areOfPdf([photo]));
   return (
     <MakingScreen
       title={title}
@@ -40,7 +41,7 @@ export function NoCardsView({
         <div className="flex flex-1 flex-col pt-5">
           <LargePhoto
             url={photo.url}
-            label="사진 1 크게 보기"
+            label={`${nameOf(photo, 0)} 크게 보기`}
             open={() => {
               openPhoto(photo.id);
             }}

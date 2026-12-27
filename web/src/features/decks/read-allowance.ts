@@ -30,9 +30,17 @@ export async function readAllowance(): Promise<Allowance | null> {
   )
     return null;
   const picked = field(row, "pick_photos");
-  const pick =
-    typeof picked === "number" && Number.isInteger(picked) && picked > 0 ? picked : defaultPick;
-  if (limit === null) return { kind: "unlimited", pick };
+  const pick = isCount(picked) ? picked : defaultPick;
+  const pages = field(row, "pick_pdf_pages");
+  const maxMb = field(row, "pdf_max_mb");
+  const pdf =
+    field(row, "pdf_open") === true && isCount(pages) && isCount(maxMb) ? { pages, maxMb } : null;
+  if (limit === null) return { kind: "unlimited", pick, pdf };
   const free = plan?.plan === "free" && plan.source === "none";
-  return { kind: "limited", remaining: Math.max(0, limit - used), limit, period, pick, free };
+  return { kind: "limited", remaining: Math.max(0, limit - used), limit, period, pick, pdf, free };
+}
+
+/** Whether [value] is a whole number over none. */
+function isCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value > 0;
 }

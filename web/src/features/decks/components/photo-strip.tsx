@@ -4,6 +4,7 @@ import { Check, CircleAlert } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 
 import type { Photo } from "../hooks/use-photo-reading";
+import { nameOf } from "../photo-name";
 
 /** What a screen reader hears of where a photo stands. */
 function stateWords({ state }: Pick<Photo, "state">): string {
@@ -32,7 +33,7 @@ export function PhotoStrip({
   drag,
   end,
 }: {
-  photos: Pick<Photo, "id" | "url" | "state">[];
+  photos: Pick<Photo, "id" | "url" | "state" | "page">[];
   shown: string;
   show: (photo: string) => void;
   marked?: boolean;
@@ -55,9 +56,7 @@ export function PhotoStrip({
             <button
               type="button"
               aria-pressed={photo.id === shown}
-              aria-label={[`사진 ${String(at + 1)}`, ...(marked ? [stateWords(photo)] : [])].join(
-                ", ",
-              )}
+              aria-label={[nameOf(photo, at), ...(marked ? [stateWords(photo)] : [])].join(", ")}
               onClick={() => {
                 show(photo.id);
               }}
@@ -74,7 +73,7 @@ export function PhotoStrip({
                   aria-hidden
                   className="absolute top-1 left-1 flex h-5.5 min-w-5.5 items-center justify-center rounded-full bg-ink px-1 text-section text-on-ink"
                 >
-                  {at + 1}
+                  {photo.page ?? at + 1}
                 </span>
               )}
             </button>

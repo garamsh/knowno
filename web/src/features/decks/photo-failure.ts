@@ -57,14 +57,17 @@ export function isRetakeable(failure: PhotoFailure): boolean {
 
 /**
  * Why no card was made, as a title and what to do; that a try cost nothing goes with it where the
- * user could think it did.
+ * user could think it did. [ofPdf] tells pages of a PDF from photos.
  */
-export function describeNoCards(failure: PhotoFailure): { title: string; body: string } {
+export function describeNoCards(
+  failure: PhotoFailure,
+  ofPdf = false,
+): { title: string; body: string } {
   switch (failure.kind) {
     case "noCards":
       return {
         title: "배울 내용을 찾지 못했어요",
-        body: "글씨가 잘 보이는 사진으로 골라 주세요\n횟수는 쓰지 않았어요",
+        body: `글씨가 잘 보이는 ${ofPdf ? "쪽으로" : "사진으로"} 골라 주세요\n횟수는 쓰지 않았어요`,
       };
     case "model":
     case "service":

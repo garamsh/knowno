@@ -33,9 +33,12 @@ export type MenuSection = {
  * its own; and last the [retake] of the one photo.
  */
 export function SectionMenu({
+  noun,
   sections,
   retake,
 }: {
+  /** What the sections are of: photos, or pages of a PDF. */
+  noun: "사진" | "쪽";
   sections: MenuSection[];
   retake?: { label: string; pick: () => void };
 }) {
@@ -120,7 +123,7 @@ export function SectionMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        aria-label="사진 작업"
+        aria-label={`${noun} 작업`}
         onClick={() => {
           setOpen(!open);
           setChosen(null);
@@ -134,7 +137,7 @@ export function SectionMenu({
           ref={menu}
           id={id}
           role="menu"
-          aria-label={section && sections.length > 1 ? section.title : "사진 작업"}
+          aria-label={section && sections.length > 1 ? section.title : `${noun} 작업`}
           onKeyDown={move}
           className="absolute top-full right-0 z-10 mt-1 flex max-h-[70dvh] w-max max-w-[min(18rem,calc(100vw-2*var(--spacing-gutter)))] min-w-56 flex-col overflow-y-auto rounded-group bg-raised py-1 shadow-raised"
         >

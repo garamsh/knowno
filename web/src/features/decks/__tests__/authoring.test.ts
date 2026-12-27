@@ -494,6 +494,7 @@ describe("photo candidates and allowance", () => {
       limit: 10,
       period: "month",
       pick: 10,
+      pdf: null,
       free: false,
     });
     server.use(
@@ -507,6 +508,7 @@ describe("photo candidates and allowance", () => {
       limit: 10,
       period: "month",
       pick: 10,
+      pdf: null,
       free: false,
     });
     server.use(
@@ -514,7 +516,7 @@ describe("photo candidates and allowance", () => {
         HttpResponse.json([{ photo_limit: null, period: "month", used: 40 }]),
       ),
     );
-    expect(await readAllowance()).toEqual({ kind: "unlimited", pick: 10 });
+    expect(await readAllowance()).toEqual({ kind: "unlimited", pick: 10, pdf: null });
     server.use(
       http.post(`${supabaseUrl}/rest/v1/rpc/extraction_allowance`, () =>
         HttpResponse.json([{ period: "month", used: 40 }]),

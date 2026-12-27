@@ -10,7 +10,7 @@ import { CardEditor } from "./card-editor";
 import { AddingSheet } from "./adding-sheet";
 import { NewNote } from "./new-note";
 import { PhotoSourceSheet } from "./photo-source";
-import { usePhotoImports } from "./photo-imports";
+import { type Picked, usePhotoImports } from "./photo-imports";
 import { SpreadsheetImport } from "./spreadsheet-import";
 
 /**
@@ -39,13 +39,16 @@ export function AuthoringButton({ deck }: { deck?: Deck }) {
       mounted.current = false;
     };
   }, []);
-  function pick(files: File[], camera: boolean) {
+  function pick(picked: Picked) {
     if (!deck) return;
     setScreen(null);
-    imports.start(deck, camera, files, (way) => {
+    imports.start(deck, picked, (way) => {
       if (mounted.current) setScreen(way);
       else router.push(`/decks/${deck.id}?adding=1`);
     });
+  }
+  function pickPhotos(files: File[], camera: boolean) {
+    pick({ files, camera });
   }
   return (
     <>
@@ -62,7 +65,10 @@ export function AuthoringButton({ deck }: { deck?: Deck }) {
       {screen === "options" && deck && (
         <AddingSheet
           importing={imports.open}
-          pick={pick}
+          pick={pickPhotos}
+          pickPdf={(pdf) => {
+            pick({ pdf });
+          }}
           open={setScreen}
           close={() => {
             setScreen(null);
@@ -73,7 +79,7 @@ export function AuthoringButton({ deck }: { deck?: Deck }) {
         <PhotoSourceSheet
           title="사진"
           multiple
-          pick={pick}
+          pick={pickPhotos}
           close={() => {
             setScreen(null);
           }}

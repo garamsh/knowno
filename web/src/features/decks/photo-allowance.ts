@@ -1,6 +1,7 @@
 /**
  * The current plan's period and remaining photos, or `unlimited` when no limit applies to the user
- * (스페셜, which every admin is on; ADR 0177), and how many photos may be picked at once.
+ * (스페셜, which every admin is on; ADR 0177), how many photos may be picked at once, and what a PDF
+ * may be, null while the service takes none.
  */
 export type Allowance =
   | {
@@ -9,20 +10,34 @@ export type Allowance =
       limit: number;
       period: "day" | "month";
       pick: number;
+      pdf: PdfAllowance | null;
       /** Whether the user is on 무료, whom 플러스 would give more. */
       free: boolean;
     }
-  | { kind: "unlimited"; pick: number };
+  | { kind: "unlimited"; pick: number; pdf: PdfAllowance | null };
+
+/** How many pages of a PDF may be picked at once, and how large its file may be. */
+export type PdfAllowance = { pages: number; maxMb: number };
 
 /** How many photos may be picked at once where the service does not say. */
 export const defaultPick = 10;
 
-/** How many photos can be picked now. */
-export function roomIn(allowance: Allowance | null): number {
+/** How many photos can be picked now, or, [ofPdf], how many pages of a PDF. */
+export function roomIn(allowance: Allowance | null, ofPdf = false): number {
   if (!allowance) return defaultPick;
-  return allowance.kind === "limited"
-    ? Math.min(allowance.pick, allowance.remaining)
-    : allowance.pick;
+  const pick = ofPdf ? (allowance.pdf?.pages ?? 0) : allowance.pick;
+  return allowance.kind === "limited" ? Math.min(pick, allowance.remaining) : pick;
+}
+
+/** How many pages of a PDF can be picked and are left, in a line; null where it is not known. */
+export function describePages(allowance: Allowance | null): string | null {
+  if (!allowance?.pdf) return null;
+  const { pages } = allowance.pdf;
+  const pick = pages === 1 ? "1쪽을 고를 수 있어요" : `한 번에 ${String(pages)}쪽까지`;
+  if (allowance.kind === "unlimited") return pick;
+  const { remaining, limit, period } = allowance;
+  const left = `${String(remaining)}${limit === 1 ? "번" : "쪽"} 남았어요`;
+  return `${pick}, ${period === "day" ? "오늘" : "이번 달"} ${left}`;
 }
 
 /** What is left, in a line; null where it is not known. */

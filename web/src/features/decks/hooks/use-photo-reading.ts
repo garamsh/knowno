@@ -8,6 +8,7 @@ import { type MadeCards, withPhoto } from "../made-cards";
 import { describeFailure, isRetryable, type PhotoFailure } from "../photo-failure";
 import { roomIn } from "../photo-allowance";
 import { appendCandidates, type Candidate } from "../photo-candidates";
+import { areOfPdf } from "../photo-name";
 import type { UnreadPlace } from "../unread-place";
 import type { ImportOwner } from "./use-import-owner";
 
@@ -24,6 +25,8 @@ export type Photo = {
   file: File;
   url: string;
   upload?: File;
+  /** The page of a PDF it shows, from 1. */
+  page?: number;
   readSoFar?: Candidate[];
   /** The sets the function made of its cards, one for each time its page was read from the start. */
   sets: string[];
@@ -34,8 +37,8 @@ export type Photo = {
   state: PhotoState;
 };
 
-/** A photo to read: the [file] chosen, and what is sent of it where that was prepared already. */
-export type ChosenPhoto = { file: File; upload?: File };
+/** A photo to read: the [file] chosen, and what is sent of it where that was prepared already, and the page of a PDF it shows. */
+export type ChosenPhoto = { file: File; upload?: File; page?: number };
 
 /** The most photos one import holds, as the phone's `maxPhotosPerImport`. */
 export const maxPhotos = 50;
@@ -258,7 +261,7 @@ export function usePhotoReading(
     // Where the allowance cannot be read every photo is sent, and a refusal shows on its photo.
     const allowance = await readAllowance().catch(() => null);
     if (closed.current) return;
-    const room = roomIn(allowance);
+    const room = roomIn(allowance, areOfPdf(added));
     if (allowance && room < added.length) {
       const left = new Set(added.slice(room).map((photo) => photo.id));
       remove((photo) => !left.has(photo.id));
@@ -388,10 +391,11 @@ function pause(ms: number): Promise<void> {
 
 /** Up to [room] of [chosen] as photos waiting to be read, each with a URL for its thumbnail. */
 function photosOf(chosen: ChosenPhoto[], room: number): Photo[] {
-  return chosen.slice(0, Math.max(0, room)).map(({ file, upload }) => ({
+  return chosen.slice(0, Math.max(0, room)).map(({ file, upload, page }) => ({
     id: v7(),
     file,
     upload,
+    page,
     url: URL.createObjectURL(upload ?? file),
     sets: [],
     unread: [],

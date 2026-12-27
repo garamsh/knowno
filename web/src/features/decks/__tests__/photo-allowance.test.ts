@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   type Allowance,
   describeAllowance,
+  describePages,
   describeUsedUp,
   nextMonthStart,
   roomIn,
@@ -13,9 +14,17 @@ const plus: Allowance = {
   limit: 100,
   period: "month",
   pick: 10,
+  pdf: { pages: 20, maxMb: 20 },
   free: false,
+} as const satisfies Allowance;
+const free: Allowance = {
+  ...plus,
+  pdf: { pages: 1, maxMb: 10 },
+  remaining: 1,
+  limit: 1,
+  pick: 1,
+  free: true,
 };
-const free: Allowance = { ...plus, remaining: 1, limit: 1, pick: 1, free: true };
 const now = new Date("2026-12-27T00:00:00Z");
 
 describe("what is left of the photos", () => {
@@ -24,7 +33,7 @@ describe("what is left of the photos", () => {
     ["플러스 near its end", { ...plus, remaining: 4 }, 4, "한 번에 10장까지, 이번 달 4장 남았어요"],
     ["무료", free, 1, "이번 달 1번 남았어요"],
     ["a day's limit", { ...plus, period: "day" }, 10, "한 번에 10장까지, 오늘 96장 남았어요"],
-    ["no limit", { kind: "unlimited", pick: 10 }, 10, "한 번에 10장까지"],
+    ["no limit", { kind: "unlimited", pick: 10, pdf: null }, 10, "한 번에 10장까지"],
     ["an allowance that could not be read", null, 10, null],
   ] as [string, Allowance | null, number, string | null][])(
     "of %s is said, and bounds how many are picked",
@@ -32,6 +41,19 @@ describe("what is left of the photos", () => {
       expect(roomIn(allowance)).toBe(room);
       expect(describeAllowance(allowance)).toBe(line);
       expect(describeUsedUp(allowance, now)).toBeNull();
+    },
+  );
+  it.each([
+    ["플러스", plus, 20, "한 번에 20쪽까지, 이번 달 96쪽 남았어요"],
+    ["플러스 near its end", { ...plus, remaining: 4 }, 4, "한 번에 20쪽까지, 이번 달 4쪽 남았어요"],
+    ["무료", free, 1, "1쪽을 고를 수 있어요, 이번 달 1번 남았어요"],
+    ["no limit", { kind: "unlimited", pick: 10, pdf: plus.pdf }, 20, "한 번에 20쪽까지"],
+    ["a service that takes no PDF", { ...plus, pdf: null }, 0, null],
+  ] as [string, Allowance, number, string | null][])(
+    "of %s is said for a PDF's pages, and bounds how many are picked",
+    (_, allowance, room, line) => {
+      expect(roomIn(allowance, true)).toBe(room);
+      expect(describePages(allowance)).toBe(line);
     },
   );
   it.each([

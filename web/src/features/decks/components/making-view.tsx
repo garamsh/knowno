@@ -5,10 +5,11 @@ import { useState } from "react";
 import { Mascot } from "@/design/brand";
 import { buttonClass } from "@/design/button";
 import { cardsRead, type Photo } from "../hooks/use-photo-reading";
+import { areOfPdf, describeProgress, nameOf } from "../photo-name";
 import { MakingScreen } from "./making-screen";
 import { LargePhoto, PhotoStrip } from "./photo-strip";
 
-const privacyNote = "사진은 카드를 만드는 데만 쓰고 서버에 남기지 않아요";
+const privacyNote = "카드를 만드는 데만 쓰고 서버에 남기지 않아요";
 /** The web's job lives in the tab, so the screen says what ends it. */
 const tabNote = "이 탭을 닫거나 새로 고치면 읽기를 멈춰요";
 
@@ -51,15 +52,18 @@ export function MakingView({
     photos.find((photo) => photo.state.kind === "waiting") ??
     photos.at(-1);
   const read = photos.filter((photo) => photo.state.kind === "read").length;
+  const ofPdf = areOfPdf(photos);
   const status = several
-    ? `사진 ${String(photos.length)}장 중 ${String(read)}장 읽음`
-    : "사진을 읽는 중";
+    ? describeProgress(photos, read)
+    : `${ofPdf ? "파일을" : "사진을"} 읽는 중`;
   return (
     <MakingScreen
       title={makingTitle}
       lines={
         <div className="mt-1 mb-4 text-note break-keep text-muted">
-          <p>{privacyNote}</p>
+          <p>
+            {ofPdf ? "파일은" : "사진은"} {privacyNote}
+          </p>
           <p>{tabNote}</p>
           {note && <p role="status">{note}</p>}
         </div>
@@ -91,7 +95,7 @@ export function MakingView({
       {shown && (
         <LargePhoto
           url={shown.url}
-          label={`사진 ${String(photos.indexOf(shown) + 1)} 크게 보기`}
+          label={`${nameOf(shown, photos.indexOf(shown))} 크게 보기`}
           open={() => {
             openPhoto(shown.id);
           }}

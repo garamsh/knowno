@@ -73,7 +73,10 @@ function failureOf(answer: PhotoAnswer): RereadFailure {
 }
 
 /** The message a user reads for [failure]; the cards there are stay whatever it is. */
-export function describeRereadFailure(failure: RereadFailure): string {
+export function describeRereadFailure(
+  failure: RereadFailure,
+  noun: "사진" | "쪽" = "사진",
+): string {
   switch (failure) {
     case "passing":
       return "지금은 다시 읽지 못했어요";
@@ -90,6 +93,6 @@ export function describeRereadFailure(failure: RereadFailure): string {
     case "dayUsed":
       return "오늘 다시 읽기를 다 썼어요";
     case "refused":
-      return "이 사진은 다시 읽을 수 없어요";
+      return `이 ${noun}은 다시 읽을 수 없어요`;
   }
 }
