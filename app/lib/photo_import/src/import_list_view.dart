@@ -376,7 +376,7 @@ class _ImportListViewState extends State<ImportListView> {
         leading: IconButton(
           tooltip: l10n.close,
           icon: const Icon(LucideIcons.x),
-          onPressed: widget.onCancel,
+          onPressed: widget.saving ? null : widget.onCancel,
         ),
         toolbarHeight: AppButton.barHeight(context),
         actions: [
@@ -417,7 +417,7 @@ class _ImportListViewState extends State<ImportListView> {
             onMore: _more,
             onInWords: _askInWords,
           );
-          final held = _job.changing;
+          final held = _job.changing || widget.saving;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

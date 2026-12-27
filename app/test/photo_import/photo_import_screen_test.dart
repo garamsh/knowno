@@ -479,12 +479,15 @@ class _CountingDecks extends UnreadableDecks {
 
   int addCalls = 0;
 
+  /// Holds each [addCards] until the test completes it; null holds none.
+  Completer<void>? hold;
+
   @override
   Future<CardsAdded> addCards(
     AddTarget target,
     List<IncomingCard> cards, {
     AddSource source = const FromPhoto(),
-  }) {
+  }) async {
     addCalls++;
     return super.addCards(target, cards, source: source);
   }
@@ -3042,6 +3045,32 @@ void main() {
       ]);
       await import.close();
     });
+
+    testWidgets(
+      'while the cards are saved nothing leaves the screen, which closes alone once they are',
+      (tester) async {
+        final import = await _Import.open(tester);
+        await import.extract({'chat': 'cat', 'chien': 'dog'});
+        final hold = import.repository.hold = Completer();
+        await tester.tap(_shown('Add 2 cards'));
+        await import.frames();
+        await tester.binding.handlePopRoute();
+        await import.frames();
+        await tester.tap(find.byTooltip('Close'), warnIfMissed: false);
+        await import.frames();
+        expect(import.hasPopped, isFalse);
+        expect(_shown('chat'), findsOneWidget);
+        expect(_shown('Discard the cards found?'), findsNothing);
+
+        hold.complete();
+        await tester.pumpAndSettle();
+        expect(import.popped, isA<PhotoImportSaved>());
+        expect(_shown('open'), findsOneWidget, reason: 'the screen below');
+        expect(import.repository.addCalls, 1);
+        expect(await import.cards(import.french), hasLength(2));
+        await import.close();
+      },
+    );
 
     testWidgets(
       'dismissing 노트 꾸미기 after a new deck is named keeps its default look, and the cards are saved',

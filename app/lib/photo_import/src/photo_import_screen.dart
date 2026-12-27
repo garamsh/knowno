@@ -415,6 +415,15 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
       job.photos.isNotEmpty &&
       job.failures.length == job.photos.length;
 
+  /// Whether the screen, still mounted, is not closing.
+  bool get _open => ModalRoute.of(context)?.isActive ?? false;
+
+  /// Closes the screen with [outcome], where it was not closed meanwhile: the
+  /// one below would close in its place.
+  void _close([PhotoImportOutcome? outcome]) {
+    if (mounted && _open) Navigator.of(context).pop(outcome);
+  }
+
   /// Ends the job once the screen is left with it failed, by the close, the
   /// system back or the edge swipe; a job still reading goes on.
   void _popped() {
@@ -426,9 +435,11 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
 
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: (_gathered?.photos.length ?? 0) < 2,
-    onPopInvokedWithResult: (didPop, _) =>
-        didPop ? _popped() : unawaited(_leaveGathered()),
+    canPop: !_saving && (_gathered?.photos.length ?? 0) < 2,
+    onPopInvokedWithResult: (didPop, _) {
+      if (didPop) return _popped();
+      if (!_saving) unawaited(_leaveGathered());
+    },
     child: _view(context),
   );
 
@@ -524,12 +535,15 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
       onCancel: () =>
           job.reading ? Navigator.of(context).pop() : unawaited(_leave(job)),
       // A retake replaces a single photo; with several, photos are added.
-      onRetake: job.photos.length == 1 && !job.reading
+      onRetake: job.photos.length == 1 && !job.reading && !_saving
           ? () => _retakeList(job)
           : null,
       retakeLabel: _retakeLabel(l10n),
       onAddPhotos:
-          job.photos.length < maxPhotosPerImport && !job.reading && !job.pdf
+          job.photos.length < maxPhotosPerImport &&
+              !job.reading &&
+              !job.pdf &&
+              !_saving
           ? () => _addPhotos(job)
           : null,
       onEditCells: ref.watch(cardEditingProvider),
@@ -608,10 +622,9 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
   /// cards it holds.
   Future<void> _leave(ImportJob job) async {
     if (!await _discardConfirmed(_cardsAtStake(job)) || !mounted) return;
-    final navigator = Navigator.of(context);
     _watch(null);
     await widget.imports.end(job);
-    navigator.pop();
+    _close();
   }
 
   /// Ends the job, once the user confirms discarding the cards it holds, and
@@ -623,7 +636,7 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
       _watch(null);
       await widget.imports.end(job);
     }
-    if (mounted) Navigator.of(context).pop(outcome);
+    _close(outcome);
   }
 
   /// Sends no more photos: those not sent yet are left out, and the list
@@ -787,6 +800,7 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
           .showSnackBar(SnackBar(content: Text(words)));
 
   Future<void> _save(ImportJob job, ImportList list) async {
+    if (_saving) return;
     final l10n = AppLocalizations.of(context);
     final AddTarget target;
     if (job.target case final deck?) {
@@ -800,7 +814,6 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
       if (name == null || !mounted) return;
       target = AddToNewDeck(name);
     }
-    final navigator = Navigator.of(context);
     setState(() => _saving = true);
     try {
       final result = await ref
@@ -823,7 +836,7 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
       if (target is AddToNewDeck && mounted) {
         await _offerAppearance(result.deck);
       }
-      navigator.pop(PhotoImportSaved(result.deck));
+      _close(PhotoImportSaved(result.deck));
     } on DeckFailure catch (failure) {
       _showDeckFailure(failure);
       if (mounted) setState(() => _saving = false);
