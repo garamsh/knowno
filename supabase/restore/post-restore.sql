@@ -159,8 +159,8 @@ begin
   for target in
     select 'storage.objects policies' as name, 9 as rows, count(*) as found from pg_policies
       where schemaname = 'storage' and tablename = 'objects'
-    union all select 'inactive cron jobs', 6, count(*) from cron.job where not active
-    union all select 'cron jobs', 6, count(*) from cron.job
+    union all select 'inactive cron jobs', 7, count(*) from cron.job where not active
+    union all select 'cron jobs', 7, count(*) from cron.job
     union all select 'photo queue', 1, count(*) from pgmq.list_queues()
       where queue_name = 'assistant_photo_reads'
     union all select 'migrations not marked', 0, count(*) from restored_migrations as r
