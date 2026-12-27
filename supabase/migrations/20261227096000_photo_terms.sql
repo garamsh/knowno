@@ -239,8 +239,9 @@ end;
 $$;
 
 -- Sets [plan]'s terms, a null [read_on_krw] for no limit, and records them with those before:
--- 'set'; 'unchanged' for the terms it has, 'bad_plan' for a plan that has none, and 'bad_terms' for
--- another null or a number outside the table's bounds, each recording nothing.
+-- 'set'; 'reauth' without a sign-in within the last 10 minutes, 'unchanged' for the terms it has,
+-- 'bad_plan' for a plan that has none, and 'bad_terms' for another null or a number outside the
+-- table's bounds, each recording nothing.
 create function public.admin_set_photo_terms(
   plan text, pick_photos integer, pick_pdf_pages integer, pdf_max_mb integer, pdf_open boolean,
   read_on_krw integer
@@ -253,6 +254,9 @@ declare
   caller uuid := private.require_admin();
   before private.photo_terms;
 begin
+  if not private.signed_in_recently() then
+    return 'reauth';
+  end if;
   select t.* into before from private.photo_terms as t
     where t.plan = admin_set_photo_terms.plan
     for update;

@@ -3,7 +3,7 @@
 -- a photo is read on no further while a first read still begins; the admin functions; photos sent
 -- before any is answered; and the revert.
 begin;
-select plan(29);
+select plan(30);
 
 -- A is an admin, so on 스페셜; B is on Free and C on Pro, each with one plan version from before.
 insert into auth.users (id, email, created_at) values
@@ -38,11 +38,12 @@ create function pg_temp.id_of(who text) returns uuid language sql immutable as $
   select ('00000000-0000-4000-8000-00000000000' || who)::uuid;
 $$;
 
-create function pg_temp.sign_in(who text) returns void language plpgsql as $$
+create function pg_temp.sign_in(who text, ago integer default 0) returns void language plpgsql as $$
 begin
   perform set_config('role', 'authenticated', true);
   perform set_config('request.jwt.claims',
-    format('{"sub":"%s","role":"authenticated"}', pg_temp.id_of(who)), true);
+    format('{"sub":"%s","role":"authenticated","amr":[{"method":"oauth","timestamp":%s}]}',
+      pg_temp.id_of(who), floor(extract(epoch from now())) - ago), true);
 end;
 $$;
 
@@ -149,6 +150,9 @@ select throws_ok($$select public.admin_set_photo_terms('free', 9, 9, 9, true, nu
   'nor sets them');
 select throws_ok($$select public.photo_read_on(pg_temp.id_of('b'))$$, '42501', null,
   'nor asks what the photos cost');
+select pg_temp.sign_in('a', 660);
+select is(public.admin_set_photo_terms('free', 9, 9, 9, true, null), 'reauth',
+  'an admin who signed in over 10 minutes ago sets none');
 select pg_temp.sign_in('a');
 select results_eq(
   $$select public.admin_set_photo_terms(plan, photos, pages, mb, open, krw) from (values
