@@ -507,6 +507,36 @@ describe("the privacy policy", () => {
     }
   });
 
+  it("lists each day's goal and done cards among the items, and showing what is often missed among the purposes, both among the changes", async () => {
+    await render(PrivacyPage, {});
+
+    const purposes = within(screen.getByRole("region", { name: "개인정보의 이용 목적" }));
+    expect(
+      purposes.getByText(
+        "학습 기록(답한 때, 걸린 시간, “안다” 또는 “모른다”, 날마다의 목표 장수와 마친 장수)으로 무엇을 자주 틀리는지, 공부가 어떻게 이어지는지 보여 줘요.",
+      ),
+    ).toBeInTheDocument();
+    const changes = within(screen.getByRole("region", { name: "시행일과 변경" }));
+    expect(
+      changes.getByText(
+        "학습 기록으로 무엇을 자주 틀리는지, 공부가 어떻게 이어지는지 보여 준다는 이용 목적을 더했어요.",
+      ),
+    ).toBeInTheDocument();
+    const items = within(
+      screen.getByRole("region", { name: "수집하는 개인정보 항목과 수집 방법" }),
+    );
+    expect(
+      items.getByText(
+        "학습 기록: 카드마다 “안다” 또는 “모른다”로 답한 기록, 답한 시각, 카드를 본 시간, 날마다의 목표 장수와 마친 장수, 그리고 다음 복습일을 계산한 카드별 학습 상태예요.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      changes.getByText(
+        "날마다 공부할 목표 장수와 마친 장수를 저장해요. 며칠 이어서 공부했는지 세는 데 써요.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("lets in from 14, and lists that among the changes", async () => {
     await render(PrivacyPage, {});
 

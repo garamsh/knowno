@@ -60,6 +60,12 @@ class _UnreadableStates implements StudyRepository {
   Stream<void> get changes => const Stream.empty();
 
   @override
+  Stream<void> get dayChanges => const Stream.empty();
+
+  @override
+  Future<void> get written async {}
+
+  @override
   ReviewId newReviewId() => const ReviewId('unused');
 
   @override
@@ -68,6 +74,10 @@ class _UnreadableStates implements StudyRepository {
 
   @override
   Future<Map<CardId, CardState>> statesOf(List<CardId> cards) async =>
+      throw const StudyStorageFailure(FormatException('unreadable'));
+
+  @override
+  Future<Map<CardId, CardState>> statesIn(DeckSelection decks) async =>
       throw const StudyStorageFailure(FormatException('unreadable'));
 
   @override

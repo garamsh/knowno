@@ -27,6 +27,21 @@ class StudyRepository {
     TableUpdateQuery.onAllTables([_db.cards, _db.cardMemories, _db.reviews]),
   );
 
+  /// An event after each write to a row the study day is read from, before the
+  /// write's own future completes.
+  Stream<void> get dayChanges => _db.tableUpdates(
+    TableUpdateQuery.onAllTables([
+      _db.decks,
+      _db.cards,
+      _db.cardMemories,
+      _db.reviews,
+      _db.studySettings,
+    ]),
+  );
+
+  /// Completes once every write [queueWrite] was given has finished.
+  Future<void> get written async => _writing;
+
   /// The last write [queueWrite] queued while it runs; each runs after the
   /// one before.
   Future<void>? _writing;
@@ -79,6 +94,28 @@ class StudyRepository {
           for (final row in await query.get()) CardId(row.cardId): stateOf(row),
         };
       });
+
+  /// The stored state of every reviewed card of [decks], deleted ones left out.
+  Future<Map<CardId, CardState>> statesIn(DeckSelection decks) => _read(
+    () async {
+      final query =
+          _db.select(_db.cardMemories).join([
+            innerJoin(
+              _db.cards,
+              _db.cards.id.equalsExp(_db.cardMemories.cardId),
+              useColumns: false,
+            ),
+          ])..where(
+            _db.cards.deckId.isIn([for (final deck in decks.ids) deck.value]) &
+                _db.cards.deletedAt.isNull(),
+          );
+      return {
+        for (final row in await query.get())
+          if (row.readTable(_db.cardMemories) case final memory)
+            CardId(memory.cardId): stateOf(memory),
+      };
+    },
+  );
 
   /// Stores [reviews] of [card], then the state [fold] computes from every
   /// stored review of it, in one transaction, each row edited [at] and left

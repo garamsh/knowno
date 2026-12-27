@@ -56,7 +56,7 @@ int _seconds(DateTime time) => time.millisecondsSinceEpoch ~/ 1000;
 /// did not select, and the cards done; and apart from them, the cards studied
 /// past the day's plan. The session, `TodayCounter` and the 오늘 tab's daily
 /// goal all count from it, so they agree.
-final class DayPlan {
+final class DayPlan<C extends DatedCard> {
   const DayPlan({
     required this.selected,
     required this.relearn,
@@ -65,11 +65,11 @@ final class DayPlan {
   });
 
   /// What the queue rules select ([selectQueue]).
-  final SelectedQueue selected;
+  final SelectedQueue<C> selected;
 
   /// The cards today's list keeps left that the rules did not select: those
   /// answered "Don't know" last today, which their state no longer makes due.
-  final List<Card> relearn;
+  final List<C> relearn;
 
   /// The cards of the day's plan answered "Know" last today.
   final Set<CardId> done;
@@ -84,8 +84,8 @@ final class DayPlan {
 
 /// The [DayPlan] of [day] over [cards], from their stored [states] and the
 /// [answers] given to them in it.
-DayPlan dayPlanOf(
-  List<Card> cards,
+DayPlan<C> dayPlanOf<C extends DatedCard>(
+  List<C> cards,
   Map<CardId, CardState> states,
   StudyDay day,
   Iterable<DayAnswer> answers,
