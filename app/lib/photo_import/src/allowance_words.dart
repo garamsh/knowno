@@ -2,8 +2,17 @@ import '../../l10n/app_localizations.dart';
 import 'extraction_client.dart';
 import 'failure.dart';
 
-/// How much of [allowance] is left; null where no limit applies.
-String? describeLeft(AppLocalizations l10n, ExtractionAllowance allowance) =>
+/// How much of [allowance] is left, after that one photo is taken at once
+/// where several are left to a plan that takes one; null where no limit
+/// applies.
+String? describeLeft(AppLocalizations l10n, ExtractionAllowance allowance) {
+  final left = _left(l10n, allowance);
+  return allowance.photosAtOnce == 1 && (allowance.left ?? 0) > 1
+      ? '${l10n.photoOneAtOnce}, $left'
+      : left;
+}
+
+String? _left(AppLocalizations l10n, ExtractionAllowance allowance) =>
     switch ((allowance.left, allowance.period)) {
       (null, _) => null,
       (final left?, LimitPeriod.month) when allowance.single =>
@@ -36,7 +45,7 @@ String describePickPages(AppLocalizations l10n, ExtractionAllowance allowance) {
       : l10n.pagesAtOnce(allowance.pdf?.pagesAtOnce ?? 1);
   final left = switch ((allowance.left, allowance.period)) {
     (null, _) => null,
-    _ when allowance.single => describeLeft(l10n, allowance),
+    _ when allowance.single => _left(l10n, allowance),
     (final left?, LimitPeriod.month) => l10n.pagesLeftMonth(left),
     (final left?, LimitPeriod.day) => l10n.pagesLeftDay(left),
   };

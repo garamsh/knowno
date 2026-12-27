@@ -2894,6 +2894,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get photoOneAtOnce => '1 at a time';
+
+  @override
   String photoTurnsLeftMonth(int count) {
     return '$count left this month';
   }

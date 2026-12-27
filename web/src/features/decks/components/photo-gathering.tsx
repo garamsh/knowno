@@ -108,7 +108,7 @@ export function PhotoGathering({
     else if (latest.current.length > most) {
       spare.current = [...latest.current.slice(most), ...spare.current];
       change(latest.current.slice(0, most));
-      setMessage(keptOnly(most));
+      setMessage(keptOnly(most, read));
     }
   });
   /** Closes, once the user agrees that the photos go where several are gathered. */
@@ -208,7 +208,7 @@ export function PhotoGathering({
     const { more, spare: rest } = gathered(chosen, latest.current, room - latest.current.length);
     for (const { url } of spare.current) URL.revokeObjectURL(url);
     spare.current = rest;
-    setMessage(rest.length ? keptOnly(room) : "");
+    setMessage(rest.length ? keptOnly(room, allowance) : "");
     if (!more.length) return;
     change([...latest.current, ...more]);
     setShown(more[0]?.id);
@@ -383,7 +383,9 @@ function withObject(number: number): string {
   return `${String(number)}${[2, 4, 5, 9].includes(number % 10) ? "를" : "을"}`;
 }
 
-/** That only the first [count] of the photos chosen were kept. */
-function keptOnly(count: number): string {
-  return `처음 ${String(count)}장만 담았어요`;
+/** That only the first [count] of the photos chosen were kept, or, where [allowance] takes one at once, that it does. */
+function keptOnly(count: number, allowance?: Allowance | null): string {
+  return allowance?.pick === 1
+    ? "한 번에 1장만 담을 수 있어요"
+    : `처음 ${String(count)}장만 담았어요`;
 }
