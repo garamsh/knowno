@@ -130,7 +130,7 @@ export function StudyHeader({
         type="button"
         onClick={openHelp}
         aria-keyshortcuts="?"
-        className={`${buttonClass("secondary")} hidden lg:flex`}
+        className={`${buttonClass("text", "header")} hidden lg:flex`}
       >
         단축키 <Hint>?</Hint>
       </button>

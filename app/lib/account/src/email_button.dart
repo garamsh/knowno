@@ -5,8 +5,8 @@ import '../../design/word_break.dart';
 import 'google_button.dart';
 
 /// The "continue with email" button, full width, as tall as Google's button
-/// at the least: a capsule on the screen's surface with a one-pixel outline,
-/// its label in the body style centred in ink and wrapping between words, the
+/// at the least: a capsule on the screen's surface with that button's one-pixel
+/// stroke, its label in the body style centred in ink and wrapping between words, the
 /// button growing to hold it at a large text size.
 class EmailSignInButton extends StatelessWidget {
   const EmailSignInButton({
@@ -23,7 +23,7 @@ class EmailSignInButton extends StatelessWidget {
     final colors = AppColors.of(context);
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(AppRadius.button),
-      side: BorderSide(color: colors.outline),
+      side: BorderSide(color: GoogleButtonStyle.of(context).stroke),
     );
     return Semantics(
       button: true,

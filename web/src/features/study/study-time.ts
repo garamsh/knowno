@@ -307,10 +307,12 @@ export function daysToStartAll({
 }
 
 /**
- * What a choice of daily study minutes means, across every deck: today's [load] as it stood when
- * it started, the cards [started] in it, and the [unstarted] cards never answered.
+ * What a choice of daily study minutes means, across every deck: the date of [today]'s study day,
+ * as `calendarDate` gives it, its [load] as it stood when it started, the cards [started] in it,
+ * and the [unstarted] cards never answered.
  */
 export type MinutesPlan = {
+  today: number;
   load: DayLoad;
   started: number;
   unstarted: number;

@@ -1062,8 +1062,8 @@ void main() {
         expect(tile('New cards a day'), findsOneWidget);
         expect(tile('About 19'), findsOneWidget);
         // 19 today, the other 3 tomorrow.
-        expect(tile('All new cards started'), findsOneWidget);
-        expect(tile('In 1 day'), findsOneWidget);
+        expect(tile('Day every new card is started'), findsOneWidget);
+        expect(tile('Oct 16'), findsOneWidget);
 
         // The number opens the keypad in its place; the tiles follow what is
         // typed before it is committed.
@@ -1074,7 +1074,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(tile('About 9'), findsOneWidget);
         // 9 today, then 9 and 4.
-        expect(tile('In 2 days'), findsOneWidget);
+        expect(tile('Oct 17'), findsOneWidget);
 
         // Outside 5 to 180: a line says so and saving waits for a fix.
         await tester.enterText(find.byType(TextField), '200');

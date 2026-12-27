@@ -2005,18 +2005,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get dailyMinutesAllTitle => 'All new cards started';
-
-  @override
-  String dailyMinutesAfterDays(int days) {
-    String _temp0 = intl.Intl.pluralLogic(
-      days,
-      locale: localeName,
-      other: 'In $days days',
-      one: 'In 1 day',
-    );
-    return '$_temp0';
-  }
+  String get dailyMinutesAllTitle => 'Day every new card is started';
 
   @override
   String get dailyMinutesAfterToday => 'Today';

@@ -9,17 +9,19 @@ import 'study_time.dart';
 import 'today_counter.dart';
 
 /// What a choice of daily study minutes means for today and the days after,
-/// across every deck: the [minutes] the user set, null while none is stored,
-/// today's [load] as it stood when it started, the cards [started] in it, and
+/// across every deck: the date of [today]'s study day, as [studyDateOf] gives
+/// it, the [minutes] the user set, null while none is stored, today's [load] as it stood when it started, the cards [started] in it, and
 /// the [unstarted] cards never answered.
 final class MinutesPlan {
   const MinutesPlan({
+    required this.today,
     required this.minutes,
     required this.load,
     required this.started,
     required this.unstarted,
   });
 
+  final DateTime today;
   final int? minutes;
   final DayLoad load;
   final int started;
@@ -56,12 +58,13 @@ Future<MinutesPlan> readMinutesPlan(WidgetRef ref) async {
       deck.id,
   ]);
   if (decks == null) {
-    final (day: _, :load, :started, dailyMinutes: _) = await readStudyDay(
+    final (:day, :load, :started, dailyMinutes: _) = await readStudyDay(
       repository,
       ref.read(studyClockProvider)(),
       zone,
     );
     return MinutesPlan(
+      today: studyDateOf(day.start, zone),
       minutes: minutes,
       load: load,
       started: started,
@@ -70,6 +73,7 @@ Future<MinutesPlan> readMinutesPlan(WidgetRef ref) async {
   }
   final today = await readToday(decks, ref);
   return MinutesPlan(
+    today: studyDateOf(today.day.start, zone),
     minutes: minutes,
     load: today.load,
     started: today.started,

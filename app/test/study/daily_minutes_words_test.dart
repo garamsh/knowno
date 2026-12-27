@@ -22,8 +22,8 @@ void main() {
 
   for (final scale in [1.0, 3.12]) {
     testWidgets(
-      'on a 390 wide phone at text scale $scale, in the bundled fonts, the '
-      'second tile of 하루 학습 시간 breaks only between words, read as written',
+      'on a 390 wide phone at text scale $scale, in the bundled fonts, 하루 학습 시간 '
+      'says in two tiles how many cards start and on what date the last does',
       (tester) async {
         tester.view
           ..physicalSize = const Size(390, 844)
@@ -38,12 +38,17 @@ void main() {
           await tester.pump(const Duration(seconds: 1));
         });
         final storage = await openStudyStorage(tester);
+        var ids = 0;
+        final decks = DeckRepository(
+          db,
+          clock: () => homeNow,
+          newId: () => 'id${ids++}',
+        );
+        await tester.runAsync(() => storeNewCards(decks, 40));
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              deckRepositoryProvider.overrideWithValue(
-                DeckRepository(db, clock: () => homeNow, newId: () => 'deck'),
-              ),
+              deckRepositoryProvider.overrideWithValue(decks),
               ...homeOverrides(db, storage: storage),
             ],
             child: MaterialApp(
@@ -60,14 +65,9 @@ void main() {
         await tester.pumpAndSettle();
         await waitForPicker(tester, more: ko.dailyMinutesMore);
 
-        // No card is left to start, so the tile says every one has started.
-        expectBreaksBetweenWords(tester, ko.dailyMinutesAllStarted);
-        expect(
-          find.bySemanticsLabel(
-            RegExp(RegExp.escape(ko.dailyMinutesAllStarted)),
-          ),
-          findsOneWidget,
-        );
+        // 19 of the 40 on October 15, the rest at 19 a day: two more days.
+        expect(shownText('약 19장'), findsOneWidget);
+        expect(shownText('10월 17일'), findsOneWidget);
         // At the default size the tiles still sit side by side.
         double top(String title) => tester.getTopLeft(shownText(title)).dy;
         expect(

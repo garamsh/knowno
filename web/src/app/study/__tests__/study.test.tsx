@@ -2089,6 +2089,12 @@ describe("the study page", () => {
       expect(change).toHaveTextContent("마지막 응답 바꾸기 Z");
       expect(unseen(change)).toBe(false);
       expect(highlighted(change)).toBe(false);
+      // It and 단축키 are words alone, so neither is a filled button beside the answers.
+      for (const quiet of [change, screen.getByRole("button", { name: "단축키" })]) {
+        const classes = quiet.className.split(" ");
+        expect(classes).toEqual(expect.arrayContaining(["min-h-tap-target", "text-label"]));
+        expect(classes.filter((name) => name.startsWith("bg-"))).toEqual([]);
+      }
     });
 
     it("with a pointer, on a device's first session, marks 안다 with →, then 모른다 with ←, then 마지막 응답 바꾸기 with Z, under a caption and with no finger, kept as shown once it shows", async () => {
