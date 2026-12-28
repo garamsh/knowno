@@ -1,4 +1,4 @@
-/// The refinement domain: cards sent with a wish, such as making them easier,
+/// The refinement domain: cards sent with a wish, such as making them shorter,
 /// and what comes back changed, added and left out.
 library;
 
@@ -28,7 +28,6 @@ export 'src/refinement.dart'
     show
         AddedCard,
         InWords,
-        MakeEasier,
         MakeMore,
         MakeShorter,
         RefineMaterial,

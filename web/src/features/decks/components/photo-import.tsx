@@ -498,7 +498,7 @@ export function PhotoImport({
               ask={(kind) => {
                 refinement.refine({ kind }, refinable);
               }}
-              more={makeMore}
+              more={read.some((photo) => photo.readShort) ? null : makeMore}
               inWords={() => {
                 setAsking(true);
               }}

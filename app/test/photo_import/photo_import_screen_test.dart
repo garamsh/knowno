@@ -121,6 +121,7 @@ class _Import {
     Future<void> Function(BuildContext context)? limitOffer,
     ReportMadeCards? report,
     CardEditing? editing,
+    RefineAllowance? standing,
   }) async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
@@ -159,6 +160,7 @@ class _Import {
     );
     import._edits = editing != null;
     import._semantics;
+    if (standing != null) import.refiner.standing = standing;
     await import.imports.openFor(testUser);
     before?.call(import);
     // As the note's page reads it before the add sheet opens.
@@ -1282,11 +1284,11 @@ void main() {
         expect(_shown('Made 2 cards'), findsOneWidget);
         expect(_shown('Undo'), findsNothing);
 
-        await import._pumpPast(_shown('Easier'));
-        expect(_shown('Making cards easier'), findsOneWidget);
+        await import._pumpPast(_shown('Shorter'));
+        expect(_shown('Making cards shorter'), findsOneWidget);
         expect(_shown('Made 2 cards'), findsNothing);
         expect(
-          tester.getSemantics(_shown('Making cards easier')),
+          tester.getSemantics(_shown('Making cards shorter')),
           isSemantics(isHeader: true, isLiveRegion: true),
         );
         // Nothing of the list answers, nor another action.
@@ -1296,7 +1298,7 @@ void main() {
           const Offset(-600, 0),
           warnIfMissed: false,
         );
-        await tester.tap(_shown('Shorter'), warnIfMissed: false);
+        await tester.tap(_shown('Split'), warnIfMissed: false);
         await tester.tap(_shown('Add 2 cards'), warnIfMissed: false);
         await import.frames();
         expect(find.byType(AppSheet), findsNothing);
@@ -1312,7 +1314,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(_shown('Made 1 card easier'), findsOneWidget);
+        expect(_shown('Made 1 card shorter'), findsOneWidget);
         expect(_shown('a dog'), findsOneWidget);
         expect(find.byType(SnackBar), findsNothing);
         expect(
@@ -2459,7 +2461,7 @@ void main() {
         await tester.pumpAndSettle();
 
         await import.tap(find.bySemanticsLabel('View photo 2'));
-        expect(find.bySemanticsLabel('Original photo 2 of 2'), findsOneWidget);
+        expect(_shown('Original photo'), findsOneWidget);
         await import.back();
         expect(find.byType(PhotoViewer), findsNothing);
         expect(import.hasPopped, isFalse);
@@ -2640,6 +2642,117 @@ void main() {
       expect(underPhoto, findsNothing);
       await import.close();
     });
+  });
+
+  group('making more of a photo not read whole', () {
+    const note = UnreadPlace(line: 'a note', kind: 'note');
+
+    /// Takes two photos, refining open for both, the second holding [unread].
+    Future<_Import> open(
+      WidgetTester tester, {
+      List<UnreadPlace> unread = const [],
+      RereadAllowance? rereads,
+    }) async {
+      final import = await _Import.open(tester);
+      import.refiner.standing = (
+        open: true,
+        notes: false,
+        setLimit: 10,
+        used: 0,
+      );
+      import.client.rereads = rereads;
+      await import.pickSeveral(2);
+      import.calls(0).setId = 'first';
+      import.calls(1)
+        ..setId = 'second'
+        ..unread = unread;
+      await import.answerCall(0, {'chat': 'cat'});
+      await import.answerCall(1, {'chien': 'dog'});
+      await tester.pumpAndSettle();
+      return import;
+    }
+
+    /// Closes the screen and opens it again, then does the same after the app
+    /// was closed, and expects [more] each time.
+    Future<void> expectKept(
+      WidgetTester tester,
+      _Import import,
+      Matcher more,
+    ) async {
+      expect(_shown('Shorter'), findsOneWidget);
+      expect(_shown('More'), more);
+      await import.back();
+      await import.reopen();
+      await tester.pumpAndSettle();
+      expect(_shown('More'), more, reason: 'the screen opened again');
+      await import.close();
+
+      final next = await _Import.open(
+        tester,
+        restoring: import.store,
+        standing: import.refiner.standing,
+      );
+      await next.reopen();
+      await tester.pumpAndSettle();
+      expect(_shown('Shorter'), findsOneWidget);
+      expect(_shown('More'), more, reason: 'the app opened again');
+      await next.close();
+    }
+
+    testWidgets('it is offered where every photo was read whole', (
+      tester,
+    ) async {
+      final import = await open(tester);
+      await expectKept(tester, import, findsOneWidget);
+    });
+
+    testWidgets('one photo of several with a place not read takes it away', (
+      tester,
+    ) async {
+      final import = await open(tester, unread: const [note]);
+      await expectKept(tester, import, findsNothing);
+    });
+
+    testWidgets('a photo read again takes it away', (tester) async {
+      final import = await open(
+        tester,
+        rereads: (
+          open: true,
+          leftMonth: 10,
+          done: const <String>{},
+          available: const {'first'},
+        ),
+      );
+      expect(_shown('More'), findsOneWidget);
+      await import.tap(_shown('Original photo'));
+      await import.tap(_shown('Read again'));
+      import.client.answer({'lapin': 'rabbit'});
+      await tester.pumpAndSettle();
+      expect(_shown('More'), findsNothing);
+      await import.tap(_shown('Undo'));
+      await expectKept(tester, import, findsNothing);
+    });
+
+    testWidgets(
+      'it stays away once a place not read is gone by reading again',
+      (tester) async {
+        final import = await open(
+          tester,
+          unread: const [note],
+          rereads: (
+            open: true,
+            leftMonth: 10,
+            done: const <String>{},
+            available: const {'second'},
+          ),
+        );
+        await import.tap(_shown('Read again'));
+        import.client.answer({'lapin': 'rabbit'});
+        await tester.pumpAndSettle();
+        expect(import.imports.job!.listed.last.unread, isEmpty);
+        await expectKept(tester, import, findsNothing);
+      },
+    );
   });
 
   group('photo source', () {
@@ -3391,7 +3504,7 @@ void main() {
       (tester) async {
         final import = await _Import.open(tester);
         await import.refinable({'chat': 'cat', 'chien': 'dog'});
-        await tester.tap(_shown('Easier'));
+        await tester.tap(_shown('Shorter'));
         await import.frames();
         import.refiner.calls.last.answer.complete(
           Refinement(
@@ -3409,7 +3522,7 @@ void main() {
           _shown('Original photo'),
           find.byTooltip('Photo actions'),
           _shown('Adds to the note French'),
-          _shown('Easier'),
+          _shown('Shorter'),
           _shown('More'),
           _shown('Ask'),
           _shown('Undo'),
@@ -4691,7 +4804,7 @@ void main() {
     ) async {
       final import = await _Import.open(tester, locale: const Locale('ko'));
       await import.refinable({'chien': 'dog'});
-      await import._pumpPast(_shown('더 쉽게'));
+      await import._pumpPast(_shown('짧게'));
 
       /// The middle of the letters [text] draws.
       double middle(String text) {
@@ -4740,53 +4853,72 @@ void main() {
       await import.close();
     });
 
-    for (final (width, scale, stays) in [
-      (390.0, 1.0, true),
-      (360.0, 1.0, true),
-      (390.0, 2.0, false),
-      (360.0, 3.12, false),
+    for (final (width, scale, unread, columns) in [
+      (390.0, 1.0, false, 4),
+      (390.0, 1.0, true, 3),
+      (360.0, 1.0, true, 3),
+      (390.0, 2.0, false, 2),
+      (390.0, 2.0, true, 2),
+      (320.0, 3.12, false, 1),
     ]) {
+      final actions = ['짧게', '나누기', if (!unread) '더 만들기', '직접 요청'];
       testWidgets(
-        'at $width wide and text scale $scale the title, the note and the actions ${stays ? 'stay over the list, the actions on one line' : 'scroll with the list, the actions over several lines'}',
+        'at $width wide and text scale $scale the ${actions.length} actions stand $columns to a line, each as wide as the others',
         (tester) async {
           tester.platformDispatcher.textScaleFactorTestValue = scale;
           addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
           final import = await _Import.open(tester, locale: const Locale('ko'));
           tester.view.physicalSize = Size(width, 844);
-          await import.refinable({
+          import.refiner.standing = (
+            open: true,
+            notes: false,
+            setLimit: 10,
+            used: 0,
+          );
+          await import.shoot();
+          import.calls(0)
+            ..setId = 'set'
+            ..unread = [
+              if (unread) const UnreadPlace(line: 'a note', kind: 'note'),
+            ];
+          import.client.answer({
             for (var i = 0; i < 40; i++) 'word $i': '뜻 $i',
           });
-          final actions = ['더 쉽게', '짧게', '나누기', '더 만들기', '직접 요청'];
-          Set<double> rows() => {
-            for (final action in actions) tester.getCenter(_shown(action)).dy,
-          };
-          for (final action in actions) {
-            final rect = tester.getRect(_shown(action));
-            expect(rect.left, greaterThanOrEqualTo(20));
-            expect(rect.right, lessThanOrEqualTo(width - 20));
-          }
-          expect(rows(), hasLength(stays ? 1 : greaterThan(1)));
-          if (stays) {
-            final idle = tester.getRect(_shown('직접 요청'));
-            await import._pumpPast(_shown('더 쉽게'));
-            expect(_shown('쉽게 바꾸는 중이에요'), findsOneWidget);
-            expect(tester.getRect(_shown('직접 요청')), idle);
-            await import._pumpPast(_shown('그만하기'));
-            await import._pumpPast(_shown('직접 요청'));
-            await tester.enterText(find.byType(TextField), '쉽게');
-            await import.frames();
-            await import._pumpPast(_shown('카드 바꾸기'));
-            expect(_shown('바꾸는 중이에요'), findsOneWidget);
-            expect(rows(), hasLength(1));
-            await import._pumpPast(_shown('그만하기'));
-          }
-
-          final before = tester.getTopLeft(_shown('카드 40장을 만들었어요'));
-          await tester.drag(find.byType(ListView), const Offset(0, -200));
           await tester.pumpAndSettle();
-          final moved =
-              tester.getTopLeft(_shown('카드 40장을 만들었어요')).dy - before.dy;
-          expect(moved, stays ? 0 : lessThan(-100));
+          Rect button(String action) => tester.getRect(
+            find.ancestor(
+              of: find.bySemanticsLabel(action),
+              matching: find.byType(AppButton),
+            ),
+          );
+          final rects = [for (final action in actions) button(action)];
+          final each =
+              (width - 2 * AppSpace.gutter - (columns - 1) * AppSpace.s8) /
+              columns;
+          for (final (at, rect) in rects.indexed) {
+            expect(rect.width, moreOrLessEquals(each, epsilon: 0.5));
+            expect(
+              rect.left,
+              moreOrLessEquals(
+                AppSpace.gutter + (at % columns) * (each + AppSpace.s8),
+                epsilon: 0.5,
+              ),
+            );
+            expect(rect.top, rects[at - at % columns].top);
+            expect(rect.height, rects[at - at % columns].height);
+          }
+          expect(
+            rects.map((rect) => rect.top).toSet(),
+            hasLength((actions.length / columns).ceil()),
+          );
+
+          // Nothing moves while one of them is under way.
+          if (scale == 1.0) {
+            await import._pumpPast(_shown('짧게'));
+            expect(_shown('짧게 바꾸는 중이에요'), findsOneWidget);
+            expect([for (final action in actions) button(action)], rects);
+            await import._pumpPast(_shown('그만하기'));
+          }
           await import.close();
         },
       );

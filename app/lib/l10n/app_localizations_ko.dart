@@ -1601,9 +1601,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get unreadMake => '카드 만들기';
 
   @override
-  String get refineEasier => '더 쉽게';
-
-  @override
   String get refineShorter => '짧게';
 
   @override
@@ -1634,9 +1631,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get refining => '바꾸는 중이에요';
 
   @override
-  String get refiningEasier => '쉽게 바꾸는 중이에요';
-
-  @override
   String get refiningShorter => '짧게 바꾸는 중이에요';
 
   @override
@@ -1647,11 +1641,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get refineStop => '그만하기';
-
-  @override
-  String refinedEasier(int count) {
-    return '$count장을 쉽게 바꿨어요';
-  }
 
   @override
   String refinedShorter(int count) {

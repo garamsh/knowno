@@ -175,7 +175,7 @@ final _states = <String, Future<void> Function(_Stage)>{
   'result-mixed': (stage) async {
     await stage.pick(1);
     await stage.read(_mixed);
-    await stage.ask(stage.l10n.refineEasier);
+    await stage.ask(stage.l10n.refineShorter);
     await stage.refined({2: '점진적인, 조금씩 이루어지는'});
   },
   'result-mixed-end': (stage) async {
@@ -214,13 +214,13 @@ final _states = <String, Future<void> Function(_Stage)>{
   'refining': (stage) async {
     await stage.pick(1);
     await stage.read(_biology);
-    await stage.ask(stage.l10n.refineEasier);
+    await stage.ask(stage.l10n.refineShorter);
     await stage.toTop();
   },
   'refined': (stage) async {
     await stage.pick(1);
     await stage.read(_biology);
-    await stage.ask(stage.l10n.refineEasier);
+    await stage.ask(stage.l10n.refineShorter);
     await stage.refined({
       1: '틸라코이드 막 (엽록체 속 납작한 주머니의 막)',
       2: 'ATP, NADPH(다음 단계에 쓰는 에너지), 산소',
@@ -231,14 +231,14 @@ final _states = <String, Future<void> Function(_Stage)>{
   'refine-failed': (stage) async {
     await stage.pick(1);
     await stage.read(_biology);
-    await stage.ask(stage.l10n.refineEasier);
+    await stage.ask(stage.l10n.refineShorter);
     stage.refiner.calls.last.answer.completeError(const RefineModelFailed());
     await stage.tester.pumpAndSettle();
   },
   'refine-busy': (stage) async {
     await stage.pick(1);
     await stage.read(_biology);
-    await stage.ask(stage.l10n.refineEasier);
+    await stage.ask(stage.l10n.refineShorter);
     stage.refiner.calls.last.answer.completeError(const RefineBusy());
     await stage.tester.pumpAndSettle();
   },

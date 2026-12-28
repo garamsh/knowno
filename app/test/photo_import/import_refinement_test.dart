@@ -49,7 +49,7 @@ ImportRefinement _apply(
     list.rows.where(list.isIncluded).toList(),
   );
   meanwhile?.call();
-  return ImportRefinement(list, const MakeEasier())
+  return ImportRefinement(list, const MakeShorter())
     ..apply(answer, sent, photo: photo);
 }
 

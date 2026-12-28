@@ -2635,12 +2635,6 @@ abstract class AppLocalizations {
   /// **'카드 만들기'**
   String get unreadMake;
 
-  /// Action over the made cards: make them easier.
-  ///
-  /// In ko, this message translates to:
-  /// **'더 쉽게'**
-  String get refineEasier;
-
   /// Action over the made cards: make them shorter.
   ///
   /// In ko, this message translates to:
@@ -2701,12 +2695,6 @@ abstract class AppLocalizations {
   /// **'바꾸는 중이에요'**
   String get refining;
 
-  /// Title while cards are made easier.
-  ///
-  /// In ko, this message translates to:
-  /// **'쉽게 바꾸는 중이에요'**
-  String get refiningEasier;
-
   /// Title while cards are made shorter.
   ///
   /// In ko, this message translates to:
@@ -2730,12 +2718,6 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'그만하기'**
   String get refineStop;
-
-  /// Title: what a refinement did, over undo.
-  ///
-  /// In ko, this message translates to:
-  /// **'{count}장을 쉽게 바꿨어요'**
-  String refinedEasier(int count);
 
   /// Title: what a refinement did, over undo.
   ///

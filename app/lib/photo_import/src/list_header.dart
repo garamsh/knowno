@@ -110,7 +110,9 @@ class ListHeader extends StatelessWidget {
               waits: job.changing || saving,
               cards: job.refinableRows.isNotEmpty,
               onAsk: onAsk,
-              onMore: onMore,
+              onMore: job.listed.any((photo) => photo.readShort)
+                  ? null
+                  : onMore,
               onInWords: onInWords,
             ),
         const SizedBox(height: AppSpace.s12),
@@ -238,9 +240,9 @@ class _DeckLine extends StatelessWidget {
   }
 }
 
-/// The actions that refine the cards, side by side on one line where they fit,
-/// drawn closer on a narrow screen, else over as many as they take. [asked]'s
-/// turns while it is under way.
+/// The actions that refine the cards, each as wide as the others: side by side
+/// on one line where they fit, else two to a line, or one where a word of two
+/// would break. [asked]'s turns while it is under way.
 class _RefineActions extends StatelessWidget {
   const _RefineActions({
     required this.asked,
@@ -260,19 +262,16 @@ class _RefineActions extends StatelessWidget {
   /// Whether there is a card to refine.
   final bool cards;
   final ValueChanged<RefineAsk> onAsk;
-  final VoidCallback onMore;
+
+  /// Null where no more is made of the list, which then offers none.
+  final VoidCallback? onMore;
   final VoidCallback onInWords;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final asked = this.asked;
-    final tinted = [
-      (
-        l10n.refineEasier,
-        asked is MakeEasier,
-        cards ? () => onAsk(const MakeEasier()) : null,
-      ),
+    final actions = [
       (
         l10n.refineShorter,
         asked is MakeShorter,
@@ -283,65 +282,70 @@ class _RefineActions extends StatelessWidget {
         asked is SplitUp,
         cards ? () => onAsk(const SplitUp()) : null,
       ),
-      (l10n.refineMore, asked is MakeMore, onMore),
+      if (onMore case final more?) (l10n.refineMore, asked is MakeMore, more),
+      (l10n.refineInWords, asked is InWords, cards ? onInWords : null),
     ];
     return LayoutBuilder(
       builder: (context, constraints) {
-        final labels = [
-          for (final (label, _, _) in tinted) _widthOf(context, label),
-        ];
-        final words = _widthOf(context, l10n.refineInWords);
-        // Room for the turning mark too, so the row stands on one line then.
-        bool fits(double side, double gap) =>
-            labels.fold(0.0, (sum, label) => sum + _button(label + 2 * side)) +
-                (labels.length - 1) * gap +
-                _button(words) +
-                AppSize.checkIcon +
-                AppSpace.s4 <=
-            constraints.maxWidth;
-        final (oneLine, dense, gap) = switch (null) {
-          _ when fits(AppSpace.s12, AppSpace.s8) => (true, false, AppSpace.s8),
-          _ when fits(AppSpace.s12, AppSpace.s4) => (true, false, AppSpace.s4),
-          _ when fits(AppSpace.s8, AppSpace.s4) => (true, true, AppSpace.s4),
-          _ => (false, false, AppSpace.s8),
+        double each(int columns) =>
+            (constraints.maxWidth - (columns - 1) * AppSpace.s8) / columns;
+        double widest(Iterable<String> texts) => [
+          AppSize.tapTarget + AppSpace.s4,
+          for (final text in texts) _widthOf(context, text) + 2 * AppSpace.s8,
+        ].reduce(max);
+        final labels = [for (final (label, _, _) in actions) label];
+        final columns = switch (null) {
+          _ when widest(labels) <= each(actions.length) => actions.length,
+          _
+              when widest(labels.expand((label) => label.split(' '))) <=
+                  each(2) =>
+            2,
+          _ => 1,
         };
-        final buttons = [
-          for (final (label, working, onPressed) in tinted)
-            AppButton(
-              label: label,
-              variant: AppButtonVariant.flatTonal,
-              working: working,
-              dense: dense,
-              onPressed: waits ? null : onPressed,
-            ),
-        ];
-        final inWords = AppButton(
-          label: l10n.refineInWords,
-          variant: AppButtonVariant.accentText,
-          working: asked is InWords,
-          onPressed: !waits && cards ? onInWords : null,
+        final width = each(columns);
+        Widget button((String, bool, VoidCallback?) action) {
+          final (label, working, onPressed) = action;
+          // A button with no room for the mark beside its label turns the
+          // mark in the label's place, so that nothing moves.
+          final beside =
+              _widthOf(context, label) +
+                  AppSize.checkIcon +
+                  AppSpace.s4 +
+                  AppSpace.s8 <=
+              width;
+          return AppButton(
+            label: label,
+            variant: AppButtonVariant.flatTonal,
+            working: working && beside,
+            loading: working && !beside,
+            dense: true,
+            onPressed: waits ? null : onPressed,
+          );
+        }
+
+        return Column(
+          spacing: AppSpace.s8,
+          children: [
+            for (var first = 0; first < actions.length; first += columns)
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: AppSpace.s8,
+                  children: [
+                    for (var at = first; at < first + columns; at++)
+                      Expanded(
+                        child: at < actions.length
+                            ? button(actions[at])
+                            : const SizedBox(),
+                      ),
+                  ],
+                ),
+              ),
+          ],
         );
-        return oneLine
-            ? Row(
-                children: [
-                  Row(spacing: gap, children: buttons),
-                  const Spacer(),
-                  inWords,
-                ],
-              )
-            : Wrap(
-                spacing: gap,
-                runSpacing: AppSpace.s8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [...buttons, inWords],
-              );
       },
     );
   }
-
-  /// How wide a button [width] wide stands: no narrower than a tap's target.
-  static double _button(double width) =>
-      max(width, AppSize.tapTarget + AppSpace.s4);
 
   /// How wide [label] stands on its button.
   static double _widthOf(BuildContext context, String label) {

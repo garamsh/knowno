@@ -17,7 +17,6 @@ export type RefineMaterial = { kind: "text"; text: string } | { kind: "photo"; p
 
 /** What the user wants done to the cards sent, as the phone's `RefineAsk`. */
 export type RefineAsk =
-  | { kind: "easier" }
   | { kind: "shorter" }
   | { kind: "split" }
   | { kind: "text"; text: string }
@@ -219,7 +218,6 @@ export function canAskAgain(failure: RefineFailure): boolean {
 /** What is said while the cards are refined as [ask] asks. */
 export function describeRefining(ask: RefineAsk["kind"]): string {
   return {
-    easier: "쉽게 바꾸는 중이에요",
     shorter: "짧게 바꾸는 중이에요",
     split: "카드를 나누는 중이에요",
     more: "카드를 더 만드는 중이에요",
