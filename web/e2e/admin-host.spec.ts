@@ -309,6 +309,39 @@ test.describe("signed in", () => {
     await context.close();
   });
 
+  // Next prerenders a page once more beside a navigation by a link, unseen in the browser:
+  // `scripts/test-web.ts` fails where the app's log holds an error of one.
+  test("an admin opens every section from another by the menu's links", async ({
+    browser,
+    baseURL,
+  }) => {
+    const { admin } = hostsOf(baseURL);
+    const context = await browser.newContext();
+    const { userId } = await signUp(context, [admin], "sections");
+    makeAdmin(userId);
+    const page = await context.newPage();
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`${admin}/users`);
+    const links = page
+      .getByRole("navigation", { name: "관리 메뉴", exact: true })
+      .getByRole("link");
+    const paths = await links.evaluateAll((all) => all.map((link) => link.getAttribute("href")));
+    expect(paths).toContain("/");
+    // 사용자, the page this starts on, comes last, so that each press leaves for another page.
+    for (const path of [...paths.filter((path) => path !== "/users"), "/users"]) {
+      const link = links.and(page.locator(`[href="${String(path)}"]`));
+      await untilReacted(
+        () => link.click(),
+        async () => (await link.getAttribute("aria-current")) === "page",
+      );
+      // Everything read, 개요's service status too, whose read may take its 20 seconds.
+      await expect(page.getByText("불러오는 중이에요.").filter({ visible: true })).toHaveCount(0, {
+        timeout: 20_000,
+      });
+    }
+    await context.close();
+  });
+
   test("an admin pages through every user, sized and filtered above the table, and opens one beside it, no control overlapping another", async ({
     browser,
     baseURL,

@@ -3,6 +3,7 @@ export { AnalysisView } from "./components/analysis-view";
 export { StreakDays } from "./components/streak-days";
 export { StudyScreen } from "./components/study-screen";
 export { StudyStateRead } from "./components/study-state-read";
+export { readRequestTime } from "./read-time";
 export { type CardStates, newCards, studyDateOf, studyDayEnd, studyDayStart } from "./queue";
 export { deckProgress, nextReviewOf } from "./overview";
 export { readAnalysis } from "./read-analysis";

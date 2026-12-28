@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
 
 import { parseDeckId } from "@/features/decks";
+import { readRequestTime } from "@/features/study";
 
 import {
   AdminFailureMessage,
@@ -122,14 +123,9 @@ function instant(value: string | string[] | undefined): string | null {
     : null;
 }
 
-/** The time of a read. */
-function now(): number {
-  return Date.now();
-}
-
-/** Today's UTC day, the day the extraction reads count by. */
-function utcToday(): string {
-  return new Date().toISOString().slice(0, 10);
+/** [time]'s UTC day, the day the extraction reads count by. */
+function utcDay(time: number): string {
+  return new Date(time).toISOString().slice(0, 10);
 }
 
 /**
@@ -137,10 +133,13 @@ function utcToday(): string {
  * log entries and the models' cost.
  */
 export async function OverviewContent({ searchParams }: { searchParams: SearchParams }) {
-  // The cookie's read comes first: it leaves the prerender, which may not read today's day.
-  const [params, timeZone] = await Promise.all([searchParams, adminTimeZone()]);
+  const [params, timeZone, asOf] = await Promise.all([
+    searchParams,
+    adminTimeZone(),
+    readRequestTime(),
+  ]);
   const span = overviewSpans.find((known) => String(known) === params.days) ?? overviewSpans[0];
-  const today = utcToday();
+  const today = utcDay(asOf);
   // This UTC month's days so far, which the month's estimate covers.
   const monthDays = Number(today.slice(8, 10));
   const charted = Math.max(span, chartDays);
@@ -216,7 +215,6 @@ export async function OverviewContent({ searchParams }: { searchParams: SearchPa
   const free =
     configurations.data.find((c) => c.plan === "free" && c.label === "active")?.model ?? null;
   const usage = summarizeSpan(breakdown.data, today, span, free);
-  const asOf = now();
   // The notes a `sexual` report names come first, as 신고 lists them.
   const severe = (note: (typeof notes.data)[number]) => (note.reasons.includes("sexual") ? 0 : 1);
   return page(
@@ -353,6 +351,7 @@ export async function NotesContent({
         : null,
       adminTimeZone(),
     ]);
+  const readAt = await readRequestTime();
   /** The count of what waits in a tab, where the tab has one. */
   const waiting = (view: Tab) => {
     if (view === "reported" && !("failure" in reports)) return reports.data.notes;
@@ -396,7 +395,7 @@ export async function NotesContent({
         {configured !== null && <TriageSettings reads={configured} timeZone={timeZone} />}
         {read !== null && (
           <>
-            <NoteSearch params={{ view: shown.view }} version={now()} search={searchNotes}>
+            <NoteSearch params={{ view: shown.view }} version={readAt} search={searchNotes}>
               {!("failure" in read) && verdicts !== null && "failure" in verdicts && (
                 <AdminFailureMessage failure={verdicts.failure} />
               )}
@@ -443,11 +442,12 @@ export async function UsersContent({ searchParams }: { searchParams: SearchParam
   ]);
   const user = selected !== null && !("failure" in selected) ? selected.data : null;
   const close = usersHref({ ...address, user: null });
+  const readAt = await readRequestTime();
   return (
     <UserSearch
       address={address}
       total={"failure" in list ? null : list.data.total}
-      version={now()}
+      version={readAt}
       search={searchUsers}
       notice={
         selected !== null &&
@@ -599,7 +599,7 @@ export async function AiContent({ searchParams }: { searchParams: SearchParams }
   }
   const text = (read: typeof before) => (read === null || "failure" in read ? null : read.data);
   const [from, to, written] = [text(before), text(after), text(start)];
-  const today = utcToday();
+  const today = utcDay(await readRequestTime());
   const spanDays = new Set(photosByDay([], today, span).map(({ day }) => day));
   const planPhotos: Record<PlanId, number> = { free: 0, pro: 0, max: 0, special: 0 };
   for (const row of breakdown.data) {
