@@ -11,6 +11,9 @@ type Press = { pick: () => void; stays?: boolean };
 type Item = { label: string } & Press &
   ({ role: "menuitemradio" | "menuitemcheckbox"; checked: boolean } | { role: "menuitem" });
 
+/** When the privacy policy that covers a card report takes effect, from which one is offered. */
+const cardReportsFrom = Date.parse("2027-01-04T00:00:00+09:00");
+
 /** A section of the list as its menu shows it. */
 export type MenuSection = {
   id: string;
@@ -30,7 +33,8 @@ export type MenuSection = {
 /**
  * The list's ⋯ menu: how the cards of its one section read, front and back, and, after the heavier
  * rule, "이 묶음 빼기" or "이 묶음 넣기"; with several [sections], each of them first, which shows
- * its own; and last the [retake] of the one photo and the [report] of a made card.
+ * its own; and last the [retake] of the one photo and, from [cardReportsFrom], the [report] of a made
+ * card.
  */
 export function SectionMenu({
   noun,
@@ -48,6 +52,8 @@ export function SectionMenu({
 }) {
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
+  // Read as the menu opens, so that a page left open past the day offers the report too.
+  const [reportable, setReportable] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -67,7 +73,9 @@ export function SectionMenu({
       ];
   const last: Item[] = [
     ...(retake ? [{ role: "menuitem" as const, ...retake }] : []),
-    ...(report ? [{ role: "menuitem" as const, label: "만든 카드 신고하기", pick: report }] : []),
+    ...(report && reportable
+      ? [{ role: "menuitem" as const, label: "만든 카드 신고하기", pick: report }]
+      : []),
   ];
   if (last.length && chosen === null) groups.push(last);
 
@@ -134,6 +142,7 @@ export function SectionMenu({
         aria-label={`${noun} 작업`}
         disabled={disabled}
         onClick={() => {
+          setReportable(Date.now() >= cardReportsFrom);
           setOpen(!open);
           setChosen(null);
         }}
