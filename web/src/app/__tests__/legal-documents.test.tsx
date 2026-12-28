@@ -518,13 +518,13 @@ describe("the privacy policy", () => {
     const purposes = within(screen.getByRole("region", { name: "개인정보의 이용 목적" }));
     expect(
       purposes.getByText(
-        "가입한 사람 수와 학습한 사람 수를 세어 서비스가 얼마나 쓰이는지 확인해요.",
+        "가입한 사람 수, 학습한 사람 수와 플러스를 구매하고 해지한 수를 세어 서비스가 얼마나 쓰이는지 확인해요.",
       ),
     ).toBeInTheDocument();
     const changes = within(screen.getByRole("region", { name: "시행일과 변경" }));
     for (const added of [
       "Apple 로그인으로 받는 정보와 Apple을 더했어요.",
-      "가입한 사람 수와 학습한 사람 수를 센다는 이용 목적을 더했어요.",
+      "가입한 사람 수, 학습한 사람 수와 플러스를 구매하고 해지한 수를 센다는 이용 목적을 더했어요.",
       "Google 로그인을 할 때 Google이 처리할 수 있는 정보를 더했어요.",
     ]) {
       expect(
