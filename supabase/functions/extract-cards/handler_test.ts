@@ -42,7 +42,7 @@ const ENV: Record<string, string> = {
 /** A model reply: the message text OpenRouter returns, an HTTP failure, or none ever. */
 type Reply =
   | { content: string; finish?: string; cached?: number }
-  | { status: number }
+  | { status: number; message?: string }
   | { hang: true };
 
 /** The model timeout the handler is given in these tests. */
@@ -250,9 +250,9 @@ function fakeFetch(fake: Fake): typeof fetch {
       if ("hang" in reply) return new Promise<Response>(() => {});
       if ("status" in reply) {
         return Promise.resolve(
-          Response.json({ error: { code: reply.status } }, {
-            status: reply.status,
-          }),
+          Response.json({
+            error: { code: reply.status, message: reply.message },
+          }, { status: reply.status }),
         );
       }
       if (url === ANTHROPIC_URL) {
@@ -916,6 +916,20 @@ Deno.test("invalid output is retried once in the same request, and a valid retry
   assert.equal(control.modelCalls.length, 1);
   assert.deepEqual(control.fake.finishes[0].failures, []);
   assert.equal(control.fake.finishes[0].attempts, 1);
+});
+
+Deno.test("a model with no provider for the request's terms is named in the log, and answered as before", async () => {
+  const unmet = {
+    status: 404,
+    message: "No endpoints found matching your data policy.",
+  };
+  const r = await run({ replies: [unmet, unmet] });
+  assert.equal(r.status, 502);
+  assert.deepEqual(r.body, { error: "model_error" });
+  assert.equal(r.logs[0].provider_error, "no_provider_for_terms");
+  // Control: another 404 is not named so.
+  const gone = await run({ replies: [{ status: 404 }, { status: 404 }] });
+  assert.equal("provider_error" in gone.logs[0], false);
 });
 
 Deno.test("a photo that fails twice is answered 502 after two calls, with one usage row and each failure recorded", async () => {

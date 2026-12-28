@@ -2210,6 +2210,15 @@ Deno.test("a refused model call logs the provider's status and a known code, nev
     "a code outside the list is not kept",
   );
   assert.deepEqual(
+    await logged(refuse(404, {
+      error: {
+        code: 404,
+        message: "No endpoints found matching your data policy.",
+      },
+    })),
+    ["model_error", 404, "no_provider_for_terms"],
+  );
+  assert.deepEqual(
     await logged(() => new Response(text, { status: 502 })),
     ["model_error", 502, null],
     "a body that is not JSON",
@@ -3183,6 +3192,14 @@ Deno.test("a draft whose check call fails saves nothing and names why, against o
       Response.json({ error: { message: "No such model" } }, { status: 400 })
     ),
     { status: 422, json: { error: "model_not_found" } },
+  );
+  assert.deepEqual(
+    await failing(() =>
+      Response.json({
+        error: { message: "No endpoints found matching your data policy." },
+      }, { status: 404 })
+    ),
+    { status: 422, json: { error: "no_provider_for_terms" } },
   );
   assert.deepEqual(
     await failing(() => Response.json({}, { status: 500 })),

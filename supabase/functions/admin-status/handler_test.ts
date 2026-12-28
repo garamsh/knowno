@@ -1,7 +1,8 @@
 // The handler end to end, with Supabase and OpenRouter replaced by a recording fake fetch.
 import assert from "node:assert/strict";
 import { readConfig } from "./config.ts";
-import { createHandler, KEPT_MS, OPENROUTER_KEY_URL } from "./handler.ts";
+import { OPENROUTER_KEY_URL } from "../_shared/openrouter.ts";
+import { createHandler, KEPT_MS } from "./handler.ts";
 
 const ENV: Record<string, string> = {
   SUPABASE_URL: "https://project.supabase.test",

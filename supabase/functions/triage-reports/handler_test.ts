@@ -758,6 +758,38 @@ Deno.test("settings saves nothing for each refusal", async () => {
   }
 });
 
+const overRouter = {
+  cheap: { ...tiers.cheap, provider: "openrouter", model: "vendor/cheap" },
+  strong: { ...tiers.strong, provider: "openrouter", model: "vendor/strong" },
+};
+const unmet = () =>
+  Response.json({
+    error: { message: "No endpoints found matching your data policy." },
+  }, { status: 404 });
+
+Deno.test("a model with no provider for the request's terms is named to the admin and in the log", async () => {
+  const refused = setup({ strong: unmet, keys: { openrouter: "k" } });
+  const response = await refused.handler(
+    settings({ ...tiers, ...overRouter }),
+  );
+  assertEquals(response.status, 422);
+  assertEquals((await response.json()).error, "no_provider_for_terms");
+
+  const judged = setup({
+    due: DUE,
+    claim: claim({
+      configuration: { ...configuration, cheap_provider: "openrouter" },
+    }),
+    strong: unmet,
+    keys: { openrouter: "k", openai: "k" },
+  });
+  await judged.handler(work());
+  assertEquals(
+    judged.logs.filter((l) => l.outcome === "no_provider_for_terms").length,
+    1,
+  );
+});
+
 Deno.test("an unknown route and a wrong method are refused", async () => {
   const { handler } = setup({});
   assertEquals(

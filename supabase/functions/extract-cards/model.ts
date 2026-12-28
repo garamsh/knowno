@@ -12,6 +12,7 @@ import {
   parseReply,
 } from "./cards.ts";
 import { ADAPTERS, type ModelRequest, type Provider } from "./providers.ts";
+import { noProviderForTerms } from "../_shared/openrouter.ts";
 import type { Image } from "../_shared/pixels.ts";
 import type { LanguageHints } from "./request.ts";
 import {
@@ -67,6 +68,8 @@ export type Attempt = {
   readonly latencyMs: number;
   readonly usage: Usage | null;
   readonly timedOut: boolean;
+  /** Set when OpenRouter found no provider meeting the request's terms. */
+  readonly noProvider?: true;
 };
 
 /**
@@ -279,8 +282,10 @@ export async function callModel(
     timedOut: false,
   };
   if (!result.ok) {
+    const noProvider = deps.provider === "openrouter" &&
+      noProviderForTerms(result.status, result.body);
     return {
-      attempt,
+      attempt: noProvider ? { ...attempt, noProvider: true } : attempt,
       reply: null,
       cut: false,
       status: result.status,

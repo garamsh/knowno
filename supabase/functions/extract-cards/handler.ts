@@ -24,6 +24,7 @@ import {
   type Usage,
 } from "./model.ts";
 import type { Keys } from "../_shared/keys.ts";
+import { NO_PROVIDER } from "../_shared/openrouter.ts";
 import { photoMark } from "../_shared/photo_mark.ts";
 import type { Provider } from "./providers.ts";
 import { type ExtractRequest, imageBytes, parseRequest } from "./request.ts";
@@ -104,6 +105,8 @@ export type LogEntry = {
   readonly given_back: boolean | null;
   /** Whether the request asked to read a photo again. */
   readonly reread: boolean;
+  /** Present when OpenRouter found no provider meeting the request's terms. */
+  readonly provider_error?: typeof NO_PROVIDER;
   readonly outcome: Outcome;
 };
 
@@ -819,6 +822,9 @@ function log(
     outcome_recorded: result.recorded ?? null,
     given_back: givenBack,
     reread: result.reread ?? false,
+    ...(result.attempts.some((attempt) => attempt.noProvider)
+      ? { provider_error: NO_PROVIDER }
+      : {}),
     outcome: result.outcome,
   });
 }

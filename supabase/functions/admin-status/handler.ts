@@ -6,9 +6,9 @@
 
 import { authenticate, SupabaseError } from "../_shared/auth.ts";
 import { vaultKeys } from "../_shared/keys.ts";
+import { OPENROUTER_KEY_URL } from "../_shared/openrouter.ts";
 import type { Config } from "./config.ts";
 
-export const OPENROUTER_KEY_URL = "https://openrouter.ai/api/v1/key";
 export const KEPT_MS = 60_000;
 const PROVIDER_TIMEOUT_MS = 5_000;
 

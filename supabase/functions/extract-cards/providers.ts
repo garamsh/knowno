@@ -7,6 +7,7 @@ import type { ModelId, ReplyForm, Usage } from "./model.ts";
 import { userPrompt } from "./prompt_v8.ts";
 import type { Image } from "../_shared/pixels.ts";
 import type { LanguageHints } from "./request.ts";
+import { OPENROUTER_CHAT_URL, openRouterBody } from "../_shared/openrouter.ts";
 
 export const PROVIDERS = ["openrouter", "openai", "anthropic"] as const;
 export type Provider = (typeof PROVIDERS)[number];
@@ -39,7 +40,7 @@ export type Adapter = {
   readonly usage: (body: unknown) => Usage | null;
 };
 
-export const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+export const OPENROUTER_URL = OPENROUTER_CHAT_URL;
 export const OPENAI_URL = "https://api.openai.com/v1/chat/completions";
 export const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
 
@@ -155,14 +156,15 @@ const openrouter: Adapter = {
     "Authorization": `Bearer ${apiKey}`,
     "Content-Type": "application/json",
   }),
-  body: (request) => ({
-    model: request.model,
-    messages: chatMessages(request),
-    response_format: jsonSchemaFormat("openrouter", request.form),
-    // Route only to providers that honour the schema rather than ignore it.
-    provider: { require_parameters: true },
-    max_tokens: request.form.maxTokens,
-  }),
+  body: (request) =>
+    openRouterBody({
+      model: request.model,
+      messages: chatMessages(request),
+      response_format: jsonSchemaFormat("openrouter", request.form),
+      // Route only to providers that honour the schema rather than ignore it.
+      provider: { require_parameters: true },
+      max_tokens: request.form.maxTokens,
+    }),
   reply: chatReply,
   usage: chatUsage,
 };

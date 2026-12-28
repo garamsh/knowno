@@ -11,6 +11,7 @@ import {
   parseReply,
 } from "./cards.ts";
 import type { Keys } from "../_shared/keys.ts";
+import { NO_PROVIDER, noProviderForTerms } from "../_shared/openrouter.ts";
 import { callModel, type ExtractDeps, type ModelId, modelId } from "./model.ts";
 import { parseProvider, type Provider } from "./providers.ts";
 import type { Image } from "../_shared/pixels.ts";
@@ -42,6 +43,7 @@ export const CHECK_MAX_TOKENS = 1024;
 export type CheckFailure =
   | "key_refused"
   | "model_not_found"
+  | typeof NO_PROVIDER
   | "no_image_input"
   | "bad_output"
   | "call_failed";
@@ -71,6 +73,10 @@ export async function checkCall(
     return parseReply(call.reply) === null ? "bad_output" : null;
   }
   if (call.status === 401 || call.status === 403) return "key_refused";
+  if (
+    deps.provider === "openrouter" &&
+    noProviderForTerms(call.status, call.refusal)
+  ) return NO_PROVIDER;
   if (call.status === 404) return "model_not_found";
   if (call.status === 400 || call.status === 422) {
     const said = JSON.stringify(call.refusal ?? "").toLowerCase();
@@ -240,6 +246,7 @@ export function settingsStatus(outcome: SettingsOutcome): number {
       return 409;
     case "key_refused":
     case "model_not_found":
+    case NO_PROVIDER:
     case "no_image_input":
     case "bad_output":
     case "call_failed":
