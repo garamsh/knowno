@@ -221,7 +221,7 @@
   "deleteAccount": "Delete account",
   "deleteAccountTitle": "Delete your account?",
   "deleteAccountStoreNote": "Deleting your account does not cancel your store subscription. The store keeps billing you until you cancel it there.",
-  "deleteAccountBody": "Your notes, cards and study history are deleted from the server and this device, while notes others copied and your Google account stay.",
+  "deleteAccountBody": "Your notes, cards and study history are deleted from the server and this device, while notes others copied stay. The email, Google or Apple account you sign in with isn't affected.",
   "deletingAccount": "Deleting account",
   "deleteAccountRejected": "Couldn't delete your account. Try again.",
   "syncSyncing": "Syncing",
