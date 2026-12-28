@@ -1539,6 +1539,23 @@ describe("the list of cards made", () => {
     await heading("카드 1장을 만들었어요");
     expect(sent.count, "the retaken photo is sent").toBe(2);
   });
+  it.each([
+    ["of a day", 10, "day", "오늘 사진 "],
+    ["of a month", 10, "month", "이번 달 사진 "],
+    ["without a limit", null, "month", "사진 "],
+  ])(
+    "says of discarding, on a plan %s, which limit is used again",
+    async (_, limit, period, of) => {
+      allow(limit, 2, period);
+      answer(read);
+      await choose(1);
+      await heading("카드 1장을 만들었어요");
+      await userEvent.click(button("닫기"));
+      expect(
+        await screen.findByText(`찾은 카드 1장이 사라져요. 다시 읽으면 ${of}한도가 다시 쓰여요.`),
+      ).toBeInTheDocument();
+    },
+  );
   it("states the deck the cards go into, chooses a new deck from its name, and names it on saving", async () => {
     answer(read);
     await choose(1);

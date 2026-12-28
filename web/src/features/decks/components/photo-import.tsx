@@ -51,6 +51,8 @@ import { WordsSheet } from "./words-sheet";
 
 const pagesLabel = "다른 쪽 고르기";
 
+const periodWords = { day: "오늘 ", month: "이번 달 " };
+
 /**
  * A browser-bound photo job drawn as the phone's photo import: the photos while cards are made of
  * them, or why none was, then the list of cards made, whose cards go into [deck] or a new deck.
@@ -100,6 +102,7 @@ export function PhotoImport({
     replace,
     retryFailed,
     uncounted,
+    period,
     keepPartlyRead,
     stopSending,
     update,
@@ -836,7 +839,7 @@ export function PhotoImport({
       {discarding && (
         <Confirm
           title="찾은 카드를 버릴까요?"
-          consequence={`찾은 카드 ${String(found)}장이 사라져요. 다시 읽으면 ${pickPages ? "" : "오늘 사진 "}한도가 다시 쓰여요.`}
+          consequence={`찾은 카드 ${String(found)}장이 사라져요. 다시 읽으면 ${pickPages ? "" : `${period ? periodWords[period] : ""}사진 `}한도가 다시 쓰여요.`}
           confirmLabel="버리기"
           destructive
           onConfirm={() => {

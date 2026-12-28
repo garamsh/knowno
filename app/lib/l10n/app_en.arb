@@ -269,7 +269,7 @@
   "photoDrop": "Remove",
   "addPhotos": "Add more photos",
   "discardImportTitle": "Discard the cards found?",
-  "discardImportBody": "{count, plural, =1{The 1 card found will be lost.} other{The {count} cards found will be lost.}} Reading the photos again uses today's photo limit again.",
+  "discardImportBody": "{count, plural, =1{The 1 card found will be lost.} other{The {count} cards found will be lost.}} Reading the photos again uses {period, select, day{today's} month{this month's} other{your}} photo limit again.",
   "discardImport": "Discard",
   "navigateBack": "Back",
   "photoImportBusy": "Photos are still being read. You can start a new import once they're done.",

@@ -73,6 +73,8 @@ export function usePhotoReading(
   const [note, setNote] = useState("");
   // Whether the service counted no photo that failed; false until it has said so.
   const [uncounted, setUncounted] = useState(false);
+  // The plan's period of its limit; null where it has none or it is not known.
+  const [period, setPeriod] = useState<"day" | "month" | null>(null);
   // What was left as the photos were first sent, and how many were read since.
   const before = useRef<{ allowance: Allowance | null; read: number }>({
     allowance: null,
@@ -286,6 +288,7 @@ export function usePhotoReading(
     // Where the allowance cannot be read every photo is sent, and a refusal shows on its photo.
     const allowance = await readAllowance().catch(() => null);
     if (closed.current) return;
+    if (allowance) setPeriod(allowance.kind === "limited" ? allowance.period : null);
     const ofPdf = areOfPdf(added);
     const room = roomIn(allowance, ofPdf);
     // Photos that failed before, or that are read now, may be counted already, which what is left
@@ -405,6 +408,7 @@ export function usePhotoReading(
     replace,
     retryFailed,
     uncounted,
+    period,
     keepPartlyRead,
     /** Null while no photo waits to be sent. */
     stopSending: photos.some((photo) => photo.state.kind === "waiting" || isResting(photo))

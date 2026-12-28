@@ -184,7 +184,7 @@ class PagesView extends StatelessWidget {
             ),
           BottomActions(
             secondary: AppButton(
-              label: single || chosen.isEmpty
+              label: single || chosen.length < 2
                   ? l10n.makeCards
                   : l10n.makeCardsOfPages(chosen.length),
               size: AppButtonSize.cta,

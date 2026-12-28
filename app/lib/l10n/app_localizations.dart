@@ -1615,11 +1615,11 @@ abstract class AppLocalizations {
   /// **'찾은 카드를 버릴까요?'**
   String get discardImportTitle;
 
-  /// Body of the confirmation before leaving a photo import list: its cards are lost, and reading the photos again counts against today's limit again.
+  /// Body of the confirmation before leaving a photo import list: its cards are lost, and reading the photos again counts against the limit again. period is the plan's: day or month, any other value where it has no limit or is not known.
   ///
   /// In ko, this message translates to:
-  /// **'찾은 카드 {count}장이 사라져요. 다시 읽으면 오늘 사진 한도가 다시 쓰여요.'**
-  String discardImportBody(int count);
+  /// **'찾은 카드 {count}장이 사라져요. 다시 읽으면 {period, select, day{오늘 } month{이번 달 } other{}}사진 한도가 다시 쓰여요.'**
+  String discardImportBody(int count, String period);
 
   /// Confirms discarding the cards a photo import found.
   ///

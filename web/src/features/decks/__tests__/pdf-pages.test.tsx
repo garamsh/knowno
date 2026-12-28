@@ -288,7 +288,7 @@ describe("쪽 고르기", () => {
     expect(await page(1)).toBeChecked();
     expect(await page(2)).not.toBeChecked();
     expect(await page(4), "another can be picked in their place").toBeEnabled();
-    await userEvent.click(button("1쪽으로 카드 만들기"));
+    await userEvent.click(button("카드 만들기"));
     await heading("카드 1장을 만들었어요");
   });
   it("is one group by its name, which says once every page that can be is picked", async () => {
@@ -322,7 +322,7 @@ describe("쪽 고르기", () => {
     await pick(pdfFile());
     await userEvent.click(await page(1));
     allow({ ...plus, pdf_open: false });
-    await userEvent.click(button("1쪽으로 카드 만들기"));
+    await userEvent.click(button("카드 만들기"));
     expect(
       await screen.findByText(
         "지금은 PDF로 카드를 만들 수 없어요. 직접 입력이나 엑셀·CSV로 추가해 주세요.",
@@ -360,7 +360,7 @@ describe("쪽 고르기", () => {
     await openSheet();
     await pick(pdfFile());
     await userEvent.click(await page(2));
-    await userEvent.click(button("1쪽으로 카드 만들기"));
+    await userEvent.click(button("카드 만들기"));
     expect(await screen.findByText("2쪽을 읽는 중")).toBeInTheDocument();
   });
   it("tells of a page the service refuses as a page", async () => {
@@ -374,7 +374,7 @@ describe("쪽 고르기", () => {
     await openSheet();
     await pick(pdfFile());
     await userEvent.click(await page(1));
-    await userEvent.click(button("1쪽으로 카드 만들기"));
+    await userEvent.click(button("카드 만들기"));
     expect(
       await screen.findByText("이 쪽은 보낼 수 없어요. 다른 쪽을 골라 주세요."),
     ).toBeInTheDocument();
@@ -385,7 +385,7 @@ describe("쪽 고르기", () => {
     await openSheet();
     await pick(pdfFile());
     await userEvent.click(await page(1));
-    await userEvent.click(button("1쪽으로 카드 만들기"));
+    await userEvent.click(button("카드 만들기"));
     await heading("카드 1장을 만들었어요");
     await userEvent.click(button("PDF 작업"));
     await userEvent.click(screen.getByRole("menuitem", { name: "다른 쪽 고르기" }));
@@ -394,7 +394,7 @@ describe("쪽 고르기", () => {
     ).toBeInTheDocument();
     await userEvent.click(button("버리기"));
     await userEvent.click(await page(3));
-    await userEvent.click(button("1쪽으로 카드 만들기"));
+    await userEvent.click(button("카드 만들기"));
     await heading("카드 1장을 만들었어요");
     expect(sent).toEqual([1, 3]);
   });
@@ -411,11 +411,11 @@ describe("쪽 고르기", () => {
     await openSheet();
     await pick(pdfFile());
     await userEvent.click(await page(1));
-    await userEvent.click(button("1쪽으로 카드 만들기"));
+    await userEvent.click(button("카드 만들기"));
     expect(await screen.findByText(/글씨가 잘 보이는 쪽으로 골라 주세요/)).toBeInTheDocument();
     await userEvent.click(button("다른 쪽 고르기"));
     await userEvent.click(await page(3));
-    await userEvent.click(button("1쪽으로 카드 만들기"));
+    await userEvent.click(button("카드 만들기"));
     await heading("카드 1장을 만들었어요");
     expect(sent).toEqual([3]);
   });
