@@ -4050,6 +4050,42 @@ abstract class AppLocalizations {
   /// **'구매를 복원하지 못했어요. 다시 시도해 주세요.'**
   String get planRestoreFailed;
 
+  /// Plan card row that opens the App Store's own refund sheet; shown only for a plan bought in the App Store, on an Apple device.
+  ///
+  /// In ko, this message translates to:
+  /// **'환불 요청'**
+  String get planRefund;
+
+  /// Snack bar after the App Store took a refund request, which Apple has not decided yet.
+  ///
+  /// In ko, this message translates to:
+  /// **'환불을 요청했어요'**
+  String get planRefundRequested;
+
+  /// Snack bar after a refund request that could not be made.
+  ///
+  /// In ko, this message translates to:
+  /// **'환불을 요청하지 못했어요. 다시 시도해 주세요.'**
+  String get planRefundFailed;
+
+  /// Under the plan card on an Apple device, for a plan bought in the App Store. 구독 관리 is planManage; here is the row planRefund.
+  ///
+  /// In ko, this message translates to:
+  /// **'해지는 구독 관리에서 해요. 환불은 여기에서 Apple에 요청할 수 있어요. 승인은 Apple이 정해요.'**
+  String get planHelpAppStore;
+
+  /// Under the plan card on Android, for a plan bought in Google Play. 구독 관리 is planManage.
+  ///
+  /// In ko, this message translates to:
+  /// **'해지는 구독 관리에서 해요. Google Play 결제는 7일 안이면 썼어도 환불해 드려요. 주문 번호를 sauce@garam.sh로 보내 주세요.'**
+  String get planHelpGooglePlay;
+
+  /// Under the plan card for a plan bought in another store than the device's, or in one that is not known.
+  ///
+  /// In ko, this message translates to:
+  /// **'해지와 환불은 구매한 스토어에서 할 수 있어요.'**
+  String get planHelpElsewhere;
+
   /// Plan card row when the server's answer could not be had; the row itself retries when tapped.
   ///
   /// In ko, this message translates to:

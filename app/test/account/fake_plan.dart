@@ -78,6 +78,11 @@ class FakePurchaseStore implements PurchaseStore {
   Completer<void>? paying;
   RestoreOutcome restoreOutcome = RestoreOutcome.restored;
   Uri? management = Uri.parse('https://apps.apple.com/account/subscriptions');
+
+  /// What [boughtHere] answers, and how [requestRefund] ends.
+  PlusStore? soldBy;
+  RefundOutcome refund = RefundOutcome.requested;
+  var refundsAsked = 0;
   void Function()? onBought;
   void Function()? onRestored;
 
@@ -120,4 +125,13 @@ class FakePurchaseStore implements PurchaseStore {
 
   @override
   Future<Uri?> managementUrl() async => management;
+
+  @override
+  Future<PlusStore?> boughtHere() async => soldBy;
+
+  @override
+  Future<RefundOutcome> requestRefund() async {
+    refundsAsked++;
+    return refund;
+  }
 }

@@ -2467,6 +2467,26 @@ class AppLocalizationsKo extends AppLocalizations {
   String get planRestoreFailed => '구매를 복원하지 못했어요. 다시 시도해 주세요.';
 
   @override
+  String get planRefund => '환불 요청';
+
+  @override
+  String get planRefundRequested => '환불을 요청했어요';
+
+  @override
+  String get planRefundFailed => '환불을 요청하지 못했어요. 다시 시도해 주세요.';
+
+  @override
+  String get planHelpAppStore =>
+      '해지는 구독 관리에서 해요. 환불은 여기에서 Apple에 요청할 수 있어요. 승인은 Apple이 정해요.';
+
+  @override
+  String get planHelpGooglePlay =>
+      '해지는 구독 관리에서 해요. Google Play 결제는 7일 안이면 썼어도 환불해 드려요. 주문 번호를 sauce@garam.sh로 보내 주세요.';
+
+  @override
+  String get planHelpElsewhere => '해지와 환불은 구매한 스토어에서 할 수 있어요.';
+
+  @override
   String get planLoadFailed => '플랜을 불러오지 못했어요. 눌러서 다시 시도해요.';
 
   @override
