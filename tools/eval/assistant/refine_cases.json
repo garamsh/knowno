@@ -547,6 +547,24 @@
     }
   },
   {
+    "id": "w3-language",
+    "title": "다른 언어로 바꿔 달라면 카드를 모두 바꿈",
+    "ask": {"kind": "text", "text": "카드를 다 영어로 써 줘"},
+    "cards": [
+      {"blocks": [{"type": "text", "front": "물의 어는점", "back": "0 °C"}]},
+      {"blocks": [{"type": "text", "front": "지구에서 가장 가까운 별", "back": "태양"}]},
+      {"blocks": [{"type": "cloze", "text": "바람은 {{c1::고기압}}에서 저기압으로 분다"}]}
+    ],
+    "expect": {
+      "cards": {
+        "1": {"front": ["freez"], "back": ["0"], "not": ["[가-힣]"]},
+        "2": {"back": ["sun"], "not": ["[가-힣]"]},
+        "3": {"has": ["high"], "not": ["[가-힣]"]}
+      },
+      "changed": [3, 3]
+    }
+  },
+  {
     "id": "r1-repeats",
     "title": "겹치는 카드만 뺌",
     "ask": {"kind": "text", "text": "겹치는 카드는 빼 줘"},
