@@ -8,7 +8,7 @@ import 'choices.dart';
 import 'model.dart';
 
 /// The two sides of a card a model made, as a report sends them.
-typedef MadeCard = ({List<Content> front, List<Content> back});
+typedef MadeCard = List<Cell>;
 
 /// Asks why something is reported, under [title] and, when given, what the
 /// report sends as [body]; pops with the reason, or nothing when dismissed.
@@ -89,14 +89,15 @@ class _MadeCardSheetState extends State<MadeCardSheet> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final chosen = _chosen;
+    final sides = [for (final card in widget.cards) sidesOf(card)];
     return AppSheet(
       title: l10n.reportCardPick,
       content: ChoiceRows<int>(
         choices: [
-          for (final (i, card) in widget.cards.indexed)
-            (title: describeContent(l10n, card.front), value: i),
+          for (final (i, side) in sides.indexed)
+            (title: describeContent(l10n, side.front), value: i),
         ],
-        subtitleOf: (i) => describeContent(l10n, widget.cards[i].back),
+        subtitleOf: (i) => describeContent(l10n, sides[i].back),
         chosen: chosen,
         onChosen: (value) => setState(() => _chosen = value),
       ),

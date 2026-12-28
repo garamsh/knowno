@@ -75,8 +75,8 @@ class SharingService {
       showPublishSheet(context, sharing: this, deck: deck, openCard: openCard);
 
   /// Asks which of [cards], made by a model, is reported and why, and sends
-  /// that card's two sides with the reason, reporting how it went to the user
-  /// itself. A single card is not asked for.
+  /// that card with the reason, reporting how it went to the user itself. A
+  /// single card is not asked for.
   Future<void> reportMadeCard(
     BuildContext context,
     List<MadeCard> cards,
@@ -99,10 +99,25 @@ class SharingService {
       ),
     );
     if (reason == null) return;
-    final message = await describing(l10n, () async {
-      await server.reportCard(reason, front: card.front, back: card.back);
-      return l10n.reported;
-    });
+    String message;
+    try {
+      message = await describing(l10n, () async {
+        await server.reportCard(reason, card);
+        return l10n.reported;
+      });
+    } on Object catch (error, stackTrace) {
+      // The sheet is gone, so an error left to propagate would tell the user
+      // nothing. Its type alone is recorded: its message may quote the card.
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error.runtimeType,
+          stack: stackTrace,
+          library: 'sharing',
+          context: ErrorDescription('while reporting a made card'),
+        ),
+      );
+      message = l10n.sharingFailed;
+    }
     messenger.showSnackBar(AppNotice(message));
   }
 

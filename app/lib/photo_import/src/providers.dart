@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../deck/deck.dart';
-import 'import_list.dart';
 import 'import_list_view.dart';
 import 'photo_imports.dart';
 
@@ -72,7 +71,7 @@ final cardEditingProvider = Provider<CardEditing?>((ref) => null);
 /// Asks over a context which of the cards is reported and why, and reports it.
 typedef ReportMadeCards = Future<void> Function(
   BuildContext context,
-  List<CardSides> cards,
+  List<List<Cell>> cards,
 );
 
 /// Reports one of the cards a model made, or null while the app cannot, which

@@ -28,13 +28,9 @@ abstract interface class SharingServer {
 
   Future<ReportOutcome> report(DeckId deck, ReportReason reason);
 
-  /// Reports a card a model made, sending what its two sides hold: the card
-  /// need not be saved anywhere.
-  Future<void> reportCard(
-    ReportReason reason, {
-    required List<Content> front,
-    required List<Content> back,
-  });
+  /// Reports a card a model made, sending its 칸: the card need not be saved
+  /// anywhere.
+  Future<void> reportCard(ReportReason reason, List<Cell> card);
 
   /// What an AI did to the user's own [deck]: [AiHidden] while its action
   /// hides the note, null when none does.
