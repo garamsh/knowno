@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 
 import { studyDayEnd, studyDayStart } from "@/features/study";
+import { field } from "@/supabase/row";
 
 import { call, failureMessages, parseUserId } from "./action-call";
 import { adminTimeZone } from "./read-admin";
@@ -19,7 +20,8 @@ const granted = {
 
 /**
  * Puts the form's `user` on its `plan`, Pro, Max or 스페셜, Max and 스페셜 until the end of the
- * study day of `ends_on` in the admin's zone, or without an end when it is empty.
+ * study day of `ends_on` in the admin's zone, or without an end when it is empty. Max is only for a
+ * user the server says is a test account.
  */
 export async function grantPlan(
   _previous: GrantPlanState,
@@ -42,6 +44,10 @@ export async function grantPlan(
     const noon = Date.UTC(Number(date[1]), Number(date[2]) - 1, Number(date[3]), 12);
     endsAt = new Date(studyDayEnd(studyDayStart(noon, timeZone), timeZone)).toISOString();
   }
+  if (plan === "max") {
+    const refusal = await refuseUnlessTest(userId);
+    if (refusal !== null) return { message: refusal };
+  }
   const result = await call("admin_grant_plan", { user_id: userId, plan, ends_at: endsAt });
   if ("failure" in result) return { message: failureMessages[result.failure] };
   switch (result.data) {
@@ -55,4 +61,15 @@ export async function grantPlan(
     default:
       return { message: failureMessages.unreadable };
   }
+}
+
+/** Why [userId] may not be put on Max: it is no test account, or its mark could not be read; null where it may. */
+async function refuseUnlessTest(userId: string): Promise<string | null> {
+  const read = await call("admin_user", { user_id: userId });
+  if ("failure" in read) return failureMessages[read.failure];
+  if (!Array.isArray(read.data)) return failureMessages.unreadable;
+  if (read.data.length === 0) return "없는 사용자예요.";
+  const test = field(read.data[0], "test");
+  if (typeof test !== "boolean") return failureMessages.unreadable;
+  return test ? null : "프로는 시험 계정에만 지정할 수 있어요.";
 }
