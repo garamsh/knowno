@@ -28,10 +28,14 @@ class FakePlanServer implements PlanServer {
   /// Runs as the server syncs, so a test can move its answer with it.
   void Function()? onSync;
 
+  /// While set, a sync answers only once this completes.
+  Completer<void>? syncing;
+
   @override
   Future<void> sync() async {
     syncs++;
     calls.add('sync');
+    await syncing?.future;
     onSync?.call();
   }
 
