@@ -73,7 +73,7 @@ Done once, outside the repository. Labels are RevenueCat's and Apple's and may d
     5. **Real-time developer notifications.** If RevenueCat asks for them, create the topic it names (or let it create the topic) and enter the topic in Play Console's Monetization setup; RevenueCat then learns of renewals and cancellations at once.
     6. **Products and entitlement.** Add the Play products `plus:monthly` and `plus:yearly` to RevenueCat's Products, attach both to the entitlement `plus` (step 4), and attach them to the packages `$rc_monthly` and `$rc_annual` of `default` (step 5).
     7. **License testers.** In Play Console's Settings → License testing add the Google accounts that test, and add them to the testing track; their purchases are free and renew on a short cycle.
-    8. **Public key.** Copy the Google app's public SDK key (`goog_…`) into `REVENUECAT_GOOGLE_API_KEY` in `app/config/dev.json`; until then Android keeps the build that sells nothing.
+    8. **Public key.** Copy the Google app's public SDK key (`goog_…`) into `REVENUECAT_GOOGLE_API_KEY` in `app/config/dev.json`. Done; a build made with it opens purchases on Android.
     9. **Check.** A license tester signed in to the Android app buys, the plan shows in `my_plan()`, 구독 관리 opens Play's subscriptions, and 구매 복원 on a second device restores it.
 
 Merging the function's pull request deploys it; it reads no function secret. To end store purchases, clear both secrets.
