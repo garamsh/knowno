@@ -1751,9 +1751,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get unreadMake => 'Make cards';
 
   @override
-  String get refineEasier => 'Easier';
-
-  @override
   String get refineShorter => 'Shorter';
 
   @override
@@ -1784,9 +1781,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get refining => 'Changing cards';
 
   @override
-  String get refiningEasier => 'Making cards easier';
-
-  @override
   String get refiningShorter => 'Making cards shorter';
 
   @override
@@ -1797,17 +1791,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get refineStop => 'Stop';
-
-  @override
-  String refinedEasier(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Made $count cards easier',
-      one: 'Made 1 card easier',
-    );
-    return '$_temp0';
-  }
 
   @override
   String refinedShorter(int count) {

@@ -4,7 +4,6 @@ import 'import_refinement.dart';
 
 /// What a refinement asking for [ask] is doing while it is under way.
 String describeRefining(AppLocalizations l10n, RefineAsk ask) => switch (ask) {
-  MakeEasier() => l10n.refiningEasier,
   MakeShorter() => l10n.refiningShorter,
   SplitUp() => l10n.refiningSplit,
   MakeMore() => l10n.refiningMore,
@@ -23,7 +22,6 @@ List<String> describeRefinement(
   return [
     if (refinement.didChange)
       switch (refinement.ask) {
-        MakeEasier() when changed > 0 => l10n.refinedEasier(changed),
         MakeShorter() when changed > 0 => l10n.refinedShorter(changed),
         SplitUp() when changed > 0 => l10n.refinedSplit(changed),
         InWords() when added + leftOut == 0 => l10n.refinedChanged(changed),

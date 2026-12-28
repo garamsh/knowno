@@ -445,7 +445,7 @@ describe("the refining of cards", () => {
         return HttpResponse.json({ error: "no_changes" }, { status: 422 });
       }),
     );
-    const body = { set_ids: ["a"], cards: [], ask: { kind: "easier" } };
+    const body = { set_ids: ["a"], cards: [], ask: { kind: "shorter" } };
     const response = await refineRoute(request(JSON.stringify(body)));
     expect(response.status).toBe(422);
     expect(await response.json()).toEqual({ error: "no_changes" });

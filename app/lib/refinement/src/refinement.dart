@@ -18,10 +18,6 @@ sealed class RefineAsk {
   const RefineAsk();
 }
 
-final class MakeEasier extends RefineAsk {
-  const MakeEasier();
-}
-
 final class MakeShorter extends RefineAsk {
   const MakeShorter();
 }

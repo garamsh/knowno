@@ -297,7 +297,6 @@ export function describeRefinement(refinement: AppliedRefinement): string[] {
   const { ask, changed, added, leftOut, overtaken, notDone } = refinement;
   const n = (count: number) => String(count);
   const did = () => {
-    if (changed.size > 0 && ask === "easier") return `${n(changed.size)}장을 쉽게 바꿨어요`;
     if (changed.size > 0 && ask === "shorter") return `${n(changed.size)}장을 짧게 바꿨어요`;
     if (changed.size > 0 && ask === "split") return `${n(changed.size)}장을 나눴어요`;
     if (ask !== "text") return `${n(added.size)}장을 더 만들었어요`;

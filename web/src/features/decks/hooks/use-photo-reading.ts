@@ -32,6 +32,8 @@ export type Photo = {
   sets: string[];
   /** What could not be read of it, without what the user has written by hand since. */
   unread: UnreadPlace[];
+  /** Whether a place of it was ever not read, or it was read again. Nothing takes it back. */
+  readShort: boolean;
   /** Whether its page held more cards than were made. */
   cut: boolean;
   state: PhotoState;
@@ -145,6 +147,7 @@ export function usePhotoReading(
           sets,
           cut: part.cut,
           ...(part.unread && { unread: part.unread }),
+          ...(part.unread?.length && { readShort: true }),
         });
         ({ cursor } = part);
         if (cursor === null) return cards;
@@ -445,6 +448,7 @@ function photosOf(chosen: ChosenPhoto[], room: number): Photo[] {
     url: URL.createObjectURL(upload ?? file),
     sets: [],
     unread: [],
+    readShort: false,
     cut: false,
     state: { kind: "waiting" },
   }));

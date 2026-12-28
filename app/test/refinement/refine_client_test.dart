@@ -82,7 +82,7 @@ Map<String, Object?> _answer({
 Future<Refinement?> _refine(
   HttpRefineClient client, {
   List<List<Cell>> cards = const [_card, _other],
-  RefineAsk ask = const MakeEasier(),
+  RefineAsk ask = const MakeShorter(),
   List<String>? sets = const ['set1'],
   Future<void>? cancel,
 }) => client.refine(
@@ -115,7 +115,7 @@ Future<Map<String, Object?>> _sent(
 void main() {
   test("sends each card's 칸 as a deck stores them, under an id of its own, "
       'with the sets and the ask', () async {
-    final body = await _sent(const MakeEasier(), sets: ['set1', 'set2']);
+    final body = await _sent(const MakeShorter(), sets: ['set1', 'set2']);
 
     expect(body, {
       'set_ids': ['set1', 'set2'],
@@ -143,7 +143,7 @@ void main() {
           ],
         },
       ],
-      'ask': {'kind': 'easier'},
+      'ask': {'kind': 'shorter'},
     });
   });
 

@@ -23,7 +23,7 @@ export function useReread(
     read: () => MadeCards[];
     change: (next: (lists: MadeCards[]) => MadeCards[]) => void;
   },
-  update: (photo: string, told: Told) => void,
+  update: (photo: string, told: Told & { readShort?: true }) => void,
   replaced: () => void,
   owner: ImportOwner,
 ) {
@@ -101,7 +101,11 @@ export function useReread(
     }
     const before = latest.current.list.read();
     latest.current.list.change((lists) => rereadCards(lists, photo.id, part.cards));
-    latest.current.update(photo.id, { unread: part.unread ?? [], cut: part.cut });
+    latest.current.update(photo.id, {
+      unread: part.unread ?? [],
+      cut: part.cut,
+      readShort: true,
+    });
     setRefused((ids) => new Set(ids).add(photo.id));
     setDone({ photo: photo.id, before, told: { unread: photo.unread, cut: photo.cut } });
     latest.current.replaced();

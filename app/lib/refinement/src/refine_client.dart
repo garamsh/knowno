@@ -99,7 +99,6 @@ final class HttpRefineClient implements RefineClient {
           },
       ],
       'ask': switch (ask) {
-        MakeEasier() => {'kind': 'easier'},
         MakeShorter() => {'kind': 'shorter'},
         SplitUp() => {'kind': 'split'},
         MakeMore() => {'kind': 'more'},

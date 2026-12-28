@@ -299,12 +299,12 @@ void main() {
       ]);
       jobs.row('나').included = false;
 
-      final done = job.refine(const MakeEasier());
+      final done = job.refine(const MakeShorter());
       await _settle();
       final call = jobs.refiner.calls.single;
       expect(call.fronts, ['가', '다']);
       expect(call.sets, ['set0', 'set1']);
-      expect(call.ask, isA<MakeEasier>());
+      expect(call.ask, isA<MakeShorter>());
       expect(job.refining!.waiting, hasLength(2));
       await jobs.answer(
         Refinement(
@@ -392,7 +392,7 @@ void main() {
         await jobs.read([
           {'가': '1'},
         ]);
-        final first = jobs.job.refine(const MakeEasier());
+        final first = jobs.job.refine(const MakeShorter());
         await _settle();
         await jobs.answer(Refinement(changed: {0: _cells('가', '하나')}));
         await first;
@@ -413,7 +413,7 @@ void main() {
       await jobs.read([
         {'가': '1'},
       ]);
-      final first = jobs.job.refine(const MakeEasier());
+      final first = jobs.job.refine(const MakeShorter());
       await _settle();
       await jobs.job.refine(const MakeShorter());
       expect(jobs.refiner.calls, hasLength(1));
@@ -427,7 +427,7 @@ void main() {
         {'가': '1'},
       ]);
       final list = jobs.list;
-      final done = jobs.job.refine(const MakeEasier());
+      final done = jobs.job.refine(const MakeShorter());
       await _settle();
       jobs.job.stopRefining();
       expect(jobs.job.refining, isNull);
@@ -486,14 +486,14 @@ void main() {
           {'가': '1'},
         ]);
         expect(jobs.job.refineOpen, isFalse);
-        await jobs.job.refine(const MakeEasier());
+        await jobs.job.refine(const MakeShorter());
         expect(jobs.refiner.calls, isEmpty);
       }
       final jobs = _Jobs();
       await jobs.read([
         {'가': '1'},
       ]);
-      final done = jobs.job.refine(const MakeEasier());
+      final done = jobs.job.refine(const MakeShorter());
       await _settle();
       await jobs.refuse(const RefineNotOpen());
       await done;
@@ -640,7 +640,7 @@ void main() {
       expect(job.reread, isNull);
       expect(job.canReread(photo), isFalse);
 
-      final again = job.refine(const MakeEasier(), rows: [jobs.row('라')]);
+      final again = job.refine(const MakeShorter(), rows: [jobs.row('라')]);
       await _settle();
       expect(jobs.refiner.calls.last.sets, ['set0', 'set1', 'set2']);
       await jobs.answer(const Refinement());
@@ -778,7 +778,7 @@ void main() {
         ]);
         final done = jobs.job.rereadPhoto(jobs.job.photos.single);
         await _settle();
-        await jobs.job.refine(const MakeEasier());
+        await jobs.job.refine(const MakeShorter());
         expect(jobs.refiner.calls, isEmpty);
         await stop(jobs.job);
         expect(jobs.client.calls.last.cancelled, isTrue);
@@ -798,7 +798,7 @@ void main() {
         {'가': '1'},
       ]);
       await reread(jobs, 0, {'나': '2'});
-      final done = jobs.job.refine(const MakeEasier());
+      final done = jobs.job.refine(const MakeShorter());
       await _settle();
       await jobs.answer(Refinement(changed: {0: _cells('나', '둘')}));
       await done;

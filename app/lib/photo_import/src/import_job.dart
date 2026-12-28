@@ -105,6 +105,11 @@ final class JobPhoto {
   bool get cut => _cut;
   bool _cut = false;
 
+  /// Whether a place of it was ever not read, or it was read again, by either of
+  /// which it was not read whole. Nothing takes it back.
+  bool get readShort => _readShort;
+  bool _readShort = false;
+
   /// The photo's size in pixels; null until it is kept.
   Size? get size => switch (_kept) {
     (key: _, :final width, :final height) => Size(
@@ -552,6 +557,7 @@ final class ImportJob extends ChangeNotifier {
     );
     photo
       ..state = PhotoRead(read.cards)
+      .._readShort = true
       .._unread = read.unread
       .._cut = read.cut;
     refined = null;
@@ -1002,7 +1008,11 @@ final class ImportJob extends ChangeNotifier {
         );
         if (read == null) return;
         // Only a page's first answer says what of it was not read.
-        if (photo._cursor == null) photo._unread = read.unread;
+        if (photo._cursor == null) {
+          photo
+            .._unread = read.unread
+            .._readShort = read.unread.isNotEmpty;
+        }
         if (read.setId case final set? when !photo._sets.contains(set)) {
           photo._sets = [...photo._sets, set];
         }
@@ -1174,6 +1184,7 @@ final class ImportJob extends ChangeNotifier {
               'height': height,
               if (photo._sets.isNotEmpty) 'sets': photo._sets,
               if (photo._cut) 'cut': true,
+              if (photo._readShort) 'readShort': true,
               if (photo._unread.isNotEmpty)
                 'unread': [for (final place in photo._unread) place.toJson()],
               if (photo.state case PhotoRead(:final cards))
@@ -1282,6 +1293,8 @@ final class ImportJob extends ChangeNotifier {
                 .._listed = photo['listed'] == true && state is PhotoRead
                 .._cut = photo['cut'] == true
                 .._unread = unreadPlaces(photo['unread']);
+          restored._readShort =
+              photo['readShort'] == true || restored._unread.isNotEmpty;
           // A page left unread past its cards goes on from its cursor; one
           // whose cards cannot be read back is read again from the start.
           if (photo['readSoFar'] case final List<Object?> cards

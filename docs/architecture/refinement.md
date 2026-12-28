@@ -1,6 +1,6 @@
 # Refinement
 
-The `refinement` domain: cards sent to the assistant function with a wish, such as making them easier, and what comes back changed, added and left out. It is the app side of `POST /functions/v1/assistant/refine`.
+The `refinement` domain: cards sent to the assistant function with a wish, such as making them shorter, and what comes back changed, added and left out. It is the app side of `POST /functions/v1/assistant/refine`.
 
 ## Current decisions
 
@@ -8,7 +8,7 @@ The `refinement` domain: cards sent to the assistant function with a wish, such 
 
 - The domain lives in `app/lib/refinement/`; its public surface is `app/lib/refinement/refinement.dart`, with internals under `app/lib/refinement/src/` ([ADR 0002](adr/0002-domain-public-surface-and-shared-database.md)). It is a domain of its own, since a new import's cards and a note's are refined alike and neither holds the other ([ADR 0312](adr/0312-refine-cards-where-they-are-made-in-a-list-the-device-owns.md)).
 - The surface exports:
-  - `RefineAsk` and its cases: `MakeEasier`, `MakeShorter`, `SplitUp`, `InWords`, the user's own line, and `MakeMore`, the one that holds a `RefineMaterial`, a `TextMaterial` or a `PhotoMaterial`;
+  - `RefineAsk` and its cases: `MakeShorter`, `SplitUp`, `InWords`, the user's own line, and `MakeMore`, the one that holds a `RefineMaterial`, a `TextMaterial` or a `PhotoMaterial`;
   - `Refinement`, what came back, each card named by its place among those sent, with `RefineUse`, how often the cards' sets were refined;
   - `RefineClient`, the seam to the function, `HttpRefineClient` and `refineUrl`; `RefineAllowance`, what the user may refine;
   - `RefineFailure` and its cases;
