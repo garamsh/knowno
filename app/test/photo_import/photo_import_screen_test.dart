@@ -2142,6 +2142,32 @@ void main() {
       },
     );
 
+    testWidgets('a page that was not read is said of as a page', (
+      tester,
+    ) async {
+      final import = await open(tester, plus);
+      await import.openPdf([FakePdf()]);
+      await import.page(2);
+      await tester.tap(_shown('Make cards'));
+      await import.frames();
+      import.client.fail(
+        const NoCardsFound(
+          unread: [UnreadPlace(line: 'a note', kind: 'note')],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(_shown("Couldn't read page 2"), findsOneWidget);
+      expect(
+        _shown(
+          'Choose a page with clearer writing, or write the cards yourself\n'
+          "It didn't use up a photo",
+        ),
+        findsOneWidget,
+      );
+      await import.close();
+    });
+
     testWidgets(
       'where a page holds nothing to learn, another is chosen of the same file, which is closed with the screen',
       (tester) async {

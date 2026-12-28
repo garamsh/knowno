@@ -2413,9 +2413,12 @@ describe("a photo read again", () => {
     await heading("카드 2장을 만들었어요");
     await settle();
     expect(again()).not.toBeInTheDocument();
+    const why = () => screen.queryAllByText(/^이번 달 다시 읽기를 다 썼어요/u);
+    // The photo's panel over the cards says it too.
+    expect(why()).toHaveLength(1);
     await userEvent.click(button("원본 사진"));
     expect(again()).toBeDisabled();
-    expect(screen.getByText(/^이번 달 다시 읽기를 다 썼어요/u)).toBeInTheDocument();
+    expect(why()).toHaveLength(2);
   });
 });
 
