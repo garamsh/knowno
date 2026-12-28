@@ -4,6 +4,7 @@ import 'package:knowno/design/app_button.dart';
 import 'package:knowno/design/mascot.dart';
 import 'package:knowno/design/screen_skeleton.dart';
 import 'package:knowno/design/theme.dart';
+import 'package:knowno/design/word_break.dart';
 import 'package:knowno/design/empty_state.dart';
 
 import 'harness.dart';
@@ -49,6 +50,32 @@ Widget _state({
 );
 
 void main() {
+  testWidgets(
+    'breaks a line that does not fit where it says to, and cuts neither side at a large text size',
+    (tester) async {
+      const line = 'Retake,$clauseBreak or type';
+      final first = shownText('Retake, ');
+      final second = shownText('or type');
+
+      await _pump(tester, _state(line: line));
+      expect(tester.getTopLeft(second).dy, tester.getTopLeft(first).dy);
+      expect(find.bySemanticsLabel('Retake, or type'), findsOneWidget);
+
+      await _pump(tester, _state(line: line), scale: 2);
+      expect(
+        tester.getTopLeft(second).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(first).dy),
+      );
+
+      await _pump(tester, _state(line: line), scale: 3.12);
+      for (final side in [first, second]) {
+        expect(tester.getRect(side).left, greaterThanOrEqualTo(0));
+        expect(tester.getRect(side).right, lessThanOrEqualTo(_phone.width));
+      }
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets(
     'stands in the middle between the header and the foot, under one title and one action, with nothing to scroll',
     (tester) async {

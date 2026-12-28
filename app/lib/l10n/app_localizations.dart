@@ -2605,17 +2605,29 @@ abstract class AppLocalizations {
   /// **'못 읽은 글씨가 {count}곳 있어요'**
   String unreadPlaces(int count);
 
-  /// A photo gave no card though it holds writing that could not be read.
+  /// A photo gave no card though it holds writing that could not be read. A zero-width space before a space marks where the line breaks first.
   ///
   /// In ko, this message translates to:
-  /// **'글씨가 또렷하게 보이게 다시 찍거나 카드를 직접 적어 보세요'**
+  /// **'글씨가 또렷하게 보이게 다시 찍거나​ 카드를 직접 적어 보세요'**
   String get unreadNothing;
 
   /// unreadNothing for a page of a PDF.
   ///
   /// In ko, this message translates to:
-  /// **'글씨가 또렷하게 보이는 쪽을 고르거나 카드를 직접 적어 보세요'**
+  /// **'글씨가 또렷하게 보이는 쪽을 고르거나​ 카드를 직접 적어 보세요'**
   String get unreadNothingPdf;
+
+  /// unreadNothing where nothing on the screen writes a card.
+  ///
+  /// In ko, this message translates to:
+  /// **'글씨가 또렷하게 보이게 다시 찍어 보세요'**
+  String get unreadRetake;
+
+  /// unreadRetake for a page of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'글씨가 또렷하게 보이는 쪽을 골라 보세요'**
+  String get unreadRetakePdf;
 
   /// Line over the cards of several photos: which have writing not read.
   ///

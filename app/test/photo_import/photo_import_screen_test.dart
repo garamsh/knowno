@@ -2159,7 +2159,7 @@ void main() {
 
       expect(_shown("Couldn't read page 2"), findsOneWidget);
       expect(
-        _shown(
+        find.bySemanticsLabel(
           'Choose a page with clearer writing, or write the cards yourself\n'
           "It didn't use up a photo",
         ),
@@ -2830,7 +2830,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(_shown("Couldn't read this photo"), findsOneWidget);
-      expect(_shown("$nothing\nIt didn't use up a photo"), findsOneWidget);
+      expect(
+        find.bySemanticsLabel("$nothing\nIt didn't use up a photo"),
+        findsOneWidget,
+      );
       expect(_shown(l10n.nothingToLearnTitle), findsNothing);
       await import.close();
     });
@@ -2844,7 +2847,9 @@ void main() {
       import.calls(1).answer.completeError(const NoCardsFound(unread: [note]));
       await tester.pumpAndSettle();
 
-      expect(_shown(nothing), findsOneWidget);
+      // Nothing on the notice writes a card, so it asks for none.
+      expect(_shown('Retake it so the writing is clear'), findsOneWidget);
+      expect(_shownContaining('write the cards'), findsNothing);
       expect(_shownContaining('Unread writing in'), findsNothing);
       await import.close();
     });

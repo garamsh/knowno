@@ -1737,11 +1737,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get unreadNothing =>
-      'Retake it so the writing is clear, or write the cards yourself';
+      'Retake it so the writing is clear,​ or write the cards yourself';
 
   @override
   String get unreadNothingPdf =>
-      'Choose a page with clearer writing, or write the cards yourself';
+      'Choose a page with clearer writing,​ or write the cards yourself';
+
+  @override
+  String get unreadRetake => 'Retake it so the writing is clear';
+
+  @override
+  String get unreadRetakePdf => 'Choose a page with clearer writing';
 
   @override
   String unreadOnPhotos(String numbers) {
