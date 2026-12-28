@@ -14,6 +14,7 @@ import {
   MAX_PHOTO_BYTES,
   REFINE_LIMIT_MS,
 } from "./refine.ts";
+import { readCard } from "../_shared/input.ts";
 import { MAX_ADDED, REFINE_PROMPT } from "./refine_prompt.ts";
 
 type Row = Record<string, unknown>;
@@ -584,6 +585,230 @@ Deno.test("a front that now says the answer is refused, against one that said it
     )).changed.length,
     1,
   );
+});
+
+/** A stored card of [blocks], as `add_cards` takes them, and what a button's change of it answers. */
+const tried = async (
+  kind: "easier" | "shorter",
+  before: Row[],
+  after: Row[],
+  more: Row = {},
+): Promise<string> => {
+  const source = readCard({ blocks: before }, {
+    now: () => 0,
+    random: (bytes) => new Uint8Array(bytes),
+  });
+  assert.ok(typeof source !== "string", String(source));
+  const { json } = await refine(
+    fakeOf(answer({ ...more, cards: [change(1, { blocks: after })] })),
+    {
+      ...easier(MEMBRANE),
+      cards: [{ id: MEMBRANE.id, blocks: source.blocks }],
+      ask: { kind },
+    },
+  );
+  return json.error ?? "changed";
+};
+const cloze = (text: string) => ({ type: "cloze", text });
+const text = (front: string, back: string) => ({ type: "text", front, back });
+
+Deno.test("what a blank hides is kept and not explained before the reveal, against a word it does not hide", async () => {
+  const BEFORE = cloze("바람은 {{c1::고기압}}에서 저기압으로 분다");
+  const refused: Row[][] = [
+    [cloze(
+      "바람은 {{c1::고기압}}(둘레보다 공기가 무거운 곳)에서 저기압으로 분다",
+    )],
+    [cloze(
+      "바람은 {{c1::고기압}}에서 (둘레보다 공기가 무거운 곳) 저기압으로 분다",
+    )],
+    [cloze(
+      "바람은 (둘레보다 공기가 무거운 곳) {{c1::고기압}}에서 저기압으로 분다",
+    )],
+    [cloze("바람은 {{c1::고기압::공기가 무거운 곳}}에서 저기압으로 분다")],
+    [cloze("바람은 {{c1::고기압 (공기가 무거운 곳)}}에서 저기압으로 분다")],
+    [cloze("바람은 {{c1::고기압}}에서 저기압(고기압의 반대)으로 분다")],
+    [BEFORE, text("", "고기압은 공기가 무거운 곳이다")],
+  ];
+  for (const after of refused) {
+    assert.equal(
+      await tried("easier", [BEFORE], after),
+      "model_error",
+      JSON.stringify(after),
+    );
+  }
+  assert.equal(
+    await tried("easier", [cloze("우리나라는 {{c1::편서풍 지대}}에 있다")], [
+      cloze("우리나라(편서풍이 부는 곳)는 {{c1::편서풍 지대}}에 있다"),
+    ]),
+    "model_error",
+  );
+  assert.equal(
+    await tried("easier", [BEFORE], [
+      cloze(
+        "바람은 {{c1::고기압}}에서 저기압(둘레보다 공기가 가벼운 곳)으로 분다",
+      ),
+    ]),
+    "changed",
+  );
+  // A back the card has takes the meaning.
+  assert.equal(
+    await tried("easier", [BEFORE, text("", "날씨")], [
+      BEFORE,
+      text("", "날씨. 고기압은 둘레보다 공기가 무거운 곳"),
+    ]),
+    "changed",
+  );
+});
+
+Deno.test("a table's hidden cell is kept and its row not explained, against another row and a hidden number", async () => {
+  const table = (rows: string[][]) => ({
+    type: "table",
+    columns: ["구름", "하는 일", "높이"],
+    rows,
+    blanks: [{ row: 0, column: 1 }, { row: 2, column: 2 }],
+    spans: [],
+  });
+  const HIDDEN = ["적란운", "소나기를 내린다", "낮은 곳부터"];
+  const OPEN = ["권운", "맑은 날에 뜬다", "높은 곳"];
+  const NUMBER = ["층운", "안개처럼 낀다", "2 km"];
+  const BEFORE = table([HIDDEN, OPEN, NUMBER]);
+  const send = (...rows: string[][]) =>
+    tried("easier", [BEFORE], [table(rows)]);
+  assert.equal(
+    await send(
+      ["적란운 (세찬 비를 뿌리는 구름)", ...HIDDEN.slice(1)],
+      OPEN,
+      NUMBER,
+    ),
+    "model_error",
+  );
+  assert.equal(
+    await send(
+      ["적란운", "소나기(갑자기 오는 비)를 내린다", "낮은 곳부터"],
+      OPEN,
+      NUMBER,
+    ),
+    "model_error",
+  );
+  assert.equal(
+    await send(HIDDEN, ["권운 (새털 모양 구름)", ...OPEN.slice(1)], [
+      "층운 (넓게 퍼진 구름)",
+      ...NUMBER.slice(1),
+    ]),
+    "changed",
+  );
+});
+
+Deno.test("a front whose new parentheses explain its answer is refused, against ones that explain another word", async () => {
+  const send = (front: string, back: string, now: string) =>
+    tried("easier", [text(front, back)], [text(now, back)]);
+  assert.equal(
+    await send("침식", "바람과 물이 땅을 깎는 일", "침식 (물이 땅을 깎음)"),
+    "model_error",
+  );
+  assert.equal(
+    await send("침식", "바람과 물이 땅을 깎는 일", "침식 (닳아 없어짐)"),
+    "model_error",
+  );
+  assert.equal(
+    await send(
+      "선상지가 생기는 곳",
+      "골짜기 어귀",
+      "선상지(부채 모양으로 쌓인 땅)가 생기는 곳",
+    ),
+    "changed",
+  );
+});
+
+Deno.test("a card loses no limit, number, formula or subject, against the same said in fewer words", async () => {
+  const kept: [string, string, string, string][] = [
+    [
+      "문이 열리는 때는 언제인가?",
+      "비가 올 때만 열린다",
+      "문이 열리는 때?",
+      "비가 올 때",
+    ],
+    [
+      "도서관이 쉬는 날은 언제인가?",
+      "공휴일을 제외한 월요일",
+      "도서관이 쉬는 날?",
+      "월요일",
+    ],
+    [
+      "탈 수 있는 키는 얼마인가?",
+      "120 cm 이상이다",
+      "탈 수 있는 키?",
+      "120 cm",
+    ],
+    [
+      "셋째 층 3호실에는 누가 사는가?",
+      "화가가 산다",
+      "셋째 층에는 누가?",
+      "화가",
+    ],
+    [
+      "직선 y = 2x + 1의 기울기는 얼마인가?",
+      "2이다. y절편은 1이다",
+      "직선의 기울기?",
+      "2, y절편 1",
+    ],
+    [
+      "물이 끓는 온도는 얼마인가? (해수면)",
+      "100 °C이다",
+      "물이 끓는 온도?",
+      "100 °C",
+    ],
+    [
+      "고려: 처음 만든 돈은 무엇인가?",
+      "건원중보이다",
+      "처음 만든 돈?",
+      "건원중보",
+    ],
+  ];
+  for (const [front, back, lostFront, lostBack] of kept) {
+    assert.equal(
+      await tried("shorter", [text(front, back)], [text(lostFront, lostBack)]),
+      "model_error",
+      lostFront,
+    );
+  }
+  const fine: [string, string, string, string][] = [
+    [
+      "문이 열리는 때는 언제인가?",
+      "비가 올 때만 열린다",
+      "문이 열리는 때?",
+      "비 올 때만",
+    ],
+    [
+      "도서관이 쉬는 날은 언제인가?",
+      "공휴일을 제외한 월요일",
+      "도서관이 쉬는 날?",
+      "공휴일 빼고 월요일",
+    ],
+    [
+      "화살표로 쓰면 무엇인가?",
+      "봄 -> 여름의 차례이다",
+      "화살표로 쓰면?",
+      "봄 → 여름",
+    ],
+    ["직선 y = 2x + 1의 기울기는 얼마인가?", "2이다", "y=2x+1의 기울기?", "2"],
+  ];
+  for (const [front, back, nowFront, nowBack] of fine) {
+    assert.equal(
+      await tried("shorter", [text(front, back)], [text(nowFront, nowBack)]),
+      "changed",
+      nowFront,
+    );
+  }
+});
+
+Deno.test("a card with a term the model is unsure of is left, against one it knows", async () => {
+  const send = (known: string) =>
+    tried("easier", [text("바람을 재는 것", "풍속계")], [
+      text("바람을 재는 것", "풍속계 (바람의 빠르기를 재는 기구)"),
+    ], { terms: [{ number: 1, term: "풍속계", meaning: "", known }] });
+  assert.equal(await send("unsure"), "no_changes");
+  assert.equal(await send("textbook"), "changed");
 });
 
 Deno.test("Chinese or Japanese letters a button's card did not have are refused, against those it had or was asked for", async () => {

@@ -12,6 +12,9 @@ export type Ask =
 export const MAX_PIECES = 10;
 export const MAX_ADDED = 20;
 
+/** How the model says it knows a term's meaning when it is not certain; the card is left then. */
+export const UNSURE = "unsure";
+
 /** The one tool the model answers with. */
 export const REFINE_TOOL = "refine_cards";
 
@@ -56,9 +59,18 @@ export function piecesOf(kind: Ask["kind"]): number {
 function requestOf(ask: Ask): string {
   switch (ask.kind) {
     case "easier":
-      return "Make the cards easier to understand. Go through them one by one. Where one uses a term that a student new to the subject would not know, add its plain meaning in a few words in parentheses right after it, as in 틸라코이드 막 (엽록체 속 납작한 주머니의 막); where a sentence is hard, say it in plainer words. A back that is only such a term gets its meaning too. Keep the term itself: it is what the learner has to know. On the front, never say or hint at the answer, and leave a front that is only the term its back explains. Leave every card whose words any student knows.";
+      return `Make the cards easier to understand. First go through them one by one and write in terms each word on them that a student new to the subject would not know, with the meaning you would put beside it and how you know that meaning. Then send the cards that get easier: the meaning in a few words in parentheses right after the term, as in 등압선 (기압이 같은 곳을 이은 선), or a hard sentence in plainer words.
+- When one of the cards explains the term, its meaning is that explanation, in those words. Otherwise it is the first line of a textbook's definition: what the thing is, short, and true of it alone. Leave out every detail you do not need, since each may be wrong.
+- What the parts of a name seem to say is not its meaning. A meaning you put together from them, or are not certain of, is "unsure", and a card with such a term stays as it is.
+- Before the answer is seen, nothing may say or hint at it. Do not explain on the front a term whose meaning leads to the answer, and leave a front that is only the term its back explains. A back that is only a term gets its meaning too.
+- What a blank of a cloze or a table hides stays exactly as it is, and nothing new is said about it: not in the blank, not beside it, not in its row. Only when the card already has a text block with a back does its meaning go there, in that back.
+- Keep the term itself, every condition, number and formula, and everything else the card says. Leave every card whose words any student knows.`;
     case "shorter":
-      return "Make the cards shorter. Cut words that carry nothing, and keep the question clear and every part of the answer. Leave every card that is already short.";
+      return `Make the cards shorter. Cut only words that carry nothing: a long-winded ending, a phrase like "it can be said that", what the same side says twice. Everything the card says must still be there, and be as clear.
+- Keep every condition and exception, every word that limits (만, 뿐, 제외, 때만, 이상, 이하, 가장, 약), every number, unit and formula, and what stands in parentheses or before a colon.
+- The front still names in full what it asks about: whose, which one, of what, when. Never cut that because another card says it.
+- What a blank of a cloze or a table hides stays exactly as it is.
+- Leave every card that is already short, and one where only a space, a mark or an ending would change.`;
     case "split":
       return `Split each card that holds more than one fact into cards of one fact each, 2 to ${MAX_PIECES}, in the order the card has them. Together they say all the card said and nothing it did not. Each is understood alone. Leave every card of one fact.`;
     case "more":
@@ -94,6 +106,29 @@ export function refineTurn(
 
 const number = { type: "integer", minimum: 1 };
 
+/** The hard words of the cards, each with its meaning weighed before a card is written. */
+const TERMS = {
+  type: "array",
+  description:
+    "Every word a student new to the subject would not know, before any card is written.",
+  items: {
+    type: "object",
+    properties: {
+      number,
+      term: { type: "string" },
+      meaning: { type: "string" },
+      known: {
+        type: "string",
+        enum: ["card", "textbook", UNSURE],
+        description:
+          "card: one of the cards says it. textbook: every textbook says it so. unsure: anything else.",
+      },
+    },
+    required: ["number", "term", "meaning", "known"],
+    additionalProperties: false,
+  },
+};
+
 /** The tool as a request of [kind] may use it. */
 export function refineTool(kind: Ask["kind"]): ToolSpec {
   const properties = {
@@ -125,6 +160,7 @@ export function refineTool(kind: Ask["kind"]): ToolSpec {
         },
       }
       : {
+        ...(kind === "easier" ? { terms: TERMS } : {}),
         cards: {
           type: "array",
           description:
@@ -166,7 +202,11 @@ export function refineTool(kind: Ask["kind"]): ToolSpec {
     inputSchema: {
       type: "object",
       properties,
-      required: kind === "more" ? ["facts", "add"] : ["cards"],
+      required: kind === "more"
+        ? ["facts", "add"]
+        : kind === "easier"
+        ? ["terms", "cards"]
+        : ["cards"],
       additionalProperties: false,
     },
   };

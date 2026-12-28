@@ -13,11 +13,13 @@ import {
 } from "../_shared/frame.ts";
 import { keptOf, MAX_BLOCKS, readCard } from "../_shared/input.ts";
 import { isRecord, UUID } from "./answer.ts";
+import { losesLimit, tellsAnswer } from "./refine_checks.ts";
 import {
   type Ask,
   type CardView,
   MAX_ADDED,
   piecesOf,
+  UNSURE,
 } from "./refine_prompt.ts";
 
 type Block = Record<string, unknown>;
@@ -214,24 +216,6 @@ function madeOf(
   };
 }
 
-/** The letters and digits of a side of [block], a text block, where a word can be looked for. */
-const lettersOf = (block: Block, side: "front" | "back"): string =>
-  isRecord(block.payload) && typeof block.payload[side] === "string"
-    ? block.payload[side].toLowerCase().replace(/[^\p{L}\p{N}]/gu, "")
-    : "";
-
-/** Whether a front of [blocks] holds the answer [source] had, and none of its fronts did. */
-function tellsAnswer(source: Source, blocks: readonly Block[]): boolean {
-  const fronts = (of: readonly Block[]) =>
-    of.map((block) => lettersOf(block, "front"));
-  // One letter is found in too many words to tell anything.
-  return source.blocks.map((block) => lettersOf(block, "back")).some((answer) =>
-    answer.length > 1 &&
-    fronts(blocks).some((front) => front.includes(answer)) &&
-    !fronts(source.blocks).some((front) => front.includes(answer))
-  );
-}
-
 const HAN_OR_KANA = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
 
 /** Whether [blocks] hold Chinese or Japanese letters, which a model slips into Korean, and [source] none. */
@@ -341,11 +325,15 @@ export class Revision {
       }
       return source;
     };
+    const unsure = new Set(
+      (Array.isArray(args.terms) ? args.terms : []).filter(isRecord)
+        .filter(({ known }) => known === UNSURE).map(({ number }) => number),
+    );
     for (const entry of cards) {
       const source = find(isRecord(entry) ? entry.number : null);
       if (
-        source === undefined || this.#changed.has(source.number) ||
-        this.#removed.has(source.number)
+        source === undefined || unsure.has(source.number) ||
+        this.#changed.has(source.number) || this.#removed.has(source.number)
       ) continue;
       const refused = this.#change(
         source,
@@ -383,10 +371,12 @@ export class Revision {
         (owner !== undefined && owner !== source.number &&
           read.key !== source.key)
       ) return "its front is another card's too";
-      if (
-        (this.kind === "easier" || this.kind === "shorter") &&
-        tellsAnswer(source, read.blocks)
-      ) return "its front now says its answer";
+      if (this.kind === "easier" || this.kind === "shorter") {
+        const after = blocksOut(parseCells(read.blocks) ?? []);
+        const refused = tellsAnswer(source.shown, after) ??
+          losesLimit(source.shown, after);
+        if (refused !== null) return refused;
+      }
       // The user's own line may ask for them; a button never does.
       if (this.kind !== "text" && strays(source, read.blocks)) {
         return "it now has letters of a language the card is not in";
