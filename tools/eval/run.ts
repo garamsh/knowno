@@ -38,6 +38,7 @@ import { OPENROUTER_URL } from "../../supabase/functions/extract-cards/providers
 import * as v9 from "../../supabase/functions/extract-cards/prompt_v9.ts";
 import * as v10 from "../../supabase/functions/extract-cards/prompt_v10.ts";
 import * as v11 from "../../supabase/functions/extract-cards/prompt_v11.ts";
+import * as v13 from "../../supabase/functions/extract-cards/prompt_v13.ts";
 import type { Image } from "../../supabase/functions/_shared/pixels.ts";
 import type {
   LanguageHints,
@@ -140,7 +141,7 @@ export type Io = {
 export type EvalPrompt = { readonly label: string; readonly text: string };
 
 /** The prompt files `--prompts` may name, by their version. */
-export const PROMPT_FILES: readonly EvalPrompt[] = [v9, v10, v11].map((
+export const PROMPT_FILES: readonly EvalPrompt[] = [v9, v10, v11, v13].map((
   file,
 ) => ({
   label: file.PROMPT_VERSION,

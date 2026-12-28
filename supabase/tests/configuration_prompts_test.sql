@@ -6,6 +6,8 @@
 begin;
 select plan(52);
 
+-- The state before prompt v13's activation, which prompt_v13_activation_test.sql covers.
+select private.revert_prompt_v13();
 delete from private.admin_audit;
 
 -- A is an admin, so on 스페셜 (ADR 0177); B a Free user. Both from long ago.

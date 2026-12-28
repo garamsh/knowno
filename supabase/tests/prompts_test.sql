@@ -82,6 +82,8 @@ create function pg_temp.id(name text) returns bigint language sql as $$
   select s.id from saved as s where s.name = id.name
 $$;
 grant execute on function pg_temp.id(text) to public;
+insert into saved
+  select 'v13', v.id from private.prompt_versions as v where v.note = 'prompt v13 (ADR 0363)';
 
 -- The seed and the role.
 
@@ -89,8 +91,8 @@ select results_eq($$select id, note, created_by from private.prompt_versions whe
   $$values (1::bigint, 'prompt v8', null::uuid)$$,
   'the migration seeds version 1, prompt v8, saved by no one');
 
--- An empty log. A later migration activated prompt v9 (20261019230003_activate_prompt_v9.sql),
--- which prompt_v9_activation_test.sql covers.
+-- An empty log. Later migrations activated prompts v9 and v13, which
+-- prompt_v9_activation_test.sql and prompt_v13_activation_test.sql cover.
 delete from private.admin_audit;
 
 select results_eq($$select count(*) from pg_temp.refused_as('b')$$, $$values (3::bigint)$$,
@@ -213,7 +215,8 @@ select results_eq(
   $$select id, note, labels from public.admin_prompt_versions()$$,
   $$values (pg_temp.id('by_c'), '', '{}'::text[]), (pg_temp.id('longest'), 'longest', '{}'::text[]),
            (pg_temp.id('second'), 'shorter', '{test}'::text[]),
-           (2::bigint, 'prompt v9 (#261, #266), PM eval 2026-10-19: dense 89.3/90.5', '{active}'::text[]),
+           (pg_temp.id('v13'), 'prompt v13 (ADR 0363)', '{active}'::text[]),
+           (2::bigint, 'prompt v9 (#261, #266), PM eval 2026-10-19: dense 89.3/90.5', '{}'::text[]),
            (1::bigint, 'prompt v8', '{active}'::text[])$$,
   'the versions list newest first, each with the labels of the configurations sending it');
 select results_eq(

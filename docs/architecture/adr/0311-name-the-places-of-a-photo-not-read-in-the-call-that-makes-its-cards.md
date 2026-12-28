@@ -1,6 +1,6 @@
 # ADR 0311: Name the places of a photo not read in the call that makes its cards
 
-> Status: accepted
+> Status: accepted; its prompt v11 superseded by ADR-0363
 > Date: 2026-12-27
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.
