@@ -1,4 +1,5 @@
 import type { CardContent } from "./card-content";
+import type { Subject } from "./publishing";
 
 /** A deck's id, as the phone created it. */
 export type DeckId = string & { readonly brand: "DeckId" };
@@ -56,8 +57,8 @@ export function isOffered(publication: Publication): boolean {
 /**
  * A deck that is not deleted, its [Publication], what says its cover where its name does not
  * (`coverOf`), absent while nothing is stored, a signed URL its photo is drawn from while it holds
- * one the server lets it read (ADR 0159), and, on a note's page, the description it is published
- * with.
+ * one the server lets it read (ADR 0159), and, on a note's page, the description and the subject it
+ * is published with.
  */
 export type Deck = {
   id: DeckId;
@@ -66,6 +67,7 @@ export type Deck = {
   icon?: string;
   imageUrl?: string;
   description?: string;
+  subject?: Subject;
 };
 
 /**

@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { refresh } from "next/cache";
 import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -39,13 +39,29 @@ beforeEach(async () => {
   testRouter.refresh.mockClear();
 });
 
+/** When the policy that covers a public note's subject takes effect. */
+const policyDay = Date.parse("2027-01-04T00:00:00+09:00");
+
 const french: Deck = {
   id: uuidOf("deck") as DeckId,
   name: "French",
   publication: "private" as const,
 };
 
-/** Renders 노트 설정 over [deck] and picks [item] from its menu. */
+/** Picks [item] from 노트 설정 at [at], on the policy's day where not said. */
+async function pick(item: string, at = policyDay) {
+  await userEvent.click(screen.getByRole("button", { name: "노트 설정" }));
+  pressAt(at, screen.getByRole("menuitem", { name: item }));
+}
+
+/** Presses [button] at [at], the clock back at once: a session of the tests ends in an hour. */
+function pressAt(at: number, button: HTMLElement) {
+  const clock = vi.spyOn(Date, "now").mockReturnValue(at);
+  fireEvent.click(button);
+  clock.mockRestore();
+}
+
+/** Renders 노트 설정 over [deck] and picks [item] from its menu at [at]. */
 async function choose(
   item: string,
   {
@@ -53,7 +69,14 @@ async function choose(
     cardCount = 2,
     displayName = { name: null },
     cards = [],
-  }: { deck?: Deck; cardCount?: number; displayName?: DisplayNameRead; cards?: Card[] } = {},
+    at,
+  }: {
+    deck?: Deck;
+    cardCount?: number;
+    displayName?: DisplayNameRead;
+    cards?: Card[];
+    at?: number;
+  } = {},
 ) {
   await render(
     () => (
@@ -61,8 +84,7 @@ async function choose(
     ),
     {},
   );
-  await userEvent.click(screen.getByRole("button", { name: "노트 설정" }));
-  await userEvent.click(screen.getByRole("menuitem", { name: item }));
+  await pick(item, at);
 }
 
 describe("노트 설정", () => {
@@ -153,6 +175,7 @@ describe("노트 설정", () => {
         name: "부적절하거나 저작권을 침해하는 내용은 공개하지 않을게요",
       }),
     );
+    await userEvent.click(sheet.getByRole("radio", { name: "영어" }));
     await userEvent.type(sheet.getByRole("textbox", { name: "공개 이름" }), "가");
     await userEvent.click(publish);
     expect(sheet.getByText("2~20자로 입력해 주세요")).toBeInTheDocument();
@@ -171,6 +194,7 @@ describe("노트 설정", () => {
     await choose("노트 공개", { displayName: { name: "가람" } });
     const sheet = within(screen.getByRole("dialog", { name: '"French" 공개' }));
     expect(sheet.queryByRole("textbox", { name: "공개 이름" })).not.toBeInTheDocument();
+    await userEvent.click(sheet.getByRole("radio", { name: "영어" }));
     await userEvent.click(sheet.getByRole("checkbox"));
     await userEvent.click(sheet.getByRole("button", { name: "공개" }));
     expect(await screen.findByRole("status")).toHaveTextContent("노트를 공개했어요");
@@ -182,6 +206,7 @@ describe("노트 설정", () => {
     publishNote.state = "checking";
     await choose("노트 공개", { displayName: { name: "가람" } });
     const sheet = within(screen.getByRole("dialog", { name: '"French" 공개' }));
+    await userEvent.click(sheet.getByRole("radio", { name: "영어" }));
     await userEvent.click(sheet.getByRole("checkbox"));
     await userEvent.click(sheet.getByRole("button", { name: "공개" }));
     expect(await sheet.findByText("노트를 확인하고 있어요. 확인이 끝나면 공개돼요.")).toBeVisible();
@@ -191,13 +216,75 @@ describe("노트 설정", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     publishNote.state = "public";
-    await userEvent.click(screen.getByRole("button", { name: "노트 설정" }));
-    await userEvent.click(screen.getByRole("menuitem", { name: "노트 공개" }));
+    await pick("노트 공개");
     const again = within(screen.getByRole("dialog", { name: '"French" 공개' }));
+    await userEvent.click(again.getByRole("radio", { name: "영어" }));
     await userEvent.click(again.getByRole("checkbox"));
     await userEvent.click(again.getByRole("button", { name: "공개" }));
     expect(await screen.findByRole("status")).toHaveTextContent("노트를 공개했어요");
     expect(db.rows.decks[0]).toMatchObject({ visibility: "public" });
+  });
+
+  it("asks for a subject from the day the policy takes effect, none chosen beforehand, publishing nothing without one", async () => {
+    db.seed("decks", deckRow("deck", "French"));
+    await choose("노트 공개", { displayName: { name: "가람" } });
+    const sheet = within(screen.getByRole("dialog", { name: '"French" 공개' }));
+    const group = sheet.getByRole("radiogroup", { name: "과목" });
+    const choices = within(group).getAllByRole("radio");
+    expect(choices.map((choice) => choice.closest("label")?.textContent)).toEqual([
+      "영어",
+      "다른 언어",
+      "과학",
+      "역사와 사회",
+      "국어",
+      "그 밖",
+    ]);
+    for (const choice of choices) expect(choice).not.toBeChecked();
+
+    await userEvent.click(sheet.getByRole("checkbox"));
+    pressAt(policyDay, sheet.getByRole("button", { name: "공개" }));
+    expect(group).toHaveAccessibleDescription("과목을 골라 주세요");
+    expect(publishNote.calls).toEqual([]);
+
+    await userEvent.click(sheet.getByRole("radio", { name: "다른 언어" }));
+    expect(sheet.queryByText("과목을 골라 주세요")).not.toBeInTheDocument();
+    pressAt(policyDay, sheet.getByRole("button", { name: "공개" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("노트를 공개했어요");
+    expect(db.rows.decks[0]).toMatchObject({ visibility: "public", subject: "other_language" });
+  });
+
+  it("has the subject the note was published with before chosen", async () => {
+    await choose("노트 공개", { deck: { ...french, subject: "science" } });
+    expect(screen.getAllByRole("radio", { checked: true })).toEqual([
+      screen.getByRole("radio", { name: "과학" }),
+    ]);
+  });
+
+  it("neither shows nor sends a subject before that day, and asks as a sheet left open past it is sent", async () => {
+    db.seed("decks", deckRow("deck", "French"));
+    await choose("노트 공개", {
+      deck: { ...french, subject: "science" },
+      displayName: { name: "가람" },
+      at: policyDay - 1,
+    });
+    const sheet = within(screen.getByRole("dialog", { name: '"French" 공개' }));
+    expect(sheet.queryByText("과목")).not.toBeInTheDocument();
+    await userEvent.click(sheet.getByRole("checkbox"));
+    pressAt(policyDay - 1, sheet.getByRole("button", { name: "공개" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("노트를 공개했어요");
+    expect(db.rows.decks[0]).not.toHaveProperty("subject");
+    cleanup();
+
+    publishNote.calls.length = 0;
+    await choose("노트 공개", { displayName: { name: "가람" }, at: policyDay - 1 });
+    const open = within(screen.getByRole("dialog", { name: '"French" 공개' }));
+    expect(open.queryByRole("radiogroup")).not.toBeInTheDocument();
+    await userEvent.click(open.getByRole("checkbox"));
+    pressAt(policyDay, open.getByRole("button", { name: "공개" }));
+    expect(open.getByRole("radiogroup", { name: "과목" })).toHaveAccessibleDescription(
+      "과목을 골라 주세요",
+    );
+    expect(publishNote.calls).toEqual([]);
   });
 
   it("shows the reason it is given for a refused note in the publish sheet, none for a note given none", async () => {
@@ -214,8 +301,7 @@ describe("노트 설정", () => {
       ),
       {},
     );
-    await userEvent.click(screen.getByRole("button", { name: "노트 설정" }));
-    await userEvent.click(screen.getByRole("menuitem", { name: "노트 공개" }));
+    await pick("노트 공개");
     const sheet = within(screen.getByRole("dialog", { name: '"French" 공개' }));
     expect(sheet.getByText("전화번호가 들어 있어서 공개할 수 없어요.")).toBeVisible();
     cleanup();
