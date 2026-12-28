@@ -46,6 +46,12 @@ async function choose(page: Page, item: string) {
 }
 
 /**
+ * Sets the page's clock to the day the policy that covers a public note's subject takes effect, from
+ * which 노트 공개 asks for one, whatever the day of the run. Its timers run on.
+ */
+const onPolicyDay = (page: Page) => page.clock.setFixedTime("2027-01-04T00:00:00+09:00");
+
+/**
  * Signs up a fresh user, hands the browser its session, and returns a client acting as it beside
  * its id.
  */
@@ -117,7 +123,7 @@ test("renames, decorates, publishes, makes private and deletes a note as the use
     (
       await db
         .from("decks")
-        .select("name, icon, visibility, description, deleted_at")
+        .select("name, icon, visibility, description, subject, deleted_at")
         .eq("id", deckId)
         .single()
     ).data;
@@ -153,16 +159,20 @@ test("renames, decorates, publishes, makes private and deletes a note as the use
   await expect(decorate).toBeHidden();
   expect(await stored()).toMatchObject({ icon: "cover:snail" });
 
-  // 노트 공개, asking for the display name the first time.
+  // 노트 공개, asking for the display name the first time and for the subject.
+  await onPolicyDay(page);
   await choose(page, "노트 공개");
   const publish = page.getByRole("dialog", { name: '"Français" 공개' });
   await publish.getByRole("textbox", { name: "공개 이름" }).fill("가람");
+  // A press on the words, as the radio itself is drawn by them.
+  await publish.getByText("다른 언어", { exact: true }).click();
+  await expect(publish.getByRole("radio", { name: "다른 언어", exact: true })).toBeChecked();
   await publish.getByRole("textbox", { name: "설명 (선택)" }).fill("고양이와 개");
   await publish.getByRole("checkbox").check();
   await capture(page, "publish");
   // The stack runs no Edge runtime, so publish-note is substituted at the Server Action: the
-  // action reaches the built app and finds no function, so it answers a failure and writes no
-  // visibility, which the stand-in reads back; then the database makes the note public as the
+  // action reaches the built app, stores the subject and finds no function, so it answers a failure
+  // and writes no visibility, which the stand-in reads back; then the database makes the note public as the
   // function's request and screening would, and the action's answer is replaced by its success.
   let publishedAs: unknown;
   await page.route("**/decks/**", async (route) => {
@@ -186,7 +196,7 @@ test("renames, decorates, publishes, makes private and deletes a note as the use
   });
   await publish.getByRole("button", { name: "공개", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("노트를 공개했어요");
-  expect(publishedAs).toMatchObject({ visibility: "private" });
+  expect(publishedAs).toMatchObject({ visibility: "private", subject: "other_language" });
   expect(await stored()).toMatchObject({ visibility: "public", description: "고양이와 개" });
   await page.unroute("**/decks/**");
   await page.reload();
@@ -342,8 +352,12 @@ test("shows a note the server is still checking as waiting, never as public, and
   await db.from("profiles").upsert({ display_name: "가람" }, { onConflict: "user_id" });
 
   await page.goto(`/decks/${deckId}`);
+  await onPolicyDay(page);
   await choose(page, "노트 공개");
   const publish = page.getByRole("dialog", { name: '"Waiting" 공개' });
+  // A press on the words, as the radio itself is drawn by them.
+  await publish.getByText("다른 언어", { exact: true }).click();
+  await expect(publish.getByRole("radio", { name: "다른 언어", exact: true })).toBeChecked();
   await publish.getByRole("checkbox").check();
   // As the stand-in above, the stack runs no Edge runtime: the database leaves the note held, as
   // the screening of a flagged note does, and the action's answer is replaced by the waiting one

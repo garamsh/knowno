@@ -14,6 +14,7 @@ import { signedInCookies } from "@/testing/session";
 import { decorateDeck } from "../decorate-deck";
 import { deleteDeck } from "../delete-deck";
 import { publishDeck, unpublishDeck } from "../publish-deck";
+import type { DeckId } from "../library";
 import { readDeckList, readLibrary } from "../read-library";
 import { renameDeck } from "../rename-deck";
 
@@ -216,6 +217,53 @@ describe("노트 공개", () => {
       });
     }
     expect(publishNote.calls).toEqual([]);
+  });
+
+  it("stores the subject given before it publishes, alone, so the note's edit time stays, against none given", async () => {
+    db.seed("decks", deckRow("deck", "Deck"));
+    db.requests.length = 0;
+    expect(await publishDeck(uuidOf("deck"), "", undefined, "history_society")).toEqual({
+      saved: true,
+    });
+    expect(db.rows.decks[0]).toMatchObject({
+      subject: "history_society",
+      visibility: "public",
+      updated_at: deckRow("deck", "Deck").updated_at,
+    });
+    expect(db.requests.filter((request) => request.startsWith("PATCH"))).toEqual(["PATCH decks"]);
+    const library = await readLibrary([uuidOf("deck")] as DeckId[]);
+    expect(library).toMatchObject({ library: { decks: [{ subject: "history_society" }] } });
+
+    // Control: a publish given none leaves the one stored.
+    db.requests.length = 0;
+    expect(await publishDeck(uuidOf("deck"), "")).toEqual({ saved: true });
+    expect(db.rows.decks[0]).toMatchObject({ subject: "history_society" });
+    expect(db.requests.filter((request) => request.startsWith("PATCH"))).toEqual([]);
+  });
+
+  it("publishes nothing with a subject it does not know, or one the server does not take or takes of no live note of the user's", async () => {
+    db.seed("decks", deckRow("deck", "Deck"), deckRow("gone", "Gone", true), {
+      ...deckRow("foreign", "Foreign"),
+      user_id: otherUser.id,
+    });
+    expect(await publishDeck(uuidOf("deck"), "", undefined, "maths")).toMatchObject({
+      saved: false,
+    });
+    for (const deck of ["gone", "foreign"])
+      expect(await publishDeck(uuidOf(deck), "", undefined, "science")).toEqual({
+        saved: false,
+        message: "이 노트는 삭제됐어요. 다른 노트를 골라 주세요.",
+      });
+    server.use(
+      http.patch(`${supabaseUrl}/rest/v1/decks`, () =>
+        HttpResponse.json({ code: "23514", message: "x" }, { status: 400 }),
+      ),
+    );
+    expect(await publishDeck(uuidOf("deck"), "", undefined, "science")).toMatchObject({
+      saved: false,
+    });
+    expect(publishNote.calls).toEqual([]);
+    expect(db.rows.decks.map((row) => row.subject)).toEqual([undefined, undefined, undefined]);
   });
 
   it("publishes without writing a name when none is given, sending no description for an empty one, and refuses a deleted note", async () => {

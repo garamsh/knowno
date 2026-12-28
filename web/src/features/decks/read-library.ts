@@ -11,6 +11,7 @@ import { readUserId } from "@/supabase/session";
 import { type Content, parseCardContent } from "./card-content";
 import type { Card, CardEntry, CardId, Deck, DeckId, Library, Publication } from "./library";
 import { type MediaId, parseMediaId, signMedia } from "./media";
+import { parseSubject } from "./publishing";
 
 /** How long a deck's signed photo URL stays valid, in seconds. */
 const imageUrlSeconds = 60 * 60;
@@ -99,7 +100,7 @@ async function read<C extends CardEntry>(
       const query = supabase
         .from("decks")
         .select(
-          `id, name, publication, icon, image_media_id${described ? ", description" : ""}`,
+          `id, name, publication, icon, image_media_id${described ? ", description, subject" : ""}`,
           counted ? { count: "exact" } : {},
         )
         .eq("user_id", userId)
@@ -177,12 +178,14 @@ function parseDeck(row: unknown): Deck | null {
   // A key no cover is known by counts as none, so it makes no row unreadable.
   const icon = field(row, "icon");
   const description = field(row, "description");
+  const subject = parseSubject(field(row, "subject"));
   return {
     id: id as DeckId,
     name,
     publication,
     ...(typeof icon === "string" && { icon }),
     ...(typeof description === "string" && { description }),
+    ...(subject && { subject }),
   };
 }
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { AppIcon } from "@/design/app-icon";
+import { isPolicyInEffect } from "../policy-day";
 import type { Direction, SectionForm } from "../section-form";
 
 /** What a press of an item does, after which the menu closes unless it [stays] to show more. */
@@ -10,9 +11,6 @@ type Press = { pick: () => void; stays?: boolean };
 /** One item of the menu: a choice of the direction, a setting turned on or off, or an action. */
 type Item = { label: string } & Press &
   ({ role: "menuitemradio" | "menuitemcheckbox"; checked: boolean } | { role: "menuitem" });
-
-/** When the privacy policy that covers a card report takes effect, from which one is offered. */
-const cardReportsFrom = Date.parse("2027-01-04T00:00:00+09:00");
 
 /** A section of the list as its menu shows it. */
 export type MenuSection = {
@@ -33,8 +31,8 @@ export type MenuSection = {
 /**
  * The list's ⋯ menu: how the cards of its one section read, front and back, and, after the heavier
  * rule, "이 묶음 빼기" or "이 묶음 넣기"; with several [sections], each of them first, which shows
- * its own; and last the [retake] of the one photo and, from [cardReportsFrom], the [report] of a made
- * card.
+ * its own; and last the [retake] of the one photo and, once the policy that covers it is in effect,
+ * the [report] of a made card.
  */
 export function SectionMenu({
   noun,
@@ -142,7 +140,7 @@ export function SectionMenu({
         aria-label={`${noun} 작업`}
         disabled={disabled}
         onClick={() => {
-          setReportable(Date.now() >= cardReportsFrom);
+          setReportable(isPolicyInEffect());
           setOpen(!open);
           setChosen(null);
         }}
