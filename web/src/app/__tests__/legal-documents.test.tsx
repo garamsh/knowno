@@ -299,23 +299,44 @@ describe("the terms of service, for the paid plan", () => {
       plus.getByText(/구매한 앱 스토어\(App Store 또는 Google Play\)가 판매자로서 처리합니다/),
     ).toBeInTheDocument();
     expect(plus.getByText(/가격을 바꾸면 적용하기 전에/)).toBeInTheDocument();
-    expect(
-      plus.getByText(/환불이 처리되면 그 결제로 받은 플러스는 그때 끝나고/),
-    ).toBeInTheDocument();
+    expect(plus.getByText(/환불해서 플러스가 끝나면 무료 요금제로/)).toBeInTheDocument();
   });
 
-  it("cites 전자상거래법 제17조 for 청약철회 and sends a refund to the app store it was bought in", async () => {
+  it("cites 전자상거래법 제17조 for 청약철회 and claims no exclusion of it", async () => {
     await render(TermsPage, {});
 
-    const refund = within(screen.getByRole("region", { name: "환불과 청약철회" }));
-    expect(refund.getByText(/전자상거래법 제17조 제1항/)).toBeInTheDocument();
-    expect(refund.getByText(/제17조 제2항 제5호/)).toBeInTheDocument();
-    expect(refund.getByText(/제17조 제6항/)).toBeInTheDocument();
-    expect(refund.getByText(/reportaproblem\.apple\.com/)).toBeInTheDocument();
+    const refund = screen.getByRole("region", { name: "환불과 청약철회" });
+    expect(refund).toHaveTextContent("이하 “전자상거래법”");
+    expect(refund).toHaveTextContent("전자상거래법 제17조 제1항");
+    expect(refund).toHaveTextContent("제17조 제3항");
+    expect(refund).not.toHaveTextContent(/제17조 제2항|제17조 제6항|Paddle/);
+  });
+
+  it("states what is refunded, in full or by the time left, and whom to ask in each store", async () => {
+    await render(TermsPage, {});
+
+    const refund = screen.getByRole("region", { name: "환불과 청약철회" });
+    for (const sentence of [
+      "이미 결제한 기간이 끝날 때까지 플러스를 쓸 수 있습니다.",
+      "환불하면 플러스는 바로 끝납니다.",
+      "결제한 날부터 7일 안에 사진이나 PDF로 카드를 만들지 않았으면 전액을 환불합니다. 월간, 연간, 갱신 결제 모두 같습니다.",
+      "월간은 남은 기간만큼 환불합니다.",
+      "연간은 낸 돈에서 “쓴 날 수 × 7,900원 ÷ 30”을 뺀 금액을 환불합니다.",
+      "49,000원을 내고 60일을 썼으면 15,800원을 빼고 33,200원을 환불합니다.",
+      "위약금은 받지 않습니다.",
+      "환불한 뒤에는 원래 끝나는 날까지 다시 구독해도 플러스를 쓸 수 없습니다.",
+      "쓴 날 수는 결제한 날의 다음 날부터 환불을 요청한 날까지 세고, 환불액의 1원 미만은 올립니다.",
+      "Google Play에서 산 플러스는 sauce@garam.sh로 주문 번호를 보내 요청합니다.",
+      "환불은 Apple이 처리하고, 승인 여부와 금액도 Apple이 정합니다.",
+      "reportaproblem.apple.com",
+      "이 조항은 법이 정한 이용자의 권리를 줄이지 않습니다.",
+    ])
+      expect(refund).toHaveTextContent(sentence);
     expect(
-      refund.getByText(/Google Play에서 구매했다면 Google Play의 구매 내역에서/),
+      within(screen.getByRole("region", { name: "시행일" })).getByText(
+        "결제한 기간이 끝나기 전에도 플러스를 그만두고 환불받을 수 있게 하고, 환불 기준과 요청 방법을 바꿨습니다.",
+      ),
     ).toBeInTheDocument();
-    expect(refund.queryByText(/Paddle/)).not.toBeInTheDocument();
   });
 });
 
