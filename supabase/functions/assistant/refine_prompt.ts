@@ -17,6 +17,8 @@ export const UNSURE = "unsure";
 
 /** How the model says that the user's line asks for plainer words and nothing else. */
 export const PLAINER = "plainer";
+/** How it says that the line asks for anything else, or for something else too. */
+const OTHER = "other";
 
 /** The one tool the model answers with. */
 export const REFINE_TOOL = "refine_cards";
@@ -81,12 +83,18 @@ function requestOf(ask: Ask): string {
     case "text":
       return `The user wrote: ${
         JSON.stringify(ask.text)
-      }\nFirst say in asks what the line is after. Then change, split or take out cards as it asks. It makes no new card about anything else. When it asks for cards to go, put the number of each that fits in remove. When those are the cards that repeat each other, compare each card with every other, other_cards too, which are in the same set: two that ask the same thing in other words and have the same answer repeat each other, and the one with the higher number goes.
-When the line asks for cards that are easier to understand, only put what a card already says in plainer words:
+      }\nFirst say in asks what the line is after. Then do what stands under that name below, and nothing of what stands under the other.
+
+${OTHER}: the line asks for anything but plainer words alone.
+- Change, split or take out cards as it asks, every card that it fits. It makes no new card about anything else.
+- A line that asks for another language puts every card it speaks of in that language, all that the card says.
+- A line that names what to add, as an example, a term's meaning or a word in another language, gets what it names.
+- When it asks for cards to go, put the number of each that fits in remove. When those are the cards that repeat each other, compare each card with every other, other_cards too, which are in the same set: two that ask the same thing in other words and have the same answer repeat each other, and the one with the higher number goes.
+
+${PLAINER}: the line asks only that the cards be easier to understand. Put what a card already says in plainer words.
 - Add nothing: no meaning of a term, no example, no reason, no number, nothing in parentheses, no further sentence. This holds before what is said above of adding a term's meaning.
 - An answer that is a term or a name stays as it is, on the side it is on, and so does what a blank of a cloze or a table hides.
-- Send only a card with a hard sentence that you can say in everyday words with the same meaning, every condition and number kept. A question mark or another ending makes no card easier. Leave every other card, all of them if need be.
-A line that names what to add, as an example, a term's meaning or a word in another language, gets what it names.`;
+- Send only a card with a hard sentence that you can say in everyday words with the same meaning, every condition and number kept. A question mark or another ending makes no card easier. Leave every other card.`;
   }
 }
 
@@ -173,7 +181,7 @@ export function refineTool(kind: Ask["kind"]): ToolSpec {
           ? {
             asks: {
               type: "string",
-              enum: [PLAINER, "other"],
+              enum: [PLAINER, OTHER],
               description:
                 "plainer: the line asks only that the cards be easier to understand or said more simply, and names nothing to add. other: it asks for anything else, or for something else too.",
             },
