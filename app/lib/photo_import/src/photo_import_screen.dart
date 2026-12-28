@@ -8,6 +8,7 @@ import '../../deck/deck.dart';
 import '../../design/app_notice.dart';
 import '../../design/app_sheet.dart';
 import '../../l10n/app_localizations.dart';
+import 'extraction_client.dart';
 import 'failure.dart';
 import 'failure_message.dart';
 import 'failure_view.dart';
@@ -490,9 +491,7 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
     final decks = ref.watch(_decksProvider);
     final job = _job;
     final target = switch (decks) {
-      AsyncData(:final value) => value.where(
-        (deck) => deck.id == (job?.target ?? widget.deck),
-      ),
+      AsyncData(:final value) => value.where((deck) => deck.id == _target),
       _ => const <Deck>[],
     }.firstOrNull;
     final l10n = AppLocalizations.of(context);
@@ -573,6 +572,13 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
     );
   }
 
+  /// The note the cards go into, or null for a new one: the job's once there
+  /// is one, whose null is a new note chosen on the list.
+  DeckId? get _target => switch (_job) {
+    final job? => job.target,
+    null => widget.deck,
+  };
+
   /// Whether what is read are pages of a PDF.
   bool get _ofPdf => _pdf != null || (_job?.pdf ?? false);
 
@@ -588,7 +594,7 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
   List<FailureAction> _ways(AppLocalizations l10n, PhotoImportFailure failure) {
     final job = _job;
     // The note's cards are added another way, leaving this screen.
-    final deck = job?.target ?? widget.deck;
+    final deck = _target;
     final byHand = deck == null
         ? null
         : (
@@ -683,7 +689,7 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
   }
 
   /// Whether [count] cards may go: at once when there are none, else as the
-  /// user answers, since reading the photos again counts against today's
+  /// user answers, since reading the photos again counts against the plan's
   /// limit again.
   Future<bool> _discardConfirmed(int count) async {
     if (count == 0) return true;
@@ -693,7 +699,10 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
       title: l10n.discardImportTitle,
       consequence: _ofPdf
           ? l10n.discardPdfBody(count)
-          : l10n.discardImportBody(count),
+          : l10n.discardImportBody(count, switch (widget.imports.allowance) {
+              ExtractionAllowance(limit: _?, :final period) => period.name,
+              _ => 'unknown',
+            }),
       confirmLabel: l10n.discardImport,
     );
   }

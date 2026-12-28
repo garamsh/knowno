@@ -930,8 +930,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get discardImportTitle => '찾은 카드를 버릴까요?';
 
   @override
-  String discardImportBody(int count) {
-    return '찾은 카드 $count장이 사라져요. 다시 읽으면 오늘 사진 한도가 다시 쓰여요.';
+  String discardImportBody(int count, String period) {
+    String _temp0 = intl.Intl.selectLogic(period, {
+      'day': '오늘 ',
+      'month': '이번 달 ',
+      'other': '',
+    });
+    return '찾은 카드 $count장이 사라져요. 다시 읽으면 $_temp0사진 한도가 다시 쓰여요.';
   }
 
   @override

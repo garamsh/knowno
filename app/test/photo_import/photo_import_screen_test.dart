@@ -2084,7 +2084,7 @@ void main() {
           findsOneWidget,
         );
         expect(import.client.calls, isEmpty);
-        expect(_shown('Make cards from 1 page'), findsOneWidget);
+        expect(_shown('Make cards'), findsOneWidget);
         await import.close();
       },
     );
@@ -2147,7 +2147,7 @@ void main() {
         final pdf = FakePdf();
         await import.openPdf([pdf]);
         await import.page(2);
-        await tester.tap(_shown('Make cards from 1 page'));
+        await tester.tap(_shown('Make cards'));
         await import.frames();
         import.client.fail(const NoCardsFound());
         await tester.pumpAndSettle();
@@ -2172,7 +2172,7 @@ void main() {
         final pdf = FakePdf();
         await import.openPdf([pdf]);
         await import.page(2);
-        await tester.tap(_shown('Make cards from 1 page'));
+        await tester.tap(_shown('Make cards'));
         await import.frames();
         await import.back();
         expect(pdf.closed, 1);
@@ -3292,6 +3292,30 @@ void main() {
       },
     );
 
+    testWidgets(
+      'the line names what was last chosen, a new note too, also once the screen is left and opened again',
+      (tester) async {
+        final import = await _Import.open(tester);
+        await import.extract({'chien': 'dog'});
+
+        for (final (from, to, line) in [
+          ('Adds to the note French', 'Spanish', 'Adds to the note Spanish'),
+          ('Adds to the note Spanish', 'New note', 'Adds to New note'),
+          ('Adds to New note', 'French', 'Adds to the note French'),
+          ('Adds to the note French', 'New note', 'Adds to New note'),
+        ]) {
+          await import.tap(_shown(from));
+          await import.tap(_shown(to));
+          expect(_shown(line), findsOneWidget, reason: 'chose $to');
+        }
+
+        await import.back();
+        await import.reopen();
+        expect(_shown('Adds to New note'), findsOneWidget);
+        await import.close();
+      },
+    );
+
     testWidgets('a new deck is named when saving, and created only then', (
       tester,
     ) async {
@@ -3608,7 +3632,7 @@ void main() {
       const prompt = 'Discard the cards found?';
       const consequence =
           'The 2 cards found will be lost. Reading the photos again uses '
-          "today's photo limit again.";
+          'your photo limit again.';
 
       /// A list of three words, one left out and one edited, so a kept list
       /// shows both.
@@ -3631,6 +3655,59 @@ void main() {
         expect(import.hasPopped, isFalse);
         expect(import.included('cheval'), isFalse, reason: 'its check kept');
         expect(_shown('chiot'), findsOneWidget, reason: 'its edit kept');
+      }
+
+      for (final (plan, allowance, words) in [
+        (
+          'of a day',
+          const ExtractionAllowance(
+            limit: 30,
+            period: LimitPeriod.day,
+            used: 1,
+          ),
+          "today's photo limit",
+        ),
+        (
+          'of a month',
+          const ExtractionAllowance(
+            limit: 30,
+            period: LimitPeriod.month,
+            used: 1,
+          ),
+          "this month's photo limit",
+        ),
+        (
+          'without a limit',
+          const ExtractionAllowance(
+            limit: null,
+            period: LimitPeriod.month,
+            used: 1,
+          ),
+          'your photo limit',
+        ),
+        ('not known', null, 'your photo limit'),
+      ]) {
+        testWidgets('on a plan $plan it says $words is used again', (
+          tester,
+        ) async {
+          final import = await _Import.open(
+            tester,
+            before: (import) => import.client.todayAllowance = allowance,
+          );
+          await import.extract({'chat': 'cat'});
+
+          await import.tap(find.byTooltip('Close'));
+
+          expect(
+            _shown(
+              'The 1 card found will be lost. Reading the photos again uses '
+              '$words again.',
+            ),
+            findsOneWidget,
+          );
+          await import.tap(_shown('Discard'));
+          await import.close();
+        });
       }
 
       testWidgets(

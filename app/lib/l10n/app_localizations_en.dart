@@ -1000,14 +1000,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get discardImportTitle => 'Discard the cards found?';
 
   @override
-  String discardImportBody(int count) {
+  String discardImportBody(int count, String period) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
       other: 'The $count cards found will be lost.',
       one: 'The 1 card found will be lost.',
     );
-    return '$_temp0 Reading the photos again uses today\'s photo limit again.';
+    String _temp1 = intl.Intl.selectLogic(period, {
+      'day': 'today\'s',
+      'month': 'this month\'s',
+      'other': 'your',
+    });
+    return '$_temp0 Reading the photos again uses $_temp1 photo limit again.';
   }
 
   @override

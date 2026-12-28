@@ -227,7 +227,7 @@ function PagePicker({
           >
             {drawing !== null
               ? `준비하는 중 ${String(drawing)}/${count}`
-              : room > 1 && picked.length > 0
+              : room > 1 && picked.length > 1
                 ? `${count}쪽으로 카드 만들기`
                 : "카드 만들기"}
           </button>
