@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_choice.dart';
+import '../../design/app_icon.dart';
 import '../../design/app_list_row.dart';
 import '../../design/app_notice.dart';
 import '../../design/app_section_label.dart';
@@ -13,6 +14,7 @@ import 'legal.dart';
 import 'providers.dart';
 import 'plan.dart';
 import 'plan_controller.dart';
+import 'plus_page.dart';
 import 'purchase_store.dart';
 
 /// The name a user reads for [plan].
@@ -22,13 +24,12 @@ String planName(AppLocalizations l10n, Plan plan) => switch (plan) {
   Plan.pro => l10n.planPro,
 };
 
-/// 설정's first group, "내 플랜", as the server answers it: on the free plan
-/// the plan, the photos used and the limit, and 플러스 알아보기 where the
-/// build can sell; on a store
-/// subscription the plan, its next renewal, 구독 관리 and 구매 복원, with how
-/// to cancel and be refunded under them, and 환불 요청 where the App Store, which
-/// takes the request in the app, sold it; for an
-/// admin and a 무제한 holder the plan alone, with nothing to buy.
+/// 설정's first group, "내 플랜", as the server answers it: on the free plan the
+/// plan, the photos used and the limit, and 플러스 알아보기 where the build can sell;
+/// on a store subscription the plan, which opens the Plus page, its next
+/// renewal, 구독 관리 and 구매 복원, with how to cancel and be refunded under them, and
+/// 환불 요청 where the App Store, which takes the request in the app, sold it; for
+/// an admin and a 무제한 holder the plan alone, with nothing to buy.
 class PlanGroup extends ConsumerStatefulWidget {
   const PlanGroup({super.key});
 
@@ -81,6 +82,13 @@ class _PlanGroupState extends ConsumerState<PlanGroup> {
         AppListRow(
           title: planName(l10n, standing.plan),
           subtitle: _photos(l10n, standing),
+          trailing: standing.fromStore
+              ? AppIcon(
+                  AppGlyph.chevronRight,
+                  color: AppColors.of(context).muted,
+                )
+              : null,
+          onTap: standing.fromStore ? () => showPlusPage(context) : null,
         ),
         if (_end(l10n, standing) case final end?) AppListRow(title: end),
         if (offer != null)

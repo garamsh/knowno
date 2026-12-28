@@ -49,7 +49,7 @@ abstract final class AppFade {
   /// A row of a list, or an accent button's fill.
   static const held = 0.5;
 
-  /// An accent button's label.
+  /// An accent button's label, a link's, and a plan to choose.
   static const heldLabel = 0.45;
 }
 
@@ -193,6 +193,12 @@ abstract final class AppSize {
 
   /// The study progress bar's thickness.
   static const progress = 10.0;
+
+  /// The least height of a plan to choose, its line, and the line of the one
+  /// chosen.
+  static const planChoice = 76.0;
+  static const planLine = 1.5;
+  static const planLineChosen = 2.0;
 
   /// The tab bar's height, before a larger text size grows it.
   static const tabBar = 66.0;
@@ -665,6 +671,10 @@ final class AppColors extends ThemeExtension<AppColors> {
     required this.todayRing,
     required this.streakNumber,
     required this.deckPeach,
+    required this.plain,
+    required this.onPlain,
+    required this.plainMuted,
+    required this.plainLine,
   });
 
   /// Light tokens: navy ink on white surfaces over a pale blue ground, each
@@ -733,6 +743,10 @@ final class AppColors extends ThemeExtension<AppColors> {
     todayRing: Color(0xFFCF4434),
     streakNumber: Color(0xFF2140C0),
     deckPeach: Color(0xFFFFE3DC),
+    plain: Color(0xFFFFFFFF),
+    onPlain: Color(0xFF17181A),
+    plainMuted: Color(0xFF63666C),
+    plainLine: Color(0xFFE3E4E6),
   );
 
   /// Dark tokens: pale ink on deep navy surfaces, the primary lightened, and
@@ -801,6 +815,10 @@ final class AppColors extends ThemeExtension<AppColors> {
     todayRing: Color(0xFFFF9C8C),
     streakNumber: Color(0xFF9CC0FF),
     deckPeach: Color(0xFF4A3330),
+    plain: Color(0xFF121315),
+    onPlain: Color(0xFFF2F3F4),
+    plainMuted: Color(0xFFA4A8AF),
+    plainLine: Color(0xFF303338),
   );
 
   /// The screen's background, under every surface.
@@ -985,6 +1003,26 @@ final class AppColors extends ThemeExtension<AppColors> {
   /// The peach behind 말랑이's face beside the chat.
   final Color deckPeach;
 
+  /// The ground of the Plus page, which has no blue of its own (ADR 0361), its
+  /// text, its quieter text and the line around its boxes.
+  final Color plain;
+  final Color onPlain;
+  final Color plainMuted;
+  final Color plainLine;
+
+  /// These colours with the neutral ones in the places of the ground, the
+  /// surfaces, the text and the lines, for a screen drawn on [plain].
+  AppColors get onPlainGround => copyWith(
+    ground: plain,
+    surface: plain,
+    ink: onPlain,
+    ink2: plainMuted,
+    muted: plainMuted,
+    hairline: plainLine,
+    outline: plainLine,
+    brandTint: plainLine,
+  );
+
   /// The tokens of [context]'s theme.
   static AppColors of(BuildContext context) =>
       Theme.of(context).extension<AppColors>() ??
@@ -1055,6 +1093,10 @@ final class AppColors extends ThemeExtension<AppColors> {
     Color? todayRing,
     Color? streakNumber,
     Color? deckPeach,
+    Color? plain,
+    Color? onPlain,
+    Color? plainMuted,
+    Color? plainLine,
   }) => AppColors(
     ground: ground ?? this.ground,
     surface: surface ?? this.surface,
@@ -1119,6 +1161,10 @@ final class AppColors extends ThemeExtension<AppColors> {
     todayRing: todayRing ?? this.todayRing,
     streakNumber: streakNumber ?? this.streakNumber,
     deckPeach: deckPeach ?? this.deckPeach,
+    plain: plain ?? this.plain,
+    onPlain: onPlain ?? this.onPlain,
+    plainMuted: plainMuted ?? this.plainMuted,
+    plainLine: plainLine ?? this.plainLine,
   );
 
   @override
@@ -1189,6 +1235,10 @@ final class AppColors extends ThemeExtension<AppColors> {
       todayRing: mix(todayRing, other.todayRing),
       streakNumber: mix(streakNumber, other.streakNumber),
       deckPeach: mix(deckPeach, other.deckPeach),
+      plain: mix(plain, other.plain),
+      onPlain: mix(onPlain, other.onPlain),
+      plainMuted: mix(plainMuted, other.plainMuted),
+      plainLine: mix(plainLine, other.plainLine),
     );
   }
 }
@@ -1198,6 +1248,19 @@ final lightTheme = _theme(Brightness.light, AppColors.light);
 
 /// The dark theme.
 final darkTheme = _theme(Brightness.dark, AppColors.dark);
+
+/// The two themes of a screen drawn on [AppColors.plain].
+final _lightPlainTheme = _theme(
+  Brightness.light,
+  AppColors.light.onPlainGround,
+);
+final _darkPlainTheme = _theme(Brightness.dark, AppColors.dark.onPlainGround);
+
+/// The theme of a screen drawn on [AppColors.plain], by [brightness].
+ThemeData plainTheme(Brightness brightness) => switch (brightness) {
+  Brightness.light => _lightPlainTheme,
+  Brightness.dark => _darkPlainTheme,
+};
 
 ThemeData _theme(Brightness brightness, AppColors colors) {
   final scheme = ColorScheme(

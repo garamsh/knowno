@@ -26,8 +26,11 @@ Map<String, Object?> _row({
 };
 
 void main() {
-  Future<PlanStanding> read(Object? answer) =>
-      SupabasePlanServer(() async => answer, () async => null).read(_ada);
+  Future<PlanStanding> read(Object? answer) => SupabasePlanServer(
+    () async => answer,
+    () async => null,
+    () async => null,
+  ).read(_ada);
 
   test(
     'the free plan with its photos used and limit is read from the row',
@@ -128,9 +131,38 @@ void main() {
       SupabasePlanServer(
         () async => throw Exception('offline'),
         () async => null,
+        () async => null,
       ).read(_ada),
       throwsA(isA<PlanUnavailable>()),
     );
+  });
+
+  test("플러스's photos a month are the server plan pro's, and none where the server does not say", () async {
+    Future<int?> photos(Future<Object?> Function() limits) =>
+        SupabasePlanServer(
+          () async => null,
+          () async => null,
+          limits,
+        ).plusPhotos();
+    Map<String, Object?> row(String plan, int limit, [String? period]) => {
+      'plan': plan,
+      'photo_limit': limit,
+      'period': period ?? 'month',
+    };
+
+    expect(await photos(() async => [row('free', 3), row('pro', 120)]), 120);
+    for (final answer in [
+      null,
+      <Object?>[],
+      [row('free', 3)],
+      [row('pro', 9, 'day')],
+      [
+        {'plan': 'pro'},
+      ],
+    ]) {
+      expect(await photos(() async => answer), isNull, reason: '$answer');
+    }
+    expect(await photos(() async => throw Exception('no function')), isNull);
   });
 
   group('sync', () {
@@ -151,6 +183,7 @@ void main() {
       return SupabasePlanServer(
         () async => [_row()],
         () => functions.invoke(storeSyncFunction),
+        () async => null,
       );
     }
 
@@ -185,6 +218,7 @@ void main() {
       final server = SupabasePlanServer(
         () async => [_row()],
         () async => throw http.ClientException('offline'),
+        () async => null,
       );
 
       await server.sync();

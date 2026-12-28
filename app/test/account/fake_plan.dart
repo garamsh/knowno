@@ -39,6 +39,12 @@ class FakePlanServer implements PlanServer {
     onSync?.call();
   }
 
+  /// What [plusPhotos] answers.
+  int? plusLimit = 100;
+
+  @override
+  Future<int?> plusPhotos() async => plusLimit;
+
   @override
   Future<PlanStanding> read(UserId user) async {
     reads.add(user);
@@ -74,6 +80,9 @@ class FakePurchaseStore implements PurchaseStore {
   var holds = false;
   PurchaseOutcome purchase = const Purchased();
 
+  /// While set, [offer] answers only once this completes.
+  Completer<void>? offering;
+
   /// Holds each [buy] until the test completes it; null holds none.
   Completer<void>? paying;
   RestoreOutcome restoreOutcome = RestoreOutcome.restored;
@@ -102,6 +111,7 @@ class FakePurchaseStore implements PurchaseStore {
   @override
   Future<List<PlusPackage>> offer() async {
     offers++;
+    await offering?.future;
     return packages;
   }
 
@@ -128,6 +138,12 @@ class FakePurchaseStore implements PurchaseStore {
 
   @override
   Future<PlusStore?> boughtHere() async => soldBy;
+
+  /// What [heldPeriod] answers.
+  PlusPeriod? period;
+
+  @override
+  Future<PlusPeriod?> heldPeriod() async => period;
 
   @override
   Future<RefundOutcome> requestRefund() async {

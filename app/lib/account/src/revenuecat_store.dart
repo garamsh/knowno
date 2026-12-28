@@ -6,7 +6,7 @@ import 'account_state.dart';
 import 'config.dart';
 import 'purchase_store.dart';
 
-/// The packages the purchase sheet sells, by RevenueCat's identifiers, and the
+/// The packages the Plus page sells, by RevenueCat's identifiers, and the
 /// entitlement each gives.
 const plusPackageIds = {
   PlusPeriod.month: r'$rc_monthly',
@@ -175,6 +175,23 @@ final class RevenueCatPurchaseStore implements PurchaseStore {
         PlusStore.googlePlay,
       _ => null,
     };
+  }
+
+  @override
+  Future<PlusPeriod?> heldPeriod() async {
+    final held = await _heldPlus();
+    if (held == null) return null;
+    if (_packages.isEmpty) await offer();
+    // A package's product is a store product, and on Google Play its base plan
+    // after a colon, which the entitlement names apart.
+    final product = switch (held.productPlanIdentifier) {
+      null => held.productIdentifier,
+      final plan => '${held.productIdentifier}:$plan',
+    };
+    for (final MapEntry(key: period, value: package) in _packages.entries) {
+      if (package.storeProduct.identifier == product) return period;
+    }
+    return null;
   }
 
   @override
