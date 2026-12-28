@@ -2,7 +2,7 @@
 
 use crate::{
     Error, FuzzFactor, MemoryState, Quantity, Rating, Review, SECONDS_PER_DAY, StudyDay, Timestamp,
-    check, fsrs, fsrs7, replay,
+    check, fsrs, fsrs7, replay, review,
 };
 
 /// A version of the FSRS memory model, with its default parameters.
@@ -145,6 +145,32 @@ impl Memory {
         }
     }
 
+    /// The memory `answer` leaves: a reviewed card's by its own model, a new card's by `model`.
+    pub(crate) fn after(
+        state: Option<&Memory>,
+        answer: Review,
+        model: Model,
+    ) -> Result<Memory, Error> {
+        let fsrs6 = |state: Option<&MemoryState>| {
+            review(state, answer.rating, answer.at, None).map(|(next, _)| Memory::Fsrs6(next))
+        };
+        match (state, model) {
+            (Some(Memory::Fsrs6(state)), _) => fsrs6(Some(state)),
+            (Some(Memory::Fsrs7(state)), _) => {
+                Fsrs7State::after(Some(state), answer).map(Memory::Fsrs7)
+            }
+            (None, Model::Fsrs6) => fsrs6(None),
+            (None, Model::Fsrs7) => Fsrs7State::after(None, answer).map(Memory::Fsrs7),
+        }
+    }
+
+    pub(crate) fn last_review(&self) -> Timestamp {
+        match self {
+            Memory::Fsrs6(state) => state.last_review,
+            Memory::Fsrs7(state) => state.last_review,
+        }
+    }
+
     /// Probability of recall at `now`: FSRS-6 counts whole elapsed days, FSRS-7 seconds.
     pub fn retrievability(&self, now: Timestamp) -> Result<f64, Error> {
         match self {
@@ -153,7 +179,7 @@ impl Memory {
         }
     }
 
-    fn due(&self, fuzz: Option<FuzzFactor>) -> Timestamp {
+    pub(crate) fn due(&self, fuzz: Option<FuzzFactor>) -> Timestamp {
         let (days, last_review) = match self {
             Memory::Fsrs6(state) => (fsrs::interval_days(state.stability), state.last_review),
             Memory::Fsrs7(state) => (fsrs::whole_days(state.memory.interval()), state.last_review),

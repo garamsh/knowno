@@ -26,9 +26,9 @@ export 'src/providers.dart'
         studyZoneProvider;
 export 'src/overview.dart' show DeckProgress;
 export 'src/progress_counter.dart' show ProgressBuilder, ProgressCounter;
-export 'src/rust/api/engine.dart' show Answer;
+export 'src/rust/api/engine.dart' show Answer, Model;
 export 'src/queue.dart' show localOffsetAt;
-export 'src/scheduler.dart' show Scheduler;
+export 'src/scheduler.dart' show Scheduler, StudiedCard;
 export 'src/streak_days.dart' show DayPainter, StreakDays;
 export 'src/study_days.dart'
     show DayMet, DayMissed, DayPartly, DayRest, DayState;

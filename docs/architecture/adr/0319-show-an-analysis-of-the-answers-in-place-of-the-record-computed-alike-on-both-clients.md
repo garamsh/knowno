@@ -1,6 +1,6 @@
 # ADR 0319: Show an analysis of the answers in place of the record, computed alike on both clients
 
-> Status: accepted
+> Status: accepted; superseded in part by [ADR 0357](0357-count-the-cards-of-each-day-ahead-as-that-day-will-take-them-each-day-before-it-finished.md) where it says what the days ahead count
 > Date: 2026-12-27
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

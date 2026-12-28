@@ -13,13 +13,13 @@ type Case = {
   now: string;
   /** Asia/Seoul where absent. */
   timeZone?: string;
+  ahead: number[];
   cards: {
     id: string;
     count?: number;
     deck: string;
     progress: CardProgress;
     recall?: number;
-    due?: string;
   }[];
   series: { card: string; from: string; answers: string }[];
   answers: { card: string; at: string; know: boolean; seconds: number }[];
@@ -43,7 +43,6 @@ function cardsOf(spec: Case): AnalysisCard[] {
       deckId: card.deck,
       progress: card.progress,
       ...(card.recall === undefined ? {} : { recall: card.recall }),
-      ...(card.due === undefined ? {} : { due: Date.parse(card.due) }),
     })),
   );
 }
@@ -81,6 +80,7 @@ describe("the 분석 page's numbers, from the fixture the app is tested on", () 
       answersOf(spec),
       Date.parse(spec.now),
       spec.timeZone ?? "Asia/Seoul",
+      spec.ahead,
     );
     const { suggestion } = analysis;
 

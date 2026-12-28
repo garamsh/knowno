@@ -97,6 +97,32 @@ pub struct Repeat {
     pub early: bool,
 }
 
+/// A card once a study day ahead is over.
+pub struct Studied {
+    /// Its memory's parts.
+    pub memory: MemoryParts,
+    /// When it is next due.
+    pub due: i64,
+    /// Whether it was missed at its first answer of the day.
+    pub missed: bool,
+    /// How many answers the day took for it.
+    pub answers: u32,
+}
+
+/// A study day ahead, and how its cards are expected to be answered.
+pub struct DayAhead {
+    /// When its cards are first answered.
+    pub at: i64,
+    /// When its study is over.
+    pub until: i64,
+    /// When the next day begins.
+    pub end: i64,
+    /// The share of the cards missed at their first answer of the day, from 0 to 1.
+    pub misses: f64,
+    /// How many cards of the kind the days ahead before this one took.
+    pub before: u32,
+}
+
 /// A card as today's list reads it: when it is due, `None` for a card never reviewed, and its
 /// reviews, in any order, those outside the study day included or not.
 pub struct TodayCard {
@@ -197,6 +223,21 @@ pub fn repeat_at(
     Ok(engine::repeat_at(before.as_ref(), &answers, day, model.into())?.map(Repeat::from))
 }
 
+/// Studies `cards` through a `day` ahead under `model`, the account's latest: each its memory, or
+/// `None` for a new card. Returns each as the day is expected to leave it, in the order given.
+pub fn study_ahead(
+    cards: Vec<Option<MemoryParts>>,
+    day: DayAhead,
+    model: Model,
+) -> Result<Vec<Studied>, EngineError> {
+    let cards = cards
+        .into_iter()
+        .map(|memory| memory.map(engine::Memory::try_from).transpose())
+        .collect::<Result<Vec<_>, _>>()?;
+    let studied = engine::study_ahead(&cards, day.into(), model.into())?;
+    Ok(studied.into_iter().map(Studied::from).collect())
+}
+
 /// Where each card stands in the list of the study day from `day_start`, inclusive, to
 /// `day_end`, exclusive, in the order given. Dart calls it synchronously.
 #[flutter_rust_bridge::frb(sync)]
@@ -225,6 +266,29 @@ impl From<engine::Repeat> for Repeat {
             at: repeat.at.0,
             known: repeat.known,
             early: repeat.early,
+        }
+    }
+}
+
+impl From<engine::Studied> for Studied {
+    fn from(studied: engine::Studied) -> Self {
+        Studied {
+            memory: studied.schedule.memory.into(),
+            due: studied.schedule.due.0,
+            missed: studied.missed,
+            answers: studied.answers,
+        }
+    }
+}
+
+impl From<DayAhead> for engine::DayAhead {
+    fn from(day: DayAhead) -> Self {
+        engine::DayAhead {
+            at: engine::Timestamp(day.at),
+            until: engine::Timestamp(day.until),
+            end: engine::Timestamp(day.end),
+            misses: day.misses,
+            before: day.before,
         }
     }
 }

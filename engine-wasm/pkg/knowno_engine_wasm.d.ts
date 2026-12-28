@@ -21,6 +21,28 @@ export interface TodayCard {
 }
 
 /**
+ * A card once a study day ahead is over.
+ */
+export interface Studied {
+    /**
+     * Its memory's parts.
+     */
+    memory: MemoryParts;
+    /**
+     * When it is next due.
+     */
+    due: bigint;
+    /**
+     * Whether it was missed at its first answer of the day.
+     */
+    missed: boolean;
+    /**
+     * How many answers the day took for it.
+     */
+    answers: number;
+}
+
+/**
  * A card's next showing within the study day it was answered in.
  */
 export interface Repeat {
@@ -83,6 +105,36 @@ export interface Schedule {
      * When the card is next due.
      */
     due: bigint;
+}
+
+/**
+ * A study day ahead, and its cards of one kind, reviewed or new.
+ */
+export interface DayAhead {
+    /**
+     * The cards, each its memory, or `null` for a new card.
+     */
+    cards: (MemoryParts | null)[];
+    /**
+     * When its cards are first answered.
+     */
+    at: bigint;
+    /**
+     * When its study is over.
+     */
+    until: bigint;
+    /**
+     * When the next day begins.
+     */
+    end: bigint;
+    /**
+     * The share of the cards missed at their first answer of the day, from 0 to 1.
+     */
+    misses: number;
+    /**
+     * How many cards of the kind the days ahead before this one took.
+     */
+    before: number;
 }
 
 /**
@@ -276,6 +328,12 @@ export function reviewNewCard(answer: Answer, at: bigint, fuzzFactor?: number | 
 export function schedule(history: FuzzedReviewRecord[], changes: ModelChange[]): Outcome<Schedule | null>;
 
 /**
+ * Studies the cards of a `day` ahead under `model`, the account's latest, and returns each as the
+ * day is expected to leave it, in the order given.
+ */
+export function studyAhead(day: DayAhead, model: Model): Outcome<Studied[]>;
+
+/**
  * Where each card stands in the list of the study day from `dayStart`, inclusive, to `dayEnd`,
  * exclusive, in the order given.
  */
@@ -298,6 +356,7 @@ export interface InitOutput {
     readonly reviewCard: (a: number, b: number, c: number, d: bigint, e: number, f: number) => void;
     readonly reviewNewCard: (a: number, b: number, c: bigint, d: number, e: number) => void;
     readonly schedule: (a: number, b: number, c: number, d: number, e: number) => void;
+    readonly studyAhead: (a: number, b: number, c: number) => void;
     readonly todaysList: (a: number, b: number, c: number, d: bigint, e: bigint) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;

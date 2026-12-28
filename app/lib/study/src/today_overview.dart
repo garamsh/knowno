@@ -162,7 +162,12 @@ class _TodayOverviewReaderState extends ConsumerState<TodayOverviewReader>
     return TodayOverview(
       count: today.count,
       streak: streakOf(states),
-      nextReview: nextReviewOf(today.states.values, today.day, offsetAt: zone),
+      nextReview: nextReviewOf(
+        today.states.values,
+        today.day,
+        reviews: today.load.reviews(today.dailyMinutes),
+        offsetAt: zone,
+      ),
       days: [for (final day in days) studyDateOf(day, zone)],
       studied: studied,
       grass: grassWith(

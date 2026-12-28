@@ -22,6 +22,17 @@ import 'study_storage.dart';
 /// Schedules every review one day out, at once.
 class _InstantScheduler implements Scheduler {
   @override
+  Future<List<StudiedCard>> studyAhead(
+    List<CardState?> cards,
+    Model model, {
+    required DateTime at,
+    required DateTime until,
+    required DateTime dayEnd,
+    required double misses,
+    required int before,
+  }) => throw UnimplementedError('sessions read no days ahead');
+
+  @override
   DayRepeat? repeatAt(
     CardState? before,
     List<GivenAnswer> answers,

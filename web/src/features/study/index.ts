@@ -17,7 +17,7 @@ export { countDay, dayPlanOf, leftOf } from "./today-list";
 export { repeatAt } from "./waiting-cards";
 export { calendarDate, recordDays } from "./stats";
 export { tomorrowOf } from "./tomorrow";
-export { type MinutesPlan, sessionMinutes } from "./study-time";
+export { dailyReviews, type MinutesPlan, sessionMinutes } from "./study-time";
 export { studyDecks, studyHref, studyReturn } from "./study-address";
 export { parseTimeZone, timeZoneCookie, timeZoneScript } from "./time-zone";
 export { currentHeight, previousHeight } from "./components/card-height";

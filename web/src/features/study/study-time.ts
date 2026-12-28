@@ -140,44 +140,63 @@ function answerMs(
 }
 
 /**
+ * How the user answers, from their own answers and the defaults they start at (ADR 0335): the time
+ * of a card's first answer and of any later one, in milliseconds, and the shares of new cards
+ * missed at their first answer and of review cards at their first of a day.
+ */
+export type Habits = {
+  firstMs: number;
+  laterMs: number;
+  newMisses: number;
+  reviewMisses: number;
+};
+
+/** The user's `Habits` after [days], the study days of the window, oldest first. */
+export function habitsOf(days: readonly StudyDayTotal[]): Habits {
+  return {
+    firstMs: own(
+      days,
+      (day) => day.firstMs,
+      (day) => day.firstAnswers,
+      defaultAnswerMs,
+    ),
+    laterMs: own(
+      days,
+      (day) => day.reviewMs,
+      (day) => day.reviews,
+      defaultAnswerMs,
+    ),
+    newMisses: own(
+      days,
+      (day) => day.firstMisses,
+      (day) => day.firstAnswers,
+      defaultNewMissPercent / 100,
+    ),
+    reviewMisses: own(
+      days,
+      (day) => day.reviewMisses,
+      (day) => day.reviewCards,
+      defaultReviewMissPercent / 100,
+    ),
+  };
+}
+
+/**
  * The user's pace after [days], the study days of the window, oldest first, scheduled by [model]:
  * the answers a card of each kind is expected to take in a day, by how often the user misses the
  * kind's first and how the day shows a card again (ADR 0329), at the time the user's own answers
  * take (ADR 0335).
  */
 export function paceOf(days: readonly StudyDayTotal[], model: Model): Pace {
-  const first = own(
-    days,
-    (day) => day.firstMs,
-    (day) => day.firstAnswers,
-    defaultAnswerMs,
-  );
-  const later = own(
-    days,
-    (day) => day.reviewMs,
-    (day) => day.reviews,
-    defaultAnswerMs,
-  );
-  const newMisses = own(
-    days,
-    (day) => day.firstMisses,
-    (day) => day.firstAnswers,
-    defaultNewMissPercent / 100,
-  );
-  const reviewMisses = own(
-    days,
-    (day) => day.reviewMisses,
-    (day) => day.reviewCards,
-    defaultReviewMissPercent / 100,
-  );
+  const { firstMs, laterMs, newMisses, reviewMisses } = habitsOf(days);
   // A missed card is shown until it is known.
   const untilKnown = 100 / missedRecallPercent;
   // Under FSRS-7 a new card missed first comes once more within the day after that, and is shown
   // until it is known again when it is missed then.
   const onceMore = model === "fsrs7" ? 1 + ((100 - knownRecallPercent) / 100) * untilKnown : 0;
   return {
-    reviewMs: Math.round(later * (1 + reviewMisses * untilKnown)),
-    firstMs: Math.round(first + later * newMisses * (untilKnown + onceMore)),
+    reviewMs: Math.round(laterMs * (1 + reviewMisses * untilKnown)),
+    firstMs: Math.round(firstMs + laterMs * newMisses * (untilKnown + onceMore)),
   };
 }
 
@@ -267,7 +286,7 @@ export function dailyReviews(load: DayLoad, minutes: number): number {
 }
 
 /**
- * The cards the study day after [days] is expected to take at [dailyMinutes] a day, and their whole
+ * The review and the new cards the study day after [days] is expected to take at [dailyMinutes] a day, and their whole
  * minutes, rounded up: of [due] reviews due before it ends and [unstarted] cards never answered,
  * across every deck. [days] are the study days of the window, oldest first, today's the last,
  * scheduled by [model].
@@ -280,11 +299,11 @@ export function dayAfter(
     dailyMinutes,
     model,
   }: { due: number; unstarted: number; dailyMinutes: number; model: Model },
-): { cards: number; minutes: number } {
+): { reviews: number; fresh: number; minutes: number } {
   const load = dayLoad(days, due, model);
   const reviews = Math.min(due, dailyReviews(load, dailyMinutes));
   const fresh = Math.min(unstarted, dailyNewCards(load, dailyMinutes));
-  return { cards: reviews + fresh, minutes: sessionMinutes(reviews, fresh, load.pace) };
+  return { reviews, fresh, minutes: sessionMinutes(reviews, fresh, load.pace) };
 }
 
 /**

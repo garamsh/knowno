@@ -18,6 +18,17 @@ import 'fixtures.dart';
 /// throws an error that is not a `StudyFailure`.
 class _FirstCallBreaks implements Scheduler {
   @override
+  Future<List<StudiedCard>> studyAhead(
+    List<CardState?> cards,
+    Model model, {
+    required DateTime at,
+    required DateTime until,
+    required DateTime dayEnd,
+    required double misses,
+    required int before,
+  }) => throw UnimplementedError('sessions read no days ahead');
+
+  @override
   DayRepeat? repeatAt(
     CardState? before,
     List<GivenAnswer> answers,
@@ -58,6 +69,17 @@ class _FirstCallBreaks implements Scheduler {
 /// Schedules every review one day out; while [hold] has a write held, each
 /// review waits for it to be let go.
 class _HeldScheduler implements Scheduler {
+  @override
+  Future<List<StudiedCard>> studyAhead(
+    List<CardState?> cards,
+    Model model, {
+    required DateTime at,
+    required DateTime until,
+    required DateTime dayEnd,
+    required double misses,
+    required int before,
+  }) => throw UnimplementedError('sessions read no days ahead');
+
   @override
   DayRepeat? repeatAt(
     CardState? before,

@@ -62,13 +62,14 @@ export function deckProgress(cards: Iterable<{ id: CardId }>, states: CardStates
 
 /**
  * The first study day after [today], within `chartDays` of it, on which one of the stored
- * [states] falls due in [timeZone]: how many days after [today] it is, and how many cards fall due
- * in it; null when none does.
+ * [states] falls due in [timeZone]: how many days after [today] it is, and how many cards that day
+ * takes of those that fall due in it, [reviews] at most (`dailyReviews`); null when none does.
  */
 export function nextReviewOf(
   states: Iterable<CardState>,
   today: StudyDay,
   timeZone: string,
+  reviews: number,
 ): { after: number; cards: number } | null {
   const ends = [today.end];
   while (ends.length < chartDays) {
@@ -81,5 +82,5 @@ export function nextReviewOf(
     if (index > 0) counts[index] = (counts[index] ?? 0) + 1;
   }
   const after = counts.findIndex((count, index) => index > 0 && count > 0);
-  return after > 0 ? { after, cards: counts[after] ?? 0 } : null;
+  return after > 0 ? { after, cards: Math.min(counts[after] ?? 0, reviews) } : null;
 }

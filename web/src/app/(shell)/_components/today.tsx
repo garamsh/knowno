@@ -17,6 +17,7 @@ import {
 } from "@/features/decks";
 import {
   countDay,
+  dailyReviews,
   dayPlanOf,
   keepGoals,
   nextReviewOf,
@@ -135,7 +136,7 @@ export async function Today() {
   // Today's list places the cards, as the study page and the phone do, so the counts agree.
   const engine = await readyServerEngine();
   if ("failure" in engine) return counted(engine.failure);
-  const { day, states, load, answers, timeZone } = today.today;
+  const { day, states, load, dailyMinutes, answers, timeZone } = today.today;
   const plan = dayPlanOf(cards, states, day, answers);
   const reads = await keepGoals(today.today, cards, plan);
   // A goal not kept now is kept by the next page that reads the day.
@@ -150,7 +151,7 @@ export async function Today() {
 
   if (total === 0) {
     const studied = new Set(answers.map((answer) => answer.cardId)).size;
-    const next = nextReviewOf(stored, day, timeZone);
+    const next = nextReviewOf(stored, day, timeZone, dailyReviews(load, dailyMinutes));
     const nextDay =
       next &&
       (next.after === 1

@@ -1,5 +1,6 @@
 //! FSRS-6 and FSRS-7 scheduling: a card's memory state and next due time from its review history,
-//! and today's list: the cards a study day still holds, from its reviews.
+//! and today's list: the cards a study day still holds, from its reviews. A study day not studied
+//! yet is studied ahead by [`study_ahead`].
 //!
 //! Card text markup, a Markdown subset and Anki's cloze syntax, is parsed by [`parse_markup`].
 //!
@@ -11,12 +12,14 @@
 
 use std::fmt;
 
+mod ahead;
 mod fsrs;
 mod fsrs7;
 mod markup;
 mod schedule;
 mod today;
 
+pub use ahead::{DayAhead, Studied, study_ahead};
 pub use markup::{
     Block, Cloze, Document, Inline, List, ListItem, SubList, escape_literal, parse_markup,
 };
