@@ -471,7 +471,7 @@ describe("the privacy policy", () => {
     // A paragraph or row holds more than the sentence asserted, so these match by presence.
     expect(
       retention.getByText(
-        /다만 데이터베이스 백업에는 지운 정보가 길게는 60일쯤, 서버에 두었던 사진과 음성은 지운 뒤에도 복구용 사본으로 30일쯤 더 남았다가 자동으로 지워집니다./,
+        /데이터베이스 백업에는 지운 정보가 길게는 60일쯤, 서버에 두었던 사진과 음성은 지운 뒤에도 복구용 사본으로 30일쯤 더 남았다가 자동으로 지워집니다./,
       ),
     ).toBeInTheDocument();
     expect(
@@ -715,5 +715,28 @@ describe("the legal documents, on making cards from a PDF", () => {
       "사진이나 PDF로 카드를 만들면 AI 모델이 내용을 읽어 카드 후보를 만듭니다.",
     );
     expect(document.body).toHaveTextContent("사진과 PDF로 카드를 만드는 한도가 더 크고,");
+  });
+});
+
+describe("the privacy policy, on the records kept after the account is deleted", () => {
+  it("names the law, the periods and the items, and promises no deletion of all data", async () => {
+    await render(PrivacyPage, {});
+
+    const retention = screen.getByRole("region", { name: "보유 기간과 파기" });
+    for (const sentence of [
+      "다만 법에 따라 보관하는 기록은 제외합니다.",
+      "같은 법 시행령 제6조에 따라 계정을 삭제해도 다음 기간 동안 보관합니다.",
+      "계약 또는 청약철회 등에 관한 기록: 5년",
+      "대금결제 및 재화등의 공급에 관한 기록: 5년",
+      "소비자의 불만 또는 분쟁처리에 관한 기록: 3년",
+      "이 기록에는 계정 식별자, 이메일 주소, 주문 번호,",
+    ])
+      expect(retention).toHaveTextContent(sentence);
+    expect(screen.getByRole("region", { name: "이용자의 권리와 행사 방법" })).not.toHaveTextContent(
+      "모든 데이터",
+    );
+    expect(screen.getByRole("region", { name: "시행일과 변경" })).toHaveTextContent(
+      "계정을 삭제해도 법에 따라 보관하는 거래 기록과 그 보관 기간, 근거 법을 더했습니다.",
+    );
   });
 });
