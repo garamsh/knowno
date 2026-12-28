@@ -249,7 +249,6 @@ Deno.test("an entitlement past its end is applied with that end, renewing until 
     const key of [
       "unsubscribe_detected_at",
       "billing_issues_detected_at",
-      "refunded_at",
       "auto_resume_date",
     ]
   ) {
@@ -285,6 +284,24 @@ async function renewsWith(
   return renews;
 }
 
+/** What is applied for `plus` sold by [product] until [expires_date], given [subscriptions]. */
+async function appliedWith(
+  product: string,
+  expires_date: string | null,
+  subscriptions: Record<string, unknown>,
+) {
+  const state = fake({
+    revenuecat: {
+      subscriber: {
+        entitlements: { plus: { product_identifier: product, expires_date } },
+        subscriptions,
+      },
+    },
+  });
+  await call(state);
+  return applied(state);
+}
+
 Deno.test("an entitlement whose subscription is not answered, is granted by RevenueCat or is prepaid does not renew", async () => {
   const bought = { store: "play_store", period_type: "normal" };
   assert.equal(await renewsWith("plus", { plus: bought }), true, "control");
@@ -312,11 +329,119 @@ Deno.test("a Google Play subscription is found by its id, whether the entitlemen
     const plus = { store: "play_store", product_plan_identifier: "monthly" };
     assert.equal(await renewsWith(product, { plus }), true, product);
     assert.equal(
-      await renewsWith(product, { plus: { ...plus, refunded_at: PAST } }),
+      await renewsWith(product, {
+        plus: { ...plus, unsubscribe_detected_at: PAST },
+      }),
       false,
-      `${product}, refunded`,
+      `${product}, cancelled`,
     );
   }
+});
+
+const BOUGHT = "2026-10-20T12:00:00Z";
+const bought = {
+  store: "app_store",
+  period_type: "normal",
+  purchase_date: BOUGHT,
+  expires_date: FUTURE,
+};
+
+Deno.test("a refund ends the plan at the refund, whatever end is still said, in either store", async () => {
+  for (const product of ["app.knowno.plus.yearly", "plus:yearly"]) {
+    const key = product.split(":")[0];
+    for (const said of [FUTURE, null]) {
+      assert.deepEqual(
+        await appliedWith(product, said, {
+          [key]: { ...bought, expires_date: said, refunded_at: PAST },
+        }),
+        [{ plan: "pro", ends_at: iso(PAST), renews: false }],
+        `${product}, ${said}`,
+      );
+    }
+    assert.deepEqual(
+      await appliedWith(product, FUTURE, { [key]: bought }),
+      [{ plan: "pro", ends_at: iso(FUTURE), renews: true }],
+      `control: ${product}, not refunded`,
+    );
+  }
+});
+
+Deno.test("a refund in a grace period ends the plan at the refund, and one after the end moves nothing", async () => {
+  const graced = {
+    ...bought,
+    expires_date: BOUGHT,
+    grace_period_expires_date: FUTURE,
+  };
+  const state = fake({
+    revenuecat: subscriber({
+      expires_date: BOUGHT,
+      grace_period_expires_date: FUTURE,
+    }, { ...graced, refunded_at: PAST }),
+  });
+  await call(state);
+  assert.deepEqual(applied(state), [
+    { plan: "pro", ends_at: iso(PAST), renews: false },
+  ]);
+  assert.deepEqual(
+    await appliedWith("plus", PAST, {
+      plus: { ...bought, expires_date: PAST, refunded_at: FUTURE },
+    }),
+    [{ plan: "pro", ends_at: iso(PAST), renews: false }],
+  );
+});
+
+Deno.test("a refund from before the last purchase of the subscription, renewed or bought again, changes nothing", async () => {
+  const again = { ...bought, purchase_date: PAST };
+  assert.deepEqual(
+    await appliedWith("plus", FUTURE, {
+      plus: { ...again, refunded_at: BOUGHT },
+    }),
+    [{ plan: "pro", ends_at: iso(FUTURE), renews: true }],
+  );
+  assert.deepEqual(
+    await appliedWith("plus", FUTURE, {
+      plus: { ...again, refunded_at: PAST },
+    }),
+    [{ plan: "pro", ends_at: iso(PAST), renews: false }],
+    "control: a refund no earlier than the purchase is that purchase's",
+  );
+});
+
+Deno.test("another subscription that runs keeps the plan until its own end while the entitlement names the refunded one", async () => {
+  const YEAR = "2027-11-01T12:00:00Z";
+  const refunded = { ...bought, expires_date: YEAR, refunded_at: PAST };
+  const monthly = { ...bought, purchase_date: PAST };
+  assert.deepEqual(
+    await appliedWith("app.knowno.plus.yearly", YEAR, {
+      "app.knowno.plus.yearly": refunded,
+      "app.knowno.plus.monthly": monthly,
+    }),
+    [{ plan: "pro", ends_at: iso(FUTURE), renews: true }],
+  );
+  assert.deepEqual(
+    await appliedWith("app.knowno.plus.yearly", YEAR, {
+      "app.knowno.plus.yearly": refunded,
+      "app.knowno.plus.monthly": { ...monthly, refunded_at: PAST },
+      plus: { ...bought, expires_date: BOUGHT },
+    }),
+    [{ plan: "pro", ends_at: iso(PAST), renews: false }],
+    "control: one refunded too, and one that ended before the refund",
+  );
+});
+
+Deno.test("an old end read again after a refund does not bring the plan back", async () => {
+  const refunded = subscriber({ expires_date: FUTURE }, {
+    ...bought,
+    refunded_at: PAST,
+  });
+  const state = fake({ revenuecat: refunded, apply: "ended" });
+  for (const type of ["CANCELLATION", "EXPIRATION", "RENEWAL"]) {
+    await call(state, event({ type, expiration_at_ms: Date.parse(FUTURE) }));
+  }
+  assert.deepEqual(
+    applied(state),
+    Array(3).fill({ plan: "pro", ends_at: iso(PAST), renews: false }),
+  );
 });
 
 Deno.test("a grace period moves the end to its own, not renewing there", async () => {
