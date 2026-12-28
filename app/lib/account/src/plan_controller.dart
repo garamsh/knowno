@@ -176,6 +176,13 @@ class PlanController extends Notifier<PlanView> {
   }
 }
 
+/// Where the store plan shown was bought, as [PurchaseStore.boughtHere] says;
+/// asked again as the plan changes.
+final plusBoughtHereProvider = FutureProvider.autoDispose<PlusStore?>((ref) {
+  ref.watch(planProvider);
+  return ref.watch(purchaseStoreProvider).boughtHere();
+});
+
 /// What to say after a restore that did not throw, from the plan the server
 /// answered after it: a store's plan restored, any other plan found nothing
 /// to restore, and a plan that cannot be read nothing, as its retry row says.

@@ -41,6 +41,13 @@ class _Sdk {
 
   /// The code a purchase fails with, by RevenueCat's numbering.
   String? purchaseError;
+
+  /// The store the customer's 플러스 was bought in; null while there is none.
+  String? soldBy;
+
+  /// How a refund request ends, by RevenueCat's numbering, or the code it
+  /// fails with.
+  Object? refund = 0;
   final calls = <String>[];
 
   Future<Object?> _answer(MethodCall call) async {
@@ -71,7 +78,31 @@ class _Sdk {
         calls.add('restore $customer');
         return _customerInfo;
       case 'getCustomerInfo':
-        return _customerInfo;
+        final held = {
+          if (soldBy case final store?)
+            'plus': {
+              'identifier': 'plus',
+              'isActive': true,
+              'willRenew': true,
+              'latestPurchaseDate': '2026-12-01T00:00:00Z',
+              'originalPurchaseDate': '2026-12-01T00:00:00Z',
+              'productIdentifier': 'app.knowno.plus.monthly',
+              'isSandbox': false,
+              'store': store,
+            },
+        };
+        return {
+          ..._customerInfo,
+          'entitlements': {
+            'all': held,
+            'active': held,
+            'verification': 'NOT_REQUESTED',
+          },
+        };
+      case 'beginRefundRequestForEntitlement':
+        calls.add('refund ${(call.arguments as Map)['entitlementIdentifier']}');
+        if (refund case final String code) throw PlatformException(code: code);
+        return refund;
     }
     return null;
   }
@@ -223,6 +254,50 @@ void main() {
       sdk.purchaseError = '${code.index}';
       expect(await store.buy(offered.single), outcome, reason: code.name);
     }
+  });
+
+  group('환불', () {
+    test(
+      "names the device's own store alone as where 플러스 was bought",
+      () async {
+        final sdk = _Sdk();
+        for (final (platform, soldBy, here) in [
+          (TargetPlatform.iOS, 'APP_STORE', PlusStore.appStore),
+          (TargetPlatform.iOS, 'PLAY_STORE', null),
+          (TargetPlatform.android, 'PLAY_STORE', PlusStore.googlePlay),
+          (TargetPlatform.android, 'APP_STORE', null),
+          (TargetPlatform.iOS, 'PROMOTIONAL', null),
+          (TargetPlatform.iOS, null, null),
+        ]) {
+          sdk.soldBy = soldBy;
+          final store = connectPurchases({
+            AccountConfigKey.revenueCatAppleKey: 'appl_key',
+            AccountConfigKey.revenueCatGoogleKey: 'goog_key',
+          }, platform: platform);
+          await store.signIn(_ada);
+          expect(await store.boughtHere(), here, reason: '$platform $soldBy');
+        }
+      },
+    );
+
+    test('is asked of Apple for plus, and ends as Apple answers', () async {
+      final sdk = _Sdk()..soldBy = 'APP_STORE';
+      final store = RevenueCatPurchaseStore('appl_test');
+      await store.signIn(_ada);
+      for (final (answer, outcome) in [
+        (0, RefundOutcome.requested),
+        (1, RefundOutcome.cancelled),
+        (2, RefundOutcome.failed),
+        ('10', RefundOutcome.failed),
+        (null, RefundOutcome.failed),
+      ]) {
+        sdk
+          ..calls.clear()
+          ..refund = answer;
+        expect(await store.requestRefund(), outcome, reason: '$answer');
+        expect(sdk.calls, ['refund plus']);
+      }
+    });
   });
 
   group('구독 관리', () {

@@ -50,18 +50,21 @@ class _PlusSheetState extends ConsumerState<PlusSheet> {
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     final l10n = AppLocalizations.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
     final controller = ref.read(planProvider.notifier);
     setState(() {
       _buying = true;
       _notice = null;
     });
     final outcome = await controller.buy(package);
-    if (!mounted) return;
+    // A purchase that ends after the sheet was left is still said, over the
+    // screen the user is on.
+    if (!mounted && outcome is! Purchased) return;
     switch (outcome) {
       case Purchased():
-        final plan = ref.read(planProvider);
+        final plan = container.read(planProvider);
         final shown = plan is PlanKnown && !plan.standing.canBuy;
-        navigator.pop();
+        if (mounted) navigator.pop();
         messenger.showSnackBar(
           AppNotice(shown ? l10n.plusStarted : l10n.plusStartedSlow),
         );

@@ -234,6 +234,10 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
   /// How many of [_pages] are turned into pictures, while they are.
   int? _preparing;
 
+  /// What no job was made of as the period leaves nothing, kept while a plan
+  /// with more is offered.
+  ({List<PickedPhoto> picked, List<int>? pages})? _stopped;
+
   /// Whether the job of the photos gathered is about to begin.
   bool _starting = false;
 
@@ -248,6 +252,9 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
     _job?.addListener(_jobChanged);
     if (widget.picked.isNotEmpty) _gather(widget.picked);
     unawaited(widget.imports.readAllowance());
+    ref.listenManual(photoLimitOfferProvider, (before, now) {
+      if (before != null && now == null) unawaited(_goOn());
+    });
   }
 
   @override
@@ -380,11 +387,13 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
         _letGo();
         _pages = null;
         _failure = failure;
+        _stopped = (picked: picked, pages: pages);
       });
       return;
     }
     imports.attach(job);
     setState(() {
+      _stopped = null;
       _starting = false;
       _letGo();
       _pages = null;
@@ -727,6 +736,7 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
     if (!mounted) return identical(pdf, _pdf) ? null : pdf.close();
     setState(() {
       _failure = null;
+      _stopped = null;
       _pdf = pdf;
       _pages = {};
     });
@@ -748,6 +758,7 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
     if (job != null) await widget.imports.end(job);
     if (!mounted) return;
     setState(() {
+      _stopped = null;
       switch (take) {
         case _Taken(:final failure):
           _failure = failure;
@@ -793,6 +804,18 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
     final offer = ref.watch(photoLimitOfferProvider);
     if (failure is! PhotoLimitReached || offer == null) return null;
     return () => offer(context);
+  }
+
+  /// Goes on with what the plan before stopped, now that a higher one is no
+  /// longer offered, as once it is bought: what the plan lets through is read
+  /// again, and where photos are left, those the limit stopped are read.
+  Future<void> _goOn() async {
+    if (!await widget.imports.readLeft() || !mounted || !_open) return;
+    if (_job case final job?) {
+      job.retryLimited();
+    } else if (_stopped case (:final picked, :final pages)) {
+      await _begin(picked, pages: pages);
+    }
   }
 
   Future<void> _openSettings() async {

@@ -95,6 +95,15 @@ final class PhotoImports extends ChangeNotifier {
     notifyListeners();
   }();
 
+  /// Whether photos are left to read now that the plan may have changed:
+  /// [allowance] is read again first. One never read leaves none.
+  Future<bool> readLeft() async {
+    // One asked for before the change would answer with the plan before it.
+    await _reading;
+    await readAllowance();
+    return !(_allowance?.usedUp ?? true);
+  }
+
   /// A new job of [owner]'s into [target], with the forms the device
   /// remembers; not yet the app's [job].
   ImportJob create(UserId owner, DeckId? target) => ImportJob(
