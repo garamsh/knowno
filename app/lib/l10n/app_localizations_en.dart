@@ -84,10 +84,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deleteDeckBody(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Its $count cards will be deleted too.',
+      other: 'Its $countString cards will be deleted too.',
       one: 'Its 1 card will be deleted too.',
       zero: 'This note has no cards.',
     );
@@ -527,7 +531,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String studyProgressSemantics(int answered, int total) {
-    return 'Responded to $answered of $total cards';
+    final intl.NumberFormat answeredNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String answeredString = answeredNumberFormat.format(answered);
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    return 'Responded to $answeredString of $totalString cards';
   }
 
   @override
@@ -572,7 +583,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String resumeToast(int cards, int minutes) {
-    return 'Picking up · $cards left · about $minutes min';
+    final intl.NumberFormat cardsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String cardsString = cardsNumberFormat.format(cards);
+
+    return 'Picking up · $cardsString left · about $minutes min';
   }
 
   @override
@@ -630,10 +645,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finishTomorrow(int cards, int minutes) {
+    final intl.NumberFormat cardsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String cardsString = cardsNumberFormat.format(cards);
+
     String _temp0 = intl.Intl.pluralLogic(
       cards,
       locale: localeName,
-      other: '$cards cards',
+      other: '$cardsString cards',
       one: '1 card',
     );
     return 'Tomorrow: $_temp0, about $minutes min';
@@ -644,10 +663,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String finishLeft(int cards) {
+    final intl.NumberFormat cardsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String cardsString = cardsNumberFormat.format(cards);
+
     String _temp0 = intl.Intl.pluralLogic(
       cards,
       locale: localeName,
-      other: '$cards cards',
+      other: '$cardsString cards',
       one: '1 card',
     );
     return '$_temp0 left today';
@@ -780,10 +803,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String cardCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count cards',
+      other: '$countString cards',
       one: '1 card',
     );
     return '$_temp0';
@@ -1375,10 +1402,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String copiedCards(String deck, int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Added $count cards to \"$deck\"',
+      other: 'Added $countString cards to \"$deck\"',
       one: 'Added 1 card to \"$deck\"',
       zero: 'No new cards for \"$deck\"',
     );
@@ -1548,25 +1579,41 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deckMastered(int cards, String count) {
-    return '$count of $cards mastered';
+    final intl.NumberFormat cardsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String cardsString = cardsNumberFormat.format(cards);
+
+    return '$count of $cardsString mastered';
   }
 
   @override
   String deckLearning(int cards, String count) {
-    return '$count of $cards in progress';
+    final intl.NumberFormat cardsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String cardsString = cardsNumberFormat.format(cards);
+
+    return '$count of $cardsString in progress';
   }
 
   @override
   String deckProgressCount(int count) {
-    return '$count';
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString';
   }
 
   @override
   String deckRowCards(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count cards',
+      other: '$countString cards',
       one: '1 card',
     );
     return '$_temp0';
@@ -1612,7 +1659,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String nextReview(String day, int cards, int minutes) {
-    return 'Next review $day · $cards, about $minutes min';
+    final intl.NumberFormat cardsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String cardsString = cardsNumberFormat.format(cards);
+
+    return 'Next review $day · $cardsString, about $minutes min';
   }
 
   @override
@@ -1623,7 +1674,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String backlogBody(int count) {
-    return '$count overdue reviews, most urgent first. New cards wait for now.';
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString overdue reviews, most urgent first. New cards wait for now.';
   }
 
   @override
@@ -2227,10 +2282,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String homeCards(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count cards',
+      other: '$countString cards',
       one: '1 card',
     );
     return '$_temp0';
@@ -2246,7 +2305,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String studyThisDeck(int count) {
-    return 'Study this note · $count';
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Study this note · $countString';
   }
 
   @override
@@ -2254,12 +2317,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String cardsHeading(int count) {
-    return 'Cards $count';
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Cards $countString';
   }
 
   @override
   String deckMasteredShort(int count) {
-    return '$count learned';
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString learned';
   }
 
   @override
@@ -2826,7 +2897,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String analysisSeeAll(int count) {
-    return 'See all $count';
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'See all $countString';
   }
 
   @override
@@ -2837,12 +2912,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String analysisCards(int count) {
-    return '$count';
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString';
   }
 
   @override
   String analysisOfReviewed(int count) {
-    return 'of $count learned';
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'of $countString learned';
   }
 
   @override

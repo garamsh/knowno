@@ -391,6 +391,19 @@ void main() {
         expect(_chosen(tester, subject), isFalse, reason: subject);
       }
 
+      // Between two lines of subjects stands what stands between two of a line.
+      final faces = [
+        for (final chip in find.byType(AppChip).evaluate())
+          tester.getRect(
+            find.descendant(
+              of: find.byElementPredicate((element) => element == chip),
+              matching: find.byType(Material),
+            ),
+          ),
+      ];
+      final below = faces.firstWhere((face) => face.top > faces.first.top);
+      expect(below.top - faces.first.bottom, faces[1].left - faces.first.right);
+
       await tester.ensureVisible(shownText(_agreement));
       await app.tapText(_agreement);
       await app.tap(widgetWithShownText(FilledButton, 'Publish'));
