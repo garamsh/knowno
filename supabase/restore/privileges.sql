@@ -295,6 +295,7 @@ values
   ('function next_assistant_job_step()', 'service_role', 'execute'),
   ('function open_card_set(bigint)', 'service_role', 'execute'),
   ('function photo_read_on(uuid)', 'service_role', 'execute'),
+  ('function plan_photo_limits()', 'authenticated', 'execute'),
   ('function prompt_version(bigint)', 'service_role', 'execute'),
   ('function provider_key(text)', 'service_role', 'execute'),
   ('function record_deck_copy(uuid)', 'authenticated', 'execute'),
