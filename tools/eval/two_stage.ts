@@ -411,6 +411,7 @@ function readUsage(body: unknown): Usage | null {
   return {
     promptTokens: prompt_tokens,
     completionTokens: completion_tokens,
+    cachedTokens: 0,
     costUsd: parts.length === 0
       ? null
       : parts.reduce((total, part) => total + part, 0),

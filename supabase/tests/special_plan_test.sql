@@ -78,7 +78,7 @@ create function pg_temp.allowance(who text) returns table (photo_limit integer, 
 language plpgsql as $$
 begin
   perform pg_temp.sign_in(who);
-  return query select * from public.extraction_allowance();
+  return query select a.photo_limit, a.period, a.used from public.extraction_allowance() as a;
   perform set_config('role', 'none', true);
 end;
 $$;

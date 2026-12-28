@@ -41,7 +41,7 @@ const ENV: Record<string, string> = {
 
 /** A model reply: the message text OpenRouter returns, an HTTP failure, or none ever. */
 type Reply =
-  | { content: string; finish?: string }
+  | { content: string; finish?: string; cached?: number }
   | { status: number }
   | { hang: true };
 
@@ -57,7 +57,7 @@ const openaiPlan = {
   period: "day",
 };
 
-const cardsReply = (cards: unknown): Reply => ({
+const cardsReply = (cards: unknown) => ({
   content: JSON.stringify({ cards }),
 });
 
@@ -83,7 +83,7 @@ type Fake = {
   calls: { url: string; init: RequestInit | undefined }[];
   /** The bodies finish_extraction was called with. */
   finishes: Record<string, unknown>[];
-  /** The status finish_extraction answers with. */
+  /** The status finish_extraction and record_resumed_extraction answer with. */
   finishStatus: number;
   /** The bodies give_back_extraction was called with, and the status it answers with. */
   giveBacks: Record<string, unknown>[];
@@ -97,6 +97,9 @@ type Fake = {
    * or none when the cursor is refused.
    */
   resume: { cards_read: number; continuations: number } | null;
+  /** What photo_read_on answers, and how many times it was asked. */
+  readsOn: unknown;
+  readsOnAsked: number;
   /** The bodies resume_extraction and record_resumed_extraction were called with. */
   resumes: Record<string, unknown>[];
   resumedRecords: Record<string, unknown>[];
@@ -169,11 +172,23 @@ function fakeFetch(fake: Fake): typeof fetch {
       );
     }
     if (url === `${SUPABASE_URL}/rest/v1/rpc/open_card_set`) {
-      // The set is of a photo whose outcome is recorded.
-      assert.ok(fake.finishes.length + fake.resumedRecords.length > 0);
+      // The set is of a photo whose outcome is recorded, by an earlier request when none was read on.
+      assert.ok(
+        fake.finishes.length + fake.resumedRecords.length > 0 ||
+          fake.resumes.length > 0 && fake.readsOn === false,
+      );
       fake.opened.push(JSON.parse(String(init?.body)));
       return Promise.resolve(
         Response.json(fake.setId, { status: fake.setStatus }),
+      );
+    }
+    if (url === `${SUPABASE_URL}/rest/v1/rpc/photo_read_on`) {
+      assert.deepEqual(JSON.parse(String(init?.body)), { user_id: USER_ID });
+      fake.readsOnAsked++;
+      return Promise.resolve(
+        fake.readsOn === undefined
+          ? Response.json({ code: "PGRST202" }, { status: 404 })
+          : Response.json(fake.readsOn),
       );
     }
     if (url === `${SUPABASE_URL}/rest/v1/rpc/resume_extraction`) {
@@ -192,7 +207,9 @@ function fakeFetch(fake: Fake): typeof fetch {
     }
     if (url === `${SUPABASE_URL}/rest/v1/rpc/record_resumed_extraction`) {
       fake.resumedRecords.push(JSON.parse(String(init?.body)));
-      return Promise.resolve(new Response(null, { status: 204 }));
+      return Promise.resolve(
+        new Response(null, { status: fake.finishStatus }),
+      );
     }
     if (url === `${SUPABASE_URL}/rest/v1/rpc/mark_photo`) {
       // A photo is marked before the model reads it.
@@ -253,7 +270,14 @@ function fakeFetch(fake: Fake): typeof fetch {
           finish_reason: reply.finish ?? "stop",
           message: { role: "assistant", content: reply.content },
         }],
-        usage: { prompt_tokens: 1200, completion_tokens: 80, cost: 0.002 },
+        usage: {
+          prompt_tokens: 1200,
+          completion_tokens: 80,
+          cost: 0.002,
+          ...(reply.cached === undefined ? {} : {
+            prompt_tokens_details: { cached_tokens: reply.cached },
+          }),
+        },
       }));
     }
     throw new Error(`unexpected request to ${url}`);
@@ -356,6 +380,7 @@ async function run(
     resume?: Fake["resume"];
     setId?: string | null;
     setStatus?: number;
+    readsOn?: unknown;
     vault?: Fake["vault"];
     markStatus?: number;
     reread?: Fake["reread"];
@@ -387,6 +412,9 @@ async function run(
     setStatus: options.setStatus ?? 200,
     resume: options.resume ?? null,
     resumes: [],
+    // Undefined is a value here: the function the database does not have.
+    readsOn: "readsOn" in options ? options.readsOn : true,
+    readsOnAsked: 0,
     resumedRecords: [],
     marks: [],
     markStatus: options.markStatus ?? 204,
@@ -876,6 +904,7 @@ Deno.test("invalid output is retried once in the same request, and a valid retry
       truncated: false,
       continuations: 0,
       cursor: null,
+      ...used(2),
     }]);
     assert.equal(r.logs[0].prompt_tokens, 2400, "both calls' tokens");
   }
@@ -906,6 +935,7 @@ Deno.test("a photo that fails twice is answered 502 after two calls, with one us
     truncated: false,
     continuations: 0,
     cursor: null,
+    ...used(1),
   }]);
   assert.equal(r.logs[0].outcome, "model_error");
   // Control: an HTTP failure retried into a valid reply is served.
@@ -955,6 +985,7 @@ Deno.test("a call that fails past the retry limit is answered 502 without a retr
     truncated: false,
     continuations: 0,
     cursor: null,
+    ...used(0),
   }]);
   assert.equal(
     late.logs[0].prompt_tokens,
@@ -988,6 +1019,14 @@ Deno.test("a photo whose outcome cannot be recorded is still answered with its c
 const cutAfter = (cards: unknown[]): Reply => ({
   content: JSON.stringify({ cards }).slice(0, -2) + ',{"kind":"vocab',
   finish: "length",
+});
+
+/** What the record holds of [calls] answered calls, each of the fake's usage, none held back. */
+const used = (calls: number) => ({
+  input_tokens: 1200 * calls,
+  output_tokens: 80 * calls,
+  cache_read_tokens: 0,
+  stopped: false,
 });
 
 /** The text a model call sent after the photo, or undefined when it sent none. */
@@ -1029,6 +1068,7 @@ Deno.test("a reply cut twice is read on to the page's end in the same request, n
     truncated: false,
     continuations: 2,
     cursor: null,
+    ...used(3),
   }]);
   assert.equal(r.logs[0].prompt_tokens, 3600, "every call's tokens");
   // Control: a whole first reply is not read on.
@@ -1147,6 +1187,7 @@ Deno.test("a cursor sent back goes on reading the photo by its first read's mode
     cards_returned: 1,
     truncated: false,
     cursor: null,
+    ...used(1),
   }]);
   assert.equal(r.logs[0].outcome, "ok");
   // Control: the same photo without a cursor is counted.
@@ -1207,6 +1248,7 @@ Deno.test("a resumed request whose calls both fail is answered 502 with no curso
     cards_returned: 0,
     truncated: true,
     cursor: null,
+    ...used(1),
   }]);
   // Control: a failure asked again into a reply is served.
   const recovered = await run({
@@ -1264,6 +1306,7 @@ Deno.test("a photo refused before its count records no outcome", async () => {
     truncated: false,
     continuations: 0,
     cursor: null,
+    ...used(1),
   }]);
 });
 
@@ -2025,6 +2068,119 @@ Deno.test("cards that name their set are answered with the places not read too",
     set_id: setId,
     unread: unreadAnswered,
   });
+});
+
+Deno.test("a cut page is not read on once the month's photos have cost their won, and the answer says so", async () => {
+  const [run1, river, note] = twoCards;
+  const held = await run({
+    replies: [cutAfter([run1]), cardsReply([river, note])],
+    readsOn: false,
+  });
+  assert.equal(held.status, 200);
+  assert.deepEqual(held.body, {
+    cards: twoAnswered.slice(0, 1),
+    partial: true,
+    stopped: true,
+  });
+  assert.equal(
+    held.modelCalls.length,
+    1,
+    "the first read is made all the same",
+  );
+  assert.equal(held.fake.finishes[0].truncated, true);
+  assert.equal(held.fake.finishes[0].cursor, null);
+  assert.equal(held.fake.finishes[0].stopped, true);
+  // Controls: under the cost it is read on; an answer that is none reads on too.
+  for (const readsOn of [true, null, undefined]) {
+    const on = await run({
+      replies: [cutAfter([run1]), cardsReply([river, note])],
+      readsOn,
+    });
+    assert.deepEqual(on.body, { cards: twoAnswered, partial: false });
+    assert.equal(on.fake.readsOnAsked, 1);
+    assert.equal(on.fake.finishes[0].stopped, false);
+  }
+  // A whole reply of many cards is answered as whole, since nothing says the page goes on.
+  const many = await run({
+    replies: [cardsReply(words("a", CONFIRM_AFTER_CARDS))],
+    readsOn: false,
+  });
+  assert.equal(many.modelCalls.length, 1);
+  assert.equal(many.body.partial, false);
+  assert.ok(!Object.hasOwn(many.body, "stopped"));
+  // An ordinary page asks nothing.
+  const ordinary = await run({
+    replies: [cardsReply(twoCards)],
+    readsOn: false,
+  });
+  assert.deepEqual(ordinary.body, { cards: twoAnswered, partial: false });
+  assert.equal(ordinary.fake.readsOnAsked, 0);
+});
+
+Deno.test("a cursor sent back once the month's photos have cost their won answers no card and that the page is stopped", async () => {
+  const setId = "00000000-0000-4000-8000-0000000000e1";
+  const r = await run({
+    body: resuming(["run", "river"]),
+    resume: { cards_read: 2, continuations: 1 },
+    replies: [cardsReply([twoCards[2]])],
+    readsOn: false,
+    setId,
+  });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body, {
+    cards: [],
+    partial: true,
+    stopped: true,
+    set_id: setId,
+  });
+  assert.equal(r.modelCalls.length, 0);
+  assert.deepEqual(r.fake.resumedRecords, [{
+    usage_id: USAGE_ID,
+    continuations: 0,
+    cards_returned: 0,
+    truncated: true,
+    cursor: null,
+    input_tokens: 0,
+    output_tokens: 0,
+    cache_read_tokens: 0,
+    stopped: true,
+  }]);
+  assert.equal(r.logs[0].outcome_recorded, true);
+  const unrecorded = await run({
+    body: resuming(["run", "river"]),
+    resume: { cards_read: 2, continuations: 1 },
+    replies: [],
+    readsOn: false,
+    setId,
+    finishStatus: 500,
+  });
+  assert.deepEqual(unrecorded.body, r.body);
+  assert.equal(unrecorded.logs[0].outcome_recorded, false);
+  // One that is no longer taken is refused as ever.
+  const refused = await run({
+    body: resuming(["run", "river"]),
+    resume: null,
+    replies: [],
+    readsOn: false,
+  });
+  assert.equal(refused.status, 410);
+});
+
+Deno.test("a photo's record holds what its calls used, a failed one's and the cached input too", async () => {
+  const retried = await run({
+    replies: [{ content: "no json" }, cardsReply(twoCards)],
+  });
+  assert.equal(retried.status, 200);
+  assert.equal(retried.fake.finishes[0].input_tokens, 2400);
+  assert.equal(retried.fake.finishes[0].output_tokens, 160);
+  const failed = await run({ replies: [{ status: 500 }, { status: 500 }] });
+  assert.equal(failed.status, 502);
+  assert.equal(failed.fake.finishes[0].input_tokens, 0);
+  const cached = await run({
+    replies: [{ ...cardsReply(twoCards), cached: 900 }],
+  });
+  assert.equal(cached.fake.finishes[0].input_tokens, 1200);
+  assert.equal(cached.fake.finishes[0].cache_read_tokens, 900);
 });
 
 const SET_ID = "00000000-0000-4000-8000-0000000000e1";
