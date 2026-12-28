@@ -12,6 +12,16 @@ export type PhotoFailure =
   | { kind: "service" }
   | { kind: "unreadable" };
 
+/** Before a space, where a line breaks first when it does not fit: a zero-width space. */
+export const clauseBreak = "\u200b";
+
+/** What to do about writing not read, where nothing on the screen writes a card. */
+export function describeRetake(ofPdf: boolean): string {
+  return ofPdf
+    ? "글씨가 또렷하게 보이는 쪽을 골라 보세요"
+    : "글씨가 또렷하게 보이게 다시 찍어 보세요";
+}
+
 /**
  * The message a user reads for [failure], the phone's `app_ko.arb` text for each kind, of a page of
  * a PDF where [ofPdf].
@@ -27,8 +37,8 @@ export function describeFailure(failure: PhotoFailure, ofPdf = false): string {
     case "noCards":
       if (failure.unread)
         return ofPdf
-          ? "글씨가 또렷하게 보이는 쪽을 고르거나 카드를 직접 적어 보세요"
-          : "글씨가 또렷하게 보이게 다시 찍거나 카드를 직접 적어 보세요";
+          ? `글씨가 또렷하게 보이는 쪽을 고르거나${clauseBreak} 카드를 직접 적어 보세요`
+          : `글씨가 또렷하게 보이게 다시 찍거나${clauseBreak} 카드를 직접 적어 보세요`;
       return ofPdf
         ? "글씨가 잘 보이는 쪽으로 골라 주세요"
         : "카드를 찾지 못했어요. 더 밝고 반듯하게 찍어 보세요.";

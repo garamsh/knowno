@@ -1586,10 +1586,16 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get unreadNothing => '글씨가 또렷하게 보이게 다시 찍거나 카드를 직접 적어 보세요';
+  String get unreadNothing => '글씨가 또렷하게 보이게 다시 찍거나​ 카드를 직접 적어 보세요';
 
   @override
-  String get unreadNothingPdf => '글씨가 또렷하게 보이는 쪽을 고르거나 카드를 직접 적어 보세요';
+  String get unreadNothingPdf => '글씨가 또렷하게 보이는 쪽을 고르거나​ 카드를 직접 적어 보세요';
+
+  @override
+  String get unreadRetake => '글씨가 또렷하게 보이게 다시 찍어 보세요';
+
+  @override
+  String get unreadRetakePdf => '글씨가 또렷하게 보이는 쪽을 골라 보세요';
 
   @override
   String unreadOnPhotos(String numbers) {

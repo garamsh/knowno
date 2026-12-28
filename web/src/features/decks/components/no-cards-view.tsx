@@ -1,16 +1,16 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import type { Photo } from "../hooks/use-photo-reading";
-import { describeNoCards, type PhotoFailure } from "../photo-failure";
+import { clauseBreak, describeNoCards, type PhotoFailure } from "../photo-failure";
 import { nameOf } from "../photo-name";
 import { MakingScreen } from "./making-screen";
 import { LargePhoto } from "./photo-strip";
 
 /**
  * No card came of the photos, as the phone's `FailureView`: why, the [photo] where there is one,
- * and what can be done, the best way first.
+ * and what can be done, the best way last, at the foot, as the phone's bottom pair has its primary.
  */
 export function NoCardsView({
   failure,
@@ -39,8 +39,19 @@ export function NoCardsView({
     <MakingScreen
       title={title}
       lines={
-        <p role="alert" className="mt-1 text-note break-keep whitespace-pre-line text-muted">
-          {body}
+        <p role="alert" className="mt-1 text-note break-keep text-muted">
+          {body.split("\n").map((line, row) => (
+            <span key={line} className="block">
+              {row > 0 && " "}
+              {/* A clause too long for the line's rest starts a new one whole. */}
+              {line.split(`${clauseBreak} `).map((clause, at) => (
+                <Fragment key={clause}>
+                  {at > 0 && " "}
+                  <span className="inline-block">{clause}</span>
+                </Fragment>
+              ))}
+            </span>
+          ))}
         </p>
       }
       close={close}

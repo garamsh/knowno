@@ -6,7 +6,13 @@ import { AppIcon } from "@/design/app-icon";
 
 import { cardsRead, type Photo } from "../hooks/use-photo-reading";
 import type { Candidate } from "../photo-candidates";
-import { describeFailure, isRetryable, notCounted, sharedFailure } from "../photo-failure";
+import {
+  describeFailure,
+  describeRetake,
+  isRetryable,
+  notCounted,
+  sharedFailure,
+} from "../photo-failure";
 import { cardsOf, type Section, type SectionForm } from "../section-form";
 import { areOfPdf, describeUnread, nameOf } from "../photo-name";
 import type { UnreadPlace } from "../unread-place";
@@ -196,7 +202,9 @@ function FailedPanel({
           ? uncounted
             ? notCounted
             : undefined
-          : describeFailure(shared, areOfPdf(photos))
+          : shared.kind === "noCards" && shared.unread
+            ? describeRetake(areOfPdf(photos))
+            : describeFailure(shared, areOfPdf(photos))
       }
       actions={[
         ...(failures.some(isRetryable) ? [{ label: "다시 시도", press: retry }] : []),

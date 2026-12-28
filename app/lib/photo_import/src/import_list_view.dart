@@ -324,6 +324,9 @@ class _ImportListViewState extends State<ImportListView> {
                   isRetryable(shared) &&
                   shared is! NoAnswerInTime =>
             l10n.photoNotCounted,
+          // Nothing on the panel writes a card, so it does not ask for one.
+          _ when shared is NoCardsFound && shared.unread.isNotEmpty =>
+            _job.pdf ? l10n.unreadRetakePdf : l10n.unreadRetake,
           _ => describePhotoImportFailure(l10n, shared, pdf: _job.pdf),
         },
         actions: [

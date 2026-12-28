@@ -184,11 +184,19 @@ describe("a photo with writing not read", () => {
     await heading("이 사진을 읽지 못했어요");
     expect(screen.getByRole("alert")).toHaveTextContent(nothing);
     expect(document.body).not.toHaveTextContent("배울 내용을 찾지 못했어요");
+    // The line breaks between the two clauses before it breaks inside either.
+    expect(screen.getByText("카드를 직접 적어 보세요")).toHaveClass("inline-block");
+    // The way that stands raised comes last, at the foot, as the phone's.
+    expect(button("직접 입력").compareDocumentPosition(screen.getByText("다른 사진 고르기"))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
   });
 
   it("says so in the notice of one photo of several with no card", async () => {
     await two(none);
-    expect(screen.getByText(nothing)).toBeInTheDocument();
+    // Nothing on the notice writes a card, so it asks for none.
+    expect(screen.getByText("글씨가 또렷하게 보이게 다시 찍어 보세요")).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent("직접 적어 보세요");
     expect(line()).not.toBeInTheDocument();
   });
 

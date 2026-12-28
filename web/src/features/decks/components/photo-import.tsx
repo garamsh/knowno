@@ -349,7 +349,7 @@ export function PhotoImport({
   );
 
   if (failure) {
-    // The best way first, which is the screen's one raised button.
+    // The best way first, which is the screen's one raised button, drawn last.
     const ways: { label: string; press: (() => void) | "pick" }[] = [
       ...(isRetryable(failure) && photos.length
         ? [{ label: "다시 시도", press: retryFailed }]
@@ -396,27 +396,31 @@ export function PhotoImport({
           close={close}
           actions={
             ways.length > 0 &&
-            ways.map(({ label, press }, at) =>
-              press === "pick" ? (
-                <PhotoPicker
-                  key={label}
-                  label={label}
-                  camera={camera}
-                  multiple={!camera}
-                  look={at === 0 ? ["primary", "cta"] : ["flat", "flat"]}
-                  pick={retake}
-                />
-              ) : (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={press}
-                  className={at === 0 ? buttonClass("primary", "cta") : buttonClass("flat", "flat")}
-                >
-                  {label}
-                </button>
-              ),
-            )
+            ways
+              .map(({ label, press }, at) =>
+                press === "pick" ? (
+                  <PhotoPicker
+                    key={label}
+                    label={label}
+                    camera={camera}
+                    multiple={!camera}
+                    look={at === 0 ? ["primary", "cta"] : ["flat", "flat"]}
+                    pick={retake}
+                  />
+                ) : (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={press}
+                    className={
+                      at === 0 ? buttonClass("primary", "cta") : buttonClass("flat", "flat")
+                    }
+                  >
+                    {label}
+                  </button>
+                ),
+              )
+              .reverse()
           }
         />
         {viewer}
