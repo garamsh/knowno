@@ -2792,8 +2792,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Cancel in Manage subscription. You can ask Apple for a refund here; Apple decides.';
 
   @override
-  String get planHelpGooglePlay =>
-      'Cancel in Manage subscription. Google Play payments are refunded within 7 days, even if used: email the order number to sauce@garam.sh.';
+  String get planHelpGooglePlay => 'Cancel in Manage subscription.';
 
   @override
   String get planHelpElsewhere =>

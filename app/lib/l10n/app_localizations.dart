@@ -4077,7 +4077,7 @@ abstract class AppLocalizations {
   /// Under the plan card on Android, for a plan bought in Google Play. 구독 관리 is planManage.
   ///
   /// In ko, this message translates to:
-  /// **'해지는 구독 관리에서 해요. Google Play 결제는 7일 안이면 썼어도 환불해 드려요. 주문 번호를 sauce@garam.sh로 보내 주세요.'**
+  /// **'해지는 구독 관리에서 해요.'**
   String get planHelpGooglePlay;
 
   /// Under the plan card for a plan bought in another store than the device's, or in one that is not known.

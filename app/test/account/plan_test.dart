@@ -330,8 +330,7 @@ void main() {
   testWidgets(
     'a plan bought elsewhere is sent to its store, and none but the App Store\'s offers the request',
     (tester) async {
-      const play =
-          'Cancel in Manage subscription. Google Play payments are refunded within 7 days, even if used: email the order number to sauce@garam.sh.';
+      const play = 'Cancel in Manage subscription.';
       const elsewhere =
           'Cancel or ask for a refund in the store you bought it in.';
       for (final (standing, soldBy, said) in [

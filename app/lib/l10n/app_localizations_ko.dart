@@ -2480,8 +2480,7 @@ class AppLocalizationsKo extends AppLocalizations {
       '해지는 구독 관리에서 해요. 환불은 여기에서 Apple에 요청할 수 있어요. 승인은 Apple이 정해요.';
 
   @override
-  String get planHelpGooglePlay =>
-      '해지는 구독 관리에서 해요. Google Play 결제는 7일 안이면 썼어도 환불해 드려요. 주문 번호를 sauce@garam.sh로 보내 주세요.';
+  String get planHelpGooglePlay => '해지는 구독 관리에서 해요.';
 
   @override
   String get planHelpElsewhere => '해지와 환불은 구매한 스토어에서 할 수 있어요.';
