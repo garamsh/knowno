@@ -84,10 +84,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String deleteDeckBody(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '카드 $count장도 함께 삭제돼요.',
+      other: '카드 $countString장도 함께 삭제돼요.',
       zero: '이 노트에는 카드가 없어요.',
     );
     return '$_temp0';
@@ -522,7 +526,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String studyProgressSemantics(int answered, int total) {
-    return '$total장 중 $answered장 응답함';
+    final intl.NumberFormat answeredNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String answeredString = answeredNumberFormat.format(answered);
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    return '$totalString장 중 $answeredString장 응답함';
   }
 
   @override
@@ -567,7 +578,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String resumeToast(int cards, int minutes) {
-    return '이어서 해요 · 남은 $cards장 · 약 $minutes분';
+    final intl.NumberFormat cardsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String cardsString = cardsNumberFormat.format(cards);
+
+    return '이어서 해요 · 남은 $cardsString장 · 약 $minutes분';
   }
 
   @override
@@ -616,7 +631,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String finishTomorrow(int cards, int minutes) {
-    return '내일은 $cards장, 약 $minutes분이에요';
+    final intl.NumberFormat cardsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String cardsString = cardsNumberFormat.format(cards);
+
+    return '내일은 $cardsString장, 약 $minutes분이에요';
   }
 
   @override
@@ -624,7 +643,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String finishLeft(int cards) {
-    return '오늘 $cards장 남았어요';
+    final intl.NumberFormat cardsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String cardsString = cardsNumberFormat.format(cards);
+
+    return '오늘 $cardsString장 남았어요';
   }
 
   @override
@@ -746,7 +769,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String cardCount(int count) {
-    return '카드 $count장';
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '카드 $countString장';
   }
 
   @override
@@ -1249,10 +1276,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String copiedCards(String deck, int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '\"$deck\"에 카드 $count장을 가져왔어요',
+      other: '\"$deck\"에 카드 $countString장을 가져왔어요',
       zero: '\"$deck\"에 새로 가져온 카드가 없어요',
     );
     return '$_temp0';
@@ -1416,22 +1447,38 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String deckMastered(int cards, String count) {
-    return '$cards장 중 $count 익힘';
+    final intl.NumberFormat cardsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String cardsString = cardsNumberFormat.format(cards);
+
+    return '$cardsString장 중 $count 익힘';
   }
 
   @override
   String deckLearning(int cards, String count) {
-    return '$cards장 중 $count 외우는 중';
+    final intl.NumberFormat cardsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String cardsString = cardsNumberFormat.format(cards);
+
+    return '$cardsString장 중 $count 외우는 중';
   }
 
   @override
   String deckProgressCount(int count) {
-    return '$count장';
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString장';
   }
 
   @override
   String deckRowCards(int count) {
-    return '$count장';
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString장';
   }
 
   @override
@@ -1468,7 +1515,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String nextReview(String day, int cards, int minutes) {
-    return '다음 복습은 $day · $cards장, 약 $minutes분';
+    final intl.NumberFormat cardsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String cardsString = cardsNumberFormat.format(cards);
+
+    return '다음 복습은 $day · $cardsString장, 약 $minutes분';
   }
 
   @override
@@ -1479,7 +1530,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String backlogBody(int count) {
-    return '밀린 복습 $count장을 급한 것부터 해요. 새 카드는 잠시 쉬어요.';
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '밀린 복습 $countString장을 급한 것부터 해요. 새 카드는 잠시 쉬어요.';
   }
 
   @override
@@ -1998,7 +2053,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String homeCards(int count) {
-    return '$count장';
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString장';
   }
 
   @override
@@ -2011,7 +2070,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String studyThisDeck(int count) {
-    return '이 노트 학습 · $count장';
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '이 노트 학습 · $countString장';
   }
 
   @override
@@ -2019,12 +2082,20 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String cardsHeading(int count) {
-    return '카드 $count';
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '카드 $countString';
   }
 
   @override
   String deckMasteredShort(int count) {
-    return '$count장 익힘';
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString장 익힘';
   }
 
   @override
@@ -2504,7 +2575,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String analysisSeeAll(int count) {
-    return '$count장 모두 보기';
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString장 모두 보기';
   }
 
   @override
@@ -2515,12 +2590,20 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String analysisCards(int count) {
-    return '$count장';
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString장';
   }
 
   @override
   String analysisOfReviewed(int count) {
-    return '배운 카드 $count장 중';
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '배운 카드 $countString장 중';
   }
 
   @override

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:knowno/design/app_button.dart';
 import 'package:knowno/design/app_chip.dart';
 import 'package:knowno/design/app_list_row.dart';
 import 'package:knowno/design/app_section_label.dart';
@@ -225,6 +226,58 @@ void main() {
       AppColors.light.muted,
     );
   });
+
+  testWidgets(
+    "a tall chip stands as high as a flat tonal button and grows with "
+    'its words',
+    (tester) async {
+      Rect face(String label) => tester.getRect(
+        find
+            .ancestor(of: shownText(label), matching: find.byType(Material))
+            .first,
+      );
+      for (final scale in [1.0, 3.12]) {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await pumpComponent(
+          tester,
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppChip.action(
+                label: 'Tall',
+                onPressed: () {},
+                selected: true,
+                tall: true,
+              ),
+              AppChip.action(label: 'Low', onPressed: () {}),
+              AppButton(
+                label: 'Button',
+                variant: AppButtonVariant.flatTonal,
+                onPressed: () {},
+              ),
+            ],
+          ),
+        );
+        if (scale == 1) {
+          expect(face('Tall').height, face('Button').height);
+          expect(face('Low').height, lessThan(face('Tall').height));
+          expect(
+            tester.widget<Text>(shownText('Tall')).style?.color,
+            AppColors.light.accent,
+            reason: 'selected in the colours of the button',
+          );
+        }
+        final target = tester.getSize(find.byType(AppChip).first).height;
+        expect(target, greaterThanOrEqualTo(kMinInteractiveDimension));
+        expect(target - face('Tall').height, 4, reason: 'at $scale');
+        expect(
+          face('Tall').height,
+          greaterThanOrEqualTo(tester.getSize(shownText('Tall')).height),
+        );
+      }
+    },
+  );
 
   for (final MapEntry(key: mode, value: colors) in themeModes.entries) {
     testWidgets('in ${mode.name} a pressed row dims under the ink, with no '

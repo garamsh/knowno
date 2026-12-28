@@ -297,6 +297,7 @@ class _PublishSheetState extends State<_PublishSheet> {
   /// The subjects, one of which the deck takes.
   Widget _subjects(AppLocalizations l10n, AppColors colors) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: AppSpace.s8,
     children: [
       Text(
         l10n.deckSubject,
@@ -304,11 +305,14 @@ class _PublishSheetState extends State<_PublishSheet> {
       ),
       Wrap(
         spacing: AppSpace.s8,
+        // The chips' tap targets add the rest of the 8 between two lines.
+        runSpacing: AppSpace.s4,
         children: [
           for (final subject in DeckSubject.values)
             AppChip.action(
               label: l10n.deckSubjectName(subject.name),
               selected: subject == _subject,
+              tall: true,
               onPressed: _saving
                   ? null
                   : () => setState(() => _subject = subject),
