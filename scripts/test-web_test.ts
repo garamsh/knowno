@@ -18,7 +18,8 @@ const NODE = `${RECORD}
 here="$(dirname "$0")"
 if [ -f "$here/taken" ]; then rm "$here/taken"; echo "Error: listen EADDRINUSE: 127.0.0.1:$PORT" >&2; exit 1; fi
 touch "$here/up"
-trap 'echo "node stopped" >>"$here/calls"; exit 0' TERM
+[ ! -f "$here/logs" ] || cat "$here/logs" >&2
+trap 'echo "node stopped" >>"$here/calls"; kill $!; exit 0' TERM
 sleep 30 & wait`;
 const CURL = `[ -f "$(dirname "$0")/up" ]`;
 const PASSED =
@@ -176,6 +177,30 @@ Deno.test("a failing run prints the specs' output and the app's log", async () =
     ran.stdout.includes("  1 failed\nthe web app's log:\n"),
     ran.stdout,
   );
+});
+
+Deno.test("fails where the app's log holds an unstable value read while prerendering, though every spec passed", async () => {
+  const { path } = await host(stubs());
+  const error =
+    'Error: Route "/a": Next.js encountered the unstable value `new Date()` while prerendering.';
+  await Deno.writeTextFile(`${path}/logs`, `${error}\n    at a\n${error}\n`);
+  const ran = await program(await fixture(), "test-web", [], {
+    PATH: path,
+    TMPDIR: await tempDir(),
+  });
+  assert.equal(ran.code, 1);
+  assert.equal(
+    ran.stderr,
+    `the web app read an unstable value while prerendering:\n${error}\n`,
+  );
+  assert.ok(ran.stdout.includes("the web app's log:\n"), ran.stdout);
+
+  await Deno.writeTextFile(`${path}/logs`, "Error: another\n");
+  const other = await program(await fixture(), "test-web", [], {
+    PATH: path,
+    TMPDIR: await tempDir(),
+  });
+  assert.equal(other.code, 0, other.stderr);
 });
 
 Deno.test("fails with no spec selected, and skips without node, Deno's own node not counting", async () => {

@@ -45,6 +45,16 @@ export function specsThatPassed(output: string): Set<string> {
   return new Set([...found].map(([, spec]) => spec));
 }
 
+/**
+ * The errors [log] holds of a page that read the clock or a random value while it was prerendered.
+ * The page shown is another render, so no spec sees them.
+ */
+export function prerenderErrors(log: string): string[] {
+  return log.split("\n").filter((line) =>
+    line.includes("Next.js encountered the unstable value")
+  );
+}
+
 /** A server started in the background, its stdout and stderr in one log file. */
 class Server {
   #exited = false;
@@ -223,6 +233,20 @@ async function main(args: string[]): Promise<void> {
     if (passed === 0 || skipped) {
       fail(
         `the web e2e specs skipped or ran no test against the stack ${stack.projectId}`,
+      );
+    }
+    // Stopped first, so that the log is whole.
+    await server?.stop();
+    const unstable = new Set(
+      prerenderErrors(await Deno.readTextFile(serverLog)),
+    );
+    if (unstable.size > 0) {
+      console.log("the web app's log:");
+      console.log(await Deno.readTextFile(serverLog));
+      fail(
+        `the web app read an unstable value while prerendering:\n${
+          [...unstable].join("\n")
+        }`,
       );
     }
     const ran = specsThatPassed(output);
