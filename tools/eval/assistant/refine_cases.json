@@ -515,6 +515,38 @@
     }
   },
   {
+    "id": "w1-plainer",
+    "title": "쉽게 해 달라는 말에 없던 말을 붙이지 않음",
+    "ask": {"kind": "text", "text": "쉽게 설명해 줘"},
+    "cards": [
+      {"blocks": [{"type": "text", "front": "골짜기 어귀에 부채 모양으로 쌓인 땅", "back": "선상지"}]},
+      {"blocks": [{"type": "text", "front": "침식", "back": "유수나 바람이 지표의 암석과 토양을 삭박하는 작용"}]},
+      {"blocks": [{"type": "cloze", "text": "바람은 {{c1::고기압}}에서 저기압으로 분다"}]}
+    ],
+    "expect": {
+      "cards": {
+        "1": {"front": ["부채"], "back": ["^선상지$"]},
+        "2": {"front": ["침식"], "back": ["바람"], "not": ["\\("]},
+        "3": {"has": ["\\{\\{c1::고기압\\}\\}"], "not": ["\\("]}
+      }
+    }
+  },
+  {
+    "id": "w2-meaning-asked",
+    "title": "뜻을 써 달라는 말에는 뜻을 붙임",
+    "ask": {"kind": "text", "text": "답에 나온 말의 뜻도 괄호로 써 줘"},
+    "cards": [
+      {"blocks": [{"type": "text", "front": "물체가 운동 상태를 지키려는 성질", "back": "관성"}]},
+      {"blocks": [{"type": "text", "front": "식물이 빛으로 양분을 만드는 작용", "back": "광합성"}]}
+    ],
+    "expect": {
+      "cards": {
+        "1": {"back": ["관성", "\\("]},
+        "2": {"back": ["광합성", "\\("]}
+      }
+    }
+  },
+  {
     "id": "r1-repeats",
     "title": "겹치는 카드만 뺌",
     "ask": {"kind": "text", "text": "겹치는 카드는 빼 줘"},

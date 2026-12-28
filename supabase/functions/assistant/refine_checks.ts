@@ -1,6 +1,7 @@
 /**
  * What a button's change may not do to a card (ADR 0354): show its answer before the reveal, change
  * what a blank hides, or, made shorter, lose a condition, a number, a formula or what it is about.
+ * One a line asks to have in plainer words may not say more than it did either (ADR 0355).
  * Each block is as `add_cards` takes it.
  */
 
@@ -260,5 +261,56 @@ export function losesLimit(
   if (aside !== undefined) {
     return `it lost what it is about, or a condition: ${aside.trim()}`;
   }
+  return null;
+}
+
+/** The most letters a front gains by being asked as a question. */
+const ENDING = 6;
+
+const sentencesOf = (text: string): number =>
+  text.split(/[.!?。](?=\s|$)|\n/u).filter((one) => lettersOf(one) !== "")
+    .length;
+
+/** Whether [text] is a term or a name rather than a sentence to put in other words. */
+const isTerm = (text: string): boolean => text.trim().split(/\s+/).length <= 2;
+
+/** What [after], [before] in plainer words, says that the card did not, or null. */
+export function saysMore(
+  before: readonly Block[],
+  after: readonly Block[],
+): string | null {
+  const was = sidesOf(before);
+  const is = sidesOf(after);
+  if (
+    formOf(before) !== formOf(after) || was.shown.length !== is.shown.length
+  ) return "a card put in plainer words keeps its blocks and rows";
+  const old = lettersOf(textsIn(before).join(""));
+  const aside = asidesOf(after).find((one) => !old.includes(lettersOf(one)));
+  if (aside !== undefined) {
+    return `it now explains what the card did not: ${aside.trim()}`;
+  }
+  const numbers = new Set(textsIn(before).join("\n").match(NUMBER));
+  const number = textsIn(after).join("\n").match(NUMBER)
+    ?.find((one) => !numbers.has(one));
+  if (number !== undefined) {
+    return `it has a number the card did not: ${number}`;
+  }
+  const longer = (text: string, now: string) => {
+    const [had, has] = [lettersOf(text), lettersOf(now)];
+    return sentencesOf(now) > Math.max(1, sentencesOf(text)) ||
+      has.length > had.length * (has.includes(had) ? 1 : 1.3) + ENDING;
+  };
+  if (
+    was.shown.some((text, index) => {
+      const now = is.shown[index] ?? "";
+      return longer(text, now) ||
+        isTerm(text) && !lettersOf(now).includes(lettersOf(text));
+    }) || was.backs.some((text, index) => {
+      const now = is.backs[index] ?? "";
+      return isTerm(text)
+        ? lettersOf(text) !== lettersOf(now)
+        : longer(text, now);
+    })
+  ) return "it says more than the card did, or has another word for its term";
   return null;
 }
