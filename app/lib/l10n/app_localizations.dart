@@ -2605,6 +2605,42 @@ abstract class AppLocalizations {
   /// **'못 읽은 글씨가 {count}곳 있어요'**
   String unreadPlaces(int count);
 
+  /// A photo gave no card though it holds writing that could not be read.
+  ///
+  /// In ko, this message translates to:
+  /// **'글씨가 또렷하게 보이게 다시 찍거나 카드를 직접 적어 보세요'**
+  String get unreadNothing;
+
+  /// unreadNothing for a page of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'글씨가 또렷하게 보이는 쪽을 고르거나 카드를 직접 적어 보세요'**
+  String get unreadNothingPdf;
+
+  /// Line over the cards of several photos: which have writing not read.
+  ///
+  /// In ko, this message translates to:
+  /// **'사진 {numbers}에 못 읽은 글씨가 있어요'**
+  String unreadOnPhotos(String numbers);
+
+  /// unreadOnPhotos where not every number has room.
+  ///
+  /// In ko, this message translates to:
+  /// **'사진 {numbers} 외 {count}장에 못 읽은 글씨가 있어요'**
+  String unreadOnPhotosMore(String numbers, int count);
+
+  /// unreadOnPhotos for pages of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'{numbers}쪽에 못 읽은 글씨가 있어요'**
+  String unreadOnPages(String numbers);
+
+  /// unreadOnPhotosMore for pages of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'{numbers}쪽 외 {count}쪽에 못 읽은 글씨가 있어요'**
+  String unreadOnPagesMore(String numbers, int count);
+
   /// Button that opens the sheet to write what an unread place says.
   ///
   /// In ko, this message translates to:

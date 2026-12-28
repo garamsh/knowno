@@ -71,6 +71,10 @@ String describePickPages(AppLocalizations l10n, ExtractionAllowance allowance) {
   );
 }
 
+/// That the month's photos to read again are used up, and when there are more.
+String describeRereadUsedUp(AppLocalizations l10n, DateTime now) =>
+    '${l10n.rereadUsedUpMonth}\n${l10n.photosBackOn(nextMonth(now))}';
+
 /// The first day of the month after the one [now] is in, in Korea.
 DateTime nextMonth(DateTime now) {
   final korea = now.toUtc().add(const Duration(hours: 9));

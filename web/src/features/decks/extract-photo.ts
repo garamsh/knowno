@@ -156,7 +156,10 @@ function failureOf(status: unknown, body: unknown): PhotoFailure {
   if (status === 401) return { kind: "signIn" };
   if (status === 403 && field(body, "error") === "suspended") return { kind: "suspended" };
   if (status === 413 || status === 415) return { kind: "refused" };
-  if (status === 422) return { kind: "noCards" };
+  if (status === 422)
+    return parseUnread(field(body, "unread")).length
+      ? { kind: "noCards", unread: true }
+      : { kind: "noCards" };
   if (status === 429) {
     const limit = field(body, "photo_limit");
     const period = field(body, "period");

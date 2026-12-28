@@ -2,7 +2,8 @@
 export type PhotoFailure =
   | { kind: "offline" }
   | { kind: "refused" }
-  | { kind: "noCards" }
+  /** [unread] where the photo holds writing that could not be read. */
+  | { kind: "noCards"; unread?: true }
   | { kind: "suspended" }
   | { kind: "unavailable" }
   | { kind: "limit"; limit: number; period: "day" | "month" }
@@ -24,6 +25,10 @@ export function describeFailure(failure: PhotoFailure, ofPdf = false): string {
         ? "이 쪽은 보낼 수 없어요. 다른 쪽을 골라 주세요."
         : "이 사진은 보낼 수 없어요. 다시 찍거나 다른 사진을 골라 주세요.";
     case "noCards":
+      if (failure.unread)
+        return ofPdf
+          ? "글씨가 또렷하게 보이는 쪽을 고르거나 카드를 직접 적어 보세요"
+          : "글씨가 또렷하게 보이게 다시 찍거나 카드를 직접 적어 보세요";
       return ofPdf
         ? "글씨가 잘 보이는 쪽으로 골라 주세요"
         : "카드를 찾지 못했어요. 더 밝고 반듯하게 찍어 보세요.";
@@ -67,15 +72,19 @@ export const notCounted = "횟수는 쓰지 않았어요";
 
 /**
  * Why no card was made, as a title and what to do; that a try cost nothing goes with it where the
- * user could think it did and the service [uncounted] it. [ofPdf] tells pages of a PDF from photos.
+ * user could think it did and the service [uncounted] it. [ofPdf] tells pages of a PDF from photos,
+ * and [unread], that they were not read, is the title where that is the reason.
  */
 export function describeNoCards(
   failure: PhotoFailure,
-  { ofPdf, uncounted }: { ofPdf: boolean; uncounted: boolean },
+  { ofPdf, uncounted, unread }: { ofPdf: boolean; uncounted: boolean; unread: string },
 ): { title: string; body: string } {
   const free = uncounted ? `\n${notCounted}` : "";
   switch (failure.kind) {
     case "noCards":
+      // There was something to learn, so it is the photo that was not read.
+      if (failure.unread)
+        return { title: unread, body: `${describeFailure(failure, ofPdf)}${free}` };
       return {
         title: "배울 내용을 찾지 못했어요",
         body: `글씨가 잘 보이는 ${ofPdf ? "쪽으로" : "사진으로"} 골라 주세요${free}`,
@@ -102,7 +111,9 @@ const lasting = ["suspended", "signIn", "unavailable", "limit"] as const;
  */
 export function sharedFailure(failures: PhotoFailure[]): PhotoFailure {
   const [first] = failures;
-  if (first && failures.every(({ kind }) => kind === first.kind)) return first;
+  if (first && failures.every(({ kind }) => kind === first.kind))
+    // Writing not read is the reason only where it is each photo's.
+    return failures.find((failure) => failure.kind === "noCards" && !failure.unread) ?? first;
   for (const kind of lasting) {
     const one = failures.find((failure) => failure.kind === kind);
     if (one) return one;

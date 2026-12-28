@@ -6,6 +6,17 @@ export function nameOf({ page }: Shown, at: number): string {
   return page === undefined ? `사진 ${String(at + 1)}` : `${String(page)}쪽`;
 }
 
+/**
+ * That the photos [numbers] name, by their places or their pages in a PDF, have writing not read,
+ * the first [named] by number and the rest counted.
+ */
+export function unreadOn(numbers: number[], named: number, ofPdf: boolean): string {
+  const said = numbers.slice(0, named).join(", ");
+  const more = numbers.length - named;
+  const rest = more === 0 ? "" : ` 외 ${String(more)}${ofPdf ? "쪽" : "장"}`;
+  return `${ofPdf ? `${said}쪽` : `사진 ${said}`}${rest}에 못 읽은 글씨가 있어요`;
+}
+
 /** How many of [photos] are [read], in words. */
 export function describeProgress(photos: Shown[], read: number): string {
   const count = String(photos.length);

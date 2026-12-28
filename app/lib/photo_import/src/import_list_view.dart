@@ -8,8 +8,10 @@ import '../../design/app_menu.dart';
 import '../../design/faded_end.dart';
 import '../../design/raised_icon_button.dart';
 import '../../design/theme.dart';
+import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
 import '../../refinement/refinement.dart';
+import 'allowance_words.dart';
 import 'card_edit_sheet.dart';
 import 'card_tile.dart';
 import 'failure.dart';
@@ -114,6 +116,39 @@ class _ImportListViewState extends State<ImportListView> {
   /// sheet opened again after a failure holds it.
   final _written = <UnreadPlace, String>{};
   var _asked = '';
+
+  final _scroll = ScrollController();
+
+  /// On the first panel of places not read, where several photos stand.
+  final _unreadPanel = GlobalKey();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Brings the panel of the photo counted [index] into sight, its group open.
+  Future<void> _showUnread(int index) async {
+    setState(() => _collapsed.remove(index));
+    await WidgetsBinding.instance.endOfFrame;
+    // The list builds only what is near, so it is walked down to the panel.
+    while (mounted &&
+        _unreadPanel.currentContext == null &&
+        _scroll.position.extentAfter > 0) {
+      _scroll.jumpTo(_scroll.offset + _scroll.position.viewportDimension);
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    if (_unreadPanel.currentContext case final panel? when panel.mounted) {
+      await Scrollable.ensureVisible(panel);
+    }
+  }
+
+  /// The photos, counted from 0, whose panel says something was not read.
+  List<int> get _unreadPhotos => [
+    for (final (i, photo) in _job.listed.indexed)
+      if (photo.unread.isNotEmpty && _job.imageOf(photo) != null) i,
+  ];
 
   void _change(VoidCallback change) {
     setState(change);
@@ -222,7 +257,7 @@ class _ImportListViewState extends State<ImportListView> {
 
   /// What of the photo counted [index] was not read, and that it held more
   /// cards than were made.
-  List<Widget> _panelsOf(int index) {
+  List<Widget> _panelsOf(int index, {Key? unreadKey}) {
     final l10n = AppLocalizations.of(context);
     final photo = _job.listed[index];
     final image = _job.imageOf(photo);
@@ -234,6 +269,10 @@ class _ImportListViewState extends State<ImportListView> {
         ),
       if (photo.unread.isNotEmpty && image != null)
         PhotoPanel(
+          key: unreadKey,
+          note: !_job.canReread(photo) && _job.rereadsUsedUp(photo)
+              ? describeRereadUsedUp(l10n, widget.now())
+              : null,
           picture: PlacePhoto(
             photo: photo,
             image: image,
@@ -455,6 +494,7 @@ class _ImportListViewState extends State<ImportListView> {
               Expanded(
                 child: FadedEnd(
                   child: ListView(
+                    controller: _scroll,
                     padding: const EdgeInsets.fromLTRB(
                       AppSpace.gutter,
                       0,
@@ -508,7 +548,14 @@ class _ImportListViewState extends State<ImportListView> {
 
   List<Widget> _children(AppLocalizations l10n, CardLayout layout) {
     final (words, images) = (_words, _images);
+    final unread = _list.photoCount > 1 ? _unreadPhotos : const <int>[];
     return [
+      if (unread.isNotEmpty)
+        _UnreadLine(
+          words: words,
+          photos: unread,
+          onTap: () => _showUnread(unread.first),
+        ),
       ?_failedPanel,
       if (_list.photoCount <= 1) ...[
         ..._panelsOf(0),
@@ -537,7 +584,10 @@ class _ImportListViewState extends State<ImportListView> {
             ),
           ),
           const SizedBox(height: AppSpace.s8),
-          ..._panelsOf(photo),
+          ..._panelsOf(
+            photo,
+            unreadKey: photo == unread.firstOrNull ? _unreadPanel : null,
+          ),
           if (!_collapsed.contains(photo))
             for (final section in _list.sectionsOf(photo))
               ..._section(
@@ -570,6 +620,92 @@ class _ImportListViewState extends State<ImportListView> {
       current: (value: widget.target?.id),
     );
     if (chosen != null) widget.onTarget(chosen.value);
+  }
+}
+
+/// The one line that says which of several photos have writing not read; a tap
+/// goes to the first's panel.
+class _UnreadLine extends StatelessWidget {
+  const _UnreadLine({
+    required this.words,
+    required this.photos,
+    required this.onTap,
+  });
+
+  final SourceWords words;
+
+  /// The photos, counted from 0.
+  final List<int> photos;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = AppColors.of(context);
+    final style = DefaultTextStyle.of(context).style.merge(
+      AppType.note.copyWith(color: colors.ink, fontWeight: FontWeight.w600),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.s8),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.field),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppSize.tapTarget),
+          child: Row(
+            spacing: AppSpace.s8,
+            children: [
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final said = _fitting(
+                      context,
+                      l10n,
+                      style,
+                      constraints.maxWidth,
+                    );
+                    return Text(
+                      keepWords(said),
+                      semanticsLabel: words.unreadOn(photos, photos.length),
+                      style: style,
+                    );
+                  },
+                ),
+              ),
+              AppIcon(
+                AppGlyph.chevronDown,
+                size: AppSize.smallIcon,
+                color: colors.ink2,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The line with as many photos named as [width] takes, one at the least.
+  String _fitting(
+    BuildContext context,
+    AppLocalizations l10n,
+    TextStyle style,
+    double width,
+  ) {
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    );
+    var named = photos.length;
+    var said = words.unreadOn(photos, named);
+    while (named > 1) {
+      painter
+        ..text = TextSpan(text: said, style: style)
+        ..layout();
+      if (painter.width <= width) break;
+      said = words.unreadOn(photos, --named);
+    }
+    painter.dispose();
+    return said;
   }
 }
 

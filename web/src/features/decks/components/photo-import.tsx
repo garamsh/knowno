@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { v7 } from "uuid";
 import { createDeck, savePhotoCards } from "../actions";
 import { isRetakeable, isRetryable, sharedFailure } from "../photo-failure";
-import { describeProgress, nameOf } from "../photo-name";
+import { describeProgress, describeUnread, nameOf } from "../photo-name";
 import type { Candidate } from "../photo-candidates";
 import type { Deck } from "../library";
 import type { CellsDraft } from "../authoring";
@@ -44,7 +44,7 @@ import { LargePhoto, PhotoStrip } from "./photo-strip";
 import { PhotoViewer } from "./photo-viewer";
 import { ReadingBar } from "./reading-bar";
 import { RefineRow, tellRefinement } from "./refine-row";
-import { RereadOffer, tellReread } from "./reread-offer";
+import { describeMonthUsed, RereadOffer, tellReread } from "./reread-offer";
 import { type Told, ToldAction } from "./told";
 import { SectionMenu } from "./section-menu";
 import { WordsSheet } from "./words-sheet";
@@ -388,6 +388,9 @@ export function PhotoImport({
           failure={failure}
           ofPdf={pickPages !== null}
           uncounted={uncounted}
+          unread={
+            photos.length === 1 && !pickPages ? "이 사진을 읽지 못했어요" : describeUnread(photos)
+          }
           photo={photos[0]}
           openPhoto={setViewed}
           close={close}
@@ -649,6 +652,9 @@ export function PhotoImport({
             setEditing({ card, section });
           }}
           openPhoto={setViewed}
+          placeNote={(photo) =>
+            !reread.can(photo) && reread.isMonthUsed(photo) ? describeMonthUsed() : undefined
+          }
           placeActions={(photo, place) => [
             ...(reread.can(photo)
               ? [

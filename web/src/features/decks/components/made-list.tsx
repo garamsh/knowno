@@ -1,5 +1,7 @@
 "use client";
 
+import { useRef } from "react";
+
 import { AppIcon } from "@/design/app-icon";
 
 import { cardsRead, type Photo } from "../hooks/use-photo-reading";
@@ -10,6 +12,7 @@ import { areOfPdf, describeUnread, nameOf } from "../photo-name";
 import type { UnreadPlace } from "../unread-place";
 import { MadeCard } from "./made-card";
 import { type PanelAction, PhotoPanel, PhotoPile, PlacePhoto } from "./photo-panel";
+import { UnreadLine } from "./unread-line";
 
 /** One read photo's part of the list. */
 export type PhotoGroup = { photo: Photo; sections: Section[] };
@@ -39,6 +42,7 @@ export function MadeList({
   include,
   edit,
   openPhoto,
+  placeNote,
   placeActions,
 }: {
   groups: PhotoGroup[];
@@ -59,12 +63,32 @@ export function MadeList({
   include: (card: Candidate) => void;
   edit: (card: Candidate, section: Section) => void;
   openPhoto: (photo: string) => void;
+  /** Why a photo with a place not read cannot be read again, where that is to be said. */
+  placeNote: (photo: Photo) => string | undefined;
   /** What can be done about a place of a photo that was not read. */
   placeActions: (photo: Photo, place: UnreadPlace) => PanelAction[];
 }) {
   const several = groups.length > 1;
+  const unread = several
+    ? groups.flatMap(({ photo }, at) =>
+        photo.unread.length ? [{ photo, number: photo.page ?? at + 1 }] : [],
+      )
+    : [];
+  // The panel the line over the list goes to.
+  const firstUnread = useRef<HTMLDivElement>(null);
   return (
     <div className="@container flex min-w-0 flex-col pt-3">
+      {unread[0] && (
+        <UnreadLine
+          numbers={unread.map(({ number }) => number)}
+          ofPdf={areOfPdf(unread.map(({ photo }) => photo))}
+          press={() => {
+            const first = unread[0];
+            if (first && collapsed.has(first.photo.id)) toggleGroup(first.photo.id);
+            firstUnread.current?.scrollIntoView({ block: "nearest" });
+          }}
+        />
+      )}
       {failed.length > 0 && (
         <FailedPanel photos={failed} uncounted={uncounted} retry={retryFailed} drop={dropFailed} />
       )}
@@ -96,21 +120,24 @@ export function MadeList({
               />
             )}
             {place && (
-              <PhotoPanel
-                picture={
-                  <PlacePhoto
-                    url={photo.url}
-                    place={place}
-                    label={`${nameOf(photo, at)} 크게 보기`}
-                    className="h-13 w-18"
-                    open={() => {
-                      openPhoto(photo.id);
-                    }}
-                  />
-                }
-                message={`못 읽은 글씨가 ${String(photo.unread.length)}곳 있어요`}
-                actions={placeActions(photo, place)}
-              />
+              <div ref={photo.id === unread[0]?.photo.id ? firstUnread : undefined}>
+                <PhotoPanel
+                  note={placeNote(photo)}
+                  picture={
+                    <PlacePhoto
+                      url={photo.url}
+                      place={place}
+                      label={`${nameOf(photo, at)} 크게 보기`}
+                      className="h-13 w-18"
+                      open={() => {
+                        openPhoto(photo.id);
+                      }}
+                    />
+                  }
+                  message={`못 읽은 글씨가 ${String(photo.unread.length)}곳 있어요`}
+                  actions={placeActions(photo, place)}
+                />
+              </div>
             )}
             {expanded &&
               sections.map((section) => (

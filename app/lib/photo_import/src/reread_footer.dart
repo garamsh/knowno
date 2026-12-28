@@ -34,9 +34,7 @@ class RereadFooter extends StatelessWidget {
       final l10n = AppLocalizations.of(context);
       final can = job.canReread(photo);
       if (!can && !job.rereadsUsedUp(photo)) return const SizedBox.shrink();
-      final said = can
-          ? words.rereadBody
-          : '${l10n.rereadUsedUpMonth}\n${l10n.photosBackOn(nextMonth(now()))}';
+      final said = can ? words.rereadBody : describeRereadUsedUp(l10n, now());
       return SafeArea(
         top: false,
         child: Padding(

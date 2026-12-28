@@ -16,6 +16,7 @@ export function NoCardsView({
   failure,
   ofPdf,
   uncounted,
+  unread,
   photo,
   openPhoto,
   actions,
@@ -26,12 +27,14 @@ export function NoCardsView({
   ofPdf: boolean;
   /** Whether the service counted none of them. */
   uncounted: boolean;
+  /** That what was read was not read, in words. */
+  unread: string;
   photo: Photo | undefined;
   openPhoto: (photo: string) => void;
   actions: ReactNode;
   close: () => void;
 }) {
-  const { title, body } = describeNoCards(failure, { ofPdf, uncounted });
+  const { title, body } = describeNoCards(failure, { ofPdf, uncounted, unread });
   return (
     <MakingScreen
       title={title}

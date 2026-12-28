@@ -1736,6 +1736,34 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get unreadNothing =>
+      'Retake it so the writing is clear, or write the cards yourself';
+
+  @override
+  String get unreadNothingPdf =>
+      'Choose a page with clearer writing, or write the cards yourself';
+
+  @override
+  String unreadOnPhotos(String numbers) {
+    return 'Unread writing in photos: $numbers';
+  }
+
+  @override
+  String unreadOnPhotosMore(String numbers, int count) {
+    return 'Unread writing in photos: $numbers and $count more';
+  }
+
+  @override
+  String unreadOnPages(String numbers) {
+    return 'Unread writing on pages: $numbers';
+  }
+
+  @override
+  String unreadOnPagesMore(String numbers, int count) {
+    return 'Unread writing on pages: $numbers and $count more';
+  }
+
+  @override
   String get unreadWrite => 'Type it in';
 
   @override

@@ -9,6 +9,11 @@ import type { Told } from "./told";
 
 type Reread = ReturnType<typeof useReread>;
 
+/** That the month's photos to read again are used up, and when there are more. */
+export function describeMonthUsed(): string {
+  return `이번 달 다시 읽기를 다 썼어요\n${nextMonthStart(new Date())}에 다시 쓸 수 있어요`;
+}
+
 /**
  * "다시 읽기" under the whole [photo], on its own screen or, [beside] the cards, in one line; why
  * not once the month's are used up, and nothing for a photo that cannot be read again.
@@ -49,7 +54,7 @@ export function RereadOffer({
       <p className="text-center text-note break-keep whitespace-pre-line text-ink-2">
         {can
           ? `글씨를 잘못 읽었다면 ${photo.page === undefined ? "사진을" : "이 쪽을"}\n다시 읽어 카드를 새로 만들어요`
-          : `이번 달 다시 읽기를 다 썼어요\n${nextMonthStart(new Date())}에 다시 쓸 수 있어요`}
+          : describeMonthUsed()}
       </p>
       <button
         type="button"
