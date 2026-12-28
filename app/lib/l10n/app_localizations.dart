@@ -4068,31 +4068,31 @@ abstract class AppLocalizations {
   /// **'한 달에 사진 100장까지 카드로 만들고, AI 연결을 쓸 수 있어요.'**
   String get plusSheetBody;
 
-  /// Price of the monthly subscription, under its name in the purchase sheet.
+  /// Purchase sheet: the price of the subscription paid each month, its row's title.
   ///
   /// In ko, this message translates to:
   /// **'월 {price}'**
   String plusPricePerMonth(String price);
 
-  /// Price of the yearly subscription, under its name in the purchase sheet.
+  /// Purchase sheet: the price of the subscription paid each year, its row's title.
   ///
   /// In ko, this message translates to:
   /// **'연 {price}'**
   String plusPricePerYear(String price);
 
-  /// Purchase sheet: the subscription paid each month.
+  /// Purchase sheet, read by a screen reader before the price: the subscription paid each month.
   ///
   /// In ko, this message translates to:
   /// **'월간'**
   String get plusMonthly;
 
-  /// Purchase sheet: the subscription paid each year.
+  /// Purchase sheet, read by a screen reader before the price: the subscription paid each year.
   ///
   /// In ko, this message translates to:
   /// **'연간'**
   String get plusYearly;
 
-  /// Purchase sheet, after the yearly price: what it comes to per month, in won.
+  /// Purchase sheet, under the yearly price: what it comes to per month, in won.
   ///
   /// In ko, this message translates to:
   /// **'한 달 약 {amount}원'**

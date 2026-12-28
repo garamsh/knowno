@@ -111,10 +111,12 @@ class _PlusSheetState extends ConsumerState<PlusSheet> {
     }
   }
 
-  /// The row of [package], ticked while it is the one to buy.
+  /// The row of [package], ticked while it is the one to buy: the price
+  /// charged as its title, over what a year's comes to per month, as App Store
+  /// Review asks. A screen reader hears the period's name first.
   Widget _row(PlusPackage package, {required bool chosen}) {
     final l10n = AppLocalizations.of(context);
-    final (title, price) = switch (package.period) {
+    final (name, price) = switch (package.period) {
       PlusPeriod.month => (
         l10n.plusMonthly,
         l10n.plusPricePerMonth(package.price),
@@ -125,14 +127,19 @@ class _PlusSheetState extends ConsumerState<PlusSheet> {
       ),
     };
     final won = package.wonPerMonth;
-    return AppListRow(
-      title: title,
-      subtitle: won == null ? price : '$price · ${l10n.plusWonPerMonth(won)}',
-      selected: chosen,
-      trailing: RoundCheck(on: chosen),
-      onTap: _buying || _restoring
-          ? null
-          : () => setState(() => _period = package.period),
+    return MergeSemantics(
+      child: Semantics(
+        label: name,
+        child: AppListRow(
+          title: price,
+          subtitle: won == null ? null : l10n.plusWonPerMonth(won),
+          selected: chosen,
+          trailing: RoundCheck(on: chosen),
+          onTap: _buying || _restoring
+              ? null
+              : () => setState(() => _period = package.period),
+        ),
+      ),
     );
   }
 
