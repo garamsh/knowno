@@ -1,13 +1,14 @@
 -- Card reports: insert-only by their reporter, one card's two sides, capped by the
--- day, taken from `card_reports_from` on and before it from `card_reports_early` alone, read by
--- admins.
+-- day, taken from `card_reports_from` on and before it from `card_reports_early` and admins alone,
+-- read by admins.
 begin;
 select plan(32);
 
 insert into auth.users (id, email) values
   ('00000000-0000-4000-8000-00000000000a', 'a@example.com'),
   ('00000000-0000-4000-8000-00000000000b', 'b@example.com'),
-  ('00000000-0000-4000-8000-00000000000c', 'c@example.com');
+  ('00000000-0000-4000-8000-00000000000c', 'c@example.com'),
+  ('00000000-0000-4000-8000-00000000000d', 'd@example.com');
 insert into private.admins (user_id) values ('00000000-0000-4000-8000-00000000000a');
 insert into private.suspensions (user_id, reason, suspended_by) values
   ('00000000-0000-4000-8000-00000000000c', 'spam', '00000000-0000-4000-8000-00000000000a');
@@ -64,7 +65,7 @@ set local request.jwt.claims to '{"sub":"00000000-0000-4000-8000-00000000000c","
 select throws_ok(
   $$insert into public.card_reports (reason, front, back) values ('other', '[]', '[]')$$,
   '42501', null, 'a suspended user on the list reports nothing');
-set local request.jwt.claims to '{"sub":"00000000-0000-4000-8000-00000000000a","role":"authenticated"}';
+set local request.jwt.claims to '{"sub":"00000000-0000-4000-8000-00000000000d","role":"authenticated"}';
 select throws_ok(
   $$insert into public.card_reports (reason, front, back) values ('other', '[]', '[]')$$,
   '55000', null, 'an account off the list is refused before that day');
