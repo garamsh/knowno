@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/design/app_text_field.dart';
 import 'package:knowno/design/theme.dart';
+import 'package:knowno/design/word_break.dart';
 
 import '../contrast.dart';
 import 'harness.dart';
@@ -27,13 +28,13 @@ void main() {
         expect(tester.getRect(shownText('Name')).bottom, lessThan(field.top));
         expect(find.text('A short name'), findsOneWidget);
         expect(
-          tester.getRect(find.text('Enter a name')).top,
+          tester.getRect(shownText('Enter a name')).top,
           greaterThan(tester.getRect(find.text('A short name')).bottom),
         );
         expect(field.height, greaterThanOrEqualTo(AppSize.field));
         expect(
-          tester.widget<Text>(find.text('Enter a name')).style?.color ??
-              DefaultTextStyle.of(tester.element(find.text('Enter a name')))
+          tester.widget<Text>(shownText('Enter a name')).style?.color ??
+              DefaultTextStyle.of(tester.element(shownText('Enter a name')))
                   .style
                   .color,
           colors.dontKnowText,
@@ -52,6 +53,12 @@ void main() {
       },
     );
   }
+
+  testWidgets('an error breaks between words, not inside one', (tester) async {
+    await pumpComponent(tester, const AppTextField(errorText: 'Enter a name'));
+
+    expect(find.text(keepWords('Enter a name')), findsOneWidget);
+  });
 
   testWidgets('a limit shows a counter, and no limit shows none', (
     tester,

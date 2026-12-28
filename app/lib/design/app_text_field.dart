@@ -102,9 +102,17 @@ class AppTextField extends StatelessWidget {
             vertical: (height - _line) / 2,
           ),
           hintText: hint,
-          errorText: errorText,
-          // A message is a sentence, which wraps rather than being cut.
-          errorMaxLines: 5,
+          // A message is a sentence, which wraps between words rather than
+          // being cut.
+          error: switch (errorText) {
+            final error? => Text(
+              keepWords(error),
+              semanticsLabel: error,
+              maxLines: 5,
+              overflow: TextOverflow.ellipsis,
+            ),
+            null => null,
+          },
           prefixIcon: prefixIcon,
           prefixIconConstraints: const BoxConstraints(),
         ),

@@ -11,10 +11,20 @@ export function nameOf({ page }: Shown, at: number): string {
  * the first [named] by number and the rest counted.
  */
 export function unreadOn(numbers: number[], named: number, ofPdf: boolean): string {
+  return `${placesNamed(numbers, named, ofPdf)}에 못 읽은 글씨가 있어요`;
+}
+
+/** That the photos [numbers] name gave no card, the first three by number. */
+export function noCardsFrom(numbers: number[], ofPdf: boolean): string {
+  return `${placesNamed(numbers, Math.min(numbers.length, 3), ofPdf)}에서 카드를 만들지 못했어요`;
+}
+
+/** "사진 2, 4" or "5쪽": the first [named] of [numbers], and how many more there are. */
+function placesNamed(numbers: number[], named: number, ofPdf: boolean): string {
   const said = numbers.slice(0, named).join(", ");
   const more = numbers.length - named;
   const rest = more === 0 ? "" : ` 외 ${String(more)}${ofPdf ? "쪽" : "장"}`;
-  return `${ofPdf ? `${said}쪽` : `사진 ${said}`}${rest}에 못 읽은 글씨가 있어요`;
+  return `${ofPdf ? `${said}쪽` : `사진 ${said}`}${rest}`;
 }
 
 /** How many of [photos] are [read], in words. */

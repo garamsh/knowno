@@ -10,7 +10,7 @@ BorderSide _border(WidgetTester tester, Key key) {
     find.descendant(of: find.byKey(key), matching: find.byType(InputDecorator)),
   );
   final decoration = decorator.decoration;
-  final border = decoration.errorText != null
+  final border = decoration.error != null
       ? decorator.isFocused
             ? decoration.focusedErrorBorder
             : decoration.errorBorder
