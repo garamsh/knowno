@@ -514,6 +514,35 @@ void main() {
   });
 
   testWidgets(
+    'a purchase that ends after the sheet was left is said where the user is, and a cancelled one says nothing',
+    (tester) async {
+      for (final (outcome, said) in [
+        (const Purchased(), findsOneWidget),
+        (const PurchaseCancelled(), findsNothing),
+      ]) {
+        await pumpScreen(tester);
+        store
+          ..purchase = outcome
+          ..paying = Completer();
+        plans.onSync = () => plans.standing = _plus;
+        await tapAndSettle(tester, shownText('Learn about Plus'));
+        await tester.tap(shownText('Start Plus'));
+        await tester.pump();
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(PlusSheet), findsNothing);
+
+        store.paying!.complete();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(shownText('Plus started'), said);
+        expect(find.byType(AccountScreen), findsOneWidget);
+      }
+    },
+  );
+
+  testWidgets(
     'a purchase and a restore each ask the server to sync before the plan is read; a cancelled purchase asks nothing',
     (tester) async {
       await pumpScreen(tester);

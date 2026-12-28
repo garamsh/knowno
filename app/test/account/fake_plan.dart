@@ -73,6 +73,9 @@ class FakePurchaseStore implements PurchaseStore {
   ];
   var holds = false;
   PurchaseOutcome purchase = const Purchased();
+
+  /// Holds each [buy] until the test completes it; null holds none.
+  Completer<void>? paying;
   RestoreOutcome restoreOutcome = RestoreOutcome.restored;
   Uri? management = Uri.parse('https://apps.apple.com/account/subscriptions');
   void Function()? onBought;
@@ -100,6 +103,7 @@ class FakePurchaseStore implements PurchaseStore {
   @override
   Future<PurchaseOutcome> buy(PlusPackage package) async {
     bought.add(package);
+    await paying?.future;
     if (purchase is Purchased) onBought?.call();
     return purchase;
   }

@@ -97,6 +97,15 @@ class _Import {
   var _ids = 0;
   var _edits = false;
 
+  /// Whether a plan higher than the user's is left to offer.
+  final _higherPlan = ValueNotifier(true);
+
+  /// Makes the user's plan the highest, which lets through [allowance].
+  void buy(ExtractionAllowance allowance) {
+    client.todayAllowance = allowance;
+    _higherPlan.value = false;
+  }
+
   /// Semantics, on for the import's life, so rows are found by what a
   /// screen reader hears.
   late final SemanticsHandle _semantics = tester.ensureSemantics();
@@ -170,7 +179,13 @@ class _Import {
       ProviderScope(
         overrides: [
           deckRepositoryProvider.overrideWithValue(repository),
-          photoLimitOfferProvider.overrideWithValue(limitOffer),
+          photoLimitOfferProvider.overrideWith((ref) {
+            import._higherPlan.addListener(ref.invalidateSelf);
+            ref.onDispose(
+              () => import._higherPlan.removeListener(ref.invalidateSelf),
+            );
+            return import._higherPlan.value ? limitOffer : null;
+          }),
           cardReportProvider.overrideWithValue(report),
           cardEditingProvider.overrideWithValue(editing),
         ],
@@ -2135,9 +2150,56 @@ void main() {
           _shown("It's 18 MB. The free plan opens up to 10 MB"),
           findsOneWidget,
         );
+        final large = FakePdf(bytes: 18 * 1024 * 1024);
+        import.pdfs.picks.add(large);
+        await import.tap(_shown('Choose another file'));
         await import.tap(_shown('Learn about Plus'));
         expect(offers, 1);
         expect(import.popped, isNull);
+        expect((large.opened, large.forgotten), (0, 1));
+        await import.close();
+      },
+    );
+
+    testWidgets(
+      'a file too large for the free plan opens once the plan that takes it is bought, and one too large for that too is said to be',
+      (tester) async {
+        late _Import import;
+        Future<void> buys(BuildContext _) async => import.buy(plus);
+        import = await open(tester, free, limitOffer: buys);
+        final file = FakePdf(name: 'large.pdf', bytes: 18 * 1024 * 1024);
+        await import.openPdf([file]);
+        await import.tap(_shown('Learn about Plus'));
+        expect(_shown('large.pdf, 6 pages'), findsOneWidget);
+        expect((file.opened, file.forgotten), (1, 0));
+        await import.close();
+
+        import = await open(tester, free, limitOffer: buys);
+        final larger = FakePdf(bytes: 21 * 1024 * 1024);
+        await import.openPdf([larger]);
+        await import.tap(_shown('Learn about Plus'));
+        expect((larger.opened, larger.forgotten), (0, 1));
+        expect(import.popped, isNull);
+        await import.close();
+      },
+    );
+
+    testWidgets(
+      'once the plan with more is bought, the pages chosen stay and more can be chosen',
+      (tester) async {
+        late _Import import;
+        import = await open(
+          tester,
+          free,
+          limitOffer: (_) async => import.buy(plus),
+        );
+        await import.openPdf([FakePdf()]);
+        await import.page(5);
+        await import.tap(_shown('Learn about Plus'));
+        await import.page(2);
+        await tester.tap(_shown('Make cards from 2 pages'));
+        await import.frames();
+        expect(import.client.calls.map((call) => call.photo.width), [102, 105]);
         await import.close();
       },
     );
@@ -4705,6 +4767,110 @@ void main() {
         await other.close();
       },
     );
+
+    group('once a plan with more is bought', () {
+      const limit = PhotoLimitReached(limit: 3, period: LimitPeriod.month);
+      ExtractionAllowance free(int used) => ExtractionAllowance(
+        limit: 3,
+        period: LimitPeriod.month,
+        used: used,
+        photosAtOnce: 1,
+      );
+      ExtractionAllowance plus(int used) => ExtractionAllowance(
+        limit: 100,
+        period: LimitPeriod.month,
+        used: used,
+      );
+
+      Future<_Import> open(
+        WidgetTester tester,
+        ExtractionAllowance allowance, {
+        ExtractionAllowance? bought,
+      }) async {
+        late _Import import;
+        return import = await _Import.open(
+          tester,
+          before: (import) => import.client.todayAllowance = allowance,
+          limitOffer: (_) async {
+            if (bought != null) import.buy(bought);
+          },
+        );
+      }
+
+      testWidgets('the photo gathered stays and others can be added', (
+        tester,
+      ) async {
+        final import = await open(tester, free(0), bought: plus(0));
+        await import.gather(1);
+        expect(import.imports.pickable, 1);
+        await import.tap(_shown('Learn about Plus'));
+        expect(_shown('Learn about Plus'), findsNothing);
+        expect(import.imports.pickable, 10);
+        expect(find.byType(GatherView), findsOneWidget);
+        await import.make();
+        expect(import.client.calls.single.photo.width, 8);
+        await import.close();
+      });
+
+      testWidgets(
+        'the photo the limit stopped is read at once, and is not while the plan stays',
+        (tester) async {
+          for (final bought in [plus(3), null]) {
+            final import = await open(tester, free(2), bought: bought);
+            await import.shoot();
+            import.client
+              ..todayAllowance = free(3)
+              ..fail(limit);
+            await tester.pumpAndSettle();
+            await tester.tap(_shown('Learn about Plus'));
+            await import.frames();
+            if (bought == null) {
+              expect(import.client.calls, hasLength(1));
+              expect(_shown('Learn about Plus'), findsOneWidget);
+            } else {
+              expect(import.client.calls, hasLength(2));
+              await import.answerCall(1, {'chat': 'cat'});
+              await tester.pumpAndSettle();
+              expect(import.imports.job!.list!.cardCount, 1);
+            }
+            await import.close();
+          }
+        },
+      );
+
+      testWidgets(
+        'the photos no job was made of, as another device used up the month, are read in their order',
+        (tester) async {
+          final import = await open(tester, plus(90), bought: plus(0));
+          await import.gather(2);
+          import.client.todayAllowance = plus(100);
+          await import.make();
+          await tester.pumpAndSettle();
+          expect(import.imports.job, isNull);
+          expect(import.client.calls, isEmpty);
+          await tester.tap(_shown('Learn about Plus'));
+          await import.frames();
+          expect(import.client.calls.map((call) => call.photo.width), [8, 9]);
+          await import.close();
+        },
+      );
+
+      testWidgets(
+        'a purchase that ends after its offer was left goes on as well',
+        (tester) async {
+          final import = await open(tester, free(2));
+          await import.shoot();
+          import.client.fail(limit);
+          await tester.pumpAndSettle();
+          await import.tap(_shown('Learn about Plus'));
+          expect(import.client.calls, hasLength(1));
+          import.buy(plus(3));
+          await import.frames();
+          expect(import.client.calls, hasLength(2));
+          await import.close();
+        },
+      );
+    });
 
     testWidgets('an unreadable album photo is shown with a retake', (
       tester,
