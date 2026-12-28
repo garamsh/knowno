@@ -249,7 +249,11 @@ describe("쪽 고르기", () => {
     await openSheet();
     await pick(pdfFile());
     await page(1);
-    see([1, 2, 3]);
+    await waitFor(() => {
+      // Told again until the page is watched, which is a moment after it is drawn.
+      see([1, 2, 3]);
+      expect(drawn.map(([number]) => number)).toEqual([1]);
+    });
     see([50]);
     resolve(null);
     await waitFor(() => {

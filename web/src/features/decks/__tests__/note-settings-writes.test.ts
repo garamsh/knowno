@@ -198,6 +198,26 @@ describe("노트 공개", () => {
     expect(db.rows.decks[0]).toMatchObject({ visibility: "public" });
   });
 
+  it("asks for another name when the server keeps the one given, publishing nothing, against any other failure of that write", async () => {
+    db.seed("decks", deckRow("deck", "Deck"));
+    const answers = [
+      ["reserved_display_name", "이 이름은 쓸 수 없어요. 다른 이름을 적어 주세요."],
+      ["profiles_display_name_check", "지금은 처리할 수 없어요. 잠시 후 다시 시도해 주세요."],
+    ] as const;
+    for (const [message, said] of answers) {
+      server.use(
+        http.post(`${supabaseUrl}/rest/v1/profiles`, () =>
+          HttpResponse.json({ code: "23514", message }, { status: 400 }),
+        ),
+      );
+      expect(await publishDeck(uuidOf("deck"), "", "알아몰라")).toEqual({
+        saved: false,
+        message: said,
+      });
+    }
+    expect(publishNote.calls).toEqual([]);
+  });
+
   it("publishes without writing a name when none is given, sending no description for an empty one, and refuses a deleted note", async () => {
     db.seed("decks", deckRow("deck", "Deck"), deckRow("gone", "Gone", true));
     expect(await publishDeck(uuidOf("gone"), "")).toMatchObject({ saved: false });
