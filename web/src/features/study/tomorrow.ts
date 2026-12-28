@@ -9,10 +9,11 @@ import { dayAfter } from "./study-time";
  */
 export function tomorrowOf(today: Today, unstarted: number): { cards: number; minutes: number } {
   const end = studyDayEnd(today.day.end, today.timeZone);
-  return dayAfter(today.days, {
+  const day = dayAfter(today.days, {
     due: Object.values(today.states).filter((state) => state && state.due < end).length,
     unstarted,
     dailyMinutes: today.dailyMinutes,
     model: today.model,
   });
+  return { cards: day.reviews + day.fresh, minutes: day.minutes };
 }

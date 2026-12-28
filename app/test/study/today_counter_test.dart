@@ -25,6 +25,17 @@ import 'study_storage.dart';
 /// Schedules every review one day out, at once.
 class _InstantScheduler implements Scheduler {
   @override
+  Future<List<StudiedCard>> studyAhead(
+    List<CardState?> cards,
+    Model model, {
+    required DateTime at,
+    required DateTime until,
+    required DateTime dayEnd,
+    required double misses,
+    required int before,
+  }) => throw UnimplementedError('sessions read no days ahead');
+
+  @override
   DayRepeat? repeatAt(
     CardState? before,
     List<GivenAnswer> answers,
@@ -243,6 +254,7 @@ Future<GlobalKey<NavigatorState>> _pump(
   WidgetTester tester,
   _Decks decks, {
   StudyRepository? study,
+  DateTime Function()? clock,
 }) async {
   final navigator = GlobalKey<NavigatorState>();
   final storage = await openStudyStorage(tester);
@@ -253,7 +265,7 @@ Future<GlobalKey<NavigatorState>> _pump(
         deckRepositoryProvider.overrideWithValue(decks.cards),
         studyRepositoryProvider.overrideWithValue(study ?? decks.study),
         schedulerProvider.overrideWithValue(_InstantScheduler()),
-        studyClockProvider.overrideWithValue(() => _now),
+        studyClockProvider.overrideWithValue(clock ?? () => _now),
         studyZoneProvider.overrideWithValue((_) => Duration.zero),
         studyRandomProvider.overrideWithValue((_) => FirstDraw()),
       ],
@@ -361,6 +373,51 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('0/4'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'the count is read again for the new study day once it starts, in an app left open or come back to',
+    (tester) async {
+      final decks = await _seed(tester);
+      const today = '2 due, 3 new, 11 s a review, 14 s a new card';
+      const tomorrow = '3 due, 3 new, 11 s a review, 14 s a new card';
+      var now = _now;
+      await _pump(tester, decks, clock: () => now);
+      expect(find.text(today), findsOneWidget);
+
+      final toDayEnd = studyDayEnd(
+        studyDayStart(_now, (_) => Duration.zero),
+        (_) => Duration.zero,
+      ).difference(_now);
+      // Control: a minute before the day ends, coming back reads nothing new.
+      now = _now.add(toDayEnd - const Duration(minutes: 1));
+      await tester.pump(toDayEnd - const Duration(minutes: 1));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text(today), findsOneWidget);
+
+      now = _now.add(toDayEnd);
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pumpAndSettle();
+      expect(find.text(tomorrow), findsOneWidget);
+
+      // Away over the next day's start, no timer runs.
+      await tester.runAsync(
+        () => decks.add(
+          decks.b,
+          'b soon',
+          due: now.add(const Duration(days: 1, hours: 1)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(tomorrow), findsOneWidget);
+      now = now.add(const Duration(days: 1));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('4 due'), findsOneWidget);
     },
   );
 

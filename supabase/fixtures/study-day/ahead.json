@@ -1,0 +1,775 @@
+{
+  "note": "The cards the seven study days after today are expected to hold, for the app and the web. Times are Asia/Seoul, or in the case's 'timeZone', whose 'offsets' give the hours from UTC from each instant on. A group of cards stands for 'count' alike, their memory the slow and the fast stability and the difficulty, no fast one in FSRS-6; 'left' marks those today still holds, beside 'fresh' new ones. 'days' are the study days of the window, today's the last where it 'answered' any.",
+  "cases": [
+    {
+      "name": "no card",
+      "now": "2027-01-20T20:00:00+09:00",
+      "minutes": 20,
+      "days": [],
+      "answered": false,
+      "cards": [],
+      "unstarted": 0,
+      "fresh": 0,
+      "expect": [0, 0, 0, 0, 0, 0, 0]
+    },
+    {
+      "name": "more overdue than a day holds",
+      "now": "2027-01-20T20:00:00+09:00",
+      "minutes": 20,
+      "days": [
+        {
+          "reviewMs": 792000,
+          "reviews": 99,
+          "firstMs": 64000,
+          "firstAnswers": 8,
+          "reviewCards": 90,
+          "firstMisses": 2,
+          "reviewMisses": 9
+        },
+        {
+          "reviewMs": 792000,
+          "reviews": 99,
+          "firstMs": 64000,
+          "firstAnswers": 8,
+          "reviewCards": 90,
+          "firstMisses": 2,
+          "reviewMisses": 9
+        },
+        {
+          "reviewMs": 792000,
+          "reviews": 99,
+          "firstMs": 64000,
+          "firstAnswers": 8,
+          "reviewCards": 90,
+          "firstMisses": 2,
+          "reviewMisses": 9
+        },
+        {
+          "reviewMs": 792000,
+          "reviews": 99,
+          "firstMs": 64000,
+          "firstAnswers": 8,
+          "reviewCards": 90,
+          "firstMisses": 2,
+          "reviewMisses": 9
+        },
+        {
+          "reviewMs": 792000,
+          "reviews": 99,
+          "firstMs": 64000,
+          "firstAnswers": 8,
+          "reviewCards": 90,
+          "firstMisses": 2,
+          "reviewMisses": 9
+        },
+        {
+          "reviewMs": 792000,
+          "reviews": 99,
+          "firstMs": 64000,
+          "firstAnswers": 8,
+          "reviewCards": 90,
+          "firstMisses": 2,
+          "reviewMisses": 9
+        },
+        {
+          "reviewMs": 792000,
+          "reviews": 99,
+          "firstMs": 64000,
+          "firstAnswers": 8,
+          "reviewCards": 90,
+          "firstMisses": 2,
+          "reviewMisses": 9
+        },
+        {
+          "reviewMs": 792000,
+          "reviews": 99,
+          "firstMs": 64000,
+          "firstAnswers": 8,
+          "reviewCards": 90,
+          "firstMisses": 2,
+          "reviewMisses": 9
+        },
+        {
+          "reviewMs": 792000,
+          "reviews": 99,
+          "firstMs": 64000,
+          "firstAnswers": 8,
+          "reviewCards": 90,
+          "firstMisses": 2,
+          "reviewMisses": 9
+        },
+        {
+          "reviewMs": 792000,
+          "reviews": 99,
+          "firstMs": 64000,
+          "firstAnswers": 8,
+          "reviewCards": 90,
+          "firstMisses": 2,
+          "reviewMisses": 9
+        },
+        {
+          "reviewMs": 792000,
+          "reviews": 99,
+          "firstMs": 64000,
+          "firstAnswers": 8,
+          "reviewCards": 90,
+          "firstMisses": 2,
+          "reviewMisses": 9
+        },
+        {
+          "reviewMs": 792000,
+          "reviews": 99,
+          "firstMs": 64000,
+          "firstAnswers": 8,
+          "reviewCards": 90,
+          "firstMisses": 2,
+          "reviewMisses": 9
+        },
+        {
+          "reviewMs": 792000,
+          "reviews": 99,
+          "firstMs": 64000,
+          "firstAnswers": 8,
+          "reviewCards": 90,
+          "firstMisses": 2,
+          "reviewMisses": 9
+        },
+        {
+          "reviewMs": 792000,
+          "reviews": 99,
+          "firstMs": 64000,
+          "firstAnswers": 8,
+          "reviewCards": 90,
+          "firstMisses": 2,
+          "reviewMisses": 9
+        }
+      ],
+      "answered": true,
+      "cards": [
+        {
+          "count": 260,
+          "memory": [6.0, 4.8, 5.2],
+          "last": "2027-01-02T20:00:00+09:00",
+          "due": "2027-01-09T20:00:00+09:00"
+        },
+        {
+          "count": 60,
+          "memory": [15, 12, 5],
+          "last": "2027-01-08T20:00:00+09:00",
+          "due": "2027-01-23T20:00:00+09:00"
+        }
+      ],
+      "unstarted": 0,
+      "fresh": 0,
+      "expect": [153, 122, 86, 20, 7, 15, 13]
+    },
+    {
+      "name": "many new cards",
+      "now": "2027-01-20T20:00:00+09:00",
+      "minutes": 20,
+      "days": [
+        {
+          "reviewMs": 0,
+          "reviews": 0,
+          "firstMs": 136000,
+          "firstAnswers": 17,
+          "reviewCards": 0,
+          "firstMisses": 4,
+          "reviewMisses": 0
+        },
+        {
+          "reviewMs": 88000,
+          "reviews": 11,
+          "firstMs": 136000,
+          "firstAnswers": 17,
+          "reviewCards": 10,
+          "firstMisses": 4,
+          "reviewMisses": 1
+        },
+        {
+          "reviewMs": 176000,
+          "reviews": 22,
+          "firstMs": 136000,
+          "firstAnswers": 17,
+          "reviewCards": 20,
+          "firstMisses": 4,
+          "reviewMisses": 2
+        },
+        {
+          "reviewMs": 264000,
+          "reviews": 33,
+          "firstMs": 136000,
+          "firstAnswers": 17,
+          "reviewCards": 30,
+          "firstMisses": 4,
+          "reviewMisses": 3
+        },
+        {
+          "reviewMs": 352000,
+          "reviews": 44,
+          "firstMs": 136000,
+          "firstAnswers": 17,
+          "reviewCards": 40,
+          "firstMisses": 4,
+          "reviewMisses": 4
+        }
+      ],
+      "answered": true,
+      "cards": [
+        {
+          "count": 12,
+          "memory": [3.9, 3.1, 2.1],
+          "last": "2027-01-20T20:00:00+09:00",
+          "due": "2027-01-24T20:00:00+09:00"
+        },
+        {
+          "count": 14,
+          "memory": [3.9, 3.1, 2.1],
+          "last": "2027-01-19T20:00:00+09:00",
+          "due": "2027-01-22T20:00:00+09:00"
+        },
+        {
+          "count": 5,
+          "memory": [0.5, 0.4, 7],
+          "last": "2027-01-20T20:01:00+09:00",
+          "due": "2027-01-21T20:01:00+09:00"
+        }
+      ],
+      "unstarted": 500,
+      "fresh": 0,
+      "expect": [28, 47, 36, 49, 43, 48, 57]
+    },
+    {
+      "name": "few minutes a day",
+      "now": "2027-01-20T20:00:00+09:00",
+      "minutes": 5,
+      "days": [
+        {
+          "reviewMs": 176000,
+          "reviews": 22,
+          "firstMs": 24000,
+          "firstAnswers": 3,
+          "reviewCards": 20,
+          "firstMisses": 1,
+          "reviewMisses": 2
+        },
+        {
+          "reviewMs": 176000,
+          "reviews": 22,
+          "firstMs": 24000,
+          "firstAnswers": 3,
+          "reviewCards": 20,
+          "firstMisses": 1,
+          "reviewMisses": 2
+        },
+        {
+          "reviewMs": 176000,
+          "reviews": 22,
+          "firstMs": 24000,
+          "firstAnswers": 3,
+          "reviewCards": 20,
+          "firstMisses": 1,
+          "reviewMisses": 2
+        },
+        {
+          "reviewMs": 176000,
+          "reviews": 22,
+          "firstMs": 24000,
+          "firstAnswers": 3,
+          "reviewCards": 20,
+          "firstMisses": 1,
+          "reviewMisses": 2
+        },
+        {
+          "reviewMs": 176000,
+          "reviews": 22,
+          "firstMs": 24000,
+          "firstAnswers": 3,
+          "reviewCards": 20,
+          "firstMisses": 1,
+          "reviewMisses": 2
+        },
+        {
+          "reviewMs": 176000,
+          "reviews": 22,
+          "firstMs": 24000,
+          "firstAnswers": 3,
+          "reviewCards": 20,
+          "firstMisses": 1,
+          "reviewMisses": 2
+        },
+        {
+          "reviewMs": 176000,
+          "reviews": 22,
+          "firstMs": 24000,
+          "firstAnswers": 3,
+          "reviewCards": 20,
+          "firstMisses": 1,
+          "reviewMisses": 2
+        },
+        {
+          "reviewMs": 176000,
+          "reviews": 22,
+          "firstMs": 24000,
+          "firstAnswers": 3,
+          "reviewCards": 20,
+          "firstMisses": 1,
+          "reviewMisses": 2
+        },
+        {
+          "reviewMs": 176000,
+          "reviews": 22,
+          "firstMs": 24000,
+          "firstAnswers": 3,
+          "reviewCards": 20,
+          "firstMisses": 1,
+          "reviewMisses": 2
+        },
+        {
+          "reviewMs": 176000,
+          "reviews": 22,
+          "firstMs": 24000,
+          "firstAnswers": 3,
+          "reviewCards": 20,
+          "firstMisses": 1,
+          "reviewMisses": 2
+        },
+        {
+          "reviewMs": 176000,
+          "reviews": 22,
+          "firstMs": 24000,
+          "firstAnswers": 3,
+          "reviewCards": 20,
+          "firstMisses": 1,
+          "reviewMisses": 2
+        },
+        {
+          "reviewMs": 176000,
+          "reviews": 22,
+          "firstMs": 24000,
+          "firstAnswers": 3,
+          "reviewCards": 20,
+          "firstMisses": 1,
+          "reviewMisses": 2
+        },
+        {
+          "reviewMs": 176000,
+          "reviews": 22,
+          "firstMs": 24000,
+          "firstAnswers": 3,
+          "reviewCards": 20,
+          "firstMisses": 1,
+          "reviewMisses": 2
+        },
+        {
+          "reviewMs": 176000,
+          "reviews": 22,
+          "firstMs": 24000,
+          "firstAnswers": 3,
+          "reviewCards": 20,
+          "firstMisses": 1,
+          "reviewMisses": 2
+        },
+        {
+          "reviewMs": 176000,
+          "reviews": 22,
+          "firstMs": 24000,
+          "firstAnswers": 3,
+          "reviewCards": 20,
+          "firstMisses": 1,
+          "reviewMisses": 2
+        },
+        {
+          "reviewMs": 176000,
+          "reviews": 22,
+          "firstMs": 24000,
+          "firstAnswers": 3,
+          "reviewCards": 20,
+          "firstMisses": 1,
+          "reviewMisses": 2
+        },
+        {
+          "reviewMs": 176000,
+          "reviews": 22,
+          "firstMs": 24000,
+          "firstAnswers": 3,
+          "reviewCards": 20,
+          "firstMisses": 1,
+          "reviewMisses": 2
+        },
+        {
+          "reviewMs": 176000,
+          "reviews": 22,
+          "firstMs": 24000,
+          "firstAnswers": 3,
+          "reviewCards": 20,
+          "firstMisses": 1,
+          "reviewMisses": 2
+        },
+        {
+          "reviewMs": 176000,
+          "reviews": 22,
+          "firstMs": 24000,
+          "firstAnswers": 3,
+          "reviewCards": 20,
+          "firstMisses": 1,
+          "reviewMisses": 2
+        },
+        {
+          "reviewMs": 176000,
+          "reviews": 22,
+          "firstMs": 24000,
+          "firstAnswers": 3,
+          "reviewCards": 20,
+          "firstMisses": 1,
+          "reviewMisses": 2
+        }
+      ],
+      "answered": true,
+      "cards": [
+        {
+          "count": 45,
+          "memory": [8, 6, 5],
+          "last": "2027-01-13T20:00:00+09:00",
+          "due": "2027-01-21T20:00:00+09:00"
+        },
+        {
+          "count": 20,
+          "memory": [8, 6, 5],
+          "last": "2027-01-15T20:00:00+09:00",
+          "due": "2027-01-23T20:00:00+09:00"
+        }
+      ],
+      "unstarted": 100,
+      "fresh": 0,
+      "expect": [38, 16, 32, 11, 12, 12, 12]
+    },
+    {
+      "name": "the first day, not studied yet",
+      "now": "2027-01-20T09:00:00+09:00",
+      "minutes": 20,
+      "days": [],
+      "answered": false,
+      "cards": [],
+      "unstarted": 120,
+      "fresh": 19,
+      "expect": [24, 24, 33, 33, 36, 30, 27]
+    },
+    {
+      "name": "a day partly done",
+      "now": "2027-01-20T12:00:00+09:00",
+      "minutes": 30,
+      "days": [
+        {
+          "reviewMs": 440000,
+          "reviews": 55,
+          "firstMs": 48000,
+          "firstAnswers": 6,
+          "reviewCards": 50,
+          "firstMisses": 1,
+          "reviewMisses": 5
+        },
+        {
+          "reviewMs": 440000,
+          "reviews": 55,
+          "firstMs": 48000,
+          "firstAnswers": 6,
+          "reviewCards": 50,
+          "firstMisses": 1,
+          "reviewMisses": 5
+        },
+        {
+          "reviewMs": 440000,
+          "reviews": 55,
+          "firstMs": 48000,
+          "firstAnswers": 6,
+          "reviewCards": 50,
+          "firstMisses": 1,
+          "reviewMisses": 5
+        },
+        {
+          "reviewMs": 440000,
+          "reviews": 55,
+          "firstMs": 48000,
+          "firstAnswers": 6,
+          "reviewCards": 50,
+          "firstMisses": 1,
+          "reviewMisses": 5
+        },
+        {
+          "reviewMs": 440000,
+          "reviews": 55,
+          "firstMs": 48000,
+          "firstAnswers": 6,
+          "reviewCards": 50,
+          "firstMisses": 1,
+          "reviewMisses": 5
+        },
+        {
+          "reviewMs": 440000,
+          "reviews": 55,
+          "firstMs": 48000,
+          "firstAnswers": 6,
+          "reviewCards": 50,
+          "firstMisses": 1,
+          "reviewMisses": 5
+        },
+        {
+          "reviewMs": 440000,
+          "reviews": 55,
+          "firstMs": 48000,
+          "firstAnswers": 6,
+          "reviewCards": 50,
+          "firstMisses": 1,
+          "reviewMisses": 5
+        },
+        {
+          "reviewMs": 440000,
+          "reviews": 55,
+          "firstMs": 48000,
+          "firstAnswers": 6,
+          "reviewCards": 50,
+          "firstMisses": 1,
+          "reviewMisses": 5
+        },
+        {
+          "reviewMs": 440000,
+          "reviews": 55,
+          "firstMs": 48000,
+          "firstAnswers": 6,
+          "reviewCards": 50,
+          "firstMisses": 1,
+          "reviewMisses": 5
+        },
+        {
+          "reviewMs": 440000,
+          "reviews": 55,
+          "firstMs": 48000,
+          "firstAnswers": 6,
+          "reviewCards": 50,
+          "firstMisses": 1,
+          "reviewMisses": 5
+        },
+        {
+          "reviewMs": 105600,
+          "reviews": 13,
+          "firstMs": 0,
+          "firstAnswers": 0,
+          "reviewCards": 12,
+          "firstMisses": 0,
+          "reviewMisses": 1
+        }
+      ],
+      "answered": true,
+      "cards": [
+        {
+          "count": 30,
+          "memory": [7, 5.6, 5],
+          "last": "2027-01-13T20:00:00+09:00",
+          "due": "2027-01-20T20:00:00+09:00",
+          "left": true
+        },
+        {
+          "count": 12,
+          "memory": [20, 14, 5],
+          "last": "2027-01-20T11:00:00+09:00",
+          "due": "2027-02-08T11:00:00+09:00"
+        },
+        {
+          "count": 40,
+          "memory": [9, 7, 5],
+          "last": "2027-01-14T20:00:00+09:00",
+          "due": "2027-01-23T20:00:00+09:00"
+        }
+      ],
+      "unstarted": 25,
+      "fresh": 6,
+      "expect": [23, 7, 46, 9, 5, 12, 12]
+    },
+    {
+      "name": "FSRS-6",
+      "model": "fsrs6",
+      "now": "2027-01-20T20:00:00+09:00",
+      "minutes": 20,
+      "days": [
+        {
+          "reviewMs": 352000,
+          "reviews": 44,
+          "firstMs": 48000,
+          "firstAnswers": 6,
+          "reviewCards": 40,
+          "firstMisses": 1,
+          "reviewMisses": 4
+        },
+        {
+          "reviewMs": 352000,
+          "reviews": 44,
+          "firstMs": 48000,
+          "firstAnswers": 6,
+          "reviewCards": 40,
+          "firstMisses": 1,
+          "reviewMisses": 4
+        },
+        {
+          "reviewMs": 352000,
+          "reviews": 44,
+          "firstMs": 48000,
+          "firstAnswers": 6,
+          "reviewCards": 40,
+          "firstMisses": 1,
+          "reviewMisses": 4
+        },
+        {
+          "reviewMs": 352000,
+          "reviews": 44,
+          "firstMs": 48000,
+          "firstAnswers": 6,
+          "reviewCards": 40,
+          "firstMisses": 1,
+          "reviewMisses": 4
+        },
+        {
+          "reviewMs": 352000,
+          "reviews": 44,
+          "firstMs": 48000,
+          "firstAnswers": 6,
+          "reviewCards": 40,
+          "firstMisses": 1,
+          "reviewMisses": 4
+        },
+        {
+          "reviewMs": 352000,
+          "reviews": 44,
+          "firstMs": 48000,
+          "firstAnswers": 6,
+          "reviewCards": 40,
+          "firstMisses": 1,
+          "reviewMisses": 4
+        },
+        {
+          "reviewMs": 352000,
+          "reviews": 44,
+          "firstMs": 48000,
+          "firstAnswers": 6,
+          "reviewCards": 40,
+          "firstMisses": 1,
+          "reviewMisses": 4
+        },
+        {
+          "reviewMs": 352000,
+          "reviews": 44,
+          "firstMs": 48000,
+          "firstAnswers": 6,
+          "reviewCards": 40,
+          "firstMisses": 1,
+          "reviewMisses": 4
+        },
+        {
+          "reviewMs": 352000,
+          "reviews": 44,
+          "firstMs": 48000,
+          "firstAnswers": 6,
+          "reviewCards": 40,
+          "firstMisses": 1,
+          "reviewMisses": 4
+        },
+        {
+          "reviewMs": 352000,
+          "reviews": 44,
+          "firstMs": 48000,
+          "firstAnswers": 6,
+          "reviewCards": 40,
+          "firstMisses": 1,
+          "reviewMisses": 4
+        }
+      ],
+      "answered": true,
+      "cards": [
+        {
+          "count": 80,
+          "memory": [5.0, null, 5.0],
+          "last": "2027-01-15T20:00:00+09:00",
+          "due": "2027-01-21T20:00:00+09:00"
+        }
+      ],
+      "unstarted": 60,
+      "fresh": 0,
+      "expect": [105, 38, 47, 32, 23, 11, 8]
+    },
+    {
+      "name": "the night the clocks change in New York",
+      "timeZone": "America/New_York",
+      "offsets": [
+        ["2026-01-01T00:00:00Z", -4],
+        ["2026-11-01T06:00:00Z", -5]
+      ],
+      "now": "2026-10-31T20:00:00-04:00",
+      "minutes": 20,
+      "days": [
+        {
+          "reviewMs": 88000,
+          "reviews": 11,
+          "firstMs": 0,
+          "firstAnswers": 0,
+          "reviewCards": 10,
+          "firstMisses": 0,
+          "reviewMisses": 1
+        },
+        {
+          "reviewMs": 88000,
+          "reviews": 11,
+          "firstMs": 0,
+          "firstAnswers": 0,
+          "reviewCards": 10,
+          "firstMisses": 0,
+          "reviewMisses": 1
+        },
+        {
+          "reviewMs": 88000,
+          "reviews": 11,
+          "firstMs": 0,
+          "firstAnswers": 0,
+          "reviewCards": 10,
+          "firstMisses": 0,
+          "reviewMisses": 1
+        },
+        {
+          "reviewMs": 88000,
+          "reviews": 11,
+          "firstMs": 0,
+          "firstAnswers": 0,
+          "reviewCards": 10,
+          "firstMisses": 0,
+          "reviewMisses": 1
+        },
+        {
+          "reviewMs": 88000,
+          "reviews": 11,
+          "firstMs": 0,
+          "firstAnswers": 0,
+          "reviewCards": 10,
+          "firstMisses": 0,
+          "reviewMisses": 1
+        }
+      ],
+      "answered": true,
+      "cards": [
+        {
+          "count": 3,
+          "memory": [8, 6, 5],
+          "last": "2026-10-25T03:59:00-04:00",
+          "due": "2026-11-02T03:59:00-05:00"
+        },
+        {
+          "count": 4,
+          "memory": [8, 6, 5],
+          "last": "2026-10-25T04:00:00-04:00",
+          "due": "2026-11-02T04:00:00-05:00"
+        }
+      ],
+      "unstarted": 0,
+      "fresh": 0,
+      "expect": [3, 4, 1, 1, 0, 0, 0]
+    }
+  ]
+}

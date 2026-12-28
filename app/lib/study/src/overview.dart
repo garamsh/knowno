@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../../deck/deck.dart';
 import 'model.dart';
 import 'queue.dart';
@@ -104,11 +106,12 @@ const chartDays = 7;
 
 /// The first study day after [day], within [chartDays] of it, on which one of
 /// the stored [states] falls due, in the time zone [offsetAt] gives: how many
-/// days after [day] it is, and how many cards fall due in it; null when none
-/// does.
+/// days after [day] it is, and how many cards that day takes of those that fall
+/// due in it, [reviews] at most ([DayLoad.reviews]); null when none does.
 ({int after, int cards})? nextReviewOf(
   Iterable<CardState> states,
   StudyDay day, {
+  required int reviews,
   UtcOffsetAt offsetAt = localOffsetAt,
 }) {
   final ends = <DateTime>[day.end];
@@ -122,7 +125,9 @@ const chartDays = 7;
     if (index > 0) counts[index]++;
   }
   for (var after = 1; after < chartDays; after++) {
-    if (counts[after] > 0) return (after: after, cards: counts[after]);
+    if (counts[after] > 0) {
+      return (after: after, cards: min(counts[after], reviews));
+    }
   }
   return null;
 }

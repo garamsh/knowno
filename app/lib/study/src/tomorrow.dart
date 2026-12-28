@@ -41,11 +41,12 @@ Future<({int cards, int minutes})> tomorrowOf(
   final (cards, states) = every == null
       ? (const <DatedCard>[], const <CardId, CardState>{})
       : await readDatedCards(every, decks, repository);
-  return dayAfter(
+  final day = dayAfter(
     await readStudyDays(repository, start, offsetAt),
     due: states.values.where((state) => state.due.isBefore(end)).length,
     unstarted: newCards(cards, states).length,
     dailyMinutes: await repository.dailyMinutes() ?? defaultDailyMinutes,
     model: latestModel(await repository.scheduleModels()),
   );
+  return (cards: day.reviews + day.fresh, minutes: day.minutes);
 }

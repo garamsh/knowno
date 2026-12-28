@@ -41,7 +41,6 @@ List<AnalysisCard> _cards(_Json spec) => [
           card['progress'] == 'fresh' ? 'fresh' : '${card['progress']}',
         ),
         recall: (card['recall'] as num?)?.toDouble(),
-        due: card['due'] == null ? null : DateTime.parse('${card['due']}'),
       ),
 ];
 
@@ -76,6 +75,7 @@ void main() {
         _cards(spec),
         _answers(spec),
         DateTime.parse('${spec['now']}'),
+        ahead: (spec['ahead']! as List<Object?>).cast<int>(),
         offsetAt: _zoneOf(spec),
       );
       final expected = spec['expect']! as _Json;

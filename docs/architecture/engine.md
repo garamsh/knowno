@@ -19,6 +19,7 @@ The scheduling engine: how a card's memory state and next due time are computed 
     - `Absent` otherwise.
     The day runs from its start, inclusive, to its end, exclusive, and the caller sets both bounds: the app's are 04:00 to 04:00. Reviews outside the day are ignored. It returns no error.
     The caller's part: `Done` counts any rating above `Again`, so a new card first answered that day, or a card studied past the day's queue, is done too; new cards still to come from the day's quota are `Absent`, for the caller to add; and the caller leaves deleted reviews out.
+  - `study_ahead` takes the memories of a study day's cards ahead, none for a new card, and returns each card's memory and due time once the day is over, with the share of them the caller gives missed at first, spread evenly over them, and the fuzz factors spread evenly too ([ADR 0357](adr/0357-count-the-cards-of-each-day-ahead-as-that-day-will-take-them-each-day-before-it-finished.md)). A missed card is known when it is next shown, at the time `repeat_at` sets or by the end of the day's study.
   - A caller may persist a state's parts instead of replaying every time; `MemoryState::from_parts` rebuilds it, and a state rebuilt from the parts of a replay equals that replay.
 - **Invalid input is an error, not a panic.** The public functions return `Result` with the typed `Error`: a review dated before the last one, a number that is not a rating, and a non-finite or out-of-range stability, difficulty or fuzz factor.
 - **Documented surface.** The crate denies missing docs, and `make build` builds its rustdoc with warnings denied. No bridge type lives in `engine/`.
@@ -58,6 +59,7 @@ One parser, `engine/src/markup.rs`, reads a card's text: a Markdown subset and A
   - `retrievability` — the probability of recall at a time;
   - `schedule` and `memoryRetrievability` — a card's memory and due time from all its reviews and its account's models, and the probability of recall from such a memory, whose parts are told apart by `model`;
   - `repeatAt` — when a card is shown again in the study day it was answered in, or null;
+  - `studyAhead` — each card's memory and due time after a study day ahead;
   - `parseMarkup`, `hideCloze` and `fillCloze` — a text's blocks, as `Block[]`, parsed, with a cloze number hidden, and filled; `clozeNumbers`, `plainText` and `escapeLiteral` return a list of numbers and two strings. Their values are the fixtures' JSON, a hint absent being `null`; they refuse nothing and return no `Outcome`;
   - `todaysList` — each card's place in a study day's list, `"absent"`, `"left"` or `"done"`, from its due time and reviews, in the order given; it returns the list itself, since `today` refuses nothing.
 - **Values.** Times are whole seconds since the Unix epoch, `bigint` in TypeScript. Answers are the app's two buttons, `"know"` and `"dontKnow"`, mapped to `Good` and `Again` in the crate, as the bridge maps them.

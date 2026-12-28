@@ -1,4 +1,5 @@
 import '../../deck/deck.dart';
+import 'days_ahead.dart' show upcomingDays;
 import 'model.dart';
 import 'overview.dart';
 import 'queue.dart';
@@ -19,20 +20,16 @@ const stuckNotesShown = 3;
 /// often missed.
 const wrongDays = 3;
 
-/// How many days after today [Analysis.upcoming] covers.
-const upcomingDays = 7;
-
 /// The longest one answer counts toward the study time.
 const answerTimeCap = Duration(seconds: 30);
 
 /// A live card as the analysis reads it: its note, how far it has come, and,
-/// once reviewed, its probability of recall now and when it is due.
+/// once reviewed, its probability of recall now.
 typedef AnalysisCard = ({
   CardId id,
   DeckId deck,
   CardProgress progress,
   double? recall,
-  DateTime? due,
 });
 
 /// A note whose scheduled reviews of the last [stuckDays] were known less
@@ -43,7 +40,7 @@ typedef StuckNote = ({DeckId deck, int reviews, int known});
 typedef WrongCard = ({CardId card, int days, DateTime last});
 
 /// The calendar [date] of a study day after today, at midnight UTC, and the
-/// reviewed cards due on it.
+/// cards it is expected to hold.
 typedef UpcomingDay = ({DateTime date, int cards});
 
 /// The distinct cards answered on a study day and the time its answers took.
@@ -139,11 +136,13 @@ final class Analysis {
 
   /// The [Analysis] at [now] in the time zone [offsetAt] gives. [cards] are
   /// the live ones; [answers] every stored one, a card no longer live
-  /// counting toward the study days and time alone.
+  /// counting toward the study days and time alone; [ahead] the cards each of
+  /// the next [upcomingDays] study days is expected to hold.
   static Analysis of(
     Iterable<AnalysisCard> cards,
     Iterable<StoredAnswer> answers,
     DateTime now, {
+    required List<int> ahead,
     UtcOffsetAt offsetAt = localOffsetAt,
   }) {
     final dateOf = studyDates(offsetAt);
@@ -218,16 +217,12 @@ final class Analysis {
     var reviewed = 0;
     var fading = 0;
     final progress = {for (final p in CardProgress.values) p: 0};
-    final due = <DateTime, int>{};
     for (final card in live.values) {
       progress[card.progress] = progress[card.progress]! + 1;
       if (card.recall case final now?) {
         recall += now;
         reviewed++;
         if (now < fadingRecall) fading++;
-      }
-      if (card.due case final at?) {
-        due.update(dateOf(at), (n) => n + 1, ifAbsent: () => 1);
       }
     }
 
@@ -252,9 +247,8 @@ final class Analysis {
       fresh: progress[CardProgress.fresh]!,
       fading: fading,
       upcoming: [
-        for (var day = 1; day <= upcomingDays; day++)
-          if (today.add(Duration(days: day)) case final date)
-            (date: date, cards: due[date] ?? 0),
+        for (final (index, cards) in ahead.indexed)
+          (date: today.add(Duration(days: index + 1)), cards: cards),
       ],
       studied: {
         for (final MapEntry(key: date, value: seen) in dayCards.entries)

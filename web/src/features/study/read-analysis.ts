@@ -1,7 +1,5 @@
 import "server-only";
 
-import { cookies } from "next/headers";
-
 import {
   type CardEntry,
   type CardId,
@@ -20,12 +18,14 @@ import { readUserId } from "@/supabase/session";
 
 import { analyse, type Analysis, type AnalysisAnswer, type AnalysisCard } from "./analysis";
 import { parseAnswers, readModels, stateOf } from "./card-memories";
+import { type AheadCard, daysAhead } from "./days-ahead";
 import { type ModelChange, readyServerEngine, recallAt, scheduleOf } from "./engine-server";
 import { type DeckProgress, deckProgress, progressOf } from "./overview";
-import { type CardStates, studyDateOf, studyDayStart } from "./queue";
+import { type CardStates, newCards, studyDateOf } from "./queue";
+import { readToday } from "./read-today";
 import { bestStreakOf, dayStates, parseGoal, streakOf } from "./study-days";
 import type { DayGoal } from "./study-goals";
-import { parseTimeZone, timeZoneCookie } from "./time-zone";
+import { dayPlanOf } from "./today-list";
 
 /** A note the 분석 page names, with its cards counted. */
 export type AnalysisNote = { deck: Deck; progress: DeckProgress };
@@ -61,25 +61,25 @@ export async function readAnalysis(): Promise<
   const supabase = await createClient();
   const session = await readUserId(supabase);
   if ("failure" in session) return session;
-  const timeZone = parseTimeZone(
-    (await cookies()).getAll().find((cookie) => cookie.name === timeZoneCookie)?.value,
-  );
-  const now = Date.now();
-  const [library, answered, goals, ran, engine] = await Promise.all([
+  const [library, answered, goals, ran, engine, studyDay] = await Promise.all([
     readDeckList(),
     readAnswers(supabase),
     readGoals(supabase, session.userId),
     readModels(supabase, session.userId),
     readyServerEngine(),
+    readToday(),
   ]);
   if ("failure" in library) return library;
   if ("failure" in answered) return answered;
   if ("failure" in goals) return goals;
   if ("failure" in ran) return ran;
   if ("failure" in engine) return engine;
+  if ("failure" in studyDay) return studyDay;
+  const { day, readAt: now, timeZone } = studyDay.today;
 
   const states: CardStates = {};
   const recalls = new Map<CardId, number>();
+  const reviewed: AheadCard[] = [];
   const live = new Set(library.library.cards.map((card) => card.id));
   for (const [cardId, { records }] of answered.cards) {
     if (!live.has(cardId)) continue;
@@ -87,6 +87,7 @@ export async function readAnalysis(): Promise<
     if (!memory) continue;
     states[cardId] = memory.state;
     recalls.set(cardId, memory.recall);
+    reviewed.push({ id: cardId, memory: memory.memory, due: memory.state.due });
   }
   const cards: AnalysisCard[] = library.library.cards.map(({ id, deckId }) => {
     const state = states[id];
@@ -94,11 +95,25 @@ export async function readAnalysis(): Promise<
       id,
       deckId,
       progress: progressOf(state),
-      ...(state && { recall: recalls.get(id), due: state.due }),
+      ...(state && { recall: recalls.get(id) }),
     };
   });
   const answers: AnalysisAnswer[] = [...answered.cards.values()].flatMap((card) => card.answers);
-  const analysis = analyse(cards, answers, now, timeZone);
+  const plan = dayPlanOf(library.library.cards, states, day, studyDay.today.answers);
+  const left = [...plan.selected.cards, ...plan.relearn];
+  const reviews = new Set(left.flatMap(({ id }) => (states[id] ? [id] : [])));
+  const ahead = daysAhead({
+    cards: reviewed,
+    unstarted: newCards(library.library.cards, states).length,
+    left: { reviews, fresh: left.length - reviews.size },
+    days: studyDay.today.days,
+    answered: studyDay.today.answers.length > 0,
+    dailyMinutes: studyDay.today.dailyMinutes,
+    model: studyDay.today.model,
+    now,
+    timeZone,
+  });
+  const analysis = analyse(cards, answers, now, timeZone, ahead);
 
   const byDeck = new Map<DeckId, { id: CardId }[]>();
   for (const card of library.library.cards) {
@@ -109,7 +124,7 @@ export async function readAnalysis(): Promise<
   const wrong = await readWrong(analysis, library.library.cards);
   if ("failure" in wrong) return wrong;
 
-  const today = studyDateOf(studyDayStart(now, timeZone), timeZone);
+  const today = studyDateOf(day.start, timeZone);
   const studied = new Set(
     [...analysis.studied.keys()].map((date) => new Date(date).toISOString().slice(0, 10)),
   );
@@ -229,11 +244,15 @@ async function readAnswers(
   return { cards };
 }
 
-/** The state and the probability of recall at [now] the answers [records] give, or null. */
+/** The state, the memory and the probability of recall at [now] the answers [records] give, or null. */
 function memoryOf(records: CardAnswers["records"], models: ModelChange[], now: number) {
   const scheduled = scheduleOf(records, models);
   if ("error" in scheduled || !scheduled.schedule) return null;
   const recall = recallAt(scheduled.schedule.memory, now);
   if (!("recall" in recall)) return null;
-  return { state: stateOf(scheduled.schedule), recall: recall.recall };
+  return {
+    state: stateOf(scheduled.schedule),
+    memory: scheduled.schedule.memory,
+    recall: recall.recall,
+  };
 }

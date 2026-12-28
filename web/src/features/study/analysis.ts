@@ -19,21 +19,17 @@ export const stuckNotesShown = 3;
 /** The fewest study days a card was not known on review that make it one often missed. */
 export const wrongDays = 3;
 
-/** How many days after today `Analysis.upcoming` covers. */
-export const upcomingDays = 7;
-
 /** The longest one answer counts toward the study time, in milliseconds. */
 export const answerTimeCapMs = 30_000;
 
 const day = 86_400_000;
 
-/** A live card: its note, how far it has come, and, once reviewed, its recall now and due time. */
+/** A live card: its note, how far it has come, and, once reviewed, its recall now. */
 export type AnalysisCard = {
   id: CardId;
   deckId: string;
   progress: CardProgress;
   recall?: number;
-  due?: number;
 };
 
 /** A stored answer, when it was given and how long its card was on screen, in milliseconds. */
@@ -50,7 +46,7 @@ export type StuckNote = { deckId: string; reviews: number; known: number };
 /** A card not known on review on `days` study days, the latest at `last`. */
 export type WrongCard = { cardId: CardId; days: number; last: number };
 
-/** A calendar date, at midnight UTC, and the reviewed cards due on its study day. */
+/** A calendar date, at midnight UTC, and the cards its study day is expected to hold. */
 export type UpcomingDay = { date: number; cards: number };
 
 /** The distinct cards answered on a study day and the time its answers took. */
@@ -83,13 +79,15 @@ export type Analysis = {
 
 /**
  * The `Analysis` at `now` in `timeZone`. `cards` are the live ones; `answers` every stored one, a
- * card no longer live counting toward the study days and time alone.
+ * card no longer live counting toward the study days and time alone; [ahead] the cards each of the
+ * next `upcomingDays` study days is expected to hold (`daysAhead`).
  */
 export function analyse(
   cards: readonly AnalysisCard[],
   answers: readonly AnalysisAnswer[],
   now: number,
   timeZone: string,
+  ahead: readonly number[],
 ): Analysis {
   const dateOf = studyDates(timeZone);
   const live = new Map(cards.map((card) => [card.id, card]));
@@ -143,7 +141,6 @@ export function analyse(
   let reviewed = 0;
   let fading = 0;
   const progress = { mastered: 0, learning: 0, fresh: 0 };
-  const due = new Map<number, number>();
   for (const card of live.values()) {
     progress[card.progress] += 1;
     if (card.recall !== undefined) {
@@ -151,15 +148,8 @@ export function analyse(
       reviewed += 1;
       if (card.recall < fadingRecall) fading += 1;
     }
-    if (card.due !== undefined) {
-      const date = dateOf(card.due);
-      due.set(date, (due.get(date) ?? 0) + 1);
-    }
   }
-  const upcoming = Array.from({ length: upcomingDays }, (_, index) => {
-    const date = today + (index + 1) * day;
-    return { date, cards: due.get(date) ?? 0 };
-  });
+  const upcoming = ahead.map((cards, index) => ({ date: today + (index + 1) * day, cards }));
 
   const timeFrom = (start: number) => {
     const times = Array.from({ length: 7 }, (_, index) => dayTime.get(start + index * day));

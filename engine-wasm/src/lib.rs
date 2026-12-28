@@ -164,6 +164,40 @@ pub struct Schedule {
     pub due: i64,
 }
 
+/// A card once a study day ahead is over.
+#[derive(Tsify, Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+#[tsify(large_number_types_as_bigints)]
+pub struct Studied {
+    /// Its memory's parts.
+    pub memory: MemoryParts,
+    /// When it is next due.
+    pub due: i64,
+    /// Whether it was missed at its first answer of the day.
+    pub missed: bool,
+    /// How many answers the day took for it.
+    pub answers: u32,
+}
+
+/// A study day ahead, and its cards of one kind, reviewed or new.
+#[derive(Tsify, Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+#[tsify(large_number_types_as_bigints, missing_as_null)]
+pub struct DayAhead {
+    /// The cards, each its memory, or `null` for a new card.
+    pub cards: Vec<Option<MemoryParts>>,
+    /// When its cards are first answered.
+    pub at: i64,
+    /// When its study is over.
+    pub until: i64,
+    /// When the next day begins.
+    pub end: i64,
+    /// The share of the cards missed at their first answer of the day, from 0 to 1.
+    pub misses: f64,
+    /// How many cards of the kind the days ahead before this one took.
+    pub before: u32,
+}
+
 /// A card as today's list reads it: when it is due, absent for a card never reviewed, and its
 /// reviews, in any order, those outside the study day included or not.
 #[derive(Tsify, Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -367,6 +401,38 @@ pub fn repeat_at(
         .and_then(|before| engine::repeat_at(before.as_ref(), &answers, day, model))
         .map(|repeat| repeat.map(Repeat::from));
     Ok(outcome(repeat).into_ts()?)
+}
+
+/// Studies the cards of a `day` ahead under `model`, the account's latest, and returns each as the
+/// day is expected to leave it, in the order given.
+#[wasm_bindgen(js_name = studyAhead, unchecked_return_type = "Outcome<Studied[]>")]
+pub fn study_ahead(
+    day: Ts<DayAhead>,
+    model: Ts<Model>,
+) -> Result<Ts<Outcome<Vec<Studied>>>, JsError> {
+    let DayAhead {
+        cards,
+        at,
+        until,
+        end,
+        misses,
+        before,
+    } = day.to_rust()?;
+    let day = engine::DayAhead {
+        at: engine::Timestamp(at),
+        until: engine::Timestamp(until),
+        end: engine::Timestamp(end),
+        misses,
+        before,
+    };
+    let model = engine::Model::from(model.to_rust()?);
+    let studied = cards
+        .into_iter()
+        .map(|memory| memory.map(engine::Memory::try_from).transpose())
+        .collect::<Result<Vec<_>, _>>()
+        .and_then(|cards| engine::study_ahead(&cards, day, model))
+        .map(|studied| studied.into_iter().map(Studied::from).collect());
+    Ok(outcome(studied).into_ts()?)
 }
 
 /// Where each card stands in the list of the study day from `dayStart`, inclusive, to `dayEnd`,
@@ -593,6 +659,17 @@ fn scheduled((state, due): (engine::MemoryState, engine::Timestamp)) -> Schedule
     Scheduled {
         state: state.into(),
         due: due.0,
+    }
+}
+
+impl From<engine::Studied> for Studied {
+    fn from(studied: engine::Studied) -> Self {
+        Studied {
+            memory: studied.schedule.memory.into(),
+            due: studied.schedule.due.0,
+            missed: studied.missed,
+            answers: studied.answers,
+        }
     }
 }
 

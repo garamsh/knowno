@@ -127,6 +127,7 @@ void main() {
               dueAt(DateTime.utc(2026, 10, 16, 4)),
             ],
             day,
+            reviews: 20,
             offsetAt: _utc,
           ),
           (after: 1, cards: 2),
@@ -136,6 +137,7 @@ void main() {
           nextReviewOf(
             [dueAt(DateTime.utc(2026, 10, 21, 3, 59))],
             day,
+            reviews: 20,
             offsetAt: _utc,
           ),
           (after: 6, cards: 1),
@@ -147,12 +149,28 @@ void main() {
               dueAt(DateTime.utc(2026, 10, 21, 4)),
             ],
             day,
+            reviews: 20,
             offsetAt: _utc,
           ),
           isNull,
         );
       },
     );
+
+    test('counts no more cards than the day takes', () {
+      final day = StudyDay.at(
+        _now,
+        firstAnswers: const {},
+        newCards: _quota,
+        offsetAt: _utc,
+      );
+      final due = List.filled(30, dueAt(DateTime.utc(2026, 10, 15, 12)));
+      ({int after, int cards})? next(int reviews) =>
+          nextReviewOf(due, day, reviews: reviews, offsetAt: _utc);
+
+      expect(next(20), (after: 1, cards: 20));
+      expect(next(40), (after: 1, cards: 30));
+    });
 
     test('follows 04:00 local time across a change of offset', () {
       final now = DateTime.utc(2025, 10, 31, 18); // 11:00 on the 31st.
@@ -171,6 +189,7 @@ void main() {
             dueAt(DateTime.utc(2025, 11, 2, 11, 59)),
           ],
           day,
+          reviews: 20,
           offsetAt: _pacific,
         ),
         (after: 1, cards: 2),

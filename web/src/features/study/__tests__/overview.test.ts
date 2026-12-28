@@ -80,10 +80,11 @@ describe("the next review", () => {
         ],
         today,
         "UTC",
+        20,
       ),
     ).toEqual({ after: 1, cards: 2 });
     // The last of the seven days ends at 04:00 on 21 October.
-    expect(nextReviewOf([due(Date.UTC(2026, 9, 21, 3, 59))], today, "UTC")).toEqual({
+    expect(nextReviewOf([due(Date.UTC(2026, 9, 21, 3, 59))], today, "UTC", 20)).toEqual({
       after: 6,
       cards: 1,
     });
@@ -92,8 +93,15 @@ describe("the next review", () => {
         [due(Date.UTC(2026, 9, 15, 3, 59)), due(Date.UTC(2026, 9, 21, 4))],
         today,
         "UTC",
+        20,
       ),
     ).toBeNull();
+  });
+
+  it("counts no more cards than the day takes", () => {
+    const cards = Array.from({ length: 30 }, () => due(Date.UTC(2026, 9, 15, 12)));
+    expect(nextReviewOf(cards, today, "UTC", 20)).toEqual({ after: 1, cards: 20 });
+    expect(nextReviewOf(cards, today, "UTC", 40)).toEqual({ after: 1, cards: 30 });
   });
 
   it("follows 04:00 local time across a change of offset", () => {
@@ -105,6 +113,7 @@ describe("the next review", () => {
         [due(Date.UTC(2025, 10, 2, 11)), due(Date.UTC(2025, 10, 2, 11, 59))],
         before,
         "America/Los_Angeles",
+        20,
       ),
     ).toEqual({ after: 1, cards: 2 });
   });

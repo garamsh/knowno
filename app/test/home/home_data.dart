@@ -54,8 +54,8 @@ List<Override> homeOverrides(
 var _reviews = 0;
 
 /// Schedules nothing, and shows no answered card again in the day; for the
-/// 기록 tab, folds every card into no state and
-/// recalls every stored state at [homeRecall].
+/// 기록 tab, folds every card into no state, recalls every stored state at
+/// [homeRecall] and knows every card of the days ahead.
 class _UnusedScheduler extends Fake implements Scheduler {
   @override
   DayRepeat? repeatAt(
@@ -75,6 +75,30 @@ class _UnusedScheduler extends Fake implements Scheduler {
   @override
   Future<double> retrievability(CardState state, DateTime at) async =>
       homeRecall;
+
+  /// Knows every card, to come back after a month.
+  @override
+  Future<List<StudiedCard>> studyAhead(
+    List<CardState?> cards,
+    Model model, {
+    required DateTime at,
+    required DateTime until,
+    required DateTime dayEnd,
+    required double misses,
+    required int before,
+  }) async => [
+    for (final _ in cards)
+      (
+        state: CardState(
+          stability: 30,
+          difficulty: 5,
+          lastReview: at,
+          due: at.add(const Duration(days: 30)),
+        ),
+        missed: false,
+        answers: 1,
+      ),
+  ];
 }
 
 /// The probability of recall the home screens' scheduler gives every stored

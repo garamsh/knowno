@@ -15,7 +15,7 @@ import 'package:knowno/study/src/analysis_read.dart';
 import 'package:knowno/study/src/providers.dart';
 import 'package:knowno/study/src/scheduler.dart';
 import 'package:knowno/study/src/study_repository.dart';
-import 'package:knowno/study/study.dart' show AnalysisView;
+import 'package:knowno/study/study.dart' show AnalysisView, Model;
 
 import 'study_storage.dart';
 
@@ -26,6 +26,30 @@ class _Scheduler extends Fake implements Scheduler {
   @override
   Future<double> retrievability(CardState state, DateTime at) async =>
       state.difficulty / 10;
+
+  /// Knows every card, to come back after a month.
+  @override
+  Future<List<StudiedCard>> studyAhead(
+    List<CardState?> cards,
+    Model model, {
+    required DateTime at,
+    required DateTime until,
+    required DateTime dayEnd,
+    required double misses,
+    required int before,
+  }) async => [
+    for (final _ in cards)
+      (
+        state: CardState(
+          stability: 30,
+          difficulty: 5,
+          lastReview: at,
+          due: at.add(const Duration(days: 30)),
+        ),
+        missed: false,
+        answers: 1,
+      ),
+  ];
 }
 
 /// A note in an in-memory database whose cards hold [answers], each answered

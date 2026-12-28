@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../deck/deck.dart';
 import 'analysis.dart';
+import 'days_ahead.dart';
 import 'model.dart';
 import 'overview.dart';
 import 'queue.dart';
@@ -47,8 +48,8 @@ final class AnalysisRead {
 const _answersHere = 2000;
 
 Analysis _analyse(
-  (List<AnalysisCard>, List<StoredAnswer>, DateTime, UtcOffsetAt) of,
-) => Analysis.of(of.$1, of.$2, of.$3, offsetAt: of.$4);
+  (List<AnalysisCard>, List<StoredAnswer>, DateTime, List<int>, UtcOffsetAt) of,
+) => Analysis.of(of.$1, of.$2, of.$3, ahead: of.$4, offsetAt: of.$5);
 
 /// Reads the [AnalysisRead] of [decks] at [now] in the time zone [offsetAt]
 /// gives.
@@ -80,7 +81,6 @@ Future<AnalysisRead> readAnalysis(
       deck: card.deckId,
       progress: progressOf(state),
       recall: state == null ? null : await scheduler.retrievability(state, now),
-      due: state?.due,
     ));
   }
   final byDeck = <DeckId, List<Card>>{};
@@ -89,9 +89,17 @@ Future<AnalysisRead> readAnalysis(
   }
   final today = studyDayStart(now, offsetAt);
   final date = studyDateOf(today, offsetAt);
+  final ahead = await readDaysAhead(
+    scheduler,
+    repository,
+    cards: live,
+    states: states,
+    now: now,
+    offsetAt: offsetAt,
+  );
   final analysis = answers.length > _answersHere
-      ? await compute(_analyse, (read, answers, now, offsetAt))
-      : _analyse((read, answers, now, offsetAt));
+      ? await compute(_analyse, (read, answers, now, ahead, offsetAt))
+      : _analyse((read, answers, now, ahead, offsetAt));
   final answered = analysis.studied.keys.toSet();
   final goals = await repository.goals();
   final days = dayStates(

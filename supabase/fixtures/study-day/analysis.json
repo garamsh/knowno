@@ -1,45 +1,41 @@
 {
-  "note": "What the 분석 screen computes, for the app and the web. Times are Asia/Seoul, or in the case's 'timeZone', whose 'offsets' give the hours from UTC from each instant on. A series answers its card at noon on the day of each letter from 'from': k know, d don't know, . none; each takes 5 seconds. A card with 'count' stands for that many like it.",
+  "note": "What the 분석 screen computes, for the app and the web. Times are Asia/Seoul, or in the case's 'timeZone', whose 'offsets' give the hours from UTC from each instant on. A series answers its card at noon on the day of each letter from 'from': k know, d don't know, . none; each takes 5 seconds. 'ahead' is the cards the next days are expected to hold, which ahead.json covers. A card with 'count' stands for that many like it.",
   "cases": [
     {
       "name": "a month of study",
+      "ahead": [1, 0, 16, 0, 0, 0, 0],
       "now": "2027-01-20T12:00:00+09:00",
       "cards": [
         {
           "id": "a1",
           "deck": "history",
           "progress": "learning",
-          "recall": 0.95,
-          "due": "2027-01-21T04:00:00+09:00"
+          "recall": 0.95
         },
         {
           "id": "a2",
           "deck": "history",
           "progress": "learning",
-          "recall": 0.5,
-          "due": "2027-01-20T04:00:00+09:00"
+          "recall": 0.5
         },
         {
           "id": "b1",
           "deck": "english",
           "progress": "mastered",
-          "recall": 0.92,
-          "due": "2027-01-23T04:00:00+09:00"
+          "recall": 0.92
         },
         {
           "id": "b2",
           "deck": "english",
           "progress": "mastered",
-          "recall": 0.9,
-          "due": "2027-01-24T03:59:00+09:00"
+          "recall": 0.9
         },
         {
           "id": "c",
           "count": 14,
           "deck": "law",
           "progress": "learning",
-          "recall": 0.9,
-          "due": "2027-01-23T12:00:00+09:00"
+          "recall": 0.9
         },
         { "id": "new", "deck": "law", "progress": "fresh" }
       ],
@@ -111,6 +107,7 @@
     },
     {
       "name": "just short of each threshold",
+      "ahead": [30, 30, 30, 30, 30, 30, 42],
       "now": "2027-01-20T12:00:00+09:00",
       "cards": [
         { "id": "x1", "deck": "x", "progress": "learning", "recall": 0.9 },
@@ -120,56 +117,49 @@
           "count": 30,
           "deck": "y",
           "progress": "learning",
-          "recall": 0.9,
-          "due": "2027-01-21T12:00:00+09:00"
+          "recall": 0.9
         },
         {
           "id": "d22",
           "count": 30,
           "deck": "y",
           "progress": "learning",
-          "recall": 0.9,
-          "due": "2027-01-22T12:00:00+09:00"
+          "recall": 0.9
         },
         {
           "id": "d23",
           "count": 30,
           "deck": "y",
           "progress": "learning",
-          "recall": 0.9,
-          "due": "2027-01-23T12:00:00+09:00"
+          "recall": 0.9
         },
         {
           "id": "d24",
           "count": 30,
           "deck": "y",
           "progress": "learning",
-          "recall": 0.9,
-          "due": "2027-01-24T12:00:00+09:00"
+          "recall": 0.9
         },
         {
           "id": "d25",
           "count": 30,
           "deck": "y",
           "progress": "learning",
-          "recall": 0.9,
-          "due": "2027-01-25T12:00:00+09:00"
+          "recall": 0.9
         },
         {
           "id": "d26",
           "count": 30,
           "deck": "y",
           "progress": "learning",
-          "recall": 0.9,
-          "due": "2027-01-26T12:00:00+09:00"
+          "recall": 0.9
         },
         {
           "id": "d27",
           "count": 42,
           "deck": "y",
           "progress": "learning",
-          "recall": 0.9,
-          "due": "2027-01-27T12:00:00+09:00"
+          "recall": 0.9
         }
       ],
       "series": [
@@ -198,14 +188,14 @@
     },
     {
       "name": "the first week",
+      "ahead": [1, 0, 0, 0, 0, 0, 0],
       "now": "2027-01-20T12:00:00+09:00",
       "cards": [
         {
           "id": "a1",
           "deck": "history",
           "progress": "learning",
-          "recall": 0.9,
-          "due": "2027-01-21T04:00:00+09:00"
+          "recall": 0.9
         }
       ],
       "series": [{ "card": "a1", "from": "2027-01-14", "answers": "kdddddd" }],
@@ -231,6 +221,7 @@
     },
     {
       "name": "no answer",
+      "ahead": [0, 0, 0, 0, 0, 0, 0],
       "now": "2027-01-20T12:00:00+09:00",
       "cards": [{ "id": "new", "deck": "law", "progress": "fresh" }],
       "series": [],
@@ -256,6 +247,7 @@
     },
     {
       "name": "the night the clocks change in New York",
+      "ahead": [1, 0, 0, 0, 0, 0, 0],
       "timeZone": "America/New_York",
       "offsets": [
         ["2027-01-01T00:00:00Z", -5],
@@ -267,15 +259,13 @@
           "id": "a1",
           "deck": "history",
           "progress": "learning",
-          "recall": 0.9,
-          "due": "2027-03-17T03:59:00-04:00"
+          "recall": 0.9
         },
         {
           "id": "a2",
           "deck": "history",
           "progress": "learning",
-          "recall": 0.9,
-          "due": "2027-03-17T04:00:00-04:00"
+          "recall": 0.9
         }
       ],
       "series": [],
