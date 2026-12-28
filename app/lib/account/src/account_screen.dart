@@ -63,7 +63,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       if (mounted &&
           ref.read(planProvider.exists) &&
           ref.read(planProvider) is! PlanLoading) {
-        ref.read(planProvider.notifier).refresh();
+        ref.read(planProvider.notifier).refreshOnOpen();
       }
     });
   }

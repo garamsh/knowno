@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -68,6 +70,7 @@ void main() {
     String? themeMode,
     bool sells = true,
     DateTime? now,
+    DateTime Function()? clock,
     void Function()? arrange,
   }) async {
     tester.view.physicalSize = const Size(800, 3200);
@@ -100,7 +103,7 @@ void main() {
           planServerProvider.overrideWithValue(plans),
           purchaseStoreProvider.overrideWithValue(store),
           planClockProvider.overrideWithValue(
-            () => now ?? DateTime(2026, 12, 1),
+            clock ?? () => now ?? DateTime(2026, 12, 1),
           ),
           themeStorageProvider.overrideWithValue(storage),
           linkOpenerProvider.overrideWithValue((uri) async {
@@ -423,24 +426,89 @@ void main() {
     },
   );
 
+  /// Opens 설정 again over the one shown.
+  Future<void> openAgain(WidgetTester tester) async {
+    unawaited(
+      Navigator.of(tester.element(find.byType(AccountScreen).last)).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const AccountScreen(
+            syncStatus: Text('sync status'),
+            studySettings: [AppListRow(title: 'study setting')],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+    'opening 설정 on a store plan has the server sync, so a refund whose notice never came ends it; 무료 and an admin-given plan do not',
+    (tester) async {
+      await pumpScreen(tester, standing: _plus);
+      expect(plans.calls, ['read'], reason: 'the first read, at sign-in');
+      plans.onSync = () => plans.standing = _free;
+      await openAgain(tester);
+      expect(plans.calls, ['read', 'read', 'sync', 'read']);
+      expect(shownText('Free'), findsOneWidget);
+
+      for (final standing in [_free, _admin]) {
+        await pumpScreen(tester, standing: standing);
+        await openAgain(tester);
+        expect(plans.calls, ['read', 'read'], reason: '${standing.source}');
+      }
+    },
+  );
+
+  testWidgets(
+    'opening 설정 over and over syncs once in 3 minutes, a purchase or a restore counting as one',
+    (tester) async {
+      var now = DateTime(2026, 12, 1);
+      await pumpScreen(tester, standing: _plus, clock: () => now);
+      for (var opened = 0; opened < 5; opened++) {
+        await openAgain(tester);
+      }
+      expect(plans.syncs, 1);
+
+      now = now.add(syncOnOpenEvery);
+      await openAgain(tester);
+      expect(plans.syncs, 2);
+
+      now = now.add(syncOnOpenEvery);
+      await tapAndSettle(tester, shownText('Restore purchases'));
+      expect(plans.syncs, 3);
+      await openAgain(tester);
+      expect(plans.syncs, 3);
+    },
+  );
+
+  testWidgets(
+    'a sync that does not answer leaves 설정 open with the plan the server read, and its rows at work',
+    (tester) async {
+      await pumpScreen(tester, standing: _plus);
+      final hangs = plans.syncing = Completer<void>();
+      await openAgain(tester);
+
+      expect(plans.calls, ['read', 'read', 'sync']);
+      expect(shownText('Plus'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      await tapAndSettle(tester, shownText('Manage subscription'));
+      expect(opened, hasLength(1));
+
+      hangs.complete();
+      await tester.pumpAndSettle();
+      expect(plans.calls.last, 'read');
+    },
+  );
+
   testWidgets('opening 설정 again reads the plan again', (tester) async {
     await pumpScreen(tester);
     expect(shownText('Learn about Plus'), findsOneWidget);
     expect(plans.reads, hasLength(1));
 
     plans.standing = _plus;
-    final context = tester.element(find.byType(AccountScreen));
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const AccountScreen(
-          syncStatus: Text('sync status'),
-          studySettings: [AppListRow(title: 'study setting')],
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await openAgain(tester);
 
-    expect(plans.reads, hasLength(2));
+    expect(plans.reads, hasLength(3), reason: 'on each side of a sync');
     expect(shownText('Learn about Plus'), findsNothing);
     expect(lock(), findsNothing);
   });
