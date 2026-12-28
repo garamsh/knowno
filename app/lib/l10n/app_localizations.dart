@@ -1432,7 +1432,7 @@ abstract class AppLocalizations {
   /// Body of the account deletion confirmation: what is removed, and what stays.
   ///
   /// In ko, this message translates to:
-  /// **'서버와 이 기기의 노트, 카드, 학습 기록이 모두 삭제되고, 다른 사람이 가져간 노트와 Google 계정은 남아요.'**
+  /// **'서버와 이 기기의 노트, 카드, 학습 기록이 모두 삭제되고, 다른 사람이 가져간 노트는 남아요. 로그인에 쓴 이메일이나 Google·Apple 계정에는 영향이 없어요.'**
   String get deleteAccountBody;
 
   /// Accessible label of the progress indicator while deleting the account.

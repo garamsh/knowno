@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_button.dart';
 import '../../design/app_text_field.dart';
+import '../../design/bottom_actions.dart';
 import '../../design/screen_skeleton.dart';
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
@@ -159,130 +160,132 @@ class _EmailSignInScreenState extends ConsumerState<EmailSignInScreen> {
       },
       child: Scaffold(
         appBar: AppBar(),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpace.gutter,
-            0,
-            AppSpace.gutter,
-            AppSpace.s24,
-          ),
+        // In the body, which ends where the keyboard begins, so that the
+        // step's button stays above it.
+        body: Column(
           children: [
-            ScreenTitle(l10n.signInWithEmail),
-            const SizedBox(height: AppSpace.s16),
-            Text(
-              keepWords(
-                sentTo == null
-                    ? l10n.emailSignInBody
-                    : l10n.emailCodeBody(sentTo),
-              ),
-              semanticsLabel: sentTo == null
-                  ? l10n.emailSignInBody
-                  : l10n.emailCodeBody(sentTo),
-              style: AppType.body.copyWith(color: colors.ink2),
-            ),
-            const SizedBox(height: AppSpace.s24),
-            if (sentTo == null)
-              AppTextField(
-                label: l10n.emailAddress,
-                hint: l10n.emailAddressHint,
-                controller: _email,
-                autofocus: true,
-                keyboardType: TextInputType.emailAddress,
-                autofillHints: const [AutofillHints.email],
-                textInputAction: TextInputAction.done,
-                errorText: _addressInvalid ? l10n.emailAddressInvalid : message,
-                onChanged: (_) {
-                  if (_addressInvalid || _failure != null) {
-                    setState(() {
-                      _addressInvalid = false;
-                      _failure = null;
-                    });
-                  }
-                },
-                onSubmitted: (_) => _send(again: false),
-              )
-            else ...[
-              AutofillGroup(
-                child: AppTextField(
-                  label: l10n.emailCode,
-                  controller: _code,
-                  autofocus: true,
-                  keyboardType: TextInputType.number,
-                  autofillHints: const [AutofillHints.oneTimeCode],
-                  textInputAction: TextInputAction.done,
-                  textAlign: TextAlign.center,
-                  // What is pasted or filled in keeps its digits, up to what
-                  // `review-sign-in` takes: "123 456" and "코드 123456" are
-                  // the code.
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(_codeFieldMaxLength),
-                  ],
-                  errorText: message,
-                  onChanged: (code) {
-                    // A code that arrives whole, pasted or filled by the
-                    // platform, signs in; one typed key by key waits for the
-                    // button, since its first six digits may be the start of
-                    // a review code.
-                    final arrivedWhole = _codeLength == 0;
-                    _codeLength = code.length;
-                    setState(() => _failure = null);
-                    if (arrivedWhole &&
-                        code.length >= emailCodeLength &&
-                        !_busy) {
-                      _verify();
-                    }
-                  },
-                  onSubmitted: (_) => _verify(),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpace.gutter,
+                  0,
+                  AppSpace.gutter,
+                  AppSpace.s24,
                 ),
-              ),
-              const SizedBox(height: AppSpace.s16),
-              if (_resendIn > 0)
-                Text(
-                  l10n.resendEmailCodeIn(_resendIn),
-                  textAlign: TextAlign.center,
-                  style: AppType.caption.copyWith(color: colors.muted),
-                )
-              else
-                AppButton(
-                  label: l10n.resendEmailCode,
-                  variant: AppButtonVariant.text,
-                  onPressed: _busy ? null : () => _send(again: true),
-                ),
-              AppButton(
-                label: l10n.changeEmailAddress,
-                variant: AppButtonVariant.text,
-                onPressed: _busy ? null : _changeAddress,
-              ),
-            ],
-          ],
-        ),
-        bottomNavigationBar: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpace.gutter,
-              AppSpace.s8,
-              AppSpace.gutter,
-              AppSpace.s16,
-            ),
-            child: sentTo == null
-                ? AppButton(
-                    label: l10n.sendEmailCode,
-                    size: AppButtonSize.cta,
-                    loading: _busy,
-                    loadingLabel: l10n.sendingEmailCode,
-                    onPressed: () => _send(again: false),
-                  )
-                : AppButton(
-                    label: l10n.verifyEmailCode,
-                    size: AppButtonSize.cta,
-                    loading: _busy,
-                    loadingLabel: l10n.signingIn,
-                    onPressed: _code.text.length >= emailCodeLength
-                        ? _verify
-                        : null,
+                children: [
+                  ScreenTitle(l10n.signInWithEmail),
+                  const SizedBox(height: AppSpace.s16),
+                  Text(
+                    keepWords(
+                      sentTo == null
+                          ? l10n.emailSignInBody
+                          : l10n.emailCodeBody(sentTo),
+                    ),
+                    semanticsLabel: sentTo == null
+                        ? l10n.emailSignInBody
+                        : l10n.emailCodeBody(sentTo),
+                    style: AppType.body.copyWith(color: colors.ink2),
                   ),
-          ),
+                  const SizedBox(height: AppSpace.s24),
+                  if (sentTo == null)
+                    AppTextField(
+                      label: l10n.emailAddress,
+                      hint: l10n.emailAddressHint,
+                      controller: _email,
+                      autofocus: true,
+                      keyboardType: TextInputType.emailAddress,
+                      autofillHints: const [AutofillHints.email],
+                      textInputAction: TextInputAction.done,
+                      errorText: _addressInvalid
+                          ? l10n.emailAddressInvalid
+                          : message,
+                      onChanged: (_) {
+                        if (_addressInvalid || _failure != null) {
+                          setState(() {
+                            _addressInvalid = false;
+                            _failure = null;
+                          });
+                        }
+                      },
+                      onSubmitted: (_) => _send(again: false),
+                    )
+                  else ...[
+                    AutofillGroup(
+                      child: AppTextField(
+                        label: l10n.emailCode,
+                        controller: _code,
+                        autofocus: true,
+                        keyboardType: TextInputType.number,
+                        autofillHints: const [AutofillHints.oneTimeCode],
+                        textInputAction: TextInputAction.done,
+                        textAlign: TextAlign.center,
+                        // What is pasted or filled in keeps its digits, up to what
+                        // `review-sign-in` takes: "123 456" and "코드 123456" are
+                        // the code.
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(_codeFieldMaxLength),
+                        ],
+                        errorText: message,
+                        onChanged: (code) {
+                          // A code that arrives whole, pasted or filled by the
+                          // platform, signs in; one typed key by key waits for the
+                          // button, since its first six digits may be the start of
+                          // a review code.
+                          final arrivedWhole = _codeLength == 0;
+                          _codeLength = code.length;
+                          setState(() => _failure = null);
+                          if (arrivedWhole &&
+                              code.length >= emailCodeLength &&
+                              !_busy) {
+                            _verify();
+                          }
+                        },
+                        onSubmitted: (_) => _verify(),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpace.s16),
+                    if (_resendIn > 0)
+                      Text(
+                        l10n.resendEmailCodeIn(_resendIn),
+                        textAlign: TextAlign.center,
+                        style: AppType.caption.copyWith(color: colors.muted),
+                      )
+                    else
+                      AppButton(
+                        label: l10n.resendEmailCode,
+                        variant: AppButtonVariant.text,
+                        onPressed: _busy ? null : () => _send(again: true),
+                      ),
+                    AppButton(
+                      label: l10n.changeEmailAddress,
+                      variant: AppButtonVariant.text,
+                      onPressed: _busy ? null : _changeAddress,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            BottomActions(
+              secondary: sentTo == null
+                  ? AppButton(
+                      label: l10n.sendEmailCode,
+                      size: AppButtonSize.cta,
+                      loading: _busy,
+                      loadingLabel: l10n.sendingEmailCode,
+                      onPressed: () => _send(again: false),
+                    )
+                  : AppButton(
+                      label: l10n.verifyEmailCode,
+                      size: AppButtonSize.cta,
+                      loading: _busy,
+                      loadingLabel: l10n.signingIn,
+                      onPressed: _code.text.length >= emailCodeLength
+                          ? _verify
+                          : null,
+                    ),
+            ),
+          ],
         ),
       ),
     );

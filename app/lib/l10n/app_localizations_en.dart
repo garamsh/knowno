@@ -864,7 +864,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deleteAccountBody =>
-      'Your notes, cards and study history are deleted from the server and this device, while notes others copied and your Google account stay.';
+      'Your notes, cards and study history are deleted from the server and this device, while notes others copied stay. The email, Google or Apple account you sign in with isn\'t affected.';
 
   @override
   String get deletingAccount => 'Deleting account';

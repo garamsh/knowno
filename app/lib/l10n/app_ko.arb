@@ -472,7 +472,7 @@
   "@deleteAccountTitle": {"description": "Title of the account deletion confirmation."},
   "deleteAccountStoreNote": "스토어 구독은 계정을 삭제해도 해지되지 않고, 스토어에서 해지하기 전까지 계속 결제돼요.",
   "@deleteAccountStoreNote": {"description": "Added to the account deletion confirmation while the plan is a store subscription: deleting does not cancel it."},
-  "deleteAccountBody": "서버와 이 기기의 노트, 카드, 학습 기록이 모두 삭제되고, 다른 사람이 가져간 노트와 Google 계정은 남아요.",
+  "deleteAccountBody": "서버와 이 기기의 노트, 카드, 학습 기록이 모두 삭제되고, 다른 사람이 가져간 노트는 남아요. 로그인에 쓴 이메일이나 Google·Apple 계정에는 영향이 없어요.",
   "@deleteAccountBody": {"description": "Body of the account deletion confirmation: what is removed, and what stays."},
   "deletingAccount": "계정 삭제 중",
   "@deletingAccount": {"description": "Accessible label of the progress indicator while deleting the account."},

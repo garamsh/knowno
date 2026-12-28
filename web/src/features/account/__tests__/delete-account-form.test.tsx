@@ -11,7 +11,7 @@ const deleteAccount = vi.fn<() => Promise<{ error: string | null }>>();
 vi.mock("../actions", () => ({ deleteAccount: () => deleteAccount() }));
 
 const sentence =
-  "서버의 노트, 카드, 학습 기록이 모두 삭제되고, 다른 사람이 가져간 노트와 Google 계정은 남아요.";
+  "서버의 노트, 카드, 학습 기록이 모두 삭제되고, 다른 사람이 가져간 노트는 남아요. 로그인에 쓴 이메일이나 Google·Apple 계정에는 영향이 없어요.";
 const storeNote =
   "스토어 구독은 계정을 삭제해도 해지되지 않고, 스토어에서 해지하기 전까지 계속 결제돼요.";
 
