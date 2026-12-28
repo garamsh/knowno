@@ -729,7 +729,7 @@ describe("the privacy policy, on the records kept after the account is deleted",
       "계약 또는 청약철회 등에 관한 기록: 5년",
       "대금결제 및 재화등의 공급에 관한 기록: 5년",
       "소비자의 불만 또는 분쟁처리에 관한 기록: 3년",
-      "이 기록에는 계정 식별자, 이메일 주소, 주문 번호,",
+      "이 기록에는 계정 식별자, 이메일 주소, 주문 번호, 구매한 앱 스토어, 상품과 요금제, 결제한 날짜와 금액, 갱신, 만료, 환불 사실과 그 날짜, 알 수 있는 때에는 환불 금액, 환불이나 불만을 알리려고 보낸 메일이 들어갑니다.",
     ])
       expect(retention).toHaveTextContent(sentence);
     expect(screen.getByRole("region", { name: "이용자의 권리와 행사 방법" })).not.toHaveTextContent(
