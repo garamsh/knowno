@@ -55,6 +55,19 @@ Deno.test("a card asking only what earlier cards asked is wasted, one adding a f
   assert.equal(worthOf(reading("p", 1, "rules", [6, 1]), grades).wasted, 1);
 });
 
+Deno.test("a part asked after its whole item is wasted, a whole after one part is not", () => {
+  const split = {
+    ...grades,
+    marks: { ...grades.marks, rules: new Map([[1, "1"], [2, "1a"]]) },
+  };
+  assert.equal(worthOf(reading("p", 1, "rules", [1, 2]), split).wasted, 1);
+  assert.deepEqual(worthOf(reading("p", 1, "rules", [2, 1]), split), {
+    recalled: [1],
+    wrong: 0,
+    wasted: 0,
+  });
+});
+
 Deno.test("a card with no mark, or one naming no item, stops the count", () => {
   assert.throws(
     () => worthOf(reading("p", 1, "rules", [9]), grades),
@@ -70,15 +83,16 @@ Deno.test("a card with no mark, or one naming no item, stops the count", () => {
   );
 });
 
-Deno.test("an item is lost when no reading of the prompt recalls it", () => {
+Deno.test("an item is lost when two or more readings of the prompt miss it", () => {
   const total = totalOf("p", [
-    reading("p", 1, "rules", [1]),
+    reading("p", 1, "rules", [1, 7]),
     reading("p", 2, "rules", [7]),
-    reading("other", 1, "rules", [2, 3]),
+    reading("p", 3, "rules", [1, 2, 3]),
+    reading("other", 1, "rules", []),
   ], grades);
-  assert.equal(total.recalled, 2);
+  assert.equal(total.recalled, 5);
   assert.equal(total.lost, 1);
-  assert.equal(total.items, 6);
+  assert.equal(total.items, 9);
 });
 
 Deno.test("each condition refuses on its own", () => {
@@ -104,7 +118,7 @@ Deno.test("each condition refuses on its own", () => {
       .filter(([, held]) => !held).map(([name]) => name);
   assert.deepEqual(failed({}), [], "control: all hold at their limits");
   assert.match(failed({ recalled: 197 }).join(), /^at least 99%[^,]*$/);
-  assert.match(failed({ lost: 1 }).join(), /^no more items lost[^,]*$/);
+  assert.match(failed({ lost: 1 }).join(), /^no more items missed twice[^,]*$/);
   assert.match(failed({ wrong: 2 }).join(), /^no more wrong cards$/);
   assert.match(failed({ wasted: 3 }).join(), /^under a third[^,]*$/);
   assert.match(

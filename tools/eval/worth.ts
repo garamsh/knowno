@@ -69,14 +69,18 @@ export function worthOf(reading: Reading, grades: Grades): Worth {
         throw new Error(`${page} card ${card} has the unknown mark ${atom}`);
       }
     }
-    if (atoms.every((atom) => asked.has(atom))) wasted++;
-    for (const atom of atoms) asked.add(atom);
+    // A whole item is all of its parts, so a part asked after its whole is asked again.
+    const facts = atoms.flatMap((atom) =>
+      grades.parts[page]?.get(Number(atom))?.map((letter) => atom + letter) ??
+        [atom]
+    );
+    if (facts.every((fact) => asked.has(fact))) wasted++;
+    for (const fact of facts) asked.add(fact);
   }
   const recalled = items.map((_, item) => item).filter((item) => {
     const letters = grades.parts[page]?.get(item);
-    return asked.has(`${item}`) ||
-      (letters !== undefined &&
-        letters.every((letter) => asked.has(`${item}${letter}`)));
+    return letters?.every((letter) => asked.has(`${item}${letter}`)) ??
+      asked.has(`${item}`);
   });
   return { recalled, wrong, wasted };
 }
@@ -85,7 +89,7 @@ export function worthOf(reading: Reading, grades: Grades): Worth {
 export type Total = {
   readonly items: number;
   readonly recalled: number;
-  /** The items no reading of the prompt recalled. */
+  /** The items two or more readings of the prompt missed. */
   readonly lost: number;
   readonly wrong: number;
   readonly wasted: number;
@@ -114,8 +118,10 @@ export function totalOf(
     items: sum((one) => grades.items[one.reading.page].length),
     recalled: sum((one) => one.worth.recalled.length),
     lost: pages.reduce((total, page) => {
-      const found = new Set(on(page).flatMap((one) => one.worth.recalled));
-      return total + grades.items[page].length - found.size;
+      const missed = grades.items[page].filter((_, item) =>
+        on(page).filter((one) => !one.worth.recalled.includes(item)).length >= 2
+      );
+      return total + missed.length;
     }, 0),
     wrong: sum((one) => one.worth.wrong),
     wasted: sum((one) => one.worth.wasted),
@@ -142,7 +148,7 @@ export function verdict(
   return {
     "at least 99% of the items the served prompt recalls":
       next.recalled >= 0.99 * served.recalled,
-    "no more items lost in every reading": next.lost <= served.lost,
+    "no more items missed twice or more": next.lost <= served.lost,
     "no more wrong cards": next.wrong <= served.wrong,
     "under a third of the cards not worth memorizing":
       next.wasted < served.wasted / 3,
