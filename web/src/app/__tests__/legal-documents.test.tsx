@@ -321,11 +321,7 @@ describe("the terms of service, for the paid plan", () => {
       "환불하면 플러스는 바로 끝납니다.",
       "결제한 날부터 7일 안에 사진이나 PDF로 카드를 만들지 않았으면 전액을 환불합니다. 월간, 연간, 갱신 결제 모두 같습니다.",
       "월간은 남은 기간만큼 환불합니다.",
-      "연간은 낸 돈에서 “쓴 날 수 × 7,900원 ÷ 30”을 뺀 금액을 환불합니다.",
-      "49,000원을 내고 60일을 썼으면 15,800원을 빼고 33,200원을 환불합니다.",
-      "위약금은 받지 않습니다.",
-      "환불한 뒤에는 원래 끝나는 날까지 다시 구독해도 플러스를 쓸 수 없습니다.",
-      "쓴 날 수는 결제한 날의 다음 날부터 환불을 요청한 날까지 세고, 환불액의 1원 미만은 올립니다.",
+      "연간도 남은 기간만큼 환불합니다. 예를 들어 49,000원을 내고 60일을 썼으면 40,945원을 환불합니다. 날로 계산한 값이며, Google의 계산과 원 단위로 다를 수 있습니다. 위약금은 받지 않습니다.",
       "Google Play에서 산 플러스는 sauce@garam.sh로 주문 번호를 보내 요청합니다.",
       "환불은 Apple이 처리하고, 승인 여부와 금액도 Apple이 정합니다.",
       "reportaproblem.apple.com",
@@ -366,6 +362,11 @@ describe("the privacy policy", () => {
       sharing.getByText(/결제는 구매한 앱 스토어\(App Store 또는 Google Play\)를 통해 처리되고/),
     ).toBeInTheDocument();
     expect(sharing.getByText(/Apple ID나 Google 계정과 결제 수단 정보를/)).toBeInTheDocument();
+    expect(
+      sharing.getByText(
+        /운영자는 결제 수단 정보를 받지 않습니다\. Google Play에서 산 플러스의 환불을 처리할 때 주문 번호와 구매자 이메일을 확인할 수 있습니다\./,
+      ),
+    ).toBeInTheDocument();
     expect(processors.queryByText(/^Google Play:/)).not.toBeInTheDocument();
     const overseas = within(screen.getByRole("region", { name: "개인정보의 국외 이전" }));
     expect(
