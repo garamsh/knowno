@@ -209,6 +209,32 @@ describe("the terms of service, on who may join and how", () => {
   });
 });
 
+describe("the privacy policy, on a public note's subject and how many use it", () => {
+  it("says both are shown, the count from 10 and never who, and lists them among the changes", async () => {
+    await render(PrivacyPage, {});
+
+    for (const [region, sentence] of [
+      [
+        "수집하는 개인정보 항목과 수집 방법",
+        "노트를 공개할 때 고르는 과목과 적는 설명, 표시 이름, 신고할 때 고른 사유",
+      ],
+      [
+        "개인정보의 이용 목적",
+        "공개 노트를 몇 명이 쓰고 있는지 가져온 기록으로 세어, 10명 이상이면 그 수를 목록에 보여 줘요.",
+      ],
+      [
+        "개인정보의 제3자 제공",
+        "노트를 공개하면 그 노트의 이름, 과목, 설명, 카드와 내 표시 이름이 로그인한 모든 이용자에게 보여요. 10명 이상이 쓰고 있으면 쓰는 사람 수도 보여요. 누가 쓰는지는 보이지 않아요.",
+      ],
+      [
+        "시행일과 변경",
+        "공개 노트의 과목을 받고, 공개 노트를 쓰는 사람 수를 세어 보여 준다는 것을 더했어요.",
+      ],
+    ] as const)
+      expect(screen.getByRole("region", { name: region })).toHaveTextContent(sentence);
+  });
+});
+
 describe("the privacy policy, on compensation", () => {
   it("lists finding who to compensate among the purposes and the change", async () => {
     await render(PrivacyPage, {});
