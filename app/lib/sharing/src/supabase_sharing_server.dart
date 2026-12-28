@@ -119,17 +119,17 @@ final class SupabaseSharingServer implements SharingServer {
       });
 
   @override
-  Future<void> reportCard(
-    ReportReason reason, {
-    required List<Content> front,
-    required List<Content> back,
-  }) => _request(() async {
-    await _client.from('card_reports').insert({
-      'reason': reason.name,
-      'front': jsonDecode(encodeContent(front)),
-      'back': jsonDecode(encodeContent(back)),
-    });
-  });
+  Future<void> reportCard(ReportReason reason, List<Cell> card) =>
+      _request(() async {
+        var ids = 0;
+        await _client.from('card_reports').insert({
+          'reason': reason.name,
+          // The 칸 list, the one form that writes a 글's markup, with no back
+          // beside it, as the web sends a report.
+          'front': jsonDecode(encodeCells(card, newId: () => '${ids++}')),
+          'back': const <Object?>[],
+        });
+      });
 
   @override
   Future<AiHidden?> aiHidden(DeckId deck) => _request(() async {

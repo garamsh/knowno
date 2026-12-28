@@ -555,7 +555,7 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
           [
             for (final section in list.sections)
               for (final row in section.rows)
-                if (row.savable) sidesOf(row.cards(section.form).first),
+                if (row.savable) row.cards(section.form).first,
           ],
         ),
         _ => null,

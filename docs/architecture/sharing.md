@@ -60,7 +60,7 @@ The `sharing` domain: publishing a deck, and browsing, previewing, copying, repo
 - The preview's menu offers "노트 신고" and "이 사용자 차단".
 - "노트 신고" asks in a sheet, "신고 이유", for a reason, inappropriate, sexual content or child safety, spam, copyright or other, with "신고" as its one action and no cancel, and files it once; a second report of the same deck says "이미 신고한 노트예요". Sexual content or child safety is sent as `sexual`, which the server judges at once ([`server-sharing.md`](server-sharing.md) §Report triage); the app treats it as any other choice, and reads no report reason back from the server.
 - "이 사용자 차단" asks for confirmation, then blocks the owner and returns to the browse screen, which lists again without the owner's decks.
-- **A card a model made** is reported through `SharingService.reportMadeCard`, which `main.dart` hands to `photo_import` as `cardReportProvider`, absent while the app has no sharing service. It asks in a sheet, "신고할 카드", which of the cards, skipped for a single one, then for the reason in the same sheet as a deck's, with 틀린 내용 (`wrong`) in spam's place, saying "고른 카드의 내용도 함께 보내요", and sends that card's two sides with the reason ([`server-sharing.md`](server-sharing.md)). Nothing is read back, and the card need not be saved. The web asks the same from its own import list ([`web-decks.md`](web-decks.md)).
+- **A card a model made** is reported through `SharingService.reportMadeCard`, which `main.dart` hands to `photo_import` as `cardReportProvider`, absent while the app has no sharing service. It asks in a sheet, "신고할 카드", which of the cards, skipped for a single one, then for the reason in the same sheet as a deck's, with 틀린 내용 (`wrong`) in spam's place, saying "고른 카드의 내용도 함께 보내요", and sends that card's 칸 as `front`, with an empty `back`, and the reason ([`server-sharing.md`](server-sharing.md)), as the web does: the 칸 list is the form that writes a 글's markup, and the admin area reads it as plain text. An error that is not a `SharingFailure` is shown with the same words as a `SharingFailed`, "지금은 처리할 수 없어요. 잠시 후 다시 시도해 주세요.", and only its type is recorded, since its message may quote the card. Nothing is read back, and the card need not be saved. The web asks the same from its own import list ([`web-decks.md`](web-decks.md)).
 
 ### Moderation
 
@@ -76,7 +76,7 @@ The `sharing` domain: publishing a deck, and browsing, previewing, copying, repo
 ### Failures
 
 - Each expected failure is a `SharingFailure`, mapped from PostgREST's codes as `sync` maps them ([`sync.md`](sync.md)), or, for `NameReserved`, from the server's own message: `SharingRejected`, `SharingOffline` (also no answer within 20 seconds), `SharingFailed`, and `DeckNoLongerPublic`.
-- Screens show a `SharingFailure`, or a `DeckFailure` from the local write, as a localized message: in a snack bar for an action, in the sheet for a publish or a copy, and in place of a list. Any other error propagates.
+- Screens show a `SharingFailure`, or a `DeckFailure` from the local write, as a localized message: in a snack bar for an action, in the sheet for a publish or a copy, and in place of a list. Any other error propagates, except from a card report, whose sheet has closed by then (§Reporting and blocking).
 
 ### Interface
 

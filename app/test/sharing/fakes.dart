@@ -153,12 +153,9 @@ class FakeSharingServer implements SharingServer {
   final cardReports = <(ReportReason, String, String)>[];
 
   @override
-  Future<void> reportCard(
-    ReportReason reason, {
-    required List<Content> front,
-    required List<Content> back,
-  }) async {
+  Future<void> reportCard(ReportReason reason, List<Cell> card) async {
     _answer();
+    final (:front, :back) = sidesOf(card);
     cardReports.add((reason, plainText(front), plainText(back)));
   }
 

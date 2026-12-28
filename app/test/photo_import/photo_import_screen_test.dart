@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:ui' show CheckedState, SemanticsAction;
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
@@ -8,7 +9,11 @@ import 'package:flutter/material.dart' hide Card;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show AuthClientOptions, SupabaseClient;
 import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/design/app_button.dart';
@@ -22,13 +27,17 @@ import 'package:knowno/design/theme.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 import 'package:knowno/photo_import/photo_import.dart';
 import 'package:knowno/photo_import/src/card_tile.dart' show CardTile;
+import 'package:knowno/photo_import/src/extraction_client.dart'
+    show parseExtraction;
 import 'package:knowno/photo_import/src/gather_view.dart' show GatherView;
 import 'package:knowno/photo_import/src/import_job.dart' show PhotoRead;
+import 'package:knowno/photo_import/src/import_list_view.dart' show CardEditing;
 import 'package:knowno/photo_import/src/photo_viewer.dart' show PhotoViewer;
 import 'package:knowno/photo_import/src/reread_footer.dart' show RereadFooter;
 import 'package:knowno/photo_import/src/source_photos_link.dart'
     show SourcePhotosLink;
 import 'package:knowno/refinement/refinement.dart';
+import 'package:knowno/sharing/sharing.dart';
 
 import '../find_glyph.dart';
 import '../app_fonts.dart';
@@ -36,6 +45,7 @@ import '../contrast.dart';
 import '../home/home_data.dart';
 
 import '../deck/whole_cards.dart';
+import '../sharing/fakes.dart' show FakeReachability;
 import 'fakes.dart';
 import '../word_breaks.dart';
 
@@ -78,13 +88,14 @@ class _Import {
     decks: repository,
     refiner: refiner,
     clock: () => DateTime.utc(2026, 12, 27),
-    // Only a refined card's 칸 take ids before they are saved.
-    newId: () => refiner.calls.isEmpty
+    // Only a refined or edited card's 칸 take ids before they are saved.
+    newId: () => refiner.calls.isEmpty && !_edits
         ? throw UnimplementedError('not called')
         : 'cell${_ids++}',
   );
 
   var _ids = 0;
+  var _edits = false;
 
   /// Semantics, on for the import's life, so rows are found by what a
   /// screen reader hears.
@@ -109,6 +120,7 @@ class _Import {
     void Function(_Import import)? before,
     Future<void> Function(BuildContext context)? limitOffer,
     ReportMadeCards? report,
+    CardEditing? editing,
   }) async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
@@ -145,6 +157,7 @@ class _Import {
       preferences,
       restoring ?? MemoryImportJobStore(),
     );
+    import._edits = editing != null;
     import._semantics;
     await import.imports.openFor(testUser);
     before?.call(import);
@@ -157,6 +170,7 @@ class _Import {
           deckRepositoryProvider.overrideWithValue(repository),
           photoLimitOfferProvider.overrideWithValue(limitOffer),
           cardReportProvider.overrideWithValue(report),
+          cardEditingProvider.overrideWithValue(editing),
         ],
         child: MaterialApp(
           theme: lightTheme,
@@ -1615,7 +1629,8 @@ void main() {
           tester,
           report: (_, cards) async => reported.add([
             for (final card in cards)
-              '${plainText(card.front)}/${plainText(card.back)}',
+              '${plainText(sidesOf(card).front)}/'
+                  '${plainText(sidesOf(card).back)}',
           ]),
         );
         await import.extract({'chat': 'cat', 'chien': 'dog'});
@@ -1630,6 +1645,160 @@ void main() {
         await import.close();
       },
     );
+
+    group('a report from the list reaches the server', () {
+      /// The made card [fields], read as the extraction reads a reply.
+      CandidateCard made(Map<String, Object?> fields) => parseExtraction(
+        200,
+        jsonEncode({
+          'cards': [
+            {'topic': 'Unit 1', 'kind': 'note', 'answer': 'a | b', ...fields},
+          ],
+        }),
+      ).cards.single;
+
+      const word = <String, Object?>{
+        'kind': 'vocabulary',
+        'type': 'concept',
+        'front': 'face',
+        'answer': 'surface',
+        'pronunciation': 'feis',
+        'extras': [
+          {'label': 'syn.', 'text': 'visage'},
+        ],
+        'senses': [
+          {
+            'labels': <Object?>[],
+            'meaning': 'surface',
+            'examples': <Object?>[],
+          },
+        ],
+      };
+      const concept = <String, Object?>{
+        'type': 'concept',
+        'front': '**Osmosis**',
+        'answer': 'water moves\nthrough a membrane',
+      };
+      const table = <String, Object?>{
+        'type': 'table',
+        'front': 'Cells',
+        'table': {
+          'columns': ['part', 'role'],
+          'rows': [
+            ['nucleus', 'control'],
+          ],
+          'blanks': [
+            {'row': 0, 'column': 1},
+          ],
+        },
+      };
+      const filled = 'part | role\nnucleus | control';
+
+      for (final (name, card, picks, front, back) in [
+        (
+          'a note of marks and two lines',
+          concept,
+          <String>[],
+          'Osmosis',
+          'water moves\nthrough a membrane',
+        ),
+        (
+          'a swapped note',
+          concept,
+          ['Swap front and back'],
+          'water moves\nthrough a membrane',
+          'Osmosis',
+        ),
+        (
+          'an identify card',
+          {...concept, 'type': 'identify'},
+          <String>[],
+          'Osmosis',
+          'water moves\nthrough a membrane',
+        ),
+        (
+          'a cloze card',
+          {
+            'type': 'cloze',
+            'front': 'The capital is {{c1::Seoul}}.',
+            'cloze': {
+              'answers': ['Seoul'],
+            },
+          },
+          <String>[],
+          'The capital is Seoul.',
+          '',
+        ),
+        ('a named table', table, <String>[], 'Cells\n$filled', ''),
+        (
+          'a word, its meaning added',
+          word,
+          ['Show pronunciation', 'Show synonyms and more'],
+          'face',
+          'surface\nfeis\nsyn. visage',
+        ),
+        (
+          'a word, its meaning first',
+          word,
+          ['Meaning on the front'],
+          'surface',
+          'face',
+        ),
+        // The editor, which takes the name away.
+        ('a table without a name', table, <String>[], filled, ''),
+      ]) {
+        testWidgets(name, (tester) async {
+          final sent = <http.Request>[];
+          final client = SupabaseClient(
+            'https://example.test',
+            'anon-key',
+            authOptions: const AuthClientOptions(autoRefreshToken: false),
+            httpClient: MockClient((request) async {
+              sent.add(request);
+              return http.Response('', 201, request: request);
+            }),
+          );
+          final db = AppDatabase(NativeDatabase.memory());
+          addTearDown(db.close);
+          final sharing = SharingService(
+            server: SupabaseSharingServer(client),
+            decks: DeckRepository(db, clock: DateTime.now, newId: () => 'id'),
+            reachability: FakeReachability(true),
+            clock: DateTime.now,
+          );
+          final unnamed = name == 'a table without a name';
+          final import = await _Import.open(
+            tester,
+            report: sharing.reportMadeCard,
+            editing: (context, cells) async => [
+              ...cells.whereType<BlankCell>(),
+            ],
+          );
+          await import.extractCards([made(card)]);
+          for (final pick in picks) {
+            await import.openActions();
+            await import.pickItem(pick);
+          }
+          if (unnamed) await import.tap(_shown('Cells'));
+
+          await import.openActions();
+          await import.tap(_shown('Report a card'));
+          await import.tap(_shown('Wrong content'));
+          await import.tap(_shown('Report'));
+
+          expect(sent, hasLength(1), reason: 'the report was sent');
+          final body = jsonDecode(sent.single.body) as Map<String, Object?>;
+          expect(body['reason'], 'wrong');
+          // The 칸 list with no back beside it, as the web sends a report.
+          expect(body['back'], isEmpty);
+          final sides = sidesOf(decodeCells(jsonEncode(body['front'])));
+          expect(plainText(sides.front), front);
+          expect(plainText(sides.back), back);
+          expect(_shown("Reported. We'll review it."), findsOneWidget);
+          await import.close();
+        });
+      }
+    });
 
     testWidgets('a notice over the list of cards leaves the add button clear', (
       tester,

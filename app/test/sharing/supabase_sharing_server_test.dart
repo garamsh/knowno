@@ -78,23 +78,25 @@ void main() {
     }
   });
 
-  test('a card report sends both sides as the cards hold them', () async {
+  test('a card report sends the card as its 칸 list, with no back', () async {
     final sent = <http.Request>[];
     final server = SupabaseSharingServer(
       _clientAnswering(sent, (_) => http.Response('', 201)),
     );
 
-    await server.reportCard(
-      ReportReason.copyright,
-      front: [const TextContent('perro')],
-      back: [const TextContent('dog')],
-    );
+    await server.reportCard(ReportReason.copyright, const [
+      TextCell(front: '**perro**', back: 'dog'),
+    ]);
 
     expect(sent.single.url.path, endsWith('/card_reports'));
     expect(jsonDecode(sent.single.body), {
       'reason': 'copyright',
-      'front': jsonDecode(encodeContent(const [TextContent('perro')])),
-      'back': jsonDecode(encodeContent(const [TextContent('dog')])),
+      'front': jsonDecode(
+        encodeCells(const [
+          TextCell(front: '**perro**', back: 'dog'),
+        ], newId: () => '0'),
+      ),
+      'back': <Object?>[],
     });
   });
 
@@ -109,7 +111,7 @@ void main() {
       );
 
       await expectLater(
-        server.reportCard(ReportReason.other, front: const [], back: const []),
+        server.reportCard(ReportReason.other, const []),
         throwsA(isA<SharingFailed>()),
         reason: code,
       );
