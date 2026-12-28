@@ -296,7 +296,7 @@ describe("the terms of service, for the paid plan", () => {
       plus.getByText(/iOS에서는 App Store, Android에서는 Google Play에서 구매하고/),
     ).toBeInTheDocument();
     expect(
-      plus.getByText(/구매한 앱 스토어\(App Store 또는 Google Play\)가 판매자로서 처리합니다/),
+      plus.getByText(/구매한 앱 스토어\(App Store 또는 Google Play\)를 통해 처리됩니다/),
     ).toBeInTheDocument();
     expect(plus.getByText(/가격을 바꾸면 적용하기 전에/)).toBeInTheDocument();
     expect(plus.getByText(/환불해서 플러스가 끝나면 무료 요금제로/)).toBeInTheDocument();
@@ -354,7 +354,7 @@ describe("the privacy policy, on RevenueCat and the country", () => {
 });
 
 describe("the privacy policy", () => {
-  it("names RevenueCat as a processor with what it receives, and Apple and Google as the sellers collecting their own data", async () => {
+  it("names RevenueCat as a processor with what it receives, and Apple and Google as the stores a payment goes through, collecting their own data", async () => {
     await render(PrivacyPage, {});
 
     const processors = within(screen.getByRole("region", { name: "개인정보 처리의 위탁" }));
@@ -363,7 +363,7 @@ describe("the privacy policy", () => {
     expect(processors.getByText(/^Apple: /)).not.toHaveTextContent(/구매|결제/);
     const sharing = within(screen.getByRole("region", { name: "개인정보의 제3자 제공" }));
     expect(
-      sharing.getByText(/\(App Store 또는 Google Play\)가 판매자로서 결제와 환불을 처리하고/),
+      sharing.getByText(/결제는 구매한 앱 스토어\(App Store 또는 Google Play\)를 통해 처리되고/),
     ).toBeInTheDocument();
     expect(sharing.getByText(/Apple ID나 Google 계정과 결제 수단 정보를/)).toBeInTheDocument();
     expect(processors.queryByText(/^Google Play:/)).not.toBeInTheDocument();
