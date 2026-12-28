@@ -30,11 +30,12 @@ typedef VisibilityWrite = ({
   Deck deck,
   DeckVisibility visibility,
   String? description,
+  DeckSubject? subject,
 });
 
 /// Stands in for the sharing tables at the network boundary, with the rules
 /// the server enforces: the listing leaves out blocked users' decks, filters
-/// by name and description ignoring case, and sorts; a copy counts only on a
+/// by name, description ignoring case and subject, and sorts; a copy counts only on a
 /// deck still public; a second report changes nothing.
 ///
 /// Set [failure] to fail every request with it.
@@ -69,33 +70,57 @@ class FakeSharingServer implements SharingServer {
   final imports = <DeckId>[];
   final writes = <VisibilityWrite>[];
 
-  /// Every listing request, as its search and sort.
-  final listings = <(String, BrowseSort)>[];
+  /// Every listing request.
+  final listings =
+      <({String search, BrowseSort sort, DeckSubject? subject, int offset})>[];
+
+  /// Whether the server is of migration 098000 on: before it, it keeps no
+  /// subject and refuses a listing that asks for one or for the most used.
+  bool narrows = true;
+
+  /// The subjects the user's own decks hold.
+  final subjects = <DeckId, DeckSubject>{};
 
   void _answer() {
     if (failure case final failure?) throw failure;
   }
 
   @override
-  Future<List<PublicDeckSummary>> listDecks({
+  Future<PublicDeckPage> listDecks({
     required String search,
     required BrowseSort sort,
+    required DeckSubject? subject,
+    required int offset,
     required int limit,
   }) async {
     _answer();
-    listings.add((search, sort));
+    listings.add((
+      search: search,
+      sort: sort,
+      subject: subject,
+      offset: offset,
+    ));
+    if (!narrows && (subject != null || sort != BrowseSort.newest)) {
+      throw SharingFailed(Exception('PGRST202'));
+    }
     final query = search.toLowerCase();
-    return [
-      for (final deck in decks)
-        if (!blocked.contains(deck.owner) &&
-            (deck.name.toLowerCase().contains(query) ||
-                (deck.description ?? '').toLowerCase().contains(query)))
-          deck,
-    ]..sort(
-      (a, b) => switch (sort) {
-        BrowseSort.newest => b.publishedAt.compareTo(a.publishedAt),
-        BrowseSort.mostCopied => b.copyCount.compareTo(a.copyCount),
-      },
+    final listed =
+        [
+          for (final deck in decks)
+            if (!blocked.contains(deck.owner) &&
+                (subject == null || deck.subject == subject) &&
+                (deck.name.toLowerCase().contains(query) ||
+                    (deck.description ?? '').toLowerCase().contains(query)))
+              deck,
+        ]..sort(
+          (a, b) => switch ((b.users ?? 0).compareTo(a.users ?? 0)) {
+            final by when by != 0 && sort == BrowseSort.mostUsed => by,
+            _ => b.publishedAt.compareTo(a.publishedAt),
+          },
+        );
+    return PublicDeckPage(
+      listed.skip(offset).take(limit).toList(),
+      narrows: narrows,
     );
   }
 
@@ -169,7 +194,23 @@ class FakeSharingServer implements SharingServer {
   @override
   Future<void> setDisplayName(DisplayName name) async {
     _answer();
+    if (reserved == name) throw const NameReserved();
     this.name = name;
+  }
+
+  /// The name the service keeps for itself.
+  DisplayName? reserved;
+
+  @override
+  Future<({DeckSubject? subject})?> subjectOf(DeckId deck) async {
+    _answer();
+    return narrows ? (subject: subjects[deck]) : null;
+  }
+
+  @override
+  Future<void> setSubject(DeckId deck, DeckSubject subject) async {
+    _answer();
+    subjects[deck] = subject;
   }
 
   @override
@@ -177,10 +218,17 @@ class FakeSharingServer implements SharingServer {
     Deck deck,
     DeckVisibility visibility, {
     String? description,
+    DeckSubject? subject,
     required DateTime at,
   }) async {
     _answer();
-    writes.add((deck: deck, visibility: visibility, description: description));
+    writes.add((
+      deck: deck,
+      visibility: visibility,
+      description: description,
+      subject: subject,
+    ));
+    if (subject != null) subjects[deck.id] = subject;
     await hold?.future;
     return switch (visibility) {
       PublicDeck() => screening,

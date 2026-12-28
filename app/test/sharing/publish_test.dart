@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/deck/deck.dart';
+import 'package:knowno/design/app_chip.dart';
+import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/app_text_field.dart';
 import 'package:knowno/sharing/sharing.dart';
 
@@ -37,6 +39,20 @@ Future<Deck> _stored(SharingApp app) async => (await app.tester.runAsync(
   () async => (await app.decks.watchDecks().first).single,
 ))!;
 
+const _agreement = "I won't publish inappropriate or copyrighted content";
+
+/// Chooses the open publish sheet's subject and ticks its agreement.
+Future<void> _agree(SharingApp app) async {
+  for (final text in ['English', _agreement]) {
+    await app.tester.ensureVisible(shownText(text));
+    await app.tapText(text);
+  }
+}
+
+/// Whether [subject] is the one chosen on the open publish sheet.
+bool _chosen(WidgetTester tester, String subject) =>
+    tester.widget<AppChip>(widgetWithShownText(AppChip, subject)).selected!;
+
 FilledButton _publishButton(WidgetTester tester) =>
     tester.widget(widgetWithShownText(FilledButton, 'Publish'));
 
@@ -60,9 +76,7 @@ void main() {
       await tester.pump();
       // The agreement is required: without it nothing can be published.
       expect(_publishButton(tester).onPressed, isNull);
-      await app.tap(
-        shownText("I won't publish inappropriate or copyrighted content"),
-      );
+      await _agree(app);
       expect(_publishButton(tester).onPressed, isNotNull);
       await app.tap(widgetWithShownText(FilledButton, 'Publish'));
 
@@ -86,9 +100,7 @@ void main() {
     (tester) async {
       final app = await _openFrench(tester);
       await app.deckMenu('Publish');
-      await app.tap(
-        shownText("I won't publish inappropriate or copyrighted content"),
-      );
+      await _agree(app);
 
       await tester.enterText(
         widgetWithShownText(AppTextField, 'Public name'),
@@ -130,9 +142,7 @@ void main() {
         // 151 characters the field counts once each, of two code points each.
         '👍🏽' * 151,
       );
-      await app.tap(
-        shownText("I won't publish inappropriate or copyrighted content"),
-      );
+      await _agree(app);
       await app.tap(widgetWithShownText(FilledButton, 'Publish'));
 
       expect(shownText('Use at most 300 characters'), findsOneWidget);
@@ -151,9 +161,7 @@ void main() {
     await app.deckMenu('Publish');
 
     expect(widgetWithShownText(AppTextField, 'Public name'), findsNothing);
-    await app.tap(
-      shownText("I won't publish inappropriate or copyrighted content"),
-    );
+    await _agree(app);
     await app.tap(widgetWithShownText(FilledButton, 'Publish'));
     expect(shownText('Note published'), findsOneWidget);
     await app.close();
@@ -166,9 +174,7 @@ void main() {
       final app = await _openFrench(tester, server: server);
       await app.deckMenu('Publish');
       server.failure = SharingOffline(Exception('no network'));
-      await app.tap(
-        shownText("I won't publish inappropriate or copyrighted content"),
-      );
+      await _agree(app);
       await app.tap(widgetWithShownText(FilledButton, 'Publish'));
 
       expect(
@@ -184,9 +190,7 @@ void main() {
       find.descendant(of: find.byType(BottomSheet), matching: shownText(text));
 
   Future<void> publishNow(SharingApp app) async {
-    await app.tap(
-      shownText("I won't publish inappropriate or copyrighted content"),
-    );
+    await _agree(app);
     await app.tap(widgetWithShownText(FilledButton, 'Publish'));
   }
 
@@ -197,9 +201,7 @@ void main() {
         ..hold = Completer<void>();
       final app = await _openFrench(tester, server: server);
       await app.deckMenu('Publish');
-      await app.tap(
-        shownText("I won't publish inappropriate or copyrighted content"),
-      );
+      await _agree(app);
       expect(shownText("We're checking this note"), findsNothing);
 
       await tester.tap(widgetWithShownText(FilledButton, 'Publish'));
@@ -289,7 +291,10 @@ void main() {
       expect(stored.visibility, isA<RefusedDeck>());
 
       // The row of the card opens it.
-      await app.tap(shownText('Front: "chat", Looks like a phone number'));
+      final finding = shownText('Front: "chat", Looks like a phone number');
+      await tester.ensureVisible(finding);
+      await tester.pumpAndSettle();
+      await app.tap(finding);
       expect(shownText('Edit card'), findsOneWidget);
       await app.tap(find.byTooltip('Close'));
       expect(shownTextContaining('Not published'), findsOneWidget);
@@ -367,6 +372,116 @@ void main() {
     },
   );
 
+  testWidgets(
+    'a publish needs a subject, none chosen beforehand, and sends the one chosen',
+    (tester) async {
+      final app = await _openFrench(
+        tester,
+        server: FakeSharingServer(name: DisplayName.tryParse('Ada')),
+      );
+      await app.deckMenu('Publish');
+      for (final subject in [
+        'English',
+        'Other languages',
+        'Science',
+        'History and society',
+        'Korean',
+        'Other',
+      ]) {
+        expect(_chosen(tester, subject), isFalse, reason: subject);
+      }
+
+      await tester.ensureVisible(shownText(_agreement));
+      await app.tapText(_agreement);
+      await app.tap(widgetWithShownText(FilledButton, 'Publish'));
+      expect(shownText('Choose a subject'), findsOneWidget);
+      expect(app.server.writes, isEmpty);
+
+      await tester.ensureVisible(shownText('Other languages'));
+      await app.tapText('Other languages');
+      expect(_chosen(tester, 'Other languages'), isTrue);
+      expect(shownText('Choose a subject'), findsNothing);
+      await app.tap(widgetWithShownText(FilledButton, 'Publish'));
+      expect(shownText('Note published'), findsOneWidget);
+      expect(app.server.writes.single.subject, DeckSubject.otherLanguage);
+      await app.close();
+    },
+  );
+
+  testWidgets(
+    'a note published with a subject before keeps it chosen, and one the server keeps no subject for publishes without',
+    (tester) async {
+      final server = FakeSharingServer(name: DisplayName.tryParse('Ada'));
+      final app = await _openFrench(tester, server: server);
+      server.subjects[(await _stored(app)).id] = DeckSubject.science;
+      await app.deckMenu('Publish');
+      expect(_chosen(tester, 'Science'), isTrue);
+      await tester.tapAt(const Offset(20, 10));
+      await tester.pumpAndSettle();
+
+      server.narrows = false;
+      await app.deckMenu('Publish');
+      expect(find.byType(AppChip), findsNothing);
+      await app.tapText(_agreement);
+      await app.tap(widgetWithShownText(FilledButton, 'Publish'));
+      expect(shownText('Note published'), findsOneWidget);
+      expect(server.writes.single.subject, isNull);
+      await app.close();
+    },
+  );
+
+  testWidgets("the service's own name is refused with why", (tester) async {
+    final server = FakeSharingServer()
+      ..reserved = DisplayName.tryParse('knowno');
+    final app = await _openFrench(tester, server: server);
+    await app.deckMenu('Publish');
+    final field = widgetWithShownText(AppTextField, 'Public name');
+    await tester.enterText(field, 'knowno');
+    await _agree(app);
+    await app.tap(widgetWithShownText(FilledButton, 'Publish'));
+    expect(
+      shownText("You can't use this name. Enter another one."),
+      findsOneWidget,
+    );
+    expect(server.writes, isEmpty);
+
+    await tester.ensureVisible(field);
+    await tester.enterText(field, 'Ada');
+    await app.tap(widgetWithShownText(FilledButton, 'Publish'));
+    expect(shownText('Note published'), findsOneWidget);
+    await app.close();
+  });
+
+  testWidgets(
+    'a public note with no subject takes one from its menu, which publishes nothing again',
+    (tester) async {
+      final app = await _openFrench(tester);
+      await app.tap(find.byTooltip('Note settings'));
+      expect(shownText('Change subject'), findsNothing, reason: 'private');
+      await app.tap(find.byTooltip('Note settings'));
+      final id = (await _stored(app)).id;
+      await tester.runAsync(
+        () => app.decks.setVisibility(id, PublicDeck(DateTime.utc(2026))),
+      );
+      await tester.pumpAndSettle();
+
+      await app.deckMenu('Change subject');
+      expect(
+        find.byType(AppIcon).evaluate().where((icon) {
+          return (icon.widget as AppIcon).glyph == AppGlyph.check;
+        }),
+        isEmpty,
+      );
+      await app.tapText('Korean');
+
+      expect(shownText('Subject changed'), findsOneWidget);
+      expect(app.server.subjects[id], DeckSubject.korean);
+      expect(app.server.writes, isEmpty);
+      expect((await _stored(app)).visibility, isA<PublicDeck>());
+      await app.close();
+    },
+  );
+
   testWidgets('the 노트 tab shows each state of the screening as its chip', (
     tester,
   ) async {
@@ -402,9 +517,7 @@ void main() {
       server: FakeSharingServer(name: DisplayName.tryParse('Ada')),
     );
     await app.deckMenu('Publish');
-    await app.tap(
-      shownText("I won't publish inappropriate or copyrighted content"),
-    );
+    await _agree(app);
     await app.tap(widgetWithShownText(FilledButton, 'Publish'));
     expect(shownText('0 learned · Public'), findsOneWidget);
     // Snack bars queue; the first leaves before the second shows.
@@ -482,9 +595,7 @@ void main() {
           widgetWithShownText(AppTextField, 'Public name'),
           'A',
         );
-        await app.tap(
-          shownText("I won't publish inappropriate or copyrighted content"),
-        );
+        await _agree(app);
         await app.tap(widgetWithShownText(FilledButton, 'Publish'));
         await app.meetsGuidelines();
         await tester.enterText(

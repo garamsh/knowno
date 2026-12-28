@@ -8,11 +8,14 @@ import 'model.dart';
 /// Every method throws a [SharingFailure] on an expected failure.
 abstract interface class SharingServer {
   /// The public decks the user may browse whose name or description holds
-  /// [search], ignoring case, in [sort] order, up to [limit]. Decks of users
-  /// the user blocked are absent.
-  Future<List<PublicDeckSummary>> listDecks({
+  /// [search], ignoring case, and that are of [subject] when it is given, in
+  /// [sort] order, up to [limit] after the first [offset]. Decks of users the
+  /// user blocked are absent.
+  Future<PublicDeckPage> listDecks({
     required String search,
     required BrowseSort sort,
+    required DeckSubject? subject,
+    required int offset,
     required int limit,
   });
 
@@ -46,11 +49,20 @@ abstract interface class SharingServer {
   /// The user's display name, or null before the first publish.
   Future<DisplayName?> displayName();
 
+  /// Throws [NameReserved] for the service's own name.
   Future<void> setDisplayName(DisplayName name);
+
+  /// The subject the user's own [deck] holds; null itself where the server
+  /// keeps none, being of before migration 098000.
+  Future<({DeckSubject? subject})?> subjectOf(DeckId deck);
+
+  /// Writes the subject alone, which leaves a public deck public.
+  Future<void> setSubject(DeckId deck, DeckSubject subject);
 
   /// Writes [deck]'s visibility to the server as an edit made [at], creating
   /// the deck's row there when sync has not pushed it yet. A [PublicDeck]
-  /// takes [description] and is asked of the server's screening, which
+  /// takes [description] and [subject], a null one leaving the deck's as it
+  /// is, and is asked of the server's screening, which
   /// answers before this returns with where it has the note: public,
   /// checking, held or refused. A private one keeps the description it had
   /// and answers [DeckPublication.private]. A state the server answers
@@ -59,6 +71,7 @@ abstract interface class SharingServer {
     Deck deck,
     DeckVisibility visibility, {
     String? description,
+    DeckSubject? subject,
     required DateTime at,
   });
 }

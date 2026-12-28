@@ -5,6 +5,7 @@ library;
 export 'src/failure.dart'
     show
         DeckNoLongerPublic,
+        NameReserved,
         SharingFailed,
         SharingFailure,
         SharingOffline,
@@ -15,10 +16,12 @@ export 'src/model.dart'
         AppealOutcome,
         AppealState,
         BrowseSort,
+        DeckSubject,
         DisplayName,
         FindingCategory,
         FindingPlace,
         PublicCard,
+        PublicDeckPage,
         PublicDeckSummary,
         ReportOutcome,
         ReportReason,

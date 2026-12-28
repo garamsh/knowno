@@ -120,6 +120,13 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
                   ],
                 ),
               ),
+            if (sharing != null && public)
+              MenuItemButton(
+                onPressed: online
+                    ? () => sharing.changeSubject(aboveMenu(context), current)
+                    : null,
+                child: AppMenuLabel(l10n.changeDeckSubject),
+              ),
             MenuItemButton(
               onPressed: _delete,
               child: AppMenuLabel(l10n.deleteDeck, color: colors.dontKnowText),

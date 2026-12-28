@@ -3060,7 +3060,8 @@ void main() {
         ownerName: '보라',
         description: '자주 쓰는 동물 이름',
         cards: 3,
-        copies: 12,
+        users: 1204,
+        subject: DeckSubject.otherLanguage,
       );
       final server = FakeSharingServer(
         decks: [
@@ -3071,7 +3072,7 @@ void main() {
             ownerName: '민준',
             owner: '00000000-0000-4000-8000-00000000000c',
             cards: 240,
-            copies: 3,
+            subject: DeckSubject.otherLanguage,
             publishedAt: DateTime.utc(2026, 10, 14),
           ),
         ],
@@ -3121,6 +3122,10 @@ void main() {
       );
       await tap(
         tester,
+        shownText(ko.deckSubjectName(DeckSubject.english.name)),
+      );
+      await tap(
+        tester,
         find.byWidgetPredicate(
           (widget) =>
               widget is Text &&
@@ -3141,12 +3146,16 @@ void main() {
       await largest(tester, '28b-notes-menu');
       await tap(tester, shownText(ko.browsePublicDecks));
       await shot(tester, '29-browse');
-      await tester.enterText(find.byType(TextField), '아이슬란드어');
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.pumpAndSettle();
-      await shot(tester, '29b-browse-no-match');
-      await largest(tester, '29b-browse-no-match');
-      await tap(tester, shownText(ko.clearSearch));
+      await largest(tester, '29-browse');
+      await tap(tester, shownText(ko.everySubject));
+      await shot(tester, '29a-browse-subjects');
+      await tap(
+        tester,
+        shownText(ko.deckSubjectName(DeckSubject.science.name)),
+      );
+      await shot(tester, '29b-browse-no-subject');
+      await largest(tester, '29b-browse-no-subject');
+      await tap(tester, shownText(ko.showEverySubject));
       await tap(tester, shownText('스페인어 동물'));
       await shot(tester, '30-public-deck');
       await largest(tester, '30-public-deck');

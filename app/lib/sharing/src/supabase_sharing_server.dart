@@ -31,9 +31,11 @@ final class SupabaseSharingServer implements SharingServer {
   static const _page = 1000;
 
   @override
-  Future<List<PublicDeckSummary>> listDecks({
+  Future<PublicDeckPage> listDecks({
     required String search,
     required BrowseSort sort,
+    required DeckSubject? subject,
+    required int offset,
     required int limit,
   }) => _request(() async {
     final rows = await _client.rpc<List<dynamic>>(
@@ -42,19 +44,25 @@ final class SupabaseSharingServer implements SharingServer {
         'search': search,
         'sort': switch (sort) {
           BrowseSort.newest => 'newest',
-          BrowseSort.mostCopied => 'copied',
+          BrowseSort.mostUsed => 'used',
         },
         'page_size': limit,
-        'page_offset': 0,
+        'page_offset': offset,
+        // Named only when asked for: a server of before migration 098000 has
+        // no such parameter and refuses the call.
+        'in_subject': ?subject?.key,
       },
     );
-    return [
+    final decks = [
       for (final row in rows)
         if (row case final Map<String, dynamic> row)
-          _decodeSummary(_Fields(row))
+          _Fields(row)
         else
           throw const FormatException('a listed deck is not an object'),
     ];
+    return PublicDeckPage([
+      for (final deck in decks) _decodeSummary(deck),
+    ], narrows: decks.every((deck) => deck.has('subject')));
   });
 
   @override
@@ -191,10 +199,46 @@ final class SupabaseSharingServer implements SharingServer {
   });
 
   @override
-  Future<void> setDisplayName(DisplayName name) => _request(
-    () => _client.from('profiles').upsert({
-      'display_name': name.value,
-    }, onConflict: 'user_id'),
+  Future<void> setDisplayName(DisplayName name) => _request(() async {
+    try {
+      await _client.from('profiles').upsert({
+        'display_name': name.value,
+      }, onConflict: 'user_id');
+    } on PostgrestException catch (error) {
+      if (error.code == _checkViolation && error.message == _reservedName) {
+        throw const NameReserved();
+      }
+      rethrow;
+    }
+  });
+
+  @override
+  Future<({DeckSubject? subject})?> subjectOf(DeckId deck) => _request(
+    () async {
+      try {
+        // Not maybeSingle, which loses the error's own code.
+        final rows = await _client
+            .from('decks')
+            .select('subject')
+            .eq('id', deck.value);
+        return (
+          subject: DeckSubject.fromKey(
+            rows.isEmpty ? null : _Fields(rows.single).stringOrNull('subject'),
+          ),
+        );
+      } on PostgrestException catch (error) {
+        if (error.code == _undefinedColumn) return null;
+        rethrow;
+      }
+    },
+  );
+
+  @override
+  Future<void> setSubject(DeckId deck, DeckSubject subject) => _request(
+    () => _client
+        .from('decks')
+        .update({'subject': subject.key})
+        .eq('id', deck.value),
   );
 
   @override
@@ -202,6 +246,7 @@ final class SupabaseSharingServer implements SharingServer {
     Deck deck,
     DeckVisibility visibility, {
     String? description,
+    DeckSubject? subject,
     required DateTime at,
   }) => _request<Screening>(() async {
     // user_id defaults to the caller, and deleted_at is left as the server
@@ -224,7 +269,7 @@ final class SupabaseSharingServer implements SharingServer {
         // No client write makes a deck public, so the row is made as the
         // server defaults it (private) or left as it is, and `publish-note`
         // makes it public once its rules have read it.
-        await _client.from('decks').upsert(row);
+        await _client.from('decks').upsert({...row, 'subject': ?subject?.key});
         return _publish(deck.id, description);
       case CheckingDeck() || HeldDeck() || RefusedDeck():
         throw ArgumentError.value(
@@ -273,6 +318,11 @@ final class SupabaseSharingServer implements SharingServer {
 }
 
 const _uniqueViolation = '23505';
+const _checkViolation = '23514';
+const _undefinedColumn = '42703';
+
+/// What the server's refusal of its own name says.
+const _reservedName = 'reserved_display_name';
 
 /// The failure a `publish-note` [error] means: a refused session, owner or
 /// account is [SharingRejected], an unreachable function or gateway is
@@ -372,8 +422,12 @@ PublicDeckSummary _decodeSummary(_Fields row) => PublicDeckSummary(
   name: row.string('name'),
   description: row.stringOrNull('description'),
   cardCount: row.integer('card_count'),
-  copyCount: row.integer('copy_count'),
   publishedAt: DateTime.parse(row.string('published_at')),
+  // A server of before migration 098000 sends none of these.
+  subject: DeckSubject.fromKey(row.stringOrNull('subject')),
+  icon: row.stringOrNull('icon'),
+  official: row.has('official') && row.boolean('official'),
+  users: row.integerOrNull('users'),
 );
 
 PublicCard _decodeCard(_Fields row) {
@@ -400,6 +454,8 @@ extension type _Fields(Map<String, dynamic> row) {
       'expected $key to be $T, found ${other.runtimeType}',
     ),
   };
+
+  bool has(String key) => row.containsKey(key);
 
   String string(String key) => _read<String>(key);
 

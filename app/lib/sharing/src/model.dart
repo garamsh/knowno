@@ -10,8 +10,11 @@ final class PublicDeckSummary {
     required this.name,
     required this.description,
     required this.cardCount,
-    required this.copyCount,
     required this.publishedAt,
+    this.subject,
+    this.icon,
+    this.official = false,
+    this.users,
   });
 
   final DeckId id;
@@ -23,9 +26,48 @@ final class PublicDeckSummary {
   final String? description;
   final int cardCount;
 
-  /// How many times other users copied the deck.
-  final int copyCount;
   final DateTime publishedAt;
+  final DeckSubject? subject;
+
+  /// The icon as the owner's row stores it, any text at all: only [coverOf]
+  /// reads it.
+  final String? icon;
+
+  /// Whether the owner is the service's own account.
+  final bool official;
+
+  /// How many people use the deck; null below the fewest the server tells.
+  final int? users;
+}
+
+/// Some of the listing's decks, in its order.
+final class PublicDeckPage {
+  const PublicDeckPage(this.decks, {this.narrows = true});
+
+  final List<PublicDeckSummary> decks;
+
+  /// Whether the server that answered can keep to a subject and sort by use:
+  /// one of before migration 098000 can do neither.
+  final bool narrows;
+}
+
+/// What a public deck is of, as its owner chose, stored as [key].
+enum DeckSubject {
+  english('english'),
+  otherLanguage('other_language'),
+  science('science'),
+  historySociety('history_society'),
+  korean('korean'),
+  other('other');
+
+  const DeckSubject(this.key);
+
+  final String key;
+
+  /// The subject stored as [key]; null for none and for one this app does not
+  /// know.
+  static DeckSubject? fromKey(String? key) =>
+      values.where((subject) => subject.key == key).firstOrNull;
 }
 
 /// A card of a public deck, read-only.
@@ -45,8 +87,8 @@ enum BrowseSort {
   /// Most recently published first.
   newest,
 
-  /// Most copied first.
-  mostCopied,
+  /// Most people using it first, then those too few to tell, newest first.
+  mostUsed,
 }
 
 /// Why a user reports a public deck.

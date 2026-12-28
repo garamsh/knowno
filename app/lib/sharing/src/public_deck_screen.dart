@@ -17,6 +17,7 @@ import 'failure_message.dart';
 import 'list_message.dart';
 import 'copy_sheet.dart';
 import 'model.dart';
+import 'public_deck_row.dart';
 import 'report_sheet.dart';
 import 'sharing_service.dart';
 import '../../design/word_break.dart';
@@ -47,11 +48,6 @@ class _PublicDeckScreenState extends State<PublicDeckScreen> {
     final colors = AppColors.of(context);
     final deck = widget.deck;
     final description = deck.description;
-    final deckLine = l10n.publicDeckLine(
-      deck.ownerName.value,
-      deck.cardCount,
-      deck.copyCount,
-    );
     return ScreenSkeleton(
       title: deck.name,
       userTitle: true,
@@ -70,11 +66,7 @@ class _PublicDeckScreenState extends State<PublicDeckScreen> {
       body: [
         SliverList.list(
           children: [
-            Text(
-              keepWords(deckLine),
-              semanticsLabel: deckLine,
-              style: AppType.secondary.copyWith(color: colors.muted),
-            ),
+            PublicDeckFacts(deck: deck),
             if (description != null && description.isNotEmpty) ...[
               const SizedBox(height: AppSpace.s12),
               Text(

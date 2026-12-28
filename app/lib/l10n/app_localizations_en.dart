@@ -1149,24 +1149,80 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sortNewest => 'Newest';
 
   @override
-  String get sortMostCopied => 'Most copied';
+  String get sortMostUsed => 'Most used';
 
   @override
-  String publicDeckLine(String owner, int cards, int copies) {
+  String get sortTitle => 'Sort';
+
+  @override
+  String get deckSubject => 'Subject';
+
+  @override
+  String deckSubjectName(String subject) {
+    String _temp0 = intl.Intl.selectLogic(subject, {
+      'english': 'English',
+      'otherLanguage': 'Other languages',
+      'science': 'Science',
+      'historySociety': 'History and society',
+      'korean': 'Korean',
+      'other': 'Other',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get everySubject => 'All subjects';
+
+  @override
+  String get noDeckOfSubject => 'No notes on this subject yet';
+
+  @override
+  String get showEverySubject => 'Show all subjects';
+
+  @override
+  String get deckSubjectMissing => 'Choose a subject';
+
+  @override
+  String get changeDeckSubject => 'Change subject';
+
+  @override
+  String get deckSubjectChanged => 'Subject changed';
+
+  @override
+  String publicDeckOwner(String name) {
+    return '$name';
+  }
+
+  @override
+  String officialDecks(int count) {
     String _temp0 = intl.Intl.pluralLogic(
-      cards,
+      count,
       locale: localeName,
-      other: '$cards cards',
-      one: '1 card',
+      other: '$count notes by knowno',
+      one: '1 note by knowno',
     );
-    String _temp1 = intl.Intl.pluralLogic(
-      copies,
-      locale: localeName,
-      other: ' · copied $copies times',
-      one: ' · copied once',
-      zero: '',
-    );
-    return '$owner · $_temp0$_temp1';
+    return '$_temp0';
+  }
+
+  @override
+  String publicDeckUserCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString';
+  }
+
+  @override
+  String get publicDeckInUse => 'using it';
+
+  @override
+  String publicDeckUsers(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString using it';
   }
 
   @override
@@ -1343,6 +1399,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get displayNameLength => 'Use 2 to 20 characters';
+
+  @override
+  String get displayNameReserved =>
+      'You can\'t use this name. Enter another one.';
 
   @override
   String get deckDescription => 'Description (optional)';
