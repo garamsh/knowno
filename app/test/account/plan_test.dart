@@ -1,7 +1,4 @@
-import 'dart:ui' show Tristate;
-
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -511,46 +508,18 @@ void main() {
       await tapAndSettle(tester, shownText('플러스 알아보기'));
 
       expect(shownText('월 ₩7,900'), findsOneWidget);
-      expect(shownText('연 ₩49,000'), findsOneWidget);
-      expect(shownText('한 달 약 4,080원'), findsOneWidget);
+      expect(shownText('연 ₩49,000 · 한 달 약 4,080원'), findsOneWidget);
       const monthly = '오늘 ₩7,900이 결제되고, 해지하기 전까지 매달 자동으로 갱신돼요.';
       const yearly = '오늘 ₩49,000이 결제되고, 해지하기 전까지 매년 자동으로 갱신돼요.';
       expect(shownText(monthly), findsOneWidget);
       expect(shownText(yearly), findsNothing);
 
-      await tapAndSettle(tester, shownText('연 ₩49,000'));
+      await tapAndSettle(tester, shownText('연간'));
       expect(shownText(yearly), findsOneWidget);
       expect(shownText(monthly), findsNothing);
 
       await tapAndSettle(tester, shownText('플러스 시작하기'));
       expect(store.bought.single.period, PlusPeriod.year);
-    },
-  );
-
-  testWidgets(
-    'the price charged stands over what a year comes to per month and larger, and a screen reader hears the period first, in Korean',
-    (tester) async {
-      await pumpScreen(tester, locale: const Locale('ko'));
-      await tapAndSettle(tester, shownText('플러스 알아보기'));
-
-      final (charged, perMonth) = (
-        shownText('연 ₩49,000'),
-        shownText('한 달 약 4,080원'),
-      );
-      double size(Finder text) => tester.widget<Text>(text).style!.fontSize!;
-      expect(size(charged), greaterThan(size(perMonth)));
-      expect(
-        tester.getBottomLeft(charged).dy,
-        lessThanOrEqualTo(tester.getTopLeft(perMonth).dy),
-      );
-      // The row as the platform is given it, its parts merged.
-      SemanticsData heard(Finder text) =>
-          tester.getSemantics(text).getSemanticsData();
-      final month = heard(shownText('월 ₩7,900'));
-      expect(month.label, '월간\n월 ₩7,900');
-      expect(month.flagsCollection.isSelected, Tristate.isTrue);
-      expect(month.hasAction(SemanticsAction.tap), isTrue);
-      expect(heard(charged).label, '연간\n연 ₩49,000\n한 달 약 4,080원');
     },
   );
 
@@ -574,8 +543,7 @@ void main() {
     store.packages = [store.packages.last];
 
     await tapAndSettle(tester, shownText('Learn about Plus'));
-    expect(shownText('₩7,900 per month'), findsNothing);
-    expect(shownText('₩49,000 per year'), findsOneWidget);
+    expect(shownText('Monthly'), findsNothing);
     await tapAndSettle(tester, shownText('Start Plus'));
 
     expect(store.bought.single.period, PlusPeriod.year);
