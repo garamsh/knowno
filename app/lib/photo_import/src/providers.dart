@@ -63,6 +63,13 @@ final photoLimitOfferProvider = Provider<Future<void> Function(BuildContext)?>(
   (ref) => null,
 );
 
+/// Asks how large a PDF, in megabytes, the plan [photoLimitOfferProvider] offers
+/// takes, null where that is not known. The composition site overrides it.
+final offeredPdfProvider = Provider<Future<int?> Function()>(
+  (ref) =>
+      () async => null,
+);
+
 /// Edits a made card that stands as its 칸 over a context, in the card editor,
 /// which is another domain's screen; null where the app has none. The
 /// composition site overrides it.

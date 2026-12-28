@@ -200,7 +200,9 @@ const plusPhotosAgainAfter = Duration(seconds: 10);
 final plusPhotosProvider = FutureProvider.autoDispose<int?>((ref) async {
   Timer? again;
   ref.onDispose(() => again?.cancel());
-  final photos = await ref.watch(planServerProvider).plusPhotos();
+  final (:photos, pdfMegabytes: _) = await ref
+      .watch(planServerProvider)
+      .plusLimits();
   if (photos == null && ref.mounted) {
     again = Timer(plusPhotosAgainAfter, ref.invalidateSelf);
   }

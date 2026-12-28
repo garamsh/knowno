@@ -6,8 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import 'home_scene.dart';
+import 'mascot.dart';
 import 'theme.dart';
 
+part 'card_meadow.dart';
 part 'home_grass_drawings.dart';
 
 /// How many days a full grass has grown by.
@@ -276,25 +278,37 @@ void paintPlants(
       ..save()
       ..translate(at.dx + root.dx, at.dy + root.dy)
       ..scale(scaleX * size * (flip ? -1 : 1), scaleY * size);
-    for (final _Shape(:path, :role, :width) in _shapes[plant]!) {
-      // The pale grass between the days has no crease.
-      if (role == _Role.line && ink == _Ink.grassSoft) continue;
-      final paint = Paint()
-        ..color = switch (role) {
-          _Role.leaf => ink,
-          _Role.line => _Ink.grassLine,
-          _Role.petal => flower!,
-          _Role.eye => _Ink.flowerY,
-        }._of(brightness);
-      if (width != null) {
-        paint
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = width
-          ..strokeCap = StrokeCap.round;
-      }
-      canvas.drawPath(path, paint);
-    }
+    _paintPlant(canvas, plant, ink, flower, brightness);
     canvas.restore();
+  }
+}
+
+/// Draws [plant] about its root at the origin, its leaves in [ink] and its
+/// petals in [flower].
+void _paintPlant(
+  Canvas canvas,
+  _Plant plant,
+  _Ink ink,
+  _Ink? flower,
+  Brightness brightness,
+) {
+  for (final _Shape(:path, :role, :width) in _shapes[plant]!) {
+    // The pale grass between the days has no crease.
+    if (role == _Role.line && ink == _Ink.grassSoft) continue;
+    final paint = Paint()
+      ..color = switch (role) {
+        _Role.leaf => ink,
+        _Role.line => _Ink.grassLine,
+        _Role.petal => flower!,
+        _Role.eye => _Ink.flowerY,
+      }._of(brightness);
+    if (width != null) {
+      paint
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = width
+        ..strokeCap = StrokeCap.round;
+    }
+    canvas.drawPath(path, paint);
   }
 }
 

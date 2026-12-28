@@ -137,32 +137,51 @@ void main() {
     );
   });
 
-  test("플러스's photos a month are the server plan pro's, and none where the server does not say", () async {
-    Future<int?> photos(Future<Object?> Function() limits) =>
+  test("what 플러스 lets through is the server plan pro's photos a month and PDF size, each none where the server does not say", () async {
+    Future<PlusLimits> limits(Future<Object?> Function() call) =>
         SupabasePlanServer(
           () async => null,
           () async => null,
-          limits,
-        ).plusPhotos();
-    Map<String, Object?> row(String plan, int limit, [String? period]) => {
+          call,
+        ).plusLimits();
+    Map<String, Object?> row(
+      String plan,
+      int limit, {
+      String period = 'month',
+      int? pdf,
+    }) => {
       'plan': plan,
       'photo_limit': limit,
-      'period': period ?? 'month',
+      'period': period,
+      'pdf_max_mb': ?pdf,
     };
+    const unknown = (photos: null, pdfMegabytes: null);
 
-    expect(await photos(() async => [row('free', 3), row('pro', 120)]), 120);
+    expect(
+      await limits(
+        () async => [row('free', 3, pdf: 10), row('pro', 120, pdf: 30)],
+      ),
+      (photos: 120, pdfMegabytes: 30),
+    );
+    expect(await limits(() async => [row('free', 3), row('pro', 120)]), (
+      photos: 120,
+      pdfMegabytes: null,
+    ), reason: 'a server that does not answer the size yet');
+    expect(await limits(() async => [row('pro', 9, period: 'day', pdf: 30)]), (
+      photos: null,
+      pdfMegabytes: 30,
+    ));
     for (final answer in [
       null,
       <Object?>[],
-      [row('free', 3)],
-      [row('pro', 9, 'day')],
+      [row('free', 3, pdf: 10)],
       [
         {'plan': 'pro'},
       ],
     ]) {
-      expect(await photos(() async => answer), isNull, reason: '$answer');
+      expect(await limits(() async => answer), unknown, reason: '$answer');
     }
-    expect(await photos(() async => throw Exception('no function')), isNull);
+    expect(await limits(() async => throw Exception('no function')), unknown);
   });
 
   group('sync', () {

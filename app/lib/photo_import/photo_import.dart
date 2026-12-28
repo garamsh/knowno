@@ -38,6 +38,7 @@ export 'src/failure.dart'
         ServiceFailed,
         SignInRequired;
 export 'src/job_store.dart' show FileImportJobStore, ImportJobStore;
+export 'src/limit_dialog.dart' show showLimit;
 export 'src/pdf_source.dart'
     show
         DevicePdf,
@@ -62,7 +63,7 @@ export 'src/photo_imports.dart'
         PhotoImports,
         offerPhotoImportResume,
         photoImportFormsKey;
-export 'src/providers.dart' show photoLimitOfferProvider;
+export 'src/providers.dart' show offeredPdfProvider, photoLimitOfferProvider;
 export 'src/photo_source.dart'
     show DevicePhotoSource, PhotoOrigin, PhotoSource, PickedPhoto;
 export 'src/providers.dart'

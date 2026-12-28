@@ -52,24 +52,38 @@ String describePickPages(AppLocalizations l10n, ExtractionAllowance allowance) {
   return [atOnce, ?left].join(', ');
 }
 
-/// That [allowance] is used up, and when it can be used again after [now]: the
+/// That [allowance] is used up, and under it that a plan with more has more,
+/// where one is [offered], or else when it can be used again after [now]: the
 /// periods turn at midnight in Korea.
-({String title, String again}) describeUsedUp(
+({String title, String? line}) describeUsedUp(
   AppLocalizations l10n,
   ExtractionAllowance allowance,
-  DateTime now,
-) {
-  final limit = allowance.limit ?? 0;
-  if (allowance.period == LimitPeriod.day) {
-    return (title: l10n.photosUsedUpDay(limit), again: l10n.photosBackTomorrow);
-  }
+  DateTime now, {
+  required bool offered,
+}) {
+  final daily = allowance.period == LimitPeriod.day;
   return (
-    title: allowance.single
-        ? l10n.photosUsedUpSingle
-        : l10n.photosUsedUpMonth(limit),
-    again: l10n.photosBackOn(nextMonth(now)),
+    title: daily ? l10n.photosUsedUpDay : l10n.photosUsedUpMonth,
+    line: offered
+        ? l10n.photosMoreWithPlus
+        : daily
+        ? l10n.photosBackTomorrow
+        : l10n.photosBackOn(nextMonth(now)),
   );
 }
+
+/// That the plan takes one photo, or one page of a PDF, at a time, and that one
+/// that takes several does, where it is [offered].
+({String title, String? line}) describeOneAtOnce(
+  AppLocalizations l10n, {
+  required bool pages,
+  required bool offered,
+}) => switch ((pages, offered)) {
+  (false, true) => (title: l10n.photosOneFree, line: l10n.photosSeveralPlus),
+  (false, false) => (title: l10n.photosOneOnly, line: null),
+  (true, true) => (title: l10n.pagesOneFree, line: l10n.pagesSeveralPlus),
+  (true, false) => (title: l10n.pagesOneOnly, line: null),
+};
 
 /// That the month's photos to read again are used up, and when there are more.
 String describeRereadUsedUp(AppLocalizations l10n, DateTime now) =>

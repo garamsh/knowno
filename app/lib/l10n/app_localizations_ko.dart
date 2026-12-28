@@ -2858,9 +2858,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get gatherAdd => '사진 더하기';
 
   @override
-  String get gatherPlus => '여러 장은 플러스에서 만들 수 있어요';
-
-  @override
   String get makeCards => '카드 만들기';
 
   @override
@@ -2877,17 +2874,34 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get photosUsedUpSingle => '이번 달 무료를 다 썼어요';
+  String get photosUsedUpMonth => '이번 달 사진을 다 썼어요';
 
   @override
-  String photosUsedUpMonth(int limit) {
-    return '이번 달 $limit장을 다 썼어요';
-  }
+  String get photosUsedUpDay => '오늘 사진을 다 썼어요';
 
   @override
-  String photosUsedUpDay(int limit) {
-    return '오늘 $limit장을 다 썼어요';
-  }
+  String get photosMoreWithPlus => '플러스를 구독하면 더 많이 쓸 수 있어요';
+
+  @override
+  String get photosOneFree => '무료는 사진 한 장까지예요';
+
+  @override
+  String get photosSeveralPlus => '플러스는 여러 장을 고를 수 있어요';
+
+  @override
+  String get photosOneOnly => '사진 한 장까지 고를 수 있어요';
+
+  @override
+  String get pagesOneFree => '무료는 PDF 한 쪽까지예요';
+
+  @override
+  String get pagesSeveralPlus => '플러스는 여러 쪽을 고를 수 있어요';
+
+  @override
+  String get pagesOneOnly => 'PDF 한 쪽까지 고를 수 있어요';
+
+  @override
+  String get allowanceUnread => '남은 장수를 확인하지 못했어요. 다시 시도해 주세요.';
 
   @override
   String photosBackOn(DateTime day) {
@@ -2928,9 +2942,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String pagesLeftDay(int count) {
     return '오늘 $count쪽 남았어요';
   }
-
-  @override
-  String get pagesPlus => '여러 쪽은 플러스에서';
 
   @override
   String makeCardsOfPages(int count) {
@@ -3057,12 +3068,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String pdfTooLargeFree(int size, int limit) {
-    return '${size}MB예요. 무료는 ${limit}MB까지 열 수 있어요';
+    return '${size}MB예요.\n무료는 ${limit}MB까지 열 수 있어요';
   }
 
   @override
   String pdfTooLargePlan(int size, int limit) {
-    return '${size}MB예요. ${limit}MB까지 열 수 있어요';
+    return '${size}MB예요.\n${limit}MB까지 열 수 있어요';
   }
 
   @override

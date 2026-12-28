@@ -4638,12 +4638,6 @@ abstract class AppLocalizations {
   /// **'사진 더하기'**
   String get gatherAdd;
 
-  /// Beside the one photo of a plan that takes one at a time, over planLearnPlus.
-  ///
-  /// In ko, this message translates to:
-  /// **'여러 장은 플러스에서 만들 수 있어요'**
-  String get gatherPlus;
-
   /// Button that starts making cards of the gathered photo.
   ///
   /// In ko, this message translates to:
@@ -4668,23 +4662,65 @@ abstract class AppLocalizations {
   /// **'사진 {count}장을 다시 골라야 해요'**
   String discardPhotosBody(int count);
 
-  /// In the add sheet, in the photo button's place, on the free plan.
+  /// Title of the card the mascot stands on, as photos or a PDF are pressed with none left.
   ///
   /// In ko, this message translates to:
-  /// **'이번 달 무료를 다 썼어요'**
-  String get photosUsedUpSingle;
-
-  /// In the add sheet, in the photo button's place.
-  ///
-  /// In ko, this message translates to:
-  /// **'이번 달 {limit}장을 다 썼어요'**
-  String photosUsedUpMonth(int limit);
+  /// **'이번 달 사진을 다 썼어요'**
+  String get photosUsedUpMonth;
 
   /// photosUsedUpMonth on a plan counted by the day.
   ///
   /// In ko, this message translates to:
-  /// **'오늘 {limit}장을 다 썼어요'**
-  String photosUsedUpDay(int limit);
+  /// **'오늘 사진을 다 썼어요'**
+  String get photosUsedUpDay;
+
+  /// Under photosUsedUpMonth on the free plan, over planLearnPlus.
+  ///
+  /// In ko, this message translates to:
+  /// **'플러스를 구독하면 더 많이 쓸 수 있어요'**
+  String get photosMoreWithPlus;
+
+  /// Title of the card the mascot stands on, as a second photo is added on the free plan.
+  ///
+  /// In ko, this message translates to:
+  /// **'무료는 사진 한 장까지예요'**
+  String get photosOneFree;
+
+  /// Under photosOneFree, over planLearnPlus.
+  ///
+  /// In ko, this message translates to:
+  /// **'플러스는 여러 장을 고를 수 있어요'**
+  String get photosSeveralPlus;
+
+  /// photosOneFree where no other plan is sold.
+  ///
+  /// In ko, this message translates to:
+  /// **'사진 한 장까지 고를 수 있어요'**
+  String get photosOneOnly;
+
+  /// Title of the card the mascot stands on, as a second page of a PDF is pressed on the free plan.
+  ///
+  /// In ko, this message translates to:
+  /// **'무료는 PDF 한 쪽까지예요'**
+  String get pagesOneFree;
+
+  /// Under pagesOneFree, over planLearnPlus.
+  ///
+  /// In ko, this message translates to:
+  /// **'플러스는 여러 쪽을 고를 수 있어요'**
+  String get pagesSeveralPlus;
+
+  /// pagesOneFree where no other plan is sold.
+  ///
+  /// In ko, this message translates to:
+  /// **'PDF 한 쪽까지 고를 수 있어요'**
+  String get pagesOneOnly;
+
+  /// In the add sheet, under its rows, after the PDF row is pressed and the plan could not be read.
+  ///
+  /// In ko, this message translates to:
+  /// **'남은 장수를 확인하지 못했어요. 다시 시도해 주세요.'**
+  String get allowanceUnread;
 
   /// Under photosUsedUpMonth: the first of the next month.
   ///
@@ -4739,12 +4775,6 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'오늘 {count}쪽 남았어요'**
   String pagesLeftDay(int count);
-
-  /// Over the button of the page picker, before planLearnPlus, on a plan that takes one page at a time.
-  ///
-  /// In ko, this message translates to:
-  /// **'여러 쪽은 플러스에서'**
-  String get pagesPlus;
 
   /// Button that starts making cards of the chosen pages.
   ///
@@ -4929,13 +4959,13 @@ abstract class AppLocalizations {
   /// Under pdfTooLarge, on the free plan.
   ///
   /// In ko, this message translates to:
-  /// **'{size}MB예요. 무료는 {limit}MB까지 열 수 있어요'**
+  /// **'{size}MB예요.\n무료는 {limit}MB까지 열 수 있어요'**
   String pdfTooLargeFree(int size, int limit);
 
   /// Under pdfTooLarge, on any other plan.
   ///
   /// In ko, this message translates to:
-  /// **'{size}MB예요. {limit}MB까지 열 수 있어요'**
+  /// **'{size}MB예요.\n{limit}MB까지 열 수 있어요'**
   String pdfTooLargePlan(int size, int limit);
 
   /// Title of the sheet for a PDF that asks for a password.
