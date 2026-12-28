@@ -20,6 +20,7 @@ class FailureView extends StatelessWidget {
     super.key,
     required this.failure,
     this.pdf = false,
+    this.writes = true,
     this.unread,
     required this.image,
     required this.onOpenPhoto,
@@ -30,6 +31,9 @@ class FailureView extends StatelessWidget {
 
   /// Whether it is of pages of a PDF.
   final bool pdf;
+
+  /// Whether one of [actions] writes a card.
+  final bool writes;
 
   /// That the photos were not read, the title where that is the reason.
   final String? unread;
@@ -46,6 +50,7 @@ class FailureView extends StatelessWidget {
       l10n,
       failure,
       pdf: pdf,
+      writes: writes,
       unread: unread,
     );
     final image = this.image;

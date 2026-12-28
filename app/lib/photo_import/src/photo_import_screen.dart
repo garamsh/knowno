@@ -508,6 +508,8 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
       return FailureView(
         failure: failure,
         pdf: _ofPdf,
+        // "직접 입력" adds to a note, so a new one has none.
+        writes: _target != null,
         unread: switch (job) {
           null => null,
           ImportJob(pdf: false, photos: [_]) => l10n.photoUnread,

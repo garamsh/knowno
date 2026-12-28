@@ -2838,6 +2838,23 @@ void main() {
       await import.close();
     });
 
+    testWidgets('no card of a photo for a new note asks for none to be '
+        'typed, having no way to', (tester) async {
+      final import = await _Import.open(tester, deck: (_) => null);
+      await import.shoot();
+      import.client.fail(const NoCardsFound(unread: [note]));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.bySemanticsLabel(
+          "Retake it so the writing is clear\nIt didn't use up a photo",
+        ),
+        findsOneWidget,
+      );
+      expect(_shown('Enter by hand'), findsNothing);
+      await import.close();
+    });
+
     testWidgets('one of several that gave no card says so in its notice', (
       tester,
     ) async {

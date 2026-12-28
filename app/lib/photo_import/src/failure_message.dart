@@ -1,13 +1,17 @@
 import '../../l10n/app_localizations.dart';
 import 'failure.dart';
 
-/// The message a user reads for [failure], of a page of a PDF where [pdf].
+/// The message a user reads for [failure], of a page of a PDF where [pdf]; it
+/// asks for a card to be written only where the screen [writes] one.
 String describePhotoImportFailure(
   AppLocalizations l10n,
   PhotoImportFailure failure, {
   bool pdf = false,
+  bool writes = true,
 }) => switch (failure) {
   PhotoRefused() when pdf => l10n.pageRefused,
+  NoCardsFound(unread: [_, ...]) when pdf && !writes => l10n.unreadRetakePdf,
+  NoCardsFound(unread: [_, ...]) when !writes => l10n.unreadRetake,
   NoCardsFound(unread: [_, ...]) when pdf => l10n.unreadNothingPdf,
   NoCardsFound(unread: [_, ...]) => l10n.unreadNothing,
   NoCardsFound() when pdf => l10n.nothingToLearnPdf,
@@ -99,12 +103,13 @@ bool isRetakeable(PhotoImportFailure failure) => switch (failure) {
   AppLocalizations l10n,
   PhotoImportFailure failure, {
   bool pdf = false,
+  bool writes = true,
   String? unread,
 }) => switch (failure) {
   // There was something to learn, so it is the photo that was not read.
   NoCardsFound(unread: [_, ...]) => (
     unread ?? l10n.photoUnread,
-    '${describePhotoImportFailure(l10n, failure, pdf: pdf)}\n${l10n.photoNotCounted}',
+    '${describePhotoImportFailure(l10n, failure, pdf: pdf, writes: writes)}\n${l10n.photoNotCounted}',
   ),
   NoCardsFound() => (
     l10n.nothingToLearnTitle,
