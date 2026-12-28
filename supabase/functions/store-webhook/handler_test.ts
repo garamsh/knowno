@@ -319,6 +319,24 @@ Deno.test("a Google Play subscription is found by its id, whether the entitlemen
   }
 });
 
+Deno.test("an App Store subscription is found by its product id, a month's and a year's", async () => {
+  for (const product of ["app.knowno.plus.monthly", "app.knowno.plus.yearly"]) {
+    const bought = { store: "app_store", period_type: "normal" };
+    assert.equal(
+      await renewsWith(product, { [product]: bought }),
+      true,
+      product,
+    );
+    assert.equal(
+      await renewsWith(product, {
+        [product]: { ...bought, unsubscribe_detected_at: PAST },
+      }),
+      false,
+      `${product}, cancelled`,
+    );
+  }
+});
+
 Deno.test("a grace period moves the end to its own, not renewing there", async () => {
   for (const grace of [FUTURE, "2026-11-08T12:00:00Z"]) {
     const state = fake({

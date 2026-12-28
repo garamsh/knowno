@@ -22,6 +22,13 @@ final playSubscriptionsUrl = Uri.https(
   {'package': 'app.knowno'},
 );
 
+/// The App Store's page of the subscriptions of the signed-in Apple account,
+/// opened when RevenueCat names no management page.
+final appStoreSubscriptionsUrl = Uri.https(
+  'apps.apple.com',
+  '/account/subscriptions',
+);
+
 /// The packages of the plus subscription in [offering] under
 /// [plusPackageIds], in their order. No store product id is read: RevenueCat
 /// maps a package to each store's product.
@@ -168,7 +175,10 @@ PurchaseStore connectPurchases(
   TargetPlatform? platform,
 }) {
   final (key, fallback) = switch (platform ?? defaultTargetPlatform) {
-    TargetPlatform.iOS => (defines[AccountConfigKey.revenueCatAppleKey], null),
+    TargetPlatform.iOS => (
+      defines[AccountConfigKey.revenueCatAppleKey],
+      appStoreSubscriptionsUrl,
+    ),
     TargetPlatform.android => (
       defines[AccountConfigKey.revenueCatGoogleKey],
       playSubscriptionsUrl,

@@ -255,7 +255,7 @@ void main() {
     });
 
     test(
-      'is the Play page on Android and none on iOS before RevenueCat answers',
+      "is each platform's own store page before RevenueCat answers",
       () async {
         const defines = {
           AccountConfigKey.revenueCatAppleKey: 'appl_key',
@@ -274,7 +274,7 @@ void main() {
             defines,
             platform: TargetPlatform.iOS,
           ).managementUrl(),
-          isNull,
+          Uri.parse('https://apps.apple.com/account/subscriptions'),
         );
       },
     );
