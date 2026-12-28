@@ -2050,6 +2050,7 @@ describe("a user's plan", () => {
     expect(plan.getByText("모델").nextSibling).toHaveTextContent("anthropic/claude-haiku-5.5");
     expect(plan.queryByRole("button", { name: "무료로 되돌리기" })).not.toBeInTheDocument();
 
+    admin.testAccounts.add(otherUser.id);
     const ends = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
     expect(
       await grantPlan({ message: null }, form({ user: otherUser.id, plan: "max", ends_on: ends })),
@@ -2086,7 +2087,62 @@ describe("a user's plan", () => {
     expect(admin.userPlans.has(otherUser.id)).toBe(false);
   });
 
+  it("offers and grants 프로 to a test account, without an end too", async () => {
+    const user = userEvent.setup();
+    admin.testAccounts.add(otherUser.id);
+    await render(UserContent, { params: Promise.resolve({ id: otherUser.id }) });
+    await user.click(screen.getByRole("button", { name: "요금제 바꾸기" }));
+    const sheet = within(screen.getByRole("dialog", { name: "요금제 바꾸기" }));
+    const plan = sheet.getByRole("combobox", { name: "바꿀 요금제" });
+    expect(
+      within(plan)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["플러스", "프로", "스페셜"]);
+    expect(sheet.getByLabelText("마지막 날")).toHaveAccessibleDescription(
+      "프로와 스페셜만 정할 수 있고, 비우면 끝없이 이어져요",
+    );
+    await user.selectOptions(plan, "프로");
+    await user.click(sheet.getByRole("button", { name: "지정" }));
+    expect(await sheet.findByText("프로로 지정했어요.")).toBeInTheDocument();
+    expect(admin.userPlans.get(otherUser.id)).toEqual({
+      plan: "max",
+      endsAt: null,
+      grantedBy: testUser.id,
+    });
+  });
+
+  it("refuses 프로 to a user not marked as a test account, or whose mark cannot be read", async () => {
+    const grant = (plan: string) =>
+      grantPlan({ message: null }, form({ user: otherUser.id, plan, ends_on: "" }));
+    expect(await grant("max")).toEqual({ message: "프로는 시험 계정에만 지정할 수 있어요." });
+
+    admin.testAccounts.add(otherUser.id);
+    const read = `${supabaseUrl}/rest/v1/rpc/admin_user`;
+    const unread = "하지 못했어요. 잠시 후 다시 시도해 주세요.";
+    for (const [answer, message] of [
+      [
+        () => HttpResponse.json({ message: "down" }, { status: 500 }),
+        "서버에 연결할 수 없어요. 연결을 확인하고 다시 시도해 주세요.",
+      ],
+      [() => HttpResponse.json([{ id: otherUser.id }]), unread],
+      [() => HttpResponse.json([{ id: otherUser.id, test: "true" }]), unread],
+      [() => HttpResponse.json(null), unread],
+      [() => HttpResponse.json([]), "없는 사용자예요."],
+    ] as const) {
+      server.use(http.post(read, answer, { once: true }));
+      expect(await grant("max")).toEqual({ message });
+    }
+    expect(admin.userPlans.has(otherUser.id)).toBe(false);
+    expect(await grant("max"), "control: the mark read").toEqual({ message: "프로로 지정했어요." });
+    admin.testAccounts.clear();
+    expect(await grant("special"), "control: 스페셜 needs no mark").toEqual({
+      message: "스페셜로 지정했어요.",
+    });
+  });
+
   it("refuses an end on Pro and an end already past, and refuses a user who is not an admin", async () => {
+    admin.testAccounts.add(otherUser.id);
     expect(
       await grantPlan(
         { message: null },

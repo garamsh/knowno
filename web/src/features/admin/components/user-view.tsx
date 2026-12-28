@@ -122,7 +122,7 @@ export function UserView({
             {/* The 34 px button stands in a 20 px line, as the design draws this row. */}
             <span className="-my-1.75 ml-auto flex items-center">
               <SheetButton label="요금제 바꾸기" title="요금제 바꾸기" description={user.email}>
-                <GrantPlanForm userId={user.id} />
+                <GrantPlanForm userId={user.id} test={user.test} />
               </SheetButton>
             </span>
           </dd>
