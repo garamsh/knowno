@@ -126,7 +126,11 @@ Deno.test("each provider is called at its own address with its key and the model
 
 Deno.test("each provider sends the image, the instructions and the strict schema in its own form", async () => {
   const openrouter = (await call("openrouter")).sent[0].body;
-  assert.deepEqual(openrouter.provider, { require_parameters: true });
+  assert.deepEqual(openrouter.provider, {
+    require_parameters: true,
+    zdr: true,
+    data_collection: "deny",
+  });
   assert.equal(openrouter.max_tokens, 16384);
   assert.deepEqual(
     (openrouter.response_format as { json_schema: { schema: unknown } })

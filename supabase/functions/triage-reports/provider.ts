@@ -5,9 +5,14 @@
  */
 
 import type { Provider } from "../_shared/keys.ts";
+import {
+  noProviderForTerms,
+  OPENROUTER_CHAT_URL,
+  openRouterBody,
+} from "../_shared/openrouter.ts";
 
 const URLS: Record<Provider, string> = {
-  openrouter: "https://openrouter.ai/api/v1/chat/completions",
+  openrouter: OPENROUTER_CHAT_URL,
   openai: "https://api.openai.com/v1/chat/completions",
   anthropic: "https://api.anthropic.com/v1/messages",
 };
@@ -25,7 +30,10 @@ export type Call = {
   readonly timeoutMs: number;
 };
 
-/** An answer with its usage, or the status that refused it (null when it could not be reached). */
+/**
+ * An answer with its usage, or the status that refused it (null when it could not be reached), and
+ * whether OpenRouter found no provider meeting the request's terms.
+ */
 export type Answer =
   | {
     readonly kind: "answer";
@@ -36,7 +44,11 @@ export type Answer =
     /** The cost the provider reported, null when it reports none. */
     readonly costUsd: number | null;
   }
-  | { readonly kind: "failed"; readonly status: number | null };
+  | {
+    readonly kind: "failed";
+    readonly status: number | null;
+    readonly noProvider?: true;
+  };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -81,13 +93,13 @@ function request(
         max_completion_tokens: MAX_ANSWER_TOKENS,
         response_format: { type: "json_object" },
       }
-      : {
+      : openRouterBody({
         model: call.model,
         messages,
         max_tokens: MAX_ANSWER_TOKENS,
         response_format: { type: "json_object" },
         usage: { include: true },
-      },
+      }),
   };
 }
 
@@ -132,8 +144,11 @@ export async function ask(call: Call): Promise<Answer> {
   }).catch(() => null);
   if (response === null) return { kind: "failed", status: null };
   if (!response.ok) {
-    await response.body?.cancel();
-    return { kind: "failed", status: response.status };
+    const refusal: unknown = await response.json().catch(() => null);
+    return call.provider === "openrouter" &&
+        noProviderForTerms(response.status, refusal)
+      ? { kind: "failed", status: response.status, noProvider: true }
+      : { kind: "failed", status: response.status };
   }
   const read = readAnswer(
     call.provider,

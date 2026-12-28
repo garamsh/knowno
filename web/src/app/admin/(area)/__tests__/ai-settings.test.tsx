@@ -50,7 +50,7 @@ function form(fields: Record<string, string>): FormData {
 
 let admin: FakeAdmin;
 /** What the fake provider answers extract-cards' check call: a parsed reply, or why it failed. */
-let check: "parsed" | "key_refused" | "model_not_found";
+let check: "parsed" | "key_refused" | "model_not_found" | "no_provider_for_terms";
 /** Every request to extract-cards, with its route and body. */
 let sent: { route: string; user: string | null; body: Record<string, unknown> }[];
 
@@ -244,6 +244,11 @@ describe("a plan's draft: its provider, model and prompt saved after a check, tr
         .message,
     ).toBe("이 제공자에 없는 모델이에요. 모델 ID를 확인해 주세요.");
     expect(admin.aiConfigurations.some((entry) => entry.label === "test")).toBe(false);
+    check = "no_provider_for_terms";
+    expect(
+      (await save({ provider: "openrouter", model: "vendor/model", prompt_version_id: "2" }))
+        .message,
+    ).toContain("조건에 맞는 제공자가 없어요");
 
     check = "parsed";
     expect(

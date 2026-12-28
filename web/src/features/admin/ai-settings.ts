@@ -16,6 +16,8 @@ const settingsTimeoutMs = 90_000;
 const settingsMessages: Record<string, string> = {
   key_refused: "제공자가 이 키를 받지 않았어요. 키를 확인해 주세요.",
   model_not_found: "이 제공자에 없는 모델이에요. 모델 ID를 확인해 주세요.",
+  no_provider_for_terms:
+    "이 모델은 '저장 안 함'과 '학습에 쓰지 않음' 조건에 맞는 제공자가 없어요. 다른 모델을 골라 주세요.",
   no_image_input: "이 모델은 사진을 받지 않아요. 사진을 읽는 모델을 골라 주세요.",
   bad_output: "이 모델의 답이 카드 형식에 맞지 않았어요. 다른 모델을 골라 주세요.",
   call_failed: "제공자에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.",
