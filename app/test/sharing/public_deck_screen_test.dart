@@ -19,7 +19,7 @@ final _spanish = publicDeck(
   ownerName: 'Dee',
   description: 'Animals',
   cards: 3,
-  copies: 2,
+  users: 12,
 );
 
 /// Spanish, with three cards, one of whose keys the user's "Mine" holds.
@@ -110,7 +110,9 @@ void main() {
     (tester) async {
       final app = await _openSpanish(tester);
 
-      expect(shownText('Dee · 3 cards · copied 2 times'), findsOneWidget);
+      for (final fact in ['Dee', '3 cards', '12 using it']) {
+        expect(shownText(fact), findsOneWidget);
+      }
       expect(shownText('Animals'), findsOneWidget);
       for (final text in ['perro', 'dog', 'gato', 'cat', 'pez', 'fish']) {
         expect(shownText(text), findsOneWidget, reason: text);

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' hide Card;
 
 import '../../deck/deck.dart';
 import '../../design/app_button.dart';
+import '../../design/app_chip.dart';
 import '../../design/app_icon.dart';
 import '../../design/app_list_row.dart';
 import '../../design/app_notice.dart';
@@ -17,8 +18,8 @@ import 'failure_message.dart';
 import 'model.dart';
 import 'sharing_service.dart';
 
-/// Publishes [deck]: asks for the user's display name the first time, an
-/// optional description, and the agreement not to publish inappropriate or
+/// Publishes [deck]: asks for the user's display name the first time, the
+/// deck's subject, an optional description, and the agreement not to publish inappropriate or
 /// copyrighted content, which "공개" requires. Waits for the server's check
 /// and says in a snack bar once published; a note held or refused says why in
 /// the sheet, and a finding opens its card through [openCard].
@@ -55,7 +56,10 @@ class _PublishSheet extends StatefulWidget {
 }
 
 class _PublishSheetState extends State<_PublishSheet> {
-  late Future<DisplayName?> _name = widget.sharing.displayName();
+  late var _held = _readHeld();
+
+  /// The subject chosen, or the one the deck was published with before.
+  DeckSubject? _subject;
   final _nameField = TextEditingController();
   late final _descriptionField = TextEditingController(
     text: widget.deck.description,
@@ -78,14 +82,27 @@ class _PublishSheetState extends State<_PublishSheet> {
     super.dispose();
   }
 
+  Future<({DisplayName? name, ({DeckSubject? subject})? subject})>
+  _readHeld() async {
+    final held = await widget.sharing.heldToPublish(widget.deck.id);
+    _subject = held.subject?.subject;
+    return held;
+  }
+
   String get _description => _descriptionField.text.trim();
 
   bool get _descriptionTooLong =>
       _description.runes.length > maxDescriptionLength;
 
-  Future<void> _publish(AppLocalizations l10n, {required bool askName}) async {
+  Future<void> _publish(
+    AppLocalizations l10n, {
+    required bool askName,
+    required bool askSubject,
+  }) async {
     final name = askName ? DisplayName.tryParse(_nameField.text) : null;
-    if ((askName && name == null) || _descriptionTooLong) {
+    if ((askName && name == null) ||
+        (askSubject && _subject == null) ||
+        _descriptionTooLong) {
       setState(() => _showErrors = true);
       return;
     }
@@ -102,6 +119,7 @@ class _PublishSheetState extends State<_PublishSheet> {
         widget.deck.id,
         name: name,
         description: _description.isEmpty ? null : _description,
+        subject: _subject,
       );
       if (screening?.state == DeckPublication.public) done = l10n.published;
       return '';
@@ -126,7 +144,7 @@ class _PublishSheetState extends State<_PublishSheet> {
     final l10n = AppLocalizations.of(context);
     final title = l10n.publishTitle(widget.deck.name);
     return FutureBuilder(
-      future: _name,
+      future: _held,
       builder: (context, snapshot) => switch (snapshot) {
         AsyncSnapshot(
           connectionState: ConnectionState.done,
@@ -150,12 +168,12 @@ class _PublishSheetState extends State<_PublishSheet> {
                 size: AppButtonSize.cta,
                 onPressed: () => setState(() {
                   // Shown by the builder, which subscribes a frame later.
-                  _name = widget.sharing.displayName()..ignore();
+                  _held = _readHeld()..ignore();
                 }),
               ),
             ],
           ),
-        AsyncSnapshot(connectionState: ConnectionState.done, :final data) =>
+        AsyncSnapshot(connectionState: ConnectionState.done, :final data?) =>
           switch (_screening?.state) {
             final state? when state != DeckPublication.refused => AppSheet(
               title: title,
@@ -169,7 +187,13 @@ class _PublishSheetState extends State<_PublishSheet> {
                 ),
               ],
             ),
-            _ => _form(l10n, title, askName: data == null),
+            _ => _form(
+              l10n,
+              title,
+              askName: data.name == null,
+              // A server of before migration 098000 keeps none.
+              askSubject: data.subject != null,
+            ),
           },
         _ => AppSheet(
           title: title,
@@ -185,7 +209,12 @@ class _PublishSheetState extends State<_PublishSheet> {
     );
   }
 
-  Widget _form(AppLocalizations l10n, String title, {required bool askName}) {
+  Widget _form(
+    AppLocalizations l10n,
+    String title, {
+    required bool askName,
+    required bool askSubject,
+  }) {
     final colors = AppColors.of(context);
     final error = _error;
     final nameInvalid =
@@ -206,6 +235,7 @@ class _PublishSheetState extends State<_PublishSheet> {
               onChanged: (_) => setState(() {}),
               errorText: nameInvalid ? l10n.displayNameLength : null,
             ),
+          if (askSubject) _subjects(l10n, colors),
           AppTextField(
             label: l10n.deckDescription,
             controller: _descriptionField,
@@ -256,11 +286,46 @@ class _PublishSheetState extends State<_PublishSheet> {
           label: l10n.publishConfirm,
           size: AppButtonSize.cta,
           loading: _saving,
-          onPressed: _agreed ? () => _publish(l10n, askName: askName) : null,
+          onPressed: _agreed
+              ? () => _publish(l10n, askName: askName, askSubject: askSubject)
+              : null,
         ),
       ],
     );
   }
+
+  /// The subjects, one of which the deck takes.
+  Widget _subjects(AppLocalizations l10n, AppColors colors) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(
+        l10n.deckSubject,
+        style: AppType.section.copyWith(color: colors.muted),
+      ),
+      Wrap(
+        spacing: AppSpace.s8,
+        children: [
+          for (final subject in DeckSubject.values)
+            AppChip.action(
+              label: l10n.deckSubjectName(subject.name),
+              selected: subject == _subject,
+              onPressed: _saving
+                  ? null
+                  : () => setState(() => _subject = subject),
+            ),
+        ],
+      ),
+      if (_showErrors && _subject == null)
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            keepWords(l10n.deckSubjectMissing),
+            semanticsLabel: l10n.deckSubjectMissing,
+            style: AppType.caption.copyWith(color: colors.dontKnowText),
+          ),
+        ),
+    ],
+  );
 
   /// The one sentence of why a note is not public yet.
   String _why(AppLocalizations l10n, DeckPublication state) => switch (state) {

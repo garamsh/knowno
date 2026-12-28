@@ -35,6 +35,14 @@ final class SharingFailed extends SharingFailure {
   String toString() => 'SharingFailed: $cause';
 }
 
+/// The display name is the service's own, which no user takes.
+final class NameReserved extends SharingFailure {
+  const NameReserved();
+
+  @override
+  String toString() => 'NameReserved';
+}
+
 /// The deck is no longer public: its owner made it private or deleted it, or
 /// it was hidden after reports.
 final class DeckNoLongerPublic extends SharingFailure {

@@ -20,8 +20,11 @@ PublicDeckSummary publicDeck(
   String ownerName = 'Bea',
   String? description,
   int cards = 0,
-  int copies = 0,
   DateTime? publishedAt,
+  DeckSubject? subject,
+  String? icon,
+  bool official = false,
+  int? users,
 }) => PublicDeckSummary(
   id: DeckId(id),
   owner: UserId(owner),
@@ -29,8 +32,11 @@ PublicDeckSummary publicDeck(
   name: name,
   description: description,
   cardCount: cards,
-  copyCount: copies,
   publishedAt: publishedAt ?? _published,
+  subject: subject,
+  icon: icon,
+  official: official,
+  users: users,
 );
 
 PublicCard publicCard(String front, String back) =>

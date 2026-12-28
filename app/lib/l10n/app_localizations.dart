@@ -1837,17 +1837,95 @@ abstract class AppLocalizations {
   /// **'최신순'**
   String get sortNewest;
 
-  /// Browse sort: most copied first.
+  /// Browse sort: the notes most people use first.
   ///
   /// In ko, this message translates to:
-  /// **'가져오기 많은 순'**
-  String get sortMostCopied;
+  /// **'많이 쓰는 순'**
+  String get sortMostUsed;
 
-  /// A public deck's owner display name, card count and copy count.
+  /// Title of the sheet that chooses how the public notes are sorted.
   ///
   /// In ko, this message translates to:
-  /// **'{owner} · 카드 {cards}장{copies, plural, =0{} other{ · 가져오기 {copies}회}}'**
-  String publicDeckLine(String owner, int cards, int copies);
+  /// **'정렬'**
+  String get sortTitle;
+
+  /// Title of the subjects a public note can have, on the publish sheet and on the sheets that choose one.
+  ///
+  /// In ko, this message translates to:
+  /// **'과목'**
+  String get deckSubject;
+
+  /// A public note's subject.
+  ///
+  /// In ko, this message translates to:
+  /// **'{subject, select, english{영어} otherLanguage{다른 언어} science{과학} historySociety{역사와 사회} korean{국어} other{그 밖}}'**
+  String deckSubjectName(String subject);
+
+  /// The public notes of every subject.
+  ///
+  /// In ko, this message translates to:
+  /// **'모든 과목'**
+  String get everySubject;
+
+  /// Browse screen kept to a subject no public note has.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 과목의 노트가 아직 없어요'**
+  String get noDeckOfSubject;
+
+  /// Under noDeckOfSubject: shows the notes of every subject.
+  ///
+  /// In ko, this message translates to:
+  /// **'모든 과목 보기'**
+  String get showEverySubject;
+
+  /// Error when publishing a note with no subject chosen.
+  ///
+  /// In ko, this message translates to:
+  /// **'과목을 골라 주세요'**
+  String get deckSubjectMissing;
+
+  /// Deck menu item of a public note that chooses its subject.
+  ///
+  /// In ko, this message translates to:
+  /// **'과목 바꾸기'**
+  String get changeDeckSubject;
+
+  /// After a public note's subject was changed.
+  ///
+  /// In ko, this message translates to:
+  /// **'과목을 바꿨어요'**
+  String get deckSubjectChanged;
+
+  /// Who made a public note, by display name.
+  ///
+  /// In ko, this message translates to:
+  /// **'{name} 님'**
+  String publicDeckOwner(String name);
+
+  /// Over the public notes while the service made every one.
+  ///
+  /// In ko, this message translates to:
+  /// **'알아몰라가 만든 노트 {count}개'**
+  String officialDecks(int count);
+
+  /// How many people use a public note, over publicDeckInUse; 10 or more.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}명'**
+  String publicDeckUserCount(int count);
+
+  /// Under publicDeckUserCount.
+  ///
+  /// In ko, this message translates to:
+  /// **'사용 중'**
+  String get publicDeckInUse;
+
+  /// How many people use a public note, on one line; 10 or more.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}명 사용 중'**
+  String publicDeckUsers(int count);
 
   /// Browse screen with no public deck.
   ///
@@ -2136,6 +2214,12 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'2~20자로 입력해 주세요'**
   String get displayNameLength;
+
+  /// Error for a display name the service keeps for itself.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 이름은 쓸 수 없어요. 다른 이름을 적어 주세요.'**
+  String get displayNameReserved;
 
   /// Label of the description field when publishing.
   ///

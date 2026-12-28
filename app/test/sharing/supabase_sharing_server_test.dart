@@ -116,6 +116,174 @@ void main() {
     }
   });
 
+  group('the listing', () {
+    const row = {
+      'id': '0199f3b2-7c1e-7a00-8000-000000000001',
+      'user_id': '00000000-0000-4000-8000-00000000000b',
+      'name': 'Spanish',
+      'description': null,
+      'display_name': 'Bea',
+      'card_count': 3,
+      'copy_count': 7,
+      'published_at': '2026-10-15T00:00:00Z',
+    };
+
+    Future<(PublicDeckPage, Map<String, dynamic>)> list(
+      List<Object> rows, {
+      BrowseSort sort = BrowseSort.newest,
+      DeckSubject? subject,
+    }) async {
+      final sent = <http.Request>[];
+      final page =
+          await SupabaseSharingServer(
+            _clientAnswering(sent, (_) => _json(rows, 200)),
+          ).listDecks(
+            search: 'a',
+            sort: sort,
+            subject: subject,
+            offset: 50,
+            limit: 50,
+          );
+      return (page, jsonDecode(sent.single.body) as Map<String, dynamic>);
+    }
+
+    test('of a server of before migration 098000 is asked and read as that '
+        'server knows it', () async {
+      final (page, asked) = await list([row]);
+
+      expect(asked, {
+        'search': 'a',
+        'sort': 'newest',
+        'page_size': 50,
+        'page_offset': 50,
+      });
+      final deck = page.decks.single;
+      expect(
+        (deck.name, deck.subject, deck.icon, deck.official, deck.users),
+        ('Spanish', null, null, false, null),
+      );
+      expect(page.narrows, isFalse);
+    });
+
+    test('is asked for a subject and the most used, and reads what a deck '
+        'carries', () async {
+      final (page, asked) = await list(
+        [
+          {
+            ...row,
+            'subject': 'other_language',
+            'icon': 'auto:teapot',
+            'color': null,
+            'official': true,
+            'users': 12,
+          },
+          {
+            ...row,
+            'subject': 'a_future_subject',
+            'icon': null,
+            'color': 'sand',
+            'official': false,
+            'users': null,
+          },
+        ],
+        sort: BrowseSort.mostUsed,
+        subject: DeckSubject.otherLanguage,
+      );
+
+      expect(asked, containsPair('sort', 'used'));
+      expect(asked, containsPair('in_subject', 'other_language'));
+      expect(
+        [
+          for (final deck in page.decks)
+            (deck.subject, deck.icon, deck.official, deck.users),
+        ],
+        [
+          (DeckSubject.otherLanguage, 'auto:teapot', true, 12),
+          (null, null, false, null),
+        ],
+      );
+      expect(page.narrows, isTrue);
+    });
+  });
+
+  group("a deck's subject", () {
+    test('is read, null where the row holds none or is not there yet, and '
+        'nothing where the server has no such column', () async {
+      for (final (response, expected) in [
+        (
+          _json([
+            {'subject': 'korean'},
+          ], 200),
+          (subject: DeckSubject.korean),
+        ),
+        (
+          _json([
+            {'subject': null},
+          ], 200),
+          (subject: null),
+        ),
+        (_json(<Object>[], 200), (subject: null)),
+        (_json({'code': '42703', 'message': 'no column'}, 400), null),
+      ]) {
+        final server = SupabaseSharingServer(
+          _clientAnswering([], (_) => response),
+        );
+        expect(await server.subjectOf(_deckId), expected);
+      }
+    });
+
+    test('is written alone, with no edit time', () async {
+      final sent = <http.Request>[];
+      await SupabaseSharingServer(
+        _clientAnswering(sent, (_) => http.Response('', 204)),
+      ).setSubject(_deckId, DeckSubject.historySociety);
+
+      expect(sent.single.method, 'PATCH');
+      expect(sent.single.url.queryParameters, {'id': 'eq.${_deckId.value}'});
+      expect(jsonDecode(sent.single.body), {'subject': 'history_society'});
+    });
+
+    test('goes with the publish that chose it, and is not named by one that '
+        'chose none', () async {
+      for (final subject in [DeckSubject.science, null]) {
+        final sent = <http.Request>[];
+        await _publishing(
+          sent,
+          _json({'state': 'public'}, 200),
+        ).writeVisibility(
+          _deck(),
+          PublicDeck(DateTime.utc(2026, 10, 17)),
+          subject: subject,
+          at: DateTime.utc(2026, 10, 17),
+        );
+        final row = jsonDecode(sent.first.body) as Map<String, dynamic>;
+        expect(row.containsKey('subject'), subject != null);
+        expect(row['subject'], subject?.key);
+      }
+    });
+  });
+
+  test(
+    "the service's own name is NameReserved, another refusal is not",
+    () async {
+      for (final (message, matcher) in [
+        ('reserved_display_name', isA<NameReserved>()),
+        ('another check', isA<SharingFailed>()),
+      ]) {
+        final server = SupabaseSharingServer(
+          _clientAnswering(
+            [],
+            (_) => _json({'code': '23514', 'message': message}, 400),
+          ),
+        );
+        await expectLater(
+          server.setDisplayName(DisplayName.tryParse('knowno')!),
+          throwsA(matcher),
+        );
+      }
+    },
+  );
+
   group("the owner's view of an AI action", () {
     Future<AiHidden?> read(Object state) {
       final sent = <http.Request>[];

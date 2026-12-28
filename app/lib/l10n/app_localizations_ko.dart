@@ -1033,17 +1033,74 @@ class AppLocalizationsKo extends AppLocalizations {
   String get sortNewest => '최신순';
 
   @override
-  String get sortMostCopied => '가져오기 많은 순';
+  String get sortMostUsed => '많이 쓰는 순';
 
   @override
-  String publicDeckLine(String owner, int cards, int copies) {
-    String _temp0 = intl.Intl.pluralLogic(
-      copies,
-      locale: localeName,
-      other: ' · 가져오기 $copies회',
-      zero: '',
-    );
-    return '$owner · 카드 $cards장$_temp0';
+  String get sortTitle => '정렬';
+
+  @override
+  String get deckSubject => '과목';
+
+  @override
+  String deckSubjectName(String subject) {
+    String _temp0 = intl.Intl.selectLogic(subject, {
+      'english': '영어',
+      'otherLanguage': '다른 언어',
+      'science': '과학',
+      'historySociety': '역사와 사회',
+      'korean': '국어',
+      'other': '그 밖',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get everySubject => '모든 과목';
+
+  @override
+  String get noDeckOfSubject => '이 과목의 노트가 아직 없어요';
+
+  @override
+  String get showEverySubject => '모든 과목 보기';
+
+  @override
+  String get deckSubjectMissing => '과목을 골라 주세요';
+
+  @override
+  String get changeDeckSubject => '과목 바꾸기';
+
+  @override
+  String get deckSubjectChanged => '과목을 바꿨어요';
+
+  @override
+  String publicDeckOwner(String name) {
+    return '$name 님';
+  }
+
+  @override
+  String officialDecks(int count) {
+    return '알아몰라가 만든 노트 $count개';
+  }
+
+  @override
+  String publicDeckUserCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString명';
+  }
+
+  @override
+  String get publicDeckInUse => '사용 중';
+
+  @override
+  String publicDeckUsers(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString명 사용 중';
   }
 
   @override
@@ -1214,6 +1271,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get displayNameLength => '2~20자로 입력해 주세요';
+
+  @override
+  String get displayNameReserved => '이 이름은 쓸 수 없어요. 다른 이름을 적어 주세요.';
 
   @override
   String get deckDescription => '설명 (선택)';
