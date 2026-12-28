@@ -17,7 +17,7 @@ const documents = [
     page: PrivacyPage,
     title: "개인정보 처리방침",
     effectiveDate: "2027년 1월 4일",
-    effectiveSentence: "이 개인정보 처리방침은 2027년 1월 4일부터 시행해요.",
+    effectiveSentence: "이 개인정보 처리방침은 2027년 1월 4일부터 시행합니다.",
     headings: [
       "수집하는 개인정보 항목과 수집 방법",
       "개인정보의 이용 목적",
@@ -37,7 +37,7 @@ const documents = [
     page: TermsPage,
     title: "이용약관",
     effectiveDate: "2027년 1월 4일",
-    effectiveSentence: "이 약관은 2027년 1월 4일부터 시행해요.",
+    effectiveSentence: "이 약관은 2027년 1월 4일부터 시행합니다.",
     headings: [
       "서비스",
       "계정과 로그인",
@@ -94,6 +94,41 @@ describe.each(documents)("$name", ({ page, title, effectiveDate, effectiveSenten
   });
 });
 
+describe.each([
+  { name: "the privacy policy", page: PrivacyPage, changes: "시행일과 변경" },
+  { name: "the terms of service", page: TermsPage, changes: "시행일" },
+])("$name, on its voice", ({ page, changes }) => {
+  it("ends its sentences in 합쇼체 and none in 해요체, and lists that among the changes", async () => {
+    await render(page, {});
+
+    const text = document.body.textContent;
+    expect(text).toMatch(/니다(?![가-힣])/);
+    expect(text).not.toMatch(/요(?![가-힣])/);
+    expect(
+      within(screen.getByRole("region", { name: changes })).getByText(
+        "글 전체의 말투를 격식 있는 말투로 바꿨습니다. 말투를 바꾸면서 뜻이 달라진 곳은 없습니다.",
+      ),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("the privacy policy, on a refund", () => {
+  it("lists checking the use since the payment among the purposes and the change", async () => {
+    await render(PrivacyPage, {});
+
+    expect(
+      within(screen.getByRole("region", { name: "개인정보의 이용 목적" })).getByText(
+        "플러스 환불 요청을 처리하기 위해 결제 이후의 서비스 이용 기록을 확인합니다.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("region", { name: "시행일과 변경" })).getByText(
+        "플러스 환불 요청을 처리하기 위해 결제 이후의 서비스 이용 기록을 확인한다는 이용 목적을 더했습니다.",
+      ),
+    ).toBeInTheDocument();
+  });
+});
+
 describe("the privacy policy, on fixing and pasting with AI", () => {
   it("names what is sent, the purpose and the change", async () => {
     await render(PrivacyPage, {});
@@ -101,7 +136,7 @@ describe("the privacy policy, on fixing and pasting with AI", () => {
     expect(
       screen.getByRole("region", { name: "수집하는 개인정보 항목과 수집 방법" }),
     ).toHaveTextContent(
-      "AI로 카드를 만들거나 고칠 때 보내는 내용: 고칠 카드, 고쳐 달라고 적은 글, 카드를 더 만들려고 직접 적은 글이에요. 이때 적은 글은 서버에 저장하지 않아요.",
+      "AI로 카드를 만들거나 고칠 때 보내는 내용: 고칠 카드, 고쳐 달라고 적은 글, 카드를 더 만들려고 직접 적은 글입니다. 이때 적은 글은 서버에 저장하지 않습니다.",
     );
     expect(screen.getByRole("region", { name: "개인정보의 국외 이전" })).toHaveTextContent(
       "카드 고치기: 고칠 카드, 요청 글, 카드를 더 만들 때 직접 적은 글이나 보낸 사진",
@@ -113,10 +148,10 @@ describe("the privacy policy, on fixing and pasting with AI", () => {
       "글로 카드 만들기",
     );
     expect(screen.getByRole("region", { name: "개인정보의 이용 목적" })).toHaveTextContent(
-      "요청대로 카드를 고치고, 직접 적은 글로 카드를 더 만들어요.",
+      "요청대로 카드를 고치고, 직접 적은 글로 카드를 더 만듭니다.",
     );
     expect(screen.getByRole("region", { name: "시행일과 변경" })).toHaveTextContent(
-      "새로 생기는 AI 카드 고치기와 PDF로 카드 만들기를 위해, 그때 보내는 내용과 이용 목적, 그 내용을 받는 곳의 설명을 더했어요.",
+      "새로 생기는 AI 카드 고치기와 PDF로 카드 만들기를 위해, 그때 보내는 내용과 이용 목적, 그 내용을 받는 곳의 설명을 더했습니다.",
     );
   });
 });
@@ -142,10 +177,10 @@ describe("the privacy policy, on not counting a photo twice", () => {
     expect(
       screen.getByRole("region", { name: "수집하는 개인정보 항목과 수집 방법" }),
     ).toHaveTextContent(
-      "같은 사진을 두 번 세지 않고, 다시 읽을 때 같은 사진인지 확인하려고, 사진에서 계산한 값을 하루 동안 두었다가 지워요. 이 값으로 사진을 되살릴 수는 없어요. 백업에는 60일쯤 남을 수 있어요.",
+      "같은 사진을 두 번 세지 않고, 다시 읽을 때 같은 사진인지 확인하려고, 사진에서 계산한 값을 하루 동안 두었다가 지웁니다. 이 값으로 사진을 되살릴 수는 없습니다. 백업에는 60일쯤 남을 수 있습니다.",
     );
     expect(screen.getByRole("region", { name: "시행일과 변경" })).toHaveTextContent(
-      "같은 사진을 두 번 세지 않고 다시 읽을 때 같은 사진인지 확인하려고, 사진에서 계산한 값을 하루 동안 둔다는 것을 더했어요.",
+      "같은 사진을 두 번 세지 않고 다시 읽을 때 같은 사진인지 확인하려고, 사진에서 계산한 값을 하루 동안 둔다는 것을 더했습니다.",
     );
   });
 });
@@ -156,7 +191,7 @@ describe("the terms of service", () => {
 
     const ai = within(screen.getByRole("region", { name: "AI로 만든 카드" }));
     expect(
-      ai.getByText("AI 기능을 쓸 수 있는 횟수와 양은 요금제마다 다르고, 앱에서 알려 드려요."),
+      ai.getByText("AI 기능을 쓸 수 있는 횟수와 양은 요금제마다 다르고, 앱에서 알려 드립니다."),
     ).toBeInTheDocument();
   });
 });
@@ -167,12 +202,12 @@ describe("the privacy policy, on reporting a card AI made", () => {
 
     expect(
       screen.getByRole("region", { name: "수집하는 개인정보 항목과 수집 방법" }),
-    ).toHaveTextContent("AI로 만든 카드를 신고하면 그 카드 한 장의 내용도 함께 받아요.");
+    ).toHaveTextContent("AI로 만든 카드를 신고하면 그 카드 한 장의 내용도 함께 받습니다.");
     expect(screen.getByRole("region", { name: "개인정보의 이용 목적" })).toHaveTextContent(
-      "AI로 만든 카드의 신고를 받아 확인해요.",
+      "AI로 만든 카드의 신고를 받아 확인합니다.",
     );
     expect(screen.getByRole("region", { name: "시행일과 변경" })).toHaveTextContent(
-      "AI로 만든 카드를 신고할 때 받는 내용과 그 이용 목적을 더했어요.",
+      "AI로 만든 카드를 신고할 때 받는 내용과 그 이용 목적을 더했습니다.",
     );
   });
 });
@@ -182,10 +217,10 @@ describe("the terms of service, on who may join and how", () => {
     await render(TermsPage, {});
 
     const account = within(screen.getByRole("region", { name: "계정과 로그인" }));
-    expect(account.getByText("만 14세 이상만 가입할 수 있어요.")).toBeInTheDocument();
+    expect(account.getByText("만 14세 이상만 가입할 수 있습니다.")).toBeInTheDocument();
     expect(
       account.getByText(
-        "서비스는 로그인해야 쓸 수 있어요. 이메일로 받은 코드나 Google 계정으로 로그인하고, iOS 앱과 웹에서는 Apple 계정으로도 로그인할 수 있어요.",
+        "서비스는 로그인해야 쓸 수 있습니다. 이메일로 받은 코드나 Google 계정으로 로그인하고, iOS 앱과 웹에서는 Apple 계정으로도 로그인할 수 있습니다.",
       ),
     ).toBeInTheDocument();
   });
@@ -195,15 +230,15 @@ describe("the terms of service, on who may join and how", () => {
 
     const effective = within(screen.getByRole("region", { name: "시행일" }));
     expect(
-      effective.getByText(/^2027년 1월 4일 전까지는 2026년 11월 30일부터 시행한 글이 적용돼요/),
+      effective.getByText(/^2027년 1월 4일 전까지는 2026년 11월 30일부터 시행한 글이 적용됩니다/),
     ).toBeInTheDocument();
     expect(
-      effective.getByText("만 14세 이상만 가입할 수 있다는 것을 더했어요."),
+      effective.getByText("만 14세 이상만 가입할 수 있다는 것을 더했습니다."),
     ).toBeInTheDocument();
     expect(effective.getByText(/Google 계정으로만 로그인한다고 적었던 것을/)).toBeInTheDocument();
     expect(
       effective.getByText(
-        "사진으로 만들 수 있는 양을 숫자로 적었던 것을 빼고, 요금제마다 쓸 수 있는 횟수와 양을 앱에서 알려 드린다고 바꿨어요.",
+        "사진으로 만들 수 있는 양을 숫자로 적었던 것을 빼고, 요금제마다 쓸 수 있는 횟수와 양을 앱에서 알려 드린다고 바꿨습니다.",
       ),
     ).toBeInTheDocument();
   });
@@ -220,15 +255,15 @@ describe("the privacy policy, on a public note's subject and how many use it", (
       ],
       [
         "개인정보의 이용 목적",
-        "공개 노트를 몇 명이 쓰고 있는지 가져온 기록으로 세어, 10명 이상이면 그 수를 목록에 보여 줘요.",
+        "공개 노트를 몇 명이 쓰고 있는지 가져온 기록으로 세어, 10명 이상이면 그 수를 목록에 보여 줍니다.",
       ],
       [
         "개인정보의 제3자 제공",
-        "노트를 공개하면 그 노트의 이름, 과목, 설명, 카드와 내 표시 이름이 로그인한 모든 이용자에게 보여요. 10명 이상이 쓰고 있으면 쓰는 사람 수도 보여요. 누가 쓰는지는 보이지 않아요.",
+        "노트를 공개하면 그 노트의 이름, 과목, 설명, 카드와 내 표시 이름이 로그인한 모든 이용자에게 보입니다. 10명 이상이 쓰고 있으면 쓰는 사람 수도 보입니다. 누가 쓰는지는 보이지 않습니다.",
       ],
       [
         "시행일과 변경",
-        "공개 노트의 과목을 받고, 공개 노트를 쓰는 사람 수를 세어 보여 준다는 것을 더했어요.",
+        "공개 노트의 과목을 받고, 공개 노트를 쓰는 사람 수를 세어 보여 준다는 것을 더했습니다.",
       ],
     ] as const)
       expect(screen.getByRole("region", { name: region })).toHaveTextContent(sentence);
@@ -240,10 +275,10 @@ describe("the privacy policy, on compensation", () => {
     await render(PrivacyPage, {});
 
     expect(screen.getByRole("region", { name: "개인정보의 이용 목적" })).toHaveTextContent(
-      "서비스에 문제가 생겼을 때, 이용 기록으로 그때 쓰던 사람을 찾아 보상해요.",
+      "서비스에 문제가 생겼을 때, 이용 기록으로 그때 쓰던 사람을 찾아 보상합니다.",
     );
     expect(screen.getByRole("region", { name: "시행일과 변경" })).toHaveTextContent(
-      "서비스에 문제가 생겼을 때의 보상에 이용 기록을 쓴다는 목적을 더했어요.",
+      "서비스에 문제가 생겼을 때의 보상에 이용 기록을 쓴다는 목적을 더했습니다.",
     );
   });
 });
@@ -261,7 +296,7 @@ describe("the terms of service, for the paid plan", () => {
       plus.getByText(/iOS에서는 App Store, Android에서는 Google Play에서 구매하고/),
     ).toBeInTheDocument();
     expect(
-      plus.getByText(/구매한 앱 스토어\(App Store 또는 Google Play\)가 판매자로서 처리해요/),
+      plus.getByText(/구매한 앱 스토어\(App Store 또는 Google Play\)가 판매자로서 처리합니다/),
     ).toBeInTheDocument();
     expect(plus.getByText(/가격을 바꾸면 적용하기 전에/)).toBeInTheDocument();
     expect(
@@ -289,10 +324,10 @@ describe("the privacy policy, on RevenueCat and the country", () => {
     await render(PrivacyPage, {});
 
     expect(screen.getByRole("region", { name: "개인정보 처리의 위탁" })).toHaveTextContent(
-      "RevenueCat은 IP 주소로 나라를 짐작할 수 있어요.",
+      "RevenueCat은 IP 주소로 나라를 짐작할 수 있습니다.",
     );
     expect(screen.getByRole("region", { name: "시행일과 변경" })).toHaveTextContent(
-      "RevenueCat이 IP 주소로 나라를 짐작할 수 있다는 것을 더했어요.",
+      "RevenueCat이 IP 주소로 나라를 짐작할 수 있다는 것을 더했습니다.",
     );
   });
 });
@@ -313,7 +348,7 @@ describe("the privacy policy", () => {
     expect(processors.queryByText(/^Google Play:/)).not.toBeInTheDocument();
     const overseas = within(screen.getByRole("region", { name: "개인정보의 국외 이전" }));
     expect(
-      overseas.getByText(/^RevenueCat\(revenuecat\.com\): 미국에 저장해요/),
+      overseas.getByText(/^RevenueCat\(revenuecat\.com\): 미국에 저장합니다/),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Paddle/)).not.toBeInTheDocument();
   });
@@ -364,7 +399,7 @@ describe("the privacy policy", () => {
       overseas.getByText(/^Anthropic\(anthropic\.com\): .*OpenRouter를 거쳐/),
     ).toBeInTheDocument();
     expect(
-      overseas.getByText(/^Google\(google\.com\): .*Claude.*Google이 받아 처리할 수 있어요/),
+      overseas.getByText(/^Google\(google\.com\): .*Claude.*Google이 받아 처리할 수 있습니다/),
     ).toBeInTheDocument();
     expect(overseas.getByText(/^AI에 보내는 내용은 모두 OpenRouter로 보내고/)).toBeInTheDocument();
     expect(overseas.getByText(/OpenRouter와 AI 모델 제공자에게 가지 않고/)).toBeInTheDocument();
@@ -382,13 +417,13 @@ describe("the privacy policy", () => {
     ).toBeInTheDocument();
     expect(
       overseas.getByText(
-        "Cloudflare(cloudflare.com): 미국 회사예요. 평소에는 앱과 웹의 요청이 Cloudflare를 거치지 않고 한국의 서버로 바로 가요. 공격으로부터 서비스를 지켜야 할 때는 그동안만 요청이 전 세계에 있는 Cloudflare의 네트워크를 거쳐 서버로 가요. 그때는 HTTPS 연결이 Cloudflare에서 풀리므로 로그인 세션과 주고받는 내용(계정 정보, 노트, 카드, 학습 기록, 사진)이 지나가요.",
+        "Cloudflare(cloudflare.com): 미국 회사입니다. 평소에는 앱과 웹의 요청이 Cloudflare를 거치지 않고 한국의 서버로 바로 갑니다. 공격으로부터 서비스를 지켜야 할 때는 그동안만 요청이 전 세계에 있는 Cloudflare의 네트워크를 거쳐 서버로 갑니다. 그때는 HTTPS 연결이 Cloudflare에서 풀리므로 로그인 세션과 주고받는 내용(계정 정보, 노트, 카드, 학습 기록, 사진)이 지나갑니다.",
       ),
     ).toBeInTheDocument();
     const changes = within(screen.getByRole("region", { name: "시행일과 변경" }));
     expect(
       changes.getByText(
-        "앱과 웹의 요청이 늘 Cloudflare를 거친다고 적었던 것을, 평소에는 서버로 바로 가고 공격을 막아야 할 때만 거친다고 바꿨어요. 이 연결은 시행일보다 먼저 바뀔 수 있어요.",
+        "앱과 웹의 요청이 늘 Cloudflare를 거친다고 적었던 것을, 평소에는 서버로 바로 가고 공격을 막아야 할 때만 거친다고 바꿨습니다. 이 연결은 시행일보다 먼저 바뀔 수 있습니다.",
       ),
     ).toBeInTheDocument();
   });
@@ -401,36 +436,36 @@ describe("the privacy policy", () => {
     );
     expect(
       items.getByText(
-        "접속 기록: 로그인하고 서비스를 쓰는 동안 인터넷 주소(IP 주소)와 기기, 브라우저나 앱의 종류를 알려 주는 정보(user agent)가 로그인 세션과 서버 로그에 남아요.",
+        "접속 기록: 로그인하고 서비스를 쓰는 동안 인터넷 주소(IP 주소)와 기기, 브라우저나 앱의 종류를 알려 주는 정보(user agent)가 로그인 세션과 서버 로그에 남습니다.",
       ),
     ).toBeInTheDocument();
     const purposes = within(screen.getByRole("region", { name: "개인정보의 이용 목적" }));
     expect(
       purposes.getByText(
-        "IP 주소로 지나치게 많은 로그인 시도를 막고, 접속 기록으로 로그인과 서비스가 제대로 동작하는지 확인해요.",
+        "IP 주소로 지나치게 많은 로그인 시도를 막고, 접속 기록으로 로그인과 서비스가 제대로 동작하는지 확인합니다.",
       ),
     ).toBeInTheDocument();
     const retention = within(screen.getByRole("region", { name: "보유 기간과 파기" }));
     // A paragraph or row holds more than the sentence asserted, so these match by presence.
     expect(
       retention.getByText(
-        /다만 데이터베이스 백업에는 지운 정보가 길게는 60일쯤, 서버에 두었던 사진과 음성은 지운 뒤에도 복구용 사본으로 30일쯤 더 남았다가 자동으로 지워져요./,
+        /다만 데이터베이스 백업에는 지운 정보가 길게는 60일쯤, 서버에 두었던 사진과 음성은 지운 뒤에도 복구용 사본으로 30일쯤 더 남았다가 자동으로 지워집니다./,
       ),
     ).toBeInTheDocument();
     expect(
       retention.getByText(
-        /말랑이에게 보낸 사진은 .*지운 사진의 복구용 사본은 30일쯤 뒤에 자동으로 지워져요.$/,
+        /말랑이에게 보낸 사진은 .*지운 사진의 복구용 사본은 30일쯤 뒤에 자동으로 지워집니다.$/,
       ),
     ).toBeInTheDocument();
     expect(
       retention.getByText(
-        "로그인 세션에 남은 접속 기록은 그 기기에서 로그아웃하거나 계정을 삭제할 때까지 남아요. 인터넷이 끊긴 채 로그아웃했거나, 앱만 지웠거나, 외부 앱을 연결했으면 계정을 삭제할 때까지 남을 수 있어요. 서버 로그에 남은 접속 기록은 최대 7일 동안 남은 뒤 삭제돼요.",
+        "로그인 세션에 남은 접속 기록은 그 기기에서 로그아웃하거나 계정을 삭제할 때까지 남습니다. 인터넷이 끊긴 채 로그아웃했거나, 앱만 지웠거나, 외부 앱을 연결했으면 계정을 삭제할 때까지 남을 수 있습니다. 서버 로그에 남은 접속 기록은 최대 7일 동안 남은 뒤 삭제됩니다.",
       ),
     ).toBeInTheDocument();
     const changes = within(screen.getByRole("region", { name: "시행일과 변경" }));
     expect(
       changes.getByText(
-        "IP 주소와 기기 정보가 남는다는 것과, 지운 정보가 백업과 복구용 사본에 얼마 동안 더 남는지를 더했어요. 새로 모으는 것이 아니라 글에 빠져 있던 내용이에요.",
+        "IP 주소와 기기 정보가 남는다는 것과, 지운 정보가 백업과 복구용 사본에 얼마 동안 더 남는지를 더했습니다. 새로 모으는 것이 아니라 글에 빠져 있던 내용입니다.",
       ),
     ).toBeInTheDocument();
   });
@@ -444,13 +479,13 @@ describe("the privacy policy", () => {
     // A row or paragraph holds more than the sentence asserted, so these two match by presence.
     expect(
       items.getByText(
-        /^사진과 음성: .*카드나 노트에 붙인 사진과 음성은 거기서 보고 들을 수 있게 서버에 저장해요[.] 사진과 음성은 카드를 만들고, 말랑이가 읽고, 카드와 노트에 보여 주는 데만 써요[.]$/,
+        /^사진과 음성: .*카드나 노트에 붙인 사진과 음성은 거기서 보고 들을 수 있게 서버에 저장합니다[.] 사진과 음성은 카드를 만들고, 말랑이가 읽고, 카드와 노트에 보여 주는 데만 씁니다[.]$/,
       ),
     ).toBeInTheDocument();
     const retention = within(screen.getByRole("region", { name: "보유 기간과 파기" }));
     expect(
       retention.getByText(
-        "카드나 노트에 붙인 사진과 음성은 거기서 빼거나 그 카드나 노트를 지우면 지우고, 계정을 삭제하면 모두 지워요. 지우기 전에 로그아웃했거나 지우는 데 실패하면 계정을 삭제할 때까지 남을 수 있어요. 지운 뒤에도 복구용 사본은 30일쯤 더 남았다가 자동으로 지워져요.",
+        "카드나 노트에 붙인 사진과 음성은 거기서 빼거나 그 카드나 노트를 지우면 지우고, 계정을 삭제하면 모두 지웁니다. 지우기 전에 로그아웃했거나 지우는 데 실패하면 계정을 삭제할 때까지 남을 수 있습니다. 지운 뒤에도 복구용 사본은 30일쯤 더 남았다가 자동으로 지워집니다.",
       ),
     ).toBeInTheDocument();
     const processors = within(screen.getByRole("region", { name: "개인정보 처리의 위탁" }));
@@ -462,13 +497,13 @@ describe("the privacy policy", () => {
     const overseas = within(screen.getByRole("region", { name: "개인정보의 국외 이전" }));
     expect(
       overseas.getByText(
-        "다음 회사들은 국외에서 개인정보를 처리하거나, 아래에 적은 때에 처리할 수 있어요. 정보는 암호화된 네트워크(HTTPS)로 전송돼요. AWS에 맡긴 사진과 음성, 백업과 비밀 값은 한국(서울 리전)에 보관해요.",
+        "다음 회사들은 국외에서 개인정보를 처리하거나, 아래에 적은 때에 처리할 수 있습니다. 정보는 암호화된 네트워크(HTTPS)로 전송됩니다. AWS에 맡긴 사진과 음성, 백업과 비밀 값은 한국(서울 리전)에 보관합니다.",
       ),
     ).toBeInTheDocument();
     const changes = within(screen.getByRole("region", { name: "시행일과 변경" }));
     expect(
       changes.getByText(
-        "카드와 노트에 붙인 사진과 음성을 서버(AWS)에 저장한다는 것을 더했어요. 새로 모으는 것이 아니라 글에 빠져 있던 내용이에요.",
+        "카드와 노트에 붙인 사진과 음성을 서버(AWS)에 저장한다는 것을 더했습니다. 새로 모으는 것이 아니라 글에 빠져 있던 내용입니다.",
       ),
     ).toBeInTheDocument();
   });
@@ -481,7 +516,7 @@ describe("the privacy policy", () => {
     );
     expect(
       items.getByText(
-        "Apple 로그인: iOS 앱과 웹에서 Apple 로그인을 하면 Apple이 전달하는 이메일 주소와 Apple 계정 식별자를 받아요. 이름은 처음 로그인할 때 Apple이 전달하면 받아 저장해요. “나의 이메일 가리기”를 고르면 실제 주소 대신 Apple이 만든 전달용 주소를 받아요. 프로필 사진과 비밀번호는 받지 않아요.",
+        "Apple 로그인: iOS 앱과 웹에서 Apple 로그인을 하면 Apple이 전달하는 이메일 주소와 Apple 계정 식별자를 받습니다. 이름은 처음 로그인할 때 Apple이 전달하면 받아 저장합니다. “나의 이메일 가리기”를 고르면 실제 주소 대신 Apple이 만든 전달용 주소를 받습니다. 프로필 사진과 비밀번호는 받지 않습니다.",
       ),
     ).toBeInTheDocument();
     expect(items.getByText(/Google 로그인이나 Apple 로그인을 하거나/)).toBeInTheDocument();
@@ -494,12 +529,12 @@ describe("the privacy policy", () => {
     const overseas = within(screen.getByRole("region", { name: "개인정보의 국외 이전" }));
     expect(
       overseas.getByText(
-        "Apple(apple.com): 미국 회사예요. Apple 로그인을 할 때 이메일 주소, 이름과 Apple 계정 식별자가 로그인을 위해 오가고, 보관은 Apple의 정책을 따라요. iOS 앱에서 계정을 삭제할 때는 Apple 로그인 연결을 끊으려고 Apple이 준 일회용 확인 코드를 Apple에 보내요.",
+        "Apple(apple.com): 미국 회사입니다. Apple 로그인을 할 때 이메일 주소, 이름과 Apple 계정 식별자가 로그인을 위해 오가고, 보관은 Apple의 정책을 따릅니다. iOS 앱에서 계정을 삭제할 때는 Apple 로그인 연결을 끊으려고 Apple이 준 일회용 확인 코드를 Apple에 보냅니다.",
       ),
     ).toBeInTheDocument();
     // A paragraph holds more than the sentence asserted, so this matches by presence.
     expect(
-      overseas.getByText(/Apple 로그인을 쓰지 않으면 로그인 정보가 Apple과 오가지 않아요[.]$/),
+      overseas.getByText(/Apple 로그인을 쓰지 않으면 로그인 정보가 Apple과 오가지 않습니다[.]$/),
     ).toBeInTheDocument();
   });
 
@@ -512,23 +547,23 @@ describe("the privacy policy", () => {
     // The row holds more than the sentence asserted, so this matches by presence.
     expect(
       items.getByText(
-        /^로그인: .*Google 로그인을 할 때 Google의 로그인 화면과 라이브러리가 전화번호, 기기 식별자, IP 주소로 추정한 대략적인 위치 같은 정보를 처리할 수 있고, Google의 개인정보처리방침을 따라요[.]$/,
+        /^로그인: .*Google 로그인을 할 때 Google의 로그인 화면과 라이브러리가 전화번호, 기기 식별자, IP 주소로 추정한 대략적인 위치 같은 정보를 처리할 수 있고, Google의 개인정보처리방침을 따릅니다[.]$/,
       ),
     ).toBeInTheDocument();
     const purposes = within(screen.getByRole("region", { name: "개인정보의 이용 목적" }));
     expect(
       purposes.getByText(
-        "가입한 사람 수, 학습한 사람 수와 플러스를 구매하고 해지한 수를 세어 서비스가 얼마나 쓰이는지 확인해요.",
+        "가입한 사람 수, 학습한 사람 수와 플러스를 구매하고 해지한 수를 세어 서비스가 얼마나 쓰이는지 확인합니다.",
       ),
     ).toBeInTheDocument();
     const changes = within(screen.getByRole("region", { name: "시행일과 변경" }));
     for (const added of [
-      "Apple 로그인으로 받는 정보와 Apple을 더했어요.",
-      "가입한 사람 수, 학습한 사람 수와 플러스를 구매하고 해지한 수를 센다는 이용 목적을 더했어요.",
-      "Google 로그인을 할 때 Google이 처리할 수 있는 정보를 더했어요.",
+      "Apple 로그인으로 받는 정보와 Apple을 더했습니다.",
+      "가입한 사람 수, 학습한 사람 수와 플러스를 구매하고 해지한 수를 센다는 이용 목적을 더했습니다.",
+      "Google 로그인을 할 때 Google이 처리할 수 있는 정보를 더했습니다.",
     ]) {
       expect(
-        changes.getByText(`${added} 새로 모으는 것이 아니라 글에 빠져 있던 내용이에요.`),
+        changes.getByText(`${added} 새로 모으는 것이 아니라 글에 빠져 있던 내용입니다.`),
       ).toBeInTheDocument();
     }
   });
@@ -539,13 +574,13 @@ describe("the privacy policy", () => {
     const purposes = within(screen.getByRole("region", { name: "개인정보의 이용 목적" }));
     expect(
       purposes.getByText(
-        "학습 기록(답한 때, 걸린 시간, “안다” 또는 “모른다”, 날마다의 목표 장수와 마친 장수)으로 무엇을 자주 틀리는지, 공부가 어떻게 이어지는지 보여 줘요.",
+        "학습 기록(답한 때, 걸린 시간, “안다” 또는 “모른다”, 날마다의 목표 장수와 마친 장수)으로 무엇을 자주 틀리는지, 공부가 어떻게 이어지는지 보여 줍니다.",
       ),
     ).toBeInTheDocument();
     const changes = within(screen.getByRole("region", { name: "시행일과 변경" }));
     expect(
       changes.getByText(
-        "학습 기록으로 무엇을 자주 틀리는지, 공부가 어떻게 이어지는지 보여 준다는 이용 목적을 더했어요.",
+        "학습 기록으로 무엇을 자주 틀리는지, 공부가 어떻게 이어지는지 보여 준다는 이용 목적을 더했습니다.",
       ),
     ).toBeInTheDocument();
     const items = within(
@@ -553,12 +588,12 @@ describe("the privacy policy", () => {
     );
     expect(
       items.getByText(
-        "학습 기록: 카드마다 “안다” 또는 “모른다”로 답한 기록, 답한 시각, 카드를 본 시간, 날마다의 목표 장수와 마친 장수, 그리고 다음 복습일을 계산한 카드별 학습 상태예요.",
+        "학습 기록: 카드마다 “안다” 또는 “모른다”로 답한 기록, 답한 시각, 카드를 본 시간, 날마다의 목표 장수와 마친 장수, 그리고 다음 복습일을 계산한 카드별 학습 상태입니다.",
       ),
     ).toBeInTheDocument();
     expect(
       changes.getByText(
-        "날마다 공부할 목표 장수와 마친 장수를 저장해요. 며칠 이어서 공부했는지 세는 데 써요.",
+        "날마다 공부할 목표 장수와 마친 장수를 저장합니다. 며칠 이어서 공부했는지 세는 데 씁니다.",
       ),
     ).toBeInTheDocument();
   });
@@ -570,9 +605,11 @@ describe("the privacy policy", () => {
       screen.getByRole("region", { name: "수집하는 개인정보 항목과 수집 방법" }),
     );
     // A paragraph holds more than the sentence asserted, so this matches by presence.
-    expect(items.getByText(/만 14세 이상만 가입할 수 있어요[.]$/)).toBeInTheDocument();
+    expect(items.getByText(/만 14세 이상만 가입할 수 있습니다[.]$/)).toBeInTheDocument();
     const changes = within(screen.getByRole("region", { name: "시행일과 변경" }));
-    expect(changes.getByText("만 14세 이상만 가입할 수 있다는 것을 더했어요.")).toBeInTheDocument();
+    expect(
+      changes.getByText("만 14세 이상만 가입할 수 있다는 것을 더했습니다."),
+    ).toBeInTheDocument();
   });
 
   it("says until when the earlier policy applies and what changes from it", async () => {
@@ -580,11 +617,11 @@ describe("the privacy policy", () => {
 
     const changes = within(screen.getByRole("region", { name: "시행일과 변경" }));
     expect(
-      changes.getByText(/^2027년 1월 4일 전까지는 2026년 12월 22일부터 시행한 글이 적용돼요/),
+      changes.getByText(/^2027년 1월 4일 전까지는 2026년 12월 22일부터 시행한 글이 적용됩니다/),
     ).toBeInTheDocument();
-    expect(changes.getByText(/모두 OpenRouter를 거쳐 보낸다고 바꿨어요/)).toBeInTheDocument();
-    expect(changes.getByText(/OpenRouter를 거쳐 받는다고 바꿨어요/)).toBeInTheDocument();
-    expect(changes.getByText(/Google도 받아 처리할 수 있다고 더했어요/)).toBeInTheDocument();
+    expect(changes.getByText(/모두 OpenRouter를 거쳐 보낸다고 바꿨습니다/)).toBeInTheDocument();
+    expect(changes.getByText(/OpenRouter를 거쳐 받는다고 바꿨습니다/)).toBeInTheDocument();
+    expect(changes.getByText(/Google도 받아 처리할 수 있다고 더했습니다/)).toBeInTheDocument();
   });
 
   it("says the OpenRouter setting keeps content from training, and does not cover web search", async () => {
@@ -594,8 +631,8 @@ describe("the privacy policy", () => {
     // A row of the list holds more than the phrase asserted, so these match by presence.
     expect(overseas.getByText(/모델 학습에 쓰는 곳으로는 보내지 않고/)).toBeInTheDocument();
     expect(overseas.getByText(/악용을 막으려고만 보관하는 곳으로만/)).toBeInTheDocument();
-    expect(overseas.getByText(/이 설정은 웹 검색에는 적용되지 않아요/)).toBeInTheDocument();
-    expect(overseas.queryByText(/모델 학습에 쓸 수 있어요/)).not.toBeInTheDocument();
+    expect(overseas.getByText(/이 설정은 웹 검색에는 적용되지 않습니다/)).toBeInTheDocument();
+    expect(overseas.queryByText(/모델 학습에 쓸 수 있습니다/)).not.toBeInTheDocument();
   });
 
   it("says, as Exa's statement, that 말랑이's search terms may be used to improve Exa's products and train models", async () => {
@@ -605,7 +642,7 @@ describe("the privacy policy", () => {
     // A row of the list holds more than the phrase asserted, so this matches by presence.
     expect(
       overseas.getByText(
-        /Exa는 받은 검색어를 제품과 기술을 개선하고 모델을 학습하는 데 쓴다고 안내하고 있어, 말랑이의 검색어도 그렇게 쓰일 수 있어요/,
+        /Exa는 받은 검색어를 제품과 기술을 개선하고 모델을 학습하는 데 쓴다고 안내하고 있어, 말랑이의 검색어도 그렇게 쓰일 수 있습니다/,
       ),
     ).toBeInTheDocument();
   });
@@ -616,7 +653,7 @@ describe("the privacy policy", () => {
     const sharing = within(screen.getByRole("region", { name: "개인정보의 제3자 제공" }));
     expect(
       sharing.getByText(
-        "공개하려는 노트는 다른 이용자에게 보이기 전에 자동으로 검사해요. 이름, 설명, 카드의 내용에 금칙어, 전화번호와 메신저 아이디 같은 연락처, 링크, 주민등록번호와 계좌번호가 있는지 정해 둔 규칙으로만 살펴보고, 걸린 노트는 공개되지 않거나 운영자가 확인할 때까지 기다려요. 운영자는 확인하려고 그 노트의 내용을 볼 수 있어요.",
+        "공개하려는 노트는 다른 이용자에게 보이기 전에 자동으로 검사합니다. 이름, 설명, 카드의 내용에 금칙어, 전화번호와 메신저 아이디 같은 연락처, 링크, 주민등록번호와 계좌번호가 있는지 정해 둔 규칙으로만 살펴보고, 걸린 노트는 공개되지 않거나 운영자가 확인할 때까지 기다립니다. 운영자는 확인하려고 그 노트의 내용을 볼 수 있습니다.",
       ),
     ).toBeInTheDocument();
   });
@@ -630,7 +667,7 @@ describe("the privacy policy", () => {
     // Control: it is the retention section's, which still says what is deleted.
     expect(
       within(screen.getByRole("region", { name: "보유 기간과 파기" })).getByText(
-        /서버의 계정과 그 계정의 노트, 카드, 학습 기록, 표시 이름, 신고, 차단, 이용 기록이 모두 삭제돼요/,
+        /서버의 계정과 그 계정의 노트, 카드, 학습 기록, 표시 이름, 신고, 차단, 이용 기록이 모두 삭제됩니다/,
       ),
     ).toBe(way);
   });
@@ -643,17 +680,17 @@ describe("the legal documents, on making cards from a PDF", () => {
     const items = screen.getByRole("region", { name: "수집하는 개인정보 항목과 수집 방법" });
     expect(items).toHaveTextContent("사진이나 PDF로 카드를 만든 시각과 장수,");
     expect(items).toHaveTextContent(
-      "PDF로 카드를 만들 때는 고른 쪽을 기기에서 사진으로 바꿔 보내고, PDF 파일은 보내지 않아요.",
+      "PDF로 카드를 만들 때는 고른 쪽을 기기에서 사진으로 바꿔 보내고, PDF 파일은 보내지 않습니다.",
     );
     expect(screen.getByRole("region", { name: "개인정보의 이용 목적" })).toHaveTextContent(
-      "사진과 PDF에서 카드를 찾아 만들고, 이용 한도를 적용해요.",
+      "사진과 PDF에서 카드를 찾아 만들고, 이용 한도를 적용합니다.",
     );
     cleanup();
 
     await render(TermsPage, {});
 
     expect(document.body).toHaveTextContent(
-      "사진이나 PDF로 카드를 만들면 AI 모델이 내용을 읽어 카드 후보를 만들어요.",
+      "사진이나 PDF로 카드를 만들면 AI 모델이 내용을 읽어 카드 후보를 만듭니다.",
     );
     expect(document.body).toHaveTextContent("사진과 PDF로 카드를 만드는 한도가 더 크고,");
   });
