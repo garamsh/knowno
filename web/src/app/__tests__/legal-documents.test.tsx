@@ -296,26 +296,43 @@ describe("the terms of service, for the paid plan", () => {
       plus.getByText(/iOS에서는 App Store, Android에서는 Google Play에서 구매하고/),
     ).toBeInTheDocument();
     expect(
-      plus.getByText(/구매한 앱 스토어\(App Store 또는 Google Play\)가 판매자로서 처리합니다/),
+      plus.getByText(/구매한 앱 스토어\(App Store 또는 Google Play\)를 통해 처리됩니다/),
     ).toBeInTheDocument();
     expect(plus.getByText(/가격을 바꾸면 적용하기 전에/)).toBeInTheDocument();
-    expect(
-      plus.getByText(/환불이 처리되면 그 결제로 받은 플러스는 그때 끝나고/),
-    ).toBeInTheDocument();
+    expect(plus.getByText(/환불해서 플러스가 끝나면 무료 요금제로/)).toBeInTheDocument();
   });
 
-  it("cites 전자상거래법 제17조 for 청약철회 and sends a refund to the app store it was bought in", async () => {
+  it("cites 전자상거래법 제17조 for 청약철회 and claims no exclusion of it", async () => {
     await render(TermsPage, {});
 
-    const refund = within(screen.getByRole("region", { name: "환불과 청약철회" }));
-    expect(refund.getByText(/전자상거래법 제17조 제1항/)).toBeInTheDocument();
-    expect(refund.getByText(/제17조 제2항 제5호/)).toBeInTheDocument();
-    expect(refund.getByText(/제17조 제6항/)).toBeInTheDocument();
-    expect(refund.getByText(/reportaproblem\.apple\.com/)).toBeInTheDocument();
+    const refund = screen.getByRole("region", { name: "환불과 청약철회" });
+    expect(refund).toHaveTextContent("이하 “전자상거래법”");
+    expect(refund).toHaveTextContent("전자상거래법 제17조 제1항");
+    expect(refund).toHaveTextContent("제17조 제3항");
+    expect(refund).not.toHaveTextContent(/제17조 제2항|제17조 제6항|Paddle/);
+  });
+
+  it("states what is refunded, in full or by the time left, and whom to ask in each store", async () => {
+    await render(TermsPage, {});
+
+    const refund = screen.getByRole("region", { name: "환불과 청약철회" });
+    for (const sentence of [
+      "이미 결제한 기간이 끝날 때까지 플러스를 쓸 수 있습니다.",
+      "환불하면 플러스는 바로 끝납니다.",
+      "결제한 날부터 7일 안에 사진이나 PDF로 카드를 만들지 않았으면 전액을 환불합니다. 월간, 연간, 갱신 결제 모두 같습니다.",
+      "월간은 남은 기간만큼 환불합니다.",
+      "연간도 남은 기간만큼 환불합니다. 예를 들어 49,000원을 내고 60일을 썼으면 40,945원을 환불합니다. 날로 계산한 값이며, Google의 계산과 원 단위로 다를 수 있습니다. 위약금은 받지 않습니다.",
+      "Google Play에서 산 플러스는 sauce@garam.sh로 주문 번호를 보내 요청합니다.",
+      "환불은 Apple이 처리하고, 승인 여부와 금액도 Apple이 정합니다.",
+      "reportaproblem.apple.com",
+      "이 조항은 법이 정한 이용자의 권리를 줄이지 않습니다.",
+    ])
+      expect(refund).toHaveTextContent(sentence);
     expect(
-      refund.getByText(/Google Play에서 구매했다면 Google Play의 구매 내역에서/),
+      within(screen.getByRole("region", { name: "시행일" })).getByText(
+        "결제한 기간이 끝나기 전에도 플러스를 그만두고 환불받을 수 있게 하고, 환불 기준과 요청 방법을 바꿨습니다.",
+      ),
     ).toBeInTheDocument();
-    expect(refund.queryByText(/Paddle/)).not.toBeInTheDocument();
   });
 });
 
@@ -333,7 +350,7 @@ describe("the privacy policy, on RevenueCat and the country", () => {
 });
 
 describe("the privacy policy", () => {
-  it("names RevenueCat as a processor with what it receives, and Apple and Google as the sellers collecting their own data", async () => {
+  it("names RevenueCat as a processor with what it receives, and Apple and Google as the stores a payment goes through, collecting their own data", async () => {
     await render(PrivacyPage, {});
 
     const processors = within(screen.getByRole("region", { name: "개인정보 처리의 위탁" }));
@@ -342,9 +359,14 @@ describe("the privacy policy", () => {
     expect(processors.getByText(/^Apple: /)).not.toHaveTextContent(/구매|결제/);
     const sharing = within(screen.getByRole("region", { name: "개인정보의 제3자 제공" }));
     expect(
-      sharing.getByText(/\(App Store 또는 Google Play\)가 판매자로서 결제와 환불을 처리하고/),
+      sharing.getByText(/결제는 구매한 앱 스토어\(App Store 또는 Google Play\)를 통해 처리되고/),
     ).toBeInTheDocument();
     expect(sharing.getByText(/Apple ID나 Google 계정과 결제 수단 정보를/)).toBeInTheDocument();
+    expect(
+      sharing.getByText(
+        /운영자는 결제 수단 정보를 받지 않습니다\. Google Play에서 산 플러스의 환불을 처리할 때 주문 번호와 구매자 이메일을 확인할 수 있습니다\./,
+      ),
+    ).toBeInTheDocument();
     expect(processors.queryByText(/^Google Play:/)).not.toBeInTheDocument();
     const overseas = within(screen.getByRole("region", { name: "개인정보의 국외 이전" }));
     expect(
@@ -449,7 +471,7 @@ describe("the privacy policy", () => {
     // A paragraph or row holds more than the sentence asserted, so these match by presence.
     expect(
       retention.getByText(
-        /다만 데이터베이스 백업에는 지운 정보가 길게는 60일쯤, 서버에 두었던 사진과 음성은 지운 뒤에도 복구용 사본으로 30일쯤 더 남았다가 자동으로 지워집니다./,
+        /데이터베이스 백업에는 지운 정보가 길게는 60일쯤, 서버에 두었던 사진과 음성은 지운 뒤에도 복구용 사본으로 30일쯤 더 남았다가 자동으로 지워집니다./,
       ),
     ).toBeInTheDocument();
     expect(
@@ -693,5 +715,28 @@ describe("the legal documents, on making cards from a PDF", () => {
       "사진이나 PDF로 카드를 만들면 AI 모델이 내용을 읽어 카드 후보를 만듭니다.",
     );
     expect(document.body).toHaveTextContent("사진과 PDF로 카드를 만드는 한도가 더 크고,");
+  });
+});
+
+describe("the privacy policy, on the records kept after the account is deleted", () => {
+  it("names the law, the periods and the items, and promises no deletion of all data", async () => {
+    await render(PrivacyPage, {});
+
+    const retention = screen.getByRole("region", { name: "보유 기간과 파기" });
+    for (const sentence of [
+      "다만 법에 따라 보관하는 기록은 제외합니다.",
+      "같은 법 시행령 제6조에 따라 계정을 삭제해도 다음 기간 동안 보관합니다.",
+      "계약 또는 청약철회 등에 관한 기록: 5년",
+      "대금결제 및 재화등의 공급에 관한 기록: 5년",
+      "소비자의 불만 또는 분쟁처리에 관한 기록: 3년",
+      "이 기록에는 계정 식별자, 이메일 주소, 주문 번호,",
+    ])
+      expect(retention).toHaveTextContent(sentence);
+    expect(screen.getByRole("region", { name: "이용자의 권리와 행사 방법" })).not.toHaveTextContent(
+      "모든 데이터",
+    );
+    expect(screen.getByRole("region", { name: "시행일과 변경" })).toHaveTextContent(
+      "계정을 삭제해도 법에 따라 보관하는 거래 기록과 그 보관 기간, 근거 법을 더했습니다.",
+    );
   });
 });
