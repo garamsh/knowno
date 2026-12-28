@@ -276,7 +276,7 @@ describe("노트's 신고된 노트 verdicts", () => {
       .slice(1)
       .map((row) => within(row).getAllByRole("link")[0]?.textContent);
     expect(names[0]).toBe("Late night");
-    expect(noteRow("Late night").getByText(/사유: .*성적인 내용·미성년자/)).toBeVisible();
+    expect(noteRow("Late night").getByText(/사유: .*성적인 내용, 아동 안전/)).toBeVisible();
     // Control: the same note with an ordinary reason is not first.
     cleanup();
     admin.decks.find((deck) => deck.id === adult)!.reports[0]!.reason = "other";

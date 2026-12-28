@@ -6,6 +6,7 @@ import type { AiFormState } from "../ai-settings";
 import { providerLabels } from "../labels";
 import { saveTriageConfiguration } from "../save-triage-configuration";
 import { button, field, formInput, formLine, group } from "./admin-section";
+import { ReauthButton } from "./reauth-button";
 
 const input = `${field} ${formInput}`;
 
@@ -155,6 +156,7 @@ export function TriageConfigurationForm({
       <p role="status" className="text-caption text-muted empty:hidden">
         {state.message}
       </p>
+      {state.reauth && <ReauthButton />}
     </form>
   );
 }

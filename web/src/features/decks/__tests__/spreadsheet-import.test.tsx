@@ -109,10 +109,10 @@ describe("cards from a file", () => {
         "words.xlsx",
       ),
     );
-    expect(screen.getByRole("switch", { name: "첫 행은 머리글" })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
+    const header = screen.getByRole("switch", { name: "첫 행은 머리글" });
+    expect(header).toHaveAttribute("aria-checked", "true");
+    // Its thumb is flat: an edge would show under the track.
+    expect(header.firstElementChild?.className).not.toContain("shadow");
     expect(screen.getByText("앞면이나 뒷면이 빈 행 1개는 건너뛰어요")).toBeVisible();
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "라벨" }), "C · 품사");
     await userEvent.click(screen.getByRole("checkbox", { name: "4행 plum" }));

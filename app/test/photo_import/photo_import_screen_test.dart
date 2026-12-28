@@ -108,6 +108,7 @@ class _Import {
     MemoryImportJobStore? restoring,
     void Function(_Import import)? before,
     Future<void> Function(BuildContext context)? limitOffer,
+    ReportMadeCards? report,
   }) async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
@@ -155,6 +156,7 @@ class _Import {
         overrides: [
           deckRepositoryProvider.overrideWithValue(repository),
           photoLimitOfferProvider.overrideWithValue(limitOffer),
+          cardReportProvider.overrideWithValue(report),
         ],
         child: MaterialApp(
           theme: lightTheme,
@@ -1604,6 +1606,56 @@ void main() {
         await import.close();
       },
     );
+
+    testWidgets(
+      'the ⋯ of a list reports one of its cards, handing over every row, a row left out too',
+      (tester) async {
+        final reported = <List<String>>[];
+        final import = await _Import.open(
+          tester,
+          report: (_, cards) async => reported.add([
+            for (final card in cards)
+              '${plainText(card.front)}/${plainText(card.back)}',
+          ]),
+        );
+        await import.extract({'chat': 'cat', 'chien': 'dog'});
+        await import.leaveOut('chien');
+
+        await import.openActions();
+        await import.tap(_shown('Report a card'));
+
+        expect(reported, [
+          ['chat/cat', 'chien/dog'],
+        ]);
+        await import.close();
+      },
+    );
+
+    testWidgets('a notice over the list of cards leaves the add button clear', (
+      tester,
+    ) async {
+      final import = await _Import.open(
+        tester,
+        report: (context, _) async =>
+            ScaffoldMessenger.of(context)
+                .showSnackBar(const SnackBar(content: Text('Reported'))),
+      );
+      await import.extract({'chat': 'cat'});
+
+      await import.openActions();
+      await import.tap(_shown('Report a card'));
+
+      final notice = find.ancestor(
+        of: _shown('Reported'),
+        matching: find.byType(Material),
+      );
+      final add = widgetWithShownText(AppButton, 'Add 1 card');
+      expect(
+        tester.getRect(notice.first).bottom,
+        lessThanOrEqualTo(tester.getRect(add).top),
+      );
+      await import.close();
+    });
 
     testWidgets(
       'adding photos reads them into the same list, keeping what was set on the earlier rows',

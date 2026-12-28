@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/design/app_icon.dart';
+import 'package:knowno/design/app_list_row.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/sharing/src/choices.dart';
 
@@ -102,5 +103,35 @@ void main() {
     expect(check.dy, tester.getCenter(shownText('Two')).dy);
     await tester.tap(shownText('One'));
     expect(chosen, [1]);
+  });
+
+  testWidgets('a row says what its value has under the title, and a row with '
+      'nothing to say has its title alone', (tester) async {
+    const choices = [(title: 'One', value: 1), (title: 'Two', value: 2)];
+    await _pump(
+      tester,
+      ChoiceRows(
+        choices: choices,
+        chosen: null,
+        subtitleOf: (value) => 'under $value',
+        onChosen: (_) {},
+      ),
+    );
+    final row = find.ancestor(
+      of: shownText('Two'),
+      matching: find.byType(AppListRow),
+    );
+    final under = find.descendant(of: row, matching: shownText('under 2'));
+    expect(
+      tester.getTopLeft(under).dy,
+      greaterThanOrEqualTo(tester.getBottomLeft(shownText('Two')).dy),
+    );
+
+    await _pump(
+      tester,
+      ChoiceRows(choices: choices, chosen: null, onChosen: (_) {}),
+    );
+    expect(shownTextContaining('under'), findsNothing);
+    expect(shownText('Two'), findsOneWidget);
   });
 }

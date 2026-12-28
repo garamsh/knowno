@@ -35,6 +35,7 @@ The admin area's role, audit log and read functions in the database, which every
 - The service's status ([ADR 0296](adr/0296-count-the-admin-s-figures-from-stored-records-and-ask-the-provider-only-when-the-status-is-opened.md)), asked when the page is opened and not recorded:
   - The `admin-status` Edge Function answers an admin's `POST`, checked by `is_admin()` under the caller's own token, with OpenRouter's `GET /api/v1/key` for the stored key: its state (`ok`, `no_key`, `refused`, `unreachable` or `unreadable`), the time it took, what the key may still spend (null without a limit), its usage and this UTC month's. It answers no key, name or part of one, asks with a 5 s limit and keeps the answer for a minute in the running instance.
   - `admin_job_status()`, checking the role (migration `20261227071000_admin_job_status.sql`, additive), reads each cron job's schedule and its latest finished run's time and success, without the error text. A success is the job's SQL having run, not a request it sent having been answered.
+- `admin_card_reports()` (migration `20261227095000_card_reports.sql`), checking the role, answers the latest 200 card reports ([`server-sharing.md`](server-sharing.md)), newest first, each with its reporter, reason and the card's two sides.
 - `admin_overview`, `admin_reported_decks` and `admin_extraction_calls` stay in the database with no web caller since ADR 0155; dropping them is a non-additive change left to a migration the PM approves.
 
 ## Rationale

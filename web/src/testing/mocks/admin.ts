@@ -338,6 +338,17 @@ export class FakeAdmin {
   readonly triageConfigurations: Row[] = [];
   readonly calls: string[] = [];
 
+  /** The rows `admin_card_reports` answers, newest first. */
+  cardReports: {
+    report_id: string;
+    reporter_id: string;
+    reporter_email: string;
+    reason: string;
+    front: unknown[];
+    back: unknown[];
+    created_at: string;
+  }[] = [];
+
   /** Adds [deck] to the server. */
   seedDeck(deck: Partial<FakeDeck> & Pick<FakeDeck, "id" | "name">) {
     this.decks.push({
@@ -531,6 +542,8 @@ export class FakeAdmin {
           },
         ];
       }
+      case "admin_card_reports":
+        return this.cardReports;
       case "admin_admins":
         return [...this.admins].map(([id, grant]) => ({
           user_id: id,

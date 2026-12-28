@@ -3,6 +3,9 @@
 -- does supabase/tests/privileges_test.sql: a migration that grants or revokes edits this list.
 create or replace temporary view expected_privileges (object, role, privileges) as
 values
+  ('column card_reports.back', 'authenticated', 'insert'),
+  ('column card_reports.front', 'authenticated', 'insert'),
+  ('column card_reports.reason', 'authenticated', 'insert'),
   ('column deck_reports.deck_id', 'authenticated', 'insert'),
   ('column deck_reports.reason', 'authenticated', 'insert'),
   ('column deck_reports.reporter_id', 'authenticated', 'insert'),
@@ -64,6 +67,8 @@ values
   ('function admin_audit_log(bigint, integer, uuid)', 'service_role', 'execute'),
   ('function admin_card_form_skills()', 'authenticated', 'execute'),
   ('function admin_card_form_skills()', 'service_role', 'execute'),
+  ('function admin_card_reports()', 'authenticated', 'execute'),
+  ('function admin_card_reports()', 'service_role', 'execute'),
   ('function admin_clear_ai_test(text)', 'authenticated', 'execute'),
   ('function admin_clear_ai_test(text)', 'service_role', 'execute'),
   ('function admin_clear_assistant_test(text)', 'authenticated', 'execute'),
@@ -352,6 +357,7 @@ values
   ('sequence extraction_usage_id_seq', 'service_role', 'select,update,usage'),
   ('table card_memories', 'authenticated', 'delete,insert,select,update'),
   ('table card_memories', 'service_role', 'delete,insert,maintain,references,select,trigger,truncate,update'),
+  ('table card_reports', 'service_role', 'delete,insert,maintain,references,select,trigger,truncate,update'),
   ('table card_states', 'authenticated', 'delete,insert,select,update'),
   ('table card_states', 'service_role', 'delete,insert,maintain,references,select,trigger,truncate,update'),
   ('table cards', 'authenticated', 'delete,insert,select,update'),
