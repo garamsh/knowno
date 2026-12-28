@@ -6,6 +6,7 @@ import '../../design/app_list_row.dart';
 import '../../design/app_notice.dart';
 import '../../design/app_section_label.dart';
 import '../../design/theme.dart';
+import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
 import 'account_state.dart';
 import 'legal.dart';
@@ -24,7 +25,9 @@ String planName(AppLocalizations l10n, Plan plan) => switch (plan) {
 /// 설정's first group, "내 플랜", as the server answers it: on the free plan
 /// the plan, the photos used and the limit, and 플러스 알아보기 where the
 /// build can sell; on a store
-/// subscription the plan, its next renewal, 구독 관리 and 구매 복원; for an
+/// subscription the plan, its next renewal, 구독 관리 and 구매 복원, with how
+/// to cancel and be refunded under them, and 환불 요청 where the App Store, which
+/// takes the request in the app, sold it; for an
 /// admin and a 무제한 holder the plan alone, with nothing to buy.
 class PlanGroup extends ConsumerStatefulWidget {
   const PlanGroup({super.key});
@@ -35,6 +38,7 @@ class PlanGroup extends ConsumerStatefulWidget {
 
 class _PlanGroupState extends ConsumerState<PlanGroup> {
   var _restoring = false;
+  var _refunding = false;
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +50,17 @@ class _PlanGroupState extends ConsumerState<PlanGroup> {
     }
     final view = ref.watch(planProvider);
     final offer = ref.watch(purchaseOfferProvider);
+    final fromStore = view is PlanKnown && view.standing.fromStore;
+    // Said once the store has answered, so that no line changes under the user.
+    final bought = fromStore ? ref.watch(plusBoughtHereProvider) : null;
+    final refundable = bought?.value == PlusStore.appStore;
+    final help = bought == null || !bought.hasValue
+        ? null
+        : switch (bought.value) {
+            PlusStore.appStore => l10n.planHelpAppStore,
+            PlusStore.googlePlay => l10n.planHelpGooglePlay,
+            null => l10n.planHelpElsewhere,
+          };
     final rows = switch (view) {
       PlanLoading() => [
         AppListRow(
@@ -91,6 +106,11 @@ class _PlanGroupState extends ConsumerState<PlanGroup> {
                 : null,
             onTap: _restoring ? null : _restore,
           ),
+          if (refundable)
+            AppListRow(
+              title: l10n.planRefund,
+              onTap: _refunding ? null : _requestRefund,
+            ),
         ],
       ],
     };
@@ -99,6 +119,19 @@ class _PlanGroupState extends ConsumerState<PlanGroup> {
       children: [
         AppSectionLabel(l10n.planTitle),
         AppGroup(children: rows),
+        if (help != null) ...[
+          const SizedBox(height: AppSpace.s8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.s4),
+            child: Text(
+              keepWords(help),
+              semanticsLabel: help,
+              style: AppType.caption.copyWith(
+                color: AppColors.of(context).muted,
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: AppSpace.sectionGap),
       ],
     );
@@ -123,6 +156,22 @@ class _PlanGroupState extends ConsumerState<PlanGroup> {
       (_, null) => l10n.planNoLimit,
       _ => null,
     };
+  }
+
+  /// Opens the App Store's sheet, and says only whether it took the request:
+  /// Apple decides it later.
+  Future<void> _requestRefund() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = AppLocalizations.of(context);
+    setState(() => _refunding = true);
+    final outcome = await ref.read(purchaseStoreProvider).requestRefund();
+    if (mounted) setState(() => _refunding = false);
+    final message = switch (outcome) {
+      RefundOutcome.requested => l10n.planRefundRequested,
+      RefundOutcome.cancelled => null,
+      RefundOutcome.failed => l10n.planRefundFailed,
+    };
+    if (message != null) messenger.showSnackBar(AppNotice(message));
   }
 
   Future<void> _restore() async {

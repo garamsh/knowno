@@ -2778,6 +2778,27 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t restore purchases. Please try again.';
 
   @override
+  String get planRefund => 'Ask for a refund';
+
+  @override
+  String get planRefundRequested => 'Refund requested';
+
+  @override
+  String get planRefundFailed =>
+      'Couldn\'t ask for a refund. Please try again.';
+
+  @override
+  String get planHelpAppStore =>
+      'Cancel in Manage subscription. You can ask Apple for a refund here; Apple decides.';
+
+  @override
+  String get planHelpGooglePlay => 'Cancel in Manage subscription.';
+
+  @override
+  String get planHelpElsewhere =>
+      'Cancel or ask for a refund in the store you bought it in.';
+
+  @override
   String get planLoadFailed => 'Couldn\'t load your plan. Tap to try again.';
 
   @override

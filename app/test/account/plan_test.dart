@@ -289,6 +289,70 @@ void main() {
     },
   );
 
+  testWidgets(
+    'a plan bought in the App Store asks Apple for a refund with nothing in between, and says only that it was asked or could not be',
+    (tester) async {
+      await pumpScreen(
+        tester,
+        standing: _plus,
+        arrange: () => store.soldBy = PlusStore.appStore,
+      );
+      expect(
+        shownText(
+          'Cancel in Manage subscription. You can ask Apple for a refund here; Apple decides.',
+        ),
+        findsOneWidget,
+      );
+
+      for (final (outcome, said) in [
+        (RefundOutcome.requested, 'Refund requested'),
+        (RefundOutcome.cancelled, null),
+        (RefundOutcome.failed, "Couldn't ask for a refund. Please try again."),
+      ]) {
+        store.refundsAsked = 0;
+        store.refund = outcome;
+        await tapAndSettle(tester, shownText('Ask for a refund'));
+        expect(store.refundsAsked, 1);
+        expect(
+          find.byType(SnackBar),
+          said == null ? findsNothing : findsOneWidget,
+        );
+        if (said != null) expect(shownText(said), findsOneWidget);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+      }
+    },
+  );
+
+  testWidgets(
+    'a plan bought elsewhere is sent to its store, and none but the App Store\'s offers the request',
+    (tester) async {
+      const play = 'Cancel in Manage subscription.';
+      const elsewhere =
+          'Cancel or ask for a refund in the store you bought it in.';
+      for (final (standing, soldBy, said) in [
+        (_plus, PlusStore.googlePlay, play),
+        (_plus, null, elsewhere),
+        (_free, null, null),
+        (_admin, null, null),
+      ]) {
+        await pumpScreen(
+          tester,
+          standing: standing,
+          arrange: () => store.soldBy = soldBy,
+        );
+        for (final line in [play, elsewhere]) {
+          expect(
+            shownText(line),
+            line == said ? findsOneWidget : findsNothing,
+            reason: '${standing.source} $soldBy',
+          );
+        }
+        expect(shownText('Ask for a refund'), findsNothing);
+      }
+    },
+  );
+
   testWidgets('a restore whose plan cannot be read says nothing new', (
     tester,
   ) async {
