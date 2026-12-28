@@ -13,12 +13,13 @@ import {
 } from "../_shared/frame.ts";
 import { keptOf, MAX_BLOCKS, readCard } from "../_shared/input.ts";
 import { isRecord, UUID } from "./answer.ts";
-import { losesLimit, tellsAnswer } from "./refine_checks.ts";
+import { losesLimit, saysMore, tellsAnswer } from "./refine_checks.ts";
 import {
   type Ask,
   type CardView,
   MAX_ADDED,
   piecesOf,
+  PLAINER,
   UNSURE,
 } from "./refine_prompt.ts";
 
@@ -270,6 +271,8 @@ export class Revision {
   readonly #removed = new Set<number>();
   readonly #added: Made[] = [];
   readonly #failed = new Set<number>();
+  /** The cards a line asks to have in plainer words: a second answer does not take it back. */
+  readonly #plainer = new Set<number>();
 
   constructor(
     readonly sources: readonly Source[],
@@ -325,6 +328,9 @@ export class Revision {
       }
       return source;
     };
+    if (this.kind === "text" && args.asks === PLAINER) {
+      for (const number of everything) this.#plainer.add(number);
+    }
     const unsure = new Set(
       (Array.isArray(args.terms) ? args.terms : []).filter(isRecord)
         .filter(({ known }) => known === UNSURE).map(({ number }) => number),
@@ -354,7 +360,8 @@ export class Revision {
   }
 
   #change(source: Source, becomes: unknown): string | null {
-    const most = piecesOf(this.kind);
+    const plainer = this.#plainer.has(source.number);
+    const most = plainer ? 1 : piecesOf(this.kind);
     if (!Array.isArray(becomes) || becomes.length === 0) {
       return "becomes must be a list of cards";
     }
@@ -371,14 +378,15 @@ export class Revision {
         (owner !== undefined && owner !== source.number &&
           read.key !== source.key)
       ) return "its front is another card's too";
-      if (this.kind === "easier" || this.kind === "shorter") {
+      if (plainer || this.kind === "easier" || this.kind === "shorter") {
         const after = blocksOut(parseCells(read.blocks) ?? []);
         const refused = tellsAnswer(source.shown, after) ??
-          losesLimit(source.shown, after);
+          losesLimit(source.shown, after) ??
+          (plainer ? saysMore(source.shown, after) : null);
         if (refused !== null) return refused;
       }
       // The user's own line may ask for them; a button never does.
-      if (this.kind !== "text" && strays(source, read.blocks)) {
+      if ((plainer || this.kind !== "text") && strays(source, read.blocks)) {
         return "it now has letters of a language the card is not in";
       }
       made.push(read);

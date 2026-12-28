@@ -811,6 +811,129 @@ Deno.test("a card with a term the model is unsure of is left, against one it kno
   assert.equal(await send("textbook"), "changed");
 });
 
+/** What a line's change of [before] to [cards] answers, the line taken for [wish]. */
+const worded = async (wish: string, before: Row[], ...cards: Row[][]) => {
+  const source = readCard({ blocks: before }, {
+    now: () => 0,
+    random: (bytes) => new Uint8Array(bytes),
+  });
+  assert.ok(typeof source !== "string", String(source));
+  const { json } = await refine(
+    fakeOf(answer({
+      asks: wish,
+      cards: [change(1, ...cards.map((blocks) => ({ blocks })))],
+    })),
+    {
+      ...asks("쉽게 설명해 줘", MEMBRANE),
+      cards: [{ id: MEMBRANE.id, blocks: source.blocks }],
+    },
+  );
+  return json.error ?? "changed";
+};
+
+Deno.test("a line for plainer words adds nothing to a card, against a line for anything else", async () => {
+  const BLANK = cloze("바람은 {{c1::고기압}}에서 저기압으로 분다");
+  const LONG = text(
+    "침식",
+    "흐르는 물이나 바람이 지표의 암석과 토양을 깎아 내는 작용",
+  );
+  const table = (...rows: string[][]) => ({
+    type: "table",
+    columns: ["구름", "모양"],
+    rows,
+    blanks: [{ row: 0, column: 1 }],
+    spans: [],
+  });
+  const added: [Row, ...Row[][]][] = [
+    [
+      text("골짜기 어귀에 쌓인 땅", "선상지"),
+      [text("골짜기 어귀에 쌓인 땅", "선상지 (부채 모양의 땅)")],
+    ],
+    [
+      text("골짜기 어귀에 쌓인 땅", "선상지"),
+      [text("골짜기 어귀에 쌓인 땅", "부채꼴 땅")],
+    ],
+    [
+      text("골짜기 어귀에 쌓인 땅", "선상지"),
+      [text("골짜기 어귀에 쌓인 땅", "선상지. 부채 모양이다")],
+    ],
+    [LONG, [text("깎임", String(LONG.back))]],
+    [LONG, [text("침식", `${LONG.back}. 강가에서 잘 보인다`)]],
+    [LONG, [text("침식", `${LONG.back}으로 강가에서 잘 보인다`)]],
+    [LONG, [text("침식", "물이나 바람이 땅의 돌과 흙을 2 cm씩 깎는 일")]],
+    [LONG, [
+      text(
+        "침식",
+        "흐르는 물이나 바람이 지표(땅 겉)의 암석과 토양을 깎아 내는 작용",
+      ),
+    ]],
+    [LONG, [LONG, text("", "강가에서 잘 보인다")]],
+    [LONG, [LONG], [text("침식이 잘 보이는 곳", "강가")]],
+    [BLANK, [cloze(`${BLANK.text}. 공기가 무거운 곳에서 나온다`)]],
+    [
+      table(["권운", "새털"], ["층운", "안개"]),
+      [table(["권운", "새털"], ["층운", "안개"], ["적운", "뭉게뭉게"])],
+    ],
+  ];
+  for (const [before, ...cards] of added) {
+    const said = JSON.stringify(cards);
+    assert.equal(
+      await worded("plainer", [before], ...cards),
+      "model_error",
+      said,
+    );
+    assert.equal(await worded("other", [before], ...cards), "changed", said);
+  }
+  const plain: [Row, Row][] = [
+    [LONG, text("침식", "물이나 바람이 땅의 돌과 흙을 깎는 일")],
+    [LONG, text("침식이란 무엇일까?", String(LONG.back))],
+    [
+      cloze("기압이 상이한 지역 사이에서 {{c1::바람}}이 발생한다"),
+      cloze("기압이 서로 다른 곳 사이에서 {{c1::바람}}이 생긴다"),
+    ],
+  ];
+  for (const [before, after] of plain) {
+    assert.equal(
+      await worded("plainer", [before], [after]),
+      "changed",
+      JSON.stringify(after),
+    );
+  }
+});
+
+Deno.test("a line for plainer words shows no answer and loses no limit, against a line for anything else", async () => {
+  const CARD = text(
+    "물이 가장 무거운 온도를 재는 조건은 무엇인가",
+    "압력이 1기압으로 유지될 때",
+  );
+  for (
+    const after of [
+      text(String(CARD.back), String(CARD.front)),
+      text("물이 무거운 온도를 재는 조건은 무엇인가", String(CARD.back)),
+    ]
+  ) {
+    assert.equal(await worded("plainer", [CARD], [after]), "model_error");
+    assert.equal(await worded("other", [CARD], [after]), "changed");
+  }
+});
+
+Deno.test("a second answer does not take back that the line is for plainer words", async () => {
+  const told = change(1, text("골짜기 어귀에 쌓인 땅", "선상지 (부채꼴 땅)"));
+  const send = async (first: string) => {
+    let calls = 0;
+    return (await refine(
+      fakeOf(() => ({
+        call: calls++ === 0
+          ? { asks: first, cards: [change(1, { type: "text" })] }
+          : { asks: "other", cards: [told] },
+      })),
+      asks("쉽게 설명해 줘", card(1, "골짜기 어귀에 쌓인 땅", "선상지")),
+    )).json.error ?? "changed";
+  };
+  assert.equal(await send("plainer"), "model_error");
+  assert.equal(await send("other"), "changed");
+});
+
 Deno.test("Chinese or Japanese letters a button's card did not have are refused, against those it had or was asked for", async () => {
   const strayed = made("명반응이 일어나는 곳", "틸라코이드 막 (주머니から)");
   const send = async (request: unknown, becomes: unknown) =>
