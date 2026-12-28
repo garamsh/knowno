@@ -56,6 +56,19 @@ final class SourceWords {
     _ => _l10n.pagesFailed(count),
   };
 
+  /// That the ones at [places] have writing not read, the first [named] by
+  /// number and the rest counted.
+  String unreadOn(List<int> places, int named) {
+    final numbers = places.take(named).map(number).join(', ');
+    final more = places.length - named;
+    if (more == 0) {
+      return pdf ? _l10n.unreadOnPages(numbers) : _l10n.unreadOnPhotos(numbers);
+    }
+    return pdf
+        ? _l10n.unreadOnPagesMore(numbers, more)
+        : _l10n.unreadOnPhotosMore(numbers, more);
+  }
+
   /// That one of them is being read again.
   String get rereading => pdf ? _l10n.rereadingPdf : _l10n.rereading;
 

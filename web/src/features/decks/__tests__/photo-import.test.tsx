@@ -158,6 +158,97 @@ describe("making more of a photo not read whole", () => {
   });
 });
 
+const readSet = "6c1f7e0a-0000-4000-8000-000000000009";
+
+describe("a photo with writing not read", () => {
+  const unread = [{ line: "2줄", kind: "handwriting", box: { x: 0.5, y: 0.1, w: 0.2, h: 0.1 } }];
+  const nothing = "글씨가 또렷하게 보이게 다시 찍거나 카드를 직접 적어 보세요";
+  const none: Answer = { status: 422, body: { error: "no_cards", unread } };
+  const line = () => screen.queryByRole("button", { name: /에 못 읽은 글씨가 있어요$/u });
+
+  /** Makes cards of two photos, the second answered as [second] says. */
+  async function two(second: Answer) {
+    const photos = answerByPhoto();
+    await choose(2);
+    await waitFor(() => {
+      expect(photos.sent).toHaveLength(2);
+    });
+    photos.release(1, { body: { cards: [card] } });
+    photos.release(2, second);
+    await heading(/카드 \d장을 만들었어요/u);
+  }
+
+  it("says of one photo with no card that it was not read, and what to do", async () => {
+    answer(none);
+    await choose(1);
+    await heading("이 사진을 읽지 못했어요");
+    expect(screen.getByRole("alert")).toHaveTextContent(nothing);
+    expect(document.body).not.toHaveTextContent("배울 내용을 찾지 못했어요");
+  });
+
+  it("says so in the notice of one photo of several with no card", async () => {
+    await two(none);
+    expect(screen.getByText(nothing)).toBeInTheDocument();
+    expect(line()).not.toBeInTheDocument();
+  });
+
+  it("has its panel and no line over it for a single photo", async () => {
+    answer({ body: { cards: [card], unread } });
+    await choose(1);
+    await heading("카드 1장을 만들었어요");
+    expect(screen.getByText("못 읽은 글씨가 1곳 있어요")).toBeInTheDocument();
+    expect(line()).not.toBeInTheDocument();
+  });
+
+  it("names the photo in one line over several, which opens its group and goes to it", async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    await two({ body: { cards: [river], unread } });
+    const group = screen.getByRole("button", { name: /^사진 2, 카드/u });
+    await userEvent.click(group);
+    expect(group).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(button("사진 2에 못 읽은 글씨가 있어요"));
+    expect(group).toHaveAttribute("aria-expanded", "true");
+    expect(scrolled).toHaveBeenCalledOnce();
+  });
+
+  it("counts the photos the line has no room to name", async () => {
+    // Room for this many characters, the layout jsdom does not have.
+    const wide = vi.spyOn(Element.prototype, "scrollWidth", "get").mockImplementation(function (
+      this: Element,
+    ) {
+      return this.textContent.length;
+    });
+    const room = vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(10);
+    answer({ body: { cards: [card], unread } });
+    await choose(3);
+    await heading(/카드 \d장을 만들었어요/u);
+    expect(button("사진 1, 2, 3에 못 읽은 글씨가 있어요")).toHaveTextContent(
+      "사진 1 외 2장에 못 읽은 글씨가 있어요",
+    );
+    wide.mockRestore();
+    room.mockRestore();
+  });
+
+  it.each([
+    ["says when there are more in its panel", [], true],
+    ["says nothing in its panel of one read again already", [readSet], false],
+  ])("with the month's rereads used up, %s", async (_, done, says) => {
+    server.use(
+      http.post(`${supabaseUrl}/rest/v1/rpc/reread_allowance`, () =>
+        HttpResponse.json([{ open: true, left_month: 0, done, available: [] }]),
+      ),
+    );
+    allowRefining({});
+    answer({ body: { cards: [card], set_id: readSet, unread } });
+    await choose(1);
+    await screen.findByRole("button", { name: "직접 적기" });
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(screen.queryByText(/^이번 달 다시 읽기를 다 썼어요/u) !== null).toBe(says);
+    expect(screen.queryByRole("button", { name: "다시 읽기" })).not.toBeInTheDocument();
+  });
+});
+
 async function gather(count: number) {
   const view = await open(deck);
   await addByHand();
@@ -227,7 +318,7 @@ function answerByPhoto() {
 }
 /** A photo's answer of one card asking [front]. */
 const cardOf = (front: string): Answer => ({ body: { cards: [{ ...card, front }] } });
-const heading = (name: string) => screen.findByRole("heading", { name });
+const heading = (name: string | RegExp) => screen.findByRole("heading", { name });
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 /** The button that edits the card asking [front]. */
 const cardButton = (front: string) =>
@@ -2322,9 +2413,12 @@ describe("a photo read again", () => {
     await heading("카드 2장을 만들었어요");
     await settle();
     expect(again()).not.toBeInTheDocument();
+    const why = () => screen.queryAllByText(/^이번 달 다시 읽기를 다 썼어요/u);
+    // The photo's panel over the cards says it too.
+    expect(why()).toHaveLength(1);
     await userEvent.click(button("원본 사진"));
     expect(again()).toBeDisabled();
-    expect(screen.getByText(/^이번 달 다시 읽기를 다 썼어요/u)).toBeInTheDocument();
+    expect(why()).toHaveLength(2);
   });
 });
 

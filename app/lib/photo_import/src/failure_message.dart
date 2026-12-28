@@ -8,6 +8,8 @@ String describePhotoImportFailure(
   bool pdf = false,
 }) => switch (failure) {
   PhotoRefused() when pdf => l10n.pageRefused,
+  NoCardsFound(unread: [_, ...]) when pdf => l10n.unreadNothingPdf,
+  NoCardsFound(unread: [_, ...]) => l10n.unreadNothing,
   NoCardsFound() when pdf => l10n.nothingToLearnPdf,
   ExtractionUnavailable() when pdf => l10n.pdfUnavailable,
   ExtractionBusy() ||
@@ -99,6 +101,11 @@ bool isRetakeable(PhotoImportFailure failure) => switch (failure) {
   bool pdf = false,
   String? unread,
 }) => switch (failure) {
+  // There was something to learn, so it is the photo that was not read.
+  NoCardsFound(unread: [_, ...]) => (
+    unread ?? l10n.photoUnread,
+    '${describePhotoImportFailure(l10n, failure, pdf: pdf)}\n${l10n.photoNotCounted}',
+  ),
   NoCardsFound() => (
     l10n.nothingToLearnTitle,
     '${pdf ? l10n.nothingToLearnPdf : l10n.nothingToLearnBody}\n${l10n.photoNotCounted}',
@@ -127,10 +134,14 @@ bool isRetakeable(PhotoImportFailure failure) => switch (failure) {
 
 /// The one reason [failures] share, in the order the photos have; one that says
 /// only that the reading failed where they differ, and that it cost nothing only
-/// where that is known of each.
+/// where that is known of each. Writing not read is the reason only where it is
+/// each photo's.
 PhotoImportFailure sharedFailure(List<PhotoImportFailure> failures) =>
     failures.map((failure) => failure.runtimeType).toSet().length == 1
-    ? failures.first
+    ? failures.firstWhere(
+        (failure) => failure is NoCardsFound && failure.unread.isEmpty,
+        orElse: () => failures.first,
+      )
     : failures.any((failure) => failure is NoAnswerInTime)
     ? const NoAnswerInTime()
     : const ModelFailed();

@@ -2142,6 +2142,32 @@ void main() {
       },
     );
 
+    testWidgets('a page that was not read is said of as a page', (
+      tester,
+    ) async {
+      final import = await open(tester, plus);
+      await import.openPdf([FakePdf()]);
+      await import.page(2);
+      await tester.tap(_shown('Make cards'));
+      await import.frames();
+      import.client.fail(
+        const NoCardsFound(
+          unread: [UnreadPlace(line: 'a note', kind: 'note')],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(_shown("Couldn't read page 2"), findsOneWidget);
+      expect(
+        _shown(
+          'Choose a page with clearer writing, or write the cards yourself\n'
+          "It didn't use up a photo",
+        ),
+        findsOneWidget,
+      );
+      await import.close();
+    });
+
     testWidgets(
       'where a page holds nothing to learn, another is chosen of the same file, which is closed with the screen',
       (tester) async {
@@ -2622,12 +2648,14 @@ void main() {
         final import = await open(tester, available: const <String>{}, left: 0);
         expect(_shown('Read again'), findsNothing);
         expect(_shown('Type it in'), findsOneWidget);
+        final why = _shown(
+          "You have used up this month's rereads\nAvailable again on January 1",
+        );
+        expect(why, findsOneWidget, reason: 'the panel says it too');
         await import.tap(_shown('Original photo'));
         expect(tester.widget<AppButton>(underPhoto).onPressed, isNull);
         expect(
-          _shown(
-            "You have used up this month's rereads\nAvailable again on January 1",
-          ),
+          find.descendant(of: find.byType(RereadFooter), matching: why),
           findsOneWidget,
         );
         await import.close();
@@ -2753,6 +2781,172 @@ void main() {
         await expectKept(tester, import, findsNothing);
       },
     );
+  });
+
+  group('a photo with writing not read', () {
+    const note = UnreadPlace(line: 'a note', kind: 'note');
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    const nothing =
+        'Retake it so the writing is clear, or write the cards yourself';
+
+    /// Takes [count] photos, refining open, those at [unread] holding a place
+    /// not read, each giving a card.
+    Future<_Import> open(
+      WidgetTester tester, {
+      required int count,
+      required Set<int> unread,
+      RereadAllowance? rereads,
+    }) async {
+      final import = await _Import.open(tester);
+      import.refiner.standing = (
+        open: true,
+        notes: false,
+        setLimit: 10,
+        used: 0,
+      );
+      import.client.rereads = rereads;
+      if (count == 1) {
+        await import.shoot();
+      } else {
+        await import.pickSeveral(count);
+      }
+      // Three are read at once, so each is named as it is sent.
+      for (var i = 0; i < count; i++) {
+        import.calls(i)
+          ..setId = 'set$i'
+          ..unread = unread.contains(i) ? const [note] : const [];
+        await import.answerCall(i, {'w$i': 'm$i'});
+      }
+      await tester.pumpAndSettle();
+      return import;
+    }
+
+    testWidgets('no card of one photo says it was not read, and what to do', (
+      tester,
+    ) async {
+      final import = await _Import.open(tester);
+      await import.shoot();
+      import.client.fail(const NoCardsFound(unread: [note]));
+      await tester.pumpAndSettle();
+
+      expect(_shown("Couldn't read this photo"), findsOneWidget);
+      expect(_shown("$nothing\nIt didn't use up a photo"), findsOneWidget);
+      expect(_shown(l10n.nothingToLearnTitle), findsNothing);
+      await import.close();
+    });
+
+    testWidgets('one of several that gave no card says so in its notice', (
+      tester,
+    ) async {
+      final import = await _Import.open(tester);
+      await import.pickSeveral(2);
+      await import.answerCall(0, {'chat': 'cat'});
+      import.calls(1).answer.completeError(const NoCardsFound(unread: [note]));
+      await tester.pumpAndSettle();
+
+      expect(_shown(nothing), findsOneWidget);
+      expect(_shownContaining('Unread writing in'), findsNothing);
+      await import.close();
+    });
+
+    testWidgets('a single photo has its panel and no line over it', (
+      tester,
+    ) async {
+      final import = await open(tester, count: 1, unread: const {0});
+
+      expect(_shown(l10n.unreadPlaces(1)), findsOneWidget);
+      expect(_shownContaining('Unread writing in'), findsNothing);
+      await import.close();
+    });
+
+    testWidgets(
+      'one line over several photos names them and goes to the first panel',
+      (tester) async {
+        final import = await open(tester, count: 6, unread: const {4, 5});
+        // Wide enough to name both in the tests' font, and short enough that
+        // the panel starts out of sight.
+        tester.view.physicalSize = const Size(800, 640);
+        await tester.pumpAndSettle();
+        expect(_shown('Unread writing in photos: 5, 6'), findsOneWidget);
+        expect(_shown(l10n.unreadPlaces(1)), findsNothing);
+
+        await import.tap(_shown('Unread writing in photos: 5, 6'));
+
+        expect(_shown(l10n.unreadPlaces(1)).hitTestable(), findsWidgets);
+        await import.close();
+      },
+    );
+
+    testWidgets('the line opens a collapsed group, and goes once all are '
+        'written', (tester) async {
+      final import = await open(tester, count: 2, unread: const {1});
+      tester.view.physicalSize = const Size(800, 1400);
+      await tester.pumpAndSettle();
+      await import.tap(find.bySemanticsLabel('Photo 2, 1 card'));
+      expect(_shown('w1'), findsNothing);
+
+      await import.tap(_shown('Unread writing in photos: 2'));
+      expect(_shown('w1'), findsOneWidget);
+
+      await import.tap(_shown('Type it in'));
+      await tester.enterText(find.byType(TextField), 'a word');
+      await tester.pump();
+      await import.tap(_shown('Make cards'));
+      import.refiner.calls.single.answer.complete(
+        Refinement(
+          added: [
+            (from: null, cells: [TextCell.literal(front: 'a', back: 'b')]),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(import.imports.job!.listed.last.unread, isEmpty);
+      expect(_shownContaining('Unread writing in'), findsNothing);
+      await import.close();
+    });
+
+    testWidgets('where the numbers have no room the rest are counted', (
+      tester,
+    ) async {
+      final import = await open(
+        tester,
+        count: 6,
+        unread: const {0, 1, 2, 3, 4, 5},
+      );
+      tester.view.physicalSize = const Size(360, 1400);
+      await tester.pumpAndSettle();
+
+      final line = _shownContaining('Unread writing in photos: 1');
+      expect(line, findsOneWidget);
+      expect(_shownContaining('more'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Unread writing in photos: 1, 2, 3, 4, 5, 6'),
+        findsOneWidget,
+        reason: 'a screen reader hears them all',
+      );
+      await import.close();
+    });
+
+    for (final (name, done, says) in [
+      ('used up, its panel says when there are more', <String>{}, true),
+      ('read again already, its panel says nothing of it', {'set0'}, false),
+    ]) {
+      testWidgets('with the rereads $name', (tester) async {
+        final import = await open(
+          tester,
+          count: 1,
+          unread: const {0},
+          rereads: (open: true, leftMonth: 0, done: done, available: const {}),
+        );
+        final usedUp =
+            "${l10n.rereadUsedUpMonth}\n${l10n.photosBackOn(DateTime(2027))}";
+
+        expect(_shown(usedUp), says ? findsOneWidget : findsNothing);
+        expect(_shown('Read again'), findsNothing);
+        expect(_shown('Type it in'), findsOneWidget);
+        await import.close();
+      });
+    }
   });
 
   group('photo source', () {

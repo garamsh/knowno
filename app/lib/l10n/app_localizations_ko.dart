@@ -1586,6 +1586,32 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get unreadNothing => '글씨가 또렷하게 보이게 다시 찍거나 카드를 직접 적어 보세요';
+
+  @override
+  String get unreadNothingPdf => '글씨가 또렷하게 보이는 쪽을 고르거나 카드를 직접 적어 보세요';
+
+  @override
+  String unreadOnPhotos(String numbers) {
+    return '사진 $numbers에 못 읽은 글씨가 있어요';
+  }
+
+  @override
+  String unreadOnPhotosMore(String numbers, int count) {
+    return '사진 $numbers 외 $count장에 못 읽은 글씨가 있어요';
+  }
+
+  @override
+  String unreadOnPages(String numbers) {
+    return '$numbers쪽에 못 읽은 글씨가 있어요';
+  }
+
+  @override
+  String unreadOnPagesMore(String numbers, int count) {
+    return '$numbers쪽 외 $count쪽에 못 읽은 글씨가 있어요';
+  }
+
+  @override
   String get unreadWrite => '직접 적기';
 
   @override
