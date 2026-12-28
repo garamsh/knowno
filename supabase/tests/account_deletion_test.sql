@@ -1,7 +1,7 @@
 -- Account deletion: deleting a user from auth.users, as the delete-account function does, leaves
 -- no row holding that user's id in any table, and leaves every other user's rows.
 begin;
-select plan(7);
+select plan(8);
 
 -- A and B each own a row in every table, report, block and copy each other, and B holds a card
 -- copied from A's deck.
@@ -56,6 +56,7 @@ insert into public.user_blocks (blocker_id, blocked_id) values
 insert into public.deck_copies (deck_id, user_id) values
   ('d0000000-0000-4000-8000-00000000000b', '00000000-0000-4000-8000-00000000000a'),
   ('d0000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-00000000000b');
+insert into public.deck_user_counts (deck_id, users) select id, 10 from public.decks;
 
 insert into public.card_memories (user_id, card_id, model, stability, stability_fast, difficulty,
   last_review, due, review_count, updated_at)
@@ -88,9 +89,9 @@ $$;
 
 select results_eq(
   $$select tablename::text collate "default" from pg_tables where schemaname = 'public' order by 1$$,
-  array['card_memories', 'card_reports', 'card_states', 'cards', 'deck_copies', 'deck_reports', 'decks',
-    'extraction_usage', 'media', 'profiles', 'reviews', 'schedule_models', 'study_goals',
-    'study_settings', 'user_blocks'],
+  array['card_memories', 'card_reports', 'card_states', 'cards', 'deck_copies', 'deck_reports',
+    'deck_user_counts', 'decks', 'extraction_usage', 'media', 'profiles', 'reviews',
+    'schedule_models', 'study_goals', 'study_settings', 'user_blocks'],
   'these are every table in public, so a new table fails here until this test covers it');
 
 select is_empty(
@@ -128,6 +129,10 @@ select results_eq(
   $$select id, origin_deck_id from public.cards order by id$$,
   $$values ('c0000000-0000-4000-8000-00000000000b'::uuid, null::uuid), ('c0000000-0000-4000-8000-000000000011'::uuid, 'd0000000-0000-4000-8000-00000000000a'::uuid)$$,
   'the card B copied from A''s deck stays B''s');
+
+select results_eq(
+  $$select deck_id from public.deck_user_counts$$, $$select id from public.decks$$,
+  'the number of users of A''s deck went with the deck, and that of B''s stays');
 
 select * from finish();
 rollback;
