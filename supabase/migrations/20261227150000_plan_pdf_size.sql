@@ -4,6 +4,10 @@
 -- them is unaffected. No table or row changes.
 --
 -- A function's returned columns cannot be replaced, so it is dropped and created again.
+--
+-- Revert, run once against production: drop the function, then create it and grant it as
+-- `20261227110000_plan_photo_limits.sql` does. That comes before
+-- `private.revert_photo_terms()`, which drops the table this reads: every call would fail after it.
 drop function public.plan_photo_limits();
 
 -- One row for `free`, then one for `pro`: the photos of the plan's version a term beginning now
