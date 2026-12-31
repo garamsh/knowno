@@ -163,7 +163,7 @@ void main() {
     // meant to.
     const opens = {
       'lib/design/app_sheet.dart',
-      'lib/design/mascot_dialog.dart',
+      'lib/photo_import/src/mascot_dialog.dart',
     };
     for (final path in opens) {
       expect(modal.hasMatch(sources[path] ?? ''), isTrue, reason: path);

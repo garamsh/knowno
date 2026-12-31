@@ -1,14 +1,18 @@
-part of 'home_grass.dart';
+import 'package:flutter/material.dart';
+
+import '../../design/home_grass.dart';
+import '../../design/mascot.dart';
+import '../../design/theme.dart';
 
 /// A plant of [CardMeadow]: where its root stands and how large it is drawn.
 typedef _Planted = ({
-  _Plant plant,
+  GrassPlant plant,
   double x,
   double y,
   double scaleX,
   double scaleY,
-  _Ink ink,
-  _Ink? flower,
+  GrassInk ink,
+  GrassInk? flower,
 });
 
 /// The width the meadow was drawn at, which a narrower card cuts at its sides,
@@ -18,171 +22,171 @@ const _meadowCrest = 22.0;
 
 const List<_Planted> _onRidge = [
   (
-    plant: _Plant.grassLow,
+    plant: GrassPlant.grassLow,
     x: 12,
     y: 43,
     scaleX: 1,
     scaleY: 0.96,
-    ink: _Ink.grass1,
+    ink: GrassInk.grass1,
     flower: null,
   ),
   (
-    plant: _Plant.mound,
+    plant: GrassPlant.mound,
     x: 30,
     y: 38.8,
     scaleX: 1.2,
     scaleY: 1.05,
-    ink: _Ink.grass3,
+    ink: GrassInk.grass3,
     flower: null,
   ),
   (
-    plant: _Plant.grassTall,
+    plant: GrassPlant.grassTall,
     x: 50,
     y: 34.8,
     scaleX: 0.85,
     scaleY: 0.9,
-    ink: _Ink.grass2,
+    ink: GrassInk.grass2,
     flower: null,
   ),
   (
-    plant: _Plant.grassLow,
+    plant: GrassPlant.grassLow,
     x: 70,
     y: 31.4,
     scaleX: -0.8,
     scaleY: 0.7,
-    ink: _Ink.grass1,
+    ink: GrassInk.grass1,
     flower: null,
   ),
   (
-    plant: _Plant.grassLow,
+    plant: GrassPlant.grassLow,
     x: 96,
     y: 28,
     scaleX: 0.7,
     scaleY: 0.6,
-    ink: _Ink.grass3,
+    ink: GrassInk.grass3,
     flower: null,
   ),
   (
-    plant: _Plant.grassLow,
+    plant: GrassPlant.grassLow,
     x: 236,
     y: 27.8,
     scaleX: 0.75,
     scaleY: 0.65,
-    ink: _Ink.grass2,
+    ink: GrassInk.grass2,
     flower: null,
   ),
   (
-    plant: _Plant.grassTall,
+    plant: GrassPlant.grassTall,
     x: 262,
     y: 31.1,
     scaleX: -0.8,
     scaleY: 0.95,
-    ink: _Ink.grass3,
+    ink: GrassInk.grass3,
     flower: null,
   ),
   (
-    plant: _Plant.grassTall,
+    plant: GrassPlant.grassTall,
     x: 282,
     y: 34.4,
     scaleX: 1.1,
     scaleY: 1.15,
-    ink: _Ink.grass1,
+    ink: GrassInk.grass1,
     flower: null,
   ),
   (
-    plant: _Plant.grassLow,
+    plant: GrassPlant.grassLow,
     x: 300,
     y: 38,
     scaleX: -0.7,
     scaleY: 0.7,
-    ink: _Ink.grass2,
+    ink: GrassInk.grass2,
     flower: null,
   ),
   (
-    plant: _Plant.mound,
+    plant: GrassPlant.mound,
     x: 322,
     y: 43,
     scaleX: 1.1,
     scaleY: 0.95,
-    ink: _Ink.grass3,
+    ink: GrassInk.grass3,
     flower: null,
   ),
 ];
 
 const List<_Planted> _onSlope = [
   (
-    plant: _Plant.flowerTulip,
+    plant: GrassPlant.flowerTulip,
     x: 46,
     y: 64,
     scaleX: 1.05,
     scaleY: 1.05,
-    ink: _Ink.grass2,
-    flower: _Ink.flowerY,
+    ink: GrassInk.grass2,
+    flower: GrassInk.flowerY,
   ),
   (
-    plant: _Plant.grassLow,
+    plant: GrassPlant.grassLow,
     x: 60,
     y: 66,
     scaleX: 1,
     scaleY: 0.95,
-    ink: _Ink.grass1,
+    ink: GrassInk.grass1,
     flower: null,
   ),
   (
-    plant: _Plant.grassLow,
+    plant: GrassPlant.grassLow,
     x: 98,
     y: 54,
     scaleX: 0.7,
     scaleY: 0.6,
-    ink: _Ink.grass2,
+    ink: GrassInk.grass2,
     flower: null,
   ),
   (
-    plant: _Plant.grassLow,
+    plant: GrassPlant.grassLow,
     x: 244,
     y: 55,
     scaleX: -0.75,
     scaleY: 0.6,
-    ink: _Ink.grass2,
+    ink: GrassInk.grass2,
     flower: null,
   ),
   (
-    plant: _Plant.flowerDaisy,
+    plant: GrassPlant.flowerDaisy,
     x: 284,
     y: 64,
     scaleX: 1.05,
     scaleY: 1.05,
-    ink: _Ink.grass2,
-    flower: _Ink.flowerW,
+    ink: GrassInk.grass2,
+    flower: GrassInk.flowerW,
   ),
   (
-    plant: _Plant.grassLow,
+    plant: GrassPlant.grassLow,
     x: 270,
     y: 67,
     scaleX: 0.95,
     scaleY: 0.9,
-    ink: _Ink.grass1,
+    ink: GrassInk.grass1,
     flower: null,
   ),
 ];
 
 const List<_Planted> _atFeet = [
   (
-    plant: _Plant.grassLow,
+    plant: GrassPlant.grassLow,
     x: 129,
     y: 27,
     scaleX: 0.8,
     scaleY: 0.65,
-    ink: _Ink.grass2,
+    ink: GrassInk.grass2,
     flower: null,
   ),
   (
-    plant: _Plant.grassLow,
+    plant: GrassPlant.grassLow,
     x: 206,
     y: 28,
     scaleX: -0.8,
     scaleY: 0.6,
-    ink: _Ink.grass3,
+    ink: GrassInk.grass3,
     flower: null,
   ),
 ];
@@ -262,18 +266,18 @@ class _MeadowPainter extends CustomPainter {
     if (ground) {
       final foot = size.height + _meadowCrest;
       _plant(canvas, _onRidge);
-      void hill(Path top, _Ink meadow) => canvas.drawPath(
+      void hill(Path top, GrassInk meadow) => canvas.drawPath(
         top
           ..lineTo(_meadowWidth + 2, foot)
           ..lineTo(-2, foot)
           ..close(),
-        Paint()..color = meadow._of(brightness),
+        Paint()..color = meadow.of(brightness),
       );
       hill(
         Path()
           ..moveTo(-2, 44)
           ..quadraticBezierTo(167, 0, 336, 44),
-        _Ink.meadow1,
+        GrassInk.meadow1,
       );
       hill(
         Path()
@@ -281,14 +285,14 @@ class _MeadowPainter extends CustomPainter {
           ..cubicTo(40, 52, 84, 50, 130, 55)
           ..cubicTo(190, 61, 236, 46, 284, 51)
           ..cubicTo(306, 53, 322, 58, 336, 64),
-        _Ink.meadow2,
+        GrassInk.meadow2,
       );
       hill(
         Path()
           ..moveTo(-2, 116)
           ..cubicTo(50, 102, 96, 118, 150, 112)
           ..cubicTo(214, 106, 262, 98, 336, 112),
-        _Ink.meadow3,
+        GrassInk.meadow3,
       );
     }
     _plant(canvas, plants);
@@ -301,7 +305,7 @@ class _MeadowPainter extends CustomPainter {
         ..save()
         ..translate(x, y)
         ..scale(scaleX, scaleY);
-      _paintPlant(canvas, plant, ink, flower, brightness);
+      paintPlant(canvas, plant, ink, flower, brightness);
       canvas.restore();
     }
   }

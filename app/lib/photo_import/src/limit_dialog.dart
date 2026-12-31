@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
-import '../../design/mascot_dialog.dart';
 import '../../l10n/app_localizations.dart';
+import 'mascot_dialog.dart';
 import 'photo_imports.dart';
 
 /// Says over [context] that the plan stops what was just pressed, as [said],

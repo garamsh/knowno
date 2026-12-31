@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../l10n/app_localizations.dart';
-import 'app_button.dart';
-import 'home_grass.dart';
-import 'mascot.dart';
-import 'theme.dart';
-import 'word_break.dart';
+import '../../design/app_button.dart';
+import '../../design/mascot.dart';
+import '../../design/theme.dart';
+import '../../design/word_break.dart';
+import '../../l10n/app_localizations.dart';
+import 'card_meadow.dart';
 
 /// Opens over the current screen or sheet the card on which the mascot says
 /// that a limit is met: [title], [line] under it, read as one where it is of
