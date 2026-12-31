@@ -1027,7 +1027,7 @@ void main() {
         expect(bar(), closeTo(1 / 3, 1e-9));
 
         await import.answerCall(2, {'oiseau': 'bird'});
-        expect(_shown("Couldn't read 1 photo"), findsOneWidget);
+        expect(_shown('No cards from photos: 1'), findsOneWidget);
         expect(find.byType(LinearProgressIndicator), findsNothing);
         await import.close();
       },
@@ -1042,7 +1042,7 @@ void main() {
         await import.frames();
         import.calls(1).answer.completeError(const ModelFailed());
         await import.answerCall(2, {'oiseau': 'bird'});
-        expect(_shown("Couldn't read 2 photos"), findsOneWidget);
+        expect(_shown('No cards from photos: 1, 2'), findsOneWidget);
         expect(_shown('Try again'), findsOneWidget);
         expect(_shownContaining("It didn't use up a photo"), findsNothing);
         await import.close();
@@ -1059,7 +1059,7 @@ void main() {
         expect(import.client.calls, hasLength(3), reason: 'the rest go on');
         await import.answerCall(1, {'chien': 'dog'});
         await import.answerCall(2, {'oiseau': 'bird'});
-        expect(_shown("Couldn't read 1 photo"), findsOneWidget);
+        expect(_shown('No cards from photos: 1'), findsOneWidget);
         expect(_shown("It didn't use up a photo"), findsOneWidget);
 
         await tester.tap(_shown('Try again'));
@@ -1095,7 +1095,7 @@ void main() {
             .answer
             .completeError(ExtractionOffline(Exception('down')));
         await import.frames();
-        expect(_shown("Couldn't read 2 photos"), findsOneWidget);
+        expect(_shown('No cards from photos: 1, 3'), findsOneWidget);
 
         await import.tap(_shown('Try again'));
         expect(
@@ -1124,7 +1124,7 @@ void main() {
         import.calls(0).answer.completeError(const NoCardsFound());
         import.calls(1).answer.completeError(const ModelFailed());
         await import.answerCall(2, {'oiseau': 'bird'});
-        expect(_shown("Couldn't read 2 photos"), findsOneWidget);
+        expect(_shown('No cards from photos: 1, 2'), findsOneWidget);
 
         await import.tap(_shown('Try again'));
         expect(
@@ -1139,7 +1139,10 @@ void main() {
         await import.tap(_shown('Try again'));
         await import.answerCall(4, {'chien': 'dog'});
         await tester.pumpAndSettle();
-        expect(_shown("Couldn't read 1 photo"), findsOneWidget);
+        // By its place among those picked, and so are the groups of the rest.
+        expect(_shown('No cards from photos: 1'), findsOneWidget);
+        expect(_shown('Photo 2'), findsOneWidget);
+        expect(_shown('Photo 3'), findsOneWidget);
         expect(_shownContaining('No cards found'), findsOneWidget);
         expect(_shown('Try again'), findsNothing);
         expect(_shown('Remove'), findsOneWidget);
@@ -2724,9 +2727,50 @@ void main() {
         expect(_shown('Made 1 card'), findsOneWidget);
         expect(_shown('Undo'), findsNothing);
         expect(_shown('Read again'), findsNothing);
+        expect(
+          _shown('This photo was already read again'),
+          findsOneWidget,
+          reason: 'the panel says why it is gone',
+        );
+        await import.tap(_shown('Original photo'));
+        expect(underPhoto, findsNothing);
+        expect(
+          find.descendant(
+            of: find.byType(RereadFooter),
+            matching: _shown('This photo was already read again'),
+          ),
+          findsOneWidget,
+        );
         await import.close();
       },
     );
+
+    testWidgets('brings the first of the new cards into sight', (tester) async {
+      final import = await _Import.open(tester);
+      import.client.rereads = (
+        open: true,
+        leftMonth: 10,
+        done: const <String>{},
+        available: const {'set'},
+      );
+      tester.view.physicalSize = const Size(400, 640);
+      await import.shoot();
+      import.calls(0)
+        ..setId = 'set'
+        ..unread = const [UnreadPlace(line: 'a note', kind: 'note')];
+      import.client.answer({for (var i = 0; i < 8; i++) 'old$i': 'o'});
+      await tester.pumpAndSettle();
+      // The panel, which goes with the place it tells of, at the top.
+      await tester.drag(find.byType(ListView), const Offset(0, -60));
+      await tester.pumpAndSettle();
+
+      await import.tap(_shown('Read again'));
+      import.client.answer({for (var i = 0; i < 8; i++) 'new$i': 'n'});
+      await tester.pumpAndSettle();
+
+      expect(_shown('new0').hitTestable(), findsOneWidget);
+      await import.close();
+    });
 
     testWidgets(
       'over the cards only beside a place not read, with refining closed too, and gone once refused for good',
@@ -2950,6 +2994,17 @@ void main() {
       await import.close();
     });
 
+    testWidgets('a new note with photos not to be read names no other way '
+        'to add cards', (tester) async {
+      final import = await _Import.open(tester, deck: (_) => null);
+      await import.shoot();
+      import.client.fail(const ExtractionUnavailable());
+      await tester.pumpAndSettle();
+
+      expect(_shown("Can't make cards from photos right now."), findsOneWidget);
+      await import.close();
+    });
+
     testWidgets('no card of a photo for a new note asks for none to be '
         'typed, having no way to', (tester) async {
       final import = await _Import.open(tester, deck: (_) => null);
@@ -3007,6 +3062,11 @@ void main() {
         await import.tap(_shown('Unread writing in photos: 5, 6'));
 
         expect(_shown(l10n.unreadPlaces(1)).hitTestable(), findsWidgets);
+        expect(
+          _shown('Photo 5').hitTestable(),
+          findsOneWidget,
+          reason: 'its heading says which photo this is',
+        );
         await import.close();
       },
     );
@@ -5054,7 +5114,7 @@ void main() {
         );
         expect(_shown('chat'), findsOneWidget);
         await import.tap(_shown('Remove'));
-        expect(_shown("Couldn't read 1 photo"), findsNothing);
+        expect(_shownContaining('No cards from photos'), findsNothing);
         expect(import.hasPopped, isFalse);
         expect(import.imports.job?.list?.cardCount, 1);
         await import.close();

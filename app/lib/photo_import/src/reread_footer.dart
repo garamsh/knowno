@@ -10,7 +10,8 @@ import 'source_words.dart';
 
 /// "다시 읽기" under a photo full screen, which closes it and reads [photo]
 /// again, over what that does; faint, over why, once the month's are used up;
-/// nothing where the photo cannot be read again.
+/// that the photo was read again, once it was; nothing where it cannot be read
+/// again for any other reason.
 class RereadFooter extends StatelessWidget {
   const RereadFooter({
     super.key,
@@ -33,8 +34,15 @@ class RereadFooter extends StatelessWidget {
     builder: (context, _) {
       final l10n = AppLocalizations.of(context);
       final can = job.canReread(photo);
-      if (!can && !job.rereadsUsedUp(photo)) return const SizedBox.shrink();
-      final said = can ? words.rereadBody : describeRereadUsedUp(l10n, now());
+      final already = job.rereadAlready(photo);
+      if (!can && !already && !job.rereadsUsedUp(photo)) {
+        return const SizedBox.shrink();
+      }
+      final said = can
+          ? words.rereadBody
+          : already
+          ? words.rereadAlready
+          : describeRereadUsedUp(l10n, now());
       return SafeArea(
         top: false,
         child: Padding(
@@ -57,16 +65,17 @@ class RereadFooter extends StatelessWidget {
                   color: AppColors.of(context).muted,
                 ),
               ),
-              AppButton(
-                label: l10n.reread,
-                variant: AppButtonVariant.flat,
-                onPressed: !can || job.changing || job.reading
-                    ? null
-                    : () {
-                        Navigator.of(context).pop();
-                        job.rereadPhoto(photo);
-                      },
-              ),
+              if (!already)
+                AppButton(
+                  label: l10n.reread,
+                  variant: AppButtonVariant.flat,
+                  onPressed: !can || job.changing || job.reading
+                      ? null
+                      : () {
+                          Navigator.of(context).pop();
+                          job.rereadPhoto(photo);
+                        },
+                ),
             ],
           ),
         ),

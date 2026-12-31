@@ -10,11 +10,15 @@ import 'study_repository.dart';
 import 'study_time.dart';
 import 'today.dart';
 
-/// The first study day whose goal is kept: the day the privacy policy that
-/// names it takes effect. A seam: the tests move it, since their days are
-/// earlier.
+/// The first study day whose goal, counted from the daily minutes, is kept: one
+/// that never comes, so none is, and a day with an answer counts as met
+/// (ADR 0368). A seam: the tests move it.
 @visibleForTesting
-DateTime firstGoalDay = DateTime.utc(2027, 1, 4);
+DateTime firstGoalDay = neverGoalDay;
+
+/// The date [firstGoalDay] stands at while no goal is kept.
+@visibleForTesting
+final neverGoalDay = DateTime.utc(9999);
 
 /// Whether the goal of the study day of [date] is kept.
 bool keepsGoal(DateTime date) => !date.isBefore(firstGoalDay);

@@ -1586,10 +1586,10 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get unreadNothing => '글씨가 또렷하게 보이게 다시 찍거나​ 카드를 직접 적어 보세요';
+  String get unreadNothing => '글씨가 또렷하게 보이게 다시 찍거나​ 카드를 직접 적어 보세요';
 
   @override
-  String get unreadNothingPdf => '글씨가 또렷하게 보이는 쪽을 고르거나​ 카드를 직접 적어 보세요';
+  String get unreadNothingPdf => '글씨가 또렷하게 보이는 쪽을 고르거나​ 카드를 직접 적어 보세요';
 
   @override
   String get unreadRetake => '글씨가 또렷하게 보이게 다시 찍어 보세요';
@@ -3125,4 +3125,36 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get rereadUsedUpDay => '오늘 다시 읽기를 다 썼어요';
+
+  @override
+  String noCardsFromPhotos(String numbers) {
+    return '사진 $numbers에서 카드를 만들지 못했어요';
+  }
+
+  @override
+  String noCardsFromPhotosMore(String numbers, int count) {
+    return '사진 $numbers 외 $count장에서 카드를 만들지 못했어요';
+  }
+
+  @override
+  String noCardsFromPages(String numbers) {
+    return '$numbers쪽에서 카드를 만들지 못했어요';
+  }
+
+  @override
+  String noCardsFromPagesMore(String numbers, int count) {
+    return '$numbers쪽 외 $count쪽에서 카드를 만들지 못했어요';
+  }
+
+  @override
+  String get rereadAlready => '이 사진은 이미 다시 읽었어요';
+
+  @override
+  String get rereadAlreadyPdf => '이 쪽은 이미 다시 읽었어요';
+
+  @override
+  String get extractionUnavailableUnwritten => '지금은 사진으로 카드를 만들 수 없어요.';
+
+  @override
+  String get pdfUnavailableUnwritten => '지금은 PDF로 카드를 만들 수 없어요.';
 }

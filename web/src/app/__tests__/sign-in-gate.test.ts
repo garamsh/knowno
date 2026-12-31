@@ -12,7 +12,15 @@ import { supabaseUnreachable } from "@/testing/mocks/handlers";
 import { server } from "@/testing/mocks/server";
 import { signedInCookies } from "@/testing/session";
 
-const publicRoutes = ["/login", "/auth/callback", "/terms", "/privacy", "/api/health"];
+const publicRoutes = [
+  "/login",
+  "/auth/callback",
+  "/terms",
+  "/privacy",
+  "/terms/2027-01-04",
+  "/privacy/2027-01-04",
+  "/api/health",
+];
 
 /** Every URL the app routes: one per page.tsx or route.ts under src/app. */
 function appRoutes(): string[] {

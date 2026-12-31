@@ -15,16 +15,16 @@ const head = [
   { label: "가입", width: "116px" },
   { label: "마지막 학습", width: "116px" },
   { label: "요금제", width: "88px" },
-  { label: "이번 달 사진", align: "end", width: "104px" },
   { label: "노트", align: "end", width: "64px" },
   { label: "카드", align: "end", width: "72px" },
+  { label: "이번 달 사진", align: "end", width: "104px" },
   { label: "상태", width: "128px" },
 ] as const;
 
 /**
  * A page of the users' list as a table (ADR 0181): a box to pick the user by, their email, which
- * opens their details beside the list, sign-up and last study to the minute, plan, this month's
- * photos, notes, cards and state; under it what marks the picked ones as test accounts, then the
+ * opens their details beside the list, sign-up and last study to the minute, plan, notes,
+ * cards, this month's photos and state; under it what marks the picked ones as test accounts, then the
  * pager.
  */
 export function UserTable({
@@ -100,16 +100,16 @@ export function UserTable({
                     )}
                   </td>
                   <td className={cellClass({ align: "end" })}>
-                    <CellLabel>이번 달 사진</CellLabel>
-                    {user.monthPhotos.toLocaleString("ko-KR")}
-                  </td>
-                  <td className={cellClass({ align: "end" })}>
                     <CellLabel>노트</CellLabel>
                     {user.decks.toLocaleString("ko-KR")}
                   </td>
                   <td className={cellClass({ align: "end" })}>
                     <CellLabel>카드</CellLabel>
                     {user.cards.toLocaleString("ko-KR")}
+                  </td>
+                  <td className={cellClass({ align: "end" })}>
+                    <CellLabel>이번 달 사진</CellLabel>
+                    {user.monthPhotos.toLocaleString("ko-KR")}
                   </td>
                   <td className={cellClass()}>
                     <span className="inline-flex items-center gap-1">
