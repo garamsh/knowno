@@ -28,13 +28,13 @@ void main() {
         expect(tester.getRect(shownText('Name')).bottom, lessThan(field.top));
         expect(find.text('A short name'), findsOneWidget);
         expect(
-          tester.getRect(shownText('Enter a name')).top,
+          tester.getRect(find.text('Enter a name')).top,
           greaterThan(tester.getRect(find.text('A short name')).bottom),
         );
         expect(field.height, greaterThanOrEqualTo(AppSize.field));
         expect(
-          tester.widget<Text>(shownText('Enter a name')).style?.color ??
-              DefaultTextStyle.of(tester.element(shownText('Enter a name')))
+          tester.widget<Text>(find.text('Enter a name')).style?.color ??
+              DefaultTextStyle.of(tester.element(find.text('Enter a name')))
                   .style
                   .color,
           colors.dontKnowText,
@@ -54,8 +54,13 @@ void main() {
     );
   }
 
-  testWidgets('an error breaks between words, not inside one', (tester) async {
-    await pumpComponent(tester, const AppTextField(errorText: 'Enter a name'));
+  testWidgets('an error asked to keep its words breaks only between them', (
+    tester,
+  ) async {
+    await pumpComponent(
+      tester,
+      const AppTextField(errorText: 'Enter a name', keepErrorWords: true),
+    );
 
     expect(find.text(keepWords('Enter a name')), findsOneWidget);
   });

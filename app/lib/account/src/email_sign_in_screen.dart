@@ -196,6 +196,7 @@ class _EmailSignInScreenState extends ConsumerState<EmailSignInScreen> {
                       keyboardType: TextInputType.emailAddress,
                       autofillHints: const [AutofillHints.email],
                       textInputAction: TextInputAction.done,
+                      keepErrorWords: true,
                       errorText: _addressInvalid
                           ? l10n.emailAddressInvalid
                           : message,
@@ -226,6 +227,7 @@ class _EmailSignInScreenState extends ConsumerState<EmailSignInScreen> {
                           FilteringTextInputFormatter.digitsOnly,
                           LengthLimitingTextInputFormatter(_codeFieldMaxLength),
                         ],
+                        keepErrorWords: true,
                         errorText: message,
                         onChanged: (code) {
                           // A code that arrives whole, pasted or filled by the
