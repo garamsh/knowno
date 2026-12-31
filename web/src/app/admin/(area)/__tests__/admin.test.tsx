@@ -981,9 +981,9 @@ describe("the users pages", () => {
       "가입",
       "마지막 학습",
       "요금제",
-      "이번 달 사진",
       "노트",
       "카드",
+      "이번 달 사진",
       "상태",
     ]);
     expect(listedEmails()).toEqual([otherUser.email, testUser.email]);
@@ -994,9 +994,9 @@ describe("the users pages", () => {
       expect.stringMatching(/^가입 10\.15 \d{2}:\d{2}$/),
       expect.stringMatching(/^마지막 학습 10\.18 \d{2}:\d{2}$/),
       "요금제 무료",
-      "이번 달 사진 0",
       "노트 2",
       "카드 3",
+      "이번 달 사진 0",
       "상태 정지됨",
     ]);
     // The admin is on 스페셜, shown like any plan, with no hidden badge (ADR 0177).
@@ -1007,9 +1007,9 @@ describe("the users pages", () => {
       expect.stringMatching(/^가입 10\.01 \d{2}:\d{2}$/),
       "마지막 학습 없음",
       "요금제 스페셜",
-      "이번 달 사진 0",
       "노트 0",
       "카드 0",
+      "이번 달 사진 0",
       "상태 관리자",
     ]);
     expect(screen.getByRole("navigation", { name: "사용자 페이지" })).toHaveTextContent("1–2 / 2");
@@ -2270,7 +2270,7 @@ describe("a user's gifts", () => {
     const { user, sheet } = opened;
     await fill(opened, "3");
     await user.click(sheet.getByRole("button", { name: "지급" }));
-    expect(await sheet.findByText(/서버에 연결할 수 없어요/)).toBeInTheDocument();
+    expect(await sheet.findByText(/지급 목록을 먼저 확인해 주세요/)).toBeInTheDocument();
     // The sheet stays with what was typed.
     expect(sheet.getByRole("spinbutton")).toHaveValue(3);
     expect(sheet.getByRole("textbox", { name: "이유 (관리자만 봐요)" })).toHaveValue("늦은 답");
