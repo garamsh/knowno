@@ -3,8 +3,10 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/study/src/card_preview_screen.dart';
-import 'package:knowno/design/screen_skeleton.dart' show ScreenTitle;
+import 'package:knowno/design/screen_skeleton.dart'
+    show ScreenHeader, ScreenTitle;
 import 'package:knowno/design/theme.dart';
+import 'package:knowno/study/src/study_style.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 
 /// [words] Korean words of four syllables, a space apart.
@@ -143,10 +145,14 @@ void main() {
     );
     expect(hint.top, greaterThan(card.bottom));
     final title = tester.getRect(find.byType(ScreenTitle));
-    expect(title.top, tester.getRect(find.byType(AppBar)).bottom);
-    expect(title.left, AppSpace.gutter);
+    final close = tester.getRect(find.byType(IconButton));
+    expect(title.center.dy, moreOrLessEquals(close.center.dy, epsilon: 1));
+    expect(title.left, greaterThanOrEqualTo(close.right));
+    // Under the header and its gap, as high as study's top bar.
+    final header = tester.getRect(find.byType(ScreenHeader)).bottom;
+    expect(header + AppSpace.s8, StudyStyle.topBarHeight);
     expect(
-      card.top - title.bottom,
+      card.top - (header + AppSpace.s8),
       closeTo(844 - hint.bottom, 1),
       reason: 'centred on the screen',
     );
