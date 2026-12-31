@@ -3,7 +3,7 @@
 -- service role and by nothing else, purged once its period has passed, and the deleted account's
 -- email emptied in the audit log.
 begin;
-select plan(22);
+select plan(24);
 
 delete from private.admin_audit;
 
@@ -74,6 +74,17 @@ select results_eq(
   $$values (null::timestamptz, null::numeric)$$,
   'a reversed refund is taken off');
 
+select pg_temp.pay('a', pg_temp.read_of('1002', '2026-02-10T00:00:00.000Z')
+  || '{"refund_seen_at": "2026-02-15T00:00:00.000Z", "refund_amount": 4900}');
+select pg_temp.pay('a', pg_temp.read_of('1002', '2026-02-10T00:00:00.000Z')
+  || '{"refunded_at": "2026-02-12T00:00:00.000Z"}');
+select is((select refunded_at from legal.payment_records where order_number = '1002'),
+  '2026-02-12T00:00:00Z'::timestamptz,
+  'a refund is dated by its event until a read says when, and then by the read');
+select pg_temp.pay('a', pg_temp.read_of('1004', '2026-02-10T00:00:00.000Z'));
+select is((select count(*) from legal.payment_records where paid_at = '2026-02-10T00:00:00Z'),
+  2::bigint, 'two order numbers paid in one second are two payments');
+
 select is(pg_temp.pay('c', pg_temp.read_of('2001', '2026-01-10T00:00:00.000Z')
   || '{"sandbox": true}'), 0, 'a test purchase of an ordinary account is not kept');
 select is(pg_temp.pay('b', pg_temp.read_of('2002', '2026-01-10T00:00:00.000Z')
@@ -116,7 +127,7 @@ delete from auth.users where id = '00000000-0000-4000-8000-00000000000a';
 select results_eq(
   $$select count(*), min(email) from legal.payment_records
     where user_id = '00000000-0000-4000-8000-00000000000a'$$,
-  $$values (2::bigint, 'buyer@example.com')$$,
+  $$values (3::bigint, 'buyer@example.com')$$,
   'the records stay after the account is deleted');
 select is_empty(
   $$select 1 from private.store_grants where user_id = '00000000-0000-4000-8000-00000000000a'$$,

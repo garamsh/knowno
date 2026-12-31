@@ -861,6 +861,7 @@ Deno.test("an event's amount, and a refund's, are recorded beside the read and n
     currency: "KRW",
   });
 
+  const at = Date.parse("2026-11-12T12:00:00Z");
   const refundState = fake({
     revenuecat: bought({ refunded_at: "2026-11-11T12:00:00Z" }),
   });
@@ -870,11 +871,13 @@ Deno.test("an event's amount, and a refund's, are recorded beside the read and n
       ...taken,
       type: "CANCELLATION",
       price_in_purchased_currency: -4900,
+      event_timestamp_ms: at,
     }),
   );
   assert.deepEqual(sent(refundState), {
     ...payment,
     currency: "KRW",
+    refund_seen_at: iso("2026-11-12T12:00:00Z"),
     refund_amount: 4900,
   });
   assert.equal(
@@ -945,4 +948,28 @@ Deno.test("a purchase with no date of payment is passed over and said so, and th
   assert.equal(response.status, 200);
   assert.equal(records(state).length, 0);
   assert.equal(logs[0]!.record, "unreadable");
+});
+
+Deno.test("an event of a family's, a granted or a trial purchase records no payment", async () => {
+  for (
+    const none of [
+      { is_family_share: true },
+      { store: "PROMOTIONAL" },
+      { period_type: "PROMOTIONAL" },
+      { period_type: "TRIAL" },
+    ]
+  ) {
+    const state = fake();
+    await call(
+      state,
+      event({
+        type: "NON_RENEWING_PURCHASE",
+        transaction_id: "1001",
+        purchased_at_ms: Date.parse(BOUGHT),
+        price_in_purchased_currency: 0,
+        ...none,
+      }),
+    );
+    assert.equal(records(state).length, 0, JSON.stringify(none));
+  }
 });

@@ -18,6 +18,8 @@ export type Payment = {
   readonly amount?: number;
   readonly currency?: string;
   readonly refunded_at?: string;
+  /** When a refund's event happened, the date of a refund no read says one of. */
+  readonly refund_seen_at?: string;
   readonly refund_amount?: number;
   readonly refund_reversed?: true;
   readonly sandbox: boolean;
@@ -102,6 +104,7 @@ export function subscriptionPayments(subscriptions: unknown): Found {
         refunded !== undefined && Date.parse(refunded) >= Date.parse(paid)
           ? refunded
           : undefined,
+      refund_seen_at: undefined,
       refund_amount: undefined,
       refund_reversed: undefined,
       sandbox: subscription.is_sandbox === true,
@@ -116,7 +119,8 @@ const PAID = ["INITIAL_PURCHASE", "RENEWAL", "NON_RENEWING_PURCHASE"];
 /**
  * The payment a webhook's [body] tells of: one taken, with its price in the currency paid; a refund,
  * a `CANCELLATION` whose price is negative, "negative for refunds", with the amount given back; or a
- * refund reversed. Any other event tells of none.
+ * refund reversed. Any other event tells of none, and neither does one of a trial, a granted
+ * purchase or one shared by a family: nothing was paid.
  */
 export function eventPayments(body: unknown): Found {
   const event = isRecord(body) ? body.event : null;
@@ -129,7 +133,13 @@ export function eventPayments(body: unknown): Found {
   const paid = PAID.includes(type);
   const reversed = type === "REFUND_REVERSED";
   if (!paid && refund === undefined && !reversed) return NONE;
-  if (text(event.period_type) === "TRIAL") return NONE;
+  const period = text(event.period_type);
+  if (
+    period === "TRIAL" || period === "PROMOTIONAL" ||
+    text(event.store) === "PROMOTIONAL" || event.is_family_share === true
+  ) {
+    return NONE;
+  }
   const at = time(event.purchased_at_ms);
   if (at === undefined) {
     return {
@@ -149,6 +159,9 @@ export function eventPayments(body: unknown): Found {
       amount: paid && price !== undefined && price >= 0 ? price : undefined,
       currency: text(event.currency),
       refunded_at: undefined,
+      refund_seen_at: refund === undefined
+        ? undefined
+        : time(event.event_timestamp_ms),
       refund_amount: refund,
       refund_reversed: reversed ? true : undefined,
       sandbox: text(event.environment) === "SANDBOX",

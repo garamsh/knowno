@@ -18,7 +18,9 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 - **No role the API serves reaches the schema.** `public.record_store_payments` is the one writer, executed by `service_role` alone, the role `store-webhook` already calls the database with.
 - **`store-webhook` writes it** from each read's subscriptions and from the event that called it. An event's values are written to the record only and never grant or end a plan.
 - **A value that did not come is null**, so an unknown amount is not 0.
-- **A payment is one row** by its order number, or by the account and the second it was paid. A later call fills what is null; a refund marks the row, also after the account is deleted. No row is begun for a user that does not exist.
+- **A refund no read dates takes the time of its event**, `event_timestamp_ms`; a date a read says stands over it.
+- **A granted, a trial and a family's purchase are not recorded**, from a read or an event.
+- **A payment is one row** by its order number, or, where either side has none, by the account and the second it was paid. A later call fills what is null; a refund marks the row, also after the account is deleted. No row is begun for a user that does not exist.
 - **A failed record takes no plan back.** It is logged with no value; a webhook answers 502 so that it is sent again with its amount, and every later read writes the payment.
 - **A test purchase is not a transaction**, so it is kept only for an account marked as a test account, marked `sandbox`, for 30 days.
 - **A daily job deletes a row 5 years after its payment or refund.**

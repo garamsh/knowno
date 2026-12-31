@@ -7,7 +7,8 @@
 --
 -- Changes no existing row: additive.
 --
--- Revert, run once against production, which also destroys the records kept by law: unschedule the
+-- Revert, run once against production, which also destroys the records kept by law: first put the
+-- functions back to the ones before, which call none of this, then unschedule the
 -- cron job `purge-payment-records`, drop the trigger `forget_audit_email` on auth.users, the
 -- functions `private.forget_audit_email()`, `private.purge_payment_records()` and
 -- `public.record_store_payments(uuid, jsonb)`, and the schema `legal` with its table.
@@ -39,9 +40,10 @@ alter table legal.payment_records enable row level security;
 revoke all on table legal.payment_records from public, anon, authenticated, service_role;
 
 -- Writes what RevenueCat said of [user_id]'s payments, [payments] a JSON array of objects with the
--- table's columns and `refund_reversed`. A payment is the one with the same order number, or else
--- the user's paid in the same second: however often it arrives it is one row, a later call fills
--- what the row lacks, and a refund marks it. A row is begun only for a user that exists; one already
+-- table's columns, `refund_reversed` and `refund_seen_at`, when a refund's event happened. A payment
+-- is the one with the same order number, or, where either has none, the user's paid in the same
+-- second: however often it arrives it is one row, a later call fills what the row lacks, and a
+-- refund marks it, its `refunded_at` standing over `refund_seen_at`. A row is begun only for a user that exists; one already
 -- kept is filled after its account is deleted too. A test purchase is kept only for a test account.
 -- Answers how many payments were written. A failure says no value of the row, which the database's
 -- log would otherwise hold.
@@ -59,12 +61,12 @@ begin
   perform pg_advisory_xact_lock(hashtextextended(record_store_payments.user_id::text, 11));
   for p in
     select r.order_number, r.store, r.product, r.plan, date_trunc('second', r.paid_at) as paid_at,
-      r.expires_at, r.amount, r.currency, r.refunded_at, r.refund_amount,
+      r.expires_at, r.amount, r.currency, r.refunded_at, r.refund_seen_at, r.refund_amount,
       coalesce(r.refund_reversed, false) as refund_reversed, coalesce(r.sandbox, false) as sandbox
     from jsonb_to_recordset(record_store_payments.payments) as r (
       order_number text, store text, product text, plan text, paid_at timestamptz,
       expires_at timestamptz, amount numeric, currency text, refunded_at timestamptz,
-      refund_amount numeric, refund_reversed boolean, sandbox boolean
+      refund_seen_at timestamptz, refund_amount numeric, refund_reversed boolean, sandbox boolean
     )
   loop
     if p.sandbox and not exists (select from private.test_accounts as t
@@ -74,7 +76,8 @@ begin
     end if;
     select k.id into kept from legal.payment_records as k
       where k.order_number = p.order_number
-        or (k.user_id = record_store_payments.user_id and k.paid_at = p.paid_at)
+        or (k.user_id = record_store_payments.user_id and k.paid_at = p.paid_at
+          and (k.order_number is null or p.order_number is null))
       order by (k.order_number = p.order_number) desc nulls last
       limit 1
       for update;
@@ -88,7 +91,7 @@ begin
         amount = coalesce(k.amount, p.amount),
         currency = coalesce(k.currency, p.currency),
         refunded_at = case when p.refund_reversed then null
-          else coalesce(k.refunded_at, p.refunded_at) end,
+          else coalesce(p.refunded_at, k.refunded_at, p.refund_seen_at) end,
         refund_amount = case when p.refund_reversed then null
           else coalesce(p.refund_amount, k.refund_amount) end
         where k.id = kept;
@@ -101,7 +104,8 @@ begin
       insert into legal.payment_records (user_id, email, store, order_number, product, plan,
         paid_at, expires_at, amount, currency, refunded_at, refund_amount, sandbox)
       values (record_store_payments.user_id, owner_email, p.store, p.order_number, p.product,
-        p.plan, p.paid_at, p.expires_at, p.amount, p.currency, p.refunded_at, p.refund_amount,
+        p.plan, p.paid_at, p.expires_at, p.amount, p.currency,
+        coalesce(p.refunded_at, p.refund_seen_at), p.refund_amount,
         p.sandbox);
     end if;
     written := written + 1;
