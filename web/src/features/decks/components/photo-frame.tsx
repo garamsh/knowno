@@ -29,7 +29,7 @@ export function PhotoFrame({
     <span
       aria-hidden
       data-image={image.media}
-      className={`relative block w-full rounded-sm bg-ground bg-cover bg-center ${marked ? "" : "mx-auto"}`}
+      className={`relative block w-full bg-ground bg-cover bg-center ${marked ? "rounded-lg" : "mx-auto rounded-sm"}`}
       style={{
         aspectRatio: `${String(image.width)} / ${String(image.height)}`,
         maxWidth: `calc(${marked ? "var(--spacing-listed-photo)" : photoMaxHeight} * ${String(image.width)} / ${String(image.height)})`,

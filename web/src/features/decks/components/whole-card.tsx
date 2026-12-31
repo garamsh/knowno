@@ -121,6 +121,11 @@ export function faceLength(blocks: Content[]): number {
 /** The rows of a table a card list's row shows. */
 const listedRows = 3;
 
+/** A table cell's left padding: a card list's first column starts where the row's text does. */
+function cellStart(listed: boolean, column: number): string {
+  return listed && column === 0 ? "" : "pl-2";
+}
+
 /** [children] in a plain box, cut at eight lines, as a card list marks a revealed part. */
 export function HiddenBox({ children }: { children: ReactNode }) {
   return (
@@ -242,7 +247,7 @@ function WholeParts({
                 {block.columns.map((cell, column) => (
                   <span
                     key={`h-${String(column)}`}
-                    className={`px-2 py-1 font-bold ${listed ? "" : "border-r border-b border-outline bg-ground"}`}
+                    className={`py-1 pr-2 font-bold ${cellStart(listed, column)} ${listed ? "" : "border-r border-b border-outline bg-ground"}`}
                   >
                     {cell}
                   </span>
@@ -251,7 +256,7 @@ function WholeParts({
                   cells.map((_, column) => (
                     <span
                       key={`${String(row)}-${String(column)}`}
-                      className={`px-2 py-1 ${listed ? "border-t border-hairline" : "border-r border-b border-outline"} ${column === 0 && !listed ? "font-bold" : ""}`}
+                      className={`py-1 pr-2 ${cellStart(listed, column)} ${listed ? "border-t border-hairline" : "border-r border-b border-outline"} ${column === 0 && !listed ? "font-bold" : ""}`}
                     >
                       {cellRuns(block, row, column).map((run, at) =>
                         run.blank ? (

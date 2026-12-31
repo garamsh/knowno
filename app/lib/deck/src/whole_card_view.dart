@@ -16,6 +16,7 @@ import 'hidden_box.dart';
 import 'image_block.dart';
 import 'markup.dart';
 import 'markup_span.dart';
+import 'marked_text.dart';
 import 'model.dart';
 import 'near_blank.dart';
 
@@ -157,7 +158,7 @@ class WholeCardView extends StatelessWidget {
         for (final block in blocks) (block: block, added: false),
       ],
     };
-    final column = Column(
+    Widget column = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: listed ? AppSpace.s8 : AppSpace.s12,
@@ -214,6 +215,10 @@ class WholeCardView extends StatelessWidget {
           },
       ],
     );
+    // What study hides, shown, on a mark rounded on every line it takes.
+    if (_look != _Look.card) {
+      column = MarkedText(color: AppColors.of(context).hidden, child: column);
+    }
     final width = this.width;
     return Semantics(
       container: true,
@@ -292,23 +297,26 @@ class WholeCardView extends StatelessWidget {
         );
         return Align(
           alignment: AlignmentDirectional.centerStart,
-          child: SizedBox.fromSize(
-            size: size,
-            child: Stack(
-              children: [
-                Positioned.fill(child: ImagePhoto(image)),
-                for (final box in image.boxes)
-                  Positioned.fromRect(
-                    key: ValueKey(('listed box', box.id)),
-                    rect: box.rectIn(size),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: colors.hiddenBox,
-                        borderRadius: BorderRadius.circular(AppSpace.s4),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppSpace.s8),
+            child: SizedBox.fromSize(
+              size: size,
+              child: Stack(
+                children: [
+                  Positioned.fill(child: ImagePhoto(image)),
+                  for (final box in image.boxes)
+                    Positioned.fromRect(
+                      key: ValueKey(('listed box', box.id)),
+                      rect: box.rectIn(size),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: colors.hiddenBox,
+                          borderRadius: BorderRadius.circular(AppSpace.s4),
+                        ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         );
@@ -393,10 +401,13 @@ class WholeCardView extends StatelessWidget {
     final colors = AppColors.of(context);
     final cell = AppType.body.copyWith(color: style.color);
     final header = cell.copyWith(fontWeight: FontWeight.w700);
-    Widget padded(Widget child) => Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpace.s8,
-        vertical: AppSpace.s4,
+    // A card list's first column starts where the rows' text does.
+    Widget padded(Widget child, {required int column}) => Padding(
+      padding: EdgeInsets.fromLTRB(
+        listed && column == 0 ? 0 : AppSpace.s8,
+        AppSpace.s4,
+        AppSpace.s8,
+        AppSpace.s4,
       ),
       child: child,
     );
@@ -415,8 +426,11 @@ class WholeCardView extends StatelessWidget {
         TableRow(
           decoration: listed ? null : BoxDecoration(color: colors.ground),
           children: [
-            for (final text in table.columns)
-              padded(Text(text, style: header, textAlign: cellAlign)),
+            for (final (column, text) in table.columns.indexed)
+              padded(
+                column: column,
+                Text(text, style: header, textAlign: cellAlign),
+              ),
           ],
         ),
         for (final (row, cells)
@@ -425,6 +439,7 @@ class WholeCardView extends StatelessWidget {
             children: [
               for (final (column, _) in cells.indexed)
                 padded(
+                  column: column,
                   Text.rich(
                     TextSpan(
                       children: [
@@ -532,7 +547,7 @@ class WholeCardView extends StatelessWidget {
       text: ' ${keepWords(answer)} ',
       style: _look != _Look.card
           ? TextStyle(
-              backgroundColor: colors.hidden,
+              backgroundColor: markOf(colors.hidden),
               fontWeight: listed && strong ? FontWeight.w700 : null,
             )
           : revealed

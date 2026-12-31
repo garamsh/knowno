@@ -42,7 +42,9 @@ List<String> markedBlanksUnder(Finder of) {
       in find.descendant(of: of, matching: find.byType(RichText)).evaluate()) {
     (element.widget as RichText).text.visitChildren((span) {
       if (span is TextSpan &&
-          hiddenFills.contains(span.style?.backgroundColor)) {
+          hiddenFills.contains(
+            span.style?.backgroundColor?.withValues(alpha: 1),
+          )) {
         answers.add(blankAnswer(span.text ?? ''));
       }
       return true;

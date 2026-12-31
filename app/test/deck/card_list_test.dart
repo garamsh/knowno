@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
+import 'package:knowno/deck/src/marked_text.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 import 'package:knowno/media/media.dart';
@@ -392,7 +393,8 @@ void main() {
             return true;
           });
         }
-        expect(fills, [colors.hidden]);
+        expect(fills, [colors.hidden.withValues(alpha: 0)]);
+        expect(find.byType(MarkedText), paints..rrect(color: colors.hidden));
       });
     }
 
@@ -475,6 +477,13 @@ void main() {
         });
       }
       expect(spans.map((style) => style?.fontWeight), everyElement(isNull));
+      // The first column starts where the line under the table does.
+      final left = tester.getTopLeft(find.text('2 more rows')).dx;
+      final table = find.byType(Table);
+      for (final first in [0, 2]) {
+        final cell = find.descendant(of: table, matching: find.byType(Text));
+        expect(tester.getTopLeft(cell.at(first)).dx, left);
+      }
     });
 
     testWidgets('a 사진 draws its photo at the thumbnail height, each box '
@@ -515,6 +524,16 @@ void main() {
             .first,
       );
       expect(frame.height, AppSize.listedPhoto);
+      // Its corners are rounded, as the thumbnail's are.
+      final clip = find.ancestor(
+        of: find.byKey(const ValueKey(('listed box', 'a'))),
+        matching: find.byType(ClipRRect),
+      );
+      expect(tester.getRect(clip.first), frame);
+      expect(
+        tester.widget<ClipRRect>(clip.first).borderRadius,
+        BorderRadius.circular(AppSpace.s8),
+      );
       expect(frame.width, AppSize.listedPhoto * 3 / 2);
       expect(tester.getTopLeft(answers).dx, greaterThan(frame.right));
       expect(

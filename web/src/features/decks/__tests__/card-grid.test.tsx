@@ -108,6 +108,12 @@ describe("a note's card list row (#629)", () => {
     for (const blank of shown.querySelectorAll("[data-blank]")) {
       expect(blank).not.toHaveClass("font-bold");
     }
+    // The first column has no left padding, so it starts where "외 2행" does.
+    for (const first of ["왕", "태종"]) {
+      const cell = within(shown).getByText(first).closest("[data-table] > span");
+      expect(cell).not.toHaveClass("pl-2");
+    }
+    expect(within(shown).getByText("업적")).toHaveClass("pl-2");
   });
 
   it("fills a 사진's boxes over its photo, its answers beside it", () => {
@@ -138,6 +144,7 @@ describe("a note's card list row (#629)", () => {
     const frame = shown.querySelector<HTMLElement>("[data-image]");
     expect(frame?.style.maxWidth).toBe("calc(var(--spacing-listed-photo) * 4 / 3)");
     expect(frame).not.toHaveClass("mx-auto");
+    expect(frame).toHaveClass("rounded-lg");
   });
 
   it("cuts a long card at eight lines a side, wrapping between words", () => {
