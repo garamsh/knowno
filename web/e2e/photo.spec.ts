@@ -315,7 +315,7 @@ test("normalises each photo, tells of a 502 over the cards of the rest, retries 
     page.getByRole("heading", { name: "카드 3장을 만들었어요", exact: true }),
     "the first requests to the function wait for its start",
   ).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText("사진 1장을 읽지 못했어요", { exact: true })).toBeVisible();
+  await expect(page.getByText("사진 1에서 카드를 만들지 못했어요", { exact: true })).toBeVisible();
   await capture(page, "failed");
   await page.getByRole("button", { name: "다시 시도", exact: true }).click();
 

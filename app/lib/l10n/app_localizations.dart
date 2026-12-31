@@ -2608,13 +2608,13 @@ abstract class AppLocalizations {
   /// A photo gave no card though it holds writing that could not be read. A zero-width space before a space marks where the line breaks first.
   ///
   /// In ko, this message translates to:
-  /// **'글씨가 또렷하게 보이게 다시 찍거나​ 카드를 직접 적어 보세요'**
+  /// **'글씨가 또렷하게 보이게 다시 찍거나​ 카드를 직접 적어 보세요'**
   String get unreadNothing;
 
   /// unreadNothing for a page of a PDF.
   ///
   /// In ko, this message translates to:
-  /// **'글씨가 또렷하게 보이는 쪽을 고르거나​ 카드를 직접 적어 보세요'**
+  /// **'글씨가 또렷하게 보이는 쪽을 고르거나​ 카드를 직접 적어 보세요'**
   String get unreadNothingPdf;
 
   /// unreadNothing where nothing on the screen writes a card.
@@ -5033,6 +5033,54 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'오늘 다시 읽기를 다 썼어요'**
   String get rereadUsedUpDay;
+
+  /// Over the cards of the other photos: which photos gave none, by their places.
+  ///
+  /// In ko, this message translates to:
+  /// **'사진 {numbers}에서 카드를 만들지 못했어요'**
+  String noCardsFromPhotos(String numbers);
+
+  /// noCardsFromPhotos where more than three.
+  ///
+  /// In ko, this message translates to:
+  /// **'사진 {numbers} 외 {count}장에서 카드를 만들지 못했어요'**
+  String noCardsFromPhotosMore(String numbers, int count);
+
+  /// noCardsFromPhotos for pages of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'{numbers}쪽에서 카드를 만들지 못했어요'**
+  String noCardsFromPages(String numbers);
+
+  /// noCardsFromPhotosMore for pages of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'{numbers}쪽 외 {count}쪽에서 카드를 만들지 못했어요'**
+  String noCardsFromPagesMore(String numbers, int count);
+
+  /// In the place of reread once a photo was read again.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 사진은 이미 다시 읽었어요'**
+  String get rereadAlready;
+
+  /// rereadAlready for a page of a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 쪽은 이미 다시 읽었어요'**
+  String get rereadAlreadyPdf;
+
+  /// extractionUnavailable where the screen offers no other way to add cards.
+  ///
+  /// In ko, this message translates to:
+  /// **'지금은 사진으로 카드를 만들 수 없어요.'**
+  String get extractionUnavailableUnwritten;
+
+  /// extractionUnavailableUnwritten for a PDF.
+  ///
+  /// In ko, this message translates to:
+  /// **'지금은 PDF로 카드를 만들 수 없어요.'**
+  String get pdfUnavailableUnwritten;
 }
 
 class _AppLocalizationsDelegate
