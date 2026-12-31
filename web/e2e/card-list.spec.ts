@@ -15,7 +15,7 @@ test.skip(
   "needs the local Supabase stack scripts/test-web.ts starts, which sets E2E_SUPABASE_URL and E2E_SUPABASE_KEY",
 );
 
-test("draws a note's 사진 card at the thumbnail height, its row no taller than the photo and its answers (#629)", async ({
+test("draws a note's 사진 card at most the thumbnail height, its row no taller than the photo and its answers (#629)", async ({
   page,
   context,
   baseURL,
@@ -182,9 +182,11 @@ test("draws a note's 사진 card at the thumbnail height, its row no taller than
     const answers = await row.getByText("한양, 개성").boundingBox();
     const box = await row.boundingBox();
     if (!frame || !answers || !box) throw new Error("the 사진 row is not laid out");
-    // The photo at the thumbnail's 96 px height, at its 3:2.
-    expect({ width, height: frame.height }).toEqual({ width, height: 96 });
-    expect(frame.width).toBeCloseTo(144, 0);
+    // The photo at its 3:2, at the thumbnail's 96 px height, or lower where the front's column
+    // is narrower than the photo at that height.
+    expect(frame.width / frame.height).toBeCloseTo(1.5, 1);
+    if (width === 1280) expect(frame.height).toBe(96);
+    else expect(frame.height).toBeLessThanOrEqual(96);
     // The answers stand beside the photo, and the row is its padding and the photo alone.
     expect(answers.x).toBeGreaterThan(frame.x + frame.width);
     expect(box.height).toBeCloseTo(12 + frame.height + 12, 0);
@@ -329,7 +331,7 @@ test("starts a cloze near its first blank where its lines would not reach it, an
   ).toBeNull();
   const texts = [
     "아침에 {{c1::사과}}를 먹고 학교에 갔다가 저녁에는 동생과 함께 공원을 천천히 걸었다",
-    `아침에 일어나 창문을 열고 물을 마신 다음 ${"가방을 챙겨 학교에 가면서 ".repeat(10)}동생과 함께 길에 떨어진 노란 {{c1::은행잎}}을 주웠다`,
+    `아침에 일어나 창문을 열고 물을 마신 다음 ${"가방을 챙겨 학교에 가면서 ".repeat(16)}동생과 함께 길에 떨어진 노란 {{c1::은행잎}}을 주웠다`,
   ];
   expect(
     (
