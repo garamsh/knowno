@@ -52,49 +52,52 @@ class ScreenSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final search = this.search;
-    final header = ColoredBox(
-      color: Theme.of(context).scaffoldBackgroundColor,
-      child: ScreenHeader(
-        title: title,
-        userTitle: userTitle,
-        leading: topLevel ? null : const BackButton(),
-        actions: actions,
-      ),
+    final header = ScreenHeader(
+      title: title,
+      userTitle: userTitle,
+      leading: topLevel ? null : const BackButton(),
+      actions: actions,
+    );
+    final scroll = CustomScrollView(
+      slivers: [
+        if (topLevel) SliverToBoxAdapter(child: header),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.gutter,
+            0,
+            AppSpace.gutter,
+            AppSpace.s24,
+          ),
+          sliver: SliverMainAxisGroup(
+            slivers: [
+              if (search != null)
+                SliverPadding(
+                  padding: const EdgeInsets.only(top: AppSpace.s12),
+                  sliver: SliverToBoxAdapter(child: search),
+                ),
+              SliverPadding(
+                padding: EdgeInsets.only(
+                  top: search == null ? AppSpace.s12 : AppSpace.s16,
+                ),
+                sliver: SliverMainAxisGroup(slivers: body),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: CustomScrollView(
-          slivers: [
-            if (topLevel)
-              SliverToBoxAdapter(child: header)
-            else
-              PinnedHeaderSliver(child: header),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpace.gutter,
-                0,
-                AppSpace.gutter,
-                AppSpace.s24,
-              ),
-              sliver: SliverMainAxisGroup(
-                slivers: [
-                  if (search != null)
-                    SliverPadding(
-                      padding: const EdgeInsets.only(top: AppSpace.s12),
-                      sliver: SliverToBoxAdapter(child: search),
-                    ),
-                  SliverPadding(
-                    padding: EdgeInsets.only(
-                      top: search == null ? AppSpace.s12 : AppSpace.s16,
-                    ),
-                    sliver: SliverMainAxisGroup(slivers: body),
-                  ),
+        child: topLevel
+            ? scroll
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  header,
+                  Expanded(child: scroll),
                 ],
               ),
-            ),
-          ],
-        ),
       ),
       bottomNavigationBar: bottom,
     );
@@ -118,12 +121,17 @@ class ScreenHeader extends StatelessWidget {
   final Widget? leading;
   final Widget? actions;
 
+  /// The most the title grows with the text size: past it a word no longer
+  /// fits between the way back and the buttons, and would break inside.
+  static const _maxTitleScale = 2.0;
+
   @override
   Widget build(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context)
+        .clamp(maxScaleFactor: _maxTitleScale);
     // Both title styles stand on one line height.
     final line =
-        MediaQuery.textScalerOf(context).scale(AppType.deckTitle.fontSize!) *
-        AppType.deckTitle.height!;
+        scaler.scale(AppType.deckTitle.fontSize!) * AppType.deckTitle.height!;
     const button = AppSize.headerButton;
     final buttons = EdgeInsets.only(top: math.max(0, (line - button) / 2));
     final leading = this.leading;
@@ -146,7 +154,10 @@ class ScreenHeader extends StatelessWidget {
             Expanded(
               child: Padding(
                 padding: EdgeInsets.only(top: math.max(0, (button - line) / 2)),
-                child: ScreenTitle(title, userTitle: userTitle),
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: _maxTitleScale,
+                  child: ScreenTitle(title, userTitle: userTitle),
+                ),
               ),
             ),
             if (actions != null) ...[

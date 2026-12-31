@@ -667,7 +667,7 @@ void main() {
       };
       for (final (index, MapEntry(key: front, value: back))
           in cards.entries.indexed) {
-        await tap(tester, shownText(ko.newCard).first);
+        await tap(tester, find.byTooltip(ko.newCard));
         if (index == 0) await shot(tester, '04b-add-card-sheet');
         await tap(tester, shownText(ko.createManually));
         await enterSides(front, back);
@@ -677,7 +677,7 @@ void main() {
         }
         await tap(tester, shownText(ko.save));
       }
-      await tap(tester, shownText(ko.newCard).first);
+      await tap(tester, find.byTooltip(ko.newCard));
       await tap(tester, shownText(ko.createManually));
       await enterSides('Ephemeral', '순간의');
       await tap(tester, shownText(ko.save));
@@ -2777,7 +2777,7 @@ void main() {
         ('meticulous', '꼼꼼한, 세심한'),
         ('ubiquitous', '어디에나 있는'),
       ]) {
-        await tap(tester, shownText(ko.newCard).first);
+        await tap(tester, find.byTooltip(ko.newCard));
         await tap(tester, shownText(ko.createManually));
         for (final (index, text) in [front, back].indexed) {
           await tester.enterText(find.byType(EditableText).at(index), text);

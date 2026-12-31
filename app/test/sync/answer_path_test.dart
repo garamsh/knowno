@@ -31,9 +31,7 @@ void main() {
   setUpAll(() async => scheduler = await Scheduler.load());
 
   Future<void> tapAndSettle(WidgetTester tester, String text) async {
-    // An empty note offers adding a card twice, in its header and under its
-    // sentence; either opens the same sheet.
-    await tester.tap(shownText(text).first);
+    await tester.tap(shownText(text));
     await tester.pumpAndSettle();
   }
 
@@ -89,7 +87,8 @@ void main() {
     // Saving 새 노트 makes the deck and opens it.
     await tapAndSettle(tester, 'Create');
     for (final (front, back) in [('Chat', 'cat'), ('Chien', 'dog')]) {
-      await tapAndSettle(tester, 'Add card');
+      await tester.tap(find.byTooltip('Add card'));
+      await tester.pumpAndSettle();
       await tapAndSettle(tester, 'Enter by hand');
       // A new card's two Text blocks, the front's and the back's.
       await tester.enterText(find.byType(TextField).at(0), front);
