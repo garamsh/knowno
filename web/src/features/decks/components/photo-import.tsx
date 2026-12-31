@@ -44,7 +44,7 @@ import { LargePhoto, PhotoStrip } from "./photo-strip";
 import { PhotoViewer } from "./photo-viewer";
 import { ReadingBar } from "./reading-bar";
 import { RefineRow, tellRefinement } from "./refine-row";
-import { describeMonthUsed, RereadOffer, tellReread } from "./reread-offer";
+import { describeAlready, describeMonthUsed, RereadOffer, tellReread } from "./reread-offer";
 import { type Told, ToldAction } from "./told";
 import { SectionMenu } from "./section-menu";
 import { WordsSheet } from "./words-sheet";
@@ -528,11 +528,11 @@ export function PhotoImport({
           <SectionMenu
             noun={source}
             disabled={pending}
-            sections={groups.flatMap((group, at) =>
+            sections={groups.flatMap((group) =>
               group.sections.map((section) => ({
                 id: section.id,
                 title: [
-                  ...(several ? [nameOf(group.photo, at)] : []),
+                  ...(several ? [nameOf(group.photo, photos.indexOf(group.photo))] : []),
                   ...(!several || group.sections.length > 1 ? [topicOf(section)] : []),
                 ].join(", "),
                 form: formOf(section),
@@ -573,7 +573,7 @@ export function PhotoImport({
           <>
             <LargePhoto
               url={large.url}
-              label={`${nameOf(large, read.indexOf(large))} 크게 보기`}
+              label={`${nameOf(large, photos.indexOf(large))} 크게 보기`}
               open={() => {
                 setViewed(large.id);
               }}
@@ -634,6 +634,8 @@ export function PhotoImport({
       <div inert={held} className={held ? "opacity-50" : ""}>
         <MadeList
           groups={groups}
+          photos={photos}
+          reread={reread.last}
           failed={failed}
           uncounted={uncounted}
           retryFailed={retryFailed}
@@ -656,9 +658,12 @@ export function PhotoImport({
             setEditing({ card, section });
           }}
           openPhoto={setViewed}
-          placeNote={(photo) =>
-            !reread.can(photo) && reread.isMonthUsed(photo) ? describeMonthUsed() : undefined
-          }
+          placeNote={(photo) => {
+            if (reread.isAlready(photo)) return describeAlready(photo);
+            return !reread.can(photo) && reread.isMonthUsed(photo)
+              ? describeMonthUsed()
+              : undefined;
+          }}
           placeActions={(photo, place) => [
             ...(reread.can(photo)
               ? [
@@ -738,7 +743,7 @@ export function PhotoImport({
               place={writing.place}
               label={`${nameOf(
                 writing.photo,
-                read.findIndex(({ id }) => id === writing.photo.id),
+                photos.findIndex(({ id }) => id === writing.photo.id),
               )} 크게 보기`}
               className="h-37.5 w-full"
               open={() => {
@@ -773,7 +778,7 @@ export function PhotoImport({
                   }}
                   className="pressable min-h-button w-full px-4 py-3 text-left text-body"
                 >
-                  {nameOf(photo, read.indexOf(photo))}
+                  {nameOf(photo, photos.indexOf(photo))}
                 </button>
               </li>
             ))}

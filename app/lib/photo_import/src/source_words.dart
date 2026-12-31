@@ -5,21 +5,31 @@ import 'import_job.dart';
 /// of a PDF by the number it has in the file.
 final class SourceWords {
   /// The words for photos picked or taken.
-  const SourceWords.photos(this._l10n) : _pages = const [];
+  const SourceWords.photos(this._l10n) : _pages = const [], _places = const [];
 
   /// The words for [photos], by their places in it.
-  SourceWords.of(this._l10n, List<JobPhoto> photos)
-    : _pages = [for (final photo in photos) ?photo.page];
+  /// Where [photos] are some of those picked, [among] is all of them, so each
+  /// is called by its place there.
+  SourceWords.of(this._l10n, List<JobPhoto> photos, {List<JobPhoto>? among})
+    : _pages = [for (final photo in photos) ?photo.page],
+      _places = [
+        if (among != null)
+          for (final photo in photos) among.indexOf(photo),
+      ];
 
   final AppLocalizations _l10n;
 
   /// The page each is; empty for photos.
   final List<int> _pages;
 
+  /// The place of each among all those picked; empty where they are all.
+  final List<int> _places;
+
   bool get pdf => _pages.isNotEmpty;
 
   /// The number the one at [place], from 0, goes by.
-  int number(int place) => pdf ? _pages[place] : place + 1;
+  int number(int place) =>
+      pdf ? _pages[place] : (_places.isEmpty ? place : _places[place]) + 1;
 
   String name(int place) =>
       pdf ? _l10n.pageNumber(number(place)) : _l10n.photoNumber(number(place));
@@ -56,6 +66,21 @@ final class SourceWords {
     _ => _l10n.pagesFailed(count),
   };
 
+  /// That the ones at [places] gave no card, the first three named by number
+  /// and the rest counted.
+  String noCardsFrom(List<int> places) {
+    final numbers = places.take(3).map(number).join(', ');
+    final more = places.length - 3;
+    if (more <= 0) {
+      return pdf
+          ? _l10n.noCardsFromPages(numbers)
+          : _l10n.noCardsFromPhotos(numbers);
+    }
+    return pdf
+        ? _l10n.noCardsFromPagesMore(numbers, more)
+        : _l10n.noCardsFromPhotosMore(numbers, more);
+  }
+
   /// That the ones at [places] have writing not read, the first [named] by
   /// number and the rest counted.
   String unreadOn(List<int> places, int named) {
@@ -74,6 +99,10 @@ final class SourceWords {
 
   /// Over the button that reads one of them again.
   String get rereadBody => pdf ? _l10n.rereadBodyPdf : _l10n.rereadBody;
+
+  /// Where one of them that was read again would be read again.
+  String get rereadAlready =>
+      pdf ? _l10n.rereadAlreadyPdf : _l10n.rereadAlready;
 
   /// The menu of what is done with them.
   String get actions => pdf ? _l10n.pdfActions : _l10n.importActions;

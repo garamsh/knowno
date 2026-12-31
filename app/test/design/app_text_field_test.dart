@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/design/app_text_field.dart';
 import 'package:knowno/design/theme.dart';
+import 'package:knowno/design/word_break.dart';
 
 import '../contrast.dart';
 import 'harness.dart';
@@ -52,6 +53,17 @@ void main() {
       },
     );
   }
+
+  testWidgets('an error asked to keep its words breaks only between them', (
+    tester,
+  ) async {
+    await pumpComponent(
+      tester,
+      const AppTextField(errorText: 'Enter a name', keepErrorWords: true),
+    );
+
+    expect(find.text(keepWords('Enter a name')), findsOneWidget);
+  });
 
   testWidgets('a limit shows a counter, and no limit shows none', (
     tester,

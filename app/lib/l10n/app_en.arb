@@ -837,5 +837,13 @@
   "rereadRefused": "This photo can't be read again anymore",
   "rereadRefusedPdf": "This page can't be read again anymore",
   "rereadUsedUpMonth": "You have used up this month's rereads",
-  "rereadUsedUpDay": "You have used up today's rereads"
+  "rereadUsedUpDay": "You have used up today's rereads",
+  "noCardsFromPhotos": "No cards from photos: {numbers}",
+  "noCardsFromPhotosMore": "No cards from photos: {numbers} and {count} more",
+  "noCardsFromPages": "No cards from pages: {numbers}",
+  "noCardsFromPagesMore": "No cards from pages: {numbers} and {count} more",
+  "rereadAlready": "This photo was already read again",
+  "rereadAlreadyPdf": "This page was already read again",
+  "extractionUnavailableUnwritten": "Can't make cards from photos right now.",
+  "pdfUnavailableUnwritten": "Can't make cards from a PDF right now."
 }
