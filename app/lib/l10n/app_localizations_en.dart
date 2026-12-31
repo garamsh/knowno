@@ -818,7 +818,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String todayCount(String count) {
-    return 'Today $count';
+    return 'To review $count';
   }
 
   @override
@@ -2326,15 +2326,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeStart => 'Start';
 
   @override
-  String studyThisDeck(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    return 'Study this note · $countString';
-  }
-
-  @override
   String get studyThisDeckPlain => 'Study this note';
 
   @override
@@ -3530,4 +3521,114 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get pdfUnavailableUnwritten =>
       'Can\'t make cards from a PDF right now.';
+
+  @override
+  String get studyKeepGoing => 'Keep studying';
+
+  @override
+  String get studyStopToday => 'That\'s all for today';
+
+  @override
+  String get goalReachedTitle => 'Today\'s goal met!';
+
+  @override
+  String get studyMayGoOn => 'You can keep studying if you like';
+
+  @override
+  String get backlogDoneTitle => 'Overdue cards done!';
+
+  @override
+  String get allSeenTitle => 'You\'ve seen every card!';
+
+  @override
+  String get allSeenTomorrow => 'Your next review is tomorrow';
+
+  @override
+  String allSeenLater(DateTime day) {
+    final intl.DateFormat dayDateFormat = intl.DateFormat.MMMMd(localeName);
+    final String dayString = dayDateFormat.format(day);
+
+    return 'Your next review is $dayString';
+  }
+
+  @override
+  String studyOfGoal(int finished, int goal) {
+    return '$finished / $goal';
+  }
+
+  @override
+  String studyToday(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString today';
+  }
+
+  @override
+  String get homeGoal => 'Today\'s goal';
+
+  @override
+  String get homeStudied => 'Studied today';
+
+  @override
+  String homeAbout(int minutes) {
+    return 'About $minutes min';
+  }
+
+  @override
+  String homeFinished(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString studied';
+  }
+
+  @override
+  String homeGoalWas(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Goal $countString';
+  }
+
+  @override
+  String get homeNoReviews => 'No cards to\nreview today';
+
+  @override
+  String get homeRest => 'Resting keeps your streak';
+
+  @override
+  String get homeStudy => 'Study';
+
+  @override
+  String finishStudied(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString cards\nstudied';
+  }
+
+  @override
+  String finishStudiedMet(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString cards\nstudied!';
+  }
+
+  @override
+  String finishTime(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes min',
+      zero: 'Under a minute',
+    );
+    return '$_temp0';
+  }
 }

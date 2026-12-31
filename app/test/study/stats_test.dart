@@ -161,7 +161,6 @@ void main() {
       await untilLoaded(session);
       session.answer(_know);
       await session.settled;
-      expect(session.state, isA<SessionComplete>());
       final studied = await read();
 
       // Control: the session's stored answer is counted.

@@ -778,7 +778,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String todayCount(String count) {
-    return '오늘 $count';
+    return '볼 카드 $count';
   }
 
   @override
@@ -2095,15 +2095,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get homeStart => '시작';
 
   @override
-  String studyThisDeck(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    return '이 노트 학습 · $countString장';
-  }
-
-  @override
   String get studyThisDeckPlain => '이 노트 학습';
 
   @override
@@ -3157,4 +3148,114 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get pdfUnavailableUnwritten => '지금은 PDF로 카드를 만들 수 없어요.';
+
+  @override
+  String get studyKeepGoing => '이어서 학습하기';
+
+  @override
+  String get studyStopToday => '오늘은 여기까지';
+
+  @override
+  String get goalReachedTitle => '오늘 목표 달성!';
+
+  @override
+  String get studyMayGoOn => '원하면 이어서 학습할 수 있어요';
+
+  @override
+  String get backlogDoneTitle => '밀린 카드 다 봤어요!';
+
+  @override
+  String get allSeenTitle => '카드를 모두 봤어요!';
+
+  @override
+  String get allSeenTomorrow => '다음 복습은 내일이에요';
+
+  @override
+  String allSeenLater(DateTime day) {
+    final intl.DateFormat dayDateFormat = intl.DateFormat.MMMMd(localeName);
+    final String dayString = dayDateFormat.format(day);
+
+    return '다음 복습은 $dayString이에요';
+  }
+
+  @override
+  String studyOfGoal(int finished, int goal) {
+    return '$finished / $goal장';
+  }
+
+  @override
+  String studyToday(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '오늘 $countString장';
+  }
+
+  @override
+  String get homeGoal => '오늘의 목표';
+
+  @override
+  String get homeStudied => '오늘 공부한 카드';
+
+  @override
+  String homeAbout(int minutes) {
+    return '약 $minutes분';
+  }
+
+  @override
+  String homeFinished(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString장 공부했어요';
+  }
+
+  @override
+  String homeGoalWas(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '목표 $countString장';
+  }
+
+  @override
+  String get homeNoReviews => '오늘은 복습할\n카드가 없어요';
+
+  @override
+  String get homeRest => '쉬어도 연속은 이어져요';
+
+  @override
+  String get homeStudy => '공부하기';
+
+  @override
+  String finishStudied(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString장\n공부했어요';
+  }
+
+  @override
+  String finishStudiedMet(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString장\n공부했어요!';
+  }
+
+  @override
+  String finishTime(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes분 걸렸어요',
+      zero: '1분도 안 걸렸어요',
+    );
+    return '$_temp0';
+  }
 }

@@ -216,8 +216,8 @@ class _CountText extends StatelessWidget {
   }
 }
 
-/// "오늘 n", its number alone in the accent, when a session over the deck
-/// would study any card now, and the reason when the count cannot be read.
+/// "볼 카드 n", its number alone in the accent, when a card of the deck waits
+/// to be reviewed today, and the reason when the count cannot be read.
 class _Today extends StatelessWidget {
   const _Today({required this.count});
 
@@ -227,9 +227,9 @@ class _Today extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     return switch (count) {
-      TodayCounted(:final total) when total > 0 => _CountText(
+      TodayCounted(:final due) when due > 0 => _CountText(
         message: AppLocalizations.of(context).todayCount,
-        count: '$total',
+        count: '$due',
         style: AppType.caption.copyWith(color: colors.muted),
         strong: AppType.bodyStrong.copyWith(color: colors.accent),
       ),

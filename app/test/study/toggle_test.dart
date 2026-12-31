@@ -108,7 +108,9 @@ List<String> _knowToTheEnd(StudySession session) {
     front = _current(session)
   ) {
     shown.add(front);
-    session.answer(Answer.know);
+    session
+      ..goOn()
+      ..answer(Answer.know);
   }
   return shown;
 }
@@ -118,12 +120,18 @@ void main() {
 
   test("a toggle to Don't know of an answer given before a later one does not put the card back; one of its last answer does", () async {
     final session = await _open(['a', 'b', 'c', 'd', 'e']);
-    session.answer(Answer.dontKnow);
+    session
+      ..goOn()
+      ..answer(Answer.dontKnow);
     for (final _ in ['b', 'c', 'd']) {
-      session.answer(Answer.know);
+      session
+        ..goOn()
+        ..answer(Answer.know);
     }
     expect(_current(session), 'a', reason: 'the re-show is on screen');
-    session.answer(Answer.know);
+    session
+      ..goOn()
+      ..answer(Answer.know);
 
     session.toggle(0);
     session.toggle(0);
@@ -140,11 +148,15 @@ void main() {
 
   test("a toggle to Know removes the card's waiting re-show, and a toggle back to Don't know puts it back", () async {
     final session = await _open(['a', 'b', 'c', 'd', 'e']);
-    session.answer(Answer.dontKnow);
+    session
+      ..goOn()
+      ..answer(Answer.dontKnow);
 
     session.toggle(0);
     final shown = [?_current(session)];
-    session.answer(Answer.know);
+    session
+      ..goOn()
+      ..answer(Answer.know);
     // Control: toggled back while nothing waits, the card is put back.
     session.toggle(0);
 
@@ -153,8 +165,12 @@ void main() {
 
   test('a re-show already on screen is neither removed by a toggle to Know nor put back again by a toggle to Don\'t know', () async {
     final session = await _open(['a', 'b']);
-    session.answer(Answer.dontKnow);
-    session.answer(Answer.know);
+    session
+      ..goOn()
+      ..answer(Answer.dontKnow);
+    session
+      ..goOn()
+      ..answer(Answer.know);
     expect(_current(session), 'a', reason: 'the re-show is on screen');
 
     session.toggle(0);
@@ -162,18 +178,22 @@ void main() {
     session.toggle(0);
 
     expect(_knowToTheEnd(session), ['a']);
-    expect(session.state, isA<SessionComplete>());
+    expect(session.state, isA<SessionAllSeen>());
   });
 
   test("after the queue empties, a toggle that puts a card back ends the completion, and one that does not leaves it", () async {
     final session = await _open(['a']);
-    session.answer(Answer.dontKnow);
-    session.answer(Answer.know);
-    expect(session.state, isA<SessionComplete>());
+    session
+      ..goOn()
+      ..answer(Answer.dontKnow);
+    session
+      ..goOn()
+      ..answer(Answer.know);
+    expect(session.state, isA<SessionAllSeen>());
 
     // The first answer is followed by the re-show, so nothing is put back.
     session.toggle(0);
-    expect(session.state, isA<SessionComplete>());
+    expect(session.state, isA<SessionAllSeen>());
 
     // Control: the last answer toggled to Don't know reopens the session.
     session.toggle(1);
@@ -182,20 +202,26 @@ void main() {
 
   test("the finished screen counts each card answered today once, a re-shown one included, before and after a toggle", () async {
     final session = await _open(['a', 'b']);
-    session.answer(Answer.know);
-    session.answer(Answer.dontKnow);
-    session.answer(Answer.know);
-    final before = (session.state as SessionComplete).finish;
+    session
+      ..goOn()
+      ..answer(Answer.know);
+    session
+      ..goOn()
+      ..answer(Answer.dontKnow);
+    session
+      ..goOn()
+      ..answer(Answer.know);
+    final before = session.finish();
     // Three answers, to two cards.
     expect(before.cards, 2);
 
     session.toggle(1);
 
-    final after = (session.state as SessionComplete).finish;
+    final after = session.finish();
     expect(after.cards, 2);
     expect(
       [
-        for (final card in (session.state as SessionComplete).previous)
+        for (final card in (session.state as SessionAllSeen).previous)
           card.changed,
       ],
       [false, true, false],

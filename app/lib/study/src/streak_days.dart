@@ -144,7 +144,8 @@ class StreakDays extends StatelessWidget {
 typedef DayMeeting = ({double share, double check});
 
 /// A day of 홈's streak, drawn on a 28 by 28 frame scaled to its size: full
-/// with a check, or a ringed circle filled from below by its share. While
+/// with a check, or a ringed circle filled from below by its share, with a
+/// short line across it on a day with nothing to review. While
 /// [meeting], a day met is that circle, with the check coming over it.
 @visibleForTesting
 class DayPainter extends CustomPainter {
@@ -164,6 +165,7 @@ class DayPainter extends CustomPainter {
   static const _ring = 2.4;
   static const _inner = _full - _ring / 2;
   static const _check = 3.0;
+  static const _dash = 5.0;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -221,6 +223,17 @@ class DayPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = _ring,
     );
+    // A day with nothing to review: not missed, so it is marked apart.
+    if (state is DayRest) {
+      canvas.drawLine(
+        const Offset(-_dash, 0),
+        const Offset(_dash, 0),
+        Paint()
+          ..color = today ? colors.todayRing : colors.dayRing
+          ..strokeWidth = _check
+          ..strokeCap = StrokeCap.round,
+      );
+    }
   }
 
   @override

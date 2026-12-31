@@ -227,7 +227,7 @@ class _CurrentCardState extends State<CurrentCard>
               ? StudyStyle.guideGap
               : StudyStyle.coachGap,
         ),
-        widget.coach ?? _GuideButton(onGuide: widget.onGuide),
+        widget.coach ?? GuideButton(onGuide: widget.onGuide),
       ],
     );
   }
@@ -350,8 +350,8 @@ class _Demo extends StatelessWidget {
 }
 
 /// "안내 다시 보기", alone and centred under the card: the coach again.
-class _GuideButton extends StatelessWidget {
-  const _GuideButton({required this.onGuide});
+class GuideButton extends StatelessWidget {
+  const GuideButton({super.key, required this.onGuide});
 
   final VoidCallback onGuide;
 

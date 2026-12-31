@@ -1,26 +1,10 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import '../../deck/deck.dart'
-    show
-        CardId,
-        DatedCard,
-        DeckRepository,
-        DeckSelection,
-        deckRepositoryProvider;
+    show CardId, DatedCard, DeckRepository, DeckSelection;
 import 'model.dart' show CardState;
-import 'providers.dart';
 import 'queue.dart';
 import 'scheduler.dart' show latestModel;
 import 'study_repository.dart';
 import 'study_time.dart';
-
-/// [tomorrowOf] of the app's decks, answers and clock, read through [ref].
-Future<({int cards, int minutes})> readTomorrow(WidgetRef ref) => tomorrowOf(
-  ref.read(deckRepositoryProvider),
-  ref.read(studyRepositoryProvider),
-  ref.read(studyClockProvider)(),
-  ref.read(studyZoneProvider),
-);
 
 /// The cards the study day after the one holding [now] is expected to take over
 /// every deck, and their whole minutes ([dayAfter]), read once every answer

@@ -1351,10 +1351,10 @@ abstract class AppLocalizations {
   /// **'카드 {count}장'**
   String cardCount(int count);
 
-  /// At the right of a deck row's name: how many of its cards a session would study now, the number drawn in the accent.
+  /// At the right of a deck row's name and over its card list: how many of its cards wait to be reviewed today, the number drawn in the accent.
   ///
   /// In ko, this message translates to:
-  /// **'오늘 {count}'**
+  /// **'볼 카드 {count}'**
   String todayCount(String count);
 
   /// Hint of the card list search field.
@@ -3463,13 +3463,7 @@ abstract class AppLocalizations {
   /// **'시작'**
   String get homeStart;
 
-  /// The note screen's study button with today's count.
-  ///
-  /// In ko, this message translates to:
-  /// **'이 노트 학습 · {count}장'**
-  String studyThisDeck(int count);
-
-  /// The note screen's study button while the count is not read.
+  /// The note screen's study button.
   ///
   /// In ko, this message translates to:
   /// **'이 노트 학습'**
@@ -5111,6 +5105,132 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'지금은 PDF로 카드를 만들 수 없어요.'**
   String get pdfUnavailableUnwritten;
+
+  /// The moment card's button that goes on with the session.
+  ///
+  /// In ko, this message translates to:
+  /// **'이어서 학습하기'**
+  String get studyKeepGoing;
+
+  /// Under it: closes the session.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘은 여기까지'**
+  String get studyStopToday;
+
+  /// The moment card's title as the day's goal is reached.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘 목표 달성!'**
+  String get goalReachedTitle;
+
+  /// Under the title of a moment the session can go on from.
+  ///
+  /// In ko, this message translates to:
+  /// **'원하면 이어서 학습할 수 있어요'**
+  String get studyMayGoOn;
+
+  /// The moment card once a backlog's reviews are done.
+  ///
+  /// In ko, this message translates to:
+  /// **'밀린 카드 다 봤어요!'**
+  String get backlogDoneTitle;
+
+  /// The moment card once no card is left to take.
+  ///
+  /// In ko, this message translates to:
+  /// **'카드를 모두 봤어요!'**
+  String get allSeenTitle;
+
+  /// Under it, when the next review is tomorrow.
+  ///
+  /// In ko, this message translates to:
+  /// **'다음 복습은 내일이에요'**
+  String get allSeenTomorrow;
+
+  /// Under it, when the next review is a later day.
+  ///
+  /// In ko, this message translates to:
+  /// **'다음 복습은 {day}이에요'**
+  String allSeenLater(DateTime day);
+
+  /// The study screen's count towards the day's goal.
+  ///
+  /// In ko, this message translates to:
+  /// **'{finished} / {goal}장'**
+  String studyOfGoal(int finished, int goal);
+
+  /// The study screen's count once the goal is reached.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘 {count}장'**
+  String studyToday(int count);
+
+  /// Over 홈's count before the goal is reached.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘의 목표'**
+  String get homeGoal;
+
+  /// Over 홈's count once the goal is reached.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘 공부한 카드'**
+  String get homeStudied;
+
+  /// Under 홈's goal before the day's first answer.
+  ///
+  /// In ko, this message translates to:
+  /// **'약 {minutes}분'**
+  String homeAbout(int minutes);
+
+  /// Under 홈's goal once some of it is done.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}장 공부했어요'**
+  String homeFinished(int count);
+
+  /// Under 홈's count of cards studied, once the goal is reached.
+  ///
+  /// In ko, this message translates to:
+  /// **'목표 {count}장'**
+  String homeGoalWas(int count);
+
+  /// 홈 on a day with no card to study.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘은 복습할\n카드가 없어요'**
+  String get homeNoReviews;
+
+  /// Under it.
+  ///
+  /// In ko, this message translates to:
+  /// **'쉬어도 연속은 이어져요'**
+  String get homeRest;
+
+  /// 홈's button that studies every note.
+  ///
+  /// In ko, this message translates to:
+  /// **'공부하기'**
+  String get homeStudy;
+
+  /// The finished screen's title on a day whose goal is not met.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}장\n공부했어요'**
+  String finishStudied(int count);
+
+  /// The finished screen's title on a day whose goal is met.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}장\n공부했어요!'**
+  String finishStudiedMet(int count);
+
+  /// Under the finished screen's title.
+  ///
+  /// In ko, this message translates to:
+  /// **'{minutes, plural, =0{1분도 안 걸렸어요} other{{minutes}분 걸렸어요}}'**
+  String finishTime(int minutes);
 }
 
 class _AppLocalizationsDelegate

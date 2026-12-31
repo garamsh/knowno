@@ -152,16 +152,10 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
             SliverPadding(
               padding: const EdgeInsets.only(bottom: AppSpace.s16),
               sliver: SliverToBoxAdapter(
-                child: TodayCounter(
-                  decks: DeckSelection(widget.deck.id),
-                  builder: (context, count) => AppButton(
-                    label: switch (count) {
-                      TodayCounted(:final total) => l10n.studyThisDeck(total),
-                      _ => l10n.studyThisDeckPlain,
-                    },
-                    size: AppButtonSize.cta,
-                    onPressed: _study,
-                  ),
+                child: AppButton(
+                  label: l10n.studyThisDeckPlain,
+                  size: AppButtonSize.cta,
+                  onPressed: _study,
                 ),
               ),
             ),
@@ -427,6 +421,16 @@ class _CardListHeader extends StatelessWidget {
                   ),
                 ),
                 if (!found) ...[
+                  TodayCounter(
+                    decks: DeckSelection(deck),
+                    builder: (context, count) => switch (count) {
+                      TodayCounted(:final due) when due > 0 => _Due(
+                        count: '$due',
+                        style: quiet,
+                      ),
+                      _ => const SizedBox.shrink(),
+                    },
+                  ),
                   ProgressCounter(
                     decks: DeckSelection(deck),
                     builder: (context, progress) => Text(
@@ -448,6 +452,39 @@ class _CardListHeader extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// "볼 카드 n", its number in the accent.
+class _Due extends StatelessWidget {
+  const _Due({required this.count, required this.style});
+
+  final String count;
+  final TextStyle style;
+
+  static const _mark = '\u{F0000}';
+
+  @override
+  Widget build(BuildContext context) {
+    final [before, after] = AppLocalizations.of(context)
+        .todayCount(_mark)
+        .split(_mark);
+    return Text.rich(
+      TextSpan(
+        style: style,
+        children: [
+          TextSpan(text: before),
+          TextSpan(
+            text: count,
+            style: TextStyle(
+              color: AppColors.of(context).accent,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          TextSpan(text: after),
+        ],
       ),
     );
   }

@@ -2,11 +2,12 @@ import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../deck/deck.dart' show DeckSelection, deckRepositoryProvider;
+import '../../deck/deck.dart'
+    show CardId, DatedCard, DeckSelection, deckRepositoryProvider;
+import 'model.dart' show CardState;
 import 'providers.dart';
 import 'queue.dart';
 import 'study_time.dart';
-import 'today_counter.dart';
 
 /// What a choice of daily study minutes means for today and the days after,
 /// across every deck: the date of [today]'s study day, as [studyDateOf] gives
@@ -57,26 +58,23 @@ Future<MinutesPlan> readMinutesPlan(WidgetRef ref) async {
         in await ref.read(deckRepositoryProvider).watchDecks().first)
       deck.id,
   ]);
-  if (decks == null) {
-    final (:day, :load, :started, dailyMinutes: _) = await readStudyDay(
-      repository,
-      ref.read(studyClockProvider)(),
-      zone,
-    );
-    return MinutesPlan(
-      today: studyDateOf(day.start, zone),
-      minutes: minutes,
-      load: load,
-      started: started,
-      unstarted: 0,
-    );
-  }
-  final today = await readToday(decks, ref);
+  final (cards, states) = decks == null
+      ? (const <DatedCard>[], const <CardId, CardState>{})
+      : await readDatedCards(
+          decks,
+          ref.read(deckRepositoryProvider),
+          repository,
+        );
+  final (:day, :load, :started, dailyMinutes: _) = await readStudyDay(
+    repository,
+    ref.read(studyClockProvider)(),
+    zone,
+  );
   return MinutesPlan(
-    today: studyDateOf(today.day.start, zone),
+    today: studyDateOf(day.start, zone),
     minutes: minutes,
-    load: today.load,
-    started: today.started,
-    unstarted: newCards(today.cards, today.states).length,
+    load: load,
+    started: started,
+    unstarted: newCards(cards, states).length,
   );
 }

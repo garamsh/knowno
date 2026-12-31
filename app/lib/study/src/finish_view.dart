@@ -4,7 +4,6 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../deck/deck.dart' show DeckFailure;
 import '../../design/app_button.dart';
 import '../../design/bottom_actions.dart';
 import '../../design/home_grass.dart';
@@ -14,34 +13,23 @@ import '../../design/sky_over_ground.dart';
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
-import 'failure.dart';
 import 'session.dart';
 import 'streak_days.dart';
-import 'tomorrow.dart';
 
-/// What a session finished, on 홈's own sky and ground (ADR 0343): the day's
-/// goal, its notes alone or cards past the goal, over the cards answered and
-/// their minutes; the mascot on the hill, and the streak over the week, where
-/// 홈 has them; and under them what is left today or, at the day's goal, what
-/// tomorrow is expected to take.
+/// What a session finished, on 홈's own sky and ground (ADR 0343): the cards
+/// answered and the time they took; the mascot on the hill, and the streak over
+/// the week, where 홈 has them.
 ///
 /// Where the session met the goal, today fills, its check comes with the new
-/// count, the grass grows by the day, and then the lines under them show (ADR
+/// count, the grass grows by the day, and then the line under them shows (ADR
 /// 0351); reduce motion shows them as they end.
 ///
-/// "완료" calls [onDone]. While other notes have cards left today, "이어서
-/// 학습" beside it calls [onGoOn].
+/// "완료" calls [onDone].
 class FinishView extends ConsumerStatefulWidget {
-  const FinishView({
-    super.key,
-    required this.finish,
-    required this.onDone,
-    required this.onGoOn,
-  });
+  const FinishView({super.key, required this.finish, required this.onDone});
 
   final SessionFinish finish;
   final VoidCallback onDone;
-  final VoidCallback onGoOn;
 
   @override
   ConsumerState<FinishView> createState() => _FinishViewState();
@@ -50,9 +38,6 @@ class FinishView extends ConsumerStatefulWidget {
 class _FinishViewState extends ConsumerState<FinishView>
     with SingleTickerProviderStateMixin {
   final _clearance = SceneClearance();
-
-  /// What tomorrow is expected to take, once read.
-  ({int cards, int minutes})? _tomorrow;
 
   /// Today's way to being met, over [_meets]: it fills, its check comes, the
   /// grass grows, and the lines under the week show.
@@ -68,24 +53,9 @@ class _FinishViewState extends ConsumerState<FinishView>
   static const _tells = Interval(1500 / 1700, 1);
   late final _growing = _meeting.drive(CurveTween(curve: _grows));
 
-  /// The room the lines under the week take, the tab bar's, which 홈 has in
-  /// their place, so the streak stands where it does on 홈.
+  /// The room the line under the week takes, the tab bar's, which 홈 has in
+  /// its place, so the streak stands where it does on 홈.
   static const _lines = AppSize.tabBar + AppSpace.s8;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.finish.kind == FinishKind.goal) unawaited(_readTomorrow());
-  }
-
-  @override
-  void didUpdateWidget(FinishView old) {
-    super.didUpdateWidget(old);
-    if (widget.finish.kind == FinishKind.goal &&
-        old.finish.kind != FinishKind.goal) {
-      unawaited(_readTomorrow());
-    }
-  }
 
   @override
   void didChangeDependencies() {
@@ -95,19 +65,6 @@ class _FinishViewState extends ConsumerState<FinishView>
       _meeting.value = 1;
     } else if (_meeting.isDismissed) {
       unawaited(_meeting.forward());
-    }
-  }
-
-  /// Reads what tomorrow takes once the session's answers are stored. The
-  /// screen says nothing of a tomorrow it cannot read.
-  Future<void> _readTomorrow() async {
-    try {
-      final tomorrow = await readTomorrow(ref);
-      if (mounted) setState(() => _tomorrow = tomorrow);
-    } on DeckFailure {
-      return;
-    } on StudyFailure {
-      return;
     }
   }
 
@@ -122,11 +79,8 @@ class _FinishViewState extends ConsumerState<FinishView>
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
-    final SessionFinish(:kind, :left) = widget.finish;
-    final goesOn = kind == FinishKind.decks && left != null;
     final done = AppButton(
       label: l10n.studyDone,
-      variant: goesOn ? AppButtonVariant.secondary : AppButtonVariant.primary,
       size: AppButtonSize.cta,
       onPressed: widget.onDone,
     );
@@ -161,16 +115,7 @@ class _FinishViewState extends ConsumerState<FinishView>
               );
             },
           ),
-          bottomNavigationBar: BottomActions(
-            secondary: done,
-            primary: goesOn
-                ? AppButton(
-                    label: l10n.finishGoOn,
-                    size: AppButtonSize.cta,
-                    onPressed: widget.onGoOn,
-                  )
-                : null,
-          ),
+          bottomNavigationBar: BottomActions(secondary: done),
         ),
       ),
     );
@@ -179,12 +124,10 @@ class _FinishViewState extends ConsumerState<FinishView>
   Widget _sky(BuildContext context) {
     final colors = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
-    final SessionFinish(:kind, :cards, :timeSpent) = widget.finish;
-    final title = switch (kind) {
-      FinishKind.goal => l10n.finishGoal,
-      FinishKind.decks => l10n.finishDecks,
-      FinishKind.extra => l10n.finishExtra,
-    };
+    final SessionFinish(:cards, :timeSpent, :met) = widget.finish;
+    final title = met
+        ? l10n.finishStudiedMet(cards)
+        : l10n.finishStudied(cards);
     Widget words(String text, TextStyle style) => KeepClear(
       clearance: _clearance,
       child: Text(
@@ -223,8 +166,7 @@ class _FinishViewState extends ConsumerState<FinishView>
                     child: words(title, AppType.heroTitle),
                   ),
                   words(
-                    l10n.finishSummary(
-                      cards,
+                    l10n.finishTime(
                       timeSpent < const Duration(minutes: 1)
                           ? 0
                           : (timeSpent.inMilliseconds / 60000).ceil(),
@@ -257,21 +199,8 @@ class _FinishViewState extends ConsumerState<FinishView>
   Widget _ground(BuildContext context) {
     final colors = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
-    final SessionFinish(:kind, :streak, :week, :left, :grass, :grew, :metFrom) =
+    final SessionFinish(:met, :streak, :week, :grass, :grew, :metFrom) =
         widget.finish;
-    final tomorrow = _tomorrow;
-    final grown = kind == FinishKind.goal && grew ? l10n.finishGrew : null;
-    final (strong, line) = switch (kind) {
-      FinishKind.decks when left != null => (
-        l10n.finishLeft(left.cards),
-        l10n.homeMinutes(left.minutes),
-      ),
-      FinishKind.goal when tomorrow != null && tomorrow.cards > 0 => (
-        grown,
-        l10n.finishTomorrow(tomorrow.cards, tomorrow.minutes),
-      ),
-      _ => (grown, null),
-    };
     Widget text(String words, TextStyle style, Color color) => OffGrass(
       child: Text(
         keepWords(words),
@@ -295,7 +224,7 @@ class _FinishViewState extends ConsumerState<FinishView>
           children: [
             Expanded(
               child: Center(
-                child: left == null
+                child: week == null
                     ? null
                     : AnimatedBuilder(
                         animation: _meeting,
@@ -322,15 +251,9 @@ class _FinishViewState extends ConsumerState<FinishView>
                 opacity: _meeting.drive(CurveTween(curve: _tells)),
                 // Read from the start, whatever is drawn of it.
                 alwaysIncludeSemantics: true,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: AppSpace.s4,
-                  children: [
-                    if (strong != null)
-                      text(strong, AppType.bodyStrong, colors.ink),
-                    if (line != null) text(line, AppType.label, colors.dayText),
-                  ],
-                ),
+                child: met && grew
+                    ? text(l10n.finishGrew, AppType.bodyStrong, colors.ink)
+                    : const SizedBox.shrink(),
               ),
             ),
           ],

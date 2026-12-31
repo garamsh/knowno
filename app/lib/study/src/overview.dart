@@ -1,8 +1,5 @@
-import 'dart:math';
-
 import '../../deck/deck.dart';
 import 'model.dart';
-import 'queue.dart';
 
 /// The interval from which a reviewed card counts as mastered (익힘).
 const masteredInterval = Duration(days: 21);
@@ -101,33 +98,5 @@ final class DeckProgress {
   int get total => mastered + learning + fresh;
 }
 
-/// How many study days the next review looks ahead over, today included.
+/// How many study days 홈's week holds, today included.
 const chartDays = 7;
-
-/// The first study day after [day], within [chartDays] of it, on which one of
-/// the stored [states] falls due, in the time zone [offsetAt] gives: how many
-/// days after [day] it is, and how many cards that day takes of those that fall
-/// due in it, [reviews] at most ([DayLoad.reviews]); null when none does.
-({int after, int cards})? nextReviewOf(
-  Iterable<CardState> states,
-  StudyDay day, {
-  required int reviews,
-  UtcOffsetAt offsetAt = localOffsetAt,
-}) {
-  final ends = <DateTime>[day.end];
-  while (ends.length < chartDays) {
-    ends.add(studyDayEnd(ends.last, offsetAt));
-  }
-  final counts = List.filled(chartDays, 0);
-  for (final state in states) {
-    // A card due before the day ends, today's or overdue, is on no later day.
-    final index = ends.indexWhere(state.due.isBefore);
-    if (index > 0) counts[index]++;
-  }
-  for (var after = 1; after < chartDays; after++) {
-    if (counts[after] > 0) {
-      return (after: after, cards: min(counts[after], reviews));
-    }
-  }
-  return null;
-}
