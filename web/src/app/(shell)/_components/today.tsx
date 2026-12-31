@@ -138,7 +138,7 @@ export async function Today() {
   if ("failure" in engine) return counted(engine.failure);
   const { day, states, load, dailyMinutes, answers, timeZone } = today.today;
   const plan = dayPlanOf(cards, states, day, answers);
-  const reads = await keepGoals(today.today, cards, plan);
+  const reads = await keepGoals(today.today, plan);
   // A goal not kept now is kept by the next page that reads the day.
   const { streak, week, grass } =
     "failure" in reads

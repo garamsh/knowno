@@ -68,6 +68,7 @@ void main() {
             unstarted: _as<int>(spec['unstarted']),
             reachedAll: _as<bool>(spec['reachedAll']),
             model: Model.values.byName(_as<String>(spec['model'])),
+            kept: _as<int?>(spec['kept']),
           ),
           (
             cards: _as<int>(goal['cards']),

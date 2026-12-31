@@ -364,6 +364,26 @@
       "unstarted": 0,
       "reachedAll": true,
       "goal": {"cards": 2, "minutes": 1, "reviewsDue": true}
+    },
+    {
+      "name": "a goal stored for the day stands, whatever it would be counted as now",
+      "model": "fsrs7",
+      "days": [[7, {"reviewMs": 100000, "reviews": 10, "firstMs": 0, "firstAnswers": 0, "reviewCards": 10, "firstMisses": 0, "reviewMisses": 0}]],
+      "due": {"today": 4, "overdue": 0, "week": 9},
+      "unstarted": 20,
+      "reachedAll": true,
+      "kept": 18,
+      "goal": {"cards": 18, "minutes": 5, "reviewsDue": true}
+    },
+    {
+      "name": "and comes down to the cards the day still has",
+      "model": "fsrs7",
+      "days": [[7, {"reviewMs": 100000, "reviews": 10, "firstMs": 0, "firstAnswers": 0, "reviewCards": 10, "firstMisses": 0, "reviewMisses": 0}]],
+      "due": {"today": 4, "overdue": 0, "week": 9},
+      "unstarted": 3,
+      "reachedAll": true,
+      "kept": 18,
+      "goal": {"cards": 7, "minutes": 2, "reviewsDue": true}
     }
   ],
   "counts": [

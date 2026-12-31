@@ -4,11 +4,8 @@ import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../database/database.dart';
-import '../../deck/deck.dart';
 import 'queue.dart';
 import 'study_repository.dart';
-import 'study_time.dart';
-import 'today.dart';
 
 /// The first study day whose goal, counted from the daily minutes, is kept: one
 /// that never comes, so none is, and a day with an answer counts as met
@@ -31,12 +28,12 @@ const _finishedLate = Duration(hours: 3);
 bool stillFinishes(DateTime end, DateTime now) =>
     now.isBefore(end.add(_finishedLate));
 
-/// How many study days back [settlePastGoals] looks for a day that two
-/// devices finished between them.
+/// How many study days back [settlePastGoals] counts the answers of a day that
+/// two devices studied between them.
 const _settledDays = 14;
 
-/// What the study day of [date] asked of the user (ADR 0331): the cards its
-/// plan held, how many are [finished], and whether that finished the day.
+/// What the study day of [date] asked of the user: how many cards its [goal]
+/// held, how many of them are [finished], and whether the day is [met].
 final class DayGoal {
   const DayGoal._({
     required this.date,
@@ -60,6 +57,16 @@ final class DayGoal {
     met: answered && left == 0,
   );
 
+  /// The day at the [goal] the app set (ADR 0366), with [finished] distinct
+  /// cards answered in it. They are kept up to the goal: the databases of
+  /// installed apps refuse a row with more.
+  DayGoal.counted({
+    required this.date,
+    required this.goal,
+    required int finished,
+    required this.met,
+  }) : finished = min(finished, goal);
+
   /// A day that held no card.
   const DayGoal.rest(this.date) : goal = 0, finished = 0, met = false;
 
@@ -73,24 +80,32 @@ final class DayGoal {
 /// [date] as `study_goals` keys it.
 String goalDay(DateTime date) => date.toIso8601String().substring(0, 10);
 
-/// The one row two copies of a day make, as the server's `save_study_goals`
-/// merges them: met once either is, with the counts of the later edit, or of
-/// two edits at one time, those with more finished, then the larger goal; a
-/// day that held no card never takes the place of one that did.
-/// supabase/fixtures/study-goals/merge.json holds both to it.
+/// The one row two copies of a day make, as the server's `save_day_goals`
+/// merges them: the goal is the one [stored], the first the server or this
+/// device took, unless it holds no card and the other does; the most finished
+/// of either, up to that goal; and met once either is. A copy that adds
+/// nothing leaves the stored one as it is.
+/// supabase/fixtures/study-goals/day-merge.json holds both to it.
 StudyGoalRow mergeStudyGoals(StudyGoalRow stored, StudyGoalRow saved) {
-  int held(StudyGoalRow row) => row.goal > 0 || row.met ? 1 : 0;
-  final order = [
-    held(saved).compareTo(held(stored)),
-    saved.updatedAt.compareTo(stored.updatedAt),
-    saved.finished.compareTo(stored.finished),
-    saved.goal.compareTo(stored.goal),
-  ].firstWhere((order) => order != 0, orElse: () => 0);
-  return (order > 0 ? saved : stored).copyWith(met: stored.met || saved.met);
+  final goal = stored.goal > 0 ? stored.goal : saved.goal;
+  final finished = min(goal, max(stored.finished, saved.finished));
+  final met = stored.met || saved.met;
+  if (goal == stored.goal && finished == stored.finished && met == stored.met) {
+    return stored;
+  }
+  return stored.copyWith(
+    goal: goal,
+    finished: finished,
+    met: met,
+    updatedAt: saved.updatedAt.isAfter(stored.updatedAt)
+        ? saved.updatedAt
+        : stored.updatedAt,
+  );
 }
 
-/// Stores [goal], edited [at] and left for sync to push, over the day's row.
-/// A day before [firstGoalDay], and one the row says already, is not written.
+/// Stores [goal], edited [at] and left for sync to push, merged into the day's
+/// row ([mergeStudyGoals]), so the first goal stored stands for the day. A day
+/// before [firstGoalDay], and one the row says already, is not written.
 Future<void> storeGoal(
   AppDatabase db,
   DayGoal goal, {
@@ -101,55 +116,46 @@ Future<void> storeGoal(
   final stored = await (db.select(
     db.studyGoals,
   )..where((row) => row.day.equals(day))).getSingleOrNull();
-  var updatedAt = storedTime(at);
-  // This edit is the later one, whatever the clock says.
-  if (stored != null && !updatedAt.isAfter(stored.updatedAt)) {
-    updatedAt = stored.updatedAt.add(const Duration(milliseconds: 1));
-  }
   final saved = StudyGoalRow(
     day: day,
     goal: goal.goal,
     finished: goal.finished,
     met: goal.met,
-    updatedAt: updatedAt,
+    updatedAt: storedTime(at),
     dirty: true,
   );
   final row = stored == null ? saved : mergeStudyGoals(stored, saved);
-  if (stored != null &&
-      row.goal == stored.goal &&
-      row.finished == stored.finished &&
-      row.met == stored.met) {
-    return;
-  }
+  if (row == stored) return;
   await db
       .into(db.studyGoals)
       .insertOnConflictUpdate(row.copyWith(dirty: true));
 }
 
-/// Settles the study days before the one holding [now], from what the device
+/// Settles the study days up to the one holding [now], from what the device
 /// holds, and what a pull has just brought:
 ///
-/// - a day not met whose goal the cards answered "Know" in it reach, since two
-///   devices finished it between them, becomes met;
+/// - a day not met, of the last [_settledDays] and today, is counted again from
+///   the distinct cards answered in it, since two devices may have studied it
+///   between them, and becomes met where they reach its goal;
 /// - each day since the last with an answer or a goal is stored as one that
-///   held no card, up to the first that did, which was missed. No memory
-///   changes without an answer, so each such day is counted from the memories
-///   as they stand.
+///   held no card, up to the first with a review due, which was missed. A new
+///   card waiting misses no day. No memory changes without an answer, so each
+///   such day is counted from the memories as they stand.
 Future<void> settlePastGoals(
   AppDatabase db, {
   required DateTime now,
   UtcOffsetAt offsetAt = localOffsetAt,
 }) async {
   final today = studyDateOf(studyDayStart(now, offsetAt), offsetAt);
-  if (!today.isAfter(firstGoalDay)) return;
-  await _meetSharedDays(db, today, now, offsetAt);
+  if (today.isBefore(firstGoalDay)) return;
+  await _countSharedDays(db, today, now, offsetAt);
   await _storeRestDays(db, today, now, offsetAt);
 }
 
 DateTime _next(DateTime date) =>
     DateTime.utc(date.year, date.month, date.day + 1);
 
-Future<void> _meetSharedDays(
+Future<void> _countSharedDays(
   AppDatabase db,
   DateTime today,
   DateTime now,
@@ -168,10 +174,10 @@ Future<void> _meetSharedDays(
     final date = DateTime.parse('${row.day}T00:00:00Z');
     // Counted where it is stored, so a day cleared since is not stored again.
     await db.transaction(() async {
-      final known = await db
+      final answered = await db
           .customSelect(
-            'SELECT count(DISTINCT card_id) AS known FROM reviews '
-            "WHERE rating = 'good' AND reviewed_at >= ? AND reviewed_at < ?",
+            'SELECT count(DISTINCT card_id) AS cards FROM reviews '
+            'WHERE reviewed_at >= ? AND reviewed_at < ?',
             variables: [
               Variable<DateTime>(storedTime(studyDayOn(date, offsetAt))),
               Variable<DateTime>(storedTime(studyDayOn(_next(date), offsetAt))),
@@ -179,10 +185,15 @@ Future<void> _meetSharedDays(
             readsFrom: {db.reviews},
           )
           .getSingle();
-      if (known.read<int>('known') < row.goal) return;
+      final finished = answered.read<int>('cards');
       await storeGoal(
         db,
-        DayGoal(date: date, done: row.goal, left: 0, answered: true),
+        DayGoal.counted(
+          date: date,
+          goal: row.goal,
+          finished: finished,
+          met: finished >= row.goal,
+        ),
         at: now,
       );
     });
@@ -219,40 +230,12 @@ Future<void> _storeRestDays(
   if (date.isBefore(firstGoalDay)) date = firstGoalDay;
   if (!date.isBefore(today)) return;
 
-  final states = await study.allStates();
-  final cards = [
-    for (final row
-        in await db
-            .customSelect(
-              'SELECT c.id, c.created_at FROM cards AS c '
-              'JOIN decks AS d ON d.id = c.deck_id '
-              'WHERE c.deleted_at IS NULL AND d.deleted_at IS NULL',
-              readsFrom: {db.cards, db.decks},
-            )
-            .get())
-      DatedCard(
-        id: CardId(row.read<String>('id')),
-        createdAt: row.read<DateTime>('created_at'),
-      ),
+  final dues = [
+    for (final state in (await study.allStates()).values) state.due,
   ];
   for (; date.isBefore(today); date = _next(date)) {
     final end = studyDayOn(_next(date), offsetAt);
-    final there = [
-      for (final card in cards)
-        if (card.createdAt.isBefore(end)) card,
-    ];
-    final mayHold = there.any((card) {
-      final state = states[card.id];
-      return state == null || state.due.isBefore(end);
-    });
-    if (mayHold) {
-      final (:day, load: _, started: _, dailyMinutes: _) = await readStudyDay(
-        study,
-        end.subtract(const Duration(seconds: 1)),
-        offsetAt,
-      );
-      if (dayPlanOf(there, states, day, const []).left > 0) return;
-    }
+    if (dues.any((due) => due.isBefore(end))) return;
     await db.transaction(() async {
       // Signing out may have cleared the days this one follows since.
       final follows = await db

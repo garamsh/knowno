@@ -693,18 +693,18 @@ void main() {
 
     final today = DateTime.utc(2026, 10, 15);
 
-    test('a day kept on one device reaches the other, and one finished on '
-        'either stays finished on both', () async {
-      await goal(a, today, done: 3, left: 0);
-      b.now = a.now.add(const Duration(minutes: 1));
-      await goal(b, today, done: 1, left: 4);
+    test('a day kept on two devices keeps the goal the server took first, '
+        'and is finished on both once it is on either', () async {
+      await goal(a, today, done: 1, left: 2);
+      b.now = a.now.subtract(const Duration(minutes: 1));
+      await goal(b, today, done: 5, left: 0);
 
       await a.sync(_ada);
       await b.sync(_ada);
       await a.sync(_ada);
 
       for (final device in [a, b]) {
-        expect(await goals(device), {'2026-10-15': (5, 1, true)});
+        expect(await goals(device), {'2026-10-15': (3, 3, true)});
         expect(await waiting(device), 0, reason: device.name);
       }
     });
@@ -730,7 +730,7 @@ void main() {
       a.now = a.now.add(const Duration(days: 1));
       await a.sync(_ada);
       // Control: one card is still left.
-      expect(await goals(a), {'2026-10-15': (3, 1, false)});
+      expect(await goals(a), {'2026-10-15': (3, 2, false)});
 
       await b.answer(cards[2].id, 'good');
       await send();

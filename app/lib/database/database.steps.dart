@@ -3676,6 +3676,243 @@ i1.GeneratedColumn<int> _column_58(String aliasedName) =>
       type: i1.DriftSqlType.int,
       $customConstraints: 'NOT NULL CHECK (met IN (0, 1))',
     );
+
+final class Schema18 extends i0.VersionedSchema {
+  Schema18({required super.database}) : super(version: 18);
+  @override
+  late final List<i1.DatabaseSchemaEntity> entities = [
+    decks,
+    cards,
+    reviews,
+    cardMemories,
+    scheduleModels,
+    syncState,
+    studySettings,
+    studyGoals,
+    mediaUploads,
+    mediaDeletions,
+    decksUnsynced,
+    cardsDeckIdCardKey,
+    cardsDeckIdCreatedAt,
+    cardsUnsynced,
+    reviewsCardIdReviewedAt,
+    reviewsReviewedAt,
+    reviewsUnsynced,
+    cardMemoriesUnsynced,
+  ];
+  late final Shape24 decks = Shape24(
+    source: i0.VersionedTable(
+      entityName: 'decks',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_26,
+        _column_31,
+        _column_49,
+        _column_28,
+        _column_40,
+        _column_41,
+        _column_44,
+        _column_32,
+        _column_33,
+        _column_34,
+        _column_19,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape20 cards = Shape20(
+    source: i0.VersionedTable(
+      entityName: 'cards',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_7,
+        _column_38,
+        _column_30,
+        _column_42,
+        _column_43,
+        _column_32,
+        _column_33,
+        _column_34,
+        _column_19,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape16 reviews = Shape16(
+    source: i0.VersionedTable(
+      entityName: 'reviews',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_9,
+        _column_10,
+        _column_35,
+        _column_12,
+        _column_17,
+        _column_33,
+        _column_19,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape25 cardMemories = Shape25(
+    source: i0.VersionedTable(
+      entityName: 'card_memories',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(card_id)'],
+      columns: [
+        _column_9,
+        _column_50,
+        _column_13,
+        _column_51,
+        _column_14,
+        _column_36,
+        _column_37,
+        _column_52,
+        _column_33,
+        _column_19,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape26 scheduleModels = Shape26(
+    source: i0.VersionedTable(
+      entityName: 'schedule_models',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(since)'],
+      columns: [_column_53, _column_50],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape28 syncState = Shape28(
+    source: i0.VersionedTable(
+      entityName: 'sync_state',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_20,
+        _column_21,
+        _column_22,
+        _column_23,
+        _column_24,
+        _column_54,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape18 studySettings = Shape18(
+    source: i0.VersionedTable(
+      entityName: 'study_settings',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [_column_20, _column_39, _column_33, _column_19],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape29 studyGoals = Shape29(
+    source: i0.VersionedTable(
+      entityName: 'study_goals',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(day)'],
+      columns: [
+        _column_55,
+        _column_56,
+        _column_57,
+        _column_58,
+        _column_33,
+        _column_19,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape22 mediaUploads = Shape22(
+    source: i0.VersionedTable(
+      entityName: 'media_uploads',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_45,
+        _column_46,
+        _column_47,
+        _column_48,
+        _column_32,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape23 mediaDeletions = Shape23(
+    source: i0.VersionedTable(
+      entityName: 'media_deletions',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [_column_0],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index decksUnsynced = i1.Index(
+    'decks_unsynced',
+    'CREATE INDEX decks_unsynced ON decks (id) WHERE dirty',
+  );
+  final i1.Index cardsDeckIdCardKey = i1.Index(
+    'cards_deck_id_card_key',
+    'CREATE INDEX cards_deck_id_card_key ON cards (deck_id, card_key) WHERE deleted_at IS NULL',
+  );
+  final i1.Index cardsDeckIdCreatedAt = i1.Index(
+    'cards_deck_id_created_at',
+    'CREATE INDEX cards_deck_id_created_at ON cards (deck_id, created_at)',
+  );
+  final i1.Index cardsUnsynced = i1.Index(
+    'cards_unsynced',
+    'CREATE INDEX cards_unsynced ON cards (id) WHERE dirty',
+  );
+  final i1.Index reviewsCardIdReviewedAt = i1.Index(
+    'reviews_card_id_reviewed_at',
+    'CREATE INDEX reviews_card_id_reviewed_at ON reviews (card_id, reviewed_at)',
+  );
+  final i1.Index reviewsReviewedAt = i1.Index(
+    'reviews_reviewed_at',
+    'CREATE INDEX reviews_reviewed_at ON reviews (reviewed_at)',
+  );
+  final i1.Index reviewsUnsynced = i1.Index(
+    'reviews_unsynced',
+    'CREATE INDEX reviews_unsynced ON reviews (id) WHERE dirty',
+  );
+  final i1.Index cardMemoriesUnsynced = i1.Index(
+    'card_memories_unsynced',
+    'CREATE INDEX card_memories_unsynced ON card_memories (card_id) WHERE dirty',
+  );
+}
+
 i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,
   required Future<void> Function(i1.Migrator m, Schema3 schema) from2To3,
@@ -3693,6 +3930,7 @@ i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema15 schema) from14To15,
   required Future<void> Function(i1.Migrator m, Schema16 schema) from15To16,
   required Future<void> Function(i1.Migrator m, Schema17 schema) from16To17,
+  required Future<void> Function(i1.Migrator m, Schema18 schema) from17To18,
 }) {
   return (currentVersion, database) async {
     switch (currentVersion) {
@@ -3776,6 +4014,11 @@ i0.MigrationStepWithVersion migrationSteps({
         final migrator = i1.Migrator(database, schema);
         await from16To17(migrator, schema);
         return 17;
+      case 17:
+        final schema = Schema18(database: database);
+        final migrator = i1.Migrator(database, schema);
+        await from17To18(migrator, schema);
+        return 18;
       default:
         throw ArgumentError.value('Unknown migration from $currentVersion');
     }
@@ -3799,6 +4042,7 @@ i1.OnUpgrade stepByStep({
   required Future<void> Function(i1.Migrator m, Schema15 schema) from14To15,
   required Future<void> Function(i1.Migrator m, Schema16 schema) from15To16,
   required Future<void> Function(i1.Migrator m, Schema17 schema) from16To17,
+  required Future<void> Function(i1.Migrator m, Schema18 schema) from17To18,
 }) => i0.VersionedSchema.stepByStepHelper(
   step: migrationSteps(
     from1To2: from1To2,
@@ -3817,5 +4061,6 @@ i1.OnUpgrade stepByStep({
     from14To15: from14To15,
     from15To16: from15To16,
     from16To17: from16To17,
+    from17To18: from17To18,
   ),
 );

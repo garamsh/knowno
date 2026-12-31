@@ -285,7 +285,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 17;
+  int get schemaVersion => 18;
 
   @override
   MigrationStrategy get migration {
@@ -534,6 +534,15 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(
           schema.syncState,
           schema.syncState.studyGoalsRevision,
+        );
+      },
+      // The goals stored so far were counted from the daily minutes, and the
+      // app sets each day's now (ADR 0366). They go, and the server's are
+      // pulled from the first.
+      from17To18: (m, schema) async {
+        await m.database.customStatement('DELETE FROM study_goals');
+        await m.database.customStatement(
+          'UPDATE sync_state SET study_goals_revision = 0',
         );
       },
     );

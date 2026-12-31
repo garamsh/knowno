@@ -12,6 +12,7 @@ import { parseTimeZone, timeZoneCookie } from "./time-zone";
 
 import type { Answer } from "./answer-write";
 import { readCardStates, readModels } from "./card-memories";
+import { leastGoalDays } from "./daily-goal";
 import {
   answerCapMs,
   type CardStates,
@@ -26,6 +27,8 @@ import {
   studyDayWindow,
 } from "./queue";
 import { type StudyDayCount, studyDayCounts } from "./stats";
+import { parseGoal } from "./study-days";
+import { type DayGoal, firstGoalDay } from "./study-goals";
 import {
   dailyNewCards,
   dailyReviews,
@@ -65,6 +68,11 @@ export type Today = {
    * what tomorrow is counted from.
    */
   days: StudyDayTotal[];
+  /**
+   * The latest goals stored that hold a card, newest first: today's, once it has one, and those of
+   * the `leastGoalDays` days before it. None while no goal is kept.
+   */
+  goals: DayGoal[];
   /** The daily study minutes the user set, or `defaultDailyMinutes` while none is stored. */
   dailyMinutes: number;
   /** The cards first answered today, across every deck, which today's new cards include. */
@@ -114,7 +122,7 @@ export async function readToday(
       .select(columns, counted ? { count: "exact" } : {})
       .eq("user_id", session.userId);
 
-  const [read, before, states, window, minutes, week, ran] = await Promise.all([
+  const [read, before, states, window, goals, minutes, week, ran] = await Promise.all([
     selectAll((from, to, counted) =>
       reviews("id, card_id, rating, reviewed_at, duration_ms", counted)
         .gte("reviewed_at", new Date(start).toISOString())
@@ -125,6 +133,7 @@ export async function readToday(
     options.streak ? readStreakBefore(supabase, start, timeZone) : { streak: 0 },
     readCardStates(supabase, session.userId),
     readStudyDays(supabase, start, timeZone),
+    readLatestGoals(supabase, session.userId, studyDateOf(start, timeZone)),
     readDailyMinutes(supabase, session.userId),
     options.week ? readWeek(supabase, now, timeZone) : { week: [], studied: new Set<string>() },
     readModels(supabase, session.userId),
@@ -133,6 +142,7 @@ export async function readToday(
   if ("failure" in before) return before;
   if ("failure" in states) return states;
   if ("failure" in window) return window;
+  if ("failure" in goals) return goals;
   if ("failure" in minutes) return minutes;
   if ("failure" in week) return week;
   if ("failure" in ran) return ran;
@@ -206,6 +216,7 @@ export async function readToday(
         ? window.days
         : [...window.days, totalOf(answers, new Set(lastBefore.keys()))]
       ).slice(-studyDayWindow),
+      goals: goals.goals,
       dailyMinutes: minutes.dailyMinutes,
       startedToday: firstAnswers.length,
       states: states.states,
@@ -318,20 +329,30 @@ async function readStudyDays(
   return { days };
 }
 
-/**
- * How many new cards the study day starting at [start] has room for with no review due in it, at
- * the user's [dailyMinutes] and, under [model], the pace of the study days before it.
- */
-export async function newCardsOn(
+/** The goals [Today] holds, [date] being today's. */
+async function readLatestGoals(
   supabase: Awaited<ReturnType<typeof createClient>>,
-  start: number,
-  timeZone: string,
-  dailyMinutes: number,
-  model: Model,
-): Promise<{ cards: number } | { failure: ServerFailure | "unreadable" }> {
-  const window = await readStudyDays(supabase, start, timeZone);
-  if ("failure" in window) return window;
-  return { cards: dailyNewCards(dayLoad(window.days, 0, model), dailyMinutes) };
+  userId: string,
+  date: string,
+): Promise<{ goals: DayGoal[] } | { failure: ServerFailure | "unreadable" }> {
+  if (date < firstGoalDay) return { goals: [] };
+  const read = await supabase
+    .from("study_goals")
+    .select("day, goal, finished, met")
+    .eq("user_id", userId)
+    .lte("day", date)
+    .gt("goal", 0)
+    .order("day", { ascending: false })
+    .limit(leastGoalDays + 1)
+    .abortSignal(AbortSignal.timeout(requestTimeoutMs));
+  if (read.error) return { failure: classifyFailure(read.error, read.status) };
+  const goals: DayGoal[] = [];
+  for (const row of read.data as unknown[]) {
+    const goal = parseGoal(row);
+    if (!goal) return { failure: "unreadable" };
+    goals.push(goal);
+  }
+  return { goals };
 }
 
 /** [value] when it is a whole number at least zero, or null. */

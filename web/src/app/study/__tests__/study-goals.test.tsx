@@ -2,7 +2,14 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { loadEngine, studyDayEnd, studyDayStart } from "@/features/study";
+import type { CardId } from "@/features/decks";
+import {
+  loadEngine,
+  readDayProgress,
+  readToday,
+  studyDayEnd,
+  studyDayStart,
+} from "@/features/study";
 import {
   cardRow,
   day,
@@ -115,8 +122,10 @@ describe("the days' goals", () => {
     expect(days()).toEqual({});
     await press("{ArrowRight}");
     expect(days()).toEqual({ "2026-01-15": [3, 1, false] });
-    const writes = postgrest.requests.filter((request) => /study_goals|POST reviews/.test(request));
-    expect(writes.slice(-2)).toEqual(["POST rpc/save_study_goals", "POST reviews"]);
+    const writes = postgrest.requests.filter((request) =>
+      /save_day_goals|POST reviews/.test(request),
+    );
+    expect(writes.slice(-2)).toEqual(["POST rpc/save_day_goals", "POST reviews"]);
     await press("{ArrowRight}");
     expect(days()).toEqual({ "2026-01-15": [3, 2, false] });
 
@@ -190,12 +199,12 @@ describe("the days' goals", () => {
     await matchesHome(0);
   });
 
-  it("stay met when an answer is changed after them", async () => {
+  it("stay as finished as they were when an answer is changed after them", async () => {
     seedDeck(postgrest, "fr", ["chat", "chien"]);
     await open("fr");
     await press("{ArrowRight}");
     await press("z");
-    expect(days()).toEqual({ "2026-01-15": [2, 0, false] });
+    expect(days()).toEqual({ "2026-01-15": [2, 1, false] });
     await press("z");
     await press("{ArrowRight}");
     expect(days()).toEqual({ "2026-01-15": [2, 2, true] });
@@ -230,7 +239,7 @@ describe("the days' goals", () => {
     expect(postgrest.rows.reviews).toHaveLength(1);
   });
 
-  it("take in a card deleted since the last answer, and are not written again unchanged", async () => {
+  it("are met once the cards left are deleted, at the goal first stored, and are not written again unchanged", async () => {
     seedDeck(postgrest, "fr", ["chat", "chien"]);
     await open("fr");
     await press("{ArrowRight}");
@@ -243,10 +252,10 @@ describe("the days' goals", () => {
     cleanup();
     vi.setSystemTime(Date.now() + 1000);
     await render(Today, {});
-    expect(days()).toEqual({ "2026-01-15": [1, 1, true] });
+    expect(days()).toEqual({ "2026-01-15": [2, 1, true] });
 
     const saves = () =>
-      postgrest.requests.filter((request) => request === "POST rpc/save_study_goals").length;
+      postgrest.requests.filter((request) => request === "POST rpc/save_day_goals").length;
     const before = saves();
     cleanup();
     await render(Today, {});
@@ -329,10 +338,10 @@ describe("the days' goals", () => {
       expect(days()).toEqual({ "2026-01-14": [1, 1, true] });
     });
 
-    it("stay so short of the goal, counting each card once, by its own day's Know alone", async () => {
+    it("are counted again from their own day's answers, each card once, and stay so short of the goal", async () => {
       seedDeck(postgrest, "es", ["gato"]);
-      kept(2, 2, 1);
-      kept(1, 2, 1);
+      kept(2, 3, 1);
+      kept(1, 2, 0);
       // The 13th: one card twice, one missed, and one a second before the day started.
       answered("a", dayStart(2));
       answered("a", dayStart(2) + hour);
@@ -344,14 +353,14 @@ describe("the days' goals", () => {
       await render(Today, {});
       expect(later).toHaveLength(1);
       await respond();
-      expect(days()).toMatchObject({ "2026-01-13": [2, 1, false], "2026-01-14": [2, 1, false] });
+      expect(days()).toMatchObject({ "2026-01-13": [3, 2, false], "2026-01-14": [2, 1, false] });
 
       // Control: one more card a second before 04:00 meets the 14th alone.
       answered("c", dayStart(0) - 1000);
       cleanup();
       await render(Today, {});
       await respond();
-      expect(days()).toMatchObject({ "2026-01-13": [2, 1, false], "2026-01-14": [2, 2, true] });
+      expect(days()).toMatchObject({ "2026-01-13": [3, 2, false], "2026-01-14": [2, 2, true] });
     });
 
     it("are looked for over 14 days", async () => {
@@ -408,23 +417,17 @@ describe("the days' goals", () => {
     expect(days()).toEqual({ "2026-01-11": [0, 0, false], "2026-01-12": [0, 0, false] });
   });
 
-  it("keep no past day a new card waited in, nor one before the first answer, and leave out a card added since", async () => {
-    // Made half a minute before `start`, so on the 15th alone.
+  it("keep each past day a new card alone waited in, and none before the first answer", async () => {
     seedDeck(postgrest, "es", ["gato"]);
+    for (const card of postgrest.rows.cards) {
+      card.created_at = new Date(start - 20 * day).toISOString();
+    }
     await open("es");
     expect(days()).toEqual({});
 
     seedStudied("fr", start - 3 * day, start + 9 * day);
     await open("es");
     expect(days()).toEqual({ "2026-01-13": [0, 0, false], "2026-01-14": [0, 0, false] });
-
-    // Control: the same days with the card there already.
-    postgrest.rows.study_goals = [];
-    for (const card of postgrest.rows.cards) {
-      card.created_at = new Date(start - 20 * day).toISOString();
-    }
-    await open("es");
-    expect(days()).toEqual({});
   });
 
   it("go on from the last day kept, on any device, and only for the user", async () => {
@@ -477,5 +480,99 @@ describe("the days' goals", () => {
     await open("es");
     await press("{ArrowRight}");
     expect(await screen.findByRole("heading", { name: "1일 연속" })).toBeVisible();
+  });
+
+  describe("today's progress", () => {
+    /** The goal, the cards finished and whether the day is met, from what is stored now. */
+    async function progress() {
+      const read = await readToday();
+      if ("failure" in read) throw new Error(read.failure);
+      const { goal, finished, met } = readDayProgress(
+        read.today,
+        postgrest.rows.cards.map(({ id, created_at }) => ({
+          id: String(id) as CardId,
+          createdAt: Date.parse(String(created_at)),
+        })),
+      );
+      return [goal, finished, met];
+    }
+
+    /** Seeds the goal of the day [ago] days before today's. */
+    function stored(ago: number, goal: number, finished: number, met = finished >= goal) {
+      postgrest.seed("study_goals", {
+        day: new Date(start - ago * day).toISOString().slice(0, 10),
+        goal,
+        finished,
+        met,
+        updated_at: new Date(start - ago * day).toISOString(),
+      });
+    }
+
+    it("counts each card answered once towards the goal stored, else towards one answering does not move", async () => {
+      seedStudied("fr", start - 5 * day, start);
+      seedDeck(postgrest, "es", ["gato", "perro", "pez"]);
+      expect(await progress()).toEqual([4, 0, false]);
+
+      for (const n of [2, 3]) {
+        const id = `0192a6f0-0000-7000-8000-00000000000${String(n)}`;
+        postgrest.seed("reviews", reviewRow(id, "fr-old", start + n * 1000, 1000));
+      }
+      vi.setSystemTime(start + 10_000);
+      expect(await progress()).toEqual([4, 1, false]);
+
+      stored(0, 2, 1);
+      expect(await progress()).toEqual([2, 1, false]);
+      postgrest.rows.study_goals = [];
+      // More than the day still has.
+      stored(0, 9, 1);
+      expect(await progress()).toEqual([4, 1, false]);
+    });
+
+    it("is met by one card on a day with no review due, and once the stored goal is", async () => {
+      seedStudied("fr", start - 5 * day, start + 9 * day);
+      seedDeck(postgrest, "es", ["gato", "perro"]);
+      stored(0, 2, 1, true);
+      expect(await progress()).toEqual([2, 0, true]);
+
+      postgrest.rows.study_goals = [];
+      expect(await progress()).toEqual([2, 0, false]);
+      postgrest.seed(
+        "reviews",
+        reviewRow("0192a6f0-0000-7000-8000-000000000002", "es-0", start, 1000),
+      );
+      vi.setSystemTime(start + 10_000);
+      expect(await progress()).toEqual([2, 1, true]);
+    });
+
+    it("raises the least of a day with new cards once each of the last seven days with a goal reached it", async () => {
+      seedDeck(
+        postgrest,
+        "es",
+        Array.from({ length: 40 }, (_, n) => `card ${String(n)}`),
+      );
+      let ids = 10;
+      for (let ago = 8; ago > 0; ago -= 1) {
+        for (let card = 0; card < 6; card += 1) {
+          ids += 1;
+          const id = `0192a6f0-0000-7000-8000-0000000000${String(ids)}`;
+          const name = `old-${String(card)}`;
+          postgrest.seed("reviews", reviewRow(id, name, start - ago * day, 1000));
+        }
+      }
+      // The day before the seven does not count, nor do days of rest.
+      stored(9, 9, 1);
+      for (let ago = 8; ago > 1; ago -= 1) stored(ago, 6, 6);
+      stored(1, 0, 0, false);
+      const [raised] = await progress();
+
+      postgrest.rows.study_goals = [];
+      stored(2, 7, 6);
+      expect(await progress()).toEqual([6, 0, false]);
+      expect(raised).toBeGreaterThan(6);
+
+      // Control: a day with no goal stored counts as reached.
+      postgrest.rows.study_goals = [];
+      expect((await progress())[0]).toBe(raised);
+    });
   });
 });

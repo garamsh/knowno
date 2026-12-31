@@ -8,6 +8,8 @@ import {
   streakOf,
   studyDateOf,
   studyDayStart,
+  mergeDayGoals,
+  sameGoal,
 } from "@/features/study";
 import { pageSize } from "@/supabase/select-all";
 
@@ -267,7 +269,7 @@ function columnsOf(answers: Row[]): Row {
   };
 }
 
-/** One copy of a study day's goal, as `save_study_goals` takes it. */
+/** One copy of a study day's goal, as `save_day_goals` takes it. */
 export type GoalCopy = {
   day: string;
   goal: number;
@@ -276,22 +278,12 @@ export type GoalCopy = {
   updated_at: string;
 };
 
-/**
- * The one row two copies of a day make, as the server's `save_study_goals` merges them;
- * supabase/fixtures/study-goals/merge.json holds both to it.
- */
+/** The one row two copies of a day make, as the server's `save_day_goals` merges them. */
 export function mergeGoals(stored: GoalCopy, saved: GoalCopy): GoalCopy {
-  const order = (copy: GoalCopy) => [
-    copy.goal > 0 || copy.met ? 1 : 0,
-    Date.parse(copy.updated_at),
-    copy.finished,
-    copy.goal,
-  ];
-  const mine = order(stored);
-  const differs = order(saved)
-    .map((value, i) => value - (mine[i] ?? 0))
-    .find((difference) => difference !== 0);
-  return { ...((differs ?? 0) > 0 ? saved : stored), met: stored.met || saved.met };
+  const kept = mergeDayGoals(stored, saved);
+  if (sameGoal(stored, kept)) return stored;
+  const later = Date.parse(saved.updated_at) > Date.parse(stored.updated_at) ? saved : stored;
+  return { ...stored, ...kept, updated_at: later.updated_at };
 }
 
 /** A request that waits until the test releases it. */
@@ -312,7 +304,7 @@ type Held = { release: () => void; released: Promise<void> };
  * `study_record_days` with the web's own `recordDays`, as the server counts the same days; and
  * `study_analysis_answers` with every seeded review by card, as the server groups them; and `stale_card_memories` by the server's rule, a page at a time.
  * It holds each user's `study_settings` row, which a user reads only its own of, and answers
- * `save_study_settings` as the server does: the later edit wins; and `save_study_goals` by the
+ * `save_study_settings` as the server does: the later edit wins; and `save_day_goals` by the
  * server's merge, [mergeGoals].
  */
 export class FakePostgrest {
@@ -467,14 +459,14 @@ export class FakePostgrest {
       });
       return HttpResponse.json(true);
     }),
-    http.post(`${supabaseUrl}/rest/v1/rpc/save_study_goals`, async ({ request }) => {
+    http.post(`${supabaseUrl}/rest/v1/rpc/save_day_goals`, async ({ request }) => {
       const refused = await this.gate("study_goals");
       if (refused) return refused;
       const user = bearerUser(request.headers.get("authorization"));
       if (!user) {
         return HttpResponse.json({ code: "42501", message: "permission denied" }, { status: 401 });
       }
-      this.requests.push("POST rpc/save_study_goals");
+      this.requests.push("POST rpc/save_day_goals");
       const { goals } = (await request.json()) as { goals: GoalCopy[] };
       for (const saved of goals) {
         const rows = this.rows.study_goals;

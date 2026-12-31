@@ -59,7 +59,7 @@ class FakeSyncServer implements SyncServer {
   final studyGoals = <String, _Stored<StudyGoalRow>>{};
 
   /// The last day some time zone has begun: a later one is left out, as
-  /// `save_study_goals` leaves it out.
+  /// `save_day_goals` leaves it out.
   String lastBegunDay = '9999-12-31';
 
   /// The largest push request the server takes, in bytes of the rows' JSON;

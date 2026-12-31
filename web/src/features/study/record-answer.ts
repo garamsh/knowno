@@ -46,7 +46,7 @@ export async function recordAnswer(input: AnswerWrite): Promise<WriteResult> {
   const editedAt = iso(answer.editedAt);
   if (answer.goal) {
     const goalWrite = await supabase
-      .rpc("save_study_goals", { goals: [goalRow(answer.goal, answer.editedAt)] })
+      .rpc("save_day_goals", { goals: [goalRow(answer.goal, answer.editedAt)] })
       .abortSignal(AbortSignal.timeout(requestTimeoutMs));
     if (goalWrite.error) {
       return refuse(classifyFailure(goalWrite.error, goalWrite.status), goalWrite.error.code);
