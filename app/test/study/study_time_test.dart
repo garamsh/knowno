@@ -12,6 +12,7 @@ import 'package:knowno/study/src/study_repository.dart';
 import 'package:knowno/study/src/study_time.dart';
 
 import 'fixtures.dart';
+import 'study_storage.dart';
 
 /// A study day of [reviews] review cards at [reviewMs] each and [firsts] new
 /// cards at [firstMs] each, every card answered once, with [firstMisses] and
@@ -92,7 +93,6 @@ void main() {
     test('the default is 20 minutes, the minutes run from 5 to 180 in steps of 5, and with no history the first day takes 19 new cards', () {
       expect(defaultDailyMinutes, 20);
       expect((minDailyMinutes, maxDailyMinutes), (5, 180));
-      expect(dailyMinuteStep, 5);
       expect(_pace(const []), const Pace(reviewMs: 11176, firstMs: 15506));
       final load = _load(const [], due: 0);
       expect(load.newCards(defaultDailyMinutes), 19);
@@ -139,25 +139,6 @@ void main() {
       }
       // Control: some days are held by that figure alone.
       expect(closer, greaterThan(0));
-    });
-
-    test('the days until the last new card is first answered: none when today takes them all, then as many days of the daily figure as the rest needs, and never with none a day', () {
-      int? days(int remaining, int todayTakes, int perDay) => daysToStartAll(
-        remaining: remaining,
-        today: todayTakes,
-        perDay: perDay,
-      );
-
-      expect(days(10, 15, 15), 0);
-      expect(days(15, 15, 15), 0);
-      // 85 left after today, 15 a day: the sixth day after today.
-      expect(days(100, 15, 15), 6);
-      expect(days(16, 15, 15), 1);
-      // 30 left after today, 15 a day: exactly two more days.
-      expect(days(45, 15, 15), 2);
-      // Control: none a day after today never takes them all.
-      expect(days(16, 15, 0), isNull);
-      expect(days(15, 15, 0), 0);
     });
 
     test(
@@ -415,7 +396,7 @@ void main() {
       expect(await study.dailyMinutes(), isNull);
       expect(unset.newCardsLeft, load.newCards(defaultDailyMinutes));
 
-      await study.setDailyMinutes(5, at: _now);
+      await storeDailyMinutes(db, 5, at: _now);
       final (day: changed, load: _, started: _, dailyMinutes: _) =
           await readStudyDay(study, _now, _utc);
 

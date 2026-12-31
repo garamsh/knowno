@@ -20,6 +20,7 @@ import 'package:uuid/uuid.dart';
 import '../media/fakes.dart';
 import 'bounded_auth.dart';
 import 'device.dart';
+import '../study/study_storage.dart';
 
 /// The local Supabase stack `scripts/test-sync.ts` starts, named by the
 /// environment it runs this file in.
@@ -600,8 +601,8 @@ void main() {
   test('the daily study minutes set on A reach B, the later edit wins on both, and each device reads them offline', () async {
     a.now = a.now.add(const Duration(minutes: 1));
     b.now = b.now.add(const Duration(minutes: 2));
-    await a.study.setDailyMinutes(45, at: a.now);
-    await b.study.setDailyMinutes(15, at: b.now);
+    await storeDailyMinutes(a.db, 45, at: a.now);
+    await storeDailyMinutes(b.db, 15, at: b.now);
 
     // A pushes first; B's later edit then reaches the server and wins.
     await a.sync(account);
@@ -613,7 +614,8 @@ void main() {
       expect(await device.store.hasUnsynced(), isFalse, reason: device.name);
     }
     // Control: an older edit on A, synced after, changes neither.
-    await a.study.setDailyMinutes(
+    await storeDailyMinutes(
+      a.db,
       60,
       at: b.now.subtract(const Duration(seconds: 30)),
     );

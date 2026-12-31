@@ -23,7 +23,6 @@ import 'package:knowno/study/study.dart' show BridgeMarkupEngine, StudyScreen;
 import '../deck/two_sides.dart';
 import '../deck/whole_cards.dart';
 import '../photo_import/fakes.dart';
-import '../study/minutes_sheet.dart';
 import '../word_breaks.dart';
 import '../contrast.dart';
 import 'deck_screens.dart';
@@ -361,37 +360,6 @@ void main() {
       await screens.tap(_studyButton);
       expect(find.byType(StudyScreen), findsOneWidget);
       expect(tabs, findsNothing);
-      await screens.close();
-    },
-  );
-
-  testWidgets(
-    'a first session asks for the daily study minutes once, before it opens',
-    (tester) async {
-      final screens = await DeckScreens.open(
-        tester,
-        cards: cards,
-        minutesAsked: false,
-      );
-      await screens.push((deck) => DeckScreen(deck: deck));
-
-      await screens.tap(_studyButton);
-      expect(
-        shownText('How many minutes a day will you study?'),
-        findsOneWidget,
-      );
-      expect(find.byType(StudyScreen), findsNothing);
-      await waitForPicker(tester);
-      await screens.tap(find.byTooltip('5 minutes less'));
-      await screens.tap(shownText('Save'));
-
-      expect(screens.session, {screens.deck.id});
-      // Control: once shown, the next session opens at once.
-      screens.navigator.currentState?.pop();
-      await tester.pumpAndSettle();
-      await screens.tap(_studyButton);
-      expect(find.byType(BottomSheet), findsNothing);
-      expect(screens.session, {screens.deck.id});
       await screens.close();
     },
   );

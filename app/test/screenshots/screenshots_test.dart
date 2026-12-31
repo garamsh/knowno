@@ -42,7 +42,6 @@ import '../settle_until.dart';
 import '../sharing/fakes.dart';
 import '../sharing/sharing_service_test.dart' show publicCard, publicDeck;
 import '../sync/fake_sync_server.dart';
-import '../study/minutes_sheet.dart';
 import '../study/study_storage.dart';
 import '../media/fakes.dart';
 import '../word_breaks.dart';
@@ -746,12 +745,7 @@ void main() {
       // The tabs before any study: four new cards for today.
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      // Once 홈 shows a deck with cards, the first-run step asks for the
-      // daily minutes.
       await showHome(tester);
-      await waitForPicker(tester, more: ko.dailyMinutesMore);
-      await shot(tester, '16a0-daily-minutes-first');
-      await tap(tester, shownText(ko.dailyMinutesSkip));
       await shot(tester, '16a-today');
       await showNotes(tester);
       await shot(tester, '16a2-notes');
@@ -1178,10 +1172,7 @@ void main() {
             ];
             final minutes = await setup(db, repository, decks);
             if (minutes != null) {
-              await StudyRepository(
-                db,
-                newId: () => 'setting',
-              ).setDailyMinutes(minutes, at: homeNow);
+              await storeDailyMinutes(db, minutes, at: homeNow);
             }
           });
           final storage = await openStudyStorage(tester);
@@ -1311,10 +1302,7 @@ void main() {
       await tester.runAsync(() async {
         // 32 minutes a day take 30 new cards, so of the 35 answered today
         // five are past the plan, and five more are left to study on.
-        await StudyRepository(
-          db,
-          newId: () => 'setting',
-        ).setDailyMinutes(32, at: homeNow);
+        await storeDailyMinutes(db, 32, at: homeNow);
         final deck = await repository.createDeck('영단어 기본');
         for (var i = 0; i < 40; i++) {
           final saved = await repository.addCard(
@@ -2784,8 +2772,6 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await showHome(tester);
-      await waitForPicker(tester, more: ko.dailyMinutesMore);
-      await tap(tester, shownText(ko.dailyMinutesSkip));
 
       // Pumps frames past what a read changes, as the reading screen never
       // settles.
@@ -2945,7 +2931,6 @@ void main() {
           InMemorySharedPreferencesAsync.withData({
             'themeMode': mode,
             studyCoachShownKey: true,
-            dailyMinutesAskedKey: true,
           });
       final storage = (await tester.runAsync(
         () => SharedPreferencesWithCache.create(

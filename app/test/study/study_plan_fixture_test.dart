@@ -14,6 +14,7 @@ import 'package:knowno/study/src/study_time.dart';
 import 'package:knowno/study/src/today.dart';
 
 import 'fixtures.dart';
+import 'study_storage.dart';
 
 // The day's cards on the shared fixture, supabase/fixtures/study-day/plan.json,
 // which web/src/features/study/__tests__/study-plan-fixture.test.ts and
@@ -178,7 +179,7 @@ void main() {
             ]);
           });
           final minutes = _as<int?>(day['minutes']);
-          if (minutes != null) await study.setDailyMinutes(minutes, at: before);
+          if (minutes != null) await storeDailyMinutes(db, minutes, at: before);
 
           final read = await readStudyDay(
             study,

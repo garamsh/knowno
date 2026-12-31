@@ -118,10 +118,6 @@ class _UnreadableStates implements StudyRepository {
   Future<int?> dailyMinutes() => throw UnimplementedError();
 
   @override
-  Future<void> setDailyMinutes(int minutes, {required DateTime at}) =>
-      throw UnimplementedError();
-
-  @override
   Future<Map<CardId, CardState>> allStates() => throw UnimplementedError();
 
   @override

@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart' hide Card;
@@ -23,29 +21,10 @@ import 'package:knowno/photo_import/photo_import.dart';
 import 'package:knowno/study/study.dart';
 
 import '../contrast.dart';
-import '../find_glyph.dart';
 import '../photo_import/fakes.dart';
 import 'home_data.dart';
-import '../study/minutes_sheet.dart';
 import '../study/study_storage.dart';
 import '../word_breaks.dart';
-
-/// Opens a screen over 홈 holding the daily study minutes' row, as
-/// the account screen holds it (`widget_test.dart` opens that screen itself),
-/// and the picker the row opens, waiting for it.
-Future<void> _openMinutes(WidgetTester tester) async {
-  unawaited(
-    Navigator.of(tester.element(find.byType(HomeTab))).push(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            Scaffold(appBar: AppBar(), body: const DailyMinutesRow()),
-      ),
-    ),
-  );
-  await tester.pumpAndSettle();
-  await tester.tap(shownText('Daily study time'));
-  await waitForPicker(tester);
-}
 
 class _List {
   _List(this.tester, this.db, this.repository, this.ids)
@@ -99,15 +78,6 @@ class _List {
     await tester.pumpAndSettle();
   }
 
-  /// The daily study minutes stored, null while none is.
-  Future<int?> storedMinutes() async => (await tester.runAsync<int?>(
-    () =>
-        // Offstage too, under a screen opened over it.
-        ProviderScope.containerOf(
-          tester.element(find.byType(HomeScreen, skipOffstage: false)),
-        ).read(studyRepositoryProvider).dailyMinutes(),
-  ));
-
   /// Shows the 노트 tab and taps its "새 노트", which opens 새 노트.
   Future<void> newDeck() async {
     await decks();
@@ -134,7 +104,7 @@ class _List {
 /// a 30-day interval and due in ten days.
 /// [unreadable] names the decks
 /// whose cards cannot be read. The first-run daily minutes step has shown
-/// unless [minutesAsked] is false. The screen is a phone's unless [screen]
+/// The screen is a phone's unless [screen]
 /// says otherwise, in the light theme unless [theme] is another, with
 /// [dailyMinutes] stored when given. [photoImport] stands in for the photo import
 /// when given: a screen it pushes, which pops with what photo import resolves
@@ -152,7 +122,6 @@ Future<_List> _open(
   Widget Function(DeckId? deck)? photoImport,
   SpreadsheetPick? spreadsheet,
   List<String> decks = const ['Alpha', 'Beta', 'Gamma'],
-  bool minutesAsked = true,
   Locale locale = const Locale('en'),
   Size screen = const Size(390, 844),
   ThemeData? theme,
@@ -187,10 +156,7 @@ Future<_List> _open(
   );
   final created = (await tester.runAsync(() async {
     if (dailyMinutes != null) {
-      await StudyRepository(
-        db,
-        newId: () => 'setting',
-      ).setDailyMinutes(dailyMinutes, at: homeNow);
+      await storeDailyMinutes(db, dailyMinutes, at: homeNow);
     }
     final created = {
       for (final name in decks) name: (await repository.createDeck(name)).id,
@@ -268,7 +234,7 @@ Future<_List> _open(
       : null;
   await tester.runAsync(() async => imports?.openFor(testUser));
   list.imports = imports;
-  final storage = await openStudyStorage(tester, minutesAsked: minutesAsked);
+  final storage = await openStudyStorage(tester);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -1037,194 +1003,17 @@ void main() {
     );
   }
 
-  group('daily study minutes', () {
+  for (final (name, theme) in [('light', lightTheme), ('dark', darkTheme)]) {
     testWidgets(
-      'settings\' screen shows the minutes as one number between − and +, typed in place on the keypad, its tiles following it, and saving updates today\'s count',
+      'in the $name theme the today card meets the tap target and contrast guidelines',
       (tester) async {
-        final list = await _open(
-          tester,
-          decks: ['Alpha'],
-          fresh: {'Alpha': 22},
-          // Wide enough for the sheet's tiles in the test font.
-          screen: const Size(800, 844),
-        );
-        // 20 minutes at the default pace: 19 new cards.
-        expect(shownText('19 cards'), findsOneWidget);
-        await _openMinutes(tester);
-        AppButton save() =>
-            tester.widget<AppButton>(widgetWithShownText(AppButton, 'Save'));
-        Finder tile(String text) => find.descendant(
-          of: find.byWidgetPredicate(
-            (widget) =>
-                widget is Semantics && widget.properties.liveRegion == true,
-          ),
-          matching: shownText(text),
-        );
-
-        // No choices to pick from: the number, its steps and two tiles.
-        expect(shownText('10 min'), findsNothing);
-        expect(shownText('Custom'), findsNothing);
-        final number = find.bySemanticsLabel('20 minutes a day, tap to type');
-        expect(number, findsOneWidget);
-        expect(tile('New cards a day'), findsOneWidget);
-        expect(tile('About 19'), findsOneWidget);
-        // 19 today, the other 3 tomorrow.
-        expect(tile('Day every new card is started'), findsOneWidget);
-        expect(tile('Oct 16'), findsOneWidget);
-
-        // The number opens the keypad in its place; the tiles follow what is
-        // typed before it is committed.
-        await tester.tap(number);
-        await tester.pumpAndSettle();
-        expect(find.byType(TextField), findsOneWidget);
-        await tester.enterText(find.byType(TextField), '10');
-        await tester.pumpAndSettle();
-        expect(tile('About 9'), findsOneWidget);
-        // 9 today, then 9 and 4.
-        expect(tile('Oct 17'), findsOneWidget);
-
-        // Outside 5 to 180: a line says so and saving waits for a fix.
-        await tester.enterText(find.byType(TextField), '200');
-        await tester.testTextInput.receiveAction(TextInputAction.done);
-        await tester.pumpAndSettle();
-        expect(shownText('Enter 5 to 180 minutes'), findsOneWidget);
-        expect(find.byType(TextField), findsOneWidget);
-        expect(save().onPressed, isNull);
-
-        // An empty field keeps the minutes as they were.
-        await tester.enterText(find.byType(TextField), '');
-        await tester.testTextInput.receiveAction(TextInputAction.done);
-        await tester.pumpAndSettle();
-        expect(find.byType(TextField), findsNothing);
-        expect(number, findsOneWidget);
-        expect(save().onPressed, isNotNull);
-
-        // Any whole number in the bounds, committed with Done.
-        await tester.tap(number);
-        await tester.pumpAndSettle();
-        await tester.enterText(find.byType(TextField), '5');
-        await tester.testTextInput.receiveAction(TextInputAction.done);
-        await tester.pumpAndSettle();
-        expect(
-          find.bySemanticsLabel('5 minutes a day, tap to type'),
-          findsOneWidget,
-        );
-        expect(tile('About 4'), findsOneWidget);
-        // Five is the floor.
-        expect(
-          tester
-              .widget<IconButton>(
-                find.ancestor(
-                  of: findGlyph(AppGlyph.minus),
-                  matching: find.byType(IconButton),
-                ),
-              )
-              .onPressed,
-          isNull,
-        );
-        // Nothing is stored until Save.
-        expect(await list.storedMinutes(), isNull);
-
-        await list.tap('Save');
-
-        // Back on the row's screen, it shows the minutes saved.
-        expect(find.byType(DailyMinutesRow), findsOneWidget);
-        expect(await list.storedMinutes(), 5);
-        expect(shownText('5 min'), findsOneWidget);
+        final list = await _open(tester, fresh: {'Alpha': 3}, theme: theme);
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+        expectScreenTextReadable(tester);
         await list.close();
       },
     );
-
-    testWidgets('leaving the typed number commits it, as Done does', (
-      tester,
-    ) async {
-      final list = await _open(tester, decks: ['Alpha'], fresh: {'Alpha': 3});
-      await _openMinutes(tester);
-      await tester.tap(find.bySemanticsLabel('20 minutes a day, tap to type'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), '37');
-      await tester.pumpAndSettle();
-
-      FocusManager.instance.primaryFocus?.unfocus();
-      await tester.pumpAndSettle();
-
-      expect(find.byType(TextField), findsNothing);
-      expect(
-        find.bySemanticsLabel('37 minutes a day, tap to type'),
-        findsOneWidget,
-      );
-      await list.close();
-    });
-
-    testWidgets(
-      'once a deck has cards, the sheet shows once as a first-run step whose Skip keeps the default',
-      (tester) async {
-        final list = await _open(
-          tester,
-          decks: ['Alpha'],
-          fresh: {'Alpha': 3},
-          minutesAsked: false,
-        );
-
-        expect(
-          shownText('How many minutes a day will you study?'),
-          findsOneWidget,
-        );
-        await waitForPicker(tester);
-        await list.tap('Skip');
-        expect(find.byType(BottomSheet), findsNothing);
-        expect(await list.storedMinutes(), isNull);
-        // 20 minutes take all three new cards.
-        expect(shownText('3 cards'), findsOneWidget);
-
-        // Shown once: back on the tab, it does not show again.
-        await list.tap('Analysis');
-        await list.tap('Home');
-        expect(find.byType(BottomSheet), findsNothing);
-        await list.close();
-      },
-    );
-
-    for (final (name, theme) in [('light', lightTheme), ('dark', darkTheme)]) {
-      testWidgets(
-        'in the $name theme the today card, settings\' screen and its typed number meet the tap target and contrast guidelines',
-        (tester) async {
-          Future<void> meetsGuidelines() async {
-            await expectLater(
-              tester,
-              meetsGuideline(labeledTapTargetGuideline),
-            );
-            await expectLater(
-              tester,
-              meetsGuideline(androidTapTargetGuideline),
-            );
-            await expectLater(tester, meetsGuideline(textContrastGuideline));
-            expectScreenTextReadable(tester);
-          }
-
-          final list = await _open(tester, fresh: {'Alpha': 3}, theme: theme);
-          await meetsGuidelines();
-          await _openMinutes(tester);
-          await meetsGuidelines();
-          // With the keypad's field and a number outside the bounds.
-          await tester.tap(
-            find.bySemanticsLabel('20 minutes a day, tap to type'),
-          );
-          await tester.pumpAndSettle();
-          await tester.enterText(find.byType(TextField), '200');
-          await tester.pumpAndSettle();
-          await meetsGuidelines();
-          await list.close();
-        },
-      );
-    }
-
-    testWidgets('without a card the first-run step waits', (tester) async {
-      final list = await _open(tester, decks: ['Alpha'], minutesAsked: false);
-
-      expect(shownText('Make your first card?'), findsOneWidget);
-      expect(find.byType(BottomSheet), findsNothing);
-      await list.close();
-    });
-  });
+  }
 }

@@ -57,18 +57,10 @@ final studyStorageProvider = Provider<SharedPreferencesWithCache>(
 );
 
 /// The keys [studyStorageProvider] must be opened to cache.
-const studyStorageKeys = {
-  studyCoachShownKey,
-  dailyMinutesAskedKey,
-  autoplayAudioKey,
-};
+const studyStorageKeys = {studyCoachShownKey, autoplayAudioKey};
 
 /// Set once the study screen's coach has shown on this device.
 const studyCoachShownKey = 'studyCoachShown';
-
-/// Set once the first-run step that asks for the daily study minutes has
-/// shown on this device.
-const dailyMinutesAskedKey = 'dailyMinutesAsked';
 
 /// Whether a study card's front sound plays once as the card appears; on
 /// while unset, and kept on this device alone (ADR 0112).

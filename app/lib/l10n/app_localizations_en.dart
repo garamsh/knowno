@@ -588,10 +588,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t save your response on this device. This card\'s schedule did not change.';
 
   @override
-  String get settingNotSaved =>
-      'Couldn\'t save your study time on this device. Please try again.';
-
-  @override
   String get finishGrew => 'The grass grew a little today';
 
   @override
@@ -1464,17 +1460,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get linkNotOpened => 'Couldn\'t open the link. Please try again.';
 
   @override
-  String appVersion(String version) {
-    return 'Version $version';
-  }
-
-  @override
-  String get todayDone => 'All done';
-
-  @override
-  String get todayStudy => 'Study';
-
-  @override
   String get tabRecord => 'Analysis';
 
   @override
@@ -1978,66 +1963,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get coachStart => 'Start';
 
   @override
-  String get dailyMinutesTitle => 'Daily study time';
-
-  @override
-  String get dailyMinutesFirstTitle => 'How many minutes a day will you study?';
-
-  @override
-  String get dailyMinutesBody =>
-      'Reviews come first, and new cards fill the time left.';
-
-  @override
-  String dailyMinutesChoice(int minutes) {
-    return '$minutes min';
-  }
-
-  @override
-  String get dailyMinutesLess => '5 minutes less';
-
-  @override
-  String get dailyMinutesMore => '5 minutes more';
-
-  @override
-  String get dailyMinutesNoTime =>
-      'Reviews fill this time, so no new card starts';
-
-  @override
-  String get dailyMinutesAllStarted => 'You\'ve started every new card';
-
-  @override
-  String get dailyMinutesSkip => 'Skip';
-
-  @override
   String get settingsStudy => 'Study';
-
-  @override
-  String get dailyMinutesUnit => 'min';
-
-  @override
-  String dailyMinutesNumberSemantics(int minutes) {
-    return '$minutes minutes a day, tap to type';
-  }
-
-  @override
-  String get dailyMinutesInput => 'Daily study time (minutes)';
-
-  @override
-  String get dailyMinutesOutOfRange => 'Enter 5 to 180 minutes';
-
-  @override
-  String get dailyMinutesFreshTitle => 'New cards a day';
-
-  @override
-  String dailyMinutesFreshValue(int count) {
-    return 'About $count';
-  }
-
-  @override
-  String get dailyMinutesAllTitle => 'Day every new card is started';
-
-  @override
-  String get dailyMinutesAfterToday => 'Today';
 
   @override
   String get discardCardTitle => 'Discard this card?';
