@@ -409,6 +409,9 @@ void main() {
     while (server.decks.length < 2) {
       await Future<void>.delayed(const Duration(milliseconds: 10));
     }
+    // The run has pushed but not ended, and still reads the database the
+    // teardown closes: this completes once no run is left.
+    await controller.sync();
   });
 
   for (final (name, code) in [
