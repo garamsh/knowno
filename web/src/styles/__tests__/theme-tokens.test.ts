@@ -157,7 +157,7 @@ function dartRadii(): Map<string, number> {
   if (body === undefined) throw new Error("theme.dart has no AppRadius");
   return new Map(
     [...body.matchAll(/static const (\w+) = ([\d.]+);/g)].map(([, name, value]) => [
-      String(name),
+      kebab(String(name)),
       Number(value),
     ]),
   );
@@ -184,6 +184,7 @@ describe("the web theme's radius tokens", () => {
       "panel",
       "previous",
       "row",
+      "settings-group",
       "sheet",
     ]);
 
@@ -305,7 +306,7 @@ describe("the web theme's size tokens", () => {
     const web = [...withoutGoogle(cssSpacing)].filter(([name]) => !namedGaps.includes(name));
     // Control: both sides read their sizes, the button's height among them.
     expect(sizes.get("button")).toBe(64);
-    expect(web.length).toBe(24);
+    expect(web.length).toBe(27);
 
     for (const [name, value] of web) {
       expect({ name, value }).toEqual({ name, value: sizes.get(name) });

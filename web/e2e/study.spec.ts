@@ -483,8 +483,9 @@ test("a signed-in user studies two cards, and the server holds their reviews and
   await page.goto("/account");
   await expect(page.getByRole("heading", { level: 1, name: "설정", exact: true })).toBeVisible();
   await expect(page.getByText(email)).toBeVisible();
-  await expect(page.getByRole("button", { name: "로그아웃" })).toBeVisible();
   await shot(page, "07-account");
+  await page.getByRole("link", { name: email }).click();
+  await expect(page.getByRole("button", { name: "로그아웃" })).toBeVisible();
 });
 
 test("an answer given just before the browser's back counts on 홈 once back there (#603)", async ({
@@ -694,13 +695,14 @@ test("a user with no deck is invited to make one, and the theme they choose surv
   await expect(page.getByRole("link", { name: "공부하기" })).toHaveCount(0);
   await shot(page, "08-empty-home");
 
-  await page.goto("/account");
-  const group = page.getByRole("radiogroup", { name: "화면", exact: true });
+  await page.goto("/account/display");
+  const group = page.getByRole("radiogroup", { name: "테마", exact: true });
   const body = page.locator("body");
   await expect(group.getByRole("radio", { name: "시스템", exact: true })).toBeChecked();
   // The system's dark mode, so 라이트 differs from it and 다크 from the default's light.
   await page.emulateMedia({ colorScheme: "dark" });
-  const ground = { light: "rgb(238, 243, 255)", dark: "rgb(17, 26, 46)" };
+  // 설정's own ground, which the body takes under its pages.
+  const ground = { light: "rgb(244, 244, 245)", dark: "rgb(18, 19, 21)" };
   for (const [choice, label, colour] of [
     ["light", "라이트", ground.light],
     ["dark", "다크", ground.dark],
@@ -806,8 +808,8 @@ test("each page that waits on the server shows its skeleton, still under reduced
       path: "/account",
       name: "account",
       status: "설정을 불러오는 중이에요.",
-      content: '[aria-labelledby="account-section"]',
-      held: 1,
+      content: '[data-settings] a[href="/account/me"]',
+      held: 0,
     },
   ];
   // Each page names its first block of content and the placeholder that holds its place.
@@ -855,12 +857,11 @@ test("the settings page wraps an email too long for one line inside its group", 
   const email = `web-avatar-${randomUUID()}@a-long-subdomain-that-takes-the-email-past-the-card.example.com`;
   await signUpInBrowser(context, baseURL, email, "web-avatar-pw");
 
-  await page.goto("/account");
-  const section = page.getByRole("region", { name: "계정", exact: true });
-  const shown = section.getByText(email, { exact: true });
+  await page.goto("/account/me");
+  const shown = page.getByText(email, { exact: true });
   await expect(shown).toBeVisible();
   await shot(page, "11-account-long-email");
-  const group = shown.locator("..");
+  const group = shown.locator("xpath=ancestor::section[1]");
   const groupBox = await group.boundingBox();
   const emailBox = await shown.boundingBox();
   const lineHeight = await shown.evaluate((node) => parseFloat(getComputedStyle(node).lineHeight));

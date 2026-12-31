@@ -20,14 +20,14 @@ export function PlusLink({
   const router = useRouter();
   return (
     <Link
-      href="/account"
+      href="/account/plan"
       onClick={(event) => {
         // Opened in a tab of its own, it leaves this one as it is.
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
         leaveThen(() => {
           close();
-          router.push("/account");
+          router.push("/account/plan");
         });
       }}
       className={className}
