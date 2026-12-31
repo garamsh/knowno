@@ -11,14 +11,6 @@ export const firstGoalDay = "9999-01-01";
 export type DayGoal = { day: string; goal: number; finished: number; met: boolean };
 
 /**
- * The goal of a [day] with an answer in it, with [done] cards of its plan done and [left] left:
- * with none left it is met, even where the cards were deleted.
- */
-export function goalOf(day: string, done: number, left: number): DayGoal {
-  return { day, goal: done + left, finished: done, met: left === 0 };
-}
-
-/**
  * The [day] at the [goal] the app set (ADR 0366), with [finished] distinct cards answered in it,
  * kept up to the goal: the databases of installed apps refuse a row with more.
  */
@@ -54,18 +46,6 @@ export function stillFinishes(end: number, now: number): boolean {
 /** A [day] that held no card. */
 export function restDay(day: string): DayGoal {
   return { day, goal: 0, finished: 0, met: false };
-}
-
-/**
- * How the day's goal over every deck stands as a session goes on: the cards of the day's plan when
- * the session opened, and those of them done, less the ones its own decks had done by then.
- */
-export type SessionGoal = { day: string; done: number; total: number };
-
-/** The day's goal with [done] cards done of the session's own decks. */
-export function goalWith(goal: SessionGoal, done: number): DayGoal {
-  const finished = Math.max(0, Math.min(goal.total, goal.done + done));
-  return goalOf(goal.day, finished, goal.total - finished);
 }
 
 /** [goal] as `save_day_goals` takes it, edited at [editedAt]. */

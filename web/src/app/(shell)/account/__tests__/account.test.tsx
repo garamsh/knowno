@@ -45,10 +45,9 @@ describe("the account page", () => {
         (section) =>
           document.getElementById(section.getAttribute("aria-labelledby") ?? "")?.textContent,
       ),
-    ).toEqual(["계정", "학습", "AI 연결", "화면"]);
+    ).toEqual(["계정", "AI 연결", "화면"]);
     expect(sections.map((section) => section.querySelector("h2")?.textContent)).toEqual([
       "계정",
-      "학습",
       "AI 연결",
       "화면",
     ]);
@@ -59,11 +58,8 @@ describe("the account page", () => {
       // No row in a group draws a surface or a shadow of its own.
       expect(group?.querySelector('[class*="bg-surface"], [class*="shadow"]')).toBeNull();
     }
-    // 로그아웃 and 하루 학습 시간 are their words, the latter with its minutes and chevron alone.
+    // 로그아웃 is its words alone.
     expect(screen.getByRole("button", { name: "로그아웃" }).querySelector("svg")).toBeNull();
-    expect(
-      screen.getByRole("button", { name: /^하루 학습 시간/ }).querySelectorAll("svg"),
-    ).toHaveLength(1);
   });
 
   it("says the server cannot be reached when Supabase does not answer", async () => {

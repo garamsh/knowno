@@ -16,11 +16,10 @@ import { PastConversationSection, readOwner } from "@/features/assistant";
 import { parseTimeZone, timeZoneCookie } from "@/features/study";
 
 import { AiConnection } from "./ai-connection";
-import { readStudySetting, StudySetting } from "./study-setting";
 
 /**
  * The settings read on the server, each section one group under its label, as the phone's 설정
- * draws them: "내 플랜", the plan read-only; "계정", the signed-in email and sign-out; "학습", the daily study minutes; "AI 연결",
+ * draws them: "내 플랜", the plan read-only; "계정", the signed-in email and sign-out; "AI 연결",
  * the MCP server's address, or on 무료 why it is locked; "말랑이", the conversation kept from before, where there is one; and "화면", the theme the web is drawn in; then account deletion. While the server cannot be
  * reached, "다시 시도", AI 연결 and the theme.
  */
@@ -28,12 +27,7 @@ export async function Profile() {
   const session = await getSession();
   switch (session.kind) {
     case "signed-in": {
-      const [study, plan, jar, owner] = await Promise.all([
-        readStudySetting(),
-        readMyPlan(),
-        cookies(),
-        readOwner(),
-      ]);
+      const [plan, jar, owner] = await Promise.all([readMyPlan(), cookies(), readOwner()]);
       return (
         <>
           {plan !== null && (
@@ -50,7 +44,6 @@ export async function Profile() {
               <SignOutForm />
             </div>
           </Section>
-          <StudySetting setting={study} />
           <AiConnection locked={mcpLocked(plan)} />
           {owner !== null && <PastConversationSection owner={owner} />}
           <Display />
