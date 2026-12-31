@@ -32,9 +32,9 @@ Future<void> _show(
         '/': (_) => const SizedBox(),
         '/finish': (context) => FinishView(
           finish: SessionFinish(
-            kind: FinishKind.extra,
             cards: 2,
             timeSpent: const Duration(minutes: 1),
+            met: true,
             streak: 2,
             week: [
               for (var day = 8; day < 15; day++)
@@ -45,11 +45,9 @@ Future<void> _show(
             ],
             grass: 5,
             grew: metFrom != null,
-            left: (cards: 0, minutes: 0),
             metFrom: metFrom,
           ),
           onDone: () => Navigator.pop(context),
-          onGoOn: () {},
         ),
       },
     ),
