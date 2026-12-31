@@ -278,8 +278,6 @@ void main() {
     expect(shapes, {
       // One segment of the control in the copy and the report sheet.
       'lib/sharing/src/choices.dart': 1,
-      // Study's notice in the bar's place, a pill on the hero.
-      'lib/study/src/study_screen.dart': 1,
       // A meaning's label field, a text field drawn as its chip.
       'lib/deck/src/editor_group.dart': 1,
       // What study hides, in a card list's row.

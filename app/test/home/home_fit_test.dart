@@ -91,6 +91,14 @@ void main() {
               ),
             );
             await tester.pumpAndSettle();
+            // 홈 reads in turns of the real event loop, the seeding's.
+            for (var i = 0; i < 40; i++) {
+              await tester.runAsync(
+                () => Future<void>.delayed(const Duration(milliseconds: 20)),
+              );
+              await tester.pumpAndSettle();
+              if (shownText(title(ko)).evaluate().isNotEmpty) break;
+            }
 
             // The state asked for is the one drawn, with the streak on the
             // ground but with no card.

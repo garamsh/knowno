@@ -55,7 +55,7 @@ final Map<String, (String Function(AppLocalizations), HeroSetup)> heroStates = {
   // The owner's case on #610 and #611: 481 cards today over four notes, on a
   // 19-day streak.
   'today': (
-    (l10n) => l10n.homeCards(481),
+    (l10n) => l10n.homeGoal,
     // Due after a day's interval and three hours' study a day, so not a
     // backlog; answered on each of the [heroStreak] days before, the last six
     // as [heroWeek] counts them.
@@ -83,7 +83,7 @@ final Map<String, (String Function(AppLocalizations), HeroSetup)> heroStates = {
     },
   ),
   'backlog': (
-    (l10n) => l10n.backlogTitle,
+    (l10n) => l10n.homeGoal,
     (db, repository, decks) async {
       for (var i = 0; i < 70; i++) {
         final card = await _add(repository, decks[i % 2], 'backlog $i');
@@ -93,7 +93,7 @@ final Map<String, (String Function(AppLocalizations), HeroSetup)> heroStates = {
     },
   ),
   'done': (
-    (l10n) => l10n.todayDone,
+    (l10n) => l10n.homeStudied,
     (db, repository, decks) async {
       for (var i = 0; i < 35; i++) {
         final card = await _add(repository, decks[0], 'done $i');
@@ -105,6 +105,14 @@ final Map<String, (String Function(AppLocalizations), HeroSetup)> heroStates = {
         );
       }
       return 5;
+    },
+  ),
+  'rest': (
+    (l10n) => l10n.homeNoReviews,
+    (db, repository, decks) async {
+      final card = await _add(repository, decks[0], 'later');
+      await storeState(db, card, due: homeNow.add(const Duration(days: 1)));
+      return null;
     },
   ),
   'no cards': (

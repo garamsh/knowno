@@ -175,6 +175,33 @@ abstract final class StudyStyle {
   /// Where in its cycle the coach holds under reduce motion: the card out.
   static const coachStill = 0.54;
 
+  /// The card of a session's moment rising into the next card's place, and the
+  /// mascot after it: the whole time, and each one's part of it.
+  static const momentDuration = Duration(milliseconds: 820);
+  static const momentCardRise = Interval(
+    60 / 820,
+    520 / 820,
+    curve: Cubic(0.2, 0.85, 0.25, 1),
+  );
+  static const momentMascotRise = Interval(
+    momentPeekStart,
+    1,
+    curve: Cubic(0.25, 1.2, 0.45, 1),
+  );
+  static const momentPeekStart = 400 / 820;
+
+  /// How far below its place the mascot starts to rise.
+  static const momentPeek = 92.0;
+
+  /// The screen height under which the moment takes its small sizes.
+  static const momentSmallScreen = 700.0;
+
+  /// The mascot's size, its top from the card's, and the room above the card,
+  /// for the screen, a small one and a large text size.
+  static const momentMascot = (148.0, -86.0, 92.0);
+  static const momentMascotSmall = (112.0, -65.0, 70.0);
+  static const momentMascotLarge = (120.0, -70.0, 76.0);
+
   /// The edge of a card that is pressed or swiped.
   static List<BoxShadow> currentShadow(AppColors colors) =>
       AppShadow.edge(colors.edge, AppSize.edgeRow);

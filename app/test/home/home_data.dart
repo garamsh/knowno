@@ -105,18 +105,17 @@ class _UnusedScheduler extends Fake implements Scheduler {
 /// state.
 const homeRecall = 0.9;
 
-/// A study repository whose first read of the stored states across every
-/// deck, the count's, for the day's new cards, never completes; later reads,
-/// a session's, do.
+/// A study repository whose first read of the decks' stored states, the
+/// count's, never completes; later reads, a session's, do.
 class _StalledCount extends StudyRepository {
   _StalledCount(super.db, {required super.newId});
 
   var _reads = 0;
 
   @override
-  Future<Map<CardId, CardState>> allStates() => _reads++ == 0
+  Future<Map<CardId, CardState>> statesIn(DeckSelection decks) => _reads++ == 0
       ? Completer<Map<CardId, CardState>>().future
-      : super.allStates();
+      : super.statesIn(decks);
 }
 
 /// Stores a reviewed state for [card] that falls due at [due], after an

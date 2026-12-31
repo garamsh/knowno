@@ -191,6 +191,7 @@ void main() {
       final device = _Device();
       final french = await device.deck('French', 2);
       final spanish = await device.deck('Spanish', 1);
+      await device.answerAll(DateTime.utc(2026, 10, 13, 9), due: _now);
 
       final first = await device.session(french);
       expect(await device.days(), isEmpty);
@@ -199,7 +200,7 @@ void main() {
       expect(await device.days(), {'2026-10-14': (3, 1, false)});
       first.answer(Answer.know);
       await first.settled;
-      expect(first.state, isA<SessionComplete>());
+      expect(first.state, isA<SessionAllSeen>());
       expect(await device.days(), {'2026-10-14': (3, 2, false)});
 
       final second = await device.session(spanish);
@@ -209,14 +210,16 @@ void main() {
       expect(device.failures, isEmpty);
     });
 
-    test('leaves a card answered "Don\'t know" to do', () async {
+    test('counts a card answered "Don\'t know" as finished', () async {
       final device = _Device();
       final session = await device.session(await device.deck('French', 1));
 
       session.answer(Answer.dontKnow);
       await session.settled;
-      expect(await device.days(), {'2026-10-14': (1, 0, false)});
-      session.answer(Answer.know);
+      expect(await device.days(), {'2026-10-14': (1, 1, true)});
+      session
+        ..goOn()
+        ..answer(Answer.know);
       await session.settled;
       expect(await device.days(), {'2026-10-14': (1, 1, true)});
     });
@@ -238,11 +241,11 @@ void main() {
 
     test('tells the finish how far the day was done when it opened, where it '
         'then met it', () async {
-      double? metFrom(StudySession session) =>
-          (session.state as SessionComplete).finish.metFrom;
+      double? metFrom(StudySession session) => session.finish().metFrom;
       final device = _Device();
       final french = await device.deck('French', 1);
       final spanish = await device.deck('Spanish', 3);
+      await device.answerAll(DateTime.utc(2026, 10, 13, 9), due: _now);
       final first = await device.session(french);
       first.answer(Answer.know);
       await first.settled;
@@ -284,7 +287,13 @@ void main() {
       }) async {
         final device = _Device()..now = DateTime.utc(2026, 10, 14, 22);
         device.scheduler.days = days;
-        final session = await device.session(await device.deck('French', 2));
+        // Answered the day before, so both are due, and that day is met.
+        final french = await device.deck('French', 2);
+        await device.answerAll(
+          DateTime.utc(2026, 10, 13, 9),
+          due: DateTime.utc(2026, 10, 14, 9),
+        );
+        final session = await device.session(french);
         session.answer(Answer.know);
         await session.settled;
         device.now = last;
@@ -304,14 +313,14 @@ void main() {
       });
 
       for (final (name, last, streak) in [
-        ('06:59', DateTime.utc(2026, 10, 15, 6, 59), 2),
+        ('06:59', DateTime.utc(2026, 10, 15, 6, 59), 3),
         ('the next evening', DateTime.utc(2026, 10, 15, 20), 1),
       ]) {
         test('counts the streak as 홈 does once the answer at $name finishes '
             'its own day', () async {
           final (device, session) = await finish(last, days: 3);
           expect((await device.days())['2026-10-15'], (1, 1, true));
-          expect((session.state as SessionComplete).finish.streak, streak);
+          expect(session.finish().streak, streak);
           // What 홈 reads.
           final days = await readRecentDays(
             device.study,
@@ -320,8 +329,8 @@ void main() {
             atLeast: chartDays,
           );
           expect(streakOf(days), streak);
-          final shown = (session.state as SessionComplete).finish;
-          expect(shown.kind, FinishKind.goal);
+          final shown = session.finish();
+          expect(shown.met, isTrue);
           // Each of the days met grew the grass, the last just now.
           expect((shown.grass, shown.grew), (streak, true));
           expect(
@@ -331,7 +340,7 @@ void main() {
             ),
             streak,
           );
-          final week = shown.week;
+          final week = shown.week!;
           expect(week.last.date, DateTime.utc(2026, 10, 15));
           expect(
             [for (final day in week) day.state.runtimeType],
@@ -355,12 +364,10 @@ void main() {
             '2026-10-14': (2, 1, false),
             '2026-10-15': (2, 1, false),
           });
-          final shown = (session.state as SessionComplete).finish;
-          expect(shown.streak, 0);
+          final shown = session.finish();
           // Its own day has the card answered on the 14th left, whatever the
           // session finished.
-          expect(shown.kind, FinishKind.decks);
-          expect(shown.left?.cards, 1);
+          expect((shown.met, shown.streak), (false, 0));
 
           // A change of the evening's own answer meets the 14th no more either.
           session
@@ -374,11 +381,11 @@ void main() {
 
     test('counts the day it opened in for the streak once every deck is done, '
         'and ends the streak once that day is over and not met', () async {
-      int streak(StudySession session) =>
-          (session.state as SessionComplete).finish.streak;
+      int streak(StudySession session) => session.finish().streak;
       final device = _Device();
       final french = await device.deck('French', 1);
       final spanish = await device.deck('Spanish', 1);
+      await device.answerAll(DateTime.utc(2026, 10, 13, 9), due: _now);
       // Met the day before.
       await storeGoal(
         device.db,
@@ -407,22 +414,24 @@ void main() {
       expect(streak(second), 2);
     });
 
-    test('leaves what the new day has left unknown while its first answer is '
-        'not stored', () async {
-      final device = _Device()..now = DateTime.utc(2026, 10, 14, 22);
-      final session = await device.session(await device.deck('French', 2));
-      session.answer(Answer.know);
-      await session.settled;
-      device
-        ..now = DateTime.utc(2026, 10, 15, 20)
-        ..scheduler.refuses = true;
-      session.answer(Answer.know);
-      await session.settled;
+    test(
+      'leaves the new day unknown while its first answer is not stored',
+      () async {
+        final device = _Device()..now = DateTime.utc(2026, 10, 14, 22);
+        final session = await device.session(await device.deck('French', 2));
+        session.answer(Answer.know);
+        await session.settled;
+        device
+          ..now = DateTime.utc(2026, 10, 15, 20)
+          ..scheduler.refuses = true;
+        session.answer(Answer.know);
+        await session.settled;
 
-      expect(device.failures, hasLength(1));
-      final finish = (session.state as SessionComplete).finish;
-      expect((finish.kind, finish.left), (FinishKind.decks, null));
-    });
+        expect(device.failures, hasLength(1));
+        final finish = session.finish();
+        expect((finish.met, finish.week, finish.streak), (false, null, 0));
+      },
+    );
 
     test('stores no goal for an answer that was not stored', () async {
       final device = _Device();
@@ -598,7 +607,8 @@ void main() {
   group("today's progress", () {
     /// The goal, the cards finished and whether the day is met.
     Future<(int, int, bool)> shown(_Device device) async {
-      final (:goal, :finished, :met, minutes: _) = await device.progress();
+      final (:goal, :finished, :met, due: _, minutes: _) = await device
+          .progress();
       return (goal, finished, met);
     }
 
@@ -676,6 +686,7 @@ void main() {
         finished: 0,
         met: false,
         minutes: 0,
+        due: 0,
       ));
       await storeGoal(
         none.db,
@@ -706,7 +717,8 @@ void main() {
       for (final card in await device.cards.listDatedCards(french)) {
         if (card.id.value != today) await device.cards.deleteCard(card.id);
       }
-      final (:goal, :finished, :met, minutes: _) = await device.progress();
+      final (:goal, :finished, :met, due: _, minutes: _) = await device
+          .progress();
       expect((goal, finished, met), (1, 1, true));
       await device.study.saveGoal(
         DayGoal.counted(
@@ -863,7 +875,13 @@ void main() {
           );
         }
 
-        final (:goal, :finished, :met, :minutes) = await readDayProgress(
+        final (
+          :goal,
+          :finished,
+          :met,
+          due: _,
+          :minutes,
+        ) = await readDayProgress(
           DeckRepository(db, clock: () => now, newId: () => 'unused'),
           StudyRepository(db, newId: () => 'unused'),
           now,

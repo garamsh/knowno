@@ -250,32 +250,3 @@ Future<void> _storeRestDays(
     });
   }
 }
-
-/// How the goal of the study day a session opened in stands as the session
-/// goes on: the day's plan over every deck as it was when the session opened,
-/// and what the session has done since.
-final class SessionGoal {
-  const SessionGoal({
-    required this._date,
-    required this._done,
-    required this._total,
-  });
-
-  final DateTime _date;
-
-  /// The cards of the day's plan over every deck, and those of them done,
-  /// less the ones the session's own decks had done when it opened.
-  final int _total;
-  final int _done;
-
-  /// The day's goal with [done] cards done of the session's own.
-  DayGoal at(int done) {
-    final finished = max(0, min(_total, _done + done));
-    return DayGoal(
-      date: _date,
-      done: finished,
-      left: _total - finished,
-      answered: true,
-    );
-  }
-}

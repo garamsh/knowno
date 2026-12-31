@@ -18,13 +18,6 @@ const _quota = 20;
 final _now = DateTime.utc(2026, 10, 14, 9);
 
 /// UTC as the device's time zone.
-/// Los Angeles, which left daylight saving time at 02:00 on 2 November
-/// 2025.
-Duration _pacific(DateTime instant) =>
-    instant.isBefore(DateTime.utc(2025, 11, 2, 9))
-    ? const Duration(hours: -7)
-    : const Duration(hours: -8);
-
 Duration _utc(DateTime _) => Duration.zero;
 
 /// A state last reviewed at [lastReview] and due [interval] later.
@@ -104,97 +97,6 @@ void main() {
         );
       });
     }
-  });
-
-  group('next review', () {
-    test(
-      'is the first later day with a card due, each day from 04:00 to 04:00',
-      () {
-        final day = StudyDay.at(
-          _now,
-          firstAnswers: const {},
-          newCards: _quota,
-          offsetAt: _utc,
-        );
-        expect(
-          nextReviewOf(
-            [
-              // Due today, before the day ends: not a later day's.
-              dueAt(DateTime.utc(2026, 10, 15, 3, 59)),
-              // 04:00 starts tomorrow's study day.
-              dueAt(DateTime.utc(2026, 10, 15, 4)),
-              dueAt(DateTime.utc(2026, 10, 16, 3, 59)),
-              dueAt(DateTime.utc(2026, 10, 16, 4)),
-            ],
-            day,
-            reviews: 20,
-            offsetAt: _utc,
-          ),
-          (after: 1, cards: 2),
-        );
-        // The last of the seven days ends at 04:00 on 21 October.
-        expect(
-          nextReviewOf(
-            [dueAt(DateTime.utc(2026, 10, 21, 3, 59))],
-            day,
-            reviews: 20,
-            offsetAt: _utc,
-          ),
-          (after: 6, cards: 1),
-        );
-        expect(
-          nextReviewOf(
-            [
-              dueAt(DateTime.utc(2026, 10, 15, 3, 59)),
-              dueAt(DateTime.utc(2026, 10, 21, 4)),
-            ],
-            day,
-            reviews: 20,
-            offsetAt: _utc,
-          ),
-          isNull,
-        );
-      },
-    );
-
-    test('counts no more cards than the day takes', () {
-      final day = StudyDay.at(
-        _now,
-        firstAnswers: const {},
-        newCards: _quota,
-        offsetAt: _utc,
-      );
-      final due = List.filled(30, dueAt(DateTime.utc(2026, 10, 15, 12)));
-      ({int after, int cards})? next(int reviews) =>
-          nextReviewOf(due, day, reviews: reviews, offsetAt: _utc);
-
-      expect(next(20), (after: 1, cards: 20));
-      expect(next(40), (after: 1, cards: 30));
-    });
-
-    test('follows 04:00 local time across a change of offset', () {
-      final now = DateTime.utc(2025, 10, 31, 18); // 11:00 on the 31st.
-      final day = StudyDay.at(
-        now,
-        firstAnswers: const {},
-        newCards: _quota,
-        offsetAt: _pacific,
-      );
-      // 03:00 and 03:59 on 2 November, at UTC-8 after the change, are still
-      // 1 November's; a fixed UTC-7 would start 2 November an hour earlier.
-      expect(
-        nextReviewOf(
-          [
-            dueAt(DateTime.utc(2025, 11, 2, 11)),
-            dueAt(DateTime.utc(2025, 11, 2, 11, 59)),
-          ],
-          day,
-          reviews: 20,
-          offsetAt: _pacific,
-        ),
-        (after: 1, cards: 2),
-      );
-    });
   });
 
   group("today's plan", () {

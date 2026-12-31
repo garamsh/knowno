@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math';
 
 import '../../deck/deck.dart' show CardId;
@@ -419,48 +418,4 @@ Future<StudyDayRead> readStudyDay(
     started: firstAnswers.length,
     dailyMinutes: minutes,
   );
-}
-
-/// Reads the study day once for every count that shows it, since it is the same
-/// for every deck and read from every reviewed card: the 노트 tab counts each
-/// deck it draws. The day read is kept until a row it comes from is written or
-/// another study day starts.
-class StudyDayReader {
-  StudyDayReader(this._repository, this._clock, this._offsetAt) {
-    _changes = _repository.dayChanges.listen((_) => _kept = null);
-  }
-
-  final StudyRepository _repository;
-  final DateTime Function() _clock;
-  final UtcOffsetAt _offsetAt;
-  late final StreamSubscription<void> _changes;
-
-  ({DateTime start, DateTime end, Future<StudyDayRead> read})? _kept;
-
-  /// Today's study day, holding every answer given before the call.
-  ///
-  /// A failed read throws the `StudyFailure` that reports it, and is not kept.
-  Future<StudyDayRead> read() async {
-    await _repository.written;
-    final now = _clock();
-    final start = studyDayStart(now, _offsetAt);
-    final end = studyDayEnd(start, _offsetAt);
-    if (_kept case final kept? when kept.start == start && kept.end == end) {
-      return kept.read;
-    }
-    final kept = (
-      start: start,
-      end: end,
-      read: readStudyDay(_repository, now, _offsetAt),
-    );
-    _kept = kept;
-    try {
-      return await kept.read;
-    } on Object {
-      if (identical(_kept?.read, kept.read)) _kept = null;
-      rethrow;
-    }
-  }
-
-  void close() => unawaited(_changes.cancel());
 }

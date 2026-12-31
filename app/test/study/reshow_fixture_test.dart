@@ -151,17 +151,13 @@ void main() {
           case final int position:
             session.toggle(position);
           case final known:
-            session.answer(_as<bool>(known) ? Answer.know : Answer.dontKnow);
+            session
+              ..goOn()
+              ..answer(_as<bool>(known) ? Answer.know : Answer.dontKnow);
         }
         shown.add(current(session));
       }
       expect(shown, day['shows']);
-      final done = switch (session.state) {
-        SessionStudying(:final progress) => progress.done,
-        SessionComplete(:final progress) => progress.done,
-        final state => fail('unexpected $state'),
-      };
-      expect(done, day['done']);
     });
   }
 
@@ -170,9 +166,13 @@ void main() {
     await store(['card']);
     now = DateTime.utc(2026, 10, 14, 8);
     final first = await open();
-    first.answer(Answer.dontKnow);
+    first
+      ..goOn()
+      ..answer(Answer.dontKnow);
     now = now.add(const Duration(minutes: 5));
-    first.answer(Answer.know);
+    first
+      ..goOn()
+      ..answer(Answer.know);
     await first.settled;
     expect(current(first), isNull);
 
@@ -182,46 +182,16 @@ void main() {
     expect(current(await open()), 'card');
   });
 
-  test('past today\'s cards, a card missed and then known comes back as one of '
-      'today\'s does, opened again too', () async {
-    await store([for (var i = 10; i < 60; i++) 'c$i']);
-    await study.setDailyMinutes(5, at: DateTime.utc(2026, 9));
-    now = DateTime.utc(2026, 10, 14, 8);
-    var session = await open();
-    while (session.state is SessionStudying) {
-      session.answer(Answer.know);
-    }
-    await session.settled;
-
-    session = await open();
-    final missed = current(session);
-    session.answer(Answer.dontKnow);
-    now = now.add(const Duration(minutes: 5));
-    while (current(session) != missed) {
-      session.answer(Answer.know);
-    }
-    session.answer(Answer.know);
-    // Control: its time has not come.
-    expect(current(session), isNot(missed));
-    await session.settled;
-    expect(current(await open()), isNot(missed));
-
-    now = now.add(const Duration(hours: 1));
-    expect(current(await open()), missed);
-    for (var others = 0; others < 3; others++) {
-      session.answer(Answer.know);
-    }
-    expect(current(session), missed);
-  });
-
   test('with the clock set back before the study day, an answer '
       'counts in it', () async {
     await store(['card']);
     now = DateTime.utc(2026, 10, 14, 8);
     final session = await open();
     now = DateTime.utc(2026, 10, 13, 8);
-    session.answer(Answer.know);
+    session
+      ..goOn()
+      ..answer(Answer.know);
     await session.settled;
-    expect((session.state as SessionComplete).progress.done, 1);
+    expect((session.state as SessionAllSeen).progress.finished, 1);
   });
 }

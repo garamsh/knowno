@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart' show DateFormat;
 
 import '../../account/account.dart';
 import '../../assistant/assistant.dart';
@@ -129,59 +128,69 @@ class HomeTab extends ConsumerWidget {
     );
   }
 
-  /// The sky's words and the action for [overview]: today's cards, the
-  /// backlog, or the day done; none while it is read, and only the action
-  /// while it cannot be.
+  /// The sky's words and the action for [overview]: today's goal, what was
+  /// studied once it is reached, or a day with nothing to review; none while it
+  /// is read, and only the action while it cannot be.
   _Face? _face(
     BuildContext context,
     TodayOverviewRead overview,
     DeckSelection all,
   ) {
     final l10n = AppLocalizations.of(context);
-    void study() => unawaited(openStudy(aboveMenu(context), all));
-    AppButton start({bool done = false}) => AppButton(
-      label: done ? l10n.todayStudy : l10n.homeStart,
-      variant: done ? AppButtonVariant.secondary : AppButtonVariant.primary,
-      size: AppButtonSize.cta,
-      onPressed: study,
-    );
-    return switch (overview) {
-      TodayOverview(count: TodayCounted(total: 0), :final studied) => _Face(
-        mascot: MascotExpression.sleepy,
-        eyebrow: l10n.dayToday,
-        title: l10n.todayDone,
-        invite: l10n.assistantInviteDone,
-        titleStyle: AppType.heroWords,
-        // The cards done today, or, where none was due, the next review.
-        line: switch (studied) {
-          0 => _nextReview(context, overview),
-          final cards => l10n.homeCards(cards),
-        },
-        actions: [start(done: true)],
+    final actions = [
+      AppButton(
+        label: l10n.homeStudy,
+        size: AppButtonSize.cta,
+        onPressed: () => unawaited(openStudy(aboveMenu(context), all)),
       ),
-      // A backlog that fills the day; with new cards to take, the day's count.
+    ];
+    _Face count(int cards, MascotExpression mascot, String over, String line) =>
+        _Face(
+          mascot: mascot,
+          eyebrow: over,
+          title: l10n.homeCards(cards),
+          invite: l10n.assistantInviteCards,
+          titleStyle: AppType.heroFigure,
+          line: line,
+          actions: actions,
+        );
+    return switch (overview) {
       TodayOverview(
-        count: TodayCounted(backlog: true, fresh: 0, :final total),
+        progress: (goal: 0, finished: 0, due: _, met: _, minutes: _),
       ) =>
         _Face(
-          mascot: MascotExpression.thinking,
-          title: l10n.backlogTitle,
-          invite: l10n.assistantInviteCards,
-          line: l10n.backlogBody(total),
-          actions: [start()],
+          mascot: MascotExpression.sleepy,
+          title: l10n.homeNoReviews,
+          invite: l10n.assistantInviteDone,
+          line: l10n.homeRest,
+          actions: actions,
         ),
-      TodayOverview(:final count) => _Face(
-        mascot: MascotExpression.thinking,
-        eyebrow: l10n.dayToday,
-        title: l10n.homeCards(count.total),
-        invite: l10n.assistantInviteCards,
-        titleStyle: AppType.heroFigure,
-        line: l10n.homeMinutes(count.minutes),
-        actions: [start()],
-      ),
+      // The line keeps its place where it says nothing.
+      TodayOverview(:final progress) => switch (progress) {
+        (:final goal, :final finished, due: _, met: _, minutes: _)
+            when finished >= goal =>
+          count(
+            finished,
+            MascotExpression.happy,
+            l10n.homeStudied,
+            goal == 0 ? ' ' : l10n.homeGoalWas(goal),
+          ),
+        (:final goal, finished: 0, due: _, met: _, :final minutes) => count(
+          goal,
+          MascotExpression.thinking,
+          l10n.homeGoal,
+          minutes == null ? ' ' : l10n.homeAbout(minutes),
+        ),
+        (:final goal, :final finished, due: _, met: _, minutes: _) => count(
+          goal,
+          MascotExpression.thinking,
+          l10n.homeGoal,
+          l10n.homeFinished(finished),
+        ),
+      },
       OverviewUnavailable() => _Face(
         mascot: MascotExpression.thinking,
-        actions: [start()],
+        actions: actions,
       ),
       OverviewPending() => null,
     };
@@ -203,22 +212,6 @@ class HomeTab extends ConsumerWidget {
       ],
     );
   }
-}
-
-/// "다음 복습은 내일 · n장, 약 m분", or the weekday, or that nothing is due in
-/// the next seven days.
-String _nextReview(BuildContext context, TodayOverview overview) {
-  final l10n = AppLocalizations.of(context);
-  final locale = Localizations.localeOf(context).toLanguageTag();
-  final next = overview.nextReview;
-  if (next == null) return l10n.noNextReview;
-  return l10n.nextReview(
-    next.after == 1
-        ? l10n.dayTomorrow
-        : DateFormat.EEEE(locale).format(overview.days[next.after]),
-    next.cards,
-    overview.minutesFor(next.cards),
-  );
 }
 
 /// 말랑이's way in from 홈: [onOpen] opens the chat, and [ready] is how many

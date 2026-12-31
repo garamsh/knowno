@@ -956,18 +956,6 @@ abstract class AppLocalizations {
   /// **'닫기'**
   String get close;
 
-  /// Study screen top bar: cards answered so far out of the cards in the session.
-  ///
-  /// In ko, this message translates to:
-  /// **'{answered}/{total}'**
-  String studyProgress(int answered, int total);
-
-  /// Accessibility label of the study progress: cards answered out of the cards in the session.
-  ///
-  /// In ko, this message translates to:
-  /// **'{total}장 중 {answered}장 응답함'**
-  String studyProgressSemantics(int answered, int total);
-
   /// Accessibility label of the current card, which shows its front alone.
   ///
   /// In ko, this message translates to:
@@ -1027,12 +1015,6 @@ abstract class AppLocalizations {
   /// **'지난번 마지막 카드'**
   String get earlierCard;
 
-  /// Brief notice under the progress bar when a session opens on a study day that already has cards done: it goes on with the day, with the cards left and the minutes they take.
-  ///
-  /// In ko, this message translates to:
-  /// **'이어서 해요 · 남은 {cards}장 · 약 {minutes}분'**
-  String resumeToast(int cards, int minutes);
-
   /// First step of the study screen's coach: swipe the card right when you know it.
   ///
   /// In ko, this message translates to:
@@ -1081,59 +1063,11 @@ abstract class AppLocalizations {
   /// **'학습 시간을 기기에 저장하지 못했어요. 다시 시도해 주세요.'**
   String get settingNotSaved;
 
-  /// The finished screen's two-line title once the session finished the day's goal.
-  ///
-  /// In ko, this message translates to:
-  /// **'오늘 목표를\n채웠어요'**
-  String get finishGoal;
-
-  /// The finished screen's two-line title once the session's note is done and other notes have cards left today.
-  ///
-  /// In ko, this message translates to:
-  /// **'이 노트는\n다 했어요'**
-  String get finishDecks;
-
-  /// The finished screen's title after a session past the day's goal, or on a day with none.
-  ///
-  /// In ko, this message translates to:
-  /// **'더 공부했어요'**
-  String get finishExtra;
-
-  /// The finished screen's line under its title: the cards answered and their minutes on screen, rounded up, 0 being less than a minute.
-  ///
-  /// In ko, this message translates to:
-  /// **'{cards}장, {minutes, plural, =0{1분도 안} other{{minutes}분}} 걸렸어요'**
-  String finishSummary(int cards, int minutes);
-
-  /// The finished screen's line under the week: what the next study day is expected to take.
-  ///
-  /// In ko, this message translates to:
-  /// **'내일은 {cards}장, 약 {minutes}분이에요'**
-  String finishTomorrow(int cards, int minutes);
-
   /// The finished screen's line under the week when meeting the day's goal grew the grass by a day.
   ///
   /// In ko, this message translates to:
   /// **'오늘만큼 풀이 자랐어요'**
   String get finishGrew;
-
-  /// The finished screen's line under the week while other notes have cards left today, over homeMinutes.
-  ///
-  /// In ko, this message translates to:
-  /// **'오늘 {cards}장 남았어요'**
-  String finishLeft(int cards);
-
-  /// The finished screen's primary button while other notes have cards left today: studies them.
-  ///
-  /// In ko, this message translates to:
-  /// **'이어서 학습'**
-  String get finishGoOn;
-
-  /// The study screen when no card is left today and none of its decks' cards was answered today.
-  ///
-  /// In ko, this message translates to:
-  /// **'오늘은 학습할 카드가 없어요'**
-  String get nothingToStudyToday;
 
   /// The finished screen's button that closes the study screen.
   ///
@@ -1351,10 +1285,10 @@ abstract class AppLocalizations {
   /// **'카드 {count}장'**
   String cardCount(int count);
 
-  /// At the right of a deck row's name: how many of its cards a session would study now, the number drawn in the accent.
+  /// At the right of a deck row's name and over its card list: how many of its cards wait to be reviewed today, the number drawn in the accent.
   ///
   /// In ko, this message translates to:
-  /// **'오늘 {count}'**
+  /// **'볼 카드 {count}'**
   String todayCount(String count);
 
   /// Hint of the card list search field.
@@ -2377,6 +2311,12 @@ abstract class AppLocalizations {
   /// **'링크를 열지 못했어요. 다시 시도해 주세요.'**
   String get linkNotOpened;
 
+  /// Account screen footer: the app's version.
+  ///
+  /// In ko, this message translates to:
+  /// **'버전 {version}'**
+  String appVersion(String version);
+
   /// Large in 홈's sky under 오늘 once no card is due or new now; todayStudy is its button.
   ///
   /// In ko, this message translates to:
@@ -2490,36 +2430,6 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'오늘'**
   String get dayToday;
-
-  /// The catch-up's label and the next review's word for tomorrow.
-  ///
-  /// In ko, this message translates to:
-  /// **'내일'**
-  String get dayTomorrow;
-
-  /// On the done card: when the next cards fall due, how many, and their minutes.
-  ///
-  /// In ko, this message translates to:
-  /// **'다음 복습은 {day} · {cards}장, 약 {minutes}분'**
-  String nextReview(String day, int cards, int minutes);
-
-  /// On the done card when no card falls due in the next seven days.
-  ///
-  /// In ko, this message translates to:
-  /// **'앞으로 7일 동안 복습할 카드가 없어요'**
-  String get noNextReview;
-
-  /// Heading of the today card in a backlog.
-  ///
-  /// In ko, this message translates to:
-  /// **'다시 시작하면 돼요'**
-  String get backlogTitle;
-
-  /// Under the backlog heading: how many reviews are overdue, in what order, and that new cards pause.
-  ///
-  /// In ko, this message translates to:
-  /// **'밀린 복습 {count}장을 급한 것부터 해요. 새 카드는 잠시 쉬어요.'**
-  String backlogBody(int count);
 
   /// One studied day of the heatmap as a screen reader reads it.
   ///
@@ -3151,18 +3061,6 @@ abstract class AppLocalizations {
   /// **'학습'**
   String get settingsStudy;
 
-  /// The study top bar's count of the cards studied past the day's plan, beside the day's count.
-  ///
-  /// In ko, this message translates to:
-  /// **'추가 {count}장'**
-  String studyExtra(int count);
-
-  /// What a screen reader reads for the top bar's count of cards past the day's plan.
-  ///
-  /// In ko, this message translates to:
-  /// **'오늘 계획 밖으로 {count}장 더 학습함'**
-  String studyExtraSemantics(int count);
-
   /// After the daily study minutes' large number.
   ///
   /// In ko, this message translates to:
@@ -3445,25 +3343,7 @@ abstract class AppLocalizations {
   /// **'{count}장'**
   String homeCards(int count);
 
-  /// How long today's cards take, under the count.
-  ///
-  /// In ko, this message translates to:
-  /// **'약 {minutes}분이면 끝나요'**
-  String homeMinutes(int minutes);
-
-  /// The hero's button that studies every note.
-  ///
-  /// In ko, this message translates to:
-  /// **'시작'**
-  String get homeStart;
-
-  /// The note screen's study button with today's count.
-  ///
-  /// In ko, this message translates to:
-  /// **'이 노트 학습 · {count}장'**
-  String studyThisDeck(int count);
-
-  /// The note screen's study button while the count is not read.
+  /// The note screen's study button.
   ///
   /// In ko, this message translates to:
   /// **'이 노트 학습'**
@@ -5093,6 +4973,132 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'지금은 PDF로 카드를 만들 수 없어요.'**
   String get pdfUnavailableUnwritten;
+
+  /// The moment card's button that goes on with the session.
+  ///
+  /// In ko, this message translates to:
+  /// **'이어서 학습하기'**
+  String get studyKeepGoing;
+
+  /// Under it: closes the session.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘은 여기까지'**
+  String get studyStopToday;
+
+  /// The moment card's title as the day's goal is reached.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘 목표 달성!'**
+  String get goalReachedTitle;
+
+  /// Under the title of a moment the session can go on from.
+  ///
+  /// In ko, this message translates to:
+  /// **'원하면 이어서 학습할 수 있어요'**
+  String get studyMayGoOn;
+
+  /// The moment card once a backlog's reviews are done.
+  ///
+  /// In ko, this message translates to:
+  /// **'밀린 카드 다 봤어요!'**
+  String get backlogDoneTitle;
+
+  /// The moment card once no card is left to take.
+  ///
+  /// In ko, this message translates to:
+  /// **'카드를 모두 봤어요!'**
+  String get allSeenTitle;
+
+  /// Under it, when the next review is tomorrow.
+  ///
+  /// In ko, this message translates to:
+  /// **'다음 복습은 내일이에요'**
+  String get allSeenTomorrow;
+
+  /// Under it, when the next review is a later day.
+  ///
+  /// In ko, this message translates to:
+  /// **'다음 복습은 {day}이에요'**
+  String allSeenLater(DateTime day);
+
+  /// The study screen's count towards the day's goal.
+  ///
+  /// In ko, this message translates to:
+  /// **'{finished} / {goal}장'**
+  String studyOfGoal(int finished, int goal);
+
+  /// The study screen's count once the goal is reached.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘 {count}장'**
+  String studyToday(int count);
+
+  /// Over 홈's count before the goal is reached.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘의 목표'**
+  String get homeGoal;
+
+  /// Over 홈's count once the goal is reached.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘 공부한 카드'**
+  String get homeStudied;
+
+  /// Under 홈's goal before the day's first answer.
+  ///
+  /// In ko, this message translates to:
+  /// **'약 {minutes}분'**
+  String homeAbout(int minutes);
+
+  /// Under 홈's goal once some of it is done.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}장 공부했어요'**
+  String homeFinished(int count);
+
+  /// Under 홈's count of cards studied, once the goal is reached.
+  ///
+  /// In ko, this message translates to:
+  /// **'목표 {count}장'**
+  String homeGoalWas(int count);
+
+  /// 홈 on a day with no card to study.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘은 복습할\n카드가 없어요'**
+  String get homeNoReviews;
+
+  /// Under it.
+  ///
+  /// In ko, this message translates to:
+  /// **'쉬어도 연속은 이어져요'**
+  String get homeRest;
+
+  /// 홈's button that studies every note.
+  ///
+  /// In ko, this message translates to:
+  /// **'공부하기'**
+  String get homeStudy;
+
+  /// The finished screen's title on a day whose goal is not met.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}장\n공부했어요'**
+  String finishStudied(int count);
+
+  /// The finished screen's title on a day whose goal is met.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}장\n공부했어요!'**
+  String finishStudiedMet(int count);
+
+  /// Under the finished screen's title.
+  ///
+  /// In ko, this message translates to:
+  /// **'{minutes, plural, =0{1분도 안 걸렸어요} other{{minutes}분 걸렸어요}}'**
+  String finishTime(int minutes);
 
   /// 계정's row with the email.
   ///

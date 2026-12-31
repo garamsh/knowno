@@ -39,19 +39,6 @@ class StudyRepository {
     TableUpdateQuery.onAllTables([_db.cards, _db.cardMemories, _db.reviews]),
   );
 
-  /// An event after each write to a row the study day is read from, before the
-  /// write's own future completes.
-  Stream<void> get dayChanges => _db.tableUpdates(
-    TableUpdateQuery.onAllTables([
-      _db.decks,
-      _db.cards,
-      _db.cardMemories,
-      _db.reviews,
-      _db.studySettings,
-      _db.scheduleModels,
-    ]),
-  );
-
   /// Completes once every write [queueWrite] was given has finished.
   Future<void> get written async => _writing;
 

@@ -41,6 +41,7 @@ import '../sync/fake_sync_server.dart';
 import 'fake_account_service.dart';
 import 'fake_google_sign_in.dart';
 import '../media/fakes.dart';
+import '../settle_until.dart';
 import '../word_breaks.dart';
 
 const _ada = UserId('00000000-0000-4000-8000-00000000000a');
@@ -614,9 +615,14 @@ void main() {
             (tester) async {
               await showNotes(tester);
               await tapAndSettle(tester, shownText('French'));
-              await tapAndSettle(
+              await tester.tap(shownTextContaining('Study this note'));
+              await tester.pump();
+              await tester.pump(const Duration(milliseconds: 400));
+              // The session loads in turns of the real event loop.
+              await settleUntil(
                 tester,
-                shownTextContaining('Study this note'),
+                'the session to load',
+                () => find.byType(CircularProgressIndicator).evaluate().isEmpty,
               );
             },
             () => find.byType(StudyScreen),

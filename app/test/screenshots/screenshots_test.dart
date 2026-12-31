@@ -38,6 +38,7 @@ import '../home/assistant_home.dart';
 import '../home/hero_states.dart';
 import '../home/home_data.dart';
 import '../photo_import/fakes.dart';
+import '../settle_until.dart';
 import '../sharing/fakes.dart';
 import '../sharing/sharing_service_test.dart' show publicCard, publicDeck;
 import '../sync/fake_sync_server.dart';
@@ -307,6 +308,19 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    /// Taps [finder] into study and waits for its cards: the engine calls
+    /// that read them finish in real time.
+    Future<void> tapStudy(WidgetTester tester, Finder finder) async {
+      await tester.tap(finder);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await settleUntil(
+        tester,
+        'the study screen',
+        () => find.byType(CircularProgressIndicator).evaluate().isEmpty,
+      );
+    }
+
     /// Shows the 기록 tab once its read is done: the read awaits the
     /// engine call by call, each finishing in real time and resuming on a
     /// pump.
@@ -398,6 +412,9 @@ void main() {
             ko.assistantInvite,
           ].any((line) => shownText(line).evaluate().isNotEmpty);
           for (var i = 0; i < 40 && !shown(); i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 10)),
+            );
             await tester.pump(const Duration(milliseconds: 100));
           }
           expect(shown(), isTrue, reason: 'the bubble shows');
@@ -748,6 +765,9 @@ void main() {
         tries < 20 && shownText(ko.coachNext).evaluate().isEmpty;
         tries++
       ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
         await tester.pump(const Duration(milliseconds: 100));
       }
       await tester.pump(const Duration(milliseconds: 1500));
@@ -802,9 +822,8 @@ void main() {
       await shot(tester, '16a1-today-started');
       await showNotes(tester);
       await tap(tester, shownText('영단어 기본'));
-      // Reopened the same day: the day's last card from the earlier session,
-      // and for a moment the notice that the session goes on with the day.
-      await tap(tester, shownTextContaining(ko.studyThisDeckPlain));
+      // Reopened the same day: the day's last card from the earlier session.
+      await tapStudy(tester, shownTextContaining(ko.studyThisDeckPlain));
       await shot(tester, '13d-study-resumed');
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
@@ -835,7 +854,13 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await settleUntil(
+        tester,
+        'the study screen',
+        () => find.byType(CircularProgressIndicator).evaluate().isEmpty,
+      );
       await shot(tester, '15c-study-no-card');
       await tap(tester, find.byTooltip(ko.close));
       await tester.binding.handlePopRoute();
@@ -1329,18 +1354,23 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
-      // The day's plan done: its title, the cards done today and 학습하기.
-      expect(shownText(ko.todayDone), findsOneWidget);
+      // The day's goal reached: its title, the cards done today and the
+      // study button.
+      await settleUntil(
+        tester,
+        'the day on 홈',
+        () => shownText(ko.homeStudy).evaluate().isNotEmpty,
+      );
+      expect(shownText(ko.homeStudied), findsOneWidget);
       expect(shownText(ko.homeCards(35)), findsOneWidget);
-      expect(shownText(ko.todayStudy), findsOneWidget);
+      expect(shownText(ko.homeStudy), findsOneWidget);
       await shot(tester, '16i-today-done-extra');
       await tester.scrollUntilVisible(
-        shownText(ko.todayStudy),
+        shownText(ko.homeStudy),
         100,
         scrollable: find.byType(Scrollable).first,
       );
-      await tap(tester, shownText(ko.todayStudy));
+      await tapStudy(tester, shownText(ko.homeStudy));
       await shot(tester, '15d-study-extra');
       await largest(tester, '15d-study-extra');
       await unmount(tester);
@@ -1420,7 +1450,7 @@ void main() {
       await tap(tester, shownText('국어 문법'));
       await shot(tester, '31-whole-card-list');
 
-      await tap(tester, shownTextContaining(ko.studyThisDeckPlain));
+      await tapStudy(tester, shownTextContaining(ko.studyThisDeckPlain));
       await shot(tester, '32-whole-card-study');
       for (final name in [
         '32b-whole-card-answered',
@@ -1491,7 +1521,7 @@ void main() {
       await tester.pumpAndSettle();
       await showNotes(tester);
       await tap(tester, shownText('생명과학'));
-      await tap(tester, shownTextContaining(ko.studyThisDeckPlain));
+      await tapStudy(tester, shownTextContaining(ko.studyThisDeckPlain));
       await shot(tester, '34-long-study-1');
       for (final name in [
         '34b-long-study-2',
@@ -2801,6 +2831,9 @@ void main() {
         tries < 20 && shownText(ko.coachNext).evaluate().isEmpty;
         tries++
       ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
         await tester.pump(const Duration(milliseconds: 100));
       }
       await tester.tap(shownText(ko.coachNext));

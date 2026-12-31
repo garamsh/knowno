@@ -67,9 +67,9 @@ class _AnalysisViewState extends ConsumerState<AnalysisView> with StudyRereads {
 
   /// Studies [deck] where it has cards left today, else opens it.
   Future<void> _study(Deck deck) async {
-    final count = (await readToday(DeckSelection(deck.id), ref)).count;
+    final due = await readDueCount(DeckSelection(deck.id), ref);
     if (!mounted) return;
-    if (count.review + count.fresh > 0) {
+    if (due > 0) {
       await openStudy(context, DeckSelection(deck.id));
     } else {
       widget.onOpenDeck(deck);

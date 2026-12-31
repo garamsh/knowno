@@ -22,6 +22,7 @@ import '../photo_import/fakes.dart';
 import '../sharing/fakes.dart';
 import 'fake_sync_server.dart';
 import '../media/fakes.dart';
+import '../settle_until.dart';
 import '../word_breaks.dart';
 
 const _ada = UserId('00000000-0000-4000-8000-00000000000a');
@@ -96,21 +97,34 @@ void main() {
       await tapAndSettle(tester, 'Save');
     }
     await tester.tap(shownTextContaining('Study this note'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    // The session loads in turns of the real event loop.
+    await settleUntil(
+      tester,
+      'the session to load',
+      () => find.byType(CircularProgressIndicator).evaluate().isEmpty,
+    );
     // The run that started with the app is still waiting on the server.
     expect(sync.status.value, isA<Syncing>());
     expect(server.requests, isEmpty);
-    expect(find.text('0/2'), findsOneWidget);
+    expect(shownText('0 / 2'), findsOneWidget);
     final first = shownText('Chat').evaluate().isEmpty ? 'Chien' : 'Chat';
+    final next = first == 'Chat' ? 'Chien' : 'Chat';
+    expect(shownText(next), findsNothing);
 
     await tester.timedDrag(
       shownText(first),
       const Offset(200, 0),
       const Duration(seconds: 1),
     );
-    await tester.pumpAndSettle();
+    await settleUntil(
+      tester,
+      'the next card',
+      () => shownText(next).evaluate().isNotEmpty,
+    );
 
-    expect(find.text('1/2'), findsOneWidget);
+    expect(shownText('1 / 2'), findsOneWidget);
     expect(sync.status.value, isA<Syncing>());
 
     sync.dispose();
