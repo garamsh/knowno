@@ -25,7 +25,7 @@ export function NextCard() {
 /**
  * The card under study, as high as [height] says, over the [NextCard] where [next] says one is
  * left: its front alone, or a whole card's front with its
- * blanks as hatched boxes, and the front's sounds' controls under it (ADR 0112), in the largest of
+ * blanks as plain boxes, and the front's sounds' controls under it (ADR 0112), in the largest of
  * the front's sizes, from the one its length starts at, at which it fits, scrolling inside past
  * the last ([CardScroll], ADR 0123, #635); its back shows once answered, above. A horizontal
  * touch swipe ([useSwipe]) moves and tilts it over the answer it would give, and released past

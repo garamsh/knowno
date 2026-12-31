@@ -2863,7 +2863,7 @@ void main() {
                   ).first,
                 )
                 .decoration,
-            isA<HatchDecoration>(),
+            predicate(isHidden),
             reason: '$name: the box is on the hatch (#635)',
           );
           if (name == 'back photo') {
@@ -2889,8 +2889,7 @@ void main() {
               ),
               find.byWidgetPredicate(
                 (widget) =>
-                    widget is DecoratedBox &&
-                    widget.decoration is HatchDecoration,
+                    widget is DecoratedBox && isHidden(widget.decoration),
               ),
             ),
             findsOneWidget,
@@ -2927,7 +2926,7 @@ void main() {
         await study.dontKnow();
 
         expect(shownText('0/2'), findsOneWidget);
-        expect(hatchedBlanksUnder(_previousCard), ['Paris']);
+        expect(markedBlanksUnder(_previousCard), ['Paris']);
         expect(
           find.descendant(
             of: _previousCard,
@@ -2945,7 +2944,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(shownText('Card'), findsOneWidget);
         expect(shownText('Back'), findsNothing);
-        expect(hatchedBlanksUnder(find.byType(BottomSheet)), ['Paris']);
+        expect(markedBlanksUnder(find.byType(BottomSheet)), ['Paris']);
       },
     );
 
@@ -2985,11 +2984,7 @@ void main() {
         await study.dontKnow();
 
         expect(shownText('0/2'), findsOneWidget);
-        expect(hatchedBlanksUnder(_previousCard), [
-          'France',
-          'Paris',
-          'France',
-        ]);
+        expect(markedBlanksUnder(_previousCard), ['France', 'Paris', 'France']);
       },
     );
 
@@ -3064,7 +3059,7 @@ void main() {
           find.descendant(of: _previousCard, matching: find.byType(Table)),
           findsOneWidget,
         );
-        expect(hatchedBlanksUnder(_previousCard), ['Paris', 'Berlin']);
+        expect(markedBlanksUnder(_previousCard), ['Paris', 'Berlin']);
       },
     );
 
@@ -3097,7 +3092,7 @@ void main() {
 
         await study.know();
 
-        expect(hatchedBlanksUnder(_previousCard), ['5부족 연맹체']);
+        expect(markedBlanksUnder(_previousCard), ['5부족 연맹체']);
         expect(
           cellUnder(_previousCard),
           findsOneWidget,

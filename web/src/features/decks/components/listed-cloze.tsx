@@ -12,7 +12,7 @@ import { type ClozeSpan, MarkupText } from "@/design/markup-text";
 const leads = [undefined, 8, 4, 2, 0];
 
 /**
- * A cloze in a card list's row, cut at two lines, each blank drawn by [cloze]. Where its first blank
+ * A cloze in a card list's row, cut at eight lines, each blank drawn by [cloze]. Where its first blank
  * would end past them, it starts after "…" at the most words of [leads] before that blank at which
  * the blank shows. A new width fits it again from its start.
  */
@@ -49,7 +49,7 @@ export function ListedCloze({
   }, []);
 
   return (
-    <span ref={text} aria-hidden className="line-clamp-2 break-keep">
+    <span ref={text} aria-hidden className="line-clamp-8 break-keep">
       <MarkupText document={document} cloze={cloze} lead={leads[index]} />
     </span>
   );

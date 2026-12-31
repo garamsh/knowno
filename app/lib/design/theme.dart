@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -535,80 +533,6 @@ abstract final class AppStatusBar {
   );
 }
 
-/// The card list's one mark for what study hides until the reveal: a light
-/// hatch of [AppColors.hatchStripe] over [AppColors.hatch], stripes 6 wide
-/// every 12 across their own direction, running up to the right, as the
-/// web's `hatch` utility draws it (#629).
-abstract final class AppHatch {
-  /// The distance between two stripes, across them.
-  static const period = 12.0;
-
-  /// The hatch as a paint, for a run of text and for a box; its stripes are
-  /// fixed to the canvas, so neighbouring marks line up.
-  static Paint paint(AppColors colors) {
-    // A gradient from corner to corner of a square repeats every diagonal.
-    final side = period / math.sqrt2;
-    return Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          colors.hatch,
-          colors.hatch,
-          colors.hatchStripe,
-          colors.hatchStripe,
-        ],
-        stops: const [0, 0.5, 0.5, 1],
-        tileMode: TileMode.repeated,
-      ).createShader(Rect.fromLTWH(0, 0, side, side));
-  }
-}
-
-/// A box filled with [AppHatch], in [colors], with [borderRadius] corners and
-/// an optional [border].
-final class HatchDecoration extends Decoration {
-  const HatchDecoration(
-    this.colors, {
-    this.borderRadius = BorderRadius.zero,
-    this.border,
-  });
-
-  final AppColors colors;
-  final BorderRadius borderRadius;
-  final BorderSide? border;
-
-  @override
-  BoxPainter createBoxPainter([VoidCallback? onChanged]) => _HatchPainter(this);
-
-  @override
-  bool operator ==(Object other) =>
-      other is HatchDecoration &&
-      other.colors == colors &&
-      other.borderRadius == borderRadius &&
-      other.border == border;
-
-  @override
-  int get hashCode => Object.hash(colors, borderRadius, border);
-}
-
-final class _HatchPainter extends BoxPainter {
-  _HatchPainter(this.decoration);
-
-  final HatchDecoration decoration;
-
-  @override
-  void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
-    final size = configuration.size;
-    if (size == null) return;
-    final box = decoration.borderRadius.toRRect(offset & size);
-    canvas.drawRRect(box, AppHatch.paint(decoration.colors));
-    final border = decoration.border;
-    if (border != null) {
-      canvas.drawRRect(box.deflate(border.width / 2), border.toPaint());
-    }
-  }
-}
-
 /// The app's colour tokens. Every colour a screen draws comes from here or
 /// from the [ColorScheme] built from it.
 @immutable
@@ -635,8 +559,8 @@ final class AppColors extends ThemeExtension<AppColors> {
     required this.line,
     required this.lineOnTint,
     required this.brandTint,
-    required this.hatch,
-    required this.hatchStripe,
+    required this.hidden,
+    required this.hiddenBox,
     required this.hero,
     required this.onHero,
     required this.onHeroEdge,
@@ -707,8 +631,8 @@ final class AppColors extends ThemeExtension<AppColors> {
     line: Color(0xFFC9D6FB),
     lineOnTint: Color(0xFFA9BCF3),
     brandTint: Color(0xFFDCE5FD),
-    hatch: Color(0xFFEEF3FF),
-    hatchStripe: Color(0xFFDCE5FD),
+    hidden: Color(0xFFDFE8FF),
+    hiddenBox: Color(0xFFC1D0FA),
     hero: Color(0xFF2547D0),
     onHero: Color(0xFFFFFFFF),
     onHeroEdge: Color(0xFFC9D6FB),
@@ -779,8 +703,8 @@ final class AppColors extends ThemeExtension<AppColors> {
     line: Color(0xFF4A587D),
     lineOnTint: Color(0xFF6377A6),
     brandTint: Color(0xFF34405F),
-    hatch: Color(0xFF2B3757),
-    hatchStripe: Color(0xFF354262),
+    hidden: Color(0xFF3A4C7E),
+    hiddenBox: Color(0xFF4E66A3),
     hero: Color(0xFF1A2F78),
     onHero: Color(0xFFFFFFFF),
     onHeroEdge: Color(0xFFC9D6FB),
@@ -890,10 +814,10 @@ final class AppColors extends ThemeExtension<AppColors> {
   /// A quiet tint of the ground: a chip, an avatar's circle, a filled blank.
   final Color brandTint;
 
-  /// The card list's hatch, its ground and its stripes: what study hides
-  /// until the reveal, drawn by [AppHatch] (#629).
-  final Color hatch;
-  final Color hatchStripe;
+  /// The plain fill that marks what study hides until the reveal: [hidden]
+  /// behind an answer shown, [hiddenBox] a place left empty.
+  final Color hidden;
+  final Color hiddenBox;
 
   /// A full-screen colour surface, and the study coach's fill and the study
   /// screen's notice, apart from [primary].
@@ -1057,8 +981,8 @@ final class AppColors extends ThemeExtension<AppColors> {
     Color? line,
     Color? lineOnTint,
     Color? brandTint,
-    Color? hatch,
-    Color? hatchStripe,
+    Color? hidden,
+    Color? hiddenBox,
     Color? hero,
     Color? onHero,
     Color? onHeroEdge,
@@ -1125,8 +1049,8 @@ final class AppColors extends ThemeExtension<AppColors> {
     line: line ?? this.line,
     lineOnTint: lineOnTint ?? this.lineOnTint,
     brandTint: brandTint ?? this.brandTint,
-    hatch: hatch ?? this.hatch,
-    hatchStripe: hatchStripe ?? this.hatchStripe,
+    hidden: hidden ?? this.hidden,
+    hiddenBox: hiddenBox ?? this.hiddenBox,
     hero: hero ?? this.hero,
     onHero: onHero ?? this.onHero,
     onHeroEdge: onHeroEdge ?? this.onHeroEdge,
@@ -1199,8 +1123,8 @@ final class AppColors extends ThemeExtension<AppColors> {
       line: mix(line, other.line),
       lineOnTint: mix(lineOnTint, other.lineOnTint),
       brandTint: mix(brandTint, other.brandTint),
-      hatch: mix(hatch, other.hatch),
-      hatchStripe: mix(hatchStripe, other.hatchStripe),
+      hidden: mix(hidden, other.hidden),
+      hiddenBox: mix(hiddenBox, other.hiddenBox),
       hero: mix(hero, other.hero),
       onHero: mix(onHero, other.onHero),
       onHeroEdge: mix(onHeroEdge, other.onHeroEdge),

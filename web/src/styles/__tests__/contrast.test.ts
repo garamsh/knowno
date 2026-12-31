@@ -37,10 +37,8 @@ const pairs: [string, string, string][] = [
   ["the admin's red final button's label on its fill", "on-dont-know-text", "dont-know-text"],
   ["what a notice says on its bar", "ink", "notice"],
   ["a notice's action on its fill", "on-notice-button", "notice-button"],
-  ["a card list's blank on the hatch's ground", "ink", "hatch"],
-  ["a card list's blank on the hatch's stripes", "ink", "hatch-stripe"],
-  ["a card list's revealed part on the hatch's ground", "ink-2", "hatch"],
-  ["a card list's revealed part on the hatch's stripes", "ink-2", "hatch-stripe"],
+  ["a marked answer on its mark", "ink", "hidden"],
+  ["a hint in an empty box", "ink", "hidden-box"],
 ];
 
 describe("the text the login, account and empty home pages draw", () => {

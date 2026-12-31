@@ -2,8 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/painting.dart';
 
-/// The most lines a shown part takes in a card list's row.
-const listedLines = 2;
+/// The most lines a part takes in a card list's row.
+const listedLines = 8;
 
 /// How many words before its first blank a listed cloze keeps where that
 /// blank would not show, most first, as the web's `leads`.

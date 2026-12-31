@@ -283,7 +283,7 @@ void main() {
       // A meaning's label field, a text field drawn as its chip.
       'lib/deck/src/editor_group.dart': 1,
       // What study hides, in a card list's row.
-      'lib/deck/src/hatched_box.dart': 1,
+      'lib/deck/src/hidden_box.dart': 1,
       // The 라벨 screen's labels, which become AppChips after #706.
       'lib/deck/src/label_presets_screen.dart': 1,
       // + among small photos, with their corners.
@@ -491,12 +491,9 @@ void main() {
         (colors.onPrimary, colors.primary),
         (colors.onInk, colors.ink),
         (colors.ink, colors.brandTint),
-        // A card list's blank, revealed part and 표 caption on either of the
-        // hatch's two colours (#629).
-        for (final hatch in [colors.hatch, colors.hatchStripe]) ...[
-          (colors.ink, hatch),
-          (colors.ink2, hatch),
-        ],
+        // What study hides, its answer or its hint on the mark (ADR 0370).
+        (colors.ink, colors.hidden),
+        (colors.ink, colors.hiddenBox),
         (colors.onHero, colors.hero),
         (colors.brand, colors.onHero),
         (colors.know, colors.surface),

@@ -156,14 +156,14 @@ test("draws a 글 of version 3 and a cloze of version 2 in the note's list and i
   // a numbered one: six lines.
   await expect(markup.locator("[data-markup]")).toHaveCount(6);
   await expect(markup.locator("br")).toHaveCount(1);
-  // A cloze of version 2 shows its spans filled on the hatch, a cloze of none as a placeholder.
+  // A cloze of version 2 shows its spans filled and marked, a cloze of none as a placeholder.
   const anki = list.getByRole("link", { name: /^빈칸 is the capital of 빈칸/ });
   await expect(anki.locator('[data-blank="marked"]')).toHaveText(["Paris", "France", "2 million"]);
   await expect(anki).not.toContainText("{{");
   await expect(list).toContainText("[이 버전에서 표시할 수 없는 내용: cloze]");
   await shoot(page, "list");
 
-  // Study draws each in its place: the cloze's spans boxes on the hatch, a hint in its box.
+  // Study draws each in its place: the cloze's spans plain boxes, a hint in its box.
   await page.goto(`/study?decks=${deckId}`);
   const study = page.getByRole("region", { name: "현재 카드" });
   await expect(study).toBeVisible();

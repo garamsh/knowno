@@ -105,7 +105,7 @@ void main() {
     // The turned side is study's previous card: each answer on the hatch
     // (ADR 0168, ADR 0176).
     final blanks = {
-      for (final answer in hatchedBlanksUnder(find.byType(CardPreviewScreen)))
+      for (final answer in markedBlanksUnder(find.byType(CardPreviewScreen)))
         answer: true,
     };
     await screens.tap(find.byTooltip('Close'));

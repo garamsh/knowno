@@ -28,7 +28,7 @@ import { assertTestRunning } from "@/testing/running-test";
 import { testRouter } from "@/testing/router";
 import { signedInCookies } from "@/testing/session";
 import { sensesUnder } from "@/testing/senses";
-import { boxedBlanksUnder, hatchedBlanksUnder } from "@/testing/whole-cards";
+import { boxedBlanksUnder, markedBlanksUnder } from "@/testing/whole-cards";
 
 import { Study } from "../_components/study";
 
@@ -2520,7 +2520,7 @@ describe("the study page", () => {
         const whole = within(front).queryByRole("group");
         expect(whole !== null).toBe(expected.whole);
         expect(whole?.getAttribute("aria-label") ?? front.textContent).toBe(expected.before);
-        // Every blank before the answer a box on the hatch (#635).
+        // Every blank before the answer a plain box (#635).
         if (whole) expect(whole.querySelector('[data-blank]:not([data-blank="boxed"])')).toBeNull();
         // A split side draws its photo whole; a whole card draws it in its frame.
         if (!whole) expect(front.querySelector("[data-image]") !== null).toBe(!!expected.photo);
@@ -2529,7 +2529,7 @@ describe("the study page", () => {
 
         const previous = within(cards()).getByRole("article");
         expect(within(previous).getByRole("button").textContent).toBe(expected.after);
-        // Every blank filled, on the hatch (#635): none empty and none a box.
+        // Every blank filled and marked (#635): none empty and none a box.
         expect(previous.querySelector('[data-blank="empty"], [data-blank="boxed"]')).toBeNull();
       });
     });
@@ -2545,7 +2545,7 @@ describe("the study page", () => {
       await open("d1");
 
       const current = screen.getByRole("group", { name: "Fill it. 빈칸 is red." });
-      // A box on the hatch, its answer nowhere on the card (#635).
+      // A plain box, its answer nowhere on the card (#635).
       expect(boxedBlanksUnder(current)).toBe(1);
       expect(current.textContent).not.toContain("Rose");
 
@@ -2554,7 +2554,7 @@ describe("the study page", () => {
       expect(shown()).toEqual([
         "방금 본 카드, 안다. 앞면: Fill it. 빈칸 is red.. 뒷면: Fill it. Rose is red.",
       ]);
-      expect(hatchedBlanksUnder(within(cards()).getByRole("article"))).toEqual(["Rose"]);
+      expect(markedBlanksUnder(within(cards()).getByRole("article"))).toEqual(["Rose"]);
     });
 
     it("keeps a card holding a block this build does not know, its sides as stored", async () => {
@@ -2637,14 +2637,14 @@ describe("the study page", () => {
         "방금 본 카드, 안다. 앞면: The capital of France is 빈칸. 뒷면: The capital of France is Paris",
       ]);
       const card = within(cards()).getByRole("article");
-      expect(hatchedBlanksUnder(card)).toEqual(["Paris"]);
+      expect(markedBlanksUnder(card)).toEqual(["Paris"]);
       await user.click(within(card).getByRole("button", { name: "카드 전체 보기" }));
       const detail = screen.getByRole("dialog", { name: "카드" });
-      expect(hatchedBlanksUnder(detail)).toEqual(["Paris"]);
+      expect(markedBlanksUnder(detail)).toEqual(["Paris"]);
       expect(within(detail).queryByText("뒷면")).not.toBeInTheDocument();
     });
 
-    it("studies a cloze of version 2 as one card, every span a box on the hatch with its hint, and once answered fills each in place", async () => {
+    it("studies a cloze of version 2 as one card, every span a plain box with its hint, and once answered fills each in place", async () => {
       postgrest.seed("decks", deckRow("d1", "d1"));
       postgrest.seed("cards", {
         ...cardRow("d1-0", "d1", "markup"),
@@ -2671,7 +2671,7 @@ describe("the study page", () => {
 
       // One card whatever the numbers it holds: one answer, one state.
       expect(dayCount()).toBe("1/2");
-      expect(hatchedBlanksUnder(within(cards()).getByRole("article"))).toEqual(["France", "Paris"]);
+      expect(markedBlanksUnder(within(cards()).getByRole("article"))).toEqual(["France", "Paris"]);
       expect(postgrest.rows.card_memories).toHaveLength(1);
     });
 
@@ -2724,7 +2724,7 @@ describe("the study page", () => {
       await userEvent.setup().keyboard("{ArrowRight}");
 
       expect(dayCount()).toBe("1/2");
-      expect(hatchedBlanksUnder(within(cards()).getByRole("article"))).toEqual(["Paris", "Berlin"]);
+      expect(markedBlanksUnder(within(cards()).getByRole("article"))).toEqual(["Paris", "Berlin"]);
     });
   });
 

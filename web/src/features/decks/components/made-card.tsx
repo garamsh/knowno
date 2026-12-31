@@ -4,6 +4,7 @@ import { useMemo } from "react";
 
 import type { Block } from "../authoring";
 import { describeContent, holdsBlank, parseCells, sidesOf } from "../card-content";
+import { SideBySide } from "./side-by-side";
 import { SideText } from "./side-text";
 import { WholeCard } from "./whole-card";
 
@@ -61,16 +62,12 @@ export function MadeCard({
         {whole ? (
           <span className="block overflow-x-auto">{whole}</span>
         ) : (
-          <span className="block text-balance wrap-anywhere whitespace-pre-line @min-[15rem]:grid @min-[15rem]:grid-cols-[42%_1fr]">
-            <span className="block text-body-strong @min-[15rem]:self-center @min-[15rem]:pr-2">
-              {asked}
-            </span>
-            <span
-              className={`mt-2 block border-t pt-2 text-body @min-[15rem]:mt-0 @min-[15rem]:flex @min-[15rem]:items-center @min-[15rem]:border-t-0 @min-[15rem]:border-l @min-[15rem]:pt-0 @min-[15rem]:pl-4 ${changed && included ? "border-line-on-tint" : "border-line"}`}
-            >
-              <span className="block min-w-0">{answered}</span>
-            </span>
-          </span>
+          <SideBySide
+            front={asked}
+            back={answered}
+            line={changed && included ? "border-line-on-tint" : "border-line"}
+            className="text-balance wrap-anywhere whitespace-pre-line"
+          />
         )}
       </button>
       {state && (

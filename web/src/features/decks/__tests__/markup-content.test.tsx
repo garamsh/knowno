@@ -175,7 +175,7 @@ describe("a cloze of version 2", () => {
     expect(spokenCells(drawn, true)).toBe("Paris is the capital of France");
   });
 
-  it("is a box on the hatch on study's card, wide enough for its hint, and its answer filled once revealed", () => {
+  it("is a plain box on study's card, wide enough for its hint, and its answer filled once revealed", () => {
     const drawn = cells(cloze(2, { text: "{{c1::Paris::city}} and {{c2::Rome}}" }));
     const { container, rerender } = render(<WholeCells cells={drawn} revealed={false} studied />);
 
@@ -232,7 +232,7 @@ describe("a note's card list over markup cards", () => {
     expect(row.querySelector("em")).toHaveTextContent("사과");
   });
 
-  it("shows a cloze v2 with its blanks filled on the hatch", () => {
+  it("shows a cloze v2 with its blanks filled and marked", () => {
     render(
       <CardGrid deck={deck} cards={[card(cells(cloze(2, { text: "{{c1::Paris}} is big" })))]} />,
     );

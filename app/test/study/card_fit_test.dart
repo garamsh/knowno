@@ -401,7 +401,7 @@ void main() {
       );
       expect(sentence.text.style!.fontSize, AppType.back.fontSize);
       expect(boxedBlanksUnder(find.byType(CurrentCard)), 9);
-      final boxes = find.byKey(const Key('hatchedBlank'));
+      final boxes = find.byKey(const Key('emptyBlank'));
       for (final box in tester.renderObjectList<RenderBox>(boxes)) {
         expect(box.size.width, AppType.back.fontSize! * blankEms);
       }

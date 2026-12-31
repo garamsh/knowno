@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart' hide Card;
 
+import '../../design/side_by_side.dart';
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
@@ -11,7 +12,7 @@ import 'card_list.dart';
 import 'card_text.dart';
 import 'content.dart';
 import 'content_view.dart';
-import 'hatched_box.dart';
+import 'hidden_box.dart';
 import 'image_block.dart';
 import 'markup.dart';
 import 'markup_span.dart';
@@ -74,16 +75,16 @@ List<CardPart> partsOf(List<Cell> cells, {required bool revealed}) => [
 ///
 /// [WholeCardView.studied] draws them as study's cards and the card editor's
 /// preview do: as [WholeCardView.cells], but each empty blank, a table's
-/// hidden cell included, a box on [AppHatch] [blankEms] wide at its line's
-/// height, whatever its answer, and as much larger as its hint needs, a
-/// filled one its answer on [AppHatch], and
-/// each photo's box on [AppHatch], its answer on it once revealed (#635).
+/// hidden cell included, a box of [AppColors.hiddenBox] [blankEms] wide at its
+/// line's height, whatever its answer, and as much larger as its hint needs, a
+/// filled one its answer on [AppColors.hidden], and each photo's box so, its
+/// answer on it once revealed (ADR 0370).
 ///
 /// [WholeCardView.listed] draws them as a note's card list does: every 칸
-/// revealed, and what study hides until the reveal on [AppHatch], each blank
-/// and each photo's box, each added part in a hatched box, a shown part cut
-/// at two lines, a cloze's near its first blank, and an added one at three,
-/// and a table at its first three rows (#629).
+/// revealed, and what study hides until the reveal marked, each blank in bold
+/// on [AppColors.hidden], each added part in a [HiddenBox], each photo's box
+/// filled, a part cut at [listedLines] lines, a cloze's near its first blank,
+/// and a table at its first three rows. A photo's answers stand beside it.
 class WholeCardView extends StatelessWidget {
   const WholeCardView(
     this.blocks, {
@@ -242,24 +243,25 @@ class WholeCardView extends StatelessWidget {
   /// list's row [AppType.secondary] in `ink2`, or, in another style such as a
   /// row's, that style at regular weight in `ink2`.
   TextStyle _addedStyle(BuildContext context) {
-    final ink2 = AppColors.of(context).ink2;
-    if (listed) return AppType.secondary.copyWith(color: ink2);
+    final colors = AppColors.of(context);
+    if (listed) return AppType.body.copyWith(color: colors.ink);
+    final ink2 = colors.ink2;
     return _inRow
         ? style.copyWith(color: ink2, fontWeight: FontWeight.w400)
         : AppType.wholeAdded.copyWith(color: ink2);
   }
 
   /// A part in a card list's row: a shown one in the title's style cut at two
-  /// lines, an [added] one in a hatched box cut at three.
+  /// lines, an [added] one in a [HiddenBox] cut the same.
   Widget _listedText(
     BuildContext context,
     InlineSpan span, {
     required bool added,
   }) => added
-      ? HatchedBox(
+      ? HiddenBox(
           child: Text.rich(
             span,
-            maxLines: 3,
+            maxLines: listedLines,
             overflow: TextOverflow.ellipsis,
             style: _addedStyle(context),
           ),
@@ -272,9 +274,9 @@ class WholeCardView extends StatelessWidget {
         );
 
   /// A photo in a card list's row: the photo [AppSize.listedPhoto] high, or
-  /// less where the row is narrower than that at its aspect ratio, each box
-  /// on [AppHatch] over what it hides, and the boxes' answers after it in a
-  /// hatched box, as a revealed part.
+  /// less where its column is narrower than that at its aspect ratio, each
+  /// box filled over what it hides, and the boxes' answers beside it, or
+  /// under it where the text size leaves no room beside (ADR 0370).
   Widget _listedImage(BuildContext context, ImageContent image) {
     final colors = AppColors.of(context);
     final answers = [
@@ -282,51 +284,56 @@ class WholeCardView extends StatelessWidget {
         if (box.answer case final answer? when answer.trim().isNotEmpty)
           keepWords(answer),
     ];
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpace.s8,
-      children: [
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final size = imageFrame(
-              image,
-              Size(constraints.maxWidth, AppSize.listedPhoto),
-            );
-            return Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: SizedBox.fromSize(
-                size: size,
-                child: Stack(
-                  children: [
-                    Positioned.fill(child: ImagePhoto(image)),
-                    for (final box in image.boxes)
-                      Positioned.fromRect(
-                        key: ValueKey(('listed box', box.id)),
-                        rect: box.rectIn(size),
-                        child: DecoratedBox(
-                          decoration: HatchDecoration(
-                            colors,
-                            borderRadius: BorderRadius.circular(AppSpace.s4),
-                          ),
-                        ),
+    final photo = LayoutBuilder(
+      builder: (context, constraints) {
+        final size = imageFrame(
+          image,
+          Size(constraints.maxWidth, AppSize.listedPhoto),
+        );
+        return Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: SizedBox.fromSize(
+            size: size,
+            child: Stack(
+              children: [
+                Positioned.fill(child: ImagePhoto(image)),
+                for (final box in image.boxes)
+                  Positioned.fromRect(
+                    key: ValueKey(('listed box', box.id)),
+                    rect: box.rectIn(size),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: colors.hiddenBox,
+                        borderRadius: BorderRadius.circular(AppSpace.s4),
                       ),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
-        if (answers.isNotEmpty)
-          HatchedBox(
-            child: Text(
-              answers.join(' · '),
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: _addedStyle(context),
+                    ),
+                  ),
+              ],
             ),
           ),
-      ],
+        );
+      },
+    );
+    if (answers.isEmpty) return photo;
+    final text = Text(
+      answers.join(', '),
+      maxLines: listedLines,
+      overflow: TextOverflow.ellipsis,
+      style: _addedStyle(context),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) =>
+          cardLayoutOf(
+            context,
+            constraints.maxWidth + 2 * AppSpace.s16,
+          ).sideBySide
+          ? SideBySide(front: photo, back: text, line: colors.line)
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpace.s8,
+              children: [photo, text],
+            ),
     );
   }
 
@@ -398,12 +405,15 @@ class WholeCardView extends StatelessWidget {
     final cellAlign = listed ? TextAlign.start : TextAlign.center;
     // A card list's row shows a table's first rows and how many it leaves.
     final shown = listed ? table.rows.take(_listedRows).length : null;
+    // A card list's table is split by lines between its rows alone.
     final grid = Table(
-      border: TableBorder.all(color: colors.outline),
+      border: listed
+          ? TableBorder(horizontalInside: BorderSide(color: colors.hairline))
+          : TableBorder.all(color: colors.outline),
       defaultVerticalAlignment: TableCellVerticalAlignment.middle,
       children: [
         TableRow(
-          decoration: BoxDecoration(color: colors.ground),
+          decoration: listed ? null : BoxDecoration(color: colors.ground),
           children: [
             for (final text in table.columns)
               padded(Text(text, style: header, textAlign: cellAlign)),
@@ -423,13 +433,15 @@ class WholeCardView extends StatelessWidget {
                               ? _blank(
                                   context,
                                   run.text,
-                                  column == 0 ? header : cell,
+                                  column == 0 && !listed ? header : cell,
+                                  strong: false,
                                 )
                               : TextSpan(text: run.text),
                       ],
                     ),
-                    // Each row starts with its header.
-                    style: column == 0 ? header : cell,
+                    // Each row starts with its header; a card list's row is
+                    // plain under its head.
+                    style: column == 0 && !listed ? header : cell,
                     textAlign: cellAlign,
                   ),
                 ),
@@ -455,15 +467,16 @@ class WholeCardView extends StatelessWidget {
 
   /// A blank of [answer] in [style]: an empty gap of the answer's width over
   /// a muted underline, so hidden content shows as nothing (#454), or filled
-  /// on the brand tint; in a card list's row, filled on [AppHatch]; on
-  /// study's cards, a box on [AppHatch] [blankEms] wide at the line's
-  /// height, larger where its hint, never under the caption size, needs it,
-  /// or filled on [AppHatch] (#635).
+  /// on the brand tint; in a card list's row, filled on
+  /// [AppColors.hidden], in bold where [strong]; on study's cards, a box of [AppColors.hiddenBox]
+  /// [blankEms] wide at the line's height, larger where its hint, never under
+  /// the caption size, needs it, or filled on [AppColors.hidden].
   InlineSpan _blank(
     BuildContext context,
     String answer,
     TextStyle style, {
     String? hint,
+    bool strong = true,
   }) {
     final colors = AppColors.of(context);
     if (_boxed) {
@@ -474,15 +487,15 @@ class WholeCardView extends StatelessWidget {
         alignment: PlaceholderAlignment.middle,
         child: MediaQuery.withNoTextScaling(
           child: ConstrainedBox(
-            key: const Key('hatchedBlank'),
+            key: const Key('emptyBlank'),
             constraints: BoxConstraints(
               minWidth: em * blankEms,
               minHeight: em * (style.height ?? 1) - AppSpace.s4,
             ),
             child: DecoratedBox(
-              decoration: HatchDecoration(
-                colors,
-                borderRadius: BorderRadius.circular(AppSpace.s4),
+              decoration: BoxDecoration(
+                color: colors.hiddenBox,
+                borderRadius: BorderRadius.circular(AppSpace.s8),
               ),
               child: hint == null
                   ? null
@@ -496,7 +509,7 @@ class WholeCardView extends StatelessWidget {
                         child: Text(
                           keepWords(hint),
                           textAlign: TextAlign.center,
-                          style: AppType.caption.copyWith(color: colors.ink2),
+                          style: AppType.caption.copyWith(color: colors.ink),
                         ),
                       ),
                     ),
@@ -518,7 +531,10 @@ class WholeCardView extends StatelessWidget {
     return TextSpan(
       text: ' ${keepWords(answer)} ',
       style: _look != _Look.card
-          ? TextStyle(background: AppHatch.paint(colors))
+          ? TextStyle(
+              backgroundColor: colors.hidden,
+              fontWeight: listed && strong ? FontWeight.w700 : null,
+            )
           : revealed
           ? TextStyle(backgroundColor: colors.brandTint)
           : TextStyle(
@@ -530,8 +546,8 @@ class WholeCardView extends StatelessWidget {
   }
 
   /// A photo on study's cards: drawn whole as [ImageBlockView] draws it,
-  /// each box on [AppHatch] over what it hides, and once [revealed] its
-  /// answer on the same hatch (#635).
+  /// each box filled over what it hides, and once [revealed] its answer on
+  /// [AppColors.hidden].
   Widget _studiedImage(BuildContext context, ImageContent image) {
     final colors = AppColors.of(context);
     return LayoutBuilder(
@@ -557,8 +573,11 @@ class WholeCardView extends StatelessWidget {
                     key: ValueKey(('studied box', box.id)),
                     rect: box.rectIn(size),
                     child: DecoratedBox(
-                      decoration: HatchDecoration(
-                        colors,
+                      decoration: BoxDecoration(
+                        color:
+                            revealed && (box.answer?.trim().isNotEmpty ?? false)
+                            ? colors.hidden
+                            : colors.hiddenBox,
                         borderRadius: BorderRadius.circular(AppSpace.s4),
                       ),
                       child: switch (box.answer) {

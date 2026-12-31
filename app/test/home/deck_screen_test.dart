@@ -34,18 +34,10 @@ List<String> _rowFronts(WidgetTester tester) => [
     plainText(row.front),
 ];
 
-/// The text drawn on the hatch in every card row on screen, top to bottom.
+/// Each card row's back as written, top to bottom.
 List<String> _answers(WidgetTester tester) => [
-  for (final text in tester.widgetList<RichText>(
-    find.descendant(
-      of: find.byWidgetPredicate(
-        (widget) =>
-            widget is DecoratedBox && widget.decoration is HatchDecoration,
-      ),
-      matching: find.byType(RichText),
-    ),
-  ))
-    text.text.toPlainText().replaceAll('\u2060', ''),
+  for (final row in tester.widgetList<CardBackRow>(find.byType(CardBackRow)))
+    plainText(row.back),
 ];
 
 /// The deck page's "이 노트 학습" button, with its count or without.
@@ -444,7 +436,7 @@ void main() {
   );
 
   testWidgets(
-    'the cards are one group of rows, each whole with its back on the hatch, and a tap on a row opens that card in the editor',
+    'each card is a row of its own with its back shown, and a tap on a row opens that card in the editor',
     (tester) async {
       final screens = await DeckScreens.open(tester, cards: cards);
       await screens.push((deck) => DeckScreen(deck: deck));
@@ -453,16 +445,18 @@ void main() {
       expect(find.bySemanticsLabel('Chien, back dog'), findsOneWidget);
       // There is no switch to show or hide the backs.
       expect(find.byType(Switch), findsNothing);
-      // One group holds every row, and no row draws a bar or a pencil.
-      expect(find.byType(SliverAppGroup), findsOneWidget);
+      // No group holds the rows, and no row draws a bar or a pencil.
+      expect(find.byType(SliverAppGroup), findsNothing);
+      for (final back in ['cat', 'dog', 'DOG']) {
+        expect(shownText(back), findsOneWidget, reason: back);
+      }
       for (final row in tester.widgetList(find.byType(CardBackRow))) {
         final drawn = find.descendant(
           of: find.byWidget(row),
           matching: find.byWidgetPredicate(
             (widget) =>
                 widget is Container ||
-                (widget is DecoratedBox &&
-                    widget.decoration is! HatchDecoration) ||
+                (widget is DecoratedBox && !isHidden(widget.decoration)) ||
                 widget is IconButton,
           ),
         );
@@ -476,7 +470,7 @@ void main() {
     },
   );
   testWidgets(
-    'a cloze card shows its sentence with its blank filled on the hatch, read with its back',
+    'a cloze card shows its sentence with its blank filled and marked, read with its back',
     (tester) async {
       const cloze = ClozeContent('The capital of France is {{c1::Paris}}');
       final screens = await DeckScreens.open(tester, cards: {'Chat': 'cat'});
@@ -494,7 +488,7 @@ void main() {
         (widget) => widget is CardBackRow && widget.front.first == cloze,
       );
       expect(row, findsOneWidget);
-      expect(hatchedBlanksUnder(row), ['Paris']);
+      expect(markedBlanksUnder(row), ['Paris']);
       expect(
         find.bySemanticsLabel(
           'The capital of France is blank, back The capital of France is Paris',
@@ -506,27 +500,23 @@ void main() {
       await screens.close();
     },
   );
-  testWidgets(
-    'each back is on the hatch under its front, in ink-2 against the front in ink',
-    (tester) async {
-      final screens = await DeckScreens.open(tester, cards: cards);
-      await screens.push((deck) => DeckScreen(deck: deck));
-      expect(find.text('Cards 3'), findsOneWidget);
-      final colors = AppColors.of(tester.element(find.byType(DeckScreen)));
-      final back = tester.getRect(shownText('dog'));
-      final front = tester.getRect(shownText('Chien'));
-      expect(back.top, greaterThan(front.bottom), reason: 'under the front');
-      RichText drawn(String text) => tester.widget<RichText>(
-        find
-            .descendant(of: shownText(text), matching: find.byType(RichText))
-            .first,
-      );
-      expect(drawn('dog').text.style?.color, colors.ink2);
-      // Control: the front is drawn in ink.
-      expect(drawn('Chien').text.style?.color, isNot(colors.ink2));
-      await screens.close();
-    },
-  );
+  testWidgets('each back is beside its front, both in ink', (tester) async {
+    final screens = await DeckScreens.open(tester, cards: cards);
+    await screens.push((deck) => DeckScreen(deck: deck));
+    expect(find.text('Cards 3'), findsOneWidget);
+    final colors = AppColors.of(tester.element(find.byType(DeckScreen)));
+    final back = tester.getRect(shownText('dog'));
+    final front = tester.getRect(shownText('Chien'));
+    expect(back.left, greaterThan(front.right), reason: 'beside the front');
+    RichText drawn(String text) => tester.widget<RichText>(
+      find
+          .descendant(of: shownText(text), matching: find.byType(RichText))
+          .first,
+    );
+    expect(drawn('dog').text.style?.color, colors.ink);
+    expect(drawn('Chien').text.style?.color, colors.ink);
+    await screens.close();
+  });
   for (final (name, back, read) in [
     (
       'a new cloze card, with no back,',
