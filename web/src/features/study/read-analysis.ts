@@ -22,6 +22,7 @@ import { type AheadCard, daysAhead } from "./days-ahead";
 import { type ModelChange, readyServerEngine, recallAt, scheduleOf } from "./engine-server";
 import { type DeckProgress, deckProgress, progressOf } from "./overview";
 import { type CardStates, newCards, studyDateOf } from "./queue";
+import { readDailyMinutes } from "./read-daily-minutes";
 import { readToday } from "./read-today";
 import { bestStreakOf, dayStates, parseGoal, streakOf } from "./study-days";
 import type { DayGoal } from "./study-goals";
@@ -61,13 +62,16 @@ export async function readAnalysis(): Promise<
   const supabase = await createClient();
   const session = await readUserId(supabase);
   if ("failure" in session) return session;
+  const stored = await readDailyMinutes(supabase, session.userId);
+  if ("failure" in stored) return stored;
+  const { dailyMinutes } = stored;
   const [library, answered, goals, ran, engine, studyDay] = await Promise.all([
     readDeckList(),
     readAnswers(supabase),
     readGoals(supabase, session.userId),
     readModels(supabase, session.userId),
     readyServerEngine(),
-    readToday(),
+    readToday({ dailyMinutes }),
   ]);
   if ("failure" in library) return library;
   if ("failure" in answered) return answered;
@@ -108,7 +112,7 @@ export async function readAnalysis(): Promise<
     left: { reviews, fresh: left.length - reviews.size },
     days: studyDay.today.days,
     answered: studyDay.today.answers.length > 0,
-    dailyMinutes: studyDay.today.dailyMinutes,
+    dailyMinutes,
     model: studyDay.today.model,
     now,
     timeZone,

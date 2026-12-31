@@ -1,0 +1,293 @@
+[
+  {
+    "name": "a new card known",
+    "stored": [],
+    "given": [["2026-01-15T09:00:00.000Z", "know", 0.5]],
+    "reviews": [
+      {
+        "rating": "good",
+        "reviewed_at": "2026-01-15T09:00:00.000Z",
+        "duration_ms": 4000,
+        "fuzz_factor": 0.5
+      }
+    ],
+    "memory": {
+      "model": 7,
+      "stability": 3.9221,
+      "stability_fast": 3.13768,
+      "difficulty": 3.530723981276336,
+      "last_review": "2026-01-15T09:00:00.000Z",
+      "due": "2026-01-21T09:00:00.000Z",
+      "review_count": 1
+    }
+  },
+  {
+    "name": "a new card missed, then known",
+    "stored": [],
+    "given": [
+      ["2026-01-15T09:00:00.000Z", "dontKnow", 0.2],
+      ["2026-01-15T09:03:00.000Z", "know", 0.7]
+    ],
+    "reviews": [
+      {
+        "rating": "again",
+        "reviewed_at": "2026-01-15T09:00:00.000Z",
+        "duration_ms": 4000,
+        "fuzz_factor": 0.2
+      },
+      {
+        "rating": "good",
+        "reviewed_at": "2026-01-15T09:03:00.000Z",
+        "duration_ms": 4000,
+        "fuzz_factor": 0.7
+      }
+    ],
+    "memory": {
+      "model": 7,
+      "stability": 0.47503499788475384,
+      "stability_fast": 14.58623778617483,
+      "difficulty": 6.109214001738954,
+      "last_review": "2026-01-15T09:03:00.000Z",
+      "due": "2026-01-16T09:03:00.000Z",
+      "review_count": 2
+    }
+  },
+  {
+    "name": "a review known at its time",
+    "stored": [["2026-01-05T09:00:00.000Z", "know", 0.5]],
+    "given": [["2026-01-10T09:00:00.000Z", "know", 0.4]],
+    "reviews": [
+      {
+        "rating": "good",
+        "reviewed_at": "2026-01-05T09:00:00.000Z",
+        "duration_ms": 1000,
+        "fuzz_factor": 0.5
+      },
+      {
+        "rating": "good",
+        "reviewed_at": "2026-01-10T09:00:00.000Z",
+        "duration_ms": 4000,
+        "fuzz_factor": 0.4
+      }
+    ],
+    "memory": {
+      "model": 7,
+      "stability": 11.059943592213354,
+      "stability_fast": 176.21255816961434,
+      "difficulty": 3.4977167432025267,
+      "last_review": "2026-01-10T09:00:00.000Z",
+      "due": "2026-02-06T09:00:00.000Z",
+      "review_count": 2
+    }
+  },
+  {
+    "name": "a review known long past its time",
+    "stored": [
+      ["2025-11-05T09:00:00.000Z", "know", 0.5],
+      ["2025-11-10T09:00:00.000Z", "know", 0.5]
+    ],
+    "given": [["2026-01-15T09:00:00.000Z", "know", 0.9]],
+    "reviews": [
+      {
+        "rating": "good",
+        "reviewed_at": "2025-11-05T09:00:00.000Z",
+        "duration_ms": 1000,
+        "fuzz_factor": 0.5
+      },
+      {
+        "rating": "good",
+        "reviewed_at": "2025-11-10T09:00:00.000Z",
+        "duration_ms": 1000,
+        "fuzz_factor": 0.5
+      },
+      {
+        "rating": "good",
+        "reviewed_at": "2026-01-15T09:00:00.000Z",
+        "duration_ms": 4000,
+        "fuzz_factor": 0.9
+      }
+    ],
+    "memory": {
+      "model": 7,
+      "stability": 41.339558871964975,
+      "stability_fast": 691.6449920263374,
+      "difficulty": 3.465039577509456,
+      "last_review": "2026-01-15T09:00:00.000Z",
+      "due": "2026-06-01T09:00:00.000Z",
+      "review_count": 3
+    }
+  },
+  {
+    "name": "a review missed, then known twice",
+    "stored": [["2025-12-05T09:00:00.000Z", "know", 0.5]],
+    "given": [
+      ["2026-01-15T09:00:00.000Z", "dontKnow", 0.1],
+      ["2026-01-15T09:05:00.000Z", "know", 0.3],
+      ["2026-01-15T09:40:00.000Z", "know", 0.6]
+    ],
+    "reviews": [
+      {
+        "rating": "good",
+        "reviewed_at": "2025-12-05T09:00:00.000Z",
+        "duration_ms": 1000,
+        "fuzz_factor": 0.5
+      },
+      {
+        "rating": "again",
+        "reviewed_at": "2026-01-15T09:00:00.000Z",
+        "duration_ms": 4000,
+        "fuzz_factor": 0.1
+      },
+      {
+        "rating": "good",
+        "reviewed_at": "2026-01-15T09:05:00.000Z",
+        "duration_ms": 4000,
+        "fuzz_factor": 0.3
+      },
+      {
+        "rating": "good",
+        "reviewed_at": "2026-01-15T09:40:00.000Z",
+        "duration_ms": 4000,
+        "fuzz_factor": 0.6
+      }
+    ],
+    "memory": {
+      "model": 7,
+      "stability": 3.1994718684903725,
+      "stability_fast": 27.244143278635875,
+      "difficulty": 8.02842507896241,
+      "last_review": "2026-01-15T09:40:00.000Z",
+      "due": "2026-01-16T09:40:00.000Z",
+      "review_count": 4
+    }
+  },
+  {
+    "name": "missed before 04:00, known after it",
+    "stored": [],
+    "given": [
+      ["2026-01-15T03:58:00.000Z", "dontKnow", 0.5],
+      ["2026-01-15T04:02:00.000Z", "know", 0.5]
+    ],
+    "reviews": [
+      {
+        "rating": "again",
+        "reviewed_at": "2026-01-15T03:58:00.000Z",
+        "duration_ms": 4000,
+        "fuzz_factor": 0.5
+      },
+      {
+        "rating": "good",
+        "reviewed_at": "2026-01-15T04:02:00.000Z",
+        "duration_ms": 4000,
+        "fuzz_factor": 0.5
+      }
+    ],
+    "memory": {
+      "model": 7,
+      "stability": 0.48996387975100947,
+      "stability_fast": 15.814100065932642,
+      "difficulty": 6.109214001738954,
+      "last_review": "2026-01-15T04:02:00.000Z",
+      "due": "2026-01-16T04:02:00.000Z",
+      "review_count": 2
+    }
+  },
+  {
+    "name": "a card known before its time",
+    "stored": [
+      ["2026-01-05T09:00:00.000Z", "know", 0.5],
+      ["2026-01-10T09:00:00.000Z", "know", 0.5]
+    ],
+    "given": [["2026-01-12T09:00:00.000Z", "know", 0.5]],
+    "reviews": [
+      {
+        "rating": "good",
+        "reviewed_at": "2026-01-05T09:00:00.000Z",
+        "duration_ms": 1000,
+        "fuzz_factor": 0.5
+      },
+      {
+        "rating": "good",
+        "reviewed_at": "2026-01-10T09:00:00.000Z",
+        "duration_ms": 1000,
+        "fuzz_factor": 0.5
+      },
+      {
+        "rating": "good",
+        "reviewed_at": "2026-01-12T09:00:00.000Z",
+        "duration_ms": 4000,
+        "fuzz_factor": 0.5
+      }
+    ],
+    "memory": {
+      "model": 7,
+      "stability": 16.662073506447626,
+      "stability_fast": 383.4320557775436,
+      "difficulty": 3.465039577509456,
+      "last_review": "2026-01-12T09:00:00.000Z",
+      "due": "2026-02-27T09:00:00.000Z",
+      "review_count": 3
+    }
+  },
+  {
+    "name": "FSRS-6: a new card missed, then known",
+    "model": 6,
+    "stored": [],
+    "given": [
+      ["2026-01-15T09:00:00.000Z", "dontKnow", 0.2],
+      ["2026-01-15T09:03:00.000Z", "know", 0.7]
+    ],
+    "reviews": [
+      {
+        "rating": "again",
+        "reviewed_at": "2026-01-15T09:00:00.000Z",
+        "duration_ms": 4000,
+        "fuzz_factor": 0.2
+      },
+      {
+        "rating": "good",
+        "reviewed_at": "2026-01-15T09:03:00.000Z",
+        "duration_ms": 4000,
+        "fuzz_factor": 0.7
+      }
+    ],
+    "memory": {
+      "model": 6,
+      "stability": 0.24668918777567272,
+      "stability_fast": null,
+      "difficulty": 6.402115069296838,
+      "last_review": "2026-01-15T09:03:00.000Z",
+      "due": "2026-01-16T09:03:00.000Z",
+      "review_count": 2
+    }
+  },
+  {
+    "name": "FSRS-6: a review known past its time",
+    "model": 6,
+    "stored": [["2025-12-05T09:00:00.000Z", "know", 0.5]],
+    "given": [["2026-01-15T09:00:00.000Z", "know", 0.9]],
+    "reviews": [
+      {
+        "rating": "good",
+        "reviewed_at": "2025-12-05T09:00:00.000Z",
+        "duration_ms": 1000,
+        "fuzz_factor": 0.5
+      },
+      {
+        "rating": "good",
+        "reviewed_at": "2026-01-15T09:00:00.000Z",
+        "duration_ms": 4000,
+        "fuzz_factor": 0.9
+      }
+    ],
+    "memory": {
+      "model": 6,
+      "stability": 41.00322780568487,
+      "stability_fast": null,
+      "difficulty": 2.1112142357853942,
+      "last_review": "2026-01-15T09:00:00.000Z",
+      "due": "2026-03-01T09:00:00.000Z",
+      "review_count": 2
+    }
+  }
+]

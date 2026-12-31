@@ -6,7 +6,6 @@ import type { CardId, DeckId } from "@/features/decks";
 
 import { StudyScreen } from "../components/study-screen";
 import type { SessionPlan, StudyCard } from "../session";
-import { paceOf } from "../study-time";
 import { textContent } from "@/testing/content";
 
 // The engine's first load fails, as a dropped connection would fail its fetch; a retry loads it.
@@ -46,13 +45,13 @@ const plan: SessionPlan = {
   known: [],
   history: {},
   model: "fsrs6",
-  resumed: false,
   earlier: null,
   more: [],
-  extra: [],
+  unsent: 0,
+  unsentDue: 0,
+  target: { cards: 9, reviewsDue: 0 },
   before: {},
-  pace: paceOf([], "fsrs7"),
-  goal: null,
+  goalDay: null,
   today: {
     answers: [],
     met: false,
@@ -61,13 +60,12 @@ const plan: SessionPlan = {
     grassBefore: 0,
     date: 0,
   },
-  elsewhere: { cards: 0, timeSpentMs: 0, left: { cards: 0, minutes: 0 } },
-  unfinished: true,
+  elsewhere: 0,
 };
 
 describe("the study screen's engine", () => {
   it("says it could not load the study screen, offers 그만하기 back to 오늘, and 다시 시도 loads it and starts the session", async () => {
-    render(<StudyScreen every="/study" plan={plan} loading={<p>불러오는 중</p>} />);
+    render(<StudyScreen nextCards={vi.fn()} plan={plan} loading={<p>불러오는 중</p>} />);
 
     expect(
       await screen.findByText("학습 화면을 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요."),

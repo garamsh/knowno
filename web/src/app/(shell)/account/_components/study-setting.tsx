@@ -5,6 +5,7 @@ import {
   DailyMinutes,
   type MinutesPlan,
   newCards,
+  readDailyMinutesSetting,
   readToday,
 } from "@/features/study";
 
@@ -17,13 +18,18 @@ type Failure = Parameters<typeof ReadFailure>[0]["failure"];
 export async function readStudySetting(): Promise<
   { minutes: number; plan: MinutesPlan } | { failure: Failure }
 > {
-  const [read, today] = await Promise.all([readDeckList(), readToday()]);
+  const [read, today, stored] = await Promise.all([
+    readDeckList(),
+    readToday(),
+    readDailyMinutesSetting(),
+  ]);
   if ("failure" in read) return read;
   if ("failure" in today) return today;
+  if ("failure" in stored) return stored;
   const { cards } = read.library;
-  const { day, timeZone, states, load, dailyMinutes, startedToday } = today.today;
+  const { day, timeZone, states, load, startedToday } = today.today;
   return {
-    minutes: dailyMinutes,
+    minutes: stored.minutes,
     plan: {
       today: calendarDate(day.start, timeZone),
       load,

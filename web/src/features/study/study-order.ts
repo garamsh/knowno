@@ -55,3 +55,27 @@ export function dueCount(
   return [...todayOf(cards, states, answers, day).values()].filter((place) => place === "left")
     .length;
 }
+
+/** The cards of [cards] answered "모른다" every time in [day], which a session puts back. */
+export function missedIn<C extends { id: CardId }>(
+  cards: readonly C[],
+  states: CardStates,
+  answers: readonly DayAnswer[],
+  day: { start: number; end: number },
+): C[] {
+  const ids = cards.map((card) => card.id);
+  const places = todayOf(ids, states, answers, day);
+  const answered = answeredIn(answers, day);
+  return cards.filter((card) => answered.has(card.id) && places.get(card.id) === "left");
+}
+
+/** The ids of the cards answered in [day]. */
+export const answeredIn = (
+  answers: readonly DayAnswer[],
+  day: { start: number; end: number },
+): Set<CardId> =>
+  new Set(
+    answers
+      .filter(({ reviewedAt }) => reviewedAt >= day.start && reviewedAt < day.end)
+      .map(({ cardId }) => cardId),
+  );

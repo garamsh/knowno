@@ -1,6 +1,6 @@
 import { ScreenSkeleton } from "@/design/screen-skeleton";
 import { DeckList, NotesMenu, ReadFailure, readDeckList } from "@/features/decks";
-import { countDay, dayPlanOf, deckProgress, readToday, readyServerEngine } from "@/features/study";
+import { deckProgress, dueCount, readToday, readyServerEngine } from "@/features/study";
 
 /**
  * The 노트 page, read on the server, as the phone's 노트 tab (ADR 0165): "노트" with "새 노트" and its ⋯,
@@ -47,12 +47,16 @@ export async function Notes() {
   const { day, states, answers } = today.today;
   const rows = decks.map((deck) => {
     const own = cards.filter((card) => card.deckId === deck.id);
-    const left = countDay(dayPlanOf(own, states, day, answers), states);
     const { mastered, learning, painted } = deckProgress(own, states);
     return {
       deck,
       cards: own.length,
-      today: left.review + left.fresh,
+      today: dueCount(
+        own.map((card) => card.id),
+        states,
+        answers,
+        day,
+      ),
       mastered,
       learning,
       painted,

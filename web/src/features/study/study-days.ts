@@ -1,7 +1,6 @@
 import { fullGrass } from "@/design/home-grass-layout";
 
-import { type DayGoal, goalOf } from "./study-goals";
-import { type DayPlan, leftOf } from "./today-list";
+import type { DayGoal } from "./study-goals";
 
 /**
  * How a study day stands towards its goal (ADR 0331): `met`, as is a day with an answer and no goal
@@ -118,10 +117,17 @@ export const grassBefore = (
 ): number =>
   grassOver(dayStates(goals, answered, dateAfter(today, 1 - grassWindow), dateAfter(today, -1)));
 
-/** How today stands as its [plan] says, [met] already or not. */
-export function todayState(plan: DayPlan<unknown>, answered: boolean, met: boolean): DayState {
-  const { goal, finished } = goalOf("", plan.done.size, leftOf(plan));
-  if (met || (answered && finished === goal)) return "met";
+/**
+ * Whether today counts as studied, with [studied] cards answered in it: it does once they reach
+ * [target] cards, one at least.
+ */
+export function countsToday(studied: number, target: number): boolean {
+  return studied > 0 && studied >= target;
+}
+
+/** How today stands towards its [goal], [met] at any time or not. */
+export function todayState({ goal, finished }: DayGoal, met: boolean): DayState {
+  if (met) return "met";
   return goal === finished ? "rest" : { finished, goal };
 }
 

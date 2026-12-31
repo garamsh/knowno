@@ -11,14 +11,15 @@ export type WeekDay = { date: number; state: DayState };
 function read(name: string, state: DayState): string {
   if (state === "met") return `${name}, 채움`;
   if (state === "rest") return `${name}, 볼 카드 없음`;
-  if (state === "missed") return `${name}, 안 함`;
+  if (state === "missed") return `${name}, ${name === "오늘" ? "아직 안 채움" : "안 함"}`;
   return `${name}, ${String(state.goal)}장 중 ${String(state.finished)}장`;
 }
 
 /**
  * 홈's streak on the ground, as the phone draws it: "n일 연속", the count in `streak-number`, over a
  * circle a day for the last seven study days, today's last: a day whose goal was met full with a
- * check, a day partly done filled from below as far as it was done, any other empty, and today
+ * check, a day partly done filled from below as far as it was done, a day with no review a short dash, any
+ * other empty, and today
  * filled in `today-mark` until it is met. Each is over its weekday, on one line shrunk to its
  * column where it is wider, today's "오늘"; the days are read as one image naming each.
  *
@@ -107,6 +108,14 @@ function Day({ state, today }: { state: DayState; today: boolean }) {
             <path
               d={`M${at(-half)} ${at(level)}A${String(inner)} ${String(inner)} 0 ${share > 0.5 ? "1" : "0"} 0 ${at(half)} ${at(level)}Z`}
               className={today ? "fill-today-mark" : "fill-day-part"}
+            />
+          )}
+          {state === "rest" && (
+            <path
+              d="M-5 0H5"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              className={today ? "stroke-today-ring" : "stroke-day-ring"}
             />
           )}
           <circle

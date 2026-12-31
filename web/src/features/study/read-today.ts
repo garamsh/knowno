@@ -17,8 +17,6 @@ import {
   answerCapMs,
   type CardStates,
   defaultDailyMinutes,
-  maxDailyMinutes,
-  minDailyMinutes,
   type StudyDay,
   studyDateOf,
   studyDay,
@@ -75,8 +73,6 @@ export type Today = {
    * the `leastGoalDays` days before it. None while no goal is kept.
    */
   goals: DayGoal[];
-  /** The daily study minutes the user set, or `defaultDailyMinutes` while none is stored. */
-  dailyMinutes: number;
   /** The cards first answered today, across every deck, which today's new cards include. */
   startedToday: number;
   states: CardStates;
@@ -110,12 +106,13 @@ export async function readTimeZone(): Promise<string> {
 
 /** Reads [Today], or a server failure, or `unreadable` for a row this version cannot read. */
 export async function readToday(
-  options: { streak?: boolean; week?: boolean } = {},
+  options: { streak?: boolean; week?: boolean; dailyMinutes?: number } = {},
 ): Promise<{ today: Today } | { failure: ServerFailure | "unreadable" }> {
   const supabase = await createClient();
   const session = await readUserId(supabase);
   if ("failure" in session) return session;
   const timeZone = await readTimeZone();
+  const { dailyMinutes = defaultDailyMinutes } = options;
   const now = Date.now();
   const start = studyDayStart(now, timeZone);
   const reviews = (columns: string, counted: boolean) =>
@@ -124,7 +121,7 @@ export async function readToday(
       .select(columns, counted ? { count: "exact" } : {})
       .eq("user_id", session.userId);
 
-  const [read, before, states, window, goals, minutes, week, ran] = await Promise.all([
+  const [read, before, states, window, goals, week, ran] = await Promise.all([
     selectAll((from, to, counted) =>
       reviews("id, card_id, rating, reviewed_at, duration_ms", counted)
         .gte("reviewed_at", new Date(start).toISOString())
@@ -136,7 +133,6 @@ export async function readToday(
     readCardStates(supabase, session.userId),
     readStudyDays(supabase, start, timeZone),
     readLatestGoals(supabase, session.userId, studyDateOf(start, timeZone)),
-    readDailyMinutes(supabase, session.userId),
     options.week ? readWeek(supabase, now, timeZone) : { week: [], studied: new Set<string>() },
     readModels(supabase, session.userId),
   ]);
@@ -145,7 +141,6 @@ export async function readToday(
   if ("failure" in states) return states;
   if ("failure" in window) return window;
   if ("failure" in goals) return goals;
-  if ("failure" in minutes) return minutes;
   if ("failure" in week) return week;
   if ("failure" in ran) return ran;
   const answers: StoredAnswer[] = [];
@@ -203,8 +198,8 @@ export async function readToday(
   const { reviewed, due } = reviewsAtStart(states.states, firstToday, lastBefore, start, timeZone);
   const model = ran.models.at(-1)?.model ?? "fsrs7";
   const load = dayLoad(window.days, reviewed.length + due.length, model);
-  const taken = dailyReviews(load, minutes.dailyMinutes);
-  const day = studyDay(now, firstAnswers, timeZone, dailyNewCards(load, minutes.dailyMinutes), {
+  const taken = dailyReviews(load, dailyMinutes);
+  const day = studyDay(now, firstAnswers, timeZone, dailyNewCards(load, dailyMinutes), {
     extraReviews: reviewed.slice(taken),
     waiting: due.slice(Math.max(0, taken - reviewed.length)),
   });
@@ -220,7 +215,6 @@ export async function readToday(
       ).slice(-studyDayWindow),
       daysBefore: window.days,
       goals: goals.goals,
-      dailyMinutes: minutes.dailyMinutes,
       startedToday: firstAnswers.length,
       states: states.states,
       model,
@@ -258,28 +252,6 @@ function reviewsAtStart(
     reviewed: [...firstToday.keys()].filter((cardId) => lastBefore.has(cardId)),
     due: due.map(({ cardId }) => cardId),
   };
-}
-
-/**
- * The daily study minutes the user set, read from its own `study_settings` row, or
- * `defaultDailyMinutes` with none.
- */
-async function readDailyMinutes(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string,
-): Promise<{ dailyMinutes: number } | { failure: ServerFailure | "unreadable" }> {
-  const read = await supabase
-    .from("study_settings")
-    .select("daily_minutes")
-    .eq("user_id", userId)
-    .abortSignal(AbortSignal.timeout(requestTimeoutMs))
-    .maybeSingle();
-  if (read.error) return { failure: classifyFailure(read.error, read.status) };
-  if (read.data === null) return { dailyMinutes: defaultDailyMinutes };
-  const minutes = count(field(read.data, "daily_minutes"));
-  return minutes === null || minutes < minDailyMinutes || minutes > maxDailyMinutes
-    ? { failure: "unreadable" }
-    : { dailyMinutes: minutes };
 }
 
 /**

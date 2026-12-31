@@ -5,22 +5,17 @@ import { describe, expect, it, vi } from "vitest";
 import { FinishView } from "../components/finish-view";
 import type { SessionFinish } from "../session";
 
-vi.mock("../read-tomorrow", () => ({ readTomorrow: vi.fn() }));
-
 const view = (finish: Partial<SessionFinish>) => (
   <FinishView
     finish={{
-      kind: "extra",
       cards: 2,
       timeSpentMs: 0,
+      met: false,
       days: { streak: 0, week: [], grass: 0, grew: false },
-      left: { cards: 0, minutes: 0 },
       metFrom: null,
       ...finish,
     }}
-    saved={false}
     back="/"
-    every="/study"
     exit={vi.fn()}
     doneLink={createRef()}
   >
@@ -32,27 +27,38 @@ const show = (finish: Partial<SessionFinish>) => render(view(finish));
 
 describe("FinishView", () => {
   it.each([
-    [0, "2장, 1분도 안 걸렸어요"],
-    [59_999, "2장, 1분도 안 걸렸어요"],
-    [60_000, "2장, 1분 걸렸어요"],
-    [60_001, "2장, 2분 걸렸어요"],
+    [0, "1분도 안 걸렸어요"],
+    [59_999, "1분도 안 걸렸어요"],
+    [60_000, "1분 걸렸어요"],
+    [60_001, "2분 걸렸어요"],
   ])("after %i ms reads %s", (timeSpentMs, line) => {
     show({ timeSpentMs });
     expect(screen.getByText(line)).toBeVisible();
   });
 
   it.each([
-    ["goal", true, 1],
+    [true, "2장 공부했어요!"],
+    [false, "2장 공부했어요"],
+  ])("with the day met %s, is headed %s, over 완료 alone", (isMet, title) => {
+    show({ met: isMet });
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(title, {
+      normalizeWhitespace: true,
+    });
+    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["완료"]);
+  });
+
+  it.each([
+    [true, true, 1],
     // A full grass grows no more.
-    ["goal", false, 0],
-    ["extra", true, 0],
-    ["decks", true, 0],
-  ] as const)("after %s, the grass grown %s, says so %i times", (kind, grew, times) => {
-    show({ kind, days: { streak: 0, week: [], grass: 0, grew } });
+    [true, false, 0],
+    [false, true, 0],
+  ])("with the day met %s and the grass grown %s, says so %i times", (isMet, grew, times) => {
+    show({ met: isMet, days: { streak: 0, week: [], grass: 0, grew } });
     expect(screen.queryAllByText("오늘만큼 풀이 자랐어요")).toHaveLength(times);
   });
 
   const met = {
+    met: true,
     days: {
       streak: 2,
       week: [{ date: Date.UTC(2027, 0, 5), state: "met" as const }],

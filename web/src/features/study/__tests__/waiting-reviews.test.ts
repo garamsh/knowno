@@ -45,7 +45,7 @@ describe("reviews past what a day takes", () => {
   /** The names of the cards today takes at [at] of [names], in the order selected. */
   async function studies(names: string[], at: number): Promise<string[]> {
     vi.setSystemTime(at);
-    const read = await readToday();
+    const read = await readToday({ dailyMinutes: 5 });
     if (!("today" in read)) throw new Error("the read succeeds");
     const cards = names.map((name, index) => ({
       id: uuidOf(name) as CardId,
