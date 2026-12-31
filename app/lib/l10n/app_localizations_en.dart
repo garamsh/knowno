@@ -525,23 +525,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get close => 'Close';
 
   @override
-  String studyProgress(int answered, int total) {
-    return '$answered/$total';
-  }
-
-  @override
-  String studyProgressSemantics(int answered, int total) {
-    final intl.NumberFormat answeredNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String answeredString = answeredNumberFormat.format(answered);
-    final intl.NumberFormat totalNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String totalString = totalNumberFormat.format(total);
-
-    return 'Responded to $answeredString of $totalString cards';
-  }
-
-  @override
   String currentCardSemantics(String front) {
     return 'Front: $front';
   }
@@ -582,15 +565,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get earlierCard => 'Last card last time';
 
   @override
-  String resumeToast(int cards, int minutes) {
-    final intl.NumberFormat cardsNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String cardsString = cardsNumberFormat.format(cards);
-
-    return 'Picking up · $cardsString left · about $minutes min';
-  }
-
-  @override
   String get studyCoachKnow => 'Swipe right if you know it';
 
   @override
@@ -618,69 +592,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t save your study time on this device. Please try again.';
 
   @override
-  String get finishGoal => 'You met\ntoday\'s goal';
-
-  @override
-  String get finishDecks => 'This note\nis done';
-
-  @override
-  String get finishExtra => 'You studied some more';
-
-  @override
-  String finishSummary(int cards, int minutes) {
-    String _temp0 = intl.Intl.pluralLogic(
-      cards,
-      locale: localeName,
-      other: '$cards cards',
-      one: '1 card',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      minutes,
-      locale: localeName,
-      other: '$minutes min',
-      zero: 'under a minute',
-    );
-    return '$_temp0 in $_temp1';
-  }
-
-  @override
-  String finishTomorrow(int cards, int minutes) {
-    final intl.NumberFormat cardsNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String cardsString = cardsNumberFormat.format(cards);
-
-    String _temp0 = intl.Intl.pluralLogic(
-      cards,
-      locale: localeName,
-      other: '$cardsString cards',
-      one: '1 card',
-    );
-    return 'Tomorrow: $_temp0, about $minutes min';
-  }
-
-  @override
   String get finishGrew => 'The grass grew a little today';
-
-  @override
-  String finishLeft(int cards) {
-    final intl.NumberFormat cardsNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String cardsString = cardsNumberFormat.format(cards);
-
-    String _temp0 = intl.Intl.pluralLogic(
-      cards,
-      locale: localeName,
-      other: '$cardsString cards',
-      one: '1 card',
-    );
-    return '$_temp0 left today';
-  }
-
-  @override
-  String get finishGoOn => 'Keep studying';
-
-  @override
-  String get nothingToStudyToday => 'No cards to study today';
 
   @override
   String get studyDone => 'Done';
@@ -1557,12 +1469,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get todayDone => 'All done';
-
-  @override
-  String get todayStudy => 'Study';
-
-  @override
   String get tabRecord => 'Analysis';
 
   @override
@@ -1658,33 +1564,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dayToday => 'Today';
-
-  @override
-  String get dayTomorrow => 'Tomorrow';
-
-  @override
-  String nextReview(String day, int cards, int minutes) {
-    final intl.NumberFormat cardsNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String cardsString = cardsNumberFormat.format(cards);
-
-    return 'Next review $day · $cardsString, about $minutes min';
-  }
-
-  @override
-  String get noNextReview => 'No reviews in the next 7 days';
-
-  @override
-  String get backlogTitle => 'Pick up where you left off';
-
-  @override
-  String backlogBody(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    return '$countString overdue reviews, most urgent first. New cards wait for now.';
-  }
 
   @override
   String studyDay(String date, int count) {
@@ -2127,22 +2006,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsStudy => 'Study';
 
   @override
-  String studyExtra(int count) {
-    return '+$count extra';
-  }
-
-  @override
-  String studyExtraSemantics(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count more cards studied past today\'s plan',
-      one: '1 more card studied past today\'s plan',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String get dailyMinutesUnit => 'min';
 
   @override
@@ -2316,14 +2179,6 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String homeMinutes(int minutes) {
-    return 'About $minutes min';
-  }
-
-  @override
-  String get homeStart => 'Start';
 
   @override
   String get studyThisDeckPlain => 'Study this note';
@@ -3529,16 +3384,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get studyStopToday => 'That\'s all for today';
 
   @override
-  String get goalReachedTitle => 'Today\'s goal met!';
+  String get goalReachedTitle => 'Today\'s goal met';
 
   @override
   String get studyMayGoOn => 'You can keep studying if you like';
 
   @override
-  String get backlogDoneTitle => 'Overdue cards done!';
+  String get backlogDoneTitle => 'Overdue cards done';
 
   @override
-  String get allSeenTitle => 'You\'ve seen every card!';
+  String get allSeenTitle => 'You\'ve seen every card';
 
   @override
   String get allSeenTomorrow => 'Your next review is tomorrow';
@@ -3618,7 +3473,7 @@ class AppLocalizationsEn extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
-    return '$countString cards\nstudied!';
+    return '$countString cards\nstudied';
   }
 
   @override

@@ -57,11 +57,26 @@ class DeckScreens {
     navigator.currentState!.push(
       MaterialPageRoute<void>(builder: (_) => build(deck)),
     );
-    await tester.pumpAndSettle();
+    await _read();
   }
 
   Future<void> tap(Finder finder) async {
     await tester.tap(finder);
+    await _read();
+  }
+
+  /// Lets what a screen reads show, read in turns of the real event loop, the
+  /// seeding's.
+  Future<void> _read() async {
+    for (var i = 0; i < 50; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      if (i > 4 && find.byType(CircularProgressIndicator).evaluate().isEmpty) {
+        break;
+      }
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+    }
     await tester.pumpAndSettle();
   }
 

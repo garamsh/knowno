@@ -11,7 +11,8 @@ import 'study_days.dart';
 /// "n일 연속", the count in [AppColors.streakNumber], over a circle a day for
 /// the last seven study days, today's last: a day whose goal was met full with
 /// a check, a day partly done filled from below as far as it was done, and any
-/// other empty. Today is filled in [AppColors.todayMark] until it is met. Each
+/// other empty. Today is filled in [AppColors.todayMark] until it is met, and drawn as any
+/// other day while it has nothing to review. Each
 /// is over its weekday, today's "오늘".
 ///
 /// While [meeting], today, met, is drawn on its way there, and the count
@@ -118,9 +119,10 @@ class StreakDays extends StatelessWidget {
                             style: index == last
                                 ? AppType.section.copyWith(
                                     color:
-                                        day.state is DayMet &&
-                                            (meeting == null ||
-                                                meeting.check > 0)
+                                        day.state is DayRest ||
+                                            day.state is DayMet &&
+                                                (meeting == null ||
+                                                    meeting.check > 0)
                                         ? colors.dayText
                                         : colors.todayText,
                                   )
@@ -215,11 +217,14 @@ class DayPainter extends CustomPainter {
         Paint()..color = today ? colors.todayMark : colors.dayPart,
       );
     }
+    // A day with nothing to review is drawn as any other, today too: there is
+    // nothing of it left to do.
+    final ring = today && state is! DayRest ? colors.todayRing : colors.dayRing;
     canvas.drawCircle(
       Offset.zero,
       _inner,
       Paint()
-        ..color = today ? colors.todayRing : colors.dayRing
+        ..color = ring
         ..style = PaintingStyle.stroke
         ..strokeWidth = _ring,
     );
@@ -229,7 +234,7 @@ class DayPainter extends CustomPainter {
         const Offset(-_dash, 0),
         const Offset(_dash, 0),
         Paint()
-          ..color = today ? colors.todayRing : colors.dayRing
+          ..color = ring
           ..strokeWidth = _check
           ..strokeCap = StrokeCap.round,
       );

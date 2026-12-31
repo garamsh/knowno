@@ -466,6 +466,13 @@ void main() {
           ),
         ),
       );
+      // The session reads in turns of the real event loop, the seeding's.
+      for (var round = 0; round < 10; round++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       await tester.pumpAndSettle();
 
       // Answered "모른다", the card is shown again at once, under itself as

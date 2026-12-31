@@ -293,11 +293,11 @@ void main() {
         // While the notice is still coming in.
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
-        expect(find.text("Today's goal met!"), findsOneWidget);
+        expect(find.text("Today's goal met"), findsOneWidget);
 
         await _swipe(tester, find.byType(PreviousCardView).last, -200);
 
-        expect(find.text("Today's goal met!"), findsOneWidget);
+        expect(find.text("Today's goal met"), findsOneWidget);
         final ratings = (await tester.runAsync(device.rows))!.$1;
         expect([for (final review in ratings) review.rating]..sort(), [
           'again',

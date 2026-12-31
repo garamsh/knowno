@@ -299,7 +299,7 @@ void main() {
   );
 
   testWidgets(
-    '"Study this note" at the top counts today\'s cards and opens a session over the deck, and the row under it counts the cards with those learned',
+    '"Study this note" at the top opens a session over the deck, and the row under it counts the cards with those learned',
     (tester) async {
       final screens = await DeckScreens.open(
         tester,
@@ -315,7 +315,7 @@ void main() {
         tester.getSemantics(find.text('Cards 3')),
         isSemantics(label: 'Cards 3', isHeader: true),
       );
-      final study = widgetWithShownText(AppButton, 'Study this note · 3');
+      final study = widgetWithShownText(AppButton, 'Study this note');
       expect(study, findsOneWidget);
       // At the top: under the header, above the cards.
       expect(
@@ -404,7 +404,7 @@ void main() {
           'nothing to study',
           () =>
               DeckScreens.open(tester, cards: cards, later: cards.keys.toSet()),
-          'Study this note · 0',
+          'Study this note',
         ),
         (
           'no count yet',

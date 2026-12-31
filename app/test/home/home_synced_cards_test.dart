@@ -62,7 +62,13 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      // 홈 reads in turns of the real event loop, the seeding's.
+      for (var i = 0; i < 20; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pumpAndSettle();
+      }
       return (repository, deck, db);
     }
 
@@ -96,7 +102,7 @@ void main() {
           tester,
           before: (_, _, _) async {},
         );
-        expect(shownText('All done'), findsNothing);
+        expect(shownText('No cards to\nreview today'), findsNothing);
 
         await receive(tester, repository, deck, 3);
         await settleUntil(
@@ -105,7 +111,7 @@ void main() {
           () => shownText('3 cards').evaluate().isNotEmpty,
         );
 
-        expect(shownText('All done'), findsNothing);
+        expect(shownText('No cards to\nreview today'), findsNothing);
         await close(tester);
       },
     );
@@ -131,7 +137,7 @@ void main() {
             );
           },
         );
-        expect(shownText('All done'), findsOneWidget);
+        expect(shownText('No cards to\nreview today'), findsOneWidget);
 
         await receive(tester, repository, deck, 2);
         await settleUntil(
@@ -140,7 +146,7 @@ void main() {
           () => shownText('2 cards').evaluate().isNotEmpty,
         );
 
-        expect(shownText('All done'), findsNothing);
+        expect(shownText('No cards to\nreview today'), findsNothing);
         await close(tester);
       },
     );
@@ -190,7 +196,7 @@ void main() {
           () => shownText('3 cards').evaluate().isNotEmpty,
         );
 
-        expect(shownText('All done'), findsNothing);
+        expect(shownText('No cards to\nreview today'), findsNothing);
         await close(tester);
       },
     );

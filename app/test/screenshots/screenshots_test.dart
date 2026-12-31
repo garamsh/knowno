@@ -1364,17 +1364,18 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      // The day's plan done: its title, the cards done today and 학습하기.
-      expect(shownText(ko.todayDone), findsOneWidget);
+      // The day's goal reached: its title, the cards done today and the
+      // study button.
+      expect(shownText(ko.homeStudied), findsOneWidget);
       expect(shownText(ko.homeCards(35)), findsOneWidget);
-      expect(shownText(ko.todayStudy), findsOneWidget);
+      expect(shownText(ko.homeStudy), findsOneWidget);
       await shot(tester, '16i-today-done-extra');
       await tester.scrollUntilVisible(
-        shownText(ko.todayStudy),
+        shownText(ko.homeStudy),
         100,
         scrollable: find.byType(Scrollable).first,
       );
-      await tap(tester, shownText(ko.todayStudy));
+      await tap(tester, shownText(ko.homeStudy));
       await shot(tester, '15d-study-extra');
       await largest(tester, '15d-study-extra');
       await unmount(tester);

@@ -37,6 +37,10 @@ Future<DateTime> _untilShown(
   final end = tester.binding.clock.now().add(within);
   while (_any.evaluate().isEmpty) {
     expect(tester.binding.clock.now().isBefore(end), isTrue, reason: 'shown');
+    // 홈 reads in turns of the real event loop, the seeding's.
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 5)),
+    );
     await _wait(tester, const Duration(milliseconds: 50));
   }
   return tester.binding.clock.now();
@@ -120,7 +124,11 @@ void main() {
   });
 
   group('its line', () {
-    for (final (state, line) in [('today', _cards), ('done', _done)]) {
+    for (final (state, line) in [
+      ('today', _cards),
+      ('done', _cards),
+      ('rest', _done),
+    ]) {
       testWidgets('is "$line" on 홈 $state', (tester) async {
         final home = await openHome(
           tester,

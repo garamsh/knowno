@@ -18,13 +18,6 @@ const _quota = 20;
 final _now = DateTime.utc(2026, 10, 14, 9);
 
 /// UTC as the device's time zone.
-/// Los Angeles, which left daylight saving time at 02:00 on 2 November
-/// 2025.
-Duration _pacific(DateTime instant) =>
-    instant.isBefore(DateTime.utc(2025, 11, 2, 9))
-    ? const Duration(hours: -7)
-    : const Duration(hours: -8);
-
 Duration _utc(DateTime _) => Duration.zero;
 
 /// A state last reviewed at [lastReview] and due [interval] later.
