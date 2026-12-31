@@ -34,13 +34,17 @@ vi.mock("next/headers", () => import("@/testing/next-headers"));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
 /** The first study day whose goal is kept, which each test may move: `start` is before the real one. */
-const first = vi.hoisted(() => ({ day: "2026-01-01" }));
-vi.mock("@/features/study/study-goals", async (original) => ({
-  ...(await original<object>()),
-  get firstGoalDay() {
-    return first.day;
-  },
-}));
+const first = vi.hoisted(() => ({ day: "2026-01-01", shipped: "" }));
+vi.mock("@/features/study/study-goals", async (original) => {
+  const shipped = await original<{ firstGoalDay: string }>();
+  first.shipped = shipped.firstGoalDay;
+  return {
+    ...shipped,
+    get firstGoalDay() {
+      return first.day;
+    },
+  };
+});
 
 /** What a page leaves for once its response is sent, which each test runs itself. */
 const later = vi.hoisted((): (() => unknown)[] => []);
@@ -575,4 +579,9 @@ describe("the days' goals", () => {
       expect((await progress())[0]).toBe(raised);
     });
   });
+});
+
+// The session a test signs in with has ended by that day, so no page can be drawn on it.
+it("are kept from no day as the web ships, not even the one the server keeps them from", () => {
+  expect(first.shipped > "2027-01-04").toBe(true);
 });

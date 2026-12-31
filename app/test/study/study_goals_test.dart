@@ -156,6 +156,8 @@ class _Device {
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
+  // As the app ships it, read before a test moves it.
+  final shippedFirstDay = firstGoalDay;
   setUp(() => firstGoalDay = DateTime.utc(2026, 10));
   tearDown(() => firstGoalDay = neverGoalDay);
 
@@ -431,6 +433,17 @@ void main() {
 
       expect(device.failures, hasLength(1));
       expect(await device.db.select(device.db.reviews).get(), isEmpty);
+      expect(await device.days(), isEmpty);
+    });
+
+    test('keeps none as the app ships', () async {
+      firstGoalDay = shippedFirstDay;
+      final device = _Device()..now = DateTime.utc(2027, 1, 4, 9);
+      final session = await device.session(await device.deck('French', 1));
+      session.answer(Answer.know);
+      await session.settled;
+
+      expect(await device.db.select(device.db.reviews).get(), hasLength(1));
       expect(await device.days(), isEmpty);
     });
 

@@ -2,7 +2,8 @@ import '../../l10n/app_localizations.dart';
 import 'failure.dart';
 
 /// The message a user reads for [failure], of a page of a PDF where [pdf]; it
-/// asks for a card to be written only where the screen [writes] one.
+/// asks for a card to be written, or added another way, only where the screen
+/// [writes] one.
 String describePhotoImportFailure(
   AppLocalizations l10n,
   PhotoImportFailure failure, {
@@ -15,6 +16,8 @@ String describePhotoImportFailure(
   NoCardsFound(unread: [_, ...]) when pdf => l10n.unreadNothingPdf,
   NoCardsFound(unread: [_, ...]) => l10n.unreadNothing,
   NoCardsFound() when pdf => l10n.nothingToLearnPdf,
+  ExtractionUnavailable() when pdf && !writes => l10n.pdfUnavailableUnwritten,
+  ExtractionUnavailable() when !writes => l10n.extractionUnavailableUnwritten,
   ExtractionUnavailable() when pdf => l10n.pdfUnavailable,
   ExtractionBusy() ||
   ServiceFailed() ||
@@ -133,7 +136,7 @@ bool isRetakeable(PhotoImportFailure failure) => switch (failure) {
   ),
   _ => (
     l10n.makingFailedTitle,
-    describePhotoImportFailure(l10n, failure, pdf: pdf),
+    describePhotoImportFailure(l10n, failure, pdf: pdf, writes: writes),
   ),
 };
 
