@@ -276,6 +276,10 @@ Widget composeApp(
       photoLimitOfferProvider.overrideWith(
         (ref) => ref.watch(purchaseOfferProvider),
       ),
+      offeredPdfProvider.overrideWith((ref) {
+        final plans = ref.watch(planServerProvider);
+        return () async => (await plans.plusLimits()).pdfMegabytes;
+      }),
       cardReportProvider.overrideWith(
         (ref) => ref.watch(sharingServiceProvider)?.reportMadeCard,
       ),

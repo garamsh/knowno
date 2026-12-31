@@ -112,9 +112,9 @@ ExtractionAllowance _plus(int used) => ExtractionAllowance(
 
 /// How each state is reached, by its image's name.
 final _states = <String, Future<void> Function(_Stage)>{
-  'add': (stage) => stage.addSheet(_free(0), sold: true),
-  'add-free-used-up': (stage) => stage.addSheet(_free(1), sold: true),
-  'add-plus-used-up': (stage) => stage.addSheet(_plus(100), sold: false),
+  'add': (stage) => stage.addSheet(_free(0)),
+  'add-free-used-up': (stage) => stage.addSheet(_free(1)),
+  'add-plus-used-up': (stage) => stage.addSheet(_plus(100)),
   'gather-4': (stage) async {
     await stage.gather(4, allowance: _plus(4));
     await stage.press(_numbered(2));
@@ -556,10 +556,7 @@ final class _Stage {
   }
 
   /// Opens the sheet of ways to add a card, under [allowance].
-  Future<void> addSheet(
-    ExtractionAllowance allowance, {
-    required bool sold,
-  }) async {
+  Future<void> addSheet(ExtractionAllowance allowance) async {
     client.todayAllowance = allowance;
     await _imports.readAllowance();
     unawaited(
@@ -567,7 +564,6 @@ final class _Stage {
         tester.element(find.text('open')),
         photos: true,
         imports: _imports,
-        offersPlus: sold,
         clock: () => DateTime.utc(2026, 12, 27),
       ),
     );

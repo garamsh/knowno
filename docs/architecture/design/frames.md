@@ -73,7 +73,7 @@ Below 1024 px the header row goes, and each row is a card of its own, as a row a
 
 ### Sheet and dialog
 
-Every modal on the phone: `AppSheet` opened by `showAppSheet`; the web's dialogs follow the same parts.
+Every modal on the phone: `AppSheet` opened by `showAppSheet`, but for the card that says a limit is met, `showMascotDialog` ([ADR 0362](../adr/0362-say-that-a-limit-is-met-as-the-thing-is-pressed-on-a-card-the-mascot-stands-on.md)); the web's dialogs follow the same parts.
 
 ![Sheet: a drag handle, a title, one sentence of body, a group of rows as content and one full-width primary action pinned at the foot, with no cancel.](images/sheet.png)
 ![Confirmation: a question title, the consequence in one sentence, then cancel and, last, the red final button.](images/sheet-confirm.png)

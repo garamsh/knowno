@@ -3187,9 +3187,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gatherAdd => 'Add photos';
 
   @override
-  String get gatherPlus => 'Plus makes cards from several photos';
-
-  @override
   String get makeCards => 'Make cards';
 
   @override
@@ -3206,17 +3203,35 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get photosUsedUpSingle => 'You\'ve used this month\'s free photo';
+  String get photosUsedUpMonth => 'You\'ve used this month\'s photos';
 
   @override
-  String photosUsedUpMonth(int limit) {
-    return 'You\'ve used this month\'s $limit photos';
-  }
+  String get photosUsedUpDay => 'You\'ve used today\'s photos';
 
   @override
-  String photosUsedUpDay(int limit) {
-    return 'You\'ve used today\'s $limit photos';
-  }
+  String get photosMoreWithPlus => 'Subscribe to Plus to use more';
+
+  @override
+  String get photosOneFree => 'The free plan takes one photo';
+
+  @override
+  String get photosSeveralPlus => 'Plus lets you choose several';
+
+  @override
+  String get photosOneOnly => 'You can choose one photo';
+
+  @override
+  String get pagesOneFree => 'The free plan takes one PDF page';
+
+  @override
+  String get pagesSeveralPlus => 'Plus lets you choose several pages';
+
+  @override
+  String get pagesOneOnly => 'You can choose one PDF page';
+
+  @override
+  String get allowanceUnread =>
+      'Couldn\'t check how many you have left. Try again.';
 
   @override
   String photosBackOn(DateTime day) {
@@ -3263,9 +3278,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String pagesLeftDay(int count) {
     return '$count pages left today';
   }
-
-  @override
-  String get pagesPlus => 'Several pages with Plus';
 
   @override
   String makeCardsOfPages(int count) {
@@ -3419,12 +3431,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String pdfTooLargeFree(int size, int limit) {
-    return 'It\'s $size MB. The free plan opens up to $limit MB';
+    return 'It\'s $size MB.\nThe free plan opens up to $limit MB';
   }
 
   @override
   String pdfTooLargePlan(int size, int limit) {
-    return 'It\'s $size MB. You can open up to $limit MB';
+    return 'It\'s $size MB.\nYou can open up to $limit MB';
   }
 
   @override

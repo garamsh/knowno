@@ -30,27 +30,32 @@ final class SupabasePlanServer implements PlanServer {
   final Future<Object?> Function() _syncCall;
   final Future<Object?> Function() _limitsCall;
 
-  /// A server without the function, a lost connection and a limit counted by
-  /// another period than the month's answer null alike.
+  /// A server without the function or a column, a lost connection and a limit
+  /// counted by another period than the month's answer null alike.
   @override
-  Future<int?> plusPhotos() async {
-    final Object? answer;
+  Future<PlusLimits> plusLimits() async {
+    Object? answer;
     try {
       answer = await _limitsCall();
     } on Exception {
-      return null;
+      // Not known.
     }
-    if (answer is! List) return null;
-    for (final row in answer) {
-      if (row case {
-        'plan': 'pro',
-        'photo_limit': final int limit,
-        'period': 'month',
-      }) {
-        return limit;
-      }
-    }
-    return null;
+    final plus = answer is List
+        ? answer
+              .whereType<Map<String, Object?>>()
+              .where((row) => row['plan'] == 'pro')
+              .firstOrNull
+        : null;
+    return (
+      photos: switch (plus) {
+        {'photo_limit': final int limit, 'period': 'month'} => limit,
+        _ => null,
+      },
+      pdfMegabytes: switch (plus) {
+        {'pdf_max_mb': final int most} => most,
+        _ => null,
+      },
+    );
   }
 
   /// A `401`, `429` or `5xx` raises a `FunctionException` and a lost

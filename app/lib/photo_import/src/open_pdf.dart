@@ -1,9 +1,12 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../design/app_button.dart';
 import '../../design/app_sheet.dart';
 import '../../l10n/app_localizations.dart';
-import 'extraction_client.dart';
+import 'limit_dialog.dart';
 import 'page_pictures.dart';
 import 'pdf_source.dart';
 import 'photo_imports.dart';
@@ -24,22 +27,19 @@ final class OpenPdf {
 
 /// Lets the user pick a PDF and opens it, saying over [context] why one cannot
 /// be opened and offering another; one over the plan's size is not opened at
-/// all, unless the plan bought in [onLearnPlus], the offer of one that takes
-/// larger ones, takes it. Null once the user picks none, or closes that offer
-/// with the plan as it was.
+/// all, unless the plan bought in [onLearnPlus] takes it. That offer is made
+/// only for a file within [offeredMegabytes], what its plan takes. Null once the user picks none, or one over the size.
 Future<OpenPdf?> pickPdf(
   BuildContext context,
   PhotoImports imports, {
   required Future<void> Function(BuildContext)? onLearnPlus,
+  required Future<int?> Function() offeredMegabytes,
 }) async {
   final l10n = AppLocalizations.of(context);
   PickedPdf? kept;
   while (true) {
     final allowance = imports.allowance;
     (String, String) said;
-    // The file too large for the plan, kept while a plan that takes it is
-    // offered.
-    PickedPdf? large;
     try {
       final picked = kept ?? await imports.pdfs.pick();
       kept = null;
@@ -49,82 +49,84 @@ Future<OpenPdf?> pickPdf(
         final pages = await picked.open();
         return OpenPdf(picked.name, pages);
       }
-      said = _tooLarge(l10n, picked.bytes, most, allowance!);
-      if (allowance.single && onLearnPlus != null) {
-        large = picked;
-      } else {
-        await picked.forget();
+      var offer = allowance!.single ? onLearnPlus : null;
+      final larger = offer == null ? null : await _within(offeredMegabytes());
+      // Not offered for a file it is not known to take.
+      if (larger == null || picked.bytes > larger * _megabyte) offer = null;
+      if (context.mounted &&
+          await showLimit(
+            context,
+            imports,
+            _tooLarge(
+              l10n,
+              picked.bytes,
+              offer == null ? math.max(most, larger ?? 0) : most,
+              offered: offer != null,
+            ),
+            offer: offer,
+          ) &&
+          !(imports.allowance?.single ?? true)) {
+        // The plan bought may take it.
+        kept = picked;
+        continue;
       }
+      await picked.forget();
+      return null;
     } on PdfRefused catch (refused) {
       said = switch (refused.refusal) {
         PdfRefusal.password => (l10n.pdfPassword, l10n.pdfPasswordBody),
         PdfRefusal.unreadable => (l10n.pdfUnreadable, l10n.pdfUnreadableBody),
       };
     }
-    final next = context.mounted
-        ? await _showRefused(context, said, offersPlus: large != null)
-        : null;
-    if (next == _Next.plus && context.mounted) {
-      await onLearnPlus!(context);
-      await imports.readLeft();
-      final most = imports.allowance?.pdf?.megabytes;
-      if (context.mounted &&
-          (most == null || large!.bytes <= most * _megabyte)) {
-        kept = large;
-        continue;
-      }
-    }
-    await large?.forget();
-    if (next != _Next.another || !context.mounted) return null;
+    if (!context.mounted || !await _showRefused(context, said)) return null;
   }
 }
 
 const _megabyte = 1024 * 1024;
 
+/// What [offered] resolves to, or null where that takes over 5 seconds.
+Future<int?> _within(Future<int?> offered) async {
+  try {
+    return await offered.timeout(const Duration(seconds: 5));
+  } on TimeoutException {
+    return null;
+  }
+}
+
 /// That a file of [bytes] is over [most] megabytes, its size rounded up so that
 /// it is never said to be as large as is let through.
-(String, String) _tooLarge(
+({String title, String? line}) _tooLarge(
   AppLocalizations l10n,
   int bytes,
-  int most,
-  ExtractionAllowance allowance,
-) {
+  int most, {
+  required bool offered,
+}) {
   final size = (bytes / _megabyte).ceil();
   return (
-    l10n.pdfTooLarge,
-    allowance.single
+    title: l10n.pdfTooLarge,
+    line: offered
         ? l10n.pdfTooLargeFree(size, most)
         : l10n.pdfTooLargePlan(size, most),
   );
 }
 
-enum _Next { another, plus }
-
-Future<_Next?> _showRefused(
-  BuildContext context,
-  (String, String) said, {
-  required bool offersPlus,
-}) => showAppSheet<_Next>(
-  context,
-  builder: (context) {
-    final l10n = AppLocalizations.of(context);
-    final (title, body) = said;
-    return AppSheet(
-      title: title,
-      body: body,
-      actions: [
-        AppButton(
-          label: l10n.pickAnotherFile,
-          size: AppButtonSize.cta,
-          onPressed: () => Navigator.of(context).pop(_Next.another),
-        ),
-        if (offersPlus)
-          AppButton(
-            label: l10n.planLearnPlus,
-            variant: AppButtonVariant.flat,
-            onPressed: () => Navigator.of(context).pop(_Next.plus),
-          ),
-      ],
-    );
-  },
-);
+/// Says why a file cannot be opened; whether another is to be picked.
+Future<bool> _showRefused(BuildContext context, (String, String) said) async =>
+    await showAppSheet<bool>(
+      context,
+      builder: (context) {
+        final (title, body) = said;
+        return AppSheet(
+          title: title,
+          body: body,
+          actions: [
+            AppButton(
+              label: AppLocalizations.of(context).pickAnotherFile,
+              size: AppButtonSize.cta,
+              onPressed: () => Navigator.of(context).pop(true),
+            ),
+          ],
+        );
+      },
+    ) ??
+    false;

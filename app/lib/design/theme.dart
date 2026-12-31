@@ -200,6 +200,12 @@ abstract final class AppSize {
   static const planLine = 1.5;
   static const planLineChosen = 2.0;
 
+  /// The mascot on the card that says a limit is met, the card's greatest
+  /// width, and the least height of a screen it has room on.
+  static const mascotDialog = 104.0;
+  static const mascotDialogWidth = 322.0;
+  static const mascotDialogScreen = 560.0;
+
   /// The tab bar's height, before a larger text size grows it.
   static const tabBar = 66.0;
 

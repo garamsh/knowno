@@ -39,11 +39,12 @@ class FakePlanServer implements PlanServer {
     onSync?.call();
   }
 
-  /// What [plusPhotos] answers.
+  /// What [plusLimits] answers.
   int? plusLimit = 100;
 
   @override
-  Future<int?> plusPhotos() async => plusLimit;
+  Future<PlusLimits> plusLimits() async =>
+      (photos: plusLimit, pdfMegabytes: null);
 
   @override
   Future<PlanStanding> read(UserId user) async {

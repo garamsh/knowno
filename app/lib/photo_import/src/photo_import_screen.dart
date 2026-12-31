@@ -8,6 +8,7 @@ import '../../deck/deck.dart';
 import '../../design/app_notice.dart';
 import '../../design/app_sheet.dart';
 import '../../l10n/app_localizations.dart';
+import 'allowance_words.dart';
 import 'extraction_client.dart';
 import 'failure.dart';
 import 'failure_message.dart';
@@ -17,6 +18,7 @@ import 'gathered_photos.dart';
 import 'import_job.dart';
 import 'import_list.dart';
 import 'import_list_view.dart';
+import 'limit_dialog.dart';
 import 'making_view.dart';
 import 'open_pdf.dart';
 import 'pages_view.dart';
@@ -94,13 +96,12 @@ Future<PhotoImportOutcome?> importFromPdf(
   final user = imports.user;
   if (user == null) return null;
   final navigator = Navigator.of(context);
+  final container = ProviderScope.containerOf(context, listen: false);
   final pdf = await pickPdf(
     context,
     imports,
-    onLearnPlus: ProviderScope.containerOf(
-      context,
-      listen: false,
-    ).read(photoLimitOfferProvider),
+    onLearnPlus: container.read(photoLimitOfferProvider),
+    offeredMegabytes: container.read(offeredPdfProvider),
   );
   if (pdf == null) return null;
   if (imports.user != user || !navigator.mounted) {
@@ -322,16 +323,51 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
     ]);
   }
 
-  /// Chooses [page], or no longer; on a plan of one page at a time, in place of
-  /// the one chosen.
+  /// Chooses [page], or no longer; on a plan of one page at a time a second is
+  /// not chosen, and that is said.
   void _choose(int page) {
     final chosen = _pages;
     if (chosen == null) return;
+    if ((widget.imports.allowance?.single ?? false) &&
+        chosen.isNotEmpty &&
+        !chosen.contains(page)) {
+      unawaited(_pastOnePage(page));
+      return;
+    }
     setState(() {
-      if (chosen.remove(page)) return;
-      if (widget.imports.allowance?.single ?? false) chosen.clear();
-      chosen.add(page);
+      if (!chosen.remove(page)) chosen.add(page);
     });
+  }
+
+  /// Says that the plan takes one page at a time, and chooses [page] too once
+  /// one that takes several is bought there.
+  Future<void> _pastOnePage(int page) async {
+    if (!await _pastOne(pages: true) || !mounted) return;
+    final chosen = _pages;
+    if (chosen == null || chosen.length >= widget.imports.pickablePages) return;
+    setState(() => chosen.add(page));
+  }
+
+  /// Says that the plan takes one photo at a time, and adds photos once one that
+  /// takes several is bought there.
+  Future<void> _pastOnePhoto() async {
+    if (await _pastOne(pages: false) && mounted) await _addGathered();
+  }
+
+  /// Whether the plan takes several once that it does not is said.
+  Future<bool> _pastOne({required bool pages}) async {
+    final offer = ref.read(photoLimitOfferProvider);
+    await showLimit(
+      context,
+      widget.imports,
+      describeOneAtOnce(
+        AppLocalizations.of(context),
+        pages: pages,
+        offered: offer != null,
+      ),
+      offer: offer,
+    );
+    return !(widget.imports.allowance?.single ?? true);
   }
 
   /// Makes cards of the pages chosen, in the file's order, once each is a
@@ -464,7 +500,6 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
   );
 
   Widget _view(BuildContext context) {
-    final offer = ref.watch(photoLimitOfferProvider);
     if (_gathered case final gathered?) {
       return ListenableBuilder(
         listenable: widget.imports,
@@ -476,7 +511,7 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
           onClose: () => unawaited(_leaveGathered()),
           onAdd: _addGathered,
           onMake: _make,
-          onLearnPlus: offer == null ? null : () => offer(context),
+          onPastOne: _pastOnePhoto,
         ),
       );
     }
@@ -493,7 +528,6 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
           onClose: () => Navigator.of(context).pop(),
           onChoose: _choose,
           onMake: _makeOfPages,
-          onLearnPlus: offer == null ? null : () => offer(context),
         ),
       );
     }
@@ -727,6 +761,7 @@ class _PhotoImportScreenState extends ConsumerState<PhotoImportScreen> {
           context,
           widget.imports,
           onLearnPlus: ref.read(photoLimitOfferProvider),
+          offeredMegabytes: ref.read(offeredPdfProvider),
         );
     if (pdf == null) return;
     if (!mounted) return pdf.close();

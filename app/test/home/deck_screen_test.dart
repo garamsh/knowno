@@ -792,154 +792,226 @@ void main() {
     },
   );
 
-  testWidgets(
-    'the Add card sheet says how many photos are left, and in their place, once used up, when they are back, with Plus where it is sold',
-    (tester) async {
-      Future<void> check(
-        ExtractionAllowance allowance, {
-        required bool sold,
-        required List<String> says,
-        required bool photos,
-        bool pdf = false,
-        ExtractionAllowance? bought,
-      }) async {
-        final db = AppDatabase(NativeDatabase.memory());
-        addTearDown(db.close);
-        var offers = 0;
-        final client = FakeExtractionClient()..todayAllowance = allowance;
-        final imports = PhotoImports(
-          pdfs: FakePdfSource(),
-          client: client,
-          photos: FakePhotoSource(),
-          preferences: await openPreferences(tester),
-          store: MemoryImportJobStore(),
-          decks: DeckRepository(
-            db,
-            clock: DateTime.now,
-            newId: () => throw UnimplementedError('not called'),
-          ),
-          refiner: null,
+  group('the Add card sheet by what the plan leaves', () {
+    ExtractionAllowance free(int used, {bool pdf = true}) =>
+        ExtractionAllowance(
+          limit: 3,
+          period: LimitPeriod.month,
+          used: used,
+          photosAtOnce: 1,
+          pdf: pdf ? (pagesAtOnce: 1, megabytes: 10) : null,
+        );
+    ExtractionAllowance plus(int used, [LimitPeriod? period]) =>
+        ExtractionAllowance(
+          limit: 100,
+          period: period ?? LimitPeriod.month,
+          used: used,
+          pdf: (pagesAtOnce: 20, megabytes: 20),
+        );
+
+    /// The sheet over a deck of whoever [client] answers for, [offer] being
+    /// made while given, and the ways to add a card it then went on to.
+    Future<(DeckScreens, List<String>)> open(
+      WidgetTester tester,
+      FakeExtractionClient client, {
+      Future<void> Function(BuildContext)? offer,
+    }) async {
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final imports = PhotoImports(
+        pdfs: FakePdfSource(),
+        client: client,
+        photos: FakePhotoSource(),
+        preferences: await openPreferences(tester),
+        store: MemoryImportJobStore(),
+        decks: DeckRepository(
+          db,
+          clock: DateTime.now,
           newId: () => throw UnimplementedError('not called'),
-        );
-        final screens = await DeckScreens.open(
-          tester,
-          photoImport: true,
-          overrides: [
-            photoImportsProvider.overrideWithValue(imports),
-            photoLimitOfferProvider.overrideWithValue(
-              sold
-                  ? (_) async {
-                      offers++;
-                      client.todayAllowance = bought ?? allowance;
-                    }
-                  : null,
-            ),
-          ],
-          // Already January in Korea.
-          clock: () => DateTime.utc(2026, 12, 31, 15),
-        );
-        await screens.push((deck) => DeckScreen(deck: deck));
-        await screens.tap(find.byTooltip('Add card'));
-        for (final line in says) {
-          expect(shownText(line), findsOneWidget, reason: line);
+        ),
+        refiner: null,
+        newId: () => throw UnimplementedError('not called'),
+      );
+      final started = <String>[];
+      final screens = await DeckScreens.open(
+        tester,
+        overrides: [
+          photoImportsProvider.overrideWithValue(imports),
+          photoLimitOfferProvider.overrideWithValue(offer),
+          photoImportProvider.overrideWithValue((_, _) async {
+            started.add('photo');
+            return null;
+          }),
+          pdfImportProvider.overrideWithValue((_, _) async {
+            started.add('pdf');
+            return null;
+          }),
+        ],
+        // Already January in Korea.
+        clock: () => DateTime.utc(2026, 12, 31, 15),
+      );
+      await screens.push((deck) => DeckScreen(deck: deck));
+      await screens.tap(find.byTooltip('Add card'));
+      return (screens, started);
+    }
+
+    const ways = ['Photos', 'PDF file', 'Excel or CSV file', 'Enter by hand'];
+
+    testWidgets(
+      'it says how many photos are left, and with none left looks the same without that',
+      (tester) async {
+        for (final (allowance, left) in [
+          (free(2), '1 left this month'),
+          (plus(4), '96 left this month'),
+          (free(3), null),
+          (plus(100), null),
+        ]) {
+          final (screens, _) = await open(
+            tester,
+            FakeExtractionClient()..todayAllowance = allowance,
+          );
+          for (final way in ways) {
+            expect(shownText(way), findsOneWidget, reason: way);
+          }
+          expect(
+            shownTextContaining('left this month'),
+            left == null ? findsNothing : findsOneWidget,
+          );
+          if (left != null) expect(shownText(left), findsOneWidget);
+          expect(find.byType(Dialog), findsNothing);
+          expect(shownText('Learn about Plus'), findsNothing);
+          await screens.close();
         }
-        expect(shownText('Photos'), photos ? findsOneWidget : findsNothing);
-        expect(shownText('PDF file'), pdf ? findsOneWidget : findsNothing);
-        expect(shownText('Excel or CSV file'), findsOneWidget);
-        expect(shownText('Enter by hand'), findsOneWidget);
-        if (!photos && sold) {
+      },
+    );
+
+    testWidgets(
+      'with photos left a press goes on to them, and by hand does so with none',
+      (tester) async {
+        for (final (way, on) in [('Photos', 'photo'), ('PDF file', 'pdf')]) {
+          final (screens, started) = await open(
+            tester,
+            FakeExtractionClient()..todayAllowance = free(2),
+          );
+          await screens.tap(shownText(way));
+          expect(started, [on]);
+          expect(find.byType(BottomSheet), findsNothing);
+          await screens.close();
+        }
+        final (screens, _) = await open(
+          tester,
+          FakeExtractionClient()..todayAllowance = free(3),
+        );
+        await screens.tap(shownText('Enter by hand'));
+        expect(find.byType(Mascot), findsNothing);
+        expect(find.byType(BottomSheet), findsNothing);
+        await screens.close();
+      },
+    );
+
+    testWidgets(
+      'with none left a press of photos or a PDF says so over the sheet, which closing it leaves as it was',
+      (tester) async {
+        for (final (allowance, sold, title, line) in [
+          (
+            free(3),
+            true,
+            "You've used this month's photos",
+            'Subscribe to Plus to use more',
+          ),
+          (
+            free(3),
+            false,
+            "You've used this month's photos",
+            'Available again on February 1',
+          ),
+          (
+            plus(100),
+            false,
+            "You've used this month's photos",
+            'Available again on February 1',
+          ),
+          (
+            plus(100, LimitPeriod.day),
+            false,
+            "You've used today's photos",
+            'Available again tomorrow',
+          ),
+        ]) {
+          final (screens, started) = await open(
+            tester,
+            FakeExtractionClient()..todayAllowance = allowance,
+            offer: sold ? (_) async {} : null,
+          );
+          for (final way in ['Photos', 'PDF file']) {
+            await screens.tap(shownText(way));
+            expect(shownText(title), findsOneWidget);
+            expect(shownText(line), findsOneWidget);
+            expect(
+              shownText('Learn about Plus'),
+              sold ? findsOneWidget : findsNothing,
+            );
+            await screens.tap(shownText('Close'));
+            expect(shownText(title), findsNothing);
+            expect(find.byType(BottomSheet), findsOneWidget);
+          }
+          expect(started, isEmpty);
+          await screens.close();
+        }
+      },
+    );
+
+    testWidgets(
+      'once Plus is bought from there what was pressed goes on, and while it is not the sheet stays',
+      (tester) async {
+        for (final (way, on) in [('Photos', 'photo'), ('PDF file', 'pdf')]) {
+          final client = FakeExtractionClient()..todayAllowance = free(3);
+          var offers = 0;
+          final (screens, started) = await open(
+            tester,
+            client,
+            offer: (_) async {
+              if (++offers == 2) client.todayAllowance = plus(3);
+            },
+          );
+          await screens.tap(shownText(way));
           await screens.tap(shownText('Learn about Plus'));
           expect(offers, 1);
-          expect(
-            find.byType(BottomSheet),
-            bought == null ? findsNothing : findsOneWidget,
-          );
-          expect(
-            shownText('Photos'),
-            bought == null ? findsNothing : findsOneWidget,
-          );
-        } else {
-          expect(shownText('Learn about Plus'), findsNothing);
+          expect(started, isEmpty);
+          expect(find.byType(BottomSheet), findsOneWidget);
+          await screens.tap(shownText(way));
+          await screens.tap(shownText('Learn about Plus'));
+          expect(offers, 2);
+          expect(started, [on]);
+          await screens.close();
         }
-        await screens.close();
-      }
+      },
+    );
 
-      ExtractionAllowance free(int used) => ExtractionAllowance(
-        limit: 1,
-        period: LimitPeriod.month,
-        used: used,
-        photosAtOnce: 1,
-      );
-      ExtractionAllowance withPdf(int used) => ExtractionAllowance(
-        limit: 100,
-        period: LimitPeriod.month,
-        used: used,
-        pdf: (pagesAtOnce: 20, megabytes: 20),
-      );
-      ExtractionAllowance plus(int used, [LimitPeriod? period]) =>
-          ExtractionAllowance(
-            limit: 100,
-            period: period ?? LimitPeriod.month,
-            used: used,
-          );
-      await check(
-        free(0),
-        sold: true,
-        says: ['1 left this month'],
-        photos: true,
-      );
-      await check(
-        plus(4),
-        sold: false,
-        says: ['96 left this month'],
-        photos: true,
-      );
-      await check(
-        withPdf(4),
-        sold: false,
-        says: ['96 left this month'],
-        photos: true,
-        pdf: true,
-      );
-      await check(
-        withPdf(100),
-        sold: false,
-        says: ['Available again on February 1'],
-        photos: false,
-      );
-      await check(
-        free(1),
-        sold: true,
-        says: [
-          "You've used this month's free photo",
-          'Available again on February 1',
-        ],
-        photos: false,
-      );
-      await check(
-        free(1),
-        sold: true,
-        bought: plus(1),
-        says: ["You've used this month's free photo"],
-        photos: false,
-      );
-      await check(
-        plus(100),
-        sold: false,
-        says: [
-          "You've used this month's 100 photos",
-          'Available again on February 1',
-        ],
-        photos: false,
-      );
-      await check(
-        plus(100, LimitPeriod.day),
-        sold: false,
-        says: ["You've used today's 100 photos", 'Available again tomorrow'],
-        photos: false,
-      );
-    },
-  );
+    testWidgets(
+      'a PDF is offered while the plan is not known, which a press reads again and says where it cannot; a plan known to take none has none',
+      (tester) async {
+        final client = FakeExtractionClient();
+        var (screens, started) = await open(tester, client);
+        await screens.tap(shownText('PDF file'));
+        const unread = "Couldn't check how many you have left. Try again.";
+        expect(shownText(unread), findsOneWidget);
+        expect(started, isEmpty);
+        client.todayAllowance = free(0);
+        await screens.tap(shownText('PDF file'));
+        expect(started, ['pdf']);
+        await screens.close();
+
+        (screens, started) = await open(
+          tester,
+          FakeExtractionClient()..todayAllowance = free(0, pdf: false),
+        );
+        expect(shownText('Photos'), findsOneWidget);
+        expect(shownText('PDF file'), findsNothing);
+        await screens.close();
+      },
+    );
+  });
 
   testWidgets(
     'without photo import, Add card offers by hand and a file, no photo',

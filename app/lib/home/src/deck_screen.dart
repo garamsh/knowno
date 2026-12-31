@@ -261,13 +261,11 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
   /// Offers the ways to add a card over the menu, and opens the one chosen.
   Future<void> _addCard() async {
     final imports = ref.read(photoImportsProvider);
-    final offer = ref.read(photoLimitOfferProvider);
     unawaited(imports?.readAllowance());
     final way = await showAddCardSheet(
       aboveMenu(context),
       photos: ref.read(photoImportProvider) != null,
       imports: imports,
-      offersPlus: offer != null,
       clock: ref.read(studyClockProvider),
     );
     if (!mounted) return;
@@ -276,13 +274,6 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
         await _import(photoImportProvider);
       case AddCardWay.pdf:
         await _import(pdfImportProvider);
-      case AddCardWay.plus:
-        // Once the plan bought there leaves photos, the ways to add a card
-        // are offered again, with them.
-        await offer?.call(aboveMenu(context));
-        if (imports != null && await imports.readLeft() && mounted) {
-          await _addCard();
-        }
       case AddCardWay.spreadsheet:
         await importFromSpreadsheet(aboveMenu(context), widget.deck.id);
       case AddCardWay.byHand:

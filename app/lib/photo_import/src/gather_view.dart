@@ -31,7 +31,7 @@ class GatherView extends StatelessWidget {
     required this.onClose,
     required this.onAdd,
     required this.onMake,
-    required this.onLearnPlus,
+    required this.onPastOne,
   });
 
   /// At least one photo.
@@ -50,9 +50,8 @@ class GatherView extends StatelessWidget {
   final VoidCallback onAdd;
   final VoidCallback onMake;
 
-  /// Opens the offer of a plan that takes several photos; null where none is
-  /// made.
-  final VoidCallback? onLearnPlus;
+  /// Says that the plan takes one photo at a time, as another is asked for.
+  final VoidCallback onPastOne;
 
   @override
   Widget build(BuildContext context) {
@@ -149,18 +148,15 @@ class GatherView extends StatelessWidget {
                   ),
                   if (photos.length > 1)
                     _Order(gathered: gathered, still: starting),
-                  if (single && photos.length == 1)
-                    _One(
-                      image: photos.first.image,
-                      turns: photos.first.turns,
-                      onLearnPlus: onLearnPlus,
-                    )
-                  else
-                    _Strip(
-                      gathered: gathered,
-                      still: starting,
-                      onAdd: photos.length < most && !starting ? onAdd : null,
-                    ),
+                  _Strip(
+                    gathered: gathered,
+                    still: starting,
+                    onAdd: switch (photos.length < most) {
+                      _ when starting => null,
+                      true => onAdd,
+                      false => single ? onPastOne : null,
+                    },
+                  ),
                 ],
               ),
             ),
@@ -449,70 +445,6 @@ class _Add extends StatelessWidget {
             child: AppIcon(AppGlyph.plus, color: colors.accent),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// The one photo of a plan that takes one at a time, beside the offer of a
-/// plan that takes several, where one is made.
-class _One extends StatelessWidget {
-  const _One({
-    required this.image,
-    required this.turns,
-    required this.onLearnPlus,
-  });
-
-  final ImageProvider? image;
-  final int turns;
-  final VoidCallback? onLearnPlus;
-
-  @override
-  Widget build(BuildContext context) {
-    final onLearnPlus = this.onLearnPlus;
-    if (onLearnPlus == null) return const SizedBox(height: AppSpace.s8);
-    final l10n = AppLocalizations.of(context);
-    final colors = AppColors.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpace.gutter,
-        vertical: AppSpace.s12,
-      ),
-      child: Row(
-        spacing: AppSpace.s16,
-        children: [
-          // It is the photo shown large, so it does nothing.
-          ExcludeSemantics(
-            child: IgnorePointer(
-              child: StripPhoto(
-                number: 1,
-                name: l10n.photoNumber(1),
-                image: image,
-                turns: turns,
-                state: null,
-                shown: true,
-                onTap: () {},
-              ),
-            ),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  keepWords(l10n.gatherPlus),
-                  semanticsLabel: l10n.gatherPlus,
-                  style: AppType.note.copyWith(color: colors.muted),
-                ),
-                AppButton(
-                  label: l10n.planLearnPlus,
-                  variant: AppButtonVariant.accentText,
-                  onPressed: onLearnPlus,
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }

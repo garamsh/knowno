@@ -156,16 +156,22 @@ void main() {
     expect(_sizeLiterals(sources), isEmpty);
   });
 
-  test('no screen opens a dialog, or a sheet other than the app sheet', () {
+  test('no screen opens a dialog other than the mascot\'s, or a sheet other than the app sheet', () {
     final modal = RegExp(r'\b(AlertDialog|showDialog|showModalBottomSheet)\b');
     final sources = _appSources();
-    // Control: the app sheet opens the platform's sheet, so the expression
-    // finds what it is meant to.
-    expect(modal.hasMatch(sources['lib/design/app_sheet.dart'] ?? ''), isTrue);
+    // Control: these two open the platform's, so the expression finds what it is
+    // meant to.
+    const opens = {
+      'lib/design/app_sheet.dart',
+      'lib/photo_import/src/mascot_dialog.dart',
+    };
+    for (final path in opens) {
+      expect(modal.hasMatch(sources[path] ?? ''), isTrue, reason: path);
+    }
 
     expect([
       for (final MapEntry(key: path, value: source) in sources.entries)
-        if (path != 'lib/design/app_sheet.dart' && modal.hasMatch(source)) path,
+        if (!opens.contains(path) && modal.hasMatch(source)) path,
     ], isEmpty);
   });
 
