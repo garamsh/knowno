@@ -2377,12 +2377,6 @@ abstract class AppLocalizations {
   /// **'링크를 열지 못했어요. 다시 시도해 주세요.'**
   String get linkNotOpened;
 
-  /// Account screen footer: the app's version.
-  ///
-  /// In ko, this message translates to:
-  /// **'버전 {version}'**
-  String appVersion(String version);
-
   /// Large in 홈's sky under 오늘 once no card is due or new now; todayStudy is its button.
   ///
   /// In ko, this message translates to:
@@ -3993,20 +3987,8 @@ abstract class AppLocalizations {
   /// Plan card: the account's plan has no photo limit.
   ///
   /// In ko, this message translates to:
-  /// **'제한 없이 쓸 수 있어요'**
+  /// **'제한 없음'**
   String get planNoLimit;
-
-  /// Plan card: when the store subscription renews next.
-  ///
-  /// In ko, this message translates to:
-  /// **'다음 갱신 {date}'**
-  String planRenews(DateTime date);
-
-  /// Plan card: the date a store subscription that will not renew ends.
-  ///
-  /// In ko, this message translates to:
-  /// **'{date}까지 쓸 수 있어요'**
-  String planEnds(DateTime date);
 
   /// Row and button that open the Plus page.
   ///
@@ -4089,7 +4071,7 @@ abstract class AppLocalizations {
   /// Plan card row when the server's answer could not be had; the row itself retries when tapped.
   ///
   /// In ko, this message translates to:
-  /// **'플랜을 불러오지 못했어요. 눌러서 다시 시도해요.'**
+  /// **'불러오지 못함'**
   String get planLoadFailed;
 
   /// Title of the Plus page.
@@ -4293,7 +4275,7 @@ abstract class AppLocalizations {
   /// The AI connection group's one row on the free plan; a tap opens the Plus page.
   ///
   /// In ko, this message translates to:
-  /// **'플러스에서 쓸 수 있어요'**
+  /// **'플러스 전용'**
   String get aiLocked;
 
   /// How to add the server in Claude.
@@ -5111,6 +5093,96 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'지금은 PDF로 카드를 만들 수 없어요.'**
   String get pdfUnavailableUnwritten;
+
+  /// 계정's row with the email.
+  ///
+  /// In ko, this message translates to:
+  /// **'이메일'**
+  String get accountEmail;
+
+  /// 계정's row on where sync stands.
+  ///
+  /// In ko, this message translates to:
+  /// **'동기화'**
+  String get syncTitle;
+
+  /// 설정's row, and the title of the page, with the version, terms and privacy policy.
+  ///
+  /// In ko, this message translates to:
+  /// **'앱 정보'**
+  String get aboutTitle;
+
+  /// 앱 정보's row with the app's version.
+  ///
+  /// In ko, this message translates to:
+  /// **'버전'**
+  String get aboutVersion;
+
+  /// 내 플랜's row with the plan's name.
+  ///
+  /// In ko, this message translates to:
+  /// **'플랜'**
+  String get planRowPlan;
+
+  /// 내 플랜's row with the photos read, where the limit counts by the month.
+  ///
+  /// In ko, this message translates to:
+  /// **'이번 달 사진'**
+  String get planPhotosMonth;
+
+  /// 내 플랜's row with the photos read, where the limit counts by the day.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘 사진'**
+  String get planPhotosDay;
+
+  /// The photos read in the period and the plan's limit.
+  ///
+  /// In ko, this message translates to:
+  /// **'{used}/{limit}장'**
+  String planPhotosCount(int used, int limit);
+
+  /// 내 플랜's row with when the store subscription renews next.
+  ///
+  /// In ko, this message translates to:
+  /// **'다음 갱신'**
+  String get planRenewal;
+
+  /// 내 플랜's row with when a store subscription that will not renew ends.
+  ///
+  /// In ko, this message translates to:
+  /// **'이용 기간'**
+  String get planPeriod;
+
+  /// A date on 내 플랜.
+  ///
+  /// In ko, this message translates to:
+  /// **'{date}'**
+  String planDate(DateTime date);
+
+  /// The date a store subscription that will not renew ends.
+  ///
+  /// In ko, this message translates to:
+  /// **'{date}까지'**
+  String planUntil(DateTime date);
+
+  /// AI 연결's row, and the title of the page it opens.
+  ///
+  /// In ko, this message translates to:
+  /// **'Claude에 연결하는 방법'**
+  String get aiClaudeTitle;
+
+  /// AI 연결's row, and the title of the page it opens.
+  ///
+  /// In ko, this message translates to:
+  /// **'ChatGPT에 연결하는 방법'**
+  String get aiChatGptTitle;
+
+  /// 학습's row that opens the conversation kept from before.
+  ///
+  /// In ko, this message translates to:
+  /// **'말랑이와 지난 대화'**
+  String get settingsPastConversation;
 }
 
 class _AppLocalizationsDelegate

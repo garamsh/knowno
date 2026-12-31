@@ -17,7 +17,7 @@ The app's `home/` shell: the signed-in screens that show more than one domain or
   - `add_card_sheet.dart` — "카드 추가"'s sheet of ways to add a card;
   - `above_menu.dart` — `aboveMenu`, the context whose navigator shows a screen or sheet over the menu, and `RaisedIconButton`, the top bars' buttons of an icon alone, 48 square on the `field` radius;
   - `open_assistant.dart` — `openAssistant`, which opens `assistant`'s chat over the menu, and gives it the callback that opens a note it added: a sync, then `DeckScreen`, over the chat;
-  - `past_conversation.dart` — `PastConversationGroup`, 설정's way to the conversation the device keeps;
+  - `past_conversation.dart` — `PastConversationRow`, 학습's way to the conversation the device keeps;
 - The composition site passes `HomeScreen` to `account`'s `AccountGate` as the screen it opens while an account is signed in ([`account.md`](account.md)). Nothing else imports `home/`.
 
 ### Composition
@@ -43,7 +43,7 @@ The app's `home/` shell: the signed-in screens that show more than one domain or
 - Back on 노트 first closes what 노트's navigator opened; on 분석 or 노트's first screen it returns to 홈; on 홈 it is left to the platform. A tap on 노트 while it shows a deck returns to 노트's first screen.
 - While a photo import is under way, `photo_import`'s bar heads every screen, the tabs and every screen over them, study included; the composition site places it over the app's navigator, and every screen lays out below it ([ADR 0183](adr/0183-keep-a-photo-import-reading-over-every-screen-with-one-bar-at-the-top-on-both-clients.md)). It reads "사진 읽는 중 k/n", "사진 n장을 읽지 못했어요", "카드 n장 확인하기" or "읽던 사진 k장 이어서 읽기". While it is built, the home screen sets `PhotoImports.opener`, so a tap opens the import over whatever screen shows, and an import that saves opens the deck it saved into on 노트, under any screen still over the tabs; one left for "직접 입력" or "엑셀·CSV 파일" where photo import is unavailable opens its note on 노트, with the editor or the spreadsheet import over it, so back returns to the note (#606) ([ADR 0094](adr/0094-read-a-photo-import-of-up-to-fifty-photos-three-at-a-time-as-an-app-level-job-kept-on-the-device-and-offered-again-after-a-restart.md)).
 - On opening, when a closed app left a photo import with photos unread, the home screen offers to resume it, "읽던 사진 k장을 이어서 읽을까요?", once the import is read back.
-- `past_conversation.dart`'s `PastConversationGroup` is 설정's "말랑이" with "지난 대화", drawn while the device keeps a conversation ([`assistant-app.md`](assistant-app.md)).
+- `past_conversation.dart`'s `PastConversationRow` is the "말랑이와 지난 대화" row of 설정's 학습, drawn while the device keeps a conversation ([`assistant-app.md`](assistant-app.md)).
 - On opening, `unnamed_conversation.dart` settles whose a conversation is that an older build kept with no account named ([`assistant-app.md`](assistant-app.md)).
 
 ### 홈
@@ -103,7 +103,7 @@ The app's `home/` shell: the signed-in screens that show more than one domain or
 - `app/test/home/assistant_entry_test.dart` drives 홈's way into the chat ([`assistant-app.md`](assistant-app.md)): the first run's primary with the chat offered and without an assistant, the mascot's button, the bubble, a note opened over the chat with back to it, and no character on the 노트 tab, a note or 분석.
 - `app/test/home/hero_test.dart` checks the white surfaces' colours: the quiet text at 4.5:1, and a deck's progress bar on its track at 3:1, in both themes; and on 홈's ground the day labels and the streak's count at 4.5:1, against `todayMark`, which fails it in the light theme, and what tells its days apart at 3:1.
 - `app/test/design/bottom_actions_test.dart` lays out a bottom pair at 390 wide in Jua: one line each at text scale 1.0 against a primary too long for any width, and no overflow at 2.0; "엑셀·CSV 파일" and "직접 입력" in one row at 1.0, the secondary wider than half, and a pair that does not fit on one line, at 1.0 and at 3.12, stacked full width with the primary last (ADR 0173).
-- `app/test/widget_test.dart` checks every tab, 새 노트 and the deck screen with a search typed and with "노트 설정" open, against the tap target and contrast guidelines in both themes, the composed app over a photo import a closed app left, the profile button opening 설정 over the menu and back returning to 홈, and 설정's "하루 학습 시간" row opening the picker and its "라벨" row opening the presets, and the status bar's glyphs light over 홈's sky and the theme's over the 분석 tab, in both themes.
+- `app/test/widget_test.dart` checks every tab, 새 노트 and the deck screen with a search typed and with "노트 설정" open, against the tap target and contrast guidelines in both themes, the composed app over a photo import a closed app left, the profile button opening 설정 over the menu and back returning to 홈, and 설정's 학습 "라벨" row opening the presets, and the status bar's glyphs light over 홈's sky and the theme's over the 분석 tab, in both themes.
 - `app/test/architecture_test.dart` fails on an import of `home/` from anywhere but `main.dart`, on a file in `home/` that declares a provider or imports the database, and on a domain file that names a screen another domain exports ([`structure.md`](structure.md)).
 
 ## Rationale

@@ -3,9 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_icon.dart';
-import '../../design/app_list_row.dart';
 import '../../design/app_notice.dart';
-import '../../design/app_section_label.dart';
+import '../../design/settings_list.dart';
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
@@ -15,61 +14,74 @@ import 'plan_controller.dart';
 /// ChatGPT connect to.
 const mcpServerUrl = 'https://api.knowno.app/functions/v1/mcp';
 
-/// 설정's "AI 연결": the MCP server's address and how to add it in Claude and
-/// in ChatGPT, and what a connection may do. It needs no server, so it is
-/// drawn whatever the account's state. On the free plan it is one locked row
-/// that opens the Plus page, and where the build cannot sell it is not
-/// drawn at all; a paid plan, an admin and a 무제한
-/// holder see it whole, and so does an account whose plan is not known.
-class AiConnectionGroup extends ConsumerWidget {
-  const AiConnectionGroup({super.key});
+/// Whether the plan read is one without the AI connection: the free plan with
+/// nothing granting more. A plan not known locks nothing.
+bool _locked(PlanView plan) => plan is PlanKnown && plan.standing.canBuy;
+
+/// Whether 설정 has its "AI 연결" row: not where the connection is locked and
+/// the build cannot sell.
+bool aiConnectionShown(WidgetRef ref) =>
+    !_locked(ref.watch(planProvider)) ||
+    ref.watch(purchaseOfferProvider) != null;
+
+/// "AI 연결" on 설정's first page: locked on the free plan, where it opens the
+/// Plus page. A paid plan, an admin and a 무제한 holder get the connection's
+/// page, and so does an account whose plan is not known.
+class AiConnectionRow extends ConsumerWidget {
+  const AiConnectionRow({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final colors = AppColors.of(context);
-    final plan = ref.watch(planProvider);
+    final locked = _locked(ref.watch(planProvider));
     final offer = ref.watch(purchaseOfferProvider);
-    final locked = plan is PlanKnown && plan.standing.canBuy;
-    if (locked && offer == null) return const SizedBox.shrink();
-    final lock = AppIcon(AppGlyph.lock, color: colors.muted);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return SettingsRow(
+      icon: AppGlyph.plug,
+      title: l10n.aiSection,
+      value: locked ? l10n.aiLocked : null,
+      trailing: const SettingsChevron(),
+      onTap: locked
+          ? () => offer?.call(context)
+          : () => _push(context, const AiConnectionPage()),
+    );
+  }
+}
+
+void _push(BuildContext context, Widget page) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+
+/// The MCP server's address, which a tap copies, how to add it in Claude and
+/// in ChatGPT, and what a connection may do.
+class AiConnectionPage extends StatelessWidget {
+  const AiConnectionPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    Widget how(String title, String words) => SettingsRow(
+      title: title,
+      trailing: const SettingsChevron(),
+      onTap: () => _push(context, _HowPage(title: title, words: words)),
+    );
+    return SettingsPage(
+      title: l10n.aiSection,
       children: [
-        AppSectionLabel(l10n.aiSection),
-        if (locked)
-          AppGroup(
-            children: [
-              AppListRow(
-                title: l10n.aiLocked,
-                trailing: lock,
-                onTap: () => offer?.call(context),
+        SettingsGroup(
+          note: l10n.aiNote,
+          children: [
+            SettingsRow(
+              title: l10n.aiServerAddress,
+              subtitle: mcpServerUrl,
+              trailing: Builder(
+                builder: (context) =>
+                    AppIcon(AppGlyph.copy, color: AppColors.of(context).muted),
               ),
-            ],
-          )
-        else ...[
-          AppGroup(
-            children: [
-              AppListRow(
-                title: l10n.aiServerAddress,
-                subtitle: mcpServerUrl,
-                onTap: () => _copy(context, l10n),
-              ),
-              AppListRow(title: 'Claude', subtitle: l10n.aiClaudeHow),
-              AppListRow(title: 'ChatGPT', subtitle: l10n.aiChatGptHow),
-            ],
-          ),
-          const SizedBox(height: AppSpace.s8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.s4),
-            child: Text(
-              keepWords(l10n.aiNote),
-              semanticsLabel: l10n.aiNote,
-              style: AppType.caption.copyWith(color: colors.muted),
+              onTap: () => _copy(context, l10n),
             ),
-          ),
-        ],
-        const SizedBox(height: AppSpace.sectionGap),
+            how(l10n.aiClaudeTitle, l10n.aiClaudeHow),
+            how(l10n.aiChatGptTitle, l10n.aiChatGptHow),
+          ],
+        ),
       ],
     );
   }
@@ -79,4 +91,35 @@ class AiConnectionGroup extends ConsumerWidget {
     await Clipboard.setData(ClipboardData(text: mcpServerUrl));
     messenger.showSnackBar(AppNotice(l10n.aiServerCopied));
   }
+}
+
+/// How to add the server in one of the AIs.
+class _HowPage extends StatelessWidget {
+  const _HowPage({required this.title, required this.words});
+
+  final String title;
+  final String words;
+
+  @override
+  Widget build(BuildContext context) => SettingsPage(
+    title: title,
+    children: [
+      SettingsGroup(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(AppSpace.s16),
+            child: Builder(
+              builder: (context) => Text(
+                keepWords(words),
+                semanticsLabel: words,
+                style: AppType.settingsRow.copyWith(
+                  color: AppColors.of(context).ink,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ],
+  );
 }

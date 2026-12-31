@@ -1,13 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../design/app_choice.dart';
 import '../../design/app_icon.dart';
-import '../../design/app_list_row.dart';
 import '../../design/app_notice.dart';
-import '../../design/app_section_label.dart';
-import '../../design/theme.dart';
-import '../../design/word_break.dart';
+import '../../design/settings_list.dart';
 import '../../l10n/app_localizations.dart';
 import 'account_state.dart';
 import 'legal.dart';
@@ -24,34 +20,70 @@ String planName(AppLocalizations l10n, Plan plan) => switch (plan) {
   Plan.pro => l10n.planPro,
 };
 
-/// 설정's first group, "내 플랜", as the server answers it: on the free plan the
-/// plan, the photos used and the limit, and 플러스 알아보기 where the build can sell;
-/// on a store subscription the plan, which opens the Plus page, its next
-/// renewal, 구독 관리 and 구매 복원, with how to cancel and be refunded under them, and
-/// 환불 요청 where the App Store, which takes the request in the app, sold it; for
-/// an admin and a 무제한 holder the plan alone, with nothing to buy.
-class PlanGroup extends ConsumerStatefulWidget {
-  const PlanGroup({super.key});
+/// "내 플랜" on 설정's first page, with the plan's name: whoever is offered
+/// 플러스 gets the Plus page from it, and everyone else 내 플랜. A plan that
+/// could not be read says so, and a tap reads it again.
+class PlanRow extends ConsumerWidget {
+  const PlanRow({super.key});
 
   @override
-  ConsumerState<PlanGroup> createState() => _PlanGroupState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final view = ref.watch(planProvider);
+    final offer = ref.watch(purchaseOfferProvider);
+    final (value, onTap) = switch (view) {
+      PlanLoading() => (null, null),
+      PlanUnknown() => (
+        l10n.planLoadFailed,
+        ref.read(planProvider.notifier).refresh,
+      ),
+      PlanKnown(:final standing) => (
+        planName(l10n, standing.plan),
+        offer != null
+            ? () => offer(context)
+            : () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute<void>(builder: (_) => const PlanPage())),
+      ),
+    };
+    return SettingsRow(
+      icon: AppGlyph.star,
+      title: l10n.planTitle,
+      value: value,
+      trailing: view is PlanLoading
+          ? SettingsProgress(l10n.planTitle)
+          : const SettingsChevron(),
+      onTap: onTap,
+    );
+  }
 }
 
-class _PlanGroupState extends ConsumerState<PlanGroup> {
+/// "내 플랜", as the server answers it: the plan, the photos used of the
+/// limit and, on a store subscription, the next renewal; then 구독 관리, 환불
+/// 요청 where the App Store, which takes the request in the app, sold it, and
+/// 구매 복원, with how to cancel and be refunded under them. An admin and a
+/// 무제한 holder have nothing to buy and see no second group.
+class PlanPage extends ConsumerStatefulWidget {
+  const PlanPage({super.key});
+
+  @override
+  ConsumerState<PlanPage> createState() => _PlanPageState();
+}
+
+class _PlanPageState extends ConsumerState<PlanPage> {
   var _restoring = false;
   var _refunding = false;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    // The gate leaves the screen once no account is signed in; until it
-    // has, no plan is shown for no account.
-    if (ref.watch(accountStateProvider) is! SignedIn) {
-      return const SizedBox.shrink();
-    }
-    final view = ref.watch(planProvider);
-    final offer = ref.watch(purchaseOfferProvider);
-    final fromStore = view is PlanKnown && view.standing.fromStore;
+    // The gate leaves the page once no account is signed in; until it has,
+    // no plan is shown for no account.
+    final view = ref.watch(accountStateProvider) is SignedIn
+        ? ref.watch(planProvider)
+        : const PlanLoading();
+    final standing = view is PlanKnown ? view.standing : null;
+    final fromStore = standing?.fromStore ?? false;
     // Said once the store has answered, so that no line changes under the user.
     final bought = fromStore ? ref.watch(plusBoughtHereProvider) : null;
     final refundable = bought?.value == PlusStore.appStore;
@@ -62,108 +94,95 @@ class _PlanGroupState extends ConsumerState<PlanGroup> {
             PlusStore.googlePlay => l10n.planHelpGooglePlay,
             null => l10n.planHelpElsewhere,
           };
-    final rows = switch (view) {
-      PlanLoading() => [
-        AppListRow(
-          title: l10n.planTitle,
-          trailing: SizedBox.square(
-            dimension: AppSpace.s24,
-            child: CircularProgressIndicator(semanticsLabel: l10n.planTitle),
-          ),
-        ),
-      ],
-      PlanUnknown() => [
-        AppListRow(
-          title: l10n.planLoadFailed,
-          onTap: ref.read(planProvider.notifier).refresh,
-        ),
-      ],
-      PlanKnown(:final standing) => [
-        AppListRow(
-          title: planName(l10n, standing.plan),
-          subtitle: _photos(l10n, standing),
-          trailing: standing.fromStore
-              ? AppIcon(
-                  AppGlyph.chevronRight,
-                  color: AppColors.of(context).muted,
-                )
-              : null,
-          onTap: standing.fromStore ? () => showPlusPage(context) : null,
-        ),
-        if (_end(l10n, standing) case final end?) AppListRow(title: end),
-        if (offer != null)
-          AppChoiceRow(
-            title: l10n.planLearnPlus,
-            value: null,
-            onTap: () => offer(context),
-          ),
-        if (standing.fromStore) ...[
-          AppListRow(
-            title: l10n.planManage,
-            onTap: () => manageSubscription(context, ref),
-          ),
-          AppListRow(
-            title: l10n.planRestore,
-            trailing: _restoring
-                ? SizedBox.square(
-                    dimension: AppSpace.s24,
-                    child: CircularProgressIndicator(
-                      semanticsLabel: l10n.planRestoring,
-                    ),
-                  )
-                : null,
-            onTap: _restoring ? null : _restore,
-          ),
-          if (refundable)
-            AppListRow(
-              title: l10n.planRefund,
-              onTap: _refunding ? null : _requestRefund,
-            ),
-        ],
-      ],
-    };
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return SettingsPage(
+      title: l10n.planTitle,
       children: [
-        AppSectionLabel(l10n.planTitle),
-        AppGroup(children: rows),
-        if (help != null) ...[
-          const SizedBox(height: AppSpace.s8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.s4),
-            child: Text(
-              keepWords(help),
-              semanticsLabel: help,
-              style: AppType.caption.copyWith(
-                color: AppColors.of(context).muted,
+        SettingsGroup(
+          children: switch (view) {
+            PlanLoading() => [
+              SettingsRow(
+                title: l10n.planRowPlan,
+                trailing: SettingsProgress(l10n.planTitle),
               ),
-            ),
+            ],
+            PlanUnknown() => [
+              SettingsRow(
+                title: l10n.planRowPlan,
+                value: l10n.planLoadFailed,
+                onTap: ref.read(planProvider.notifier).refresh,
+              ),
+            ],
+            PlanKnown(:final standing) => [
+              _planRow(context, l10n, standing),
+              if (planPhotos(l10n, standing) case final photos?)
+                SettingsRow(
+                  title: standing.photosByMonth
+                      ? l10n.planPhotosMonth
+                      : l10n.planPhotosDay,
+                  value: photos,
+                ),
+              if (standing.fromStore)
+                if (standing.renewsOn case final renewsOn?)
+                  SettingsRow(
+                    title: l10n.planRenewal,
+                    value: l10n.planDate(renewsOn),
+                  )
+                else if (standing.endsOn case final endsOn?)
+                  SettingsRow(
+                    title: l10n.planPeriod,
+                    value: l10n.planUntil(endsOn),
+                  ),
+            ],
+          },
+        ),
+        if (fromStore)
+          SettingsGroup(
+            note: help,
+            children: [
+              SettingsRow(
+                title: l10n.planManage,
+                trailing: const SettingsChevron(),
+                onTap: () => manageSubscription(context, ref),
+              ),
+              if (refundable)
+                SettingsRow(
+                  title: l10n.planRefund,
+                  trailing: const SettingsChevron(),
+                  onTap: _refunding ? null : _requestRefund,
+                ),
+              SettingsRow(
+                title: l10n.planRestore,
+                trailing: _restoring
+                    ? SettingsProgress(l10n.planRestoring)
+                    : null,
+                onTap: _restoring ? null : _restore,
+              ),
+            ],
           ),
-        ],
-        const SizedBox(height: AppSpace.sectionGap),
       ],
     );
   }
 
-  /// A store subscription's next renewal, or its end once it does not renew.
-  String? _end(AppLocalizations l10n, PlanStanding standing) {
-    if (!standing.fromStore) return null;
-    return switch ((standing.renewsOn, standing.endsOn)) {
-      (final renewsOn?, _) => l10n.planRenews(renewsOn),
-      (_, final endsOn?) => l10n.planEnds(endsOn),
-      _ => null,
-    };
-  }
-
-  String? _photos(AppLocalizations l10n, PlanStanding standing) {
-    return switch ((standing.photosUsed, standing.photoLimit)) {
-      (final used?, final limit?) =>
-        used > limit
-            ? l10n.planPhotosGone(limit)
-            : l10n.planPhotosUsed(used, limit),
-      (_, null) => l10n.planNoLimit,
-      _ => null,
-    };
+  /// The plan's name, and for a store subscription how often it is paid for,
+  /// which opens the Plus page.
+  Widget _planRow(
+    BuildContext context,
+    AppLocalizations l10n,
+    PlanStanding standing,
+  ) {
+    final period = standing.fromStore
+        ? ref.watch(plusPeriodProvider).value
+        : null;
+    return SettingsRow(
+      title: l10n.planRowPlan,
+      value: switch (period) {
+        PlusPeriod.month => l10n.plusHeldMonthly,
+        PlusPeriod.year => l10n.plusHeldYearly,
+        null => planName(l10n, standing.plan),
+      },
+      trailing: standing.fromStore ? const SettingsChevron() : null,
+      onTap: standing.fromStore ? () => showPlusPage(context) : null,
+    );
   }
 
   /// Opens the App Store's sheet, and says only whether it took the request:
@@ -208,3 +227,15 @@ Future<void> manageSubscription(BuildContext context, WidgetRef ref) async {
     messenger.showSnackBar(AppNotice(l10n.linkNotOpened));
   }
 }
+
+/// The photos read of the limit, as a row's value; null where the server
+/// names neither.
+String? planPhotos(AppLocalizations l10n, PlanStanding standing) =>
+    switch ((standing.photosUsed, standing.photoLimit)) {
+      (final used?, final limit?) =>
+        used > limit
+            ? l10n.planPhotosGone(limit)
+            : l10n.planPhotosCount(used, limit),
+      (_, null) => l10n.planNoLimit,
+      _ => null,
+    };

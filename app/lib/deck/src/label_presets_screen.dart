@@ -3,9 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/app_button.dart';
 import '../../design/app_icon.dart';
-import '../../design/app_list_row.dart';
 import '../../design/app_text_field.dart';
 import '../../design/screen_skeleton.dart';
+import '../../design/settings_list.dart';
 import '../../design/theme.dart';
 import '../../l10n/app_localizations.dart';
 import 'editor_group.dart';
@@ -17,9 +17,9 @@ class PartOfSpeechPresetsRow extends StatelessWidget {
   const PartOfSpeechPresetsRow({super.key});
 
   @override
-  Widget build(BuildContext context) => AppListRow(
+  Widget build(BuildContext context) => SettingsRow(
     title: AppLocalizations.of(context).labelPresetsTitle,
-    trailing: const AppIcon(AppGlyph.chevronRight),
+    trailing: const SettingsChevron(),
     onTap: () => openPartOfSpeechPresets(context),
   );
 }

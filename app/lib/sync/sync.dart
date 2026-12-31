@@ -18,6 +18,6 @@ export 'src/status.dart'
     show SyncIdle, SyncIncomplete, SyncInterrupted, SyncStatus, Synced, Syncing;
 export 'src/supabase_sync_server.dart' show SupabaseSyncServer;
 export 'src/sync_controller.dart' show SyncController;
-export 'src/sync_status_view.dart' show SyncStatusView;
+export 'src/sync_status_view.dart' show SyncStatusRow, SyncStatusView;
 export 'src/sync_store.dart' show SyncStore;
 export 'src/synchronizer.dart' show Synchronizer;

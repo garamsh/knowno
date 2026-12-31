@@ -442,10 +442,9 @@ void main() {
         stored: storedChatShowcase(),
       );
       await tap(tester, find.byTooltip(ko.accountTitle));
-      await tester.scrollUntilVisible(shownText(ko.assistantPast), 100);
-      await tester.pumpAndSettle();
+      await tap(tester, shownText(ko.settingsStudy));
       await take('23-settings-past-chat');
-      await tap(tester, shownText(ko.assistantPast));
+      await tap(tester, shownText(ko.settingsPastConversation));
       await take('24-past-chat');
       await unmount(tester);
 
@@ -852,61 +851,28 @@ void main() {
       // 설정, from 홈's profile button.
       await tap(tester, find.byTooltip(ko.accountTitle));
       await shot(tester, '18-account');
-      await tester.scrollUntilVisible(shownText(ko.themeTitle), 200);
-      await tap(tester, shownText(ko.themeTitle));
-      await shot(tester, '18e-theme-sheet');
-      await dismissSheet(tester);
-      // Its 하루 학습 시간 row opens the minutes picker as a screen; + moves
-      // the number and the tiles follow.
-      await tap(tester, shownText(ko.dailyMinutesTitle));
-      await waitForPicker(tester, more: ko.dailyMinutesMore);
-      await tap(tester, find.byTooltip(ko.dailyMinutesMore));
-      await shot(tester, '18c-daily-minutes-screen');
-      // The number typed in place, out of range, above the keypad's space:
-      // the test renderer draws no system keyboard, so its inset stands in.
-      await tap(
-        tester,
-        find.bySemanticsLabel(ko.dailyMinutesNumberSemantics(25)),
-      );
-      await tester.enterText(find.byType(TextField), '200');
-      tester.view.viewInsets = const FakeViewPadding(bottom: 690);
-      addTearDown(tester.view.resetViewInsets);
-      await tester.pumpAndSettle();
-      await shot(tester, '18d-daily-minutes-keypad');
-      tester.view.resetViewInsets();
-      await tester.enterText(find.byType(TextField), '');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pumpAndSettle();
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        shownText(ko.termsOfService),
-        100,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.pumpAndSettle();
-      await shot(tester, '18b-account-footer');
+      await largest(tester, '18-account');
+      // Each page a row of the first one opens.
+      for (final (row, name) in [
+        (ko.settingsStudy, '18c-settings-study'),
+        (ko.displaySection, '18e-settings-appearance'),
+        (ko.aboutTitle, '18d-settings-about'),
+      ]) {
+        await tap(tester, shownText(row));
+        await shot(tester, name);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+      }
+      // 계정, from the card at the top.
+      await tap(tester, shownText('ada@example.com'));
+      await shot(tester, '18b-settings-account');
       server.failure = const SyncOffline('no route to host');
-      await tester.scrollUntilVisible(
-        shownText(ko.signOut),
-        -100,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.ensureVisible(shownText(ko.signOut));
-      await tester.pumpAndSettle();
       await tester.tap(shownText(ko.signOut));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       await shot(tester, '19-sign-out-warning');
       await tester.tap(shownText(ko.cancel));
       await tester.pump(const Duration(seconds: 1));
-      await tester.scrollUntilVisible(
-        shownText(ko.deleteAccount),
-        100,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.ensureVisible(shownText(ko.deleteAccount));
-      await tester.pumpAndSettle();
       await tester.tap(shownText(ko.deleteAccount));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));

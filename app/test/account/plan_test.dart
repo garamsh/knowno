@@ -14,8 +14,7 @@ import 'package:knowno/account/src/plan_controller.dart';
 import 'package:knowno/account/src/plus_page.dart';
 import 'package:knowno/account/src/purchase_store.dart';
 import 'package:knowno/design/app_button.dart';
-import 'package:knowno/design/app_icon.dart';
-import 'package:knowno/design/app_list_row.dart';
+import 'package:knowno/design/settings_list.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/design/theme_choice.dart';
 import 'package:knowno/l10n/app_localizations.dart';
@@ -25,7 +24,6 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 
 import '../app_fonts.dart';
 import '../contrast.dart';
-import '../find_glyph.dart';
 import '../word_breaks.dart';
 import 'fake_account_data.dart';
 import 'fake_account_service.dart';
@@ -127,9 +125,10 @@ void main() {
             home: Consumer(
               builder: (context, ref, _) {
                 ref.listen(planProvider, (_, _) {});
-                return const AccountScreen(
-                  syncStatus: Text('sync status'),
-                  studySettings: [AppListRow(title: 'study setting')],
+                return AccountScreen(
+                  syncSummary: const Text('sync summary'),
+                  syncRow: const SettingsRow(title: 'sync row'),
+                  studyRows: (_) => const [],
                 );
               },
             ),
@@ -145,47 +144,62 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder lock() => findGlyph(AppGlyph.lock);
+  /// AI 연결's value on the free plan.
+  Finder lock() => shownText('Plus only');
+
+  /// Taps 설정's 내 플랜, which opens the Plus page for whoever is offered it
+  /// and 내 플랜 for everyone else.
+  Future<void> openPlan(WidgetTester tester, {String row = 'My plan'}) =>
+      tapAndSettle(tester, shownText(row));
+
+  Future<void> openAi(WidgetTester tester) =>
+      tapAndSettle(tester, shownText('AI connection'));
+
+  Future<void> back(WidgetTester tester) async {
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+  }
 
   testWidgets(
-    'on the free plan 내 플랜 comes first with the plan, the photos used of the limit and 플러스 알아보기, in Korean',
+    'on the free plan 내 플랜 says 무료 and opens the Plus page, which has the photos used of the limit, in Korean',
     (tester) async {
       await pumpScreen(tester, locale: const Locale('ko'));
 
-      double top(Finder finder) => tester.getRect(finder).top;
-      final order = [
-        shownText('내 플랜'),
-        shownText('무료'),
-        shownText('사진 2/5장 사용'),
-        shownText('플러스 알아보기'),
-        shownText('계정'),
-        shownText('학습'),
-        shownText('AI 연결'),
-        shownText('화면'),
-      ];
-      for (final (index, finder) in order.indexed.skip(1)) {
-        expect(finder, findsOneWidget);
-        expect(top(order[index - 1]), lessThan(top(finder)));
-      }
+      expect(shownText('무료'), findsOneWidget);
+      await openPlan(tester, row: '내 플랜');
+
+      expect(find.byType(PlusPage), findsOneWidget);
+      expect(shownText('사진 2/5장 사용'), findsOneWidget);
       expect(shownText('구독 관리'), findsNothing);
-      expect(shownText('구매 복원'), findsNothing);
+      expect(shownText('구매 복원'), findsOneWidget, reason: 'restores there');
       expect(plans.reads, [_ada], reason: 'asked for the signed-in user');
       expect(store.signedInAs, [_ada], reason: 'the app user id is theirs');
     },
   );
 
   testWidgets(
-    'a paid plan shows the plan and its next renewal with 구독 관리 and 구매 복원, and offers nothing to buy',
+    'a paid plan\'s 내 플랜 has the plan, the photos and the next renewal with 구독 관리 and 구매 복원, and offers nothing to buy, in Korean',
     (tester) async {
-      await pumpScreen(tester, standing: _plus);
-
-      expect(shownText('Plus'), findsOneWidget);
-      expect(shownText('Renews 12/10/2026'), findsOneWidget);
-      expect(shownText('12/100 photos used'), findsOneWidget);
-      expect(shownText('Manage subscription'), findsOneWidget);
-      expect(shownText('Restore purchases'), findsOneWidget);
-      expect(shownText('Learn about Plus'), findsNothing);
+      await pumpScreen(tester, standing: _plus, locale: const Locale('ko'));
+      expect(shownText('플러스'), findsOneWidget);
       expect(lock(), findsNothing);
+
+      await openPlan(tester, row: '내 플랜');
+
+      for (final words in [
+        '플랜',
+        '플러스',
+        '이번 달 사진',
+        '12/100장',
+        '다음 갱신',
+        '2026년 12월 10일',
+        '구독 관리',
+        '구매 복원',
+      ]) {
+        expect(shownText(words), findsOneWidget, reason: words);
+      }
+      expect(find.byType(PlusPage), findsNothing);
+      expect(shownText('플러스 시작하기'), findsNothing);
     },
   );
 
@@ -193,22 +207,33 @@ void main() {
     'a store plan that does not renew shows when it ends beside the photos used, and no renewal',
     (tester) async {
       await pumpScreen(tester, standing: _plusEnding);
+      await openPlan(tester);
 
-      expect(shownText('Available until 12/10/2026'), findsOneWidget);
-      expect(shownText('12/100 photos used'), findsOneWidget);
-      expect(shownTextContaining('Renews'), findsNothing);
+      expect(shownText('Until December 10, 2026'), findsOneWidget);
+      expect(shownText('12/100'), findsOneWidget);
+      expect(shownText('Next renewal'), findsNothing);
       expect(shownText('Manage subscription'), findsOneWidget);
     },
   );
 
-  testWidgets('a store plan\'s end reads as the web\'s, in Korean', (
-    tester,
-  ) async {
-    await pumpScreen(tester, standing: _plusEnding, locale: const Locale('ko'));
+  testWidgets(
+    'a limit counted by the day says 오늘 사진, and the month\'s is the control',
+    (tester) async {
+      const byDay = PlanStanding(
+        plan: Plan.pro,
+        source: PlanSource.admin,
+        photosUsed: 3,
+        photoLimit: 9,
+        photosByMonth: false,
+      );
+      await pumpScreen(tester, standing: byDay, locale: const Locale('ko'));
+      await openPlan(tester, row: '내 플랜');
 
-    expect(shownText('2026. 12. 10.까지 쓸 수 있어요'), findsOneWidget);
-    expect(shownText('사진 12/100장 사용'), findsOneWidget);
-  });
+      expect(shownText('오늘 사진'), findsOneWidget);
+      expect(shownText('3/9장'), findsOneWidget);
+      expect(shownText('이번 달 사진'), findsNothing);
+    },
+  );
 
   testWidgets('an admin-given plan with a date shows no end, as the control', (
     tester,
@@ -222,8 +247,9 @@ void main() {
       ),
     );
 
+    await openPlan(tester);
     expect(shownText('Plus'), findsOneWidget);
-    expect(shownTextContaining('Available until'), findsNothing);
+    expect(shownTextContaining('Until'), findsNothing);
   });
 
   test('the plan is named 무료, 플러스 and 프로', () {
@@ -243,6 +269,7 @@ void main() {
     tester,
   ) async {
     await pumpScreen(tester, standing: _plus);
+    await openPlan(tester);
 
     await tapAndSettle(tester, shownText('Manage subscription'));
     expect(opened, [store.management]);
@@ -264,6 +291,7 @@ void main() {
     '구매 복원 asks the store, reads the plan again and says it restored; a failed restore says so and reads nothing',
     (tester) async {
       await pumpScreen(tester, standing: _plus);
+      await openPlan(tester);
 
       await tapAndSettle(tester, shownText('Restore purchases'));
       expect(store.restores, 1);
@@ -286,6 +314,7 @@ void main() {
     'a restore that the server answers with 무료 says there was no purchase to restore, not that it restored',
     (tester) async {
       await pumpScreen(tester, standing: _plus);
+      await openPlan(tester);
 
       store.onRestored = () => plans.standing = _free;
       await tapAndSettle(tester, shownText('Restore purchases'));
@@ -304,6 +333,7 @@ void main() {
         standing: _plus,
         arrange: () => store.soldBy = PlusStore.appStore,
       );
+      await openPlan(tester);
       expect(
         shownText(
           'Cancel in Manage subscription. You can ask Apple for a refund here; Apple decides.',
@@ -349,6 +379,7 @@ void main() {
           standing: standing,
           arrange: () => store.soldBy = soldBy,
         );
+        await openPlan(tester);
         for (final line in [play, elsewhere]) {
           expect(
             shownText(line),
@@ -365,13 +396,14 @@ void main() {
     tester,
   ) async {
     await pumpScreen(tester, standing: _plus);
+    await openPlan(tester);
 
     store.onRestored = () => plans.standing = null;
     await tapAndSettle(tester, shownText('Restore purchases'));
 
     expect(shownText('No purchases to restore'), findsNothing);
     expect(shownText('Purchases restored'), findsNothing);
-    expect(shownText("Couldn't load your plan. Tap to try again."), findsOne);
+    expect(shownText('Could not load'), findsOne);
   });
 
   testWidgets(
@@ -380,7 +412,7 @@ void main() {
       await pumpScreen(tester);
       store.onBought = () => plans.standing = _plus;
 
-      await tapAndSettle(tester, shownText('Learn about Plus'));
+      await openPlan(tester);
       expect(find.byType(PlusPage), findsOneWidget);
 
       await tapAndSettle(tester, shownText('Start Plus'));
@@ -389,8 +421,7 @@ void main() {
       expect(plans.reads, hasLength(2), reason: 'refreshed after the purchase');
       expect(find.byType(PlusPage), findsNothing);
       expect(shownText('Plus started'), findsOneWidget);
-      expect(shownText('Renews 12/10/2026'), findsOneWidget);
-      expect(shownText('Learn about Plus'), findsNothing);
+      expect(shownText('Plus'), findsOneWidget);
       expect(lock(), findsNothing, reason: 'AI 연결 opened with the plan');
     },
   );
@@ -401,7 +432,7 @@ void main() {
       await pumpScreen(tester);
       store.restoreOutcome = RestoreOutcome.failed;
 
-      await tapAndSettle(tester, shownText('Learn about Plus'));
+      await openPlan(tester);
       await tapAndSettle(tester, shownText('Restore purchases'));
       expect(store.restores, 1);
       expect(find.byType(PlusPage), findsOneWidget);
@@ -430,7 +461,7 @@ void main() {
     (tester) async {
       await pumpScreen(tester);
 
-      await tapAndSettle(tester, shownText('Learn about Plus'));
+      await openPlan(tester);
       await tapAndSettle(tester, shownText('Restore purchases'));
 
       expect(store.restores, 1);
@@ -445,9 +476,10 @@ void main() {
     unawaited(
       Navigator.of(tester.element(find.byType(AccountScreen).last)).push(
         MaterialPageRoute<void>(
-          builder: (_) => const AccountScreen(
-            syncStatus: Text('sync status'),
-            studySettings: [AppListRow(title: 'study setting')],
+          builder: (_) => AccountScreen(
+            syncSummary: const Text('sync summary'),
+            syncRow: const SettingsRow(title: 'sync row'),
+            studyRows: (_) => const [],
           ),
         ),
       ),
@@ -488,8 +520,10 @@ void main() {
       expect(plans.syncs, 2);
 
       now = now.add(syncOnOpenEvery);
+      await openPlan(tester);
       await tapAndSettle(tester, shownText('Restore purchases'));
       expect(plans.syncs, 3);
+      await back(tester);
       await openAgain(tester);
       expect(plans.syncs, 3);
     },
@@ -505,6 +539,7 @@ void main() {
       expect(plans.calls, ['read', 'read', 'sync']);
       expect(shownText('Plus'), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
+      await openPlan(tester);
       await tapAndSettle(tester, shownText('Manage subscription'));
       expect(opened, hasLength(1));
 
@@ -516,14 +551,14 @@ void main() {
 
   testWidgets('opening 설정 again reads the plan again', (tester) async {
     await pumpScreen(tester);
-    expect(shownText('Learn about Plus'), findsOneWidget);
+    expect(shownText('Free'), findsOneWidget);
     expect(plans.reads, hasLength(1));
 
     plans.standing = _plus;
     await openAgain(tester);
 
     expect(plans.reads, hasLength(3), reason: 'on each side of a sync');
-    expect(shownText('Learn about Plus'), findsNothing);
+    expect(shownText('Plus'), findsOneWidget);
     expect(lock(), findsNothing);
   });
 
@@ -539,7 +574,7 @@ void main() {
           ..purchase = outcome
           ..paying = Completer();
         plans.onSync = () => plans.standing = _plus;
-        await tapAndSettle(tester, shownText('Learn about Plus'));
+        await openPlan(tester);
         await tester.tap(shownText('Start Plus'));
         await tester.pump();
         await tester.binding.handlePopRoute();
@@ -563,7 +598,7 @@ void main() {
       expect(plans.calls, ['read']);
 
       store.purchase = const PurchaseCancelled();
-      await tapAndSettle(tester, shownText('Learn about Plus'));
+      await openPlan(tester);
       await tapAndSettle(tester, shownText('Start Plus'));
       expect(plans.syncs, 0, reason: 'nothing was bought');
 
@@ -572,7 +607,7 @@ void main() {
       expect(plans.calls, ['read', 'sync', 'read']);
 
       await tester.pump(const Duration(seconds: 5));
-      await tapAndSettle(tester, shownText('Learn about Plus'));
+      await openPlan(tester);
       await tapAndSettle(tester, shownText('Restore purchases'));
       expect(plans.calls, ['read', 'sync', 'read', 'sync', 'read']);
     },
@@ -583,7 +618,7 @@ void main() {
     (tester) async {
       await pumpScreen(tester);
 
-      await tapAndSettle(tester, shownText('Learn about Plus'));
+      await openPlan(tester);
       await tapAndSettle(tester, shownText('Start Plus'));
 
       expect(
@@ -604,9 +639,11 @@ void main() {
         photoLimit: 1,
       );
       await pumpScreen(tester, standing: used(30), locale: const Locale('ko'));
+      await openPlan(tester, row: '내 플랜');
       expect(shownText('사진 1장을 다 썼어요'), findsOneWidget);
 
       await pumpScreen(tester, standing: used(1), locale: const Locale('ko'));
+      await openPlan(tester, row: '내 플랜');
       expect(shownText('사진 1/1장 사용'), findsOneWidget, reason: 'control');
     },
   );
@@ -616,7 +653,7 @@ void main() {
     (tester) async {
       await pumpScreen(tester, locale: const Locale('ko'));
       store.onBought = () => plans.standing = _plus;
-      await tapAndSettle(tester, shownText('플러스 알아보기'));
+      await openPlan(tester, row: '내 플랜');
 
       for (final line in [
         '사진 월 100장',
@@ -657,7 +694,7 @@ void main() {
     (tester) async {
       await pumpScreen(tester);
       plans.plusLimit = null;
-      await tapAndSettle(tester, shownText('Learn about Plus'));
+      await openPlan(tester);
       expect(shownText('More photos'), findsOneWidget);
       final height = tester.getTopLeft(shownText('Monthly'));
 
@@ -686,7 +723,8 @@ void main() {
         locale: const Locale('ko'),
         arrange: () => store.period = PlusPeriod.year,
       );
-      await tapAndSettle(tester, shownText('플러스'));
+      await openPlan(tester, row: '내 플랜');
+      await tapAndSettle(tester, shownText('플러스 연간'));
       for (final line in ['플러스 연간', '2027년 12월 28일', '23/100장 사용']) {
         expect(shownText(line), findsOneWidget, reason: line);
       }
@@ -700,6 +738,7 @@ void main() {
         standing: _plusEnding,
         locale: const Locale('ko'),
       );
+      await openPlan(tester, row: '내 플랜');
       await tapAndSettle(tester, shownText('플러스'));
       expect(shownText('이용 기간'), findsOneWidget);
       expect(shownText('2026년 12월 10일까지'), findsOneWidget);
@@ -712,7 +751,7 @@ void main() {
     '플러스 that comes while the page is open turns it to the plan held',
     (tester) async {
       await pumpScreen(tester);
-      await tapAndSettle(tester, shownText('Learn about Plus'));
+      await openPlan(tester);
       expect(shownText('Start Plus'), findsOneWidget);
 
       plans.standing = _plus;
@@ -730,7 +769,7 @@ void main() {
     tester,
   ) async {
     await pumpScreen(tester);
-    await tapAndSettle(tester, shownText('Learn about Plus'));
+    await openPlan(tester);
     for (final link in ['Terms of Service', 'Refunds', 'Privacy Policy']) {
       await tapAndSettle(tester, shownText(link).last);
     }
@@ -745,7 +784,7 @@ void main() {
     'when a payment is refunded in full is said on Android, and not on an iPhone, where Apple decides it',
     (tester) async {
       await pumpScreen(tester, locale: const Locale('ko'));
-      await tapAndSettle(tester, shownText('플러스 알아보기'));
+      await openPlan(tester, row: '내 플랜');
       expect(shownText('매달 자동 갱신, 언제든 해지'), findsOneWidget);
       expect(
         shownText('7일 안에 사진으로 카드를 만들지 않았으면 전액 환불'),
@@ -766,8 +805,8 @@ void main() {
       await pumpScreen(tester, locale: const Locale('ko'));
       tester.view.physicalSize = const Size(360, 640);
       await tester.pumpAndSettle();
-      await tester.ensureVisible(shownText('플러스 알아보기'));
-      await tapAndSettle(tester, shownText('플러스 알아보기'));
+      await tester.ensureVisible(shownText('내 플랜'));
+      await openPlan(tester, row: '내 플랜');
       final button = tester.getRect(shownText('플러스 시작하기'));
       expect(button.bottom, lessThan(640), reason: 'in sight with no scroll');
 
@@ -801,7 +840,7 @@ void main() {
     await pumpScreen(tester);
     store.packages = [store.packages.last];
 
-    await tapAndSettle(tester, shownText('Learn about Plus'));
+    await openPlan(tester);
     expect(shownText('Monthly'), findsNothing);
     await tapAndSettle(tester, shownText('Start Plus'));
 
@@ -814,7 +853,7 @@ void main() {
       await pumpScreen(tester, locale: const Locale('ko'));
       store.purchase = const PurchaseAlreadyOwned();
       store.onRestored = () => plans.standing = _plus;
-      await tapAndSettle(tester, shownText('플러스 알아보기'));
+      await openPlan(tester, row: '내 플랜');
       await tapAndSettle(tester, shownText('플러스 시작하기'));
 
       expect(
@@ -870,7 +909,7 @@ void main() {
     'cancelling keeps the page and says nothing; a payment on hold and a failure say so and keep the page and its button',
     (tester) async {
       await pumpScreen(tester);
-      await tapAndSettle(tester, shownText('Learn about Plus'));
+      await openPlan(tester);
 
       store.purchase = const PurchaseCancelled();
       await tapAndSettle(tester, shownText('Start Plus'));
@@ -905,21 +944,21 @@ void main() {
   );
 
   testWidgets(
-    'with no store key a free account keeps its plan and photos used, and is shown no 플러스 알아보기, no AI 연결 and no offer at the limit',
+    'with no store key a free account keeps its plan and photos used on 내 플랜, and is shown no offer and no AI 연결',
     (tester) async {
       await pumpScreen(tester, sells: false);
 
-      expect(shownText('2/5 photos used'), findsOneWidget);
-      expect(shownText('Learn about Plus'), findsNothing);
       expect(shownText('AI connection'), findsNothing);
-      expect(shownText('Claude'), findsNothing);
-      expect(shownText(_mcpServer), findsNothing);
       expect(lock(), findsNothing);
       expect(
-        ProviderScope.containerOf(tester.element(find.byType(AccountScreen)))
-            .read(purchaseOfferProvider),
+        ProviderScope.containerOf(
+          tester.element(find.byType(AccountScreen, skipOffstage: false)),
+        ).read(purchaseOfferProvider),
         isNull,
       );
+      await openPlan(tester);
+      expect(find.byType(PlusPage), findsNothing);
+      expect(shownText('2/5'), findsOneWidget);
     },
   );
 
@@ -928,8 +967,11 @@ void main() {
   ) async {
     await pumpScreen(tester, standing: _plus, sells: false);
 
+    await openPlan(tester);
     expect(shownText('Manage subscription'), findsOneWidget);
     expect(shownText('Restore purchases'), findsOneWidget);
+    await back(tester);
+    await openAi(tester);
     expect(shownText(_mcpServer), findsOneWidget);
   });
 
@@ -940,9 +982,9 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await pumpScreen(tester, standing: standing, sells: false);
 
+      expect(lock(), findsNothing, reason: '$standing');
+      await openAi(tester);
       expect(shownText(_mcpServer), findsOneWidget, reason: '$standing');
-      expect(findGlyph(AppGlyph.lock), findsNothing, reason: '$standing');
-      expect(shownText('Learn about Plus'), findsNothing, reason: '$standing');
     }
   });
 
@@ -953,7 +995,7 @@ void main() {
       final sold = store.packages;
       store.packages = const [];
 
-      await tapAndSettle(tester, shownText('Learn about Plus'));
+      await openPlan(tester);
       const unread = "You can't buy right now.\nPlease try again in a moment.";
       expect(shownText(unread), findsOneWidget);
       expect(
@@ -976,7 +1018,7 @@ void main() {
     (tester) async {
       await pumpScreen(tester);
       final offering = store.offering = Completer<void>();
-      await tester.tap(shownText('Learn about Plus'));
+      await tester.tap(shownText('My plan'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
 
@@ -1007,7 +1049,7 @@ void main() {
       await pumpScreen(tester);
       final paying = store.paying = Completer<void>();
       store.purchase = const PurchaseCancelled();
-      await tapAndSettle(tester, shownText('Learn about Plus'));
+      await openPlan(tester);
       Finder faint(String text) => find.ancestor(
         of: shownText(text),
         matching: find.byWidgetPredicate(
@@ -1060,16 +1102,20 @@ void main() {
       (tester) async {
         await pumpScreen(tester, standing: standing);
 
-        expect(shownText('Learn about Plus'), findsNothing);
+        expect(lock(), findsNothing);
+        await openPlan(tester);
+        expect(find.byType(PlusPage), findsNothing);
         expect(shownText('Manage subscription'), findsNothing);
         expect(shownText('Restore purchases'), findsNothing);
-        expect(lock(), findsNothing);
+        await back(tester);
+        await openAi(tester);
         expect(shownText(_mcpServer), findsOneWidget);
-        await tapAndSettle(tester, shownText('Claude'));
+        await tapAndSettle(tester, shownText('How to connect Claude'));
         expect(find.byType(PlusPage), findsNothing);
         expect(
-          ProviderScope.containerOf(tester.element(find.byType(AccountScreen)))
-              .read(purchaseOfferProvider),
+          ProviderScope.containerOf(
+            tester.element(find.byType(AccountScreen, skipOffstage: false)),
+          ).read(purchaseOfferProvider),
           isNull,
         );
       },
@@ -1083,14 +1129,14 @@ void main() {
 
       expect(shownText('AI connection'), findsOneWidget);
       expect(lock(), findsOneWidget);
-      for (final open in [_mcpServer, 'Server address', 'Claude', 'ChatGPT']) {
+      for (final open in [_mcpServer, 'Server address']) {
         expect(shownText(open), findsNothing, reason: open);
       }
       expect(
         shownTextContaining('can read, add, change and delete'),
         findsNothing,
       );
-      await tapAndSettle(tester, shownText('Available with Plus'));
+      await openAi(tester);
       expect(find.byType(PlusPage), findsOneWidget);
     },
   );
@@ -1101,15 +1147,21 @@ void main() {
       await pumpScreen(tester, standing: _plus);
 
       expect(shownText('AI connection'), findsOneWidget);
+      await openAi(tester);
       expect(shownText(_mcpServer), findsOneWidget);
-      expect(shownText('Claude'), findsOneWidget);
-      expect(shownText('ChatGPT'), findsOneWidget);
       expect(
         shownTextContaining('can read, add, change and delete'),
         findsOneWidget,
       );
-      await tapAndSettle(tester, shownText('Claude'));
-      expect(find.byType(PlusPage), findsNothing);
+      for (final (ai, how) in [
+        ('Claude', 'custom connector'),
+        ('ChatGPT', 'chatgpt.com/plugins'),
+      ]) {
+        await tapAndSettle(tester, shownText('How to connect $ai'));
+        expect(find.byType(PlusPage), findsNothing);
+        expect(shownTextContaining(how), findsOneWidget);
+        await back(tester);
+      }
 
       String? copied;
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -1138,20 +1190,12 @@ void main() {
     (tester) async {
       await pumpScreen(tester, standing: null);
 
-      expect(
-        shownText("Couldn't load your plan. Tap to try again."),
-        findsOneWidget,
-      );
-      expect(shownText('Learn about Plus'), findsNothing);
+      expect(shownText('Could not load'), findsOneWidget);
       expect(lock(), findsNothing);
 
       plans.standing = _free;
-      await tapAndSettle(
-        tester,
-        shownText("Couldn't load your plan. Tap to try again."),
-      );
+      await openPlan(tester);
       expect(shownText('Free'), findsOneWidget);
-      expect(shownText('Learn about Plus'), findsOneWidget);
       expect(lock(), findsOneWidget);
     },
   );
@@ -1183,7 +1227,7 @@ void main() {
         }
 
         await meetsGuidelines();
-        await tapAndSettle(tester, shownText('Learn about Plus'));
+        await openPlan(tester);
         await meetsGuidelines();
       },
     );
@@ -1192,6 +1236,7 @@ void main() {
       'in the $mode theme a paid plan card meets the tap target and contrast guidelines',
       (tester) async {
         await pumpScreen(tester, standing: _plus, themeMode: mode);
+        await openPlan(tester);
 
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
@@ -1217,6 +1262,7 @@ void main() {
         locale: const Locale('ko'),
         arrange: () => store.soldBy = PlusStore.googlePlay,
       );
+      await openPlan(tester, row: '내 플랜');
       for (final width in [320.0, 360.0, 390.0]) {
         for (final scale in [1.0, 1.4, 2.0]) {
           tester.view.physicalSize = Size(width, 6000);
