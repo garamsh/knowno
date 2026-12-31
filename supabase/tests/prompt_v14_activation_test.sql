@@ -1,6 +1,6 @@
--- The activation of prompt v13 (20261227120000_activate_prompt_v13.sql, ADR 0363): each plan is
--- served prompt_v13.ts's text on the provider and model it had, a draft stays, no saved version or
--- configuration changes, and `private.revert_prompt_v13()` serves each plan what it was served
+-- The activation of prompt v14 (20261227180000_activate_prompt_v14.sql, ADR 0363): each plan is
+-- served prompt_v14.ts's text on the provider and model it had, a draft stays, no saved version or
+-- configuration changes, and `private.revert_prompt_v14()` serves each plan what it was served
 -- before, leaving a plan an admin has configured since.
 begin;
 select plan(15);
@@ -14,18 +14,18 @@ language sql stable as $$
   join private.ai_configurations as c on c.id = l.configuration_id
   where l.label = 'active'
 $$;
-create temp table v13 as
-  select v.id, v.text from private.prompt_versions as v where v.note = 'prompt v13 (ADR 0363)';
+create temp table v14 as
+  select v.id, v.text from private.prompt_versions as v where v.note = 'prompt v14 (ADR 0363)';
 
-select is((select count(*) from v13)::int, 1, 'the migration saves one version');
-select ok((select text from v13) like 'You turn study material into flashcards%'
-  and (select text from v13) like '%# Cards not to make%', 'which holds the prompt');
+select is((select count(*) from v14)::int, 1, 'the migration saves one version');
+select ok((select text from v14) like 'You turn study material into flashcards%'
+  and (select text from v14) like '%# Cards not to make%', 'which holds the prompt');
 select results_eq($$select plan, prompt_version_id from pg_temp.active() order by plan$$,
-  $$select p.plan, v13.id from v13, (values ('free'), ('max'), ('pro'), ('special')) as p (plan)$$,
+  $$select p.plan, v14.id from v14, (values ('free'), ('max'), ('pro'), ('special')) as p (plan)$$,
   'every plan is served it');
 
 -- As production may be: a plan on another provider, model and version, and a draft.
-select private.revert_prompt_v13();
+select private.revert_prompt_v14();
 with c as (
   insert into private.ai_configurations (plan, provider, model, prompt_version_id) values
     ('free', 'openrouter', 'vendor/free-model', 1), ('pro', 'anthropic', 'pro-model', 2)
@@ -47,10 +47,10 @@ create temp table saved as
 select isnt((select prompt_version_id from before where plan = 'free'),
   (select prompt_version_id from before where plan = 'pro'), 'setup: two plans send two versions');
 
-select private.activate_prompt_v13();
+select private.activate_prompt_v14();
 create temp table latest as select max(id) as id from private.prompt_versions;
 select is((select v.text from private.prompt_versions as v, latest where v.id = latest.id),
-  (select text from v13), 'activating again saves the same text as a new version');
+  (select text from v14), 'activating again saves the same text as a new version');
 select results_eq(
   $$select plan, provider, model, prompt_version_id from pg_temp.active() order by plan$$,
   $$select b.plan, b.provider, b.model, latest.id from before as b, latest order by b.plan$$,
@@ -78,23 +78,23 @@ with c as (
 )
 update private.ai_configuration_labels as l set configuration_id = c.id
   from c where l.plan = 'max' and l.label = 'active';
-select private.revert_prompt_v13();
+select private.revert_prompt_v14();
 select results_eq(
   $$select plan, id from pg_temp.active() where plan <> 'max' order by plan$$,
   $$select plan, id from before where plan <> 'max' order by plan$$,
   'the revert serves each plan the configuration it had');
 select results_eq($$select model, prompt_version_id from pg_temp.active() where plan = 'max'$$,
   $$values ('max-later', 1::bigint)$$, 'and leaves the plan an admin configured since');
-select is((select count(*) from private.admin_audit where admin_email = 'migration (prompt v13 reverted)')::int,
+select is((select count(*) from private.admin_audit where admin_email = 'migration (prompt v14 reverted)')::int,
   3, 'recording each plan it changed');
 select is((select count(*) from private.prompt_versions as v, latest where v.id = latest.id)::int, 1,
   'the version stays saved');
-select private.revert_prompt_v13();
-select is((select count(*) from private.admin_audit where admin_email = 'migration (prompt v13 reverted)')::int,
+select private.revert_prompt_v14();
+select is((select count(*) from private.admin_audit where admin_email = 'migration (prompt v14 reverted)')::int,
   3, 'a second revert changes nothing');
 
 set local role authenticated;
-select throws_ok($$select private.revert_prompt_v13()$$, '42501', null, 'no signed-in user can run it');
+select throws_ok($$select private.revert_prompt_v14()$$, '42501', null, 'no signed-in user can run it');
 reset role;
 
 select * from finish();

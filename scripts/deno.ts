@@ -5,7 +5,7 @@
 // read access to supabase/config.toml, which the router's test compares its table with, to
 // supabase/functions/, whose sources one test searches,
 // to tools/eval/ and to the prompt files' copies in SQL, the store's seed, v9's
-// activation and its pgTAP test and v13's activation, which one test compares with the prompt files, and to the
+// activation and its pgTAP test and v14's activation, which one test compares with the prompt files, and to the
 // card-form skills' migration and the markup's, which one test compares with their seed, and to the
 // pictures the phone's test reads too, only: no write,
 // network or environment access, so a test that writes fails. A test in tools/fonts/ runs apart,
@@ -36,7 +36,7 @@ const READS = [
   "supabase/migrations/20261019210000_prompts.sql",
   "supabase/migrations/20261019230003_activate_prompt_v9.sql",
   "supabase/tests/prompt_v9_activation_test.sql",
-  "supabase/migrations/20261227120000_activate_prompt_v13.sql",
+  "supabase/migrations/20261227180000_activate_prompt_v14.sql",
   "supabase/migrations/20261104150000_assistant.sql",
   "supabase/migrations/20261105150000_card_form_skills.sql",
   "supabase/migrations/20261112120000_card_markup_only.sql",

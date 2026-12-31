@@ -1,11 +1,11 @@
 // The prompt store's seed (ADR 0073) is the prompt the function served before the store, so the
 // deploy changes no user's prompt, and v9's activation (ADR 0080) saves prompt_v9.ts's text, which
-// its pgTAP test expects too, and v13's (ADR 0363) prompt_v13.ts's. scripts/deno.ts grants this file
+// its pgTAP test expects too, and v14's (ADR 0363) prompt_v14.ts's. scripts/deno.ts grants this file
 // read access to those four SQL files alone.
 import assert from "node:assert/strict";
 import { SYSTEM_PROMPT } from "./prompt_v8.ts";
 import { SYSTEM_PROMPT as V9 } from "./prompt_v9.ts";
-import { SYSTEM_PROMPT as V13 } from "./prompt_v13.ts";
+import { SYSTEM_PROMPT as V14 } from "./prompt_v14.ts";
 
 const MIGRATION = "supabase/migrations/20261019210000_prompts.sql";
 
@@ -38,11 +38,11 @@ Deno.test("v9's activation saves prompt v9's text, and its pgTAP test expects it
   }
 });
 
-Deno.test("v13's activation saves prompt v13's text, character for character", async () => {
+Deno.test("v14's activation saves prompt v14's text, character for character", async () => {
   const text = await quoted(
-    "supabase/migrations/20261227120000_activate_prompt_v13.sql",
+    "supabase/migrations/20261227180000_activate_prompt_v14.sql",
   );
-  assert.equal(text, V13);
+  assert.equal(text, V14);
   // Control: another prompt is not equal, so the comparison reads the text.
   assert.notEqual(text, V9);
 });

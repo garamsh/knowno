@@ -6,8 +6,8 @@
 begin;
 select plan(13);
 
--- The state before prompt v13's activation, which prompt_v13_activation_test.sql covers.
-select private.revert_prompt_v13();
+-- The state before prompt v14's activation, which prompt_v14_activation_test.sql covers.
+select private.revert_prompt_v14();
 
 -- An OpenRouter key in Vault, so the plans' OpenRouter configurations can be served (ADR 0162).
 insert into private.provider_keys (provider, secret_id, last_four)
