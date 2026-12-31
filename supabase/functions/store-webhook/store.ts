@@ -1,9 +1,11 @@
 /**
  * The two RevenueCat secrets in Vault and the store grant, through `public.store_secrets` and
- * `public.apply_store_entitlement` (ADR 0241).
+ * `public.apply_store_entitlement` (ADR 0241), and the record of a payment through
+ * `public.record_store_payments` (ADR 0365).
  */
 
 import { type SupabaseDeps, SupabaseError } from "../_shared/auth.ts";
+import type { Payment } from "./payments.ts";
 
 /** What Vault holds, each null while the owner has set none. */
 export type Secrets = {
@@ -90,6 +92,18 @@ export async function apply(
     return answer;
   }
   throw new SupabaseError("apply_store_entitlement answered another outcome");
+}
+
+/**
+ * Writes [payments] of [userId] into the records kept by law (ADR 0365). Throws [SupabaseError] when
+ * the database cannot be reached or does not take them.
+ */
+export async function record(
+  userId: string,
+  payments: readonly Payment[],
+  deps: SupabaseDeps,
+): Promise<void> {
+  await rpc("record_store_payments", { user_id: userId, payments }, deps);
 }
 
 /**
