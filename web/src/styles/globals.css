@@ -89,6 +89,7 @@
   --radius-previous: 28px;
   --radius-row: 22px;
   --radius-group: 28px;
+  --radius-settings-group: 14px;
   --radius-button: 24px;
   --radius-chip: 16px;
   --radius-field: 18px;
@@ -211,6 +212,9 @@
   --spacing-cta: 64px;
   --spacing-button: 64px;
   --spacing-field: 50px;
+  --spacing-settings-row: 54px;
+  --spacing-settings-account: 84px;
+  --spacing-avatar: 50px;
   --spacing-search: 48px;
   --spacing-tap-target: 44px;
   --spacing-cover: 56px;
@@ -915,4 +919,19 @@
   from {
     color: var(--grass-from);
   }
+}
+
+/* 설정 and the pages it opens (ADR 0369), as the phone's settingsTheme: its own ground and group
+   colours and the neutral text and lines, on the whole page while one is shown. */
+body:has([data-settings]) {
+  background-color: var(--color-settings-ground);
+}
+
+[data-settings] {
+  --color-ground: var(--color-settings-ground);
+  --color-surface: var(--color-settings-group);
+  --color-ink: var(--color-on-plain);
+  --color-ink-2: var(--color-plain-muted);
+  --color-muted: var(--color-plain-muted);
+  --color-hairline: var(--color-plain-line);
 }

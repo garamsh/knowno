@@ -310,7 +310,7 @@ describe("쪽 고르기", () => {
     await pick(pdfFile());
     await userEvent.click(await screen.findByRole("link", { name: "플러스 알아보기" }));
     await waitFor(() => {
-      expect(testRouter.push.mock.calls).toEqual([["/account"]]);
+      expect(testRouter.push.mock.calls).toEqual([["/account/plan"]]);
     });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(closed).toBe(1);

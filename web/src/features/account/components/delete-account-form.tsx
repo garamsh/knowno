@@ -4,6 +4,7 @@ import { unstable_rethrow } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { Confirm } from "@/design/confirm";
+import { settingsRowClass } from "@/design/settings-list";
 
 import { deleteAccount } from "../actions";
 
@@ -25,7 +26,7 @@ export function DeleteAccountForm({ storePlan }: { storePlan: boolean }) {
           setError(null);
           setOpen(true);
         }}
-        className="pressable flex min-h-button items-center justify-between gap-3 rounded-group px-4 py-3 text-left text-body-strong text-dont-know-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
+        className={`pressable ${settingsRowClass} text-dont-know-text`}
       >
         계정 삭제
       </button>

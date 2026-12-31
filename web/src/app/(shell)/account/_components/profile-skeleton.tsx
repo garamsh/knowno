@@ -1,23 +1,29 @@
+import { settingsGroupClass } from "@/design/settings-list";
 import { Skeleton, SkeletonLine } from "@/design/skeleton";
 
 /**
- * The settings page while the session is read: the 내 플랜 group's two rows and the line under them, the 계정 group with the email and sign-out,
- * the AI 연결 group's three rows and the 화면 group's three rows, in their sizes.
+ * A settings page while the session is read: groups of [rows] rows, in their sizes, the first
+ * row as high as the account's card on 설정's first page, [account].
  */
-export function ProfileSkeleton() {
+export function ProfileSkeleton({
+  rows = [1, 2, 3],
+  account = false,
+}: {
+  rows?: number[];
+  account?: boolean;
+}) {
   return (
-    <Skeleton status="설정을 불러오는 중이에요." className="flex flex-col gap-section-gap">
-      {[2, 2, 3, 3].map((rows, section) => (
-        <div key={section} className="flex flex-col gap-2">
-          <SkeletonLine text="text-section" width="w-10" />
-          <div className="flex flex-col divide-y divide-hairline rounded-group bg-surface">
-            {Array.from({ length: rows }, (_, row) => (
-              <span key={row} className="flex min-h-button items-center px-4 py-3">
-                <SkeletonLine text="text-body" width="w-1/3" />
-              </span>
-            ))}
-          </div>
-          {section === 0 && <SkeletonLine text="text-caption" width="w-2/3" />}
+    <Skeleton status="설정을 불러오는 중이에요." className="flex flex-col gap-5">
+      {rows.map((count, group) => (
+        <div key={group} className={settingsGroupClass}>
+          {Array.from({ length: count }, (_, row) => (
+            <span
+              key={row}
+              className={`flex items-center px-4 py-3 ${account && group === 0 ? "min-h-settings-account" : "min-h-settings-row"}`}
+            >
+              <SkeletonLine text="text-settings-row" width="w-1/3" />
+            </span>
+          ))}
         </div>
       ))}
     </Skeleton>

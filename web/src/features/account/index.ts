@@ -8,5 +8,5 @@ export { DeleteAccountForm } from "./components/delete-account-form";
 export { SignOutForm } from "./components/sign-out-form";
 export type { Session } from "@/supabase/session";
 export { AiLocked } from "./components/ai-locked";
-export { MyPlan } from "./components/my-plan";
+export { MyPlan, planName } from "./components/my-plan";
 export { mcpLocked, readMyPlan, type MyPlan as MyPlanRead } from "./read-my-plan";

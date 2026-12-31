@@ -73,7 +73,7 @@ export function AddingSheet({
               <span className="block text-ink-2">{usedUp.body}</span>
             </p>
             {allowance?.kind === "limited" && allowance.free && (
-              <Link href="/account" className={look}>
+              <Link href="/account/plan" className={look}>
                 플러스 알아보기
               </Link>
             )}
