@@ -2716,11 +2716,7 @@ void main() {
         await study.dontKnow();
 
         expect(shownText('1 / 2'), findsOneWidget);
-        expect(markedBlanksUnder(_previousCard), [
-          'France',
-          'Paris',
-          'France',
-        ]);
+        expect(markedBlanksUnder(_previousCard), ['France', 'Paris', 'France']);
       },
     );
 
