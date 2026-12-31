@@ -3,7 +3,7 @@ import 'account_state.dart';
 /// How long one payment of a package covers.
 enum PlusPeriod { month, year }
 
-/// A package the purchase sheet sells, with the price the store gives.
+/// A package the Plus page sells, with the price the store gives.
 final class PlusPackage {
   const PlusPackage({
     required this.period,
@@ -61,6 +61,13 @@ final class PurchaseFailed extends PurchaseOutcome {
 /// How a restore ended.
 enum RestoreOutcome { restored, failed }
 
+/// The store of the device 플러스 was bought in.
+enum PlusStore { appStore, googlePlay }
+
+/// How asking for a refund ended: the store took the request, which it then
+/// decides, the user left the store's sheet, or no request could be made.
+enum RefundOutcome { requested, cancelled, failed }
+
 /// The store the app buys through, behind the app's own interface so no test
 /// meets the real SDK.
 abstract interface class PurchaseStore {
@@ -92,6 +99,18 @@ abstract interface class PurchaseStore {
 
   /// Where the store manages the subscription, or null when it names none.
   Future<Uri?> managementUrl();
+
+  /// The device's store, where the signed-in user's 플러스 was bought in it;
+  /// null where it was bought in another, or it is not known. Never throws.
+  Future<PlusStore?> boughtHere();
+
+  /// How often the signed-in user's 플러스 is paid for; null where it is not one
+  /// of the packages this store sells, or not known. Never throws.
+  Future<PlusPeriod?> heldPeriod();
+
+  /// Opens the App Store's own sheet to ask for a refund of 플러스, bought
+  /// there. Never throws.
+  Future<RefundOutcome> requestRefund();
 }
 
 /// The store of a build without a RevenueCat key: it sells nothing, and the
@@ -123,4 +142,13 @@ final class UnavailablePurchaseStore implements PurchaseStore {
 
   @override
   Future<Uri?> managementUrl() async => null;
+
+  @override
+  Future<PlusStore?> boughtHere() async => null;
+
+  @override
+  Future<PlusPeriod?> heldPeriod() async => null;
+
+  @override
+  Future<RefundOutcome> requestRefund() async => RefundOutcome.failed;
 }

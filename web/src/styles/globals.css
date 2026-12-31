@@ -71,6 +71,10 @@
   --color-today-ring: #cf4434;
   --color-streak-number: #2140c0;
   --color-deck-peach: #ffe3dc;
+  --color-plain: #ffffff;
+  --color-on-plain: #17181a;
+  --color-plain-muted: #63666c;
+  --color-plain-line: #e3e4e6;
 
   /* Google's button (GoogleButtonStyle in app/lib/account/src/google_button.dart): its guidelines' colours, not the brand's. */
   --color-google-fill: #ffffff;
@@ -537,6 +541,10 @@
     --color-today-ring: #ff9c8c;
     --color-streak-number: #9cc0ff;
     --color-deck-peach: #4a3330;
+    --color-plain: #121315;
+    --color-on-plain: #f2f3f4;
+    --color-plain-muted: #a4a8af;
+    --color-plain-line: #303338;
     --color-google-fill: #131314;
     --color-google-stroke: #8e918f;
     --color-google-label: #e3e3e3;
@@ -607,6 +615,10 @@
   --color-today-ring: #ff9c8c;
   --color-streak-number: #9cc0ff;
   --color-deck-peach: #4a3330;
+  --color-plain: #121315;
+  --color-on-plain: #f2f3f4;
+  --color-plain-muted: #a4a8af;
+  --color-plain-line: #303338;
   --color-google-fill: #131314;
   --color-google-stroke: #8e918f;
   --color-google-label: #e3e3e3;

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -40,7 +42,11 @@ Finder widgetWithShownText(Type type, String text) =>
   addTearDown(lines.dispose);
   final ends = <int>[];
   for (var offset = 0; offset < plain.length;) {
-    offset = lines.getLineBoundary(TextPosition(offset: offset)).end;
+    // At a line feed the boundary ends where it starts.
+    offset = math.max(
+      offset + 1,
+      lines.getLineBoundary(TextPosition(offset: offset)).end,
+    );
     ends.add(offset);
   }
   return (ends, plain);

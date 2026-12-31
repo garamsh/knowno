@@ -806,13 +806,15 @@ void main() {
         required List<String> says,
         required bool photos,
         bool pdf = false,
+        ExtractionAllowance? bought,
       }) async {
         final db = AppDatabase(NativeDatabase.memory());
         addTearDown(db.close);
         var offers = 0;
+        final client = FakeExtractionClient()..todayAllowance = allowance;
         final imports = PhotoImports(
           pdfs: FakePdfSource(),
-          client: FakeExtractionClient()..todayAllowance = allowance,
+          client: client,
           photos: FakePhotoSource(),
           preferences: await openPreferences(tester),
           store: MemoryImportJobStore(),
@@ -830,7 +832,12 @@ void main() {
           overrides: [
             photoImportsProvider.overrideWithValue(imports),
             photoLimitOfferProvider.overrideWithValue(
-              sold ? (_) async => offers++ : null,
+              sold
+                  ? (_) async {
+                      offers++;
+                      client.todayAllowance = bought ?? allowance;
+                    }
+                  : null,
             ),
           ],
           // Already January in Korea.
@@ -848,7 +855,14 @@ void main() {
         if (!photos && sold) {
           await screens.tap(shownText('Learn about Plus'));
           expect(offers, 1);
-          expect(find.byType(BottomSheet), findsNothing);
+          expect(
+            find.byType(BottomSheet),
+            bought == null ? findsNothing : findsOneWidget,
+          );
+          expect(
+            shownText('Photos'),
+            bought == null ? findsNothing : findsOneWidget,
+          );
         } else {
           expect(shownText('Learn about Plus'), findsNothing);
         }
@@ -905,6 +919,13 @@ void main() {
           "You've used this month's free photo",
           'Available again on February 1',
         ],
+        photos: false,
+      );
+      await check(
+        free(1),
+        sold: true,
+        bought: plus(1),
+        says: ["You've used this month's free photo"],
         photos: false,
       );
       await check(

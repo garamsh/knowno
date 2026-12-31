@@ -277,7 +277,12 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
       case AddCardWay.pdf:
         await _import(pdfImportProvider);
       case AddCardWay.plus:
+        // Once the plan bought there leaves photos, the ways to add a card
+        // are offered again, with them.
         await offer?.call(aboveMenu(context));
+        if (imports != null && await imports.readLeft() && mounted) {
+          await _addCard();
+        }
       case AddCardWay.spreadsheet:
         await importFromSpreadsheet(aboveMenu(context), widget.deck.id);
       case AddCardWay.byHand:

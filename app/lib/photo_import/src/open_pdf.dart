@@ -24,43 +24,58 @@ final class OpenPdf {
 
 /// Lets the user pick a PDF and opens it, saying over [context] why one cannot
 /// be opened and offering another; one over the plan's size is not opened at
-/// all. Null once the user picks none, or goes on to [onLearnPlus], the offer
-/// of a plan that takes larger ones, where one is made.
+/// all, unless the plan bought in [onLearnPlus], the offer of one that takes
+/// larger ones, takes it. Null once the user picks none, or closes that offer
+/// with the plan as it was.
 Future<OpenPdf?> pickPdf(
   BuildContext context,
   PhotoImports imports, {
   required Future<void> Function(BuildContext)? onLearnPlus,
 }) async {
   final l10n = AppLocalizations.of(context);
+  PickedPdf? kept;
   while (true) {
     final allowance = imports.allowance;
     (String, String) said;
-    var offer = onLearnPlus;
+    // The file too large for the plan, kept while a plan that takes it is
+    // offered.
+    PickedPdf? large;
     try {
-      final picked = await imports.pdfs.pick();
+      final picked = kept ?? await imports.pdfs.pick();
+      kept = null;
       if (picked == null) return null;
       final most = allowance?.pdf?.megabytes;
       if (most == null || picked.bytes <= most * _megabyte) {
         final pages = await picked.open();
         return OpenPdf(picked.name, pages);
       }
-      await picked.forget();
       said = _tooLarge(l10n, picked.bytes, most, allowance!);
-      if (!allowance.single) offer = null;
+      if (allowance.single && onLearnPlus != null) {
+        large = picked;
+      } else {
+        await picked.forget();
+      }
     } on PdfRefused catch (refused) {
-      offer = null;
       said = switch (refused.refusal) {
         PdfRefusal.password => (l10n.pdfPassword, l10n.pdfPasswordBody),
         PdfRefusal.unreadable => (l10n.pdfUnreadable, l10n.pdfUnreadableBody),
       };
     }
-    if (!context.mounted) return null;
-    final next = await _showRefused(context, said, offersPlus: offer != null);
-    if (!context.mounted || next == null) return null;
-    if (next == _Next.plus) {
-      await offer?.call(context);
-      return null;
+    final next = context.mounted
+        ? await _showRefused(context, said, offersPlus: large != null)
+        : null;
+    if (next == _Next.plus && context.mounted) {
+      await onLearnPlus!(context);
+      await imports.readLeft();
+      final most = imports.allowance?.pdf?.megabytes;
+      if (context.mounted &&
+          (most == null || large!.bytes <= most * _megabyte)) {
+        kept = large;
+        continue;
+      }
     }
+    await large?.forget();
+    if (next != _Next.another || !context.mounted) return null;
   }
 }
 
