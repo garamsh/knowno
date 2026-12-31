@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 
 import { call, failureMessages, parseUserId } from "./action-call";
-import { giftLimits } from "./gift-terms";
+import { giftLimits, giftUnanswered } from "./gift-terms";
 
 /**
  * What the gift form shows after an attempt. An `unsettled` one got no answer about the gift, so it
@@ -58,11 +58,13 @@ export async function giveGift(form: FormData): Promise<GiveGiftState> {
   });
   if ("failure" in result) {
     // A refusal of the caller gave nothing; any other failure may have given.
-    const outcome = result.failure === "rejected" ? "refused" : "unsettled";
-    return { message: failureMessages[result.failure], outcome };
+    if (result.failure === "rejected") {
+      return { message: failureMessages.rejected, outcome: "refused" };
+    }
+    return { message: giftUnanswered, outcome: "unsettled" };
   }
   const answer = typeof result.data === "string" ? answers[result.data] : undefined;
-  if (answer === undefined) return refusedHere(failureMessages.unreadable);
+  if (answer === undefined) return refusedHere(giftUnanswered);
   if (result.data === "given") refresh();
   const outcome = result.data === "given" || result.data === "reauth" ? result.data : "refused";
   return { message: answer, outcome };

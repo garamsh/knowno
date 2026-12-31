@@ -91,3 +91,18 @@ fn a_card_last_answered_after_the_day_is_studied_from_that_answer() {
     let after = studied(&[Some(late)], day(1.0, 0), Model::Fsrs7);
     assert!(after[0].schedule.due > Timestamp(20 * DAY));
 }
+
+#[test]
+fn a_card_missed_as_the_day_ends_is_known_once_after_it() {
+    let last_second = DayAhead {
+        at: Timestamp(11 * DAY - 1),
+        until: Timestamp(11 * DAY + 20 * MINUTE),
+        end: Timestamp(11 * DAY),
+        misses: 1.0,
+        before: 0,
+    };
+    for model in [Model::Fsrs6, Model::Fsrs7] {
+        let cards = studied(&[None], last_second, model);
+        assert_eq!((cards[0].missed, cards[0].answers), (true, 2));
+    }
+}

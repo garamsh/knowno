@@ -86,6 +86,7 @@ export async function read(
   appUserId: string,
   apiKey: string,
   fetchImpl: typeof fetch,
+  seen: (subscriptions: unknown) => void = () => {},
 ): Promise<Entitlement> {
   const response = await fetchImpl(API + encodeURIComponent(appUserId), {
     headers: {
@@ -103,6 +104,8 @@ export async function read(
   if (!isRecord(body) || !isRecord(body.subscriber)) {
     throw new RevenueCatError("RevenueCat answered no subscriber");
   }
+  // Before the entitlements are judged: a payment is kept whatever they say (ADR 0365).
+  seen(body.subscriber.subscriptions);
   const entitlements = body.subscriber.entitlements;
   if (!isRecord(entitlements)) {
     throw new RevenueCatError("RevenueCat answered no entitlements");

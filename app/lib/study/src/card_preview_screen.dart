@@ -4,7 +4,7 @@ import 'package:flutter/material.dart' hide Card;
 
 import '../../deck/deck.dart';
 import '../../design/app_icon.dart';
-import '../../design/screen_skeleton.dart' show ScreenTitle;
+import '../../design/screen_skeleton.dart' show ScreenHeader;
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
@@ -74,93 +74,98 @@ class _CardPreviewScreenState extends State<CardPreviewScreen>
       (true, true) => l10n.previewTapToHide,
     };
     return Scaffold(
-      appBar: AppBar(
-        // Study's top bar's height, so the body below is study's.
-        toolbarHeight: StudyStyle.topBarHeight,
-        leading: IconButton(
-          tooltip: l10n.close,
-          icon: const AppIcon(AppGlyph.close),
-          onPressed: () => Navigator.of(context).maybePop(),
-        ),
-      ),
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final heights = StudyStyle.cardHeights(constraints.maxHeight);
-            final card = Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: StudyStyle.cardMargin,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ScreenHeader(
+              title: l10n.previewCard,
+              leading: IconButton(
+                tooltip: l10n.close,
+                icon: const AppIcon(AppGlyph.close),
+                onPressed: () => Navigator.of(context).maybePop(),
               ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Shorter only where the title leaves it less room.
-                  Flexible(
-                    child: SizedBox(
-                      height: heights.current,
-                      child: Semantics(
-                        button: true,
-                        onTapHint: hint,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: _flip,
-                          child: AnimatedBuilder(
-                            animation: _turn,
-                            builder: (context, _) {
-                              final angle = _turn.value * pi;
-                              final answered = _turn.value >= 0.5;
-                              return Transform(
-                                alignment: Alignment.center,
-                                // Perspective, then the turn; the far side is
-                                // turned once more so it does not read mirrored.
-                                transform: Matrix4.identity()
-                                  ..setEntry(3, 2, 0.001)
-                                  ..rotateY(answered ? angle - pi : angle),
-                                child: answered
-                                    ? Center(
-                                        child: SizedBox(
-                                          height: heights.previous,
-                                          child: GradedCard(
-                                            cells: cells,
-                                            front: front,
-                                            back: back,
-                                            answer: null,
-                                          ),
+            ),
+            // With the header, as high as study's top bar, so the card
+            // below is where study draws it.
+            const SizedBox(height: AppSpace.s8),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final heights = StudyStyle.cardHeights(constraints.maxHeight);
+                  final card = Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: StudyStyle.cardMargin,
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Shorter only where a large text size leaves it less room.
+                        Flexible(
+                          child: SizedBox(
+                            height: heights.current,
+                            child: Semantics(
+                              button: true,
+                              onTapHint: hint,
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: _flip,
+                                child: AnimatedBuilder(
+                                  animation: _turn,
+                                  builder: (context, _) {
+                                    final angle = _turn.value * pi;
+                                    final answered = _turn.value >= 0.5;
+                                    return Transform(
+                                      alignment: Alignment.center,
+                                      // Perspective, then the turn; the far side is
+                                      // turned once more so it does not read mirrored.
+                                      transform: Matrix4.identity()
+                                        ..setEntry(3, 2, 0.001)
+                                        ..rotateY(
+                                          answered ? angle - pi : angle,
                                         ),
-                                      )
-                                    : CardFace(cells: cells, front: front),
-                              );
-                            },
+                                      child: answered
+                                          ? Center(
+                                              child: SizedBox(
+                                                height: heights.previous,
+                                                child: GradedCard(
+                                                  cells: cells,
+                                                  front: front,
+                                                  back: back,
+                                                  answer: null,
+                                                ),
+                                              ),
+                                            )
+                                          : CardFace(
+                                              cells: cells,
+                                              front: front,
+                                            ),
+                                    );
+                                  },
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
+                        const SizedBox(height: AppSpace.s20),
+                        ExcludeSemantics(
+                          child: Text(
+                            keepWords(hint),
+                            textAlign: TextAlign.center,
+                            style: AppType.caption.copyWith(
+                              color: colors.muted,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: AppSpace.s20),
-                  ExcludeSemantics(
-                    child: Text(
-                      keepWords(hint),
-                      textAlign: TextAlign.center,
-                      style: AppType.caption.copyWith(color: colors.muted),
-                    ),
-                  ),
-                ],
+                  );
+                  return card;
+                },
               ),
-            );
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpace.gutter,
-                  ),
-                  child: ScreenTitle(l10n.previewCard),
-                ),
-                Expanded(child: card),
-              ],
-            );
-          },
+            ),
+          ],
         ),
       ),
     );
