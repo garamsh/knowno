@@ -88,7 +88,7 @@ Done once, outside the repository. Labels are RevenueCat's and Apple's and may d
     4. **RevenueCat App Store app.** In the RevenueCat project add an App Store app with the bundle ID `app.knowno`, and upload an In-App Purchase key made in App Store Connect's Users and Access, with its issuer ID. The app buys through StoreKit 2, whose purchases RevenueCat does not record without this key. The key is a secret: it goes to RevenueCat only.
     5. **Server notifications.** Enter RevenueCat's App Store Server Notifications URL in App Store Connect for production and sandbox, version 2; without them a refund can reach RevenueCat only when the user next opens the app.
     6. **Products and entitlement.** Add both products to RevenueCat's Products, attach them to the entitlement `plus` (step 4) and to the packages `$rc_monthly` and `$rc_annual` of `default` (step 5).
-    7. **Public key.** Copy the App Store app's public SDK key (`appl_…`) into `REVENUECAT_APPLE_API_KEY` in `app/config/dev.json`. Nothing else in the repository changes; a build made with it opens purchases on iOS, and one made without it leads nowhere to a purchase.
+    7. **Public key.** Copy the App Store app's public SDK key (`appl_…`) into `REVENUECAT_APPLE_API_KEY` in `app/config/dev.json`. Done; a build made with it opens purchases on iOS.
     8. **Check.** A TestFlight tester buys in the build, the plan shows in `my_plan()`, 구독 관리 opens the App Store's subscriptions, and 구매 복원 restores it.
 
 Merging the function's pull request deploys it; it reads no function secret. To end store purchases, clear both secrets.

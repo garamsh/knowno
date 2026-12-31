@@ -100,7 +100,7 @@ void main() {
     expect(problemsOf(values), isEmpty);
   });
 
-  test('the committed dev configuration sells on Android, and on iOS once its key is there, with public keys alone', () {
+  test('the committed dev configuration sells on iOS and Android with public keys alone', () {
     final values = jsonDecode(
       File('config/dev.json').readAsStringSync(),
     ) as Map<String, Object?>;
@@ -108,7 +108,7 @@ void main() {
     // A public SDK key; a secret one starts with sk_.
     expect(
       values[AccountConfigKey.revenueCatAppleKey],
-      matches(RegExp(r'^(appl_\w+)?$')),
+      matches(RegExp(r'^appl_\w+$')),
     );
     expect(
       values[AccountConfigKey.revenueCatGoogleKey],
