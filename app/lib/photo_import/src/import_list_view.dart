@@ -7,6 +7,7 @@ import '../../design/app_icon.dart';
 import '../../design/app_menu.dart';
 import '../../design/faded_end.dart';
 import '../../design/raised_icon_button.dart';
+import '../../design/side_by_side.dart';
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';

@@ -36,12 +36,15 @@ bool isEmptyBlank(TextStyle style) =>
 
 /// Each blank of a card list's row drawn under [of], by its answer, in
 /// order: a span filled with the hatch's paint (#629).
-List<String> hatchedBlanksUnder(Finder of) {
+List<String> markedBlanksUnder(Finder of) {
   final answers = <String>[];
   for (final element
       in find.descendant(of: of, matching: find.byType(RichText)).evaluate()) {
     (element.widget as RichText).text.visitChildren((span) {
-      if (span is TextSpan && span.style?.background?.shader != null) {
+      if (span is TextSpan &&
+          hiddenFills.contains(
+            span.style?.backgroundColor?.withValues(alpha: 1),
+          )) {
         answers.add(blankAnswer(span.text ?? ''));
       }
       return true;
@@ -50,12 +53,12 @@ List<String> hatchedBlanksUnder(Finder of) {
   return answers;
 }
 
-/// How many empty blanks study's cards draw under [of] as a box on the
-/// hatch, with no answer in it (#635).
+/// How many empty blanks study's cards draw under [of] as a box filled,
+/// with no answer in it (#635).
 int boxedBlanksUnder(Finder of) {
   final boxes = find.descendant(
     of: of,
-    matching: find.byKey(const Key('hatchedBlank')),
+    matching: find.byKey(const Key('emptyBlank')),
   );
   for (final box in boxes.evaluate()) {
     final decorations = <Decoration>[];
@@ -64,7 +67,19 @@ int boxedBlanksUnder(Finder of) {
         decorations.add(decoration);
       }
     });
-    expect(decorations.single, isA<HatchDecoration>(), reason: 'on the hatch');
+    expect(decorations.single, predicate(isHidden), reason: 'filled');
   }
   return boxes.evaluate().length;
 }
+
+/// The colours what study hides is marked with, in either theme (ADR 0370).
+final hiddenFills = {
+  for (final theme in [lightTheme, darkTheme]) ...[
+    theme.extension<AppColors>()!.hidden,
+    theme.extension<AppColors>()!.hiddenBox,
+  ],
+};
+
+/// Whether [decoration] is such a mark.
+bool isHidden(Object? decoration) =>
+    decoration is BoxDecoration && hiddenFills.contains(decoration.color);

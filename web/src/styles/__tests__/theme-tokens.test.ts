@@ -104,18 +104,6 @@ function dartGoogleColors(set: "light" | "dark"): Map<string, string> {
   );
 }
 
-describe("the card list's hatch (#629)", () => {
-  it("is AppHatch's: hatch-stripe over hatch, half of each period, at 135 degrees", () => {
-    const period = Number(/static const period = ([\d.]+);/.exec(dartClass("AppHatch"))?.[1]);
-    // Control: theme.dart states the period the app draws.
-    expect(period).toBe(12);
-    const hatch = /@utility hatch \{([^}]*)\}/.exec(globalsCss)?.[1]?.replace(/\s+/g, " ") ?? "";
-    expect(hatch).toContain(
-      `repeating-linear-gradient( 135deg, var(--color-hatch) 0 ${String(period / 2)}px, var(--color-hatch-stripe) ${String(period / 2)}px ${String(period)}px )`,
-    );
-  });
-});
-
 describe("the web's Google button tokens", () => {
   it("are GoogleButtonStyle's light colours, the guidelines' white button", () => {
     // Control: google_button.dart's light button is the guidelines' fill, stroke and label.

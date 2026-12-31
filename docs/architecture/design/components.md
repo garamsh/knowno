@@ -8,7 +8,7 @@ The shared components of the phone and the web: which one draws each UI job, whe
 
 - `app/lib/design/` is the app's foundation of shared, domain-free components, one file per component, tested under `app/test/design/` ([ADR 0021](../adr/0021-type-and-spacing-scales-and-a-shared-component-layer.md), [ADR 0039](../adr/0039-name-every-top-level-folder-by-its-responsibility-compose-across-domains-in-a-home-shell-and-keep-seams-off-screens.md), [`structure.md`](../structure.md)). It imports no domain and holds nothing one domain alone uses. It holds `app_button.dart`, `app_chip.dart`, `app_choice.dart`, `app_list_row.dart`, `app_menu.dart`, `app_raised.dart`, `app_search_field.dart`, `app_section_label.dart`, `app_sheet.dart`, `app_text_field.dart`, `bottom_actions.dart`, `dashed_outline.dart`, `faded_end.dart`, `keyboard_dismissal.dart`, `mascot.dart`, `mascot_drawings.dart`, `round_check.dart`, `theme.dart`, `theme_choice.dart` and `word_break.dart`.
 - `web/src/design/` is the web's foundation ([`web.md`](../web.md)), one file per component or helper that two or more features or routes draw through; [`structure.md`](../structure.md) §Top-level folders is the one list of its files.
-- A piece one domain or feature alone uses stays in it: `CardText` and `HatchedBox` in `deck` ([`deck.md`](../deck.md)); `ListMessage` in `sharing`; `GoogleButtonStyle` in `account` ([`theme.md`](theme.md)); `ListHeaderActions` in `app/lib/home/src/list_header.dart`, which `home` alone draws today.
+- A piece one domain or feature alone uses stays in it: `CardText` and `HiddenBox` in `deck` ([`deck.md`](../deck.md)); `ListMessage` in `sharing`; `GoogleButtonStyle` in `account` ([`theme.md`](theme.md)); `ListHeaderActions` in `app/lib/home/src/list_header.dart`, which `home` alone draws today.
 
 ### One component per job
 
@@ -36,7 +36,8 @@ A screen draws each job through the component named here, not from Material widg
 | A group of rows | `AppGroup`, `SliverAppGroup` for a long list | the `group` radius and hairlines per site |
 | A section label over a group | `AppSectionLabel` | `Section` |
 | A chip, status or action | `AppChip`, `AppChip.action`; tones `AppChipTone`, `knowTint` the green tint of a gain | `Chip`, in `AppChipTone`'s tones and `knowTint` |
-| What study hides, in a card list's row | `HatchedBox` (`deck`), on `AppHatch` | the `hatch` utility |
+| An added part study hides, in a card list's row | `HiddenBox` (`deck`), on `hidden` | `HiddenBox` in `whole-card.tsx` |
+| A card's front and answer side by side, in a card list and the list of cards just made | `SideBySide` (`design/side_by_side.dart`) | `SideBySide` (`side-by-side.tsx`) |
 | An outline that is not an object, a place to come | `DashedOutline` (`study`, which alone draws one since 홈's week card went, ADR 0193): its place for the previous card | per site |
 | A read failure with "다시 시도" | `SliverEmptyState` with a secondary action where the whole list is missing; `ListMessage` (`sharing`) in place of a public deck's cards | `ReadFailureMessage`, a sentence over "다시 시도" (`RetryButton`), a way to sign in, or nothing more |
 | A skeleton while content loads | none | `Skeleton`, `SkeletonLine` |

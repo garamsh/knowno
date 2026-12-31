@@ -22,7 +22,7 @@ import { addByHand } from "@/testing/add-by-hand";
 import { signedInCookies } from "@/testing/session";
 import { typeSizesOf } from "@/testing/type-sizes";
 import { sensesUnder } from "@/testing/senses";
-import { hatchedBlanksUnder } from "@/testing/whole-cards";
+import { markedBlanksUnder } from "@/testing/whole-cards";
 
 import { Deck } from "../_components/deck";
 import { Study } from "../../../../study/_components/study";
@@ -228,20 +228,17 @@ describe("the deck page", () => {
     expect(screen.queryByText("말랑이를 누르면 언제든 대화할 수 있어요")).not.toBeInTheDocument();
   });
 
-  it("draws the cards as one group of rows, each whole with its back on the hatch, and names the deck once", async () => {
+  it("draws each card in a box of its own, its back beside its front, and names the deck once", async () => {
     await open("d-fr");
 
     const list = within(screen.getByRole("region", { name: "카드" })).getByRole("list");
-    expect(list).toHaveClass("rounded-group", "bg-surface", "divide-y", "divide-hairline");
-    // No row draws a surface or a shadow of its own.
-    for (const row of within(list).getAllByRole("listitem")) {
-      expect(row.querySelector('[class*="bg-surface"], [class*="shadow"]')).toBeNull();
+    for (const item of within(list).getAllByRole("listitem")) {
+      expect(item).toHaveClass("rounded-field", "bg-surface");
     }
-    // The back is drawn after the front, on the hatch, and nothing hides it.
+    // The back is drawn after the front, unmarked, and nothing hides it.
     const row = screen.getByRole("link", { name: "chien, 뒷면 chien back" });
     expect(row).toHaveTextContent(/^chienchien back$/);
-    expect(row.querySelector("[data-hatched]")).toHaveTextContent(/^chien back$/);
-    expect(row.querySelector("[data-hatched]")).toHaveClass("hatch");
+    expect(row.querySelector("[data-hidden-box]")).toBeNull();
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
     // The section label alone above the cards, the count being under the deck's name.
     expect(screen.getByRole("heading", { level: 2, name: "카드 3" })).toBeInTheDocument();
@@ -473,7 +470,7 @@ describe("the deck page", () => {
     ]);
   });
 
-  it("shows a vocabulary card's senses on the hatch, each label in brackets with a gap after it, a part of speech by its short form", async () => {
+  it("shows a vocabulary card's senses, each label in brackets with a gap after it, a part of speech by its short form", async () => {
     postgrest.seed("cards", {
       ...cardRow("c-train", "d-fr", "train", day / 2),
       back: [
@@ -504,7 +501,7 @@ describe("the deck page", () => {
     ]);
   });
 
-  it("shows a whole card's sentence with its blank filled on the hatch", async () => {
+  it("shows a whole card's sentence with its blank filled and marked", async () => {
     postgrest.seed("cards", {
       ...cardRow("c-cloze", "d-fr", "cloze", day / 2),
       front: [{ type: "cloze", v: 2, payload: { text: "The capital of France is {{c1::Paris}}" } }],
@@ -515,7 +512,7 @@ describe("the deck page", () => {
     const filledCard = screen.getByRole("link", {
       name: "The capital of France is 빈칸, 뒷면 The capital of France is Paris",
     });
-    expect(hatchedBlanksUnder(filledCard)).toEqual(["Paris"]);
+    expect(markedBlanksUnder(filledCard)).toEqual(["Paris"]);
   });
 
   it("searches a cloze card's every 칸, revealed, and reads its back after its filled sentence", async () => {
@@ -628,7 +625,7 @@ describe("the deck page", () => {
     const blanked = screen.getByRole("link", {
       name: "Fill it. 빈칸 is blue., 뒷면 Fill it. Sky is blue.",
     });
-    expect(hatchedBlanksUnder(blanked)).toEqual(["Sky"]);
+    expect(markedBlanksUnder(blanked)).toEqual(["Sky"]);
   });
 
   it("has no 뒷면 보기 switch: every back is shown when the page opens", async () => {

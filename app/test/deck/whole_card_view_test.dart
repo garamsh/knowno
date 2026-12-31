@@ -93,15 +93,19 @@ void main() {
         expect(boxedBlanksUnder(card), 1);
         final hatch = tester.widget<DecoratedBox>(
           find.descendant(
-            of: find.byKey(const Key('hatchedBlank')),
+            of: find.byKey(const Key('emptyBlank')),
             matching: find.byType(DecoratedBox),
           ),
         );
         expect(
           hatch.decoration,
-          isA<HatchDecoration>().having((it) => it.colors, 'colors', colors),
+          isA<BoxDecoration>().having(
+            (it) => it.color,
+            'color',
+            colors.hiddenBox,
+          ),
         );
-        final box = tester.getSize(find.byKey(const Key('hatchedBlank')));
+        final box = tester.getSize(find.byKey(const Key('emptyBlank')));
         expect(box.width, AppType.back.fontSize! * blankEms);
         expect(
           box.height,
@@ -124,7 +128,7 @@ void main() {
         themeMode: themeMode,
       );
       expect(boxedBlanksUnder(find.byType(WholeCardView)), 0);
-      expect(hatchedBlanksUnder(find.byType(WholeCardView)), [
+      expect(markedBlanksUnder(find.byType(WholeCardView)), [
         'A much longer answer',
       ]);
     });
@@ -151,7 +155,7 @@ void main() {
         ),
       );
       final box = tester.renderObject<RenderBox>(
-        find.byKey(const Key('hatchedBlank')),
+        find.byKey(const Key('emptyBlank')),
       );
       return MatrixUtils.transformRect(
         box.getTransformTo(null),
@@ -162,7 +166,7 @@ void main() {
     double drawnHintSize() {
       final text = tester.renderObject<RenderParagraph>(
         find.descendant(
-          of: find.byKey(const Key('hatchedBlank')),
+          of: find.byKey(const Key('emptyBlank')),
           matching: find.byType(RichText),
         ),
       );
@@ -412,8 +416,8 @@ void main() {
       expect(styleOf(tester, 'Added').fontWeight, FontWeight.w400);
     });
 
-    testWidgets('in a card list\'s row an added part is secondary, the shown '
-        'part keeping the row\'s size', (tester) async {
+    testWidgets('in a card list\'s row an added part is read in ink at body '
+        'size, the shown part keeping the row\'s size', (tester) async {
       await pumpComponent(
         tester,
         const WholeCardView.listed([glue, blank], style: AppType.label),
@@ -428,9 +432,9 @@ void main() {
                 text,
           )
           .style!;
-      expect(rich('Added').fontSize, AppType.secondary.fontSize);
-      expect(rich('Added').color, AppColors.light.ink2);
-      expect(rich('Added').fontWeight, FontWeight.w400);
+      expect(rich('Added').fontSize, AppType.body.fontSize);
+      expect(rich('Added').color, AppColors.light.ink);
+      expect(rich('Added').fontWeight, AppType.body.fontWeight);
       // Control: the shown part keeps the row's size.
       expect(rich('Title').fontSize, AppType.label.fontSize);
     });

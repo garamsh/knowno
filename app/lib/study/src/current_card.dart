@@ -427,7 +427,7 @@ class _DragFeedback extends StatelessWidget {
 /// sizes at which it fits, from the one its length starts at
 /// ([StudyStyle.frontStart]), scrolling inside where it is taller than the
 /// card at the last (ADR 0123, #635); a whole card's 칸, [cells], in place,
-/// unrevealed, each blank a box on the hatch. The card editor's preview
+/// unrevealed, each blank an empty box. The card editor's preview
 /// draws it too (ADR 0168).
 class CardFace extends StatelessWidget {
   const CardFace({super.key, required this.cells, required this.front});

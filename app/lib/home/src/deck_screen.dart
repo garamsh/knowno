@@ -7,7 +7,6 @@ import '../../deck/deck.dart';
 import '../../design/app_icon.dart';
 import '../../design/app_menu.dart';
 import '../../design/app_button.dart';
-import '../../design/app_list_row.dart';
 import '../../design/app_search_field.dart';
 import '../../design/app_sheet.dart';
 import '../../design/empty_state.dart';
@@ -242,17 +241,18 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
       ),
       SliverPadding(
         padding: const EdgeInsets.only(bottom: AppSpace.s16),
-        sliver: SliverAppGroup(
-          children: [
-            for (final card in rows)
-              CardBackRow(
-                key: ValueKey(card.id),
-                front: card.front,
-                back: card.back,
-                cells: card.cells,
-                onOpen: () => _open(card),
-              ),
-          ],
+        sliver: SliverList.builder(
+          itemCount: rows.length,
+          itemBuilder: (context, index) {
+            final card = rows[index];
+            return CardBackRow(
+              key: ValueKey(card.id),
+              front: card.front,
+              back: card.back,
+              cells: card.cells,
+              onOpen: () => _open(card),
+            );
+          },
         ),
       ),
     ];
