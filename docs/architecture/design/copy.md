@@ -59,7 +59,7 @@ One sentence form per role.
 | An undo bar's message | what went, in -했어요, no period; its action "되돌리기" ([ADR 0174](../adr/0174-undo-every-delete-in-the-card-editor-focus-what-an-add-makes-and-show-what-a-refused-save-refuses.md)) | 칸을 삭제했어요 |
 | A section label | a noun | 계정 · 학습 · 화면 · 카드 |
 
-The study buttons are "시작" on 홈, "학습하기" once the day is done, "이어서 학습" on the finished screen while other notes have cards left, and "이 노트 학습 · n장" on the deck screen ([ADR 0150](../adr/0150-open-on-a-home-of-today-on-the-hero-with-the-notes-in-a-drawer-keep-the-menu-on-a-note-and-make-a-note-on-a-full-screen.md), [ADR 0120](../adr/0120-state-today-s-progress-once-put-every-study-button-in-its-card-name-the-record-plainly-and-draw-photo-import-s-bar-checks-and-moves-as-the-other-screens-do.md)).
+The study buttons are "학습하기" on 홈, "이 노트 학습" on the deck screen and "이어서 학습하기" where a session stops to say something ([ADR 0366](../adr/0366-set-each-day-s-goal-from-the-user-s-own-amount-and-study-on-past-it-with-no-daily-minutes.md)); the web's are "시작", "학습하기" once the day is done, "이어서 학습" and "이 노트 학습 · n장" ([ADR 0150](../adr/0150-open-on-a-home-of-today-on-the-hero-with-the-notes-in-a-drawer-keep-the-menu-on-a-note-and-make-a-note-on-a-full-screen.md), [ADR 0120](../adr/0120-state-today-s-progress-once-put-every-study-button-in-its-card-name-the-record-plainly-and-draw-photo-import-s-bar-checks-and-moves-as-the-other-screens-do.md)).
 
 ## Rationale
 
