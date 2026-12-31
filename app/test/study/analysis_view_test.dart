@@ -14,6 +14,7 @@ import 'package:knowno/study/src/model.dart';
 import 'package:knowno/study/src/analysis_read.dart';
 import 'package:knowno/study/src/providers.dart';
 import 'package:knowno/study/src/scheduler.dart';
+import 'package:knowno/study/src/study_goals.dart';
 import 'package:knowno/study/src/study_repository.dart';
 import 'package:knowno/study/study.dart' show AnalysisView, Model;
 
@@ -246,6 +247,8 @@ void main() {
   testWidgets('the streak ends at a day whose goal was not met', (
     tester,
   ) async {
+    firstGoalDay = DateTime.utc(2026, 10);
+    addTearDown(() => firstGoalDay = neverGoalDay);
     final seed = (await tester.runAsync(
       () => _seed({
         'a': [
