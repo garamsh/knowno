@@ -34,6 +34,8 @@ type Fake = {
   others?: Record<string, unknown>;
   /** What `/auth/v1/user` answers for the token "session-token": a user, or a status. */
   session?: Record<string, unknown> | number;
+  /** A status `record_store_payments` answers instead of taking the payments. */
+  record?: number;
   /** What `store_sync_begin` answers. */
   allowed?: boolean;
   calls: { url: string; headers: Headers; body: unknown }[];
@@ -98,6 +100,12 @@ function respond(
       return Response.json({}, { status: state.apply });
     }
     return Response.json(state.apply);
+  }
+  if (url === `${SUPABASE_URL}/rest/v1/rpc/record_store_payments`) {
+    if (state.record !== undefined) {
+      return Response.json({}, { status: state.record });
+    }
+    return Response.json(1);
   }
   if (url === `https://api.revenuecat.com/v1/subscribers/${USER}`) {
     const read = reads(state).filter((c) => c.url === url).length;
@@ -784,4 +792,157 @@ Deno.test("control: the webhook route is unchanged, taking the Vault value and n
     authorization: "Bearer session-token",
   });
   assert.equal(refused.response.status, 401, "a session is no webhook value");
+});
+
+const BOUGHT = "2026-11-10T12:00:00Z";
+
+/** A subscriber whose App Store subscription was paid for, with what [overrides] says of it. */
+const bought = (overrides: Record<string, unknown> = {}) =>
+  subscriber({ expires_date: FUTURE }, {
+    expires_date: FUTURE,
+    purchase_date: BOUGHT,
+    store: "app_store",
+    store_transaction_id: "1001",
+    is_sandbox: false,
+    ...overrides,
+  });
+
+const records = (state: Fake) =>
+  state.calls.filter((c) => c.url.endsWith("/record_store_payments"));
+
+const payment = {
+  order_number: "1001",
+  store: "app_store",
+  product: "plus_monthly",
+  plan: "pro",
+  paid_at: iso(BOUGHT),
+  expires_at: iso(FUTURE),
+  sandbox: false,
+};
+
+Deno.test("a payment the read tells of is recorded after the plan is applied, with no amount", async () => {
+  const state = fake({ revenuecat: bought() });
+  const { response, logs } = await call(state);
+  assert.equal(response.status, 200);
+  assert.deepEqual(logs, [{
+    outcome: "applied",
+    result: "granted",
+    record: "saved",
+  }]);
+  // One read and the read after the apply: the database makes the two one row.
+  assert.deepEqual(records(state).map((c) => c.body), [{
+    user_id: USER,
+    payments: [payment, payment],
+  }]);
+  assert.ok(
+    state.calls.indexOf(records(state)[0]!) >
+      state.calls.indexOf(applies(state)[0]!),
+  );
+});
+
+Deno.test("an event's amount, and a refund's, are recorded beside the read and never set the plan", async () => {
+  const taken = {
+    type: "RENEWAL",
+    transaction_id: "1001",
+    store: "APP_STORE",
+    product_id: "plus_monthly",
+    purchased_at_ms: Date.parse(BOUGHT),
+    expiration_at_ms: Date.parse(FUTURE),
+    price_in_purchased_currency: 4900,
+    currency: "KRW",
+  };
+  const paidState = fake({ revenuecat: bought() });
+  await call(paidState, event(taken));
+  const sent = (state: Fake) =>
+    (records(state)[0]!.body as { payments: unknown[] }).payments.at(-1);
+  assert.deepEqual(sent(paidState), {
+    ...payment,
+    amount: 4900,
+    currency: "KRW",
+  });
+
+  const refundState = fake({
+    revenuecat: bought({ refunded_at: "2026-11-11T12:00:00Z" }),
+  });
+  await call(
+    refundState,
+    event({
+      ...taken,
+      type: "CANCELLATION",
+      price_in_purchased_currency: -4900,
+    }),
+  );
+  assert.deepEqual(sent(refundState), {
+    ...payment,
+    currency: "KRW",
+    refund_amount: 4900,
+  });
+  assert.equal(
+    (records(refundState)[0]!.body as { payments: { refunded_at?: string }[] })
+      .payments[0]!.refunded_at,
+    iso("2026-11-11T12:00:00Z"),
+  );
+  assert.deepEqual(applies(paidState).map((c) => c.body), [{
+    user_id: USER,
+    plan: "pro",
+    ends_at: iso(FUTURE),
+    renews: true,
+  }]);
+});
+
+Deno.test("a granted, a trial and a family's purchase are no payment; a test purchase says it is one", async () => {
+  for (
+    const none of [
+      { store: "promotional" },
+      { period_type: "trial" },
+      { ownership_type: "FAMILY_SHARED" },
+    ]
+  ) {
+    const state = fake({ revenuecat: bought(none) });
+    await call(state);
+    assert.equal(records(state).length, 0);
+  }
+  const state = fake({ revenuecat: bought({ is_sandbox: true }) });
+  await call(state);
+  const [first] = records(state);
+  assert.equal(
+    (first!.body as { payments: { sandbox: boolean }[] }).payments[0]!.sandbox,
+    true,
+  );
+});
+
+Deno.test("a record that fails leaves the plan on, and answers non-200 so the event is sent again", async () => {
+  const state = fake({ revenuecat: bought(), record: 500 });
+  const { response, logs } = await call(state);
+  assert.equal(response.status, 502);
+  assert.equal(applies(state).length, 1);
+  assert.deepEqual(logs, [{
+    outcome: "unavailable",
+    result: "granted",
+    record: "failed",
+  }]);
+});
+
+Deno.test("the sync route answers the applied plan when the record fails, and writes it the next time", async () => {
+  const session = { id: USER, aud: "authenticated", role: "authenticated" };
+  const failing = fake({ revenuecat: bought(), record: 500, session });
+  const options = { path: "/sync", authorization: "Bearer session-token" };
+  const first = await call(failing, {}, options);
+  assert.equal(first.response.status, 200);
+  assert.deepEqual(first.logs, [{
+    outcome: "applied",
+    result: "granted",
+    record: "failed",
+  }]);
+  const state = fake({ revenuecat: bought(), session, apply: "unchanged" });
+  const next = await call(state, {}, options);
+  assert.equal(next.logs[0]!.record, "saved");
+});
+
+Deno.test("a purchase with no date of payment is passed over and said so, and the plan is applied", async () => {
+  const state = fake({ revenuecat: bought({ purchase_date: null }) });
+  const { response, logs } = await call(state);
+  assert.equal(response.status, 200);
+  assert.equal(records(state).length, 0);
+  assert.equal(logs[0]!.record, "unreadable");
 });

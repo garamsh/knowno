@@ -302,6 +302,7 @@ values
   ('function record_deck_copy(uuid)', 'service_role', 'execute'),
   ('function record_resumed_extraction(bigint, integer, integer, boolean, uuid, integer, integer, integer, boolean)', 'service_role', 'execute'),
   ('function record_screening(uuid, text, text, text, text, jsonb)', 'service_role', 'execute'),
+  ('function record_store_payments(uuid, jsonb)', 'service_role', 'execute'),
   ('function record_triage(uuid, text, text, numeric, text, text, text, text, text, text, bigint, integer, integer, numeric, boolean)', 'service_role', 'execute'),
   ('function record_triage_spend(uuid, text, text, text, text, integer, integer, numeric, boolean)', 'service_role', 'execute'),
   ('function refinement_allowance(uuid[])', 'authenticated', 'execute'),
@@ -390,7 +391,7 @@ with r(role) as (values ('anon'), ('authenticated'), ('service_role'), ('PUBLIC'
 acl as (
   select 'schema ' || n.nspname as object, a.grantee, a.privilege_type as privilege
     from pg_namespace as n, aclexplode(coalesce(n.nspacl, acldefault('n', n.nspowner))) as a
-    where n.nspname in ('public', 'private')
+    where n.nspname in ('public', 'private', 'legal')
   union all
   select case c.relkind when 'S' then 'sequence ' else 'table ' end || c.relname,
       a.grantee, a.privilege_type
