@@ -607,7 +607,8 @@ void main() {
   group("today's progress", () {
     /// The goal, the cards finished and whether the day is met.
     Future<(int, int, bool)> shown(_Device device) async {
-      final (:goal, :finished, :met, minutes: _) = await device.progress();
+      final (:goal, :finished, :met, due: _, minutes: _) = await device
+          .progress();
       return (goal, finished, met);
     }
 
@@ -685,6 +686,7 @@ void main() {
         finished: 0,
         met: false,
         minutes: 0,
+        due: 0,
       ));
       await storeGoal(
         none.db,
@@ -715,7 +717,8 @@ void main() {
       for (final card in await device.cards.listDatedCards(french)) {
         if (card.id.value != today) await device.cards.deleteCard(card.id);
       }
-      final (:goal, :finished, :met, minutes: _) = await device.progress();
+      final (:goal, :finished, :met, due: _, minutes: _) = await device
+          .progress();
       expect((goal, finished, met), (1, 1, true));
       await device.study.saveGoal(
         DayGoal.counted(
@@ -872,7 +875,13 @@ void main() {
           );
         }
 
-        final (:goal, :finished, :met, :minutes) = await readDayProgress(
+        final (
+          :goal,
+          :finished,
+          :met,
+          due: _,
+          :minutes,
+        ) = await readDayProgress(
           DeckRepository(db, clock: () => now, newId: () => 'unused'),
           StudyRepository(db, newId: () => 'unused'),
           now,

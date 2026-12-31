@@ -10,10 +10,16 @@ import 'study_repository.dart';
 import 'study_time.dart';
 
 /// Today's goal over every deck (ADR 0366): how many cards it holds; how many
-/// distinct cards were answered today, past the goal too; whether the day is
-/// met; and the whole minutes the goal takes, null where too few answers tell
+/// distinct cards were answered today, past the goal too; how many reviews the
+/// day had due as it started; whether the day is met; and the whole minutes the goal takes, null where too few answers tell
 /// them.
-typedef DayProgress = ({int goal, int finished, bool met, int? minutes});
+typedef DayProgress = ({
+  int goal,
+  int finished,
+  int due,
+  bool met,
+  int? minutes,
+});
 
 /// The [DayProgress] of the study day holding [now], from what is stored,
 /// writing nothing.
@@ -45,15 +51,16 @@ Future<DayProgress> readDayProgress(
   final goals = await repository.goals();
   final day = goalDay(studyDateOf(start, offsetAt));
   final stored = goals[day];
+  final due = dueCountsOf(
+    states,
+    start: start,
+    answered: answered,
+    reviewed: earlier.length,
+    offsetAt: offsetAt,
+  );
   final goal = dailyGoalOf(
     await readStudyDays(repository, start, offsetAt),
-    due: dueCountsOf(
-      states,
-      start: start,
-      answered: answered,
-      reviewed: earlier.length,
-      offsetAt: offsetAt,
-    ),
+    due: due,
     unstarted:
         newCards(cards, states).length + answered.length - earlier.length,
     reachedAll: _reachedAll(goals.values, before: day),
@@ -67,6 +74,7 @@ Future<DayProgress> readDayProgress(
   return (
     goal: goal.cards,
     finished: finished,
+    due: due.today,
     met:
         (stored?.met ?? false) ||
         finished > 0 && (!goal.reviewsDue || finished >= goal.cards),

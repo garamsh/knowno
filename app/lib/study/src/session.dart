@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 
 import '../../deck/deck.dart';
 import '../../database/database.dart' show ScheduleModelRow;
-import 'daily_goal.dart';
 import 'day_progress.dart';
 import 'failure.dart';
 import 'model.dart';
@@ -468,7 +467,7 @@ class StudySession extends ChangeNotifier {
     final backlogDone = _backlog.remove(card.id) && _backlog.isEmpty;
     if (before < _goal && _finished >= _goal) {
       _moment = SessionMoment.goalReached;
-    } else if (backlogDone) {
+    } else if (backlogDone && _queue.isNotEmpty) {
       _moment = SessionMoment.backlogDone;
     }
     _meet();
@@ -650,34 +649,10 @@ class StudySession extends ChangeNotifier {
         _offsetAt,
       );
       _goal = progress.goal;
-      final every = await cards.everyDeck();
-      final ids = every == null
-          ? const <CardId>{}
-          : {
-              for (final card in (await readDatedCards(
-                every,
-                cards,
-                _repository,
-              )).$1)
-                card.id,
-            };
-      _answeredInDay = {
-        for (final stored in storedSince)
-          if (ids.contains(stored.card)) stored.card,
-      };
-      final allStates = await _repository.allStates();
-      final earlier = await _repository.latestAnswersBefore(
-        _answeredInDay.toList(),
-        start,
-      );
-      final due = dueCountsOf(
-        allStates,
-        start: start,
-        answered: _answeredInDay,
-        reviewed: earlier.length,
-        offsetAt: _offsetAt,
-      );
-      _reviewsDue = due.today > 0;
+      // A card answered and since deleted still counts, as [readDayProgress]
+      // counts it.
+      _answeredInDay = {for (final stored in storedSince) stored.card};
+      _reviewsDue = progress.due > 0;
       final days = await readRecentDays(
         _repository,
         now,
@@ -706,7 +681,7 @@ class StudySession extends ChangeNotifier {
         _random,
       );
       _queue.addAll(ordered);
-      if (due.today > _goal) {
+      if (progress.due > _goal) {
         _backlog.addAll([
           for (final card in ordered)
             if (states.containsKey(card.id)) card.id,

@@ -5,10 +5,12 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
+import 'package:knowno/study/src/day_progress.dart';
 import 'package:knowno/study/src/model.dart';
 import 'package:knowno/study/src/rust/api/engine.dart';
 import 'package:knowno/study/src/scheduler.dart';
 import 'package:knowno/study/src/session.dart';
+import 'package:knowno/study/src/study_goals.dart';
 import 'package:knowno/study/src/study_repository.dart';
 import 'package:knowno/study/src/queue.dart';
 
@@ -224,6 +226,8 @@ List<String> _answerAll(StudySession session) {
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  setUp(() => firstGoalDay = DateTime.utc(2026, 9));
+  tearDown(() => firstGoalDay = neverGoalDay);
 
   test('a session takes the due cards, then the new ones oldest first, then the others least likely recalled first, each once', () async {
     final deck = await _Deck.open(['due', 'likely', 'unlikely', 'n1', 'n2']);
@@ -315,6 +319,51 @@ void main() {
       expect(moments, [SessionMoment.goalReached, SessionMoment.backlogDone]);
       session.goOn();
       expect(_current(session), 'new');
+    },
+  );
+
+  test('an answer to a card since deleted still counts toward the day, as 홈 counts it', () async {
+    final deck = await _Deck.open(_names(30));
+    final first = await deck.session();
+    final front = _current(first);
+    first.answer(_know);
+    await first.settled;
+    await deck.cards.deleteCard((await deck.card(front)).id);
+
+    final session = await deck.session();
+    final home = await readDayProgress(deck.cards, deck.study, _now, _utc);
+    expect(home.finished, 1);
+    expect(_progress(session).finished, home.finished);
+
+    session.answer(_know);
+    await session.settled;
+    final stored = (await deck.study.goals()).values.map((row) => row.finished);
+    expect(stored, everyElement(2));
+  });
+
+  test(
+    'the last card of a backlog with none left after it tells of no backlog',
+    () async {
+      final names = _names(60);
+      final deck = await _Deck.open(names);
+      for (final front in names) {
+        await deck.answer(
+          front,
+          DateTime.utc(2026, 10, 12, 9),
+          duration: _answerTime,
+        );
+      }
+      final session = await deck.session();
+      expect(_progress(session).goal, lessThan(names.length));
+
+      final moments = <SessionMoment>[];
+      for (var i = 0; i < names.length; i++) {
+        session.goOn();
+        session.answer(_know);
+        if (_momentOf(session) case final moment?) moments.add(moment);
+      }
+      expect(moments, [SessionMoment.goalReached]);
+      expect(session.state, isA<SessionAllSeen>());
     },
   );
 

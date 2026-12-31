@@ -155,7 +155,9 @@ class HomeTab extends ConsumerWidget {
           actions: actions,
         );
     return switch (overview) {
-      TodayOverview(progress: (goal: 0, finished: 0, met: _, minutes: _)) =>
+      TodayOverview(
+        progress: (goal: 0, finished: 0, due: _, met: _, minutes: _),
+      ) =>
         _Face(
           mascot: MascotExpression.sleepy,
           title: l10n.homeNoReviews,
@@ -165,7 +167,7 @@ class HomeTab extends ConsumerWidget {
         ),
       // The line keeps its place where it says nothing.
       TodayOverview(:final progress) => switch (progress) {
-        (:final goal, :final finished, met: _, minutes: _)
+        (:final goal, :final finished, due: _, met: _, minutes: _)
             when finished >= goal =>
           count(
             finished,
@@ -173,13 +175,13 @@ class HomeTab extends ConsumerWidget {
             l10n.homeStudied,
             goal == 0 ? ' ' : l10n.homeGoalWas(goal),
           ),
-        (:final goal, finished: 0, met: _, :final minutes) => count(
+        (:final goal, finished: 0, due: _, met: _, :final minutes) => count(
           goal,
           MascotExpression.thinking,
           l10n.homeGoal,
           minutes == null ? ' ' : l10n.homeAbout(minutes),
         ),
-        (:final goal, :final finished, met: _, minutes: _) => count(
+        (:final goal, :final finished, due: _, met: _, minutes: _) => count(
           goal,
           MascotExpression.thinking,
           l10n.homeGoal,
