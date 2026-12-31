@@ -95,8 +95,8 @@ fn study(
     })
 }
 
-/// The answer a card is given after `answers`, every one of the day, or `None` when it is not
-/// shown again.
+/// The answer a card is given after `answers`, or `None` when it is not shown again, as once one
+/// was given past the end of the day.
 fn next_answer(
     before: Option<&Memory>,
     answers: &[Review],
@@ -104,7 +104,8 @@ fn next_answer(
     until: Timestamp,
     model: Model,
 ) -> Result<Option<Review>, Error> {
-    let Some(last) = answers.last() else {
+    // `repeat_at` leaves out an answer given once the day is over, and would set the same time again.
+    let Some(last) = answers.last().filter(|last| day.holds(last.at)) else {
         return Ok(None);
     };
     let after = |seconds: i64| Timestamp(last.at.0.saturating_add(seconds));
