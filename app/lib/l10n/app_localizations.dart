@@ -1057,12 +1057,6 @@ abstract class AppLocalizations {
   /// **'응답을 기기에 저장하지 못했어요. 이 카드의 일정은 그대로예요.'**
   String get answerNotSaved;
 
-  /// Shown when the daily study minutes could not be written to the local database.
-  ///
-  /// In ko, this message translates to:
-  /// **'학습 시간을 기기에 저장하지 못했어요. 다시 시도해 주세요.'**
-  String get settingNotSaved;
-
   /// The finished screen's line under the week when meeting the day's goal grew the grass by a day.
   ///
   /// In ko, this message translates to:
@@ -2311,24 +2305,6 @@ abstract class AppLocalizations {
   /// **'링크를 열지 못했어요. 다시 시도해 주세요.'**
   String get linkNotOpened;
 
-  /// Account screen footer: the app's version.
-  ///
-  /// In ko, this message translates to:
-  /// **'버전 {version}'**
-  String appVersion(String version);
-
-  /// Large in 홈's sky under 오늘 once no card is due or new now; todayStudy is its button.
-  ///
-  /// In ko, this message translates to:
-  /// **'다 했어요'**
-  String get todayDone;
-
-  /// The today card's button when no card is left today: opens the study screen over every deck, on the new cards past today's or on nothing to study.
-  ///
-  /// In ko, this message translates to:
-  /// **'학습하기'**
-  String get todayStudy;
-
   /// The bottom bar's third tab: the study record.
   ///
   /// In ko, this message translates to:
@@ -3001,113 +2977,11 @@ abstract class AppLocalizations {
   /// **'시작하기'**
   String get coachStart;
 
-  /// The title of the sheet that changes the daily study minutes, and the account screen's row.
-  ///
-  /// In ko, this message translates to:
-  /// **'하루 학습 시간'**
-  String get dailyMinutesTitle;
-
-  /// The title of the daily study minutes sheet when it shows once as a first-run step.
-  ///
-  /// In ko, this message translates to:
-  /// **'하루 몇 분 학습할까요?'**
-  String get dailyMinutesFirstTitle;
-
-  /// The daily study minutes sheet's one sentence: how the minutes are used.
-  ///
-  /// In ko, this message translates to:
-  /// **'복습을 먼저 하고, 남는 시간에 새 카드를 시작해요.'**
-  String get dailyMinutesBody;
-
-  /// A choice of daily study minutes in the sheet, and the account row's value.
-  ///
-  /// In ko, this message translates to:
-  /// **'{minutes}분'**
-  String dailyMinutesChoice(int minutes);
-
-  /// Tooltip of the button that lowers the custom minutes by 5.
-  ///
-  /// In ko, this message translates to:
-  /// **'5분 줄이기'**
-  String get dailyMinutesLess;
-
-  /// Tooltip of the button that raises the custom minutes by 5.
-  ///
-  /// In ko, this message translates to:
-  /// **'5분 늘리기'**
-  String get dailyMinutesMore;
-
-  /// The one line in place of the two tiles when the reviews fill the chosen minutes.
-  ///
-  /// In ko, this message translates to:
-  /// **'이 시간은 복습으로 차서 새 카드는 시작하지 않아요'**
-  String get dailyMinutesNoTime;
-
-  /// The one line in place of the two tiles when no card is left unstarted.
-  ///
-  /// In ko, this message translates to:
-  /// **'새 카드는 모두 시작했어요'**
-  String get dailyMinutesAllStarted;
-
-  /// The first-run step's button that keeps the default minutes.
-  ///
-  /// In ko, this message translates to:
-  /// **'건너뛰기'**
-  String get dailyMinutesSkip;
-
   /// The settings screen's section label over the daily study minutes, the front sound's autoplay and the labels.
   ///
   /// In ko, this message translates to:
   /// **'학습'**
   String get settingsStudy;
-
-  /// After the daily study minutes' large number.
-  ///
-  /// In ko, this message translates to:
-  /// **'분'**
-  String get dailyMinutesUnit;
-
-  /// What a screen reader reads for the large number, which opens the keypad.
-  ///
-  /// In ko, this message translates to:
-  /// **'하루 {minutes}분, 눌러서 직접 입력'**
-  String dailyMinutesNumberSemantics(int minutes);
-
-  /// The label a screen reader reads for the number while it is typed.
-  ///
-  /// In ko, this message translates to:
-  /// **'하루 학습 시간(분)'**
-  String get dailyMinutesInput;
-
-  /// Under the typed number when it is outside 5 to 180; saving waits until it is fixed.
-  ///
-  /// In ko, this message translates to:
-  /// **'5분에서 180분 사이로 입력해 주세요'**
-  String get dailyMinutesOutOfRange;
-
-  /// The first tile's label: today's new cards at the chosen minutes.
-  ///
-  /// In ko, this message translates to:
-  /// **'하루 새 카드'**
-  String get dailyMinutesFreshTitle;
-
-  /// The first tile's value: today's new cards at the chosen minutes.
-  ///
-  /// In ko, this message translates to:
-  /// **'약 {count}장'**
-  String dailyMinutesFreshValue(int count);
-
-  /// The second tile's label: the day every unstarted card has been started, over its date.
-  ///
-  /// In ko, this message translates to:
-  /// **'새 카드를 다 시작하는 날'**
-  String get dailyMinutesAllTitle;
-
-  /// The second tile's value when today starts every unstarted card.
-  ///
-  /// In ko, this message translates to:
-  /// **'오늘'**
-  String get dailyMinutesAfterToday;
 
   /// Title of the sheet asked before leaving the card editor with changes.
   ///

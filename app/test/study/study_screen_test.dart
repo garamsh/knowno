@@ -151,9 +151,6 @@ class _StalledRepository implements StudyRepository {
   Future<int?> dailyMinutes() async => defaultDailyMinutes;
 
   @override
-  Future<void> setDailyMinutes(int minutes, {required DateTime at}) async {}
-
-  @override
   Future<Map<CardId, CardState>> allStates() async => {};
 
   @override
@@ -371,7 +368,7 @@ Future<_Study> _open(
     final deck = await deckRepository.createDeck('French');
     // 31 minutes at the pace while no answer is stored: [_quota] new
     // cards a day.
-    await seeding.setDailyMinutes(31, at: created);
+    await storeDailyMinutes(db, 31, at: created);
     // Cards of another deck answered today, which take the day's new cards.
     if (answeredElsewhere > 0) {
       final other = await deckRepository.createDeck('Spanish');

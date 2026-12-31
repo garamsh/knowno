@@ -125,7 +125,7 @@ A refusal is an answer to what a request holds, which sending it again does not 
 
 ### When it runs
 
-- `SyncController` starts a run when an account signs in, at app start and on each resume while signed in, and three seconds after the last of a burst of local writes that left a row unsynced. A study session's answers are such writes, as is a change of the daily study minutes, so the run after a session is the one after its last answer.
+- `SyncController` starts a run when an account signs in, at app start and on each resume while signed in, and three seconds after the last of a burst of local writes that left a row unsynced. A study session's answers are such writes, so the run after a session is the one after its last answer.
 - One run at a time: a trigger during a run starts one more after it.
 - Nothing on the study screen's answer path awaits a run; only sign-out's push and clear do.
 - A failed run is retried after 5 seconds, doubling up to 5 minutes, each wait drawn between half and one and a half times that; a successful run or the retry button restarts the backoff.
@@ -172,7 +172,7 @@ A refusal is an answer to what a request holds, which sending it again does not 
 - `app/test/sync/interrupted_run_test.dart` — a pull of what is new, and a rebuild, cut short at each request, before it is taken and after a push was, and at each statement the device's database runs, as when the app ends there: every one ends, after the next run, with the rows of a run never cut short on the device and the server, each card's memory the fold of its reviews.
 - `app/test/sync/card_memories_test.dart` — a change of model and back, with every due time and review as it was; a memory of fewer reviews, one missing and one without a review put right; a change of model ended by the app at each statement; an answer pushed by an earlier build without a memory; and a run that changes nothing writing and pushing nothing.
 - `app/test/sync/retry_after_client_test.dart` — the wait read from seconds and from a date, cut to its bound, and not taken from a malformed value or another service's answer.
-- `app/test/sync/answer_path_test.dart` — the composed app answers and advances while a run never finishes, and pushes a change of the daily study minutes after the edit delay.
+- `app/test/sync/answer_path_test.dart` — the composed app answers and advances while a run never finishes.
 - `app/test/sync/sync_status_test.dart` — each status on the settings screen's first page and on 계정, the retry, and the tap target and contrast guidelines in both themes.
 - `app/test/sync/supabase_sync_server_test.dart` — a deck push over a substituted HTTP client: a row that says public goes without `visibility` and `published_at`, a private row with both, in two requests; which answers refuse a row and which fail the run; the bytes of each request of a large queue; and reviews the server already holds updated past the time of one request.
 - `app/test/sharing/sharing_server_test.dart`, run by the same script, checks that a run never pulls another account's public deck, that a publish reaches the owner's other device, and that a deck public on the device and never synced is created private on the server, stays synced, and shows private on another device.

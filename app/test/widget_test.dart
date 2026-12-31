@@ -33,7 +33,6 @@ import 'account/fake_account_service.dart';
 import 'photo_import/fakes.dart';
 import 'settle_until.dart';
 import 'sharing/fakes.dart';
-import 'study/minutes_sheet.dart';
 import 'sync/fake_sync_server.dart';
 import 'media/fakes.dart';
 import 'word_breaks.dart';
@@ -107,9 +106,7 @@ void main() {
   /// Composes the app over an in-memory database and theme storage holding
   /// [themeMode] when given, signed in through [account] when given and as a
   /// restored session otherwise, extracting cards through [extraction] with
-  /// a photo import kept in [jobStore], and sharing decks through [sharing];
-  /// the first-run daily minutes step has shown unless [minutesAsked] is
-  /// false.
+  /// a photo import kept in [jobStore], and sharing decks through [sharing].
   Future<void> pumpApp(
     WidgetTester tester, {
     String? themeMode,
@@ -117,7 +114,6 @@ void main() {
     ExtractionClient? extraction,
     ImportJobStore? jobStore,
     SharingServer? sharing,
-    bool minutesAsked = true,
     bool labelsStored = false,
   }) async {
     SharedPreferencesAsyncPlatform.instance =
@@ -125,7 +121,6 @@ void main() {
           'themeMode': ?themeMode,
           studyCoachShownKey: true,
           if (labelsStored) deckStorageKeys.single: _storedLabels,
-          if (minutesAsked) dailyMinutesAskedKey: true,
         });
     final themeStorage = (await tester.runAsync(
       () => SharedPreferencesWithCache.create(
@@ -855,32 +850,6 @@ void main() {
       expect(shownText('Make your first card?'), findsNothing);
       expect(shownText('1 card'), findsOneWidget);
       expect(shownText('Study'), findsOneWidget);
-      await unmountApp(tester);
-    },
-  );
-
-  testWidgets(
-    "the first-run daily minutes step waits for 홈: none over the deck screen or on 분석 when a deck gets its first card, then once on 홈",
-    (tester) async {
-      await pumpApp(tester, minutesAsked: false);
-      await createDeckAndOpen(tester, 'French');
-      await addCard(tester, 'Chat', 'cat');
-      expect(find.byType(BottomSheet), findsNothing);
-
-      // On 분석, 홈 behind it now has a card.
-      await showTab(tester, 'Analysis');
-      expect(find.byType(BottomSheet), findsNothing);
-      // 노트 again shows the deck it opened, over its first screen.
-      await showNotes(tester);
-      expect(find.byType(DeckScreen), findsOneWidget);
-      expect(find.byType(BottomSheet), findsNothing);
-
-      await showTab(tester, 'Home');
-      await waitForPicker(tester);
-      expect(
-        shownText('How many minutes a day will you study?'),
-        findsOneWidget,
-      );
       await unmountApp(tester);
     },
   );

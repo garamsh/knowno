@@ -18,6 +18,7 @@ import '../drift/app_database/generated/schema_v14.dart' as v14;
 import '../media/fakes.dart';
 import 'device.dart';
 import 'fake_sync_server.dart';
+import '../study/study_storage.dart';
 
 const _ada = UserId('00000000-0000-4000-8000-00000000000a');
 
@@ -163,7 +164,7 @@ void main() {
     ];
     await device.answer(cards[1].id, 'good');
     await device.answer(cards[9].id, 'good');
-    await device.study.setDailyMinutes(30, at: device.now);
+    await storeDailyMinutes(device.db, 30, at: device.now);
     final photo = await device.media.addImage(preparedImage(1));
     server.maxRequestBytes = 4000;
 
@@ -392,7 +393,7 @@ void main() {
     compose(editDelay: const Duration(milliseconds: 10));
     final deck = await device.deck.createDeck('French');
     await addCard(deck, 'bad');
-    await device.study.setDailyMinutes(30, at: device.now);
+    await storeDailyMinutes(device.db, 30, at: device.now);
     server.refuses = _check((row) => holds(row, 'bad'));
     controller.start();
     await controller.sync();

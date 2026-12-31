@@ -261,20 +261,6 @@ final class DayLoad {
   );
 }
 
-/// How many study days after today the last of [remaining] never-reviewed
-/// cards is first answered, when today takes [today] more of them and every
-/// later day [perDay]: 0 when today takes them all; null when they are never
-/// all taken, with [perDay] zero and more left than today takes.
-int? daysToStartAll({
-  required int remaining,
-  required int today,
-  required int perDay,
-}) {
-  if (remaining <= today) return 0;
-  if (perDay <= 0) return null;
-  return (remaining - today + perDay - 1) ~/ perDay;
-}
-
 /// [answers] by study day in the zone [offsetAt] gives, oldest first, each
 /// answer counted up to [answerCapMs]. A day without an answer has no total.
 List<StudyDayTotal> totalsOf(

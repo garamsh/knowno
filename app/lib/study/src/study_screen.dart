@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../deck/deck.dart';
 import '../../design/app_notice.dart';
-import 'daily_minutes_sheet.dart';
 import 'study_coach.dart';
 import '../../design/app_icon.dart';
 import '../../design/empty_state.dart';
@@ -49,14 +48,8 @@ enum _CoachStep {
   };
 }
 
-/// Opens a session over [decks] in a [StudyScreen], after the first-run step
-/// that asks for the daily study minutes while it has not shown
-/// ([askDailyMinutesOnce]), so the session takes the minutes chosen.
+/// Opens a session over [decks] in a [StudyScreen].
 Future<void> openStudy(BuildContext context, DeckSelection decks) async {
-  if (askDailyMinutesOnce(context) case final ask?) {
-    await ask;
-    if (!context.mounted) return;
-  }
   await Navigator.of(context)
       .push(MaterialPageRoute<void>(builder: (_) => StudyScreen(decks: decks)));
 }

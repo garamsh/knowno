@@ -115,10 +115,7 @@ void main() {
     Directory? mediaDirectory,
   }) async {
     SharedPreferencesAsyncPlatform.instance =
-        InMemorySharedPreferencesAsync.withData({
-          studyCoachShownKey: true,
-          dailyMinutesAskedKey: true,
-        });
+        InMemorySharedPreferencesAsync.withData({studyCoachShownKey: true});
     final themeStorage = (await tester.runAsync(
       () => SharedPreferencesWithCache.create(
         cacheOptions: const SharedPreferencesWithCacheOptions(

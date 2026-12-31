@@ -11,7 +11,6 @@ import 'package:knowno/design/theme.dart';
 import 'package:knowno/home/home.dart';
 import 'package:knowno/design/home_scene.dart';
 import 'package:knowno/l10n/app_localizations.dart';
-import 'package:knowno/study/study.dart';
 
 import '../app_fonts.dart';
 import '../study/study_storage.dart';
@@ -67,10 +66,7 @@ void main() {
               ];
               final minutes = await setup(db, repository, decks);
               if (minutes != null) {
-                await StudyRepository(
-                  db,
-                  newId: () => 'setting',
-                ).setDailyMinutes(minutes, at: homeNow);
+                await storeDailyMinutes(db, minutes, at: homeNow);
               }
             });
             final storage = await openStudyStorage(tester);

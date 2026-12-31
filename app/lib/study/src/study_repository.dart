@@ -331,25 +331,6 @@ class StudyRepository {
     return row?.dailyMinutes;
   });
 
-  /// Stores [minutes] as the daily study minutes, edited [at] and left for
-  /// sync to push. A failed write throws [SettingNotSaved].
-  Future<void> setDailyMinutes(int minutes, {required DateTime at}) async {
-    try {
-      await _db
-          .into(_db.studySettings)
-          .insertOnConflictUpdate(
-            StudySettingsRow(
-              id: 0,
-              dailyMinutes: minutes,
-              updatedAt: at,
-              dirty: true,
-            ),
-          );
-    } on Exception catch (cause, stackTrace) {
-      Error.throwWithStackTrace(SettingNotSaved(cause), stackTrace);
-    }
-  }
-
   /// Settles the study days before the one holding [now] ([settlePastGoals]),
   /// ahead of the day's first answer, which changes what they are counted from.
   Future<void> settleGoals(DateTime now, UtcOffsetAt offsetAt) =>

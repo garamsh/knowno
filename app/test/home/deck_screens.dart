@@ -114,7 +114,6 @@ class DeckScreens {
     bool stalled = false,
     bool photoImport = false,
     ThemeMode themeMode = ThemeMode.light,
-    bool minutesAsked = true,
     Locale locale = const Locale('en'),
     List<Override> overrides = const [],
     DateTime Function()? clock,
@@ -171,7 +170,7 @@ class DeckScreens {
       GlobalKey<NavigatorState>(),
       db,
     );
-    final storage = await openStudyStorage(tester, minutesAsked: minutesAsked);
+    final storage = await openStudyStorage(tester);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [

@@ -55,7 +55,6 @@ class HomeTab extends ConsumerWidget {
         switch (DeckSelection.of([for (final deck in decks) deck.id])) {
           null => _Home(
             face: _firstRun(context, ref, assistant),
-            cards: false,
             assistant: assistant,
             onSettings: onSettings,
           ),
@@ -67,7 +66,6 @@ class HomeTab extends ConsumerWidget {
                 face: cardless
                     ? _cardless(context, decks)
                     : _face(context, overview, all),
-                cards: !cardless,
                 assistant: assistant,
                 ground: switch (overview) {
                   _ when cardless => null,
@@ -270,7 +268,6 @@ class _AppName extends StatelessWidget {
 class _Home extends StatelessWidget {
   const _Home({
     required this.face,
-    required this.cards,
     required this.assistant,
     this.ground,
     this.grass = 0,
@@ -282,8 +279,6 @@ class _Home extends StatelessWidget {
   /// 말랑이's way in, or null where the app offers no chat.
   final _Assistant? assistant;
 
-  /// Whether any deck holds a card, before which the first-run step waits.
-  final bool cards;
   final Widget? ground;
 
   /// How many days have grown the grass on the ground.
@@ -297,8 +292,6 @@ class _Home extends StatelessWidget {
     final sky = _Sky(
       face: face,
       assistant: assistant,
-      // The first-run step asks for the minutes once a day with cards shows.
-      step: face != null && cards ? const FirstDailyMinutes() : null,
       grass: grass,
       onSettings: onSettings,
     );
@@ -348,20 +341,18 @@ class _Home extends StatelessWidget {
 }
 
 /// The sky, over 홈's scene ([HomeScene]): the app's name and the profile
-/// button under the status bar, below [step], then the [face]'s words centred
+/// button under the status bar, then the [face]'s words centred
 /// in what the mascot leaves, the mascot on the crest of the hill at its foot.
 class _Sky extends StatefulWidget {
   const _Sky({
     required this.face,
     required this.assistant,
-    this.step,
     required this.grass,
     required this.onSettings,
   });
 
   final _Face? face;
   final _Assistant? assistant;
-  final Widget? step;
   final int grass;
   final VoidCallback onSettings;
 
@@ -383,7 +374,7 @@ class _SkyState extends State<_Sky> {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final _Sky(:face, :assistant, :step, :onSettings) = widget;
+    final _Sky(:face, :assistant, :onSettings) = widget;
     final eyebrow = face?.eyebrow;
     final title = face?.title;
     final line = face?.line;
@@ -422,7 +413,6 @@ class _SkyState extends State<_Sky> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ?step,
                 Row(
                   spacing: AppSpace.s8,
                   children: [

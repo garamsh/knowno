@@ -581,9 +581,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get answerNotSaved => '응답을 기기에 저장하지 못했어요. 이 카드의 일정은 그대로예요.';
 
   @override
-  String get settingNotSaved => '학습 시간을 기기에 저장하지 못했어요. 다시 시도해 주세요.';
-
-  @override
   String get finishGrew => '오늘만큼 풀이 자랐어요';
 
   @override
@@ -1350,17 +1347,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get linkNotOpened => '링크를 열지 못했어요. 다시 시도해 주세요.';
 
   @override
-  String appVersion(String version) {
-    return '버전 $version';
-  }
-
-  @override
-  String get todayDone => '다 했어요';
-
-  @override
-  String get todayStudy => '학습하기';
-
-  @override
   String get tabRecord => '분석';
 
   @override
@@ -1783,64 +1769,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get coachStart => '시작하기';
 
   @override
-  String get dailyMinutesTitle => '하루 학습 시간';
-
-  @override
-  String get dailyMinutesFirstTitle => '하루 몇 분 학습할까요?';
-
-  @override
-  String get dailyMinutesBody => '복습을 먼저 하고, 남는 시간에 새 카드를 시작해요.';
-
-  @override
-  String dailyMinutesChoice(int minutes) {
-    return '$minutes분';
-  }
-
-  @override
-  String get dailyMinutesLess => '5분 줄이기';
-
-  @override
-  String get dailyMinutesMore => '5분 늘리기';
-
-  @override
-  String get dailyMinutesNoTime => '이 시간은 복습으로 차서 새 카드는 시작하지 않아요';
-
-  @override
-  String get dailyMinutesAllStarted => '새 카드는 모두 시작했어요';
-
-  @override
-  String get dailyMinutesSkip => '건너뛰기';
-
-  @override
   String get settingsStudy => '학습';
-
-  @override
-  String get dailyMinutesUnit => '분';
-
-  @override
-  String dailyMinutesNumberSemantics(int minutes) {
-    return '하루 $minutes분, 눌러서 직접 입력';
-  }
-
-  @override
-  String get dailyMinutesInput => '하루 학습 시간(분)';
-
-  @override
-  String get dailyMinutesOutOfRange => '5분에서 180분 사이로 입력해 주세요';
-
-  @override
-  String get dailyMinutesFreshTitle => '하루 새 카드';
-
-  @override
-  String dailyMinutesFreshValue(int count) {
-    return '약 $count장';
-  }
-
-  @override
-  String get dailyMinutesAllTitle => '새 카드를 다 시작하는 날';
-
-  @override
-  String get dailyMinutesAfterToday => '오늘';
 
   @override
   String get discardCardTitle => '작성 중인 카드를 버릴까요?';

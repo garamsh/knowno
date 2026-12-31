@@ -13,9 +13,6 @@ const minDailyMinutes = 5;
 /// The most daily study minutes the user can set.
 const maxDailyMinutes = 180;
 
-/// The step the daily minutes' − and + move them by.
-const dailyMinuteStep = 5;
-
 /// How many of the latest study days before today the pace is read from.
 const studyDayWindow = 30;
 
