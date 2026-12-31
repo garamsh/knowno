@@ -90,6 +90,9 @@ abstract final class AppRadius {
   /// The tab bar.
   static const bar = 28.0;
 
+  /// A group of rows in 설정.
+  static const settingsGroup = 14.0;
+
   /// A field, and a button that is its icon alone in a screen's header.
   static const field = 18.0;
 
@@ -108,6 +111,14 @@ abstract final class AppSize {
   /// A flat button's height, and a bar's of the import list.
   static const flatButton = 56.0;
   static const bar = 48.0;
+
+  /// The least a row of 설정 and its account card take, the card's avatar,
+  /// and the icon and chevron of a row.
+  static const settingsRow = 54.0;
+  static const settingsAccount = 84.0;
+  static const avatar = 50.0;
+  static const settingsIcon = 24.0;
+  static const settingsChevron = 17.0;
 
   /// The least a made card takes in a list of them.
   static const cardRow = 52.0;
@@ -373,6 +384,40 @@ abstract final class AppType {
     fontFamily: appFontFamily,
     fontSize: 13,
     height: 18 / 13,
+    fontWeight: FontWeight.w400,
+  );
+
+  /// 설정's own title: 28/36, bold Pretendard. 설정 and the screens it opens
+  /// draw in three sizes of their own, this, [settingsRow] and
+  /// [settingsNote] (ADR 0369).
+  static const settingsTitle = TextStyle(
+    fontFamily: appFontFamily,
+    fontSize: 28,
+    height: 36 / 28,
+    fontWeight: FontWeight.w700,
+  );
+
+  /// The title in the bar of a screen 설정 opens: 17/24, semibold.
+  static const settingsBar = TextStyle(
+    fontFamily: appFontFamily,
+    fontSize: 17,
+    height: 24 / 17,
+    fontWeight: FontWeight.w600,
+  );
+
+  /// A row of 설정: 17/24, regular.
+  static const settingsRow = TextStyle(
+    fontFamily: appFontFamily,
+    fontSize: 17,
+    height: 24 / 17,
+    fontWeight: FontWeight.w400,
+  );
+
+  /// A group's name, a note under it and a row's second line in 설정: 14/21.
+  static const settingsNote = TextStyle(
+    fontFamily: appFontFamily,
+    fontSize: 14,
+    height: 21 / 14,
     fontWeight: FontWeight.w400,
   );
 
@@ -681,6 +726,9 @@ final class AppColors extends ThemeExtension<AppColors> {
     required this.onPlain,
     required this.plainMuted,
     required this.plainLine,
+    required this.settingsGround,
+    required this.settingsGroup,
+    required this.settingsChevron,
   });
 
   /// Light tokens: navy ink on white surfaces over a pale blue ground, each
@@ -753,6 +801,9 @@ final class AppColors extends ThemeExtension<AppColors> {
     onPlain: Color(0xFF17181A),
     plainMuted: Color(0xFF63666C),
     plainLine: Color(0xFFE3E4E6),
+    settingsGround: Color(0xFFF4F4F5),
+    settingsGroup: Color(0xFFFFFFFF),
+    settingsChevron: Color(0xFFB4B7BC),
   );
 
   /// Dark tokens: pale ink on deep navy surfaces, the primary lightened, and
@@ -825,6 +876,9 @@ final class AppColors extends ThemeExtension<AppColors> {
     onPlain: Color(0xFFF2F3F4),
     plainMuted: Color(0xFFA4A8AF),
     plainLine: Color(0xFF303338),
+    settingsGround: Color(0xFF121315),
+    settingsGroup: Color(0xFF1D1F22),
+    settingsChevron: Color(0xFF6C7077),
   );
 
   /// The screen's background, under every surface.
@@ -1016,6 +1070,12 @@ final class AppColors extends ThemeExtension<AppColors> {
   final Color plainMuted;
   final Color plainLine;
 
+  /// 설정's ground, the groups of rows on it, and the chevron at a row's end
+  /// (ADR 0369).
+  final Color settingsGround;
+  final Color settingsGroup;
+  final Color settingsChevron;
+
   /// These colours with the neutral ones in the places of the ground, the
   /// surfaces, the text and the lines, for a screen drawn on [plain].
   AppColors get onPlainGround => copyWith(
@@ -1103,6 +1163,9 @@ final class AppColors extends ThemeExtension<AppColors> {
     Color? onPlain,
     Color? plainMuted,
     Color? plainLine,
+    Color? settingsGround,
+    Color? settingsGroup,
+    Color? settingsChevron,
   }) => AppColors(
     ground: ground ?? this.ground,
     surface: surface ?? this.surface,
@@ -1171,6 +1234,9 @@ final class AppColors extends ThemeExtension<AppColors> {
     onPlain: onPlain ?? this.onPlain,
     plainMuted: plainMuted ?? this.plainMuted,
     plainLine: plainLine ?? this.plainLine,
+    settingsGround: settingsGround ?? this.settingsGround,
+    settingsGroup: settingsGroup ?? this.settingsGroup,
+    settingsChevron: settingsChevron ?? this.settingsChevron,
   );
 
   @override
@@ -1245,6 +1311,9 @@ final class AppColors extends ThemeExtension<AppColors> {
       onPlain: mix(onPlain, other.onPlain),
       plainMuted: mix(plainMuted, other.plainMuted),
       plainLine: mix(plainLine, other.plainLine),
+      settingsGround: mix(settingsGround, other.settingsGround),
+      settingsGroup: mix(settingsGroup, other.settingsGroup),
+      settingsChevron: mix(settingsChevron, other.settingsChevron),
     );
   }
 }
@@ -1266,6 +1335,23 @@ final _darkPlainTheme = _theme(Brightness.dark, AppColors.dark.onPlainGround);
 ThemeData plainTheme(Brightness brightness) => switch (brightness) {
   Brightness.light => _lightPlainTheme,
   Brightness.dark => _darkPlainTheme,
+};
+
+final _lightSettingsTheme = _settingsTheme(Brightness.light, AppColors.light);
+final _darkSettingsTheme = _settingsTheme(Brightness.dark, AppColors.dark);
+
+ThemeData _settingsTheme(Brightness brightness, AppColors colors) => _theme(
+  brightness,
+  colors.onPlainGround.copyWith(
+    ground: colors.settingsGround,
+    surface: colors.settingsGroup,
+  ),
+);
+
+/// The theme of 설정 and the screens it opens, by [brightness].
+ThemeData settingsTheme(Brightness brightness) => switch (brightness) {
+  Brightness.light => _lightSettingsTheme,
+  Brightness.dark => _darkSettingsTheme,
 };
 
 ThemeData _theme(Brightness brightness, AppColors colors) {

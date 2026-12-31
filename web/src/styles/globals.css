@@ -75,6 +75,9 @@
   --color-on-plain: #17181a;
   --color-plain-muted: #63666c;
   --color-plain-line: #e3e4e6;
+  --color-settings-ground: #f4f4f5;
+  --color-settings-group: #ffffff;
+  --color-settings-chevron: #b4b7bc;
 
   /* Google's button (GoogleButtonStyle in app/lib/account/src/google_button.dart): its guidelines' colours, not the brand's. */
   --color-google-fill: #ffffff;
@@ -178,6 +181,20 @@
   --text-card-body: 17px;
   --text-card-body--line-height: 27px;
   --text-card-body--font-weight: 500;
+  /* 설정's own three sizes and the bar's title (AppType.settings*, ADR 0369). */
+  --text-settings-title: 28px;
+  --text-settings-title--line-height: 36px;
+  --text-settings-title--font-weight: 700;
+  --text-settings-bar: 17px;
+  --text-settings-bar--line-height: 24px;
+  --text-settings-bar--font-weight: 600;
+  --text-settings-row: 17px;
+  --text-settings-row--line-height: 24px;
+  --text-settings-row--font-weight: 400;
+  --text-settings-note: 14px;
+  --text-settings-note--line-height: 21px;
+  --text-settings-note--font-weight: 400;
+
   /* Google's button label, GoogleButtonStyle.labelStyle. */
   --text-google: 14px;
   --text-google--line-height: 20px;
@@ -545,6 +562,9 @@
     --color-on-plain: #f2f3f4;
     --color-plain-muted: #a4a8af;
     --color-plain-line: #303338;
+    --color-settings-ground: #121315;
+    --color-settings-group: #1d1f22;
+    --color-settings-chevron: #6c7077;
     --color-google-fill: #131314;
     --color-google-stroke: #8e918f;
     --color-google-label: #e3e3e3;
@@ -619,6 +639,9 @@
   --color-on-plain: #f2f3f4;
   --color-plain-muted: #a4a8af;
   --color-plain-line: #303338;
+  --color-settings-ground: #121315;
+  --color-settings-group: #1d1f22;
+  --color-settings-chevron: #6c7077;
   --color-google-fill: #131314;
   --color-google-stroke: #8e918f;
   --color-google-label: #e3e3e3;
