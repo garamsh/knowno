@@ -59,12 +59,8 @@ final class _Device {
             fuzzFactor: FuzzFactor.draw(FirstDraw()),
           ),
         ],
-        (_, _) async => CardState(
-          stability: 3,
-          difficulty: 5,
-          lastReview: at,
-          due: due,
-        ),
+        (_, _) async =>
+            CardState(stability: 3, difficulty: 5, lastReview: at, due: due),
         at: at,
       );
 }
@@ -247,8 +243,8 @@ void main() {
     final kept = (await tester.runAsync(device.study.goals))!;
     expect(
       [
-        for (final row in kept.values.toList()
-          ..sort((a, b) => a.day.compareTo(b.day)))
+        for (final row
+            in kept.values.toList()..sort((a, b) => a.day.compareTo(b.day)))
           (row.day, row.goal),
       ],
       [('2026-10-12', 0), ('2026-10-13', 0)],
@@ -266,11 +262,7 @@ void main() {
     ))!;
     expect(shown.goal, 3);
 
-    await _pump(
-      tester,
-      device,
-      StudyScreen(decks: DeckSelection(device.deck)),
-    );
+    await _pump(tester, device, StudyScreen(decks: DeckSelection(device.deck)));
     expect(find.textContaining('/ ${shown.goal}'), findsOneWidget);
     await _swipe(tester, find.byType(CurrentCard), 200);
 
@@ -307,10 +299,10 @@ void main() {
 
         expect(find.text("Today's goal met!"), findsOneWidget);
         final ratings = (await tester.runAsync(device.rows))!.$1;
-        expect(
-          [for (final review in ratings) review.rating]..sort(),
-          ['again', 'good'],
-        );
+        expect([for (final review in ratings) review.rating]..sort(), [
+          'again',
+          'good',
+        ]);
         await _close(tester);
       },
     );
