@@ -92,7 +92,6 @@ Future<AnalysisRead> readAnalysis(
   final ahead = await readDaysAhead(
     scheduler,
     repository,
-    cards: live,
     states: states,
     now: now,
     offsetAt: offsetAt,

@@ -627,17 +627,17 @@ void main() {
 
   test("a study day's goal is left out by the server before the first day it keeps, and holds back no answer", () async {
     firstGoalDay = DateTime.utc(2026, 10);
-    addTearDown(() => firstGoalDay = neverGoalDay);
+    addTearDown(() => firstGoalDay = shippedGoalDay);
     final deck = await shared();
     final card = await addCard(a, deck, 'chat');
     await a.answer(card.id, 'good');
     await storeGoal(
       a.db,
-      DayGoal(
+      DayGoal.counted(
         date: DateTime.utc(2026, 10, 15),
-        done: 1,
-        left: 0,
-        answered: true,
+        goal: 1,
+        finished: 1,
+        met: true,
       ),
       at: a.now,
     );

@@ -55,22 +55,21 @@ void main() {
       final ahead = await daysAhead(
         scheduler,
         states: states,
-        unstarted: spec['unstarted']! as int,
-        left: (reviews: left, fresh: spec['fresh']! as int),
+        left: left,
+        reviewed: spec['reviewed']! as int,
         days: [
           for (final day in _list(spec['days']))
-            (
-              reviewMs: day['reviewMs']! as int,
-              reviews: day['reviews']! as int,
-              firstMs: day['firstMs']! as int,
-              firstAnswers: day['firstAnswers']! as int,
-              reviewCards: day['reviewCards']! as int,
-              firstMisses: day['firstMisses']! as int,
-              reviewMisses: day['reviewMisses']! as int,
-            ),
+            for (var n = 0; n < (day['count']! as int); n++)
+              (
+                reviewMs: day['reviewMs']! as int,
+                reviews: day['reviews']! as int,
+                firstMs: day['firstMs']! as int,
+                firstAnswers: day['firstAnswers']! as int,
+                reviewCards: day['reviewCards']! as int,
+                firstMisses: day['firstMisses']! as int,
+                reviewMisses: day['reviewMisses']! as int,
+              ),
         ],
-        answered: spec['answered']! as bool,
-        dailyMinutes: spec['minutes']! as int,
         model: spec['model'] == 'fsrs6' ? Model.fsrs6 : Model.fsrs7,
         now: DateTime.parse('${spec['now']}'),
         offsetAt: _zoneOf(spec),

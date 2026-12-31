@@ -16,9 +16,8 @@ type Case = {
   /** Asia/Seoul where absent. */
   timeZone?: string;
   model?: Model;
-  minutes: number;
-  days: StudyDayTotal[];
-  answered: boolean;
+  days: (StudyDayTotal & { count: number })[];
+  reviewed: number;
   cards: {
     count: number;
     memory: [number, number | null, number];
@@ -26,8 +25,6 @@ type Case = {
     due: string;
     left?: boolean;
   }[];
-  unstarted: number;
-  fresh: number;
   expect: number[];
 };
 
@@ -65,11 +62,9 @@ describe("the cards of the days ahead, from the fixture the app is tested on", (
     expect(
       daysAhead({
         cards,
-        unstarted: spec.unstarted,
-        left: { reviews: left, fresh: spec.fresh },
-        days: spec.days,
-        answered: spec.answered,
-        dailyMinutes: spec.minutes,
+        left,
+        reviewed: spec.reviewed,
+        days: spec.days.flatMap(({ count, ...day }) => Array.from({ length: count }, () => day)),
         model: spec.model ?? "fsrs7",
         now: Date.parse(spec.now),
         timeZone: spec.timeZone ?? "Asia/Seoul",

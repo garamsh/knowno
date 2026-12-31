@@ -1,8 +1,8 @@
 /**
- * The first study day whose goal, counted from the daily minutes, is kept: one that never comes, so
- * none is, and a day with an answer counts as met. The server keeps none either (ADR 0368).
+ * The first study day whose goal is kept: the day the privacy policy that names the goals takes
+ * effect, from which `save_day_goals` keeps them too. A day before it counts as met with an answer.
  */
-export const firstGoalDay = "9999-01-01";
+export const firstGoalDay = "2027-01-04";
 
 /**
  * What a study day asked of the user: its date where the user was, how many cards its goal held,

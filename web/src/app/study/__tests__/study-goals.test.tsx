@@ -677,6 +677,6 @@ describe("the days' goals", () => {
 });
 
 // The session a test signs in with has ended by that day, so no page can be drawn on it.
-it("are kept from no day as the web ships, not even the one the server keeps them from", () => {
-  expect(first.shipped > "2027-01-04").toBe(true);
+it("are kept as the web ships from the day the server keeps them from", () => {
+  expect(first.shipped).toBe("2027-01-04");
 });

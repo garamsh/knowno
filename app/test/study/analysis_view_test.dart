@@ -248,7 +248,7 @@ void main() {
     tester,
   ) async {
     firstGoalDay = DateTime.utc(2026, 10);
-    addTearDown(() => firstGoalDay = neverGoalDay);
+    addTearDown(() => firstGoalDay = shippedGoalDay);
     final seed = (await tester.runAsync(
       () => _seed({
         'a': [

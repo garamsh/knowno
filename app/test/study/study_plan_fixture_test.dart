@@ -5,14 +5,13 @@ import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/database/database.dart';
-import 'package:knowno/deck/deck.dart' show CardId, DeckRepository;
+import 'package:knowno/deck/deck.dart' show CardId;
 import 'package:knowno/study/src/model.dart';
 import 'package:knowno/study/src/queue.dart';
 import 'package:knowno/study/src/scheduler.dart' show latestModel;
 import 'package:knowno/study/src/study_repository.dart';
 import 'package:knowno/study/src/study_time.dart';
 import 'package:knowno/study/src/today.dart';
-import 'package:knowno/study/src/tomorrow.dart';
 
 import 'fixtures.dart';
 import 'study_storage.dart';
@@ -197,13 +196,6 @@ void main() {
               (card: answer.card, answer: answer.answer, at: answer.at),
           ]);
 
-          final tomorrow = await tomorrowOf(
-            DeckRepository(db, clock: () => before, newId: () => 'unused'),
-            study,
-            DateTime.parse(_as<String>(day['now'])),
-            zone,
-          );
-
           expect(
             {
               'due': read.load.due,
@@ -225,10 +217,6 @@ void main() {
               ],
               'left': plan.left,
               'total': plan.left + plan.done.length,
-              'tomorrow': {
-                'cards': tomorrow.cards,
-                'minutes': tomorrow.minutes,
-              },
             },
             {
               for (final MapEntry(:key, :value) in day.entries)
@@ -238,6 +226,8 @@ void main() {
                   'minutes',
                   'cards',
                   'answers',
+                  // No screen tells the day after's cards by the minutes.
+                  'tomorrow',
                 }.contains(key))
                   key: value,
             },

@@ -227,7 +227,7 @@ List<String> _answerAll(StudySession session) {
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   setUp(() => firstGoalDay = DateTime.utc(2026, 9));
-  tearDown(() => firstGoalDay = neverGoalDay);
+  tearDown(() => firstGoalDay = shippedGoalDay);
 
   test('a session takes the due cards, then the new ones oldest first, then the others least likely recalled first, each once', () async {
     final deck = await _Deck.open(['due', 'likely', 'unlikely', 'n1', 'n2']);

@@ -240,27 +240,6 @@ final class DayLoad {
       minutes * Duration.millisecondsPerMinute * dayCeilingPercent ~/ 100;
 }
 
-/// The review and the new cards the study day after [days] is expected to take at
-/// [dailyMinutes] a day, and their whole minutes, rounded up: of [due] reviews due before it ends
-/// and [unstarted] cards never answered, across every deck. [days] are the study
-/// days of the window, oldest first, today's the last, scheduled by [model].
-({int reviews, int fresh, int minutes}) dayAfter(
-  List<StudyDayTotal> days, {
-  required int due,
-  required int unstarted,
-  required int dailyMinutes,
-  required Model model,
-}) {
-  final load = DayLoad.of(days, due: due, model: model);
-  final reviews = min(due, load.reviews(dailyMinutes));
-  final fresh = min(unstarted, load.newCards(dailyMinutes));
-  return (
-    reviews: reviews,
-    fresh: fresh,
-    minutes: load.pace.minutes(reviews: reviews, fresh: fresh),
-  );
-}
-
 /// [answers] by study day in the zone [offsetAt] gives, oldest first, each
 /// answer counted up to [answerCapMs]. A day without an answer has no total.
 List<StudyDayTotal> totalsOf(

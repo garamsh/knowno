@@ -142,7 +142,7 @@ void main() {
     'are deleted',
     (tester) async {
       firstGoalDay = DateTime.utc(2026, 10);
-      addTearDown(() => firstGoalDay = neverGoalDay);
+      addTearDown(() => firstGoalDay = shippedGoalDay);
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
       var ids = 0;

@@ -21,12 +21,11 @@ import { parseAnswers, readModels, stateOf } from "./card-memories";
 import { type AheadCard, daysAhead } from "./days-ahead";
 import { type ModelChange, readyServerEngine, recallAt, scheduleOf } from "./engine-server";
 import { type DeckProgress, deckProgress, progressOf } from "./overview";
-import { type CardStates, newCards, studyDateOf } from "./queue";
-import { readDailyMinutes } from "./read-daily-minutes";
+import { type CardStates, studyDateOf } from "./queue";
 import { readToday } from "./read-today";
 import { bestStreakOf, dayStates, parseGoal, streakOf } from "./study-days";
 import type { DayGoal } from "./study-goals";
-import { dayPlanOf } from "./today-list";
+import { dueCards } from "./study-order";
 
 /** A note the 분석 page names, with its cards counted. */
 export type AnalysisNote = { deck: Deck; progress: DeckProgress };
@@ -62,16 +61,13 @@ export async function readAnalysis(): Promise<
   const supabase = await createClient();
   const session = await readUserId(supabase);
   if ("failure" in session) return session;
-  const stored = await readDailyMinutes(supabase, session.userId);
-  if ("failure" in stored) return stored;
-  const { dailyMinutes } = stored;
   const [library, answered, goals, ran, engine, studyDay] = await Promise.all([
     readDeckList(),
     readAnswers(supabase),
     readGoals(supabase, session.userId),
     readModels(supabase, session.userId),
     readyServerEngine(),
-    readToday({ dailyMinutes }),
+    readToday(),
   ]);
   if ("failure" in library) return library;
   if ("failure" in answered) return answered;
@@ -84,11 +80,16 @@ export async function readAnalysis(): Promise<
   const states: CardStates = {};
   const recalls = new Map<CardId, number>();
   const reviewed: AheadCard[] = [];
+  // How many of the cards answered today had an answer before it.
+  let reviewedToday = 0;
   const live = new Set(library.library.cards.map((card) => card.id));
   for (const [cardId, { records }] of answered.cards) {
     if (!live.has(cardId)) continue;
     const memory = memoryOf(records, ran.models, now);
     if (!memory) continue;
+    if (records.some(({ at }) => at < day.start) && records.some(({ at }) => at >= day.start)) {
+      reviewedToday += 1;
+    }
     states[cardId] = memory.state;
     recalls.set(cardId, memory.recall);
     reviewed.push({ id: cardId, memory: memory.memory, due: memory.state.due });
@@ -103,16 +104,16 @@ export async function readAnalysis(): Promise<
     };
   });
   const answers: AnalysisAnswer[] = [...answered.cards.values()].flatMap((card) => card.answers);
-  const plan = dayPlanOf(library.library.cards, states, day, studyDay.today.answers);
-  const left = [...plan.selected.cards, ...plan.relearn];
-  const reviews = new Set(left.flatMap(({ id }) => (states[id] ? [id] : [])));
   const ahead = daysAhead({
     cards: reviewed,
-    unstarted: newCards(library.library.cards, states).length,
-    left: { reviews, fresh: left.length - reviews.size },
-    days: studyDay.today.days,
-    answered: studyDay.today.answers.length > 0,
-    dailyMinutes,
+    left: dueCards(
+      reviewed.map(({ id }) => id),
+      states,
+      studyDay.today.answers.filter(({ cardId }) => states[cardId]),
+      day,
+    ),
+    reviewed: reviewedToday,
+    days: studyDay.today.daysBefore,
     model: studyDay.today.model,
     now,
     timeZone,
