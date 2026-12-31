@@ -103,7 +103,7 @@ int _cardsOf(
   final least = unstarted == 0
       ? 0
       : _leastCards(days, starter: starter, reachedAll: reachedAll);
-  final reviews = _reviewGoal(days, due);
+  final reviews = reviewGoalOf(due, usual: _medianCards(days, usualGoalDays));
   // A goal moves to the user's own by an eighth a day.
   const steps = usualGoalDays - ownGoalDays + 1;
   final own = min(days.length - ownGoalDays + 1, steps);
@@ -136,11 +136,15 @@ int _leastCards(
   return max(leastGoalCards, min(starter, does + step));
 }
 
-/// The day's reviews, or, past twice the user's usual cards, the usual ones or
-/// what keeps the reviews waiting from growing: the week's mean a day and a
-/// fourteenth of the overdue, up to twice the usual.
-int _reviewGoal(List<StudyDayTotal> days, DueCounts due) {
-  final usual = _medianCards(days, usualGoalDays);
+/// The cards the user usually answers a day, by [days], the study days of the
+/// window, oldest first: null with none to tell it.
+int? usualCards(List<StudyDayTotal> days) =>
+    days.isEmpty ? null : _medianCards(days, usualGoalDays);
+
+/// The reviews of a day's goal: the day's [due], or, past twice the [usual]
+/// cards, the usual ones or what keeps the reviews waiting from growing: the
+/// week's mean a day and a fourteenth of the overdue, up to twice the usual.
+int reviewGoalOf(DueCounts due, {required int usual}) {
   if (due.today <= 2 * usual) return due.today;
   final keepsUp = (2 * due.week + due.overdue + 13) ~/ 14;
   return max(usual, min(2 * usual, keepsUp));
