@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../account/account.dart';
+import '../../assistant/assistant.dart' show pastConversationProvider;
 import '../../deck/deck.dart';
 import '../../design/app_icon.dart';
 import '../../design/theme.dart';
@@ -132,18 +133,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
+  /// The rows of 설정's "학습".
+  static List<Widget> _studyRows(WidgetRef ref) => [
+    const AutoplayAudioRow(),
+    const PartOfSpeechPresetsRow(),
+    if (ref.watch(pastConversationProvider)) const PastConversationRow(),
+  ];
+
   /// Opens 설정 over the menu.
   void _openSettings() => unawaited(
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => const AccountScreen(
-          syncStatus: SyncStatusView(),
-          studySettings: [
-            DailyMinutesRow(),
-            AutoplayAudioRow(),
-            PartOfSpeechPresetsRow(),
-          ],
-          pastConversation: PastConversationGroup(),
+          syncSummary: SyncStatusView(),
+          syncRow: SyncStatusRow(),
+          studyRows: _studyRows,
         ),
       ),
     ),

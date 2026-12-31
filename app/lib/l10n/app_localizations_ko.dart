@@ -1420,11 +1420,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get linkNotOpened => '링크를 열지 못했어요. 다시 시도해 주세요.';
 
   @override
-  String appVersion(String version) {
-    return '버전 $version';
-  }
-
-  @override
   String get todayDone => '다 했어요';
 
   @override
@@ -2427,23 +2422,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get planNoLimit => '제한 없이 쓸 수 있어요';
-
-  @override
-  String planRenews(DateTime date) {
-    final intl.DateFormat dateDateFormat = intl.DateFormat.yMd(localeName);
-    final String dateString = dateDateFormat.format(date);
-
-    return '다음 갱신 $dateString';
-  }
-
-  @override
-  String planEnds(DateTime date) {
-    final intl.DateFormat dateDateFormat = intl.DateFormat.yMd(localeName);
-    final String dateString = dateDateFormat.format(date);
-
-    return '$dateString까지 쓸 수 있어요';
-  }
+  String get planNoLimit => '제한 없음';
 
   @override
   String get planLearnPlus => '플러스 알아보기';
@@ -2487,7 +2466,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get planHelpElsewhere => '해지와 환불은 구매한 스토어에서 할 수 있어요.';
 
   @override
-  String get planLoadFailed => '플랜을 불러오지 못했어요. 눌러서 다시 시도해요.';
+  String get planLoadFailed => '불러오지 못함';
 
   @override
   String get plusTitle => '알아몰라 플러스';
@@ -2614,7 +2593,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiServerCopied => '서버 주소를 복사했어요';
 
   @override
-  String get aiLocked => '플러스에서 쓸 수 있어요';
+  String get aiLocked => '플러스 전용';
 
   @override
   String get aiClaudeHow => '커넥터 설정에서 커스텀 커넥터를 추가하고 서버 주소를 넣은 뒤 알아몰라로 로그인해요';
@@ -3157,4 +3136,61 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get pdfUnavailableUnwritten => '지금은 PDF로 카드를 만들 수 없어요.';
+
+  @override
+  String get accountEmail => '이메일';
+
+  @override
+  String get syncTitle => '동기화';
+
+  @override
+  String get aboutTitle => '앱 정보';
+
+  @override
+  String get aboutVersion => '버전';
+
+  @override
+  String get planRowPlan => '플랜';
+
+  @override
+  String get planPhotosMonth => '이번 달 사진';
+
+  @override
+  String get planPhotosDay => '오늘 사진';
+
+  @override
+  String planPhotosCount(int used, int limit) {
+    return '$used/$limit장';
+  }
+
+  @override
+  String get planRenewal => '다음 갱신';
+
+  @override
+  String get planPeriod => '이용 기간';
+
+  @override
+  String planDate(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.yMMMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return '$dateString';
+  }
+
+  @override
+  String planUntil(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.yMMMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return '$dateString까지';
+  }
+
+  @override
+  String get aiClaudeTitle => 'Claude에 연결하는 방법';
+
+  @override
+  String get aiChatGptTitle => 'ChatGPT에 연결하는 방법';
+
+  @override
+  String get settingsPastConversation => '말랑이와 지난 대화';
 }

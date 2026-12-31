@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../design/app_list_row.dart';
+import '../../design/settings_list.dart';
 import '../../l10n/app_localizations.dart';
 import 'providers.dart';
 
@@ -35,7 +35,7 @@ class _AutoplayAudioRowState extends ConsumerState<AutoplayAudioRow> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return AppListRow(
+    return SettingsRow(
       title: l10n.autoplayAudio,
       trailing: Switch(value: _on, onChanged: _set),
       onTap: () => _set(!_on),

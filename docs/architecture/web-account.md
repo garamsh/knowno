@@ -55,4 +55,4 @@ Each line names a file and what it covers; the file holds the cases.
 
 ## Open questions
 
-- None.
+- [ADR 0369](adr/0369-draw-settings-as-a-phone-s-own-settings-with-a-few-rows-that-open-the-rest.md) decides that the web's settings keep the app's groups and words; `/account` still draws the shape above.

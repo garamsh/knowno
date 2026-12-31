@@ -6,11 +6,11 @@ The layouts screens are built from on the phone and the web: each frame's parts 
 
 Values are [`theme.md`](theme.md)'s tokens and components [`components.md`](components.md)'s. A screen that needs a layout no frame gives proposes one here first.
 
-Each frame's image is drawn from the phone's components in light at 390 wide by `app/test/screenshots/design_shots_test.dart`, written by `make design-shots` and checked by `make test-app` ([`checks.md`](checks.md) §Frame images). The web's table has none, since the phone draws no table.
+Each frame's image is drawn from the phone's components in light at 390 wide by `app/test/screenshots/design_shots_test.dart`, written by `make design-shots` and checked by `make test-app` ([`checks.md`](checks.md) §Frame images). The web's table has none, since the phone draws no table, and §Settings has none.
 
 ### Screen skeleton
 
-The frame of a screen the user lands on: the 노트 tab, the deck screen, 설정.
+The frame of a screen the user lands on: the 노트 tab, the deck screen, and 설정 on the web.
 
 ![Screen skeleton on a pushed screen: the way back, the name the user wrote and the screen's buttons on one row, the always-shown search, a section label over a group of rows, and the pair of bottom actions at the foot with the primary last.](images/screen-skeleton.png)
 ![Screen skeleton on a tab's first screen: the title and the button on one row with no way back, then the search and the group.](images/screen-skeleton-top-level.png)
@@ -23,7 +23,7 @@ The images show the own action alone: the ⋯ is `ListHeaderActions`, which belo
 3. Body: groups and rows (§Group and section), `AppSpace.sectionGap` between groups.
 4. The primary, where the screen has one: in `BottomActions` at the foot, or inside the card it acts on.
 
-The phone draws it as `ScreenSkeleton` (`app/lib/design/screen_skeleton.dart`), with a slot for each part above: `title` (with `userTitle` for a name the user wrote), `actions`, `search`, `body` as slivers and `bottom`. A tab's first screen (`topLevel`) has no way back and scrolls its row with the content; any other screen keeps the row above what scrolls. The 분석 tab, the 노트 tab, the deck screen, 설정, the 라벨 screen, 둘러보기 and a public deck use it. These keep their own layout, each for a reason the slots cannot hold:
+The phone draws it as `ScreenSkeleton` (`app/lib/design/screen_skeleton.dart`), with a slot for each part above: `title` (with `userTitle` for a name the user wrote), `actions`, `search`, `body` as slivers and `bottom`. A tab's first screen (`topLevel`) has no way back and scrolls its row with the content; any other screen keeps the row above what scrolls. The 분석 tab, the 노트 tab, the deck screen, the 라벨 screen, 둘러보기 and a public deck use it. These keep their own layout, each for a reason the slots cannot hold:
 
 - 홈 (`home_tab.dart`): the day's hero on its sky with the profile button, no title, list or primary of the frame.
 - Chat with 말랑이 (`chat_screen.dart`): a header with the character's face, a reversed list that grows from its foot and a composer, not a title over a body.
@@ -35,6 +35,17 @@ The phone draws it as `ScreenSkeleton` (`app/lib/design/screen_skeleton.dart`), 
 The web draws it as `ScreenSkeleton` (`web/src/design/screen-skeleton.tsx`) with the same slots but the foot's: `title` (with `userTitle`), `actions`, `search` and the body as children. The shell's `main` holds the gutters, `AppSpace.gutter` below 1024 px, so a slot sets none of its own; the slots are `AppSpace.s16` apart and the body's groups `AppSpace.sectionGap`. The web has no back bar, so a `topLevel` screen is one a menu opens, 분석, 노트 and 설정, and the 노트 page, whose actions make the bar above its name, is not. A tab bar sits at the web's foot, and no web screen has a primary there, so the component has no `bottom` slot until one does; a note's study button stays at the top of its body. These keep their own layout on the web, for the phone's reasons or because the web has no such screen: 홈, the chat with 말랑이 and study, and the authoring screens, which open over the page as full-screen dialogs (`web-decks.md`).
 
 Horizontal edges are `AppSpace.gutter` throughout. The 노트 tab and the deck screen use it ([ADR 0172](../adr/0172-make-a-note-with-the-choices-of-its-customization-head-the-notes-and-a-note-with-a-tonal-action-and-a-menu-over-an-always-shown-search.md)).
+
+### Settings
+
+설정 and each page it opens, on the phone ([ADR 0369](../adr/0369-draw-settings-as-a-phone-s-own-settings-with-a-few-rows-that-open-the-rest.md)): `SettingsPage`, `SettingsGroup` and `SettingsRow` (`app/lib/design/settings_list.dart`). A screen reached from a settings row that is not itself a list of settings keeps its own frame. These pages keep their own title and bar in place of `ScreenHeader` (§Screen skeleton).
+
+1. Bar, `AppSize.bar` high: the way back and the title centred in `settingsBar`. The first page has the way back alone, and its title under it in `settingsTitle`.
+2. Body on `settingsGround`: groups `AppSpace.s20` apart, inset `AppSpace.s16` at the sides.
+3. Group: `settingsGroup` on the `settingsGroup` radius, with no border and no shadow; its rows split by a hairline, indented `AppSpace.s16`, or past the drawings where its rows have them. A header over a group and a note under it, both optional, are in `settingsNote`, muted.
+4. Row, `AppSize.settingsRow` high at the least: an optional line drawing, `AppSize.settingsIcon`; the title in `settingsRow`; the value in `muted` at the end, under the title where the two do not fit one line; then a chevron in `settingsChevron` where it opens a page, a switch, or a check on the one chosen. A row that ends something is in the destructive colour.
+
+A row says a name and a value. A sentence that explains goes on the page the row opens, as a group's note.
 
 ### List row
 

@@ -225,6 +225,12 @@ void main() {
     await tapAndSettle(tester, find.byTooltip('Settings'));
   }
 
+  /// Opens 계정, which holds 로그아웃 and 계정 삭제, from 설정's account card.
+  Future<void> showAccount(WidgetTester tester) async {
+    await showSettings(tester);
+    await tapAndSettle(tester, shownText('ada@example.com'));
+  }
+
   /// Shows the 노트 tab, where the decks are listed.
   Future<void> showNotes(WidgetTester tester) async {
     final semantics = tester.ensureSemantics();
@@ -370,7 +376,7 @@ void main() {
     await storage.setString('assistant.owner', _ada.value);
     await storage.setString('assistant.draft', '쓰던 말');
 
-    await showSettings(tester);
+    await showAccount(tester);
     await tapAndSettle(tester, shownText('Sign out'));
 
     expect(find.byType(SignInScreen), findsOneWidget);
@@ -407,7 +413,7 @@ void main() {
         await storage.setString('photoImportForms', '{}');
         await storage.setString(theme, 'dark');
 
-        await showSettings(tester);
+        await showAccount(tester);
         await tapAndSettle(tester, shownText(row));
         if (confirm != null) await tapAndSettle(tester, shownText(confirm));
 
@@ -435,7 +441,7 @@ void main() {
     final copy = File('${directory.path}/cells.pdf')..writeAsBytesSync([1]);
     await storage.setStringList('pickedPdfs', [copy.path]);
 
-    await showSettings(tester);
+    await showAccount(tester);
     await tester.tap(shownText('Sign out'));
     for (var i = 0; i < 200 && storage.keys.contains('pickedPdfs'); i++) {
       await tester.runAsync(
@@ -478,7 +484,7 @@ void main() {
           ).read(mediaStoreProvider);
           final id = (await tester.runAsync(() => add(media)))!;
           final file = File('${directory.path}/${id.value}');
-          await showSettings(tester);
+          await showAccount(tester);
 
           // Reading the file to send it takes real time, and the progress shown
           // meanwhile, behind the question too, never settles.
@@ -527,7 +533,7 @@ void main() {
     );
     await pumpApp(tester, account);
 
-    await showSettings(tester);
+    await showAccount(tester);
     await tapAndSettle(tester, shownText('Sign out'));
 
     expect(account.state, isA<SignedOut>());
@@ -550,7 +556,7 @@ void main() {
       // The setup put a deck on the device.
       expect(await deviceRows(tester), greaterThan(0));
 
-      await showSettings(tester);
+      await showAccount(tester);
       await tapAndSettle(tester, shownText('Sign out'));
 
       expect(find.byType(SignInScreen), findsOneWidget);
@@ -570,7 +576,7 @@ void main() {
       await createDeck(tester);
       expect(await deviceRows(tester), greaterThan(0));
 
-      await showSettings(tester);
+      await showAccount(tester);
       await tapAndSettle(tester, shownText('Delete account'));
       await tapAndSettle(tester, shownText('Delete'));
 
