@@ -21,6 +21,7 @@ type Fixture = {
     due: DueCounts;
     unstarted: number;
     reachedAll: boolean;
+    kept?: number;
     goal: DailyGoal;
   }[];
   counts: {
@@ -42,9 +43,9 @@ const { goals, counts } = JSON.parse(
 ) as Fixture;
 
 describe("the day's goal", () => {
-  it.each(goals)("$name", ({ days, goal, due, unstarted, reachedAll, model }) => {
+  it.each(goals)("$name", ({ days, goal, due, unstarted, reachedAll, model, kept }) => {
     const each = days.flatMap(([count, day]) => Array.from({ length: count }, () => day));
-    expect(dailyGoalOf(each, { due, unstarted, reachedAll, model })).toEqual(goal);
+    expect(dailyGoalOf(each, { due, unstarted, reachedAll, model, kept })).toEqual(goal);
   });
 });
 

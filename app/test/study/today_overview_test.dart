@@ -138,8 +138,8 @@ void main() {
   );
 
   testWidgets(
-    "today's goal follows a card deleted after the last answer, and has none "
-    'before the first',
+    "today's goal stands from the first answer, and is met once the cards left "
+    'are deleted',
     (tester) async {
       firstGoalDay = DateTime.utc(2026, 10);
       addTearDown(() => firstGoalDay = neverGoalDay);
@@ -209,7 +209,7 @@ void main() {
 
       await tester.runAsync(() => cards.deleteCard(card[1]));
       await _settle(tester);
-      expect(await days(), [('2026-10-15', 1, 1, true)]);
+      expect(await days(), [('2026-10-15', 2, 1, true)]);
 
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 1));

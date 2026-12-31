@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/study/src/card_memory.dart';
+import 'package:knowno/study/src/day_progress.dart';
 import 'package:knowno/study/src/failure.dart';
 import 'package:knowno/study/src/model.dart';
 import 'package:knowno/study/src/overview.dart' show chartDays;
@@ -114,8 +115,13 @@ class _Device {
       row.day: (row.goal, row.finished, row.met),
   };
 
-  /// Every card answered "Know" [at], due [due].
-  Future<void> answerAll(DateTime at, {required DateTime due}) async {
+  /// Every card answered [at], "Know" unless [rating] says otherwise, due
+  /// [due].
+  Future<void> answerAll(
+    DateTime at, {
+    required DateTime due,
+    String rating = 'good',
+  }) async {
     for (final card in await db.select(db.cards).get()) {
       await db
           .into(db.reviews)
@@ -123,7 +129,7 @@ class _Device {
             ReviewsCompanion.insert(
               id: 'stored${_ids++}',
               cardId: card.id,
-              rating: 'good',
+              rating: rating,
               reviewedAt: at,
               durationMs: 1000,
               fuzzFactor: const Value(0),
@@ -143,17 +149,22 @@ class _Device {
   }
 
   Future<void> settle() => study.settleGoals(now, _utc);
+
+  Future<DayProgress> progress() => readDayProgress(cards, study, now, _utc);
 }
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
+  // As the app ships it, read before a test moves it.
+  final shippedFirstDay = firstGoalDay;
   setUp(() => firstGoalDay = DateTime.utc(2026, 10));
   tearDown(() => firstGoalDay = neverGoalDay);
 
   group('two copies of a day make one, as the server makes it', () {
     final cases = (jsonDecode(
-      File('../supabase/fixtures/study-goals/merge.json').readAsStringSync(),
+      File('../supabase/fixtures/study-goals/day-merge.json')
+          .readAsStringSync(),
     ) as List).cast<Map<String, dynamic>>();
     for (final item in cases) {
       test(item['name'] as String, () {
@@ -210,7 +221,8 @@ void main() {
       expect(await device.days(), {'2026-10-14': (1, 1, true)});
     });
 
-    test('leaves a day met when an answer is changed after it', () async {
+    test('leaves a day as finished as it was when an answer is changed after '
+        'it', () async {
       final device = _Device();
       final session = await device.session(await device.deck('French', 2));
       session
@@ -221,7 +233,7 @@ void main() {
       session.toggle(0);
       await session.settled;
 
-      expect(await device.days(), {'2026-10-14': (2, 1, true)});
+      expect(await device.days(), {'2026-10-14': (2, 2, true)});
     });
 
     test('tells the finish how far the day was done when it opened, where it '
@@ -424,6 +436,17 @@ void main() {
       expect(await device.days(), isEmpty);
     });
 
+    test('keeps none as the app ships', () async {
+      firstGoalDay = shippedFirstDay;
+      final device = _Device()..now = DateTime.utc(2027, 1, 4, 9);
+      final session = await device.session(await device.deck('French', 1));
+      session.answer(Answer.know);
+      await session.settled;
+
+      expect(await device.db.select(device.db.reviews).get(), hasLength(1));
+      expect(await device.days(), isEmpty);
+    });
+
     test('keeps none before the first day a goal is kept', () async {
       firstGoalDay = DateTime.utc(2026, 10, 15);
       final device = _Device();
@@ -520,8 +543,8 @@ void main() {
       });
     });
 
-    test('stores none for a new card waiting, nor before the first '
-        'answer', () async {
+    test('stores each day a new card alone waited in, and none before the '
+        'first answer', () async {
       final device = _Device();
       await device.settle();
       expect(await device.days(), isEmpty);
@@ -533,25 +556,30 @@ void main() {
       );
       await device.deck('Spanish', 1);
       await device.settle();
-      expect(await device.days(), isEmpty);
+      expect(await device.days(), {
+        for (var day = 10; day < 14; day++) '2026-10-$day': (0, 0, false),
+      });
     });
 
-    test('meets a day whose goal the answers of two devices reach, and '
-        'leaves one they do not', () async {
+    test('counts a day again from the answers of two devices, met once they '
+        'reach its goal', () async {
       final device = _Device();
       await device.deck('French', 2);
-      await device.answerAll(
-        DateTime.utc(2026, 10, 13, 9),
-        due: DateTime.utc(2026, 11, 1),
-      );
-      for (final (day, goal) in [(12, 2), (13, 2)]) {
+      for (final day in [12, 13]) {
+        await device.answerAll(
+          DateTime.utc(2026, 10, day, 9),
+          due: DateTime.utc(2026, 11, 1),
+          rating: 'again',
+        );
+      }
+      for (final (day, goal) in [(11, 3), (12, 3), (13, 2)]) {
         await storeGoal(
           device.db,
-          DayGoal(
+          DayGoal.counted(
             date: DateTime.utc(2026, 10, day),
-            done: 1,
-            left: goal - 1,
-            answered: true,
+            goal: goal,
+            finished: 1,
+            met: false,
           ),
           at: DateTime.utc(2026, 10, day, 10),
         );
@@ -560,9 +588,294 @@ void main() {
       await device.settle();
 
       expect(await device.days(), {
-        '2026-10-12': (2, 1, false),
+        '2026-10-11': (3, 1, false),
+        '2026-10-12': (3, 2, false),
         '2026-10-13': (2, 2, true),
       });
     });
+  });
+
+  group("today's progress", () {
+    /// The goal, the cards finished and whether the day is met.
+    Future<(int, int, bool)> shown(_Device device) async {
+      final (:goal, :finished, :met, minutes: _) = await device.progress();
+      return (goal, finished, met);
+    }
+
+    Future<void> store(_Device device, int day, int goal, int finished) =>
+        storeGoal(
+          device.db,
+          DayGoal.counted(
+            date: DateTime.utc(2026, 10, day),
+            goal: goal,
+            finished: finished,
+            met: finished >= goal,
+          ),
+          at: DateTime.utc(2026, 10, day, 8),
+        );
+
+    test('counts each card answered once, whatever the answer, towards a goal '
+        'answering does not move, and stores nothing', () async {
+      firstGoalDay = neverGoalDay;
+      final device = _Device();
+      final french = await device.deck('French', 3);
+      await device.answerAll(DateTime.utc(2026, 10, 13, 9), due: _now);
+      final session = await device.session(french);
+      expect(await shown(device), (3, 0, false));
+
+      session.answer(Answer.dontKnow);
+      await session.settled;
+      expect(await shown(device), (3, 1, false));
+      session
+        ..answer(Answer.know)
+        ..answer(Answer.know);
+      await session.settled;
+      expect(await shown(device), (3, 3, true));
+      expect(await device.days(), isEmpty);
+    });
+
+    test('keeps the goal stored for the day, down to the cards it still has, '
+        'and counts the cards past it', () async {
+      final device = _Device();
+      await device.deck('Spanish', 3);
+      await device.answerAll(DateTime.utc(2026, 10, 13, 9), due: _now);
+      await device.answerAll(_now, due: DateTime.utc(2026, 11, 1));
+      final french = await device.deck('French', 4);
+      await store(device, 14, 6, 3);
+      expect(await shown(device), (6, 3, false));
+
+      final cards = await device.cards.listDatedCards(french);
+      for (final card in cards.skip(1)) {
+        await device.cards.deleteCard(card.id);
+      }
+      expect(await shown(device), (4, 3, false));
+
+      await device.db.delete(device.db.studyGoals).go();
+      await store(device, 14, 2, 2);
+      expect(await shown(device), (2, 3, true));
+      expect(await device.days(), {'2026-10-14': (2, 2, true)});
+    });
+
+    test('is met by one card on a day with no review due, and stays met '
+        'whatever is added', () async {
+      final device = _Device();
+      await device.deck('Spanish', 1);
+      await device.answerAll(
+        DateTime.utc(2026, 10, 12, 9),
+        due: DateTime.utc(2026, 11, 1),
+      );
+      final session = await device.session(await device.deck('French', 4));
+      expect(await shown(device), (4, 0, false));
+      session.answer(Answer.know);
+      await session.settled;
+      expect(await shown(device), (4, 1, true));
+
+      final none = _Device();
+      expect(await none.progress(), (
+        goal: 0,
+        finished: 0,
+        met: false,
+        minutes: 0,
+      ));
+      await storeGoal(
+        none.db,
+        DayGoal.counted(
+          date: DateTime.utc(2026, 10, 14),
+          goal: 0,
+          finished: 1,
+          met: true,
+        ),
+        at: _now,
+      );
+      await none.deck('French', 2);
+      expect(await shown(none), (2, 0, true));
+    });
+
+    test('met at a goal the cards deleted brought down stays met when the day '
+        'is counted again', () async {
+      final device = _Device();
+      final french = await device.deck('French', 4);
+      await device.answerAll(DateTime.utc(2026, 10, 13, 9), due: _now);
+      final session = await device.session(french);
+      session.answer(Answer.know);
+      await session.settled;
+      expect(await device.days(), {'2026-10-14': (4, 1, false)});
+
+      final answered = await device.db.select(device.db.reviews).get();
+      final today = answered.last.cardId;
+      for (final card in await device.cards.listDatedCards(french)) {
+        if (card.id.value != today) await device.cards.deleteCard(card.id);
+      }
+      final (:goal, :finished, :met, minutes: _) = await device.progress();
+      expect((goal, finished, met), (1, 1, true));
+      await device.study.saveGoal(
+        DayGoal.counted(
+          date: DateTime.utc(2026, 10, 14),
+          goal: goal,
+          finished: finished,
+          met: met,
+        ),
+        at: _now,
+        offsetAt: _utc,
+      );
+
+      device.now = DateTime.utc(2026, 10, 15, 9);
+      await device.settle();
+      expect((await device.days())['2026-10-14'], (4, 1, true));
+    });
+
+    test('raises the least of a day with new cards once each of the last seven '
+        'days with a goal reached it', () async {
+      final device = _Device();
+      await device.deck('Spanish', 6);
+      for (var day = 6; day < 14; day++) {
+        await device.answerAll(
+          DateTime.utc(2026, 10, day, 9),
+          due: DateTime.utc(2026, 11, 1),
+        );
+      }
+      await device.deck('French', 40);
+      // The day before the seven does not count, nor do days of rest.
+      await store(device, 5, 9, 1);
+      for (var day = 6; day < 13; day++) {
+        await store(device, day, 6, 6);
+      }
+      await storeGoal(
+        device.db,
+        DayGoal.rest(DateTime.utc(2026, 10, 13)),
+        at: _now,
+      );
+      final (raised, _, _) = await shown(device);
+
+      await device.db.delete(device.db.studyGoals).go();
+      await store(device, 12, 7, 6);
+      final (kept, _, _) = await shown(device);
+
+      expect(kept, 6);
+      expect(raised, greaterThan(kept));
+
+      // Control: a day with no goal stored counts as reached.
+      await device.db.delete(device.db.studyGoals).go();
+      expect((await shown(device)).$1, raised);
+    });
+  });
+
+  // web/src/app/study/__tests__/study-goals.test.tsx reads the same cases.
+  group("today's progress, from the shared fixture:", () {
+    final fixture = jsonDecode(
+      File('../supabase/fixtures/study-day/progress.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final now = DateTime.parse(fixture['now'] as String);
+    for (final spec
+        in (fixture['cases'] as List).cast<Map<String, dynamic>>()) {
+      test(spec['name'] as String, () async {
+        firstGoalDay = DateTime.utc(2025);
+        final db = AppDatabase(NativeDatabase.memory());
+        addTearDown(db.close);
+        final created = now.subtract(const Duration(days: 60));
+        final given = <String, List<DateTime>>{};
+        final reviews = <ReviewsCompanion>[];
+        await db.batch((batch) {
+          batch.insert(
+            db.decks,
+            DecksCompanion.insert(
+              id: 'deck',
+              name: 'French',
+              createdAt: created,
+              updatedAt: created,
+            ),
+          );
+          for (final entry
+              in (spec['answers'] as List).cast<Map<String, dynamic>>()) {
+            for (
+              var ago = entry['from'] as int;
+              ago >= (entry['to'] as int);
+              ago--
+            ) {
+              final at = now.subtract(Duration(days: ago));
+              for (var n = 0; n < (entry['count'] as int); n++) {
+                final card = '${entry['group']}-$n';
+                (given[card] ??= []).add(at);
+                reviews.add(
+                  ReviewsCompanion.insert(
+                    id: '$card $ago',
+                    cardId: card,
+                    rating: 'good',
+                    reviewedAt: at,
+                    durationMs: entry['durationMs'] as int,
+                    updatedAt: at,
+                  ),
+                );
+              }
+            }
+          }
+          for (final MapEntry(key: group, :value)
+              in (spec['cards'] as Map<String, dynamic>).entries) {
+            for (var n = 0; n < (value['count'] as int); n++) {
+              final card = '$group-$n';
+              batch
+                ..insert(
+                  db.cards,
+                  CardsCompanion.insert(
+                    id: card,
+                    deckId: 'deck',
+                    front: '[]',
+                    back: '[]',
+                    source: 'manual',
+                    cardKey: card,
+                    createdAt: created,
+                    updatedAt: created,
+                  ),
+                )
+                ..insert(
+                  db.cardMemories,
+                  CardMemoriesCompanion.insert(
+                    cardId: card,
+                    model: 7,
+                    stability: 5,
+                    stabilityFast: const Value(5),
+                    difficulty: 5,
+                    lastReview: given[card]!.last,
+                    due: DateTime.parse(value['due'] as String),
+                    reviewCount: given[card]!.length,
+                    updatedAt: created,
+                  ),
+                );
+            }
+          }
+          batch.insertAll(db.reviews, reviews);
+        });
+        for (final day
+            in (spec['goals'] as List).cast<Map<String, dynamic>>()) {
+          await storeGoal(
+            db,
+            DayGoal.counted(
+              date: DateTime.utc(
+                now.year,
+                now.month,
+                now.day - (day['daysAgo'] as int),
+              ),
+              goal: day['goal'] as int,
+              finished: day['finished'] as int,
+              met: day['met'] as bool,
+            ),
+            at: now,
+          );
+        }
+
+        final (:goal, :finished, :met, :minutes) = await readDayProgress(
+          DeckRepository(db, clock: () => now, newId: () => 'unused'),
+          StudyRepository(db, newId: () => 'unused'),
+          now,
+          (_) => const Duration(hours: 9),
+        );
+        expect({
+          'goal': goal,
+          'finished': finished,
+          'met': met,
+          'minutes': minutes,
+        }, spec['progress']);
+      });
+    }
   });
 }

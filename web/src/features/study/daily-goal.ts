@@ -69,6 +69,7 @@ export function dueCountsOf(
  * The goal of the study day after [days], the study days of the window, oldest first, with the
  * reviews [due] and [unstarted] cards never answered. [reachedAll] is whether each of the last
  * `leastGoalDays` study days reached its stored goal, one without a stored goal counting as reached.
+ * A goal [kept] for the day already stands, for as many cards as the day still has.
  */
 export function dailyGoalOf(
   days: readonly StudyDayTotal[],
@@ -77,10 +78,14 @@ export function dailyGoalOf(
     unstarted,
     reachedAll,
     model,
-  }: { due: DueCounts; unstarted: number; reachedAll: boolean; model: Model },
+    kept,
+  }: { due: DueCounts; unstarted: number; reachedAll: boolean; model: Model; kept?: number },
 ): DailyGoal {
   const pace = paceOf(days, model);
-  const cards = cardsOf(days, due, unstarted, reachedAll, pace);
+  const cards =
+    kept === undefined
+      ? cardsOf(days, due, unstarted, reachedAll, pace)
+      : Math.min(kept, due.today + unstarted);
   const reviews = Math.min(cards, due.today);
   const answers = days.reduce((sum, day) => sum + day.reviews + day.firstAnswers, 0);
   return {

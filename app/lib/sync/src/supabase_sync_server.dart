@@ -180,13 +180,13 @@ final class SupabaseSyncServer implements SyncServer {
     int limit,
   ) => _pull('study_goals', owner, after, limit, _decodeStudyGoal);
 
-  /// Calls `save_study_goals`, which merges each day; a session's account is
+  /// Calls `save_day_goals`, which merges each day; a session's account is
   /// the owner, so [owner] is not sent.
   @override
   Future<Set<String>> pushStudyGoals(UserId owner, List<StudyGoalRow> rows) =>
       _request(() async {
         final taken = await _client.rpc<List<dynamic>>(
-          'save_study_goals',
+          'save_day_goals',
           params: {
             'goals': [
               for (final row in rows)

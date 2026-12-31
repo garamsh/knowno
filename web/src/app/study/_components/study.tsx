@@ -124,7 +124,7 @@ export async function Study({
   // The day's goal is over every deck, whichever ones are studied (ADR 0331).
   const date = studyDateOf(day.start, today.today.timeZone);
   const every = dayPlanOf(whole.library.cards, states, day, answers);
-  const goals = await keepGoals(today.today, whole.library.cards, every);
+  const goals = await keepGoals(today.today, every);
   if ("failure" in goals) return <Failure failure={goals.failure} back={back} />;
   // What the other decks hold of today.
   const others = answers.filter((answer) => !ids.has(answer.cardId));

@@ -63,16 +63,20 @@ DueCounts dueCountsOf(
 /// The goal of the study day after [days], the study days of the window, oldest
 /// first, with the reviews [due] and [unstarted] cards never answered.
 /// [reachedAll] is whether each of the last [leastGoalDays] study days reached
-/// its stored goal, one without a stored goal counting as reached.
+/// its stored goal, one without a stored goal counting as reached. A goal [kept]
+/// for the day already stands, for as many cards as the day still has.
 DailyGoal dailyGoalOf(
   List<StudyDayTotal> days, {
   required DueCounts due,
   required int unstarted,
   required bool reachedAll,
   required Model model,
+  int? kept,
 }) {
   final pace = paceOf(days, model: model);
-  final cards = _cardsOf(days, due, unstarted, reachedAll, pace);
+  final cards = kept == null
+      ? _cardsOf(days, due, unstarted, reachedAll, pace)
+      : min(kept, due.today + unstarted);
   final reviews = min(cards, due.today);
   final answers = days.fold(
     0,

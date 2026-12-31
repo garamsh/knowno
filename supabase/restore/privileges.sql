@@ -315,6 +315,8 @@ values
   ('function review_sign_in_begin(text)', 'service_role', 'execute'),
   ('function save_ai_configuration(uuid, text, text, text, bigint)', 'service_role', 'execute'),
   ('function save_assistant_configuration(uuid, text, text, text, bigint, boolean, integer, text, text, text, text)', 'service_role', 'execute'),
+  ('function save_day_goals(jsonb)', 'authenticated', 'execute'),
+  ('function save_day_goals(jsonb)', 'service_role', 'execute'),
   ('function save_provider_key(uuid, text, text)', 'service_role', 'execute'),
   ('function save_study_goals(jsonb)', 'authenticated', 'execute'),
   ('function save_study_goals(jsonb)', 'service_role', 'execute'),

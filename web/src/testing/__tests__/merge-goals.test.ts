@@ -10,7 +10,7 @@ type Copy = { goal: number; finished: number; met: boolean; updatedAt: string };
 
 const cases = JSON.parse(
   readFileSync(
-    path.join(import.meta.dirname, "../../../../supabase/fixtures/study-goals/merge.json"),
+    path.join(import.meta.dirname, "../../../../supabase/fixtures/study-goals/day-merge.json"),
     "utf8",
   ),
 ) as { name: string; stored: Copy; saved: Copy; kept: Copy }[];
