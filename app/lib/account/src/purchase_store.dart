@@ -3,7 +3,7 @@ import 'account_state.dart';
 /// How long one payment of a package covers.
 enum PlusPeriod { month, year }
 
-/// A package the purchase sheet sells, with the price the store gives.
+/// A package the Plus page sells, with the price the store gives.
 final class PlusPackage {
   const PlusPackage({
     required this.period,
@@ -104,6 +104,10 @@ abstract interface class PurchaseStore {
   /// null where it was bought in another, or it is not known. Never throws.
   Future<PlusStore?> boughtHere();
 
+  /// How often the signed-in user's 플러스 is paid for; null where it is not one
+  /// of the packages this store sells, or not known. Never throws.
+  Future<PlusPeriod?> heldPeriod();
+
   /// Opens the App Store's own sheet to ask for a refund of 플러스, bought
   /// there. Never throws.
   Future<RefundOutcome> requestRefund();
@@ -141,6 +145,9 @@ final class UnavailablePurchaseStore implements PurchaseStore {
 
   @override
   Future<PlusStore?> boughtHere() async => null;
+
+  @override
+  Future<PlusPeriod?> heldPeriod() async => null;
 
   @override
   Future<RefundOutcome> requestRefund() async => RefundOutcome.failed;

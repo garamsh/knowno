@@ -2480,7 +2480,8 @@ class AppLocalizationsKo extends AppLocalizations {
       '해지는 구독 관리에서 해요. 환불은 여기에서 Apple에 요청할 수 있어요. 승인은 Apple이 정해요.';
 
   @override
-  String get planHelpGooglePlay => '해지는 구독 관리에서 해요.';
+  String get planHelpGooglePlay =>
+      '해지는 구독 관리에서 해요. 기간이 남아도 환불받을 수 있어요.\n환불은 sauce@garam.sh로 주문 번호를 보내 주세요. 기준은 환불 안내에 있어요.';
 
   @override
   String get planHelpElsewhere => '해지와 환불은 구매한 스토어에서 할 수 있어요.';
@@ -2489,10 +2490,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get planLoadFailed => '플랜을 불러오지 못했어요. 눌러서 다시 시도해요.';
 
   @override
-  String get plusSheetTitle => '알아몰라 플러스';
+  String get plusTitle => '알아몰라 플러스';
 
   @override
-  String get plusSheetBody => '한 달에 사진 100장까지 카드로 만들고, AI 연결을 쓸 수 있어요.';
+  String plusPhotos(int count) {
+    return '사진 월 $count장';
+  }
+
+  @override
+  String get plusMorePhotos => '사진 더 많이';
 
   @override
   String plusPricePerMonth(String price) {
@@ -2516,35 +2522,71 @@ class AppLocalizationsKo extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String amountString = amountNumberFormat.format(amount);
 
-    return '한 달 약 $amountString원';
+    return '한 달 약 ₩$amountString';
   }
 
   @override
-  String plusRenewsMonthly(String price) {
-    return '오늘 $price이 결제되고, 해지하기 전까지 매달 자동으로 갱신돼요.';
+  String get plusRenewsMonthly => '매달 자동 갱신, 언제든 해지';
+
+  @override
+  String get plusRenewsYearly => '해마다 자동 갱신, 언제든 해지';
+
+  @override
+  String get plusRefundTerms => '7일 안에 사진으로 카드를 만들지 않았으면 전액 환불';
+
+  @override
+  String get plusStart => '플러스 시작하기';
+
+  @override
+  String get plusBuying => '결제하는 중';
+
+  @override
+  String get plusRefunds => '환불 안내';
+
+  @override
+  String get plusLoading => '가격을 불러오는 중';
+
+  @override
+  String get plusPlan => '요금제';
+
+  @override
+  String get plusHeldMonthly => '플러스 월간';
+
+  @override
+  String get plusHeldYearly => '플러스 연간';
+
+  @override
+  String get plusNextPayment => '다음 결제일';
+
+  @override
+  String plusDate(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.yMMMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return '$dateString';
   }
 
   @override
-  String plusRenewsYearly(String price) {
-    return '오늘 $price이 결제되고, 해지하기 전까지 매년 자동으로 갱신돼요.';
+  String get plusAvailable => '이용 기간';
+
+  @override
+  String plusEnds(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.yMMMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return '$dateString까지';
   }
 
   @override
-  String get plusCancel =>
-      '해지는 설정의 구독 관리에서 언제든 할 수 있고, 결제한 기간이 끝날 때까지 쓸 수 있어요.';
+  String get plusPhotosThisMonth => '이번 달 사진';
 
   @override
-  String get plusWithdrawal =>
-      '플러스의 이용이 시작된 부분은 청약철회를 할 수 없어요. 환불은 구매한 스토어의 절차로 요청해요.';
+  String plusPhotosUsed(int used, int limit) {
+    return '$used/$limit장 사용';
+  }
 
   @override
-  String get plusSheetStart => '플러스 시작하기';
-
-  @override
-  String get plusNotReady => '구매는 아직 준비 중이에요. 조금만 기다려 주세요.';
-
-  @override
-  String get plusUnavailable => '지금은 구매할 수 없어요. 잠시 후 다시 시도해 주세요.';
+  String get plusUnavailable => '지금은 구매할 수 없어요.\n잠시 후 다시 시도해 주세요.';
 
   @override
   String get plusPending => '결제 승인을 기다리고 있어요. 끝나면 플랜이 바뀌어요.';

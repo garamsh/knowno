@@ -13,6 +13,12 @@ enum AppButtonVariant {
   /// edge.
   primary,
 
+  /// The primary action of a screen on [AppColors.plain], and its other one:
+  /// the primary fill, and a line around ink words, neither on an edge
+  /// (ADR 0361).
+  plainPrimary,
+  plainOutline,
+
   /// An action on the hero surface, such as 홈's hero's "시작": the
   /// [AppColors.heroButton] fill on its edge.
   onHero,
@@ -134,7 +140,13 @@ class AppButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final height = switch ((variant, size)) {
-      (AppButtonVariant.flat, _) => AppSize.flatButton,
+      (
+        AppButtonVariant.flat ||
+            AppButtonVariant.plainPrimary ||
+            AppButtonVariant.plainOutline,
+        _,
+      ) =>
+        AppSize.flatButton,
       (AppButtonVariant.flatTonal, _) => AppSize.tapTarget,
       (_, AppButtonSize.cta) => AppSize.cta,
       (_, AppButtonSize.header) => AppSize.tapTarget,
@@ -188,7 +200,8 @@ class AppButton extends StatelessWidget {
     };
     final pressed = loading || working ? null : onPressed;
     final (fill, onFill) = switch (variant) {
-      AppButtonVariant.primary => (colors.primary, colors.onPrimary),
+      AppButtonVariant.primary ||
+      AppButtonVariant.plainPrimary => (colors.primary, colors.onPrimary),
       AppButtonVariant.onHero => (colors.heroButton, colors.onHeroButton),
       AppButtonVariant.tonal ||
       AppButtonVariant.flatTonal => (colors.brandTint, colors.accent),
@@ -198,6 +211,7 @@ class AppButton extends StatelessWidget {
       ),
       AppButtonVariant.secondary ||
       AppButtonVariant.flat ||
+      AppButtonVariant.plainOutline ||
       AppButtonVariant.text => (colors.surface, colors.ink),
       AppButtonVariant.accentText => (colors.surface, colors.accent),
       AppButtonVariant.destructive => (colors.surface, colors.dontKnowText),
@@ -206,7 +220,8 @@ class AppButton extends StatelessWidget {
       AppButtonVariant.onward => (colors.surface, colors.accent),
     };
     // An accent button that cannot be pressed keeps its colours, faint unless
-    // what it started is under way.
+    // what it started is under way. So does a link's label, and a plain
+    // primary button only while what it started is.
     final waiting = switch (variant) {
       AppButtonVariant.flatTonal || AppButtonVariant.accentText =>
         working
@@ -215,6 +230,11 @@ class AppButton extends StatelessWidget {
                 fill.withValues(alpha: AppFade.held),
                 onFill.withValues(alpha: AppFade.heldLabel),
               ),
+      AppButtonVariant.plainPrimary when loading => (fill, onFill),
+      AppButtonVariant.link => (
+        fill,
+        onFill.withValues(alpha: AppFade.heldLabel),
+      ),
       _ => null,
     };
     final quiet = switch (variant) {
@@ -228,6 +248,7 @@ class AppButton extends StatelessWidget {
     };
     final filled = switch (variant) {
       AppButtonVariant.primary ||
+      AppButtonVariant.plainPrimary ||
       AppButtonVariant.onHero ||
       AppButtonVariant.destructiveFinal => true,
       _ => false,
@@ -311,6 +332,7 @@ class AppButton extends StatelessWidget {
       radius: AppRadius.button,
       builder: (context, states) => switch (variant) {
         AppButtonVariant.primary ||
+        AppButtonVariant.plainPrimary ||
         AppButtonVariant.onHero ||
         AppButtonVariant.tonal ||
         AppButtonVariant.flat ||
@@ -334,12 +356,16 @@ class AppButton extends StatelessWidget {
           onPressed: pressed,
           child: child,
         ),
-        AppButtonVariant.secondary => OutlinedButton(
+        AppButtonVariant.secondary ||
+        AppButtonVariant.plainOutline => OutlinedButton(
           statesController: states,
           style: OutlinedButton.styleFrom(
             minimumSize: minimumSize,
             textStyle: textStyle,
             padding: padding,
+            side: variant == AppButtonVariant.plainOutline
+                ? BorderSide(color: colors.outline, width: AppSize.planLine)
+                : null,
           ),
           onPressed: pressed,
           child: child,

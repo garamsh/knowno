@@ -45,6 +45,9 @@ class _Sdk {
   /// The store the customer's 플러스 was bought in; null while there is none.
   String? soldBy;
 
+  /// The store product of the customer's 플러스, and its base plan.
+  var product = (id: 'app.knowno.plus.monthly', plan: null as String?);
+
   /// How a refund request ends, by RevenueCat's numbering, or the code it
   /// fails with.
   Object? refund = 0;
@@ -86,7 +89,8 @@ class _Sdk {
               'willRenew': true,
               'latestPurchaseDate': '2026-12-01T00:00:00Z',
               'originalPurchaseDate': '2026-12-01T00:00:00Z',
-              'productIdentifier': 'app.knowno.plus.monthly',
+              'productIdentifier': product.id,
+              'productPlanIdentifier': product.plan,
               'isSandbox': false,
               'store': store,
             },
@@ -254,6 +258,22 @@ void main() {
       sdk.purchaseError = '${code.index}';
       expect(await store.buy(offered.single), outcome, reason: code.name);
     }
+  });
+
+  test('how often 플러스 is paid for is the period of the package sold as its product, and none for another', () async {
+    final sdk = _Sdk()..soldBy = 'PLAY_STORE';
+    final store = RevenueCatPurchaseStore('goog_test');
+    await store.signIn(_ada);
+    for (final (product, period) in [
+      ((id: 'plus', plan: 'monthly'), PlusPeriod.month),
+      ((id: 'plus', plan: 'weekly'), null),
+      ((id: 'app.knowno.plus.monthly', plan: null), null),
+    ]) {
+      sdk.product = product;
+      expect(await store.heldPeriod(), period, reason: '$product');
+    }
+    sdk.soldBy = null;
+    expect(await store.heldPeriod(), isNull);
   });
 
   group('환불', () {

@@ -1,10 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/app_localizations.dart';
 import 'account_state.dart';
 import 'plan.dart';
-import 'plus_sheet.dart';
+import 'plus_page.dart';
 import 'providers.dart';
 import 'purchase_store.dart';
 
@@ -183,6 +185,28 @@ final plusBoughtHereProvider = FutureProvider.autoDispose<PlusStore?>((ref) {
   return ref.watch(purchaseStoreProvider).boughtHere();
 });
 
+/// How often the store plan shown is paid for, as [PurchaseStore.heldPeriod]
+/// says; asked again as the plan changes.
+final plusPeriodProvider = FutureProvider.autoDispose<PlusPeriod?>((ref) {
+  ref.watch(planProvider);
+  return ref.watch(purchaseStoreProvider).heldPeriod();
+});
+
+/// How long after an answer without 플러스's photos they are asked for again.
+const plusPhotosAgainAfter = Duration(seconds: 10);
+
+/// The photos a month 플러스 lets through, asked for until the server says while
+/// something shows them; null until then.
+final plusPhotosProvider = FutureProvider.autoDispose<int?>((ref) async {
+  Timer? again;
+  ref.onDispose(() => again?.cancel());
+  final photos = await ref.watch(planServerProvider).plusPhotos();
+  if (photos == null && ref.mounted) {
+    again = Timer(plusPhotosAgainAfter, ref.invalidateSelf);
+  }
+  return photos;
+});
+
 /// What to say after a restore that did not throw, from the plan the server
 /// answered after it: a store's plan restored, any other plan found nothing
 /// to restore, and a plan that cannot be read nothing, as its retry row says.
@@ -192,7 +216,7 @@ String? restoreMessage(AppLocalizations l10n, PlanView view) => switch (view) {
   PlanLoading() || PlanUnknown() => null,
 };
 
-/// Opens the purchase sheet, or null where there is nothing to offer: a build
+/// Opens the Plus page to buy, or null where there is nothing to offer: a build
 /// whose store cannot sell, and an admin, a 무제한 holder, a paid plan or an
 /// unknown plan. Everything that leads to a purchase asks here.
 final purchaseOfferProvider = Provider<Future<void> Function(BuildContext)?>((
@@ -201,6 +225,6 @@ final purchaseOfferProvider = Provider<Future<void> Function(BuildContext)?>((
   final plan = ref.watch(planProvider);
   final sells = ref.watch(purchaseStoreProvider).ready;
   return sells && plan is PlanKnown && plan.standing.canBuy
-      ? showPlusSheet
+      ? showPlusPage
       : null;
 });

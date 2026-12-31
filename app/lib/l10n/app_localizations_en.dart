@@ -2792,7 +2792,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Cancel in Manage subscription. You can ask Apple for a refund here; Apple decides.';
 
   @override
-  String get planHelpGooglePlay => 'Cancel in Manage subscription.';
+  String get planHelpGooglePlay =>
+      'Cancel in Manage subscription. You may be refunded even with time left.\nFor a refund, send your order number to sauce@garam.sh. Refunds says when you can get one.';
 
   @override
   String get planHelpElsewhere =>
@@ -2802,11 +2803,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get planLoadFailed => 'Couldn\'t load your plan. Tap to try again.';
 
   @override
-  String get plusSheetTitle => '알아몰라 Plus';
+  String get plusTitle => '알아몰라 Plus';
 
   @override
-  String get plusSheetBody =>
-      'Make cards from up to 100 photos a month and use AI connections.';
+  String plusPhotos(int count) {
+    return '$count photos a month';
+  }
+
+  @override
+  String get plusMorePhotos => 'More photos';
 
   @override
   String plusPricePerMonth(String price) {
@@ -2834,33 +2839,69 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String plusRenewsMonthly(String price) {
-    return '$price is charged today, then every month until you cancel.';
+  String get plusRenewsMonthly => 'Renews every month, cancel any time';
+
+  @override
+  String get plusRenewsYearly => 'Renews every year, cancel any time';
+
+  @override
+  String get plusRefundTerms =>
+      'Full refund within 7 days if you made no cards from photos';
+
+  @override
+  String get plusStart => 'Start Plus';
+
+  @override
+  String get plusBuying => 'Paying';
+
+  @override
+  String get plusRefunds => 'Refunds';
+
+  @override
+  String get plusLoading => 'Loading prices';
+
+  @override
+  String get plusPlan => 'Plan';
+
+  @override
+  String get plusHeldMonthly => 'Plus monthly';
+
+  @override
+  String get plusHeldYearly => 'Plus yearly';
+
+  @override
+  String get plusNextPayment => 'Next payment';
+
+  @override
+  String plusDate(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.yMMMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return '$dateString';
   }
 
   @override
-  String plusRenewsYearly(String price) {
-    return '$price is charged today, then every year until you cancel.';
+  String get plusAvailable => 'Available';
+
+  @override
+  String plusEnds(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.yMMMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'Until $dateString';
   }
 
   @override
-  String get plusCancel =>
-      'Cancel any time under Manage subscription in Settings. Plus stays until the period you paid for ends.';
+  String get plusPhotosThisMonth => 'Photos this month';
 
   @override
-  String get plusWithdrawal =>
-      'You can\'t withdraw from the part of Plus that has already begun. Ask for a refund through the store you bought it in.';
-
-  @override
-  String get plusSheetStart => 'Start Plus';
-
-  @override
-  String get plusNotReady =>
-      'Purchases aren\'t ready yet. Please check back soon.';
+  String plusPhotosUsed(int used, int limit) {
+    return '$used/$limit used';
+  }
 
   @override
   String get plusUnavailable =>
-      'You can\'t buy right now. Please try again in a moment.';
+      'You can\'t buy right now.\nPlease try again in a moment.';
 
   @override
   String get plusPending =>
