@@ -69,7 +69,7 @@ export function StreakDays({
               {from === null ? <Day state={state} today={today} /> : <DayMeeting from={from} />}
               <FittedLine
                 className={`text-center ${today ? "text-section" : "text-micro"} ${
-                  today && state !== "met" ? "text-today-text" : "text-day-text"
+                  today && state !== "met" && state !== "rest" ? "text-today-text" : "text-day-text"
                 } ${from === null ? "" : "met-name"}`}
               >
                 {today ? "오늘" : short.format(date)}
@@ -92,6 +92,8 @@ function Day({ state, today }: { state: DayState; today: boolean }) {
   const level = inner * (1 - 2 * share);
   const half = Math.sqrt(Math.max(0, inner * inner - level * level));
   const at = (value: number) => value.toFixed(2);
+  // A day with nothing to review is not one falling short, today no more than another.
+  const ring = today && state !== "rest" ? "stroke-today-ring" : "stroke-day-ring";
   return (
     <svg
       viewBox="-14 -14 28 28"
@@ -111,19 +113,9 @@ function Day({ state, today }: { state: DayState; today: boolean }) {
             />
           )}
           {state === "rest" && (
-            <path
-              d="M-5 0H5"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              className={today ? "stroke-today-ring" : "stroke-day-ring"}
-            />
+            <path d="M-5 0H5" strokeWidth="2.4" strokeLinecap="round" className={ring} />
           )}
-          <circle
-            r={inner}
-            fill="none"
-            strokeWidth="2.4"
-            className={today ? "stroke-today-ring" : "stroke-day-ring"}
-          />
+          <circle r={inner} fill="none" strokeWidth="2.4" className={ring} />
         </>
       )}
     </svg>
