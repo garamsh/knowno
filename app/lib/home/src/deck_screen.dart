@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' hide Card;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../deck/deck.dart';
+import '../../design/app_icon.dart';
 import '../../design/app_menu.dart';
 import '../../design/app_button.dart';
 import '../../design/app_list_row.dart';
@@ -21,8 +22,8 @@ import '../../photo_import/photo_import.dart';
 import '../../sharing/sharing.dart';
 import '../../study/study.dart';
 
-/// A deck's page, above the menu: "+ 카드 추가" and "노트 설정" in the top
-/// bar, the deck's name on its own line under it, then, while the deck holds
+/// A deck's page, above the menu: the deck's name in the top row, with "카드
+/// 추가" and "노트 설정" at its end, then, while the deck holds
 /// a card, the card search, "이 노트 학습", the screen's one primary, and its
 /// cards, each whole, as one group under a pinned row of their count and the
 /// mastered count. A tap opens a card for editing; 노트 설정
@@ -83,6 +84,7 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
       userTitle: true,
       actions: ListHeaderActions(
         label: l10n.newCard,
+        icon: AppGlyph.cardAdd,
         onPressed: _addCard,
         menu: (
           tooltip: l10n.deckActions,

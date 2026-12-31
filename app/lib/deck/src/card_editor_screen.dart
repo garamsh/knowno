@@ -419,22 +419,12 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
     return PopScope(
       canPop: !_edited,
       onPopInvokedWithResult: (didPop, _) => _confirmLeave(didPop),
-      child: Scaffold(
-        appBar: AppBar(
-          toolbarHeight: AppButton.barHeight(context),
-          leading: IconButton(
-            tooltip: l10n.close,
-            icon: const AppIcon(AppGlyph.close),
-            onPressed: () => Navigator.of(context).maybePop(),
-          ),
-          actions: [
-            AppButton(
-              label: l10n.previewCard,
-              variant: AppButtonVariant.text,
-              onPressed: _openPreview,
-            ),
-            const SizedBox(width: AppSpace.s8),
-          ],
+      child: _Framed(
+        title: _isNew ? l10n.newCardTitle : l10n.editCard,
+        actions: AppButton(
+          label: l10n.previewCard,
+          variant: AppButtonVariant.text,
+          onPressed: _openPreview,
         ),
         // The actions sit in the body under the form, not in the bottom bar, so
         // they stay above the keyboard, which shrinks the body (issue #307).
@@ -464,10 +454,7 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          ScreenTitle(
-                            _isNew ? l10n.newCardTitle : l10n.editCard,
-                          ),
-                          const SizedBox(height: AppSpace.s8),
+                          const SizedBox(height: AppSpace.s4),
                           // The deck, in the form rather than the top bar, where a
                           // long name pushed the title out (issue #310).
                           if (deck != null) ...[
@@ -573,6 +560,37 @@ class _CardEditorScreenState extends ConsumerState<CardEditorScreen> {
   }
 }
 
+/// The editor's frame: the header of its ✕, [title] and [actions] over the
+/// [body].
+class _Framed extends StatelessWidget {
+  const _Framed({required this.title, this.actions, required this.body});
+
+  final String title;
+  final Widget? actions;
+  final Widget body;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      bottom: false,
+      child: Column(
+        children: [
+          ScreenHeader(
+            title: title,
+            leading: IconButton(
+              tooltip: AppLocalizations.of(context).close,
+              icon: const AppIcon(AppGlyph.close),
+              onPressed: () => Navigator.of(context).maybePop(),
+            ),
+            actions: actions,
+          ),
+          Expanded(child: body),
+        ],
+      ),
+    ),
+  );
+}
+
 /// The parts of the editor's body, top to bottom.
 enum _Part { form, actions, strip }
 
@@ -630,14 +648,8 @@ class _ReadOnlyCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: l10n.close,
-          icon: const AppIcon(AppGlyph.close),
-          onPressed: () => Navigator.of(context).maybePop(),
-        ),
-      ),
+    return _Framed(
+      title: l10n.editCard,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
           AppSpace.gutter,
@@ -646,8 +658,7 @@ class _ReadOnlyCard extends StatelessWidget {
           AppSpace.gutter,
         ),
         children: [
-          ScreenTitle(l10n.editCard),
-          const SizedBox(height: AppSpace.s16),
+          const SizedBox(height: AppSpace.s12),
           CardPreview(front: card.front, back: card.back),
           const SizedBox(height: AppSpace.s24),
           Text(
