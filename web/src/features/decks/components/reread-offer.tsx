@@ -14,9 +14,15 @@ export function describeMonthUsed(): string {
   return `이번 달 다시 읽기를 다 썼어요\n${nextMonthStart(new Date())}에 다시 쓸 수 있어요`;
 }
 
+/** That [photo] was read again, the one time it can be. */
+export function describeAlready({ page }: Photo): string {
+  return `이 ${page === undefined ? "사진은" : "쪽은"} 이미 다시 읽었어요`;
+}
+
 /**
  * "다시 읽기" under the whole [photo], on its own screen or, [beside] the cards, in one line; why
- * not once the month's are used up, and nothing for a photo that cannot be read again.
+ * not once it was read again or the month's are used up, and nothing for any other photo that
+ * cannot be read again.
  */
 export function RereadOffer({
   reread,
@@ -32,6 +38,12 @@ export function RereadOffer({
   press: () => void;
 }) {
   const can = reread.can(photo);
+  if (reread.isAlready(photo))
+    return (
+      <p className="shrink-0 pt-4 text-center text-note break-keep text-ink-2">
+        {describeAlready(photo)}
+      </p>
+    );
   if (beside)
     return (
       can && (

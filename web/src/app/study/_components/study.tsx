@@ -106,8 +106,7 @@ export async function Study({
       sounds: { front: sounds(card.front), back: sounds(card.back) },
     }),
   }));
-  const { day, answers, history, studiedMs, states, readAt, load, dailyMinutes, model, studied } =
-    today.today;
+  const { day, answers, history, states, readAt, load, dailyMinutes, model, studied } = today.today;
   // A signed address differs on every read of the same card.
   const version = createHash("sha256")
     .update(
@@ -132,11 +131,12 @@ export async function Study({
   const left = Math.max(0, leftOf(every) - leftOf(plan));
   const fresh = Math.max(0, countDay(every, states).fresh - countDay(plan, states).fresh);
   const taken = new Set([...plan.selected.cards, ...plan.relearn].map((card) => card.id));
-  // The cards done today that the day may show again; the page sends no other of them.
+  // The cards done today, or past its plan, that the day may show again; the page sends no other of
+  // them.
   const known = cards.filter(({ id }) => {
     const given = history[id] ?? [];
     return (
-      plan.done.has(id) &&
+      (plan.done.has(id) || plan.extra.has(id)) &&
       (given.at(-1)?.answer === "dontKnow" || repeatAt(undefined, given, day, model) !== null)
     );
   });
@@ -185,7 +185,6 @@ export async function Study({
         before,
         model,
         pace: load.pace,
-        dailyMinutes,
         goal:
           date < firstGoalDay
             ? null
@@ -201,7 +200,6 @@ export async function Study({
             reviewedAt,
             durationMs,
           })),
-          studiedMs,
           met: goals.kept.met,
           streakBefore: goals.kept.streakBefore,
           weekBefore: goals.kept.days.week.slice(0, -1),

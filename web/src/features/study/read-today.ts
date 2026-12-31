@@ -27,7 +27,6 @@ import {
 } from "./queue";
 import { type StudyDayCount, studyDayCounts } from "./stats";
 import {
-  cappedMs,
   dailyNewCards,
   dailyReviews,
   type DayLoad,
@@ -59,11 +58,6 @@ export type Today = {
   answers: TodayAnswer[];
   /** Every answer stored to each card answered in the day, in the order given. */
   history: Partial<Record<CardId, GivenAnswer[]>>;
-  /**
-   * The time the day's answers took, each up to `answerCapMs`, those to cards past the day's plan
-   * left out.
-   */
-  studiedMs: number;
   /** The day as it stood when it started, at the user's pace. */
   load: DayLoad;
   /**
@@ -207,9 +201,6 @@ export async function readToday(
       day,
       answers,
       history,
-      studiedMs: answers
-        .filter(({ cardId }) => !day.extra.has(cardId))
-        .reduce((sum, { durationMs }) => sum + cappedMs(durationMs), 0),
       load,
       days: (answers.length === 0
         ? window.days

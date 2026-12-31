@@ -14,6 +14,7 @@ import 'package:knowno/design/app_sheet.dart';
 import 'package:knowno/design/app_text_field.dart';
 import 'package:knowno/design/bottom_actions.dart';
 import 'package:knowno/design/mascot.dart';
+import 'package:knowno/design/raised_icon_button.dart';
 import 'package:knowno/design/screen_skeleton.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/design/word_break.dart';
@@ -183,11 +184,9 @@ void main() {
     title: '영어 단어',
     userTitle: !topLevel,
     topLevel: topLevel,
-    actions: AppButton(
-      label: '카드 추가',
-      glyph: AppGlyph.cardAdd,
-      variant: AppButtonVariant.tonal,
-      size: AppButtonSize.header,
+    actions: RaisedIconButton(
+      tooltip: '카드 추가',
+      icon: AppGlyph.cardAdd,
       onPressed: () {},
     ),
     search: AppSearchField(hint: '카드 검색', onChanged: (_) {}),

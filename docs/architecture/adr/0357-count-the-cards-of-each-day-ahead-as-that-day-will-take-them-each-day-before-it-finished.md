@@ -1,6 +1,6 @@
 # ADR 0357: Count the cards of each day ahead as that day will take them, each day before it finished
 
-> Status: accepted
+> Status: accepted; its days ahead taking what the minutes hold superseded by ADR-0366
 > Date: 2026-12-28
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

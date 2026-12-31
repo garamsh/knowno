@@ -7,7 +7,14 @@ import { consentCookie } from "@/supabase/consent-cookie";
 import { readSession } from "@/supabase/session";
 
 /** The paths a signed-out visitor may open on the service's host; `/api` is outside the matcher. */
-const publicPaths = new Set(["/login", "/auth/callback", "/terms", "/privacy"]);
+const publicPaths = new Set([
+  "/login",
+  "/auth/callback",
+  "/terms",
+  "/privacy",
+  "/terms/2027-01-04",
+  "/privacy/2027-01-04",
+]);
 
 /** The paths a signed-out visitor may open on the admin host: its sign-in and the code exchange. */
 const adminPublicPaths = new Set(["/login", "/auth/callback"]);

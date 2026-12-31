@@ -625,7 +625,7 @@ void main() {
 
   test("a study day's goal is left out by the server before the first day it keeps, and holds back no answer", () async {
     firstGoalDay = DateTime.utc(2026, 10);
-    addTearDown(() => firstGoalDay = DateTime.utc(2027, 1, 4));
+    addTearDown(() => firstGoalDay = neverGoalDay);
     final deck = await shared();
     final card = await addCard(a, deck, 'chat');
     await a.answer(card.id, 'good');

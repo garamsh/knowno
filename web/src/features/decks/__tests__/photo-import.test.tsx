@@ -217,7 +217,8 @@ describe("a photo with writing not read", () => {
     expect(group).toHaveAttribute("aria-expanded", "false");
     await userEvent.click(button("사진 2에 못 읽은 글씨가 있어요"));
     expect(group).toHaveAttribute("aria-expanded", "true");
-    expect(scrolled).toHaveBeenCalledOnce();
+    // Its heading, not its panel, which would leave the heading above the list.
+    expect(scrolled.mock.contexts).toEqual([screen.getByRole("region", { name: "사진 2" })]);
   });
 
   it("counts the photos the line has no room to name", async () => {
@@ -872,7 +873,7 @@ describe("the making of cards from photos", () => {
     photos.release(2, cardOf("둘"));
     photos.release(3, failed502);
     await heading("카드 1장을 만들었어요");
-    expect(screen.getByText("사진 2장을 읽지 못했어요")).toBeInTheDocument();
+    expect(screen.getByText("사진 1, 3에서 카드를 만들지 못했어요")).toBeInTheDocument();
     expect(await screen.findByText("횟수는 쓰지 않았어요")).toBeInTheDocument();
     expect(button("카드 1장 추가"), "the cards made wait for nothing").toBeEnabled();
     await userEvent.click(button("다시 시도"));
@@ -883,9 +884,10 @@ describe("the making of cards from photos", () => {
     photos.release(1, cardOf("하나"));
     photos.release(3, failed502);
     await heading("카드 2장을 만들었어요");
-    expect(screen.getByText("사진 1장을 읽지 못했어요")).toBeInTheDocument();
+    // By its place among the photos picked, not among those read.
+    expect(screen.getByText("사진 3에서 카드를 만들지 못했어요")).toBeInTheDocument();
     await userEvent.click(button("빼기"));
-    expect(screen.queryByText(/읽지 못했어요/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/만들지 못했어요/)).not.toBeInTheDocument();
     expect(button("카드 2장 추가")).toBeEnabled();
     expect(photos.sent).toHaveLength(5);
   });
@@ -2030,7 +2032,7 @@ describe("the refining of cards made", () => {
     photos.release(1, found({ unread }));
     await screen.findByRole("button", { name: "카드 2장 먼저 보기" });
     photos.release(2, failed502);
-    await screen.findByText("사진 1장을 읽지 못했어요");
+    await screen.findByText("사진 2에서 카드를 만들지 못했어요");
     expect(await screen.findByRole("button", { name: "짧게" })).toBeEnabled();
     expect(button("직접 적기")).toBeEnabled();
     await userEvent.click(button("빼기"));
@@ -2324,6 +2326,18 @@ describe("a photo read again", () => {
     expect(cardButton("큰 강")).toBeInTheDocument();
     expect(screen.getByText("못 읽은 글씨가 1곳 있어요")).toBeInTheDocument();
     expect(again(), "taking it back gives no other time").not.toBeInTheDocument();
+    expect(screen.getByText("이 사진은 이미 다시 읽었어요")).toBeInTheDocument();
+  });
+  it("brings the first of the new cards into sight", async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    allowRereading({});
+    rereadWith({ unread }, { body: { cards: [card], set_id: set, unread: [] } });
+    await choose(1);
+    await userEvent.click(await screen.findByRole("button", { name: "다시 읽기" }));
+    await heading("카드를 새로 만들었어요");
+    expect(scrolled).toHaveBeenCalledOnce();
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
   });
   it("keeps every card and lets go of the list on an error nobody foresaw", async () => {
     allowRereading({});

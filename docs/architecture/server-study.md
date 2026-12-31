@@ -17,9 +17,9 @@ The study functions the database serves: each user's study settings, each study 
 - Row-level security lets a user select its own rows alone; no client role may insert, update or delete one. `public.save_study_goals(goals)`, `security definer`, executable by `authenticated` and not `anon`, takes a json array of days, one object a day, and refuses a suspended user and a request with a day that lacks one of its parts.
   - Where a day is stored already, it stays met once either copy is, and its counts are the later edit's, or of two edits at one time, those with more finished, then the larger goal; a day that held no card never takes the place of one that did. A day given more than once in a request is merged the same way. `supabase/fixtures/study-goals/merge.json` lists the cases.
   - A day the merge leaves as it was is not written, so its `revision` stays.
-  - `private.keeps_study_goal(day, sent_at)` leaves out a day before 2027-01-04, the day the privacy policy that names these rows takes effect, and a day that has begun in no time zone, judged at UTC+14, so a clock set wrong refuses no request. The function answers the days it took.
+  - `private.keeps_study_goal(day, sent_at)` leaves out a day before the first one kept, which never comes, so that no row is stored ([ADR 0368](adr/0368-store-no-goal-counted-from-the-daily-minutes-so-a-streak-goes-on-counting-the-days-with-an-answer.md)), and a day that has begun in no time zone, judged at UTC+14, so a clock set wrong refuses no request. The function answers the days it took.
 - The app writes a day with each answer and syncs it ([`sync.md`](sync.md)), and the web with each answer ([`web-study.md`](web-study.md)).
-- Migration `20261227076000_study_goals.sql` creates the table, its policy and the two functions, and changes no row. Its header says how to revert it.
+- Migration `20261227076000_study_goals.sql` creates the table, its policy and the two functions, and changes no row, and `20261227160000_keep_no_study_goal.sql` moves the first day kept from 2027-01-04 to one that never comes. Each header says how to revert it.
 
 ### Study day start
 

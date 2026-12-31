@@ -1,0 +1,411 @@
+{
+  "goals": [
+    {
+      "name": "a newcomer with new cards alone takes five minutes of them",
+      "model": "fsrs7",
+      "days": [],
+      "due": {"today": 0, "overdue": 0, "week": 0},
+      "unstarted": 500,
+      "reachedAll": true,
+      "goal": {"cards": 19, "minutes": 5, "reviewsDue": false}
+    },
+    {
+      "name": "a newcomer under FSRS-6 takes more of them, each shown less",
+      "model": "fsrs6",
+      "days": [],
+      "due": {"today": 0, "overdue": 0, "week": 0},
+      "unstarted": 500,
+      "reachedAll": true,
+      "goal": {"cards": 23, "minutes": 5, "reviewsDue": false}
+    },
+    {
+      "name": "a newcomer with fewer new cards than five minutes hold takes them all",
+      "model": "fsrs7",
+      "days": [],
+      "due": {"today": 0, "overdue": 0, "week": 0},
+      "unstarted": 7,
+      "reachedAll": true,
+      "goal": {"cards": 7, "minutes": 2, "reviewsDue": false}
+    },
+    {
+      "name": "a newcomer with reviews alone takes five minutes of them",
+      "model": "fsrs7",
+      "days": [],
+      "due": {"today": 40, "overdue": 0, "week": 60},
+      "unstarted": 0,
+      "reachedAll": true,
+      "goal": {"cards": 26, "minutes": 5, "reviewsDue": true}
+    },
+    {
+      "name": "a newcomer's reviews come first and new cards fill the time left",
+      "model": "fsrs7",
+      "days": [],
+      "due": {"today": 10, "overdue": 0, "week": 12},
+      "unstarted": 30,
+      "reachedAll": true,
+      "goal": {"cards": 22, "minutes": 5, "reviewsDue": true}
+    },
+    {
+      "name": "with neither a review nor a new card, there is no goal",
+      "model": "fsrs7",
+      "days": [],
+      "due": {"today": 0, "overdue": 0, "week": 0},
+      "unstarted": 0,
+      "reachedAll": true,
+      "goal": {"cards": 0, "minutes": 0, "reviewsDue": false}
+    },
+    {
+      "name": "six study days are still five minutes, at the user's own time",
+      "model": "fsrs7",
+      "days": [
+        [6, {"reviewMs": 24000, "reviews": 6, "firstMs": 96000, "firstAnswers": 12, "reviewCards": 4, "firstMisses": 3, "reviewMisses": 1}]
+      ],
+      "due": {"today": 18, "overdue": 2, "week": 40},
+      "unstarted": 50,
+      "reachedAll": true,
+      "goal": {"cards": 31, "minutes": 5, "reviewsDue": true}
+    },
+    {
+      "name": "the seventh day turns an eighth of the way to the user's own reviews",
+      "model": "fsrs7",
+      "days": [
+        [7, {"reviewMs": 138000, "reviews": 23, "firstMs": 120000, "firstAnswers": 10, "reviewCards": 20, "firstMisses": 2, "reviewMisses": 2}]
+      ],
+      "due": {"today": 30, "overdue": 0, "week": 100},
+      "unstarted": 90,
+      "reachedAll": true,
+      "goal": {"cards": 35, "minutes": 5, "reviewsDue": true}
+    },
+    {
+      "name": "the seventh day with no new card left turns from five minutes",
+      "model": "fsrs7",
+      "days": [
+        [7, {"reviewMs": 138000, "reviews": 23, "firstMs": 120000, "firstAnswers": 10, "reviewCards": 20, "firstMisses": 2, "reviewMisses": 2}]
+      ],
+      "due": {"today": 60, "overdue": 0, "week": 100},
+      "unstarted": 0,
+      "reachedAll": true,
+      "goal": {"cards": 43, "minutes": 6, "reviewsDue": true}
+    },
+    {
+      "name": "ten study days are half the way",
+      "model": "fsrs7",
+      "days": [
+        [10, {"reviewMs": 138000, "reviews": 23, "firstMs": 120000, "firstAnswers": 10, "reviewCards": 20, "firstMisses": 2, "reviewMisses": 2}]
+      ],
+      "due": {"today": 60, "overdue": 0, "week": 100},
+      "unstarted": 0,
+      "reachedAll": true,
+      "goal": {"cards": 51, "minutes": 7, "reviewsDue": true}
+    },
+    {
+      "name": "a half between two goals goes up",
+      "model": "fsrs7",
+      "days": [
+        [10, {"reviewMs": 138000, "reviews": 23, "firstMs": 120000, "firstAnswers": 10, "reviewCards": 20, "firstMisses": 2, "reviewMisses": 2}]
+      ],
+      "due": {"today": 57, "overdue": 0, "week": 100},
+      "unstarted": 0,
+      "reachedAll": true,
+      "goal": {"cards": 50, "minutes": 6, "reviewsDue": true}
+    },
+    {
+      "name": "thirteen study days are seven eighths of the way",
+      "model": "fsrs7",
+      "days": [
+        [13, {"reviewMs": 138000, "reviews": 23, "firstMs": 120000, "firstAnswers": 10, "reviewCards": 20, "firstMisses": 2, "reviewMisses": 2}]
+      ],
+      "due": {"today": 60, "overdue": 0, "week": 100},
+      "unstarted": 0,
+      "reachedAll": true,
+      "goal": {"cards": 58, "minutes": 7, "reviewsDue": true}
+    },
+    {
+      "name": "fourteen study days are the user's own alone",
+      "model": "fsrs7",
+      "days": [
+        [14, {"reviewMs": 138000, "reviews": 23, "firstMs": 120000, "firstAnswers": 10, "reviewCards": 20, "firstMisses": 2, "reviewMisses": 2}]
+      ],
+      "due": {"today": 60, "overdue": 0, "week": 100},
+      "unstarted": 0,
+      "reachedAll": true,
+      "goal": {"cards": 60, "minutes": 7, "reviewsDue": true}
+    },
+    {
+      "name": "twice the usual cards is still every review",
+      "model": "fsrs7",
+      "days": [
+        [14, {"reviewMs": 100000, "reviews": 20, "firstMs": 0, "firstAnswers": 0, "reviewCards": 20, "firstMisses": 0, "reviewMisses": 2}]
+      ],
+      "due": {"today": 40, "overdue": 10, "week": 60},
+      "unstarted": 0,
+      "reachedAll": true,
+      "goal": {"cards": 40, "minutes": 4, "reviewsDue": true}
+    },
+    {
+      "name": "past twice the usual, the usual where it keeps up",
+      "model": "fsrs7",
+      "days": [
+        [14, {"reviewMs": 100000, "reviews": 20, "firstMs": 0, "firstAnswers": 0, "reviewCards": 20, "firstMisses": 0, "reviewMisses": 2}]
+      ],
+      "due": {"today": 41, "overdue": 30, "week": 50},
+      "unstarted": 0,
+      "reachedAll": true,
+      "goal": {"cards": 20, "minutes": 2, "reviewsDue": true}
+    },
+    {
+      "name": "past twice the usual, what comes back and a fourteenth of the overdue",
+      "model": "fsrs7",
+      "days": [
+        [14, {"reviewMs": 100000, "reviews": 20, "firstMs": 0, "firstAnswers": 0, "reviewCards": 20, "firstMisses": 0, "reviewMisses": 2}]
+      ],
+      "due": {"today": 120, "overdue": 90, "week": 180},
+      "unstarted": 0,
+      "reachedAll": true,
+      "goal": {"cards": 33, "minutes": 4, "reviewsDue": true}
+    },
+    {
+      "name": "never more than twice the usual",
+      "model": "fsrs7",
+      "days": [
+        [14, {"reviewMs": 100000, "reviews": 20, "firstMs": 0, "firstAnswers": 0, "reviewCards": 20, "firstMisses": 0, "reviewMisses": 2}]
+      ],
+      "due": {"today": 519, "overdue": 400, "week": 300},
+      "unstarted": 0,
+      "reachedAll": true,
+      "goal": {"cards": 40, "minutes": 4, "reviewsDue": true}
+    },
+    {
+      "name": "the usual is the lower of the two middle days",
+      "model": "fsrs7",
+      "days": [
+        [7, {"reviewMs": 50000, "reviews": 10, "firstMs": 0, "firstAnswers": 0, "reviewCards": 10, "firstMisses": 0, "reviewMisses": 0}],
+        [7, {"reviewMs": 150000, "reviews": 30, "firstMs": 0, "firstAnswers": 0, "reviewCards": 30, "firstMisses": 0, "reviewMisses": 0}]
+      ],
+      "due": {"today": 45, "overdue": 30, "week": 20},
+      "unstarted": 0,
+      "reachedAll": true,
+      "goal": {"cards": 10, "minutes": 1, "reviewsDue": true}
+    },
+    {
+      "name": "days before the last fourteen leave the usual",
+      "model": "fsrs7",
+      "days": [
+        [10, {"reviewMs": 450000, "reviews": 90, "firstMs": 0, "firstAnswers": 0, "reviewCards": 90, "firstMisses": 0, "reviewMisses": 0}],
+        [14, {"reviewMs": 100000, "reviews": 20, "firstMs": 0, "firstAnswers": 0, "reviewCards": 20, "firstMisses": 0, "reviewMisses": 2}]
+      ],
+      "due": {"today": 100, "overdue": 80, "week": 40},
+      "unstarted": 0,
+      "reachedAll": true,
+      "goal": {"cards": 20, "minutes": 2, "reviewsDue": true}
+    },
+    {
+      "name": "a card answered again in its day is one of the usual cards",
+      "model": "fsrs7",
+      "days": [
+        [14, {"reviewMs": 95000, "reviews": 19, "firstMs": 20000, "firstAnswers": 2, "reviewCards": 10, "firstMisses": 1, "reviewMisses": 4}]
+      ],
+      "due": {"today": 25, "overdue": 20, "week": 10},
+      "unstarted": 0,
+      "reachedAll": true,
+      "goal": {"cards": 12, "minutes": 2, "reviewsDue": true}
+    },
+    {
+      "name": "few reviews are filled with new cards up to five minutes",
+      "model": "fsrs7",
+      "days": [
+        [14, {"reviewMs": 55000, "reviews": 11, "firstMs": 160000, "firstAnswers": 16, "reviewCards": 8, "firstMisses": 4, "reviewMisses": 1}]
+      ],
+      "due": {"today": 3, "overdue": 0, "week": 20},
+      "unstarted": 100,
+      "reachedAll": true,
+      "goal": {"cards": 24, "minutes": 5, "reviewsDue": true}
+    },
+    {
+      "name": "the least holds no more than the cards there are",
+      "model": "fsrs7",
+      "days": [
+        [14, {"reviewMs": 55000, "reviews": 11, "firstMs": 160000, "firstAnswers": 16, "reviewCards": 8, "firstMisses": 4, "reviewMisses": 1}]
+      ],
+      "due": {"today": 3, "overdue": 0, "week": 20},
+      "unstarted": 4,
+      "reachedAll": true,
+      "goal": {"cards": 7, "minutes": 2, "reviewsDue": true}
+    },
+    {
+      "name": "without a new card left, few reviews are the whole goal",
+      "model": "fsrs7",
+      "days": [
+        [14, {"reviewMs": 55000, "reviews": 11, "firstMs": 160000, "firstAnswers": 16, "reviewCards": 8, "firstMisses": 4, "reviewMisses": 1}]
+      ],
+      "due": {"today": 3, "overdue": 0, "week": 20},
+      "unstarted": 0,
+      "reachedAll": true,
+      "goal": {"cards": 3, "minutes": 1, "reviewsDue": true}
+    },
+    {
+      "name": "without a review or a new card, a user of long standing has no goal",
+      "model": "fsrs7",
+      "days": [
+        [14, {"reviewMs": 55000, "reviews": 11, "firstMs": 160000, "firstAnswers": 16, "reviewCards": 8, "firstMisses": 4, "reviewMisses": 1}]
+      ],
+      "due": {"today": 0, "overdue": 0, "week": 0},
+      "unstarted": 0,
+      "reachedAll": true,
+      "goal": {"cards": 0, "minutes": 0, "reviewsDue": false}
+    },
+    {
+      "name": "the least comes down to what the user does while a day falls short",
+      "model": "fsrs7",
+      "days": [
+        [14, {"reviewMs": 24000, "reviews": 3, "firstMs": 128000, "firstAnswers": 8, "reviewCards": 2, "firstMisses": 2, "reviewMisses": 0}]
+      ],
+      "due": {"today": 3, "overdue": 0, "week": 20},
+      "unstarted": 100,
+      "reachedAll": false,
+      "goal": {"cards": 10, "minutes": 3, "reviewsDue": true}
+    },
+    {
+      "name": "and goes up by an eighth of five minutes once every day reached its goal",
+      "model": "fsrs7",
+      "days": [
+        [14, {"reviewMs": 24000, "reviews": 3, "firstMs": 128000, "firstAnswers": 8, "reviewCards": 2, "firstMisses": 2, "reviewMisses": 0}]
+      ],
+      "due": {"today": 3, "overdue": 0, "week": 20},
+      "unstarted": 100,
+      "reachedAll": true,
+      "goal": {"cards": 12, "minutes": 4, "reviewsDue": true}
+    },
+    {
+      "name": "the least is five cards however few the user does",
+      "model": "fsrs7",
+      "days": [
+        [14, {"reviewMs": 8000, "reviews": 1, "firstMs": 16000, "firstAnswers": 1, "reviewCards": 1, "firstMisses": 0, "reviewMisses": 0}]
+      ],
+      "due": {"today": 1, "overdue": 0, "week": 3},
+      "unstarted": 100,
+      "reachedAll": false,
+      "goal": {"cards": 5, "minutes": 2, "reviewsDue": true}
+    },
+    {
+      "name": "five cards, all that is there being two",
+      "model": "fsrs7",
+      "days": [
+        [14, {"reviewMs": 8000, "reviews": 1, "firstMs": 16000, "firstAnswers": 1, "reviewCards": 1, "firstMisses": 0, "reviewMisses": 0}]
+      ],
+      "due": {"today": 1, "overdue": 0, "week": 3},
+      "unstarted": 1,
+      "reachedAll": false,
+      "goal": {"cards": 2, "minutes": 1, "reviewsDue": true}
+    },
+    {
+      "name": "while the goal turns, the least takes the place of five minutes",
+      "model": "fsrs7",
+      "days": [
+        [7, {"reviewMs": 0, "reviews": 0, "firstMs": 96000, "firstAnswers": 6, "reviewCards": 0, "firstMisses": 2, "reviewMisses": 0}]
+      ],
+      "due": {"today": 8, "overdue": 0, "week": 20},
+      "unstarted": 100,
+      "reachedAll": false,
+      "goal": {"cards": 6, "minutes": 2, "reviewsDue": true}
+    },
+    {
+      "name": "the latest seven days alone set the least",
+      "model": "fsrs7",
+      "days": [
+        [7, {"reviewMs": 0, "reviews": 0, "firstMs": 480000, "firstAnswers": 30, "reviewCards": 0, "firstMisses": 2, "reviewMisses": 0}],
+        [7, {"reviewMs": 0, "reviews": 0, "firstMs": 96000, "firstAnswers": 6, "reviewCards": 0, "firstMisses": 2, "reviewMisses": 0}]
+      ],
+      "due": {"today": 0, "overdue": 0, "week": 5},
+      "unstarted": 100,
+      "reachedAll": false,
+      "goal": {"cards": 6, "minutes": 2, "reviewsDue": false}
+    },
+    {
+      "name": "no review is due, so one answer meets the goal of new cards",
+      "model": "fsrs7",
+      "days": [
+        [14, {"reviewMs": 55000, "reviews": 11, "firstMs": 160000, "firstAnswers": 16, "reviewCards": 8, "firstMisses": 4, "reviewMisses": 1}]
+      ],
+      "due": {"today": 0, "overdue": 0, "week": 9},
+      "unstarted": 100,
+      "reachedAll": true,
+      "goal": {"cards": 22, "minutes": 5, "reviewsDue": false}
+    },
+    {
+      "name": "too few answers tell no minutes",
+      "model": "fsrs7",
+      "days": [
+        [14, {"reviewMs": 8000, "reviews": 1, "firstMs": 0, "firstAnswers": 0, "reviewCards": 1, "firstMisses": 0, "reviewMisses": 0}]
+      ],
+      "due": {"today": 2, "overdue": 0, "week": 4},
+      "unstarted": 0,
+      "reachedAll": true,
+      "goal": {"cards": 2, "minutes": null, "reviewsDue": true}
+    },
+    {
+      "name": "twenty answers tell them",
+      "model": "fsrs7",
+      "days": [
+        [20, {"reviewMs": 8000, "reviews": 1, "firstMs": 0, "firstAnswers": 0, "reviewCards": 1, "firstMisses": 0, "reviewMisses": 0}]
+      ],
+      "due": {"today": 2, "overdue": 0, "week": 4},
+      "unstarted": 0,
+      "reachedAll": true,
+      "goal": {"cards": 2, "minutes": 1, "reviewsDue": true}
+    },
+    {
+      "name": "a newcomer's minutes are told whatever the answers",
+      "model": "fsrs7",
+      "days": [
+        [6, {"reviewMs": 8000, "reviews": 1, "firstMs": 0, "firstAnswers": 0, "reviewCards": 1, "firstMisses": 0, "reviewMisses": 0}]
+      ],
+      "due": {"today": 2, "overdue": 0, "week": 4},
+      "unstarted": 0,
+      "reachedAll": true,
+      "goal": {"cards": 2, "minutes": 1, "reviewsDue": true}
+    }
+  ],
+  "counts": [
+    {
+      "name": "each side of the day's start, its end and the week's",
+      "timeZone": "UTC",
+      "offsets": [["1970-01-01T00:00:00Z", 0]],
+      "start": "2026-10-14T04:00:00Z",
+      "cards": [["past", "2026-09-14T00:00:00Z"], ["before", "2026-10-14T03:59:59Z"], ["start", "2026-10-14T04:00:00Z"], ["last", "2026-10-15T03:59:59Z"], ["next", "2026-10-15T04:00:00Z"], ["week", "2026-10-21T03:59:59Z"], ["after", "2026-10-21T04:00:00Z"]],
+      "answered": [],
+      "reviewed": 0,
+      "due": {"today": 4, "overdue": 2, "week": 4}
+    },
+    {
+      "name": "a card answered today counts once where it was reviewed before, whatever its due time now",
+      "timeZone": "UTC",
+      "offsets": [["1970-01-01T00:00:00Z", 0]],
+      "start": "2026-10-14T04:00:00Z",
+      "cards": [["past", "2026-09-14T00:00:00Z"], ["before", "2026-10-14T03:59:59Z"], ["start", "2026-10-14T04:00:00Z"], ["last", "2026-10-15T03:59:59Z"], ["next", "2026-10-15T04:00:00Z"], ["week", "2026-10-21T03:59:59Z"], ["after", "2026-10-21T04:00:00Z"]],
+      "answered": ["past", "start", "after"],
+      "reviewed": 2,
+      "due": {"today": 4, "overdue": 1, "week": 5}
+    },
+    {
+      "name": "no card is due",
+      "timeZone": "UTC",
+      "offsets": [["1970-01-01T00:00:00Z", 0]],
+      "start": "2026-10-14T04:00:00Z",
+      "cards": [],
+      "answered": [],
+      "reviewed": 0,
+      "due": {"today": 0, "overdue": 0, "week": 0}
+    },
+    {
+      "name": "a week across a clock change ends at its own 04:00",
+      "timeZone": "America/New_York",
+      "offsets": [["1970-01-01T00:00:00Z", -4], ["2026-11-01T06:00:00Z", -5]],
+      "start": "2026-10-28T08:00:00Z",
+      "cards": [["today", "2026-10-29T07:59:59Z"], ["week", "2026-11-04T08:59:59Z"], ["after", "2026-11-04T09:00:00Z"]],
+      "answered": [],
+      "reviewed": 0,
+      "due": {"today": 1, "overdue": 0, "week": 2}
+    }
+  ]
+}

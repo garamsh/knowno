@@ -38,13 +38,11 @@ function plan(resumed: boolean): SessionPlan {
     extra: [],
     before: {},
     pace: paceOf([], "fsrs7"),
-    dailyMinutes: 20,
     goal: null,
     today: {
       answers: resumed
         ? [{ cardId: "done" as CardId, answer: "know", reviewedAt: start - 1000, durationMs: 0 }]
         : [],
-      studiedMs: 0,
       met: false,
       streakBefore: 0,
       weekBefore: [],

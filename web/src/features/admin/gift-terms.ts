@@ -7,6 +7,10 @@ export type GiftKind = "plus" | "photos";
 
 export const giftLimits: Record<GiftKind, number> = { plus: 31, photos: 200 };
 
+/** What the gift form says when an attempt got no answer, so the gift may have been given. */
+export const giftUnanswered =
+  "지급됐는지 알 수 없어요. 페이지를 새로 고쳐 지급 목록을 먼저 확인해 주세요.";
+
 /** The day of the month from which photos can run to the end of the next one. */
 const nextMonthFrom = 25;
 

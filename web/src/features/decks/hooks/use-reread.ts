@@ -31,6 +31,7 @@ export function useReread(
   const [rereading, setRereading] = useState<string | null>(null);
   // The photos the service said it reads no more, whatever the allowance says of them.
   const [refused, setRefused] = useState<ReadonlySet<string>>(new Set());
+  const [again, setAgain] = useState<ReadonlySet<string>>(new Set());
   const [failure, setFailure] = useState<{ photo: Photo; why: RereadFailure } | null>(null);
   const [done, setDone] = useState<{ photo: string; before: MadeCards[]; told: Told } | null>(null);
   const run = useRef<AbortController | null>(null);
@@ -76,6 +77,12 @@ export function useReread(
     );
   }
 
+  /** Whether [photo] was read again, which is done once for each. */
+  function isAlready(photo: Photo): boolean {
+    const set = photo.sets.at(-1);
+    return !can(photo) && (again.has(photo.id) || (!!set && !!allowance?.done.has(set)));
+  }
+
   async function reread(photo: Photo) {
     const set = photo.sets.at(-1);
     const sentBy = owner.id();
@@ -107,6 +114,7 @@ export function useReread(
       readShort: true,
     });
     setRefused((ids) => new Set(ids).add(photo.id));
+    setAgain((ids) => new Set(ids).add(photo.id));
     setDone({ photo: photo.id, before, told: { unread: photo.unread, cut: photo.cut } });
     latest.current.replaced();
   }
@@ -123,6 +131,8 @@ export function useReread(
   return {
     can,
     isMonthUsed,
+    isAlready,
+    last: done?.photo ?? null,
     rereading: rereading !== null,
     reread: (photo: Photo) => {
       void reread(photo);

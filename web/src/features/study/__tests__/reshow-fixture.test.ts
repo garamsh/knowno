@@ -7,9 +7,9 @@ import type { CardId, DeckId } from "@/features/decks";
 import { textContent } from "@/testing/content";
 
 import { loadEngine } from "../engine";
-import { type CardStates, defaultDailyMinutes } from "../queue";
+import type { CardStates } from "../queue";
 import { type StudyCard, StudySession } from "../session";
-import { cappedMs, paceOf } from "../study-time";
+import { paceOf } from "../study-time";
 import { type GivenAnswer, type Model, repeatAt } from "../waiting-cards";
 
 // When a card answered today is shown again, on the shared fixture
@@ -22,15 +22,10 @@ type Case = {
   now: string;
   /** The new cards left today, in order. */
   new: string[];
-  /** The daily minutes, or the default. */
-  minutes?: number;
   /** The model the account runs, FSRS-7 without one. */
   model?: Model;
-  /**
-   * The cards answered before the session opened, last in its day: every answer, whether "안다", and
-   * the seconds it took, 0 without them.
-   */
-  answered: { card: string; answers: [string, boolean, number?][] }[];
+  /** The cards answered before the session opened, last in its day: every answer, and whether "안다". */
+  answered: { card: string; answers: [string, boolean][] }[];
   /**
    * Each step: the seconds the clock moved before it, and whether the answer was "안다", or the
    * position of an answer changed.
@@ -74,11 +69,11 @@ describe("a card shown again in its day", () => {
     }
     const today = answered.flatMap(({ card: name, answers }) =>
       answers
-        .map(([at, known, seconds = 0]) => ({
+        .map(([at, known]) => ({
           cardId: name as CardId,
           answer: known ? ("know" as const) : ("dontKnow" as const),
           reviewedAt: Date.parse(at),
-          durationMs: seconds * 1000,
+          durationMs: 0,
         }))
         .filter(({ reviewedAt }) => reviewedAt >= day.start),
     );
@@ -108,11 +103,9 @@ describe("a card shown again in its day", () => {
         before,
         model,
         pace: paceOf([], "fsrs7"),
-        dailyMinutes: rest.minutes ?? defaultDailyMinutes,
         goal: null,
         today: {
           answers: today,
-          studiedMs: today.reduce((sum, { durationMs }) => sum + cappedMs(durationMs), 0),
           met: false,
           streakBefore: 0,
           weekBefore: [],

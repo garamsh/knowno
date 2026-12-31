@@ -1950,7 +1950,7 @@ void main() {
     (tester) async {
       // The day is met by its goal, not by its first answer.
       firstGoalDay = DateTime.utc(2026, 10);
-      addTearDown(() => firstGoalDay = DateTime.utc(2027, 1, 4));
+      addTearDown(() => firstGoalDay = neverGoalDay);
       final study = await _open(tester, ['a'], leftElsewhere: 2);
       await study.know(elapsed: const Duration(seconds: 10));
       await study.settle();
