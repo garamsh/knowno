@@ -4008,7 +4008,7 @@ abstract class AppLocalizations {
   /// **'{date}까지 쓸 수 있어요'**
   String planEnds(DateTime date);
 
-  /// Row and button that open the purchase sheet.
+  /// Row and button that open the Plus page.
   ///
   /// In ko, this message translates to:
   /// **'플러스 알아보기'**
@@ -4050,109 +4050,211 @@ abstract class AppLocalizations {
   /// **'구매를 복원하지 못했어요. 다시 시도해 주세요.'**
   String get planRestoreFailed;
 
+  /// Plan card row that opens the App Store's own refund sheet; shown only for a plan bought in the App Store, on an Apple device.
+  ///
+  /// In ko, this message translates to:
+  /// **'환불 요청'**
+  String get planRefund;
+
+  /// Snack bar after the App Store took a refund request, which Apple has not decided yet.
+  ///
+  /// In ko, this message translates to:
+  /// **'환불을 요청했어요'**
+  String get planRefundRequested;
+
+  /// Snack bar after a refund request that could not be made.
+  ///
+  /// In ko, this message translates to:
+  /// **'환불을 요청하지 못했어요. 다시 시도해 주세요.'**
+  String get planRefundFailed;
+
+  /// Under the plan card on an Apple device, for a plan bought in the App Store. 구독 관리 is planManage; here is the row planRefund.
+  ///
+  /// In ko, this message translates to:
+  /// **'해지는 구독 관리에서 해요. 환불은 여기에서 Apple에 요청할 수 있어요. 승인은 Apple이 정해요.'**
+  String get planHelpAppStore;
+
+  /// Under the plan card on Android, for a plan bought in Google Play. 구독 관리 is planManage; 환불 안내 is plusRefunds, on the Plus page.
+  ///
+  /// In ko, this message translates to:
+  /// **'해지는 구독 관리에서 해요. 기간이 남아도 환불받을 수 있어요.\n환불은 sauce@garam.sh로 주문 번호를 보내 주세요. 기준은 환불 안내에 있어요.'**
+  String get planHelpGooglePlay;
+
+  /// Under the plan card for a plan bought in another store than the device's, or in one that is not known.
+  ///
+  /// In ko, this message translates to:
+  /// **'해지와 환불은 구매한 스토어에서 할 수 있어요.'**
+  String get planHelpElsewhere;
+
   /// Plan card row when the server's answer could not be had; the row itself retries when tapped.
   ///
   /// In ko, this message translates to:
   /// **'플랜을 불러오지 못했어요. 눌러서 다시 시도해요.'**
   String get planLoadFailed;
 
-  /// Title of the purchase sheet.
+  /// Title of the Plus page.
   ///
   /// In ko, this message translates to:
   /// **'알아몰라 플러스'**
-  String get plusSheetTitle;
+  String get plusTitle;
 
-  /// Body of the purchase sheet.
+  /// Plus page, after a tick: how many photos a month Plus lets through.
   ///
   /// In ko, this message translates to:
-  /// **'한 달에 사진 100장까지 카드로 만들고, AI 연결을 쓸 수 있어요.'**
-  String get plusSheetBody;
+  /// **'사진 월 {count}장'**
+  String plusPhotos(int count);
 
-  /// Price of the monthly subscription, under its name in the purchase sheet.
+  /// Plus page, in the place of plusPhotos while the number is not known.
+  ///
+  /// In ko, this message translates to:
+  /// **'사진 더 많이'**
+  String get plusMorePhotos;
+
+  /// Plus page: the monthly price as a screen reader reads it.
   ///
   /// In ko, this message translates to:
   /// **'월 {price}'**
   String plusPricePerMonth(String price);
 
-  /// Price of the yearly subscription, under its name in the purchase sheet.
+  /// Plus page: the yearly price as a screen reader reads it.
   ///
   /// In ko, this message translates to:
   /// **'연 {price}'**
   String plusPricePerYear(String price);
 
-  /// Purchase sheet: the subscription paid each month.
+  /// Plus page: the subscription paid each month.
   ///
   /// In ko, this message translates to:
   /// **'월간'**
   String get plusMonthly;
 
-  /// Purchase sheet: the subscription paid each year.
+  /// Plus page: the subscription paid each year.
   ///
   /// In ko, this message translates to:
   /// **'연간'**
   String get plusYearly;
 
-  /// Purchase sheet, after the yearly price: what it comes to per month, in won.
+  /// Plus page, under the yearly price: what it comes to per month, in won.
   ///
   /// In ko, this message translates to:
-  /// **'한 달 약 {amount}원'**
+  /// **'한 달 약 ₩{amount}'**
   String plusWonPerMonth(int amount);
 
-  /// Purchase sheet, monthly chosen: the price is charged today and each month until cancelled.
+  /// Plus page, over the buy button, monthly chosen.
   ///
   /// In ko, this message translates to:
-  /// **'오늘 {price}이 결제되고, 해지하기 전까지 매달 자동으로 갱신돼요.'**
-  String plusRenewsMonthly(String price);
+  /// **'매달 자동 갱신, 언제든 해지'**
+  String get plusRenewsMonthly;
 
-  /// Purchase sheet, yearly chosen: the price is charged today and each year until cancelled.
+  /// Plus page, over the buy button, yearly chosen.
   ///
   /// In ko, this message translates to:
-  /// **'오늘 {price}이 결제되고, 해지하기 전까지 매년 자동으로 갱신돼요.'**
-  String plusRenewsYearly(String price);
+  /// **'해마다 자동 갱신, 언제든 해지'**
+  String get plusRenewsYearly;
 
-  /// Purchase sheet: where the subscription is cancelled, and that it lasts to the end of the period paid for.
+  /// Plus page on Android, under the renewal line: when a payment in Google Play is refunded in full.
   ///
   /// In ko, this message translates to:
-  /// **'해지는 설정의 구독 관리에서 언제든 할 수 있고, 결제한 기간이 끝날 때까지 쓸 수 있어요.'**
-  String get plusCancel;
+  /// **'7일 안에 사진으로 카드를 만들지 않았으면 전액 환불'**
+  String get plusRefundTerms;
 
-  /// Purchase sheet, before the buy button: withdrawal is not possible for the part of Plus already begun, and a refund is requested from the store the purchase was made in.
-  ///
-  /// In ko, this message translates to:
-  /// **'플러스의 이용이 시작된 부분은 청약철회를 할 수 없어요. 환불은 구매한 스토어의 절차로 요청해요.'**
-  String get plusWithdrawal;
-
-  /// Primary button of the purchase sheet that buys the package.
+  /// The Plus page's button that opens the store's payment.
   ///
   /// In ko, this message translates to:
   /// **'플러스 시작하기'**
-  String get plusSheetStart;
+  String get plusStart;
 
-  /// Purchase sheet in a build without a store key.
+  /// Accessible label of the Plus page's button while the store's payment is under way.
   ///
   /// In ko, this message translates to:
-  /// **'구매는 아직 준비 중이에요. 조금만 기다려 주세요.'**
-  String get plusNotReady;
+  /// **'결제하는 중'**
+  String get plusBuying;
 
-  /// Purchase sheet when the store offers no package.
+  /// Plus page: link to how the terms of service say a purchase is refunded.
   ///
   /// In ko, this message translates to:
-  /// **'지금은 구매할 수 없어요. 잠시 후 다시 시도해 주세요.'**
+  /// **'환불 안내'**
+  String get plusRefunds;
+
+  /// Accessible label of the progress shown while the store's prices are read.
+  ///
+  /// In ko, this message translates to:
+  /// **'가격을 불러오는 중'**
+  String get plusLoading;
+
+  /// Plus page of who bought Plus: names the row of the plan held.
+  ///
+  /// In ko, this message translates to:
+  /// **'요금제'**
+  String get plusPlan;
+
+  /// Plus page: the plan held, paid each month.
+  ///
+  /// In ko, this message translates to:
+  /// **'플러스 월간'**
+  String get plusHeldMonthly;
+
+  /// Plus page: the plan held, paid each year.
+  ///
+  /// In ko, this message translates to:
+  /// **'플러스 연간'**
+  String get plusHeldYearly;
+
+  /// Plus page: names the row of the next payment's date.
+  ///
+  /// In ko, this message translates to:
+  /// **'다음 결제일'**
+  String get plusNextPayment;
+
+  /// Plus page: the next payment's date.
+  ///
+  /// In ko, this message translates to:
+  /// **'{date}'**
+  String plusDate(DateTime date);
+
+  /// Plus page: names the row of the date a subscription that will not renew ends, plusEnds.
+  ///
+  /// In ko, this message translates to:
+  /// **'이용 기간'**
+  String get plusAvailable;
+
+  /// Plus page: the date a subscription that will not renew ends.
+  ///
+  /// In ko, this message translates to:
+  /// **'{date}까지'**
+  String plusEnds(DateTime date);
+
+  /// Plus page: names the row of the month's photos.
+  ///
+  /// In ko, this message translates to:
+  /// **'이번 달 사진'**
+  String get plusPhotosThisMonth;
+
+  /// Plus page: the photos read this month and the plan's limit.
+  ///
+  /// In ko, this message translates to:
+  /// **'{used}/{limit}장 사용'**
+  String plusPhotosUsed(int used, int limit);
+
+  /// Plus page when the store offers no package.
+  ///
+  /// In ko, this message translates to:
+  /// **'지금은 구매할 수 없어요.\n잠시 후 다시 시도해 주세요.'**
   String get plusUnavailable;
 
-  /// Purchase sheet after the store holds the payment for approval.
+  /// Plus page after the store holds the payment for approval.
   ///
   /// In ko, this message translates to:
   /// **'결제 승인을 기다리고 있어요. 끝나면 플랜이 바뀌어요.'**
   String get plusPending;
 
-  /// Purchase sheet when the store account already holds the subscription, bought with another account of the app.
+  /// Plus page when the store account already holds the subscription, bought with another account of the app.
   ///
   /// In ko, this message translates to:
   /// **'이 스토어 계정에 이미 구독이 있어요. 구매 복원을 누르면 이 계정으로 옮겨지고, 쓰던 계정에서는 꺼져요.'**
   String get plusOwned;
 
-  /// Purchase sheet after a failed payment.
+  /// Plus page after a failed payment.
   ///
   /// In ko, this message translates to:
   /// **'결제하지 못했어요. 다시 시도해 주세요.'**
@@ -4188,7 +4290,7 @@ abstract class AppLocalizations {
   /// **'서버 주소를 복사했어요'**
   String get aiServerCopied;
 
-  /// The AI connection group's one row on the free plan; a tap opens the purchase sheet.
+  /// The AI connection group's one row on the free plan; a tap opens the Plus page.
   ///
   /// In ko, this message translates to:
   /// **'플러스에서 쓸 수 있어요'**

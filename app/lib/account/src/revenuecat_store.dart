@@ -6,7 +6,7 @@ import 'account_state.dart';
 import 'config.dart';
 import 'purchase_store.dart';
 
-/// The packages the purchase sheet sells, by RevenueCat's identifiers, and the
+/// The packages the Plus page sells, by RevenueCat's identifiers, and the
 /// entitlement each gives.
 const plusPackageIds = {
   PlusPeriod.month: r'$rc_monthly',
@@ -45,12 +45,19 @@ Uri? managementPage(String? fromRevenueCat, Uri? fallback) =>
 /// [PurchaseStore] over RevenueCat's `purchases_flutter`, keyed by the public
 /// SDK key of the platform. The app user id is the Supabase user id.
 final class RevenueCatPurchaseStore implements PurchaseStore {
-  RevenueCatPurchaseStore(this._apiKey, {this.managementFallback});
+  RevenueCatPurchaseStore(
+    this._apiKey, {
+    this.managementFallback,
+    this.platform,
+  });
 
   final String _apiKey;
 
   /// The store's own management page, for when RevenueCat names none.
   final Uri? managementFallback;
+
+  /// The device's platform, which names its store.
+  final TargetPlatform? platform;
   UserId? _user;
   var _configured = false;
   var _packages = const <PlusPeriod, Package>{};
@@ -145,13 +152,62 @@ final class RevenueCatPurchaseStore implements PurchaseStore {
   }
 
   @override
-  Future<bool> holdsPlus() async {
-    if (!await _named()) return false;
+  Future<bool> holdsPlus() async => await _heldPlus() != null;
+
+  /// The 플러스 the store says the signed-in user holds, or null for none, or
+  /// where it cannot say.
+  Future<EntitlementInfo?> _heldPlus() async {
+    if (!await _named()) return null;
     try {
       final customer = await Purchases.getCustomerInfo();
-      return customer.entitlements.active.containsKey(_plusEntitlement);
+      return customer.entitlements.active[_plusEntitlement];
     } on PlatformException {
-      return false;
+      return null;
+    }
+  }
+
+  @override
+  Future<PlusStore?> boughtHere() async {
+    final store = (await _heldPlus())?.store;
+    return switch (platform) {
+      TargetPlatform.iOS when store == Store.appStore => PlusStore.appStore,
+      TargetPlatform.android when store == Store.playStore =>
+        PlusStore.googlePlay,
+      _ => null,
+    };
+  }
+
+  @override
+  Future<PlusPeriod?> heldPeriod() async {
+    final held = await _heldPlus();
+    if (held == null) return null;
+    if (_packages.isEmpty) await offer();
+    // A package's product is a store product, and on Google Play its base plan
+    // after a colon, which the entitlement names apart.
+    final product = switch (held.productPlanIdentifier) {
+      null => held.productIdentifier,
+      final plan => '${held.productIdentifier}:$plan',
+    };
+    for (final MapEntry(key: period, value: package) in _packages.entries) {
+      if (package.storeProduct.identifier == product) return period;
+    }
+    return null;
+  }
+
+  @override
+  Future<RefundOutcome> requestRefund() async {
+    final held = await _heldPlus();
+    if (held == null) return RefundOutcome.failed;
+    try {
+      return switch (await Purchases.beginRefundRequestForEntitlement(held)) {
+        RefundRequestStatus.success => RefundOutcome.requested,
+        RefundRequestStatus.userCancelled => RefundOutcome.cancelled,
+        RefundRequestStatus.error => RefundOutcome.failed,
+      };
+    } on PlatformException {
+      return RefundOutcome.failed;
+    } on UnsupportedPlatformException {
+      return RefundOutcome.failed;
     }
   }
 
@@ -188,5 +244,9 @@ PurchaseStore connectPurchases(
   final trimmed = key?.trim();
   return trimmed == null || trimmed.isEmpty
       ? const UnavailablePurchaseStore()
-      : RevenueCatPurchaseStore(trimmed, managementFallback: fallback);
+      : RevenueCatPurchaseStore(
+          trimmed,
+          managementFallback: fallback,
+          platform: platform ?? defaultTargetPlatform,
+        );
 }

@@ -347,10 +347,14 @@ final class ImportJob extends ChangeNotifier {
 
   /// Reads again, in pick order, every photo of the batch whose failure
   /// [isRetryable]; a photo read or waiting is left as it is.
-  void retryFailed() {
+  void retryFailed() => _retry(isRetryable);
+
+  /// Reads the photos the period's limit stopped, once the plan leaves more.
+  void retryLimited() => _retry((failure) => failure is PhotoLimitReached);
+
+  void _retry(bool Function(PhotoImportFailure failure) again) {
     for (final photo in batch) {
-      if (photo.state case PhotoFailed(:final failure)
-          when isRetryable(failure)) {
+      if (photo.state case PhotoFailed(:final failure) when again(failure)) {
         photo.state = const PhotoWaiting();
       }
     }

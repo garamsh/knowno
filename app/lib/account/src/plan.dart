@@ -28,6 +28,7 @@ final class PlanStanding {
     this.endsOn,
     this.photosUsed,
     this.photoLimit,
+    this.photosByMonth = true,
   });
 
   final Plan plan;
@@ -44,6 +45,9 @@ final class PlanStanding {
   /// where the server names none.
   final int? photosUsed;
   final int? photoLimit;
+
+  /// Whether that period is the month, and not the day.
+  final bool photosByMonth;
 
   /// Whether the app offers 플러스: the free plan with nothing granting more.
   /// An admin and a 무제한 holder are never offered it and never locked.
@@ -68,6 +72,10 @@ abstract interface class PlanServer {
   /// when the server cannot answer.
   Future<PlanStanding> read(UserId user);
 
+  /// The photos a month 플러스 lets through for whoever starts it now, or null
+  /// where the server does not say. Never throws.
+  Future<int?> plusPhotos();
+
   /// Asks the server to read the store's entitlements of the signed-in
   /// account now, so the plan does not wait on the store's webhook. It never
   /// throws: a refusal or a failure leaves the webhook to catch up.
@@ -80,6 +88,9 @@ final class UnavailablePlanServer implements PlanServer {
 
   @override
   Future<PlanStanding> read(UserId user) => throw const PlanUnavailable();
+
+  @override
+  Future<int?> plusPhotos() async => null;
 
   @override
   Future<void> sync() async {}

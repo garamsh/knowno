@@ -18,7 +18,7 @@ const mcpServerUrl = 'https://api.knowno.app/functions/v1/mcp';
 /// 설정's "AI 연결": the MCP server's address and how to add it in Claude and
 /// in ChatGPT, and what a connection may do. It needs no server, so it is
 /// drawn whatever the account's state. On the free plan it is one locked row
-/// that opens the purchase sheet, and where the build cannot sell it is not
+/// that opens the Plus page, and where the build cannot sell it is not
 /// drawn at all; a paid plan, an admin and a 무제한
 /// holder see it whole, and so does an account whose plan is not known.
 class AiConnectionGroup extends ConsumerWidget {

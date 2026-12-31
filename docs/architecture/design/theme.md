@@ -44,6 +44,7 @@ The colours are cobalt ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-
 | `dayText` | `#26325C` | `#D5DEF5` | the weekdays on 홈, 11.16:1 on the ground light and 12.88:1 dark |
 | `streakNumber` | `#2140C0` | `#9CC0FF` | the count in "n일 연속" on 홈, 7.39:1 on the ground light and 9.41:1 dark |
 | `heroButton` | white | white | a button or chip on the hero, under `onHeroButton` (`#2547D0`), on `onHeroEdge` (`#C9D6FB`), alike in both themes ([ADR 0327](../adr/0327-fill-home-s-sky-with-a-scene-whose-parts-each-keep-their-own-place.md)) |
+| `plain` | `#FFFFFF` | `#121315` | the Plus page's ground, the one screen with no blue ground, under `onPlain` (`#17181A`, `#F2F3F4`; 17.77:1 light and 16.73:1 dark) and `plainMuted` (`#63666C`, `#A4A8AF`; 5.76:1 and 7.79:1), its boxes in `plainLine` (`#E3E4E6`, `#303338`); `plainTheme` puts them in the places of the ground, the surfaces, the text and the lines ([ADR 0361](../adr/0361-sell-plus-on-a-page-of-its-own-with-no-colour-but-the-blue-of-what-is-chosen-and-pressed.md)) |
 
 - Every modal's barrier is `scrim` alone: the phone's `bottomSheetTheme.modalBarrierColor`, the web's `backdrop:bg-scrim` on `Sheet` and `AuthoringScreen`. `theme_test.dart` and the web's `class-rules.ts` refuse any other barrier or `backdrop:` colour (issue #717).
 - `accent` is the current tab's label, a count, a progress bar's fill, a chart's today bar, a selected ring, a quiet button's label on a coloured ground and the on switch.
