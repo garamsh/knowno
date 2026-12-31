@@ -142,7 +142,7 @@ void main() {
     'before the first',
     (tester) async {
       firstGoalDay = DateTime.utc(2026, 10);
-      addTearDown(() => firstGoalDay = DateTime.utc(2027, 1, 4));
+      addTearDown(() => firstGoalDay = neverGoalDay);
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
       var ids = 0;

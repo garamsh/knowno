@@ -386,10 +386,12 @@ class StudyRepository {
     }),
   );
 
-  /// Every study day's stored goal, by its day.
+  /// Every study day's stored goal, by its day. A build before this one may
+  /// have stored a day whose goal is not kept, which is left out.
   Future<Map<String, StudyGoalRow>> goals() => _read(
     () async => {
-      for (final row in await _db.select(_db.studyGoals).get()) row.day: row,
+      for (final row in await _db.select(_db.studyGoals).get())
+        if (keepsGoal(DateTime.parse('${row.day}T00:00:00Z'))) row.day: row,
     },
   );
 
