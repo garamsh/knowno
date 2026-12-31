@@ -12,7 +12,7 @@ from jsonb_array_elements(current_setting('knowno.study_goal_merges')::jsonb)
   with ordinality as each (item, number);
 grant select on merges to authenticated;
 
-select plan(33 + (select count(*)::int from merges));
+select plan(36 + (select count(*)::int from merges));
 
 insert into auth.users (id, email) values
   ('00000000-0000-4000-8000-00000000000a', 'a@example.com'),
@@ -45,26 +45,36 @@ create function pg_temp.goal(day date, copy jsonb) returns jsonb language sql as
     ($2->>'met')::boolean, ($2->>'updatedAt')::timestamptz)
 $$;
 
+-- No day is kept, however late it is sent, and a request that holds one is answered all the same.
+select is_empty(
+  $$select d::date from generate_series('2026-12-25'::date, '2027-01-20', '1 day') as d
+    where private.keeps_study_goal(d::date, '2027-06-01 12:00Z')$$,
+  'no day is kept');
+select pg_temp.sign_in('a');
+select is_empty(
+  $$select * from public.save_study_goals(jsonb_build_array(
+    pg_temp.goal('2026-11-02', 20, 20, true, now())))$$,
+  'a day an installed app sends is left out of the answer');
+select is_empty($$select 1 from public.study_goals$$, 'and is not stored');
+reset role;
+
+-- The rest runs with a first day that comes, so that it can store rows. The last day is still the
+-- function's own.
+do $$ begin execute replace(
+  pg_get_functiondef('private.keeps_study_goal(date, timestamptz)'::regprocedure),
+  quote_literal('infinity'), quote_literal('2026-11-01')); end $$;
+
 -- 2027-01-06 04:00 in UTC+14 is 14:00 UTC on the 5th.
 select results_eq(
-  $$select d::date from generate_series('2026-12-25'::date, '2027-01-20', '1 day') as d
-    where private.keeps_study_goal(d::date, '2027-01-05 13:59:59Z') order by 1$$,
-  $$values ('2027-01-04'::date), ('2027-01-05'::date)$$,
-  'the days kept are those from 4 January 2027 to the last begun in the first time zone');
-select ok(private.keeps_study_goal('2027-01-06', '2027-01-05 14:00Z'),
+  $$select d::date from generate_series('2026-10-25'::date, '2027-01-20', '1 day') as d
+    where private.keeps_study_goal(d::date, '2026-11-02 13:59:59Z') order by 1$$,
+  $$values ('2026-11-01'::date), ('2026-11-02'::date)$$,
+  'the days kept are those from the first to the last begun in the first time zone');
+select ok(private.keeps_study_goal('2027-01-06', '2027-01-05 14:00Z')
+    and not private.keeps_study_goal('2027-01-06', '2027-01-05 13:59:59Z'),
   'which takes the next day in at 04:00 there');
-select ok(not private.keeps_study_goal('2027-01-03', '2027-06-01 12:00Z'),
+select ok(not private.keeps_study_goal('2026-10-31', '2027-06-01 12:00Z'),
   'the day before the first is left out however late it is sent');
-
--- The rest runs with an earlier first day, so that it can store rows whatever the date is. The last
--- day is still the function's own, which the cases below read.
-alter function private.keeps_study_goal(date, timestamptz) rename to keeps_study_goal_from_2027;
-create function private.keeps_study_goal(day date, sent_at timestamptz) returns boolean
-language sql stable as $$
-  select $1 >= '2026-11-01' and private.keeps_study_goal_from_2027(
-    -- Moved on by whole weeks, day and time alike, until the first day is behind both.
-    $1 + 7 * 52, $2 + interval '364 days')
-$$;
 
 select pg_temp.sign_in('a');
 

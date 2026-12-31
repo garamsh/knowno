@@ -33,7 +33,13 @@ export 'src/streak_days.dart' show DayPainter, StreakDays;
 export 'src/study_days.dart'
     show DayMet, DayMissed, DayPartly, DayRest, DayState;
 export 'src/study_goals.dart'
-    show DayGoal, firstGoalDay, mergeStudyGoals, settlePastGoals, storeGoal;
+    show
+        DayGoal,
+        firstGoalDay,
+        mergeStudyGoals,
+        neverGoalDay,
+        settlePastGoals,
+        storeGoal;
 export 'src/study_repository.dart' show StudyRepository;
 export 'src/study_screen.dart' show StudyScreen, openStudy;
 export 'src/today_overview.dart'

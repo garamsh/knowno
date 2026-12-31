@@ -149,7 +149,7 @@ void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
   setUp(() => firstGoalDay = DateTime.utc(2026, 10));
-  tearDown(() => firstGoalDay = DateTime.utc(2027, 1, 4));
+  tearDown(() => firstGoalDay = neverGoalDay);
 
   group('two copies of a day make one, as the server makes it', () {
     final cases = (jsonDecode(

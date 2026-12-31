@@ -667,7 +667,7 @@ void main() {
 
   group('study goals', () {
     setUp(() => firstGoalDay = DateTime.utc(2026, 10));
-    tearDown(() => firstGoalDay = DateTime.utc(2027, 1, 4));
+    tearDown(() => firstGoalDay = neverGoalDay);
 
     /// Stores the goal of the study day of [date] on [device].
     Future<void> goal(

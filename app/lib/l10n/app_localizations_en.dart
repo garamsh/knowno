@@ -3484,4 +3484,38 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get rereadUsedUpDay => 'You have used up today\'s rereads';
+
+  @override
+  String noCardsFromPhotos(String numbers) {
+    return 'No cards from photos: $numbers';
+  }
+
+  @override
+  String noCardsFromPhotosMore(String numbers, int count) {
+    return 'No cards from photos: $numbers and $count more';
+  }
+
+  @override
+  String noCardsFromPages(String numbers) {
+    return 'No cards from pages: $numbers';
+  }
+
+  @override
+  String noCardsFromPagesMore(String numbers, int count) {
+    return 'No cards from pages: $numbers and $count more';
+  }
+
+  @override
+  String get rereadAlready => 'This photo was already read again';
+
+  @override
+  String get rereadAlreadyPdf => 'This page was already read again';
+
+  @override
+  String get extractionUnavailableUnwritten =>
+      'Can\'t make cards from photos right now.';
+
+  @override
+  String get pdfUnavailableUnwritten =>
+      'Can\'t make cards from a PDF right now.';
 }

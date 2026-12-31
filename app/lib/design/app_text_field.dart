@@ -13,6 +13,7 @@ class AppTextField extends StatelessWidget {
     this.label,
     this.hint,
     this.errorText,
+    this.keepErrorWords = false,
     this.maxLength,
     this.controller,
     this.focusNode,
@@ -34,6 +35,10 @@ class AppTextField extends StatelessWidget {
   final String? label;
   final String? hint;
   final String? errorText;
+
+  /// Whether [errorText] wraps only between words, as [keepWords] draws it.
+  final bool keepErrorWords;
+
   final int? maxLength;
   final TextEditingController? controller;
   final FocusNode? focusNode;
@@ -102,9 +107,18 @@ class AppTextField extends StatelessWidget {
             vertical: (height - _line) / 2,
           ),
           hintText: hint,
-          errorText: errorText,
+          errorText: keepErrorWords ? null : errorText,
           // A message is a sentence, which wraps rather than being cut.
           errorMaxLines: 5,
+          error: switch (errorText) {
+            final error? when keepErrorWords => Text(
+              keepWords(error),
+              semanticsLabel: error,
+              maxLines: 5,
+              overflow: TextOverflow.ellipsis,
+            ),
+            _ => null,
+          },
           prefixIcon: prefixIcon,
           prefixIconConstraints: const BoxConstraints(),
         ),
