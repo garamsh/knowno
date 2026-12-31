@@ -117,9 +117,6 @@ void main() {
               ),
             );
       }
-      if (day['minutes'] case final int minutes) {
-        await study.setDailyMinutes(minutes, at: DateTime.utc(2026, 9));
-      }
       for (final card in answered) {
         final id = CardId(_as<String>(card['card']));
         final answers = _as<List<Object?>>(card['answers'])
@@ -128,13 +125,13 @@ void main() {
         await study.record(
           id,
           [
-            for (final (index, [at, known, ...took]) in answers.indexed)
+            for (final (index, [at, known]) in answers.indexed)
               Review(
                 id: ReviewId('${id.value} $index'),
                 cardId: id,
                 answer: _as<bool>(known) ? Answer.know : Answer.dontKnow,
                 reviewedAt: DateTime.parse(_as<String>(at)),
-                duration: Duration(seconds: _as<int>(took.firstOrNull ?? 0)),
+                duration: Duration.zero,
                 fuzzFactor: FuzzFactor.draw(FirstDraw()),
               ),
           ],
@@ -185,44 +182,36 @@ void main() {
     expect(current(await open()), 'card');
   });
 
-  test('past today\'s cards, a card missed and then known does not come back, '
-      'and their answers\' time leaves the day\'s minutes for a card known '
-      'today', () async {
+  test('past today\'s cards, a card missed and then known comes back as one of '
+      'today\'s does, opened again too', () async {
     await store([for (var i = 10; i < 60; i++) 'c$i']);
     await study.setDailyMinutes(5, at: DateTime.utc(2026, 9));
     now = DateTime.utc(2026, 10, 14, 8);
     var session = await open();
-
-    // The day's first card is missed, then known, which holds it for nearly
-    // an hour.
-    session.answer(Answer.dontKnow);
-    while (current(session) != 'c10') {
+    while (session.state is SessionStudying) {
       session.answer(Answer.know);
     }
-    now = now.add(const Duration(minutes: 5));
-    session.answer(Answer.know);
-    expect(session.state, isA<SessionComplete>());
-
     await session.settled;
+
     session = await open();
     final missed = current(session);
     session.answer(Answer.dontKnow);
-    final shown = <String?>[];
-    // More than the day's minutes, past the day's cards.
-    for (var i = 0; i < 12; i++) {
-      shown.add(current(session));
-      now = now.add(const Duration(seconds: 30));
+    now = now.add(const Duration(minutes: 5));
+    while (current(session) != missed) {
       session.answer(Answer.know);
     }
-    expect(shown.where((card) => card == missed), hasLength(1));
-    expect(shown, isNot(contains('c10')));
+    session.answer(Answer.know);
+    // Control: its time has not come.
+    expect(current(session), isNot(missed));
+    await session.settled;
+    expect(current(await open()), isNot(missed));
 
     now = now.add(const Duration(hours: 1));
-    session.answer(Answer.know);
-    expect(current(session), 'c10');
-    await session.settled;
-    // Opened again, the stored answers tell the same.
-    expect(current(await open()), 'c10');
+    expect(current(await open()), missed);
+    for (var others = 0; others < 3; others++) {
+      session.answer(Answer.know);
+    }
+    expect(current(session), missed);
   });
 
   test('with the clock set back before the study day, an answer '

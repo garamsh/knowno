@@ -272,7 +272,7 @@ void main() {
     expect(plan.extra, hasLength(2));
   });
 
-  test('ten cards past the day, five answered Don\'t know, leave the day done on return: its goal unchanged and the ten counted apart', () async {
+  test('ten cards past the day, five answered Don\'t know, leave the day done on return: its goal unchanged and the ten counted apart, one still missed shown again', () async {
     final deck = await _Deck.open(_names(_today + 10));
     final planned = await deck.session();
     _answerAll(planned);
@@ -289,11 +289,15 @@ void main() {
     await first.settled;
 
     final again = await deck.session();
-    final state = again.state;
-    expect(state, isA<SessionComplete>());
-    final progress = (state as SessionComplete).progress;
-    expect((progress.done, progress.total), (_today, _today));
-    expect(progress.extra, 10);
+    void expectApart(SessionProgress progress) {
+      expect((progress.done, progress.total), (_today, _today));
+      expect(progress.extra, 10);
+    }
+
+    expectApart((again.state as SessionStudying).progress);
+    again.answer(_know);
+    expectApart((again.state as SessionComplete).progress);
+    await again.settled;
     final (:day, load: _, started: _, dailyMinutes: _) = await readStudyDay(
       deck.study,
       _now,

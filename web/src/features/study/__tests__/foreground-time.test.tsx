@@ -44,11 +44,9 @@ const plan: SessionPlan = {
   extra: [],
   before: {},
   pace: paceOf([], "fsrs7"),
-  dailyMinutes: 20,
   goal: null,
   today: {
     answers: [],
-    studiedMs: 0,
     met: false,
     streakBefore: 0,
     weekBefore: [],

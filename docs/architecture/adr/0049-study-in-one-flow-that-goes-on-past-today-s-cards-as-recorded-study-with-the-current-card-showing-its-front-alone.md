@@ -1,6 +1,6 @@
 # ADR 0049: Study in one flow that goes on past today's cards as recorded study, with the current card showing its front alone
 
-> Status: accepted; its counting of answers past today's cards in the daily goal superseded by ADR-0087; on the phone, the answer buttons among its ways to answer superseded by ADR-0099; the completion card's "학습하기" superseded by ADR-0189; its going on with the new cards alone superseded by ADR-0289
+> Status: accepted; its counting of answers past today's cards in the daily goal superseded by ADR-0087; on the phone, the answer buttons among its ways to answer superseded by ADR-0099; the completion card's "학습하기" superseded by ADR-0189; its going on with the new cards alone superseded by ADR-0289; its stop at today's amount, and its cards past today's, superseded by ADR-0366
 > Date: 2026-10-18
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

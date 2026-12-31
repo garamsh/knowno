@@ -14,7 +14,7 @@ import {
   streakOf,
 } from "./study-days";
 import { type DayGoal, goalWith, type SessionGoal, stillFinishes } from "./study-goals";
-import { cappedMs, type Pace, sessionMinutes } from "./study-time";
+import { type Pace, sessionMinutes } from "./study-time";
 import { todayOf } from "./today-list";
 import { type GivenAnswer, type Model, repeatAt, WaitingCards } from "./waiting-cards";
 
@@ -76,7 +76,7 @@ export type SessionPlan = {
    * session puts back as a re-show does.
    */
   relearn: StudyCard[];
-  /** The cards of the day's plan known today that the day may show again (ADR 0329). */
+  /** The cards known today, or studied past the day's plan, that the day may show again (ADR 0329). */
   known: StudyCard[];
   /** Every answer stored to each of the decks' cards answered today, in the order given. */
   history: Partial<Record<CardId, GivenAnswer[]>>;
@@ -97,15 +97,9 @@ export type SessionPlan = {
   pace: Pace;
   /** The day's goal over every deck, or null on a day whose goal is not kept (ADR 0331). */
   goal: SessionGoal | null;
-  dailyMinutes: number;
   today: {
     /** The answers stored today for the decks' cards before the session opened. */
     answers: { cardId: CardId; answer: Answer; reviewedAt: number; durationMs: number }[];
-    /**
-     * The time today's stored answers took, in any deck, each up to `answerCapMs`, those to cards
-     * past the day's plan left out.
-     */
-    studiedMs: number;
     /** Whether the day's goal was met before the session opened. */
     met: boolean;
     /** Study days in a row before today whose goal was met. */
@@ -372,8 +366,7 @@ export class StudySession {
 
   /**
    * Puts [card] back after its last answer when the day shows it again: at the time the engine sets,
-   * or, missed under FSRS-6, after a gap of other cards. A card studied past the day's plan is not
-   * shown again once known.
+   * or, missed under FSRS-6, after a gap of other cards.
    */
   private putBack(card: StudyCard): void {
     const history = this.plan.history[card.id];
@@ -386,7 +379,6 @@ export class StudySession {
     const last = answers.at(-1);
     if (!last) return;
     const missed = last.answer === "dontKnow";
-    if (!missed && this.extraCards.has(card.id)) return;
     const before = history ? undefined : this.plan.before[card.id];
     const repeat = repeatAt(before, answers, this.plan.day, this.plan.model);
     if (!repeat) {
@@ -402,16 +394,8 @@ export class StudySession {
     const card = this.waiting.next(now, {
       answered: this.answers.length,
       nothingElse: this.queue.length === 0,
-      timeLeft: this.studiedMs() < this.plan.dailyMinutes * 60_000,
     });
     if (card) this.queue.unshift(card);
-  }
-
-  /** The time the day's answers took, each up to `answerCapMs`, past the day's plan left out. */
-  private studiedMs(): number {
-    return this.answers
-      .filter(({ card }) => !this.extraCards.has(card.id))
-      .reduce((sum, { review }) => sum + cappedMs(review.durationMs), this.plan.today.studiedMs);
   }
 
   /** Starts the clock of the next card shown, at [now]. */

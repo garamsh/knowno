@@ -1,6 +1,6 @@
 # ADR 0329: Show a card again the same day at the time FSRS-7 sets while the day's minutes last
 
-> Status: accepted
+> Status: accepted; its end of a known card's showings with the day's minutes, and its known card past the day's plan not shown again, superseded by ADR-0366
 > Date: 2026-12-27
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

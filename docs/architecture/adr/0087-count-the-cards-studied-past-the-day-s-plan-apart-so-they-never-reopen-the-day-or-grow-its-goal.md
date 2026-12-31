@@ -1,6 +1,6 @@
 # ADR 0087: Count the cards studied past the day's plan apart, so they never reopen the day or grow its goal
 
-> Status: accepted
+> Status: superseded by ADR-0366
 > Date: 2026-10-20
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

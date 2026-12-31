@@ -1,6 +1,6 @@
 # ADR 0289: Take as many reviews as the day's minutes hold, and let the latest due wait
 
-> Status: accepted
+> Status: accepted; its number of reviews a day, with the latest due waiting, superseded by ADR-0366
 > Date: 2026-12-27
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.
