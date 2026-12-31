@@ -1531,6 +1531,23 @@ describe("the audit log", () => {
     ]);
   });
 
+  it("names an account by its id once its deletion has emptied the email", async () => {
+    admin.audit.push({
+      id: 1,
+      created_at: "2026-11-09T11:00:00Z",
+      admin_email: testUser.email,
+      action: "suspend_user",
+      target_kind: "user",
+      target_id: otherUser.id,
+      detail: { email: "", reason: "spam" },
+    });
+    await render(LogContent, {});
+    expect(screen.getByRole("link", { name: otherUser.id })).toHaveAttribute(
+      "href",
+      `/users/${otherUser.id}`,
+    );
+  });
+
   it("still names the card markup switch entries the database keeps as history", async () => {
     admin.audit.push({
       id: 1,

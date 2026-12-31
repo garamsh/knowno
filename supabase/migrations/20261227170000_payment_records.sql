@@ -5,7 +5,7 @@
 -- only the `store-webhook` function's service role executes, is the one way in, and
 -- `private.purge_payment_records`, run daily by cron, deletes a row whose period has passed.
 --
--- Changes no existing row: additive. Accounts already deleted keep their entries in the audit log.
+-- Changes no existing row: additive.
 --
 -- Revert, run once against production, which also destroys the records kept by law: unschedule the
 -- cron job `purge-payment-records`, drop the trigger `forget_audit_email` on auth.users, the

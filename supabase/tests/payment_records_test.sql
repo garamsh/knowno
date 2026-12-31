@@ -3,7 +3,7 @@
 -- service role and by nothing else, purged once its period has passed, and the deleted account's
 -- email emptied in the audit log.
 begin;
-select plan(26);
+select plan(22);
 
 delete from private.admin_audit;
 
