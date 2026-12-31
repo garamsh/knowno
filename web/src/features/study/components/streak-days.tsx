@@ -11,14 +11,15 @@ export type WeekDay = { date: number; state: DayState };
 function read(name: string, state: DayState): string {
   if (state === "met") return `${name}, 채움`;
   if (state === "rest") return `${name}, 볼 카드 없음`;
-  if (state === "missed") return `${name}, 안 함`;
+  if (state === "missed") return `${name}, ${name === "오늘" ? "아직 안 채움" : "안 함"}`;
   return `${name}, ${String(state.goal)}장 중 ${String(state.finished)}장`;
 }
 
 /**
  * 홈's streak on the ground, as the phone draws it: "n일 연속", the count in `streak-number`, over a
  * circle a day for the last seven study days, today's last: a day whose goal was met full with a
- * check, a day partly done filled from below as far as it was done, any other empty, and today
+ * check, a day partly done filled from below as far as it was done, a day with no review a short dash, any
+ * other empty, and today
  * filled in `today-mark` until it is met. Each is over its weekday, on one line shrunk to its
  * column where it is wider, today's "오늘"; the days are read as one image naming each.
  *
@@ -68,7 +69,7 @@ export function StreakDays({
               {from === null ? <Day state={state} today={today} /> : <DayMeeting from={from} />}
               <FittedLine
                 className={`text-center ${today ? "text-section" : "text-micro"} ${
-                  today && state !== "met" ? "text-today-text" : "text-day-text"
+                  today && state !== "met" && state !== "rest" ? "text-today-text" : "text-day-text"
                 } ${from === null ? "" : "met-name"}`}
               >
                 {today ? "오늘" : short.format(date)}
@@ -91,6 +92,8 @@ function Day({ state, today }: { state: DayState; today: boolean }) {
   const level = inner * (1 - 2 * share);
   const half = Math.sqrt(Math.max(0, inner * inner - level * level));
   const at = (value: number) => value.toFixed(2);
+  // A day with nothing to review is not one falling short, today no more than another.
+  const ring = today && state !== "rest" ? "stroke-today-ring" : "stroke-day-ring";
   return (
     <svg
       viewBox="-14 -14 28 28"
@@ -109,12 +112,10 @@ function Day({ state, today }: { state: DayState; today: boolean }) {
               className={today ? "fill-today-mark" : "fill-day-part"}
             />
           )}
-          <circle
-            r={inner}
-            fill="none"
-            strokeWidth="2.4"
-            className={today ? "stroke-today-ring" : "stroke-day-ring"}
-          />
+          {state === "rest" && (
+            <path d="M-5 0H5" strokeWidth="2.4" strokeLinecap="round" className={ring} />
+          )}
+          <circle r={inner} fill="none" strokeWidth="2.4" className={ring} />
         </>
       )}
     </svg>

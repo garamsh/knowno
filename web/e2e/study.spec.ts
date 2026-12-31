@@ -180,10 +180,10 @@ test("a signed-in user studies two cards, and the server holds their reviews and
   );
 
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "오늘 2장", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "오늘의 목표 2장", exact: true })).toBeVisible();
   // The minutes are set in 설정 alone.
   await expect(page.getByRole("button", { name: /하루 학습 시간/ })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "시작", exact: true })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "공부하기", exact: true })).toHaveAttribute(
     "href",
     `/study?decks=${deckId}`,
   );
@@ -228,7 +228,7 @@ test("a signed-in user studies two cards, and the server holds their reviews and
     .getByRole("link", { name: "노트", exact: true })
     .click();
   const deckRow = page.getByRole("link", {
-    name: "French, 공개, 오늘 2, 2장 중 0장 익힘",
+    name: "French, 공개, 2장 중 0장 익힘",
     exact: true,
   });
   await expect(deckRow).toBeVisible();
@@ -287,17 +287,16 @@ test("a signed-in user studies two cards, and the server holds their reviews and
   await expect(page.getByRole("region", { name: "응답한 카드가 여기에 쌓여요" })).toHaveCount(0);
   await shot(page, "05-study-stack");
   await atDoubleZoom(page, "05-study-stack");
-  // The today card once one of the day's two cards is done, in a second tab: its count and bar,
-  // and the minutes left, once the answer's write has landed.
+  // 홈 once one of the two cards of the day's goal is studied, in a second tab, once the answer's
+  // write has landed.
   const todayTab = await page.context().newPage();
   await todayTab.goto("/");
   await expect(async () => {
     await todayTab.reload();
-    await expect(todayTab.getByRole("heading", { name: "오늘 1장", exact: true })).toBeVisible({
+    await expect(todayTab.getByText("1장 공부했어요", { exact: true })).toBeVisible({
       timeout: 1000,
     });
   }).toPass();
-  await expect(todayTab.getByText(/^약 \d+분이면 끝나요$/)).toBeVisible();
   await shot(todayTab, "01a-today-started");
   await todayTab.close();
   // A click on the previous card opens it whole; Esc closes it, and the session goes on.
@@ -314,8 +313,8 @@ test("a signed-in user studies two cards, and the server holds their reviews and
   await expect(page.getByRole("complementary", { name: "이번 학습" })).toBeHidden();
   await shot(page, "05c-study-phone-width");
   if (desktop) await page.setViewportSize(desktop);
-  // A change whose write fails is not dropped by leaving: Esc sends it again, and when that
-  // fails too, asks first. The Server Action posts to this page's address.
+  // A change whose write fails is not dropped by leaving: the browser's back sends it again, and
+  // when that fails too, asks first. The Server Action posts to this page's address.
   const refuse = (url: URL) => url.pathname === "/study";
   await page.route(refuse, (route) =>
     route.request().method() === "POST" ? route.abort() : route.continue(),
@@ -337,7 +336,7 @@ test("a signed-in user studies two cards, and the server holds their reviews and
   const writeFailure = page.getByRole("alert").filter({ hasText: "응답을 저장하지 못했어요" });
   await expect(writeFailure).toBeVisible();
   const sessionAt = await entryIndex(page);
-  await page.keyboard.press("Escape");
+  await page.goBack();
   const leave = page.getByRole("dialog", { name: "저장하지 않고 나갈까요?", exact: true });
   await expect(leave).toContainText("지금 나가면 저장하지 못한 응답 1개가 사라져요.");
   await expect(leave.getByRole("button", { name: "취소", exact: true })).toBeFocused();
@@ -345,13 +344,8 @@ test("a signed-in user studies two cards, and the server holds their reviews and
   await leave.getByRole("button", { name: "취소", exact: true }).click();
   await expect(leave).toHaveCount(0);
   await expect(page).toHaveURL(studyPath);
-  // The browser's back asks the same, and stays on the session.
+  // Refused, the back keeps the session's own entry.
   await expect.poll(() => entryIndex(page)).toBe(sessionAt);
-  await page.goBack();
-  await expect(leave).toContainText("지금 나가면 저장하지 못한 응답 1개가 사라져요.");
-  await leave.getByRole("button", { name: "취소", exact: true }).click();
-  await expect(leave).toHaveCount(0);
-  await expect(page).toHaveURL(studyPath);
   await expect(writeFailure).toBeVisible();
   await page.unroute(refuse);
   await page.getByRole("button", { name: "다시 시도", exact: true }).click();
@@ -361,11 +355,16 @@ test("a signed-in user studies two cards, and the server holds their reviews and
   await expect(front).toHaveText(second);
 
   await page.keyboard.press("ArrowRight");
-  // No card is left today: the finished screen takes the cards' place, with the day's two cards,
+  // The goal is met, and with no card left to study the finished screen tells the day's two cards,
   // their minutes and the streak.
-  await expect(page.getByRole("heading", { name: "오늘 목표를 채웠어요" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "오늘 목표 달성!" })).toBeVisible();
+  await page.getByRole("button", { name: "이어서 학습하기", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "카드를 모두 봤어요!" })).toBeVisible();
   await expect(front).toHaveCount(0);
-  await expect(page.getByText(/^2장, (1분도 안|\d+분) 걸렸어요$/)).toBeVisible();
+  await shot(page, "05d-study-all-seen");
+  await page.getByRole("button", { name: "완료", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "2장 공부했어요!" })).toBeVisible();
+  await expect(page.getByText(/^(1분도 안|\d+분) 걸렸어요$/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "1일 연속" })).toBeVisible();
   await shot(page, "06-study-complete");
   await atDoubleZoom(page, "06-study-complete");
@@ -396,15 +395,13 @@ test("a signed-in user studies two cards, and the server holds their reviews and
     expect(Date.parse(String(state.due))).toBeGreaterThan(Date.now() + 86_400_000);
   }
 
-  // No other note has a card left, so 완료 stands alone.
-  await expect(page.getByRole("link", { name: "이어서 학습" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "완료", exact: true })).toBeFocused();
 
   // 완료 returns to the deck page the session was opened from.
   await page.getByRole("link", { name: "완료", exact: true }).click();
   await expect(page).toHaveURL(`${baseURL}/decks/${deckId}`);
 
-  // A deck whose one card is due next week, and was not answered today, has nothing to study.
+  // A deck whose one card is due next week, and was not answered today, shows it early.
   const laterDeck = randomUUID();
   const laterCard = randomUUID();
   const nextWeek = new Date(Date.now() + 7 * 86_400_000).toISOString();
@@ -451,17 +448,18 @@ test("a signed-in user studies two cards, and the server holds their reviews and
     ).error,
   ).toBeNull();
   await page.goto(`/study?decks=${laterDeck}`);
-  await expect(page.getByText("오늘은 학습할 카드가 없어요", { exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "오늘 목표를 채웠어요" })).toHaveCount(0);
-  await shot(page, "06c-study-nothing-today");
+  await expect(front).toHaveText("plus tard");
+  await shot(page, "06c-study-early");
 
-  // With the day's cards done, 오늘 draws the done card and its navy 학습하기 (#275).
+  // With the day's goal met, 홈 tells the cards studied over it.
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "오늘 다 했어요", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "학습하기", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "오늘 공부한 카드 2장", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "공부하기", exact: true })).toBeVisible();
   await shot(page, "01d-today-done");
 
-  // Ten cards overdue after a month's interval are far more than three days' load: a backlog.
+  // Ten cards overdue after a month's interval, which raise the day's goal over what is studied.
   const behindDeck = randomUUID();
   expect(
     (
@@ -511,11 +509,10 @@ test("a signed-in user studies two cards, and the server holds their reviews and
     ).error,
   ).toBeNull();
   await page.goto("/");
-  await expect(
-    page.getByRole("heading", { name: "다시 시작하면 돼요", exact: true }),
-  ).toBeVisible();
-  await expect(page.getByRole("link", { name: "시작", exact: true })).toBeVisible();
-  await shot(page, "01e-today-backlog");
+  await expect(page.getByRole("heading", { name: /^오늘의 목표 \d+장$/ })).toBeVisible();
+  await expect(page.getByText("2장 공부했어요", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "공부하기", exact: true })).toBeVisible();
+  await shot(page, "01e-today-reviews");
 
   await page.goto("/account");
   await expect(page.getByRole("heading", { level: 1, name: "설정", exact: true })).toBeVisible();
@@ -575,14 +572,13 @@ test("an answer given just before the browser's back counts on 홈 once back the
   ).toBeNull();
 
   await page.goto("/");
-  const today = (count: number) =>
-    page.getByRole("heading", { name: `오늘 ${String(count)}장`, exact: true });
-  await expect(today(2)).toBeVisible();
-  // 시작 opens the session by a navigation inside the app, so the browser's back returns to 홈
+  const goal = page.getByRole("heading", { name: "오늘의 목표 2장", exact: true });
+  await expect(goal).toBeVisible();
+  // 공부하기 opens the session by a navigation inside the app, so the browser's back returns to 홈
   // inside it too.
   const front = page.getByRole("group", { name: "앞면", exact: true });
   await untilReacted(
-    () => page.getByRole("link", { name: "시작", exact: true }).click(),
+    () => page.getByRole("link", { name: "공부하기", exact: true }).click(),
     () => front.isVisible(),
   );
   await expect(front).toHaveText(/^(chat|chien)$/);
@@ -616,7 +612,7 @@ test("an answer given just before the browser's back counts on 홈 once back the
   await expect(page).toHaveURL(new URL("/", baseURL).href);
 
   // 홈 counts the answer once its write lands, without a reload.
-  await expect(today(1)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("1장 공부했어요", { exact: true })).toBeVisible({ timeout: 15_000 });
   const reviews = await phone.from("reviews").select("card_id");
   expect(reviews.data).toHaveLength(1);
 });
@@ -665,7 +661,7 @@ test("a back over two entries from study ends there, and the answer being saved 
   // 노트, then 홈, then study, each a move inside the app.
   await page.goto("/decks");
   const front = page.getByRole("group", { name: "앞면", exact: true });
-  const start = page.getByRole("link", { name: "시작", exact: true });
+  const start = page.getByRole("link", { name: "공부하기", exact: true });
   await untilReacted(
     () =>
       page
@@ -729,7 +725,7 @@ test("a user with no deck is invited to make one, and the theme they choose surv
   await expect(
     page.getByRole("heading", { name: "첫 노트를 만들어 볼까요?", exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole("link", { name: "시작" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "공부하기" })).toHaveCount(0);
   await shot(page, "08-empty-home");
 
   await page.goto("/account");
@@ -942,7 +938,7 @@ async function expectStudyLayout(page: Page, width: number, answered: boolean) {
   if (width === 390) {
     const close = await box(page.getByRole("link", { name: "그만하기", exact: true }));
     const bar = await box(page.getByRole("progressbar", { name: "진행" }));
-    const count = await box(page.locator("header").getByText(/^\d+\/\d+$/));
+    const count = await box(page.locator("header").getByText(/^(\d+ \/ \d+장|오늘 \d+장)$/));
     expect(Math.abs(close.x + close.width / 2 - 30), "the close's centre").toBeLessThanOrEqual(2);
     expect(Math.abs(bar.x - 56), "the bar's start").toBeLessThanOrEqual(2);
     expect(Math.abs(count.x + count.width - 370), "the count's end").toBeLessThanOrEqual(2);
@@ -1535,12 +1531,14 @@ test.describe("in UTC, where a study day runs from 04:00 to 04:00 UTC", () => {
 
     await page.goto(`/study?decks=${deckId}`);
     await expect(page.getByRole("group", { name: "앞면", exact: true })).toHaveText("mardi");
-    const streak = page.getByRole("heading", { name: "3일 연속" });
+    const reached = page.getByRole("heading", { name: "오늘 목표 달성!" });
     await untilReacted(
       () => page.keyboard.press("ArrowRight"),
-      async () => (await streak.count()) > 0,
+      async () => (await reached.count()) > 0,
     );
-    await expect(streak).toBeVisible();
+    // Esc ends the session, and its finished screen tells the streak.
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("heading", { name: "3일 연속" })).toBeVisible();
   });
 });
 
@@ -1609,9 +1607,9 @@ test("the shell's menu sits at the side from 1024 px and at the foot below it, a
   await expect(skip).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page.locator("main")).toBeFocused();
-  // 시작 is the first stop in the content: 홈's mascot is a drawing (ADR 0313).
+  // 공부하기 is the first stop in the content: 홈's mascot is a drawing (ADR 0313).
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("link", { name: "시작", exact: true })).toBeFocused();
+  await expect(page.getByRole("link", { name: "공부하기", exact: true })).toBeFocused();
   // The landmarks: the menu, the content.
   await expect(page.getByRole("main")).toHaveCount(1);
   await page.goto("/record");

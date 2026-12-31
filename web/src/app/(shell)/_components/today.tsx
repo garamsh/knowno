@@ -16,14 +16,10 @@ import {
   readDeckList,
 } from "@/features/decks";
 import {
-  countDay,
-  dailyReviews,
-  dayPlanOf,
   keepGoals,
-  nextReviewOf,
+  readDayProgress,
   readToday,
   readyServerEngine,
-  sessionMinutes,
   StreakDays,
   daysNow,
   studyHref,
@@ -49,19 +45,15 @@ import { sceneClear } from "@/design/home-scene-clear";
 import { ProfileButton, readInitial } from "./profile-button";
 import { SkyThemeColor } from "@/design/sky-theme-color";
 
-/** Noon of the study day starting at [start], which names its calendar date in any zone. */
-const noon = (start: number) => start + 12 * 3_600_000;
-
 /**
  * 홈, read on the server, as the phone draws it: one screen of the sky over the ground. In the sky
  * the app's name and the profile button, then the day's words, over a hill with the mascot on its
- * crest; on the ground the streak over the last seven study days and the one action. With cards
- * left, "오늘", their count and minutes and 시작 under the thinking mascot; in a backlog that
- * leaves no room for a new card, the backlog's words and 시작; with the day done, "오늘", "다 했어요" and the cards done today, or the
- * next review where none was due, under the sleepy mascot, and 학습하기; with notes but no card, how
- * to start, and no streak; with no note, how to start. A day that cannot be counted puts why in
- * the streak's place over 시작. With a failed read of the notes, why. From 1024 px the side
- * menu's lockup draws the app's name, so 홈's is read and not drawn.
+ * crest; on the ground the streak over the last seven study days and "공부하기". The words are
+ * today's goal with about how long it takes, or once begun the cards studied; at the goal the
+ * cards studied over the goal; and on a day with no review due that it rests. With notes but no
+ * card, how to start, and no streak; with no note, how to start. A day that cannot be counted puts
+ * why in the streak's place over "공부하기". With a failed read of the notes, why. From 1024 px the
+ * side menu's lockup draws the app's name, so 홈's is read and not drawn.
  */
 export async function Today() {
   const [read, today, initial, owner] = await Promise.all([
@@ -116,7 +108,7 @@ export async function Today() {
           <ReadFailure failure={failure} onSurface />
         </div>
       }
-      actions={<EnterLink href={href} label="시작" />}
+      actions={<EnterLink href={href} label="공부하기" />}
     />
   );
   // With notes but no card in any, how to start rather than a finished day, and no streak.
@@ -136,80 +128,51 @@ export async function Today() {
   // Today's list places the cards, as the study page and the phone do, so the counts agree.
   const engine = await readyServerEngine();
   if ("failure" in engine) return counted(engine.failure);
-  const { day, states, load, dailyMinutes, answers, timeZone } = today.today;
-  const plan = dayPlanOf(cards, states, day, answers);
-  const reads = await keepGoals(today.today, plan);
+  const progress = readDayProgress(today.today, cards);
+  const { goal, finished, minutes } = progress;
+  const reads = await keepGoals(today.today, progress);
   // A goal not kept now is kept by the next page that reads the day.
   const { streak, week, grass } =
     "failure" in reads
-      ? daysNow(today.today, new Map(), today.today.streakBefore, plan, false)
+      ? daysNow(today.today, new Map(), today.today.streakBefore, progress)
       : reads.kept.days;
-  const count = countDay(plan, states);
-  const total = count.review + count.fresh;
-  const stored = Object.values(states).flatMap((state) => (state ? [state] : []));
-  const streakDays = <StreakDays streak={streak} week={week} />;
-
-  if (total === 0) {
-    const studied = new Set(answers.map((answer) => answer.cardId)).size;
-    const next = nextReviewOf(stored, day, timeZone, dailyReviews(load, dailyMinutes));
-    const nextDay =
-      next &&
-      (next.after === 1
-        ? "내일"
-        : new Intl.DateTimeFormat("ko-KR", { weekday: "long", timeZone }).format(
-            noon(day.start) + next.after * 86_400_000,
-          ));
-    return (
-      <Home
-        initial={initial}
-        owner={owner}
-        mascot="sleepy"
-        line="done"
-        words={
-          <>
-            <Figure words>다 했어요</Figure>
-            {/* The cards done today, or, where none was due, the next review. */}
-            <Line>
-              {studied > 0
-                ? `${String(studied)}장`
-                : next && nextDay
-                  ? `다음 복습은 ${nextDay} · ${String(next.cards)}장, 약 ${String(sessionMinutes(next.cards, 0, load.pace))}분`
-                  : "앞으로 7일 동안 복습할 카드가 없어요"}
-            </Line>
-          </>
-        }
-        ground={streakDays}
-        grass={grass}
-        actions={<EnterLink href={href} label="학습하기" variant="secondary" />}
-      />
-    );
-  }
+  const reached = goal > 0 && finished >= goal;
 
   return (
     <Home
       initial={initial}
       owner={owner}
-      mascot="thinking"
-      line="cards"
+      mascot={goal === 0 && finished === 0 ? "sleepy" : reached ? "happy" : "thinking"}
+      line={reached ? "done" : "cards"}
       words={
-        // A backlog that fills the day; with new cards to take, the day's count.
-        count.backlog && count.fresh === 0 ? (
+        reached || (goal === 0 && finished > 0) ? (
           <>
-            <Title>다시 시작하면 돼요</Title>
-            <Line>밀린 복습 {total}장을 급한 것부터 해요. 새 카드는 잠시 쉬어요.</Line>
+            <Figure label="오늘 공부한 카드">{finished}장</Figure>
+            {reached && <Line>목표 {goal}장</Line>}
+          </>
+        ) : goal === 0 ? (
+          <>
+            <Title>
+              오늘은 복습할 <br />
+              카드가 없어요
+            </Title>
+            <Line>쉬어도 연속은 이어져요</Line>
           </>
         ) : (
           <>
-            <Figure>{total}장</Figure>
+            <Figure label="오늘의 목표">{goal}장</Figure>
+            {/* Its line's place is kept where the time cannot be told. */}
             <Line id="hero-time">
-              약 {sessionMinutes(count.review, count.fresh, load.pace)}분이면 끝나요
+              {finished > 0
+                ? `${String(finished)}장 공부했어요`
+                : minutes !== null && `약 ${String(minutes)}분`}
             </Line>
           </>
         )
       }
-      ground={streakDays}
+      ground={<StreakDays streak={streak} week={week} />}
       grass={grass}
-      actions={<EnterLink href={href} label="시작" />}
+      actions={<EnterLink href={href} label="공부하기" />}
     />
   );
 }
@@ -223,16 +186,12 @@ function Title({ children }: { children: ReactNode }) {
   );
 }
 
-/** The sky's heading: "오늘" over today's count, a large figure, or [words] in its place, that the day is done. */
-function Figure({ words = false, children }: { words?: boolean; children: ReactNode }) {
+/** The sky's heading: [label] over a count, a large figure. */
+function Figure({ label, children }: { label: string; children: ReactNode }) {
   return (
     <h2 id="hero-title" {...sceneClear} className="flex flex-col items-center">
-      <span className="text-label">오늘</span>{" "}
-      <span
-        className={`font-display tabular-nums break-keep ${words ? "text-hero-words" : "text-hero-figure"}`}
-      >
-        {children}
-      </span>
+      <span className="text-label">{label}</span>{" "}
+      <span className="font-display text-hero-figure break-keep tabular-nums">{children}</span>
     </h2>
   );
 }
@@ -240,7 +199,7 @@ function Figure({ words = false, children }: { words?: boolean; children: ReactN
 /** The sky's line under its heading. */
 function Line({ id, children }: { id?: string; children: ReactNode }) {
   return (
-    <p id={id} {...sceneClear} className="text-body-strong break-keep">
+    <p id={id} {...sceneClear} className="min-h-6 text-body-strong break-keep">
       {children}
     </p>
   );

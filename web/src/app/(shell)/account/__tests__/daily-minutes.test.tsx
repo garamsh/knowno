@@ -12,7 +12,6 @@ import { setRequestCookies } from "@/testing/next-headers";
 import { render } from "@/testing/render";
 import { signedInCookies } from "@/testing/session";
 
-import { Today } from "../../_components/today";
 import { Profile } from "../_components/profile";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
@@ -132,14 +131,10 @@ describe("the daily study minutes", () => {
     expect(testRouter.refresh).toHaveBeenCalledOnce();
     expect(control(20)).toHaveFocus();
 
-    // The pages read again count today with the minutes saved.
+    // The page read again holds the minutes saved.
     cleanup();
     await render(Profile, {});
     expect(control(5)).toHaveTextContent("5분");
-    cleanup();
-    await render(Today, {});
-    expect(document.getElementById("hero-title")).toHaveTextContent("오늘 4장");
-    expect(document.getElementById("hero-time")).toHaveTextContent("약 2분");
   });
 
   it("say in one line that every new card is started, with no tile, where none is left", async () => {

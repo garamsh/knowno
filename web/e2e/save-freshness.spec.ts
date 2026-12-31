@@ -118,7 +118,7 @@ async function seeded(
   const row = (name: RegExp) =>
     page.getByRole("region", { name: "노트 목록" }).getByRole("link", { name });
   const noCard = page.getByRole("heading", { name: "첫 카드를 만들어 볼까요?" });
-  const start = page.getByRole("link", { name: "시작", exact: true });
+  const start = page.getByRole("link", { name: "공부하기", exact: true });
   await page.goto("/");
   await expect(fresh?.cards ? start : noCard).toBeVisible();
   await tab(page, "노트", notes);
@@ -160,7 +160,7 @@ test("shows a card added and edited on the note, the 노트 page and 홈, and on
   await row(/^Fresh, /).click();
   await expect(fresh).toBeVisible();
 
-  // A card added stays on the note, which lists it; the 노트 page counts it and 홈 offers 시작.
+  // A card added stays on the note, which lists it; the 노트 page counts it and 홈 offers 공부하기.
   await addByHand(page);
   await page.getByRole("button", { name: "직접 입력", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "새 카드" });
@@ -219,7 +219,7 @@ test("shows a rename on the note, the 노트 page and a back to the note, and a 
   await page.goBack();
   await expect(renamed).toBeVisible();
 
-  // A delete opens the 노트 page without the note, and 홈, its one card gone, offers no 시작.
+  // A delete opens the 노트 page without the note, and 홈, its one card gone, offers no 공부하기.
   await choose(page, "노트 삭제");
   await page
     .getByRole("dialog", { name: '"Renamed" 노트를 삭제할까요?' })
@@ -232,7 +232,7 @@ test("shows a rename on the note, the 노트 page and a back to the note, and a 
   await expect(start).toHaveCount(0);
 });
 
-test("shows a card edited and one added on a study screen opened before the save, by 시작 and by a back", async ({
+test("shows a card edited and one added on a study screen opened before the save, by 공부하기 and by a back", async ({
   page,
   context,
   baseURL,
@@ -253,7 +253,7 @@ test("shows a card edited and one added on a study screen opened before the save
   await expect(front).toHaveText("word 0");
   await page.goBack();
 
-  // Edited on the note, the card shows its new front on 홈's 시작.
+  // Edited on the note, the card shows its new front on 홈's 공부하기.
   await tab(page, "노트", notes);
   await row(/^Fresh, /).click();
   await expect(fresh).toBeVisible();

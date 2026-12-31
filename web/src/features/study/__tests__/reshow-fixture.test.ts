@@ -9,7 +9,6 @@ import { textContent } from "@/testing/content";
 import { loadEngine } from "../engine";
 import type { CardStates } from "../queue";
 import { type StudyCard, StudySession } from "../session";
-import { paceOf } from "../study-time";
 import { type GivenAnswer, type Model, repeatAt } from "../waiting-cards";
 
 // When a card answered today is shown again, on the shared fixture
@@ -96,14 +95,14 @@ describe("a card shown again in its day", () => {
           .map(({ card: name }) => card(name)),
         known: answered.filter(knownToday).map(({ card: name }) => card(name)),
         history,
-        resumed: false,
         earlier: null,
         more: [],
-        extra: [],
+        unsent: 0,
+        unsentDue: 0,
+        target: { cards: 0, reviewsDue: 0 },
         before,
         model,
-        pace: paceOf([], "fsrs7"),
-        goal: null,
+        goalDay: null,
         today: {
           answers: today,
           met: false,
@@ -112,8 +111,7 @@ describe("a card shown again in its day", () => {
           grassBefore: 0,
           date: 0,
         },
-        elsewhere: { cards: 0, timeSpentMs: 0, left: { cards: 0, minutes: 0 } },
-        unfinished: true,
+        elsewhere: 0,
       },
       () => now,
       () => `review${String((id += 1))}`,
@@ -127,6 +125,7 @@ describe("a card shown again in its day", () => {
       now += seconds * 1000;
       if (typeof done === "number") study.toggle(done);
       else study.answer(done ? "know" : "dontKnow");
+      study.goOn();
       shown.push(current());
     }
     expect(shown).toEqual(shows);
