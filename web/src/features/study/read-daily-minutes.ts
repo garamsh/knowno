@@ -3,7 +3,6 @@ import "server-only";
 import { classifyFailure, requestTimeoutMs, type ServerFailure } from "@/supabase/failure";
 import { field } from "@/supabase/row";
 import { createClient } from "@/supabase/server";
-import { readUserId } from "@/supabase/session";
 
 import { defaultDailyMinutes, maxDailyMinutes, minDailyMinutes } from "./queue";
 
@@ -30,15 +29,4 @@ export async function readDailyMinutes(
     minutes > maxDailyMinutes
     ? { failure: "unreadable" }
     : { dailyMinutes: minutes };
-}
-
-/** The signed-in user's daily study minutes (`readDailyMinutes`), as 계정 shows them. */
-export async function readDailyMinutesSetting(): Promise<
-  { minutes: number } | { failure: ServerFailure | "unreadable" }
-> {
-  const supabase = await createClient();
-  const session = await readUserId(supabase);
-  if ("failure" in session) return session;
-  const read = await readDailyMinutes(supabase, session.userId);
-  return "failure" in read ? read : { minutes: read.dailyMinutes };
 }

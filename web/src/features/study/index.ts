@@ -1,4 +1,3 @@
-export { DailyMinutes } from "./components/daily-minutes";
 export { AnalysisView } from "./components/analysis-view";
 export { StreakDays } from "./components/streak-days";
 export { StudyScreen } from "./components/study-screen";
@@ -18,8 +17,6 @@ export { dayPlanOf, leftOf } from "./today-list";
 export { dueCount } from "./study-order";
 export { repeatAt } from "./waiting-cards";
 export { calendarDate, recordDays } from "./stats";
-export { type MinutesPlan } from "./study-time";
-export { readDailyMinutesSetting } from "./read-daily-minutes";
 export { statesOf, upcomingPage } from "./upcoming";
 export type { CardsPage } from "./session";
 export { studyDecks, studyHref, studyReturn } from "./study-address";

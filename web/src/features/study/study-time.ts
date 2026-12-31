@@ -306,57 +306,6 @@ export function dayAfter(
   return { reviews, fresh, minutes: sessionMinutes(reviews, fresh, load.pace) };
 }
 
-/**
- * How many study days after today the last of [remaining] never-reviewed cards is first answered,
- * when today takes [today] more of them and every later day [perDay]: 0 when today takes them all;
- * null when they are never all taken, with [perDay] zero and more left than today takes.
- */
-export function daysToStartAll({
-  remaining,
-  today,
-  perDay,
-}: {
-  remaining: number;
-  today: number;
-  perDay: number;
-}): number | null {
-  if (remaining <= today) return 0;
-  if (perDay <= 0) return null;
-  return Math.ceil((remaining - today) / perDay);
-}
-
-/**
- * What a choice of daily study minutes means, across every deck: the date of [today]'s study day,
- * as `calendarDate` gives it, its [load] as it stood when it started, the cards [started] in it,
- * and the [unstarted] cards never answered.
- */
-export type MinutesPlan = {
-  today: number;
-  load: DayLoad;
-  started: number;
-  unstarted: number;
-};
-
-/**
- * At [minutes] a day by [plan]: the new cards left today, and how many study days after today the
- * last unstarted card is first answered (`daysToStartAll`), null when none is left or they are
- * never all taken.
- */
-export function minutesPreview(
-  plan: MinutesPlan,
-  minutes: number,
-): { fresh: number; after: number | null } {
-  const perDay = dailyNewCards(plan.load, minutes);
-  const fresh = Math.min(plan.unstarted, Math.max(0, perDay - plan.started));
-  return {
-    fresh,
-    after:
-      plan.unstarted === 0
-        ? null
-        : daysToStartAll({ remaining: plan.unstarted, today: fresh, perDay }),
-  };
-}
-
 /** The whole minutes [reviews] reviews and [fresh] new cards take at [pace], rounded up. */
 export function sessionMinutes(reviews: number, fresh: number, pace: Pace): number {
   return Math.ceil((reviews * pace.reviewMs + fresh * pace.firstMs) / 60_000);

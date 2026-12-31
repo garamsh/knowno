@@ -304,8 +304,7 @@ type Held = { release: () => void; released: Promise<void> };
  * `study_record_days` with the web's own `recordDays`, as the server counts the same days; and
  * `study_analysis_answers` with every seeded review by card, as the server groups them; and `stale_card_memories` by the server's rule, a page at a time.
  * It holds each user's `study_settings` row, which a user reads only its own of, and answers
- * `save_study_settings` as the server does: the later edit wins; and `save_day_goals` by the
- * server's merge, [mergeGoals].
+ * `save_day_goals` by the server's merge, [mergeGoals].
  */
 export class FakePostgrest {
   readonly rows: Record<Table, Row[]> = {
@@ -438,26 +437,6 @@ export class FakePostgrest {
         refusal: deck.publication === "refused" ? (refused?.refusal ?? null) : null,
         findings: deck.publication === "refused" ? (refused?.findings ?? []) : [],
       });
-    }),
-    http.post(`${supabaseUrl}/rest/v1/rpc/save_study_settings`, async ({ request }) => {
-      const user = bearerUser(request.headers.get("authorization"));
-      if (!user) {
-        return HttpResponse.json({ code: "42501", message: "permission denied" }, { status: 401 });
-      }
-      this.requests.push("POST rpc/save_study_settings");
-      const body = (await request.json()) as { daily_minutes: number; updated_at: string };
-      if (body.daily_minutes < 5 || body.daily_minutes > 180) {
-        return HttpResponse.json({ code: "23514", message: "check" }, { status: 400 });
-      }
-      const stored = this.studySettings.get(user.id);
-      if (stored && Date.parse(stored.updated_at) >= Date.parse(body.updated_at)) {
-        return HttpResponse.json(false);
-      }
-      this.studySettings.set(user.id, {
-        daily_minutes: body.daily_minutes,
-        updated_at: body.updated_at,
-      });
-      return HttpResponse.json(true);
     }),
     http.post(`${supabaseUrl}/rest/v1/rpc/save_day_goals`, async ({ request }) => {
       const refused = await this.gate("study_goals");
