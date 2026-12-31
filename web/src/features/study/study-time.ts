@@ -285,27 +285,6 @@ export function dailyReviews(load: DayLoad, minutes: number): number {
   return Math.max(1, Math.trunc(ceilingMs(minutes) / load.pace.reviewMs));
 }
 
-/**
- * The review and the new cards the study day after [days] is expected to take at [dailyMinutes] a day, and their whole
- * minutes, rounded up: of [due] reviews due before it ends and [unstarted] cards never answered,
- * across every deck. [days] are the study days of the window, oldest first, today's the last,
- * scheduled by [model].
- */
-export function dayAfter(
-  days: readonly StudyDayTotal[],
-  {
-    due,
-    unstarted,
-    dailyMinutes,
-    model,
-  }: { due: number; unstarted: number; dailyMinutes: number; model: Model },
-): { reviews: number; fresh: number; minutes: number } {
-  const load = dayLoad(days, due, model);
-  const reviews = Math.min(due, dailyReviews(load, dailyMinutes));
-  const fresh = Math.min(unstarted, dailyNewCards(load, dailyMinutes));
-  return { reviews, fresh, minutes: sessionMinutes(reviews, fresh, load.pace) };
-}
-
 /** The whole minutes [reviews] reviews and [fresh] new cards take at [pace], rounded up. */
 export function sessionMinutes(reviews: number, fresh: number, pace: Pace): number {
   return Math.ceil((reviews * pace.reviewMs + fresh * pace.firstMs) / 60_000);

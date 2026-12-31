@@ -43,17 +43,30 @@ export function earlyOrder<C extends { id: CardId }>(
 }
 
 /**
- * How many of [cards] wait to be reviewed in [day]: those due before it ends with no answer in it,
- * and those answered "모른다" every time in it.
+ * Those of [cards] that wait to be reviewed in [day]: due before it ends with no answer in it, or
+ * answered "모른다" every time in it.
  */
+export function dueCards(
+  cards: Iterable<CardId>,
+  states: CardStates,
+  answers: readonly DayAnswer[],
+  day: { start: number; end: number },
+): Set<CardId> {
+  return new Set(
+    [...todayOf(cards, states, answers, day)].flatMap(([card, place]) =>
+      place === "left" ? [card] : [],
+    ),
+  );
+}
+
+/** How many of [cards] wait to be reviewed in [day] (`dueCards`). */
 export function dueCount(
   cards: Iterable<CardId>,
   states: CardStates,
   answers: readonly DayAnswer[],
   day: { start: number; end: number },
 ): number {
-  return [...todayOf(cards, states, answers, day).values()].filter((place) => place === "left")
-    .length;
+  return dueCards(cards, states, answers, day).size;
 }
 
 /** The cards of [cards] answered "모른다" every time in [day], which a session puts back. */

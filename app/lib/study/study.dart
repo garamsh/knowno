@@ -37,8 +37,8 @@ export 'src/study_goals.dart'
         DayGoal,
         firstGoalDay,
         mergeStudyGoals,
-        neverGoalDay,
         settlePastGoals,
+        shippedGoalDay,
         storeGoal;
 export 'src/study_repository.dart' show StudyRepository;
 export 'src/study_screen.dart' show StudyScreen, openStudy;

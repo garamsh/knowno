@@ -667,7 +667,7 @@ void main() {
 
   group('study goals', () {
     setUp(() => firstGoalDay = DateTime.utc(2026, 10));
-    tearDown(() => firstGoalDay = neverGoalDay);
+    tearDown(() => firstGoalDay = shippedGoalDay);
 
     /// Stores the goal of the study day of [date] on [device].
     Future<void> goal(
@@ -677,7 +677,12 @@ void main() {
       required int left,
     }) => storeGoal(
       device.db,
-      DayGoal(date: date, done: done, left: left, answered: true),
+      DayGoal.counted(
+        date: date,
+        goal: done + left,
+        finished: done,
+        met: left == 0,
+      ),
       at: device.now,
     );
 

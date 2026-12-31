@@ -45,16 +45,27 @@ List<C> earlyOrder<C extends DatedCard>(
   return [for (final entry in ahead) entry.card];
 }
 
-/// How many of [cards] wait to be reviewed in [day]: those due before it ends
-/// with no answer in it, and those answered "Don't know" every time in it.
+/// Those of [cards] that wait to be reviewed in [day]: due before it ends with
+/// no answer in it, or answered "Don't know" every time in it.
+Set<CardId> dueCards(
+  Iterable<CardId> cards,
+  Map<CardId, CardState> states,
+  Iterable<DayAnswer> answers,
+  StudyDay day,
+) => {
+  for (final MapEntry(key: card, value: place) in todayOf(
+    cards,
+    states,
+    answers,
+    day,
+  ).entries)
+    if (place == Today.left) card,
+};
+
+/// How many of [cards] wait to be reviewed in [day] ([dueCards]).
 int dueCount(
   Iterable<CardId> cards,
   Map<CardId, CardState> states,
   Iterable<DayAnswer> answers,
   StudyDay day,
-) => todayOf(
-  cards,
-  states,
-  answers,
-  day,
-).values.where((place) => place == Today.left).length;
+) => dueCards(cards, states, answers, day).length;

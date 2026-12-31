@@ -159,7 +159,7 @@ void main() {
   // As the app ships it, read before a test moves it.
   final shippedFirstDay = firstGoalDay;
   setUp(() => firstGoalDay = DateTime.utc(2026, 10));
-  tearDown(() => firstGoalDay = neverGoalDay);
+  tearDown(() => firstGoalDay = shippedGoalDay);
 
   group('two copies of a day make one, as the server makes it', () {
     final cases = (jsonDecode(
@@ -389,11 +389,11 @@ void main() {
       // Met the day before.
       await storeGoal(
         device.db,
-        DayGoal(
+        DayGoal.counted(
           date: DateTime.utc(2026, 10, 13),
-          done: 2,
-          left: 0,
-          answered: true,
+          goal: 2,
+          finished: 2,
+          met: true,
         ),
         at: _now,
       );
@@ -445,16 +445,26 @@ void main() {
       expect(await device.days(), isEmpty);
     });
 
-    test('keeps none as the app ships', () async {
-      firstGoalDay = shippedFirstDay;
-      final device = _Device()..now = DateTime.utc(2027, 1, 4, 9);
-      final session = await device.session(await device.deck('French', 1));
-      session.answer(Answer.know);
-      await session.settled;
+    test(
+      'keeps them from 2027-01-04 as the app ships, as the server does',
+      () async {
+        firstGoalDay = shippedFirstDay;
+        final device = _Device()..now = DateTime.utc(2027, 1, 3, 9);
+        final french = await device.deck('French', 2);
+        Future<void> answerOne() async {
+          final session = await device.session(french);
+          session.answer(Answer.know);
+          await session.settled;
+        }
 
-      expect(await device.db.select(device.db.reviews).get(), hasLength(1));
-      expect(await device.days(), isEmpty);
-    });
+        await answerOne();
+        expect(await device.days(), isEmpty);
+        device.now = DateTime.utc(2027, 1, 4, 9);
+        await answerOne();
+        expect(await device.db.select(device.db.reviews).get(), hasLength(2));
+        expect((await device.days()).keys, ['2027-01-04']);
+      },
+    );
 
     test('keeps none before the first day a goal is kept', () async {
       firstGoalDay = DateTime.utc(2026, 10, 15);
@@ -497,11 +507,11 @@ void main() {
     test('stores no goal for a day whose answers it cleared', () async {
       final device = await answered();
       Future<void> save() => device.study.saveGoal(
-        DayGoal(
+        DayGoal.counted(
           date: DateTime.utc(2026, 10, 14),
-          done: 1,
-          left: 0,
-          answered: true,
+          goal: 1,
+          finished: 1,
+          met: true,
         ),
         at: _now,
         offsetAt: _utc,
@@ -626,7 +636,7 @@ void main() {
 
     test('counts each card answered once, whatever the answer, towards a goal '
         'answering does not move, and stores nothing', () async {
-      firstGoalDay = neverGoalDay;
+      firstGoalDay = DateTime.utc(9999);
       final device = _Device();
       final french = await device.deck('French', 3);
       await device.answerAll(DateTime.utc(2026, 10, 13, 9), due: _now);

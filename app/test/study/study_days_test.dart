@@ -86,7 +86,7 @@ Future<void> _answer(AppDatabase db, DateTime at) => db
 
 void main() {
   setUp(() => firstGoalDay = DateTime.utc(2025));
-  tearDown(() => firstGoalDay = neverGoalDay);
+  tearDown(() => firstGoalDay = shippedGoalDay);
 
   final cases = (jsonDecode(
     File('../supabase/fixtures/study-goals/streak.json').readAsStringSync(),
@@ -195,7 +195,7 @@ void main() {
         streakOf(await readRecentDays(study, now, offsetAt: _utc));
 
     expect(await streak(), 1);
-    firstGoalDay = neverGoalDay;
+    firstGoalDay = DateTime.utc(9999);
     expect(await streak(), 3);
     expect(await readGrassBefore(study, now, offsetAt: _utc), 2);
   });

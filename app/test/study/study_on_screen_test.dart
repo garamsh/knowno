@@ -158,7 +158,7 @@ void main() {
   testWidgets('opening 홈, the notes and 분석 changes no answer and no card\'s '
       'memory', (tester) async {
     firstGoalDay = DateTime.utc(2026, 10);
-    addTearDown(() => firstGoalDay = neverGoalDay);
+    addTearDown(() => firstGoalDay = shippedGoalDay);
     final device = await _device(tester, ['due', 'ahead', 'new']);
     await tester.runAsync(() async {
       await device.answer(
@@ -221,7 +221,7 @@ void main() {
     tester,
   ) async {
     firstGoalDay = DateTime.utc(2026, 10);
-    addTearDown(() => firstGoalDay = neverGoalDay);
+    addTearDown(() => firstGoalDay = shippedGoalDay);
     final device = await _device(tester, ['a']);
     await tester.runAsync(
       () => device.answer(
@@ -255,7 +255,7 @@ void main() {
   testWidgets('the goal stored with the first answer of a day is the one the '
       'screen showed', (tester) async {
     firstGoalDay = DateTime.utc(2026, 10);
-    addTearDown(() => firstGoalDay = neverGoalDay);
+    addTearDown(() => firstGoalDay = shippedGoalDay);
     final device = await _device(tester, ['a', 'b', 'c']);
     final shown = (await tester.runAsync(
       () => readDayProgress(device.cards, device.study, _now, _utc),

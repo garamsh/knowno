@@ -7,15 +7,15 @@ import '../../database/database.dart';
 import 'queue.dart';
 import 'study_repository.dart';
 
-/// The first study day whose goal, counted from the daily minutes, is kept: one
-/// that never comes, so none is, and a day with an answer counts as met
-/// (ADR 0368). A seam: the tests move it.
+/// The first study day whose goal is kept; a day before it counts as met with an
+/// answer. A seam: the tests move it.
 @visibleForTesting
-DateTime firstGoalDay = neverGoalDay;
+DateTime firstGoalDay = shippedGoalDay;
 
-/// The date [firstGoalDay] stands at while no goal is kept.
+/// The date [firstGoalDay] ships at: the day the privacy policy that names the
+/// goals takes effect, from which `save_day_goals` keeps them too.
 @visibleForTesting
-final neverGoalDay = DateTime.utc(9999);
+final shippedGoalDay = DateTime.utc(2027, 1, 4);
 
 /// Whether the goal of the study day of [date] is kept.
 bool keepsGoal(DateTime date) => !date.isBefore(firstGoalDay);
@@ -35,28 +35,6 @@ const _settledDays = 14;
 /// What the study day of [date] asked of the user: how many cards its [goal]
 /// held, how many of them are [finished], and whether the day is [met].
 final class DayGoal {
-  const DayGoal._({
-    required this.date,
-    required this.goal,
-    required this.finished,
-    required this.met,
-  });
-
-  /// The goal of a day with [done] cards of its plan done and [left] left.
-  /// With an [answered] card a day with none left is met, even where the
-  /// cards were deleted; without one it held no card.
-  factory DayGoal({
-    required DateTime date,
-    required int done,
-    required int left,
-    required bool answered,
-  }) => DayGoal._(
-    date: date,
-    goal: done + left,
-    finished: done,
-    met: answered && left == 0,
-  );
-
   /// The day at the [goal] the app set (ADR 0366), with [finished] distinct
   /// cards answered in it. They are kept up to the goal: the databases of
   /// installed apps refuse a row with more.

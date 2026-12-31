@@ -1,6 +1,6 @@
 import type { CardId } from "@/features/decks";
 
-import { type CardStates, paceMinimum, studyDayEnd } from "./queue";
+import { paceMinimum, studyDayEnd } from "./queue";
 import { type Pace, paceOf, sessionMinutes, type StudyDayTotal } from "./study-time";
 import type { Model } from "./waiting-cards";
 
@@ -44,7 +44,7 @@ export type DailyGoal = { cards: number; minutes: number | null; reviewsDue: boo
  * it, whatever their due time now.
  */
 export function dueCountsOf(
-  states: CardStates,
+  states: Partial<Record<CardId, { due: number }>>,
   {
     start,
     timeZone,
@@ -112,9 +112,8 @@ function cardsOf(
   const steps = usualGoalDays - ownGoalDays + 1;
   const own = Math.min(days.length - ownGoalDays + 1, steps);
   const from = unstarted === 0 ? starter : least;
-  const moved = Math.floor(
-    (from * (steps - own) + reviewGoal(days, due) * own + steps / 2) / steps,
-  );
+  const reviews = reviewGoalOf(due, medianCards(days, usualGoalDays));
+  const moved = Math.floor((from * (steps - own) + reviews * own + steps / 2) / steps);
   return Math.min(Math.max(moved, least), due.today + unstarted);
 }
 
@@ -137,11 +136,19 @@ function leastCards(days: readonly StudyDayTotal[], starter: number, reachedAll:
 }
 
 /**
- * The day's reviews, or, past twice the user's usual cards, the usual ones or what keeps the reviews
- * waiting from growing: the week's mean a day and a fourteenth of the overdue, up to twice the usual.
+ * The cards the user usually answers a day, by [days], the study days of the window, oldest first:
+ * null with none to tell it.
  */
-function reviewGoal(days: readonly StudyDayTotal[], due: DueCounts): number {
-  const usual = medianCards(days, usualGoalDays);
+export function usualCards(days: readonly StudyDayTotal[]): number | null {
+  return days.length === 0 ? null : medianCards(days, usualGoalDays);
+}
+
+/**
+ * The reviews of a day's goal: the day's [due], or, past twice the [usual] cards, the usual ones or
+ * what keeps the reviews waiting from growing: the week's mean a day and a fourteenth of the overdue,
+ * up to twice the usual.
+ */
+export function reviewGoalOf(due: DueCounts, usual: number): number {
   if (due.today <= 2 * usual) return due.today;
   const keepsUp = Math.ceil((2 * due.week + due.overdue) / 14);
   return Math.max(usual, Math.min(2 * usual, keepsUp));
