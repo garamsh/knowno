@@ -68,6 +68,8 @@ export type Today = {
    * what tomorrow is counted from.
    */
   days: StudyDayTotal[];
+  /** The latest `studyDayWindow` study days before today: what today's goal is counted from. */
+  daysBefore: StudyDayTotal[];
   /**
    * The latest goals stored that hold a card, newest first: today's, once it has one, and those of
    * the `leastGoalDays` days before it. None while no goal is kept.
@@ -216,6 +218,7 @@ export async function readToday(
         ? window.days
         : [...window.days, totalOf(answers, new Set(lastBefore.keys()))]
       ).slice(-studyDayWindow),
+      daysBefore: window.days,
       goals: goals.goals,
       dailyMinutes: minutes.dailyMinutes,
       startedToday: firstAnswers.length,

@@ -25,8 +25,8 @@ revoke all on function private.keeps_day_goal(date, timestamptz) from public;
 -- Stores [goals], objects of `day`, `goal`, `finished`, `met` and `updated_at`, as the caller's, and
 -- answers the days it took. The copies of a day, the stored one and each in the request, become one:
 -- the goal is the first given that holds a card, the stored one before those sent and these by the
--- time of their edit; the most finished of any copy, up to that goal; and met once any copy is. A
--- day this leaves as it was is not written, so its revision stays and no device pulls it again.
+-- time of their edit; the most finished of any copy, up to that goal; and met once any copy is or
+-- they reach it. A day this leaves as it was is not written, so its revision stays and no device pulls it again.
 --
 -- A day private.keeps_day_goal refuses, such as one from a device whose clock is ahead, is left out
 -- of the answer and stops none of the others: a refused request would hold back the rest of a sync.
@@ -83,16 +83,21 @@ begin
       from copies as c
       group by c.day
     ),
+    kept as (
+      select m.day, m.goal, least(m.finished, m.goal) as finished,
+        m.met or (m.goal > 0 and m.finished >= m.goal) as met, m.updated_at
+      from merged as m
+    ),
     written as (
       insert into public.study_goals as s (user_id, day, goal, finished, met, updated_at)
-      select owner, m.day, m.goal, least(m.finished, m.goal), m.met, m.updated_at from merged as m
+      select owner, k.day, k.goal, k.finished, k.met, k.updated_at from kept as k
       on conflict (user_id, day) do update
         set goal = excluded.goal, finished = excluded.finished, met = excluded.met,
           updated_at = excluded.updated_at
         where (s.goal, s.finished, s.met)
           is distinct from (excluded.goal, excluded.finished, excluded.met)
     )
-    select m.day from merged as m order by m.day;
+    select k.day from kept as k order by k.day;
 end;
 $$;
 

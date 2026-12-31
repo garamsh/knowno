@@ -29,15 +29,13 @@ export function countedGoal(day: string, goal: number, finished: number, met: bo
 /**
  * The one goal two copies of a day make, as the server's `save_day_goals` merges them: the goal is
  * the [stored] one, unless it holds no card and the other does; the most finished of either, up to
- * that goal; and met once either is. supabase/fixtures/study-goals/day-merge.json holds both to it.
+ * that goal; and met once either is or they reach it. supabase/fixtures/study-goals/day-merge.json holds both to it.
  */
 export function mergeDayGoals(stored: DayGoal, saved: DayGoal): DayGoal {
-  return countedGoal(
-    stored.day,
-    stored.goal > 0 ? stored.goal : saved.goal,
-    Math.max(stored.finished, saved.finished),
-    stored.met || saved.met,
-  );
+  const goal = stored.goal > 0 ? stored.goal : saved.goal;
+  const finished = Math.max(stored.finished, saved.finished);
+  const met = stored.met || saved.met || (goal > 0 && finished >= goal);
+  return countedGoal(stored.day, goal, finished, met);
 }
 
 /** Whether [a] and [b] say the same of their day. */

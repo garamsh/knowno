@@ -691,6 +691,39 @@ void main() {
       expect(await shown(none), (2, 0, true));
     });
 
+    test('met at a goal the cards deleted brought down stays met when the day '
+        'is counted again', () async {
+      final device = _Device();
+      final french = await device.deck('French', 4);
+      await device.answerAll(DateTime.utc(2026, 10, 13, 9), due: _now);
+      final session = await device.session(french);
+      session.answer(Answer.know);
+      await session.settled;
+      expect(await device.days(), {'2026-10-14': (4, 1, false)});
+
+      final answered = await device.db.select(device.db.reviews).get();
+      final today = answered.last.cardId;
+      for (final card in await device.cards.listDatedCards(french)) {
+        if (card.id.value != today) await device.cards.deleteCard(card.id);
+      }
+      final (:goal, :finished, :met, minutes: _) = await device.progress();
+      expect((goal, finished, met), (1, 1, true));
+      await device.study.saveGoal(
+        DayGoal.counted(
+          date: DateTime.utc(2026, 10, 14),
+          goal: goal,
+          finished: finished,
+          met: met,
+        ),
+        at: _now,
+        offsetAt: _utc,
+      );
+
+      device.now = DateTime.utc(2026, 10, 15, 9);
+      await device.settle();
+      expect((await device.days())['2026-10-14'], (4, 1, true));
+    });
+
     test('raises the least of a day with new cards once each of the last seven '
         'days with a goal reached it', () async {
       final device = _Device();
@@ -725,5 +758,124 @@ void main() {
       await device.db.delete(device.db.studyGoals).go();
       expect((await shown(device)).$1, raised);
     });
+  });
+
+  // web/src/app/study/__tests__/study-goals.test.tsx reads the same cases.
+  group("today's progress, from the shared fixture:", () {
+    final fixture = jsonDecode(
+      File('../supabase/fixtures/study-day/progress.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final now = DateTime.parse(fixture['now'] as String);
+    for (final spec
+        in (fixture['cases'] as List).cast<Map<String, dynamic>>()) {
+      test(spec['name'] as String, () async {
+        firstGoalDay = DateTime.utc(2025);
+        final db = AppDatabase(NativeDatabase.memory());
+        addTearDown(db.close);
+        final created = now.subtract(const Duration(days: 60));
+        final given = <String, List<DateTime>>{};
+        final reviews = <ReviewsCompanion>[];
+        await db.batch((batch) {
+          batch.insert(
+            db.decks,
+            DecksCompanion.insert(
+              id: 'deck',
+              name: 'French',
+              createdAt: created,
+              updatedAt: created,
+            ),
+          );
+          for (final entry
+              in (spec['answers'] as List).cast<Map<String, dynamic>>()) {
+            for (
+              var ago = entry['from'] as int;
+              ago >= (entry['to'] as int);
+              ago--
+            ) {
+              final at = now.subtract(Duration(days: ago));
+              for (var n = 0; n < (entry['count'] as int); n++) {
+                final card = '${entry['group']}-$n';
+                (given[card] ??= []).add(at);
+                reviews.add(
+                  ReviewsCompanion.insert(
+                    id: '$card $ago',
+                    cardId: card,
+                    rating: 'good',
+                    reviewedAt: at,
+                    durationMs: entry['durationMs'] as int,
+                    updatedAt: at,
+                  ),
+                );
+              }
+            }
+          }
+          for (final MapEntry(key: group, :value)
+              in (spec['cards'] as Map<String, dynamic>).entries) {
+            for (var n = 0; n < (value['count'] as int); n++) {
+              final card = '$group-$n';
+              batch
+                ..insert(
+                  db.cards,
+                  CardsCompanion.insert(
+                    id: card,
+                    deckId: 'deck',
+                    front: '[]',
+                    back: '[]',
+                    source: 'manual',
+                    cardKey: card,
+                    createdAt: created,
+                    updatedAt: created,
+                  ),
+                )
+                ..insert(
+                  db.cardMemories,
+                  CardMemoriesCompanion.insert(
+                    cardId: card,
+                    model: 7,
+                    stability: 5,
+                    stabilityFast: const Value(5),
+                    difficulty: 5,
+                    lastReview: given[card]!.last,
+                    due: DateTime.parse(value['due'] as String),
+                    reviewCount: given[card]!.length,
+                    updatedAt: created,
+                  ),
+                );
+            }
+          }
+          batch.insertAll(db.reviews, reviews);
+        });
+        for (final day
+            in (spec['goals'] as List).cast<Map<String, dynamic>>()) {
+          await storeGoal(
+            db,
+            DayGoal.counted(
+              date: DateTime.utc(
+                now.year,
+                now.month,
+                now.day - (day['daysAgo'] as int),
+              ),
+              goal: day['goal'] as int,
+              finished: day['finished'] as int,
+              met: day['met'] as bool,
+            ),
+            at: now,
+          );
+        }
+
+        final (:goal, :finished, :met, :minutes) = await readDayProgress(
+          DeckRepository(db, clock: () => now, newId: () => 'unused'),
+          StudyRepository(db, newId: () => 'unused'),
+          now,
+          (_) => const Duration(hours: 9),
+        );
+        expect({
+          'goal': goal,
+          'finished': finished,
+          'met': met,
+          'minutes': minutes,
+        }, spec['progress']);
+      });
+    }
   });
 }

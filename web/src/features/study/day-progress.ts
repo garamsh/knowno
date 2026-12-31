@@ -20,7 +20,7 @@ export type DayProgress = {
  * is, it is counted from the day as it stood when it started, so answering does not move it.
  */
 export function readDayProgress(
-  { answers, days, goals, history, day, model, startedToday, states, timeZone }: Today,
+  { answers, daysBefore, goals, history, day, model, startedToday, states, timeZone }: Today,
   every: readonly { id: CardId; createdAt: number }[],
 ): DayProgress {
   const answered = new Set(answers.map(({ cardId }) => cardId));
@@ -30,16 +30,13 @@ export function readDayProgress(
   const date = studyDateOf(day.start, timeZone);
   const stored = goals.find((goal) => goal.day === date);
   const before = goals.filter((goal) => goal.day < date).slice(0, leastGoalDays);
-  const { cards, minutes, reviewsDue } = dailyGoalOf(
-    answers.length === 0 ? days : days.slice(0, -1),
-    {
-      due: dueCountsOf(states, { start: day.start, timeZone, answered, reviewed }),
-      unstarted: newCards(every, states).length + startedToday,
-      reachedAll: before.every(({ goal, finished }) => finished >= goal),
-      model,
-      kept: stored?.goal,
-    },
-  );
+  const { cards, minutes, reviewsDue } = dailyGoalOf(daysBefore, {
+    due: dueCountsOf(states, { start: day.start, timeZone, answered, reviewed }),
+    unstarted: newCards(every, states).length + startedToday,
+    reachedAll: before.every(({ goal, finished }) => finished >= goal),
+    model,
+    kept: stored?.goal,
+  });
   const finished = answered.size;
   return {
     goal: cards,

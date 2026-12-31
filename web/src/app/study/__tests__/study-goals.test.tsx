@@ -1,9 +1,12 @@
+import { readFileSync } from "node:fs";
+
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CardId } from "@/features/decks";
 import {
+  type DayProgress,
   loadEngine,
   readDayProgress,
   readToday,
@@ -32,6 +35,19 @@ import { Study } from "../_components/study";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
+
+const progressFixture = JSON.parse(
+  readFileSync("../supabase/fixtures/study-day/progress.json", "utf8"),
+) as {
+  now: string;
+  cases: {
+    name: string;
+    cards: Record<string, { count: number; due: string }>;
+    answers: { group: string; count: number; from: number; to: number; durationMs: number }[];
+    goals: { daysAgo: number; goal: number; finished: number; met: boolean }[];
+    progress: DayProgress;
+  }[];
+};
 
 /** The first study day whose goal is kept, which each test may move: `start` is before the real one. */
 const first = vi.hoisted(() => ({ day: "2026-01-01", shipped: "" }));
@@ -489,16 +505,20 @@ describe("the days' goals", () => {
   describe("today's progress", () => {
     /** The goal, the cards finished and whether the day is met, from what is stored now. */
     async function progress() {
-      const read = await readToday();
-      if ("failure" in read) throw new Error(read.failure);
-      const { goal, finished, met } = readDayProgress(
-        read.today,
+      const { goal, finished, met } = await read();
+      return [goal, finished, met];
+    }
+
+    async function read() {
+      const today = await readToday();
+      if ("failure" in today) throw new Error(today.failure);
+      return readDayProgress(
+        today.today,
         postgrest.rows.cards.map(({ id, created_at }) => ({
           id: String(id) as CardId,
           createdAt: Date.parse(String(created_at)),
         })),
       );
-      return [goal, finished, met];
     }
 
     /** Seeds the goal of the day [ago] days before today's. */
@@ -530,6 +550,46 @@ describe("the days' goals", () => {
       // More than the day still has.
       stored(0, 9, 1);
       expect(await progress()).toEqual([4, 1, false]);
+    });
+
+    // app/test/study/study_goals_test.dart reads the same cases.
+    it.each(progressFixture.cases)("from the shared fixture: $name", async (spec) => {
+      const now = Date.parse(progressFixture.now);
+      first.day = "2025-01-01";
+      postgrest.seed("decks", deckRow("deck", "deck"));
+      const given = new Map<string, number[]>();
+      let ids = 0;
+      for (const { group, count, from, to, durationMs } of spec.answers) {
+        for (let ago = from; ago >= to; ago -= 1) {
+          for (let n = 0; n < count; n += 1) {
+            const card = `${group}-${String(n)}`;
+            const at = now - ago * day;
+            given.set(card, [...(given.get(card) ?? []), at]);
+            ids += 1;
+            const id = `0192a6f0-0000-7000-8000-${String(ids).padStart(12, "0")}`;
+            postgrest.seed("reviews", reviewRow(id, card, at, durationMs));
+          }
+        }
+      }
+      for (const [group, { count, due }] of Object.entries(spec.cards)) {
+        for (let n = 0; n < count; n += 1) {
+          const card = `${group}-${String(n)}`;
+          const answers = given.get(card) ?? [];
+          const state = {
+            stability: 5,
+            difficulty: 5,
+            lastReview: answers.at(-1) ?? now,
+            due: Date.parse(due),
+          };
+          postgrest.seed("cards", cardRow(card, "deck", card, 60 * day));
+          postgrest.seed("card_memories", memoryRow(card, state, answers.length));
+        }
+      }
+      for (const { daysAgo, goal, finished, met } of spec.goals) {
+        stored(daysAgo, goal, finished, met);
+      }
+      vi.setSystemTime(now);
+      expect(await read()).toEqual(spec.progress);
     });
 
     it("is met by one card on a day with no review due, and once the stored goal is", async () => {

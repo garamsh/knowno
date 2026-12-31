@@ -18,10 +18,10 @@
     "kept": {"goal": 20, "finished": 12, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"}
   },
   {
-    "name": "the goal the server took first stands, the other finished up to it",
+    "name": "the goal the server took first stands, and is met where the other finished as many",
     "stored": {"goal": 20, "finished": 9, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"},
     "saved": {"goal": 30, "finished": 25, "met": false, "updatedAt": "2026-12-01T11:00:00.000Z"},
-    "kept": {"goal": 20, "finished": 20, "met": false, "updatedAt": "2026-12-01T11:00:00.000Z"}
+    "kept": {"goal": 20, "finished": 20, "met": true, "updatedAt": "2026-12-01T11:00:00.000Z"}
   },
   {
     "name": "and stands though the other was set earlier",

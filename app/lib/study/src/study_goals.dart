@@ -83,13 +83,13 @@ String goalDay(DateTime date) => date.toIso8601String().substring(0, 10);
 /// The one row two copies of a day make, as the server's `save_day_goals`
 /// merges them: the goal is the one [stored], the first the server or this
 /// device took, unless it holds no card and the other does; the most finished
-/// of either, up to that goal; and met once either is. A copy that adds
-/// nothing leaves the stored one as it is.
+/// of either, up to that goal; and met once either is or they reach it. A copy
+/// that adds nothing leaves the stored one as it is.
 /// supabase/fixtures/study-goals/day-merge.json holds both to it.
 StudyGoalRow mergeStudyGoals(StudyGoalRow stored, StudyGoalRow saved) {
   final goal = stored.goal > 0 ? stored.goal : saved.goal;
   final finished = min(goal, max(stored.finished, saved.finished));
-  final met = stored.met || saved.met;
+  final met = stored.met || saved.met || goal > 0 && finished >= goal;
   if (goal == stored.goal && finished == stored.finished && met == stored.met) {
     return stored;
   }
