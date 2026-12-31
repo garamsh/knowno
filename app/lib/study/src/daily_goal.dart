@@ -1,0 +1,153 @@
+import 'dart:math';
+
+import '../../deck/deck.dart' show CardId;
+import 'model.dart';
+import 'queue.dart';
+import 'rust/api/engine.dart' show Model;
+import 'study_time.dart';
+
+/// The minutes a goal is counted from until [ownGoalDays] study days are known.
+const starterGoalMinutes = 5;
+
+/// How many study days it takes before a goal turns to the user's own amount.
+const ownGoalDays = 7;
+
+/// How many study days it takes until a goal is the user's own alone, and how
+/// many of the latest their usual amount is read from.
+const usualGoalDays = 14;
+
+/// The latest study days the least goal while new cards are left is read from.
+const leastGoalDays = 7;
+
+/// The fewest cards a goal comes down to while new cards are left.
+const leastGoalCards = 5;
+
+/// The reviews of a study day, across every deck, as it stood when it started:
+/// those due before it ends; of them, those due before it started; and those
+/// due within seven study days, the day's first, the overdue left out.
+typedef DueCounts = ({int today, int overdue, int week});
+
+/// The goal the app sets for a study day (ADR 0366): how many [cards], each
+/// once; the whole [minutes] they take, null where too few answers tell it; and
+/// whether the day has [reviewsDue], without which one answer meets it.
+typedef DailyGoal = ({int cards, int? minutes, bool reviewsDue});
+
+/// The [DueCounts] of the study day starting at [start], from the [states] of
+/// the live cards: the cards [answered] in it count by the [reviewed] of them,
+/// those with an answer before it, whatever their due time now.
+DueCounts dueCountsOf(
+  Map<CardId, CardState> states, {
+  required DateTime start,
+  required Set<CardId> answered,
+  required int reviewed,
+  UtcOffsetAt offsetAt = localOffsetAt,
+}) {
+  final end = studyDayEnd(start, offsetAt);
+  var weekEnd = end;
+  for (var day = 1; day < 7; day++) {
+    weekEnd = studyDayEnd(weekEnd, offsetAt);
+  }
+  var (today, overdue, week) = (reviewed, 0, reviewed);
+  for (final MapEntry(key: card, value: CardState(:due)) in states.entries) {
+    if (answered.contains(card)) continue;
+    if (due.isBefore(end)) today++;
+    if (due.isBefore(start)) {
+      overdue++;
+    } else if (due.isBefore(weekEnd)) {
+      week++;
+    }
+  }
+  return (today: today, overdue: overdue, week: week);
+}
+
+/// The goal of the study day after [days], the study days of the window, oldest
+/// first, with the reviews [due] and [unstarted] cards never answered.
+/// [reachedAll] is whether each of the last [leastGoalDays] study days reached
+/// its stored goal, one without a stored goal counting as reached.
+DailyGoal dailyGoalOf(
+  List<StudyDayTotal> days, {
+  required DueCounts due,
+  required int unstarted,
+  required bool reachedAll,
+  required Model model,
+}) {
+  final pace = paceOf(days, model: model);
+  final cards = _cardsOf(days, due, unstarted, reachedAll, pace);
+  final reviews = min(cards, due.today);
+  final answers = days.fold(
+    0,
+    (sum, day) => sum + day.reviews + day.firstAnswers,
+  );
+  return (
+    cards: cards,
+    minutes: days.length >= ownGoalDays && answers < paceMinimum
+        ? null
+        : pace.minutes(reviews: reviews, fresh: cards - reviews),
+    reviewsDue: due.today > 0,
+  );
+}
+
+int _cardsOf(
+  List<StudyDayTotal> days,
+  DueCounts due,
+  int unstarted,
+  bool reachedAll,
+  Pace pace,
+) {
+  final starter = _starterCards(due.today, unstarted, pace);
+  if (days.length < ownGoalDays) return starter;
+  final least = unstarted == 0
+      ? 0
+      : _leastCards(days, starter: starter, reachedAll: reachedAll);
+  final reviews = _reviewGoal(days, due);
+  // A goal moves to the user's own by an eighth a day.
+  const steps = usualGoalDays - ownGoalDays + 1;
+  final own = min(days.length - ownGoalDays + 1, steps);
+  final from = unstarted == 0 ? starter : least;
+  final moved = (from * (steps - own) + reviews * own + steps ~/ 2) ~/ steps;
+  return min(max(moved, least), due.today + unstarted);
+}
+
+/// The cards [starterGoalMinutes] hold at [pace], reviews first.
+int _starterCards(int due, int unstarted, Pace pace) {
+  const time = starterGoalMinutes * Duration.millisecondsPerMinute;
+  final reviews = min(due, time ~/ pace.reviewMs);
+  final fresh = min(
+    unstarted,
+    (time - reviews * pace.reviewMs) ~/ pace.firstMs,
+  );
+  return reviews + fresh;
+}
+
+/// The fewest cards a goal holds while new cards are left: the [starter]'s, or
+/// what the user does where that is less, moved up by an eighth of the starter's
+/// once every one of the last days reached its goal.
+int _leastCards(
+  List<StudyDayTotal> days, {
+  required int starter,
+  required bool reachedAll,
+}) {
+  final does = _medianCards(days, leastGoalDays);
+  final step = reachedAll ? (starter + 7) ~/ 8 : 0;
+  return max(leastGoalCards, min(starter, does + step));
+}
+
+/// The day's reviews, or, past twice the user's usual cards, the usual ones or
+/// what keeps the reviews waiting from growing: the week's mean a day and a
+/// fourteenth of the overdue, up to twice the usual.
+int _reviewGoal(List<StudyDayTotal> days, DueCounts due) {
+  final usual = _medianCards(days, usualGoalDays);
+  if (due.today <= 2 * usual) return due.today;
+  final keepsUp = (2 * due.week + due.overdue + 13) ~/ 14;
+  return max(usual, min(2 * usual, keepsUp));
+}
+
+/// The median of the cards answered in each of the last [count] of [days], the
+/// lower of two in the middle.
+int _medianCards(List<StudyDayTotal> days, int count) {
+  final cards = [
+    for (final day in days.skip(max(0, days.length - count)))
+      day.reviewCards + day.firstAnswers,
+  ]..sort();
+  return cards[(cards.length - 1) ~/ 2];
+}

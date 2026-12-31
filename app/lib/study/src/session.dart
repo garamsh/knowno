@@ -310,12 +310,6 @@ class StudySession extends ChangeNotifier {
   /// day by then, which its time to be shown again is computed from.
   var _history = const <CardId, List<GivenAnswer>>{};
 
-  /// The time the answers stored in the day before the session opened took, in
-  /// any deck, as [_studied] counts it.
-  var _storedMs = 0;
-
-  /// The daily study minutes.
-  var _dailyMinutes = 0;
   final _answers = <_Answered>[];
   late DateTime _shownAt;
 
@@ -564,7 +558,6 @@ class StudySession extends ChangeNotifier {
 
   /// Puts [card] back after its last answer when the day shows it again: at the
   /// time the engine sets, or, missed under FSRS-6, after a gap of other cards.
-  /// A card studied past the day's plan is not shown again once known.
   void _putBack(Card card) {
     final answers = [
       ...?_history[card.id],
@@ -573,7 +566,6 @@ class StudySession extends ChangeNotifier {
           (answer: answered.answer, at: answered.review.reviewedAt),
     ];
     final missed = answers.last.answer == Answer.dontKnow;
-    if (!missed && _extraCards.contains(card.id)) return;
     final repeat = _repeatAt(card.id, answers);
     if (repeat == null) {
       if (missed) reinsert(_queue, card, _random);
@@ -611,19 +603,9 @@ class StudySession extends ChangeNotifier {
       now,
       answered: _answers.length,
       nothingElse: _queue.isEmpty,
-      timeLeft: _studied < _dailyMinutes * Duration.millisecondsPerMinute,
     );
     if (card != null) _queue.insert(0, card);
   }
-
-  /// The time the day's answers took, in milliseconds, each up to
-  /// [answerCapMs], those to cards past the day's plan left out.
-  int get _studied => _answers
-      .where((answered) => !_extraCards.contains(answered.card.id))
-      .fold(
-        _storedMs,
-        (sum, answered) => sum + cappedMs(answered.review.duration),
-      );
 
   /// Starts the clock of the next card shown, at [now].
   void _show(DateTime now) {
@@ -697,7 +679,7 @@ class StudySession extends ChangeNotifier {
       await _repository.settleGoals(now, _offsetAt);
       final (read, states) = await readCards(decks, cards, _repository);
       final start = studyDayStart(now, _offsetAt);
-      final (:day, :load, started: _, :dailyMinutes) = await readStudyDay(
+      final (:day, :load, started: _, dailyMinutes: _) = await readStudyDay(
         _repository,
         now,
         _offsetAt,
@@ -731,11 +713,6 @@ class StudySession extends ChangeNotifier {
       );
       _met = days.last is DayMet;
       _before.addAll(states);
-      _dailyMinutes = dailyMinutes;
-      _storedMs = [
-        for (final stored in storedSince)
-          if (!day.extra.contains(stored.card)) cappedMs(stored.duration),
-      ].fold(0, (sum, ms) => sum + ms);
       _history = await _repository.answersTo([
         for (final card in _answeredToday) card.id,
       ]);
@@ -756,12 +733,14 @@ class StudySession extends ChangeNotifier {
       _models = await _repository.scheduleModels();
       plan.relearn.forEach(_putBack);
       _answeredToday
-          .where((card) => plan.done.contains(card.id))
+          .where(
+            (card) =>
+                plan.done.contains(card.id) || plan.extra.contains(card.id),
+          )
           .forEach(_putBack);
       _dayCards.addAll([
-        for (final card in _answeredToday)
+        for (final card in [..._answeredToday, ..._queue, ..._waiting.cards])
           if (!plan.extra.contains(card.id)) card.id,
-        for (final card in [..._queue, ..._waiting.cards]) card.id,
       ]);
       _extraCards.addAll(plan.extra);
       _goal = SessionGoal(

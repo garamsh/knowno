@@ -47,7 +47,6 @@ function session(
     extra: extra as CardId[],
     before: {},
     pace: paceOf([], "fsrs7"),
-    dailyMinutes: 20,
     goal: null,
     today: {
       answers: Array.from({ length: stored }, (_, index) => ({
@@ -58,7 +57,6 @@ function session(
         reviewedAt: start - 1000,
         durationMs: 0,
       })),
-      studiedMs: 0,
       met: false,
       streakBefore: 0,
       weekBefore: [],
@@ -170,7 +168,6 @@ describe("today's list in the session", () => {
       extra: [],
       before: {},
       pace: paceOf([], "fsrs7"),
-      dailyMinutes: 20,
       goal: null,
       today: {
         answers: relearn.map((front) => ({
@@ -179,7 +176,6 @@ describe("today's list in the session", () => {
           reviewedAt: start - 1000,
           durationMs: 0,
         })),
-        studiedMs: 0,
         met: false,
         streakBefore: 0,
         weekBefore: [],
@@ -267,51 +263,29 @@ describe("today's list in the session", () => {
     expect(study.view()).toMatchObject({ kind: "complete", done: 1 });
   });
 
-  it("past today's cards, does not bring back a card missed and then known, and leaves the day's minutes to a card known today", () => {
+  it("past today's cards, brings back a card missed and then known as one of today's", () => {
     let now = start;
     let id = 0;
-    const today = plan([], ["today"], false);
-    // Opened again after today's one card was missed, then known, which holds it for nearly an hour.
-    const known = { answer: "know" as const, at: start - 1 };
     const study = new StudySession(
       {
-        ...today,
+        ...plan([], [], false),
         model: "fsrs7",
-        dailyMinutes: 5,
-        relearn: [],
-        known: today.relearn,
-        history: { ["today" as CardId]: [{ answer: "dontKnow", at: start - 5 * 60_000 }, known] },
-        more: Array.from({ length: 20 }, (_, index) => card(`more${String(index)}`)),
-        today: {
-          ...today.today,
-          met: true,
-          answers: (["dontKnow", "know"] as const).map((answer) => ({
-            cardId: "today" as CardId,
-            answer,
-            reviewedAt: start - 1,
-            durationMs: 0,
-          })),
-        },
-        unfinished: false,
+        more: ["a", "b", "c", "d", "e", "f", "g", "h", "i"].map(card),
       },
       () => now,
       () => `review${String((id += 1))}`,
     );
     const missed = current(study);
     study.answer("dontKnow");
-    const shown: string[] = [];
-    // More than the day's minutes, past the day's cards.
-    for (let index = 0; index < 12; index += 1) {
-      shown.push(current(study));
-      now += 30_000;
-      study.answer("know");
-    }
-    expect(shown.filter((name) => name === missed)).toHaveLength(1);
-    expect(shown).not.toContain("today");
+    now += 5 * 60_000;
+    while (current(study) !== missed) study.answer("know");
+    study.answer("know");
+    // Control: its time has not come.
+    expect(current(study)).not.toBe(missed);
 
     now += 3_600_000;
-    study.answer("know");
-    expect(current(study)).toBe("today");
+    for (let others = 0; others < 3; others += 1) study.answer("know");
+    expect(current(study)).toBe(missed);
   });
 
   it("tells the finish how far the day was done when the session opened, where it then met it", () => {
