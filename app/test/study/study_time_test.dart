@@ -5,7 +5,6 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
-import 'package:knowno/study/src/failure.dart';
 import 'package:knowno/study/src/model.dart';
 import 'package:knowno/study/src/queue.dart';
 import 'package:knowno/study/src/rust/api/engine.dart';
@@ -60,22 +59,6 @@ Duration _utc(DateTime _) => Duration.zero;
 
 /// 09:00 UTC on 14 October, five hours into the study day.
 final _now = DateTime.utc(2026, 10, 14, 9);
-
-/// Counts the reads of every stored state, one for each read of the day, and
-/// [fails] them.
-class _CountedReads extends StudyRepository {
-  _CountedReads(super.db, {required super.newId});
-
-  var reads = 0;
-  var fails = false;
-
-  @override
-  Future<Map<CardId, CardState>> allStates() {
-    reads++;
-    if (fails) throw const StudyStorageFailure(FormatException('unreadable'));
-    return super.allStates();
-  }
-}
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -441,47 +424,6 @@ void main() {
       expect(changed.newCardsLeft, lessThan(unset.newCardsLeft));
       final row = await db.select(db.studySettings).getSingle();
       expect((row.dailyMinutes, row.dirty), (5, true));
-    });
-
-    test('the counts share one read of the day until a row it comes from is written or the next day starts', () async {
-      var now = _now;
-      final counted = _CountedReads(db, newId: () => 'unused');
-      final reader = StudyDayReader(counted, () => now, _utc);
-      addTearDown(reader.close);
-      await answer('known', [daysAgo(1)]);
-
-      final [first, second] = await Future.wait([reader.read(), reader.read()]);
-      expect(await reader.read(), first);
-      expect(second, first);
-      expect(counted.reads, 1);
-
-      await counted.setDailyMinutes(5, at: _now);
-      expect((await reader.read()).dailyMinutes, 5);
-      expect(counted.reads, 2);
-
-      await answer('new', [_now]);
-      expect((await reader.read()).started, first.started + 1);
-      expect(counted.reads, 3);
-
-      // An answer still being written when the day is asked for is in it.
-      final written = counted.queueWrite(() => answer('newer', [_now]));
-      expect((await reader.read()).started, first.started + 2);
-      await written;
-
-      final reads = counted.reads;
-      now = _now.add(const Duration(days: 1));
-      expect((await reader.read()).started, 0);
-      expect(counted.reads, reads + 1);
-    });
-
-    test('a day that could not be read is read again', () async {
-      final counted = _CountedReads(db, newId: () => 'unused')..fails = true;
-      final reader = StudyDayReader(counted, () => _now, _utc);
-      addTearDown(reader.close);
-
-      await expectLater(reader.read(), throwsA(isA<StudyStorageFailure>()));
-      counted.fails = false;
-      expect((await reader.read()).started, 0);
     });
   });
 }

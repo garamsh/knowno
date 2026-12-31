@@ -6,7 +6,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'queue.dart';
 import 'scheduler.dart';
 import 'study_repository.dart';
-import 'study_time.dart';
 
 /// The study repository. The composition site overrides it with the instance
 /// it constructs.
@@ -38,17 +37,6 @@ final studyZoneProvider = Provider<UtcOffsetAt>(
     'studyZoneProvider is overridden at the composition site',
   ),
 );
-
-/// The study day every count shares.
-final studyDayReaderProvider = Provider<StudyDayReader>((ref) {
-  final reader = StudyDayReader(
-    ref.watch(studyRepositoryProvider),
-    ref.watch(studyClockProvider),
-    ref.watch(studyZoneProvider),
-  );
-  ref.onDispose(reader.close);
-  return reader;
-});
 
 /// The source of every random choice a session makes, given the time the
 /// session starts.
