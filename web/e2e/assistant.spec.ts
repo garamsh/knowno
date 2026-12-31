@@ -154,8 +154,8 @@ test("offers no chat: 홈 keeps the mascot and makes the first note by hand, and
 
   // With nothing said before, 설정 has no way to it.
   await page.goto("/account");
-  await expect(page.getByRole("region", { name: "화면" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "지난 대화" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "화면", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "학습", exact: true })).toHaveCount(0);
 });
 
 test("opens 지난 대화 from 설정, goes to a note 말랑이 wrote and back to the same place, and clears it", async ({
@@ -200,7 +200,8 @@ test("opens 지난 대화 from 설정, goes to a note 말랑이 wrote and back t
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/account");
-  const way = page.getByRole("link", { name: "지난 대화", exact: true });
+  await page.getByRole("link", { name: "학습", exact: true }).click();
+  const way = page.getByRole("link", { name: "말랑이와 지난 대화", exact: true });
   await expect(way).toBeVisible();
   await capture(page, "account-past-chat");
   await way.click();

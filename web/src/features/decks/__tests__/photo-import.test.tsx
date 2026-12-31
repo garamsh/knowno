@@ -496,7 +496,7 @@ describe("the photos before cards are made of them", () => {
     await gather(1);
     await userEvent.click(await screen.findByRole("link", { name: "플러스 알아보기" }));
     await waitFor(() => {
-      expect(testRouter.push.mock.calls).toEqual([["/account"]]);
+      expect(testRouter.push.mock.calls).toEqual([["/account/plan"]]);
     });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
@@ -542,7 +542,7 @@ describe("the photos before cards are made of them", () => {
     expect(await screen.findByText("이번 달 1번 남았어요")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "플러스 알아보기" })).toHaveAttribute(
       "href",
-      "/account",
+      "/account/plan",
     );
     expect(screen.queryByRole("button", { name: "사진 더하기" })).not.toBeInTheDocument();
     expect(screen.queryByText("끌어서 순서를 바꿀 수 있어요")).not.toBeInTheDocument();

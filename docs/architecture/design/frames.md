@@ -10,7 +10,7 @@ Each frame's image is drawn from the phone's components in light at 390 wide by 
 
 ### Screen skeleton
 
-The frame of a screen the user lands on: the 노트 tab, the deck screen, and 설정 on the web.
+The frame of a screen the user lands on: the 노트 tab, and the deck screen.
 
 ![Screen skeleton on a pushed screen: the way back, the name the user wrote and the screen's buttons on one row, the always-shown search, a section label over a group of rows, and the pair of bottom actions at the foot with the primary last.](images/screen-skeleton.png)
 ![Screen skeleton on a tab's first screen: the title and the button on one row with no way back, then the search and the group.](images/screen-skeleton-top-level.png)
@@ -31,13 +31,13 @@ The phone draws it as `ScreenSkeleton` (`app/lib/design/screen_skeleton.dart`), 
 - Photo import (`photo_import/`, with the photo viewer): a full-screen flow with a close in its top bar and a bottom bar of its own table.
 - Sign-in and sign-in by email: shown before the user is signed in; sign-in by email has its `ScreenTitle` under the way back.
 
-The web draws it as `ScreenSkeleton` (`web/src/design/screen-skeleton.tsx`) with the same slots but the foot's: `title` (with `userTitle`), `actions`, `search` and the body as children. The shell's `main` holds the gutters, `AppSpace.gutter` below 1024 px, so a slot sets none of its own; the slots are `AppSpace.s16` apart and the body's groups `AppSpace.sectionGap`. The web has no back bar, so a `topLevel` screen is one a menu opens, 분석, 노트 and 설정, and the 노트 page, whose actions make the bar above its name, is not. A tab bar sits at the web's foot, and no web screen has a primary there, so the component has no `bottom` slot until one does; a note's study button stays at the top of its body. These keep their own layout on the web, for the phone's reasons or because the web has no such screen: 홈, the chat with 말랑이 and study, and the authoring screens, which open over the page as full-screen dialogs (`web-decks.md`).
+The web draws it as `ScreenSkeleton` (`web/src/design/screen-skeleton.tsx`) with the same slots but the foot's: `title` (with `userTitle`), `actions`, `search` and the body as children. The shell's `main` holds the gutters, `AppSpace.gutter` below 1024 px, so a slot sets none of its own; the slots are `AppSpace.s16` apart and the body's groups `AppSpace.sectionGap`. The web has no back bar, so a `topLevel` screen is one a menu opens, 분석 and 노트, and the 노트 page, whose actions make the bar above its name, is not. A tab bar sits at the web's foot, and no web screen has a primary there, so the component has no `bottom` slot until one does; a note's study button stays at the top of its body. These keep their own layout on the web, for the phone's reasons or because the web has no such screen: 홈, the chat with 말랑이 and study, and the authoring screens, which open over the page as full-screen dialogs (`web-decks.md`).
 
 Horizontal edges are `AppSpace.gutter` throughout. The 노트 tab and the deck screen use it ([ADR 0172](../adr/0172-make-a-note-with-the-choices-of-its-customization-head-the-notes-and-a-note-with-a-tonal-action-and-a-menu-over-an-always-shown-search.md)).
 
 ### Settings
 
-설정 and each page it opens, on the phone ([ADR 0369](../adr/0369-draw-settings-as-a-phone-s-own-settings-with-a-few-rows-that-open-the-rest.md)): `SettingsPage`, `SettingsGroup` and `SettingsRow` (`app/lib/design/settings_list.dart`). A screen reached from a settings row that is not itself a list of settings keeps its own frame. These pages keep their own title and bar in place of `ScreenHeader` (§Screen skeleton).
+설정 and each page it opens, on the phone ([ADR 0369](../adr/0369-draw-settings-as-a-phone-s-own-settings-with-a-few-rows-that-open-the-rest.md)): `SettingsPage`, `SettingsGroup` and `SettingsRow` (`app/lib/design/settings_list.dart`). The web draws them with `web/src/design/settings-list.tsx` in place of `ScreenSkeleton`. A screen reached from a settings row that is not itself a list of settings keeps its own frame. These pages keep their own title and bar in place of `ScreenHeader` (§Screen skeleton).
 
 1. Bar, `AppSize.bar` high: the way back and the title centred in `settingsBar`. The first page has the way back alone, and its title under it in `settingsTitle`.
 2. Body on `settingsGround`: groups `AppSpace.s20` apart, inset `AppSpace.s16` at the sides.

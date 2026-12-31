@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 
 import { AppIcon } from "@/design/app-icon";
+import { settingsRowClass } from "@/design/settings-list";
 
 import { signOut } from "../actions";
 
@@ -18,7 +19,7 @@ export function SignOutForm() {
         type="submit"
         disabled={pending}
         aria-busy={pending}
-        className="pressable flex min-h-button items-center justify-between gap-3 px-4 py-3 text-left text-body-strong text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink disabled:opacity-50"
+        className={`pressable ${settingsRowClass} justify-between disabled:opacity-50`}
       >
         로그아웃
         {pending && <AppIcon name="reading" className="size-5" />}

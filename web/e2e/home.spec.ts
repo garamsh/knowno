@@ -1170,7 +1170,7 @@ test("draws 알아몰라 once on 홈 from 1024 px, the side menu's lockup, and s
     {
       name: "settings",
       path: "/account",
-      ready: page.getByRole("button", { name: "로그아웃", exact: true }),
+      ready: page.getByRole("link", { name: "화면", exact: true }),
     },
   ]) {
     await page.goto(path);
