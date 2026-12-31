@@ -11,6 +11,7 @@ import 'overview.dart';
 import 'providers.dart';
 import 'queue.dart';
 import 'study_days.dart';
+import 'study_goals.dart';
 import 'study_rereads.dart';
 
 /// What a selection holds for today, as the home screen shows it.
@@ -59,7 +60,7 @@ typedef TodayOverviewBuilder = Widget Function(
 
 /// Reads [decks]' [TodayOverview]: today's goal over every deck, the streak as
 /// the finished screen counts it and the last week; shows it through
-/// [builder]. Reading it writes nothing.
+/// [builder]. Reading it changes no answer and no card's memory.
 ///
 /// It is read again when [decks] changes, whenever the route that shows it
 /// comes back on top, and, while it is on top, after the cards, their states
@@ -110,6 +111,20 @@ class _TodayOverviewReaderState extends ConsumerState<TodayOverviewReader>
       now,
       zone,
     );
+    // A session keeps the day's goal with each answer; this keeps what changes
+    // it apart from one: a pull, or the cards left being deleted.
+    if (progress.finished > 0) {
+      await repository.saveGoal(
+        DayGoal.counted(
+          date: studyDateOf(start, zone),
+          goal: progress.goal,
+          finished: progress.finished,
+          met: progress.met,
+        ),
+        at: now,
+        offsetAt: zone,
+      );
+    }
     final states = await readRecentDays(
       repository,
       start,
@@ -118,12 +133,15 @@ class _TodayOverviewReaderState extends ConsumerState<TodayOverviewReader>
     );
     final date = studyDateOf(start, zone);
     final week = states.sublist(states.length - chartDays);
-    // As the week shows today.
-    final state = todayState(progress, states.last);
-    final days = [...states.take(states.length - 1), state];
+    // As the week shows today: while no goal is kept for it, as its progress
+    // says.
+    final state = todayState(
+      progress,
+      keepsGoal(date) ? states.last : const DayRest(),
+    );
     return TodayOverview(
       progress: progress,
-      streak: streakOf(days),
+      streak: streakOf(states),
       grass: grassWith(
         await readGrassBefore(repository, start, offsetAt: zone),
         state,

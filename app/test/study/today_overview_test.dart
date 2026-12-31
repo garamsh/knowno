@@ -126,7 +126,7 @@ void main() {
           isA<DayPartly>(),
         ],
       );
-      expect(read!.studied, 2);
+      expect(read!.progress.finished, 2);
       expect(week.first.date, DateTime.utc(2026, 10, 9));
       expect(week.last.date, DateTime.utc(2026, 10, 15));
       // 분석 counts the same streak.
@@ -165,6 +165,25 @@ void main() {
           );
           card.add((saved as CardSaved).card.id);
         }
+        // b was answered the day before and is due, so one answer is not the
+        // whole day.
+        final at = _now.subtract(const Duration(days: 1));
+        await study.record(
+          card[1],
+          [
+            Review(
+              id: study.newReviewId(),
+              cardId: card[1],
+              answer: Answer.know,
+              reviewedAt: at,
+              duration: const Duration(seconds: 2),
+              fuzzFactor: FuzzFactor.draw(Random(0)),
+            ),
+          ],
+          (_, _) async =>
+              CardState(stability: 1, difficulty: 5, lastReview: at, due: _now),
+          at: at,
+        );
       });
       Future<List<(String, int, int, bool)>> days() async => [
         for (final row in (await tester.runAsync(
