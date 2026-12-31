@@ -6,6 +6,7 @@ import { buttonClass } from "@/design/button";
 import { coachHand } from "./coach-hand-drawing";
 
 import type { Answer } from "../answer-write";
+import { NextCard } from "./current-card";
 import { answerTints, GradedFace, grades } from "./graded-card";
 
 /** The coach's steps: answering "안다", answering "모른다", and changing an answered card. */
@@ -186,28 +187,31 @@ const demos = {
  * The coach's demonstration of [answer] on the current card, [children]: it moves toward the
  * answer and back over the answer's tint and name, or under reduce motion holds there. By touch a
  * hand drags it, as on the phone; with a pointer no hand shows, and the move follows the press
- * of the answer's button, which the screen marks with [coachHighlight]. Hidden from screen
- * readers, which read the caption.
+ * of the answer's button, which the screen marks with [coachHighlight]. The next card, where [next]
+ * says one is left, stays behind it. Hidden from screen readers, which read the caption.
  */
 export function CoachDemo({
   answer,
   touch,
+  next,
   children,
 }: {
   answer: Answer;
   touch: boolean;
+  next: boolean;
   children: ReactNode;
 }) {
   const demo = demos[answer];
   return (
-    <div data-testid="coach-demo" data-answer={answer} className="relative grid">
+    <div data-testid="coach-demo" data-answer={answer} className="relative grid grid-cols-1">
+      {next && <NextCard />}
       <div
         aria-hidden
         className={`absolute inset-0 flex items-center rounded-card px-6 text-secondary font-bold motion-safe:animate-coach-tint motion-reduce:animate-coach-tint-held ${demo.tint}`}
       >
         {grades[answer].name}
       </div>
-      <div className={`relative grid ${demo.card}`}>
+      <div className={`relative grid grid-cols-1 ${demo.card}`}>
         {children}
         {touch && (
           <Touch

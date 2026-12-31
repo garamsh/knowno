@@ -4,8 +4,14 @@ import '../../database/database.dart';
 import 'failure.dart';
 import 'model.dart';
 import 'rust/api/engine.dart';
-import 'rust/api/engine.dart' as engine show repeatAt, retrievability, schedule;
+import 'rust/api/engine.dart'
+    as engine
+    show repeatAt, retrievability, schedule, studyAhead;
 import 'rust/frb_generated.dart';
+
+/// A card once a study day ahead is over: its [state], whether it was [missed]
+/// at its first answer of the day, and the [answers] the day took for it.
+typedef StudiedCard = ({CardState state, bool missed, int answers});
 
 /// Schedules reviews with the Rust engine.
 ///
@@ -106,9 +112,51 @@ class Scheduler {
     final schedule = await _refusable(
       () => engine.schedule(history: history, changes: changes),
     );
-    if (schedule == null) return null;
-    final due = _fromSeconds(schedule.due);
-    return switch (schedule.memory) {
+    return schedule == null ? null : _state(schedule.memory, schedule.due);
+  }
+
+  /// Studies [cards], each its state or null for a new one, through a study day
+  /// ahead under [model], and returns each as the day is expected to leave it,
+  /// in the order given: first answered at [at] and done [until], in the day
+  /// that ends at [dayEnd], with the share [misses] of them missed at first.
+  /// [before] is how many cards of the kind the days ahead took before.
+  Future<List<StudiedCard>> studyAhead(
+    List<CardState?> cards,
+    Model model, {
+    required DateTime at,
+    required DateTime until,
+    required DateTime dayEnd,
+    required double misses,
+    required int before,
+  }) async {
+    final studied = await _refusable(
+      () => engine.studyAhead(
+        cards: [
+          for (final state in cards) state == null ? null : _parts(state),
+        ],
+        day: DayAhead(
+          at: _toSeconds(at),
+          until: _toSeconds(until),
+          end: _toSeconds(dayEnd),
+          misses: misses,
+          before: before,
+        ),
+        model: model,
+      ),
+    );
+    return [
+      for (final card in studied)
+        (
+          state: _state(card.memory, card.due),
+          missed: card.missed,
+          answers: card.answers,
+        ),
+    ];
+  }
+
+  CardState _state(MemoryParts memory, int dueSeconds) {
+    final due = _fromSeconds(dueSeconds);
+    return switch (memory) {
       MemoryParts_Fsrs6(
         :final stability,
         :final difficulty,
@@ -175,7 +223,6 @@ Model _model(ScheduleModelRow row) => switch (row.model) {
 };
 
 /// The model the account runs now: the latest of [models], or FSRS-7 with none.
-/// The model of the account's latest of [models], FSRS-7 with none.
 Model latestModel(List<ScheduleModelRow> models) => models.isEmpty
     ? Model.fsrs7
     : _model(models.reduce((a, b) => b.since.isBefore(a.since) ? a : b));

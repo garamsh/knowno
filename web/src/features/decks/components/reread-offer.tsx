@@ -3,10 +3,16 @@
 import { buttonClass } from "@/design/button";
 import type { Photo } from "../hooks/use-photo-reading";
 import type { useReread } from "../hooks/use-reread";
-import { describeRereadFailure, nextMonthStart } from "../reread";
+import { nextMonthStart } from "../photo-allowance";
+import { describeRereadFailure } from "../reread";
 import type { Told } from "./told";
 
 type Reread = ReturnType<typeof useReread>;
+
+/** That the month's photos to read again are used up, and when there are more. */
+export function describeMonthUsed(): string {
+  return `이번 달 다시 읽기를 다 썼어요\n${nextMonthStart(new Date())}에 다시 쓸 수 있어요`;
+}
 
 /**
  * "다시 읽기" under the whole [photo], on its own screen or, [beside] the cards, in one line; why
@@ -47,8 +53,8 @@ export function RereadOffer({
     <div className="mx-auto flex w-full max-w-making shrink-0 flex-col gap-3 pt-4">
       <p className="text-center text-note break-keep whitespace-pre-line text-ink-2">
         {can
-          ? "글씨를 잘못 읽었다면 사진을\n다시 읽어 카드를 새로 만들어요"
-          : `이번 달 다시 읽기를 다 썼어요\n${nextMonthStart(new Date())}에 다시 쓸 수 있어요`}
+          ? `글씨를 잘못 읽었다면 ${photo.page === undefined ? "사진을" : "이 쪽을"}\n다시 읽어 카드를 새로 만들어요`
+          : describeMonthUsed()}
       </p>
       <button
         type="button"
@@ -63,10 +69,18 @@ export function RereadOffer({
 }
 
 /** What is told of the photo being read again, or else of the last one that was or could not be. */
-export function tellReread({ rereading, failure, retry, undo, dismiss }: Reread): Told | null {
-  if (rereading) return { title: "사진을 다시 읽는 중이에요", notes: [], action: null };
+export function tellReread(
+  { rereading, failure, retry, undo, dismiss }: Reread,
+  noun: "사진" | "쪽",
+): Told | null {
+  if (rereading)
+    return {
+      title: `${noun === "쪽" ? "PDF를" : "사진을"} 다시 읽는 중이에요`,
+      notes: [],
+      action: null,
+    };
   if (failure) {
-    const [title = "", ...notes] = describeRereadFailure(failure).split("\n");
+    const [title = "", ...notes] = describeRereadFailure(failure, noun).split("\n");
     return {
       title,
       notes,

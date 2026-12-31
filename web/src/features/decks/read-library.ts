@@ -11,6 +11,7 @@ import { readUserId } from "@/supabase/session";
 import { type Content, parseCardContent } from "./card-content";
 import type { Card, CardEntry, CardId, Deck, DeckId, Library, Publication } from "./library";
 import { type MediaId, parseMediaId, signMedia } from "./media";
+import { parseSubject } from "./publishing";
 
 /** How long a deck's signed photo URL stays valid, in seconds. */
 const imageUrlSeconds = 60 * 60;
@@ -72,7 +73,7 @@ async function signCards(
  * shows and counts. Both reads run under row-level security and leave out every tombstoned row
  * and every card of a tombstoned deck. Row-level security also lets a user read other users'
  * public decks, so they filter on the user's own. A deck's photo is drawn from a URL signed for
- * the user (ADR 0159); one that cannot be signed leaves its tile the icon, as on the phone.
+ * the user (ADR 0159); one that cannot be signed leaves the note its cover, as on the phone.
  */
 export function readDeckList(): Promise<
   { library: Library<CardEntry> } | { failure: LibraryFailure }
@@ -99,7 +100,7 @@ async function read<C extends CardEntry>(
       const query = supabase
         .from("decks")
         .select(
-          `id, name, publication, icon, color, image_media_id${described ? ", description" : ""}`,
+          `id, name, publication, icon, image_media_id${described ? ", description, subject" : ""}`,
           counted ? { count: "exact" } : {},
         )
         .eq("user_id", userId)
@@ -174,17 +175,17 @@ function parseDeck(row: unknown): Deck | null {
   const name = field(row, "name");
   const publication = parsePublication(field(row, "publication"));
   if (typeof id !== "string" || typeof name !== "string" || publication === null) return null;
-  // A key the tile does not know draws the default, so neither key makes a row unreadable.
+  // A key no cover is known by counts as none, so it makes no row unreadable.
   const icon = field(row, "icon");
-  const color = field(row, "color");
   const description = field(row, "description");
+  const subject = parseSubject(field(row, "subject"));
   return {
     id: id as DeckId,
     name,
     publication,
     ...(typeof icon === "string" && { icon }),
-    ...(typeof color === "string" && { color }),
     ...(typeof description === "string" && { description }),
+    ...(subject && { subject }),
   };
 }
 

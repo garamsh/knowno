@@ -1,7 +1,8 @@
 "use client";
 
-import { Volume2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+
+import { AppIcon } from "@/design/app-icon";
 
 import type { Sound } from "../session";
 
@@ -48,7 +49,7 @@ export function SoundControls({
               }}
               className="pressable flex size-16 items-center justify-center rounded-full bg-brand-tint text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
-              <Volume2 aria-hidden className="size-8" strokeWidth={2} />
+              <AppIcon name="sound" className="size-8" />
             </button>
             <span aria-hidden className="text-caption text-muted tabular-nums">
               {sound.length}

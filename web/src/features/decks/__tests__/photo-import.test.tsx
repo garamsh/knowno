@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addByHand } from "@/testing/add-by-hand";
 import { cardRow, deckRow, uuidOf } from "@/testing/library";
 import { otherUser, supabaseUrl } from "@/testing/mocks/handlers";
+import { myPlan, planRow } from "@/testing/mocks/my-plan";
 import { FakePostgrest } from "@/testing/mocks/postgrest";
 import { server } from "@/testing/mocks/server";
 import { setRequestCookies } from "@/testing/next-headers";
@@ -25,10 +26,12 @@ import { AuthoringButton } from "../components/authoring-button";
 import { NoteSettings } from "../components/note-settings";
 import { PhotoImports } from "../components/photo-imports";
 import { parseDeckId } from "../library";
+import * as candidates from "../photo-candidates";
 import { describeFailure } from "../photo-failure";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
+vi.mock("../photo-candidates", { spy: true });
 
 const extraction = `${supabaseUrl}/functions/v1/extract-cards`;
 const card = { kind: "note", type: "concept", front: "수도", answer: "서울", topic: "도시" };
@@ -39,13 +42,21 @@ const deckId = parseDeckId(uuidOf("deck"));
 if (!deckId) throw new Error("fixture deck id");
 const deck = { id: deckId, name: "단어장", publication: "private" as const };
 
+/** When a card report is first offered. */
+const reportsFrom = Date.parse("2027-01-04T00:00:00+09:00");
+
 let db: FakePostgrest;
 let requests: ReturnType<typeof servePhotoCards>;
 /** Gives the user [used] of [limit] photos. */
-function allow(limit: number | null, used: number, period = "month") {
+function allow(
+  limit: number | null,
+  used: number,
+  period = "month",
+  more: Record<string, unknown> = {},
+) {
   server.use(
     http.post(`${supabaseUrl}/rest/v1/rpc/extraction_allowance`, () =>
-      HttpResponse.json([{ photo_limit: limit, used, period }]),
+      HttpResponse.json([{ photo_limit: limit, used, period, ...more }]),
     ),
   );
 }
@@ -54,6 +65,7 @@ beforeEach(async () => {
   db.seed("decks", deckRow("deck", "단어장"));
   server.use(...db.handlers);
   allow(10, 2);
+  server.use(myPlan(planRow("plus-store")));
   for (const closed of ["refinement_allowance", "reread_allowance"])
     server.use(http.post(`${supabaseUrl}/rest/v1/rpc/${closed}`, () => HttpResponse.json([])));
   setRequestCookies(await signedInCookies());
@@ -69,10 +81,9 @@ afterEach(() => {
   localStorage.clear();
 });
 
-/** Picks [count] photos from the album on the deck's 카드 추가 sheet. */
-async function choose(count: number) {
-  const files = Array.from({ length: count }, (_, at) => new File([], `${String(at)}.jpg`));
-  const view = await render(
+/** The note's page. */
+function open(deck: Parameters<typeof NoteSettings>[0]["deck"]) {
+  return render(
     () => (
       <>
         <AuthoringButton deck={deck} />
@@ -81,11 +92,197 @@ async function choose(count: number) {
     ),
     {},
   );
+}
+/** Gathers [count] photos of the album on the deck's 카드 추가 sheet. */
+describe("making more of a photo not read whole", () => {
+  const set = "6c1f7e0a-0000-4000-8000-000000000001";
+  const unread = [{ line: "2줄", kind: "handwriting", box: { x: 0.5, y: 0.1, w: 0.2, h: 0.1 } }];
+  const more = () => screen.queryByRole("button", { name: "더 만들기" });
+
+  /** Makes cards of two photos, the second holding what [second] says beside its card. */
+  async function two(second: Record<string, unknown> = {}) {
+    allowRefining({});
+    const photos = answerByPhoto();
+    await choose(2);
+    await waitFor(() => {
+      expect(photos.sent).toHaveLength(2);
+    });
+    photos.release(1, { body: { cards: [card], set_id: set } });
+    photos.release(2, {
+      body: { cards: [river], set_id: set.replace(/1$/u, "2"), ...second },
+    });
+    await heading("카드 2장을 만들었어요");
+    await screen.findByRole("button", { name: "짧게" });
+  }
+
+  it("is offered where every photo was read whole", async () => {
+    await two();
+    expect(more()).toBeInTheDocument();
+  });
+  it("is not offered where one photo of several holds a place not read", async () => {
+    await two({ unread });
+    expect(more()).not.toBeInTheDocument();
+  });
+  it.each([
+    ["a photo was read again", []],
+    ["reading again left no place unread", unread],
+  ])("is not offered once %s, the way back taken too", async (_, before) => {
+    allowRefining({});
+    server.use(
+      http.post(`${supabaseUrl}/rest/v1/rpc/reread_allowance`, () =>
+        HttpResponse.json([{ open: true, left_month: null, done: [], available: [set] }]),
+      ),
+      http.post(extraction, async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(
+          "reread" in body
+            ? { cards: [river], set_id: set, unread: [] }
+            : { cards: [card], set_id: set, unread: before },
+        );
+      }),
+    );
+    await choose(1);
+    await heading("카드 1장을 만들었어요");
+    await screen.findByRole("button", { name: "짧게" });
+    if (before.length === 0) {
+      expect(more()).toBeInTheDocument();
+      await userEvent.click(button("원본 사진"));
+    }
+    // The list offers it beside a place not read; else the whole photo does, drawn last.
+    const [reread] = (await screen.findAllByRole("button", { name: "다시 읽기" })).slice(-1);
+    await userEvent.click(reread ?? document.body);
+    await screen.findByRole("button", { name: "되돌리기" });
+    expect(more()).not.toBeInTheDocument();
+    await userEvent.click(button("되돌리기"));
+    expect(more()).not.toBeInTheDocument();
+  });
+});
+
+const readSet = "6c1f7e0a-0000-4000-8000-000000000009";
+
+describe("a photo with writing not read", () => {
+  const unread = [{ line: "2줄", kind: "handwriting", box: { x: 0.5, y: 0.1, w: 0.2, h: 0.1 } }];
+  const nothing = "글씨가 또렷하게 보이게 다시 찍거나 카드를 직접 적어 보세요";
+  const none: Answer = { status: 422, body: { error: "no_cards", unread } };
+  const line = () => screen.queryByRole("button", { name: /에 못 읽은 글씨가 있어요$/u });
+
+  /** Makes cards of two photos, the second answered as [second] says. */
+  async function two(second: Answer) {
+    const photos = answerByPhoto();
+    await choose(2);
+    await waitFor(() => {
+      expect(photos.sent).toHaveLength(2);
+    });
+    photos.release(1, { body: { cards: [card] } });
+    photos.release(2, second);
+    await heading(/카드 \d장을 만들었어요/u);
+  }
+
+  it("says of one photo with no card that it was not read, and what to do", async () => {
+    answer(none);
+    await choose(1);
+    await heading("이 사진을 읽지 못했어요");
+    expect(screen.getByRole("alert")).toHaveTextContent(nothing);
+    expect(document.body).not.toHaveTextContent("배울 내용을 찾지 못했어요");
+    // The line breaks between the two clauses before it breaks inside either.
+    expect(screen.getByText("카드를 직접 적어 보세요")).toHaveClass("inline-block");
+    // The way that stands raised comes last, at the foot, as the phone's.
+    expect(button("직접 입력").compareDocumentPosition(screen.getByText("다른 사진 고르기"))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  it("says so in the notice of one photo of several with no card", async () => {
+    await two(none);
+    // Nothing on the notice writes a card, so it asks for none.
+    expect(screen.getByText("글씨가 또렷하게 보이게 다시 찍어 보세요")).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent("직접 적어 보세요");
+    expect(line()).not.toBeInTheDocument();
+  });
+
+  it("has its panel and no line over it for a single photo", async () => {
+    answer({ body: { cards: [card], unread } });
+    await choose(1);
+    await heading("카드 1장을 만들었어요");
+    expect(screen.getByText("못 읽은 글씨가 1곳 있어요")).toBeInTheDocument();
+    expect(line()).not.toBeInTheDocument();
+  });
+
+  it("names the photo in one line over several, which opens its group and goes to it", async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    await two({ body: { cards: [river], unread } });
+    const group = screen.getByRole("button", { name: /^사진 2, 카드/u });
+    await userEvent.click(group);
+    expect(group).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(button("사진 2에 못 읽은 글씨가 있어요"));
+    expect(group).toHaveAttribute("aria-expanded", "true");
+    expect(scrolled).toHaveBeenCalledOnce();
+  });
+
+  it("counts the photos the line has no room to name", async () => {
+    // Room for this many characters, the layout jsdom does not have.
+    const wide = vi.spyOn(Element.prototype, "scrollWidth", "get").mockImplementation(function (
+      this: Element,
+    ) {
+      return this.textContent.length;
+    });
+    const room = vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(10);
+    answer({ body: { cards: [card], unread } });
+    await choose(3);
+    await heading(/카드 \d장을 만들었어요/u);
+    expect(button("사진 1, 2, 3에 못 읽은 글씨가 있어요")).toHaveTextContent(
+      "사진 1 외 2장에 못 읽은 글씨가 있어요",
+    );
+    wide.mockRestore();
+    room.mockRestore();
+  });
+
+  it.each([
+    ["says when there are more in its panel", [], true],
+    ["says nothing in its panel of one read again already", [readSet], false],
+  ])("with the month's rereads used up, %s", async (_, done, says) => {
+    server.use(
+      http.post(`${supabaseUrl}/rest/v1/rpc/reread_allowance`, () =>
+        HttpResponse.json([{ open: true, left_month: 0, done, available: [] }]),
+      ),
+    );
+    allowRefining({});
+    answer({ body: { cards: [card], set_id: readSet, unread } });
+    await choose(1);
+    await screen.findByRole("button", { name: "직접 적기" });
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(screen.queryByText(/^이번 달 다시 읽기를 다 썼어요/u) !== null).toBe(says);
+    expect(screen.queryByRole("button", { name: "다시 읽기" })).not.toBeInTheDocument();
+  });
+});
+
+async function gather(count: number) {
+  const view = await open(deck);
   await addByHand();
+  await pickPhotos(Array.from({ length: count }, (_, at) => new File([], `${String(at)}.jpg`)));
+  return view;
+}
+/** Makes cards of [count] photos of the album. */
+async function choose(count: number) {
+  const view = await gather(count);
+  await makeCards();
+  return view;
+}
+/** Picks [files] from the album on the 카드 추가 sheet, which gathers them. */
+async function pickPhotos(files: File[]) {
+  await userEvent.click(button("사진"));
   fireEvent.change(screen.getByLabelText("앨범에서 고르기", { selector: "input" }), {
     target: { files },
   });
-  return view;
+}
+/** Presses "카드 만들기" once the photos gathered can be sent. */
+async function makeCards() {
+  const make = screen.getByRole("button", { name: /카드 만들기$/u });
+  await waitFor(() => {
+    expect(make).toBeEnabled();
+  });
+  await userEvent.click(make);
 }
 type Answer = { status?: number; body: Record<string, unknown> };
 /** The function's answers in turn, the last for every later request, counting the photos sent. */
@@ -129,20 +326,256 @@ function answerByPhoto() {
 }
 /** A photo's answer of one card asking [front]. */
 const cardOf = (front: string): Answer => ({ body: { cards: [{ ...card, front }] } });
-const heading = (name: string) => screen.findByRole("heading", { name });
+const heading = (name: string | RegExp) => screen.findByRole("heading", { name });
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 /** The button that edits the card asking [front]. */
 const cardButton = (front: string) =>
   screen.getByRole("button", { name: new RegExp(`^${front}, .*편집$`, "su") });
+
+describe("the photos before cards are made of them", () => {
+  /** The order of the photos in the strip, each by the URL it is drawn from. */
+  const order = () =>
+    Array.from(document.querySelectorAll<HTMLElement>("[data-place] button")).map(
+      ({ style }) => /blob:\d+/u.exec(style.backgroundImage)?.[0],
+    );
+  /** The photo shown large. */
+  const large = () => screen.getAllByRole("button", { name: /크게 보기$/u })[0];
+  let made = 0;
+  beforeEach(() => {
+    made = 0;
+    URL.createObjectURL = () => `blob:${String((made += 1))}`;
+  });
+
+  it("are sent only once 카드 만들기 is pressed, and not at all once closed", async () => {
+    const sent = answer(read);
+    await gather(2);
+    await heading("사진 2장");
+    await screen.findByText("한 번에 10장까지, 이번 달 8장 남았어요");
+    await userEvent.click(button("닫기"));
+    expect(await screen.findByRole("heading", { name: "고른 사진을 버릴까요?" })).toBeVisible();
+    expect(screen.getByText("사진 2장을 다시 골라야 해요")).toBeInTheDocument();
+    await userEvent.click(button("취소"));
+    expect(screen.getByRole("heading", { name: "사진 2장" })).toBeInTheDocument();
+    await userEvent.click(button("닫기"));
+    await userEvent.click(button("버리기"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(sent.count).toBe(0);
+    await addByHand();
+    await pickPhotos([new File([], "photo.jpg")]);
+    await makeCards();
+    await heading("카드 1장을 만들었어요");
+    expect(sent.count).toBe(1);
+  });
+  it("are put in order, taken out and added to, and read in that order", async () => {
+    const photos = answerByPhoto();
+    await gather(3);
+    await heading("사진 3장");
+    expect(order()).toEqual(["blob:1", "blob:2", "blob:3"]);
+    const first = button("사진 1을 앞으로 옮기기");
+    expect(first).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(first);
+    expect(order(), "nothing moves before the first").toEqual(["blob:1", "blob:2", "blob:3"]);
+    await userEvent.click(button("사진 1을 뒤로 옮기기"));
+    expect(order()).toEqual(["blob:2", "blob:1", "blob:3"]);
+    await userEvent.click(button("사진 2를 뒤로 옮기기"));
+    expect(button("사진 3을 뒤로 옮기기")).toHaveFocus();
+    expect(button("사진 3을 뒤로 옮기기")).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByText("3번째로 옮겼어요")).toHaveAttribute("role", "status");
+    await userEvent.click(button("사진 3을 앞으로 옮기기"));
+    expect(large(), "the photo moved stays the one shown").toHaveAccessibleName("사진 2 크게 보기");
+    await userEvent.click(button("빼기"));
+    expect(order()).toEqual(["blob:2", "blob:3"]);
+    await userEvent.click(button("사진 더하기"));
+    fireEvent.change(screen.getByLabelText("사진 찍기", { selector: "input" }), {
+      target: { files: [new File([], "camera.jpg")] },
+    });
+    await heading("사진 3장");
+    expect(order()).toEqual(["blob:2", "blob:3", "blob:4"]);
+    await userEvent.click(button("3장으로 카드 만들기"));
+    await waitFor(() => {
+      expect(photos.sent).toHaveLength(3);
+    });
+  });
+  it("are turned from the file as chosen, and sent as they are shown", async () => {
+    const { drawn } = stubBrowserImages({ width: 1200, height: 900 });
+    const sent = answer(read);
+    await gather(1);
+    await heading("사진 1장");
+    await userEvent.click(button("돌리기"));
+    await waitFor(() => {
+      expect(drawn).toEqual([{ width: 900, height: 1200 }]);
+    });
+    await userEvent.click(button("돌리기"));
+    await waitFor(() => {
+      expect(drawn.at(-1)).toEqual({ width: 1200, height: 900 });
+    });
+    await waitFor(() => {
+      expect(large()?.style.backgroundImage).toContain("blob:3");
+    });
+    await makeCards();
+    await heading("카드 1장을 만들었어요");
+    expect(sent.count).toBe(1);
+    expect(drawn, "sent without being prepared again").toHaveLength(2);
+  });
+  it("say why one that cannot be read is not turned, and keep it", async () => {
+    stubBrowserImages({ decodes: false });
+    await gather(1);
+    await userEvent.click(button("돌리기"));
+    expect(await screen.findByText(describeFailure({ kind: "unreadable" }))).toBeInTheDocument();
+    expect(button("돌리기")).toBeEnabled();
+  });
+  it("hold a file picked twice once", async () => {
+    const file = (name: string) => new File(["x"], name, { lastModified: 1 });
+    await open(deck);
+    await addByHand();
+    await pickPhotos([file("a.jpg"), file("a.jpg"), file("b.jpg")]);
+    await heading("사진 2장");
+    await userEvent.click(button("사진 더하기"));
+    fireEvent.change(screen.getByLabelText("앨범에서 고르기", { selector: "input" }), {
+      target: { files: [file("b.jpg"), file("c.jpg")] },
+    });
+    await heading("사진 3장");
+  });
+  it("leave out those the browser cannot show at once, saying so, but the only one", async () => {
+    const unreadable = describeFailure({ kind: "unreadable" });
+    vi.stubGlobal(
+      "Image",
+      class {
+        onload?: () => void;
+        onerror?: () => void;
+        set src(url: string) {
+          setTimeout(() => (url === "blob:2" ? this.onerror?.() : this.onload?.()));
+        }
+      },
+    );
+    await gather(3);
+    await heading("사진 2장");
+    expect(screen.getByText(unreadable)).toBeInTheDocument();
+    expect(order()).toEqual(["blob:1", "blob:3"]);
+    cleanup();
+
+    made = 1;
+    await gather(1);
+    expect(await screen.findByText(unreadable)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "사진 1장" })).toBeInTheDocument();
+  });
+  it.each([
+    ["before", 0, 100],
+    ["after", 100, 0],
+  ])(
+    "give the place of one the browser cannot show to the next picked, told %s how many can be",
+    async (_, showing, telling) => {
+      vi.stubGlobal(
+        "Image",
+        class {
+          onload?: () => void;
+          onerror?: () => void;
+          set src(url: string) {
+            setTimeout(() => (url === "blob:1" ? this.onerror?.() : this.onload?.()), showing);
+          }
+        },
+      );
+      server.use(
+        http.post(`${supabaseUrl}/rest/v1/rpc/extraction_allowance`, async () => {
+          await new Promise((resolve) => setTimeout(resolve, telling));
+          return HttpResponse.json([{ photo_limit: 1, used: 0, period: "month", pick_photos: 1 }]);
+        }),
+      );
+      await gather(2);
+      await screen.findByText("이번 달 1번 남았어요");
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      expect(screen.getByRole("heading", { name: "사진 1장" })).toBeInTheDocument();
+      expect(screen.getByText(describeFailure({ kind: "unreadable" }))).toBeInTheDocument();
+      expect(large()?.outerHTML).toContain("blob:2");
+    },
+  );
+  it("close as 플러스 알아보기 opens 내 플랜", async () => {
+    server.use(myPlan(planRow("free")));
+    allow(1, 0, "month", { pick_photos: 1 });
+    await gather(1);
+    await userEvent.click(await screen.findByRole("link", { name: "플러스 알아보기" }));
+    await waitFor(() => {
+      expect(testRouter.push.mock.calls).toEqual([["/account"]]);
+    });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+  it("close once the last is taken out", async () => {
+    await gather(1);
+    await userEvent.click(button("빼기"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await addByHand();
+    await pickPhotos([new File([], "photo.jpg")]);
+    await heading("사진 1장");
+  });
+  it("are as many as the plan takes at once, with no way to add past it", async () => {
+    allow(100, 4, "month", { pick_photos: 2 });
+    await gather(3);
+    await heading("사진 2장");
+    expect(screen.getByText("처음 2장만 담았어요")).toBeInTheDocument();
+    expect(screen.getByText("한 번에 2장까지, 이번 달 96장 남았어요")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "사진 더하기" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/플러스/)).not.toBeInTheDocument();
+    await userEvent.click(button("빼기"));
+    expect(screen.queryByText("처음 2장만 담았어요")).not.toBeInTheDocument();
+    await userEvent.click(button("사진 더하기"));
+    fireEvent.change(screen.getByLabelText("앨범에서 고르기", { selector: "input" }), {
+      target: { files: [new File([], "a.jpg"), new File([], "b.jpg")] },
+    });
+    await heading("사진 2장");
+    expect(screen.getByText("처음 2장만 담았어요")).toBeInTheDocument();
+  });
+  it.each([
+    ["the plan takes one at once", 9, 1, "한 번에 1장만 담을 수 있어요", "처음 1장만 담았어요"],
+    ["one is left", 1, 10, "처음 1장만 담았어요", "한 번에 1장만 담을 수 있어요"],
+  ])("are cut to one as %s, which is said", async (_, left, pick, said, other) => {
+    allow(10, 10 - left, "month", { pick_photos: pick });
+    await gather(3);
+    await heading("사진 1장");
+    expect(screen.getByText(said)).toBeInTheDocument();
+    expect(screen.queryByText(other)).not.toBeInTheDocument();
+  });
+  it("are one on 무료, which is told of 플러스", async () => {
+    allow(1, 0, "month", { pick_photos: 1 });
+    server.use(myPlan(planRow("free")));
+    await gather(1);
+    expect(await screen.findByText("이번 달 1번 남았어요")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "플러스 알아보기" })).toHaveAttribute(
+      "href",
+      "/account",
+    );
+    expect(screen.queryByRole("button", { name: "사진 더하기" })).not.toBeInTheDocument();
+    expect(screen.queryByText("끌어서 순서를 바꿀 수 있어요")).not.toBeInTheDocument();
+    expect(button("카드 만들기")).toBeEnabled();
+  });
+  it.each([
+    ["free", 1, "이번 달 무료를 다 썼어요", true],
+    ["plus-store", 100, "이번 달 100장을 다 썼어요", false],
+  ] as const)(
+    "are not asked for once %s has none left, which 카드 추가 says",
+    async (plan, limit, title, offered) => {
+      allow(limit, limit);
+      server.use(myPlan(planRow(plan)));
+      await open(deck);
+      await addByHand();
+      expect(await screen.findByText(title)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "사진" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "플러스 알아보기" }) !== null).toBe(offered);
+      expect(button("직접 입력")).toBeInTheDocument();
+      expect(button("엑셀·CSV 파일")).toBeInTheDocument();
+    },
+  );
+});
 
 describe("the making of cards from photos", () => {
   it("says no card could be made of a photo's 502, at no cost, and its retry sends that photo again into the list", async () => {
     const sent = answer(failed502, read);
     await choose(1);
     await heading("카드를 만들지 못했어요");
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "잠시 뒤에 다시 시도해 주세요. 횟수는 쓰지 않았어요",
-    );
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        /^잠시 뒤에 다시 해 주세요\s횟수는 쓰지 않았어요$/u,
+      );
+    });
     expect(button("사진 1 크게 보기")).toBeInTheDocument();
     expect(screen.getByLabelText("다른 사진 고르기", { selector: "input" })).toBeInTheDocument();
     expect(sent.count).toBe(1);
@@ -153,6 +586,22 @@ describe("the making of cards from photos", () => {
     await waitFor(() => {
       expect(db.rows.cards).toHaveLength(1);
     });
+  });
+  it.each([
+    ["was counted", 10, 3],
+    ["is on no limit", null, 2],
+  ])("says nothing of the count where a photo that failed %s", async (_, limit, after) => {
+    allow(limit, 2);
+    const photos = answerByPhoto();
+    await choose(1);
+    await waitFor(() => {
+      expect(photos.sent).toEqual([1]);
+    });
+    allow(limit, after);
+    photos.release(1, failed502);
+    await heading("카드를 만들지 못했어요");
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(document.body).not.toHaveTextContent("횟수는 쓰지 않았어요");
   });
   // Leaving a failed import closes it at once: nothing is lost and nothing is left to read (#690).
   it.each([
@@ -173,9 +622,8 @@ describe("the making of cards from photos", () => {
       expect(screen.queryByRole("button", { name: /읽지 못했어요/ })).not.toBeInTheDocument();
       answer(read);
       await addByHand();
-      fireEvent.change(screen.getByLabelText("앨범에서 고르기", { selector: "input" }), {
-        target: { files: [new File([], "again.jpg")] },
-      });
+      await pickPhotos([new File([], "again.jpg")]);
+      await makeCards();
       await heading("카드 1장을 만들었어요");
     },
   );
@@ -286,6 +734,24 @@ describe("the making of cards from photos", () => {
     expect(screen.queryByRole("button", { name: /사진 읽는 중|확인하기/ })).not.toBeInTheDocument();
     expect(photos.sent).toHaveLength(3);
   });
+  it("shows the cards of a page read in part on 취소, sending no more", async () => {
+    let asked = 0;
+    server.use(
+      http.post(extraction, () => {
+        asked += 1;
+        return asked === 1
+          ? HttpResponse.json({ cards: [card], partial: true, cursor: "next" })
+          : new Promise<never>(() => undefined);
+      }),
+    );
+    await choose(1);
+    await waitFor(() => {
+      expect(asked).toBe(2);
+    });
+    await userEvent.click(button("취소"));
+    await heading("카드 1장을 만들었어요");
+    expect(cardButton("수도")).toBeInTheDocument();
+  });
   it("reads on after 닫기, counting in the bar at the page's top, which opens the list once every photo is read", async () => {
     const photos = answerByPhoto();
     const height = () => document.documentElement.style.getPropertyValue("--photo-import-bar");
@@ -311,7 +777,7 @@ describe("the making of cards from photos", () => {
     await heading("카드 2장을 만들었어요");
     expect(height(), "cleared as the bar goes").toBe("");
   });
-  it("opens the import under way from the photo rows, choosing no photo, while one reads", async () => {
+  it("opens the import under way from 사진, choosing no photo, while one reads", async () => {
     answerByPhoto();
     await choose(2);
     await heading("카드를 만들고 있어요");
@@ -321,7 +787,7 @@ describe("the making of cards from photos", () => {
       screen.queryByLabelText("앨범에서 고르기", { selector: "input" }),
       "no picker while one reads",
     ).not.toBeInTheDocument();
-    await userEvent.click(button("앨범에서 고르기"));
+    await userEvent.click(button("사진"));
     await heading("카드를 만들고 있어요");
   });
   it("reads on once the page that started it is left, its bar heading the next page", async () => {
@@ -362,15 +828,17 @@ describe("the making of cards from photos", () => {
       </PhotoImports>,
     );
     await userEvent.click(button("직접 입력"));
-    expect(testRouter.push).toHaveBeenCalledWith(`/decks/${deck.id}?adding=1`);
+    expect(testRouter.push).toHaveBeenCalledWith(`/decks/${deck.id}#adding`);
   });
   it("offers another photo and 직접 입력, and no retry, where a photo held nothing to learn", async () => {
     answer({ status: 422, body: { error: "no_cards" } });
     await choose(1);
     await heading("배울 내용을 찾지 못했어요");
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      /^글씨가 잘 보이는 사진으로 골라 주세요\s횟수는 쓰지 않았어요$/u,
-    );
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        /^글씨가 잘 보이는 사진으로 골라 주세요\s횟수는 쓰지 않았어요$/u,
+      );
+    });
     expect(screen.getByLabelText("다른 사진 고르기", { selector: "input" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "다시 시도" })).not.toBeInTheDocument();
     await userEvent.click(button("직접 입력"));
@@ -398,12 +866,14 @@ describe("the making of cards from photos", () => {
     await waitFor(() => {
       expect(photos.sent).toHaveLength(3);
     });
+    // The one read is counted, and neither that fails.
+    allow(10, 3);
     photos.release(1, failed502);
     photos.release(2, cardOf("둘"));
     photos.release(3, failed502);
     await heading("카드 1장을 만들었어요");
     expect(screen.getByText("사진 2장을 읽지 못했어요")).toBeInTheDocument();
-    expect(screen.getByText("횟수는 쓰지 않았어요")).toBeInTheDocument();
+    expect(await screen.findByText("횟수는 쓰지 않았어요")).toBeInTheDocument();
     expect(button("카드 1장 추가"), "the cards made wait for nothing").toBeEnabled();
     await userEvent.click(button("다시 시도"));
     await waitFor(() => {
@@ -419,6 +889,15 @@ describe("the making of cards from photos", () => {
     expect(button("카드 2장 추가")).toBeEnabled();
     expect(photos.sent).toHaveLength(5);
   });
+  it("tells of what holds for every photo over what one of them failed of", async () => {
+    answer(
+      { status: 422, body: { error: "no_cards" } },
+      { status: 403, body: { error: "suspended" } },
+    );
+    await choose(2);
+    expect(await screen.findByText(describeFailure({ kind: "suspended" }))).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "다시 시도" })).not.toBeInTheDocument();
+  });
   it("offers no retry for photos that sending again cannot help, saying why", async () => {
     answer({ status: 422, body: { error: "no_cards" } }, read);
     await choose(2);
@@ -427,10 +906,14 @@ describe("the making of cards from photos", () => {
     expect(screen.queryByRole("button", { name: "다시 시도" })).not.toBeInTheDocument();
     expect(button("빼기")).toBeInTheDocument();
   });
-  it("reads only the photos the period leaves, and says so", async () => {
-    allow(10, 9, "day");
+  it("reads only the photos the period leaves by the time they are sent, and says so", async () => {
+    allow(10, 7, "day");
     const photos = answerByPhoto();
-    await choose(3);
+    await gather(3);
+    await heading("사진 3장");
+    await screen.findByText("한 번에 10장까지, 오늘 3장 남았어요");
+    allow(10, 9, "day");
+    await makeCards();
     expect(
       await screen.findByText("오늘 1장 더 만들 수 있어요. 처음 1장만 읽어요."),
     ).toBeInTheDocument();
@@ -449,9 +932,11 @@ describe("the making of cards from photos", () => {
     expect(screen.queryByText(/더 만들 수 있어요/)).not.toBeInTheDocument();
   });
   it("shows the period's limit before sending any photo when none is left", async () => {
-    allow(10, 10);
     const sent = answer(read);
-    await choose(2);
+    await open(deck);
+    await addByHand();
+    allow(10, 10);
+    await pickPhotos([new File([], "photo.jpg")]);
     expect(
       await screen.findByText(describeFailure({ kind: "limit", limit: 10, period: "month" })),
     ).toBeInTheDocument();
@@ -480,6 +965,109 @@ describe("the making of cards from photos", () => {
   });
 });
 
+describe("what goes on while the import is left or fails", () => {
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 150));
+  /** Holds every request to the service's tables from now on until it is called. */
+  function holdTables() {
+    const { promise: held, resolve } = Promise.withResolvers<void>();
+    server.use(
+      http.all(`${supabaseUrl}/rest/v1/*`, async () => {
+        await held;
+        return undefined;
+      }),
+    );
+    return resolve;
+  }
+  /** The canvas failing as one out of memory does. */
+  function breakCanvas() {
+    vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockImplementation(() => {
+      throw new DOMException("memory", "InvalidStateError");
+    });
+  }
+
+  it("leaves the next import alone once the allowance of one ended before it is known", async () => {
+    const { promise: held, resolve: release } = Promise.withResolvers<void>();
+    let asked = 0;
+    const sent = answer(read);
+    await gather(1);
+    await screen.findByText(/남았어요/u);
+    server.use(
+      http.post(`${supabaseUrl}/rest/v1/rpc/extraction_allowance`, async () => {
+        asked += 1;
+        if (asked === 1) await held;
+        return HttpResponse.json([{ photo_limit: 10, used: 2, period: "month" }]);
+      }),
+    );
+    await makeCards();
+    await waitFor(() => {
+      expect(asked).toBe(1);
+    });
+    await userEvent.click(button("취소"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await addByHand();
+    await pickPhotos([new File([], "next.jpg")]);
+    await makeCards();
+    await heading("카드 1장을 만들었어요");
+    release();
+    await settle();
+    expect(screen.getByRole("heading", { name: "카드 1장을 만들었어요" })).toBeInTheDocument();
+    expect(sent.count, "the one ended sends nothing").toBe(1);
+  });
+  it("cannot be left while its cards are saved, and then opens their note", async () => {
+    answer(read);
+    await choose(1);
+    await heading("카드 1장을 만들었어요");
+    const release = holdTables();
+    await userEvent.click(button("카드 1장 추가"));
+    await screen.findByRole("button", { name: "저장 중" });
+    expect(button("닫기")).toBeDisabled();
+    expect(cardButton("수도").closest("[inert]"), "no card changes meanwhile").not.toBeNull();
+    expect(button("사진 작업")).toBeDisabled();
+    expect(button("단어장 노트에 추가돼요")).toBeDisabled();
+    window.history.back();
+    await settle();
+    expect(screen.getAllByRole("dialog"), "nothing asks").toHaveLength(1);
+    expect(testRouter.push).not.toHaveBeenCalled();
+    release();
+    await waitFor(() => {
+      expect(testRouter.push.mock.calls).toEqual([[`/decks/${deck.id}`]]);
+    });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(db.rows.cards).toHaveLength(1);
+  });
+  it("opens no page once a save's import went meanwhile", async () => {
+    answer(read);
+    const view = await choose(1);
+    await heading("카드 1장을 만들었어요");
+    const release = holdTables();
+    await userEvent.click(button("카드 1장 추가"));
+    await screen.findByRole("button", { name: "저장 중" });
+    view.unmount();
+    release();
+    await settle();
+    expect(testRouter.push).not.toHaveBeenCalled();
+  });
+  it("says a photo the browser cannot draw is not read, leaving none as being read", async () => {
+    breakCanvas();
+    await gather(1);
+    await userEvent.click(button("돌리기"));
+    expect(await screen.findByText(describeFailure({ kind: "unreadable" }))).toBeInTheDocument();
+    expect(button("돌리기")).toBeEnabled();
+    await makeCards();
+    await heading("사진을 가져오지 못했어요");
+  });
+  it("ends the reading on an error nobody foresaw, which can be tried again", async () => {
+    answer(read);
+    vi.spyOn(candidates, "parseCandidates").mockImplementationOnce(() => {
+      throw new Error("unforeseen");
+    });
+    await choose(1);
+    await heading("카드를 만들지 못했어요");
+    await userEvent.click(button("다시 시도"));
+    await heading("카드 1장을 만들었어요");
+  });
+});
+
 describe("the list of cards made", () => {
   const noun = { kind: "part_of_speech", category: "noun", text: "명" };
   const apple = {
@@ -497,9 +1085,11 @@ describe("the list of cards made", () => {
   };
   const identify = { ...card, type: "identify", front: "수도는?", answer: "서울" };
   const words = { status: 200, body: { cards: [apple] } };
-  /** The ⋯ menu of the list, opened. */
-  async function openMenu() {
+  /** The ⋯ menu of the list, opened at [at], a day on which a report is offered where not said. */
+  async function openMenu(at = reportsFrom + 86_400_000) {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(at);
     await userEvent.click(screen.getByRole("button", { name: "사진 작업" }));
+    clock.mockRestore();
     return screen.getByRole("menu", { name: "사진 작업" });
   }
   /** The type and payload of a stored card's first 칸. */
@@ -534,6 +1124,7 @@ describe("the list of cards made", () => {
       ["유의어 등 표시", "false"],
       ["이 묶음 빼기", null],
       ["다른 사진 고르기", null],
+      ["만든 카드 신고하기", null],
     ]);
     await userEvent.click(within(menu).getByRole("menuitemradio", { name: "앞면에 뜻" }));
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
@@ -703,6 +1294,7 @@ describe("the list of cards made", () => {
       "앞면과 뒷면 바꾸기",
       "이 묶음 빼기",
       "다른 사진 고르기",
+      "만든 카드 신고하기",
     ]);
     await userEvent.click(
       within(menu).getByRole("menuitemcheckbox", { name: "앞면과 뒷면 바꾸기" }),
@@ -788,6 +1380,7 @@ describe("the list of cards made", () => {
       "도시",
       "판별 · 도시",
       "다른 사진 고르기",
+      "만든 카드 신고하기",
     ]);
     await userEvent.click(within(menu).getByRole("menuitem", { name: "판별 · 도시" }));
     const own = screen.getByRole("menu", { name: "판별 · 도시" });
@@ -799,7 +1392,7 @@ describe("the list of cards made", () => {
     await userEvent.click(within(own).getByRole("menuitem", { name: "이 묶음 넣기" }));
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     expect(button("카드 2장 추가")).toBeInTheDocument();
-    expect(items(await openMenu()), "the menu opens on every section again").toHaveLength(3);
+    expect(items(await openMenu()), "the menu opens on every section again").toHaveLength(4);
   });
   it("heads the photos where there are several and names them in the menu, with no topic line or form under them", async () => {
     const photos = answerByPhoto();
@@ -815,7 +1408,11 @@ describe("the list of cards made", () => {
     expect(button("사진 2, 카드 1장, 겹친 1장은 합쳤어요")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /도시/ })).not.toBeInTheDocument();
     const menu = await openMenu();
-    expect(items(menu).map((item) => item.textContent)).toEqual(["사진 1", "사진 2"]);
+    expect(items(menu).map((item) => item.textContent)).toEqual([
+      "사진 1",
+      "사진 2",
+      "만든 카드 신고하기",
+    ]);
     await userEvent.click(within(menu).getByRole("menuitem", { name: "사진 2" }));
     await userEvent.click(screen.getByRole("menuitemcheckbox", { name: "앞면과 뒷면 바꾸기" }));
     expect(cardButton("한강")).toBeInTheDocument();
@@ -990,18 +1587,99 @@ describe("the list of cards made", () => {
     expect(bodies.map((body) => field(body, "cursor"))).toEqual([undefined, "first", "second"]);
     expect(new Set(bodies.map((body) => field(body, "image"))).size).toBe(1);
   });
-  it("reads a photo that failed part way again from its start, keeping the cards read so far", async () => {
-    answer(
-      { body: { cards: [card], partial: true, cursor: "stale" } },
-      { status: 410, body: { error: "cursor_expired" } },
-      { body: { cards: [river] } },
+  it.each([
+    ["model fails", { status: 502, body: { error: "model_error" } }],
+    ["cursor is too old", { status: 410, body: { error: "cursor_expired" } }],
+    ["limit is reached", { status: 429, body: { photo_limit: 1, period: "month" } }],
+  ])(
+    "keeps the cards of a page read in part once the %s, as a page that held more",
+    async (_, next) => {
+      const sent = answer({ body: { cards: [card], partial: true, cursor: "next" } }, next);
+      await choose(1);
+      await heading("카드 1장을 만들었어요");
+      expect(screen.getByText("카드가 많아 일부만 만들었어요")).toBeInTheDocument();
+      expect(document.body).not.toHaveTextContent("횟수는 쓰지 않았어요");
+      expect(screen.queryByRole("button", { name: "다시 시도" })).not.toBeInTheDocument();
+      expect(sent.count).toBe(2);
+      await userEvent.click(button("카드 1장 추가"));
+      await waitFor(() => {
+        expect(db.rows.cards).toHaveLength(1);
+      });
+    },
+  );
+  it("offers the report from the day it is taken, with no line or rule for it before, on a page left open too", async () => {
+    answer(read, { body: { cards: [river] } });
+    await choose(2);
+    await heading("카드 2장을 만들었어요");
+    for (const [at, last] of [
+      [reportsFrom - 1, []],
+      [reportsFrom, [["만든 카드 신고하기"]]],
+      [reportsFrom + 1, [["만든 카드 신고하기"]]],
+    ] as const) {
+      const menu = await openMenu(at);
+      expect(
+        within(menu)
+          .getAllByRole("group")
+          .map((group) => items(group).map((item) => item.textContent)),
+      ).toEqual([["사진 1", "사진 2"], ...last]);
+      await userEvent.keyboard("{Escape}");
+    }
+  });
+  it("reports the one card made from the ⋯, its 칸 and the reason sent, and says so", async () => {
+    answer(read);
+    const reports: unknown[] = [];
+    server.use(
+      http.post(`${supabaseUrl}/rest/v1/card_reports`, async ({ request }) => {
+        reports.push(await request.json());
+        return new HttpResponse(null, { status: 201 });
+      }),
     );
     await choose(1);
-    await heading("카드를 만들지 못했어요");
-    await userEvent.click(button("다시 시도"));
+    await heading("카드 1장을 만들었어요");
+    await openMenu();
+    await userEvent.click(screen.getByRole("menuitem", { name: "만든 카드 신고하기" }));
+    const dialog = screen.getByRole("dialog", { name: "신고 이유" });
+    expect(dialog).toHaveAccessibleDescription("고른 카드의 내용도 함께 보내요");
+    const send = within(dialog).getByRole("button", { name: "신고" });
+    expect(send, "waits for a reason").toBeDisabled();
+    const radios = within(dialog).getAllByRole("radio");
+    expect(radios.map((radio) => radio.textContent)).toEqual([
+      "부적절한 내용",
+      "성적인 내용, 아동 안전",
+      "틀린 내용",
+      "저작권 침해",
+      "기타",
+    ]);
+    expect(
+      radios.filter((radio) => radio.getAttribute("aria-checked") === "true"),
+      "nothing is chosen for the user",
+    ).toEqual([]);
+    await userEvent.click(within(dialog).getByRole("radio", { name: "틀린 내용" }));
+    await userEvent.click(send);
+    await screen.findByText("신고했어요. 검토할게요.");
+    expect(reports).toMatchObject([{ reason: "wrong", back: [] }]);
+    expect(firstBlock(field(reports[0], "front"))).toMatchObject({ payload: { front: "수도" } });
+  });
+  it("asks which of several cards is reported, one left out too, and says when it could not be sent", async () => {
+    answer({ status: 200, body: { cards: [card, { ...river, type: "identify" }] } });
+    server.use(
+      http.post(`${supabaseUrl}/rest/v1/card_reports`, () =>
+        HttpResponse.json({ code: "55000", message: "not taken yet" }, { status: 500 }),
+      ),
+    );
+    await choose(1);
     await heading("카드 2장을 만들었어요");
-    expect(cardButton("수도")).toBeInTheDocument();
-    expect(cardButton("강")).toBeInTheDocument();
+    await openMenu();
+    await userEvent.click(screen.getByRole("menuitem", { name: "만든 카드 신고하기" }));
+    const pick = screen.getByRole("dialog", { name: "신고할 카드" });
+    expect(within(pick).getByRole("button", { name: "다음" })).toBeDisabled();
+    await userEvent.click(within(pick).getByRole("radio", { name: /강/u }));
+    await userEvent.click(within(pick).getByRole("button", { name: "다음" }));
+    const dialog = screen.getByRole("dialog", { name: "신고 이유" });
+    await userEvent.click(within(dialog).getByRole("radio", { name: "기타" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "신고" }));
+    await screen.findByText("지금은 처리할 수 없어요. 잠시 후 다시 시도해 주세요.");
+    expect(screen.queryByRole("dialog", { name: "신고 이유" })).not.toBeInTheDocument();
   });
   it("holds the retake of the one photo in the ⋯, asking before its cards go, and reads it in their place", async () => {
     const sent = answer(read);
@@ -1024,6 +1702,23 @@ describe("the list of cards made", () => {
     await heading("카드 1장을 만들었어요");
     expect(sent.count, "the retaken photo is sent").toBe(2);
   });
+  it.each([
+    ["of a day", 10, "day", "오늘 사진 "],
+    ["of a month", 10, "month", "이번 달 사진 "],
+    ["without a limit", null, "month", "사진 "],
+  ])(
+    "says of discarding, on a plan %s, which limit is used again",
+    async (_, limit, period, of) => {
+      allow(limit, 2, period);
+      answer(read);
+      await choose(1);
+      await heading("카드 1장을 만들었어요");
+      await userEvent.click(button("닫기"));
+      expect(
+        await screen.findByText(`찾은 카드 1장이 사라져요. 다시 읽으면 ${of}한도가 다시 쓰여요.`),
+      ).toBeInTheDocument();
+    },
+  );
   it("states the deck the cards go into, chooses a new deck from its name, and names it on saving", async () => {
     answer(read);
     await choose(1);
@@ -1242,6 +1937,29 @@ describe("the refining of cards made", () => {
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(bar()).not.toBeInTheDocument();
   });
+  it("takes nothing back while the cards are saved", async () => {
+    allowRefining({});
+    answer(found());
+    refineWith((cards) => ({ body: { changed: [rewritten(cards, "대한민국의 서울")] } }));
+    await choose(1);
+    await userEvent.click(await screen.findByRole("button", { name: "짧게" }));
+    await heading("1장을 짧게 바꿨어요");
+    expect(button("되돌리기")).toBeEnabled();
+    const { promise, resolve } = Promise.withResolvers<null>();
+    server.use(
+      http.all(`${supabaseUrl}/rest/v1/*`, async () => {
+        await promise;
+      }),
+    );
+    await userEvent.click(button("카드 2장 추가"));
+    await screen.findByRole("button", { name: "저장 중" });
+    expect(button("되돌리기")).toBeDisabled();
+    resolve(null);
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(JSON.stringify(db.rows.cards)).toContain("대한민국의 서울");
+  });
   it("refines the cards to be added, marks what changed, and takes it back", async () => {
     allowRefining({});
     answer(found());
@@ -1252,15 +1970,15 @@ describe("the refining of cards made", () => {
     await heading("카드 2장을 만들었어요");
     await userEvent.click(cardButton("강"));
     await userEvent.click(button("빼기"));
-    await userEvent.click(await screen.findByRole("button", { name: "더 쉽게" }));
-    await heading("1장을 쉽게 바꿨어요");
+    await userEvent.click(await screen.findByRole("button", { name: "짧게" }));
+    await heading("1장을 짧게 바꿨어요");
     expect(bodies).toHaveLength(1);
-    expect(bodies[0]).toMatchObject({ set_ids: [set], ask: { kind: "easier" } });
+    expect(bodies[0]).toMatchObject({ set_ids: [set], ask: { kind: "shorter" } });
     expect(bodies[0]?.cards, "the card left out is not sent").toHaveLength(1);
     expect(cardButton("수도")).toHaveAccessibleName("수도, 대한민국의 서울, 방금 바뀐 카드, 편집");
     await userEvent.click(button("되돌리기"));
     expect(cardButton("수도")).toHaveAccessibleName("수도, 서울, 편집");
-    expect(screen.queryByText("1장을 쉽게 바꿨어요")).not.toBeInTheDocument();
+    expect(screen.queryByText("1장을 짧게 바꿨어요")).not.toBeInTheDocument();
   });
   it("tells of it in the title over the list, read out as it changes, until the next one does", async () => {
     allowRefining({});
@@ -1278,8 +1996,8 @@ describe("the refining of cards made", () => {
       row.compareDocumentPosition(cardButton("수도")) & Node.DOCUMENT_POSITION_FOLLOWING,
       "the actions stand over the list",
     ).toBeTruthy();
-    await userEvent.click(button("더 쉽게"));
-    await heading("1장을 쉽게 바꿨어요");
+    await userEvent.click(button("짧게"));
+    await heading("1장을 짧게 바꿨어요");
     await userEvent.click(button("짧게"));
     await heading("지금은 바꾸지 못했어요");
     expect(screen.queryByRole("button", { name: "되돌리기" })).not.toBeInTheDocument();
@@ -1301,6 +2019,22 @@ describe("the refining of cards made", () => {
     await heading("카드 2장을 만들었어요");
     expect(cardButton("수도")).toHaveAccessibleName("수도, 답 1, 편집");
     expect(screen.queryByRole("button", { name: "되돌리기" })).not.toBeInTheDocument();
+  });
+  it("is there whichever photo ends last, one that failed too", async () => {
+    allowRefining({});
+    const photos = answerByPhoto();
+    await choose(2);
+    await waitFor(() => {
+      expect(photos.sent).toHaveLength(2);
+    });
+    photos.release(1, found({ unread }));
+    await screen.findByRole("button", { name: "카드 2장 먼저 보기" });
+    photos.release(2, failed502);
+    await screen.findByText("사진 1장을 읽지 못했어요");
+    expect(await screen.findByRole("button", { name: "짧게" })).toBeEnabled();
+    expect(button("직접 적기")).toBeEnabled();
+    await userEvent.click(button("빼기"));
+    expect(button("짧게")).toBeEnabled();
   });
   it("saves a refined card, edited as its 칸, as it then reads", async () => {
     allowRefining({});
@@ -1369,8 +2103,7 @@ describe("the refining of cards made", () => {
     expect(button("나누기"), "the one pressed keeps the focus").toHaveFocus();
     expect(button("나누기")).toHaveAttribute("aria-disabled", "true");
     expect(button("나누기"), "which a disabled button loses").toBeEnabled();
-    for (const other of ["더 쉽게", "짧게", "더 만들기", "직접 요청"])
-      expect(button(other)).toBeDisabled();
+    for (const other of ["짧게", "더 만들기", "직접 요청"]) expect(button(other)).toBeDisabled();
     expect(cardButton("수도").closest("[inert]"), "nor can a card be pressed").not.toBeNull();
     await userEvent.click(button("그만하기"));
     await heading("카드 2장을 만들었어요");
@@ -1379,6 +2112,41 @@ describe("the refining of cards made", () => {
     expect(button("카드 2장 추가")).toBeEnabled();
     expect(bar()).toBeInTheDocument();
     expect(cardButton("수도")).toHaveAccessibleName("수도, 서울, 편집");
+  });
+  it("says when to try again while the function still ends the one 그만하기 stopped, sending nothing unasked", async () => {
+    allowRefining({});
+    answer(found());
+    const sent: number[] = [];
+    server.use(
+      http.post(`${supabaseUrl}/functions/v1/assistant/refine`, () => {
+        sent.push(sent.length + 1);
+        return sent.length === 1
+          ? new Promise<never>(() => undefined)
+          : HttpResponse.json({ error: "busy" }, { status: 429 });
+      }),
+    );
+    const wait = "앞에서 하던 일이 아직 끝나지 않았어요. 1~2분 뒤에 다시 시도해 주세요";
+    await choose(1);
+    await heading("카드 2장을 만들었어요");
+    await userEvent.click(await screen.findByRole("button", { name: "나누기" }));
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    await userEvent.click(button("그만하기"));
+    expect(screen.queryByText(wait)).not.toBeInTheDocument();
+    await userEvent.click(button("나누기"));
+    await heading("지금은 바꾸지 못했어요");
+    expect(screen.getByText(wait)).toBeInTheDocument();
+    expect(sent).toHaveLength(2);
+    await userEvent.click(button("다시 시도"));
+    await waitFor(() => {
+      expect(sent).toHaveLength(3);
+    });
+    expect(await screen.findByText(wait)).toBeInTheDocument();
+    await userEvent.click(button("더 만들기"));
+    await heading("지금은 더 만들지 못했어요");
+    expect(screen.getByText(wait)).toBeInTheDocument();
+    expect(button("카드 2장 추가"), "the cards stay as they are").toBeEnabled();
   });
   it("makes more cards of the photo chosen, sending the bytes it was read from", async () => {
     allowRefining({});
@@ -1465,7 +2233,7 @@ describe("the refining of cards made", () => {
     }));
     await choose(1);
     await heading("카드 2장을 만들었어요");
-    await userEvent.click(await screen.findByRole("button", { name: "더 쉽게" }));
+    await userEvent.click(await screen.findByRole("button", { name: "짧게" }));
     expect(await screen.findByText("이 카드들은 더 고칠 수 없어요")).toBeInTheDocument();
     expect(screen.getByText("카드를 누르면 직접 편집할 수 있어요")).toBeInTheDocument();
     expect(bar()).not.toBeInTheDocument();
@@ -1557,6 +2325,18 @@ describe("a photo read again", () => {
     expect(screen.getByText("못 읽은 글씨가 1곳 있어요")).toBeInTheDocument();
     expect(again(), "taking it back gives no other time").not.toBeInTheDocument();
   });
+  it("keeps every card and lets go of the list on an error nobody foresaw", async () => {
+    allowRereading({});
+    rereadWith({ unread }, read);
+    await choose(1);
+    await heading("카드 2장을 만들었어요");
+    vi.spyOn(candidates, "parseCandidates").mockImplementationOnce(() => {
+      throw new Error("unforeseen");
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "다시 읽기" }));
+    await heading("지금은 다시 읽지 못했어요");
+    expect(button("카드 2장 추가")).toBeEnabled();
+  });
   it("is offered under the whole photo where everything was read, and adds no card meanwhile", async () => {
     allowRereading({});
     const { promise: held, resolve: release } = Promise.withResolvers<void>();
@@ -1585,7 +2365,7 @@ describe("a photo read again", () => {
   it.each([
     [502, "model_error", "지금은 다시 읽지 못했어요", "다시 시도", true],
     [410, "reread_expired", "만든 지 하루가 지난 카드라 다시 읽을 수 없어요", "확인", false],
-    [409, "reread_done", "이 사진은 다시 읽을 수 없어요", "확인", false],
+    [409, "reread_done", "이 사진은 이제 다시 읽을 수 없어요", "확인", false],
   ])("keeps every card after a %i %s, saying so", async (status, error, message, action, left) => {
     allowRereading({});
     rereadWith({ unread }, { status, body: { error } });
@@ -1599,18 +2379,39 @@ describe("a photo read again", () => {
     expect(cardButton("수도")).toBeInTheDocument();
     expect(button("카드 2장 추가")).toBeEnabled();
   });
+  it("is not tried again while the cards are saved", async () => {
+    allowRereading({});
+    rereadWith({ unread }, { status: 502, body: { error: "model_error" } });
+    await choose(1);
+    await userEvent.click(await screen.findByRole("button", { name: "다시 읽기" }));
+    await heading("지금은 다시 읽지 못했어요");
+    expect(button("다시 시도")).toBeEnabled();
+    const { promise, resolve } = Promise.withResolvers<null>();
+    server.use(
+      http.all(`${supabaseUrl}/rest/v1/*`, async () => {
+        await promise;
+      }),
+    );
+    await userEvent.click(button("카드 2장 추가"));
+    await screen.findByRole("button", { name: "저장 중" });
+    expect(button("다시 시도")).toBeDisabled();
+    resolve(null);
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+  });
   it("tells why it could not over what a refinement did before it, which stands again after", async () => {
     allowRereading({});
     allowRefining({});
     rereadWith({ unread }, { status: 409, body: { error: "reread_done" } });
     refineWith((cards) => ({ body: { changed: [rewritten(cards, "대한민국의 서울")] } }));
     await choose(1);
-    await userEvent.click(await screen.findByRole("button", { name: "더 쉽게" }));
-    await heading("1장을 쉽게 바꿨어요");
+    await userEvent.click(await screen.findByRole("button", { name: "짧게" }));
+    await heading("1장을 짧게 바꿨어요");
     await userEvent.click(await screen.findByRole("button", { name: "다시 읽기" }));
-    await heading("이 사진은 다시 읽을 수 없어요");
+    await heading("이 사진은 이제 다시 읽을 수 없어요");
     await userEvent.click(button("확인"));
-    await heading("1장을 쉽게 바꿨어요");
+    await heading("1장을 짧게 바꿨어요");
     expect(button("되돌리기")).toBeInTheDocument();
   });
   it("says when the month's are used up under the whole photo, and offers it not at all in the list", async () => {
@@ -1620,9 +2421,12 @@ describe("a photo read again", () => {
     await heading("카드 2장을 만들었어요");
     await settle();
     expect(again()).not.toBeInTheDocument();
+    const why = () => screen.queryAllByText(/^이번 달 다시 읽기를 다 썼어요/u);
+    // The photo's panel over the cards says it too.
+    expect(why()).toHaveLength(1);
     await userEvent.click(button("원본 사진"));
     expect(again()).toBeDisabled();
-    expect(screen.getByText(/^이번 달 다시 읽기를 다 썼어요/u)).toBeInTheDocument();
+    expect(why()).toHaveLength(2);
   });
 });
 
@@ -1643,9 +2447,8 @@ describe("whose import it is", () => {
     const photos = answerByPhoto();
     const view = renderTree(at(`/decks/${deck.id}`));
     await addByHand();
-    fireEvent.change(screen.getByLabelText("앨범에서 고르기", { selector: "input" }), {
-      target: { files: Array.from({ length: count }, () => new File([], "photo.jpg")) },
-    });
+    await pickPhotos(Array.from({ length: count }, (_, at) => new File([], `${String(at)}.jpg`)));
+    await makeCards();
     await waitFor(() => {
       expect(photos.sent).toHaveLength(Math.min(count, 3));
     });
@@ -1685,6 +2488,39 @@ describe("whose import it is", () => {
       true,
     ]);
   });
+  it("takes the photos gathered with it, before any was sent", async () => {
+    const photos = answerByPhoto();
+    const view = renderTree(at(`/decks/${deck.id}`));
+    await addByHand();
+    await pickPhotos([new File([], "photo.jpg")]);
+    await heading("사진 1장");
+    await settle();
+    setRequestCookies([]);
+    view.rerender(at("/login"));
+    nothingLeft();
+    setRequestCookies(await signedInCookies(otherUser));
+    view.rerender(at("/"));
+    await settle();
+    nothingLeft();
+    expect(photos.sent).toEqual([]);
+  });
+  it.each([
+    ["once the tab is seen again", true],
+    ["as cards are asked for, sending none", false],
+  ])("takes the photos gathered with it for another user signed in since, %s", async (_, seen) => {
+    const photos = answerByPhoto();
+    renderTree(at(`/decks/${deck.id}`));
+    await addByHand();
+    await pickPhotos([new File([], "photo.jpg")]);
+    await heading("사진 1장");
+    await settle();
+    setRequestCookies(await signedInCookies(otherUser));
+    if (seen) document.dispatchEvent(new Event("visibilitychange"));
+    else await makeCards();
+    await waitFor(nothingLeft);
+    await settle();
+    expect(photos.sent).toEqual([]);
+  });
   it("goes once the tab is seen again with another user signed in", async () => {
     const { photos } = await begin(2);
     setRequestCookies(await signedInCookies(otherUser));
@@ -1707,7 +2543,7 @@ describe("whose import it is", () => {
     nothingLeft();
   });
   it.each([
-    ["refining", "더 쉽게"],
+    ["refining", "짧게"],
     ["reading again", "다시 읽기"],
   ])("ends with a %s that would go as another user signed in since", async (_, name) => {
     const set = "6c1f7e0a-0000-4000-8000-000000000001";
@@ -1728,9 +2564,8 @@ describe("whose import it is", () => {
     const sent = answer({ body: { cards: [{ ...card, front: "하나" }], set_id: set, unread } });
     renderTree(at(`/decks/${deck.id}`));
     await addByHand();
-    fireEvent.change(screen.getByLabelText("앨범에서 고르기", { selector: "input" }), {
-      target: { files: [new File([], "photo.jpg")] },
-    });
+    await pickPhotos([new File([], "photo.jpg")]);
+    await makeCards();
     const press = await screen.findByRole("button", { name });
     setRequestCookies(await signedInCookies(otherUser));
     await userEvent.click(press);
@@ -1739,14 +2574,18 @@ describe("whose import it is", () => {
   });
   it("sends nothing while the server cannot say who starts it, nor for a user found later, until tried again", async () => {
     const sent = answer({ body: { cards: [{ ...card, front: "하나" }] } });
-    server.use(http.get(`${supabaseUrl}/auth/v1/user`, () => HttpResponse.error(), { once: true }));
+    let answers = false;
+    server.use(
+      // Once it answers, the request goes on to Supabase Auth's own handler.
+      http.get(`${supabaseUrl}/auth/v1/user`, () => (answers ? undefined : HttpResponse.error())),
+    );
     renderTree(at(`/decks/${deck.id}`));
     await addByHand();
-    fireEvent.change(screen.getByLabelText("앨범에서 고르기", { selector: "input" }), {
-      target: { files: [new File([], "photo.jpg")] },
-    });
+    await pickPhotos([new File([], "photo.jpg")]);
+    await makeCards();
     const again = await screen.findByRole("button", { name: "다시 시도" });
     expect(document.body).toHaveTextContent("인터넷에 연결되지 않았어요");
+    answers = true;
     setRequestCookies(await signedInCookies(otherUser));
     document.dispatchEvent(new Event("visibilitychange"));
     await settle();

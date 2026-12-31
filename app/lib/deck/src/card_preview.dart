@@ -32,7 +32,6 @@ class CardPreview extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.circular(AppRadius.card),
-        boxShadow: AppShadow.card(colors),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: minHeight),

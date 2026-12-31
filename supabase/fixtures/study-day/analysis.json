@@ -1,0 +1,334 @@
+{
+  "note": "What the 분석 screen computes, for the app and the web. Times are Asia/Seoul, or in the case's 'timeZone', whose 'offsets' give the hours from UTC from each instant on. A series answers its card at noon on the day of each letter from 'from': k know, d don't know, . none; each takes 5 seconds. 'ahead' is the cards the next days are expected to hold, which ahead.json covers. A card with 'count' stands for that many like it.",
+  "cases": [
+    {
+      "name": "a month of study",
+      "ahead": [1, 0, 16, 0, 0, 0, 0],
+      "now": "2027-01-20T12:00:00+09:00",
+      "cards": [
+        {
+          "id": "a1",
+          "deck": "history",
+          "progress": "learning",
+          "recall": 0.95
+        },
+        {
+          "id": "a2",
+          "deck": "history",
+          "progress": "learning",
+          "recall": 0.5
+        },
+        {
+          "id": "b1",
+          "deck": "english",
+          "progress": "mastered",
+          "recall": 0.92
+        },
+        {
+          "id": "b2",
+          "deck": "english",
+          "progress": "mastered",
+          "recall": 0.9
+        },
+        {
+          "id": "c",
+          "count": 14,
+          "deck": "law",
+          "progress": "learning",
+          "recall": 0.9
+        },
+        { "id": "new", "deck": "law", "progress": "fresh" }
+      ],
+      "series": [
+        {
+          "card": "a1",
+          "from": "2027-01-01",
+          "answers": "kkkdkkkkdkkkkkdkkkkk"
+        },
+        { "card": "a2", "from": "2027-01-05", "answers": "kkdkdkkdkkkdkkkk" },
+        {
+          "card": "b1",
+          "from": "2027-01-01",
+          "answers": "kkkkkkkkkkkkkkkkkkkk"
+        },
+        {
+          "card": "b2",
+          "from": "2027-01-01",
+          "answers": "kkkkkkkkkkdkkkkkkkkk"
+        },
+        { "card": "deleted", "from": "2026-12-01", "answers": "kdddd" }
+      ],
+      "answers": [
+        {
+          "card": "a1",
+          "at": "2027-01-15T12:05:00+09:00",
+          "know": false,
+          "seconds": 5
+        },
+        {
+          "card": "a2",
+          "at": "2027-01-18T12:05:00+09:00",
+          "know": true,
+          "seconds": 100
+        },
+        {
+          "card": "deleted",
+          "at": "2026-12-10T03:59:00+09:00",
+          "know": true,
+          "seconds": 5
+        }
+      ],
+      "expect": {
+        "stuck": [{ "deck": "history", "reviews": 34, "known": 27 }],
+        "judged": true,
+        "wrong": [
+          { "card": "a2", "days": 4, "last": "2027-01-16" },
+          { "card": "a1", "days": 3, "last": "2027-01-15" }
+        ],
+        "remembered": 16,
+        "reviewed": 18,
+        "mastered": 2,
+        "learning": 16,
+        "fresh": 1,
+        "fading": 1,
+        "upcoming": [1, 0, 16, 0, 0, 0, 0],
+        "studied": {
+          "2027-01-20": { "cards": 4, "seconds": 20 },
+          "2027-01-18": { "cards": 4, "seconds": 50 },
+          "2026-12-09": { "cards": 1, "seconds": 5 },
+          "2026-12-01": { "cards": 1, "seconds": 5 }
+        },
+        "weekSeconds": 90,
+        "lastWeekSeconds": 145,
+        "firstAnswer": "2026-12-01",
+        "firstWeek": false,
+        "suggestion": { "stuck": "history", "busy": "2027-01-23" }
+      }
+    },
+    {
+      "name": "just short of each threshold",
+      "ahead": [30, 30, 30, 30, 30, 30, 42],
+      "now": "2027-01-20T12:00:00+09:00",
+      "cards": [
+        { "id": "x1", "deck": "x", "progress": "learning", "recall": 0.9 },
+        { "id": "x2", "deck": "x", "progress": "learning", "recall": 0.9 },
+        {
+          "id": "d21",
+          "count": 30,
+          "deck": "y",
+          "progress": "learning",
+          "recall": 0.9
+        },
+        {
+          "id": "d22",
+          "count": 30,
+          "deck": "y",
+          "progress": "learning",
+          "recall": 0.9
+        },
+        {
+          "id": "d23",
+          "count": 30,
+          "deck": "y",
+          "progress": "learning",
+          "recall": 0.9
+        },
+        {
+          "id": "d24",
+          "count": 30,
+          "deck": "y",
+          "progress": "learning",
+          "recall": 0.9
+        },
+        {
+          "id": "d25",
+          "count": 30,
+          "deck": "y",
+          "progress": "learning",
+          "recall": 0.9
+        },
+        {
+          "id": "d26",
+          "count": 30,
+          "deck": "y",
+          "progress": "learning",
+          "recall": 0.9
+        },
+        {
+          "id": "d27",
+          "count": 42,
+          "deck": "y",
+          "progress": "learning",
+          "recall": 0.9
+        }
+      ],
+      "series": [
+        { "card": "x1", "from": "2027-01-05", "answers": "kkkdkkkkkdkkkkkk" },
+        { "card": "x2", "from": "2027-01-05", "answers": "kkkkkdkkkkkkkkkk" }
+      ],
+      "answers": [],
+      "expect": {
+        "stuck": [],
+        "judged": true,
+        "wrong": [],
+        "remembered": 202,
+        "reviewed": 224,
+        "mastered": 0,
+        "learning": 224,
+        "fresh": 0,
+        "fading": 0,
+        "upcoming": [30, 30, 30, 30, 30, 30, 42],
+        "studied": { "2027-01-20": { "cards": 2, "seconds": 10 } },
+        "weekSeconds": 30,
+        "lastWeekSeconds": 70,
+        "firstAnswer": "2027-01-05",
+        "firstWeek": false,
+        "suggestion": null
+      }
+    },
+    {
+      "name": "the first week",
+      "ahead": [1, 0, 0, 0, 0, 0, 0],
+      "now": "2027-01-20T12:00:00+09:00",
+      "cards": [
+        {
+          "id": "a1",
+          "deck": "history",
+          "progress": "learning",
+          "recall": 0.9
+        }
+      ],
+      "series": [{ "card": "a1", "from": "2027-01-14", "answers": "kdddddd" }],
+      "answers": [],
+      "expect": {
+        "stuck": [],
+        "judged": false,
+        "wrong": [{ "card": "a1", "days": 6, "last": "2027-01-20" }],
+        "remembered": 1,
+        "reviewed": 1,
+        "mastered": 0,
+        "learning": 1,
+        "fresh": 0,
+        "fading": 0,
+        "upcoming": [1, 0, 0, 0, 0, 0, 0],
+        "studied": { "2027-01-14": { "cards": 1, "seconds": 5 } },
+        "weekSeconds": 15,
+        "lastWeekSeconds": 20,
+        "firstAnswer": "2027-01-14",
+        "firstWeek": true,
+        "suggestion": null
+      }
+    },
+    {
+      "name": "no answer",
+      "ahead": [0, 0, 0, 0, 0, 0, 0],
+      "now": "2027-01-20T12:00:00+09:00",
+      "cards": [{ "id": "new", "deck": "law", "progress": "fresh" }],
+      "series": [],
+      "answers": [],
+      "expect": {
+        "stuck": [],
+        "judged": false,
+        "wrong": [],
+        "remembered": 0,
+        "reviewed": 0,
+        "mastered": 0,
+        "learning": 0,
+        "fresh": 1,
+        "fading": 0,
+        "upcoming": [0, 0, 0, 0, 0, 0, 0],
+        "studied": {},
+        "weekSeconds": 0,
+        "lastWeekSeconds": null,
+        "firstAnswer": null,
+        "firstWeek": false,
+        "suggestion": null
+      }
+    },
+    {
+      "name": "the night the clocks change in New York",
+      "ahead": [1, 0, 0, 0, 0, 0, 0],
+      "timeZone": "America/New_York",
+      "offsets": [
+        ["2027-01-01T00:00:00Z", -5],
+        ["2027-03-14T07:00:00Z", -4]
+      ],
+      "now": "2027-03-16T12:00:00-04:00",
+      "cards": [
+        {
+          "id": "a1",
+          "deck": "history",
+          "progress": "learning",
+          "recall": 0.9
+        },
+        {
+          "id": "a2",
+          "deck": "history",
+          "progress": "learning",
+          "recall": 0.9
+        }
+      ],
+      "series": [],
+      "answers": [
+        {
+          "card": "a1",
+          "at": "2027-03-13T12:00:00-05:00",
+          "know": true,
+          "seconds": 5
+        },
+        {
+          "card": "a1",
+          "at": "2027-03-14T03:59:00-04:00",
+          "know": false,
+          "seconds": 5
+        },
+        {
+          "card": "a1",
+          "at": "2027-03-14T04:00:00-04:00",
+          "know": true,
+          "seconds": 5
+        },
+        {
+          "card": "a2",
+          "at": "2027-03-13T04:00:00-05:00",
+          "know": true,
+          "seconds": 5
+        },
+        {
+          "card": "a2",
+          "at": "2027-03-15T03:59:00-04:00",
+          "know": false,
+          "seconds": 5
+        },
+        {
+          "card": "a2",
+          "at": "2027-03-15T04:00:00-04:00",
+          "know": true,
+          "seconds": 5
+        }
+      ],
+      "expect": {
+        "stuck": [],
+        "judged": false,
+        "wrong": [],
+        "remembered": 2,
+        "reviewed": 2,
+        "mastered": 0,
+        "learning": 2,
+        "fresh": 0,
+        "fading": 0,
+        "upcoming": [1, 0, 0, 0, 0, 0, 0],
+        "studied": {
+          "2027-03-13": { "cards": 2, "seconds": 15 },
+          "2027-03-14": { "cards": 2, "seconds": 10 },
+          "2027-03-15": { "cards": 1, "seconds": 5 }
+        },
+        "weekSeconds": 5,
+        "lastWeekSeconds": 25,
+        "firstAnswer": "2027-03-13",
+        "firstWeek": true,
+        "suggestion": null
+      }
+    }
+  ]
+}

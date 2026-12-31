@@ -14,6 +14,7 @@ export const retrievability: (a: number, b: number, c: bigint) => void;
 export const reviewCard: (a: number, b: number, c: number, d: bigint, e: number, f: number) => void;
 export const reviewNewCard: (a: number, b: number, c: bigint, d: number, e: number) => void;
 export const schedule: (a: number, b: number, c: number, d: number, e: number) => void;
+export const studyAhead: (a: number, b: number, c: number) => void;
 export const todaysList: (a: number, b: number, c: number, d: bigint, e: bigint) => void;
 export const __wbindgen_export: (a: number, b: number) => number;
 export const __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;

@@ -19,7 +19,7 @@ final _spanish = publicDeck(
   ownerName: 'Dee',
   description: 'Animals',
   cards: 3,
-  copies: 2,
+  users: 12,
 );
 
 /// Spanish, with three cards, one of whose keys the user's "Mine" holds.
@@ -110,7 +110,9 @@ void main() {
     (tester) async {
       final app = await _openSpanish(tester);
 
-      expect(shownText('Dee · 3 cards · copied 2 times'), findsOneWidget);
+      for (final fact in ['Dee', '3 cards', '12 using it']) {
+        expect(shownText(fact), findsOneWidget);
+      }
       expect(shownText('Animals'), findsOneWidget);
       for (final text in ['perro', 'dog', 'gato', 'cat', 'pez', 'fish']) {
         expect(shownText(text), findsOneWidget, reason: text);
@@ -206,7 +208,7 @@ void main() {
       );
       await app.tapText('Add');
 
-      expect(find.text('Added 3 cards to "Spanish"'), findsOneWidget);
+      expect(shownText('Added 3 cards to "Spanish"'), findsOneWidget);
       expect(await app.cardsOf('Spanish'), [
         ('perro', 'dog', CardSource.copy),
         ('gato', 'cat', CardSource.copy),
@@ -262,16 +264,14 @@ void main() {
         await app.tap(find.text('Mine').last);
         expect(
           tester
-              .widget<RadioListTile<DuplicateChoice>>(
-                find.widgetWithText(RadioListTile<DuplicateChoice>, 'Skip'),
-              )
-              .value,
-          DuplicateChoice.skip,
+              .widget<AppListRow>(widgetWithShownText(AppListRow, 'Skip'))
+              .selected,
+          isTrue,
         );
         await app.tapText(option);
         await app.tapText('Add');
 
-        expect(find.textContaining('to "Mine"'), findsOneWidget);
+        expect(shownTextContaining('to "Mine"'), findsOneWidget);
         expect(await app.cardsOf('Mine'), expected);
         await app.close();
       },
@@ -318,7 +318,7 @@ void main() {
     await app.tapText('Spam');
     await app.tap(report);
 
-    expect(find.text("Reported. We'll review it."), findsOneWidget);
+    expect(shownText("Reported. We'll review it."), findsOneWidget);
     expect(app.server.reports, [(_spanish.id, ReportReason.spam)]);
     // Snack bars queue; the first leaves before the second shows.
     await tester.pump(const Duration(seconds: 5));
@@ -327,13 +327,13 @@ void main() {
     await app.deckMenu('Report note');
     await app.tapText('Other');
     await app.tap(widgetWithShownText(FilledButton, 'Report'));
-    expect(find.text("You've already reported this note."), findsOneWidget);
+    expect(shownText("You've already reported this note."), findsOneWidget);
     expect(app.server.reports, hasLength(1));
     await app.close();
   });
 
   for (final (label, reason) in [
-    ('Minors or sexual content', ReportReason.sexual),
+    ('Sexual content or child safety', ReportReason.sexual),
     ('Spam', ReportReason.spam),
   ]) {
     testWidgets('the report choice "$label" is sent as $reason', (
@@ -342,6 +342,7 @@ void main() {
       final app = await _openSpanish(tester);
 
       await app.deckMenu('Report note');
+      expect(shownText('Wrong content'), findsNothing);
       await app.tapText(label);
       await app.tap(widgetWithShownText(FilledButton, 'Report'));
 
@@ -365,9 +366,9 @@ void main() {
       expect(shownText('Block Dee?'), findsOneWidget);
       await app.tapText('Block');
 
-      expect(find.text('Blocked Dee.'), findsOneWidget);
-      expect(find.text('Spanish'), findsNothing);
-      expect(find.text('German'), findsOneWidget);
+      expect(shownText('Blocked Dee.'), findsOneWidget);
+      expect(shownText('Spanish'), findsNothing);
+      expect(shownText('German'), findsOneWidget);
       expect(app.server.blocked, {_spanish.owner});
       await app.close();
     },

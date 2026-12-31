@@ -44,8 +44,12 @@ export async function rereadPhoto(
 ): Promise<PhotoPart | { failure: RereadFailure } | "otherUser" | null> {
   for await (const answer of answersTo(`/api/photo-cards?reread=${set}`, upload, owner, signal)) {
     if ("status" in answer && isOtherUser(answer.status, answer.body)) return "otherUser";
-    const part = "lost" in answer || answer.status !== 200 ? null : parsePart(answer.body, false);
-    return part ?? { failure: failureOf(answer) };
+    try {
+      const part = "lost" in answer || answer.status !== 200 ? null : parsePart(answer.body, false);
+      return part ?? { failure: failureOf(answer) };
+    } catch {
+      return { failure: "passing" };
+    }
   }
   return null;
 }
@@ -69,7 +73,10 @@ function failureOf(answer: PhotoAnswer): RereadFailure {
 }
 
 /** The message a user reads for [failure]; the cards there are stay whatever it is. */
-export function describeRereadFailure(failure: RereadFailure): string {
+export function describeRereadFailure(
+  failure: RereadFailure,
+  noun: "사진" | "쪽" = "사진",
+): string {
   switch (failure) {
     case "passing":
       return "지금은 다시 읽지 못했어요";
@@ -80,20 +87,12 @@ export function describeRereadFailure(failure: RereadFailure): string {
     case "expired":
       return "만든 지 하루가 지난 카드라 다시 읽을 수 없어요";
     case "noCards":
-      return "다시 읽었지만 배울 내용을 찾지 못했어요";
+      return "다시 읽었지만 카드를 찾지 못했어요";
     case "monthUsed":
       return "이번 달 다시 읽기를 다 썼어요";
     case "dayUsed":
       return "오늘 다시 읽기를 다 썼어요";
     case "refused":
-      return "이 사진은 다시 읽을 수 없어요";
+      return `이 ${noun}은 이제 다시 읽을 수 없어요`;
   }
-}
-
-/** The day the month's rereads start again after [now], as the service counts months: in Seoul. */
-export function nextMonthStart(now: Date): string {
-  const month = Number(
-    new Intl.DateTimeFormat("en", { month: "numeric", timeZone: "Asia/Seoul" }).format(now),
-  );
-  return `${String((month % 12) + 1)}월 1일`;
 }

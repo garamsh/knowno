@@ -1,9 +1,10 @@
 /**
  * Parses the request body: one base64 image of a supported type, optional language hints, and the
- * cursor of a request that goes on reading the photo (ADR 0138).
+ * cursor of a request that goes on reading the photo (ADR 0138) or the set of one that reads it
+ * again (ADR 0315).
  */
 
-import { type ImageType, imageTypeOf, pixelsOnly } from "../_shared/pixels.ts";
+import { type Image, readImage } from "../_shared/pixels.ts";
 import {
   type Cursor,
   decodeCursor,
@@ -14,12 +15,6 @@ export const MAX_IMAGE_BYTES = 6 * 1024 * 1024;
 // Base64 of the largest image and the longest cursor, plus room for the JSON around them.
 const MAX_BODY_BYTES = Math.ceil(MAX_IMAGE_BYTES / 3) * 4 + MAX_CURSOR_LENGTH +
   64 * 1024;
-
-/**
- * An image whose decoded size and type have been checked, holding its pixels, their colours and its
- * orientation alone (ADR 0298); `base64` is never logged or stored.
- */
-export type Image = { readonly type: ImageType; readonly base64: string };
 
 /** A BCP 47 language tag, such as `en` or `ko`, for one side of the deck. */
 export type LanguageTag = string & { readonly __brand: "LanguageTag" };
@@ -36,6 +31,8 @@ export type ExtractRequest = {
   readonly unread: boolean;
   /** Where to go on reading the photo from, or null for its first read. */
   readonly cursor: Cursor | null;
+  /** The set of cards to make anew by reading its photo again (ADR 0315), or null to make new ones. */
+  readonly reread: string | null;
   /**
    * The AI configuration an admin's trial names (ADR 0162), or null for the one the caller's plan
    * serves; the server serves a named one to an admin only.
@@ -50,6 +47,7 @@ export type ParsedRequest =
   | { readonly ok: false; readonly failure: RequestFailure };
 
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LANGUAGE_TAG = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
 
 /** Reads at most the body size an accepted image can take, and parses it. */
@@ -100,26 +98,24 @@ export async function parseRequest(
       Number.isSafeInteger(configuration) &&
       configuration > 0)
   ) return refuse("bad_request");
+  const reread = value.reread ?? null;
+  if (
+    reread !== null &&
+    !(typeof reread === "string" && UUID.test(reread) && cursor === null &&
+      configuration === null)
+  ) return refuse("bad_request");
   return {
     ok: true,
-    request: { image, languages, unread, cursor, configuration },
+    request: { image, languages, unread, cursor, reread, configuration },
   };
 }
 
-/** The image [base64] holds, null for one that is not a whole JPEG, PNG or WebP file. */
-function readImage(base64: string): Image | null {
-  const binary = atob(base64);
-  const file = new Uint8Array(binary.length);
-  for (let at = 0; at < file.length; at++) file[at] = binary.charCodeAt(at);
-  const type = imageTypeOf(file);
-  const bytes = type && pixelsOnly(file, type);
-  if (!bytes) return null;
-  let pixels = "";
-  // `String.fromCharCode` takes its bytes as arguments, which a whole photo is too many of.
-  for (let at = 0; at < bytes.length; at += 0x8000) {
-    pixels += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
-  }
-  return { type, base64: btoa(pixels) };
+/** The bytes of [image], which are its pixels, colours and orientation as the model is sent them. */
+export function imageBytes(image: Image): Uint8Array<ArrayBuffer> {
+  const binary = atob(image.base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
 }
 
 function parseLanguages(value: unknown): LanguageHints | null {

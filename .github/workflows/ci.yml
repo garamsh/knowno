@@ -23,13 +23,18 @@ concurrency:
 # set; the required checks, `ci (ubuntu)` and `ci (macos)`, report those. A verdict fails when a job
 # it waits on failed, was cancelled or was skipped with a target selected for it.
 #
-# At most 14 runners are used at once: each job of these checks is in one of 14 concurrency groups, the
-# lanes, which run one job at a time and queue the rest (queue: max). A job added to these checks
-# takes one of the lanes. docs/architecture/ci.md lists them. Deploy and release jobs are in none.
+# The long jobs use at most 12 runners at once: each test and build is in one of 12 concurrency groups,
+# the lanes, which run one job at a time and queue the rest (queue: max). A long job added to these
+# checks takes one of the lanes. docs/architecture/ci.md lists them. The short jobs (changes, lint-repo
+# and the verdicts) are in none, so that one waiting for a runner holds no other run; deploy and
+# release jobs are in none either.
 #
-# A draft pull request runs no check. Its two required checks fail instead of being skipped, since
-# GitHub counts a skipped check as passed, and the skipped one would stay the commit's latest from
-# the draft's end until the new run's verdicts exist.
+# A draft pull request runs no check. Turned into a draft, its two required checks fail instead of
+# being skipped, since GitHub counts a skipped check as passed, and the skipped one would stay the
+# commit's latest from the draft's end until the new run's verdicts exist. A draft's other events,
+# a push among them, report under the names with `draft` in them instead, which nothing requires: the
+# required checks then have no result, which blocks as a failure does, and a run that the draft's
+# end cancels leaves no failed required check on the head.
 #
 # Each job installs only the tools its target runs. The scripts in scripts/ skip a step whose tool
 # is missing, and say so, on a contributor's machine; where CI is set, as GitHub sets it, they fail
@@ -49,7 +54,6 @@ env:
 
 jobs:
   changes:
-    concurrency: { group: lane-gate, queue: max, cancel-in-progress: false }
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     outputs:
@@ -153,7 +157,6 @@ jobs:
               - 'scripts/web.ts'
 
   lint-repo:
-    concurrency: { group: lane-verdict, queue: max, cancel-in-progress: false }
     name: make lint-repo
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
@@ -330,8 +333,7 @@ jobs:
       - run: make build BUILD=ios
 
   ubuntu:
-    concurrency: { group: lane-verdict, queue: max, cancel-in-progress: false }
-    name: ci (ubuntu)
+    name: ${{ github.event.pull_request.draft && github.event.action != 'converted_to_draft' && 'ci (ubuntu, draft)' || 'ci (ubuntu)' }}
     needs: [changes, lint-repo, checks]
     if: ${{ always() && github.event_name == 'pull_request' }}
     runs-on: ubuntu-24.04
@@ -342,10 +344,12 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
           DRAFT: ${{ github.event.pull_request.draft }}
+          ACTION: ${{ github.event.action }}
         run: |
           if [ "$DRAFT" = true ]; then
             echo 'a draft runs no check; they run when it is marked ready for review' | tee -a "$GITHUB_STEP_SUMMARY" >&2
-            exit 1
+            if [ "$ACTION" = converted_to_draft ]; then exit 1; fi
+            exit 0
           fi
           echo "$NEEDS" | jq -r --argjson all "$ALL_TARGETS" '
             (.changes.outputs.targets // "" | if . == "" then [] else fromjson end) as $targets
@@ -365,8 +369,7 @@ jobs:
           fi
 
   macos:
-    concurrency: { group: lane-verdict, queue: max, cancel-in-progress: false }
-    name: ci (macos)
+    name: ${{ github.event.pull_request.draft && github.event.action != 'converted_to_draft' && 'ci (macos, draft)' || 'ci (macos)' }}
     needs: [changes, ios]
     if: ${{ always() && github.event_name == 'pull_request' }}
     # It only reads ios's result; the build itself is on macos-26.

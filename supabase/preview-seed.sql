@@ -48,6 +48,9 @@ insert into public.decks (id, user_id, name, created_at, updated_at, deleted_at,
   ('5eed0000-0000-4000-8000-0000000000d5', '5eed0000-0000-4000-8000-0000000000a1', '광합성', now() - interval '12 days',
    now() - interval '12 days', null, 'private', null, null, 'leaf', 'green', null);
 
+-- The public deck used by enough people for its number to be shown.
+insert into public.deck_user_counts (deck_id, users) values ('5eed0000-0000-4000-8000-0000000000d3', 12);
+
 -- One card of each block type, a templated card, an imported card, a copy, and a tombstone.
 insert into public.cards (id, user_id, deck_id, front, back, card_key, source, created_at, updated_at, deleted_at,
                           origin_deck_id, template, template_version) values
@@ -116,6 +119,13 @@ update public.decks set copy_count = 1 where id = '5eed0000-0000-4000-8000-00000
 
 insert into public.deck_reports (deck_id, reporter_id, reason) values
   ('5eed0000-0000-4000-8000-0000000000d4', '5eed0000-0000-4000-8000-0000000000a1', 'spam');
+
+-- A card report is refused before this day.
+update private.triage_settings set card_reports_from = '2026-01-01 00:00+09';
+insert into public.card_reports (reporter_id, reason, front, back) values
+  ('5eed0000-0000-4000-8000-0000000000a1', 'other',
+   '[{"type":"text","v":1,"payload":{"text":"run"}}]',
+   '[{"type":"text","v":1,"payload":{"text":"달리다"}}]');
 
 insert into public.user_blocks (blocker_id, blocked_id) values
   ('5eed0000-0000-4000-8000-0000000000a1', '5eed0000-0000-4000-8000-0000000000a4');
@@ -188,6 +198,16 @@ select '5eed0000-0000-4000-8000-0000000000a5', 'pro', null, '5eed0000-0000-4000-
 from private.plan_versions where plan = 'pro';
 insert into private.user_plans_before_versions (user_id, plan, ends_at, granted_by, granted_at) values
   ('5eed0000-0000-4000-8000-0000000000a2', 'pro', null, '5eed0000-0000-4000-8000-0000000000a3', now() - interval '20 days');
+-- A gift of Plus days still running and a gift of photos taken back.
+insert into private.gifts
+  (user_id, kind, amount, starts_at, ends_at, version_id, reason, request_id, given_by, seen_at)
+select '5eed0000-0000-4000-8000-0000000000a4', 'plus', 7, now() - interval '1 day', now() + interval '6 days', max(id),
+  'Seed gift of days', gen_random_uuid(), '5eed0000-0000-4000-8000-0000000000a3', now()
+from private.plan_versions where plan = 'pro';
+insert into private.gifts
+  (user_id, kind, amount, starts_at, ends_at, reason, request_id, given_by, revoked_at) values
+  ('5eed0000-0000-4000-8000-0000000000a1', 'photos', 20, now() - interval '2 days', now() + interval '20 days',
+   'Seed gift of photos', gen_random_uuid(), '5eed0000-0000-4000-8000-0000000000a3', now() - interval '1 day');
 
 -- Three photos, each recorded with the plan, model and prompt version that served it.
 with usage as (
@@ -274,6 +294,43 @@ from private.assistant_configuration_labels as l where l.plan = 'free' and l.lab
 insert into private.assistant_messages (user_id, plan, configuration_id, created_at)
 select '5eed0000-0000-4000-8000-0000000000a1', 'free', l.configuration_id, now() - interval '30 minutes'
 from private.assistant_configuration_labels as l where l.plan = 'free' and l.label = 'active';
+
+-- A refinement of the Free user that changed a card of one photo's set.
+with photo as (
+  update private.extraction_calls set set_id = gen_random_uuid()
+  where usage_id = (select min(c.usage_id) from private.extraction_calls as c
+    join public.extraction_usage as u on u.id = c.usage_id
+    where u.user_id = '5eed0000-0000-4000-8000-0000000000a1')
+  returning set_id
+), message as (
+  insert into private.assistant_messages (user_id, plan, configuration_id, created_at, outcome,
+    model_calls, input_tokens, output_tokens, reasoning_tokens, web_search_requests, latency_ms)
+  select '5eed0000-0000-4000-8000-0000000000a1', 'free', l.configuration_id,
+    now() - interval '50 minutes', 'ok', 1, 1900, 350, 0, 0, 3100
+  from private.assistant_configuration_labels as l where l.plan = 'free' and l.label = 'active'
+  returning id
+)
+insert into private.refinements (message_id, set_ids, reads_photo, changed)
+select message.id, array[photo.set_id], false, true from message, photo;
+
+-- The Free user's latest photo, marked, and read again twice: once with no end recorded and once
+-- to its cards.
+insert into private.photo_marks (usage_id, mark, created_at)
+select u.id, decode(repeat('5e', 32), 'hex'), u.created_at
+from public.extraction_usage as u
+where u.user_id = '5eed0000-0000-4000-8000-0000000000a1'
+order by u.id desc limit 1;
+insert into private.rereads (usage_id, user_id, plan, provider, model, prompt_version_id, created_at,
+  outcome, cards_returned, input_tokens, output_tokens, latency_ms)
+select k.usage_id, '5eed0000-0000-4000-8000-0000000000a1', 'free', m.provider, m.model,
+  (select max(v.id) from private.prompt_versions as v), now() - r.ago, r.outcome, r.cards, r.input,
+  r.output, r.latency
+from private.photo_marks as k
+cross join private.reread_model as m
+cross join (values
+  (interval '40 minutes', null, null::integer, null::integer, null::integer, null::integer),
+  (interval '30 minutes', 'ok', 12, 2400, 1800, 21000)
+) as r (ago, outcome, cards, input, output, latency);
 
 -- Two photo jobs of the Free user: one done, a photo read and one failed, and one running, a photo
 -- queued on the queue; a step recorded for each read and one in flight.

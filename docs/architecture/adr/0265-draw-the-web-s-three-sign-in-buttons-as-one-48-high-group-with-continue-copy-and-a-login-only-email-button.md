@@ -1,6 +1,6 @@
 # ADR 0265: Draw the web's three sign-in buttons as one 48 high group with "continue" copy and a login-only email button
 
-> Status: accepted
+> Status: accepted; its email button's outline token superseded by ADR-0352
 > Date: 2026-11-21
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

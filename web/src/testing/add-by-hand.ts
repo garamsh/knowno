@@ -7,7 +7,10 @@ import userEvent from "@testing-library/user-event";
  * test reads as it did before the buttons left the ⋯ menus.
  */
 export async function addByHand(menu: "노트 설정" | "노트 메뉴" = "노트 설정") {
-  await userEvent.click(
-    screen.getByRole("button", { name: menu === "노트 설정" ? "카드 추가" : "새 노트" }),
-  );
+  // The header's comes first: an empty note draws another under its sentence.
+  const [button] = screen.getAllByRole("button", {
+    name: menu === "노트 설정" ? "카드 추가" : "새 노트",
+  });
+  if (!button) throw new Error("no add button");
+  await userEvent.click(button);
 }

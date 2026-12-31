@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { env, type Hosts, hosts } from "@/env";
+import { adminReturnCookie, adminReturnPath } from "@/supabase/admin-return";
 import { consentCookie } from "@/supabase/consent-cookie";
 import { readSession } from "@/supabase/session";
 
@@ -26,7 +27,8 @@ export const serviceOriginHeader = "x-knowno-service-origin";
  * path of the admin host but the code exchange is rewritten into the admin area, so no page of the
  * service opens there. On both hosts it refreshes the Supabase session, whose cookies stay on the
  * host that set them, and sends a signed-out visitor to that host's `/login`; on the service's it
- * keeps an AI app's consent to return to after sign-in (ADR 0126). Server Actions re-verify the
+ * keeps an AI app's consent to return to after sign-in (ADR 0126); on the admin host it opens,
+ * once, the page an admin left to sign in again. Server Actions re-verify the
  * session themselves (stack-nextjs §5).
  */
 export async function proxy(request: NextRequest) {
@@ -66,6 +68,12 @@ export async function proxy(request: NextRequest) {
       return toLogin(request, response);
     }
     if (pathname === "/auth/callback") return response;
+    // Sign-in always opens `/`: the page the admin left to sign in again opens instead, once.
+    const left = request.cookies.get(adminReturnCookie)?.value;
+    const path = adminReturnPath(left);
+    if (session.kind === "signed-in" && pathname === "/" && path !== null) {
+      return openOnce(request, response, path, adminReturnCookie);
+    }
     return intoAdminArea(request, response, sessionHeaders, deployment.service.origin);
   }
 
@@ -90,13 +98,7 @@ export async function proxy(request: NextRequest) {
       response.cookies.delete(consentCookie);
       return response;
     }
-    const consent = request.nextUrl.clone();
-    consent.pathname = "/oauth/consent";
-    consent.search = `?authorization_id=${pending}`;
-    const redirect = NextResponse.redirect(consent);
-    for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
-    redirect.cookies.delete(consentCookie);
-    return redirect;
+    return openOnce(request, response, `/oauth/consent?authorization_id=${pending}`, consentCookie);
   }
   return response;
 }
@@ -153,6 +155,21 @@ function intoAdminArea(
   return rewrite;
 }
 
+/**
+ * A redirect to [path] of this host, carrying the session cookies [response] cleared or
+ * refreshed, and dropping [cookie], which asked for it.
+ */
+function openOnce(request: NextRequest, response: NextResponse, path: string, cookie: string) {
+  const [pathname, query] = path.split("?");
+  const destination = request.nextUrl.clone();
+  destination.pathname = pathname ?? "/";
+  destination.search = query === undefined ? "" : `?${query}`;
+  const redirect = NextResponse.redirect(destination);
+  for (const kept of response.cookies.getAll()) redirect.cookies.set(kept);
+  redirect.cookies.delete(cookie);
+  return redirect;
+}
+
 /** A redirect to this host's `/login`, carrying the session cookies [response] cleared or refreshed. */
 function toLogin(request: NextRequest, response: NextResponse) {
   const login = request.nextUrl.clone();
@@ -169,11 +186,11 @@ const consentCookieSeconds = 600;
 const AUTHORIZATION_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 export const config = {
-  // The files under public/, the icons and the manifest at its root, brand/ and google/, are served
+  // The files under public/, the icons and the manifest at its root, brand/, google/ and pdfjs/, are served
   // to everyone. Only a root file is left out by its extension, so every deeper path, `/admin/x.png`
   // and the admin host's `/decks/a.svg` among them, still meets the proxy. A crawler's robots.txt and
   // sitemap.xml are left out at the root too, or it would be sent to /login.
   matcher: [
-    "/((?!api|_next/static|_next/image|favicon.ico|brand/|google/|robots\\.txt$|sitemap\\.xml$|[^/]+\\.(?:svg|png|webmanifest)$).*)",
+    "/((?!api|_next/static|_next/image|favicon.ico|brand/|google/|pdfjs/|robots\\.txt$|sitemap\\.xml$|[^/]+\\.(?:svg|png|webmanifest)$).*)",
   ],
 };

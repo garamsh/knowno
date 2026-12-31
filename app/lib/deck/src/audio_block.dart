@@ -2,9 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../design/app_button.dart';
+import '../../design/app_icon.dart';
+import '../../design/app_notice.dart';
 import '../../design/theme.dart';
 import 'undo_snack_bar.dart';
 import '../../l10n/app_localizations.dart';
@@ -45,7 +46,7 @@ class AudioBlockView extends StatelessWidget {
               foregroundColor: colors.ink,
             ),
             iconSize: audioControlSize / 2,
-            icon: const Icon(LucideIcons.volume2),
+            icon: const AppIcon(AppGlyph.sound),
             onPressed: () => playAudio(context, audio),
           ),
         ),
@@ -70,7 +71,7 @@ Future<void> playAudio(BuildContext context, AudioContent audio) async {
     listen: false,
   ).read(audioPlaybackProvider);
   if (!await playback.play(audio.media)) {
-    messenger?.showSnackBar(SnackBar(content: Text(unplayable)));
+    messenger?.showSnackBar(AppNotice(unplayable));
   }
 }
 
@@ -278,7 +279,7 @@ class _AudioBlockFieldsState extends ConsumerState<AudioBlockFields> {
   Widget _button(String label, _Work work, {required bool enabled}) =>
       AppButton(
         label: label,
-        variant: AppButtonVariant.secondary,
+        variant: AppButtonVariant.tonal,
         loading: work == _Work.pick && _working == work,
         onPressed: !enabled || _busy
             ? null
@@ -323,8 +324,8 @@ class _AudioBlockFieldsState extends ConsumerState<AudioBlockFields> {
           ),
           AppButton(
             label: l10n.audioStopRecording,
-            // Outlined: the bottom bar holds the screen's one primary fill.
-            variant: AppButtonVariant.secondary,
+            // Not the primary: the bottom bar holds the screen's one primary fill.
+            variant: AppButtonVariant.tonal,
             onPressed: _stopRecording,
           ),
         ] else if (audio != null) ...[
@@ -334,7 +335,7 @@ class _AudioBlockFieldsState extends ConsumerState<AudioBlockFields> {
           _button(l10n.audioPickAnother, _Work.pick, enabled: true),
           AppButton(
             label: l10n.audioRemove,
-            variant: AppButtonVariant.secondary,
+            variant: AppButtonVariant.tonal,
             onPressed: _busy ? null : _remove,
           ),
         ] else

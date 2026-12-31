@@ -2,7 +2,8 @@
 // Functions in supabase/functions/, their self-hosted router in supabase/router/, the eval in
 // tools/eval/ and the programs in scripts/. All but scripts/ run as one set; scripts/ reports apart,
 // under a grant of its own. The set's tests run with
-// read access to supabase/config.toml, which the router's test compares its table with,
+// read access to supabase/config.toml, which the router's test compares its table with, to
+// supabase/functions/, whose sources one test searches,
 // to tools/eval/ and to the prompt files' copies in SQL, the store's seed, v9's
 // activation and its pgTAP test, which one test compares with the prompt files, and to the
 // card-form skills' migration and the markup's, which one test compares with their seed, and to the
@@ -30,6 +31,7 @@ const FUNCTIONS_AND_EVAL = [
 const SCRIPTS = ["scripts/*.ts"];
 const READS = [
   "supabase/config.toml",
+  "supabase/functions",
   "tools/eval",
   "supabase/migrations/20261019210000_prompts.sql",
   "supabase/migrations/20261019230003_activate_prompt_v9.sql",

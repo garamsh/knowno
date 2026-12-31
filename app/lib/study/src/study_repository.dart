@@ -8,7 +8,14 @@ import '../../deck/deck.dart';
 import 'card_memory.dart';
 import 'failure.dart';
 import 'model.dart';
-import 'queue.dart' show defaultDailyMinutes;
+import 'queue.dart'
+    show
+        UtcOffsetAt,
+        defaultDailyMinutes,
+        localOffsetAt,
+        studyDayEnd,
+        studyDayOn;
+import 'study_goals.dart';
 
 /// Reads and writes the study domain's tables: card memories, reviews and the
 /// study settings, and reads the models the account has run.
@@ -20,6 +27,11 @@ class StudyRepository {
 
   final AppDatabase _db;
   final String Function() _newId;
+
+  /// The same tables for what a transaction reads on its way to a write: its
+  /// reads do not wait for the writes queued ([queueWrite]), which may be
+  /// waiting for that transaction.
+  late final _inWrite = StudyRepository(_db, newId: _newId);
 
   /// An event after each write to the cards, their states or the reviews,
   /// whoever writes: a session's answer, an edit or a sync's pull.
@@ -124,6 +136,10 @@ class StudyRepository {
   /// which is how a toggled answer is rewritten; one a sync pulled meanwhile
   /// is counted too.
   ///
+  /// The days' goals the answer changed are stored with them ([storeGoal]), so
+  /// no answer is stored without them: what [goals] reads, once they are
+  /// stored, through the repository it is given.
+  ///
   /// Throws the [SchedulingFailure] of reviews the engine refuses, and then
   /// stores nothing.
   Future<void> record(
@@ -131,6 +147,7 @@ class StudyRepository {
     List<Review> reviews,
     Fold fold, {
     required DateTime at,
+    Future<List<DayGoal>> Function(StudyRepository repository)? goals,
   }) async {
     try {
       await _db.transaction(() async {
@@ -151,6 +168,9 @@ class StudyRepository {
               );
         }
         await storeMemory(_db, card.value, fold, at: at);
+        for (final goal in await goals?.call(_inWrite) ?? const <DayGoal>[]) {
+          await storeGoal(_db, goal, at: at);
+        }
       });
     } on StudyFailure {
       rethrow;
@@ -301,6 +321,22 @@ class StudyRepository {
     return row.readNullable<DateTime>('latest');
   });
 
+  /// The minutes, each its start, in which a card was answered at or after
+  /// [since], in no order.
+  Future<List<DateTime>> answerMinutesSince(DateTime since) => _read(() async {
+    final rows = await _db
+        .customSelect(
+          'SELECT DISTINCT substr(reviewed_at, 1, 16) AS at FROM reviews '
+          'WHERE reviewed_at >= ?',
+          variables: [Variable<DateTime>(storedTime(since))],
+          readsFrom: {_db.reviews},
+        )
+        .get();
+    return [
+      for (final row in rows) DateTime.parse('${row.read<String>('at')}Z'),
+    ];
+  });
+
   /// The daily study minutes the user set, on any device; null while none is
   /// stored, when the day takes [defaultDailyMinutes].
   Future<int?> dailyMinutes() => _read(() async {
@@ -327,13 +363,64 @@ class StudyRepository {
     }
   }
 
-  /// Every review, oldest first, whether or not its card is
-  /// live.
-  Future<List<ReviewRow>> reviews() => _read(
-    () => (_db.select(
-      _db.reviews,
-    )..orderBy([(row) => OrderingTerm.asc(row.reviewedAt)])).get(),
+  /// Settles the study days before the one holding [now] ([settlePastGoals]),
+  /// ahead of the day's first answer, which changes what they are counted from.
+  Future<void> settleGoals(DateTime now, UtcOffsetAt offsetAt) =>
+      _read(() => settlePastGoals(_db, now: now, offsetAt: offsetAt));
+
+  /// Stores [goal] as [storeGoal] does, unless its day holds no answer any
+  /// more: signing out clears them, and the goal would go to the next account.
+  /// A failed write throws [StudyStorageFailure].
+  Future<void> saveGoal(
+    DayGoal goal, {
+    required DateTime at,
+    UtcOffsetAt offsetAt = localOffsetAt,
+  }) => _read(
+    () => _db.transaction(() async {
+      final start = studyDayOn(goal.date, offsetAt);
+      final last = await _inWrite.latestAnswerBefore(
+        studyDayEnd(start, offsetAt),
+      );
+      if (last == null || last.isBefore(start)) return;
+      await storeGoal(_db, goal, at: at);
+    }),
   );
+
+  /// Every study day's stored goal, by its day.
+  Future<Map<String, StudyGoalRow>> goals() => _read(
+    () async => {
+      for (final row in await _db.select(_db.studyGoals).get()) row.day: row,
+    },
+  );
+
+  /// Every stored answer, in no given order. It is read [_answerPage] rows at a
+  /// time, so a long history holds up no frame.
+  Future<List<StoredAnswer>> allAnswers() => _read(() async {
+    final answers = <StoredAnswer>[];
+    var after = 0;
+    while (true) {
+      final rows = await _db
+          .customSelect(
+            'SELECT rowid AS place, card_id, rating, reviewed_at, duration_ms '
+            'FROM reviews WHERE rowid > ? ORDER BY rowid LIMIT $_answerPage',
+            variables: [Variable<int>(after)],
+            readsFrom: {_db.reviews},
+          )
+          .get();
+      for (final row in rows) {
+        after = row.read<int>('place');
+        answers.add((
+          card: CardId(row.read<String>('card_id')),
+          answer: answerOf(row.read<String>('rating')),
+          at: row.read<DateTime>('reviewed_at'),
+          duration: Duration(milliseconds: row.read<int>('duration_ms')),
+        ));
+      }
+      if (rows.length < _answerPage) return answers;
+    }
+  });
+
+  static const _answerPage = 1000;
 
   /// The models the account has run, each since a time.
   Future<List<ScheduleModelRow>> scheduleModels() =>

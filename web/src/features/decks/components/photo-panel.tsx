@@ -30,7 +30,7 @@ export function PhotoPanel({
         {picture}
         <p className="min-w-0 flex-1 text-note break-keep">
           <span className="block font-semibold">{message}</span>
-          {note && <span className="block text-muted">{note}</span>}
+          {note && <span className="block whitespace-pre-line text-muted">{note}</span>}
         </p>
       </div>
       {actions.length > 0 && (

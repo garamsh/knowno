@@ -35,6 +35,8 @@ void main() {
           overrides: [
             deckRepositoryProvider.overrideWithValue(cards),
             studyRepositoryProvider.overrideWithValue(study),
+            studyClockProvider.overrideWithValue(() => now),
+            studyZoneProvider.overrideWithValue((_) => Duration.zero),
           ],
           child: MaterialApp(
             home: ProgressCounter(

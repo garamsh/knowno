@@ -1,8 +1,9 @@
-/** What a deck report's reason reads as, the app's words for each (`app_ko.arb`'s `report*`). */
+/** What a report's reason reads as, a note's or a made card's, in the app's words (`app_ko.arb`'s `report*`). */
 export const reasonLabels: Record<string, string> = {
   inappropriate: "부적절한 내용",
-  sexual: "성적인 내용·미성년자",
+  sexual: "성적인 내용, 아동 안전",
   spam: "스팸",
+  wrong: "틀린 내용",
   copyright: "저작권 침해",
   other: "기타",
 };
@@ -23,10 +24,16 @@ export const actionLabels: Record<string, string> = {
   create_plan_version: "요금제 새 버전",
   grant_plan: "요금제 지정",
   revoke_plan: "무료로 되돌리기",
+  give_gift: "선물 지급",
+  revoke_gift: "선물 거두기",
+  safety_cap_reached: "하루 한도 도달",
   grant_unlimited: "무제한 지정",
   revoke_unlimited: "무제한 해제",
   suspend_user: "이용 정지",
   unsuspend_user: "정지 해제",
+  mark_test_account: "시험 계정 표시",
+  unmark_test_account: "시험 계정 표시 해제",
+  set_model_price: "말랑이 단가 저장",
   remove_deck: "공유에서 영구 삭제",
   save_prompt: "프롬프트 저장",
   activate_prompt: "프롬프트 적용",
@@ -42,6 +49,8 @@ export const actionLabels: Record<string, string> = {
   clear_assistant_test: "말랑이 설정 시험 끝",
   save_assistant_prompt: "말랑이 프롬프트 저장",
   set_assistant_token_budget: "말랑이 하루 토큰 예산",
+  set_reread_terms: "다시 읽기 설정",
+  set_reread_model: "다시 읽는 모델 바꾸기",
   save_card_form_skill: "카드 형식 스킬 시험으로 저장",
   activate_card_form_skill: "카드 형식 스킬 적용",
   clear_card_form_skill_test: "카드 형식 스킬 시험 끝",
@@ -89,6 +98,41 @@ export const providerLabels: Record<string, string> = {
   openrouter: "OpenRouter",
   openai: "OpenAI",
   anthropic: "Anthropic",
+};
+
+/** Each way of signing in, as a user's account names it; another shows its name. */
+export const signInLabels: Record<string, string> = {
+  google: "Google",
+  apple: "Apple",
+  kakao: "카카오",
+  email: "이메일",
+};
+
+/** What each kind of failed model call reads as. */
+/** The scheduled jobs by the names `cron.job` holds, each by what it does. */
+export const jobNames: Record<string, string> = {
+  "purge-assistant-jobs": "지난 말랑이 사진 작업 지우기",
+  "purge-tombstones": "지운 항목 정리",
+  "sweep-assistant-jobs": "멈춘 말랑이 사진 작업 잇기",
+  "sweep-assistant-unread-photos": "안 읽은 말랑이 사진 정리",
+  "sweep-deck-screening": "공개 노트 점검",
+  "sweep-report-triage": "신고 AI 판단",
+};
+
+export const failureKinds: Record<string, string> = {
+  photo_invalid_output: "사진 읽기: 답 형식이 맞지 않음",
+  photo_model_error: "사진 읽기: 모델 오류",
+  photo_unrecorded: "사진 읽기: 결과 기록 없음",
+  assistant_depth_limit: "말랑이: 도구 호출 한도 초과",
+  assistant_time_limit: "말랑이: 시간 초과",
+  assistant_model_error: "말랑이: 모델 오류",
+  assistant_cut: "말랑이: 답이 끊김",
+  assistant_unrecorded: "말랑이: 결과 기록 없음",
+  photo_read_cut: "말랑이 사진 읽기: 답이 끊김",
+  photo_read_model_error: "말랑이 사진 읽기: 모델 오류",
+  photo_read_time_limit: "말랑이 사진 읽기: 시간 초과",
+  photo_read_unreadable: "말랑이 사진 읽기: 읽을 수 없는 답",
+  photo_read_unrecorded: "말랑이 사진 읽기: 결과 기록 없음",
 };
 
 /** Each reasoning effort of the assistant's model (ADR 0190). */

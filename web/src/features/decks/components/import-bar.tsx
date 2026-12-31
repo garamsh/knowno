@@ -1,7 +1,8 @@
 "use client";
 
 import { useLayoutEffect, useRef } from "react";
-import { ChevronRight } from "lucide-react";
+
+import { AppIcon } from "@/design/app-icon";
 
 /**
  * The phone's bar for an import whose screen is closed, heading every page in the flow above it,
@@ -49,7 +50,7 @@ export function ImportBar({
           <span aria-live="polite" className="min-w-0 flex-1 text-body-strong break-keep text-ink">
             {label}
           </span>
-          <ChevronRight aria-hidden className="size-small-icon shrink-0 text-ink-2" />
+          <AppIcon name="chevron-right" className="size-small-icon shrink-0 text-ink-2" />
         </span>
         {progress !== null && (
           <span aria-hidden className="block h-1 w-full overflow-hidden rounded-full bg-edge">

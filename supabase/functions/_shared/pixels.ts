@@ -311,3 +311,25 @@ function keepWebp(bytes: Uint8Array, kept: Kept): boolean {
   new DataView(file.buffer).setUint32(4, file.length - 8, true);
   return true;
 }
+
+/**
+ * An image whose decoded size and type have been checked, holding its pixels, their colours and its
+ * orientation alone (ADR 0298); `base64` is never logged or stored.
+ */
+export type Image = { readonly type: ImageType; readonly base64: string };
+
+/** The image [base64] holds, null for one that is not a whole JPEG, PNG or WebP file. */
+export function readImage(base64: string): Image | null {
+  const binary = atob(base64);
+  const file = new Uint8Array(binary.length);
+  for (let at = 0; at < file.length; at++) file[at] = binary.charCodeAt(at);
+  const type = imageTypeOf(file);
+  const bytes = type && pixelsOnly(file, type);
+  if (!bytes) return null;
+  let pixels = "";
+  // `String.fromCharCode` takes its bytes as arguments, which a whole photo is too many of.
+  for (let at = 0; at < bytes.length; at += 0x8000) {
+    pixels += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
+  }
+  return { type, base64: btoa(pixels) };
+}

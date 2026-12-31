@@ -111,3 +111,28 @@ describe("MarkupText over every fixture's document", () => {
     ]);
   });
 });
+
+describe("a text started near its first cloze", () => {
+  const near = (text: string, lead: number) => {
+    const { container, unmount } = render(<MarkupText document={parse(text)} lead={lead} />);
+    const drawn = container.textContent;
+    unmount();
+    return drawn;
+  };
+
+  it("keeps the words asked for before the cloze, after an ellipsis, and all that follows it", () => {
+    const text = "하나 둘 **셋 넷** {{c1::다섯}}은 여섯 {{c2::일곱}}";
+    expect(near(text, 2)).toBe("…셋 넷 다섯은 여섯 일곱");
+    expect(near(text, 1)).toBe("…넷 다섯은 여섯 일곱");
+    expect(near(text, 0)).toBe("…다섯은 여섯 일곱");
+  });
+
+  it("starts on the cloze's own line, and at the cloze where nothing is before it there", () => {
+    expect(near("- 하나 둘\n- 셋 {{c1::넷}}\n- 다섯", 8)).toBe("…셋 넷• 다섯");
+    expect(near("- 하나 둘\n- {{c1::셋}}", 2)).toBe("…셋");
+  });
+
+  it("draws a text with no cloze as written", () => {
+    expect(near("하나 둘", 0)).toBe("하나 둘");
+  });
+});

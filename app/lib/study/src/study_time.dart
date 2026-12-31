@@ -97,31 +97,51 @@ int _msPerAnswer(
 /// scheduled by [model]: the answers a card of each kind is expected to take in
 /// a day, by how often the user misses the kind's first and how the day shows a
 /// card again (ADR 0329), at the time the user's own answers take (ADR 0335).
-Pace paceOf(List<StudyDayTotal> days, {required Model model}) {
-  final first = _own(
+Pace paceOf(List<StudyDayTotal> days, {required Model model}) =>
+    _paceBy(habitsOf(days), model);
+
+/// How the user answers, from their own answers and the defaults they start at
+/// (ADR 0335): the time of a card's first answer and of any later one, in
+/// milliseconds, and the shares of new cards missed at their first answer and
+/// of review cards at their first of a day.
+typedef Habits = ({
+  double firstMs,
+  double laterMs,
+  double newMisses,
+  double reviewMisses,
+});
+
+/// The user's [Habits] after [days], the study days of the window, oldest
+/// first.
+Habits habitsOf(List<StudyDayTotal> days) => (
+  firstMs: _own(
     days,
     (day) => day.firstMs,
     (day) => day.firstAnswers,
     unknown: defaultAnswerMs.toDouble(),
-  );
-  final later = _own(
+  ),
+  laterMs: _own(
     days,
     (day) => day.reviewMs,
     (day) => day.reviews,
     unknown: defaultAnswerMs.toDouble(),
-  );
-  final newMisses = _own(
+  ),
+  newMisses: _own(
     days,
     (day) => day.firstMisses,
     (day) => day.firstAnswers,
     unknown: defaultNewMissPercent / 100,
-  );
-  final reviewMisses = _own(
+  ),
+  reviewMisses: _own(
     days,
     (day) => day.reviewMisses,
     (day) => day.reviewCards,
     unknown: defaultReviewMissPercent / 100,
-  );
+  ),
+);
+
+Pace _paceBy(Habits habits, Model model) {
+  final (:firstMs, :laterMs, :newMisses, :reviewMisses) = habits;
   // A missed card is shown until it is known.
   const untilKnown = 100 / missedRecallPercent;
   // Under FSRS-7 a new card missed first comes once more within the day after
@@ -131,8 +151,8 @@ Pace paceOf(List<StudyDayTotal> days, {required Model model}) {
     Model.fsrs6 => 0,
   };
   return Pace(
-    reviewMs: (later * (1 + reviewMisses * untilKnown)).round(),
-    firstMs: (first + later * newMisses * (untilKnown + onceMore)).round(),
+    reviewMs: (laterMs * (1 + reviewMisses * untilKnown)).round(),
+    firstMs: (firstMs + laterMs * newMisses * (untilKnown + onceMore)).round(),
   );
 }
 
@@ -221,11 +241,11 @@ final class DayLoad {
       minutes * Duration.millisecondsPerMinute * dayCeilingPercent ~/ 100;
 }
 
-/// The cards the study day after [days] is expected to take at [dailyMinutes] a
-/// day, and their whole minutes, rounded up: of [due] reviews due before it ends
+/// The review and the new cards the study day after [days] is expected to take at
+/// [dailyMinutes] a day, and their whole minutes, rounded up: of [due] reviews due before it ends
 /// and [unstarted] cards never answered, across every deck. [days] are the study
 /// days of the window, oldest first, today's the last, scheduled by [model].
-({int cards, int minutes}) dayAfter(
+({int reviews, int fresh, int minutes}) dayAfter(
   List<StudyDayTotal> days, {
   required int due,
   required int unstarted,
@@ -236,7 +256,8 @@ final class DayLoad {
   final reviews = min(due, load.reviews(dailyMinutes));
   final fresh = min(unstarted, load.newCards(dailyMinutes));
   return (
-    cards: reviews + fresh,
+    reviews: reviews,
+    fresh: fresh,
     minutes: load.pace.minutes(reviews: reviews, fresh: fresh),
   );
 }

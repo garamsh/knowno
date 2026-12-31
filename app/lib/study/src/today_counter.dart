@@ -62,8 +62,8 @@ final class TodayUnavailable extends TodayCount {
 /// What [decks] hold for today, read through [ref]: their cards and the
 /// stored states of those reviewed, the study day, its [DayPlan] from today's
 /// list, the count of the cards left at the user's pace, and, across every
-/// deck, the day's [load] as it stood when it started and the cards [started]
-/// in it ([readStudyDay]).
+/// deck, the day's [load] as it stood when it started, the cards [started] in it
+/// and its [dailyMinutes] ([readStudyDay]).
 ///
 /// A failed read throws the [DeckFailure] or `StudyFailure` that reports it.
 Future<
@@ -75,6 +75,7 @@ Future<
     TodayCounted count,
     DayLoad load,
     int started,
+    int dailyMinutes,
   })
 >
 readToday(DeckSelection decks, WidgetRef ref) async {
@@ -84,7 +85,7 @@ readToday(DeckSelection decks, WidgetRef ref) async {
     ref.read(deckRepositoryProvider),
     repository,
   );
-  final (:day, :load, :started, dailyMinutes: _) = await ref
+  final (:day, :load, :started, :dailyMinutes) = await ref
       .read(studyDayReaderProvider)
       .read();
   final ids = {for (final card in cards) card.id};
@@ -111,6 +112,7 @@ readToday(DeckSelection decks, WidgetRef ref) async {
     count: count,
     load: load,
     started: started,
+    dailyMinutes: dailyMinutes,
   );
 }
 

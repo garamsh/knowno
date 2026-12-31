@@ -20,7 +20,7 @@ void main() {
   for (final scale in [1.0, 3.12]) {
     testWidgets(
       'on a 390 wide phone at text scale $scale, in the bundled fonts, the '
-      'public deck\'s line and description break only between words, read as '
+      'public deck\'s users and description break only between words, read as '
       'written',
       (tester) async {
         tester.view
@@ -40,9 +40,8 @@ void main() {
           ownerName: '김가람',
           description: description,
           cards: 3,
-          copies: 12,
+          users: 1204,
         );
-        final line = ko.publicDeckLine('김가람', 3, 12);
         final sharing = SharingService(
           server: FakeSharingServer(decks: [deck]),
           decks: DeckRepository(
@@ -63,11 +62,11 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        for (final text in [line, description]) {
-          // The line fits one line at 1.0, so only its reading is tested then.
-          if (scale > 1 || text == description) {
-            expectBreaksBetweenWords(tester, text);
-          }
+        expectBreaksBetweenWords(tester, description);
+        for (final text in [
+          '김가람 님\n3장\n${ko.publicDeckUsers(1204)}',
+          description,
+        ]) {
           expect(find.bySemanticsLabel(text), findsOneWidget);
         }
         semantics.dispose();

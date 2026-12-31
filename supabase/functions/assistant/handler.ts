@@ -1,6 +1,6 @@
 /**
  * The assistant's requests (ADR 0190, ADR 0195, ADR 0198), routed to the module of each: a message
- * (`message.ts`), a commit (`commit.ts`), an admin's draft configuration (`settings.ts`), a photo
+ * (`message.ts`), a commit (`commit.ts`), a refinement of cards (`refine.ts`, ADR 0310), an admin's draft configuration (`settings.ts`), a photo
  * job's poll and cancel (`poll.ts`) and the photo jobs' worker (`worker.ts`).
  */
 
@@ -18,6 +18,7 @@ import {
 import { commitRequest } from "./commit.ts";
 import { messageRequest } from "./message.ts";
 import { jobRequest } from "./poll.ts";
+import { refineRequest } from "./refine.ts";
 import { settingsRequest } from "./settings.ts";
 import { workRequest } from "./worker.ts";
 
@@ -32,6 +33,7 @@ const ROUTES: readonly {
   readonly path: RegExp;
 }[] = [
   { route: "commit", method: "POST", path: /\/assistant\/commit$/ },
+  { route: "refine", method: "POST", path: /\/assistant\/refine$/ },
   {
     route: "settings",
     method: "POST",
@@ -122,6 +124,8 @@ async function handle(
       return await jobRequest(route, jobId, caller);
     case "commit":
       return await commitRequest(caller);
+    case "refine":
+      return await refineRequest(caller);
     case "message":
       return await messageRequest(caller);
   }

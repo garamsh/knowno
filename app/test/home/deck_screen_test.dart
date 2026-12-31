@@ -1,12 +1,14 @@
 import 'dart:convert';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart' hide Card;
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/design/app_button.dart';
+import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/app_list_row.dart';
 import 'package:knowno/design/app_text_field.dart';
 import 'package:knowno/design/bottom_actions.dart';
@@ -18,6 +20,7 @@ import 'package:knowno/study/study.dart' show BridgeMarkupEngine, StudyScreen;
 
 import '../deck/two_sides.dart';
 import '../deck/whole_cards.dart';
+import '../photo_import/fakes.dart';
 import '../study/minutes_sheet.dart';
 import '../word_breaks.dart';
 import '../contrast.dart';
@@ -90,16 +93,20 @@ void main() {
   const cards = {'Chat': 'cat', 'Chien': 'dog', 'Hund': 'DOG'};
 
   testWidgets(
-    'a deck with no card offers Add card in the header as a deck with cards does, with no foot bar, no search and no Study this note',
+    'a deck with no card offers Add card in the header as a deck with cards does and as the primary under its sentence, with no foot bar, no search and no Study this note',
     (tester) async {
-      AppButton button(String label) =>
-          tester.widget<AppButton>(widgetWithShownText(AppButton, label));
+      List<AppButtonVariant> variants(String label) => [
+        for (final button in tester.widgetList<AppButton>(
+          widgetWithShownText(AppButton, label),
+        ))
+          button.variant,
+      ];
       // Control: a deck with a card offers Study this note and the search.
       var screens = await DeckScreens.open(tester, cards: {'Chat': 'cat'});
       await screens.push((deck) => DeckScreen(deck: deck));
       expect(_studyButton, findsOneWidget);
       expect(widgetWithShownText(AppTextField, 'Search cards'), findsOneWidget);
-      expect(button('Add card').variant, AppButtonVariant.tonal);
+      expect(variants('Add card'), [AppButtonVariant.tonal]);
       await screens.close();
 
       screens = await DeckScreens.open(tester);
@@ -107,7 +114,10 @@ void main() {
       expect(shownText('No cards yet'), findsOneWidget);
       expect(_studyButton, findsNothing);
       expect(find.byType(AppTextField), findsNothing);
-      expect(button('Add card').variant, AppButtonVariant.tonal);
+      expect(
+        variants('Add card'),
+        unorderedEquals([AppButtonVariant.tonal, AppButtonVariant.primary]),
+      );
       expect(
         find.descendant(
           of: find.byType(AppBar),
@@ -116,7 +126,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.byType(BottomActions), findsNothing);
-      await screens.tap(widgetWithShownText(AppButton, 'Add card'));
+      await screens.tap(widgetWithShownText(AppButton, 'Add card').first);
       expect(shownText('Enter by hand'), findsOneWidget);
       await screens.close();
     },
@@ -226,7 +236,7 @@ void main() {
       );
       final add = inTopBar(widgetWithShownText(AppButton, 'Add card'));
       expect(tester.widget<AppButton>(add).variant, AppButtonVariant.tonal);
-      expect(tester.widget<AppButton>(add).icon, LucideIcons.plus);
+      expect(tester.widget<AppButton>(add).glyph, AppGlyph.cardAdd);
       expect(
         tester
             .widgetList<AppButton>(find.byType(AppButton))
@@ -255,15 +265,15 @@ void main() {
       final items = ['Rename', 'Customize note', 'Delete note'];
       for (final item in items) {
         expect(
-          find.widgetWithText(MenuItemButton, item),
+          widgetWithShownText(MenuItemButton, item),
           findsOneWidget,
           reason: item,
         );
       }
       // Without sharing, the menu offers no publish.
-      expect(find.widgetWithText(MenuItemButton, 'Publish'), findsNothing);
+      expect(widgetWithShownText(MenuItemButton, 'Publish'), findsNothing);
       final tops = [
-        for (final item in items) tester.getTopLeft(find.text(item)).dy,
+        for (final item in items) tester.getTopLeft(shownText(item)).dy,
       ];
       expect(tops, orderedEquals([...tops]..sort()));
       await tester.tapAt(const Offset(20, 400));
@@ -273,162 +283,35 @@ void main() {
   );
 
   testWidgets(
-    'Customize note in the menu names each icon and colour as a 48 pt button, previews the choice on its tile, and Save stores it',
+    'Customize note in the menu opens the covers, and a tap stores its cover, which the sheet then shows selected',
     (tester) async {
       final screens = await DeckScreens.open(tester, cards: cards);
       await screens.push((deck) => DeckScreen(deck: deck));
-      Finder onTile(IconData icon) => find.descendant(
-        of: find.byType(DeckTile),
-        matching: find.byIcon(icon),
+      Matcher selected(bool isSelected) => isSemantics(
+        isButton: true,
+        hasSelectedState: true,
+        isSelected: isSelected,
       );
-      // The page draws no tile of its own.
-      expect(find.byType(DeckTile), findsNothing);
+      final lighthouse = find.bySemanticsLabel('Lighthouse');
+      // The page draws no cover of its own.
+      expect(find.byType(NoteCover), findsNothing);
 
       await screens.tap(find.byTooltip('Note settings'));
-      await screens.tap(find.text('Customize note'));
-      expect(onTile(LucideIcons.layers), findsOneWidget);
-      // The sheet's option, apart from the card list's "Cards 3".
-      Finder sheetOption(String name) => find.descendant(
-        of: find.byType(BottomSheet),
-        matching: find.bySemanticsLabel(name),
-      );
-      // The deck's own default pair is selected, and every option is a
-      // labelled button with a selected state, at least 48 square.
-      expect(
-        tester.getSemantics(sheetOption('Cards')),
-        isSemantics(isButton: true, hasSelectedState: true, isSelected: true),
-      );
-      expect(
-        tester.getSemantics(find.bySemanticsLabel('Book')),
-        isSemantics(isButton: true, hasSelectedState: true, isSelected: false),
-      );
-      for (final option in ['Cards', 'Star', 'Blue', 'Slate']) {
-        final size = tester.getSize(sheetOption(option));
-        expect(size.width, greaterThanOrEqualTo(48), reason: option);
-        expect(size.height, greaterThanOrEqualTo(48), reason: option);
-      }
-
-      await screens.tap(find.bySemanticsLabel('Book'));
-      await screens.tap(find.bySemanticsLabel('Peach'));
-      // The sheet's preview shows the pair before it is saved.
-      expect(onTile(LucideIcons.bookOpen), findsOneWidget);
-      expect(
-        tester.getSemantics(find.bySemanticsLabel('Book')),
-        isSemantics(isButton: true, hasSelectedState: true, isSelected: true),
-      );
-      await screens.tap(shownText('Save'));
+      await screens.tap(shownText('Customize note'));
+      expect(tester.getSemantics(lighthouse), selected(false));
+      await screens.tap(lighthouse);
 
       expect(find.byType(BottomSheet), findsNothing);
       final stored = (await tester.runAsync(
         () => screens.repository.getDeck(screens.deck.id),
       ))!;
-      expect((stored.icon, stored.color), (DeckIcon.book, DeckColor.violet));
-      // Opened again, the sheet starts from the pair stored.
+      expect(stored.icon, chosenCoverKey(Cover.lighthouse));
       await screens.tap(find.byTooltip('Note settings'));
-      await screens.tap(find.text('Customize note'));
-      expect(onTile(LucideIcons.bookOpen), findsOneWidget);
-      expect(onTile(LucideIcons.layers), findsNothing);
+      await screens.tap(shownText('Customize note'));
+      expect(tester.getSemantics(lighthouse), selected(true));
       await screens.close();
     },
   );
-
-  testWidgets(
-    'Customize note offers exactly four colours, Blue, Peach, Sand and Slate',
-    (tester) async {
-      final semantics = tester.ensureSemantics();
-      final screens = await DeckScreens.open(tester, cards: cards);
-      await screens.push((deck) => DeckScreen(deck: deck));
-      await screens.tap(find.byTooltip('Note settings'));
-      await screens.tap(find.text('Customize note'));
-
-      // Every colour a deck can store, offered or not.
-      const named = ['Blue', 'Sky', 'Peach', 'Sand', 'Amber', 'Slate'];
-      final offered = [
-        for (final name in named)
-          if (find
-              .descendant(
-                of: find.byType(BottomSheet),
-                matching: find.bySemanticsLabel(name),
-              )
-              .evaluate()
-              .isNotEmpty)
-            name,
-      ];
-      expect(offered, ['Blue', 'Peach', 'Sand', 'Slate']);
-      semantics.dispose();
-      await screens.close();
-    },
-  );
-
-  testWidgets(
-    'a deck that stored sky or amber, no longer offered, still draws its colour on its tile',
-    (tester) async {
-      for (final (stored, fill) in [
-        (DeckColor.sky, (AppColors colors) => colors.deckSky),
-        (DeckColor.amber, (AppColors colors) => colors.deckAmber),
-        // Control: an offered colour draws its own, so the fill is read.
-        (DeckColor.blue, (AppColors colors) => colors.deckBlue),
-      ]) {
-        final screens = await DeckScreens.open(tester, cards: cards);
-        await tester.runAsync(
-          () => screens.repository.setAppearance(
-            screens.deck.id,
-            DeckIcon.fallback,
-            stored,
-          ),
-        );
-        final deck = (await tester.runAsync(
-          () => screens.repository.getDeck(screens.deck.id),
-        ))!;
-        expect(deck.color, stored, reason: 'the setup stored the colour');
-        await screens.push((_) => DeckScreen(deck: deck));
-        await screens.tap(find.byTooltip('Note settings'));
-        await screens.tap(find.text('Customize note'));
-
-        final colors = AppColors.of(tester.element(find.byType(DeckTile)));
-        final tile = tester.widget<Container>(
-          find.descendant(
-            of: find.byType(DeckTile),
-            matching: find.byType(Container),
-          ),
-        );
-        expect(
-          (tile.decoration! as BoxDecoration).color,
-          fill(colors),
-          reason: stored.key,
-        );
-        await screens.close();
-      }
-    },
-  );
-
-  testWidgets('dismissing Customize note keeps the deck as it was', (
-    tester,
-  ) async {
-    final screens = await DeckScreens.open(tester, cards: cards);
-    await screens.push((deck) => DeckScreen(deck: deck));
-    Finder onTile(IconData icon) =>
-        find.descendant(of: find.byType(DeckTile), matching: find.byIcon(icon));
-
-    await screens.tap(find.byTooltip('Note settings'));
-    await screens.tap(find.text('Customize note'));
-    await screens.tap(find.bySemanticsLabel('Book'));
-    // Control: the choice was made, so the sheet's preview shows it.
-    expect(onTile(LucideIcons.bookOpen), findsOneWidget);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(find.byType(BottomSheet), findsNothing);
-
-    final stored = (await tester.runAsync(
-      () => screens.repository.getDeck(screens.deck.id),
-    ))!;
-    expect((stored.icon, stored.color), (null, null));
-    await screens.tap(find.byTooltip('Note settings'));
-    await screens.tap(find.text('Customize note'));
-    expect(onTile(LucideIcons.bookOpen), findsNothing);
-    expect(onTile(LucideIcons.layers), findsOneWidget);
-    await screens.close();
-  });
 
   testWidgets(
     '"Study this note" at the top counts today\'s cards and opens a session over the deck, and the row under it counts the cards with those learned',
@@ -709,13 +592,33 @@ void main() {
       await screens.push((deck) => DeckScreen(deck: deck));
       expect(find.byType(CardBackRow), findsNWidgets(2));
 
+      final studyThisNote = find.byWidgetPredicate(
+        (widget) =>
+            widget is AppButton && widget.label.startsWith('Study this note'),
+      );
+      // Control: the whole note's count, what is mastered of it, and its study
+      // button, which a search takes away.
+      expect(shownText('Cards 2'), findsOneWidget);
+      expect(find.textContaining('learned'), findsOneWidget);
+      expect(studyThisNote, findsOneWidget);
+
       await screens.enter('Search cards', 'rome');
       expect(find.byType(CardBackRow), findsOneWidget);
+      expect(shownText('Cards 1'), findsOneWidget);
+      expect(find.textContaining('learned'), findsNothing);
+      expect(studyThisNote, findsNothing);
 
       // Controls: a match narrows the list, the cloze card's answer is
       // searched, and a split card's back still is.
       await screens.enter('Search cards', 'nowhere');
       expect(find.byType(CardBackRow), findsNothing);
+      // What is missing stands alone, the count of cards gone with them, and
+      // its action brings every card back.
+      expect(shownText('No card matches ‘nowhere’'), findsOneWidget);
+      expect(shownText('Cards 2'), findsNothing);
+      await screens.tap(shownText('Clear search'));
+      expect(find.byType(CardBackRow), findsNWidgets(2));
+      expect(shownText('Cards 2'), findsOneWidget);
       await screens.enter('Search cards', 'paris');
       expect(find.byType(CardBackRow), findsOneWidget);
       expect(
@@ -798,7 +701,7 @@ void main() {
 
       await screens.enter('Search cards', 'zebra');
       expect(_rowFronts(tester), isEmpty);
-      expect(shownText('No card matches. Try other words.'), findsOneWidget);
+      expect(shownText('No card matches ‘zebra’'), findsOneWidget);
 
       await screens.enter('Search cards', '');
       expect(_rowFronts(tester), ['Chat', 'Chien', 'Hund']);
@@ -852,13 +755,13 @@ void main() {
       await screens.push((deck) => DeckScreen(deck: deck));
       await screens.tap(find.byTooltip('Note settings'));
 
-      final colors = AppColors.of(tester.element(find.text('Delete note')));
+      final colors = AppColors.of(tester.element(shownText('Delete note')));
       expect(
-        tester.widget<Text>(find.text('Delete note')).style?.color,
+        tester.widget<Text>(shownText('Delete note')).style?.color,
         colors.dontKnowText,
       );
       expect(
-        tester.widget<Text>(find.text('Rename')).style?.color,
+        tester.widget<Text>(shownText('Rename')).style?.color,
         isNot(colors.dontKnowText),
       );
       await screens.close();
@@ -866,51 +769,180 @@ void main() {
   );
 
   testWidgets(
-    'the Add card sheet, titled Add card, offers by hand, the camera, the album and a file, each row its title alone with no line under it',
+    'the Add card sheet, titled Add card, offers photos as its one primary, then a file and by hand, each row its title alone with no line under it',
     (tester) async {
       final screens = await DeckScreens.open(tester, photoImport: true);
       await screens.push((deck) => DeckScreen(deck: deck));
 
-      await screens.tap(shownText('Add card'));
+      await screens.tap(shownText('Add card').first);
 
       final sheet = find.byType(BottomSheet);
+      Finder within(Finder finder) =>
+          find.descendant(of: sheet, matching: finder);
+      expect(within(shownText('Add card')), findsOneWidget);
+      final button = tester.widget<AppButton>(within(find.byType(AppButton)));
       expect(
-        find.descendant(of: sheet, matching: shownText('Add card')),
-        findsOneWidget,
+        (button.label, button.variant),
+        ('Photos', AppButtonVariant.primary),
       );
-      final rows = find.descendant(
-        of: sheet,
-        matching: find.byType(AppListRow),
+      final rows = within(find.byType(AppListRow));
+      expect(
+        [
+          for (final row in tester.widgetList<AppListRow>(rows))
+            (row.title, row.subtitle),
+        ],
+        [('Excel or CSV file', null), ('Enter by hand', null)],
       );
-      const titles = [
-        'Enter by hand',
-        'Take photo',
-        'Choose from album',
-        'Excel or CSV file',
-      ];
-      expect([
-        for (final row in tester.widgetList<AppListRow>(rows)) row.title,
-      ], titles);
-      for (final (i, title) in titles.indexed) {
-        final row = rows.at(i);
-        // One line of text is drawn, and read, on the row: its title.
-        expect(
-          [
-            for (final text in tester.widgetList<Text>(
-              find.descendant(of: row, matching: find.byType(Text)),
-            ))
-              text.data,
-          ],
-          [title],
-          reason: title,
-        );
-        expect(
-          tester.getSemantics(row),
-          isSemantics(label: title, hasTapAction: true),
-          reason: title,
-        );
-      }
       await screens.close();
+    },
+  );
+
+  testWidgets(
+    'the Add card sheet says how many photos are left, and in their place, once used up, when they are back, with Plus where it is sold',
+    (tester) async {
+      Future<void> check(
+        ExtractionAllowance allowance, {
+        required bool sold,
+        required List<String> says,
+        required bool photos,
+        bool pdf = false,
+        ExtractionAllowance? bought,
+      }) async {
+        final db = AppDatabase(NativeDatabase.memory());
+        addTearDown(db.close);
+        var offers = 0;
+        final client = FakeExtractionClient()..todayAllowance = allowance;
+        final imports = PhotoImports(
+          pdfs: FakePdfSource(),
+          client: client,
+          photos: FakePhotoSource(),
+          preferences: await openPreferences(tester),
+          store: MemoryImportJobStore(),
+          decks: DeckRepository(
+            db,
+            clock: DateTime.now,
+            newId: () => throw UnimplementedError('not called'),
+          ),
+          refiner: null,
+          newId: () => throw UnimplementedError('not called'),
+        );
+        final screens = await DeckScreens.open(
+          tester,
+          photoImport: true,
+          overrides: [
+            photoImportsProvider.overrideWithValue(imports),
+            photoLimitOfferProvider.overrideWithValue(
+              sold
+                  ? (_) async {
+                      offers++;
+                      client.todayAllowance = bought ?? allowance;
+                    }
+                  : null,
+            ),
+          ],
+          // Already January in Korea.
+          clock: () => DateTime.utc(2026, 12, 31, 15),
+        );
+        await screens.push((deck) => DeckScreen(deck: deck));
+        await screens.tap(shownText('Add card').first);
+        for (final line in says) {
+          expect(shownText(line), findsOneWidget, reason: line);
+        }
+        expect(shownText('Photos'), photos ? findsOneWidget : findsNothing);
+        expect(shownText('PDF file'), pdf ? findsOneWidget : findsNothing);
+        expect(shownText('Excel or CSV file'), findsOneWidget);
+        expect(shownText('Enter by hand'), findsOneWidget);
+        if (!photos && sold) {
+          await screens.tap(shownText('Learn about Plus'));
+          expect(offers, 1);
+          expect(
+            find.byType(BottomSheet),
+            bought == null ? findsNothing : findsOneWidget,
+          );
+          expect(
+            shownText('Photos'),
+            bought == null ? findsNothing : findsOneWidget,
+          );
+        } else {
+          expect(shownText('Learn about Plus'), findsNothing);
+        }
+        await screens.close();
+      }
+
+      ExtractionAllowance free(int used) => ExtractionAllowance(
+        limit: 1,
+        period: LimitPeriod.month,
+        used: used,
+        photosAtOnce: 1,
+      );
+      ExtractionAllowance withPdf(int used) => ExtractionAllowance(
+        limit: 100,
+        period: LimitPeriod.month,
+        used: used,
+        pdf: (pagesAtOnce: 20, megabytes: 20),
+      );
+      ExtractionAllowance plus(int used, [LimitPeriod? period]) =>
+          ExtractionAllowance(
+            limit: 100,
+            period: period ?? LimitPeriod.month,
+            used: used,
+          );
+      await check(
+        free(0),
+        sold: true,
+        says: ['1 left this month'],
+        photos: true,
+      );
+      await check(
+        plus(4),
+        sold: false,
+        says: ['96 left this month'],
+        photos: true,
+      );
+      await check(
+        withPdf(4),
+        sold: false,
+        says: ['96 left this month'],
+        photos: true,
+        pdf: true,
+      );
+      await check(
+        withPdf(100),
+        sold: false,
+        says: ['Available again on February 1'],
+        photos: false,
+      );
+      await check(
+        free(1),
+        sold: true,
+        says: [
+          "You've used this month's free photo",
+          'Available again on February 1',
+        ],
+        photos: false,
+      );
+      await check(
+        free(1),
+        sold: true,
+        bought: plus(1),
+        says: ["You've used this month's free photo"],
+        photos: false,
+      );
+      await check(
+        plus(100),
+        sold: false,
+        says: [
+          "You've used this month's 100 photos",
+          'Available again on February 1',
+        ],
+        photos: false,
+      );
+      await check(
+        plus(100, LimitPeriod.day),
+        sold: false,
+        says: ["You've used today's 100 photos", 'Available again tomorrow'],
+        photos: false,
+      );
     },
   );
 
@@ -920,13 +952,12 @@ void main() {
       final screens = await DeckScreens.open(tester);
       await screens.push((deck) => DeckScreen(deck: deck));
 
-      await screens.tap(shownText('Add card'));
+      await screens.tap(shownText('Add card').first);
 
-      expect(find.text('Take photo'), findsNothing);
-      expect(shownText('Choose from album'), findsNothing);
+      expect(shownText('Photos'), findsNothing);
       expect(shownText('Excel or CSV file'), findsOneWidget);
       await screens.tap(shownText('Enter by hand'));
-      expect(find.widgetWithText(AppBar, 'New card'), findsOneWidget);
+      expect(shownText('New card'), findsOneWidget);
       await screens.close();
     },
   );
@@ -942,7 +973,7 @@ void main() {
       );
       await screens.push((deck) => DeckScreen(deck: deck));
 
-      await screens.tap(shownText('Add card'));
+      await screens.tap(shownText('Add card').first);
       await screens.tap(shownText('Excel or CSV file'));
       expect(shownText('Add cards from a file'), findsOneWidget);
       await screens.tap(shownText('Choose file'));
@@ -969,29 +1000,20 @@ void main() {
   );
 
   testWidgets(
-    'with photo import, Add card offers by hand, the camera and the album in one sheet, each photo row opening photo import for this deck from its source',
+    "Add card's photos open photo import for this deck, and by hand the editor",
     (tester) async {
       final screens = await DeckScreens.open(tester, photoImport: true);
       await screens.push((deck) => DeckScreen(deck: deck));
 
-      for (final (row, origin) in [
-        ('Take photo', PhotoOrigin.camera),
-        ('Choose from album', PhotoOrigin.album),
-      ]) {
-        await screens.tap(shownText('Add card'));
-        expect(shownText('Enter by hand'), findsOneWidget);
-        expect(find.text('Take photo'), findsOneWidget);
-        expect(shownText('Choose from album'), findsOneWidget);
-        await screens.tap(find.text(row));
-        expect(find.text('photo import'), findsOneWidget);
-        expect(screens.photoImports.last, (screens.deck.id, origin));
-        screens.navigator.currentState!.pop();
-        await tester.pumpAndSettle();
-      }
-      // By hand opens the editor.
-      await screens.tap(shownText('Add card'));
+      await screens.tap(shownText('Add card').first);
+      await screens.tap(shownText('Photos'));
+      expect(find.text('photo import'), findsOneWidget);
+      expect(screens.photoImports, [screens.deck.id]);
+      screens.navigator.currentState!.pop();
+      await tester.pumpAndSettle();
+      await screens.tap(shownText('Add card').first);
       await screens.tap(shownText('Enter by hand'));
-      expect(find.widgetWithText(AppBar, 'New card'), findsOneWidget);
+      expect(shownText('New card'), findsOneWidget);
       await screens.close();
     },
   );
@@ -1006,8 +1028,8 @@ void main() {
       await screens.push((deck) => DeckScreen(deck: deck));
 
       Future<void> saveInto(Deck deck) async {
-        await screens.tap(shownText('Add card'));
-        await screens.tap(find.text('Take photo'));
+        await screens.tap(shownText('Add card').first);
+        await screens.tap(shownText('Photos'));
         screens.navigator.currentState!.pop(PhotoImportSaved(deck));
         await tester.pumpAndSettle();
       }
@@ -1037,17 +1059,17 @@ void main() {
       await screens.push((deck) => DeckScreen(deck: deck));
 
       Future<void> leaveFor(PhotoImportOutcome outcome) async {
-        await screens.tap(shownText('Add card'));
-        await screens.tap(find.text('Take photo'));
+        await screens.tap(shownText('Add card').first);
+        await screens.tap(shownText('Photos'));
         screens.navigator.currentState!.pop(outcome);
         await tester.pumpAndSettle();
       }
 
       await leaveFor(AddByHandInstead(screens.deck.id));
-      expect(find.widgetWithText(AppBar, 'New card'), findsOneWidget);
+      expect(shownText('New card'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.widgetWithText(AppBar, 'New card'), findsNothing);
+      expect(shownText('New card'), findsNothing);
       expect(shownText('French'), findsOneWidget);
 
       await leaveFor(AddFromSpreadsheetInstead(screens.deck.id));
@@ -1071,7 +1093,7 @@ void main() {
     await screens.push((deck) => DeckScreen(deck: deck));
 
     await screens.tap(find.byTooltip('Note settings'));
-    await screens.tap(find.text('Rename'));
+    await screens.tap(shownText('Rename'));
     await screens.enter('Note name', 'Français');
     await screens.tap(shownText('Save'));
 
@@ -1098,7 +1120,7 @@ void main() {
       expect(shownText('French'), findsNothing);
 
       await screens.tap(find.byTooltip('Note settings'));
-      await screens.tap(find.text('Rename'));
+      await screens.tap(shownText('Rename'));
       expect(
         tester
             .widget<EditableText>(
@@ -1115,11 +1137,11 @@ void main() {
       await tester.pumpAndSettle();
 
       await screens.tap(find.byTooltip('Note settings'));
-      await screens.tap(find.text('Delete note'));
+      await screens.tap(shownText('Delete note'));
       expect(shownText('Delete "Français"?'), findsOneWidget);
       await screens.tap(shownText('Cancel'));
 
-      await screens.tap(shownText('Add card'));
+      await screens.tap(shownText('Add card').first);
       await screens.tap(shownText('Enter by hand'));
       expect(shownText('Français'), findsOneWidget, reason: "the editor's");
       expect(shownText('French'), findsNothing);
@@ -1133,7 +1155,7 @@ void main() {
       final screens = await DeckScreens.open(tester);
       await screens.push((deck) => DeckScreen(deck: deck));
       await screens.tap(find.byTooltip('Note settings'));
-      await screens.tap(find.text('Rename'));
+      await screens.tap(shownText('Rename'));
       EditableText field() => tester.widget<EditableText>(
         find.descendant(
           of: widgetWithShownText(AppTextField, 'Note name'),
@@ -1168,7 +1190,7 @@ void main() {
       await screens.push((deck) => DeckScreen(deck: deck));
 
       await screens.tap(find.byTooltip('Note settings'));
-      await screens.tap(find.text('Delete note'));
+      await screens.tap(shownText('Delete note'));
       expect(shownText('Its 3 cards will be deleted too.'), findsOneWidget);
       await screens.tap(shownText('Delete'));
 
@@ -1183,7 +1205,7 @@ void main() {
 
   for (final scale in [1.0, 2.0]) {
     testWidgets(
-      "on a 390 wide phone at text scale $scale the empty deck's Korean line stays on one line and is read as written",
+      "on a 390 wide phone at text scale $scale the empty deck's Korean line breaks only between words and is read as written",
       (tester) async {
         tester.platformDispatcher.textScaleFactorTestValue = scale;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -1194,16 +1216,27 @@ void main() {
         await screens.push((deck) => DeckScreen(deck: deck));
 
         const line = '아직 카드가 없어요';
-        expect(lineEnds(tester, line).$1, hasLength(1));
+        if (scale == 1) {
+          expect(lineEnds(tester, line).$1, hasLength(1));
+        } else {
+          expectBreaksBetweenWords(tester, line);
+        }
         // A screen reader reads it as written, without the joiners.
         expect(find.bySemanticsLabel(line), findsOneWidget);
-        // Adding a card is the screen's one action, said by its button alone.
-        expect(shownText('카드 추가'), findsOneWidget);
-        // The mascot dozes over it, above the words.
+        // Adding a card is the screen's one action: the header's button, and
+        // the primary under the line.
+        final add = shownText('카드 추가');
+        expect(add, findsNWidgets(2));
+        expect([
+          for (var index = 0; index < 2; index++)
+            tester.getTopLeft(add.at(index)).dy >
+                tester.getBottomLeft(shownText(line)).dy,
+        ], unorderedEquals([false, true]));
+        // The mascot stands over it, above the words.
         final mascot = find.byType(Mascot);
         expect(
           tester.widget<Mascot>(mascot).expression,
-          MascotExpression.sleepy,
+          MascotExpression.thinking,
         );
         expect(
           tester.getBottomLeft(mascot).dy,

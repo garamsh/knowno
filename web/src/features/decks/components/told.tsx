@@ -1,7 +1,6 @@
 "use client";
 
-import { Undo2 } from "lucide-react";
-
+import { AppIcon } from "@/design/app-icon";
 import { buttonClass } from "@/design/button";
 
 /**
@@ -18,7 +17,7 @@ export type Told = {
  * [told]'s action, in text beside the note the cards go into; an undo has its arrow. Where it wraps
  * under the note, its padding hangs out, so that what it draws starts on the note's line.
  */
-export function ToldAction({ told }: { told: Told }) {
+export function ToldAction({ told, disabled }: { told: Told; disabled: boolean }) {
   const { action } = told;
   const undoes = action?.label === "되돌리기";
   return (
@@ -26,10 +25,11 @@ export function ToldAction({ told }: { told: Told }) {
       <button
         key={action.label}
         type="button"
+        disabled={disabled}
         onClick={action.press}
         className={`${undoes ? "-ml-1.5" : "-ml-1"} ${buttonClass("accentText", "row")}`}
       >
-        {undoes && <Undo2 aria-hidden className="size-small-icon shrink-0" />}
+        {undoes && <AppIcon name="undo" className="size-small-icon" />}
         {action.label}
       </button>
     )

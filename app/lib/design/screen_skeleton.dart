@@ -50,19 +50,7 @@ class ScreenSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final name = Semantics(
-      header: true,
-      child: Text(
-        userTitle ? keepWords(title) : title,
-        semanticsLabel: userTitle ? title : null,
-        maxLines: userTitle ? 2 : null,
-        overflow: userTitle ? TextOverflow.ellipsis : null,
-        style: (userTitle ? AppType.deckName : AppType.deckTitle).copyWith(
-          color: colors.ink,
-        ),
-      ),
-    );
+    final name = ScreenTitle(title, userTitle: userTitle);
     final actions = this.actions;
     final search = this.search;
     Widget scroll = CustomScrollView(
@@ -121,4 +109,29 @@ class ScreenSkeleton extends StatelessWidget {
       bottomNavigationBar: bottom,
     );
   }
+}
+
+/// A screen's [title], a header to a screen reader, on the gutter under the
+/// bar of its ✕ or ‹ and never beside them (ADR 0349). [ScreenSkeleton] draws
+/// it; a screen whose body is laid out otherwise puts it first there. A
+/// [userTitle], a name the user wrote, is in `deckName`, at most two lines.
+class ScreenTitle extends StatelessWidget {
+  const ScreenTitle(this.title, {super.key, this.userTitle = false});
+
+  final String title;
+  final bool userTitle;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Text(
+      userTitle ? keepWords(title) : title,
+      semanticsLabel: userTitle ? title : null,
+      maxLines: userTitle ? 2 : null,
+      overflow: userTitle ? TextOverflow.ellipsis : null,
+      style: (userTitle ? AppType.deckName : AppType.deckTitle).copyWith(
+        color: AppColors.of(context).ink,
+      ),
+    ),
+  );
 }

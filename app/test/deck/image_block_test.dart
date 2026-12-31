@@ -409,7 +409,7 @@ void main() {
       'the add sheet offers Photo, which picks a whole photo and stores it with its size',
       (tester) async {
         final screens = await openWithPhoto(tester);
-        expect(pick.picks, [(ImageOrigin.album, ImageShape.whole)]);
+        expect(pick.picks, [ImageOrigin.album]);
         expect(find.byType(ImagePhoto), findsWidgets);
 
         await tapVisible(tester, shownText('Add blank'));
@@ -476,6 +476,7 @@ void main() {
         await tapVisible(tester, shownText('Add blank'));
         expect(_target('Blank 1'), findsOneWidget);
         expect(_target('Blank 2'), findsOneWidget);
+        expectButtonsShowOnSurface(tester);
 
         // The second box, selected as it is added.
         await tapVisible(tester, find.byTooltip('Move right'));

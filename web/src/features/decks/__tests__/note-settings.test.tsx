@@ -1,6 +1,4 @@
-import { createHash } from "node:crypto";
-
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { refresh } from "next/cache";
 import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -19,14 +17,10 @@ import { signedInCookies } from "@/testing/session";
 import { type DisplayNameRead, NoteSettings } from "../components/note-settings";
 import { parseCardContent } from "../card-content";
 import type { Card, CardId, Deck, DeckId } from "../library";
-import { prepareImage } from "../prepare-image";
+import { coverNames, covers } from "../cover";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
-// jsdom decodes no image: the crop is prepare-image.test.ts's, and here gives a fixed JPEG.
-vi.mock("../prepare-image", () => ({ prepareImage: vi.fn() }));
-
-const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 9, 9]);
 
 beforeAll(() => {
   URL.createObjectURL = () => "blob:picked";
@@ -43,13 +37,10 @@ beforeEach(async () => {
   setRequestCookies(await signedInCookies());
   testRouter.push.mockClear();
   testRouter.refresh.mockClear();
-  vi.mocked(prepareImage).mockResolvedValue({
-    jpeg: new Blob([jpeg], { type: "image/jpeg" }),
-    sha256: createHash("sha256").update(jpeg).digest("hex"),
-    width: 1,
-    height: 1,
-  });
 });
+
+/** When the policy that covers a public note's subject takes effect. */
+const policyDay = Date.parse("2027-01-04T00:00:00+09:00");
 
 const french: Deck = {
   id: uuidOf("deck") as DeckId,
@@ -57,7 +48,20 @@ const french: Deck = {
   publication: "private" as const,
 };
 
-/** Renders 노트 설정 over [deck] and picks [item] from its menu. */
+/** Picks [item] from 노트 설정 at [at], on the policy's day where not said. */
+async function pick(item: string, at = policyDay) {
+  await userEvent.click(screen.getByRole("button", { name: "노트 설정" }));
+  pressAt(at, screen.getByRole("menuitem", { name: item }));
+}
+
+/** Presses [button] at [at], the clock back at once: a session of the tests ends in an hour. */
+function pressAt(at: number, button: HTMLElement) {
+  const clock = vi.spyOn(Date, "now").mockReturnValue(at);
+  fireEvent.click(button);
+  clock.mockRestore();
+}
+
+/** Renders 노트 설정 over [deck] and picks [item] from its menu at [at]. */
 async function choose(
   item: string,
   {
@@ -65,7 +69,14 @@ async function choose(
     cardCount = 2,
     displayName = { name: null },
     cards = [],
-  }: { deck?: Deck; cardCount?: number; displayName?: DisplayNameRead; cards?: Card[] } = {},
+    at,
+  }: {
+    deck?: Deck;
+    cardCount?: number;
+    displayName?: DisplayNameRead;
+    cards?: Card[];
+    at?: number;
+  } = {},
 ) {
   await render(
     () => (
@@ -73,8 +84,7 @@ async function choose(
     ),
     {},
   );
-  await userEvent.click(screen.getByRole("button", { name: "노트 설정" }));
-  await userEvent.click(screen.getByRole("menuitem", { name: item }));
+  await pick(item, at);
 }
 
 describe("노트 설정", () => {
@@ -98,114 +108,55 @@ describe("노트 설정", () => {
     expect(testRouter.refresh).not.toHaveBeenCalled();
   });
 
-  it("previews a picked photo on the tile in 노트 꾸미기 and stores it with the icon and colour", async () => {
+  it("offers every cover in 노트 꾸미기 with the note's own pressed, and stores the one pressed", async () => {
     db.seed("decks", deckRow("deck", "French"));
     await choose("노트 꾸미기");
-    const dialog = screen.getByRole("dialog", { name: "노트 꾸미기" });
-    const sheet = within(dialog);
+    const sheet = within(screen.getByRole("dialog", { name: "노트 꾸미기" }));
     expect(
-      within(sheet.getByRole("group", { name: "아이콘" }))
-        .getAllByRole("radio")
-        .map((radio) => radio.getAttribute("aria-label")),
-    ).toEqual([
-      "카드 묶음",
-      "책",
-      "언어",
-      "연필",
-      "실험",
-      "계산기",
-      "지구본",
-      "음악",
-      "팔레트",
-      "두뇌",
-      "코드",
-      "건축물",
-      "서류 가방",
-      "별",
+      within(sheet.getByRole("group", { name: "표지" }))
+        .getAllByRole("button")
+        .map((cover) => cover.getAttribute("aria-label")),
+    ).toEqual(covers.map((cover) => coverNames[cover]));
+    expect(sheet.getAllByRole("button", { pressed: true })).toEqual([
+      sheet.getByRole("button", { name: "낱말카드" }),
     ]);
-    expect(sheet.getByRole("radio", { name: "카드 묶음" })).toBeChecked();
-    expect(sheet.queryByRole("button", { name: "사진 삭제" })).not.toBeInTheDocument();
-    expect(dialog.querySelector("[style*='background-image']")).toBeNull();
+    expect(sheet.queryByText(/사진|앨범/)).not.toBeInTheDocument();
 
-    await userEvent.click(sheet.getByRole("radio", { name: "별" }));
-    await userEvent.click(sheet.getByRole("radio", { name: "모래" }));
-    await userEvent.upload(
-      sheet.getByLabelText("앨범에서 고르기"),
-      new File([new Uint8Array([1])], "photo.png", { type: "image/png" }),
-    );
-    await waitFor(() => {
-      expect(dialog.querySelector("[style*='background-image']")).toHaveStyle({
-        backgroundImage: 'url("blob:picked")',
-      });
-    });
-    expect(sheet.getByRole("button", { name: "사진 삭제" })).toBeInTheDocument();
-    await userEvent.click(sheet.getByRole("button", { name: "저장" }));
+    await userEvent.click(sheet.getByRole("button", { name: "달팽이" }));
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
-    const image = String(db.rows.decks[0]?.image_media_id);
-    expect(db.rows.decks[0]).toMatchObject({ icon: "star", color: "sand" });
-    expect(storage.objects.get(`${testUser.id}/${image}`)?.bytes).toEqual(jpeg);
+    expect(db.rows.decks[0]).toMatchObject({ icon: "cover:snail" });
   });
 
-  it("says under the photo's buttons that a failed upload left the note as it was, and stays open", async () => {
-    db.seed("decks", deckRow("deck", "French"));
-    storage.fail("upload");
+  it("says that storing the cover failed, and stays open", async () => {
     await choose("노트 꾸미기");
     const sheet = within(screen.getByRole("dialog", { name: "노트 꾸미기" }));
-    await userEvent.upload(
-      sheet.getByLabelText("사진 찍기"),
-      new File([new Uint8Array([1])], "photo.jpg", { type: "image/jpeg" }),
-    );
-    await userEvent.click(sheet.getByRole("button", { name: "저장" }));
+    await userEvent.click(sheet.getByRole("button", { name: "달팽이" }));
     expect(await sheet.findByRole("alert")).toHaveTextContent(
-      "사진을 저장하지 못했어요. 노트는 그대로예요. 다시 시도해 주세요.",
+      "이 노트는 삭제됐어요. 다른 노트를 골라 주세요.",
     );
-    expect(db.rows.decks[0]?.image_media_id).toBeUndefined();
-    expect(db.requests).not.toContain("PATCH decks");
   });
 
-  it("says a photo the browser cannot read could not be loaded, and stores nothing", async () => {
-    vi.mocked(prepareImage).mockResolvedValue(null);
-    db.seed("decks", deckRow("deck", "French"));
-    await choose("노트 꾸미기");
-    const sheet = within(screen.getByRole("dialog", { name: "노트 꾸미기" }));
-    await userEvent.upload(
-      sheet.getByLabelText("앨범에서 고르기"),
-      new File([new Uint8Array([1])], "photo.heic", { type: "image/heic" }),
-    );
-    expect(await sheet.findByRole("alert")).toHaveTextContent(
-      "사진을 불러오지 못했어요. 다시 시도해 주세요.",
-    );
-    expect(sheet.queryByRole("button", { name: "사진 삭제" })).not.toBeInTheDocument();
-  });
-
-  it("starts 노트 꾸미기 on the stored photo with the icon and colour folded, which 사진 삭제 removes from the preview and the note, the icon kept", async () => {
+  it("shows a photo of before the covers over them, says a cover deletes it, and puts the one pressed in its place", async () => {
     const photo = uuidOf("photo");
-    db.seed("decks", { ...deckRow("deck", "French"), image_media_id: photo, icon: "book" });
+    db.seed("decks", { ...deckRow("deck", "French"), image_media_id: photo, icon: "music" });
     db.rows.media.push({ user_id: testUser.id, id: photo });
     storage.seed(`${testUser.id}/${photo}`);
     await choose("노트 꾸미기", {
-      deck: { ...french, icon: "book", imageUrl: "https://signed/photo" },
+      deck: { ...french, icon: "music", imageUrl: "https://signed/photo" },
     });
     const dialog = screen.getByRole("dialog", { name: "노트 꾸미기" });
     const sheet = within(dialog);
     expect(dialog.querySelector("[style*='background-image']")).toHaveStyle({
       backgroundImage: 'url("https://signed/photo")',
     });
-    // A photo covers the icon and the colour, so they fold; another photo is offered instead.
-    expect(sheet.queryByRole("radio", { name: "책" })).not.toBeInTheDocument();
-    expect(sheet.queryByRole("group", { name: "색" })).not.toBeInTheDocument();
-    expect(sheet.getByLabelText("다른 사진")).toBeInTheDocument();
-    expect(sheet.queryByLabelText("사진 찍기")).not.toBeInTheDocument();
-    await userEvent.click(sheet.getByRole("button", { name: "사진 삭제" }));
-    expect(dialog.querySelector("[style*='background-image']")).toBeNull();
-    expect(sheet.getByRole("radio", { name: "책" })).toBeChecked();
-    expect(sheet.getByLabelText("사진 찍기")).toBeInTheDocument();
-    await userEvent.click(sheet.getByRole("button", { name: "저장" }));
+    expect(sheet.getByText("표지를 고르면 지금 사진은 지워져요")).toBeInTheDocument();
+    expect(sheet.queryAllByRole("button", { pressed: true })).toEqual([]);
+    await userEvent.click(sheet.getByRole("button", { name: "달팽이" }));
     // The note is written first and the photo's file removed after, so the file is waited on too.
     await waitFor(() => {
-      expect(db.rows.decks[0]).toMatchObject({ image_media_id: null });
+      expect(db.rows.decks[0]).toMatchObject({ image_media_id: null, icon: "cover:snail" });
       expect(storage.objects.size).toBe(0);
     });
   });
@@ -224,6 +175,7 @@ describe("노트 설정", () => {
         name: "부적절하거나 저작권을 침해하는 내용은 공개하지 않을게요",
       }),
     );
+    await userEvent.click(sheet.getByRole("radio", { name: "영어" }));
     await userEvent.type(sheet.getByRole("textbox", { name: "공개 이름" }), "가");
     await userEvent.click(publish);
     expect(sheet.getByText("2~20자로 입력해 주세요")).toBeInTheDocument();
@@ -242,6 +194,7 @@ describe("노트 설정", () => {
     await choose("노트 공개", { displayName: { name: "가람" } });
     const sheet = within(screen.getByRole("dialog", { name: '"French" 공개' }));
     expect(sheet.queryByRole("textbox", { name: "공개 이름" })).not.toBeInTheDocument();
+    await userEvent.click(sheet.getByRole("radio", { name: "영어" }));
     await userEvent.click(sheet.getByRole("checkbox"));
     await userEvent.click(sheet.getByRole("button", { name: "공개" }));
     expect(await screen.findByRole("status")).toHaveTextContent("노트를 공개했어요");
@@ -253,6 +206,7 @@ describe("노트 설정", () => {
     publishNote.state = "checking";
     await choose("노트 공개", { displayName: { name: "가람" } });
     const sheet = within(screen.getByRole("dialog", { name: '"French" 공개' }));
+    await userEvent.click(sheet.getByRole("radio", { name: "영어" }));
     await userEvent.click(sheet.getByRole("checkbox"));
     await userEvent.click(sheet.getByRole("button", { name: "공개" }));
     expect(await sheet.findByText("노트를 확인하고 있어요. 확인이 끝나면 공개돼요.")).toBeVisible();
@@ -262,13 +216,75 @@ describe("노트 설정", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     publishNote.state = "public";
-    await userEvent.click(screen.getByRole("button", { name: "노트 설정" }));
-    await userEvent.click(screen.getByRole("menuitem", { name: "노트 공개" }));
+    await pick("노트 공개");
     const again = within(screen.getByRole("dialog", { name: '"French" 공개' }));
+    await userEvent.click(again.getByRole("radio", { name: "영어" }));
     await userEvent.click(again.getByRole("checkbox"));
     await userEvent.click(again.getByRole("button", { name: "공개" }));
     expect(await screen.findByRole("status")).toHaveTextContent("노트를 공개했어요");
     expect(db.rows.decks[0]).toMatchObject({ visibility: "public" });
+  });
+
+  it("asks for a subject from the day the policy takes effect, none chosen beforehand, publishing nothing without one", async () => {
+    db.seed("decks", deckRow("deck", "French"));
+    await choose("노트 공개", { displayName: { name: "가람" } });
+    const sheet = within(screen.getByRole("dialog", { name: '"French" 공개' }));
+    const group = sheet.getByRole("radiogroup", { name: "과목" });
+    const choices = within(group).getAllByRole("radio");
+    expect(choices.map((choice) => choice.closest("label")?.textContent)).toEqual([
+      "영어",
+      "다른 언어",
+      "과학",
+      "역사와 사회",
+      "국어",
+      "그 밖",
+    ]);
+    for (const choice of choices) expect(choice).not.toBeChecked();
+
+    await userEvent.click(sheet.getByRole("checkbox"));
+    pressAt(policyDay, sheet.getByRole("button", { name: "공개" }));
+    expect(group).toHaveAccessibleDescription("과목을 골라 주세요");
+    expect(publishNote.calls).toEqual([]);
+
+    await userEvent.click(sheet.getByRole("radio", { name: "다른 언어" }));
+    expect(sheet.queryByText("과목을 골라 주세요")).not.toBeInTheDocument();
+    pressAt(policyDay, sheet.getByRole("button", { name: "공개" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("노트를 공개했어요");
+    expect(db.rows.decks[0]).toMatchObject({ visibility: "public", subject: "other_language" });
+  });
+
+  it("has the subject the note was published with before chosen", async () => {
+    await choose("노트 공개", { deck: { ...french, subject: "science" } });
+    expect(screen.getAllByRole("radio", { checked: true })).toEqual([
+      screen.getByRole("radio", { name: "과학" }),
+    ]);
+  });
+
+  it("neither shows nor sends a subject before that day, and asks as a sheet left open past it is sent", async () => {
+    db.seed("decks", deckRow("deck", "French"));
+    await choose("노트 공개", {
+      deck: { ...french, subject: "science" },
+      displayName: { name: "가람" },
+      at: policyDay - 1,
+    });
+    const sheet = within(screen.getByRole("dialog", { name: '"French" 공개' }));
+    expect(sheet.queryByText("과목")).not.toBeInTheDocument();
+    await userEvent.click(sheet.getByRole("checkbox"));
+    pressAt(policyDay - 1, sheet.getByRole("button", { name: "공개" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("노트를 공개했어요");
+    expect(db.rows.decks[0]).not.toHaveProperty("subject");
+    cleanup();
+
+    publishNote.calls.length = 0;
+    await choose("노트 공개", { displayName: { name: "가람" }, at: policyDay - 1 });
+    const open = within(screen.getByRole("dialog", { name: '"French" 공개' }));
+    expect(open.queryByRole("radiogroup")).not.toBeInTheDocument();
+    await userEvent.click(open.getByRole("checkbox"));
+    pressAt(policyDay, open.getByRole("button", { name: "공개" }));
+    expect(open.getByRole("radiogroup", { name: "과목" })).toHaveAccessibleDescription(
+      "과목을 골라 주세요",
+    );
+    expect(publishNote.calls).toEqual([]);
   });
 
   it("shows the reason it is given for a refused note in the publish sheet, none for a note given none", async () => {
@@ -285,8 +301,7 @@ describe("노트 설정", () => {
       ),
       {},
     );
-    await userEvent.click(screen.getByRole("button", { name: "노트 설정" }));
-    await userEvent.click(screen.getByRole("menuitem", { name: "노트 공개" }));
+    await pick("노트 공개");
     const sheet = within(screen.getByRole("dialog", { name: '"French" 공개' }));
     expect(sheet.getByText("전화번호가 들어 있어서 공개할 수 없어요.")).toBeVisible();
     cleanup();

@@ -1,7 +1,6 @@
 "use client";
 
-import { LoaderCircle } from "lucide-react";
-
+import { AppIcon } from "@/design/app-icon";
 import { buttonClass } from "@/design/button";
 import { describeRefinement, didChange } from "../made-cards";
 import type { useRefinement } from "../hooks/use-refinement";
@@ -27,8 +26,9 @@ export function RefineRow({
   held: boolean;
   /** Whether any included card can be refined. */
   cards: boolean;
-  ask: (kind: "easier" | "shorter" | "split") => void;
-  more: () => void;
+  ask: (kind: "shorter" | "split") => void;
+  /** Null where no more is made of the list, which then offers none. */
+  more: (() => void) | null;
   inWords: () => void;
 }) {
   const { refining, usedUp } = refinement;
@@ -39,47 +39,50 @@ export function RefineRow({
         <span className="block text-muted">카드를 누르면 직접 편집할 수 있어요</span>
       </p>
     );
-  const asks = (["easier", "shorter", "split"] as const).map((kind) => ({
-    kind,
-    label: { easier: "더 쉽게", shorter: "짧게", split: "나누기" }[kind],
-    can: cards,
-    press: () => {
-      ask(kind);
-    },
-  }));
+  const actions = [
+    ...(["shorter", "split"] as const).map((kind) => ({
+      kind,
+      label: { shorter: "짧게", split: "나누기" }[kind],
+      can: cards,
+      press: () => {
+        ask(kind);
+      },
+    })),
+    ...(more ? [{ kind: "more", label: "더 만들기", can: true, press: more }] : []),
+    { kind: "text", label: "직접 요청", can: cards, press: inWords },
+  ];
+  // Each as wide as the others: on one line where they fit, else two to a line.
+  const line = more
+    ? "@min-[20rem]:grid-cols-4 lg:max-w-118"
+    : "@min-[16rem]:grid-cols-3 lg:max-w-88";
   return (
-    <div role="group" aria-label="카드 고치기" className="flex flex-wrap gap-1.5 pt-3">
-      {[
-        ...asks,
-        { kind: "more", label: "더 만들기", can: true, press: more },
-        { kind: "text", label: "직접 요청", can: cards, press: inWords },
-      ].map(({ kind, label, can, press }) => {
-        const running = refining === kind;
-        return (
-          <button
-            key={kind}
-            type="button"
-            // The one under way keeps the focus its press gave it, which a disabled one would lose.
-            aria-disabled={running || undefined}
-            disabled={!running && (held || !can)}
-            onClick={running ? undefined : press}
-            className={
-              kind === "text"
-                ? `${buttonClass("accentText", "row")} min-[20rem]:ml-auto lg:ml-0`
-                : `${buttonClass("flatTonal", "row")} relative`
-            }
-          >
-            {running && (
-              <LoaderCircle
-                aria-hidden
-                className="size-3.5 shrink-0 motion-safe:animate-spin max-[23rem]:absolute"
-              />
-            )}
-            {/* Where the row has no room for both, the spinner stands in the label's place. */}
-            <span className={running ? "max-[23rem]:opacity-0" : ""}>{label}</span>
-          </button>
-        );
-      })}
+    <div className="@container pt-3">
+      <div
+        role="group"
+        aria-label="카드 고치기"
+        className={`grid gap-2 @min-[9rem]:grid-cols-2 ${line}`}
+      >
+        {actions.map(({ kind, label, can, press }) => {
+          const running = refining === kind;
+          return (
+            <button
+              key={kind}
+              type="button"
+              // The one under way keeps the focus its press gave it, which a disabled one would lose.
+              aria-disabled={running || undefined}
+              disabled={!running && (held || !can)}
+              onClick={running ? undefined : press}
+              className={`${buttonClass("flatTonal", "row")} relative`}
+            >
+              {running && (
+                <AppIcon name="reading" className="size-3.5 shrink-0 @max-[28rem]:absolute" />
+              )}
+              {/* Where a button has no room for both, the spinner stands in the label's place. */}
+              <span className={running ? "@max-[28rem]:opacity-0" : ""}>{label}</span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

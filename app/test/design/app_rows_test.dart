@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:knowno/design/app_button.dart';
 import 'package:knowno/design/app_chip.dart';
 import 'package:knowno/design/app_list_row.dart';
 import 'package:knowno/design/app_section_label.dart';
@@ -226,6 +227,58 @@ void main() {
     );
   });
 
+  testWidgets(
+    "a tall chip stands as high as a flat tonal button and grows with "
+    'its words',
+    (tester) async {
+      Rect face(String label) => tester.getRect(
+        find
+            .ancestor(of: shownText(label), matching: find.byType(Material))
+            .first,
+      );
+      for (final scale in [1.0, 3.12]) {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await pumpComponent(
+          tester,
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppChip.action(
+                label: 'Tall',
+                onPressed: () {},
+                selected: true,
+                tall: true,
+              ),
+              AppChip.action(label: 'Low', onPressed: () {}),
+              AppButton(
+                label: 'Button',
+                variant: AppButtonVariant.flatTonal,
+                onPressed: () {},
+              ),
+            ],
+          ),
+        );
+        if (scale == 1) {
+          expect(face('Tall').height, face('Button').height);
+          expect(face('Low').height, lessThan(face('Tall').height));
+          expect(
+            tester.widget<Text>(shownText('Tall')).style?.color,
+            AppColors.light.accent,
+            reason: 'selected in the colours of the button',
+          );
+        }
+        final target = tester.getSize(find.byType(AppChip).first).height;
+        expect(target, greaterThanOrEqualTo(kMinInteractiveDimension));
+        expect(target - face('Tall').height, 4, reason: 'at $scale');
+        expect(
+          face('Tall').height,
+          greaterThanOrEqualTo(tester.getSize(shownText('Tall')).height),
+        );
+      }
+    },
+  );
+
   for (final MapEntry(key: mode, value: colors) in themeModes.entries) {
     testWidgets('in ${mode.name} a pressed row dims under the ink, with no '
         'splash', (tester) async {
@@ -400,6 +453,55 @@ void main() {
         expect(
           tester.getSemantics(shownText('계정 삭제')),
           isSemantics(label: '계정 삭제\n$subtitle', hasTapAction: true),
+        );
+        semantics.dispose();
+      },
+    );
+
+    testWidgets(
+      "on a 390 wide phone at text scale $scale a row's Korean title breaks only between words and is read as written, and a name of one word wider than the line wraps inside the row with none of it cut",
+      (tester) async {
+        tester.view
+          ..physicalSize = const Size(390, 844)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final semantics = tester.ensureSemantics();
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        const title = '계정을 삭제하면 서버와 이 기기에 있는 카드와 기록이 모두 지워져요';
+        const name = '중학교이학년일학기중간고사대비생명과학노트';
+        await pumpComponent(
+          tester,
+          Column(
+            children: [
+              AppListRow(title: title, onTap: () {}),
+              AppListRow(title: name, onTap: () {}),
+            ],
+          ),
+        );
+
+        expectBreaksBetweenWords(tester, title);
+        expectWrapsInsideWord(tester, name);
+        final words = tester.renderObject<RenderParagraph>(
+          find.descendant(of: shownText(name), matching: find.byType(RichText)),
+        );
+        expect(words.didExceedMaxLines, isFalse);
+        final row = tester.getRect(widgetWithShownText(AppListRow, name));
+        final shown = tester.getRect(shownText(name));
+        for (final box in words.getBoxesForSelection(
+          TextSelection(
+            baseOffset: 0,
+            extentOffset: words.text.toPlainText().length,
+          ),
+        )) {
+          final glyphs = box.toRect().shift(shown.topLeft);
+          expect(glyphs.left, greaterThanOrEqualTo(row.left));
+          expect(glyphs.right, lessThanOrEqualTo(row.right));
+          expect(glyphs.bottom, lessThanOrEqualTo(row.bottom));
+        }
+        expect(
+          tester.getSemantics(shownText(title)),
+          isSemantics(label: title, hasTapAction: true),
         );
         semantics.dispose();
       },

@@ -35,16 +35,24 @@ async function capture(page: Page, name: string, widths: readonly number[] = [39
       await page.waitForFunction(() =>
         [...document.images].every((image) => image.offsetParent === null || image.complete),
       );
-      expect(
-        await page.evaluate(() =>
-          [...document.querySelectorAll<HTMLElement>("body *")]
-            .filter((element) => element.getBoundingClientRect().right > window.innerWidth + 0.5)
-            .map((element) => `${element.tagName} ${element.className}`),
-        ),
-        `${name} at ${String(width)} scrolls sideways`,
-      ).toEqual([]);
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() =>
+              [...document.querySelectorAll<HTMLElement>("body *")]
+                .filter(
+                  (element) => element.getBoundingClientRect().right > window.innerWidth + 0.5,
+                )
+                .map((element) => `${element.tagName} ${element.className}`),
+            ),
+          `${name} at ${String(width)} scrolls sideways`,
+        )
+        .toEqual([]);
       // Soft, so one run names every page that overlaps.
-      expect.soft(await overlaps(page), `${name} at ${String(width)} overlaps`).toEqual([]);
+      await expect
+        .configure({ soft: true })
+        .poll(() => overlaps(page), `${name} at ${String(width)} overlaps`)
+        .toEqual([]);
       if (directory)
         await page.screenshot({
           path: `${directory}/${colorScheme}/web-${name}-${String(width)}.png`,
@@ -73,23 +81,24 @@ async function expectAligned(
     [end, (box: { left: number; right: number }) => box.right],
   ] as const) {
     for (const column of columns) {
-      const boxes = await table.evaluate((element, index) => {
-        return [...element.querySelectorAll("tr")].flatMap((row) => {
-          const cell = row.children[index];
-          if (cell === undefined) return [];
-          const range = document.createRange();
-          range.selectNodeContents(cell);
-          const { left, right } = range.getBoundingClientRect();
-          return right - left > 0 ? [{ left, right }] : [];
-        });
-      }, column);
-      const [head, ...cells] = boxes;
-      if (head === undefined) throw new Error(`${name} has no column ${String(column)}`);
-      expect(cells.length, `${name} column ${String(column)} has cells`).toBeGreaterThan(0);
-      expect(
-        cells.map((cell) => Math.round(Math.abs(at(cell) - at(head)))),
-        `${name} column ${String(column)}, each cell's distance from its header`,
-      ).toEqual(cells.map(() => 0));
+      // Each cell's distance from its header, but for those on it.
+      const off = async () => {
+        const [head, ...cells] = await table.evaluate((element, index) => {
+          return [...element.querySelectorAll("tr")].flatMap((row) => {
+            const cell = row.children[index];
+            if (cell === undefined) return [];
+            const range = document.createRange();
+            range.selectNodeContents(cell);
+            const { left, right } = range.getBoundingClientRect();
+            return right - left > 0 ? [{ left, right }] : [];
+          });
+        }, column);
+        if (head === undefined || cells.length === 0) return "no header or no cell";
+        return cells.map((cell) => Math.round(Math.abs(at(cell) - at(head)))).filter(Boolean);
+      };
+      await expect
+        .poll(off, `${name} column ${String(column)}, its cells off their header`)
+        .toEqual([]);
     }
   }
 }
@@ -300,6 +309,39 @@ test.describe("signed in", () => {
     await context.close();
   });
 
+  // Next prerenders a page once more beside a navigation by a link, unseen in the browser:
+  // `scripts/test-web.ts` fails where the app's log holds an error of one.
+  test("an admin opens every section from another by the menu's links", async ({
+    browser,
+    baseURL,
+  }) => {
+    const { admin } = hostsOf(baseURL);
+    const context = await browser.newContext();
+    const { userId } = await signUp(context, [admin], "sections");
+    makeAdmin(userId);
+    const page = await context.newPage();
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`${admin}/users`);
+    const links = page
+      .getByRole("navigation", { name: "관리 메뉴", exact: true })
+      .getByRole("link");
+    const paths = await links.evaluateAll((all) => all.map((link) => link.getAttribute("href")));
+    expect(paths).toContain("/");
+    // 사용자, the page this starts on, comes last, so that each press leaves for another page.
+    for (const path of [...paths.filter((path) => path !== "/users"), "/users"]) {
+      const link = links.and(page.locator(`[href="${String(path)}"]`));
+      await untilReacted(
+        () => link.click(),
+        async () => (await link.getAttribute("aria-current")) === "page",
+      );
+      // Everything read, 개요's service status too, whose read may take its 20 seconds.
+      await expect(page.getByText("불러오는 중이에요.").filter({ visible: true })).toHaveCount(0, {
+        timeout: 20_000,
+      });
+    }
+    await context.close();
+  });
+
   test("an admin pages through every user, sized and filtered above the table, and opens one beside it, no control overlapping another", async ({
     browser,
     baseURL,
@@ -337,7 +379,7 @@ test.describe("signed in", () => {
     await expect(pager.getByText("1–20 / 425", { exact: true })).toBeVisible();
     await capture(page, "admin-users");
     // From 1024 px 노트 and 카드 end at one x, under their headers.
-    await expectAligned(page, "사용자 목록", { end: [4, 5] });
+    await expectAligned(page, "사용자 목록", { end: [5, 6, 7] });
 
     // The 10th of 22 pages, reached by the pager so the search stays: its page of how many opens
     // the first, the last and the pages beside it.
@@ -392,15 +434,50 @@ test.describe("signed in", () => {
     // A row opens its user beside the list from 1536 px, and over it from the right below that.
     await page.setViewportSize({ width: 1920, height: 1080 });
     const chosen = email(2);
+    // The search is still held, so choosing a row reads it again. The answer is let in slowly, and
+    // the list has to stay drawn while it comes.
+    await table.evaluate((list) => {
+      new MutationObserver(() => {
+        if (list.getClientRects().length === 0) list.dataset.wasHidden = "true";
+      }).observe(document.body, { subtree: true, childList: true, attributes: true });
+    });
+    const network = await context.newCDPSession(page);
+    const speed = (download: number) =>
+      network.send("Network.emulateNetworkConditions", {
+        offline: false,
+        latency: 0,
+        downloadThroughput: download,
+        uploadThroughput: -1,
+      });
+    await speed(6 * 1024);
     await page.getByRole("row", { name: chosen }).click({ position: { x: 600, y: 10 } });
     const panel = page.getByRole("complementary", { name: chosen, exact: true });
     await expect(panel.getByRole("heading", { level: 2, name: chosen, exact: true })).toBeVisible();
     await expect(page).toHaveURL(/\/users\?size=50&user=/);
-    await expect(table).toBeVisible();
-    const [listBox, panelBox] = [await table.boundingBox(), await panel.boundingBox()];
-    // Beside the list: to its right, and starting above its end rather than below it.
-    expect((panelBox?.x ?? 0) > (listBox?.x ?? 0) + 200).toBe(true);
-    expect((panelBox?.y ?? 0) < (listBox?.y ?? 0) + (listBox?.height ?? 0)).toBe(true);
+    // The row is marked chosen by the list read again, so its answer is in.
+    await expect(table.getByRole("row", { name: chosen }).getByRole("link")).toHaveAttribute(
+      "aria-current",
+      "true",
+      { timeout: 20_000 },
+    );
+    await speed(-1);
+    await expect(table).not.toHaveAttribute("data-was-hidden");
+    // Beside the list: to its right, and starting above its end rather than below it. Both boxes
+    // are read in one evaluation, so they are of one layout.
+    await expect
+      .poll(() =>
+        panel.evaluate((aside) => {
+          const list = document.querySelector('table[aria-label="사용자 목록"]');
+          if (list === null) return null;
+          const listBox = list.getBoundingClientRect();
+          const panelBox = aside.getBoundingClientRect();
+          return {
+            right: panelBox.x > listBox.x + 200,
+            above: panelBox.y < listBox.bottom,
+          };
+        }),
+      )
+      .toEqual({ right: true, above: true });
     await capture(page, "admin-user-panel", [1920]);
     await page.setViewportSize({ width: 1280, height: 900 });
     await expect(panel.getByRole("button", { name: "무료로 되돌리기", exact: true })).toBeVisible();
@@ -465,6 +542,8 @@ test.describe("signed in", () => {
       ["/decks?view=hidden", "공개 노트", "admin-notes-hidden"],
       ["/decks?view=terms", "공개 노트", "admin-notes-terms"],
       ["/ai?view=prompts", "사진 읽기", "admin-ai-prompts"],
+      ["/ai?view=failures", "사진 읽기", "admin-ai-failures"],
+      ["/assistant", "말랑이", "admin-assistant"],
       ["/plans", "요금제", "admin-plans"],
       ["/keys", "키와 비밀값", "admin-keys"],
       ["/admins", "관리자", "admin-admins"],

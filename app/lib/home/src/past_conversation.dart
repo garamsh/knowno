@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../assistant/assistant.dart';
+import '../../design/app_icon.dart';
 import '../../design/app_list_row.dart';
 import '../../design/app_section_label.dart';
 import '../../design/theme.dart';
@@ -28,7 +28,7 @@ class PastConversationGroup extends ConsumerWidget {
           children: [
             AppListRow(
               title: l10n.assistantPast,
-              trailing: const Icon(LucideIcons.chevronRight),
+              trailing: const AppIcon(AppGlyph.chevronRight),
               onTap: () => unawaited(openAssistant(context)),
             ),
           ],

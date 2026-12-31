@@ -1,10 +1,10 @@
 /**
  * A button's role, as the phone's `AppButtonVariant` ranks the actions on a screen
  * (`design/components.md` §When each is used): the one primary fill, the primary on the hero, the
- * surface beside it, the tonal action beside a list's title, the surface and the tint with no edge
- * where the screen's one raised button is another (`flatTonal` inside a panel), red text, the red fill as the last
- * step of a destructive action, a quiet action in text, and one in the
- * accent beside what it acts on (`accentText`).
+ * surface beside it, the tonal action beside a list's title or on a white surface, the surface and
+ * the tint with no edge where the screen's one raised button is another (`flatTonal` inside a
+ * panel), red text, the red fill as the last step of a destructive action, a quiet action in text,
+ * and one in the accent beside what it acts on (`accentText`).
  */
 export type ButtonVariant =
   | "primary"
@@ -31,7 +31,8 @@ export type ButtonSize = "regular" | "cta" | "header" | "flat" | "panel" | "row"
 const noEdge = "[--edge-colour:transparent] [--edge:0px]";
 
 const fills: Record<ButtonVariant, string> = {
-  primary: "bg-primary text-on-primary outline-ink",
+  primary:
+    "bg-primary text-on-primary outline-ink disabled:bg-brand-tint disabled:text-muted disabled:opacity-100",
   onHero: "bg-hero-button text-on-hero-button outline-on-hero",
   secondary: "bg-surface text-ink outline-ink",
   tonal: "bg-brand-tint text-accent outline-ink",

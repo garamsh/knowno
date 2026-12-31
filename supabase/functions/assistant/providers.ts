@@ -5,9 +5,15 @@
  */
 
 import type { Provider } from "../_shared/keys.ts";
+import {
+  NO_PROVIDER,
+  noProviderForTerms,
+  OPENROUTER_RESPONSES_URL,
+  openRouterBody,
+} from "../_shared/openrouter.ts";
 import type { Configuration } from "./supabase.ts";
 
-export const OPENROUTER_URL = "https://openrouter.ai/api/v1/responses";
+export const OPENROUTER_URL = OPENROUTER_RESPONSES_URL;
 export const OPENAI_URL = "https://api.openai.com/v1/chat/completions";
 export const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
 
@@ -189,7 +195,12 @@ export async function refusalOf(response: Response): Promise<ProviderFailure> {
     // A body that is not JSON, or that broke off, names no code.
     if (!(error instanceof SyntaxError) && !fetchFailed(error)) throw error;
   }
-  return { status: response.status, code: errorCode(body) };
+  return {
+    status: response.status,
+    code: noProviderForTerms(response.status, body)
+      ? NO_PROVIDER
+      : errorCode(body),
+  };
 }
 
 /** Whether [error] is how `fetch` fails: a network error, or the call's signal aborting it. */
@@ -553,37 +564,38 @@ const openrouter: Adapter = {
         ],
       }
     ),
-  body: ({ configuration, system, messages, tools, resent }) => ({
-    model: configuration.model,
-    instructions: system,
-    input: messages,
-    tools: [
-      ...tools.map((tool) => ({
-        type: "function",
-        name: tool.name,
-        description: tool.description,
-        parameters: tool.inputSchema,
-      })),
-      // OpenRouter's server tool, on the Exa engine the owner's cost figure names (#713).
-      ...(configuration.webSearch
-        ? [{
-          type: "openrouter:web_search",
-          parameters: { engine: "exa", max_uses: configuration.maxSearches },
-        }]
-        : []),
-    ],
-    reasoning: { effort: configuration.effort },
-    max_output_tokens: MAX_OUTPUT_TOKENS,
-    // Automatic prompt caching, which Anthropic's models take as a top-level `cache_control`: the
-    // breakpoint sits on the last cacheable block, so tools, instructions and the turns so far are
-    // the prefix a later call of the conversation reads at a tenth of the input price. A write
-    // costs more than plain input, so a call sent once asks for none. A model of another
-    // provider caches by itself.
-    ...(resent && configuration.model.startsWith("anthropic/")
-      ? { cache_control: { type: "ephemeral" } }
-      : {}),
-    stream: true,
-  }),
+  body: ({ configuration, system, messages, tools, resent }) =>
+    openRouterBody({
+      model: configuration.model,
+      instructions: system,
+      input: messages,
+      tools: [
+        ...tools.map((tool) => ({
+          type: "function",
+          name: tool.name,
+          description: tool.description,
+          parameters: tool.inputSchema,
+        })),
+        // OpenRouter's server tool, on the Exa engine the owner's cost figure names (#713).
+        ...(configuration.webSearch
+          ? [{
+            type: "openrouter:web_search",
+            parameters: { engine: "exa", max_uses: configuration.maxSearches },
+          }]
+          : []),
+      ],
+      reasoning: { effort: configuration.effort },
+      max_output_tokens: MAX_OUTPUT_TOKENS,
+      // Automatic prompt caching, which Anthropic's models take as a top-level `cache_control`: the
+      // breakpoint sits on the last cacheable block, so tools, instructions and the turns so far are
+      // the prefix a later call of the conversation reads at a tenth of the input price. A write
+      // costs more than plain input, so a call sent once asks for none. A model of another
+      // provider caches by itself.
+      ...(resent && configuration.model.startsWith("anthropic/")
+        ? { cache_control: { type: "ephemeral" } }
+        : {}),
+      stream: true,
+    }),
   toolResults: (results) =>
     results.map((result) => ({
       type: "function_call_output",

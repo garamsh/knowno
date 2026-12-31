@@ -10,13 +10,19 @@ const rows = [
   ["통신판매업 신고번호", sellerDetails.mailOrderReportNumber],
 ] as const;
 
-/** The seller's business details and the link to 공정거래위원회's page for looking them up. */
-export function SellerInfo() {
+/**
+ * The seller's business details and the link to 공정거래위원회's page for looking them up, each line
+ * from the start, or [centred] at the foot of a page whose own words are.
+ */
+export function SellerInfo({ centred = false }: { centred?: boolean }) {
   return (
-    <footer aria-label="사업자 정보" className="flex flex-col gap-1 text-caption text-muted">
+    <footer
+      aria-label="사업자 정보"
+      className={`flex flex-col gap-1 text-caption text-muted ${centred ? "items-center text-center" : ""}`}
+    >
       <dl className="flex flex-col gap-0.5">
         {rows.map(([label, value]) => (
-          <div key={label} className="flex flex-wrap gap-x-1">
+          <div key={label} className={`flex flex-wrap gap-x-1 ${centred ? "justify-center" : ""}`}>
             <dt>{label}</dt>
             <dd>{value}</dd>
           </div>

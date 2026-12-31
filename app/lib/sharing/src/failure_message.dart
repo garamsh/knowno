@@ -7,5 +7,6 @@ String describeSharingFailure(AppLocalizations l10n, SharingFailure failure) =>
       SharingOffline() => l10n.sharingOffline,
       SharingRejected() => l10n.sharingRejected,
       SharingFailed() => l10n.sharingFailed,
+      NameReserved() => l10n.displayNameReserved,
       DeckNoLongerPublic() => l10n.deckNoLongerPublic,
     };

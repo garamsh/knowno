@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../deck/deck.dart';
 import '../../design/app_button.dart';
+import '../../design/app_notice.dart';
 import '../../design/theme.dart';
 import '../../l10n/app_localizations.dart';
 import 'failure.dart';
@@ -55,9 +56,7 @@ class _AiHiddenNoticeState extends ConsumerState<AiHiddenNotice> {
       await sharing.appeal(widget.deck);
     } on SharingFailure catch (failure) {
       if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(content: Text(describeSharingFailure(l10n, failure))),
-      );
+      messenger.showSnackBar(AppNotice(describeSharingFailure(l10n, failure)));
     }
     if (!mounted) return;
     await _load();

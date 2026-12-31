@@ -16,12 +16,25 @@ import 'package:knowno/study/src/scheduler.dart';
 import 'package:knowno/study/src/study_repository.dart';
 import 'package:knowno/study/src/study_screen.dart';
 import 'package:knowno/study/src/today_counter.dart';
+import 'package:knowno/study/src/study_goals.dart';
+import 'package:knowno/study/src/queue.dart';
 
 import 'fixtures.dart';
 import 'study_storage.dart';
 
 /// Schedules every review one day out, at once.
 class _InstantScheduler implements Scheduler {
+  @override
+  Future<List<StudiedCard>> studyAhead(
+    List<CardState?> cards,
+    Model model, {
+    required DateTime at,
+    required DateTime until,
+    required DateTime dayEnd,
+    required double misses,
+    required int before,
+  }) => throw UnimplementedError('sessions read no days ahead');
+
   @override
   DayRepeat? repeatAt(
     CardState? before,
@@ -92,7 +105,18 @@ class _UnreadableStates implements StudyRepository {
     List<Review> reviews,
     Fold fold, {
     required DateTime at,
+    Future<List<DayGoal>> Function(StudyRepository repository)? goals,
   }) => throw UnimplementedError();
+
+  @override
+  Future<void> settleGoals(DateTime now, UtcOffsetAt offsetAt) async {}
+
+  @override
+  Future<void> saveGoal(
+    DayGoal goal, {
+    required DateTime at,
+    UtcOffsetAt offsetAt = localOffsetAt,
+  }) async {}
 
   @override
   Future<int?> dailyMinutes() => throw UnimplementedError();
@@ -123,10 +147,17 @@ class _UnreadableStates implements StudyRepository {
       throw UnimplementedError();
 
   @override
+  Future<Map<String, StudyGoalRow>> goals() => throw UnimplementedError();
+
+  @override
+  Future<List<DateTime>> answerMinutesSince(DateTime since) =>
+      throw UnimplementedError();
+
+  @override
   Future<List<ScheduleModelRow>> scheduleModels() => throw UnimplementedError();
 
   @override
-  Future<List<ReviewRow>> reviews() => throw UnimplementedError();
+  Future<List<StoredAnswer>> allAnswers() => throw UnimplementedError();
 }
 
 final _now = DateTime.utc(2026, 10, 14, 9);
@@ -223,6 +254,7 @@ Future<GlobalKey<NavigatorState>> _pump(
   WidgetTester tester,
   _Decks decks, {
   StudyRepository? study,
+  DateTime Function()? clock,
 }) async {
   final navigator = GlobalKey<NavigatorState>();
   final storage = await openStudyStorage(tester);
@@ -233,7 +265,7 @@ Future<GlobalKey<NavigatorState>> _pump(
         deckRepositoryProvider.overrideWithValue(decks.cards),
         studyRepositoryProvider.overrideWithValue(study ?? decks.study),
         schedulerProvider.overrideWithValue(_InstantScheduler()),
-        studyClockProvider.overrideWithValue(() => _now),
+        studyClockProvider.overrideWithValue(clock ?? () => _now),
         studyZoneProvider.overrideWithValue((_) => Duration.zero),
         studyRandomProvider.overrideWithValue((_) => FirstDraw()),
       ],
@@ -341,6 +373,51 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('0/4'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'the count is read again for the new study day once it starts, in an app left open or come back to',
+    (tester) async {
+      final decks = await _seed(tester);
+      const today = '2 due, 3 new, 11 s a review, 14 s a new card';
+      const tomorrow = '3 due, 3 new, 11 s a review, 14 s a new card';
+      var now = _now;
+      await _pump(tester, decks, clock: () => now);
+      expect(find.text(today), findsOneWidget);
+
+      final toDayEnd = studyDayEnd(
+        studyDayStart(_now, (_) => Duration.zero),
+        (_) => Duration.zero,
+      ).difference(_now);
+      // Control: a minute before the day ends, coming back reads nothing new.
+      now = _now.add(toDayEnd - const Duration(minutes: 1));
+      await tester.pump(toDayEnd - const Duration(minutes: 1));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text(today), findsOneWidget);
+
+      now = _now.add(toDayEnd);
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pumpAndSettle();
+      expect(find.text(tomorrow), findsOneWidget);
+
+      // Away over the next day's start, no timer runs.
+      await tester.runAsync(
+        () => decks.add(
+          decks.b,
+          'b soon',
+          due: now.add(const Duration(days: 1, hours: 1)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(tomorrow), findsOneWidget);
+      now = now.add(const Duration(days: 1));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('4 due'), findsOneWidget);
     },
   );
 

@@ -117,6 +117,54 @@ DateTime studyDayStart(DateTime now, [UtcOffsetAt offsetAt = localOffsetAt]) {
       : _startOn(date, offsetAt);
 }
 
+/// The date of the study day starting at [dayStart], where the user was, as a
+/// UTC midnight.
+DateTime studyDateOf(
+  DateTime dayStart, [
+  UtcOffsetAt offsetAt = localOffsetAt,
+]) {
+  final wall = dayStart.toUtc().add(offsetAt(dayStart));
+  return DateTime.utc(wall.year, wall.month, wall.day);
+}
+
+/// The calendar date, at midnight UTC, of the study day holding an instant, in
+/// the time zone [offsetAt] gives. A day's start and end are worked out once
+/// and every instant between them takes its date, so dating a long history
+/// costs one time-zone calculation a day studied, not one an answer.
+DateTime Function(DateTime) studyDates([UtcOffsetAt offsetAt = localOffsetAt]) {
+  // The days worked out, in the order of their starts.
+  final days = <({DateTime start, DateTime end, DateTime date})>[];
+  return (instant) {
+    // The first day starting after the instant: the one before it is the only
+    // one to hold it.
+    var low = 0;
+    var high = days.length;
+    while (low < high) {
+      final middle = (low + high) >> 1;
+      if (days[middle].start.isAfter(instant)) {
+        high = middle;
+      } else {
+        low = middle + 1;
+      }
+    }
+    if (low > 0 && instant.isBefore(days[low - 1].end)) {
+      return days[low - 1].date;
+    }
+    final start = studyDayStart(instant, offsetAt);
+    final date = studyDateOf(start, offsetAt);
+    days.insert(low, (
+      start: start,
+      end: studyDayEnd(start, offsetAt),
+      date: date,
+    ));
+    return date;
+  };
+}
+
+/// When the study day of [date] starts, in the time zone [offsetAt] gives.
+DateTime studyDayOn(DateTime date, [UtcOffsetAt offsetAt = localOffsetAt]) =>
+    _startOn(date, offsetAt);
+
 /// The [studyDayStartHour] o'clock of the calendar [date] in the time zone
 /// [offsetAt] gives, read again at the instant it names so that a change of
 /// offset between [date]'s midnight and then is applied.
@@ -336,48 +384,6 @@ List<C> orderQueue<C extends DatedCard>(SelectedQueue<C> queue, Random random) {
 void reinsert(List<Card> queue, Card card, Random random) {
   final gap = reshowGapMin + random.nextInt(reshowGapMax - reshowGapMin + 1);
   queue.insert(min(gap, queue.length), card);
-}
-
-/// How many study days in a row hold an answer: counted back from the day
-/// holding [now] when it holds one, otherwise from the day before, so a day
-/// not yet studied breaks nothing until it ends. [answers] are the answers
-/// given at or after [since], the start of a study day, and [daysBefore] how
-/// many days in a row before [since] hold one.
-int streak(
-  Iterable<DateTime> answers,
-  DateTime now, {
-  required DateTime since,
-  required int daysBefore,
-  UtcOffsetAt offsetAt = localOffsetAt,
-}) {
-  final days = {for (final answer in answers) studyDayStart(answer, offsetAt)};
-  var day = studyDayStart(now, offsetAt);
-  if (!days.contains(day)) day = studyDayBefore(day, offsetAt);
-  var count = 0;
-  while (!day.isBefore(since) && days.contains(day)) {
-    count++;
-    day = studyDayBefore(day, offsetAt);
-  }
-  return day.isBefore(since) ? count + daysBefore : count;
-}
-
-/// How many study days in a row before the one starting at [dayStart] hold
-/// an answer. Each day is one read through [latestBefore] of the latest
-/// answer before the day ends; the walk stops at the first day without one.
-Future<int> studyDaysBefore(
-  DateTime dayStart,
-  Future<DateTime?> Function(DateTime end) latestBefore, [
-  UtcOffsetAt offsetAt = localOffsetAt,
-]) async {
-  var end = dayStart;
-  var count = 0;
-  while (true) {
-    final start = studyDayBefore(end, offsetAt);
-    final latest = await latestBefore(end);
-    if (latest == null || latest.isBefore(start)) return count;
-    count++;
-    end = start;
-  }
 }
 
 /// The start of the study day before the one starting at [dayStart].

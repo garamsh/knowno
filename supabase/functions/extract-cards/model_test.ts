@@ -6,7 +6,7 @@ import {
   type ModelId,
   modelId,
 } from "./model.ts";
-import type { Image } from "./request.ts";
+import type { Image } from "../_shared/pixels.ts";
 
 const MODEL = modelId("openrouter", "vendor/model") as ModelId;
 const PHOTO: Image = { type: "image/png", base64: "AAAA" };

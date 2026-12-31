@@ -93,6 +93,8 @@ select cron.schedule('sweep-assistant-unread-photos', '45 18 * * *',
   'select private.sweep_assistant_unread_photos()');
 select cron.schedule('sweep-deck-screening', '* * * * *', 'select private.sweep_deck_screening()');
 select cron.schedule('sweep-report-triage', '*/5 * * * *', 'select private.sweep_report_triage()');
+select cron.schedule('purge-photo-marks', '15 * * * *', 'select private.purge_photo_marks()');
+select cron.schedule('count-deck-users', '7 * * * *', 'select private.count_deck_users()');
 select cron.alter_job(j.jobid, active := false) from cron.job as j;
 
 -- The migration history, so that a later push applies only what is new.
@@ -158,8 +160,8 @@ begin
   for target in
     select 'storage.objects policies' as name, 9 as rows, count(*) as found from pg_policies
       where schemaname = 'storage' and tablename = 'objects'
-    union all select 'inactive cron jobs', 6, count(*) from cron.job where not active
-    union all select 'cron jobs', 6, count(*) from cron.job
+    union all select 'inactive cron jobs', 8, count(*) from cron.job where not active
+    union all select 'cron jobs', 8, count(*) from cron.job
     union all select 'photo queue', 1, count(*) from pgmq.list_queues()
       where queue_name = 'assistant_photo_reads'
     union all select 'migrations not marked', 0, count(*) from restored_migrations as r

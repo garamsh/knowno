@@ -1,4 +1,9 @@
+import 'dart:async';
+import 'dart:ui' show CheckedState;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,19 +11,21 @@ import 'package:knowno/account/account.dart';
 import 'package:knowno/account/src/legal.dart';
 import 'package:knowno/account/src/plan.dart';
 import 'package:knowno/account/src/plan_controller.dart';
-import 'package:knowno/account/src/plus_sheet.dart';
+import 'package:knowno/account/src/plus_page.dart';
 import 'package:knowno/account/src/purchase_store.dart';
+import 'package:knowno/design/app_button.dart';
+import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/app_list_row.dart';
-import 'package:knowno/design/app_sheet.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/design/theme_choice.dart';
 import 'package:knowno/l10n/app_localizations.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
+import '../app_fonts.dart';
 import '../contrast.dart';
+import '../find_glyph.dart';
 import '../word_breaks.dart';
 import 'fake_account_data.dart';
 import 'fake_account_service.dart';
@@ -67,6 +74,7 @@ void main() {
     String? themeMode,
     bool sells = true,
     DateTime? now,
+    DateTime Function()? clock,
     void Function()? arrange,
   }) async {
     tester.view.physicalSize = const Size(800, 3200);
@@ -99,7 +107,7 @@ void main() {
           planServerProvider.overrideWithValue(plans),
           purchaseStoreProvider.overrideWithValue(store),
           planClockProvider.overrideWithValue(
-            () => now ?? DateTime(2026, 12, 1),
+            clock ?? () => now ?? DateTime(2026, 12, 1),
           ),
           themeStorageProvider.overrideWithValue(storage),
           linkOpenerProvider.overrideWithValue((uri) async {
@@ -137,7 +145,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder lock() => find.byIcon(LucideIcons.lock);
+  Finder lock() => findGlyph(AppGlyph.lock);
 
   testWidgets(
     'on the free plan 내 플랜 comes first with the plan, the photos used of the limit and 플러스 알아보기, in Korean',
@@ -188,7 +196,7 @@ void main() {
 
       expect(shownText('Available until 12/10/2026'), findsOneWidget);
       expect(shownText('12/100 photos used'), findsOneWidget);
-      expect(find.textContaining('Renews'), findsNothing);
+      expect(shownTextContaining('Renews'), findsNothing);
       expect(shownText('Manage subscription'), findsOneWidget);
     },
   );
@@ -215,7 +223,7 @@ void main() {
     );
 
     expect(shownText('Plus'), findsOneWidget);
-    expect(find.textContaining('Available until'), findsNothing);
+    expect(shownTextContaining('Available until'), findsNothing);
   });
 
   test('the plan is named 무료, 플러스 and 프로', () {
@@ -288,6 +296,71 @@ void main() {
     },
   );
 
+  testWidgets(
+    'a plan bought in the App Store asks Apple for a refund with nothing in between, and says only that it was asked or could not be',
+    (tester) async {
+      await pumpScreen(
+        tester,
+        standing: _plus,
+        arrange: () => store.soldBy = PlusStore.appStore,
+      );
+      expect(
+        shownText(
+          'Cancel in Manage subscription. You can ask Apple for a refund here; Apple decides.',
+        ),
+        findsOneWidget,
+      );
+
+      for (final (outcome, said) in [
+        (RefundOutcome.requested, 'Refund requested'),
+        (RefundOutcome.cancelled, null),
+        (RefundOutcome.failed, "Couldn't ask for a refund. Please try again."),
+      ]) {
+        store.refundsAsked = 0;
+        store.refund = outcome;
+        await tapAndSettle(tester, shownText('Ask for a refund'));
+        expect(store.refundsAsked, 1);
+        expect(
+          find.byType(SnackBar),
+          said == null ? findsNothing : findsOneWidget,
+        );
+        if (said != null) expect(shownText(said), findsOneWidget);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+      }
+    },
+  );
+
+  testWidgets(
+    'a plan bought elsewhere is sent to its store, and none but the App Store\'s offers the request',
+    (tester) async {
+      const play =
+          'Cancel in Manage subscription. You may be refunded even with time left.\nFor a refund, send your order number to sauce@garam.sh. Refunds says when you can get one.';
+      const elsewhere =
+          'Cancel or ask for a refund in the store you bought it in.';
+      for (final (standing, soldBy, said) in [
+        (_plus, PlusStore.googlePlay, play),
+        (_plus, null, elsewhere),
+        (_free, null, null),
+        (_admin, null, null),
+      ]) {
+        await pumpScreen(
+          tester,
+          standing: standing,
+          arrange: () => store.soldBy = soldBy,
+        );
+        for (final line in [play, elsewhere]) {
+          expect(
+            shownText(line),
+            line == said ? findsOneWidget : findsNothing,
+            reason: '${standing.source} $soldBy',
+          );
+        }
+        expect(shownText('Ask for a refund'), findsNothing);
+      }
+    },
+  );
+
   testWidgets('a restore whose plan cannot be read says nothing new', (
     tester,
   ) async {
@@ -308,13 +381,13 @@ void main() {
       store.onBought = () => plans.standing = _plus;
 
       await tapAndSettle(tester, shownText('Learn about Plus'));
-      expect(find.byType(AppSheet), findsOneWidget);
+      expect(find.byType(PlusPage), findsOneWidget);
 
       await tapAndSettle(tester, shownText('Start Plus'));
 
       expect(store.bought.single.period, PlusPeriod.month);
       expect(plans.reads, hasLength(2), reason: 'refreshed after the purchase');
-      expect(find.byType(AppSheet), findsNothing);
+      expect(find.byType(PlusPage), findsNothing);
       expect(shownText('Plus started'), findsOneWidget);
       expect(shownText('Renews 12/10/2026'), findsOneWidget);
       expect(shownText('Learn about Plus'), findsNothing);
@@ -323,64 +396,7 @@ void main() {
   );
 
   testWidgets(
-    'the sheet names the period beside the price, says it renews until cancelled, and links the terms and the privacy policy',
-    (tester) async {
-      await pumpScreen(tester);
-
-      await tapAndSettle(tester, shownText('Learn about Plus'));
-
-      expect(shownText('₩7,900 per month'), findsOneWidget);
-      expect(
-        shownText(
-          '₩7,900 is charged today, then every month until you cancel.',
-        ),
-        findsOneWidget,
-      );
-      expect(
-        shownText(
-          'Cancel any time under Manage subscription in Settings. Plus stays until the period you paid for ends.',
-        ),
-        findsOneWidget,
-      );
-      await tapAndSettle(
-        tester,
-        find.descendant(
-          of: find.byType(AppSheet),
-          matching: shownText('Terms of Service'),
-        ),
-      );
-      await tapAndSettle(
-        tester,
-        find.descendant(
-          of: find.byType(AppSheet),
-          matching: shownText('Privacy Policy'),
-        ),
-      );
-      expect(opened, [termsOfServiceUrl, privacyPolicyUrl]);
-    },
-  );
-
-  testWidgets(
-    'the sheet says before the buy button that begun use cannot be withdrawn and a refund is asked of the store',
-    (tester) async {
-      const line =
-          "You can't withdraw from the part of Plus that has already begun. Ask for a refund through the store you bought it in.";
-      await pumpScreen(tester);
-
-      await tapAndSettle(tester, shownText('Learn about Plus'));
-
-      expect(shownText('Start Plus'), findsOneWidget);
-      expect(shownText(line), findsOneWidget);
-      expect(
-        tester.getTopLeft(shownText(line)).dy,
-        lessThan(tester.getTopLeft(shownText('Start Plus')).dy),
-        reason: 'shown above the buy button, with no tap to reveal it',
-      );
-    },
-  );
-
-  testWidgets(
-    'a free account restores from the sheet: a restore that brings the plan back closes it, one that fails keeps it',
+    'a free account restores from the page: a restore that brings the plan back closes it, one that fails keeps it',
     (tester) async {
       await pumpScreen(tester);
       store.restoreOutcome = RestoreOutcome.failed;
@@ -388,19 +404,21 @@ void main() {
       await tapAndSettle(tester, shownText('Learn about Plus'));
       await tapAndSettle(tester, shownText('Restore purchases'));
       expect(store.restores, 1);
-      expect(find.byType(AppSheet), findsOneWidget);
+      expect(find.byType(PlusPage), findsOneWidget);
       expect(
         shownText("Couldn't restore purchases. Please try again."),
         findsOneWidget,
       );
 
+      // The notice leaves the link it was over.
       await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
       store.restoreOutcome = RestoreOutcome.restored;
       store.onRestored = () => plans.standing = _plus;
       await tapAndSettle(tester, shownText('Restore purchases'));
 
       expect(store.restores, 2);
-      expect(find.byType(AppSheet), findsNothing);
+      expect(find.byType(PlusPage), findsNothing);
       expect(shownText('Purchases restored'), findsOneWidget);
       expect(shownText('Plus'), findsOneWidget);
       expect(store.bought, isEmpty);
@@ -408,7 +426,7 @@ void main() {
   );
 
   testWidgets(
-    'a free account whose restore leaves the plan 무료 keeps the sheet and says there was no purchase to restore',
+    'a free account whose restore leaves the plan 무료 keeps the page and says there was no purchase to restore',
     (tester) async {
       await pumpScreen(tester);
 
@@ -416,9 +434,83 @@ void main() {
       await tapAndSettle(tester, shownText('Restore purchases'));
 
       expect(store.restores, 1);
-      expect(find.byType(AppSheet), findsOneWidget);
+      expect(find.byType(PlusPage), findsOneWidget);
       expect(shownText('No purchases to restore'), findsOneWidget);
       expect(shownText('Purchases restored'), findsNothing);
+    },
+  );
+
+  /// Opens 설정 again over the one shown.
+  Future<void> openAgain(WidgetTester tester) async {
+    unawaited(
+      Navigator.of(tester.element(find.byType(AccountScreen).last)).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const AccountScreen(
+            syncStatus: Text('sync status'),
+            studySettings: [AppListRow(title: 'study setting')],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+    'opening 설정 on a store plan has the server sync, so a refund whose notice never came ends it; 무료 and an admin-given plan do not',
+    (tester) async {
+      await pumpScreen(tester, standing: _plus);
+      expect(plans.calls, ['read'], reason: 'the first read, at sign-in');
+      plans.onSync = () => plans.standing = _free;
+      await openAgain(tester);
+      expect(plans.calls, ['read', 'read', 'sync', 'read']);
+      expect(shownText('Free'), findsOneWidget);
+
+      for (final standing in [_free, _admin]) {
+        await pumpScreen(tester, standing: standing);
+        await openAgain(tester);
+        expect(plans.calls, ['read', 'read'], reason: '${standing.source}');
+      }
+    },
+  );
+
+  testWidgets(
+    'opening 설정 over and over syncs once in 3 minutes, a purchase or a restore counting as one',
+    (tester) async {
+      var now = DateTime(2026, 12, 1);
+      await pumpScreen(tester, standing: _plus, clock: () => now);
+      for (var opened = 0; opened < 5; opened++) {
+        await openAgain(tester);
+      }
+      expect(plans.syncs, 1);
+
+      now = now.add(syncOnOpenEvery);
+      await openAgain(tester);
+      expect(plans.syncs, 2);
+
+      now = now.add(syncOnOpenEvery);
+      await tapAndSettle(tester, shownText('Restore purchases'));
+      expect(plans.syncs, 3);
+      await openAgain(tester);
+      expect(plans.syncs, 3);
+    },
+  );
+
+  testWidgets(
+    'a sync that does not answer leaves 설정 open with the plan the server read, and its rows at work',
+    (tester) async {
+      await pumpScreen(tester, standing: _plus);
+      final hangs = plans.syncing = Completer<void>();
+      await openAgain(tester);
+
+      expect(plans.calls, ['read', 'read', 'sync']);
+      expect(shownText('Plus'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      await tapAndSettle(tester, shownText('Manage subscription'));
+      expect(opened, hasLength(1));
+
+      hangs.complete();
+      await tester.pumpAndSettle();
+      expect(plans.calls.last, 'read');
     },
   );
 
@@ -428,21 +520,41 @@ void main() {
     expect(plans.reads, hasLength(1));
 
     plans.standing = _plus;
-    final context = tester.element(find.byType(AccountScreen));
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const AccountScreen(
-          syncStatus: Text('sync status'),
-          studySettings: [AppListRow(title: 'study setting')],
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await openAgain(tester);
 
-    expect(plans.reads, hasLength(2));
+    expect(plans.reads, hasLength(3), reason: 'on each side of a sync');
     expect(shownText('Learn about Plus'), findsNothing);
     expect(lock(), findsNothing);
   });
+
+  testWidgets(
+    'a purchase that ends after the page was left is said where the user is, and a cancelled one says nothing',
+    (tester) async {
+      for (final (outcome, said) in [
+        (const Purchased(), findsOneWidget),
+        (const PurchaseCancelled(), findsNothing),
+      ]) {
+        await pumpScreen(tester);
+        store
+          ..purchase = outcome
+          ..paying = Completer();
+        plans.onSync = () => plans.standing = _plus;
+        await tapAndSettle(tester, shownText('Learn about Plus'));
+        await tester.tap(shownText('Start Plus'));
+        await tester.pump();
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(PlusPage), findsNothing);
+
+        store.paying!.complete();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(shownText('Plus started'), said);
+        expect(find.byType(AccountScreen), findsOneWidget);
+      }
+    },
+  );
 
   testWidgets(
     'a purchase and a restore each ask the server to sync before the plan is read; a cancelled purchase asks nothing',
@@ -500,25 +612,173 @@ void main() {
   );
 
   testWidgets(
-    'the sheet offers a month and a year, the month chosen; choosing the year says what it comes to and buys it, in Korean',
+    'the page says what 플러스 gives and offers a month and a year, the month chosen; choosing the year changes the renewal line and buys it, in Korean',
     (tester) async {
       await pumpScreen(tester, locale: const Locale('ko'));
       store.onBought = () => plans.standing = _plus;
       await tapAndSettle(tester, shownText('플러스 알아보기'));
 
-      expect(shownText('월 ₩7,900'), findsOneWidget);
-      expect(shownText('연 ₩49,000 · 한 달 약 4,080원'), findsOneWidget);
-      const monthly = '오늘 ₩7,900이 결제되고, 해지하기 전까지 매달 자동으로 갱신돼요.';
-      const yearly = '오늘 ₩49,000이 결제되고, 해지하기 전까지 매년 자동으로 갱신돼요.';
+      for (final line in [
+        '사진 월 100장',
+        'AI 연결',
+        '₩7,900',
+        '₩49,000',
+        '한 달 약 ₩4,080',
+      ]) {
+        expect(shownText(line), findsOneWidget, reason: line);
+      }
+      const monthly = '매달 자동 갱신, 언제든 해지';
+      const yearly = '해마다 자동 갱신, 언제든 해지';
       expect(shownText(monthly), findsOneWidget);
       expect(shownText(yearly), findsNothing);
+      SemanticsData said(String label) =>
+          tester.getSemantics(find.bySemanticsLabel(label)).getSemanticsData();
+      const year = '연간, 연 ₩49,000, 한 달 약 ₩4,080';
+      expect(
+        said('월간, 월 ₩7,900').flagsCollection.isChecked,
+        CheckedState.isTrue,
+      );
+      expect(said(year).flagsCollection.isChecked, CheckedState.isFalse);
 
       await tapAndSettle(tester, shownText('연간'));
       expect(shownText(yearly), findsOneWidget);
       expect(shownText(monthly), findsNothing);
+      expect(said(year).flagsCollection.isChecked, CheckedState.isTrue);
 
       await tapAndSettle(tester, shownText('플러스 시작하기'));
       expect(store.bought.single.period, PlusPeriod.year);
+      expect(find.byType(PlusPage), findsNothing);
+      expect(shownText('플러스를 시작했어요'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'the photos of 플러스 are not named until the server says how many, and are asked for again while the page is open',
+    (tester) async {
+      await pumpScreen(tester);
+      plans.plusLimit = null;
+      await tapAndSettle(tester, shownText('Learn about Plus'));
+      expect(shownText('More photos'), findsOneWidget);
+      final height = tester.getTopLeft(shownText('Monthly'));
+
+      plans.plusLimit = 120;
+      await tester.pump(plusPhotosAgainAfter);
+      await tester.pumpAndSettle();
+      expect(shownText('120 photos a month'), findsOneWidget);
+      expect(shownText('More photos'), findsNothing);
+      expect(tester.getTopLeft(shownText('Monthly')), height);
+    },
+  );
+
+  testWidgets(
+    'who bought 플러스 opens the page from the plan row and sees the plan, its next payment and the photos, with nothing to buy, in Korean',
+    (tester) async {
+      final held = PlanStanding(
+        plan: Plan.plus,
+        source: PlanSource.store,
+        renewsOn: DateTime(2027, 12, 28),
+        photosUsed: 23,
+        photoLimit: 100,
+      );
+      await pumpScreen(
+        tester,
+        standing: held,
+        locale: const Locale('ko'),
+        arrange: () => store.period = PlusPeriod.year,
+      );
+      await tapAndSettle(tester, shownText('플러스'));
+      for (final line in ['플러스 연간', '2027년 12월 28일', '23/100장 사용']) {
+        expect(shownText(line), findsOneWidget, reason: line);
+      }
+      expect(shownText('플러스 시작하기'), findsNothing);
+      expect(shownText('월간'), findsNothing);
+      await tapAndSettle(tester, shownText('구독 관리').last);
+      expect(opened.single, store.management);
+
+      await pumpScreen(
+        tester,
+        standing: _plusEnding,
+        locale: const Locale('ko'),
+      );
+      await tapAndSettle(tester, shownText('플러스'));
+      expect(shownText('이용 기간'), findsOneWidget);
+      expect(shownText('2026년 12월 10일까지'), findsOneWidget);
+      expect(shownText('다음 결제일'), findsNothing);
+      expect(shownText('플러스'), findsOneWidget, reason: 'no period known');
+    },
+  );
+
+  testWidgets(
+    '플러스 that comes while the page is open turns it to the plan held',
+    (tester) async {
+      await pumpScreen(tester);
+      await tapAndSettle(tester, shownText('Learn about Plus'));
+      expect(shownText('Start Plus'), findsOneWidget);
+
+      plans.standing = _plus;
+      await ProviderScope.containerOf(tester.element(find.byType(PlusPage)))
+          .read(planProvider.notifier)
+          .refresh();
+      await tester.pumpAndSettle();
+      expect(find.byType(PlusPage), findsOneWidget);
+      expect(shownText('Start Plus'), findsNothing);
+      expect(shownText('Next payment'), findsOneWidget);
+    },
+  );
+
+  testWidgets('the links open the terms, how they refund and the policy', (
+    tester,
+  ) async {
+    await pumpScreen(tester);
+    await tapAndSettle(tester, shownText('Learn about Plus'));
+    for (final link in ['Terms of Service', 'Refunds', 'Privacy Policy']) {
+      await tapAndSettle(tester, shownText(link).last);
+    }
+    expect(opened.map((uri) => '$uri'), [
+      'https://knowno.app/terms',
+      'https://knowno.app/terms#refund',
+      'https://knowno.app/privacy',
+    ]);
+  });
+
+  testWidgets(
+    'when a payment is refunded in full is said on Android, and not on an iPhone, where Apple decides it',
+    (tester) async {
+      await pumpScreen(tester, locale: const Locale('ko'));
+      await tapAndSettle(tester, shownText('플러스 알아보기'));
+      expect(shownText('매달 자동 갱신, 언제든 해지'), findsOneWidget);
+      expect(
+        shownText('7일 안에 사진으로 카드를 만들지 않았으면 전액 환불'),
+        defaultTargetPlatform == TargetPlatform.android
+            ? findsOneWidget
+            : findsNothing,
+      );
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
+
+  testWidgets(
+    'on a small phone and at a large text size every part of the page can be reached',
+    (tester) async {
+      await pumpScreen(tester, locale: const Locale('ko'));
+      tester.view.physicalSize = const Size(360, 640);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(shownText('플러스 알아보기'));
+      await tapAndSettle(tester, shownText('플러스 알아보기'));
+      final button = tester.getRect(shownText('플러스 시작하기'));
+      expect(button.bottom, lessThan(640), reason: 'in sight with no scroll');
+
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.scrollUntilVisible(shownText('플러스 시작하기'), 100);
+      await tester.pumpAndSettle();
+      await tapAndSettle(tester, shownText('플러스 시작하기'));
+      expect(store.bought, hasLength(1));
     },
   );
 
@@ -564,7 +824,7 @@ void main() {
         findsOneWidget,
       );
       await tapAndSettle(tester, shownText('구매 복원'));
-      expect(find.byType(AppSheet), findsNothing);
+      expect(find.byType(PlusPage), findsNothing);
       expect(shownText('플러스'), findsOneWidget);
     },
   );
@@ -607,14 +867,14 @@ void main() {
   );
 
   testWidgets(
-    'cancelling keeps the sheet and says nothing; a payment on hold and a failure say so and keep the sheet and its button',
+    'cancelling keeps the page and says nothing; a payment on hold and a failure say so and keep the page and its button',
     (tester) async {
       await pumpScreen(tester);
       await tapAndSettle(tester, shownText('Learn about Plus'));
 
       store.purchase = const PurchaseCancelled();
       await tapAndSettle(tester, shownText('Start Plus'));
-      expect(find.byType(AppSheet), findsOneWidget);
+      expect(find.byType(PlusPage), findsOneWidget);
       expect(shownText('Start Plus'), findsOneWidget);
       expect(shownText('Plus started'), findsNothing);
       expect(
@@ -641,23 +901,6 @@ void main() {
       expect(shownText('Start Plus'), findsOneWidget);
       expect(plans.reads, hasLength(1), reason: 'nothing bought, nothing read');
       expect(store.bought, hasLength(3));
-    },
-  );
-
-  testWidgets(
-    'with no store key the sheet says purchases are not ready and sells nothing',
-    (tester) async {
-      await pumpScreen(tester);
-      store.ready = false;
-
-      await tapAndSettle(tester, shownText('Learn about Plus'));
-
-      expect(
-        shownText("Purchases aren't ready yet. Please check back soon."),
-        findsOneWidget,
-      );
-      expect(shownText('Start Plus'), findsNothing);
-      expect(store.offers, 0);
     },
   );
 
@@ -698,37 +941,122 @@ void main() {
       await pumpScreen(tester, standing: standing, sells: false);
 
       expect(shownText(_mcpServer), findsOneWidget, reason: '$standing');
-      expect(find.byIcon(LucideIcons.lock), findsNothing, reason: '$standing');
+      expect(findGlyph(AppGlyph.lock), findsNothing, reason: '$standing');
       expect(shownText('Learn about Plus'), findsNothing, reason: '$standing');
     }
   });
 
-  testWidgets('a store with no package to sell says it cannot be bought now', (
-    tester,
-  ) async {
-    await pumpScreen(tester);
-    store.packages = const [];
+  testWidgets(
+    'a store with no package to sell says it cannot be bought now, and trying again asks it once more',
+    (tester) async {
+      await pumpScreen(tester);
+      final sold = store.packages;
+      store.packages = const [];
 
-    await tapAndSettle(tester, shownText('Learn about Plus'));
+      await tapAndSettle(tester, shownText('Learn about Plus'));
+      const unread = "You can't buy right now.\nPlease try again in a moment.";
+      expect(shownText(unread), findsOneWidget);
+      expect(
+        tester.getRect(shownText('Try again')).top,
+        greaterThan(tester.getRect(shownText(unread)).bottom + 100),
+        reason: 'where the button that buys stands',
+      );
+      expect(shownText('Start Plus'), findsNothing);
+      expect(shownText('Restore purchases'), findsOneWidget);
 
-    expect(
-      shownText("You can't buy right now. Please try again in a moment."),
-      findsOneWidget,
-    );
-    expect(shownText('Start Plus'), findsNothing);
-    expect(
-      find.textContaining("You can't withdraw from the part of Plus"),
-      findsNothing,
-      reason: 'the control: no package, no line',
-    );
-  });
+      store.packages = sold;
+      await tapAndSettle(tester, shownText('Try again'));
+      expect(store.offers, 2);
+      expect(shownText('Start Plus'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'while the prices are read their room is kept, with the links and nothing to buy',
+    (tester) async {
+      await pumpScreen(tester);
+      final offering = store.offering = Completer<void>();
+      await tester.tap(shownText('Learn about Plus'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      final turning = find.byType(CircularProgressIndicator);
+      final room = tester.getRect(
+        find.ancestor(of: turning, matching: find.byType(Center)).first,
+      );
+      expect(shownText('Start Plus'), findsNothing);
+      expect(shownText('Try again'), findsNothing);
+      expect(shownText('Restore purchases'), findsOneWidget);
+
+      offering.complete();
+      await tester.pumpAndSettle();
+      expect(turning, findsNothing);
+      Rect box(String period) => tester.getRect(
+        find
+            .ancestor(of: shownText(period), matching: find.byType(InkWell))
+            .first,
+      );
+      expect(box('Monthly').expandToInclude(box('Yearly')), room);
+    },
+  );
+
+  testWidgets(
+    'while the payment is under way the button turns at its size and is read so, and the periods and the restore are faint and cannot be pressed',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpScreen(tester);
+      final paying = store.paying = Completer<void>();
+      store.purchase = const PurchaseCancelled();
+      await tapAndSettle(tester, shownText('Learn about Plus'));
+      Finder faint(String text) => find.ancestor(
+        of: shownText(text),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Opacity && widget.opacity < 1,
+        ),
+      );
+      final button = find.byWidgetPredicate(
+        (widget) =>
+            widget is AppButton &&
+            widget.variant == AppButtonVariant.plainPrimary,
+      );
+      final size = tester.getSize(button);
+      expect(faint('Monthly'), findsNothing);
+
+      await tester.tap(button);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.getSize(button), size);
+      expect(shownText('Start Plus'), findsNothing);
+      expect(
+        tester.getSemantics(button),
+        isSemantics(label: 'Paying', isLiveRegion: true, isEnabled: false),
+      );
+      for (final period in ['Monthly', 'Yearly']) {
+        expect(faint(period), findsOneWidget, reason: period);
+      }
+      await tester.tap(shownText('Yearly'), warnIfMissed: false);
+      await tester.tap(shownText('Restore purchases'), warnIfMissed: false);
+      expect(store.restores, 0);
+
+      paying.complete();
+      await tester.pumpAndSettle();
+      expect(faint('Monthly'), findsNothing);
+      await tapAndSettle(tester, button);
+      expect(
+        [for (final package in store.bought) package.period],
+        [PlusPeriod.month, PlusPeriod.month],
+        reason: 'the year pressed meanwhile was not chosen',
+      );
+      semantics.dispose();
+    },
+  );
 
   for (final (name, standing) in [
     ('an admin', _admin),
     ('a 무제한 holder', _unlimited),
   ]) {
     testWidgets(
-      '$name is never offered a purchase and never locked, and the sheet cannot be opened',
+      '$name is never offered a purchase and never locked, and the page cannot be opened',
       (tester) async {
         await pumpScreen(tester, standing: standing);
 
@@ -738,7 +1066,7 @@ void main() {
         expect(lock(), findsNothing);
         expect(shownText(_mcpServer), findsOneWidget);
         await tapAndSettle(tester, shownText('Claude'));
-        expect(find.byType(AppSheet), findsNothing);
+        expect(find.byType(PlusPage), findsNothing);
         expect(
           ProviderScope.containerOf(tester.element(find.byType(AccountScreen)))
               .read(purchaseOfferProvider),
@@ -749,26 +1077,26 @@ void main() {
   }
 
   testWidgets(
-    'on the free plan AI 연결 is locked and each row opens the purchase sheet, the address withheld',
+    'on the free plan AI 연결 is one locked row that opens the Plus page, with no address and no way to connect',
     (tester) async {
       await pumpScreen(tester);
 
       expect(shownText('AI connection'), findsOneWidget);
-      expect(lock(), findsNWidgets(3));
-      expect(shownText(_mcpServer), findsNothing);
-      expect(shownText('Available with Plus'), findsOneWidget);
-      for (final row in ['Claude', 'ChatGPT', 'Server address']) {
-        await tapAndSettle(tester, shownText(row));
-        expect(find.byType(PlusSheet), findsOneWidget, reason: row);
-        await tester.tapAt(const Offset(10, 10));
-        await tester.pumpAndSettle();
-        expect(find.byType(PlusSheet), findsNothing, reason: row);
+      expect(lock(), findsOneWidget);
+      for (final open in [_mcpServer, 'Server address', 'Claude', 'ChatGPT']) {
+        expect(shownText(open), findsNothing, reason: open);
       }
+      expect(
+        shownTextContaining('can read, add, change and delete'),
+        findsNothing,
+      );
+      await tapAndSettle(tester, shownText('Available with Plus'));
+      expect(find.byType(PlusPage), findsOneWidget);
     },
   );
 
   testWidgets(
-    'for a paid user AI 연결 is open, with the address, how to add Claude and ChatGPT and what a connection may do, and no tap opens the sheet',
+    'for a paid user AI 연결 is open, with the address, how to add Claude and ChatGPT and what a connection may do, and no tap opens the page',
     (tester) async {
       await pumpScreen(tester, standing: _plus);
 
@@ -781,7 +1109,7 @@ void main() {
         findsOneWidget,
       );
       await tapAndSettle(tester, shownText('Claude'));
-      expect(find.byType(PlusSheet), findsNothing);
+      expect(find.byType(PlusPage), findsNothing);
 
       String? copied;
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -824,7 +1152,7 @@ void main() {
       );
       expect(shownText('Free'), findsOneWidget);
       expect(shownText('Learn about Plus'), findsOneWidget);
-      expect(lock(), findsNWidgets(3));
+      expect(lock(), findsOneWidget);
     },
   );
 
@@ -844,7 +1172,7 @@ void main() {
 
   for (final mode in ['light', 'dark']) {
     testWidgets(
-      'in the $mode theme the plan card, the locked AI 연결 and the purchase sheet meet the tap target and contrast guidelines',
+      'in the $mode theme the plan card, the locked AI 연결 and the Plus page meet the tap target and contrast guidelines',
       (tester) async {
         await pumpScreen(tester, themeMode: mode);
         Future<void> meetsGuidelines() async {
@@ -872,4 +1200,40 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'the address a refund is asked at stays on one line, on a narrow screen and at a large text size',
+    (tester) async {
+      // The test font's glyphs are all as wide as they are tall. Last in this
+      // file, since a font stays loaded.
+      await tester.runAsync(loadAppFonts);
+      const address = 'sauce@garam.sh로';
+      const help =
+          '해지는 구독 관리에서 해요. 기간이 남아도 환불받을 수 있어요.\n환불은 $address 주문 번호를 보내 주세요. 기준은 환불 안내에 있어요.';
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpScreen(
+        tester,
+        standing: _plus,
+        locale: const Locale('ko'),
+        arrange: () => store.soldBy = PlusStore.googlePlay,
+      );
+      for (final width in [320.0, 360.0, 390.0]) {
+        for (final scale in [1.0, 1.4, 2.0]) {
+          tester.view.physicalSize = Size(width, 6000);
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          await tester.pumpAndSettle();
+          final (ends, text) = lineEnds(tester, help);
+          final word = address.split('').join('\u2060');
+          final start = text.indexOf(word);
+          expect(start, isNonNegative);
+          expect(
+            ends.where((end) => end > start && end < start + word.length),
+            isEmpty,
+            reason: '$width at $scale',
+          );
+          expect(tester.takeException(), isNull);
+        }
+      }
+    },
+  );
 }

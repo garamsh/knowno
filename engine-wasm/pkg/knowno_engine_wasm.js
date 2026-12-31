@@ -326,6 +326,29 @@ export function schedule(history, changes) {
 }
 
 /**
+ * Studies the cards of a `day` ahead under `model`, the account's latest, and returns each as the
+ * day is expected to leave it, in the order given.
+ * @param {DayAhead} day
+ * @param {Model} model
+ * @returns {Outcome<Studied[]>}
+ */
+export function studyAhead(day, model) {
+    try {
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+        wasm.studyAhead(retptr, addHeapObject(day), addHeapObject(model));
+        var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+        var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+        var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+        if (r2) {
+            throw takeObject(r1);
+        }
+        return takeObject(r0);
+    } finally {
+        wasm.__wbindgen_add_to_stack_pointer(16);
+    }
+}
+
+/**
  * Where each card stands in the list of the study day from `dayStart`, inclusive, to `dayEnd`,
  * exclusive, in the order given.
  * @param {TodayCard[]} cards

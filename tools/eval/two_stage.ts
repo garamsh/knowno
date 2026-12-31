@@ -16,8 +16,8 @@ import {
   type Usage,
 } from "../../supabase/functions/extract-cards/model.ts";
 import { OPENROUTER_URL } from "../../supabase/functions/extract-cards/providers.ts";
+import type { Image } from "../../supabase/functions/_shared/pixels.ts";
 import type {
-  Image,
   LanguageHints,
 } from "../../supabase/functions/extract-cards/request.ts";
 import { callUsd, worstCallUsd } from "./budget.ts";
@@ -411,6 +411,7 @@ function readUsage(body: unknown): Usage | null {
   return {
     promptTokens: prompt_tokens,
     completionTokens: completion_tokens,
+    cachedTokens: 0,
     costUsd: parts.length === 0
       ? null
       : parts.reduce((total, part) => total + part, 0),

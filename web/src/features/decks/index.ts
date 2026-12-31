@@ -13,12 +13,14 @@ export {
 export { AuthoringButton } from "./components/authoring-button";
 export { FirstNoteButton } from "./components/first-note-button";
 export { CardGrid } from "./components/card-grid";
+export { CoverTile } from "./components/cover-tile";
+export { NoteCover } from "./components/note-cover";
+export { coverOf } from "./cover";
 export { DeckList } from "./components/deck-list";
-export { DeckTile } from "./components/deck-tile";
 export { ReadFailure } from "./components/read-failure";
 export { SideText } from "./components/side-text";
 export { faceLength, WholeCells } from "./components/whole-card";
-export type { Card, CardId, Deck, DeckId, Publication } from "./library";
+export type { Card, CardEntry, CardId, Deck, DeckId, Publication } from "./library";
 export { parseCardId, parseDeckId } from "./library";
 export { type LibraryFailure, readDeckList, readLibrary } from "./read-library";
 export { ForgetForms } from "./components/forget-forms";

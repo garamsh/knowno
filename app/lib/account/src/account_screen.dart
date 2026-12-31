@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../design/app_button.dart';
 import '../../design/app_choice.dart';
 import '../../design/app_list_row.dart';
+import '../../design/app_notice.dart';
 import '../../design/app_section_label.dart';
 import '../../design/app_sheet.dart';
 import '../../design/screen_skeleton.dart';
@@ -62,7 +63,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       if (mounted &&
           ref.read(planProvider.exists) &&
           ref.read(planProvider) is! PlanLoading) {
-        ref.read(planProvider.notifier).refresh();
+        ref.read(planProvider.notifier).refreshOnOpen();
       }
     });
   }
@@ -182,7 +183,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
         if (!await service.deleteAccount()) return;
       } on AccountFailure catch (failure) {
         messenger.showSnackBar(
-          SnackBar(content: Text(describeDeletionFailure(l10n, failure))),
+          AppNotice(describeDeletionFailure(l10n, failure)),
         );
         return;
       }
@@ -205,16 +206,14 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     try {
       await service.signOut();
     } on AccountFailure catch (failure) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(describeAccountFailure(l10n, failure))),
-      );
+      messenger.showSnackBar(AppNotice(describeAccountFailure(l10n, failure)));
     }
     // A failed sign-out still ends the session on the device.
     if (service.state is! SignedIn) {
       try {
         await data.clear(deleted: deleted);
       } on AccountDataNotCleared {
-        messenger.showSnackBar(SnackBar(content: Text(l10n.dataNotCleared)));
+        messenger.showSnackBar(AppNotice(l10n.dataNotCleared));
       }
     }
   }

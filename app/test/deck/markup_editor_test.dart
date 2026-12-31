@@ -291,14 +291,46 @@ void main() {
       await _save(screens);
       expect(shownText('Insert at least one blank'), findsOneWidget);
       expect(await screens.cards(), isEmpty);
-      // Control: braces that are no cloze do not count.
-      await typeBlock(tester, 'The {{c1::}} sat');
-      await _save(screens);
-      expect(await screens.cards(), isEmpty);
+      // An empty blank is not one either, alone or beside a filled one.
+      for (final empty in ['The {{c1::}} sat', 'The {{c1::cat}} {{c2::}}sat']) {
+        await typeBlock(tester, empty);
+        await _save(screens);
+        expect(shownText('Fill in the blank'), findsOneWidget, reason: empty);
+        expect(shownText('Insert at least one blank'), findsNothing);
+        expect(await screens.cards(), isEmpty);
+      }
       await typeBlock(tester, 'The {{c1::cat}} sat');
       await _save(screens);
-      expect(shownText('Insert at least one blank'), findsNothing);
+      expect(shownText('Fill in the blank'), findsNothing);
       expect(await screens.cards(), hasLength(1));
+      await screens.close();
+    });
+
+    testWidgets('draws no empty blank under its field nor in its preview', (
+      tester,
+    ) async {
+      final screens = await DeckScreens.open(tester);
+      final previewed = <Cell>[];
+      await screens.push(
+        (deck) => CardEditorScreen(
+          deck: deck,
+          preview: (cells) {
+            previewed
+              ..clear()
+              ..addAll(cells);
+            return const SizedBox();
+          },
+        ),
+      );
+      await replaceFirstBlock(screens, 'Cloze sentence');
+      await typeBlock(tester, 'The {{c1::cat}} {{c2::}}sat');
+
+      expect(_preview(tester), 'The  cat  sat');
+      await screens.tap(shownText('Preview'));
+      expect(switch (previewed) {
+        [BlankCell(block: ClozeContent(:final text))] => text,
+        _ => null,
+      }, 'The {{c1::cat}} sat');
       await screens.close();
     });
 

@@ -9,6 +9,7 @@ import 'package:knowno/account/src/legal.dart';
 import 'package:knowno/account/src/plan.dart';
 import 'package:knowno/design/app_button.dart';
 import 'package:knowno/design/app_choice.dart';
+import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/app_list_row.dart';
 import 'package:knowno/design/app_sheet.dart';
 import 'package:knowno/design/screen_skeleton.dart';
@@ -172,7 +173,7 @@ void main() {
         expect(
           find.descendant(
             of: widgetWithShownText(AppListRow, row),
-            matching: find.byType(Icon),
+            matching: find.byType(AppIcon),
           ),
           findsNothing,
           reason: row,
@@ -347,7 +348,7 @@ void main() {
         expect(shownText('계정을 삭제할까요?'), findsOneWidget);
         expect(
           shownText(
-            '서버와 이 기기의 노트, 카드, 학습 기록이 모두 삭제되고, 다른 사람이 가져간 노트와 Google 계정은 남아요.',
+            '서버와 이 기기의 노트, 카드, 학습 기록이 모두 삭제되고, 다른 사람이 가져간 노트는 남아요. 로그인에 쓴 이메일이나 Google·Apple 계정에는 영향이 없어요.',
           ),
           findsOneWidget,
         );
@@ -386,7 +387,7 @@ void main() {
             },
           );
           expect(
-            find.text('Plus'),
+            shownText('Plus'),
             findsOneWidget,
             reason: 'the plan was read as a store plan',
           );
@@ -411,7 +412,7 @@ void main() {
 
       testWidgets('is unchanged on an admin-given plan', (tester) async {
         await pumpScreen(tester, signedIn(), plans: FakePlanServer(adminPlan));
-        expect(find.text('Pro'), findsOneWidget);
+        expect(shownText('Pro'), findsOneWidget);
 
         await tapAndSettle(tester, 'Delete account');
         expect(shownTextContaining('store subscription'), findsNothing);

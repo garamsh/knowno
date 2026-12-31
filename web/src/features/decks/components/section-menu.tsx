@@ -1,7 +1,8 @@
 "use client";
 
-import { Check, Ellipsis } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { AppIcon } from "@/design/app-icon";
+import { isPolicyInEffect } from "../policy-day";
 import type { Direction, SectionForm } from "../section-form";
 
 /** What a press of an item does, after which the menu closes unless it [stays] to show more. */
@@ -30,17 +31,27 @@ export type MenuSection = {
 /**
  * The list's ⋯ menu: how the cards of its one section read, front and back, and, after the heavier
  * rule, "이 묶음 빼기" or "이 묶음 넣기"; with several [sections], each of them first, which shows
- * its own; and last the [retake] of the one photo.
+ * its own; and last the [retake] of the one photo and, once the policy that covers it is in effect,
+ * the [report] of a made card.
  */
 export function SectionMenu({
+  noun,
   sections,
   retake,
+  report,
+  disabled,
 }: {
+  /** What the sections are of: photos, or pages of a PDF. */
+  noun: "사진" | "PDF";
   sections: MenuSection[];
   retake?: { label: string; pick: () => void };
+  report?: () => void;
+  disabled: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
+  // Read as the menu opens, so that a page left open past the day offers the report too.
+  const [reportable, setReportable] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -58,7 +69,13 @@ export function SectionMenu({
           },
         })),
       ];
-  if (retake && chosen === null) groups.push([{ role: "menuitem", ...retake }]);
+  const last: Item[] = [
+    ...(retake ? [{ role: "menuitem" as const, ...retake }] : []),
+    ...(report && reportable
+      ? [{ role: "menuitem" as const, label: "만든 카드 신고하기", pick: report }]
+      : []),
+  ];
+  if (last.length && chosen === null) groups.push(last);
 
   function close(refocus: boolean) {
     setOpen(false);
@@ -120,23 +137,25 @@ export function SectionMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        aria-label="사진 작업"
+        aria-label={`${noun} 작업`}
+        disabled={disabled}
         onClick={() => {
+          setReportable(isPolicyInEffect());
           setOpen(!open);
           setChosen(null);
         }}
         className="pressable flex size-tap-target items-center justify-center rounded-chip text-ink outline-ink focus-visible:outline-2"
       >
-        <Ellipsis aria-hidden className="size-6" />
+        <AppIcon name="more" />
       </button>
       {open && (
         <div
           ref={menu}
           id={id}
           role="menu"
-          aria-label={section && sections.length > 1 ? section.title : "사진 작업"}
+          aria-label={section && sections.length > 1 ? section.title : `${noun} 작업`}
           onKeyDown={move}
-          className="absolute top-full right-0 z-10 mt-1 flex max-h-[70dvh] w-max max-w-[min(18rem,calc(100vw-2*var(--spacing-gutter)))] min-w-56 flex-col overflow-y-auto rounded-group bg-raised py-1 shadow-raised"
+          className="absolute top-full right-0 z-10 mt-1 flex max-h-[70dvh] w-max max-w-[min(18rem,calc(100vw-2*var(--spacing-gutter)))] min-w-56 flex-col overflow-y-auto rounded-chip bg-raised py-1 shadow-raised"
         >
           {groups.map((items, at) => (
             <div key={at} role="group" className={at > 0 ? "border-t-4 border-hairline" : ""}>
@@ -155,7 +174,7 @@ export function SectionMenu({
                 >
                   <span aria-hidden className="flex size-small-icon shrink-0 items-center">
                     {item.role !== "menuitem" && item.checked && (
-                      <Check className="size-small-icon" />
+                      <AppIcon name="check" className="size-small-icon" />
                     )}
                   </span>
                   {item.label}

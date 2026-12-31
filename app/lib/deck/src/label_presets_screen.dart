@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../design/app_button.dart';
+import '../../design/app_icon.dart';
 import '../../design/app_list_row.dart';
 import '../../design/app_text_field.dart';
 import '../../design/screen_skeleton.dart';
@@ -19,7 +19,7 @@ class PartOfSpeechPresetsRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AppListRow(
     title: AppLocalizations.of(context).labelPresetsTitle,
-    trailing: const Icon(LucideIcons.chevronRight),
+    trailing: const AppIcon(AppGlyph.chevronRight),
     onTap: () => openPartOfSpeechPresets(context),
   );
 }
@@ -271,7 +271,7 @@ class _PresetRow extends StatelessWidget {
             enabled: idle,
             child: SizedBox.square(
               dimension: AppSize.tapTarget,
-              child: Icon(LucideIcons.gripVertical, color: colors.muted),
+              child: AppIcon(AppGlyph.reorder, color: colors.muted),
             ),
           ),
         ),
@@ -343,7 +343,8 @@ class _PresetRow extends StatelessWidget {
 }
 
 /// The preset being edited: its label and its name, and "완료". An empty
-/// label says so under it.
+/// label says so under it. Its text starts where the group's rows' text does,
+/// clear of the group's rounded corners.
 class _EditingRow extends StatelessWidget {
   const _EditingRow({
     required this.label,
@@ -379,7 +380,10 @@ class _EditingRow extends StatelessWidget {
       onPressed: onDone,
     );
     return Padding(
-      padding: const EdgeInsets.all(groupInset),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.s16,
+        vertical: AppSpace.s12,
+      ),
       child: _labelFits(context)
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.start,

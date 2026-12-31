@@ -9,7 +9,7 @@ import {
   unknownCovers,
 } from "./cover-words";
 
-export type { Cover } from "./cover-words";
+export { type Cover, covers } from "./cover-words";
 
 // Which picture a note's cover holds and how much of it is painted, as app/lib/deck/src/cover.dart
 // and cover_tile.dart decide them on the phone (ADR 0325).
@@ -51,9 +51,44 @@ export function coverOf({
   );
 }
 
+/** What a screen reader calls each cover among the choices of one, as the phone's `coverName`. */
+export const coverNames: Record<Cover, string> = {
+  teapot: "주전자",
+  daruma: "다루마",
+  lantern: "홍등",
+  "word-cards": "낱말카드",
+  fan: "부채",
+  eraser: "지우개",
+  inkstone: "벼루",
+  "comb-pot": "토기",
+  camel: "낙타",
+  lighthouse: "등대",
+  "coin-purse": "동전지갑",
+  peas: "완두",
+  candle: "양초",
+  yoyo: "요요",
+  abacus: "주판",
+  mortar: "약절구",
+  stamp: "도장",
+  "old-monitor": "옛 모니터",
+  janggu: "장구",
+  bundle: "보따리",
+  "answer-sheet": "답안지",
+  acorn: "도토리",
+  mushroom: "버섯",
+  radish: "순무",
+  shell: "조개",
+  mitten: "벙어리장갑",
+  snail: "달팽이",
+};
+
+/** The cover [value] names; null for none this version knows. */
+export const parseCover = (value: unknown): Cover | null =>
+  covers.find((cover) => cover === value) ?? null;
+
 function keyed(icon: string | null | undefined, prefix: string): Cover | null {
   if (!icon?.startsWith(prefix)) return null;
-  return covers.find((cover) => cover === icon.slice(prefix.length)) ?? null;
+  return parseCover(icon.slice(prefix.length));
 }
 
 const listed = (table: Partial<Record<string, Cover>>, key: string | null | undefined) =>

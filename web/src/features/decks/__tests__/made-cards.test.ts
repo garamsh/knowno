@@ -48,7 +48,7 @@ const newId = () => `new ${String((next += 1))}`;
 function refined(
   lists: MadeCards[],
   answer: Partial<Refinement>,
-  ask: "easier" | "more" = "easier",
+  ask: "shorter" | "more" = "shorter",
 ) {
   const all = new Set(lists.flatMap((list) => list.cards.map(({ id }) => id)));
   const sent = sentCards(lists, all, cards);
@@ -157,7 +157,7 @@ describe("a refinement", () => {
     const { lists: after, refinement } = refined(lists, answer)(edited);
     expect(after[0]?.cards[0]).toBe(mine);
     expect(describeRefinement(refinement)).toEqual([
-      "1장을 쉽게 바꿨어요",
+      "1장을 짧게 바꿨어요",
       "그동안 직접 편집한 1장은 그대로 뒀어요",
     ]);
   });
