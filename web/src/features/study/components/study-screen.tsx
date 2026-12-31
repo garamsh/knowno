@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  type MouseEvent,
   type ReactNode,
   useEffect,
   useLayoutEffect,
@@ -22,13 +23,14 @@ import { useCoach } from "../hooks/use-coach";
 import { opensElsewhere, useLeave } from "../hooks/use-leave";
 import { shortcut, useStudyKeys } from "../hooks/use-study-keys";
 import { saveAnswer } from "../save-answer";
-import { type SessionPlan, StudySession } from "../session";
+import { type CardsPage, type SessionPlan, StudySession } from "../session";
 import { WriteQueue } from "../write-queue";
 import { AnswerButtons } from "./answer-buttons";
 import { AnswerList } from "./answer-list";
 import { CardDetail } from "./card-detail";
 import { coachedHeight, currentHeight, previousHeight } from "./card-height";
 import { CurrentCard } from "./current-card";
+import { AllSeenCard, StopCard } from "./end-card";
 import { FinishView } from "./finish-view";
 import { GradedCard } from "./graded-card";
 import { Hint } from "./key-hint";
@@ -37,6 +39,11 @@ import { PreviousPlaceholder } from "./previous-placeholder";
 import { ShortcutHelp } from "./shortcut-help";
 import { CoachCaption, CoachDemo, CoachSample, coachHighlight, coachSteps } from "./study-coach";
 import { StudyHeader } from "./study-header";
+
+/** Fewer cards than this queued, the next ones the page was not sent are asked for. */
+const moreBelow = 20;
+
+type NextCards = (held: string[]) => Promise<CardsPage | null>;
 
 /**
  * Whether the page is used by touch: then the screen is the phone's, answered and changed by the
@@ -51,24 +58,26 @@ function touchFirst(): boolean {
  * its front over its back, above the current card, which shows its front alone, with the two
  * answer buttons under them where the page is used by a pointer. A click on the previous card
  * opens it whole; a touch swipe on it, Z or "마지막 응답 바꾸기" changes its answer. On a wide screen this session's answers are
- * listed beside, each a button that changes it. Once no card is left the finished screen takes
- * their place (`FinishView`), its "이어서 학습" leading to [every], a session over every deck. Every action
+ * listed beside, each a button that changes it. Today's goal met, a backlog cleared and no card
+ * left each stop the session with a card in the current one's place (`StopCard`, `AllSeenCard`);
+ * ending it shows the finished screen (`FinishView`). Cards the page was not sent come from
+ * [nextCards] before the queue runs out. Every action
  * shows at once; its write runs behind it, and a write that fails is shown with a retry while
  * its answer stays. Each action has a keyboard shortcut, listed by "단축키", and a visible
- * control. Every way out, the close, Esc and the finished screen's "완료", leaves for [back],
- * where the session was opened from. The router keeps the screen while the user is elsewhere and
+ * control. The close and Esc end a session with an answer, and otherwise leave, as the finished
+ * screen's "완료" does, for [back], where the session was opened from. The router keeps the screen while the user is elsewhere and
  * hands it the page's later [plan] on return: the session goes on, unless that plan outdates it or
  * it had no card left to ask.
  */
 export function StudyScreen({
   plan,
   loading,
-  every,
+  nextCards,
   back = "/",
 }: {
   plan: SessionPlan;
   loading: ReactNode;
-  every: string;
+  nextCards: NextCards;
   back?: string;
 }) {
   // The session places its cards through the engine's today's list, a synchronous call, so it
@@ -113,17 +122,17 @@ export function StudyScreen({
     );
   }
   if (engine === "loading") return loading;
-  return <CurrentSession latest={plan} every={every} back={back} />;
+  return <CurrentSession latest={plan} nextCards={nextCards} back={back} />;
 }
 
 /** The session on screen, started again from [latest] once that outdates the plan it opened with. */
 function CurrentSession({
   latest,
-  every,
+  nextCards,
   back,
 }: {
   latest: SessionPlan;
-  every: string;
+  nextCards: NextCards;
   back: string;
 }) {
   const [plan, setPlan] = useState(latest);
@@ -133,7 +142,7 @@ function CurrentSession({
       plan={plan}
       latest={latest}
       adopt={setPlan}
-      every={every}
+      nextCards={nextCards}
       back={back}
     />
   );
@@ -144,13 +153,13 @@ function Session({
   plan,
   latest,
   adopt,
-  every,
+  nextCards,
   back,
 }: {
   plan: SessionPlan;
   latest: SessionPlan;
   adopt: (plan: SessionPlan) => void;
-  every: string;
+  nextCards: NextCards;
   back: string;
 }) {
   const router = useRouter();
@@ -189,7 +198,7 @@ function Session({
    * this very address.
    */
   const leftAt = useRef<number | null>(null);
-  const over = view.kind !== "studying";
+  const over = view.kind === "complete" || view.kind === "allSeen" || view.kind === "empty";
   useLayoutEffect(() => {
     readAt.current = latest.startedAt;
   }, [latest]);
@@ -206,6 +215,30 @@ function Session({
     if (saved !== null && saved > latest.startedAt) router.refresh();
     else adopt(latest);
   }, [waiting, session, latest, adopt, router]);
+  const [moreFailed, setMoreFailed] = useState(false);
+  const fetching = useRef(false);
+  useEffect(() => {
+    const { ids, queued, unsent } = session.held();
+    if (moreFailed || fetching.current || unsent === 0 || queued >= moreBelow) return;
+    fetching.current = true;
+    nextCards(ids)
+      .then(
+        (page) => {
+          if (!page) {
+            setMoreFailed(true);
+            return;
+          }
+          session.add(page);
+          setView(session.view());
+        },
+        () => {
+          setMoreFailed(true);
+        },
+      )
+      .finally(() => {
+        fetching.current = false;
+      });
+  }, [view, moreFailed, session, nextCards]);
   /** Applies an action and queues its write. */
   function apply(write: AnswerWrite | null) {
     setView(session.view());
@@ -232,6 +265,17 @@ function Session({
   }
   function leave() {
     closeLink.current?.click();
+  }
+  function goOn() {
+    session.goOn();
+    setView(session.view());
+  }
+  /** Ends a session with an answer, which shows what it studied; any other leaves. */
+  function close(event: MouseEvent<HTMLAnchorElement>) {
+    if (view.kind !== "complete" && !opensElsewhere(event) && session.end()) {
+      event.preventDefault();
+      setView(session.view());
+    } else exit(event, back);
   }
   function closeHelp() {
     setHelpOpen(false);
@@ -309,7 +353,7 @@ function Session({
   const shown = newest ?? view.earlier;
   const demo = coach === "know" || coach === "dontKnow" ? coach : null;
   // By touch the caption takes the answers' row, so the cards keep their height.
-  const coached = coach !== null && !touch;
+  const coached = view.kind === "studying" && coach !== null && !touch;
   // Keyed by the answers given, so each answer shows the next card as a new one, at rest,
   // rather than easing it in from where a swipe let go.
   const currentCard = view.kind === "studying" && (
@@ -364,18 +408,7 @@ function Session({
   if (view.kind === "complete") {
     return (
       <>
-        <FinishView
-          finish={view.finish}
-          saved={status.pending === 0}
-          back={back}
-          every={every}
-          exit={(event, href, replace) => {
-            // Only "이어서 학습" takes this page's place.
-            if (replace && !opensElsewhere(event)) leftAt.current = latest.startedAt;
-            exit(event, href, replace);
-          }}
-          doneLink={closeLink}
-        >
+        <FinishView finish={view.finish} back={back} exit={exit} doneLink={closeLink}>
           {failure}
         </FinishView>
         {leaveGuard}
@@ -386,9 +419,8 @@ function Session({
     <main className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col gap-3 px-gutter pb-6">
       <StudyHeader
         back={back}
-        exit={exit}
+        close={close}
         closeLink={closeLink}
-        size={session.size}
         view={view}
         helpButton={helpButton}
         openHelp={() => {
@@ -402,8 +434,8 @@ function Session({
 
       {view.kind === "empty" ? (
         <EmptyState
-          first={plan.cardless}
-          title={plan.cardless ? "아직 카드가 없어요" : "오늘은 학습할 카드가 없어요"}
+          first
+          title="아직 카드가 없어요"
           action={{
             label: "닫기",
             href: back,
@@ -458,9 +490,51 @@ function Session({
                   )}
                 </div>
                 {current}
+                {(view.kind === "reached" || view.kind === "cleared") && (
+                  <StopCard
+                    key={view.kind}
+                    stop={view.kind}
+                    goOn={goOn}
+                    enough={(event) => {
+                      if (!opensElsewhere(event)) leftAt.current = latest.startedAt;
+                      exit(event, "/");
+                    }}
+                  />
+                )}
+                {view.kind === "allSeen" && (
+                  <AllSeenCard
+                    saved={status.pending === 0}
+                    done={() => {
+                      leave();
+                    }}
+                  />
+                )}
+                {view.kind === "loading" && (
+                  <div
+                    role="status"
+                    className={`flex flex-col items-center justify-center gap-3 rounded-card bg-surface p-5 text-center shadow-row ${currentHeight}`}
+                  >
+                    {moreFailed ? (
+                      <>
+                        <p className="text-dont-know-text">다음 카드를 불러오지 못했어요</p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMoreFailed(false);
+                          }}
+                          className={buttonClass("primary")}
+                        >
+                          다시 시도
+                        </button>
+                      </>
+                    ) : (
+                      <p>다음 카드를 불러오고 있어요</p>
+                    )}
+                  </div>
+                )}
               </div>
               <div className="flex w-full max-w-study flex-col gap-3">
-                {coach && (
+                {coach && view.kind === "studying" && (
                   <CoachCaption
                     step={coach}
                     touch={touch}
@@ -474,7 +548,7 @@ function Session({
                 )}
                 {/* By touch the caption takes the controls' row, as on the phone; with a
                       pointer the controls stay under it, and its step marks the one it names. */}
-                {!(coach && touch) && (
+                {view.kind === "studying" && !(coach && touch) && (
                   <AnswerButtons
                     touch={touch}
                     highlight={coach}

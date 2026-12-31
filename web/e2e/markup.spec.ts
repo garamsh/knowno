@@ -174,10 +174,10 @@ test("draws a 글 of version 3 and a cloze of version 2 in the note's list and i
     seen.add((await study.textContent()) ?? "");
     await shoot(page, `study-${String(count + 1)}`);
     await page.keyboard.press("ArrowRight");
-    // After the last card the finished screen takes the place of the cards and their count.
-    if (count < 2) await expect(page.getByText(`${String(count + 1)}/`)).toBeVisible();
+    // After the last card the goal is met, which takes the current card's place.
+    if (count < 2) await expect(page.getByText(`${String(count + 1)} / 3장`)).toBeVisible();
   }
-  await expect(page.getByRole("heading", { name: "오늘 목표를 채웠어요" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "오늘 목표 달성!" })).toBeVisible();
   await expect(study).toHaveCount(0);
   expect(seen.size).toBeGreaterThan(1);
 });

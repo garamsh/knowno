@@ -19,8 +19,11 @@ enum AppGlyph {
   chevronUp,
   close,
   cloze,
+  contrast,
+  copy,
   down,
   home,
+  info,
   left,
   lock,
   minus,
@@ -36,6 +39,7 @@ enum AppGlyph {
   person,
   photo,
   photoAdd,
+  plug,
   plus,
   question,
   reading,
@@ -50,6 +54,8 @@ enum AppGlyph {
   soundBlock,
   spreadsheet,
   sprout,
+  stack,
+  star,
   stop,
   swipeUp,
   table,
@@ -132,6 +138,13 @@ List<_IconShape> _shapesOf(AppGlyph glyph) => switch (glyph) {
     _IconShape(Path()..moveTo(3.4, 4.6)..lineTo(20.6, 4.6)..moveTo(3.4, 12)..lineTo(6.4, 12)..moveTo(3.4, 19.4)..lineTo(14, 19.4), ink: _IconInk.blue, width: 2.6),
     _IconShape(Path()..moveTo(12.4, 8.2)..quadraticBezierTo(16, 8.05, 19.6, 8.2)..cubicTo(20.92, 8.2, 22, 9.28, 22, 10.6)..quadraticBezierTo(22.15, 12, 22, 13.4)..cubicTo(22, 14.72, 20.92, 15.8, 19.6, 15.8)..quadraticBezierTo(16, 15.95, 12.4, 15.8)..cubicTo(11.08, 15.8, 10, 14.72, 10, 13.4)..quadraticBezierTo(9.85, 12, 10, 10.6)..cubicTo(10, 9.28, 11.08, 8.2, 12.4, 8.2)..close(), ink: _IconInk.yellow),
   ],
+  AppGlyph.contrast => [
+    _IconShape(Path()..moveTo(12, 3.8)..arcToPoint(const Offset(12, 20.2), radius: const Radius.circular(8.2), largeArc: true, clockwise: true)..arcToPoint(const Offset(12, 3.8), radius: const Radius.circular(8.2), largeArc: true, clockwise: true)..close(), width: 2.2),
+    _IconShape(Path()..moveTo(12, 3.8)..arcToPoint(const Offset(12, 20.2), radius: const Radius.circular(8.2), largeArc: false, clockwise: true)..close()),
+  ],
+  AppGlyph.copy => [
+    _IconShape(Path()..moveTo(11, 8.6)..lineTo(17, 8.6)..cubicTo(18.6, 8.6, 19.6, 9.6, 19.6, 11.2)..lineTo(19.6, 17)..cubicTo(19.6, 18.6, 18.6, 19.6, 17, 19.6)..lineTo(11, 19.6)..cubicTo(9.4, 19.6, 8.4, 18.6, 8.4, 17)..lineTo(8.4, 11.2)..cubicTo(8.4, 9.6, 9.4, 8.6, 11, 8.6)..close()..moveTo(15.6, 8.4)..lineTo(15.6, 7)..cubicTo(15.6, 5.4, 14.6, 4.4, 13, 4.4)..lineTo(7, 4.4)..cubicTo(5.4, 4.4, 4.4, 5.4, 4.4, 7)..lineTo(4.4, 13)..cubicTo(4.4, 14.6, 5.4, 15.6, 7, 15.6)..lineTo(8.2, 15.6), width: 2.2),
+  ],
   AppGlyph.down => [
     _IconShape(Path()..moveTo(12, 4)..lineTo(12, 19.6)..moveTo(18.6, 13.2)..lineTo(12, 19.8)..lineTo(5.4, 13.2), width: 2.6),
   ],
@@ -140,6 +153,10 @@ List<_IconShape> _shapesOf(AppGlyph glyph) => switch (glyph) {
     _IconShape(Path()..moveTo(11.9, 1.6)..cubicTo(15.6, 1.6, 17.6, 4, 18.5, 7.3)..cubicTo(19.1, 9.6, 20.6, 11.9, 20.5, 15)..cubicTo(20.3, 18.7, 17, 19.7, 12, 19.7)..cubicTo(7, 19.7, 3.7, 18.7, 3.5, 15)..cubicTo(3.4, 11.9, 5, 9.7, 5.6, 7.3)..cubicTo(6.4, 3.9, 8.3, 1.6, 11.9, 1.6)..close()..moveTo(6.3, 9.3)..arcToPoint(const Offset(11.5, 9.3), radius: const Radius.circular(2.6), largeArc: true, clockwise: false)..arcToPoint(const Offset(6.3, 9.3), radius: const Radius.circular(2.6), largeArc: true, clockwise: false)..close()..moveTo(12.8, 8.6)..arcToPoint(const Offset(18, 8.6), radius: const Radius.circular(2.6), largeArc: true, clockwise: false)..arcToPoint(const Offset(12.8, 8.6), radius: const Radius.circular(2.6), largeArc: true, clockwise: false)..close(), ink: _IconInk.coral),
     _IconShape(Path()..moveTo(6.3, 9.3)..arcToPoint(const Offset(11.5, 9.3), radius: const Radius.circular(2.6), largeArc: true, clockwise: false)..arcToPoint(const Offset(6.3, 9.3), radius: const Radius.circular(2.6), largeArc: true, clockwise: false)..close()..moveTo(12.8, 8.6)..arcToPoint(const Offset(18, 8.6), radius: const Radius.circular(2.6), largeArc: true, clockwise: false)..arcToPoint(const Offset(12.8, 8.6), radius: const Radius.circular(2.6), largeArc: true, clockwise: false)..close(), ink: _IconInk.paper),
     _IconShape(Path()..moveTo(8.15, 8.7)..arcToPoint(const Offset(10.85, 8.7), radius: const Radius.circular(1.35), largeArc: true, clockwise: false)..arcToPoint(const Offset(8.15, 8.7), radius: const Radius.circular(1.35), largeArc: true, clockwise: false)..close()..moveTo(14.65, 8)..arcToPoint(const Offset(17.35, 8), radius: const Radius.circular(1.35), largeArc: true, clockwise: false)..arcToPoint(const Offset(14.65, 8), radius: const Radius.circular(1.35), largeArc: true, clockwise: false)..close(), ink: _IconInk.eye),
+  ],
+  AppGlyph.info => [
+    _IconShape(Path()..moveTo(12, 3.4)..arcToPoint(const Offset(12, 20.6), radius: const Radius.circular(8.6), largeArc: true, clockwise: true)..arcToPoint(const Offset(12, 3.4), radius: const Radius.circular(8.6), largeArc: true, clockwise: true)..close()..moveTo(12, 11.2)..lineTo(12, 16), width: 2.2),
+    _IconShape(Path()..moveTo(12, 7.8)..lineTo(12.02, 7.8), width: 2.8),
   ],
   AppGlyph.left => [
     _IconShape(Path()..moveTo(20, 12)..lineTo(4.4, 12)..moveTo(10.8, 18.6)..lineTo(4.2, 12)..lineTo(10.8, 5.4), width: 2.6),
@@ -198,6 +215,9 @@ List<_IconShape> _shapesOf(AppGlyph glyph) => switch (glyph) {
     _IconShape(Path()..moveTo(13.4, 8)..arcToPoint(const Offset(16.2, 8), radius: const Radius.circular(1.4), largeArc: true, clockwise: false)..arcToPoint(const Offset(13.4, 8), radius: const Radius.circular(1.4), largeArc: true, clockwise: false)..close(), ink: _IconInk.yellow),
     _IconShape(Path()..moveTo(16.75, 14.75)..arcToPoint(const Offset(19.65, 14.75), radius: const Radius.circular(1.45), largeArc: false, clockwise: true)..lineTo(19.65, 16.35)..lineTo(21.25, 16.35)..arcToPoint(const Offset(21.25, 19.25), radius: const Radius.circular(1.45), largeArc: false, clockwise: true)..lineTo(19.65, 19.25)..lineTo(19.65, 20.85)..arcToPoint(const Offset(16.75, 20.85), radius: const Radius.circular(1.45), largeArc: false, clockwise: true)..lineTo(16.75, 19.25)..lineTo(15.15, 19.25)..arcToPoint(const Offset(15.15, 16.35), radius: const Radius.circular(1.45), largeArc: false, clockwise: true)..lineTo(16.75, 16.35)..close(), ink: _IconInk.coral),
   ],
+  AppGlyph.plug => [
+    _IconShape(Path()..moveTo(9, 7.4)..lineTo(9, 3.4)..moveTo(15, 7.4)..lineTo(15, 3.4)..moveTo(6.4, 7.6)..lineTo(17.6, 7.6)..lineTo(17.6, 11.2)..cubicTo(17.6, 14.6, 15.2, 16.8, 12, 16.8)..cubicTo(8.8, 16.8, 6.4, 14.6, 6.4, 11.2)..close()..moveTo(12, 16.8)..lineTo(12, 20.8), width: 2.2),
+  ],
   AppGlyph.plus => [
     _IconShape(Path()..moveTo(12, 4.6)..lineTo(12, 19.4)..moveTo(4.6, 12)..lineTo(19.4, 12), width: 2.6),
   ],
@@ -250,6 +270,12 @@ List<_IconShape> _shapesOf(AppGlyph glyph) => switch (glyph) {
     _IconShape(Path()..moveTo(11.6, 13.4)..cubicTo(6.6, 13.6, 2.6, 11, 2.2, 6.6)..cubicTo(2, 4.8, 3.2, 3.8, 5, 4)..cubicTo(9.4, 4.4, 12, 8, 11.6, 13.4)..close(), ink: _IconInk.leaf),
     _IconShape(Path()..moveTo(13, 11.4)..cubicTo(12.8, 7, 15.4, 3.6, 19.6, 3)..cubicTo(21.4, 2.8, 22.4, 3.8, 22.2, 5.6)..cubicTo(21.6, 9.6, 18, 12, 13, 11.4)..close(), ink: _IconInk.leaf),
     _IconShape(Path()..moveTo(5.4, 21)..lineTo(18.6, 21), ink: _IconInk.clay, width: 2.6),
+  ],
+  AppGlyph.stack => [
+    _IconShape(Path()..moveTo(6.4, 7.2)..lineTo(14.4, 7.2)..cubicTo(15.9, 7.2, 16.8, 8.1, 16.8, 9.6)..lineTo(16.8, 18)..cubicTo(16.8, 19.5, 15.9, 20.4, 14.4, 20.4)..lineTo(6.4, 20.4)..cubicTo(4.9, 20.4, 4, 19.5, 4, 18)..lineTo(4, 9.6)..cubicTo(4, 8.1, 4.9, 7.2, 6.4, 7.2)..close()..moveTo(8, 6.6)..cubicTo(8.2, 4.6, 9.1, 3.6, 10.8, 3.6)..lineTo(17.6, 3.6)..cubicTo(19.3, 3.6, 20.4, 4.7, 20.4, 6.4)..lineTo(20.4, 14)..cubicTo(20.4, 15.6, 19.6, 16.6, 17.6, 16.8), width: 2.2),
+  ],
+  AppGlyph.star => [
+    _IconShape(Path()..moveTo(12, 3.8)..lineTo(14.4, 8.9)..lineTo(20, 9.6)..lineTo(15.9, 13.4)..lineTo(17, 19)..lineTo(12, 16.2)..lineTo(7, 19)..lineTo(8.1, 13.4)..lineTo(4, 9.6)..lineTo(9.6, 8.9)..close(), width: 2.2),
   ],
   AppGlyph.stop => [
     _IconShape(Path()..moveTo(8.4, 5)..quadraticBezierTo(12, 4.7, 15.6, 5)..cubicTo(17.47, 5, 19, 6.53, 19, 8.4)..quadraticBezierTo(19.3, 12, 19, 15.6)..cubicTo(19, 17.47, 17.47, 19, 15.6, 19)..quadraticBezierTo(12, 19.3, 8.4, 19)..cubicTo(6.53, 19, 5, 17.47, 5, 15.6)..quadraticBezierTo(4.7, 12, 5, 8.4)..cubicTo(5, 6.53, 6.53, 5, 8.4, 5)..close()),

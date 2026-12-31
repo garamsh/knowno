@@ -45,6 +45,8 @@ The colours are cobalt ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-
 | `streakNumber` | `#2140C0` | `#9CC0FF` | the count in "n일 연속" on 홈, 7.39:1 on the ground light and 9.41:1 dark |
 | `heroButton` | white | white | a button or chip on the hero, under `onHeroButton` (`#2547D0`), on `onHeroEdge` (`#C9D6FB`), alike in both themes ([ADR 0327](../adr/0327-fill-home-s-sky-with-a-scene-whose-parts-each-keep-their-own-place.md)) |
 | `plain` | `#FFFFFF` | `#121315` | the Plus page's ground, the one screen with no blue ground, under `onPlain` (`#17181A`, `#F2F3F4`; 17.77:1 light and 16.73:1 dark) and `plainMuted` (`#63666C`, `#A4A8AF`; 5.76:1 and 7.79:1), its boxes in `plainLine` (`#E3E4E6`, `#303338`); `plainTheme` puts them in the places of the ground, the surfaces, the text and the lines ([ADR 0361](../adr/0361-sell-plus-on-a-page-of-its-own-with-no-colour-but-the-blue-of-what-is-chosen-and-pressed.md)) |
+| `settingsGround`, `settingsGroup` | `#F4F4F5`, `#FFFFFF` | `#121315`, `#1D1F22` | 설정's ground and groups, with no blue tint, under `onPlain` and `plainMuted` ([ADR 0369](../adr/0369-draw-settings-as-a-phone-s-own-settings-with-a-few-rows-that-open-the-rest.md)) |
+| `settingsChevron` | `#B4B7BC` | `#6C7077` | a settings row's chevron; decoration, the row's words say what it opens |
 
 - Every modal's barrier is `scrim` alone: the phone's `bottomSheetTheme.modalBarrierColor`, the web's `backdrop:bg-scrim` on `Sheet` and `AuthoringScreen`. `theme_test.dart` and the web's `class-rules.ts` refuse any other barrier or `backdrop:` colour (issue #717).
 - `accent` is the current tab's label, a count, a progress bar's fill, a chart's today bar, a selected ring, a quiet button's label on a coloured ground and the on switch.
@@ -93,12 +95,16 @@ The colours are cobalt ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-
 | back | 20 / 28 / 600 | a study card's back |
 | wholeFront | 20 / 28 / 700 | a 글's front on a whole card ([ADR 0145](../adr/0145-redraw-the-screens-for-the-coral-mascot-rounder-with-one-current-tab-two-chart-colours-and-one-way-out-of-an-empty-state.md)) |
 | wholeAdded | 18 / 26 / 600 | the part the reveal adds to a whole card |
+| settingsTitle | 28 / 36 / 700 | 설정's title on its first page |
+| settingsBar | 17 / 24 / 600 | a settings page's title in its bar |
+| settingsRow | 17 / 24 / 400 | a settings row's title and value |
+| settingsNote | 14 / 21 / 400 | a settings group's header and note, a row's second line, where sync stands under the email |
 
 ### Scales
 
 - **Spacing**, `AppSpace`: `s4` to `s40` (4, 8, 12, 16, 20, 24, 28, 32, 40); the screen gutter `gutter` (20), the gap between rows `rowGap` (12), between sections `sectionGap` (28). On the web, Tailwind's 4 px steps (`5` is 20).
-- **Radii**, `AppRadius` and the web's `rounded-*` ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-solid-surfaces-on-hard-edges-jua-for-what-we-write-and-pretendard-for-what-a-user-wrote.md)): `panel` 40, `sheet` 32, `card`, `previous` and `group` 28, `bar`, the tab bar's, 28, `button` 24, `row` 22, `field`, and a header's button of an icon alone, 18, `chip` and `menu` 16, `cover` 14, a note's cover inside a row.
-- **Heights**, `AppSize`: `cta` and `button` 64 ([ADR 0145](../adr/0145-redraw-the-screens-for-the-coral-mascot-rounder-with-one-current-tab-two-chart-colours-and-one-way-out-of-an-empty-state.md)), `field` 50, `search` 48, `tapTarget` 44 at least, `tabBar` 66, `headerButton` 48, `cover` 56, a note's cover on its row, `coverPreview` 96, in 새 노트 and the photo in 노트 꾸미기, `coverChoice` 62, one to choose, `listedPhoto` 96 ([ADR 0175](../adr/0175-show-every-card-whole-in-a-note-s-card-list-and-mark-what-study-hides-with-one-hatch.md)), `checkIcon` 14, `coachDot` 6 and `coachDotCurrent` 16 long, `menuElevation` 12; the brand's `stackedLockupWidth` 150 and the mascot's `mascotHero` 140, 홈's on the hill ([ADR 0193](../adr/0193-make-home-one-screen-of-sky-over-ground-with-the-mascot-on-a-hill-the-streak-s-days-and-one-action.md)). The coach's mascot (56), hand (44) and touch ring (40) are `StudyStyle`'s ([ADR 0166](../adr/0166-draw-no-mascot-during-a-study-session-let-it-present-the-coach-with-a-back-and-a-next-and-a-tilted-hand-and-fill-an-empty-day-s-bar.md)).
+- **Radii**, `AppRadius` and the web's `rounded-*` ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-solid-surfaces-on-hard-edges-jua-for-what-we-write-and-pretendard-for-what-a-user-wrote.md)): `panel` 40, `sheet` 32, `card`, `previous` and `group` 28, `bar`, the tab bar's, 28, `button` 24, `row` 22, `field`, and a header's button of an icon alone, 18, `chip` and `menu` 16, `cover` 14, a note's cover inside a row, and `settingsGroup` 14, a group of 설정's.
+- **Heights**, `AppSize`: `cta` and `button` 64 ([ADR 0145](../adr/0145-redraw-the-screens-for-the-coral-mascot-rounder-with-one-current-tab-two-chart-colours-and-one-way-out-of-an-empty-state.md)), `field` 50, `search` 48, `tapTarget` 44 at least, `tabBar` 66, `headerButton` 48, `cover` 56, a note's cover on its row, `coverPreview` 96, in 새 노트 and the photo in 노트 꾸미기, `coverChoice` 62, one to choose, 설정's `settingsRow` 54, `settingsAccount` 84, `avatar` 50, `settingsIcon` 24 and `settingsChevron` 17, `listedPhoto` 96 ([ADR 0175](../adr/0175-show-every-card-whole-in-a-note-s-card-list-and-mark-what-study-hides-with-one-hatch.md)), `checkIcon` 14, `coachDot` 6 and `coachDotCurrent` 16 long, `menuElevation` 12; the brand's `stackedLockupWidth` 150 and the mascot's `mascotHero` 140, 홈's on the hill ([ADR 0193](../adr/0193-make-home-one-screen-of-sky-over-ground-with-the-mascot-on-a-hill-the-streak-s-days-and-one-action.md)). The coach's mascot (56), hand (44) and touch ring (40) are `StudyStyle`'s ([ADR 0166](../adr/0166-draw-no-mascot-during-a-study-session-let-it-present-the-coach-with-a-back-and-a-next-and-a-tilted-hand-and-fill-an-empty-day-s-bar.md)).
 - **Edges**, `AppShadow` ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-solid-surfaces-on-hard-edges-jua-for-what-we-write-and-pretendard-for-what-a-user-wrote.md)): a hard offset with no blur, its heights `AppSize`'s: `edgeCard` 6 for a quiet button, `edgeButton` 7 for a primary, `edgeRow` 5 for a row that is pressed and the tab bar, and none for a card or a group ([ADR 0349](../adr/0349-raise-only-what-is-pressed-and-draw-each-shared-part-in-one-shape.md)), in `edge` or the object's own darker colour; `edgePressed` 2 is what a press leaves.
 
 ### Fonts
@@ -119,7 +125,7 @@ Google sign-in is Google's own button, drawn to its Sign in with Google branding
 
 ### Theme choice
 
-The user picks 시스템 (the default), 라이트 or 다크 from the settings screen's "화면" section, whose "테마" row shows the choice and opens a sheet of the three. The choice is stored on the device with `shared_preferences`, read before the first frame, and applied at once. The web's is [`web.md`](../web.md)'s.
+The user picks 시스템 (the default), 라이트 or 다크 on 설정's "화면" page. The choice is stored on the device with `shared_preferences`, read before the first frame, and applied at once. The web's is [`web.md`](../web.md)'s.
 
 ## Rationale
 

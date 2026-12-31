@@ -1469,6 +1469,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get todayDone => 'All done';
+
+  @override
+  String get todayStudy => 'Study';
+
+  @override
   String get tabRecord => 'Analysis';
 
   @override
@@ -2586,22 +2592,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get planNoLimit => 'No limit';
 
   @override
-  String planRenews(DateTime date) {
-    final intl.DateFormat dateDateFormat = intl.DateFormat.yMd(localeName);
-    final String dateString = dateDateFormat.format(date);
-
-    return 'Renews $dateString';
-  }
-
-  @override
-  String planEnds(DateTime date) {
-    final intl.DateFormat dateDateFormat = intl.DateFormat.yMd(localeName);
-    final String dateString = dateDateFormat.format(date);
-
-    return 'Available until $dateString';
-  }
-
-  @override
   String get planLearnPlus => 'Learn about Plus';
 
   @override
@@ -2646,7 +2636,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Cancel or ask for a refund in the store you bought it in.';
 
   @override
-  String get planLoadFailed => 'Couldn\'t load your plan. Tap to try again.';
+  String get planLoadFailed => 'Could not load';
 
   @override
   String get plusTitle => '알아몰라 Plus';
@@ -2777,7 +2767,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiServerCopied => 'Server address copied';
 
   @override
-  String get aiLocked => 'Available with Plus';
+  String get aiLocked => 'Plus only';
 
   @override
   String get aiClaudeHow =>
@@ -3486,4 +3476,61 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get accountEmail => 'Email';
+
+  @override
+  String get syncTitle => 'Sync';
+
+  @override
+  String get aboutTitle => 'About';
+
+  @override
+  String get aboutVersion => 'Version';
+
+  @override
+  String get planRowPlan => 'Plan';
+
+  @override
+  String get planPhotosMonth => 'Photos this month';
+
+  @override
+  String get planPhotosDay => 'Photos today';
+
+  @override
+  String planPhotosCount(int used, int limit) {
+    return '$used/$limit';
+  }
+
+  @override
+  String get planRenewal => 'Next renewal';
+
+  @override
+  String get planPeriod => 'Available';
+
+  @override
+  String planDate(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.yMMMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return '$dateString';
+  }
+
+  @override
+  String planUntil(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.yMMMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'Until $dateString';
+  }
+
+  @override
+  String get aiClaudeTitle => 'How to connect Claude';
+
+  @override
+  String get aiChatGptTitle => 'How to connect ChatGPT';
+
+  @override
+  String get settingsPastConversation => 'Past chat with Mallang';
 }

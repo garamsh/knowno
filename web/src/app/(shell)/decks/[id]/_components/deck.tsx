@@ -11,14 +11,7 @@ import {
   readDisplayName,
   readRefusal,
 } from "@/features/decks";
-import {
-  countDay,
-  dayPlanOf,
-  deckProgress,
-  readToday,
-  readyServerEngine,
-  studyHref,
-} from "@/features/study";
+import { deckProgress, dueCount, readToday, readyServerEngine, studyHref } from "@/features/study";
 
 import { EnterLink } from "../../../_components/enter-link";
 import { readDeck } from "./read-deck";
@@ -26,7 +19,7 @@ import { readDeck } from "./read-deck";
 /**
  * The note [params] names, read on the server, as the final screens draw it (ADR 0150): its name
  * with "+ 카드 추가" and 노트 설정, then the
- * card search, "이 노트 학습 · n장" while it holds a card, and its cards. A note that does not
+ * card search, "이 노트 학습" while it holds a card, and its cards. A note that does not
  * exist, or an id that names none, is not found.
  */
 export async function Deck({ params }: { params: Promise<{ id: string }> }) {
@@ -48,7 +41,12 @@ export async function Deck({ params }: { params: Promise<{ id: string }> }) {
   const { states, day, answers } = studyDay.today;
   const engine = await readyServerEngine();
   if ("failure" in engine) return <Failure failure={engine.failure} />;
-  const today = countDay(dayPlanOf(cards, states, day, answers), states);
+  const due = dueCount(
+    cards.map((card) => card.id),
+    states,
+    answers,
+    day,
+  );
   const { mastered, learning } = deckProgress(cards, states);
   return (
     <>
@@ -57,6 +55,7 @@ export async function Deck({ params }: { params: Promise<{ id: string }> }) {
         cards={cards}
         mastered={mastered}
         learning={learning}
+        due={due}
         add={<AuthoringButton deck={deck} />}
         settings={
           <NoteSettings
@@ -67,12 +66,7 @@ export async function Deck({ params }: { params: Promise<{ id: string }> }) {
             {...(refusal !== null && { refusal })}
           />
         }
-        study={
-          <EnterLink
-            href={studyHref([deck.id], "deck")}
-            label={`이 노트 학습 · ${String(today.review + today.fresh)}장`}
-          />
-        }
+        study={<EnterLink href={studyHref([deck.id], "deck")} label="이 노트 학습" />}
       />
     </>
   );

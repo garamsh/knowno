@@ -15,7 +15,7 @@ import '../../l10n/app_localizations.dart';
 import 'legal.dart';
 import 'plan.dart';
 import 'plan_controller.dart';
-import 'plan_group.dart';
+import 'plan_page.dart';
 import 'purchase_store.dart';
 
 /// Opens [PlusPage] over [context], resolving once it is closed.
@@ -147,6 +147,19 @@ class _PlusPageState extends ConsumerState<PlusPage> {
           _Perk(photos == null ? l10n.plusMorePhotos : l10n.plusPhotos(photos)),
           const SizedBox(height: AppSpace.s8),
           _Perk(l10n.aiSection),
+          // A free account's photos, which 설정 leads here to see.
+          if (plan case PlanKnown(:final standing) when standing.canBuy)
+            if ((standing.photosUsed, standing.photoLimit) case (
+              final used?,
+              final limit?,
+            )) ...[
+              const SizedBox(height: AppSpace.s16),
+              _Line(
+                used > limit
+                    ? l10n.planPhotosGone(limit)
+                    : l10n.planPhotosUsed(used, limit),
+              ),
+            ],
           const SizedBox(height: AppSpace.s32),
           if (held != null) ...[
             if (held.fromStore) _Held(held),

@@ -120,6 +120,9 @@ describe("the days' goals", () => {
     });
   }
 
+  /** Ends the session by its close's key, which shows what it studied. */
+  const end = () => user.keyboard("{Escape}");
+
   /** Seeds a card of [deck] answered at [at] and due at [due]. */
   function seedStudied(deck: string, at: number, due: number) {
     postgrest.seed("decks", deckRow(deck, deck));
@@ -134,9 +137,27 @@ describe("the days' goals", () => {
     );
   }
 
+  const hour = 3_600_000;
+
+  /** Seeds [deck] with a card per front, each to be reviewed today, unlike a new one. */
+  function seedDue(deck: string, fronts: string[]) {
+    seedDeck(postgrest, deck, fronts);
+    for (const [index] of fronts.entries()) {
+      postgrest.seed(
+        "card_memories",
+        memoryRow(`${deck}-${String(index)}`, {
+          stability: 3,
+          difficulty: 5,
+          lastReview: start - 5 * day,
+          due: start - hour,
+        }),
+      );
+    }
+  }
+
   it("go with each answer, over every deck, before the answer itself, and a day once met stays met", async () => {
-    seedDeck(postgrest, "fr", ["chat", "chien"]);
-    seedDeck(postgrest, "es", ["gato"]);
+    seedDue("fr", ["chat", "chien"]);
+    seedDue("es", ["gato"]);
 
     await open("fr");
     expect(days()).toEqual({});
@@ -157,11 +178,10 @@ describe("the days' goals", () => {
   /** Milliseconds from `start` to the end of its study day, and a minute and an hour. */
   const toEnd = studyDayEnd(studyDayStart(start, "Asia/Seoul"), "Asia/Seoul") - start;
   const minute = 60_000;
-  const hour = 60 * minute;
 
   /** Answers one of two cards at `start` and the other [late] after the day's end, 04:00. */
   async function finish(late: number) {
-    seedDeck(postgrest, "fr", ["chat", "chien"]);
+    seedDue("fr", ["chat", "chien"]);
     await open("fr");
     await press("{ArrowRight}");
     // `press` answers a second later.
@@ -185,6 +205,7 @@ describe("the days' goals", () => {
 
   it("are finished up to 06:59 by a session open since the day before", async () => {
     await finish(3 * hour - minute);
+    await end();
     // The same answer finishes the 16th too.
     await waitFor(() => {
       expect(days()).toEqual({ "2026-01-15": [2, 2, true], "2026-01-16": [1, 1, true] });
@@ -200,8 +221,7 @@ describe("the days' goals", () => {
     await waitFor(() => {
       expect(days()).toEqual({ "2026-01-15": [2, 1, false], "2026-01-16": [1, 1, true] });
     });
-    // The answer finished its own day, over every deck.
-    expect(await screen.findByRole("heading", { name: "오늘 목표를 채웠어요" })).toBeVisible();
+    await end();
     await matchesHome(1);
   });
 
@@ -209,10 +229,7 @@ describe("the days' goals", () => {
     // The day the session opened in has nothing in es, and the answer's own has one card.
     seedStudied("es", start - 5 * day, start + day);
     await finish(16 * hour);
-    // The note is done and that day is not, which 홈 tells too.
-    expect(await screen.findByText("오늘 1장 남았어요")).toBeVisible();
-    expect(screen.getByRole("heading", { name: "이 노트는 다 했어요" })).toBeVisible();
-    expect(screen.getByRole("link", { name: "이어서 학습" })).toHaveFocus();
+    await end();
     await waitFor(() => {
       expect(days()).toMatchObject({ "2026-01-15": [2, 1, false], "2026-01-16": [2, 1, false] });
     });
@@ -220,7 +237,7 @@ describe("the days' goals", () => {
   });
 
   it("stay as finished as they were when an answer is changed after them", async () => {
-    seedDeck(postgrest, "fr", ["chat", "chien"]);
+    seedDue("fr", ["chat", "chien"]);
     await open("fr");
     await press("{ArrowRight}");
     await press("z");
@@ -260,7 +277,7 @@ describe("the days' goals", () => {
   });
 
   it("are met once the cards left are deleted, at the goal first stored, and are not written again unchanged", async () => {
-    seedDeck(postgrest, "fr", ["chat", "chien"]);
+    seedDue("fr", ["chat", "chien"]);
     await open("fr");
     await press("{ArrowRight}");
     expect(days()).toEqual({ "2026-01-15": [2, 1, false] });
@@ -283,7 +300,7 @@ describe("the days' goals", () => {
   });
 
   it("take in what a build that keeps no goal finished, once 홈 opens the same day", async () => {
-    seedDeck(postgrest, "fr", ["chat", "chien"]);
+    seedDue("fr", ["chat", "chien"]);
     await open("fr");
     await press("{ArrowRight}");
     expect(days()).toEqual({ "2026-01-15": [2, 1, false] });
@@ -450,6 +467,22 @@ describe("the days' goals", () => {
     expect(days()).toEqual({ "2026-01-13": [0, 0, false], "2026-01-14": [0, 0, false] });
   });
 
+  it("keep the goal the screen showed with the day's first answer", async () => {
+    seedDeck(
+      postgrest,
+      "fr",
+      Array.from({ length: 30 }, (_, at) => `mot ${String(at)}`),
+    );
+    await render(Today, {});
+    // With no answer yet to tell the pace, new cards alone make a goal of 19.
+    expect(screen.getByRole("heading", { name: "오늘의 목표 19장" })).toBeVisible();
+
+    await open("fr");
+    await press("{ArrowRight}");
+
+    expect(days()).toEqual({ "2026-01-15": [19, 1, true] });
+  });
+
   it("go on from the last day kept, on any device, and only for the user", async () => {
     seedStudied("fr", start - 5 * day, start + 9 * day);
     postgrest.seed("study_goals", {
@@ -491,14 +524,16 @@ describe("the days' goals", () => {
   });
 
   it("add today to the streak once every deck's cards are done, and not before", async () => {
-    seedDeck(postgrest, "fr", ["chat"]);
-    seedDeck(postgrest, "es", ["gato"]);
+    seedDue("fr", ["chat"]);
+    seedDue("es", ["gato"]);
     await open("fr");
     await press("{ArrowRight}");
     // The session's cards are done, and the day's are not.
+    await end();
     expect(await screen.findByRole("heading", { name: "0일 연속" })).toBeVisible();
     await open("es");
     await press("{ArrowRight}");
+    await end();
     expect(await screen.findByRole("heading", { name: "1일 연속" })).toBeVisible();
   });
 

@@ -955,35 +955,19 @@ void main() {
   );
 
   testWidgets(
-    "the account screen's 하루 학습 시간 row opens the minutes picker as a screen, whose Save the row then shows",
-    (tester) async {
-      await pumpApp(tester);
-
-      await showSettings(tester);
-      expect(shownText('Study'), findsOneWidget);
-      await tester.tap(shownText('Daily study time'));
-      await waitForPicker(tester);
-      expect(find.byType(BottomSheet), findsNothing);
-      await tester.tap(find.byTooltip('5 minutes less'));
-      await tester.pumpAndSettle();
-      await tester.tap(shownText('Save'));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(AccountScreen), findsOneWidget);
-      expect(shownText('15 min'), findsOneWidget);
-      await unmountApp(tester);
-    },
-  );
-
-  testWidgets(
-    "the account screen's 품사 표시 row, under Study beside the minutes, opens the labels the card editor offers",
+    "the account screen's 라벨 row, in 학습 under autoplay, opens the labels the card editor offers",
     (tester) async {
       await pumpApp(tester, labelsStored: true);
 
       await showSettings(tester);
+      await tester.tap(shownText('Study'));
+      await tester.pumpAndSettle();
+      expect(shownText('Daily study time'), findsNothing);
       expect(
         tester.getRect(shownText('Labels')).top,
-        greaterThan(tester.getRect(shownText('Daily study time')).bottom),
+        greaterThan(
+          tester.getRect(shownText('Play front sound automatically')).bottom,
+        ),
       );
       await tester.tap(shownText('Labels'));
       await tester.pumpAndSettle();
@@ -1006,24 +990,24 @@ void main() {
     expect(brightness(tester), Brightness.light);
 
     await showSettings(tester);
-    await tester.scrollUntilVisible(shownText('Theme'), 200);
-    await tester.pumpAndSettle();
-    await tester.tap(shownText('Theme'));
+    await tester.tap(shownText('Display'));
     await tester.pumpAndSettle();
     await tester.tap(shownText('Dark'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(brightness(tester), Brightness.dark);
 
     await showSettings(tester);
-    await tester.scrollUntilVisible(shownText('Theme'), 200);
-    await tester.pumpAndSettle();
-    await tester.tap(shownText('Theme'));
+    await tester.tap(shownText('Display'));
     await tester.pumpAndSettle();
     await tester.tap(shownText('Light'));
     await tester.pumpAndSettle();
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(brightness(tester), Brightness.light);
@@ -1202,14 +1186,14 @@ void main() {
 
         await showSettings(tester);
         await meetsGuidelines();
-        // The foot is below the rows the screen builds first.
-        await tester.scrollUntilVisible(
-          shownText('Terms of Service'),
-          100,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.pumpAndSettle();
-        await meetsGuidelines();
+        // Each page a row of the first one opens.
+        for (final row in ['ada@example.com', 'Study', 'Display', 'About']) {
+          await tester.tap(shownText(row));
+          await tester.pumpAndSettle();
+          await meetsGuidelines();
+          await tester.pageBack();
+          await tester.pumpAndSettle();
+        }
         await unmountApp(tester);
       },
     );

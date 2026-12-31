@@ -33,4 +33,23 @@ describe("the streak's days", () => {
     expect(container.querySelectorAll("[data-day=met]")).toHaveLength(2);
     expect(container.querySelector("[class*=met-]")).toBeNull();
   });
+
+  it("draws today with nothing to review as any other such day, and one not yet met in its own colours", () => {
+    const todayAs = (state: "rest" | "missed") => {
+      const days = week.map((entry, index) => (index === 6 ? { ...entry, state } : entry));
+      const { container, unmount } = render(<StreakDays streak={2} week={days} />);
+      const ring = container.querySelector("[data-today] circle[fill=none]")?.getAttribute("class");
+      const name = screen.getByText("오늘").closest("[class*=text-section]")?.className;
+      unmount();
+      return { ring, name };
+    };
+
+    const rest = todayAs("rest");
+    expect(rest.ring).toBe("stroke-day-ring");
+    expect(rest.name).toContain("text-day-text");
+    // Control: a day still to be met keeps today's colours.
+    const missed = todayAs("missed");
+    expect(missed.ring).toBe("stroke-today-ring");
+    expect(missed.name).toContain("text-today-text");
+  });
 });

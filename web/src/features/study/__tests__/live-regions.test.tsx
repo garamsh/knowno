@@ -6,7 +6,6 @@ import type { CardId, DeckId } from "@/features/decks";
 import { StudyScreen } from "../components/study-screen";
 import { loadEngine } from "../engine";
 import type { SessionPlan, StudyCard } from "../session";
-import { paceOf } from "../study-time";
 import { textContent } from "@/testing/content";
 
 const start = Date.UTC(2026, 0, 15, 9);
@@ -20,8 +19,8 @@ const card = (front: string): StudyCard => ({
   frontLength: front.length,
 });
 
-/** A plan over two new cards, going on with a day that has [done] answered "안다" when resumed. */
-function plan(resumed: boolean): SessionPlan {
+/** A plan over two new cards. */
+function plan(): SessionPlan {
   return {
     startedAt: start,
     cardless: false,
@@ -32,25 +31,22 @@ function plan(resumed: boolean): SessionPlan {
     known: [],
     history: {},
     model: "fsrs6",
-    resumed,
     earlier: null,
     more: [],
-    extra: [],
+    unsent: 0,
+    unsentDue: 0,
+    target: { cards: 9, reviewsDue: 0 },
     before: {},
-    pace: paceOf([], "fsrs7"),
-    goal: null,
+    goalDay: null,
     today: {
-      answers: resumed
-        ? [{ cardId: "done" as CardId, answer: "know", reviewedAt: start - 1000, durationMs: 0 }]
-        : [],
+      answers: [],
       met: false,
       streakBefore: 0,
       weekBefore: [],
       grassBefore: 0,
       date: 0,
     },
-    elsewhere: { cards: 0, timeSpentMs: 0, left: { cards: 0, minutes: 0 } },
-    unfinished: true,
+    elsewhere: 0,
   };
 }
 
@@ -64,38 +60,9 @@ describe("the study screen's live regions", () => {
     vi.useRealTimers();
   });
 
-  it("mounts the notice's status region empty, then says the day goes on, and empties it after 3 s", () => {
-    window.localStorage.setItem("studyCoachShown", "true");
-    render(<StudyScreen every="/study" plan={plan(true)} loading={null} />);
-
-    const status = screen.getByRole("status");
-    expect(status).toBeEmptyDOMElement();
-    act(() => {
-      vi.advanceTimersByTime(0);
-    });
-    expect(status).toHaveTextContent(/^이어서 해요 · 남은 2장 · 약 \d+분$/);
-    act(() => {
-      vi.advanceTimersByTime(2_999);
-    });
-    expect(status).not.toBeEmptyDOMElement();
-    act(() => {
-      vi.advanceTimersByTime(1);
-    });
-    expect(status).toBeEmptyDOMElement();
-  });
-
-  it("says nothing on the day's first session", () => {
-    window.localStorage.setItem("studyCoachShown", "true");
-    render(<StudyScreen every="/study" plan={plan(false)} loading={null} />);
-    act(() => {
-      vi.advanceTimersByTime(3_000);
-    });
-    expect(screen.getByRole("status")).toBeEmptyDOMElement();
-  });
-
   it("mounts the coach's live region empty, then announces its step as it starts and changes", () => {
     window.localStorage.removeItem("studyCoachShown");
-    const { container } = render(<StudyScreen every="/study" plan={plan(false)} loading={null} />);
+    const { container } = render(<StudyScreen nextCards={vi.fn()} plan={plan()} loading={null} />);
 
     const live = container.querySelector('[aria-live="polite"]');
     expect(live).toBeEmptyDOMElement();

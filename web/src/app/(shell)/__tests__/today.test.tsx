@@ -69,20 +69,20 @@ describe("홈 and the 노트 page", () => {
   /** The row of the deck named [name]: a link named for the deck, its count and its chip. */
   const deckList = () => within(screen.getByRole("region", { name: "노트 목록" }));
   const row = (name: string) => deckList().getByRole("link", { name: new RegExp(`^${name}, `) });
-  /** The hero's cards left today and their minutes, as drawn: "오늘 n장 · 약 m분이면 끝나요". */
+  /** The hero's heading and the line under it, as drawn: "오늘의 목표 n장 · 약 m분". */
   const todayLine = () =>
     `${document.getElementById("hero-title")?.textContent ?? ""} · ${
       document.getElementById("hero-time")?.textContent ?? ""
     }`;
-  /** The cards left today, as the hero counts them. */
-  const cardsLeft = () => Number(/^오늘 (\d+)장/.exec(todayLine())?.[1]);
+  /** Today's goal, as the hero states it before it is reached. */
+  const goalCards = () => Number(/^오늘의 목표 (\d+)장/.exec(todayLine())?.[1]);
   /** The deck rows' names. */
   const rowNames = () =>
     deckList()
       .getAllByRole("link")
       .map((link) => link.getAttribute("aria-label"));
 
-  it("shows the server's decks by name, with their progress and today's counts", async () => {
+  it("shows the server's decks by name, with their progress and the cards to review", async () => {
     postgrest.seed("decks", deckRow("d-es", "Spanish"), deckRow("d-fr", "French"));
     postgrest.seed(
       "cards",
@@ -96,114 +96,78 @@ describe("홈 and the 노트 page", () => {
 
     await renderBoth();
 
-    // The sky, on the hero's colour under the app's name, holds the day alone; 시작, the one
+    // The sky, on the hero's colour under the app's name, holds the day alone; 공부하기, the one
     // primary, is on the ground under it.
-    const hero = screen.getByRole("region", { name: "오늘 2장" });
+    const hero = screen.getByRole("region", { name: "오늘의 목표 2장" });
     expect(hero).toHaveClass("bg-hero", "text-on-hero");
     expect(within(hero).getByRole("heading", { level: 1, name: "알아몰라" })).toBeInTheDocument();
-    const start = screen.getByRole("link", { name: "시작" });
-    expect(start).toHaveClass("bg-primary", "text-on-primary");
-    expect(hero).not.toContainElement(start);
-    expect(hero.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(todayLine()).toBe("오늘 2장 · 약 1분이면 끝나요");
-    expect(screen.getByRole("link", { name: "시작" })).toHaveAttribute(
-      "href",
-      `/study?decks=${uuidOf("d-fr")},${uuidOf("d-es")}`,
-    );
+    const study = screen.getByRole("link", { name: "공부하기" });
+    expect(study).toHaveClass("bg-primary", "text-on-primary");
+    expect(hero).not.toContainElement(study);
+    expect(hero.compareDocumentPosition(study) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(todayLine()).toBe("오늘의 목표 2장 · 약 1분");
+    expect(study).toHaveAttribute("href", `/study?decks=${uuidOf("d-fr")},${uuidOf("d-es")}`);
     expect(screen.getByRole("heading", { level: 1, name: "노트" })).toBeInTheDocument();
     expect(rowNames()).toEqual([
-      "French, 오늘 2, 3장 중 2장 외우는 중",
+      "French, 볼 카드 1, 3장 중 2장 외우는 중",
       "Spanish, 1장 중 1장 외우는 중",
     ]);
     expect(row("French")).toHaveAttribute("href", `/decks/${uuidOf("d-fr")}`);
   });
 
-  it("counts the new cards left today across every deck, in the time zone the browser's cookie names", async () => {
-    postgrest.seed("decks", deckRow("d-a", "Alpha"), deckRow("d-b", "Beta"));
-    // 5 minutes take 4 new cards a day at the pace while no answers are stored.
-    postgrest.studySettings.set(testUser.id, {
-      daily_minutes: 5,
-      updated_at: new Date(start).toISOString(),
-    });
-    postgrest.seed(
-      "cards",
-      ...Array.from({ length: 35 }, (_, index) =>
-        cardRow(`a${String(index)}`, "d-a", `alpha ${String(index)}`),
-      ),
-      cardRow("b-answered", "d-b", "beta"),
-    );
-    // Beta's card was first answered at 15:00 UTC the day before: 00:00 in Seoul, the day
-    // before that study day; 07:00 in Los Angeles, inside the study day there.
+  it("reads the study day in the time zone the browser's cookie names", async () => {
+    postgrest.seed("decks", deckRow("d-a", "Alpha"));
+    postgrest.seed("cards", cardRow("a", "d-a", "alpha"), cardRow("b", "d-a", "beta"));
+    // 15:00 UTC the day before: 00:00 in Seoul, the day before that study day; 07:00 in Los
+    // Angeles, inside the study day there.
     const answeredAt = start - 18 * 3_600_000;
-    postgrest.seed("card_memories", memoryRow("b-answered", { ...notDue, lastReview: answeredAt }));
-    postgrest.seed("reviews", reviewRow("r1", "b-answered", answeredAt, 20_000));
+    postgrest.seed("card_memories", memoryRow("b", { ...notDue, lastReview: answeredAt }));
+    postgrest.seed("reviews", reviewRow("r1", "b", answeredAt, 20_000));
 
     // Without the cookie the day is read in Seoul.
-    await renderBoth();
-    expect(cardsLeft()).toBe(4);
+    await render(Today, {});
+    expect(screen.queryByText("1장 공부했어요")).not.toBeInTheDocument();
     cleanup();
 
     setRequestCookies([
       ...(await signedInCookies()),
       { name: "smartman-tz", value: "America/Los_Angeles" },
     ]);
-    await renderBoth();
-    expect(cardsLeft()).toBe(3);
-    expect(rowNames()).toEqual(["Alpha, 오늘 3, 35장 중 0장 익힘", "Beta, 1장 중 1장 외우는 중"]);
+    await render(Today, {});
+    expect(todayLine()).toBe("오늘의 목표 2장 · 1장 공부했어요");
   });
 
-  it("in a backlog that fills the day draws the phone's backlog card, and not otherwise", async () => {
-    const title = "다시 시작하면 돼요";
+  it("at the goal states the cards studied over it, under the happy mascot", async () => {
     postgrest.seed("decks", deckRow("d-fr", "French"));
-    postgrest.seed("cards", cardRow("fr-new", "d-fr", "chat"), cardRow("fr-due", "d-fr", "chien"));
-    postgrest.seed("card_memories", memoryRow("fr-due", due));
-    // Control: one card due every three days is not a backlog, so the today card shows.
-    await renderBoth();
-    expect(todayLine()).toBe("오늘 2장 · 약 1분이면 끝나요");
-    expect(screen.queryByRole("heading", { name: title })).not.toBeInTheDocument();
-    cleanup();
+    postgrest.seed("cards", cardRow("a", "d-fr", "a"));
+    postgrest.seed("card_memories", memoryRow("a", notDue));
+    postgrest.seed("reviews", reviewRow("r-a", "a", start - 3_600_000, 6_000));
 
-    // Two more due after 30 days: three due against a load of about 0.4 a day.
-    const overdue = {
-      stability: 30,
-      difficulty: 5,
-      lastReview: start - 31 * day,
-      due: start - day,
-    };
-    postgrest.seed("cards", cardRow("fr-a", "d-fr", "un"), cardRow("fr-b", "d-fr", "deux"));
-    postgrest.seed("card_memories", memoryRow("fr-a", overdue), memoryRow("fr-b", overdue));
-    await renderBoth();
-    // A backlog that leaves room for the new card: the day's count still shows.
-    expect(todayLine()).toBe("오늘 4장 · 약 1분이면 끝나요");
-    expect(screen.queryByRole("heading", { name: title })).not.toBeInTheDocument();
-    cleanup();
+    await render(Today, {});
 
-    // Of 33 reviews at 11.2 s, 115% of 5 minutes take 30.
-    postgrest.studySettings.set(testUser.id, {
-      daily_minutes: 5,
-      updated_at: new Date(start).toISOString(),
-    });
-    const more = Array.from({ length: 30 }, (_, index) => `fr-more-${String(index)}`);
-    postgrest.seed("cards", ...more.map((name) => cardRow(name, "d-fr", name)));
-    postgrest.seed("card_memories", ...more.map((name) => memoryRow(name, overdue)));
-    await renderBoth();
+    const hero = screen.getByRole("region", { name: "오늘 공부한 카드 1장" });
+    expect(within(hero).getByText("목표 1장")).toBeInTheDocument();
+    expect(hero.querySelector('img[src*="knowno-happy"]')).not.toBeNull();
+    expect(screen.getByRole("link", { name: "공부하기" })).toHaveClass("bg-primary");
+  });
 
-    // The sky states the backlog in place of the day's count, with 시작 over every note.
-    const backlog = screen.getByRole("region", { name: title });
-    const hero = within(backlog);
-    expect(backlog).toHaveClass("bg-hero", "text-on-hero");
-    expect(backlog.querySelector('img[src*="knowno-thinking"]')).not.toBeNull();
-    expect(
-      hero.getByText("밀린 복습 30장을 급한 것부터 해요. 새 카드는 잠시 쉬어요."),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "시작" })).toHaveAttribute(
-      "href",
-      `/study?decks=${uuidOf("d-fr")}`,
-    );
-    expect(document.getElementById("hero-time")).toBeNull();
-    // The catch-up chart and the last seven days have left 홈; 기록 holds the record.
-    expect(screen.queryByText(/따라잡아요/)).not.toBeInTheDocument();
-    expect(screen.queryByText("지난 7일")).not.toBeInTheDocument();
+  it("with no review due says today rests, under the sleepy mascot, and marks today's circle", async () => {
+    postgrest.seed("decks", deckRow("d-fr", "French"));
+    postgrest.seed("cards", cardRow("fr", "d-fr", "oiseau"));
+    postgrest.seed("card_memories", memoryRow("fr", notDue));
+    postgrest.seed("reviews", reviewRow("r-yesterday", "fr", start - day, 1_000));
+
+    await render(Today, {});
+
+    const hero = screen.getByRole("region", { name: "오늘은 복습할 카드가 없어요" });
+    expect(within(hero).getByText("쉬어도 연속은 이어져요")).toBeInTheDocument();
+    expect(hero.querySelector('img[src*="knowno-sleepy"]')).not.toBeNull();
+    const week = screen.getByRole("region", { name: "1일 연속" });
+    expect(within(week).getByRole("img")).toHaveAccessibleName(/오늘, 볼 카드 없음$/);
+    expect(week.querySelectorAll("[data-day]")[6]).toHaveAttribute("data-day", "rest");
+    const study = screen.getByRole("link", { name: "공부하기" });
+    expect(study).toHaveClass("bg-primary");
+    expect(study).toHaveAttribute("aria-keyshortcuts", "Enter");
   });
 
   it("leaves out tombstoned decks and cards, and the cards of a tombstoned deck", async () => {
@@ -218,8 +182,8 @@ describe("홈 and the 노트 page", () => {
     await renderBoth();
 
     expect(screen.queryByText("Old")).not.toBeInTheDocument();
-    expect(rowNames()).toEqual(["French, 오늘 1, 1장 중 0장 익힘"]);
-    expect(cardsLeft()).toBe(1);
+    expect(rowNames()).toEqual(["French, 1장 중 0장 익힘"]);
+    expect(goalCards()).toBe(1);
     // Control: the live deck and its live card are read and shown.
     expect(screen.getByRole("heading", { level: 1, name: "노트" })).toBeInTheDocument();
   });
@@ -239,11 +203,11 @@ describe("홈 and the 노트 page", () => {
     await renderBoth();
 
     // Control: the user's own deck is read and counted.
-    expect(rowNames()).toEqual(["French, 오늘 1, 1장 중 0장 익힘"]);
-    expect(cardsLeft()).toBe(1);
+    expect(rowNames()).toEqual(["French, 1장 중 0장 익힘"]);
+    expect(goalCards()).toBe(1);
   });
 
-  it("estimates the minutes from the user's paces of a review and a new card, each answer counted up to 30 s", async () => {
+  it("estimates the minutes from the user's paces of a review and a new card", async () => {
     postgrest.seed("decks", deckRow("d-fr", "French"));
     postgrest.seed(
       "cards",
@@ -254,88 +218,9 @@ describe("홈 and the 노트 page", () => {
       "card_memories",
       ...["un", "deux", "trois"].map((front) => memoryRow(`due-${front}`, due)),
     );
-    // Twenty cards first answered two days ago in 90 s, which counts 30, and reviewed yesterday in
-    // 24 s.
-    const history = Array.from({ length: 20 }, (_, index) => [
-      reviewRow(`first-${String(index)}`, `h-${String(index)}`, start - 2 * day, 90_000),
-      reviewRow(`review-${String(index)}`, `h-${String(index)}`, start - day, 24_000),
-    ]).flat();
-    // Control: with no answer stored, 3 at 11.2 s and 4 at 15.5 s.
+    // A first day, with no answer stored: 3 at 11.2 s and 4 at 15.5 s.
     await renderBoth();
-    expect(todayLine()).toBe("오늘 7장 · 약 2분이면 끝나요");
-    cleanup();
-
-    // Twenty answers of each kind, half the pace with the default's twenty: a first answer of 20 s,
-    // a later one of 17, and half the default's misses, so 3 at 18 s and 4 at 24.7 s. Counted at
-    // 90 s, the first answers would make it five minutes.
-    postgrest.seed("reviews", ...history);
-    await renderBoth();
-    expect(todayLine()).toBe("오늘 7장 · 약 3분이면 끝나요");
-  });
-
-  it("reads the day's new cards as the day stood when it started, so answering its reviews leaves them", async () => {
-    postgrest.seed("decks", deckRow("d-fr", "French"));
-    const reviews = ["un", "deux", "trois", "quatre"];
-    postgrest.seed(
-      "cards",
-      ...reviews.map((front) => cardRow(`due-${front}`, "d-fr", front)),
-      ...Array.from({ length: 10 }, (_, index) =>
-        cardRow(`new-${String(index)}`, "d-fr", `new ${String(index)}`),
-      ),
-    );
-    // 5 minutes: 300 s / (about 45 s a new card + 4 reviews at 11 s) is short of the deck's ten.
-    postgrest.studySettings.set(testUser.id, {
-      daily_minutes: 5,
-      updated_at: new Date(start).toISOString(),
-    });
-    // Five study days before today of four cards each answered twice in 25 s, and each due
-    // card's last answer.
-    postgrest.seed(
-      "reviews",
-      ...[1, 2, 3, 4, 5].flatMap((days) =>
-        [0, 1, 2, 3].flatMap((card) => [
-          reviewRow(
-            `h-${String(days)}-${String(card)}`,
-            `h-${String(days)}-${String(card)}`,
-            start - days * day,
-            25_000,
-          ),
-          reviewRow(
-            `h-${String(days)}-${String(card)}-r`,
-            `h-${String(days)}-${String(card)}`,
-            start - days * day + 60_000,
-            25_000,
-          ),
-        ]),
-      ),
-      ...reviews.map((front) => reviewRow(`last-${front}`, `due-${front}`, due.lastReview, 6_000)),
-    );
-    postgrest.seed("card_memories", ...reviews.map((front) => memoryRow(`due-${front}`, due)));
-    await renderBoth();
-    // The four reviews due and the day's new cards; the line goes on with the minutes, which the
-    // paces set.
-    const before = cardsLeft() - 4;
-    // The figure is the user's own, short of the ten new cards the deck holds.
-    expect(before).toBeGreaterThan(0);
-    expect(before).toBeLessThan(10);
-    cleanup();
-
-    // Each review answered an hour ago, and now due in nine days.
-    postgrest.seed(
-      "reviews",
-      ...reviews.map((front) =>
-        reviewRow(`today-${front}`, `due-${front}`, start - 3_600_000, 6_000),
-      ),
-    );
-    postgrest.rows.card_memories = [];
-    postgrest.seed(
-      "card_memories",
-      ...reviews.map((front) => memoryRow(`due-${front}`, notDue, 2)),
-    );
-    await renderBoth();
-
-    // The reviews are done; the new cards stand as the day started.
-    expect(cardsLeft()).toBe(before);
+    expect(todayLine()).toBe("오늘의 목표 7장 · 약 2분");
   });
 
   it("says a card is unreadable when an earlier answer to a card answered today names it by no string", async () => {
@@ -348,7 +233,7 @@ describe("홈 and the 노트 page", () => {
     // Control: an earlier answer naming the card by its id is read.
     postgrest.seed("reviews", reviewRow("before", "fr", start - 2 * day, 6_000));
     await render(Today, {});
-    expect(cardsLeft()).toBe(1);
+    expect(todayLine()).toBe("오늘의 목표 2장 · 1장 공부했어요");
     expect(screen.queryByText(unreadable)).not.toBeInTheDocument();
     cleanup();
 
@@ -363,7 +248,7 @@ describe("홈 and the 노트 page", () => {
     const hero = screen.getByRole("region", { name: "오늘 할 카드" });
     expect(hero.compareDocumentPosition(reason) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(
-      reason.compareDocumentPosition(screen.getByRole("link", { name: "시작" })) &
+      reason.compareDocumentPosition(screen.getByRole("link", { name: "공부하기" })) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
@@ -374,10 +259,7 @@ describe("홈 and the 노트 page", () => {
 
     await renderBoth();
 
-    expect(rowNames()).toEqual([
-      "French, 공개, 오늘 1, 1장 중 0장 익힘",
-      "Spanish, 오늘 1, 1장 중 0장 익힘",
-    ]);
+    expect(rowNames()).toEqual(["French, 공개, 1장 중 0장 익힘", "Spanish, 1장 중 0장 익힘"]);
     // 공개 in the one chip's neutral tone (ADR 0119).
     expect(chipTone(within(row("French")).getByText("공개"))).toBe("surface");
     // Control: the private deck's row carries no chip.
@@ -423,15 +305,15 @@ describe("홈 and the 노트 page", () => {
 
     // Five reviews at the default pace, 11.2 s each.
     await renderBoth();
-    expect(rowNames()).toEqual(["French, 오늘 5, 5장 중 5장 외우는 중"]);
-    expect(todayLine()).toBe("오늘 5장 · 약 1분이면 끝나요");
+    expect(rowNames()).toEqual(["French, 볼 카드 5, 5장 중 5장 외우는 중"]);
+    expect(todayLine()).toBe("오늘의 목표 5장 · 약 1분");
     cleanup();
 
     // The other user's next request reads theirs, and nothing of the first user's: 5 at 18.5 s.
     setRequestCookies(await signedInCookies(otherUser));
     await renderBoth();
-    expect(rowNames()).toEqual(["Other, 오늘 5, 5장 중 5장 외우는 중"]);
-    expect(todayLine()).toBe("오늘 5장 · 약 2분이면 끝나요");
+    expect(rowNames()).toEqual(["Other, 볼 카드 5, 5장 중 5장 외우는 중"]);
+    expect(todayLine()).toBe("오늘의 목표 5장 · 약 2분");
   });
 
   it("carries no account content: neither the email nor 로그아웃", async () => {
@@ -456,8 +338,7 @@ describe("홈 and the 노트 page", () => {
 
     await renderNotes();
 
-    // New cards are capped at the day's: 19 at 20 minutes, with no answer stored.
-    expect(rowNames()).toEqual(["Big, 오늘 19, 1001장 중 0장 익힘"]);
+    expect(rowNames()).toEqual(["Big, 1001장 중 0장 익힘"]);
     expect(postgrest.requests.filter((request) => request === "GET cards")).toHaveLength(2);
   });
 
@@ -473,7 +354,7 @@ describe("홈 and the 노트 page", () => {
     await renderNotes();
 
     // Control: every card is read.
-    expect(rowNames()).toEqual(["Big, 오늘 19, 2000장 중 0장 익힘"]);
+    expect(rowNames()).toEqual(["Big, 2000장 중 0장 익힘"]);
     expect(postgrest.requests.filter((request) => request === "GET cards")).toHaveLength(2);
   });
 
@@ -538,7 +419,7 @@ describe("홈 and the 노트 page", () => {
     await renderNotes();
 
     // Control: the card is read and counted.
-    expect(rowNames()).toEqual(["French, 오늘 1, 1장 중 0장 익힘"]);
+    expect(rowNames()).toEqual(["French, 1장 중 0장 익힘"]);
     expect(postgrest.selected.filter((read) => read.startsWith("cards: "))).toEqual([
       "cards: id,deck_id,created_at",
     ]);
@@ -562,7 +443,7 @@ describe("홈 and the 노트 page", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("서버에 연결할 수 없어요.");
   });
 
-  it("puts a day that cannot be counted under the hero, in the week card's place, and over the notes on the 노트 page, and keeps 시작 on the hero", async () => {
+  it("puts a day that cannot be counted under the hero, in the week card's place, and over the notes on the 노트 page, and keeps 공부하기 on the hero", async () => {
     postgrest.seed("decks", deckRow("d-fr", "French"));
     postgrest.seed("cards", cardRow("fr", "d-fr", "chat"));
     // Control: with the day read, neither page holds a notice, and 홈 holds the week card.
@@ -580,7 +461,7 @@ describe("홈 and the 노트 page", () => {
     const hero = screen.getByRole("region", { name: "오늘 할 카드" });
     expect(hero.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole("region", { name: /일 연속$/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "시작" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "공부하기" })).toHaveAttribute(
       "href",
       `/study?decks=${uuidOf("d-fr")}`,
     );
@@ -594,88 +475,7 @@ describe("홈 and the 노트 page", () => {
     expect(french).toHaveAccessibleName("French, 1장");
   });
 
-  it("with no card left today says the cards are done and links 학습하기 to the study page over every deck, which opens on nothing to study or on the finished day", async () => {
-    postgrest.seed("decks", deckRow("d-fr", "French"), deckRow("d-es", "Spanish"));
-    postgrest.seed("cards", cardRow("fr-later", "d-fr", "oiseau"));
-    postgrest.seed("card_memories", memoryRow("fr-later", notDue));
-    // Answered yesterday: nothing was answered today.
-    postgrest.seed("reviews", reviewRow("r-yesterday", "fr-later", start - day, 1_000));
-
-    for (const answered of ["yesterday", "today"]) {
-      if (answered === "today") {
-        postgrest.seed("reviews", reviewRow("r-today", "fr-later", start - 3_600_000, 1_000));
-      }
-      await render(Today, {});
-
-      expect(screen.getByRole("heading", { name: "오늘 다 했어요" }), answered).toBeInTheDocument();
-      expect(screen.queryByRole("link", { name: "시작" }), answered).not.toBeInTheDocument();
-      const href = screen.getByRole("link", { name: "학습하기" }).getAttribute("href");
-      expect(href, answered).toBe(`/study?decks=${uuidOf("d-fr")},${uuidOf("d-es")}`);
-
-      cleanup();
-      await render(Study, {
-        searchParams: Promise.resolve(Object.fromEntries(new URLSearchParams(href?.split("?")[1]))),
-      });
-      // The study screen starts once the browser's engine has loaded, under the skeleton.
-      await waitFor(() => {
-        expect(screen.queryByText("카드를 불러오는 중이에요.")).not.toBeInTheDocument();
-      });
-      if (answered === "yesterday") {
-        expect(screen.getByText("오늘은 학습할 카드가 없어요")).toBeInTheDocument();
-      } else {
-        expect(screen.getByRole("heading", { name: "오늘 목표를 채웠어요" })).toBeInTheDocument();
-      }
-      cleanup();
-    }
-  });
-
-  it("with nothing left and nothing answered today says the day is done in the sky with the next review in its three forms, and once a card is answered today the cards done, with 학습하기 secondary on the ground under the sleepy mascot", async () => {
-    const hero = () => screen.getByRole("region", { name: "오늘 다 했어요" });
-    // Thursday 15 January 2026 in Seoul. Each card was last answered yesterday and is due later.
-    for (const [dueIn, line] of [
-      [1, "다음 복습은 내일 · 1장, 약 1분"],
-      [3, "다음 복습은 일요일 · 1장, 약 1분"],
-      [9, "앞으로 7일 동안 복습할 카드가 없어요"],
-    ] as const) {
-      postgrest = new FakePostgrest();
-      server.use(...postgrest.handlers);
-      postgrest.seed("decks", deckRow("d-fr", "French"));
-      postgrest.seed("cards", cardRow("fr", "d-fr", "oiseau"));
-      postgrest.seed("reviews", reviewRow("r-fr", "fr", start - day, 6_000));
-      postgrest.seed(
-        "card_memories",
-        memoryRow("fr", {
-          stability: 3,
-          difficulty: 5,
-          lastReview: start - day,
-          due: start + dueIn * day,
-        }),
-      );
-      await render(Today, {});
-
-      expect(within(hero()).getByText(line), line).toBeInTheDocument();
-      cleanup();
-    }
-    // Answered an hour ago: today's one card done, in place of the next review.
-    postgrest.seed("reviews", reviewRow("r-today", "fr", start - 3_600_000, 6_000));
-    await render(Today, {});
-
-    expect(hero()).toHaveClass("bg-hero");
-    expect(within(hero()).getByText("1장")).toBeInTheDocument();
-    expect(within(hero()).queryByText(/다음 복습|복습할 카드가 없어요/)).not.toBeInTheDocument();
-    expect(hero().querySelector('img[src*="knowno-sleepy"]')).not.toBeNull();
-    const study = screen.getByRole("link", { name: "학습하기" });
-    expect(study).toHaveClass("bg-surface");
-    expect(study).toHaveAttribute("aria-keyshortcuts", "Enter");
-    expect(hero()).not.toContainElement(study);
-    // The streak on the ground, yesterday and today, today's dot filled once the day is done.
-    const week = screen.getByRole("region", { name: "2일 연속" });
-    expect(hero().compareDocumentPosition(week) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(week.querySelectorAll("[data-day]")[6]).toHaveAttribute("data-day", "met");
-    expect(within(week).getByText("오늘").closest(".text-day-text")).not.toBeNull();
-  });
-
-  it("draws on the ground the streak: its count over a circle a day for the last seven days, a day with an answer met, a day without one missed, and today filled as far as it is done; and the streak leaves the sky", async () => {
+  it("draws on the ground the streak: its count over a circle a day for the last seven days, a day with an answer met, a day without one missed, and today empty until its goal is reached; and the streak leaves the sky", async () => {
     postgrest.seed("decks", deckRow("d-fr", "French"));
     postgrest.seed(
       "cards",
@@ -683,8 +483,10 @@ describe("홈 and the 노트 page", () => {
       cardRow("done-e", "d-fr", "e"),
       cardRow("done-f", "d-fr", "f"),
     );
+    postgrest.seed("cards", cardRow("due-g", "d-fr", "g"));
     postgrest.seed("card_memories", memoryRow("done-e", notDue), memoryRow("done-f", notDue));
-    // Yesterday two cards, and today one: a streak of two days, with two cards left today.
+    postgrest.seed("card_memories", memoryRow("due-g", due));
+    // Yesterday two cards, and today one of the two reviews.
     postgrest.seed(
       "reviews",
       reviewRow("r-e1", "done-e", start - day, 6_000),
@@ -693,30 +495,29 @@ describe("홈 and the 노트 page", () => {
     );
     await render(Today, {});
 
-    const hero = screen.getByRole("region", { name: "오늘 2장" });
+    const hero = screen.getByRole("region", { name: "오늘의 목표 4장" });
     expect(within(hero).queryByText(/일 연속/)).not.toBeInTheDocument();
-    const week = screen.getByRole("region", { name: "2일 연속" });
+    const week = screen.getByRole("region", { name: "1일 연속" });
     expect(hero.compareDocumentPosition(week) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(
-      within(within(week).getByRole("heading", { name: "2일 연속" })).getByText("2"),
+      within(within(week).getByRole("heading", { name: "1일 연속" })).getByText("1"),
     ).toHaveClass("text-streak-number");
     // The bar chart and its total have left 홈.
     expect(within(week).queryByText(/지난 7일/)).not.toBeInTheDocument();
     const dots = within(week).getByRole("img");
-    expect(dots).toHaveAccessibleName(/^(?:\S+요일, 안 함\. ){5}\S+요일, 채움\. 오늘, 3장 중 1장$/);
+    expect(dots).toHaveAccessibleName(
+      /^(?:\S+요일, 안 함\. ){5}\S+요일, 채움\. 오늘, 아직 안 채움$/,
+    );
     // The grass has grown by yesterday alone until today is met.
     expect(document.querySelector("[data-grass]")).toHaveAttribute("data-grass", "1");
     const days = [...dots.querySelectorAll("[data-day]")];
     expect(days.map((dot) => dot.getAttribute("data-day"))).toEqual([
       ...Array<string>(5).fill("missed"),
       "met",
-      "partly",
+      "missed",
     ]);
-    // Today a third done, filled in the coral; the day before is not.
-    expect(days.at(-1)?.querySelector("path")).toHaveClass("fill-today-mark");
-    expect(days.at(-2)?.querySelector(".fill-today-mark")).toBeNull();
     expect(within(week).getByText("오늘").closest(".text-today-text")).not.toBeNull();
-    expect(todayLine()).toBe("오늘 2장 · 약 1분이면 끝나요");
+    expect(todayLine()).toBe("오늘의 목표 4장 · 1장 공부했어요");
     cleanup();
 
     // Control: with no study day, no day is met, on no streak.
@@ -725,10 +526,10 @@ describe("홈 and the 노트 page", () => {
     const empty = screen.getByRole("region", { name: "0일 연속" });
     expect(
       [...empty.querySelectorAll("[data-day]")].map((dot) => dot.getAttribute("data-day")),
-    ).toEqual([...Array<string>(6).fill("missed"), "partly"]);
+    ).toEqual(Array<string>(7).fill("missed"));
   });
 
-  it("agrees with the study page on the day's cards: a card answered 모른다 today is left, one answered 안다 done", async () => {
+  it("agrees with the study page: a card answered 모른다 today is one to review, one answered 안다 not", async () => {
     postgrest.seed("decks", deckRow("d-fr", "French"));
     postgrest.seed("cards", cardRow("a", "d-fr", "a"), cardRow("b", "d-fr", "b"));
     // Both were due; this morning a was answered 안다 and b 모른다, each now due tomorrow.
@@ -743,16 +544,15 @@ describe("홈 and the 노트 page", () => {
       ...reviewRow("r-b", "b", start - 3_600_000, 6_000),
       rating: "again",
     });
-    await render(Today, {});
+    await renderNotes();
 
-    expect(cardsLeft()).toBe(1);
+    expect(rowNames()).toEqual([expect.stringContaining("볼 카드 1,")]);
     cleanup();
 
     await render(Study, { searchParams: Promise.resolve({ decks: uuidOf("d-fr") }) });
     await waitFor(() => {
       expect(screen.queryByText("카드를 불러오는 중이에요.")).not.toBeInTheDocument();
     });
-    expect(screen.getByRole("progressbar").nextElementSibling).toHaveTextContent("1/2");
     expect(screen.getByRole("group", { name: "앞면" })).toHaveTextContent("b");
   });
 
@@ -760,7 +560,7 @@ describe("홈 and the 노트 page", () => {
     postgrest.seed("decks", deckRow("d-fr", "French"));
     postgrest.seed("cards", cardRow("fr-new", "d-fr", "chat"));
     await renderBoth();
-    const study = screen.getByRole("link", { name: "시작" });
+    const study = screen.getByRole("link", { name: "공부하기" });
     const clicked = vi.spyOn(study, "click").mockImplementation(() => undefined);
     const user = userEvent.setup();
 
@@ -953,12 +753,6 @@ describe("홈 and the 노트 page", () => {
   });
 
   it("draws 홈 and the 노트 page in three sizes, the title, the body and the caption, in every state", async () => {
-    const overdue = {
-      stability: 30,
-      difficulty: 5,
-      lastReview: start - 31 * day,
-      due: start - day,
-    };
     const states: [string, () => void][] = [
       ["첫 노트를 만들어 볼까요?", () => undefined],
       [
@@ -968,32 +762,18 @@ describe("홈 and the 노트 page", () => {
         },
       ],
       [
-        "오늘 1장",
+        "오늘의 목표 1장",
         () => {
           postgrest.seed("decks", deckRow("d-fr", "French"));
           postgrest.seed("cards", cardRow("c-chat", "d-fr", "chat"));
         },
       ],
       [
-        "오늘 다 했어요",
+        "오늘은 복습할 카드가 없어요",
         () => {
           postgrest.seed("decks", deckRow("d-fr", "French"));
           postgrest.seed("cards", cardRow("c-chat", "d-fr", "chat"));
           postgrest.seed("card_memories", memoryRow("c-chat", notDue));
-        },
-      ],
-      [
-        "다시 시작하면 돼요",
-        () => {
-          postgrest.seed("decks", deckRow("d-fr", "French"));
-          postgrest.seed(
-            "cards",
-            ...["a", "b", "c"].map((name) => cardRow(`c-${name}`, "d-fr", name)),
-          );
-          postgrest.seed(
-            "card_memories",
-            ...["a", "b", "c"].map((name) => memoryRow(`c-${name}`, overdue)),
-          );
         },
       ],
     ];
@@ -1019,58 +799,5 @@ describe("홈 and the 노트 page", () => {
       });
       cleanup();
     }
-  });
-
-  describe("study past the day's plan", () => {
-    const names = Array.from({ length: 45 }, (_, index) => `c${String(index).padStart(2, "0")}`);
-    /**
-     * One deck of [names], 5 minutes a day (4 new cards), and today's first answers to
-     * the first [answered]: those at [dontKnow] positions answered "모른다", due again within the
-     * day, the others "안다", due tomorrow.
-     */
-    const seedDay = (answered: number, dontKnow: (index: number) => boolean) => {
-      postgrest.seed("decks", deckRow("d-fr", "French"));
-      postgrest.seed("cards", ...names.map((name) => cardRow(name, "d-fr", name)));
-      postgrest.studySettings.set(testUser.id, {
-        daily_minutes: 5,
-        updated_at: new Date(start).toISOString(),
-      });
-      const first = names.slice(0, answered);
-      postgrest.seed(
-        "reviews",
-        ...first.map((name, index) => ({
-          ...reviewRow(`r-${name}`, name, start - 2 * 3_600_000 + index * 60_000, 6_000),
-          rating: dontKnow(index) ? "again" : "good",
-        })),
-      );
-      postgrest.seed(
-        "card_memories",
-        ...first.map((name, index) =>
-          memoryRow(name, {
-            stability: 1,
-            difficulty: 5,
-            lastReview: start - 3_600_000,
-            due: dontKnow(index) ? start + 600_000 : start + day,
-          }),
-        ),
-      );
-    };
-
-    it("keeps the day done after ten cards past it, five answered 모른다: the goal stays the plan and the ten count apart", async () => {
-      seedDay(14, (index) => index >= 4 && index % 2 === 0);
-      await render(Today, {});
-
-      // The cards past the plan never reopen the day: the hero holds no count left.
-      expect(screen.getByRole("heading", { name: "오늘 다 했어요" })).toBeInTheDocument();
-      expect(document.getElementById("hero-time")).toBeNull();
-    });
-
-    it("control: before the day is done, a planned card answered 모른다 stays left", async () => {
-      seedDay(4, (index) => index === 0);
-      await render(Today, {});
-
-      expect(cardsLeft()).toBe(1);
-      expect(screen.queryByText(/더 했어요$/)).not.toBeInTheDocument();
-    });
   });
 });

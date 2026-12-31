@@ -586,7 +586,7 @@ test("reads on while the user studies, its bar heading each page and covering no
 
   // Away by the app's own links: the job goes with the tab.
   await page.getByRole("link", { name: "홈", exact: true }).click();
-  const start = page.getByRole("link", { name: "시작", exact: true });
+  const start = page.getByRole("link", { name: "공부하기", exact: true });
   await expect(start).toBeVisible();
   await expect(bar).toBeVisible();
   await capture(page, "background-home");

@@ -9,6 +9,7 @@ import { selectAll } from "@/supabase/select-all";
 import { createClient } from "@/supabase/server";
 import { readUserId } from "@/supabase/session";
 
+import { type DayProgress, readDayProgress } from "./day-progress";
 import { readyServerEngine } from "./engine-server";
 import { studyDateOf, studyDayEnd, studyDayStart } from "./queue";
 import { readStreakBefore, readTimeZone, readToday, type Today } from "./read-today";
@@ -27,14 +28,13 @@ import {
   countedGoal,
   type DayGoal,
   firstGoalDay,
-  goalOf,
   goalRow,
   mergeDayGoals,
   restDay,
   sameGoal,
 } from "./study-goals";
 import { sessionMinutes } from "./study-time";
-import { countDay, type DayPlan, dayPlanOf, leftOf } from "./today-list";
+import { countDay, dayPlanOf } from "./today-list";
 
 /** What the goals kept say of the days up to today. */
 export type KeptDays = {
@@ -53,7 +53,7 @@ const settledDays = 14;
 
 /**
  * Keeps the study days' goals a page's read shows to have changed apart from an answer, as the
- * phone keeps them (ADR 0331). [plan] is the day's over every deck.
+ * phone keeps them (ADR 0331). [progress] is where today stands over every deck.
  *
  * - Today's, once it has an answer: a card added or deleted since, or an answer after 04:00 in a
  *   session of the day before, changes it.
@@ -67,20 +67,20 @@ const settledDays = 14;
  */
 export async function keepGoals(
   today: Today,
-  plan: DayPlan<unknown>,
+  progress: DayProgress,
 ): Promise<{ kept: KeptDays } | { failure: ServerFailure | "unreadable" }> {
   const { day, timeZone } = today;
   const date = studyDateOf(day.start, timeZone);
   const answered = today.answers.length > 0;
-  // A day whose goal is not kept is met by its first answer.
+  // A day whose goal is not kept is met once it reaches today's goal.
   if (date < firstGoalDay) {
     const { streakBefore } = today;
     return {
       kept: {
         goals: new Map(),
         streakBefore,
-        met: answered,
-        days: daysNow(today, new Map(), streakBefore, plan, false),
+        met: progress.met,
+        days: daysNow(today, new Map(), streakBefore, progress),
       },
     };
   }
@@ -113,14 +113,14 @@ export async function keepGoals(
   // Newest first, as read.
   const latest = goals.values().next().value;
   const kept = (streakBefore = today.streakBefore) => {
-    const met = goals.get(date)?.met ?? false;
-    const days = daysNow(today, goals, streakBefore, plan, met);
+    const met = goals.get(date)?.met === true || progress.met;
+    const days = daysNow(today, goals, streakBefore, progress);
     return { kept: { goals, streakBefore, met, days } };
   };
 
   const changed: DayGoal[] = [];
   if (answered) {
-    const goal = goalOf(date, plan.done.size, leftOf(plan));
+    const goal = countedGoal(date, progress.goal, progress.finished, progress.met);
     const stored = goals.get(date);
     if (!stored || !sameGoal(stored, mergeDayGoals(stored, goal))) changed.push(goal);
   } else {
@@ -220,24 +220,28 @@ async function countDaysAgain(
 
 /**
  * The days in a row met up to today, and how each day of the week [today] read stands by [goals]:
- * [streakBefore] today, and today once it is met, already or as its [plan] says.
+ * [streakBefore] today, and today once it is met, as stored or as its [progress] says.
  */
 export function daysNow(
-  { day, timeZone, answers, week, studied }: Today,
+  { day, timeZone, week, studied, load }: Today,
   goals: ReadonlyMap<string, DayGoal>,
   streakBefore: number,
-  plan: DayPlan<unknown>,
-  met: boolean,
+  { goal, finished, met }: DayProgress,
 ): CountedDays {
   const date = studyDateOf(day.start, timeZone);
-  const answered = answers.length > 0;
-  const now = todayState(plan, answered, met);
-  // A day whose goal is not kept is met by its first answer.
-  const counts = now === "met" || (answered && date < firstGoalDay);
+  // A day whose goal is not kept shows no part of it, and one with no review due rests until answered.
+  const now =
+    met || goals.get(date)?.met === true
+      ? "met"
+      : date >= firstGoalDay
+        ? todayState(countedGoal(date, goal, finished, met), false)
+        : load.due === 0 && finished === 0
+          ? "rest"
+          : "missed";
   const before = grassBefore(goals, studied, date);
   const grass = grassWith(before, now);
   return {
-    streak: streakBefore + (counts ? 1 : 0),
+    streak: streakBefore + (now === "met" ? 1 : 0),
     grass,
     grew: grass > before,
     week: week.map(({ date: at, cards }, index) => ({
@@ -273,7 +277,7 @@ export async function keepToday(): Promise<{ days: CountedToday } | { failure: L
   const { answers, states, day, load } = today.today;
   const { cards } = whole.library;
   const plan = dayPlanOf(cards, states, day, answers);
-  const kept = await keepGoals(today.today, plan);
+  const kept = await keepGoals(today.today, readDayProgress(today.today, cards));
   if ("failure" in kept) return kept;
   const { review, fresh } = countDay(plan, states);
   const left = { cards: review + fresh, minutes: sessionMinutes(review, fresh, load.pace) };

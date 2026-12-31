@@ -38,15 +38,15 @@ vi.mock("next/headers", () => import("@/testing/next-headers"));
 /** Opens the page of the deck named [name]. */
 const open = (name: string) => render(Deck, { params: Promise.resolve({ id: uuidOf(name) }) });
 
-/** The page's one study link, "이 노트 학습 · n장". */
-const studyLink = () => screen.getByRole("link", { name: /^이 노트 학습 · \d+장$/ });
+/** The page's one study link, "이 노트 학습". */
+const studyLink = () => screen.getByRole("link", { name: /^이 노트 학습$/ });
 
 /** What the page says of the deck: its card count over the cards, and today's cards for it. */
 const summary = () => ({
   cards: /^카드 (\d+)$/.exec(
     screen.getByRole("heading", { level: 2, name: /^카드/ }).textContent,
   )?.[1],
-  today: /(\d+)장/.exec(studyLink().textContent)?.[1],
+  today: /볼 카드 (\d+)/.exec(screen.getByRole("region", { name: "카드" }).textContent)?.[1] ?? "0",
 });
 
 /** The card search's field, always shown. */
@@ -117,7 +117,7 @@ describe("the deck page", () => {
 
     const name = screen.getByRole("heading", { level: 1, name: "French" });
     expect(name).toHaveClass("text-deck-name");
-    expect(summary()).toEqual({ cards: "3", today: "2" });
+    expect(summary()).toEqual({ cards: "3", today: "1" });
     // The study link comes first under the name, before the cards.
     expect(
       name.compareDocumentPosition(studyLink()) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -246,7 +246,7 @@ describe("the deck page", () => {
     expect(screen.getAllByText("French")).toHaveLength(1);
   });
 
-  it("with no card left today still links 학습하기 · 0장 to the study page, which opens on nothing to study or on the finished day", async () => {
+  it("with no review due still links 이 노트 학습, which shows a card early, or says all were seen today", async () => {
     postgrest.seed("decks", deckRow("d-done", "Done"));
     postgrest.seed("cards", cardRow("c-done", "d-done", "fini"));
     postgrest.seed(
@@ -280,14 +280,12 @@ describe("the deck page", () => {
         expect(screen.queryByText("카드를 불러오는 중이에요.")).not.toBeInTheDocument();
       });
       if (answered === "yesterday") {
-        expect(screen.getByText("오늘은 학습할 카드가 없어요")).toBeInTheDocument();
+        expect(screen.getByRole("region", { name: "현재 카드" })).toHaveTextContent("fini");
       } else {
-        // Another deck's cards are left today.
-        expect(screen.getByRole("heading", { name: "이 노트는 다 했어요" })).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "카드를 모두 봤어요!" })).toBeInTheDocument();
       }
-      // The way out, the close or the finished screen's 완료, returns to this deck's page.
-      const out = answered === "today" ? "완료" : "그만하기";
-      expect(screen.getByRole("link", { name: out }), answered).toHaveAttribute(
+      // The close returns to this deck's page.
+      expect(screen.getByRole("link", { name: "그만하기" }), answered).toHaveAttribute(
         "href",
         `/decks/${uuidOf("d-done")}`,
       );
@@ -379,7 +377,7 @@ describe("the deck page", () => {
     );
     await open("d-fr");
     expect(screen.getByRole("heading", { level: 2, name: "카드 3" })).toBeInTheDocument();
-    expect(screen.getByText("1장 익힘")).toBeInTheDocument();
+    expect(screen.getByText("볼 카드 1 · 1장 익힘")).toBeInTheDocument();
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
     cleanup();
 
@@ -392,7 +390,7 @@ describe("the deck page", () => {
   it("marks a deck its owner published with 공개 beside its mastered count", async () => {
     // Control: the private deck says no 공개.
     await open("d-fr");
-    expect(screen.getByText("2장 외우는 중")).toBeInTheDocument();
+    expect(screen.getByText("볼 카드 1 · 2장 외우는 중")).toBeInTheDocument();
     cleanup();
 
     postgrest.seed("decks", deckRow("d-pub", "Shared", false, "public"));
@@ -402,7 +400,7 @@ describe("the deck page", () => {
     expect(screen.getByText("0장 익힘 · 공개")).toBeInTheDocument();
   });
 
-  it("counts a backlog's reviews and the new cards in its study link", async () => {
+  it("counts every review due, and no new card, over its cards", async () => {
     // Four more due after 30 days: five due against a load of about 1.4 a day.
     const overdue = ["un", "deux", "trois", "quatre"];
     postgrest.seed("cards", ...overdue.map((front) => cardRow(`c-${front}`, "d-fr", front)));
@@ -419,7 +417,7 @@ describe("the deck page", () => {
     );
     await open("d-fr");
 
-    expect(summary()).toEqual({ cards: "7", today: "6" });
+    expect(summary()).toEqual({ cards: "7", today: "5" });
   });
 
   it("keeps the cards whose front or back holds the search, ignoring case", async () => {

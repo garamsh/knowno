@@ -34,7 +34,7 @@ One term per concept, in every string on the phone and the web (#446) ([ADR 0118
 | A card's grade, 안다 or 모른다 | 응답, answering it 응답하다; in English Response | |
 | The mark before a meaning | 라벨 (#447) | 품사, 품사 표시 |
 | The sound block | 소리 | 음성 |
-| The settings screen | 설정, its first section 계정 | 계정, as its title |
+| The settings screen | 설정, the page on the account 계정 | 계정, as its title |
 | Public decks, and copying one | 공개 노트, 가져오기 | 둘러보기 or 복사, in a sentence |
 | Counting cards and photos | 장 | 개 |
 

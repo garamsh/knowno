@@ -18,7 +18,7 @@ import { ListedCells } from "./whole-card";
 /**
  * A note's page, as the final screens draw it (ADR 0150): [add], its "+ 카드 추가", and [settings], its ⋯, over its name, on a line of its own, two lines at most, in a `ScreenSkeleton`; while it holds a card, the "카드 검색" field, always shown;
  * [study]; then its cards, each in a box of its own, under that search, which keeps the cards whose 칸 hold it, revealed, ignoring case (ADR 0118,
- * ADR 0137), under a row pinned above the cards of "카드 n" and the [mastered] count, or while none
+ * ADR 0137), under a row pinned above the cards of "카드 n", "볼 카드" [due] while it is any, and the [mastered] count, or while none
  * is mastered the [learning] one, "m장 외우는 중", or, while searching, of the n found alone, with no
  * [study]; where it keeps none, `NoMatches` alone. Each row
  * shows the whole card (ADR 0370): a split card its front and its answer side by side with a line
@@ -31,6 +31,7 @@ export function CardGrid({
   cards,
   mastered = 0,
   learning = 0,
+  due = 0,
   study,
   add,
   settings,
@@ -39,6 +40,7 @@ export function CardGrid({
   cards: Card[];
   mastered?: number;
   learning?: number;
+  due?: number;
   study?: ReactNode;
   add?: ReactNode;
   settings?: ReactNode;
@@ -111,7 +113,11 @@ export function CardGrid({
                 <h2 className="text-label">카드 {shown.length}</h2>
                 {!needle && (
                   <span className="text-secondary text-muted">
-                    {[reach, ...(word ? [word] : [])].join(" · ")}
+                    {[
+                      ...(due > 0 ? [`볼 카드 ${String(due)}`] : []),
+                      reach,
+                      ...(word ? [word] : []),
+                    ].join(" · ")}
                   </span>
                 )}
               </span>
