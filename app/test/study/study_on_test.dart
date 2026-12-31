@@ -244,18 +244,21 @@ void main() {
     expect((await deck.rows()).$1, hasLength(8));
   });
 
-  test('a missed card comes back once its gap has passed, ahead of the queue', () async {
-    final deck = await _Deck.open(_names(6));
-    final session = await deck.session();
-    session.answer(_dontKnow);
-    final shown = <String>[];
-    for (var i = 0; i < 4; i++) {
-      shown.add(_current(session));
-      session.answer(_know);
-    }
-    // Every gap is three cards under a source whose every draw is 0.
-    expect(shown, ['c01', 'c02', 'c03', 'c00']);
-  });
+  test(
+    'a missed card comes back once its gap has passed, ahead of the queue',
+    () async {
+      final deck = await _Deck.open(_names(6));
+      final session = await deck.session();
+      session.answer(_dontKnow);
+      final shown = <String>[];
+      for (var i = 0; i < 4; i++) {
+        shown.add(_current(session));
+        session.answer(_know);
+      }
+      // Every gap is three cards under a source whose every draw is 0.
+      expect(shown, ['c01', 'c02', 'c03', 'c00']);
+    },
+  );
 
   test('the answer that reaches the goal stops the session once, takes no answer meanwhile, and going on shows the next card', () async {
     final deck = await _Deck.open(_names(100));
@@ -288,29 +291,32 @@ void main() {
     expect(again.finish().met, isTrue);
   });
 
-  test('the last of more reviews than the goal holds is told of once', () async {
-    final names = _names(60);
-    final deck = await _Deck.open([...names, 'new']);
-    for (final front in names) {
-      await deck.answer(
-        front,
-        DateTime.utc(2026, 10, 12, 9),
-        duration: _answerTime,
-      );
-    }
-    final session = await deck.session();
-    expect(_progress(session).goal, lessThan(names.length));
+  test(
+    'the last of more reviews than the goal holds is told of once',
+    () async {
+      final names = _names(60);
+      final deck = await _Deck.open([...names, 'new']);
+      for (final front in names) {
+        await deck.answer(
+          front,
+          DateTime.utc(2026, 10, 12, 9),
+          duration: _answerTime,
+        );
+      }
+      final session = await deck.session();
+      expect(_progress(session).goal, lessThan(names.length));
 
-    final moments = <SessionMoment>[];
-    for (var i = 0; i < names.length; i++) {
+      final moments = <SessionMoment>[];
+      for (var i = 0; i < names.length; i++) {
+        session.goOn();
+        session.answer(_know);
+        if (_momentOf(session) case final moment?) moments.add(moment);
+      }
+      expect(moments, [SessionMoment.goalReached, SessionMoment.backlogDone]);
       session.goOn();
-      session.answer(_know);
-      if (_momentOf(session) case final moment?) moments.add(moment);
-    }
-    expect(moments, [SessionMoment.goalReached, SessionMoment.backlogDone]);
-    session.goOn();
-    expect(_current(session), 'new');
-  });
+      expect(_current(session), 'new');
+    },
+  );
 
   test('a session tells the cards it answered, each once', () async {
     final deck = await _Deck.open(_names(3));

@@ -68,14 +68,11 @@ void main() {
     (true, false, false),
     (false, true, false),
   ]) {
-    testWidgets(
-      'the day ${met ? 'met' : 'not met'} and the grass '
-      '${grew ? 'grown' : 'not grown'}, it '
-      '${says ? 'says' : 'does not say'} so',
-      (tester) async {
-        await _show(tester, met: met, grew: grew);
-        expect(shownText('오늘만큼 풀이 자랐어요'), says ? findsOneWidget : findsNothing);
-      },
-    );
+    testWidgets('the day ${met ? 'met' : 'not met'} and the grass '
+        '${grew ? 'grown' : 'not grown'}, it '
+        '${says ? 'says' : 'does not say'} so', (tester) async {
+      await _show(tester, met: met, grew: grew);
+      expect(shownText('오늘만큼 풀이 자랐어요'), says ? findsOneWidget : findsNothing);
+    });
   }
 }
