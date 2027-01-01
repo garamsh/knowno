@@ -44,6 +44,31 @@ export function goalOrder<C>(
 }
 
 /**
+ * `goalOrder` while an exam is on, over every deck (ADR 0376): of the notes [chosen] takes, the
+ * reviews the day's goal still holds and the new cards it still holds, then their other reviews,
+ * the other notes' reviews, their other new cards and the other notes' new cards.
+ */
+export function examOrder<C>(
+  ordered: readonly C[],
+  fresh: number,
+  head: { reviews: number; fresh: number },
+  chosen: (card: C) => boolean,
+): C[] {
+  const reviews = ordered.slice(0, ordered.length - fresh);
+  const news = ordered.slice(ordered.length - fresh);
+  const theirs = reviews.filter(chosen);
+  const theirNew = news.filter(chosen);
+  return [
+    ...theirs.slice(0, head.reviews),
+    ...theirNew.slice(0, head.fresh),
+    ...theirs.slice(head.reviews),
+    ...reviews.filter((card) => !chosen(card)),
+    ...theirNew.slice(head.fresh),
+    ...news.filter((card) => !chosen(card)),
+  ];
+}
+
+/**
  * The cards of [cards] to study ahead once those of `studyOrder` are done: the least likely to be
  * recalled now first, a tie going to the lower card id. Only a card with a probability in [recalls]
  * and not [answered] in the day is taken, so a card just studied ahead does not come again.

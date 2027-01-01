@@ -2,7 +2,9 @@ import 'package:flutter/foundation.dart';
 
 import '../../deck/deck.dart';
 import 'analysis.dart';
+import 'day_progress.dart';
 import 'days_ahead.dart';
+import 'exam_today.dart';
 import 'model.dart';
 import 'overview.dart';
 import 'queue.dart';
@@ -89,6 +91,26 @@ Future<AnalysisRead> readAnalysis(
   }
   final today = studyDayStart(now, offsetAt);
   final date = studyDateOf(today, offsetAt);
+  ExamAhead? exam;
+  if (await readExamToday(repository, now, offsetAt) case final on?) {
+    final theirs = [
+      for (final card in live)
+        if (on.deckIds.contains(card.deckId)) card.id,
+    ];
+    final reviewed = theirs.where(states.containsKey).toSet();
+    exam = (
+      on: on,
+      cards: reviewed,
+      unstarted: theirs.length - reviewed.length,
+      head: (await readDayProgress(
+        cards,
+        repository,
+        scheduler,
+        now,
+        offsetAt,
+      )).head,
+    );
+  }
   final ahead = await readDaysAhead(
     scheduler,
     repository,
@@ -96,6 +118,7 @@ Future<AnalysisRead> readAnalysis(
     unstarted: live.where((card) => !states.containsKey(card.id)).length,
     now: now,
     offsetAt: offsetAt,
+    exam: exam,
   );
   final analysis = answers.length > _answersHere
       ? await compute(_analyse, (read, answers, now, ahead, offsetAt))

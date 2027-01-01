@@ -306,7 +306,7 @@ async function statesBefore(
  * `study_days_before` reads in one request, each answer counted up to `answerCapMs`. A server from
  * before ADR 0335 counts no missed cards.
  */
-async function readStudyDays(
+export async function readStudyDays(
   supabase: Awaited<ReturnType<typeof createClient>>,
   start: number,
   timeZone: string,

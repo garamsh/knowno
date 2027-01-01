@@ -37,6 +37,7 @@ void main() {
     test('${spec['name']}: the shared fixture', () async {
       final states = <CardId, CardState>{};
       final left = <CardId>{};
+      final theirs = <CardId>{};
       for (final (index, group) in _list(spec['cards']).indexed) {
         final [slow, fast, difficulty] = (group['memory']! as List<Object?>)
             .cast<num?>();
@@ -50,6 +51,7 @@ void main() {
             due: DateTime.parse('${group['due']}'),
           );
           if (group['left'] == true) left.add(id);
+          if (group['exam'] == true) theirs.add(id);
         }
       }
 
@@ -62,6 +64,8 @@ void main() {
           if (!state.lastReview.isBefore(start)) id,
       ];
       final reviewed = spec['reviewed']! as int;
+      final exam = spec['exam'] as _Json?;
+      final head = exam?['head'] as _Json?;
 
       final ahead = await daysAhead(
         scheduler,
@@ -95,6 +99,22 @@ void main() {
         model: spec['model'] == 'fsrs6' ? Model.fsrs6 : Model.fsrs7,
         now: now,
         offsetAt: _zoneOf(spec),
+        exam: exam == null
+            ? null
+            : (
+                on: (
+                  deckIds: const {},
+                  daysLeft: exam['daysLeft']! as int,
+                  savedDaysLeft: exam['savedDaysLeft']! as int,
+                  savedDays: const [],
+                ),
+                cards: theirs,
+                unstarted: exam['unstarted']! as int,
+                head: (
+                  reviews: head!['reviews']! as int,
+                  fresh: head['fresh']! as int,
+                ),
+              ),
       );
 
       expect(ahead, spec['expect']);

@@ -118,6 +118,7 @@ export function studyToExam(
     const goal = examGoalOf(days, {
       daysLeft: length - day,
       savedDaysLeft: length,
+      savedDays: [],
       cards: countsOn(cards, unstarted, day),
       model,
     });

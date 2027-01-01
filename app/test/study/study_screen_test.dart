@@ -102,8 +102,8 @@ class _StalledRepository implements StudyRepository {
   Stream<void> get examChanges => throw UnimplementedError();
 
   @override
-  Future<({ExamRow? row, bool openEarly, bool plus})> exam() =>
-      throw UnimplementedError();
+  Future<({ExamRow? row, bool openEarly, bool plus})> exam() async =>
+      (row: null, openEarly: false, plus: false);
 
   @override
   Future<Set<DeckId>> liveDecks(Set<DeckId> decks) =>

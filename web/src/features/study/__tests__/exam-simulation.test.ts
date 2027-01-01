@@ -87,10 +87,14 @@ describe("a learner who studies each day's goal to the exam", () => {
     [3000, 90],
     [3000, 180],
     [656, 7],
-  ])("sees at least the cards the plan says, of %i in %i days", (total, length) => {
-    const run = studyToExam(total, length);
+    [3000, 90, (day: number) => day >= 30 && day < 40],
+  ])("sees about the cards the plan says, of %i in %i days, in days of its size", (...spec) => {
+    const [total, length, rests] = spec;
+    const run = studyToExam(total, length, rests ? { rests } : {});
     expect(run.plan.shortOfTime).toBe(true);
-    expect(run.seen).toBeGreaterThanOrEqual(run.plan.covers);
+    expect(run.mean).toBeLessThanOrEqual(1.1 * run.plan.perDay);
+    expect(run.max).toBeLessThanOrEqual(1.5 * run.plan.perDay);
+    expect(Math.abs(run.seen / run.plan.covers - 1)).toBeLessThanOrEqual(0.15);
   });
 
   it.each([656, 3000])("takes the reviews piled up by ten days off over several days", (total) => {
