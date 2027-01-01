@@ -446,8 +446,9 @@
   }
 }
 @custom-variant tiny (@media (max-height: 20rem));
-/* A small phone, on which 홈 would put "공부하기" under the tab bar (ADR 0379). */
-@custom-variant low (@media (max-height: 40rem));
+/* A small phone, on which 홈 would put "공부하기" under the tab bar (ADR 0379). A window narrower
+   than any phone is a zoomed one, where 홈 scrolls whatever its spacing and keeps the whole one. */
+@custom-variant low (@media (max-height: 40rem) and (min-width: 320px));
 
 @theme inline {
   --font-sans: var(--font-pretendard), ui-sans-serif, system-ui, sans-serif;
