@@ -40,7 +40,7 @@ export function MonthGrid({
   forward: boolean;
   turn: (by: 1 | -1) => void;
   date: (date: number) => ReactNode;
-  /** Whether the turning buttons are drawn as ‹ and › in place of arrows. */
+  /** Whether the turning buttons are drawn as chevrons in place of arrows. */
   chevrons?: boolean;
 }) {
   const next = monthStart(month, 1);
