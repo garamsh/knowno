@@ -76,7 +76,7 @@ export function examNewCardAnswers(daysLeft: number): number {
 /** The answers a reviewed [card], due before the exam [daysLeft] days away, takes until it. */
 function startedAnswers({ dueIn, interval }: ExamCard, daysLeft: number): number {
   const left = daysLeft - Math.max(dueIn, 0);
-  return 1 + Math.log(1 + left / Math.max(interval, 1)) / Math.LN2 / 2;
+  return 1 + (1.1 * Math.log(1 + left / (Math.max(interval, 0) + 5))) / Math.LN2;
 }
 
 /**

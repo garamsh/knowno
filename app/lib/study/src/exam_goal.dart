@@ -91,7 +91,7 @@ double examNewCardAnswers(int daysLeft) {
 /// away, takes until it.
 double _startedAnswers(ExamCard card, int daysLeft) {
   final left = daysLeft - max(card.dueIn, 0);
-  return 1 + log(1 + left / max(card.interval, 1)) / ln2 / 2;
+  return 1 + 1.1 * log(1 + left / (max(card.interval, 0) + 5)) / ln2;
 }
 
 /// The plan of an exam [daysLeft] study days away over [cards], for a user who
