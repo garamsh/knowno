@@ -20,6 +20,7 @@ import { answerSavedAt } from "../answer-saved";
 import type { Answer, AnswerWrite } from "../answer-write";
 import { engineLoaded, loadEngine } from "../engine";
 import { useCoach } from "../hooks/use-coach";
+import { useKeyboardLast } from "../hooks/use-keyboard-last";
 import { opensElsewhere, useLeave } from "../hooks/use-leave";
 import { shortcut, useStudyKeys } from "../hooks/use-study-keys";
 import { saveAnswer } from "../save-answer";
@@ -179,6 +180,7 @@ function Session({
   /** Whether the page is used by touch, read once as the session starts. */
   const [touch] = useState(touchFirst);
   const [helpOpen, setHelpOpen] = useState(false);
+  const keyboard = useKeyboardLast();
   /** Whether the previous card is open whole. */
   const [detailOpen, setDetailOpen] = useState(false);
   const previousButton = useRef<HTMLButtonElement>(null);
@@ -348,6 +350,8 @@ function Session({
     };
   }, [session]);
 
+  /** Whether a card says the session stopped, filling the screen under the previous card. */
+  const stopped = view.kind === "reached" || view.kind === "cleared" || view.kind === "allSeen";
   const newest = view.previous.at(-1);
   /** The card the previous card's place shows, which a click opens whole. */
   const shown = newest ?? view.earlier;
@@ -445,17 +449,21 @@ function Session({
           }}
         />
       ) : (
-        <div className="flex flex-wrap items-start justify-center gap-7">
+        <div
+          className={`flex flex-wrap items-start justify-center gap-7 ${stopped ? "flex-1" : ""}`}
+        >
           <section
             aria-label="카드"
-            className="flex min-w-0 flex-[999_1_520px] flex-col items-center gap-5"
+            className={`flex min-w-0 flex-[999_1_520px] flex-col items-center gap-5 ${stopped ? "self-stretch" : ""}`}
           >
             <>
               {/* The previous card's place and the current card, with room under it for what shows
                   of the next one. The place holds the coach's sample in its last step; otherwise the card answered
                   last, or the day's last card from an earlier session, or while studying an
                   outline. */}
-              <div className="mb-5 grid w-full max-w-study grid-cols-1 gap-5">
+              <div
+                className={`grid w-full max-w-study grid-cols-1 gap-5 ${stopped ? "flex-1 grid-rows-[auto_1fr]" : "mb-5"}`}
+              >
                 {/* One row the place's height, so a long card fits its face to it, stepping and
                     scrolling inside its border, rather than growing an auto row the place cuts; one column the place's width,
                     so a long word breaks rather than widening it. */}
@@ -499,6 +507,7 @@ function Session({
                     stop={view.kind === "allSeen" && view.reached ? "reached" : view.kind}
                     left={view.kind !== "allSeen"}
                     saved={status.pending === 0}
+                    keyboard={keyboard}
                     goOn={goOn}
                     enough={(event) => {
                       if (!opensElsewhere(event)) leftAt.current = latest.startedAt;
@@ -533,32 +542,34 @@ function Session({
                   </div>
                 )}
               </div>
-              <div className="flex w-full max-w-study flex-col gap-3">
-                {coach && view.kind === "studying" && (
-                  <CoachCaption
-                    step={coach}
-                    touch={touch}
-                    onPrevious={() => {
-                      setCoach(coachSteps[coachSteps.indexOf(coach) - 1] ?? coach);
-                    }}
-                    onNext={() => {
-                      setCoach(coachSteps[coachSteps.indexOf(coach) + 1] ?? null);
-                    }}
-                  />
-                )}
-                {/* By touch the caption takes the controls' row, as on the phone; with a
-                      pointer the controls stay under it, and its step marks the one it names. */}
-                {view.kind === "studying" && !(coach && touch) && (
-                  <AnswerButtons
-                    touch={touch}
-                    highlight={coach}
-                    onAnswer={answer}
-                    onGuide={() => {
-                      setCoach("know");
-                    }}
-                  />
-                )}
-              </div>
+              {!stopped && (
+                <div className="flex w-full max-w-study flex-col gap-3">
+                  {coach && view.kind === "studying" && (
+                    <CoachCaption
+                      step={coach}
+                      touch={touch}
+                      onPrevious={() => {
+                        setCoach(coachSteps[coachSteps.indexOf(coach) - 1] ?? coach);
+                      }}
+                      onNext={() => {
+                        setCoach(coachSteps[coachSteps.indexOf(coach) + 1] ?? null);
+                      }}
+                    />
+                  )}
+                  {/* By touch the caption takes the controls' row, as on the phone; with a
+                        pointer the controls stay under it, and its step marks the one it names. */}
+                  {view.kind === "studying" && !(coach && touch) && (
+                    <AnswerButtons
+                      touch={touch}
+                      highlight={coach}
+                      onAnswer={answer}
+                      onGuide={() => {
+                        setCoach("know");
+                      }}
+                    />
+                  )}
+                </div>
+              )}
               {/* Under the cards it acts on, in their column. By touch the previous card's swipe
                   changes it, as on the phone, so the button is left to screen readers; with a
                   pointer the coach's last step shows it before any answer. */}
