@@ -269,6 +269,16 @@ describe("the intro page at /", () => {
     }
   });
 
+  it("opens on www as on the service's host, and there too a signed-in visitor's / is 홈", async () => {
+    const www = "http://www.localhost:3000";
+    const { response } = await respond("/", [], www);
+    expect(servedFrom(response)).toBe("/intro");
+    expect(response?.headers.get("cache-control")).toMatch(/^private,.*no-store/);
+    const { response: home } = await respond("/", signedIn, www);
+    expect(servedFrom(home)).toBeNull();
+    expect(home?.headers.get("location")).toBeNull();
+  });
+
   it("does not open on the admin host", async () => {
     const { response } = await respond("/", [], adminHost);
     expect(servedFrom(response)).toBeNull();

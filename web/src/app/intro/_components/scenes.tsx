@@ -42,9 +42,9 @@ function Character({
   return <image href={`/brand/knowno-${drawing}.svg`} x={x} y={y} width={size} height={size} />;
 }
 
-/** The shadow something stands on, centred at ([x], [y]). */
+/** The shadow something stands on, centred at ([x], [y]): darker than the page in either theme. */
 function Shadow({ x, y, across }: { x: number; y: number; across: number }) {
-  return <ellipse cx={x} cy={y} rx={across} ry={18} className="fill-brand-tint" />;
+  return <ellipse cx={x} cy={y} rx={across} ry={18} className="fill-brand-tint dark:fill-ground" />;
 }
 
 const papers = {
