@@ -197,8 +197,14 @@ abstract final class AppSize {
   /// The stacked lockup's width on the sign-in screen.
   static const stackedLockupWidth = 150.0;
 
-  /// The mascot on 홈's hill, in every state and on every screen (#742).
+  /// The mascot on 홈's hill, in every state, and on a small screen.
   static const mascotHero = 140.0;
+  static const mascotSmall = 68.0;
+
+  /// A screen no higher than this, such as a 320 by 568 phone's, is small:
+  /// 홈's mascot is smaller there, with [smallScreenWordsTop] over its words.
+  static const smallScreen = 640.0;
+  static const smallScreenWordsTop = 18.0;
 
   /// The mascot beside words: the backlog card's, or a photo being read.
   static const mascotGuide = 64.0;
