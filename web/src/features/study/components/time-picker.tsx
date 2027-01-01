@@ -101,7 +101,7 @@ export function TimePicker({
           if (!held.current && !disabled) step(by);
           held.current = false;
         }}
-        className={`${by > 0 ? "order-3" : "order-1"} pressable flex size-14 shrink-0 touch-manipulation items-center justify-center rounded-button bg-brand-tint text-accent select-none [--edge:0px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-disabled:opacity-40 @max-[15rem]:flex-1`}
+        className={`${by > 0 ? "order-3" : "order-1"} pressable flex size-14 shrink-0 touch-manipulation items-center justify-center rounded-button bg-brand-tint text-accent select-none [--edge:0px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-disabled:opacity-40 @max-[6.8em]:flex-1`}
       >
         <AppIcon name={by > 0 ? "plus" : "minus"} oneColour className="size-6" />
       </button>
@@ -143,15 +143,16 @@ export function TimePicker({
 
   const hours = Math.floor(shown / 60);
   const rest = shown % 60;
+  // Its width is read in the large figures' size, so larger text gives − and + their own row.
   return (
-    <div className="@container">
-      <div className="flex flex-col gap-4 rounded-row bg-surface p-3.5">
+    <div className="@container text-figure">
+      <div className="flex flex-col gap-4 rounded-row bg-surface p-3.5 text-body">
         <div
           onKeyDown={onArrow}
           className="flex flex-wrap items-center justify-between gap-x-1 gap-y-3"
         >
           {stepButton(-1)}
-          <div className="order-2 flex min-w-0 flex-1 justify-center @max-[15rem]:-order-1 @max-[15rem]:basis-full">
+          <div className="order-2 flex min-w-0 flex-1 justify-center @max-[6.8em]:-order-1 @max-[6.8em]:basis-full">
             {typed ? (
               <div
                 className="flex items-baseline gap-2 font-display text-headline text-ink max-[22.5rem]:gap-1"
@@ -204,7 +205,7 @@ export function TimePicker({
           </div>
           {stepButton(1)}
         </div>
-        <div className="grid grid-cols-4 gap-2 @max-[11rem]:grid-cols-2">
+        <div className="grid grid-cols-4 gap-2 @max-[5.5em]:grid-cols-2">
           {quick.map((time) => (
             <button
               key={time}
