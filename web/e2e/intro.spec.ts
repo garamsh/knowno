@@ -265,7 +265,7 @@ test.describe("around a session", () => {
   }) => {
     if (!baseURL) throw new Error("baseURL is unset");
     await signIn(context, baseURL);
-    await page.goto("/account");
+    await page.goto("/account/me");
     await page.getByRole("button", { name: "로그아웃", exact: true }).click();
     await expect(page).toHaveURL(/\/login$/);
     await page.goto("/");
