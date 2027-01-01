@@ -43,12 +43,13 @@ void main() {
   group('an exam:', () {
     for (final spec in _as<List<Object?>>(fixture['cases']).map(_as<_Json>)) {
       test(_as<String>(spec['name']), () {
-        final days = [
+        List<StudyDayTotal> daysOf(Object? runs) => [
           for (final [count, day] in _as<List<Object?>>(
-            spec['days'],
+            runs,
           ).map(_as<List<Object?>>))
             for (var i = 0; i < _as<int>(count); i++) _day(_as<_Json>(day)),
         ];
+        final days = daysOf(spec['days']);
         final ExamCards cards = (
           unstarted: _as<int>(spec['unstarted']),
           started: [
@@ -85,6 +86,7 @@ void main() {
           days,
           daysLeft: daysLeft,
           savedDaysLeft: _as<int>(spec['savedDaysLeft']),
+          savedDays: daysOf(spec['savedDays'] ?? spec['days']),
           cards: cards,
           model: model,
         );
