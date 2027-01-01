@@ -170,7 +170,9 @@ void main() {
       ..answer(Answer.dontKnow);
     session
       ..goOn()
-      ..answer(Answer.know);
+      ..answer(Answer.know)
+      // Past the goal's card, which that answer brought over the re-show.
+      ..goOn();
     expect(_current(session), 'a', reason: 'the re-show is on screen');
 
     session.toggle(0);
