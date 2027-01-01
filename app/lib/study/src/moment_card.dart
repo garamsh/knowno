@@ -12,8 +12,8 @@ import 'study_style.dart';
 ///
 /// [onGoOn] is "이어서 학습하기", with [onDone] as the quiet "오늘은 여기까지"
 /// under it; without [onGoOn], [onDone] is the one "완료". With [mascot], the
-/// day's goal, the mascot looks out from behind the card, which shakes the
-/// device once as it comes.
+/// day's goal or every card seen, the mascot looks out from behind the card,
+/// which shakes the device once as it comes.
 ///
 /// The card rises into its place, and the mascot after it; under reduce motion
 /// both are there at once. Its buttons take a press all the way.

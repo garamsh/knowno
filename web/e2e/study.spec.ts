@@ -321,11 +321,10 @@ test("a signed-in user studies two cards, and the server holds their reviews and
   await expect(front).toHaveText(second);
 
   await page.keyboard.press("ArrowRight");
-  // The goal is met, and with no card left to study the finished screen tells the day's two cards,
-  // their minutes and the streak.
+  // The goal is met, and with no card left to study one card says both; the finished screen then
+  // tells the day's two cards, their minutes and the streak.
   await expect(page.getByRole("heading", { name: "오늘 목표 달성!" })).toBeVisible();
-  await page.getByRole("button", { name: "이어서 학습하기", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "카드를 모두 봤어요!" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "이어서 학습하기", exact: true })).toHaveCount(0);
   await expect(front).toHaveCount(0);
   await shot(page, "05d-study-all-seen");
   await page.getByRole("button", { name: "완료", exact: true }).click();
