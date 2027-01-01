@@ -15,7 +15,7 @@ import '../../study/study.dart';
 import 'study_time_steps.dart';
 
 /// The most the sheet's title and buttons grow with the text size, and its
-/// large time: past it the time and − and + no longer stand on one screen
+/// large time or the exam in its place: past it the time and − and + no longer stand on one screen
 /// with "저장".
 const studyTimeHeldScale = 1.3;
 const _figureScale = 2.0;
@@ -207,7 +207,12 @@ class _StudyTimeSheetState extends State<StudyTimeSheet> {
         spacing: compact ? AppSpace.s8 : AppSpace.s12,
         children: exam != null
             ? [
-                _ExamCard(exam),
+                // As large as the time it stands in for, so that no word of
+                // it is cut.
+                MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: _figureScale,
+                  child: _ExamCard(exam),
+                ),
                 _Row(
                   label: l10n.studyTimeByTime,
                   onTap: () => setState(() => _asking = true),
