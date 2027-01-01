@@ -2100,7 +2100,7 @@ void main() {
       await study.know();
       await study.settle();
 
-      expect(shownText("You've seen every card in this note"), findsOneWidget);
+      expect(shownText("You've seen every card\nin this note"), findsOneWidget);
       expect(shownText("You've seen every card"), findsNothing);
       expect(shownText(_goalMet), findsNothing);
       await tester.tap(widgetWithShownText(AppButton, 'Done'));

@@ -108,9 +108,11 @@ class _MomentCardState extends State<MomentCard>
                           fit: BoxFit.scaleDown,
                           child: Text(
                             widget.title,
-                            // One line in the height the card asks for, as it
-                            // is drawn.
+                            // The lines the title is written in, and no more,
+                            // in the height the card asks for.
                             softWrap: false,
+                            textAlign: TextAlign.center,
+                            semanticsLabel: widget.title.replaceAll('\n', ' '),
                             style:
                                 (widget.mascot
                                         ? AppType.heroTitle

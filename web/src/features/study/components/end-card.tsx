@@ -26,10 +26,12 @@ const titles: Record<"reached" | "cleared" | "allSeen" | "noteSeen", ReactNode> 
       카드를 <span className="inline-block">모두 봤어요!</span>
     </>
   ),
+  // Two lines at every width. The size is the other titles' where the longer line fits, and what
+  // fits it where the card is narrower.
   noteSeen: (
-    <>
-      이 노트의 카드를 <span className="inline-block">모두 봤어요!</span>
-    </>
+    <span className="block text-[length:min(var(--text-hero-title),13cqi)] leading-tight">
+      <span className="block">이 노트의 카드를</span> <span className="block">모두 봤어요!</span>
+    </span>
   ),
 };
 
@@ -124,8 +126,11 @@ export function EndCard({
         // 완료 alone stands as far from the foot as on the phone.
         className={`relative flex flex-1 flex-col items-center rounded-card bg-surface px-5 pt-8 ${left ? "pb-3" : "pb-5"} text-center break-keep shadow-row motion-safe:transition motion-safe:duration-500 motion-safe:starting:translate-y-24 motion-safe:starting:opacity-0`}
       >
-        <div className="flex flex-1 flex-col items-center justify-center gap-2">
-          <h2 id={`${id}-title`} className="font-display text-hero-title text-balance">
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 self-stretch">
+          <h2
+            id={`${id}-title`}
+            className="@container w-full font-display text-hero-title text-balance"
+          >
             {titles[stop]}
           </h2>
           <p id={`${id}-line`} className="min-h-6 text-lead text-balance text-ink-2">

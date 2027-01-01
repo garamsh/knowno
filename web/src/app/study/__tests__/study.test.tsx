@@ -924,7 +924,13 @@ describe("the study page", () => {
       await open("d1");
       await userEvent.setup().keyboard("{ArrowRight}");
 
-      expect(screen.getByRole("heading", { name: "이 노트의 카드를 모두 봤어요!" })).toBeVisible();
+      const title = screen.getByRole("heading", { name: "이 노트의 카드를 모두 봤어요!" });
+      expect(title).toBeVisible();
+      // Its two lines, read as the one sentence.
+      expect([...title.querySelectorAll("span > span")].map((part) => part.textContent)).toEqual([
+        "이 노트의 카드를",
+        "모두 봤어요!",
+      ]);
       // Read once the answer is saved.
       const line = await screen.findByText(/^다음 복습은 .+이에요$/);
       expect(line).not.toHaveTextContent("내일");

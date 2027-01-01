@@ -5193,7 +5193,7 @@ abstract class AppLocalizations {
   /// The moment card once one note's session has no card left while another note has.
   ///
   /// In ko, this message translates to:
-  /// **'이 노트의 카드를 모두 봤어요!'**
+  /// **'이 노트의 카드를\n모두 봤어요!'**
   String get allSeenNoteTitle;
 
   /// Under it, when the next review is tomorrow.

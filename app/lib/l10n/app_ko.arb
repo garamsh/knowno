@@ -1799,7 +1799,7 @@
   "@backlogDoneTitle": {"description": "The moment card once a backlog's reviews are done."},
   "allSeenTitle": "카드를 모두 봤어요!",
   "@allSeenTitle": {"description": "The moment card once no card is left to take."},
-  "allSeenNoteTitle": "이 노트의 카드를 모두 봤어요!",
+  "allSeenNoteTitle": "이 노트의 카드를\n모두 봤어요!",
   "@allSeenNoteTitle": {"description": "The moment card once one note's session has no card left while another note has."},
   "allSeenTomorrow": "다음 복습은 내일이에요",
   "@allSeenTomorrow": {"description": "Under it, when the next review is tomorrow."},
