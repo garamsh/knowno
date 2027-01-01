@@ -7,7 +7,7 @@ import type { CardId } from "@/features/decks";
 
 import { loadEngine } from "../engine";
 import type { CardStates } from "../queue";
-import { dueCount, earlyOrder, studyOrder } from "../study-order";
+import { dueCount, earlyOrder, goalOrder, studyOrder } from "../study-order";
 
 // The order a session takes its cards in, on the shared fixture
 // supabase/fixtures/study-day/order.json, which app/test/study/study_order_test.dart reads too, so
@@ -31,6 +31,13 @@ type Fixture = {
     backlog: boolean;
     early: string[];
     due: number;
+  }[];
+  goalOrders: {
+    name: string;
+    ordered: string[];
+    fresh: number;
+    head: { reviews: number; fresh: number };
+    expect: string[];
   }[];
 };
 
@@ -77,5 +84,11 @@ describe("the order of a session's cards", () => {
         day,
       ),
     ).toBe(due);
+  });
+});
+
+describe("the order the day's goal takes them in", () => {
+  it.each(fixture.goalOrders)("$name", ({ ordered, fresh, head, expect: taken }) => {
+    expect(goalOrder(ordered, fresh, head)).toEqual(taken);
   });
 });

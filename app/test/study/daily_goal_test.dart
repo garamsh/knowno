@@ -73,6 +73,7 @@ void main() {
           (
             cards: _as<int>(goal['cards']),
             minutes: _as<int?>(goal['minutes']),
+            reviews: _as<int>(goal['reviews']),
             reviewsDue: _as<bool>(goal['reviewsDue']),
           ),
         );
@@ -112,7 +113,14 @@ void main() {
               for (final name in _as<List<Object?>>(spec['answered']))
                 CardId(_as<String>(name)),
             },
-            reviewed: _as<int>(spec['reviewed']),
+            before: {
+              for (final [name, due] in _as<List<Object?>>(
+                spec['before'],
+              ).map(_as<List<Object?>>))
+                CardId(_as<String>(name)): dueAt(
+                  DateTime.parse(_as<String>(due)),
+                ),
+            },
             offsetAt: offsetAt,
           ),
           _due(spec['due']),

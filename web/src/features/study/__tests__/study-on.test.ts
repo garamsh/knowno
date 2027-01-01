@@ -54,7 +54,12 @@ function plan({
     model: "fsrs6",
     earlier: null,
     before: {},
-    target: { cards: goal, reviewsDue },
+    target: {
+      cards: goal,
+      reviews: Math.min(goal, reviewsDue),
+      reviewsDue,
+      head: { reviews: 0, fresh: 0 },
+    },
     goalDay: null,
     today: {
       answers: Array.from({ length: stored }, (_, index) => ({

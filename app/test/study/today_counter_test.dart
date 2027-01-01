@@ -117,6 +117,12 @@ class _UnreadableStates implements StudyRepository {
       throw const StudyStorageFailure(FormatException('unreadable'));
 
   @override
+  Future<Map<CardId, List<ReviewRow>>> reviewsBefore(
+    List<CardId> cards,
+    DateTime end,
+  ) async => {};
+
+  @override
   Future<Map<CardId, List<GivenAnswer>>> answersTo(List<CardId> cards) =>
       throw UnimplementedError();
 

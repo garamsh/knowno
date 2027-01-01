@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/deck/deck.dart' show CardId;
 import 'package:knowno/study/src/days_ahead.dart';
 import 'package:knowno/study/src/model.dart';
+import 'package:knowno/study/src/queue.dart' show studyDayStart;
 import 'package:knowno/study/src/rust/api/engine.dart' show Model;
 import 'package:knowno/study/src/scheduler.dart';
 
@@ -52,11 +53,32 @@ void main() {
         }
       }
 
+      // Of the cards answered today, the `reviewed` first were due as it
+      // started, and the rest were started in it.
+      final now = DateTime.parse('${spec['now']}');
+      final start = studyDayStart(now, _zoneOf(spec));
+      final answered = [
+        for (final MapEntry(key: id, value: state) in states.entries)
+          if (!state.lastReview.isBefore(start)) id,
+      ];
+      final reviewed = spec['reviewed']! as int;
+
       final ahead = await daysAhead(
         scheduler,
         states: states,
         left: left,
-        reviewed: spec['reviewed']! as int,
+        before: {
+          for (final id in answered.take(reviewed))
+            id: CardState(
+              stability: states[id]!.stability,
+              stabilityFast: states[id]!.stabilityFast,
+              difficulty: states[id]!.difficulty,
+              lastReview: start,
+              due: start,
+            ),
+        },
+        startedToday: answered.length - reviewed,
+        unstarted: spec['unstarted'] as int? ?? 0,
         days: [
           for (final day in _list(spec['days']))
             for (var n = 0; n < (day['count']! as int); n++)
@@ -71,7 +93,7 @@ void main() {
               ),
         ],
         model: spec['model'] == 'fsrs6' ? Model.fsrs6 : Model.fsrs7,
-        now: DateTime.parse('${spec['now']}'),
+        now: now,
         offsetAt: _zoneOf(spec),
       );
 

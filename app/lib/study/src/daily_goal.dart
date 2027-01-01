@@ -27,19 +27,26 @@ const leastGoalCards = 5;
 /// due within seven study days, the day's first, the overdue left out.
 typedef DueCounts = ({int today, int overdue, int week});
 
-/// The goal the app sets for a study day (ADR 0366): how many [cards], each
-/// once; the whole [minutes] they take, null where too few answers tell it; and
-/// whether the day has [reviewsDue], without which one answer meets it.
-typedef DailyGoal = ({int cards, int? minutes, bool reviewsDue});
+/// The goal the app sets for a study day (ADR 0366, ADR 0371): how many
+/// [cards], each once; how many of them are [reviews], the rest new; the whole
+/// [minutes] they take, null where too few answers tell it; and whether the day
+/// has [reviewsDue], without which one answer meets it.
+typedef DailyGoal = ({int cards, int reviews, int? minutes, bool reviewsDue});
+
+/// The fewest and most new cards a day past no twice the usual cards adds to its
+/// reviews.
+const _leastNewShare = 5;
+const _mostNewShare = 15;
 
 /// The [DueCounts] of the study day starting at [start], from the [states] of
-/// the live cards: the cards [answered] in it count by the [reviewed] of them,
-/// those with an answer before it, whatever their due time now.
+/// the live cards: a card [answered] in it is one of the day's reviews where it
+/// has a state [before] the day, which tells whether it was overdue or of the
+/// week, and not at all without one, as a card started in it.
 DueCounts dueCountsOf(
   Map<CardId, CardState> states, {
   required DateTime start,
   required Set<CardId> answered,
-  required int reviewed,
+  required Map<CardId, CardState> before,
   UtcOffsetAt offsetAt = localOffsetAt,
 }) {
   final end = studyDayEnd(start, offsetAt);
@@ -47,10 +54,14 @@ DueCounts dueCountsOf(
   for (var day = 1; day < 7; day++) {
     weekEnd = studyDayEnd(weekEnd, offsetAt);
   }
-  var (today, overdue, week) = (reviewed, 0, reviewed);
-  for (final MapEntry(key: card, value: CardState(:due)) in states.entries) {
-    if (answered.contains(card)) continue;
-    if (due.isBefore(end)) today++;
+  final unanswered = [
+    for (final MapEntry(key: card, value: state) in states.entries)
+      if (!answered.contains(card)) state,
+  ];
+  final today =
+      before.length + unanswered.where((s) => s.due.isBefore(end)).length;
+  var (overdue, week) = (0, 0);
+  for (final CardState(:due) in [...unanswered, ...before.values]) {
     if (due.isBefore(start)) {
       overdue++;
     } else if (due.isBefore(weekEnd)) {
@@ -77,13 +88,22 @@ DailyGoal dailyGoalOf(
   final cards = kept == null
       ? _cardsOf(days, due, unstarted, reachedAll, pace)
       : min(kept, due.today + unstarted);
-  final reviews = min(cards, due.today);
+  // A goal past the reviews of the day's is filled with new cards, as far as
+  // there are any.
+  final reviews = max(
+    min(
+      cards,
+      dayShares(due, usual: usualCards(days), unstarted: unstarted).reviews,
+    ),
+    cards - unstarted,
+  );
   final answers = days.fold(
     0,
     (sum, day) => sum + day.reviews + day.firstAnswers,
   );
   return (
     cards: cards,
+    reviews: reviews,
     minutes: days.length >= ownGoalDays && answers < paceMinimum
         ? null
         : pace.minutes(reviews: reviews, fresh: cards - reviews),
@@ -103,12 +123,17 @@ int _cardsOf(
   final least = unstarted == 0
       ? 0
       : _leastCards(days, starter: starter, reachedAll: reachedAll);
-  final reviews = reviewGoalOf(due, usual: _medianCards(days, usualGoalDays));
+  final shares = dayShares(
+    due,
+    usual: _medianCards(days, usualGoalDays),
+    unstarted: unstarted,
+  );
+  final theirs = shares.reviews + shares.fresh;
   // A goal moves to the user's own by an eighth a day.
   const steps = usualGoalDays - ownGoalDays + 1;
   final own = min(days.length - ownGoalDays + 1, steps);
   final from = unstarted == 0 ? starter : least;
-  final moved = (from * (steps - own) + reviews * own + steps ~/ 2) ~/ steps;
+  final moved = (from * (steps - own) + theirs * own + steps ~/ 2) ~/ steps;
   return min(max(moved, least), due.today + unstarted);
 }
 
@@ -148,6 +173,22 @@ int reviewGoalOf(DueCounts due, {required int usual}) {
   if (due.today <= 2 * usual) return due.today;
   final keepsUp = (2 * due.week + due.overdue + 13) ~/ 14;
   return max(usual, min(2 * usual, keepsUp));
+}
+
+/// What the user's own goal holds: the reviews of [reviewGoalOf], every one due
+/// with no [usual] to tell, and beside them the new cards, of the [unstarted]
+/// ones: a fifth of the reviews, from [_leastNewShare] to [_mostNewShare], and
+/// [_leastNewShare] past twice the usual cards.
+({int reviews, int fresh}) dayShares(
+  DueCounts due, {
+  required int? usual,
+  required int unstarted,
+}) {
+  final reviews = usual == null ? due.today : reviewGoalOf(due, usual: usual);
+  final share = usual != null && due.today > 2 * usual
+      ? _leastNewShare
+      : min(_mostNewShare, max(_leastNewShare, (reviews + 4) ~/ 5));
+  return (reviews: reviews, fresh: min(unstarted, share));
 }
 
 /// The median of the cards answered in each of the last [count] of [days], the

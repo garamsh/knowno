@@ -217,6 +217,25 @@ class StudyRepository {
     };
   });
 
+  /// Every answer given before [end] to each of [cards] that has one.
+  Future<Map<CardId, List<ReviewRow>>> reviewsBefore(
+    List<CardId> cards,
+    DateTime end,
+  ) => _read(() async {
+    if (cards.isEmpty) return const {};
+    final rows =
+        await (_db.select(_db.reviews)..where(
+              (row) => row.cardId.isIn([for (final card in cards) card.value]),
+            ))
+            .get();
+    final reviews = <CardId, List<ReviewRow>>{};
+    for (final row in rows) {
+      if (!row.reviewedAt.isBefore(end)) continue;
+      (reviews[CardId(row.cardId)] ??= []).add(row);
+    }
+    return reviews;
+  });
+
   /// Every answer given at or after [from] and before [to],
   /// oldest first, each with the time of its card's first answer.
   Future<List<TimedAnswer>> answersBetween(DateTime from, DateTime to) =>

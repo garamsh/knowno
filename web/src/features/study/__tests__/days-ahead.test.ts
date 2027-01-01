@@ -7,6 +7,7 @@ import type { CardId } from "@/features/decks";
 
 import { type AheadCard, daysAhead } from "../days-ahead";
 import { loadEngine } from "../engine";
+import { studyDayStart } from "../queue";
 import type { StudyDayTotal } from "../study-time";
 import type { Model } from "../waiting-cards";
 
@@ -18,6 +19,8 @@ type Case = {
   model?: Model;
   days: (StudyDayTotal & { count: number })[];
   reviewed: number;
+  /** The cards never answered; none where absent. */
+  unstarted?: number;
   cards: {
     count: number;
     memory: [number, number | null, number];
@@ -59,15 +62,25 @@ describe("the cards of the days ahead, from the fixture the app is tested on", (
       }),
     );
 
+    // Of the cards answered today, the `reviewed` first were due as it started, and the rest were
+    // started in it.
+    const timeZone = spec.timeZone ?? "Asia/Seoul";
+    const start = studyDayStart(Date.parse(spec.now), timeZone);
+    const answered = cards.filter(({ memory }) => Number(memory.lastReview) * 1000 >= start);
+
     expect(
       daysAhead({
         cards,
         left,
-        reviewed: spec.reviewed,
+        before: Object.fromEntries(
+          answered.slice(0, spec.reviewed).map(({ id }) => [id, { due: start }]),
+        ),
+        startedToday: answered.length - spec.reviewed,
+        unstarted: spec.unstarted ?? 0,
         days: spec.days.flatMap(({ count, ...day }) => Array.from({ length: count }, () => day)),
         model: spec.model ?? "fsrs7",
         now: Date.parse(spec.now),
-        timeZone: spec.timeZone ?? "Asia/Seoul",
+        timeZone,
       }),
     ).toEqual(spec.expect);
   });

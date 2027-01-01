@@ -95,4 +95,23 @@ void main() {
       );
     });
   }
+
+  for (final spec in _as<List<Object?>>(
+    fixture['goalOrders'],
+  ).map(_as<_Json>)) {
+    test("the order the day's goal takes them in: ${spec['name']}", () {
+      final head = _as<_Json>(spec['head']);
+      expect(
+        goalOrder(
+          _as<List<Object?>>(spec['ordered']),
+          fresh: _as<int>(spec['fresh']),
+          head: (
+            reviews: _as<int>(head['reviews']),
+            fresh: _as<int>(head['fresh']),
+          ),
+        ),
+        spec['expect'],
+      );
+    });
+  }
 }

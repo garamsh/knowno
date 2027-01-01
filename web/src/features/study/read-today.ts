@@ -14,6 +14,14 @@ import type { Answer } from "./answer-write";
 import { readCardStates, readModels } from "./card-memories";
 import { leastGoalDays } from "./daily-goal";
 import {
+  type FuzzedReviewRecord,
+  type ModelChange,
+  readyServerEngine,
+  scheduleOf,
+  toMilliseconds,
+  toSeconds,
+} from "./engine-server";
+import {
   answerCapMs,
   type CardStates,
   defaultDailyMinutes,
@@ -73,6 +81,8 @@ export type Today = {
    * the `leastGoalDays` days before it. None while no goal is kept.
    */
   goals: DayGoal[];
+  /** When each card answered today with an earlier answer was due as the day started. */
+  before: Partial<Record<CardId, { due: number }>>;
   /** The cards first answered today, across every deck, which today's new cards include. */
   startedToday: number;
   states: CardStates;
@@ -161,7 +171,7 @@ export async function readToday(
   const earlier = await Promise.all(
     chunks.map((chunk) =>
       selectAll((from, to, counted) =>
-        reviews("id, card_id, rating, reviewed_at, duration_ms", counted)
+        reviews("id, card_id, rating, reviewed_at, duration_ms, fuzz_factor", counted)
           .lt("reviewed_at", new Date(start).toISOString())
           .in("card_id", chunk)
           .order("id")
@@ -173,6 +183,7 @@ export async function readToday(
   // The latest answer before today of each card answered today that has one.
   const lastBefore = new Map<CardId, number>();
   const answersBefore: StoredAnswer[] = [];
+  const recordsBefore = new Map<CardId, (FuzzedReviewRecord & { id: string })[]>();
   for (const chunk of earlier) {
     if ("failure" in chunk) return chunk;
     for (const row of chunk.rows) {
@@ -180,6 +191,16 @@ export async function readToday(
       if (!answer) return { failure: "unreadable" };
       const { cardId, reviewedAt } = answer;
       answersBefore.push(answer);
+      const factor = field(row, "fuzz_factor");
+      if (factor !== null && typeof factor !== "number") return { failure: "unreadable" };
+      const records = recordsBefore.get(cardId) ?? [];
+      records.push({
+        id: answer.id,
+        answer: answer.answer,
+        at: toSeconds(reviewedAt),
+        fuzzFactor: factor,
+      });
+      recordsBefore.set(cardId, records);
       lastBefore.set(cardId, Math.max(lastBefore.get(cardId) ?? reviewedAt, reviewedAt));
     }
   }
@@ -196,6 +217,8 @@ export async function readToday(
     lastBefore.has(cardId) ? [] : [{ cardId, at }],
   );
   const { reviewed, due } = reviewsAtStart(states.states, firstToday, lastBefore, start, timeZone);
+  const dueBefore = await statesBefore(recordsBefore, ran.models, start);
+  if ("failure" in dueBefore) return dueBefore;
   const model = ran.models.at(-1)?.model ?? "fsrs7";
   const load = dayLoad(window.days, reviewed.length + due.length, model);
   const taken = dailyReviews(load, dailyMinutes);
@@ -215,6 +238,7 @@ export async function readToday(
       ).slice(-studyDayWindow),
       daysBefore: window.days,
       goals: goals.goals,
+      before: dueBefore.before,
       startedToday: firstAnswers.length,
       states: states.states,
       model,
@@ -252,6 +276,29 @@ function reviewsAtStart(
     reviewed: [...firstToday.keys()].filter((cardId) => lastBefore.has(cardId)),
     due: due.map(({ cardId }) => cardId),
   };
+}
+
+/**
+ * When each card of [records], its answers before the day that starts at [start], was due then, as
+ * the engine computes it again under [models]: the stored state holds the day's answers too. A card
+ * whose answers the engine refuses is taken as due at [start].
+ */
+async function statesBefore(
+  records: ReadonlyMap<CardId, (FuzzedReviewRecord & { id: string })[]>,
+  models: ModelChange[],
+  start: number,
+): Promise<{ before: Today["before"] } | { failure: ServerFailure }> {
+  const before: Today["before"] = {};
+  if (records.size === 0) return { before };
+  const engine = await readyServerEngine();
+  if ("failure" in engine) return engine;
+  for (const [cardId, answers] of records) {
+    answers.sort((a, b) => Number(a.at - b.at) || (a.id < b.id ? -1 : 1));
+    const scheduled = scheduleOf(answers, models);
+    const schedule = "error" in scheduled ? null : scheduled.schedule;
+    before[cardId] = { due: schedule ? toMilliseconds(schedule.due) : start };
+  }
+  return { before };
 }
 
 /**

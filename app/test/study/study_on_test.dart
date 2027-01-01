@@ -331,7 +331,13 @@ void main() {
     await deck.cards.deleteCard((await deck.card(front)).id);
 
     final session = await deck.session();
-    final home = await readDayProgress(deck.cards, deck.study, _now, _utc);
+    final home = await readDayProgress(
+      deck.cards,
+      deck.study,
+      _InstantScheduler(),
+      _now,
+      _utc,
+    );
     expect(home.finished, 1);
     expect(_progress(session).finished, home.finished);
 

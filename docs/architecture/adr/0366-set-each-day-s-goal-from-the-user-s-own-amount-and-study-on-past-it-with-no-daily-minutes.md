@@ -1,6 +1,6 @@
 # ADR 0366: Set each day's goal from the user's own amount, and study on past it with no daily minutes
 
-> Status: accepted
+> Status: accepted; superseded in part by [ADR 0371](0371-add-a-share-of-new-cards-to-the-day-s-goal-of-reviews-and-study-it-before-the-rest-of-a-backlog.md) where it says what the user's own goal holds, the order of the due and the new cards, and that the days ahead hold no new card
 > Date: 2026-12-31
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

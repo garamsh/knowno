@@ -35,7 +35,7 @@ function plan(): SessionPlan {
     more: [],
     unsent: 0,
     unsentDue: 0,
-    target: { cards: 9, reviewsDue: 0 },
+    target: { cards: 9, reviews: 0, reviewsDue: 0, head: { reviews: 0, fresh: 0 } },
     before: {},
     goalDay: null,
     today: {

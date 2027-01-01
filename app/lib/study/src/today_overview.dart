@@ -108,6 +108,7 @@ class _TodayOverviewReaderState extends ConsumerState<TodayOverviewReader>
     final progress = await readDayProgress(
       ref.read(deckRepositoryProvider),
       repository,
+      ref.read(schedulerProvider),
       now,
       zone,
     );
