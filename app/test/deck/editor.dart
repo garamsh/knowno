@@ -23,11 +23,24 @@ Future<void> storeLabelPresets(
   final storage = ProviderScope.containerOf(
     tester.element(find.byType(CardEditorScreen)),
   ).read(deckStorageProvider);
-  await tester.runAsync(() => saveLabelPresets(storage, presets));
+  await tester.runAsync(() => saveLabelPresets(storage, null, presets));
 }
 
 /// The card's column of 칸.
 final blockList = find.byType(BlockList);
+
+/// Expects every filled button in the column to be tonal: a 칸 is white, where
+/// a secondary one shows its edge alone.
+void expectButtonsShowOnSurface(WidgetTester tester) {
+  final variants = {
+    for (final button in tester.widgetList<AppButton>(
+      find.descendant(of: blockList, matching: find.byType(AppButton)),
+    ))
+      button.variant,
+  };
+  expect(variants, contains(AppButtonVariant.tonal));
+  expect(variants, isNot(contains(AppButtonVariant.secondary)));
+}
 
 /// The [index]th text field of the column: a new card's 앞면 is the first and
 /// its 뒷면 the second.
@@ -111,7 +124,7 @@ bool inView(WidgetTester tester, Finder finder) {
 /// Adds a 칸 of [type] through "+ 칸 추가" and its sheet.
 Future<void> addBlock(DeckScreens screens, String type) async {
   await tapVisible(screens, addRow);
-  await screens.tap(find.text(type).last);
+  await screens.tap(shownText(type).last);
 }
 
 /// Chooses [action] in the menu of the [number]th 칸.

@@ -9,14 +9,14 @@ import { setRequestCookies } from "@/testing/next-headers";
 import { signedInCookies } from "@/testing/session";
 
 import { loadEngine } from "../engine";
-import { defaultReviewCardMs } from "../queue";
+import { defaultAnswerMs } from "../queue";
 import { readToday } from "../read-today";
 import { dayPlanOf } from "../today-list";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
 
 /** The reviews a day of 5 minutes takes at the pace while too few answers are stored. */
-const todaysReviews = 28;
+const todaysReviews = 30;
 const minute = 60_000;
 /** 09:00 UTC. */
 const now = Date.UTC(2026, 9, 14, 9);
@@ -45,7 +45,7 @@ describe("reviews past what a day takes", () => {
   /** The names of the cards today takes at [at] of [names], in the order selected. */
   async function studies(names: string[], at: number): Promise<string[]> {
     vi.setSystemTime(at);
-    const read = await readToday();
+    const read = await readToday({ dailyMinutes: 5 });
     if (!("today" in read)) throw new Error("the read succeeds");
     const cards = names.map((name, index) => ({
       id: uuidOf(name) as CardId,
@@ -58,7 +58,7 @@ describe("reviews past what a day takes", () => {
 
   /** Stores "안다" to the card [name] at [at], due again a day later. */
   function answer(name: string, at: number) {
-    postgrest.seed("reviews", reviewRow(`${name} ${String(at)}`, name, at, defaultReviewCardMs));
+    postgrest.seed("reviews", reviewRow(`${name} ${String(at)}`, name, at, defaultAnswerMs));
     postgrest.rows.card_memories = postgrest.rows.card_memories.filter(
       (row) => row.card_id !== uuidOf(name),
     );
@@ -88,7 +88,8 @@ describe("reviews past what a day takes", () => {
       // not shown yet.
       expect((at - now) / day).toBeLessThan(Math.ceil((2 * names.length) / todaysReviews));
       const today = await studies(names, at);
-      expect(today).toHaveLength(todaysReviews);
+      // None missed, a card takes less than that pace, so later days take more.
+      expect(today.length).toBeGreaterThanOrEqual(todaysReviews);
       firstShown.push(...today.filter((name) => !firstShown.includes(name)).sort());
       today.forEach((name, index) => {
         answer(name, at + index * 1000);
@@ -128,10 +129,7 @@ describe("reviews past what a day takes", () => {
       ...names.map((name) => cardRow(name, "deck", name)),
     );
     for (const name of ["stored", "stale"]) answer(name, now - 3 * day);
-    postgrest.seed(
-      "reviews",
-      reviewRow("later", "stale", now - 3 * day + 1000, defaultReviewCardMs),
-    );
+    postgrest.seed("reviews", reviewRow("later", "stale", now - 3 * day + 1000, defaultAnswerMs));
     names.forEach((name, index) => {
       answer(name, now - 2 * day + index * minute);
     });

@@ -13,6 +13,7 @@ class AppTextField extends StatelessWidget {
     this.label,
     this.hint,
     this.errorText,
+    this.keepErrorWords = false,
     this.maxLength,
     this.controller,
     this.focusNode,
@@ -27,6 +28,7 @@ class AppTextField extends StatelessWidget {
     this.style,
     this.textAlign = TextAlign.start,
     this.height = AppSize.field,
+    this.inset = AppSpace.s16,
     this.onChanged,
     this.onSubmitted,
   });
@@ -34,6 +36,10 @@ class AppTextField extends StatelessWidget {
   final String? label;
   final String? hint;
   final String? errorText;
+
+  /// Whether [errorText] wraps only between words, as [keepWords] draws it.
+  final bool keepErrorWords;
+
   final int? maxLength;
   final TextEditingController? controller;
   final FocusNode? focusNode;
@@ -69,6 +75,9 @@ class AppTextField extends StatelessWidget {
   /// search over a list.
   final double height;
 
+  /// The room at the text's sides, drawn in for a field a few digits wide.
+  final double inset;
+
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
 
@@ -98,13 +107,22 @@ class AppTextField extends StatelessWidget {
         decoration: InputDecoration(
           // One line of body text, centred in the field's height.
           contentPadding: EdgeInsets.symmetric(
-            horizontal: AppSpace.s16,
+            horizontal: inset,
             vertical: (height - _line) / 2,
           ),
           hintText: hint,
-          errorText: errorText,
+          errorText: keepErrorWords ? null : errorText,
           // A message is a sentence, which wraps rather than being cut.
           errorMaxLines: 5,
+          error: switch (errorText) {
+            final error? when keepErrorWords => Text(
+              keepWords(error),
+              semanticsLabel: error,
+              maxLines: 5,
+              overflow: TextOverflow.ellipsis,
+            ),
+            _ => null,
+          },
           prefixIcon: prefixIcon,
           prefixIconConstraints: const BoxConstraints(),
         ),

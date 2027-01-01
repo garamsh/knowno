@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { shortTime } from "../format";
+import { giftLabel } from "../gift-terms";
 import {
   actionLabels,
   cardFormLabels,
@@ -21,7 +22,8 @@ export function Target({ entry }: { entry: AuditEntry }) {
   const words =
     typeof name === "string"
       ? name
-      : typeof email === "string"
+      : // Empty once the account is deleted; its id says which it was.
+        typeof email === "string" && email !== ""
         ? email
         : entry.targetKind === "plan"
           ? labelOf(planLabels, entry.targetId)
@@ -31,15 +33,21 @@ export function Target({ entry }: { entry: AuditEntry }) {
               ? labelOf(providerLabels, entry.targetId)
               : entry.targetKind === "card_form"
                 ? labelOf(cardFormLabels, entry.targetId)
-                : entry.targetKind === "switch" && entry.targetId === "card_markup"
-                  ? "카드 마크업"
-                  : entry.targetId;
+                : entry.targetKind === "model_price"
+                  ? entry.targetId.slice(entry.targetId.indexOf(":") + 1)
+                  : entry.targetKind === "reread_model"
+                    ? "다시 읽는 모델"
+                    : entry.targetKind === "switch" && entry.targetId === "card_markup"
+                      ? "카드 마크업"
+                      : entry.targetId;
   const href =
     entry.targetKind === "deck"
       ? `/decks/${entry.targetId}`
       : entry.targetKind === "user"
         ? `/users/${entry.targetId}`
-        : entry.targetKind === "plan" && entry.action.endsWith("_plan_version")
+        : entry.targetKind === "reread_model" ||
+            (entry.targetKind === "plan" &&
+              (entry.action.endsWith("_plan_version") || entry.action === "set_reread_terms"))
           ? "/plans"
           : entry.targetKind === "plan"
             ? `${entry.action.includes("assistant") ? "/assistant" : "/ai"}?${new URLSearchParams({ plan: entry.targetId }).toString()}`
@@ -47,7 +55,7 @@ export function Target({ entry }: { entry: AuditEntry }) {
               ? "/keys"
               : entry.targetKind === "prompt"
                 ? "/ai?view=prompts"
-                : entry.targetKind === "assistant_prompt"
+                : entry.targetKind === "assistant_prompt" || entry.targetKind === "model_price"
                   ? "/assistant"
                   : entry.targetKind === "card_form"
                     ? `/assistant?${new URLSearchParams({ skill: entry.targetId }).toString()}`
@@ -85,7 +93,20 @@ export function detailOf({ detail }: AuditEntry): string {
   }
   if ("daily_tokens" in detail) said.push(tokenBudgetLabel(detail.daily_tokens));
   if (typeof enabled === "boolean") said.push(enabled ? "켜기" : "끄기");
+  const { kind, cap } = detail;
+  if ((kind === "plus" || kind === "photos") && typeof amount === "number") {
+    said.unshift(giftLabel(kind, amount));
+  }
+  if (typeof cap === "number") {
+    said.push(kind === "photos" ? `사진 ${cap.toLocaleString("ko-KR")}장` : tokenBudgetLabel(cap));
+  }
   if (detail.applies_to_all === true) said.push("기존 사용자도 적용");
+  const { input_usd, cache_read_usd, output_usd, search_usd } = detail;
+  if (typeof input_usd === "number" && typeof output_usd === "number") {
+    said.push(`입력 $${String(input_usd)}`, `출력 $${String(output_usd)}`);
+  }
+  if (typeof cache_read_usd === "number") said.push(`캐시 읽기 $${String(cache_read_usd)}`);
+  if (typeof search_usd === "number") said.push(`검색 $${String(search_usd)}`);
   return said.join(" · ");
 }
 
@@ -98,7 +119,7 @@ export function AuditLog({ entries, timeZone }: { entries: AuditEntry[]; timeZon
     <AdminTable
       label="작업 기록"
       head={[
-        { label: "시각", width: "11%" },
+        { label: "시각", width: "128px" },
         { label: "작업", width: "17%" },
         { label: "대상", width: "24%" },
         { label: "내용" },
@@ -107,7 +128,9 @@ export function AuditLog({ entries, timeZone }: { entries: AuditEntry[]; timeZon
     >
       {entries.map((entry) => (
         <tr key={entry.id} className={rowClass()}>
-          <td className={`${cellClass()} text-muted`}>{shortTime(entry.at, timeZone)}</td>
+          <td className={`${cellClass()} whitespace-nowrap text-muted`}>
+            {shortTime(entry.at, timeZone)}
+          </td>
           <td className={cellClass({ lead: true })}>{labelOf(actionLabels, entry.action)}</td>
           <td className={`${cellClass()} break-words`}>
             <Target entry={entry} />

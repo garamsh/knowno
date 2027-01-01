@@ -2,6 +2,9 @@ import 'package:flutter/material.dart' hide Card;
 
 import '../../account/account.dart';
 import '../../deck/deck.dart';
+import '../../design/app_choice.dart';
+import '../../design/app_notice.dart';
+import '../../design/app_sheet.dart';
 import '../../l10n/app_localizations.dart';
 import 'browse_screen.dart';
 import 'failure.dart';
@@ -9,6 +12,7 @@ import 'failure_message.dart';
 import 'model.dart';
 import 'publish_sheet.dart';
 import 'reachability.dart';
+import 'report_sheet.dart';
 import 'server.dart';
 
 /// How a copy saves into the user's decks.
@@ -48,8 +52,8 @@ class SharingService {
   final Reachability reachability;
   final DateTime Function() clock;
 
-  /// How many decks the listing shows.
-  static const listLimit = 100;
+  /// How many decks one read of the listing brings.
+  static const listPage = 50;
 
   /// How many cards a preview shows.
   static const previewLimit = 20;
@@ -70,6 +74,53 @@ class SharingService {
   }) =>
       showPublishSheet(context, sharing: this, deck: deck, openCard: openCard);
 
+  /// Asks which of [cards], made by a model, is reported and why, and sends
+  /// that card with the reason, reporting how it went to the user itself. A
+  /// single card is not asked for.
+  Future<void> reportMadeCard(
+    BuildContext context,
+    List<MadeCard> cards,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = AppLocalizations.of(context);
+    final card = cards.length == 1
+        ? cards.single
+        : await showAppSheet<MadeCard>(
+            context,
+            builder: (_) => MadeCardSheet(cards: cards),
+          );
+    if (card == null || !context.mounted) return;
+    final reason = await showAppSheet<ReportReason>(
+      context,
+      builder: (_) => ReportSheet(
+        title: l10n.reportCardReason,
+        body: l10n.reportCardSent,
+        reasons: ReportReason.forMadeCard,
+      ),
+    );
+    if (reason == null) return;
+    String message;
+    try {
+      message = await describing(l10n, () async {
+        await server.reportCard(reason, card);
+        return l10n.reported;
+      });
+    } on Object catch (error, stackTrace) {
+      // The sheet is gone, so an error left to propagate would tell the user
+      // nothing. Its type alone is recorded: its message may quote the card.
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error.runtimeType,
+          stack: stackTrace,
+          library: 'sharing',
+          context: ErrorDescription('while reporting a made card'),
+        ),
+      );
+      message = l10n.sharingFailed;
+    }
+    messenger.showSnackBar(AppNotice(message));
+  }
+
   /// The cards of [deck], which a finding names by id.
   Future<List<Card>> cardsOf(DeckId deck) => decks.listCards(deck);
 
@@ -81,11 +132,22 @@ class SharingService {
       await makePrivate(deck.id);
       return l10n.unpublished;
     });
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    messenger.showSnackBar(AppNotice(message));
   }
 
-  Future<List<PublicDeckSummary>> listDecks(String search, BrowseSort sort) =>
-      server.listDecks(search: search.trim(), sort: sort, limit: listLimit);
+  /// Up to [listPage] public decks after the first [offset].
+  Future<PublicDeckPage> listDecks(
+    String search,
+    BrowseSort sort, {
+    DeckSubject? subject,
+    int offset = 0,
+  }) => server.listDecks(
+    search: search.trim(),
+    sort: sort,
+    subject: subject,
+    offset: offset,
+    limit: listPage,
+  );
 
   Future<List<PublicCard>> preview(DeckId deck) =>
       server.listCards(deck, limit: previewLimit);
@@ -127,7 +189,40 @@ class SharingService {
 
   Future<void> block(UserId user) => server.block(user);
 
-  Future<DisplayName?> displayName() => server.displayName();
+  /// What the server holds of what publishing [deck] asks for: the user's
+  /// display name, and the deck's subject as [SharingServer.subjectOf] reads
+  /// it.
+  Future<({DisplayName? name, ({DeckSubject? subject})? subject})>
+  heldToPublish(DeckId deck) async {
+    final subject = server.subjectOf(deck)..ignore();
+    return (name: await server.displayName(), subject: await subject);
+  }
+
+  /// Asks for the subject of the public [deck] and writes it, reporting how it
+  /// went to the user itself.
+  Future<void> changeSubject(BuildContext context, Deck deck) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = AppLocalizations.of(context);
+    final message = await describing(l10n, () async {
+      final held = await server.subjectOf(deck.id);
+      if (held == null) return l10n.sharingFailed;
+      if (!context.mounted) return '';
+      final chosen = await showAppChoice<DeckSubject?>(
+        context,
+        title: l10n.deckSubject,
+        options: [
+          for (final subject in DeckSubject.values)
+            (title: l10n.deckSubjectName(subject.name), value: subject),
+        ],
+        current: (value: held.subject),
+      );
+      final subject = chosen?.value;
+      if (subject == null || subject == held.subject) return '';
+      await server.setSubject(deck.id, subject);
+      return l10n.deckSubjectChanged;
+    });
+    if (message.isNotEmpty) messenger.showSnackBar(AppNotice(message));
+  }
 
   /// Publishes the deck [id] on the server, then on the device as the
   /// server's screening answered: public, or still checking or held, which
@@ -137,6 +232,7 @@ class SharingService {
     DeckId id, {
     DisplayName? name,
     String? description,
+    DeckSubject? subject,
   }) async {
     if (name != null) await server.setDisplayName(name);
     final deck = await decks.getDeck(id);
@@ -146,6 +242,7 @@ class SharingService {
       deck,
       visibility,
       description: description,
+      subject: subject,
       at: at,
     );
     await decks.setVisibility(id, switch (screening.state) {

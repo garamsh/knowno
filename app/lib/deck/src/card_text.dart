@@ -33,7 +33,9 @@ class CardText extends StatelessWidget {
   final double minFontSize;
   final double width;
   final int? maxLines;
-  final TextAlign textAlign;
+
+  /// Null aligns the text by its own lines ([cardAlign]).
+  final TextAlign? textAlign;
 
   @override
   Widget build(BuildContext context) {
@@ -48,6 +50,17 @@ class CardText extends StatelessWidget {
     final fitted = style.copyWith(fontSize: size);
     final overflow = maxLines == null ? null : TextOverflow.ellipsis;
     final span = this.span;
+    final textAlign =
+        this.textAlign ??
+        cardAlign(
+          cardLines(
+            span ?? TextSpan(text: text),
+            style: fitted,
+            width: width,
+            textScaler: MediaQuery.textScalerOf(context),
+            textDirection: Directionality.of(context),
+          ),
+        );
     return span == null
         ? Text(
             text,
@@ -156,23 +169,25 @@ double _widestWord(
 }
 
 /// The sizes a card side steps down through, largest first, in [style]'s
-/// colour: [AppType.front], [AppType.deckName], [AppType.back] and
-/// [AppType.cardBody], from the first no larger than [style], always down to
+/// colour: [style] itself, then each of [AppType.front], [AppType.deckName],
+/// [AppType.back] and [AppType.cardBody] smaller than it, always down to
 /// [AppType.cardBody] (ADR 0123, #635).
-List<TextStyle> cardSteps(TextStyle style) =>
-    [AppType.front, AppType.deckName, AppType.back, AppType.cardBody]
-        .where(
-          (step) =>
-              step == AppType.cardBody ||
-              step.fontSize! <= (style.fontSize ?? 0),
-        )
-        .map((step) => step.copyWith(color: style.color))
-        .toList();
+List<TextStyle> cardSteps(TextStyle style) {
+  final size = style.fontSize ?? 0;
+  return [
+    if (size > AppType.cardBody.fontSize!) style,
+    for (final step in [AppType.front, AppType.deckName, AppType.back])
+      if (step.fontSize! < size) step.copyWith(color: style.color),
+    AppType.cardBody.copyWith(color: style.color),
+  ];
+}
 
 /// The largest of [steps] at which [span] fits a box [width] wide and
 /// [height] high, its widest word inside [width]; the last when none does,
-/// past which the side scrolls (ADR 0123). [plain] is the span's text.
-TextStyle steppedStyle(
+/// past which the side scrolls (ADR 0123). [plain] is the span's text. `align`
+/// is how the text is aligned at that size: centred up to [centredLines], and
+/// from there start-aligned, read as a paragraph (ADR 0339).
+({TextStyle style, TextAlign align}) steppedStyle(
   InlineSpan span,
   String plain, {
   required List<TextStyle> steps,
@@ -182,35 +197,65 @@ TextStyle steppedStyle(
   required TextDirection textDirection,
 }) {
   final words = plain.split(RegExp(r'\s+')).where((word) => word.isNotEmpty);
-  for (final step in steps.take(steps.length - 1)) {
-    if (_widestWord(words, step, textScaler, textDirection) > width) continue;
+  for (final step in steps) {
+    final last = step == steps.last;
+    if (!last && _widestWord(words, step, textScaler, textDirection) > width) {
+      continue;
+    }
     final painter = TextPainter(
       text: TextSpan(style: step, children: [span]),
       textDirection: textDirection,
       textScaler: textScaler,
     )..layout(maxWidth: width);
     final fits = painter.height <= height;
+    final lines = painter.computeLineMetrics().length;
     painter.dispose();
-    if (fits) return step;
+    if (fits || last) return (style: step, align: cardAlign(lines));
   }
-  return steps.last;
+  throw ArgumentError.value(steps, 'steps', 'is empty');
 }
 
-/// How a side's text in [style] is aligned: start-aligned at
-/// [AppType.cardBody], read as a paragraph, and centred above it (ADR 0123).
-TextAlign cardAlign(TextStyle style) =>
-    style.fontSize == AppType.cardBody.fontSize
-    ? TextAlign.start
-    : TextAlign.center;
+/// How many lines [span] takes in [style] in a box [width] wide.
+int cardLines(
+  InlineSpan span, {
+  required TextStyle style,
+  required double width,
+  required TextScaler textScaler,
+  required TextDirection textDirection,
+}) {
+  final painter = TextPainter(
+    text: TextSpan(style: style, children: [span]),
+    textDirection: textDirection,
+    textScaler: textScaler,
+  )..layout(maxWidth: width);
+  final lines = painter.computeLineMetrics().length;
+  painter.dispose();
+  return lines;
+}
+
+/// The most lines a card's text is centred in.
+const centredLines = 3;
+
+/// How a card's text of [lines] lines is aligned, whatever its size (ADR 0339).
+TextAlign cardAlign(int lines) =>
+    lines > centredLines ? TextAlign.start : TextAlign.center;
 
 /// A card face's content, centred in the face, given the width and height
 /// inside [padding], and scrolling inside the face from the top where it is
 /// taller; while more is below, the face's bottom edge fades into its
 /// `surface` (ADR 0123).
 class CardScroll extends StatefulWidget {
-  const CardScroll({super.key, required this.padding, required this.builder});
+  const CardScroll({
+    super.key,
+    required this.padding,
+    this.sides,
+    required this.builder,
+  });
 
   final double padding;
+
+  /// Space at the content's left and right; [padding] when null.
+  final double? sides;
   final Widget Function(BuildContext context, double width, double height)
   builder;
 
@@ -239,6 +284,7 @@ class _CardScrollState extends State<CardScroll> {
   @override
   Widget build(BuildContext context) {
     final padding = widget.padding;
+    final sides = widget.sides ?? padding;
     return LayoutBuilder(
       builder: (context, constraints) {
         final scroll = NotificationListener<ScrollUpdateNotification>(
@@ -247,12 +293,15 @@ class _CardScrollState extends State<CardScroll> {
             onNotification: _measure,
             child: Center(
               child: SingleChildScrollView(
-                padding: EdgeInsets.all(padding),
+                padding: EdgeInsets.symmetric(
+                  horizontal: sides,
+                  vertical: padding,
+                ),
                 child: SizedBox(
                   width: double.infinity,
                   child: widget.builder(
                     context,
-                    constraints.maxWidth - 2 * padding,
+                    constraints.maxWidth - 2 * sides,
                     constraints.maxHeight - 2 * padding,
                   ),
                 ),

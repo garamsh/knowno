@@ -39,17 +39,20 @@ class AppChip extends StatelessWidget {
   }) : onPressed = null,
        selected = null,
        tooltip = null,
+       tall = false,
        _acts = false;
 
   /// A chip that acts when pressed, disabled while [onPressed] is null, its
   /// tap target as large as Material's padded chips, [kMinInteractiveDimension]. Given [selected], it
-  /// toggles, and a selected chip takes the brand tint.
+  /// toggles, and a selected chip takes the brand tint. [tall] draws it as high
+  /// as a flat tonal button, and selected in its colours, for a form's choices.
   const AppChip.action({
     super.key,
     required this.label,
     required this.onPressed,
     this.selected,
     this.tooltip,
+    this.tall = false,
   }) : tone = AppChipTone.neutral,
        _acts = true;
 
@@ -62,6 +65,9 @@ class AppChip extends StatelessWidget {
 
   /// What a long press shows, and a screen reader reads after the label.
   final String? tooltip;
+
+  /// Whether the chip itself stands [AppSize.tapTarget] high.
+  final bool tall;
 
   final bool _acts;
 
@@ -86,6 +92,7 @@ class AppChip extends StatelessWidget {
       ),
     };
     final enabled = !_acts || onPressed != null;
+    final words = tall && (selected ?? false) ? colors.accent : ink;
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(AppRadius.chip),
       side: BorderSide(color: outline),
@@ -98,7 +105,7 @@ class AppChip extends StatelessWidget {
       child: Text(
         keepWords(label),
         semanticsLabel: label,
-        style: AppType.section.copyWith(color: enabled ? ink : colors.muted),
+        style: AppType.section.copyWith(color: enabled ? words : colors.muted),
       ),
     );
     if (!_acts) {
@@ -130,11 +137,33 @@ class AppChip extends StatelessWidget {
                   onTap: onPressed,
                 ),
               ),
-              Material(
-                color: fill,
-                shape: shape,
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(onTap: onPressed, child: face),
+              Padding(
+                // What is left of the tap target, kept as the words grow.
+                padding: EdgeInsets.symmetric(
+                  vertical: tall
+                      ? (kMinInteractiveDimension - AppSize.tapTarget) / 2
+                      : 0,
+                ),
+                child: Material(
+                  color: fill,
+                  shape: shape,
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: onPressed,
+                    child: tall
+                        ? ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minHeight: AppSize.tapTarget,
+                            ),
+                            child: Center(
+                              widthFactor: 1,
+                              heightFactor: 1,
+                              child: face,
+                            ),
+                          )
+                        : face,
+                  ),
+                ),
               ),
             ],
           ),

@@ -23,7 +23,11 @@ Iterable<({String text, Color colour, Color? fill})> _runs(
   Color? fill,
 ) sync* {
   final own = span.style?.color ?? colour;
-  final ownFill = span.style?.backgroundColor ?? fill;
+  // A fill that paints nothing itself is a mark, drawn opaque behind the text.
+  final ownFill = switch (span.style?.backgroundColor) {
+    final mark? when mark.a == 0 => mark.withValues(alpha: 1),
+    final background => background ?? fill,
+  };
   if (span is TextSpan) {
     final text = span.text ?? '';
     if (own != null && text.trim().isNotEmpty) {

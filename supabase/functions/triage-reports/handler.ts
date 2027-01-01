@@ -17,6 +17,7 @@ import {
   type UserId,
 } from "../_shared/auth.ts";
 import { type Provider, PROVIDERS, vaultKeys } from "../_shared/keys.ts";
+import { NO_PROVIDER } from "../_shared/openrouter.ts";
 import { same } from "../_shared/same.ts";
 import type { Config } from "./config.ts";
 import {
@@ -373,7 +374,12 @@ export async function judge(
       });
       open = stays === true;
     }
-    if (answer.kind === "failed") return "failed";
+    if (answer.kind === "failed") {
+      if (answer.noProvider) {
+        deps.log({ route: "work", deck: deckId, outcome: NO_PROVIDER });
+      }
+      return "failed";
+    }
     if (charge !== null) {
       tokensIn += charge.tokensIn;
       tokensOut += charge.tokensOut;
@@ -445,6 +451,7 @@ const failure = (status: number, code: string): Settled => ({
 function checkFailure(answer: Answer): string | null {
   if (answer.kind === "failed") {
     if (answer.status === 401 || answer.status === 403) return "key_refused";
+    if (answer.noProvider) return NO_PROVIDER;
     if (answer.status === 404) return "model_not_found";
     return "call_failed";
   }

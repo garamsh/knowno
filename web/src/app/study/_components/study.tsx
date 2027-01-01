@@ -5,39 +5,33 @@ import { notFound } from "next/navigation";
 
 import { buttonClass } from "@/design/button";
 
+import { type LibraryFailure, readDeckList, ReadFailure, readLibrary } from "@/features/decks";
 import {
-  audioLength,
-  audioOf,
-  type Content,
-  describeContent,
-  faceLength,
-  holdsBlank,
-  type LibraryFailure,
-  ReadFailure,
-  readLibrary,
-  SideText,
-  spokenCells,
-  WholeCells,
-} from "@/features/decks";
-import {
-  type CardStates,
-  dayPlanOf,
-  newCards,
+  examOrderOf,
+  firstGoalDay,
+  keepGoals,
   readToday,
   readyServerEngine,
+  repeatAt,
+  statesOf,
+  studyDateOf,
   studyDecks,
   StudyScreen,
   studyReturn,
+  readDayProgress,
+  readExamToday,
+  upcomingPage,
 } from "@/features/study";
 
+import { readMoreCards } from "./read-more";
+import { studyCards } from "./study-cards";
 import { StudySkeleton } from "./study-skeleton";
 
 /**
  * Opens a session over the decks [searchParams] names: reads their cards, their states and
- * today's answers on the server and selects the cards left today, through today's list, and the
- * new cards past them.
- * Decks that do not exist, and ids that name no deck, are left out; with none left, the page is
- * not found.
+ * today's answers on the server, sends the first cards to study of them, and counts today's goal
+ * over every deck. Decks that do not exist, and ids that name no deck, are left out; with none
+ * left, the page is not found.
  */
 export async function Study({
   searchParams,
@@ -48,106 +42,101 @@ export async function Study({
   const named = studyDecks(decks);
   if (named.length === 0) notFound();
   const back = studyReturn(from, named);
-  const [read, today] = await Promise.all([
+  const [read, whole, today] = await Promise.all([
     readLibrary(named),
-    readToday({ streak: true, model: true }),
+    readDeckList(),
+    readToday({ streak: true, week: true }),
   ]);
   if ("failure" in read) return <Failure failure={read.failure} back={back} />;
+  if ("failure" in whole) return <Failure failure={whole.failure} back={back} />;
   if ("failure" in today) return <Failure failure={today.failure} back={back} />;
   if (!read.library.decks.some((deck) => named.includes(deck.id))) notFound();
 
-  // Each sound plays from the address the read signed (ADR 0112, ADR 0163).
-  const sounds = (blocks: Content[]) =>
-    audioOf(blocks).map((sound) => ({
-      media: sound.media,
-      length: audioLength(sound.durationMs),
-      url: sound.url ?? null,
-    }));
-
-  // Each side's text, and a whole card's faces, for the client, which cannot import decks' entry
-  // point.
-  const cards = read.library.cards.map(({ cells, ...card }) => ({
-    ...card,
-    frontLength: faceLength(card.front),
-    text: {
-      front: describeContent(card.front),
-      back: holdsBlank(cells) ? spokenCells(cells, true) : describeContent(card.back),
-    },
-    ...(holdsBlank(cells) && {
-      whole: {
-        spokenFront: spokenCells(cells, false),
-        empty: <WholeCells cells={cells} revealed={false} studied />,
-        filled: <WholeCells cells={cells} revealed studied />,
-      },
-    }),
-    // A senses block's labels and a photo with no box are drawn as decks draws a side.
-    ...([...card.front, ...card.back].some(
-      (block) => block.kind === "senses" || block.kind === "image",
-    ) && {
-      sides: {
-        front: <SideText blocks={card.front} photos />,
-        back: <SideText blocks={card.back} photos />,
-      },
-    }),
-    ...(audioOf([...card.front, ...card.back]).length > 0 && {
-      sounds: { front: sounds(card.front), back: sounds(card.back) },
-    }),
-  }));
-  const { day, answers, states, readAt, load, streakBefore, dailyMinutes, model } = today.today;
+  const cards = studyCards(read.library.cards);
+  const { day, answers, history, states, readAt, model, timeZone } = today.today;
   // A signed address differs on every read of the same card.
   const version = createHash("sha256")
     .update(
-      JSON.stringify([dailyMinutes, read.library.cards], (key, value: unknown) =>
+      JSON.stringify(read.library.cards, (key, value: unknown) =>
         key === "url" ? undefined : value,
       ),
     )
     .digest("base64");
   const ids = new Set(cards.map((card) => card.id));
   const own = answers.filter((answer) => ids.has(answer.cardId));
-  // Today's list keeps a card answered "모른다" last today, which its state no longer makes due.
   const engine = await readyServerEngine();
   if ("failure" in engine) return <Failure failure={engine.failure} back={back} />;
-  const plan = dayPlanOf(cards, states, day, own);
-  const taken = new Set([...plan.selected.cards, ...plan.relearn].map((card) => card.id));
-  const more = [
-    ...plan.selected.waiting,
-    ...newCards(cards, states).filter((card) => !taken.has(card.id)),
-  ];
+  // The day's goal is over every deck, whichever ones are studied (ADR 0331).
+  const date = studyDateOf(day.start, timeZone);
+  const exam = await readExamToday(today.today);
+  const progress = readDayProgress(today.today, whole.library.cards, exam);
+  // A session over notes of the user's choosing keeps its own order, an exam or none.
+  const ordering =
+    exam && whole.library.decks.every(({ id }) => named.includes(id))
+      ? examOrderOf(exam, day.end, timeZone)
+      : null;
+  const page = upcomingPage(
+    cards,
+    states,
+    day,
+    own,
+    readAt,
+    new Set(),
+    progress.head.fresh,
+    ordering,
+  );
+  const goals = await keepGoals(today.today, progress);
+  if ("failure" in goals) return <Failure failure={goals.failure} back={back} />;
+  // The cards known today that the day may show again; the page sends no other of them.
+  const answered = new Set(own.map(({ cardId }) => cardId));
+  const missed = new Set(page.missed.map((card) => card.id));
+  const known = cards.filter(({ id }) => {
+    if (!answered.has(id) || missed.has(id)) return false;
+    const given = history[id] ?? [];
+    return given.at(-1)?.answer === "dontKnow" || repeatAt(undefined, given, day, model) !== null;
+  });
   // The day's last answer, shown in the previous card's place until the session's first.
   const last = own.reduce<(typeof own)[number] | undefined>(
     (latest, answer) => (latest && latest.reviewedAt > answer.reviewedAt ? latest : answer),
     undefined,
   );
   const lastCard = last && cards.find((card) => card.id === last.cardId);
-  // The state of every card the session may write, and of every card answered today, which the
-  // session's count reads.
-  const before: CardStates = {};
-  const written = [...taken, ...more.map(({ id }) => id), ...own.map(({ cardId }) => cardId)];
-  for (const id of written) {
-    const state = states[id];
-    if (state) before[id] = state;
-  }
+  const queue = [...page.due, ...page.fresh];
+  const lastAnswers = new Map(answers.map(({ cardId, answer }) => [cardId, answer]));
+  const noteOnly =
+    named.length === 1 &&
+    whole.library.cards.some(({ id }) => !ids.has(id) && lastAnswers.get(id) !== "know");
   return (
     <StudyScreen
+      // "이어서 학습" opens the page over other decks, a session of its own.
+      key={named.join()}
       back={back}
+      nextCards={readMoreCards.bind(null, named)}
       loading={<StudySkeleton />}
       plan={{
         startedAt: readAt,
+        cardless: cards.length === 0,
         version,
         day: { start: day.start, end: day.end },
-        queue: {
-          cards: plan.selected.cards,
-          fresh: plan.selected.fresh,
-          backlog: plan.selected.backlog,
-        },
-        relearn: plan.relearn,
-        resumed: plan.done.size > 0,
+        queue: { cards: queue, fresh: page.fresh.length, backlog: page.backlog },
+        more: page.early,
+        unsent: page.unsent,
+        unsentDue: page.unsentDue,
+        relearn: page.missed,
+        known,
+        history: Object.fromEntries(own.map(({ cardId }) => [cardId, history[cardId]])),
         earlier: last && lastCard ? { card: lastCard, answer: last.answer } : null,
-        more,
-        extra: [...plan.extra],
-        before,
+        // The state of every card the session may write, and of every card answered today.
+        before: statesOf(states, [...queue, ...page.early, ...page.missed, ...known, ...own]),
         model,
-        pace: load.pace,
+        target: {
+          cards: progress.goal,
+          reviews: progress.reviews,
+          reviewsDue: progress.due,
+          head: progress.head,
+        },
+        ...(ordering && { examDecks: ordering.deckIds }),
+        goalDay: date < firstGoalDay ? null : date,
         today: {
           answers: own.map(({ cardId, answer, reviewedAt, durationMs }) => ({
             cardId,
@@ -155,9 +144,10 @@ export async function Study({
             reviewedAt,
             durationMs,
           })),
-          answeredAnyDeck: answers.length > 0,
-          streakBefore,
+          met: goals.kept.met,
         },
+        elsewhere: new Set(answers.flatMap(({ cardId }) => (ids.has(cardId) ? [] : [cardId]))).size,
+        ...(noteOnly && { note: named[0] }),
       }}
     />
   );

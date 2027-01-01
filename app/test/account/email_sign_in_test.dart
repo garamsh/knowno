@@ -8,8 +8,10 @@ import 'package:knowno/account/src/email_sign_in_screen.dart';
 import 'package:knowno/account/src/sign_in_screen.dart';
 import 'package:knowno/design/app_button.dart';
 import 'package:knowno/design/theme.dart';
+import 'package:knowno/design/word_break.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 
+import '../app_fonts.dart';
 import '../word_breaks.dart';
 import 'fake_account_service.dart';
 
@@ -361,6 +363,11 @@ void main() {
         await openCodeStep(tester);
 
         expect(shownText('You can ask for a new code in 60 s'), findsOneWidget);
+        expect(
+          find.text(keepWords('You can ask for a new code in 60 s')),
+          findsOneWidget,
+          reason: 'it breaks between words, not inside one',
+        );
         expect(shownText('Send a new code'), findsNothing);
         await tester.pump(const Duration(seconds: 1));
         expect(shownText('You can ask for a new code in 59 s'), findsOneWidget);
@@ -439,5 +446,84 @@ void main() {
         expect(shownText('Continue with email'), findsOneWidget);
       },
     );
+  });
+
+  group('with the keyboard up', () {
+    // The app's own faces, so that a label takes the lines it takes on a phone.
+    setUpAll(loadAppFonts);
+
+    for (final (phone, size, keyboard, textScale) in [
+      ('a phone', const Size(390, 844), 336.0, 1.0),
+      ('a small phone at the largest text', const Size(375, 667), 260.0, 3.12),
+      ('the narrowest phone at large text', const Size(320, 568), 260.0, 2.0),
+    ]) {
+      testWidgets('on $phone each step keeps its button above it, to press', (
+        tester,
+      ) async {
+        tester.view
+          ..physicalSize = size
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = textScale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await openEmailStep(tester);
+        tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+        await tester.pumpAndSettle();
+
+        /// Presses [label]'s button where it is drawn, without scrolling to
+        /// it, once it is seen whole between the bar and the keyboard.
+        Future<void> press(String label) async {
+          final button = widgetWithShownText(AppButton, label);
+          final drawn = tester.getRect(button);
+          expect(
+            drawn.bottom,
+            lessThanOrEqualTo(size.height - keyboard),
+            reason: '$label is above the keyboard',
+          );
+          expect(
+            drawn.top,
+            greaterThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom),
+          );
+          await tester.tap(button);
+          await tester.pumpAndSettle();
+        }
+
+        /// Types each of [texts] into the field, reached by scrolling where
+        /// the large text pushes it off, and sees what is typed stay in
+        /// sight over [label]'s button.
+        Future<void> type(List<String> texts, String label) async {
+          await tester.scrollUntilVisible(
+            codeField(),
+            50,
+            scrollable: find.byType(Scrollable).first,
+          );
+          for (final text in texts) {
+            await tester.enterText(codeField(), text);
+          }
+          await tester.pumpAndSettle();
+          final typed = tester.getRect(find.byType(EditableText));
+          expect(
+            typed.top,
+            greaterThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom),
+          );
+          expect(
+            typed.bottom,
+            lessThanOrEqualTo(
+              tester.getRect(widgetWithShownText(AppButton, label)).top,
+            ),
+          );
+        }
+
+        await type(['ada@example.com'], 'Send code');
+        await press('Send code');
+        expect(service.emailsSentTo, ['ada@example.com']);
+
+        // Typed key by key, so that the button is what signs in.
+        await type(['1', '123456'], 'Sign in');
+        expect(service.verified, isEmpty);
+        await press('Sign in');
+        expect(service.verified, [(email: 'ada@example.com', code: '123456')]);
+      });
+    }
   });
 }

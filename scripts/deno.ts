@@ -2,10 +2,12 @@
 // Functions in supabase/functions/, their self-hosted router in supabase/router/, the eval in
 // tools/eval/ and the programs in scripts/. All but scripts/ run as one set; scripts/ reports apart,
 // under a grant of its own. The set's tests run with
-// read access to supabase/config.toml, which the router's test compares its table with,
+// read access to supabase/config.toml, which the router's test compares its table with, to
+// supabase/functions/, whose sources one test searches,
 // to tools/eval/ and to the prompt files' copies in SQL, the store's seed, v9's
 // activation and its pgTAP test, which one test compares with the prompt files, and to the
-// card-form skills' migration and the markup's, which one test compares with their seed, only: no write,
+// card-form skills' migration and the markup's, which one test compares with their seed, and to the
+// pictures the phone's test reads too, only: no write,
 // network or environment access, so a test that writes fails. A test in tools/fonts/ runs apart,
 // writing only under a temporary directory and running python3 against a local server. A *_io_test.ts file runs apart,
 // writing only under a temporary directory this program removes, and running deno, so it can run
@@ -29,6 +31,7 @@ const FUNCTIONS_AND_EVAL = [
 const SCRIPTS = ["scripts/*.ts"];
 const READS = [
   "supabase/config.toml",
+  "supabase/functions",
   "tools/eval",
   "supabase/migrations/20261019210000_prompts.sql",
   "supabase/migrations/20261019230003_activate_prompt_v9.sql",
@@ -37,6 +40,7 @@ const READS = [
   "supabase/migrations/20261105150000_card_form_skills.sql",
   "supabase/migrations/20261112120000_card_markup_only.sql",
   "supabase/tests/card_markup_only_test.sql",
+  "supabase/fixtures/picture",
   "supabase/migrations/20261109210000_assistant_photo_charges.sql",
 ].join(",");
 

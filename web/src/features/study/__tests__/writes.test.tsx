@@ -19,14 +19,12 @@ import { loadEngine } from "../engine";
 import init, { schedule } from "@/design/engine-wasm/knowno_engine_wasm.js";
 import type { AnswerWrite } from "../answer-write";
 import type { StudyCard } from "../session";
-import { unknownPace } from "../study-time";
 import { textContent } from "@/testing/content";
 
 /** A day with no answer stored in it before the session. */
 const noAnswerToday = {
   answers: [],
-  answeredAnyDeck: false,
-  streakBefore: 0,
+  met: false,
 };
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
@@ -383,21 +381,32 @@ describe("a study session's writes", () => {
     const before = { lastReview: earlier.at, due: start - day };
     render(
       <StudyScreen
+        nextCards={vi.fn()}
         loading={null}
         plan={{
           startedAt: start,
+          cardless: false,
           version: "v1",
           day: { start: start - day / 2, end: start + day / 2 },
-          queue: { cards: [card], fresh: 0, backlog: false },
+          // A new card after it, so that its answer does not end the session.
+          queue: {
+            cards: [card, { ...card, id: uuidOf("next") as CardId }],
+            fresh: 1,
+            backlog: false,
+          },
           relearn: [],
+          known: [],
+          history: {},
           model: "fsrs6",
-          resumed: false,
           earlier: null,
           more: [],
-          extra: [],
+          unsent: 0,
+          unsentDue: 0,
+          target: { cards: 9, reviews: 0, reviewsDue: 0, head: { reviews: 0, fresh: 0 } },
           before: { [card.id]: before },
-          pace: unknownPace,
+          goalDay: null,
           today: noAnswerToday,
+          elsewhere: 0,
         }}
       />,
     );
@@ -441,21 +450,27 @@ describe("a study session's writes", () => {
 
     render(
       <StudyScreen
+        nextCards={vi.fn()}
         loading={null}
         plan={{
           startedAt: start,
+          cardless: false,
           version: "v1",
           day: { start: start - day / 2, end: start + day / 2 },
           queue: { cards: [card], fresh: 0, backlog: false },
           relearn: [],
+          known: [],
+          history: {},
           model: "fsrs6",
-          resumed: false,
           earlier: null,
           more: [],
-          extra: [],
+          unsent: 0,
+          unsentDue: 0,
+          target: { cards: 9, reviews: 0, reviewsDue: 0, head: { reviews: 0, fresh: 0 } },
           before: {},
-          pace: unknownPace,
+          goalDay: null,
           today: noAnswerToday,
+          elsewhere: 0,
         }}
       />,
     );
@@ -476,21 +491,27 @@ describe("a study session's writes", () => {
   it("schedules a new card's first answer from that answer alone", async () => {
     render(
       <StudyScreen
+        nextCards={vi.fn()}
         loading={null}
         plan={{
           startedAt: start,
+          cardless: false,
           version: "v1",
           day: { start: start - day / 2, end: start + day / 2 },
           queue: { cards: [card], fresh: 0, backlog: false },
           relearn: [],
+          known: [],
+          history: {},
           model: "fsrs6",
-          resumed: false,
           earlier: null,
           more: [],
-          extra: [],
+          unsent: 0,
+          unsentDue: 0,
+          target: { cards: 9, reviews: 0, reviewsDue: 0, head: { reviews: 0, fresh: 0 } },
           before: {},
-          pace: unknownPace,
+          goalDay: null,
           today: noAnswerToday,
+          elsewhere: 0,
         }}
       />,
     );
@@ -515,21 +536,32 @@ describe("a study session's writes", () => {
     const before = { lastReview: earlier.at, due: start - day };
     render(
       <StudyScreen
+        nextCards={vi.fn()}
         loading={null}
         plan={{
           startedAt: start,
+          cardless: false,
           version: "v1",
           day: { start: start - day / 2, end: start + day / 2 },
-          queue: { cards: [card], fresh: 0, backlog: false },
+          // A new card after it, so that its answer does not end the session.
+          queue: {
+            cards: [card, { ...card, id: uuidOf("next") as CardId }],
+            fresh: 1,
+            backlog: false,
+          },
           relearn: [],
+          known: [],
+          history: {},
           model: "fsrs6",
-          resumed: false,
           earlier: null,
           more: [],
-          extra: [],
+          unsent: 0,
+          unsentDue: 0,
+          target: { cards: 9, reviews: 0, reviewsDue: 0, head: { reviews: 0, fresh: 0 } },
           before: { [card.id]: before },
-          pace: unknownPace,
+          goalDay: null,
           today: noAnswerToday,
+          elsewhere: 0,
         }}
       />,
     );

@@ -7,14 +7,11 @@ import 'study_repository.dart';
 /// The daily study minutes while the user has set none (ADR 0085).
 const defaultDailyMinutes = 20;
 
-/// The fewest daily study minutes the user can set.
+/// The fewest daily study minutes a stored setting holds.
 const minDailyMinutes = 5;
 
-/// The most daily study minutes the user can set.
+/// The most daily study minutes a stored setting holds.
 const maxDailyMinutes = 180;
-
-/// The step the daily minutes' − and + move them by.
-const dailyMinuteStep = 5;
 
 /// How many of the latest study days before today the pace is read from.
 const studyDayWindow = 30;
@@ -25,21 +22,30 @@ const paceHalfLife = 7;
 /// The most of one answer's duration the pace counts, in milliseconds.
 const answerCapMs = 30000;
 
-/// The fewest cards of a kind the window must hold for its pace to be read,
-/// and the fewest answers for the pace of an answer.
+/// How many answers each default below counts as beside the user's own, so it
+/// gives way to them as they come (ADR 0335), and the fewest answers of a kind
+/// for ADR 0085's pace of an answer.
 const paceMinimum = 20;
 
-/// The time a review card is taken to need in a day while its pace is unknown,
-/// in milliseconds.
-const defaultReviewCardMs = 12000;
-
-/// The time a new card is taken to need on its first day while its pace is
-/// unknown, in milliseconds.
-const defaultNewCardMs = 16000;
-
-/// The time one answer is taken to need while its kind's pace is unknown, in
+/// The time one answer is taken to need before the user's own are known, in
 /// milliseconds.
 const defaultAnswerMs = 10000;
+
+/// How many new cards in a hundred are taken to be missed at their first
+/// answer before the user's own are known.
+const defaultNewMissPercent = 24;
+
+/// How many review cards in a hundred are taken to be missed at their first
+/// answer of a day before the user's own are known.
+const defaultReviewMissPercent = 10;
+
+/// The recall, in percent, a missed card is shown again at: the engine's
+/// `RESHOW_RECALL`.
+const missedRecallPercent = 85;
+
+/// The recall, in percent, a known card is shown again at: the engine's
+/// desired retention.
+const knownRecallPercent = 90;
 
 /// How many study days, today the last, the reviews are averaged over to find
 /// the time left for new cards.
@@ -74,6 +80,17 @@ Future<(List<Card>, Map<CardId, CardState>)> readCards(
   return (read, states);
 }
 
+/// The cards of every deck in [decks] without their content, and the stored
+/// state of each one reviewed: what a count over them reads.
+///
+/// A failed read throws the [DeckFailure] or `StudyFailure` that reports it.
+Future<(List<DatedCard>, Map<CardId, CardState>)> readDatedCards(
+  DeckSelection decks,
+  DeckRepository cards,
+  StudyRepository repository,
+) async =>
+    (await cards.listDatedCards(decks), await repository.statesIn(decks));
+
 /// The decks are in backlog when more than this many days of reviews are due:
 /// the due count against this multiple of [dailyLoad].
 const backlogDays = 3;
@@ -96,6 +113,54 @@ DateTime studyDayStart(DateTime now, [UtcOffsetAt offsetAt = localOffsetAt]) {
       ? _startOn(DateTime.utc(date.year, date.month, date.day - 1), offsetAt)
       : _startOn(date, offsetAt);
 }
+
+/// The date of the study day starting at [dayStart], where the user was, as a
+/// UTC midnight.
+DateTime studyDateOf(
+  DateTime dayStart, [
+  UtcOffsetAt offsetAt = localOffsetAt,
+]) {
+  final wall = dayStart.toUtc().add(offsetAt(dayStart));
+  return DateTime.utc(wall.year, wall.month, wall.day);
+}
+
+/// The calendar date, at midnight UTC, of the study day holding an instant, in
+/// the time zone [offsetAt] gives. A day's start and end are worked out once
+/// and every instant between them takes its date, so dating a long history
+/// costs one time-zone calculation a day studied, not one an answer.
+DateTime Function(DateTime) studyDates([UtcOffsetAt offsetAt = localOffsetAt]) {
+  // The days worked out, in the order of their starts.
+  final days = <({DateTime start, DateTime end, DateTime date})>[];
+  return (instant) {
+    // The first day starting after the instant: the one before it is the only
+    // one to hold it.
+    var low = 0;
+    var high = days.length;
+    while (low < high) {
+      final middle = (low + high) >> 1;
+      if (days[middle].start.isAfter(instant)) {
+        high = middle;
+      } else {
+        low = middle + 1;
+      }
+    }
+    if (low > 0 && instant.isBefore(days[low - 1].end)) {
+      return days[low - 1].date;
+    }
+    final start = studyDayStart(instant, offsetAt);
+    final date = studyDateOf(start, offsetAt);
+    days.insert(low, (
+      start: start,
+      end: studyDayEnd(start, offsetAt),
+      date: date,
+    ));
+    return date;
+  };
+}
+
+/// When the study day of [date] starts, in the time zone [offsetAt] gives.
+DateTime studyDayOn(DateTime date, [UtcOffsetAt offsetAt = localOffsetAt]) =>
+    _startOn(date, offsetAt);
 
 /// The [studyDayStartHour] o'clock of the calendar [date] in the time zone
 /// [offsetAt] gives, read again at the instant it names so that a change of
@@ -185,7 +250,7 @@ final class StudyDay {
 }
 
 /// The cards a session studies, as [selectQueue] selects them.
-final class SelectedQueue {
+final class SelectedQueue<C extends DatedCard> {
   const SelectedQueue(
     this.cards, {
     required this.fresh,
@@ -195,14 +260,14 @@ final class SelectedQueue {
 
   /// The due cards the day takes, then as many new ones as it has left, oldest
   /// first. In a backlog the due cards come earliest due first.
-  final List<Card> cards;
+  final List<C> cards;
 
   /// How many of [cards], the last ones, are new.
   final int fresh;
 
   /// The due cards that wait for a later day ([StudyDay.waiting]), earliest
   /// due first.
-  final List<Card> waiting;
+  final List<C> waiting;
 
   /// Whether the decks are in backlog.
   final bool backlog;
@@ -228,12 +293,12 @@ double dailyLoad(Iterable<CardState> states) {
 /// with no state as [day] has left, oldest first by creation time. The cards
 /// are in backlog when more than [backlogDays] of [dailyLoad] are due, waiting
 /// or not: the due cards then come earliest due first, ties in the order read.
-SelectedQueue selectQueue(
-  List<Card> cards,
+SelectedQueue<C> selectQueue<C extends DatedCard>(
+  List<C> cards,
   Map<CardId, CardState> states,
   StudyDay day,
 ) {
-  final due = <({int position, Card card, DateTime due})>[];
+  final due = <({int position, C card, DateTime due})>[];
   final reviewed = <CardState>[];
   for (final (position, card) in cards.indexed) {
     final state = states[card.id];
@@ -269,7 +334,10 @@ SelectedQueue selectQueue(
 /// The cards of [cards] with no stored state in [states], oldest first by
 /// creation time, ties in the order read: the order the day's new cards are
 /// taken in, and those past them.
-List<Card> newCards(List<Card> cards, Map<CardId, CardState> states) {
+List<C> newCards<C extends DatedCard>(
+  List<C> cards,
+  Map<CardId, CardState> states,
+) {
   final fresh = [
     for (final (position, card) in cards.indexed)
       if (!states.containsKey(card.id)) (position: position, card: card),
@@ -291,7 +359,7 @@ List<Card> newCards(List<Card> cards, Map<CardId, CardState> states) {
 /// earlier due cards still come first. Each draw picks the card for the next
 /// place from those of its run not yet placed, the first of them on a draw of
 /// 0, so an all-zero [random] keeps [queue]'s order.
-List<Card> orderQueue(SelectedQueue queue, Random random) {
+List<C> orderQueue<C extends DatedCard>(SelectedQueue<C> queue, Random random) {
   final ordered = List.of(queue.cards);
   final due = ordered.length - queue.fresh;
   final run = queue.backlog ? backlogBucketSize : max(due, 1);
@@ -313,48 +381,6 @@ List<Card> orderQueue(SelectedQueue queue, Random random) {
 void reinsert(List<Card> queue, Card card, Random random) {
   final gap = reshowGapMin + random.nextInt(reshowGapMax - reshowGapMin + 1);
   queue.insert(min(gap, queue.length), card);
-}
-
-/// How many study days in a row hold an answer: counted back from the day
-/// holding [now] when it holds one, otherwise from the day before, so a day
-/// not yet studied breaks nothing until it ends. [answers] are the answers
-/// given at or after [since], the start of a study day, and [daysBefore] how
-/// many days in a row before [since] hold one.
-int streak(
-  Iterable<DateTime> answers,
-  DateTime now, {
-  required DateTime since,
-  required int daysBefore,
-  UtcOffsetAt offsetAt = localOffsetAt,
-}) {
-  final days = {for (final answer in answers) studyDayStart(answer, offsetAt)};
-  var day = studyDayStart(now, offsetAt);
-  if (!days.contains(day)) day = studyDayBefore(day, offsetAt);
-  var count = 0;
-  while (!day.isBefore(since) && days.contains(day)) {
-    count++;
-    day = studyDayBefore(day, offsetAt);
-  }
-  return day.isBefore(since) ? count + daysBefore : count;
-}
-
-/// How many study days in a row before the one starting at [dayStart] hold
-/// an answer. Each day is one read through [latestBefore] of the latest
-/// answer before the day ends; the walk stops at the first day without one.
-Future<int> studyDaysBefore(
-  DateTime dayStart,
-  Future<DateTime?> Function(DateTime end) latestBefore, [
-  UtcOffsetAt offsetAt = localOffsetAt,
-]) async {
-  var end = dayStart;
-  var count = 0;
-  while (true) {
-    final start = studyDayBefore(end, offsetAt);
-    final latest = await latestBefore(end);
-    if (latest == null || latest.isBefore(start)) return count;
-    count++;
-    end = start;
-  }
 }
 
 /// The start of the study day before the one starting at [dayStart].

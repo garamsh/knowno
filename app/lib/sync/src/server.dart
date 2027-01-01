@@ -46,12 +46,41 @@ abstract interface class SyncServer {
   Future<void> pushCards(UserId owner, List<CardRow> rows);
   Future<void> pushCardMemories(UserId owner, List<CardMemoryRow> rows);
 
+  Future<List<Pulled<StudyGoalRow>>> pullStudyGoals(
+    UserId owner,
+    int after,
+    int limit,
+  );
+
+  /// Merges [rows] into [owner]'s study goals, and answers the days the server
+  /// took: one that has begun in no time zone is left out, and refuses none.
+  Future<Set<String>> pushStudyGoals(UserId owner, List<StudyGoalRow> rows);
+
   /// [owner]'s study settings, or null while [owner] has set none.
   Future<StudySettingsRow?> pullStudySettings(UserId owner);
 
   /// Stores [row] as [owner]'s study settings where the server's are older or
   /// absent; the later edit wins, as a review's rating does.
   Future<void> pushStudySettings(UserId owner, StudySettingsRow row);
+
+  /// [owner]'s picked study time, or null while [owner] has picked none.
+  Future<StudyTimeChoiceRow?> pullStudyTimeChoice(UserId owner);
+
+  /// Stores [row] as [owner]'s picked study time where the server's is older or
+  /// absent; the later pick wins. A pick the server does not allow, such as one
+  /// made before it opens to the account, is refused as [SyncRefused].
+  Future<void> pushStudyTimeChoice(UserId owner, StudyTimeChoiceRow row);
+
+  /// Whether exam mode is open to [owner].
+  Future<bool> examModeOpen(UserId owner);
+
+  /// [owner]'s exam, or null while [owner] has saved none.
+  Future<ExamRow?> pullExam(UserId owner);
+
+  /// Stores [row] as [owner]'s exam where the server's is older or absent; the
+  /// later edit wins. A change the server does not allow, such as turning it
+  /// on without a paid plan, is refused as [SyncRefused].
+  Future<void> pushExam(UserId owner, ExamRow row);
 
   /// Inserts [rows] as [owner]'s. A review the server already holds keeps
   /// every column but its rating and edit time, which take the pushed ones

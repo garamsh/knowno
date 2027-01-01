@@ -18,11 +18,24 @@ import 'fixtures.dart';
 /// throws an error that is not a `StudyFailure`.
 class _FirstCallBreaks implements Scheduler {
   @override
-  DateTime? reshowAt(
+  Future<List<StudiedCard>> studyAhead(
+    List<CardState?> cards,
+    Model model, {
+    required DateTime at,
+    required DateTime until,
+    required DateTime dayEnd,
+    required double misses,
+    required int before,
+  }) => throw UnimplementedError('sessions read no days ahead');
+
+  @override
+  DayRepeat? repeatAt(
     CardState? before,
-    List<({Answer answer, DateTime at})> answers,
-    List<ScheduleModelRow> models,
-  ) => null;
+    List<GivenAnswer> answers,
+    List<ScheduleModelRow> models, {
+    required DateTime dayStart,
+    required DateTime dayEnd,
+  }) => null;
 
   @override
   Future<List<CardState>> history(
@@ -57,11 +70,24 @@ class _FirstCallBreaks implements Scheduler {
 /// review waits for it to be let go.
 class _HeldScheduler implements Scheduler {
   @override
-  DateTime? reshowAt(
+  Future<List<StudiedCard>> studyAhead(
+    List<CardState?> cards,
+    Model model, {
+    required DateTime at,
+    required DateTime until,
+    required DateTime dayEnd,
+    required double misses,
+    required int before,
+  }) => throw UnimplementedError('sessions read no days ahead');
+
+  @override
+  DayRepeat? repeatAt(
     CardState? before,
-    List<({Answer answer, DateTime at})> answers,
-    List<ScheduleModelRow> models,
-  ) => null;
+    List<GivenAnswer> answers,
+    List<ScheduleModelRow> models, {
+    required DateTime dayStart,
+    required DateTime dayEnd,
+  }) => null;
 
   @override
   Future<List<CardState>> history(

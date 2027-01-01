@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../l10n/app_localizations.dart';
 import 'app_button.dart';
+import 'app_icon.dart';
 import 'theme.dart';
 import 'word_break.dart';
 
@@ -22,7 +23,8 @@ Future<T?> showAppSheet<T>(
   builder: builder,
 );
 
-/// The app's sheet: a drag handle, a [title], an optional [body] in one or
+/// The app's sheet: a drag handle, or with [onClose] a close button beside
+/// the title in its place, a [title], an optional [body] in one or
 /// two sentences, optional [content], and [actions] pinned at the bottom
 /// above the keyboard, full width, with the primary one last.
 ///
@@ -36,6 +38,9 @@ class AppSheet extends StatelessWidget {
     this.body,
     this.content,
     this.actions = const [],
+    this.onClose,
+    this.compact = false,
+    this.maxScale,
   });
 
   final String title;
@@ -48,19 +53,47 @@ class AppSheet extends StatelessWidget {
   final Widget? content;
   final List<Widget> actions;
 
+  /// What the close button does; null for a sheet that has none.
+  final VoidCallback? onClose;
+
+  /// Whether the gaps close, for a sheet to stand lower on a small screen.
+  final bool compact;
+
+  /// The most the title and the actions grow with the text size, so that
+  /// they leave [content] its room; null where they take the whole size.
+  final double? maxScale;
+
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final body = this.body;
     final content = this.content;
+    final onClose = this.onClose;
+    Widget held(Widget child) => switch (maxScale) {
+      null => child,
+      final most => MediaQuery.withClampedTextScaling(
+        maxScaleFactor: most,
+        child: child,
+      ),
+    };
+    final heading = Semantics(
+      header: true,
+      child: held(
+        Text(
+          keepWords(title),
+          semanticsLabel: title,
+          style: titleWritten ? AppType.deckName : AppType.title,
+        ),
+      ),
+    );
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(
+          padding: EdgeInsets.fromLTRB(
             AppSpace.gutter,
-            AppSpace.s12,
+            compact ? AppSpace.s4 : AppSpace.s12,
             AppSpace.gutter,
             AppSpace.s16,
           ),
@@ -68,33 +101,39 @@ class AppSheet extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(
-                child: Container(
-                  width: AppSize.handle.width,
-                  height: AppSize.handle.height,
-                  decoration: ShapeDecoration(
-                    color: colors.edge,
-                    shape: const StadiumBorder(),
+              if (onClose == null) ...[
+                Center(
+                  child: Container(
+                    width: AppSize.handle.width,
+                    height: AppSize.handle.height,
+                    decoration: ShapeDecoration(
+                      color: colors.edge,
+                      shape: const StadiumBorder(),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: AppSpace.s20),
+                const SizedBox(height: AppSpace.s20),
+              ],
               Flexible(
                 child: SingleChildScrollView(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: AppSpace.s8,
+                    spacing: compact ? AppSpace.s4 : AppSpace.s8,
                     children: [
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          keepWords(title),
-                          semanticsLabel: title,
-                          style: titleWritten
-                              ? AppType.deckName
-                              : AppType.title,
+                      if (onClose == null)
+                        heading
+                      else
+                        Row(
+                          children: [
+                            Expanded(child: heading),
+                            IconButton(
+                              tooltip: MaterialLocalizations.of(context)
+                                  .closeButtonTooltip,
+                              onPressed: onClose,
+                              icon: const AppIcon(AppGlyph.close),
+                            ),
+                          ],
                         ),
-                      ),
                       if (body != null)
                         Text(
                           keepWords(body),
@@ -104,7 +143,7 @@ class AppSheet extends StatelessWidget {
                           ),
                         ),
                       if (content != null) ...[
-                        const SizedBox(height: AppSpace.s8),
+                        if (!compact) const SizedBox(height: AppSpace.s8),
                         content,
                       ],
                     ],
@@ -112,11 +151,11 @@ class AppSheet extends StatelessWidget {
                 ),
               ),
               if (actions.isNotEmpty) ...[
-                const SizedBox(height: AppSpace.s24),
+                SizedBox(height: compact ? AppSpace.s12 : AppSpace.s24),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: AppSpace.s8,
-                  children: actions,
+                  children: actions.map(held).toList(),
                 ),
               ],
             ],

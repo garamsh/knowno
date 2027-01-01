@@ -1,7 +1,18 @@
 @import "tailwindcss";
 @import "./admin.css";
+@import "./covers.css";
+@import "./icons.css";
+@import "./home-scene.css";
+@import "./home-grass.css";
 
 /* The tokens of app/lib/design/theme.dart (docs/architecture/design/theme.md), light first. */
+/* The intro page's amber and the ink on it, the same in both themes as its drawing has them, so no
+   `--color-*` token of the theme (ADR 0383). */
+:root {
+  --intro-amber: #ffe9a8;
+  --intro-amber-ink: #13224a;
+}
+
 @theme {
   --color-ground: #eef3ff;
   --color-surface: #ffffff;
@@ -17,15 +28,22 @@
   --color-muted: #44527a;
   --color-hairline: #dce5fd;
   --color-outline: #c9d6fb;
+  --color-line: #c9d6fb;
+  --color-line-on-tint: #a9bcf3;
+  --color-notice: #ffffff;
+  --color-notice-line: #c9d6fb;
+  --color-notice-button: #dce5fd;
+  --color-on-notice-button: #2547d0;
   --color-brand-tint: #dce5fd;
-  --color-hatch: #eef2fc;
-  --color-hatch-stripe: #e2e8f8;
+  --color-hidden: #dfe8ff;
+  --color-hidden-box: #c1d0fa;
   --color-hero: #2547d0;
   --color-on-hero: #ffffff;
   --color-on-hero-edge: #c9d6fb;
   --color-hero-button: #ffffff;
   --color-on-hero-button: #2547d0;
   --color-bar: #ffffff;
+  --color-quiet-icon: #8492be;
   --color-scrim: #00000066;
   --color-brand: #2547d0;
   --color-know: #14683f;
@@ -34,14 +52,14 @@
   --color-dont-know-text: #a3202f;
   --color-dont-know-edge: #7a1622;
   --color-on-dont-know-text: #ffffff;
+  --color-know-line: #1d8a54;
+  --color-dont-know-line: #d4483a;
   --color-shadow: #13224a;
-  --color-chart-quiet: #6f86d9;
-  --color-recall-strong: #1e9e6a;
-  --color-recall-fair: #f5b731;
-  --color-recall-fading: #e8516a;
-  --color-heat-0: #e3e9f8;
-  --color-heat-1: #aabef3;
-  --color-heat-2: #7d98ea;
+  --color-progress-learning: #a9bdf7;
+  --color-progress-new: #dce5fd;
+  --color-heat-0: #e9eefb;
+  --color-heat-1: #c3d1fb;
+  --color-heat-2: #7f9bef;
   --color-heat-3: #2547d0;
   --color-tint-amber: #ffe9a8;
   --color-tint-green: #bff0dc;
@@ -50,13 +68,23 @@
   --color-on-dont-know-tint: #a3202f;
   /* 홈's today dot, the mascot's coral, and its label darkened to 4.5:1 on the ground. */
   --color-today-mark: #fb7262;
-  --color-today-text: #c2412f;
-  --color-deck-blue: #dce6ff;
-  --color-deck-sky: #e0f0fa;
+  --color-today-text: #8a2114;
+  --color-day-full: #2547d0;
+  --color-day-check: #ffffff;
+  --color-day-empty: #f4faf3;
+  --color-day-part: #8fa9f2;
+  --color-day-ring: #4a69dc;
+  --color-day-text: #26325c;
+  --color-today-ring: #cf4434;
+  --color-streak-number: #2140c0;
   --color-deck-peach: #ffe3dc;
-  --color-deck-amber: #ffe9a8;
-  --color-deck-slate: #e3e8f2;
-  --color-deck-sand: #f2ead8;
+  --color-plain: #ffffff;
+  --color-on-plain: #17181a;
+  --color-plain-muted: #63666c;
+  --color-plain-line: #e3e4e6;
+  --color-settings-ground: #f4f4f5;
+  --color-settings-group: #ffffff;
+  --color-settings-chevron: #b4b7bc;
 
   /* Google's button (GoogleButtonStyle in app/lib/account/src/google_button.dart): its guidelines' colours, not the brand's. */
   --color-google-fill: #ffffff;
@@ -68,9 +96,12 @@
   --radius-previous: 28px;
   --radius-row: 22px;
   --radius-group: 28px;
+  --radius-settings-group: 14px;
   --radius-button: 24px;
   --radius-chip: 16px;
   --radius-field: 18px;
+  --radius-cover: 14px;
+  --radius-bar: 28px;
   --radius-panel: 40px;
 
   /* The type scale of AppType in theme.dart: size, line height, weight and tracking. */
@@ -93,6 +124,12 @@
   --text-hero-figure: 58px;
   --text-hero-figure--line-height: 68px;
   --text-hero-figure--font-weight: 800;
+  --text-hero-title: 40px;
+  --text-hero-title--line-height: 50px;
+  --text-hero-title--font-weight: 800;
+  --text-hero-words: 44px;
+  --text-hero-words--line-height: 68px;
+  --text-hero-words--font-weight: 800;
   --text-headline: 20px;
   --text-headline--line-height: 28px;
   --text-headline--font-weight: 800;
@@ -108,6 +145,9 @@
   --text-button: 23px;
   --text-button--line-height: 28px;
   --text-button--font-weight: 800;
+  --text-note: 15px;
+  --text-note--line-height: 22px;
+  --text-note--font-weight: 500;
   --text-secondary: 13px;
   --text-secondary--line-height: 18px;
   --text-secondary--font-weight: 400;
@@ -120,10 +160,26 @@
   --text-micro: 13px;
   --text-micro--line-height: 18px;
   --text-micro--font-weight: 400;
+  --text-lead: 17px;
+  --text-lead--line-height: 25px;
+  --text-lead--font-weight: 500;
+  --text-offer: 14px;
+  --text-offer--line-height: 20px;
+  --text-offer--font-weight: 600;
+  --text-count: 16px;
+  --text-count--line-height: 20px;
+  --text-count--font-weight: 500;
   --text-front: 42px;
-  --text-front--line-height: 46px;
+  --text-front--line-height: 50px;
   --text-front--font-weight: 800;
   --text-front--letter-spacing: -0.6px;
+  --text-previous-front: 30px;
+  --text-previous-front--line-height: 38px;
+  --text-previous-front--font-weight: 800;
+  --text-previous-front--letter-spacing: -0.6px;
+  --text-previous-back: 19px;
+  --text-previous-back--line-height: 28px;
+  --text-previous-back--font-weight: 500;
   --text-back: 20px;
   --text-back--line-height: 28px;
   --text-back--font-weight: 600;
@@ -136,7 +192,7 @@
   --text-card-body: 17px;
   --text-card-body--line-height: 27px;
   --text-card-body--font-weight: 500;
-  /* The intro page's alone (ADR 0307), in Pretendard: each grows with the window between a phone's
+  /* The intro page's alone (ADR 0383), in Pretendard: each grows with the window between a phone's
      size and a wide screen's, in rem so that the browser's text size moves it. */
   --text-intro-title: clamp(2.875rem, 1.25rem + 3.85vw, 5.875rem);
   --text-intro-title--line-height: 1.2;
@@ -152,6 +208,21 @@
   --text-intro-action: clamp(1.25rem, 1.125rem + 0.52vw, 1.75rem);
   --text-intro-action--line-height: 1.3;
   --text-intro-action--font-weight: 800;
+
+  /* 설정's own three sizes and the bar's title (AppType.settings*, ADR 0369). */
+  --text-settings-title: 28px;
+  --text-settings-title--line-height: 36px;
+  --text-settings-title--font-weight: 700;
+  --text-settings-bar: 17px;
+  --text-settings-bar--line-height: 24px;
+  --text-settings-bar--font-weight: 600;
+  --text-settings-row: 17px;
+  --text-settings-row--line-height: 24px;
+  --text-settings-row--font-weight: 400;
+  --text-settings-note: 14px;
+  --text-settings-note--line-height: 21px;
+  --text-settings-note--font-weight: 400;
+
   /* Google's button label, GoogleButtonStyle.labelStyle. */
   --text-google: 14px;
   --text-google--line-height: 20px;
@@ -168,12 +239,21 @@
   --spacing-cta: 64px;
   --spacing-button: 64px;
   --spacing-field: 50px;
+  --spacing-settings-row: 54px;
+  --spacing-settings-account: 84px;
+  --spacing-avatar: 50px;
   --spacing-search: 48px;
   --spacing-tap-target: 44px;
-  --spacing-deck-tile: 46px;
+  --spacing-cover: 56px;
+  --spacing-cover-preview: 96px;
+  --spacing-cover-choice: 62px;
+  --spacing-header-button: 48px;
+  --spacing-flat-button: 56px;
+  --spacing-bar: 48px;
+  --spacing-card-row: 52px;
+  --spacing-large-photo-min: 240px;
   --spacing-listed-photo: 96px;
   --spacing-small-icon: 18px;
-  --spacing-mascot-medium: 96px;
   --spacing-mascot-guide: 64px;
   --spacing-progress: 10px;
   --spacing-stacked-lockup-width: 150px;
@@ -196,6 +276,9 @@
   --container-list: 560px;
   --container-study: 720px;
   --container-content: 1040px;
+  /* The making of cards: one column while they are made, and the photo beside the cards made. */
+  --container-making: 600px;
+  --container-made: 1200px;
   /* Both sign-in buttons: the widest Apple's script draws its button (appleid.auth.js 1.5.7). */
   --container-sign-in: 375px;
 
@@ -364,6 +447,8 @@
   /* AppShadow: a card and a row on their edges, hard offsets with no blur. */
   --shadow-card: 0 var(--spacing-edge-card) 0 var(--color-edge);
   --shadow-row: 0 var(--spacing-edge-row) 0 var(--color-edge);
+  /* What floats over the page, a menu or a notice, and is no solid object on an edge. */
+  --shadow-raised: 0 4px 16px color-mix(in srgb, var(--color-shadow) 18%, transparent);
 }
 
 /* Tailwind's dark: variant follows the same choice as the colours. */
@@ -377,6 +462,20 @@
     }
   }
 }
+
+/*
+ * A window short for its text, as at a large browser zoom, where what stands over a scrolling list
+ * would leave it no room; and one of a few lines.
+ */
+@custom-variant short {
+  @media (max-height: 32rem), (max-height: 40rem) and (max-width: 19rem) {
+    @slot;
+  }
+}
+@custom-variant tiny (@media (max-height: 20rem));
+/* A small phone, on which 홈 would put "공부하기" under the tab bar (ADR 0379). A window narrower
+   than any phone is a zoomed one, where 홈 scrolls whatever its spacing and keeps the whole one. */
+@custom-variant low (@media (max-height: 40rem) and (min-width: 320px));
 
 @theme inline {
   --font-sans: var(--font-pretendard), ui-sans-serif, system-ui, sans-serif;
@@ -409,16 +508,6 @@
   font-family: var(--font-display);
 }
 
-/* The card list's one mark for what study hides until the reveal (AppHatch in theme.dart): stripes
-   of hatch-stripe 6 px wide every 12 px across them, running up to the right, over hatch. */
-@utility hatch {
-  background-image: repeating-linear-gradient(
-    135deg,
-    var(--color-hatch) 0 6px,
-    var(--color-hatch-stripe) 6px 12px
-  );
-}
-
 /* A text field's padding, as AppTextField's contentPadding: 16 across, and down the field's
    height past one line of body text, halved. */
 @utility field-padding {
@@ -444,15 +533,22 @@
     --color-muted: #b3bedc;
     --color-hairline: #34405f;
     --color-outline: #34405f;
+    --color-line: #4a587d;
+    --color-line-on-tint: #6377a6;
+    --color-notice: #34405f;
+    --color-notice-line: #5a6a95;
+    --color-notice-button: #4b5a85;
+    --color-on-notice-button: #dce8ff;
     --color-brand-tint: #34405f;
-    --color-hatch: #2b3757;
-    --color-hatch-stripe: #354262;
+    --color-hidden: #3a4c7e;
+    --color-hidden-box: #4e66a3;
     --color-hero: #1a2f78;
     --color-on-hero: #ffffff;
-    --color-on-hero-edge: #4a78d6;
-    --color-hero-button: #8ab4ff;
-    --color-on-hero-button: #0d1424;
+    --color-on-hero-edge: #c9d6fb;
+    --color-hero-button: #ffffff;
+    --color-on-hero-button: #2547d0;
     --color-bar: #2c3a60;
+    --color-quiet-icon: #7f8dba;
     --color-scrim: #00000099;
     --color-brand: #1a2f78;
     --color-know: #8ce6bc;
@@ -461,14 +557,14 @@
     --color-dont-know-text: #ffa8ba;
     --color-dont-know-edge: #d97c92;
     --color-on-dont-know-text: #1d1833;
+    --color-know-line: #55b784;
+    --color-dont-know-line: #ff9c8c;
     --color-shadow: #000000;
-    --color-chart-quiet: #6890e2;
-    --color-recall-strong: #4fd69c;
-    --color-recall-fair: #f7c64f;
-    --color-recall-fading: #ff7f96;
-    --color-heat-0: #2c3858;
-    --color-heat-1: #365292;
-    --color-heat-2: #5578c9;
+    --color-progress-learning: #5571b8;
+    --color-progress-new: #46557f;
+    --color-heat-0: #2c3859;
+    --color-heat-1: #3e5490;
+    --color-heat-2: #5f82cf;
     --color-heat-3: #8ab4ff;
     --color-tint-amber: #4a3b1e;
     --color-tint-green: #1f5a44;
@@ -476,13 +572,23 @@
     --color-on-know-tint: #8ce6bc;
     --color-on-dont-know-tint: #ffa8ba;
     --color-today-mark: #fb7262;
-    --color-today-text: #ff9c8c;
-    --color-deck-blue: #2c3a66;
-    --color-deck-sky: #1d3a50;
+    --color-today-text: #ffb3a6;
+    --color-day-full: #8ab4ff;
+    --color-day-check: #10204a;
+    --color-day-empty: #101c2e;
+    --color-day-part: #4c6bbe;
+    --color-day-ring: #7d9fee;
+    --color-day-text: #d5def5;
+    --color-today-ring: #ff9c8c;
+    --color-streak-number: #9cc0ff;
     --color-deck-peach: #4a3330;
-    --color-deck-amber: #4a3b1e;
-    --color-deck-slate: #323b52;
-    --color-deck-sand: #433c30;
+    --color-plain: #121315;
+    --color-on-plain: #f2f3f4;
+    --color-plain-muted: #a4a8af;
+    --color-plain-line: #303338;
+    --color-settings-ground: #121315;
+    --color-settings-group: #1d1f22;
+    --color-settings-chevron: #6c7077;
     --color-google-fill: #131314;
     --color-google-stroke: #8e918f;
     --color-google-label: #e3e3e3;
@@ -504,15 +610,22 @@
   --color-muted: #b3bedc;
   --color-hairline: #34405f;
   --color-outline: #34405f;
+  --color-line: #4a587d;
+  --color-line-on-tint: #6377a6;
+  --color-notice: #34405f;
+  --color-notice-line: #5a6a95;
+  --color-notice-button: #4b5a85;
+  --color-on-notice-button: #dce8ff;
   --color-brand-tint: #34405f;
-  --color-hatch: #2b3757;
-  --color-hatch-stripe: #354262;
+  --color-hidden: #3a4c7e;
+  --color-hidden-box: #4e66a3;
   --color-hero: #1a2f78;
   --color-on-hero: #ffffff;
-  --color-on-hero-edge: #4a78d6;
-  --color-hero-button: #8ab4ff;
-  --color-on-hero-button: #0d1424;
+  --color-on-hero-edge: #c9d6fb;
+  --color-hero-button: #ffffff;
+  --color-on-hero-button: #2547d0;
   --color-bar: #2c3a60;
+  --color-quiet-icon: #7f8dba;
   --color-scrim: #00000099;
   --color-brand: #1a2f78;
   --color-know: #8ce6bc;
@@ -521,14 +634,14 @@
   --color-dont-know-text: #ffa8ba;
   --color-dont-know-edge: #d97c92;
   --color-on-dont-know-text: #1d1833;
+  --color-know-line: #55b784;
+  --color-dont-know-line: #ff9c8c;
   --color-shadow: #000000;
-  --color-chart-quiet: #6890e2;
-  --color-recall-strong: #4fd69c;
-  --color-recall-fair: #f7c64f;
-  --color-recall-fading: #ff7f96;
-  --color-heat-0: #2c3858;
-  --color-heat-1: #365292;
-  --color-heat-2: #5578c9;
+  --color-progress-learning: #5571b8;
+  --color-progress-new: #46557f;
+  --color-heat-0: #2c3859;
+  --color-heat-1: #3e5490;
+  --color-heat-2: #5f82cf;
   --color-heat-3: #8ab4ff;
   --color-tint-amber: #4a3b1e;
   --color-tint-green: #1f5a44;
@@ -536,13 +649,23 @@
   --color-on-know-tint: #8ce6bc;
   --color-on-dont-know-tint: #ffa8ba;
   --color-today-mark: #fb7262;
-  --color-today-text: #ff9c8c;
-  --color-deck-blue: #2c3a66;
-  --color-deck-sky: #1d3a50;
+  --color-today-text: #ffb3a6;
+  --color-day-full: #8ab4ff;
+  --color-day-check: #10204a;
+  --color-day-empty: #101c2e;
+  --color-day-part: #4c6bbe;
+  --color-day-ring: #7d9fee;
+  --color-day-text: #d5def5;
+  --color-today-ring: #ff9c8c;
+  --color-streak-number: #9cc0ff;
   --color-deck-peach: #4a3330;
-  --color-deck-amber: #4a3b1e;
-  --color-deck-slate: #323b52;
-  --color-deck-sand: #433c30;
+  --color-plain: #121315;
+  --color-on-plain: #f2f3f4;
+  --color-plain-muted: #a4a8af;
+  --color-plain-line: #303338;
+  --color-settings-ground: #121315;
+  --color-settings-group: #1d1f22;
+  --color-settings-chevron: #6c7077;
   --color-google-fill: #131314;
   --color-google-stroke: #8e918f;
   --color-google-label: #e3e3e3;
@@ -569,7 +692,8 @@
   }
 }
 
-/* A solid object's edge belongs to it alone: a control inside a card inherits none. */
+/* An edge says that the thing is pressed: a card, a group and a row that only tell have none
+   (ADR 0349). It belongs to its object alone: a control inside another inherits none. */
 @property --edge {
   syntax: "<length>";
   inherits: false;
@@ -591,21 +715,21 @@
     @apply not-disabled:hover:bg-[linear-gradient(var(--state-layer),var(--state-layer))] not-disabled:active:bg-[linear-gradient(var(--state-layer),var(--state-layer))];
   }
 
-  .rounded-card.bg-surface,
-  .rounded-group.bg-surface,
-  .rounded-previous.bg-surface,
   .rounded-button.bg-surface,
   .rounded-button.bg-brand-tint {
     --edge: var(--spacing-edge-card);
     --edge-colour: var(--color-edge);
   }
-  .rounded-row.bg-surface {
+  .pressable.rounded-row.bg-surface {
     --edge: var(--spacing-edge-row);
     --edge-colour: var(--color-edge);
   }
   .rounded-button.bg-primary {
     --edge: var(--spacing-edge-button);
     --edge-colour: var(--color-primary-edge);
+  }
+  .rounded-button.bg-primary:disabled {
+    --edge: 0px;
   }
   .rounded-button.bg-hero-button {
     --edge: var(--spacing-edge-button);
@@ -662,6 +786,33 @@
     transform: translate(var(--glance-x, 0px), var(--glance-y, 0px));
     transition: transform 260ms cubic-bezier(0.3, 0.7, 0.3, 1);
   }
+  /* One played with (ADR 0341): use-mascot-play.ts sets data-mood and the --play and --look
+     lengths frame by frame. The feet stay on the ground but for a hop, the body gives and leans
+     between them, and the face shifts over the body. */
+  .mascot .hop {
+    transform: translateY(var(--play-rise, 0px));
+  }
+  .mascot :is([data-part="body"], [data-part="face"]) {
+    transform-box: view-box;
+    transform-origin: 512px 958px;
+    transform: skewX(var(--play-lean, 0deg)) scale(var(--play-width, 1), var(--play-height, 1))
+      translate(var(--play-face-x, 0px), var(--play-face-y, 0px));
+  }
+  .mascot [data-part="body"] {
+    --play-face-x: 0px;
+    --play-face-y: 0px;
+  }
+  .mascot[data-mood] .pupil {
+    translate: var(--look-x, 0px) var(--look-y, 0px);
+  }
+  .mascot[data-mood="surprised"] .eye {
+    transform: scale(1.12);
+  }
+  .mascot[data-mood="still"] [data-moods]:not([data-moods~="still"]),
+  .mascot[data-mood="smiling"] [data-moods]:not([data-moods~="smiling"]),
+  .mascot[data-mood="surprised"] [data-moods]:not([data-moods~="surprised"]) {
+    display: none;
+  }
   .mascot[data-motion="full"] .breath {
     animation: mascot-breath 3s ease-in-out infinite;
   }
@@ -670,24 +821,6 @@
   }
   .mascot[data-motion="full"][data-expression="sleepy"] .zz {
     animation: mascot-zz 4.2s ease-in-out infinite;
-  }
-  /* The happy one wobbles about the foot of its tilted body's box, its ground ticks outside the
-     group, and each arm swings about its own shoulder, the right one the other way. */
-  .mascot[data-motion="full"][data-expression="happy"] .breath {
-    transform-origin: 502.8px 860.8px;
-    animation: mascot-wobble 1.8s infinite;
-  }
-  .mascot[data-motion="full"][data-expression="happy"] .arms > path {
-    transform-box: fill-box;
-    animation: mascot-wobble-arm 1.8s infinite;
-  }
-  .mascot[data-motion="full"][data-expression="happy"] .arms > path:first-child {
-    --arm: 1;
-    transform-origin: 92% 79%;
-  }
-  .mascot[data-motion="full"][data-expression="happy"] .arms > path:last-child {
-    --arm: -1;
-    transform-origin: 8% 79%;
   }
 }
 @keyframes mascot-breath {
@@ -698,61 +831,6 @@
 @keyframes mascot-breath-deep {
   50% {
     transform: scale(1.02, 0.97);
-  }
-}
-@keyframes mascot-wobble {
-  0% {
-    transform: scale(1, 1);
-    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
-  }
-  11% {
-    transform: scale(1.12, 0.85);
-    animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1.25);
-  }
-  26% {
-    transform: scale(0.91, 1.11);
-    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
-  }
-  37% {
-    transform: scale(1.06, 0.95);
-    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
-  }
-  46% {
-    transform: scale(0.97, 1.03);
-    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
-  }
-  54% {
-    transform: scale(1.015, 0.99);
-    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
-  }
-  61%,
-  100% {
-    transform: scale(1, 1);
-  }
-}
-@keyframes mascot-wobble-arm {
-  0% {
-    transform: rotate(0deg);
-    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
-  }
-  12% {
-    transform: rotate(calc(var(--arm) * -10deg));
-    animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1.3);
-  }
-  28% {
-    transform: rotate(calc(var(--arm) * 14deg));
-    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
-  }
-  40% {
-    transform: rotate(calc(var(--arm) * -4deg));
-    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
-  }
-  52% {
-    transform: rotate(calc(var(--arm) * 2deg));
-  }
-  62%,
-  100% {
-    transform: rotate(0deg);
   }
 }
 @keyframes mascot-zz {
@@ -768,4 +846,127 @@
     opacity: 0;
     transform: translate(10px, -40px);
   }
+}
+
+/* 홈's scene (ADR 0327): each cloud and tree fades in once it has its place, and then drifts 10 px
+   to either side or leans 1.5 degrees about its foot, out and back over its own --scene-period
+   from the middle, as a sine does. Under reduce motion they stand in the middle. */
+@media (prefers-reduced-motion: no-preference) {
+  .scene-cloud,
+  .scene-tree {
+    animation:
+      scene-in 300ms ease-out,
+      var(--scene-move) calc(var(--scene-period) / 2) cubic-bezier(0.37, 0, 0.63, 1)
+        calc(var(--scene-period) / -4) infinite alternate;
+  }
+  .scene-cloud {
+    --scene-move: scene-drift;
+  }
+  .scene-tree {
+    --scene-move: scene-lean;
+  }
+}
+@keyframes scene-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes scene-drift {
+  from {
+    transform: translateX(-10px);
+  }
+  to {
+    transform: translateX(10px);
+  }
+}
+@keyframes scene-lean {
+  from {
+    transform: rotate(-1.5deg);
+  }
+  to {
+    transform: rotate(1.5deg);
+  }
+}
+
+/* Today met as a session finishes (ADR 0351), as the phone draws it: its circle fills for 500 ms,
+   its check comes over it for 200 ms with the new count, the grass grows from the day before's for
+   800 ms, and then the lines under them show. 홈 plays it too, after --met-lead (ADR 0380). Under
+   reduce motion all are as they end. */
+.met-count-before {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .met-fill {
+    animation: met-fill 500ms ease-in-out var(--met-lead, 0ms) backwards;
+  }
+  .met-check {
+    animation: met-hidden 200ms linear calc(500ms + var(--met-lead, 0ms)) backwards;
+  }
+  .met-line {
+    animation: met-hidden 200ms linear calc(1500ms + var(--met-lead, 0ms)) backwards;
+  }
+  .grass-grows {
+    animation: grass-grows 800ms ease-in-out calc(700ms + var(--met-lead, 0ms)) backwards;
+  }
+  .grass-shade-grows {
+    animation: grass-shade-grows 800ms ease-in-out calc(700ms + var(--met-lead, 0ms)) backwards;
+  }
+  .met-count {
+    animation: met-hidden 500ms step-end var(--met-lead, 0ms) backwards;
+  }
+  .met-count-before {
+    animation: met-shown 500ms step-end var(--met-lead, 0ms) backwards;
+  }
+  .met-name {
+    animation: met-name 500ms step-end var(--met-lead, 0ms) backwards;
+  }
+}
+/* A served 홈 about to move keeps its streak back until it can draw its start; 3 s at most. */
+[data-goal-hold] [aria-labelledby="streak-title"] {
+  animation: met-hidden 3s step-end;
+}
+@keyframes met-fill {
+  from {
+    transform: translateY(var(--met-from));
+  }
+}
+@keyframes met-hidden {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes met-shown {
+  from {
+    opacity: 1;
+  }
+}
+@keyframes met-name {
+  from {
+    color: var(--color-today-text);
+  }
+}
+@keyframes grass-grows {
+  from {
+    transform: scale(var(--grass-from));
+  }
+}
+@keyframes grass-shade-grows {
+  from {
+    color: var(--grass-from);
+  }
+}
+
+/* 설정 and the pages it opens (ADR 0369), as the phone's settingsTheme: its own ground and group
+   colours and the neutral text and lines, on the whole page while one is shown. */
+body:has([data-settings]) {
+  background-color: var(--color-settings-ground);
+}
+
+[data-settings] {
+  --color-ground: var(--color-settings-ground);
+  --color-surface: var(--color-settings-group);
+  --color-ink: var(--color-on-plain);
+  --color-ink-2: var(--color-plain-muted);
+  --color-muted: var(--color-plain-muted);
+  --color-hairline: var(--color-plain-line);
 }

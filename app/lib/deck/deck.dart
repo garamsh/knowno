@@ -17,7 +17,7 @@ export 'src/add_cards.dart'
         mergeBack;
 export 'src/audio_block.dart' show playAudio;
 export 'src/card_editor_screen.dart' show CardEditorScreen;
-export 'src/new_deck_screen.dart' show NewDeck, NewDeckScreen;
+export 'src/new_deck_sheet.dart' show NewDeckSheet, showNewDeckSheet;
 export 'src/card_frame.dart'
     show
         BlankCell,
@@ -80,21 +80,38 @@ export 'src/content.dart'
         audioOf,
         decodeContent,
         encodeContent,
+        mediaOf,
         decodeSense,
         plainText;
-export 'src/card_text.dart' show CardScroll, cardSteps, steppedStyle;
+export 'src/card_text.dart'
+    show CardScroll, cardAlign, cardLines, cardSteps, steppedStyle;
 export 'src/content_view.dart'
     show CardFit, ContentView, ShrinkFit, StepFit, contentSpan, sensesSpan;
+export 'src/cover.dart'
+    show
+        Cover,
+        autoCoverKey,
+        chosenCoverKey,
+        coverOf,
+        coverOfCards,
+        coverOfName;
+export 'src/cover_tile.dart' show CoverTile;
 export 'src/deck_repository.dart'
     show CardSaved, DeckRepository, DuplicateFront, SaveCardResult;
 export 'src/deck_row.dart'
-    show DeckLook, DeckRow, DeckTile, publicationLabel, publicationWhy;
+    show DeckRow, NoteCover, publicationLabel, publicationWhy;
 export 'src/failure.dart'
     show DeckDeleted, DeckFailure, StorageFailure, UnreadableCard;
 export 'src/failure_message.dart'
     show describeFailure, describeProviderError, reportingFailure;
 export 'src/name_sheet.dart' show showNameSheet;
-export 'src/label_presets.dart' show deckStorageKeys, deckStorageProvider;
+export 'src/label_presets.dart'
+    show
+        deckStorageKeys,
+        deckStorageProvider,
+        deleteLabelPresets,
+        labelOwnerProvider,
+        nameLabelPresets;
 export 'src/label_presets_screen.dart' show PartOfSpeechPresetsRow;
 export 'src/model.dart'
     show
@@ -102,9 +119,8 @@ export 'src/model.dart'
         CardId,
         CardSource,
         CheckingDeck,
+        DatedCard,
         Deck,
-        DeckColor,
-        DeckIcon,
         DeckId,
         DeckPublication,
         DeckSelection,

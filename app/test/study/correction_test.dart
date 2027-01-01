@@ -108,21 +108,24 @@ void main() {
     await untilLoaded(session);
 
     // The due card first, then the new cards; its Don't know brings it back
-    // after the three new cards.
+    // after the three new cards. Known six hours on, it is next due in over
+    // 30 minutes, which completes the session.
     final times = <DateTime>[];
-    for (final answer in [
-      Answer.dontKnow,
-      Answer.know,
-      Answer.know,
-      Answer.know,
-      Answer.know,
+    for (final (answer, after) in const [
+      (Answer.dontKnow, Duration(minutes: 1)),
+      (Answer.know, Duration(minutes: 1)),
+      (Answer.know, Duration(minutes: 1)),
+      (Answer.know, Duration(minutes: 1)),
+      (Answer.know, Duration(hours: 6)),
     ]) {
-      now = now.add(const Duration(minutes: 1));
+      now = now.add(after);
       times.add(now);
-      session.answer(answer);
+      session
+        ..goOn()
+        ..answer(answer);
     }
     await session.settled;
-    final finished = session.state as SessionComplete;
+    final finished = session.state as SessionAllSeen;
     expect(
       [for (final card in finished.previous) card.card.id],
       [due, added[1], added[2], added[3], due],
@@ -246,7 +249,9 @@ void main() {
     await untilLoaded(session);
 
     now = now.add(const Duration(minutes: 1));
-    session.answer(Answer.know);
+    session
+      ..goOn()
+      ..answer(Answer.know);
     await session.settled;
     final answered = (await repository.statesOf([card]))[card];
     final stored = await (db.select(
@@ -319,10 +324,12 @@ void main() {
     for (final _ in added) {
       now = now.add(const Duration(minutes: 1));
       times.add(now);
-      session.answer(Answer.know);
+      session
+        ..goOn()
+        ..answer(Answer.know);
     }
     await session.settled;
-    final card = (session.state as SessionComplete).previous.first.card.id;
+    final card = (session.state as SessionAllSeen).previous.first.card.id;
     final stored = (await repository.statesOf([card]))[card];
     _expectStored(stored, await _engine([(Answer.know, times[0])]));
 

@@ -12,7 +12,8 @@ import 'server.dart';
 enum SyncedTable {
   decks('decks', 'id', 'decks_revision'),
   cards('cards', 'id', 'cards_revision'),
-  reviews('reviews', 'id', 'reviews_revision');
+  reviews('reviews', 'id', 'reviews_revision'),
+  studyGoals('study_goals', 'day', 'study_goals_revision');
 
   const SyncedTable(this._name, this._key, this._cursor);
 
@@ -36,11 +37,15 @@ const _cardsPerTransaction = 50;
 ///
 /// A database exception reaches the caller as [SyncFailed].
 class SyncStore {
-  SyncStore(this._db, this._scheduler, {required this._clock});
+  SyncStore(this._db, this._scheduler, {required this._clock, this._clearRest});
 
   final AppDatabase _db;
   final Scheduler _scheduler;
   final DateTime Function() _clock;
+
+  /// Removes what the device keeps of the owner outside the database, and,
+  /// where that account was just deleted, what it keeps for its return.
+  final Future<void> Function({UserId? deleted})? _clearRest;
 
   /// The account the database belongs to; null while none does.
   Future<UserId?> owner() => _guard(() async {
@@ -55,8 +60,12 @@ class SyncStore {
   /// Makes [account] the owner. A database another account owns is cleared
   /// first, so none of its rows is pushed; one no account owns keeps its rows,
   /// which were written unsynced and are pushed as [account]'s.
-  Future<void> claim(UserId account) => _guard(
-    () => _db.transaction(() async {
+  Future<void> claim(UserId account) => _guard(() async {
+    final kept = await _db.select(_db.syncState).getSingleOrNull();
+    // While the rows still name their owner, so a run that stops here clears
+    // again.
+    if (kept != null && kept.owner != account.value) await _clearRest?.call();
+    await _db.transaction(() async {
       final row = await _db.select(_db.syncState).getSingleOrNull();
       if (row?.owner == account.value) return;
       if (row != null) await _deleteAll();
@@ -71,11 +80,18 @@ class SyncStore {
               reviewsRevision: 0,
             ),
           );
-    }),
-  );
+    });
+  });
 
-  /// Deletes every synced row, the owner and the cursors.
-  Future<void> clear() => _guard(() => _db.transaction(_deleteAll));
+  /// Deletes every synced row, the owner and the cursors, and what the device
+  /// keeps of the owner beside them; the rows go even where that fails.
+  Future<void> clear({UserId? deleted}) => _guard(() async {
+    try {
+      await _clearRest?.call(deleted: deleted);
+    } finally {
+      await _db.transaction(_deleteAll);
+    }
+  });
 
   Future<void> _deleteAll() async {
     await _db.delete(_db.cardMemories).go();
@@ -85,12 +101,21 @@ class SyncStore {
     await _db.delete(_db.decks).go();
     await _db.delete(_db.syncState).go();
     await _db.delete(_db.studySettings).go();
+    await _db.delete(_db.studyGoals).go();
+    await _db.delete(_db.exams).go();
+    await _db.delete(_db.examAccess).go();
+    await _db.delete(_db.studyTimeChoices).go();
     await _db.delete(_db.mediaUploads).go();
     await _db.delete(_db.mediaDeletions).go();
   }
 
   /// Whether any row is waiting to be pushed, or any media file waiting to
   /// be uploaded or deleted.
+  ///
+  /// A study goal does not count: it changes with an answer or a card, which
+  /// do, or in a sync run itself, and one the server leaves out, from a clock
+  /// that was ahead, would otherwise hold back [purge] and ask at every
+  /// sign-out until its day came.
   Future<bool> hasUnsynced() => _guard(() async {
     for (final queue in <ResultSetImplementation<dynamic, dynamic>>[
       _db.mediaUploads,
@@ -108,6 +133,8 @@ class SyncStore {
       _db.reviews,
       _db.cardMemories,
       _db.studySettings,
+      _db.exams,
+      _db.studyTimeChoices,
     ]) {
       final query = _db.customSelect(
         // The term repeats the partial index's, which SQLite needs to use it.
@@ -174,6 +201,44 @@ class SyncStore {
     changesCard: (local, remote) =>
         local == null || local.rating != remote.rating ? remote.cardId : null,
   );
+
+  /// Merges a [page] of the server's study goals into the device's, as the
+  /// server merges a pushed one, and moves the cursor as the other tables'
+  /// does. A day the merge leaves other than the server's stays unsynced.
+  Future<bool> applyStudyGoals(
+    List<Pulled<StudyGoalRow>> page, {
+    required bool moveCursor,
+  }) => _guard(
+    () => _db.transaction(() async {
+      for (final (:row, revision: _) in page) {
+        final mine = await _studyGoal(row.day);
+        final merged = mine == null ? row : mergeStudyGoals(row, mine);
+        final kept = merged.copyWith(dirty: false) == row
+            ? row
+            : merged.copyWith(dirty: true);
+        if (kept != mine) {
+          await _db.into(_db.studyGoals).insertOnConflictUpdate(kept);
+        }
+      }
+      if (moveCursor && page.isNotEmpty) {
+        await _db
+            .update(_db.syncState)
+            .write(
+              SyncStateCompanion(studyGoalsRevision: Value(page.last.revision)),
+            );
+      }
+      return true;
+    }),
+  );
+
+  Future<StudyGoalRow?> _studyGoal(String day) => (_db.select(
+    _db.studyGoals,
+  )..where((row) => row.day.equals(day))).getSingleOrNull();
+
+  /// Settles the study days before today from what the pull brought
+  /// ([settlePastGoals]).
+  Future<void> settleStudyGoals() =>
+      _guard(() => settlePastGoals(_db, now: _clock()));
 
   /// Stores [pulled], every model the account has run. Where they are not the
   /// ones on the device, each memory was computed under others, and is left
@@ -339,6 +404,7 @@ class SyncStore {
     SyncedTable.decks => _db.decks,
     SyncedTable.cards => _db.cards,
     SyncedTable.reviews => _db.reviews,
+    SyncedTable.studyGoals => _db.studyGoals,
   };
 
   /// Stores the memory [card]'s reviews lead to, unsynced, where it differs
@@ -395,6 +461,10 @@ class SyncStore {
     () => (_db.select(_db.cardMemories)..where((row) => row.dirty)).get(),
   );
 
+  Future<List<StudyGoalRow>> unsyncedStudyGoals() => _guard(
+    () => (_db.select(_db.studyGoals)..where((row) => row.dirty)).get(),
+  );
+
   /// Deletes the memories of [cards].
   Future<void> dropCardMemories(List<String> cards) => _guard(
     () => (_db.delete(
@@ -438,6 +508,114 @@ class SyncStore {
             .insertOnConflictUpdate(row.copyWith(dirty: false)),
       );
 
+  /// Merges the server's picked study time, [pulled], into the device's, as
+  /// [applyStudySettings] does the study settings.
+  Future<void> applyStudyTimeChoice(StudyTimeChoiceRow? pulled) => _guard(
+    () => _db.transaction(() async {
+      if (pulled == null) return;
+      final local = await _db.select(_db.studyTimeChoices).getSingleOrNull();
+      final kept = switch (mergeStudyTimeChoice(local, pulled)) {
+        Kept.remote => pulled.copyWith(dirty: false),
+        Kept.local => local!.copyWith(dirty: true),
+      };
+      if (kept == local) return;
+      await _db.into(_db.studyTimeChoices).insertOnConflictUpdate(kept);
+    }),
+  );
+
+  /// The picked study time waiting to be pushed, or null.
+  Future<StudyTimeChoiceRow?> unsyncedStudyTimeChoice() => _guard(
+    () => (_db.select(
+      _db.studyTimeChoices,
+    )..where((row) => row.dirty)).getSingleOrNull(),
+  );
+
+  /// Puts the server's picked study time, [server], back in place of the
+  /// [refused] one, or none where the server has none. A pick made since stays.
+  Future<void> revertStudyTimeChoice(
+    StudyTimeChoiceRow refused,
+    StudyTimeChoiceRow? server,
+  ) => _guard(
+    () => _db.transaction(() async {
+      final local = await _db.select(_db.studyTimeChoices).getSingleOrNull();
+      if (local != refused) return;
+      if (server == null) {
+        await _db.delete(_db.studyTimeChoices).go();
+      } else {
+        await _db.into(_db.studyTimeChoices).insertOnConflictUpdate(server);
+      }
+    }),
+  );
+
+  /// Clears the picked study time's dirty flag while it is still as [pushed].
+  Future<void> acknowledgeStudyTimeChoice(StudyTimeChoiceRow pushed) =>
+      _acknowledge(
+        [pushed],
+        current: (row) => _db.select(_db.studyTimeChoices).getSingleOrNull(),
+        clean: (row) => _db
+            .into(_db.studyTimeChoices)
+            .insertOnConflictUpdate(row.copyWith(dirty: false)),
+      );
+
+  /// Keeps whether the server opened exam mode to the account early, unless it
+  /// is kept so already.
+  Future<void> applyExamOpen(bool open) => _guard(
+    () => _db.transaction(() async {
+      final access = await _db.select(_db.examAccess).getSingleOrNull();
+      if ((access?.openEarly ?? false) == open) return;
+      await _db
+          .into(_db.examAccess)
+          .insertOnConflictUpdate(
+            ExamAccessRow(id: 0, openEarly: open, plus: access?.plus ?? false),
+          );
+    }),
+  );
+
+  /// Merges the server's exam, [pulled], into the device's, as
+  /// [applyStudySettings] does the study settings.
+  Future<void> applyExam(ExamRow? pulled) => _guard(
+    () => _db.transaction(() async {
+      if (pulled == null) return;
+      final local = await _db.select(_db.exams).getSingleOrNull();
+      final kept = switch (mergeExam(local, pulled)) {
+        Kept.remote => pulled.copyWith(dirty: false),
+        Kept.local => local!.copyWith(dirty: true),
+      };
+      if (kept == local) return;
+      // A companion, so a null date is written over a stored one.
+      await _db.into(_db.exams).insertOnConflictUpdate(kept.toCompanion(false));
+    }),
+  );
+
+  /// The exam waiting to be pushed, or null.
+  Future<ExamRow?> unsyncedExam() => _guard(
+    () => (_db.select(_db.exams)..where((row) => row.dirty)).getSingleOrNull(),
+  );
+
+  /// Puts the server's exam, [server], back in place of the [refused] change,
+  /// or none where the server has none. A change made since stays.
+  Future<void> revertExam(ExamRow refused, ExamRow? server) => _guard(
+    () => _db.transaction(() async {
+      if (await _db.select(_db.exams).getSingleOrNull() != refused) return;
+      if (server == null) {
+        await _db.delete(_db.exams).go();
+      } else {
+        await _db
+            .into(_db.exams)
+            .insertOnConflictUpdate(server.toCompanion(false));
+      }
+    }),
+  );
+
+  /// Clears the exam's dirty flag while it is still as [pushed].
+  Future<void> acknowledgeExam(ExamRow pushed) => _acknowledge(
+    [pushed],
+    current: (row) => _db.select(_db.exams).getSingleOrNull(),
+    clean: (row) => _db
+        .into(_db.exams)
+        .insertOnConflictUpdate(row.copyWith(dirty: false).toCompanion(false)),
+  );
+
   /// Clears the dirty flag of each [pushed] deck still as it was pushed; a
   /// deck edited since stays unsynced.
   Future<void> acknowledgeDecks(List<DeckRow> pushed) => _acknowledge(
@@ -456,6 +634,14 @@ class SyncStore {
     )..where((card) => card.id.equals(row.id))).getSingleOrNull(),
     clean: (row) =>
         _db.into(_db.cards).insertOnConflictUpdate(row.copyWith(dirty: false)),
+  );
+
+  Future<void> acknowledgeStudyGoals(List<StudyGoalRow> pushed) => _acknowledge(
+    pushed,
+    current: (row) => _studyGoal(row.day),
+    clean: (row) => _db
+        .into(_db.studyGoals)
+        .insertOnConflictUpdate(row.copyWith(dirty: false)),
   );
 
   Future<void> acknowledgeReviews(List<ReviewRow> pushed) => _acknowledge(

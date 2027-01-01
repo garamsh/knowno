@@ -1,0 +1,96 @@
+[
+  {
+    "name": "a card known at each review",
+    "models": [],
+    "answers": [
+      {"at": "2026-09-01T09:00:00Z", "known": true, "fuzz": 0.5, "stability": 3.9221, "stabilityFast": 3.13768, "difficulty": 3.5307239812763354, "due": "2026-09-07T09:00:00Z"},
+      {"at": "2026-09-04T09:00:00Z", "known": true, "fuzz": 0.1, "stability": 9.848705067106215, "stabilityFast": 163.4043351595313, "difficulty": 3.4977167432025262, "due": "2026-09-25T09:00:00Z"},
+      {"at": "2026-09-20T10:30:00Z", "known": true, "fuzz": 0.9, "stability": 24.656425980796982, "stabilityFast": 542.4225185011561, "difficulty": 3.4650395775094553, "due": "2026-12-07T10:30:00Z"},
+      {"at": "2026-11-05T08:00:00Z", "known": true, "fuzz": 0.25, "stability": 59.370810447364654, "stabilityFast": 1085.6553954352514, "difficulty": 3.432689183473315, "due": "2027-05-14T08:00:00Z"}
+    ]
+  },
+  {
+    "name": "a new card missed, then shown again and known the same day",
+    "models": [],
+    "answers": [
+      {"at": "2026-10-14T09:00:00Z", "known": false, "fuzz": 0.3, "stability": 0.1104, "stabilityFast": 0.08832000000000001, "difficulty": 6.1686, "due": "2026-10-15T09:00:00Z"},
+      {"at": "2026-10-14T09:12:00Z", "known": false, "fuzz": 0.7, "stability": 0.057942080935670395, "stabilityFast": 0.0117885029655932, "difficulty": 8.604765570138024, "due": "2026-10-15T09:12:00Z"},
+      {"at": "2026-10-14T09:25:00Z", "known": true, "fuzz": 0.2, "stability": 0.2621716695717187, "stabilityFast": 7.907608967440899, "difficulty": 8.521017916175598, "due": "2026-10-15T09:25:00Z"},
+      {"at": "2026-10-14T10:20:00Z", "known": true, "fuzz": 0.6, "stability": 0.5766389630919028, "stabilityFast": 26.19183459568672, "difficulty": 8.438107738752796, "due": "2026-10-15T10:20:00Z"}
+    ]
+  },
+  {
+    "name": "a known card shown again the same day",
+    "models": [],
+    "answers": [
+      {"at": "2026-09-01T09:00:00Z", "known": false, "fuzz": 0.4, "stability": 0.1104, "stabilityFast": 0.08832000000000001, "difficulty": 6.1686, "due": "2026-09-02T09:00:00Z"},
+      {"at": "2026-09-01T09:15:00Z", "known": true, "fuzz": 0.4, "stability": 0.5567064280242532, "stabilityFast": 21.84501103636297, "difficulty": 6.109214001738954, "due": "2026-09-02T09:15:00Z"},
+      {"at": "2026-10-14T09:00:00Z", "known": false, "fuzz": 0.8, "stability": 0.3016653641564911, "stabilityFast": 0.24133229132519288, "difficulty": 8.180663584290729, "due": "2026-10-15T09:00:00Z"},
+      {"at": "2026-10-14T09:11:00Z", "known": true, "fuzz": 0.15, "stability": 0.7909681353357091, "stabilityFast": 12.98290661018503, "difficulty": 8.101156950186775, "due": "2026-10-15T09:11:00Z"},
+      {"at": "2026-10-14T10:10:00Z", "known": true, "fuzz": 0.55, "stability": 1.3837301484883526, "stabilityFast": 33.84402743154693, "difficulty": 8.02244538242386, "due": "2026-10-15T10:10:00Z"}
+    ]
+  },
+  {
+    "name": "answers on both sides of 04:00",
+    "models": [],
+    "answers": [
+      {"at": "2026-10-14T03:50:00Z", "known": false, "fuzz": 0.5, "stability": 0.1104, "stabilityFast": 0.08832000000000001, "difficulty": 6.1686, "due": "2026-10-15T03:50:00Z"},
+      {"at": "2026-10-14T03:59:59Z", "known": true, "fuzz": 0.35, "stability": 0.5361741203454694, "stabilityFast": 19.929717167567908, "difficulty": 6.109214001738954, "due": "2026-10-15T03:59:59Z"},
+      {"at": "2026-10-14T04:00:00Z", "known": true, "fuzz": 0.65, "stability": 0.5372427179328236, "stabilityFast": 19.958996498147073, "difficulty": 6.050421863460518, "due": "2026-10-15T04:00:00Z"},
+      {"at": "2026-10-14T23:59:00Z", "known": true, "fuzz": 0.45, "stability": 1.9840716845482165, "stabilityFast": 121.28237271247338, "difficulty": 5.992217646564867, "due": "2026-10-15T23:59:00Z"}
+    ]
+  },
+  {
+    "name": "a card answered months after it was due",
+    "models": [],
+    "answers": [
+      {"at": "2026-01-10T09:00:00Z", "known": true, "fuzz": 0.5, "stability": 3.9221, "stabilityFast": 3.13768, "difficulty": 3.5307239812763354, "due": "2026-01-16T09:00:00Z"},
+      {"at": "2026-01-14T09:00:00Z", "known": true, "fuzz": 0.5, "stability": 10.489596919398666, "stabilityFast": 170.6296158595701, "difficulty": 3.4977167432025262, "due": "2026-02-09T09:00:00Z"},
+      {"at": "2026-10-14T09:00:00Z", "known": true, "fuzz": 0.95, "stability": 59.105951425903044, "stabilityFast": 819.9395253059433, "difficulty": 3.4650395775094553, "due": "2027-05-07T09:00:00Z"},
+      {"at": "2026-10-30T09:00:00Z", "known": false, "fuzz": 0.05, "stability": 7.633196898354386, "stabilityFast": 1.0580332170736149, "difficulty": 9.136207704625937, "due": "2026-10-31T09:00:00Z"}
+    ]
+  },
+  {
+    "name": "a card studied ahead, long before it was due, and again the next day",
+    "models": [],
+    "answers": [
+      {"at": "2026-09-01T09:00:00Z", "known": true, "fuzz": 0.5, "stability": 3.9221, "stabilityFast": 3.13768, "difficulty": 3.5307239812763354, "due": "2026-09-07T09:00:00Z"},
+      {"at": "2026-09-05T09:00:00Z", "known": true, "fuzz": 0.5, "stability": 10.489596919398666, "stabilityFast": 170.6296158595701, "difficulty": 3.4977167432025262, "due": "2026-10-01T09:00:00Z"},
+      {"at": "2026-10-01T09:00:00Z", "known": true, "fuzz": 0.5, "stability": 29.77956257443852, "stabilityFast": 595.4835586749255, "difficulty": 3.4650395775094553, "due": "2026-12-30T09:00:00Z"},
+      {"at": "2026-10-02T09:00:00Z", "known": true, "fuzz": 0.5, "stability": 34.60929576023478, "stabilityFast": 728.6880139653526, "difficulty": 3.432689183473315, "due": "2027-01-18T09:00:00Z"},
+      {"at": "2026-10-03T09:00:00Z", "known": false, "fuzz": 0.5, "stability": 5.322303271665771, "stabilityFast": 0.6684047305837398, "difficulty": 9.206641045421298, "due": "2026-10-04T09:00:00Z"},
+      {"at": "2026-10-03T09:20:00Z", "known": true, "fuzz": 0.5, "stability": 6.785997206766288, "stabilityFast": 10.653209225570643, "difficulty": 9.116874636706038, "due": "2026-10-04T09:20:00Z"}
+    ]
+  },
+  {
+    "name": "answers stored without a fuzz",
+    "models": [],
+    "answers": [
+      {"at": "2026-09-01T09:00:00Z", "known": true, "fuzz": null, "stability": 3.9221, "stabilityFast": 3.13768, "difficulty": 3.5307239812763354, "due": "2026-09-06T09:00:00Z"},
+      {"at": "2026-09-05T09:00:00Z", "known": false, "fuzz": null, "stability": 1.2144017940397587, "stabilityFast": 0.2614696303151923, "difficulty": 8.767662481018812, "due": "2026-09-06T09:00:00Z"},
+      {"at": "2026-09-06T09:00:00Z", "known": true, "fuzz": null, "stability": 2.979738209362089, "stabilityFast": 25.880661626105894, "difficulty": 8.682285857947578, "due": "2026-09-07T09:00:00Z"}
+    ]
+  },
+  {
+    "name": "under FSRS-6",
+    "models": [["2026-01-01T00:00:00Z", 6]],
+    "answers": [
+      {"at": "2026-09-01T09:00:00Z", "known": false, "fuzz": 0.3, "stability": 0.212, "stabilityFast": null, "difficulty": 6.4133, "due": "2026-09-02T09:00:00Z"},
+      {"at": "2026-09-01T09:10:00Z", "known": true, "fuzz": 0.7, "stability": 0.24668918777567272, "stabilityFast": null, "difficulty": 6.402115069296838, "due": "2026-09-02T09:10:00Z"},
+      {"at": "2026-09-04T09:00:00Z", "known": true, "fuzz": 0.2, "stability": 2.6343924115348547, "stabilityFast": null, "difficulty": 6.3909413235243795, "due": "2026-09-07T09:00:00Z"},
+      {"at": "2026-10-14T09:00:00Z", "known": true, "fuzz": 0.9, "stability": 24.02014426188232, "stabilityFast": null, "difficulty": 6.379778751497693, "due": "2026-11-10T09:00:00Z"},
+      {"at": "2026-10-15T09:00:00Z", "known": true, "fuzz": 0.5, "stability": 26.105265066134496, "stabilityFast": null, "difficulty": 6.368627342043034, "due": "2026-11-10T09:00:00Z"}
+    ]
+  },
+  {
+    "name": "moved from FSRS-6 to FSRS-7 between two answers",
+    "models": [["2026-01-01T00:00:00Z", 6], ["2026-09-15T00:00:00Z", 7]],
+    "answers": [
+      {"at": "2026-09-01T09:00:00Z", "known": true, "fuzz": 0.3, "stability": 3.9221, "stabilityFast": 3.13768, "difficulty": 3.5307239812763354, "due": "2026-09-03T09:00:00Z"},
+      {"at": "2026-09-05T09:00:00Z", "known": true, "fuzz": 0.7, "stability": 10.489596919398666, "stabilityFast": 170.6296158595701, "difficulty": 3.4977167432025262, "due": "2026-09-23T09:00:00Z"},
+      {"at": "2026-09-20T09:00:00Z", "known": true, "fuzz": 0.2, "stability": 25.073471241656225, "stabilityFast": 544.8925132498019, "difficulty": 3.4650395775094553, "due": "2026-11-30T09:00:00Z"},
+      {"at": "2026-10-14T09:00:00Z", "known": false, "fuzz": 0.4, "stability": 4.458560809380862, "stabilityFast": 1.0811764989585242, "difficulty": 8.965825342778555, "due": "2026-10-15T09:00:00Z"},
+      {"at": "2026-10-14T09:15:00Z", "known": true, "fuzz": 0.6, "stability": 5.782193745525071, "stabilityFast": 11.382721590029089, "difficulty": 8.878467091089723, "due": "2026-10-15T09:15:00Z"}
+    ]
+  }
+]

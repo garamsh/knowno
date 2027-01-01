@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart' hide Card;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../deck/deck.dart' show DeckFailure, DeckSelection, describeFailure;
+import '../../deck/deck.dart'
+    show DeckFailure, DeckSelection, deckRepositoryProvider, describeFailure;
 import '../../l10n/app_localizations.dart';
+import 'day_progress.dart';
 import 'failure.dart';
 import 'failure_message.dart';
 import 'overview.dart';
 import 'providers.dart';
 import 'queue.dart';
-import 'stats.dart' show heatmapDays, studyDayCounts;
+import 'study_days.dart';
+import 'study_goals.dart';
 import 'study_rereads.dart';
-import 'today_counter.dart';
 
 /// What a selection holds for today, as the home screen shows it.
 sealed class TodayOverviewRead {
@@ -29,35 +31,29 @@ final class OverviewUnavailable extends TodayOverviewRead {
   final String message;
 }
 
-/// Today's [count], the [streak] of study days, the [nextReview] and the
+/// Today's [progress] towards the goal, the [streak] of study days and the
 /// last [week].
 final class TodayOverview extends TodayOverviewRead {
   const TodayOverview({
-    required this.count,
+    required this.progress,
     required this.streak,
-    required this.nextReview,
-    required this.days,
     required this.week,
+    required this.grass,
+    required this.grew,
   });
 
-  final TodayCounted count;
+  final DayProgress progress;
   final int streak;
 
-  /// The first later day with a card due within [chartDays], as
-  /// [nextReviewOf] finds it; null when none has one.
-  final ({int after, int cards})? nextReview;
+  /// How each of the last [chartDays] study days stands towards its goal,
+  /// oldest first and today's last, with the calendar date each starts on.
+  final List<({DateTime date, DayState state})> week;
 
-  /// The calendar date each of the [chartDays] study days from today starts
-  /// on, at midnight UTC: the days the next review names.
-  final List<DateTime> days;
+  /// How many days have grown the grass, today's included once it is met.
+  final int grass;
 
-  /// The distinct cards answered on each of the last [chartDays] study days,
-  /// oldest first and today's last, counted as the 기록 tab counts its study
-  /// days, with the calendar date each starts on.
-  final List<({DateTime date, int cards})> week;
-
-  /// The whole minutes [cards] reviews take at the user's pace, rounded up.
-  int minutesFor(int cards) => count.pace.minutes(reviews: cards, fresh: 0);
+  /// Whether today added a day to [grass].
+  final bool grew;
 }
 
 /// Builds what the caller shows of a [TodayOverviewRead].
@@ -66,9 +62,9 @@ typedef TodayOverviewBuilder = Widget Function(
   TodayOverviewRead overview,
 );
 
-/// Reads [decks]' [TodayOverview]: [TodayCounter]'s count, the streak as the
-/// completion sheet counts it, and the next review; shows it through
-/// [builder].
+/// Reads [decks]' [TodayOverview]: today's goal over every deck, the streak as
+/// 홈 shows it and the last week; shows it through
+/// [builder]. Reading it changes no answer and no card's memory.
 ///
 /// It is read again when [decks] changes, whenever the route that shows it
 /// comes back on top, and, while it is on top, after the cards, their states
@@ -92,51 +88,83 @@ class _TodayOverviewReaderState extends ConsumerState<TodayOverviewReader>
     with StudyRereads {
   late Future<TodayOverview> _overview = _readOverview();
 
+  /// The start of the study day the goals before it were last settled in.
+  DateTime? _settled;
+
   @override
   DeckSelection get decks => widget.decks;
+
+  @override
+  Future<Object?> get shown => _overview;
 
   @override
   void read() => _overview = _readOverview();
 
   Future<TodayOverview> _readOverview() async {
-    final today = await readToday(widget.decks, ref);
     final repository = ref.read(studyRepositoryProvider);
-    final now = ref.read(studyClockProvider)();
     final zone = ref.read(studyZoneProvider);
-    final start = today.day.start;
-    var weekStart = start;
-    for (var day = 1; day < chartDays; day++) {
-      weekStart = studyDayBefore(weekStart, zone);
+    final now = ref.read(studyClockProvider)();
+    final start = studyDayStart(now, zone);
+    // A day gone by with no review due is kept as a rest, which holds the
+    // streak: whether or not anything was studied since. A sync settles the
+    // days itself, so this is once as a new day starts.
+    if (_settled != start) {
+      await repository.settleGoals(now, zone);
+      _settled = start;
     }
-    final recent = await repository.answersSince(weekStart);
-    final days = <DateTime>[start];
-    while (days.length < chartDays) {
-      days.add(studyDayEnd(days.last, zone));
-    }
-    return TodayOverview(
-      count: today.count,
-      streak: streak(
-        [for (final answer in recent) answer.at],
-        now,
-        since: start,
-        daysBefore: await studyDaysBefore(
-          start,
-          repository.latestAnswerBefore,
-          zone,
+    final progress = await readDayProgress(
+      ref.read(deckRepositoryProvider),
+      repository,
+      ref.read(schedulerProvider),
+      now,
+      zone,
+    );
+    // A session keeps the day's goal with each answer; this keeps what changes
+    // it apart from one: a pull, or the cards left being deleted.
+    if (progress.finished > 0) {
+      await repository.saveGoal(
+        DayGoal.counted(
+          date: studyDateOf(start, zone),
+          goal: progress.goal,
+          finished: progress.finished,
+          met: progress.met,
         ),
+        at: now,
         offsetAt: zone,
-      ),
-      nextReview: nextReviewOf(today.states.values, today.day, offsetAt: zone),
-      days: [
-        for (final day in days)
-          if (day.toUtc().add(zone(day)) case final wall)
-            DateTime.utc(wall.year, wall.month, wall.day),
+      );
+    }
+    final states = await readRecentDays(
+      repository,
+      start,
+      offsetAt: zone,
+      atLeast: chartDays,
+    );
+    final date = studyDateOf(start, zone);
+    final week = states.sublist(states.length - chartDays);
+    // As the week shows today: while no goal is kept for it, as its progress
+    // says.
+    final state = todayState(
+      progress,
+      keepsGoal(date) ? states.last : const DayRest(),
+    );
+    final before = await readGrassBefore(repository, start, offsetAt: zone);
+    final grass = grassWith(before, state);
+    return TodayOverview(
+      progress: progress,
+      streak: streakOf(states),
+      grass: grass,
+      grew: grass > before,
+      week: [
+        for (final (index, day) in week.indexed)
+          (
+            date: DateTime.utc(
+              date.year,
+              date.month,
+              date.day - (week.length - 1 - index),
+            ),
+            state: index < week.length - 1 ? day : state,
+          ),
       ],
-      week: studyDayCounts(
-        recent,
-        now,
-        offsetAt: zone,
-      ).sublist(heatmapDays - chartDays),
     );
   }
 
@@ -161,4 +189,13 @@ class _TodayOverviewReaderState extends ConsumerState<TodayOverviewReader>
       }),
     );
   }
+}
+
+/// How today stands as its [progress] says, [stored] being what its stored
+/// goal and answers make of it: a day met stays met.
+DayState todayState(DayProgress progress, DayState stored) {
+  if (stored is DayMet || progress.met) return const DayMet();
+  return progress.goal > 0
+      ? DayPartly(finished: progress.finished, goal: progress.goal)
+      : const DayRest();
 }

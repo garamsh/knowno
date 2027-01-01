@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../design/app_icon.dart';
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
@@ -45,19 +45,29 @@ final class StepFit extends CardFit {
 /// lines broken only between words: with a [ShrinkFit] scaled down from
 /// [style]'s size as far as its floor until it fits the box, and cut with an
 /// ellipsis past the lines that fit there ([fittedToBox]); with a [StepFit]
-/// in the largest of [cardSteps] at which it fits whole, start-aligned at
-/// the last ([steppedStyle]). A side that holds a photo, a sound or a block
+/// in the largest of [cardSteps] at which it fits whole, centred up to
+/// [centredLines] and start-aligned past them ([steppedStyle]). A side that holds a photo, a sound or a block
 /// this version cannot show is laid out block by block instead, each text
 /// block centred and scaled down until its widest word fits ([CardText]),
 /// its photo inside the fit, its sound as its play control and the block it
 /// cannot show as its placeholder, and with a [ShrinkFit] scaled down as a
 /// whole to fit the box (ADR 0109, ADR 0112).
 class ContentView extends StatelessWidget {
-  const ContentView(this.blocks, {super.key, this.style, this.fit});
+  const ContentView(
+    this.blocks, {
+    super.key,
+    this.style,
+    this.fit,
+    this.textAlign,
+  });
 
   final List<Content> blocks;
   final TextStyle? style;
   final CardFit? fit;
+
+  /// How the one paragraph of a [fit] is aligned, in place of what its own
+  /// lines give; null leaves it to them.
+  final TextAlign? textAlign;
 
   @override
   Widget build(BuildContext context) {
@@ -95,11 +105,11 @@ class ContentView extends StatelessWidget {
             style: fitted.style,
             maxLines: fitted.maxLines,
             overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
+            textAlign: textAlign ?? TextAlign.center,
             semanticsLabel: plain.join('\n'),
           );
         case StepFit(:final width, :final height):
-          final stepped = steppedStyle(
+          final (style: stepped, :align) = steppedStyle(
             span,
             plain.join(' '),
             steps: cardSteps(paragraph),
@@ -111,7 +121,7 @@ class ContentView extends StatelessWidget {
           return Text.rich(
             span,
             style: stepped,
-            textAlign: cardAlign(stepped),
+            textAlign: textAlign ?? align,
             semanticsLabel: plain.join('\n'),
           );
       }
@@ -121,6 +131,7 @@ class ContentView extends StatelessWidget {
       StepFit() => cardSteps(style ?? AppType.front).last.fontSize!,
       null => null,
     };
+    final byLines = textAlign ?? (fit is StepFit ? null : TextAlign.center);
     final column = Column(
       crossAxisAlignment: fit == null
           ? CrossAxisAlignment.start
@@ -137,6 +148,7 @@ class ContentView extends StatelessWidget {
                 style: style,
                 minFontSize: minFontSize,
                 width: fit.width,
+                textAlign: byLines,
               ),
             final TextContent text when text.markup => Text.rich(
               textSpan(text, wrap: keepWords),
@@ -151,6 +163,7 @@ class ContentView extends StatelessWidget {
                 style: style,
                 minFontSize: minFontSize,
                 width: fit.width,
+                textAlign: byLines,
               ),
             SensesContent() => Text.rich(sensesSpan(block), style: style),
             ClozeContent() || TableContent() => WholeCardView(
@@ -278,8 +291,8 @@ class _UnsupportedBlock extends StatelessWidget {
         child: Row(
           spacing: _blockGap,
           children: [
-            Icon(
-              LucideIcons.circleQuestionMark,
+            AppIcon(
+              AppGlyph.question,
               color: theme.colorScheme.onSurfaceVariant,
             ),
             Expanded(

@@ -5,8 +5,9 @@ import { type BrowserContext, expect, type Locator, type Page, test } from "@pla
 import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 
-import { expectScreenAtWidths } from "./authoring-screen";
+import { expectScreenAtWidths, expectSheetAtWidths } from "./authoring-screen";
 import { addByHand } from "./add-by-hand";
+import { entryIndex } from "./entry-index";
 import { untilReacted } from "./until-reacted";
 
 // The local stack scripts/test-web.ts starts, whose URL and publishable key the app was built with.
@@ -43,18 +44,47 @@ async function signUp(context: BrowserContext, baseURL: string, name: string) {
   return { userId, db };
 }
 
-/** A one-pixel PNG, the photo 새 노트 picks. */
-const png = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==",
-  "base64",
-);
-
 const text = (id: string, front: string, back = "") => ({
   type: "text",
   v: 3,
   id,
   payload: { front, back },
 });
+
+/** Stores [deck] as [userId]'s, with a new card for each of its words, made at [time]. */
+async function addDeck(
+  db: Awaited<ReturnType<typeof signUp>>["db"],
+  userId: string,
+  deck: { id: string; name: string; color: string; words: string[] },
+  time: string,
+) {
+  const inserted = await db.from("decks").insert({
+    id: deck.id,
+    user_id: userId,
+    name: deck.name,
+    color: deck.color,
+    visibility: "private",
+    created_at: time,
+    updated_at: time,
+  });
+  expect(inserted.error).toBeNull();
+  const cards = await db.from("cards").insert(
+    deck.words.map((word, at) => ({
+      id: randomUUID(),
+      deck_id: deck.id,
+      user_id: userId,
+      front: [text(`f${String(at)}`, word, `${word}의 뜻`)],
+      back: [],
+      card_key: word,
+      source: "manual",
+      template: "free",
+      template_version: 2,
+      created_at: time,
+      updated_at: time,
+    })),
+  );
+  expect(cards.error).toBeNull();
+}
 
 /**
  * Saves [page] at 390 and 1280 px in both themes, when E2E_SCREENSHOTS names a directory, and,
@@ -74,16 +104,44 @@ async function capture(page: Page, name: string) {
     await page.setViewportSize({ width, height });
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
-      // What reaches past the viewport's right edge, named by its tag and classes.
+      // What reaches past the viewport's right edge, named by its tag and classes. 홈's scene and
+      // its grass are left out but for their own boxes, which cut the mountains and the plants
+      // drawn past their sides.
       expect(
         await page.evaluate(() =>
           [...document.querySelectorAll<HTMLElement>("body *")]
-            .filter((element) => element.getBoundingClientRect().right > window.innerWidth + 0.5)
+            .filter(
+              (element) =>
+                !element.parentElement?.closest("[data-scene], [data-grass]") &&
+                element.getBoundingClientRect().right > window.innerWidth + 0.5,
+            )
             .map((element) => `${element.tagName} ${element.className}`),
         ),
         `${name} at ${String(width)} scrolls sideways`,
       ).toEqual([]);
       expect(await clipped(page), `${name} at ${String(width)}`).toEqual([]);
+      // No cloud or tree of 홈's scene stands behind the mascot.
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() => {
+              const mascot = document.querySelector(".size-mascot-hero")?.getBoundingClientRect();
+              if (!mascot) return [];
+              return [...document.querySelectorAll<SVGElement>(".scene-cloud, .scene-tree")]
+                .filter((part) => {
+                  const box = part.getBoundingClientRect();
+                  return (
+                    box.left < mascot.right &&
+                    box.right > mascot.left &&
+                    box.top < mascot.bottom &&
+                    box.bottom > mascot.top
+                  );
+                })
+                .map((part) => part.dataset.part);
+            }),
+          { message: `${name} at ${String(width)}: parts behind the mascot` },
+        )
+        .toEqual([]);
       if (directory)
         await page.screenshot({
           path:
@@ -180,6 +238,24 @@ async function untilMascotSettled(mascot: Locator): Promise<void> {
     .toBe(true);
 }
 
+/** Waits until every animation on [page] that ends has: 홈's clouds and trees fade in once placed. */
+async function untilFadedIn(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter(
+              (animation) =>
+                animation.effect?.getTiming().iterations !== Infinity &&
+                animation.playState !== "finished",
+            ).length,
+      ),
+    )
+    .toBe(0);
+}
+
 /** How many lines [button]'s label takes. */
 function labelLines(button: Locator): Promise<number> {
   return button.evaluate((element) => {
@@ -188,6 +264,83 @@ function labelLines(button: Locator): Promise<number> {
     return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
   });
 }
+
+/** That the region [title] names fills the room its screen has left, its parts in the middle. */
+async function expectCentred(page: Page, title: string) {
+  const { over, under } = await page.getByRole("region", { name: title }).evaluate((region) => {
+    const room = region.getBoundingClientRect();
+    const drawn = [...region.children].map((child) => child.getBoundingClientRect());
+    return {
+      over: Math.min(...drawn.map(({ top }) => top)) - room.top,
+      under: room.bottom - Math.max(...drawn.map(({ bottom }) => bottom)),
+    };
+  });
+  expect(over).toBeGreaterThan(60);
+  expect(Math.abs(over - under)).toBeLessThanOrEqual(1);
+}
+
+test("draws the 노트 page and a note with nothing in them, and a search of each that finds nothing", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error("skipped without local stack");
+  // Four screens at three sizes in two themes each.
+  test.setTimeout(90_000);
+  const { userId, db } = await signUp(context, baseURL, "nothing");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/decks");
+  await expectCentred(page, "첫 노트를 만들어 볼까요?");
+  await capture(page, "notes-empty");
+
+  const now = new Date().toISOString();
+  const deckId = randomUUID();
+  const deck = await db.from("decks").insert({
+    id: deckId,
+    user_id: userId,
+    name: "빈 노트",
+    color: "blue",
+    visibility: "private",
+    created_at: now,
+    updated_at: now,
+  });
+  expect(deck.error).toBeNull();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/decks/${deckId}`);
+  await expectCentred(page, "아직 카드가 없어요");
+  await capture(page, "note-empty");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/decks");
+  await page.getByRole("searchbox").fill("미적분");
+  await expectCentred(page, "‘미적분’ 노트가 없어요");
+  await capture(page, "notes-no-match");
+  await page.getByRole("button", { name: "검색 지우기" }).click();
+  await expect(page.getByRole("link", { name: /^빈 노트/ })).toBeVisible();
+
+  const card = await db.from("cards").insert({
+    id: randomUUID(),
+    deck_id: deckId,
+    user_id: userId,
+    front: [text("f0", "한낮", "낮의 한가운데")],
+    back: [],
+    card_key: "한낮",
+    source: "manual",
+    template: "free",
+    template_version: 2,
+    created_at: now,
+    updated_at: now,
+  });
+  expect(card.error).toBeNull();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/decks/${deckId}`);
+  await page.getByRole("searchbox").fill("미적분");
+  await expectCentred(page, "‘미적분’ 카드가 없어요");
+  await capture(page, "note-no-match");
+  await page.getByRole("button", { name: "검색 지우기" }).click();
+  await expect(page.getByText("한낮", { exact: true })).toBeVisible();
+});
 
 test("draws the first-run home, 홈 with its streak, the 노트 page, a note, its 카드 추가 sheet and 새 노트, a pair of buttons on one line", async ({
   page,
@@ -233,37 +386,10 @@ test("draws the first-run home, 홈 with its streak, the 노트 page, a note, it
     { id: randomUUID(), name: "일본어 N3 한자", color: "violet", words: ["約束", "準備"] },
     { id: randomUUID(), name: "한국사 연표", color: "amber", words: ["고려"] },
   ];
-  for (const deck of decks) {
-    const inserted = await db.from("decks").insert({
-      id: deck.id,
-      user_id: userId,
-      name: deck.name,
-      color: deck.color,
-      visibility: "private",
-      created_at: time,
-      updated_at: time,
-    });
-    expect(inserted.error).toBeNull();
-    const cards = await db.from("cards").insert(
-      deck.words.map((word, at) => ({
-        id: randomUUID(),
-        deck_id: deck.id,
-        user_id: userId,
-        front: [text(`f${String(at)}`, word, `${word}의 뜻`)],
-        back: [],
-        card_key: word,
-        source: "manual",
-        template: "free",
-        template_version: 2,
-        created_at: time,
-        updated_at: time,
-      })),
-    );
-    expect(cards.error).toBeNull();
-  }
+  for (const deck of decks) await addDeck(db, userId, deck, time);
 
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "오늘 5장", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "오늘의 목표 5장", exact: true })).toBeVisible();
   // At a phone's width 홈 holds no note: the streak above the tab bar, on the one screen.
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("region", { name: "노트 목록" })).toHaveCount(0);
@@ -275,10 +401,28 @@ test("draws the first-run home, 홈 with its streak, the 노트 page, a note, it
   expect(week.y + week.height).toBeLessThan(tabBar.y);
   await expectEdge(
     page,
-    page.getByRole("link", { name: "시작", exact: true }),
+    page.getByRole("link", { name: "공부하기", exact: true }),
     "--color-primary-edge",
   );
   await capture(page, "home");
+  // A card of each note due since yesterday, so its row counts the cards to review.
+  const firstCards = await db.from("cards").select("id, deck_id").eq("user_id", userId);
+  const firsts = new Map((firstCards.data ?? []).map((card) => [card.deck_id, card.id as string]));
+  const overdue = await db.from("card_memories").insert(
+    [...firsts.values()].map((id) => ({
+      user_id: userId,
+      card_id: id,
+      model: 7,
+      stability: 1,
+      stability_fast: 1,
+      difficulty: 5,
+      last_review: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+      due: new Date(Date.now() - 2 * 86_400_000).toISOString(),
+      review_count: 1,
+      updated_at: time,
+    })),
+  );
+  expect(overdue.error).toBeNull();
   // 노트 from the tab bar: every note under the 노트 검색 field, open from the first.
   await untilReacted(
     () =>
@@ -296,32 +440,24 @@ test("draws the first-run home, 홈 with its streak, the 노트 page, a note, it
   expect(
     await fieldHeight(page.getByRole("searchbox", { name: "노트 검색" }).locator("xpath=..")),
   ).toBe(48);
-  // The bar runs to the row's inner end, where the "오늘 n" chip ends too, as the phone's row does:
-  // the row is padded 12 at its end. Saved with the shots, in px, when E2E_SCREENSHOTS names a directory.
-  const measures: Record<string, { bar: number; chip: number; inner: number }[]> = {};
+  // "볼 카드 n" ends at the row's inner end, as the phone's row does: the row is padded 16 at its end.
+  // Saved with the shots, in px, when E2E_SCREENSHOTS names a directory.
+  const measures: Record<string, { today: number; inner: number }[]> = {};
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     const rows = page.getByRole("region", { name: "노트 목록" }).getByRole("link");
-    const found: { bar: number; chip: number; inner: number }[] = [];
+    const found: { today: number; inner: number }[] = [];
     for (let at = 0; at < (await rows.count()); at++) {
       const row = rows.nth(at);
-      const [box, bar, chip] = await Promise.all([
+      const [box, today] = await Promise.all([
         row.boundingBox(),
-        row.locator(".bg-edge").boundingBox(),
-        row.getByText(/^오늘 \d+$/).boundingBox(),
+        row.getByText(/^볼 카드 \d+$/).boundingBox(),
       ]);
-      if (!box || !bar || !chip) throw new Error("the row draws its bar and its chip");
-      found.push({
-        bar: bar.x + bar.width,
-        chip: chip.x + chip.width,
-        inner: box.x + box.width - 12,
-      });
+      if (!box || !today) throw new Error("the row draws its count of cards to review");
+      found.push({ today: today.x + today.width, inner: box.x + box.width - 16 });
     }
     expect(found.length).toBeGreaterThan(0);
-    for (const { bar, chip, inner } of found) {
-      expect(bar).toBeCloseTo(inner, 0);
-      expect(chip).toBeCloseTo(inner, 0);
-    }
+    for (const { today, inner } of found) expect(today).toBeCloseTo(inner, 0);
     measures[String(width)] = found;
   }
   if (process.env.E2E_SCREENSHOTS)
@@ -360,27 +496,18 @@ test("draws the first-run home, 홈 with its streak, the 노트 page, a note, it
   await expect(note.getByRole("textbox", { name: "노트 이름", exact: true })).toBeFocused();
   await note.getByRole("textbox", { name: "노트 이름", exact: true }).fill("토익 900");
   expect(await fieldHeight(note.getByRole("textbox", { name: "노트 이름", exact: true }))).toBe(50);
-  for (const label of ["저장", "저장하고 카드 추가"]) {
-    expect(await labelLines(note.getByRole("button", { name: label, exact: true })), label).toBe(1);
-  }
-  await expectScreenAtWidths(page, note);
-  // The radio is visually hidden inside its swatch, which takes the pointer.
-  await note.getByRole("radio", { name: "모래" }).check({ force: true });
+  await expectSheetAtWidths(page, note);
   await capture(page, "new-note");
-  // A photo folds the icon and the colour, and the note is made with it.
-  await note
-    .getByLabel("앨범에서 고르기")
-    .setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
-  await expect(note.getByRole("button", { name: "사진 삭제", exact: true })).toBeVisible();
-  await expect(note.getByRole("group", { name: "색" })).toHaveCount(0);
-  await capture(page, "new-note-photo");
-  // 저장하고 카드 추가 opens the new note with its 카드 추가 sheet up, its colour and photo stored.
-  await note.getByRole("button", { name: "저장하고 카드 추가", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "카드 추가" })).toBeVisible();
-  const stored = await db.from("decks").select("name,color,image_media_id").eq("name", "토익 900");
-  expect(stored.data).toEqual([
-    { name: "토익 900", color: "sand", image_media_id: expect.any(String) as unknown },
-  ]);
+  await note.getByRole("button", { name: "표지 바꾸기", exact: true }).click();
+  const covers = page.getByRole("dialog", { name: "표지 바꾸기" });
+  await expectSheetAtWidths(page, covers);
+  await capture(page, "new-note-covers");
+  await covers.getByRole("button", { name: "달팽이", exact: true }).click();
+  await expect(note.getByRole("textbox", { name: "노트 이름", exact: true })).toBeFocused();
+  await note.getByRole("button", { name: "만들기", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "토익 900" })).toBeVisible();
+  const stored = await db.from("decks").select("name,icon").eq("name", "토익 900");
+  expect(stored.data).toEqual([{ name: "토익 900", icon: "cover:snail" }]);
 });
 
 test("answers the browser's back on an authoring screen as the phone's back, and leaves 새 노트 for its note", async ({
@@ -412,12 +539,16 @@ test("answers the browser's back on an authoring screen as the phone's back, and
     await expect(editor).toBeVisible();
   };
 
+  // Where the note stands in the history: a screen or a sheet over it holds an entry of its own.
+  const noteAt = await entryIndex(page);
+
   // Untouched, the back closes the screen and stays on the note, focus back on 카드 추가.
   await openEditor();
   await page.goBack();
   await expect(editor).toBeHidden();
   expect(new URL(page.url()).pathname).toBe(`/decks/${deckId}`);
-  await expect(page.getByRole("button", { name: "카드 추가", exact: true })).toBeFocused();
+  // The header's, which opened it; the empty note draws another under its sentence.
+  await expect(page.getByRole("button", { name: "카드 추가", exact: true }).first()).toBeFocused();
 
   // Over the screen, the back closes a sheet alone; the next asks about the 칸 added, and 버리기
   // leaves nothing behind.
@@ -433,6 +564,7 @@ test("answers the browser's back on an authoring screen as the phone's back, and
   await page.goBack();
   await question.getByRole("button", { name: "버리기", exact: true }).click();
   await expect(editor).toBeHidden();
+  await expect.poll(() => entryIndex(page)).toBe(noteAt);
   await page.goBack();
   await expect(page).toHaveURL(`${baseURL}/`);
   await page.goForward();
@@ -457,6 +589,7 @@ test("answers the browser's back on an authoring screen as the phone's back, and
   expect(new URL(page.url()).pathname).toBe(`/decks/${deckId}`);
 
   // Every entry the screens held is gone, so the next back leaves the note for 홈.
+  await expect.poll(() => entryIndex(page)).toBe(noteAt);
   await page.goBack();
   await expect(page).toHaveURL(`${baseURL}/`);
 
@@ -464,7 +597,7 @@ test("answers the browser's back on an authoring screen as the phone's back, and
   await page.goto("/decks");
   await addByHand(page, "노트 메뉴");
   await page.getByRole("textbox", { name: "노트 이름", exact: true }).fill("토익");
-  await page.getByRole("button", { name: "저장", exact: true }).click();
+  await page.getByRole("button", { name: "만들기", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "토익" })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(`${baseURL}/decks`);
@@ -478,7 +611,7 @@ function themeColor(page: Page): Promise<string | null> {
   );
 }
 
-test("draws 홈 as one screen with the owner's 481 cards over four notes on a 19-day streak: the sky from the top over the ground, the mascot at 140 on the hill, the streak and 시작 whole on its edge above the tab bar, with nothing to scroll", async ({
+test("draws 홈 as one screen with the owner's 481 cards over four notes on a 19-day streak: the sky from the top over the ground, the mascot at 140 on the hill, the streak and 공부하기 whole on its edge above the tab bar, with nothing to scroll", async ({
   page,
   context,
   baseURL,
@@ -529,7 +662,7 @@ test("draws 홈 as one screen with the owner's 481 cards over four notes on a 19
     }));
   }).flat();
   expect((await db.from("reviews").insert(reviews)).error).toBeNull();
-  // Due an hour ago after a day's interval: today's reviews, a day's load, so not a backlog.
+  // Due two days ago: far more reviews than the user's usual day, so the goal is twice the usual.
   // Each covers its card's answers, so the page reads it as it stands.
   const states = await db.from("card_memories").insert(
     cards.map((card) => ({
@@ -540,22 +673,19 @@ test("draws 홈 as one screen with the owner's 481 cards over four notes on a 19
       stability_fast: 1,
       difficulty: 5,
       last_review: new Date(Date.now() - day).toISOString(),
-      due: new Date(Date.now() - 3_600_000).toISOString(),
+      due: new Date(Date.now() - 2 * day).toISOString(),
       review_count: Math.max(1, reviews.filter((review) => review.card_id === card.id).length),
       updated_at: time,
     })),
   );
   expect(states.error).toBeNull();
-  // At three seconds a card, 20 minutes would take 460 of them and let the rest wait (ADR 0289).
-  const settings = await db.rpc("save_study_settings", { daily_minutes: 30, updated_at: time });
-  expect(settings.error).toBeNull();
-
   await page.goto("/");
-  const sky = page.getByRole("region", { name: "오늘 481장" });
-  await expect(sky.getByRole("heading", { name: "오늘 481장", exact: true })).toBeVisible();
+  // The usual day is 10 cards, the median of the last 14.
+  const sky = page.getByRole("region", { name: "오늘의 목표 20장" });
+  await expect(sky.getByRole("heading", { name: "오늘의 목표 20장", exact: true })).toBeVisible();
   const week = page.getByRole("region", { name: "19일 연속" });
   await expect(week.getByRole("img")).toBeVisible();
-  const start = page.getByRole("link", { name: "시작", exact: true });
+  const start = page.getByRole("link", { name: "공부하기", exact: true });
   const mascot = sky.locator('img[src*="/brand/knowno-"], svg.mascot').first();
   await untilMascotSettled(mascot);
   // At 140 the thinking mascot breathes as well as blinks.
@@ -576,10 +706,12 @@ test("draws 홈 as one screen with the owner's 481 cards over four notes on a 19
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
       const at = `at ${String(width)} × ${String(height)} in ${colorScheme}`;
-      if (directory)
+      if (directory) {
+        await untilFadedIn(page);
         await page.screenshot({
           path: `${directory}/${colorScheme}/web-home-owner-${String(height)}.png`,
         });
+      }
       const [panel, button, drawn, streak, tabBar] = await Promise.all([
         sky.boundingBox(),
         start.boundingBox(),
@@ -589,10 +721,10 @@ test("draws 홈 as one screen with the owner's 481 cards over four notes on a 19
       ]);
       if (!panel || !button || !drawn || !streak || !tabBar)
         throw new Error(
-          `홈 is drawn ${at}, but not: ${undrawn({ sky: panel, 시작: button, mascot: drawn, "the streak": streak, "the tab bar": tabBar })}`,
+          `홈 is drawn ${at}, but not: ${undrawn({ sky: panel, 공부하기: button, mascot: drawn, "the streak": streak, "the tab bar": tabBar })}`,
         );
       // One screen: nothing to scroll; the sky from the top, about 58% of the screen; the
-      // mascot at 140 under the sky's words and over the streak, which is over 시작, whose edge
+      // mascot at 140 under the sky's words and over the streak, which is over 공부하기, whose edge
       // is whole above the tab bar. Each size is checked, and shot, whatever an earlier one found.
       expect
         .soft(
@@ -611,12 +743,37 @@ test("draws 홈 as one screen with the owner's 481 cards over four notes on a 19
     }
   }
   // From 1024 px the same screen in the content column, beside the side menu, with nothing to
-  // scroll.
-  await page.setViewportSize({ width: 1280, height: 800 });
-  for (const colorScheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme });
-    if (directory)
-      await page.screenshot({ path: `${directory}/${colorScheme}/web-home-owner-1280.png` });
+  // scroll, its scene placed again across the whole sky.
+  for (const [width, height] of [
+    [1024, 768],
+    [1920, 1080],
+    [1280, 800],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const box = (part: string) =>
+            document.querySelector(`[data-scene] [data-part="${part}"]`)?.getBoundingClientRect();
+          const scene = document.querySelector("[data-scene]")?.getBoundingClientRect();
+          const [mountain, first, last] = [box("mid"), box("tree-2"), box("tree-4")];
+          if (!scene || !mountain || !first || !last) return "not all drawn";
+          // The outer trees stand in at most their own width, and a mountain runs off the side.
+          if (first.left - scene.left > first.width) return "the first tree is off its side";
+          if (scene.right - last.right > last.width) return "the last tree is off its side";
+          if (mountain.right < scene.right) return "the mountain ends inside the sky";
+          return mountain.top < scene.bottom - 64 ? "placed" : "the mountain is under the ground";
+        }),
+      )
+      .toBe("placed");
+    if (!directory) continue;
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await untilFadedIn(page);
+      await page.screenshot({
+        path: `${directory}/${colorScheme}/web-home-owner-${String(width)}.png`,
+      });
+    }
   }
   const [panel, button, column, dots] = await Promise.all([
     sky.boundingBox(),
@@ -626,13 +783,13 @@ test("draws 홈 as one screen with the owner's 481 cards over four notes on a 19
   ]);
   if (!panel || !button || !column || !dots)
     throw new Error(
-      `홈 is drawn at 1280, but not: ${undrawn({ sky: panel, 시작: button, column, "the day dots": dots })}`,
+      `홈 is drawn at 1280, but not: ${undrawn({ sky: panel, 공부하기: button, column, "the day dots": dots })}`,
     );
   expect(panel.x).toBeGreaterThanOrEqual(column.x);
   expect(button.y + button.height).toBeLessThanOrEqual(800);
-  // The ground's dots and 시작 as wide as on a phone, centred under the sky.
+  // The ground's dots and 공부하기 as wide as on a phone, centred under the sky.
   for (const [what, box] of [
-    ["시작", button],
+    ["공부하기", button],
     ["the day dots", dots],
   ] as const) {
     expect(box.width, what).toBeLessThanOrEqual(400);
@@ -644,7 +801,7 @@ test("draws 홈 as one screen with the owner's 481 cards over four notes on a 19
     await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight),
   ).toBeLessThanOrEqual(0);
   // Shown at 200% on a phone (a 195 px viewport at twice the pixels), the words cannot fit:
-  // the page scrolls, nothing is cut, and 시작 is reached whole.
+  // the page scrolls, nothing is cut, and 공부하기 is reached whole.
   await page.setViewportSize({ width: 195, height: 422 });
   await page.emulateMedia({ colorScheme: "light" });
   expect(
@@ -711,7 +868,7 @@ test("keeps 홈 one screen at 375 × 667 with its tallest ground, a day that can
   const sky = page.getByRole("region", { name: "오늘 할 카드" });
   const mascot = sky.locator('img[src*="/brand/knowno-"], svg.mascot').first();
   await untilMascotSettled(mascot);
-  const start = page.getByRole("link", { name: "시작", exact: true });
+  const start = page.getByRole("link", { name: "공부하기", exact: true });
   const [panel, drawn, why, button, tabBar] = await Promise.all([
     sky.boundingBox(),
     mascot.boundingBox(),
@@ -721,12 +878,12 @@ test("keeps 홈 one screen at 375 × 667 with its tallest ground, a day that can
   ]);
   if (!panel || !drawn || !why || !button || !tabBar)
     throw new Error(
-      `홈 is drawn, but not: ${undrawn({ sky: panel, mascot: drawn, why, 시작: button, "the tab bar": tabBar })}`,
+      `홈 is drawn, but not: ${undrawn({ sky: panel, mascot: drawn, why, 공부하기: button, "the tab bar": tabBar })}`,
     );
   const directory = process.env.E2E_SCREENSHOTS;
   if (directory) await page.screenshot({ path: `${directory}/light/web-home-uncounted-667.png` });
   // The ground needs more than the 42% the sky leaves it, so the sky gives way: nothing to
-  // scroll, the mascot whole at 140 over why, which is over 시작, its edge whole above the tab bar.
+  // scroll, the mascot whole at 140 over why, which is over 공부하기, its edge whole above the tab bar.
   expect
     .soft(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight))
     .toBeLessThanOrEqual(0);
@@ -739,7 +896,7 @@ test("keeps 홈 one screen at 375 × 667 with its tallest ground, a day that can
   expect.soft(await clipped(page)).toEqual([]);
 });
 
-test("draws 홈 with the day done and in a backlog at 390 and 1280 px and at 200%, in both themes, with nothing cut", async ({
+test("draws 홈 with nothing to review and with reviews left over at 390 and 1280 px and at 200%, in both themes, with nothing cut", async ({
   page,
   context,
   baseURL,
@@ -779,7 +936,7 @@ test("draws 홈 with the day done and in a backlog at 390 and 1280 px and at 200
     updated_at: time,
   });
 
-  // The day done: one card answered an hour ago, due again tomorrow.
+  // Nothing to review: the one card was answered yesterday and is due in two days.
   const done = card("ephemeral");
   expect((await db.from("cards").insert(done)).error).toBeNull();
   expect(
@@ -789,7 +946,7 @@ test("draws 홈 with the day done and in a backlog at 390 and 1280 px and at 200
         card_id: done.id,
         user_id: userId,
         rating: "good",
-        reviewed_at: new Date(Date.now() - 3_600_000).toISOString(),
+        reviewed_at: new Date(Date.now() - day).toISOString(),
         duration_ms: 6000,
         updated_at: time,
       })
@@ -799,19 +956,19 @@ test("draws 홈 with the day done and in a backlog at 390 and 1280 px and at 200
     (
       await db
         .from("card_memories")
-        .insert(state(done.id, Date.now() - 3_600_000, Date.now() + day, 1))
+        .insert(state(done.id, Date.now() - day, Date.now() + 2 * day, 1))
     ).error,
   ).toBeNull();
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "학습하기", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "오늘은 복습할 카드가 없어요" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "공부하기", exact: true })).toBeVisible();
   // At 140 the sleepy mascot breathes.
   await expect
     .soft(page.locator('svg.mascot[data-expression="sleepy"]'))
     .toHaveAttribute("data-motion", "full");
-  await capture(page, "home-done");
+  await capture(page, "home-rest");
 
-  // A backlog, another account's: three cards a month overdue and nothing else, against a
-  // load of well under one a day.
+  // Another account's three cards, a month old and overdue, and nothing else.
   const backlog = await signUp(context, baseURL, "backlog");
   const notes = { ...deck, id: randomUUID(), user_id: backlog.userId };
   expect(
@@ -834,7 +991,7 @@ test("draws 홈 with the day done and in a backlog at 390 and 1280 px and at 200
     ).error,
   ).toBeNull();
   await page.goto("/");
-  await expect(page.getByText("다시 시작하면 돼요", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "오늘의 목표 3장", exact: true })).toBeVisible();
   await capture(page, "home-backlog");
 });
 
@@ -961,7 +1118,7 @@ function drawnNames(page: Page): Promise<number> {
   );
 }
 
-test("draws 알아몰라 once on 홈 from 1024 px, the side menu's lockup, and starts the lockup, 기록, 홈, 노트 and 설정 on one left edge with their labels on one x", async ({
+test("draws 알아몰라 once on 홈 from 1024 px, the side menu's lockup, and starts the lockup, 분석, 홈, 노트 and 설정 on one left edge with their labels on one x", async ({
   page,
   context,
   baseURL,
@@ -1006,14 +1163,14 @@ test("draws 알아몰라 once on 홈 from 1024 px, the side menu's lockup, and s
     {
       name: "home",
       path: "/",
-      ready: page.getByRole("heading", { name: "오늘 1장", exact: true }),
+      ready: page.getByRole("heading", { name: "오늘의 목표 1장", exact: true }),
     },
     { name: "notes", path: "/decks", ready: page.getByRole("region", { name: "노트 목록" }) },
-    { name: "record", path: "/record", ready: page.getByRole("radiogroup", { name: "기간" }) },
+    { name: "record", path: "/record", ready: page.getByText("아직 공부한 기록이 없어요") },
     {
       name: "settings",
       path: "/account",
-      ready: page.getByRole("button", { name: "로그아웃", exact: true }),
+      ready: page.getByRole("link", { name: "화면", exact: true }),
     },
   ]) {
     await page.goto(path);
@@ -1044,11 +1201,11 @@ test("draws 알아몰라 once on 홈 from 1024 px, the side menu's lockup, and s
 
   expect(names).toEqual({ "홈 at 1024": 1, "홈 at 1280": 1 });
   for (const [at, { lockup, boxes }] of Object.entries(edges)) {
-    // Setup: the lockup and each of 기록, 홈, 노트 and 설정 are drawn.
+    // Setup: the lockup and each of 분석, 홈, 노트 and 설정 are drawn.
     expect(
       boxes.map(({ label }) => label),
       at,
-    ).toEqual(["기록", "홈", "노트", "설정"]);
+    ).toEqual(["분석", "홈", "노트", "설정"]);
     expect(lockup, at).not.toBeNull();
     const starts: Record<string, number | null> = { 알아몰라: lockup };
     const labels: Record<string, number | null> = {};
@@ -1063,4 +1220,120 @@ test("draws 알아몰라 once on 홈 from 1024 px, the side menu's lockup, and s
       1,
     );
   }
+});
+
+test("leaves a finished session at once: a note with no card left, then the day's goal met", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error("skipped without local stack");
+  // A screen at three sizes in two themes.
+  test.setTimeout(90_000);
+
+  const { userId, db } = await signUp(context, baseURL, "leave");
+  const time = new Date(Date.now() - 86_400_000).toISOString();
+  const studied = { id: randomUUID(), name: "영단어 기본", color: "blue", words: ["ephemeral"] };
+  await addDeck(db, userId, studied, time);
+  const other = { id: randomUUID(), name: "한국사 연표", color: "amber", words: ["고려", "조선"] };
+  await addDeck(db, userId, other, time);
+  // One card known yesterday and due tomorrow: those met today come back days later.
+  const later = { id: randomUUID(), name: "회화 표현", color: "green", words: ["내일 볼 카드"] };
+  await addDeck(db, userId, later, time);
+  const due = await db.from("cards").select("id").eq("deck_id", later.id).single();
+  if (!due.data) throw new Error(`the card due tomorrow is not stored: ${due.error.message}`);
+  const review = {
+    id: randomUUID(),
+    card_id: due.data.id as string,
+    user_id: userId,
+    rating: "good",
+    reviewed_at: time,
+    duration_ms: 3000,
+    updated_at: time,
+  };
+  expect((await db.from("reviews").insert(review)).error).toBeNull();
+  const memory = await db.from("card_memories").insert({
+    user_id: userId,
+    card_id: due.data.id as string,
+    model: 7,
+    stability: 1,
+    stability_fast: 1,
+    difficulty: 5,
+    last_review: time,
+    due: new Date(Date.now() + 86_400_000).toISOString(),
+    review_count: 1,
+    updated_at: time,
+  });
+  expect(memory.error).toBeNull();
+  await page.addInitScript(() => {
+    window.localStorage.setItem("studyCoachShown", "true");
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "오늘의 목표 3장", exact: true })).toBeVisible();
+
+  await page.goto(`/study?decks=${studied.id}&from=deck`);
+  const front = page.getByRole("group", { name: "앞면", exact: true });
+  await expect(front).toHaveText("ephemeral");
+  const seen = page.getByRole("heading", { name: "카드를 모두 봤어요!" });
+  await untilReacted(
+    () => page.keyboard.press("ArrowRight"),
+    async () => (await seen.count()) > 0,
+  );
+  await page.getByRole("button", { name: "완료", exact: true }).click();
+  // Back at the note the session was opened from.
+  await expect(page).toHaveURL(`/decks/${studied.id}`);
+
+  await page.goto("/");
+  await page.getByRole("link", { name: "공부하기", exact: true }).click();
+  await expect(front).toHaveText(/^(고려|조선)$/);
+  const first = (await front.textContent()) ?? "";
+  await untilReacted(
+    () => page.keyboard.press("ArrowRight"),
+    async () => (await front.textContent()) !== first,
+  );
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("heading", { name: "오늘 목표 달성!" })).toBeVisible();
+  await capture(page, "study-goal");
+
+  await page.getByRole("link", { name: "오늘은 여기까지", exact: true }).click();
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("heading", { name: "오늘 공부한 카드 3장" })).toBeVisible();
+});
+
+test("a session left for 홈 asks the next cards when 홈 opens it again (#1167)", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error("skipped without local stack");
+  const { userId, db } = await signUp(context, baseURL, "again");
+  const time = new Date(Date.now() - 86_400_000).toISOString();
+  const words = ["w0", "w1", "w2", "w3", "w4", "w5"];
+  await addDeck(db, userId, { id: randomUUID(), name: "영단어", color: "blue", words }, time);
+  await page.addInitScript(() => {
+    window.localStorage.setItem("studyCoachShown", "true");
+  });
+
+  await page.goto("/");
+  await page.getByRole("link", { name: "공부하기", exact: true }).click();
+  const front = page.getByRole("group", { name: "앞면", exact: true });
+  const asked = new Set<string>();
+  for (let count = 0; count < 4; count += 1) {
+    await expect(front).toBeVisible();
+    const word = await front.innerText();
+    asked.add(word);
+    await untilReacted(
+      () => page.keyboard.press("ArrowRight"),
+      async () => (await front.count()) === 0 || (await front.innerText()) !== word,
+    );
+  }
+  expect(asked.size).toBe(4);
+  // Left with cards left.
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL("/");
+  await page.getByRole("link", { name: "공부하기", exact: true }).click();
+  await expect(front).toBeVisible();
+  expect(asked).not.toContain(await front.innerText());
 });

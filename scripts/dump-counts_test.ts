@@ -29,7 +29,7 @@ function statements(sql: string, head: RegExp): string[] {
   return [...found].map((match) => match[0]);
 }
 
-Deno.test("post-restore.sql holds each storage policy, queue and cron job as the migrations define it", async () => {
+Deno.test("post-restore.sql holds each storage policy, queue, cron job and auth trigger as the migrations define it", async () => {
   const migrations = new URL("supabase/migrations/", ROOT);
   const names = [...Deno.readDirSync(migrations)].map((entry) => entry.name)
     .sort();
@@ -43,7 +43,8 @@ Deno.test("post-restore.sql holds each storage policy, queue and cron job as the
     const [head, count] of [
       [/create policy \w+ on storage\.objects/, 9],
       [/select pgmq\.create\(/, 1],
-      [/select cron\.schedule\(/, 6],
+      [/select cron\.schedule\(/, 9],
+      [/create trigger \w+ before delete on auth\.users/, 1],
     ] as const
   ) {
     const defined = statements(applied, head);

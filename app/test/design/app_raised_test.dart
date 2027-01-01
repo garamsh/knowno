@@ -142,4 +142,28 @@ void main() {
     expect(_sunk(tester, 'First'), 0);
     await press.up();
   });
+
+  testWidgets('a row that is pressed has an edge, and one that only tells and '
+      'a group of pressed rows have none', (tester) async {
+    await pumpComponent(
+      tester,
+      Column(
+        children: [
+          AppRowSurface(onTap: () {}, child: const Text('Opens')),
+          const AppRowSurface(child: Text('Tells')),
+          AppGroup(
+            children: [
+              AppRowSurface(onTap: () {}, child: const Text('First')),
+              AppRowSurface(onTap: () {}, child: const Text('Last')),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    expect(_edge(tester, 'Opens')!.offset.dy, AppSize.edgeRow);
+    for (final flat in ['Tells', 'First', 'Last']) {
+      expect(_edge(tester, flat), isNull, reason: flat);
+    }
+  });
 }

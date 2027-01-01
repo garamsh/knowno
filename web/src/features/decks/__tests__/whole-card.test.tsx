@@ -188,7 +188,7 @@ describe("a whole card on study's cards", () => {
     { kind: "blank", block: clozeContent(`Le {{c1::${answer}}} dort`) },
   ];
 
-  it("draws an empty blank as a box on the hatch two ems wide whatever its answer, with no underline and no answer, and a filled one its answer on the hatch", () => {
+  it("draws an empty blank as a plain box two ems wide whatever its answer, with no underline and no answer, and a filled one its answer marked", () => {
     for (const answer of ["a", "un chat très grand"]) {
       const { container, unmount } = render(
         <WholeCells cells={cells(answer)} revealed={false} studied />,
@@ -196,21 +196,21 @@ describe("a whole card on study's cards", () => {
       const blank = container.querySelector<HTMLElement>("[data-blank]");
       expect(blank?.dataset.blank).toBe("boxed");
       const names = blank?.className.split(" ") ?? [];
-      expect(names).toEqual(expect.arrayContaining(["hatch", "inline-block"]));
+      expect(names).toEqual(expect.arrayContaining(["bg-hidden-box", "inline-block"]));
       expect(names).not.toContain("underline");
       expect(blank?.style.width).toBe("2em");
       expect(blank?.textContent).toBe("");
       expect(container.textContent).not.toContain(answer);
       unmount();
     }
-    // Control: revealed, the answer is on the same hatch.
+    // Control: revealed, the answer is marked.
     const { container } = render(<WholeCells cells={cells("chat")} revealed studied />);
     const filled = container.querySelector<HTMLElement>("[data-blank]");
-    expect(filled?.className.split(" ")).toContain("hatch");
+    expect(filled?.className.split(" ")).toContain("bg-hidden");
     expect(filled?.textContent).toBe("chat");
   });
 
-  it("draws a table's hidden cell as the same box, and a photo's boxes on the hatch with the answer on it once revealed", () => {
+  it("draws a table's hidden cell as the same box, and a photo's boxes filled, with the answer on it once revealed", () => {
     const table: Cell[] = [
       {
         kind: "blank",
@@ -240,7 +240,10 @@ describe("a whole card on study's cards", () => {
         <WholeCells cells={photoCells} revealed={revealed} studied />,
       );
       const marks = [...container.querySelectorAll<HTMLElement>("[data-box]")];
-      expect(marks.every((mark) => mark.className.split(" ").includes("hatch"))).toBe(true);
+      // Revealed, the box with an answer is marked, and the one without stays filled.
+      expect(
+        marks.map((mark) => mark.className.split(" ").find((name) => name.startsWith("bg-"))),
+      ).toEqual(revealed ? ["bg-hidden", "bg-hidden-box"] : ["bg-hidden-box", "bg-hidden-box"]);
       expect(marks.some((mark) => mark.className.includes("bg-hero"))).toBe(false);
       expect(marks[0]?.textContent).toBe(revealed ? "Paris" : "");
       unmount();
@@ -250,7 +253,7 @@ describe("a whole card on study's cards", () => {
   it("keeps each box on one line with the word or punctuation it touches, inside bold and italic too", () => {
     const units = (container: HTMLElement) =>
       [...container.querySelectorAll<HTMLElement>("[data-blank]")].map(
-        (box) => box.closest(".whitespace-nowrap")?.textContent,
+        (box) => box.closest("[data-joined]")?.textContent,
       );
     const drawn = (text: string, revealed: boolean, studied: boolean) =>
       render(
@@ -277,7 +280,7 @@ describe("a whole card on study's cards", () => {
       drawn("모음: {{c1::ㅏ}}, {{c2::ㅗ}}이다 끝.", false, false),
     ]) {
       expect(container.querySelectorAll("[data-blank]")).toHaveLength(2);
-      expect(container.querySelectorAll(".whitespace-nowrap")).toHaveLength(0);
+      expect(container.querySelectorAll("[data-joined]")).toHaveLength(0);
     }
   });
 

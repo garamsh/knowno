@@ -3,25 +3,28 @@ import 'dart:async';
 import 'package:flutter/material.dart' hide Card;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../account/account.dart';
 import '../../deck/deck.dart';
+import '../../design/app_icon.dart';
+import '../../design/app_menu.dart';
 import '../../design/app_button.dart';
-import '../../design/app_choice.dart';
-import '../../design/app_list_row.dart';
 import '../../design/app_search_field.dart';
 import '../../design/app_sheet.dart';
-import '../../design/mascot.dart';
+import '../../design/empty_state.dart';
 import '../../design/screen_skeleton.dart';
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
 import 'above_menu.dart';
+import 'add_card_sheet.dart';
 import 'list_header.dart';
+import 'open_exam.dart';
 import '../../l10n/app_localizations.dart';
 import '../../photo_import/photo_import.dart';
 import '../../sharing/sharing.dart';
 import '../../study/study.dart';
 
-/// A deck's page, above the menu: "+ 카드 추가" and "노트 설정" in the top
-/// bar, the deck's name on its own line under it, then, while the deck holds
+/// A deck's page, above the menu: the deck's name in the top row, with "카드
+/// 추가" and "노트 설정" at its end, then, while the deck holds
 /// a card, the card search, "이 노트 학습", the screen's one primary, and its
 /// cards, each whole, as one group under a pinned row of their count and the
 /// mastered count. A tap opens a card for editing; 노트 설정
@@ -40,21 +43,25 @@ class DeckScreen extends ConsumerStatefulWidget {
   ConsumerState<DeckScreen> createState() => _DeckScreenState();
 }
 
-/// The ways the add sheet offers to add a card.
-enum _Add { byHand, camera, album, file }
-
 class _DeckScreenState extends ConsumerState<DeckScreen> {
-  /// The card search, kept as typed.
-  var _query = '';
+  final _search = TextEditingController();
 
   @override
   void initState() {
     super.initState();
+    // Read before the add sheet shows it.
+    unawaited(ref.read(photoImportsProvider)?.readAllowance());
     if (widget.addingCard) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_addCard());
       });
     }
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
   }
 
   @override
@@ -69,6 +76,13 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
     };
     final current = _stored(ref.watch(deckProvider(widget.deck.id)));
     final public = current.visibility.requested;
+    final examOpen = ref.watch(examOpenProvider);
+    // Read before a tap asks them.
+    if (examOpen) {
+      ref.watch(paidPlanProvider);
+      ref.watch(examProvider);
+      ref.watch(cardCountsProvider);
+    }
     final empty = switch (cards) {
       AsyncData(:final value) => value.isEmpty,
       _ => false,
@@ -78,14 +92,24 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
       userTitle: true,
       actions: ListHeaderActions(
         label: l10n.newCard,
+        icon: AppGlyph.cardAdd,
         onPressed: _addCard,
         menu: (
           tooltip: l10n.deckActions,
           items: [
-            MenuItemButton(onPressed: _rename, child: Text(l10n.rename)),
+            if (examOpen)
+              MenuItemButton(
+                onPressed: () =>
+                    unawaited(openExam(context, ref, adding: widget.deck.id)),
+                child: AppMenuLabel(l10n.examMode),
+              ),
+            MenuItemButton(
+              onPressed: _rename,
+              child: AppMenuLabel(l10n.rename),
+            ),
             MenuItemButton(
               onPressed: () => _customize(current),
-              child: Text(l10n.deckAppearance),
+              child: AppMenuLabel(l10n.deckAppearance),
             ),
             if (sharing != null)
               MenuItemButton(
@@ -102,21 +126,26 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(public ? l10n.unpublish : l10n.publish),
+                    AppMenuLabel(public ? l10n.unpublish : l10n.publish),
                     if (!online)
                       Text(
-                        l10n.publishNeedsNetwork,
+                        keepWords(l10n.publishNeedsNetwork),
+                        semanticsLabel: l10n.publishNeedsNetwork,
                         style: AppType.caption.copyWith(color: colors.muted),
                       ),
                   ],
                 ),
               ),
+            if (sharing != null && public)
+              MenuItemButton(
+                onPressed: online
+                    ? () => sharing.changeSubject(aboveMenu(context), current)
+                    : null,
+                child: AppMenuLabel(l10n.changeDeckSubject),
+              ),
             MenuItemButton(
               onPressed: _delete,
-              child: Text(
-                l10n.deleteDeck,
-                style: TextStyle(color: colors.dontKnowText),
-              ),
+              child: AppMenuLabel(l10n.deleteDeck, color: colors.dontKnowText),
             ),
           ],
         ),
@@ -124,7 +153,8 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
       search: cards.hasValue && !empty
           ? AppSearchField(
               hint: l10n.searchCards,
-              onChanged: (query) => setState(() => _query = query),
+              controller: _search,
+              onChanged: (_) => setState(() {}),
             )
           : null,
       body: switch (cards) {
@@ -133,43 +163,22 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
             SliverToBoxAdapter(child: AiHiddenNotice(deck: widget.deck.id)),
           // While searching, the matches start under the search field; with
           // no card, the empty line is the screen's content.
-          if (_query.trim().isEmpty && !empty)
+          if (_search.text.trim().isEmpty && !empty)
             SliverPadding(
               padding: const EdgeInsets.only(bottom: AppSpace.s16),
               sliver: SliverToBoxAdapter(
-                child: TodayCounter(
-                  decks: DeckSelection(widget.deck.id),
-                  builder: (context, count) => AppButton(
-                    label: switch (count) {
-                      TodayCounted(:final total) => l10n.studyThisDeck(total),
-                      _ => l10n.studyThisDeckPlain,
-                    },
-                    size: AppButtonSize.cta,
-                    onPressed: _study,
-                  ),
+                child: AppButton(
+                  label: l10n.studyThisDeckPlain,
+                  size: AppButtonSize.cta,
+                  onPressed: _study,
                 ),
               ),
             ),
           if (value.isEmpty)
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpace.s24),
-              sliver: SliverToBoxAdapter(
-                child: Column(
-                  spacing: AppSpace.s16,
-                  children: [
-                    const Mascot(
-                      expression: MascotExpression.sleepy,
-                      size: AppSize.mascotMedium,
-                    ),
-                    Text(
-                      keepWords(l10n.noCards),
-                      semanticsLabel: l10n.noCards,
-                      textAlign: TextAlign.center,
-                      style: AppType.body.copyWith(color: colors.muted),
-                    ),
-                  ],
-                ),
-              ),
+            SliverEmptyState(
+              first: true,
+              title: l10n.noCards,
+              action: (label: l10n.newCard, onPressed: _addCard),
             )
           else
             ..._cardList(l10n, value, visibility: current.visibility),
@@ -196,108 +205,101 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
     );
   }
 
-  /// The pinned row of the cards' count and how many are mastered, then, as
-  /// one group, a row for each card whose studied text holds the search,
-  /// ignoring case, each card whole. Every 칸 is searched, revealed, since
-  /// none is hidden from study.
+  /// The pinned row of the cards' count and how many are mastered, or, while
+  /// searching, of the count found alone, then, as one group, a row for each
+  /// card whose studied text holds the search,
+  /// ignoring case, each card whole; with none, that alone. Every 칸 is
+  /// searched, revealed, since none is hidden from study.
   List<Widget> _cardList(
     AppLocalizations l10n,
     List<Card> cards, {
     required DeckVisibility visibility,
   }) {
-    final query = _query.trim().toLowerCase();
+    final query = _search.text.trim().toLowerCase();
+    // Reading every card's text takes long enough to drop frames in a large
+    // deck, so it is read only for a search.
     final rows = [
       for (final card in cards)
-        if ([card.front, card.back].any(
-          (side) => describeContent(l10n, side).toLowerCase().contains(query),
-        ))
+        if (query.isEmpty ||
+            [card.front, card.back].any(
+              (side) =>
+                  describeContent(l10n, side).toLowerCase().contains(query),
+            ))
           card,
     ];
+    if (rows.isEmpty) {
+      return [
+        SliverEmptyState(
+          title: l10n.noCardMatches(_search.text.trim()),
+          line: l10n.searchOtherWords,
+          action: (
+            label: l10n.clearSearch,
+            onPressed: () => setState(_search.clear),
+          ),
+        ),
+      ];
+    }
     return [
       PinnedHeaderSliver(
         child: _CardListHeader(
           deck: widget.deck.id,
-          cards: cards.length,
+          cards: rows.length,
           visibility: visibility,
+          found: query.isNotEmpty,
         ),
       ),
       SliverPadding(
         padding: const EdgeInsets.only(bottom: AppSpace.s16),
-        sliver: rows.isEmpty
-            ? SliverPadding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpace.s32),
-                sliver: SliverToBoxAdapter(
-                  child: Text(
-                    keepWords(l10n.noMatches),
-                    semanticsLabel: l10n.noMatches,
-                    textAlign: TextAlign.center,
-                    style: AppType.body.copyWith(
-                      color: AppColors.of(context).muted,
-                    ),
-                  ),
-                ),
-              )
-            : SliverAppGroup(
-                children: [
-                  for (final card in rows)
-                    CardBackRow(
-                      key: ValueKey(card.id),
-                      front: card.front,
-                      back: card.back,
-                      cells: card.cells,
-                      onOpen: () => _open(card),
-                    ),
-                ],
-              ),
+        sliver: SliverList.builder(
+          itemCount: rows.length,
+          itemBuilder: (context, index) {
+            final card = rows[index];
+            return CardBackRow(
+              key: ValueKey(card.id),
+              front: card.front,
+              back: card.back,
+              cells: card.cells,
+              onOpen: () => _open(card),
+            );
+          },
+        ),
       ),
     ];
   }
 
-  /// Offers the ways to add a card over the menu, each its name alone: by
-  /// hand, with photo import from a photo taken with the camera or picked
-  /// from the album, or from a spreadsheet.
+  /// Offers the ways to add a card over the menu, and opens the one chosen.
   Future<void> _addCard() async {
-    final l10n = AppLocalizations.of(context);
-    final photoImport = ref.read(photoImportProvider);
-    final choice = await showAppChoice<_Add>(
+    final imports = ref.read(photoImportsProvider);
+    unawaited(imports?.readAllowance());
+    final way = await showAddCardSheet(
       aboveMenu(context),
-      title: l10n.newCard,
-      options: [
-        (title: l10n.createManually, value: _Add.byHand),
-        if (photoImport != null) ...[
-          (title: l10n.photoCamera, value: _Add.camera),
-          (title: l10n.photoAlbum, value: _Add.album),
-        ],
-        (title: l10n.spreadsheetPick, value: _Add.file),
-      ],
+      photos: ref.read(photoImportProvider) != null,
+      imports: imports,
+      clock: ref.read(studyClockProvider),
     );
     if (!mounted) return;
-    switch (choice?.value) {
-      case _Add.byHand:
-        await _open(null);
-      case _Add.camera:
-        await _importPhoto(PhotoOrigin.camera);
-      case _Add.album:
-        await _importPhoto(PhotoOrigin.album);
-      case _Add.file:
+    switch (way) {
+      case AddCardWay.photo:
+        await _import(photoImportProvider);
+      case AddCardWay.pdf:
+        await _import(pdfImportProvider);
+      case AddCardWay.spreadsheet:
         await importFromSpreadsheet(aboveMenu(context), widget.deck.id);
+      case AddCardWay.byHand:
+        await _open(null);
       case null:
         return;
     }
   }
 
-  /// Starts photo import for this deck from a photo by [origin]. When it
-  /// saved into another deck, that deck's list replaces this one; when the
-  /// user chose to add the cards another way instead, that way opens here.
-  Future<void> _importPhoto(PhotoOrigin origin) async {
-    final photoImport = ref.read(photoImportProvider);
-    if (photoImport == null) return;
+  /// Starts the import [provider] holds for this deck. When it saved into another deck, that
+  /// deck's list replaces this one; when the user chose to add the cards
+  /// another way instead, that way opens here.
+  Future<void> _import(Provider<PhotoImport?> provider) async {
+    final import = ref.read(provider);
+    if (import == null) return;
     final navigator = Navigator.of(context);
-    final outcome = await photoImport(
-      aboveMenu(context),
-      widget.deck.id,
-      origin,
-    );
+    final outcome = await import(aboveMenu(context), widget.deck.id);
     if (!mounted) return;
     switch (outcome) {
       case PhotoImportSaved(:final deck) when deck.id != widget.deck.id:
@@ -362,19 +364,9 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
     });
   }
 
-  /// Opens 노트 꾸미기 on [deck] as stored now, and stores the pair chosen.
-  Future<void> _customize(Deck deck) async {
-    final repository = ref.read(deckRepositoryProvider);
-    final chosen = await showDeckAppearanceSheet(
-      aboveMenu(context),
-      deck: deck,
-    );
-    if (chosen == null || !mounted) return;
-    final (icon, color) = chosen;
-    await reportingFailure(context, () async {
-      await repository.setAppearance(deck.id, icon, color);
-    });
-  }
+  /// Opens 노트 꾸미기 on [deck] as stored now.
+  Future<void> _customize(Deck deck) =>
+      showDeckAppearanceSheet(aboveMenu(context), deck: deck);
 
   Future<void> _delete() async {
     final repository = ref.read(deckRepositoryProvider);
@@ -403,11 +395,16 @@ class _CardListHeader extends StatelessWidget {
     required this.deck,
     required this.cards,
     required this.visibility,
+    required this.found,
   });
 
   final DeckId deck;
   final int cards;
   final DeckVisibility visibility;
+
+  /// Whether [cards] counts what a search found, which stands alone: how many
+  /// of the note are mastered is not of the cards under it.
+  final bool found;
 
   @override
   Widget build(BuildContext context) {
@@ -438,26 +435,71 @@ class _CardListHeader extends StatelessWidget {
                     style: AppType.label.copyWith(color: colors.ink),
                   ),
                 ),
-                ProgressCounter(
-                  decks: DeckSelection(deck),
-                  builder: (context, progress) => Text(
-                    [
-                      if (progress != null)
-                        l10n.deckMasteredShort(progress.mastered),
-                      ?publicationLabel(l10n, visibility),
-                    ].join(' · '),
-                    style: quiet,
+                if (!found) ...[
+                  TodayCounter(
+                    decks: DeckSelection(deck),
+                    builder: (context, count) => switch (count) {
+                      TodayCounted(:final due) when due > 0 => _Due(
+                        count: '$due',
+                        style: quiet,
+                      ),
+                      _ => const SizedBox.shrink(),
+                    },
                   ),
-                ),
-                if (publicationWhy(l10n, visibility) case final why?)
-                  SizedBox(
-                    width: double.infinity,
-                    child: Text(why, style: quiet),
+                  ProgressCounter(
+                    decks: DeckSelection(deck),
+                    builder: (context, progress) => Text(
+                      [
+                        if (progress != null)
+                          l10n.deckMasteredShort(progress.mastered),
+                        ?publicationLabel(l10n, visibility),
+                      ].join(' · '),
+                      style: quiet,
+                    ),
                   ),
+                  if (publicationWhy(l10n, visibility) case final why?)
+                    SizedBox(
+                      width: double.infinity,
+                      child: Text(why, style: quiet),
+                    ),
+                ],
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// "볼 카드 n", its number in the accent.
+class _Due extends StatelessWidget {
+  const _Due({required this.count, required this.style});
+
+  final String count;
+  final TextStyle style;
+
+  static const _mark = '\u{F0000}';
+
+  @override
+  Widget build(BuildContext context) {
+    final [before, after] = AppLocalizations.of(context)
+        .todayCount(_mark)
+        .split(_mark);
+    return Text.rich(
+      TextSpan(
+        style: style,
+        children: [
+          TextSpan(text: before),
+          TextSpan(
+            text: count,
+            style: TextStyle(
+              color: AppColors.of(context).accent,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          TextSpan(text: after),
+        ],
       ),
     );
   }

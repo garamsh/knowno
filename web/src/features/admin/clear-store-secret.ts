@@ -19,7 +19,11 @@ export async function clearStoreSecret(name: string): Promise<ActionResult> {
       refresh();
       return { changed: true, message: "삭제했어요." };
     case "reauth":
-      return { changed: false, message: "보안을 위해 다시 로그인한 뒤 삭제해 주세요." };
+      return {
+        changed: false,
+        message: "보안을 위해 다시 로그인한 뒤 삭제해 주세요.",
+        reauth: true,
+      };
     case "none":
       return { changed: false, message: "지울 값이 없어요." };
     default:

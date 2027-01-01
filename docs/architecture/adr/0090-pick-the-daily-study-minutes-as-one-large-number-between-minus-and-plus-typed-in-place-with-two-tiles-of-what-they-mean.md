@@ -1,6 +1,6 @@
 # ADR 0090: Pick the daily study minutes as one large number between − and +, typed in place, with two tiles of what they mean
 
-> Status: accepted; the sheet the account screen's row opens superseded by ADR-0091
+> Status: accepted; the sheet the account screen's row opens superseded by ADR-0091; its second tile's title, count of days and sentences superseded by ADR-0353; its minutes superseded by ADR-0366
 > Date: 2026-10-20
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

@@ -1,25 +1,17 @@
-import 'package:flutter/material.dart' hide Card;
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../deck/deck.dart'
-    show
-        Card,
-        CardId,
-        DeckFailure,
-        DeckSelection,
-        deckRepositoryProvider,
-        describeFailure;
+    show DeckFailure, DeckSelection, deckRepositoryProvider, describeFailure;
 import '../../l10n/app_localizations.dart';
 import 'failure.dart';
 import 'failure_message.dart';
-import 'model.dart';
 import 'providers.dart';
 import 'queue.dart';
+import 'study_order.dart';
 import 'study_rereads.dart';
-import 'study_time.dart';
-import 'today.dart';
 
-/// What a session over a selection would study now.
+/// How many cards of a selection wait to be reviewed today.
 sealed class TodayCount {
   const TodayCount();
 }
@@ -29,27 +21,11 @@ final class TodayPending extends TodayCount {
   const TodayPending();
 }
 
-/// [review] cards are due and [fresh] cards are new, at the user's [pace].
+/// [due] cards wait ([dueCount]).
 final class TodayCounted extends TodayCount {
-  const TodayCounted({
-    required this.review,
-    required this.fresh,
-    this.pace = Pace.unknown,
-    this.backlog = false,
-  });
+  const TodayCounted(this.due);
 
-  final int review;
-  final int fresh;
-  final Pace pace;
-
-  /// Whether the reviews are a backlog.
-  final bool backlog;
-
-  /// The size of the session: its due cards and its new ones.
-  int get total => review + fresh;
-
-  /// The whole minutes the session takes at [pace], rounded up.
-  int get minutes => pace.minutes(reviews: review, fresh: fresh);
+  final int due;
 }
 
 /// The count could not be read; [message] says why, for the user.
@@ -59,69 +35,40 @@ final class TodayUnavailable extends TodayCount {
   final String message;
 }
 
-/// What [decks] hold for today, read through [ref]: their cards and the
-/// stored states of those reviewed, the study day, its [DayPlan] from today's
-/// list, the count of the cards left at the user's pace, and, across every
-/// deck, the day's [load] as it stood when it started and the cards [started]
-/// in it ([readStudyDay]).
+/// How many cards of [decks] wait to be reviewed today ([dueCount]), read
+/// through [ref].
 ///
 /// A failed read throws the [DeckFailure] or `StudyFailure` that reports it.
-Future<
-  ({
-    List<Card> cards,
-    Map<CardId, CardState> states,
-    StudyDay day,
-    DayPlan plan,
-    TodayCounted count,
-    DayLoad load,
-    int started,
-  })
->
-readToday(DeckSelection decks, WidgetRef ref) async {
+Future<int> readDueCount(DeckSelection decks, WidgetRef ref) async {
   final repository = ref.read(studyRepositoryProvider);
-  final (cards, states) = await readCards(
+  final zone = ref.read(studyZoneProvider);
+  final start = studyDayStart(ref.read(studyClockProvider)(), zone);
+  final (cards, states) = await readDatedCards(
     decks,
     ref.read(deckRepositoryProvider),
     repository,
   );
-  final (:day, :load, :started, dailyMinutes: _) = await readStudyDay(
-    repository,
-    ref.read(studyClockProvider)(),
-    ref.read(studyZoneProvider),
-  );
-  final ids = {for (final card in cards) card.id};
-  final plan = dayPlanOf(cards, states, day, [
-    for (final answer in await repository.answersSince(day.start))
-      if (ids.contains(answer.card))
+  return dueCount(
+    [for (final card in cards) card.id],
+    states,
+    [
+      for (final answer in await repository.answersSince(start))
         (card: answer.card, answer: answer.answer, at: answer.at),
-  ]);
-  // The cards still on "Don't know" are reviews, as every card with a state is.
-  final fresh = plan.selected.cards
-      .where((card) => !states.containsKey(card.id))
-      .length;
-  final count = TodayCounted(
-    review: plan.left - fresh,
-    fresh: fresh,
-    pace: load.pace,
-    backlog: plan.selected.backlog,
-  );
-  return (
-    cards: cards,
-    states: states,
-    day: day,
-    plan: plan,
-    count: count,
-    load: load,
-    started: started,
+    ],
+    StudyDay(
+      start: start,
+      end: studyDayEnd(start, zone),
+      newCardsLeft: 0,
+      extra: const {},
+    ),
   );
 }
 
 /// Builds what the caller shows of a [TodayCount].
 typedef TodayBuilder = Widget Function(BuildContext context, TodayCount count);
 
-/// Counts the due and new cards left today for a session over [decks], by
-/// the rules that build its queue, whether the reviews are a backlog, and the
-/// user's pace, and shows the count through [builder].
+/// Counts the cards of [decks] that wait to be reviewed today and shows the
+/// count through [builder].
 ///
 /// The count is read again when [decks] changes, whenever the route that
 /// shows it comes back on top, and, while it is on top, after the cards, their
@@ -143,10 +90,13 @@ class _TodayCounterState extends ConsumerState<TodayCounter> with StudyRereads {
   DeckSelection get decks => widget.decks;
 
   @override
+  Future<Object?> get shown => _count;
+
+  @override
   void read() => _count = _readCount();
 
   Future<TodayCounted> _readCount() async =>
-      (await readToday(widget.decks, ref)).count;
+      TodayCounted(await readDueCount(widget.decks, ref));
 
   @override
   Widget build(BuildContext context) {

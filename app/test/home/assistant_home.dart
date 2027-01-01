@@ -12,7 +12,6 @@ import 'package:knowno/design/theme_choice.dart';
 import 'package:knowno/home/src/home_screen.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 import 'package:knowno/photo_import/photo_import.dart' show PhotoSource;
-import 'package:knowno/study/study.dart';
 import 'package:knowno/sync/sync.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -63,7 +62,8 @@ final class OpenedHome {
 
 /// 홈 over a database holding [decks], or the cards of a `hero_states.dart`
 /// state named [heroState], and, with [client], the assistant over
-/// [stored] chat; the first note's id is the first deck's.
+/// [stored] chat, its chat [offered], or as the app has
+/// it where that is null; the first note's id is the first deck's.
 Future<OpenedHome> openHome(
   WidgetTester tester, {
   List<String> decks = const [],
@@ -78,6 +78,7 @@ Future<OpenedHome> openHome(
   DateTime Function()? clock,
   bool reduceMotion = false,
   String? heroState,
+  bool? offered = true,
 }) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
@@ -115,10 +116,7 @@ Future<OpenedHome> openHome(
     if (heroState != null) {
       final minutes = await heroStates[heroState]!.$2(db, repository, ids);
       if (minutes != null) {
-        await StudyRepository(
-          db,
-          newId: () => 'setting',
-        ).setDailyMinutes(minutes, at: homeNow);
+        await storeDailyMinutes(db, minutes, at: homeNow);
       }
     }
     return ids;
@@ -136,6 +134,8 @@ Future<OpenedHome> openHome(
         syncControllerProvider.overrideWithValue(sync),
         appVersionProvider.overrideWithValue('1.0.0'),
         themeStorageProvider.overrideWithValue(themePreferences),
+        if (offered != null)
+          assistantOfferedProvider.overrideWithValue(offered),
         assistantClientProvider.overrideWithValue(client),
         assistantStorageProvider.overrideWithValue(assistantStorage),
         assistantPhotoSourceProvider.overrideWithValue(photoSource),

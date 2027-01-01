@@ -10,7 +10,8 @@ import { Sheet } from "./sheet";
  * [consequence] states in one sentence what it does, over [children] such as why it failed, then
  * the cancel, "취소" unless [cancelLabel] names it, focused first, and, last, [confirmLabel] — the
  * red final button where the action is [destructive], the primary otherwise. A click on the
- * scrim, Escape, "닫기" and the browser's back cancel, as the cancel does.
+ * scrim, Escape, "닫기" and the browser's back cancel, as the cancel does, until [pending]: what is
+ * under way is not undone by closing the question, so it stays until that ends.
  */
 export function Confirm({
   title,
@@ -19,6 +20,8 @@ export function Confirm({
   destructive,
   cancelLabel = "취소",
   pending = false,
+  incomplete = false,
+  larger = false,
   children,
   onConfirm,
   close,
@@ -28,8 +31,12 @@ export function Confirm({
   confirmLabel: string;
   destructive: boolean;
   cancelLabel?: string;
-  /** While true, the confirm button is disabled, as one press is under way. */
+  /** Whether the confirmed action is under way. */
   pending?: boolean;
+  /** Whether [children] still ask for something, which holds the confirm button alone. */
+  incomplete?: boolean;
+  /** Whether [consequence] is in the body's size. */
+  larger?: boolean;
   children?: ReactNode;
   onConfirm: () => void;
   close: () => void;
@@ -40,12 +47,13 @@ export function Confirm({
     cancel.current?.focus();
   }, []);
   return (
-    <Sheet title={title} description={consequence} close={close}>
+    <Sheet title={title} description={consequence} busy={pending} larger={larger} close={close}>
       {children}
       <div className="mt-4 flex flex-col gap-2">
         <button
           ref={cancel}
           type="button"
+          disabled={pending}
           onClick={close}
           className={buttonClass("secondary", "cta")}
         >
@@ -53,7 +61,7 @@ export function Confirm({
         </button>
         <button
           type="button"
-          disabled={pending}
+          disabled={pending || incomplete}
           onClick={onConfirm}
           className={buttonClass(destructive ? "destructiveFinal" : "primary", "cta")}
         >

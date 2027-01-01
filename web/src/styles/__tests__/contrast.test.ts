@@ -35,16 +35,16 @@ const pairs: [string, string, string][] = [
   ["a note row's progress on the surface", "muted", "surface"],
   ["the date and the breadcrumb on the ground", "muted", "ground"],
   ["the admin's red final button's label on its fill", "on-dont-know-text", "dont-know-text"],
-  ["a card list's blank on the hatch's ground", "ink", "hatch"],
-  ["a card list's blank on the hatch's stripes", "ink", "hatch-stripe"],
-  ["a card list's revealed part on the hatch's ground", "ink-2", "hatch"],
-  ["a card list's revealed part on the hatch's stripes", "ink-2", "hatch-stripe"],
   ["the intro page's words on the hero", "on-hero", "hero"],
   ["the intro page's sentence on the surface", "ink-2", "surface"],
   ["a word on the intro page's amber paper", "ink", "tint-amber"],
   ["a word on the intro page's green paper", "ink", "tint-green"],
   ["a word on the intro page's pink paper", "ink", "tint-red"],
   ["a day on the intro page's calendar", "ink-2", "raised"],
+  ["what a notice says on its bar", "ink", "notice"],
+  ["a notice's action on its fill", "on-notice-button", "notice-button"],
+  ["a marked answer on its mark", "ink", "hidden"],
+  ["a hint in an empty box", "ink", "hidden-box"],
 ];
 
 describe("the text the login, account and empty home pages draw", () => {
@@ -79,13 +79,16 @@ const studyPairs: [string, string, string][] = [
 
 /** The marks the study screen draws, at 3:1 against what is around them. */
 const studyMarks: [string, string, string][] = [
+  ["the 안다 line and mark on the surface", "know-line", "surface"],
+  ["the 안다 line on the ground", "know-line", "ground"],
+  ["the 모른다 line and mark on the surface", "dont-know-line", "surface"],
+  ["the 모른다 line on the ground", "dont-know-line", "ground"],
   ["the 안다 chip on the ground", "know", "ground"],
   ["the 모른다 chip on the ground", "dont-know-text", "ground"],
   ["a progress bar on its track", "accent", "edge"],
+  ["study's progress bar on its track", "accent", "hairline"],
+  ["a progress bar's mastered part against its new part", "accent", "progress-new"],
   ["a chart's stressed bar on the surface", "accent", "surface"],
-  ["a chart's quiet bar on the surface", "chart-quiet", "surface"],
-  ["the 좋음 recall band on the surface", "recall-strong", "surface"],
-  ["the 곧 잊음 recall band on the surface", "recall-fading", "surface"],
 ];
 
 describe("the study screen's grades and answer buttons", () => {
@@ -120,6 +123,7 @@ const statePairs: [string, string, string, string][] = [
   ["the side menu's other pages", "ink-2", "surface", "ink-2"],
   ["the menus' current page on its tint", "ink", "brand-tint", "ink"],
   ["the tab bar's other pages", "muted", "surface", "muted"],
+  ["a notice's action", "on-notice-button", "notice-button", "on-notice-button"],
   ["a row's title", "ink", "surface", "ink"],
   ["a row's second line under its title's layer", "muted", "surface", "ink"],
   ["a deck page card's back under its front's layer", "ink-2", "surface", "ink"],
@@ -131,22 +135,19 @@ const statePairs: [string, string, string, string][] = [
   ["Google's label on its fill", "google-label", "google-fill", "google-label"],
 ];
 
-/** The intro page's start button, amber in both themes by a fill of its own in each. */
-const startButton = {
-  light: { label: "ink", fill: "tint-amber" },
-  dark: { label: "on-ink", fill: "recall-fair" },
-} as const;
-
+/** The intro page's start button, the same amber in both themes. */
 describe("the intro page's start button", () => {
+  const property = (name: string) =>
+    new RegExp(`--${name}: (#[0-9a-f]{6});`).exec(globalsCss)?.[1] ?? "";
+
   it.each(["light", "dark"] as const)(
     "meets WCAG AA at rest, hovered and pressed, and 3:1 against the hero, in the %s theme",
     (theme) => {
-      const set = themes[theme];
-      const label = set.get(startButton[theme].label) ?? "";
-      const fill = set.get(startButton[theme].fill) ?? "";
+      const label = property("intro-amber-ink");
+      const fill = property("intro-amber");
       expect(contrast(label, fill)).toBeGreaterThanOrEqual(4.5);
       expect(contrast(label, layered(fill, label, stateShare))).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(fill, set.get("hero") ?? "")).toBeGreaterThanOrEqual(3);
+      expect(contrast(fill, themes[theme].get("hero") ?? "")).toBeGreaterThanOrEqual(3);
     },
   );
 });

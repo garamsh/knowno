@@ -93,15 +93,19 @@ void main() {
         expect(boxedBlanksUnder(card), 1);
         final hatch = tester.widget<DecoratedBox>(
           find.descendant(
-            of: find.byKey(const Key('hatchedBlank')),
+            of: find.byKey(const Key('emptyBlank')),
             matching: find.byType(DecoratedBox),
           ),
         );
         expect(
           hatch.decoration,
-          isA<HatchDecoration>().having((it) => it.colors, 'colors', colors),
+          isA<BoxDecoration>().having(
+            (it) => it.color,
+            'color',
+            colors.hiddenBox,
+          ),
         );
-        final box = tester.getSize(find.byKey(const Key('hatchedBlank')));
+        final box = tester.getSize(find.byKey(const Key('emptyBlank')));
         expect(box.width, AppType.back.fontSize! * blankEms);
         expect(
           box.height,
@@ -124,11 +128,73 @@ void main() {
         themeMode: themeMode,
       );
       expect(boxedBlanksUnder(find.byType(WholeCardView)), 0);
-      expect(hatchedBlanksUnder(find.byType(WholeCardView)), [
+      expect(markedBlanksUnder(find.byType(WholeCardView)), [
         'A much longer answer',
       ]);
     });
   }
+
+  testWidgets('on study\'s cards a box grows with its hint, drawn at the '
+      'caption size inside the card, and never with its answer', (
+    tester,
+  ) async {
+    const hint = 'the name of the function that adds all of the numbers';
+    Future<Size> box(String text, {double scale = 1}) async {
+      await pumpComponent(
+        tester,
+        MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+          child: Center(
+            child: WholeCardView.studied(
+              [BlankCell(ClozeContent(text))],
+              revealed: false,
+              style: AppType.back,
+              width: 240,
+            ),
+          ),
+        ),
+      );
+      final box = tester.renderObject<RenderBox>(
+        find.byKey(const Key('emptyBlank')),
+      );
+      return MatrixUtils.transformRect(
+        box.getTransformTo(null),
+        Offset.zero & box.size,
+      ).size;
+    }
+
+    double drawnHintSize() {
+      final text = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: find.byKey(const Key('emptyBlank')),
+          matching: find.byType(RichText),
+        ),
+      );
+      final scale = text.getTransformTo(null).getMaxScaleOnAxis();
+      return text.text.style!.fontSize! * scale;
+    }
+
+    final bare = await box('{{c1::A}} is short');
+    final hinted = await box('{{c1::A::$hint}} is short');
+    expect(drawnHintSize(), AppType.caption.fontSize);
+    expect(hinted.width, greaterThan(bare.width));
+    expect(hinted.width, lessThanOrEqualTo(240));
+    expect(hinted.height, greaterThan(bare.height));
+    // The answer's length moves nothing.
+    expect(await box('{{c1::A much longer answer::$hint}} is short'), hinted);
+    // At twice the text size the box is twice as large, its hint as well.
+    expect(
+      await box('{{c1::A}} is short', scale: 2),
+      Size(bare.width * 2, bare.height * 2),
+    );
+    await box('{{c1::A::$hint}} is short', scale: 2);
+    expect(drawnHintSize(), AppType.caption.fontSize! * 2);
+    // The measure makes room for the hint too.
+    expect(
+      boxedText(const ClozeContent('{{c1::A::$hint}}')).length,
+      greaterThan(boxedText(const ClozeContent('{{c1::A}}')).length),
+    );
+  });
 
   testWidgets('on study\'s cards a box is joined to the non-space text it '
       'touches, inside bold and italic too, and drawn as measured (#635)', (
@@ -350,8 +416,8 @@ void main() {
       expect(styleOf(tester, 'Added').fontWeight, FontWeight.w400);
     });
 
-    testWidgets('in a card list\'s row an added part is secondary, the shown '
-        'part keeping the row\'s size', (tester) async {
+    testWidgets('in a card list\'s row an added part is read in ink at body '
+        'size, the shown part keeping the row\'s size', (tester) async {
       await pumpComponent(
         tester,
         const WholeCardView.listed([glue, blank], style: AppType.label),
@@ -366,9 +432,9 @@ void main() {
                 text,
           )
           .style!;
-      expect(rich('Added').fontSize, AppType.secondary.fontSize);
-      expect(rich('Added').color, AppColors.light.ink2);
-      expect(rich('Added').fontWeight, FontWeight.w400);
+      expect(rich('Added').fontSize, AppType.body.fontSize);
+      expect(rich('Added').color, AppColors.light.ink);
+      expect(rich('Added').fontWeight, AppType.body.fontWeight);
       // Control: the shown part keeps the row's size.
       expect(rich('Title').fontSize, AppType.label.fontSize);
     });

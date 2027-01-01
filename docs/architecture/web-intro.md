@@ -16,10 +16,10 @@ The page `knowno.app` shows a visitor with no session: what it says, how it is d
 ### How it is drawn
 
 - `web/src/app/intro/page.tsx` is a static Server Component, which `next build` prerenders, so its words are read without JavaScript. Its pictures are inline SVGs in `web/src/app/intro/_components/scenes.tsx`, coloured by the theme's tokens, each read as one image with a label.
-- The hero and the last section are in `hero`, the features on `surface` and what is free on `ground`, in both themes. The headline, the headings and the sentences take the `intro-*` type sizes ([`design/theme.md`](design/theme.md) §Type), and "무료로 시작하기" is a button of this page alone: `intro-action` in navy on amber, `tint-amber` in light and `recallFair` in dark, with no edge under it.
+- The hero and the last section are in `hero`, the features on `surface` and what is free on `ground`, in both themes. The headline, the headings and the sentences take the `intro-*` type sizes ([`design/theme.md`](design/theme.md) §Type), and "무료로 시작하기" is a button of this page alone: `intro-action` in navy on amber, `--intro-amber` in `web/src/styles/globals.css`, the same in both themes, with no edge under it.
 - From 768 px each feature and its picture stand side by side, the picture's side alternating; below it they stack, the picture first.
 - The hero's mascot and the last section's are the shared `Mascot`, which moves and holds still under reduced motion; the scenes' are still drawings ([`design/brand.md`](design/brand.md)).
-- Its links load the page anew through `web/src/design/page-load-link.tsx` ([ADR 0307](adr/0307-open-the-intro-page-at-the-root-to-a-visitor-with-no-session-through-the-proxy.md)).
+- Its links load the page anew through `web/src/design/page-load-link.tsx` ([ADR 0383](adr/0383-open-the-intro-page-at-the-root-to-a-visitor-with-no-session-through-the-proxy.md)).
 
 ### How it is found
 
@@ -34,7 +34,7 @@ Each line names a file and what it covers; the file holds the cases.
 
 ## Rationale
 
-- [ADR 0307](adr/0307-open-the-intro-page-at-the-root-to-a-visitor-with-no-session-through-the-proxy.md) records why the page shares `/` with 홈, what keeps the two apart, and where its design departs from the screens'.
+- [ADR 0383](adr/0383-open-the-intro-page-at-the-root-to-a-visitor-with-no-session-through-the-proxy.md) records why the page shares `/` with 홈, what keeps the two apart, and where its design departs from the screens'.
 
 ## Open questions
 

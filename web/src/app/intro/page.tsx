@@ -64,19 +64,19 @@ const prices = [
   ["사진으로 카드 만들기", "한 달 1장까지 무료"],
 ] as const;
 
-/** The drawing's button, amber on the hero with no edge under it, where the shared one is white on an edge (ADR 0307). */
+/** The drawing's button, amber on the hero with no edge under it, where the shared one is white on an edge (ADR 0383). */
 function StartLink({ className }: { className: string }) {
   return (
     <PageLoadLink
       href="/login"
-      className={`pressable inline-block max-w-full rounded-chip bg-tint-amber px-8 py-4 text-center text-intro-action break-keep text-ink outline-offset-2 outline-on-hero focus-visible:outline-2 md:px-10 md:py-5 dark:bg-recall-fair dark:text-on-ink ${className}`}
+      className={`pressable inline-block max-w-full rounded-chip bg-(--intro-amber) px-8 py-4 text-center text-intro-action break-keep text-(--intro-amber-ink) outline-offset-2 outline-on-hero focus-visible:outline-2 md:px-10 md:py-5 ${className}`}
     >
       무료로 시작하기
     </PageLoadLink>
   );
 }
 
-/** What knowno.app shows a visitor with no session, at `/` through the proxy (ADR 0307). */
+/** What knowno.app shows a visitor with no session, at `/` through the proxy (ADR 0383). */
 export default function IntroPage() {
   return (
     <div className="bg-surface text-intro-body break-keep text-ink">

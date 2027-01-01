@@ -1,10 +1,15 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show IOException;
+import 'dart:math' show max, min;
 
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:http/http.dart' as http;
 
 import '../../deck/deck.dart';
 import 'failure.dart';
 import 'photo.dart';
+import 'unread_place.dart';
 
 /// The most characters (code points) a card's topic has.
 const maxTopicChars = 60;
@@ -69,15 +74,106 @@ final class CandidateCard {
   final List<Content>? wholeFront;
 }
 
-/// The photos the user's plan lets through a [period], null when no limit
-/// applies to the user (스페셜, which every admin is on; ADR 0177), and those
-/// counted in the current one.
-typedef ExtractionAllowance = ({int? limit, LimitPeriod period, int used});
+/// What the user's plan lets through.
+@immutable
+final class ExtractionAllowance {
+  const ExtractionAllowance({
+    required this.limit,
+    required this.period,
+    required this.used,
+    this.photosAtOnce = defaultPhotosAtOnce,
+    this.pdf,
+  });
+
+  /// How many photos are picked at once where the server does not say.
+  static const defaultPhotosAtOnce = 10;
+
+  /// The photos let through a [period]; null when no limit applies to the user
+  /// (스페셜, which every admin is on; ADR 0177).
+  final int? limit;
+  final LimitPeriod period;
+
+  /// The photos counted in the current [period].
+  final int used;
+
+  /// The most photos the plan takes in one pick.
+  final int photosAtOnce;
+
+  /// What the plan takes of a PDF; null while making cards of one is closed to
+  /// the user, or the server does not say.
+  final ({int pagesAtOnce, int megabytes})? pdf;
+
+  /// The photos left in the [period]; null when no limit applies.
+  int? get left => switch (limit) {
+    final limit? => max(0, limit - used),
+    null => null,
+  };
+
+  /// Whether the [period] has no photo left.
+  bool get usedUp => left == 0;
+
+  /// Whether the plan makes cards of one photo at a time, as the free one does.
+  bool get single => photosAtOnce == 1 || limit == 1;
+
+  /// How many photos may be picked now.
+  int get pickable => min(photosAtOnce, left ?? photosAtOnce);
+
+  /// How many pages of a PDF may be chosen now; a page counts as a photo.
+  int get pickablePages {
+    final most = pdf?.pagesAtOnce ?? 0;
+    return min(most, left ?? most);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ExtractionAllowance &&
+      other.limit == limit &&
+      other.period == period &&
+      other.used == used &&
+      other.photosAtOnce == photosAtOnce &&
+      other.pdf == pdf;
+
+  @override
+  int get hashCode => Object.hash(limit, period, used, photosAtOnce, pdf);
+}
+
+/// What the user may read again of the sets asked about, once each.
+///
+/// Reading a photo again makes every card of it anew. A set is [available]
+/// while it can be, and [done] once it was. [leftMonth] is how many more the
+/// month has, null where it has no limit.
+typedef RereadAllowance = ({
+  bool open,
+  int? leftMonth,
+  Set<String> done,
+  Set<String> available,
+});
+
+/// The most sets one [ExtractionClient.rereadAllowance] may ask about.
+const maxRereadSets = 50;
+
+/// How long an allowance is waited for before it is taken as not known.
+const _allowanceWait = Duration(seconds: 5);
+
+/// How long the answer of a photo is waited for, its sending included: past the
+/// 100 seconds after which the function gives a photo back (ADR 0268).
+const _answerWait = Duration(seconds: 120);
 
 /// The cards one request read off a page, and the [cursor] to send back with
-/// the same photo to read on; null once the page is read to its end, or when
-/// the function lets it go no further (ADR 0138).
-typedef Extracted = ({List<CandidateCard> cards, String? cursor});
+/// the same photo to read on; null once the page is read to its end, or
+/// when the function lets it go no further (ADR 0138). [setId] names the set the
+/// cards are of, which refining them takes; null where the function gives none,
+/// and the cards are then not refined. [cut] says that more of the page was left
+/// unread and will not be read, however often it is sent. [unread] is what a photo's first request
+/// could not read, the most important first; empty is no promise that the whole
+/// page was read.
+typedef Extracted = ({
+  List<CandidateCard> cards,
+  String? cursor,
+  String? setId,
+  List<UnreadPlace> unread,
+  bool cut,
+});
 
 /// Sends a photo to `extract-cards` and returns the cards it found.
 abstract interface class ExtractionClient {
@@ -91,8 +187,25 @@ abstract interface class ExtractionClient {
     required Future<void> cancel,
   });
 
+  /// The cards on [photo]'s page read anew, in place of those of [set], the
+  /// one its cards are of, with what could not be read then; no cursor. Null
+  /// once [cancel] completes before the answer arrives. [photo] is the very
+  /// bytes the set was made of. Throws a [PhotoImportFailure] for each refusal:
+  /// [RereadRefused] where this photo will not be read again, and
+  /// [RereadLimitReached] where no photo will be for now.
+  Future<Extracted?> reread(
+    JpegPhoto photo, {
+    required String set,
+    required Future<void> cancel,
+  });
+
+  /// Which of [sets], 1 to [maxRereadSets] of them, may be read again; null
+  /// when it cannot be read or the service names none, which is to be taken as
+  /// not open.
+  Future<RereadAllowance?> rereadAllowance(List<String> sets);
+
   /// The current period's allowance, or null when it cannot be read, offline
-  /// among other cases; each photo's own refusal then says when the limit is
+  /// or with no answer in 5 seconds among other cases; each photo's own refusal then says when the limit is
   /// reached.
   Future<ExtractionAllowance?> allowance();
 }
@@ -104,17 +217,33 @@ final class HttpExtractionClient implements ExtractionClient {
     required this.functionUrl,
     required this.accessToken,
     required this.readAllowance,
+    required this.readRereadAllowance,
   });
 
   /// Calls `public.extraction_allowance()` and resolves to its rows as
   /// PostgREST answers them.
   final Future<Object?> Function() readAllowance;
 
+  /// Calls `public.reread_allowance(set_ids)` and resolves to its rows as
+  /// PostgREST answers them.
+  final Future<Object?> Function(List<String> sets) readRereadAllowance;
+
+  @override
+  Future<RereadAllowance?> rereadAllowance(List<String> sets) async {
+    final Object? rows;
+    try {
+      rows = await readRereadAllowance(sets).timeout(_allowanceWait);
+    } on Exception {
+      return null;
+    }
+    return parseRereadAllowance(rows);
+  }
+
   @override
   Future<ExtractionAllowance?> allowance() async {
     final Object? rows;
     try {
-      rows = await readAllowance();
+      rows = await readAllowance().timeout(_allowanceWait);
     } on Exception {
       return null;
     }
@@ -134,67 +263,138 @@ final class HttpExtractionClient implements ExtractionClient {
     JpegPhoto photo, {
     String? cursor,
     required Future<void> cancel,
-  }) async {
-    final token = await accessToken();
-    if (token == null) throw const SignInRequired();
-    final request = http.AbortableRequest(
-      'POST',
-      functionUrl,
-      abortTrigger: cancel,
-    );
-    request.headers['authorization'] = 'Bearer $token';
-    request.headers['content-type'] = 'application/json';
-    request.body = jsonEncode({
-      'image': base64Encode(photo.bytes),
-      'cursor': ?cursor,
-    });
-    final http.Response response;
-    try {
-      response = await http.Response.fromStream(await _http.send(request));
-    } on http.RequestAbortedException {
-      return null;
-    } on http.ClientException catch (cause) {
-      throw ExtractionOffline(cause);
-    }
-    return parseExtraction(
+  }) async => switch (await _post({
+    'image': base64Encode(photo.bytes),
+    'unread': true,
+    'cursor': ?cursor,
+  }, cancel: cancel)) {
+    final response? => parseExtraction(
       response.statusCode,
       response.body,
       resumed: cursor != null,
+      retryAfter: response.headers['retry-after'],
+    ),
+    null => null,
+  };
+
+  @override
+  Future<Extracted?> reread(
+    JpegPhoto photo, {
+    required String set,
+    required Future<void> cancel,
+  }) async => switch (await _post({
+    'image': base64Encode(photo.bytes),
+    'reread': set,
+    'unread': true,
+  }, cancel: cancel)) {
+    final response? => parseReread(response.statusCode, response.body),
+    null => null,
+  };
+
+  /// The answer to [body], or null once [cancel] completes before it. With none
+  /// after [_answerWait] it is a [NoAnswerInTime].
+  Future<http.Response?> _post(
+    Map<String, Object> body, {
+    required Future<void> cancel,
+  }) async {
+    final token = await accessToken();
+    if (token == null) throw const SignInRequired();
+    final expired = Completer<void>();
+    final timer = Timer(_answerWait, expired.complete);
+    final request = http.AbortableRequest(
+      'POST',
+      functionUrl,
+      abortTrigger: Future.any([cancel, expired.future]),
     );
+    request.headers['authorization'] = 'Bearer $token';
+    request.headers['content-type'] = 'application/json';
+    request.body = jsonEncode(body);
+    try {
+      return await http.Response.fromStream(await _http.send(request));
+    } on http.RequestAbortedException {
+      if (expired.isCompleted) throw const NoAnswerInTime();
+      return null;
+    } on http.ClientException catch (cause) {
+      throw ExtractionOffline(cause);
+    } on IOException catch (cause) {
+      // A failed TLS handshake, among others, comes as it is.
+      throw ExtractionOffline(cause);
+    } finally {
+      timer.cancel();
+    }
   }
 }
 
 /// The cards a `200` [body] holds with its cursor, or the failure [status]
 /// means, per the contract in `docs/architecture/ai-extraction.md`. A
 /// [resumed] request, one that sent a cursor, may answer no card: the page
-/// ended where the cursor left off.
-Extracted parseExtraction(int status, String body, {bool resumed = false}) =>
-    switch (status) {
-      200 => _parseCards(body, resumed: resumed),
-      401 => throw const SignInRequired(),
-      403 when _errorCode(body) == 'suspended' =>
-        throw const AccountSuspendedFailure(),
-      413 || 415 => throw PhotoRefused(status),
-      422 => throw const NoCardsFound(),
-      429 => switch (_photoLimit(body)) {
-        final reached? => throw reached,
-        null => throw const ServiceFailed('HTTP 429 without a photo limit'),
-      },
-      502 => throw const ModelFailed(),
-      503 when _errorCode(body) == 'unavailable' =>
-        throw const ExtractionUnavailable(),
-      _ => throw ServiceFailed('HTTP $status'),
+/// ended where the cursor left off. [retryAfter] is the header of that name.
+Extracted parseExtraction(
+  int status,
+  String body, {
+  bool resumed = false,
+  String? retryAfter,
+}) => switch (status) {
+  200 => _parseCards(body, resumed: resumed),
+  401 => throw const SignInRequired(),
+  403 when _errorCode(body) == 'suspended' =>
+    throw const AccountSuspendedFailure(),
+  413 || 415 => throw PhotoRefused(status),
+  422 => throw NoCardsFound(unread: unreadPlaces(_fields(body)['unread'])),
+  429 => switch (_photoLimit(body)) {
+    final reached? => throw reached,
+    null => throw const ServiceFailed('HTTP 429 without a photo limit'),
+  },
+  502 => throw const ModelFailed(),
+  503 when _errorCode(body) == 'unavailable' =>
+    throw const ExtractionUnavailable(),
+  503 when _errorCode(body) == 'busy' => throw ExtractionBusy(
+    _wait(retryAfter),
+  ),
+  _ => throw ServiceFailed('HTTP $status'),
+};
+
+/// The cards a `200` [body] holds of a photo read again, or the failure
+/// [status] means. What may pass soon is a [ServiceFailed].
+Extracted parseReread(int status, String body) =>
+    switch ((status, _errorCode(body))) {
+      (403, 'not_open') ||
+      (404, _) ||
+      (409, _) ||
+      (410, _) => throw const RereadRefused(),
+      (429, 'reread_limit') => throw RereadLimitReached(switch (_fields(
+        body,
+      )['period']) {
+        final String period => _period(period) ?? LimitPeriod.month,
+        _ => LimitPeriod.month,
+      }),
+      (429, 'month_limit') => throw const RereadLimitReached(LimitPeriod.month),
+      (429 || 503, _) => throw ServiceFailed('HTTP $status'),
+      _ => parseExtraction(status, body),
     };
 
+/// The wait a `Retry-After` of [seconds] asks for: 10 seconds where it names
+/// none, and never more than 30.
+Duration _wait(String? seconds) => switch (int.tryParse(seconds ?? '')) {
+  final asked? when asked > 0 => Duration(seconds: min(asked, 30)),
+  _ => const Duration(seconds: 10),
+};
+
 /// The `error` code a refusal's [body] names, or null when it names none.
-String? _errorCode(String body) {
+String? _errorCode(String body) => switch (_fields(body)['error']) {
+  final String code => code,
+  _ => null,
+};
+
+/// The fields of a refusal's [body]; none when it is not a JSON object.
+Map<String, Object?> _fields(String body) {
   try {
     return switch (jsonDecode(body)) {
-      {'error': final String code} => code,
-      _ => null,
+      final Map<String, Object?> fields => fields,
+      _ => const {},
     };
   } on FormatException {
-    return null;
+    return const {};
   }
 }
 
@@ -227,14 +427,20 @@ Extracted _parseCards(String body, {required bool resumed}) {
   }
   if (decoded case {'cards': final List<Object?> cards}
       when resumed || cards.isNotEmpty) {
+    final cursor = switch (decoded) {
+      {'partial': true, 'cursor': final String cursor} when cursor.isNotEmpty =>
+        cursor,
+      _ => null,
+    };
     return (
       cards: [for (final card in cards) _parseCard(card)],
-      cursor: switch (decoded) {
-        {'partial': true, 'cursor': final String cursor}
-            when cursor.isNotEmpty =>
-          cursor,
+      cursor: cursor,
+      setId: switch (decoded) {
+        {'set_id': final String id} when id.isNotEmpty => id,
         _ => null,
       },
+      unread: unreadPlaces(decoded['unread']),
+      cut: decoded['partial'] == true && cursor == null,
     );
   }
   throw const ServiceFailed('the success body holds no card list');
@@ -373,20 +579,61 @@ Uri extractCardsUrl(String restUrl) {
 
 /// The allowance `extraction_allowance()`'s [rows] hold: one row of a
 /// `photo_limit`, null for no limit, its `period` and a `used`, neither number
-/// below 0; null for anything else.
+/// below 0, and a `pick_photos` where the server gives one; null for anything
+/// else.
 ExtractionAllowance? parseAllowance(Object? rows) => switch (rows) {
   [
     {
-      'photo_limit': final int? limit,
-      'period': final String period,
-      'used': final int used,
-    },
+          'photo_limit': final int? limit,
+          'period': final String period,
+          'used': final int used,
+        } &&
+        final row,
   ]
       when (limit == null || limit >= 0) && used >= 0 =>
     switch (_period(period)) {
-      final period? => (limit: limit, period: period, used: used),
+      final period? => ExtractionAllowance(
+        limit: limit,
+        period: period,
+        used: used,
+        photosAtOnce: switch (row['pick_photos']) {
+          final int photos when photos > 0 => photos,
+          _ => ExtractionAllowance.defaultPhotosAtOnce,
+        },
+        pdf: switch (row) {
+          {
+            'pdf_open': true,
+            'pick_pdf_pages': final int pages,
+            'pdf_max_mb': final int megabytes,
+          }
+              when pages > 0 && megabytes > 0 =>
+            (pagesAtOnce: pages, megabytes: megabytes),
+          _ => null,
+        },
+      ),
       null => null,
     },
+  _ => null,
+};
+
+/// The allowance `reread_allowance()`'s [rows] hold: one row of `open`, a
+/// `left_month`, null for no limit, and the sets that are `done` and those
+/// `available`; null for anything else.
+RereadAllowance? parseRereadAllowance(Object? rows) => switch (rows) {
+  [
+    {
+      'open': final bool open,
+      'left_month': final int? left,
+      'done': final List<Object?> done,
+      'available': final List<Object?> available,
+    },
+  ] =>
+    (
+      open: open,
+      leftMonth: left,
+      done: done.whereType<String>().toSet(),
+      available: available.whereType<String>().toSet(),
+    ),
   _ => null,
 };
 

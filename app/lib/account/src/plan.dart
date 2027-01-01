@@ -28,6 +28,7 @@ final class PlanStanding {
     this.endsOn,
     this.photosUsed,
     this.photoLimit,
+    this.photosByMonth = true,
   });
 
   final Plan plan;
@@ -44,6 +45,9 @@ final class PlanStanding {
   /// where the server names none.
   final int? photosUsed;
   final int? photoLimit;
+
+  /// Whether that period is the month, and not the day.
+  final bool photosByMonth;
 
   /// Whether the app offers 플러스: the free plan with nothing granting more.
   /// An admin and a 무제한 holder are never offered it and never locked.
@@ -62,11 +66,18 @@ final class PlanUnavailable implements Exception {
   String toString() => 'PlanUnavailable';
 }
 
+/// What 플러스 lets through for whoever starts it now: the photos a month and the
+/// largest PDF in megabytes, each null where the server does not say.
+typedef PlusLimits = ({int? photos, int? pdfMegabytes});
+
 /// Reads the account's plan from the server.
 abstract interface class PlanServer {
   /// The plan of the account signed in as [user]. Throws [PlanUnavailable]
   /// when the server cannot answer.
   Future<PlanStanding> read(UserId user);
+
+  /// Never throws.
+  Future<PlusLimits> plusLimits();
 
   /// Asks the server to read the store's entitlements of the signed-in
   /// account now, so the plan does not wait on the store's webhook. It never
@@ -80,6 +91,9 @@ final class UnavailablePlanServer implements PlanServer {
 
   @override
   Future<PlanStanding> read(UserId user) => throw const PlanUnavailable();
+
+  @override
+  Future<PlusLimits> plusLimits() async => (photos: null, pdfMegabytes: null);
 
   @override
   Future<void> sync() async {}

@@ -5,6 +5,7 @@ import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 
 import { addByHand } from "./add-by-hand";
+import { entryIndex } from "./entry-index";
 import { untilReacted } from "./until-reacted";
 
 // The local stack scripts/test-web.ts starts, whose URL and publishable key the app was built with.
@@ -117,7 +118,7 @@ async function seeded(
   const row = (name: RegExp) =>
     page.getByRole("region", { name: "노트 목록" }).getByRole("link", { name });
   const noCard = page.getByRole("heading", { name: "첫 카드를 만들어 볼까요?" });
-  const start = page.getByRole("link", { name: "시작", exact: true });
+  const start = page.getByRole("link", { name: "공부하기", exact: true });
   await page.goto("/");
   await expect(fresh?.cards ? start : noCard).toBeVisible();
   await tab(page, "노트", notes);
@@ -138,12 +139,12 @@ test("shows a note 새 노트 makes on the 노트 page a back returns to", async
   const { notes, row } = await seeded(page, context, baseURL);
   await addByHand(page, "노트 메뉴");
   await page.getByRole("textbox", { name: "노트 이름", exact: true }).fill("Fresh");
-  await page.getByRole("button", { name: "저장", exact: true }).click();
+  await page.getByRole("button", { name: "만들기", exact: true }).click();
   const fresh = page.getByRole("heading", { level: 1, name: "Fresh", exact: true });
   await expect(fresh).toBeVisible();
   await page.goBack();
   await expect(notes).toBeVisible();
-  await expect(row(/^Fresh, 카드 0장/)).toBeVisible();
+  await expect(row(/^Fresh, 0장/)).toBeVisible();
   await page.goForward();
   await expect(fresh).toBeVisible();
 });
@@ -159,7 +160,7 @@ test("shows a card added and edited on the note, the 노트 page and 홈, and on
   await row(/^Fresh, /).click();
   await expect(fresh).toBeVisible();
 
-  // A card added stays on the note, which lists it; the 노트 page counts it and 홈 offers 시작.
+  // A card added stays on the note, which lists it; the 노트 page counts it and 홈 offers 공부하기.
   await addByHand(page);
   await page.getByRole("button", { name: "직접 입력", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "새 카드" });
@@ -169,11 +170,11 @@ test("shows a card added and edited on the note, the 노트 page and 홈, and on
   await expect(editor).toBeHidden();
   await expect(page.getByRole("link", { name: /^apple/ })).toBeVisible();
   await tab(page, "노트", notes);
-  await expect(row(/^Fresh, 카드 1장/)).toBeVisible();
+  await expect(row(/^Fresh, .*1장 중 0장/)).toBeVisible();
   await tab(page, "홈", start);
   await expect(noCard).toHaveCount(0);
   await page.goBack();
-  await expect(row(/^Fresh, 카드 1장/)).toBeVisible();
+  await expect(row(/^Fresh, .*1장 중 0장/)).toBeVisible();
   await page.goBack();
   await expect(fresh).toBeVisible();
   await expect(page.getByRole("link", { name: /^apple/ })).toBeVisible();
@@ -213,12 +214,12 @@ test("shows a rename on the note, the 노트 page and a back to the note, and a 
   const renamed = page.getByRole("heading", { level: 1, name: "Renamed", exact: true });
   await expect(renamed).toBeVisible();
   await tab(page, "노트", notes);
-  await expect(row(/^Renamed, 카드 1장/)).toBeVisible();
+  await expect(row(/^Renamed, .*1장 중 0장/)).toBeVisible();
   await expect(row(/^Fresh, /)).toHaveCount(0);
   await page.goBack();
   await expect(renamed).toBeVisible();
 
-  // A delete opens the 노트 page without the note, and 홈, its one card gone, offers no 시작.
+  // A delete opens the 노트 page without the note, and 홈, its one card gone, offers no 공부하기.
   await choose(page, "노트 삭제");
   await page
     .getByRole("dialog", { name: '"Renamed" 노트를 삭제할까요?' })
@@ -231,7 +232,7 @@ test("shows a rename on the note, the 노트 page and a back to the note, and a 
   await expect(start).toHaveCount(0);
 });
 
-test("shows a card edited and one added on a study screen opened before the save, by 시작 and by a back", async ({
+test("shows a card edited and one added on a study screen opened before the save, by 공부하기 and by a back", async ({
   page,
   context,
   baseURL,
@@ -252,7 +253,7 @@ test("shows a card edited and one added on a study screen opened before the save
   await expect(front).toHaveText("word 0");
   await page.goBack();
 
-  // Edited on the note, the card shows its new front on 홈's 시작.
+  // Edited on the note, the card shows its new front on 홈's 공부하기.
   await tab(page, "노트", notes);
   await row(/^Fresh, /).click();
   await expect(fresh).toBeVisible();
@@ -275,6 +276,7 @@ test("shows a card edited and one added on a study screen opened before the save
   await tab(page, "노트", notes);
   await row(/^Fresh, /).click();
   await expect(fresh).toBeVisible();
+  const noteAt = await entryIndex(page);
   await addByHand(page);
   await page.getByRole("button", { name: "직접 입력", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "새 카드" });
@@ -282,6 +284,7 @@ test("shows a card edited and one added on a study screen opened before the save
   await editor.getByRole("textbox", { name: "뒷면", exact: true }).fill("체리");
   await editor.getByRole("button", { name: "저장", exact: true }).click();
   await expect(editor).toBeHidden();
+  await expect.poll(() => entryIndex(page)).toBe(noteAt);
   await page.goBack();
   await expect(notes).toBeVisible();
   await page.goBack();

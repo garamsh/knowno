@@ -1,8 +1,8 @@
 "use client";
 
-import { Check } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 
+import { AppIcon } from "@/design/app-icon";
 import {
   applyThemeChoice,
   parseThemeChoice,
@@ -54,12 +54,12 @@ export function ThemeChoice({ labelledBy }: { labelledBy: string }) {
       <div
         role="radiogroup"
         aria-labelledby={labelledBy}
-        className="flex flex-col divide-y divide-hairline rounded-group bg-surface"
+        className="flex flex-col divide-y divide-hairline rounded-settings-group bg-surface"
       >
         {choices.map(({ value, label }) => (
           <label
             key={value}
-            className="pressable flex min-h-button cursor-pointer items-center justify-between gap-3 px-4 first:rounded-t-group last:rounded-b-group py-3 text-body text-ink has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ink"
+            className="pressable flex min-h-settings-row cursor-pointer items-center justify-between gap-3 px-4 first:rounded-t-settings-group last:rounded-b-settings-group py-3 text-settings-row text-ink has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ink"
           >
             <input
               type="radio"
@@ -72,11 +72,7 @@ export function ThemeChoice({ labelledBy }: { labelledBy: string }) {
               className="peer sr-only"
             />
             {label}
-            <Check
-              aria-hidden
-              className="invisible size-5 shrink-0 peer-checked:visible"
-              strokeWidth={2}
-            />
+            <AppIcon name="check" className="invisible size-5 shrink-0 peer-checked:visible" />
           </label>
         ))}
       </div>

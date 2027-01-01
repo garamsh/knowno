@@ -5,7 +5,9 @@
 
 import type { ModelId, ReplyForm, Usage } from "./model.ts";
 import { userPrompt } from "./prompt_v8.ts";
-import type { Image, LanguageHints } from "./request.ts";
+import type { Image } from "../_shared/pixels.ts";
+import type { LanguageHints } from "./request.ts";
+import { OPENROUTER_CHAT_URL, openRouterBody } from "../_shared/openrouter.ts";
 
 export const PROVIDERS = ["openrouter", "openai", "anthropic"] as const;
 export type Provider = (typeof PROVIDERS)[number];
@@ -38,7 +40,7 @@ export type Adapter = {
   readonly usage: (body: unknown) => Usage | null;
 };
 
-export const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+export const OPENROUTER_URL = OPENROUTER_CHAT_URL;
 export const OPENAI_URL = "https://api.openai.com/v1/chat/completions";
 export const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
 
@@ -120,7 +122,13 @@ function chatReply(body: unknown): ReplyText | null {
 /** A chat completion's usage; OpenAI reports no cost, so its cost is null. */
 function chatUsage(body: unknown): Usage | null {
   if (!isRecord(body) || !isRecord(body.usage)) return null;
-  const { prompt_tokens, completion_tokens, cost, cost_details } = body.usage;
+  const {
+    prompt_tokens,
+    completion_tokens,
+    prompt_tokens_details: details,
+    cost,
+    cost_details,
+  } = body.usage;
   if (
     typeof prompt_tokens !== "number" || typeof completion_tokens !== "number"
   ) return null;
@@ -133,6 +141,9 @@ function chatUsage(body: unknown): Usage | null {
   return {
     promptTokens: prompt_tokens,
     completionTokens: completion_tokens,
+    cachedTokens: isRecord(details) && typeof details.cached_tokens === "number"
+      ? details.cached_tokens
+      : 0,
     costUsd: parts.length === 0
       ? null
       : parts.reduce((total, part) => total + part, 0),
@@ -145,14 +156,15 @@ const openrouter: Adapter = {
     "Authorization": `Bearer ${apiKey}`,
     "Content-Type": "application/json",
   }),
-  body: (request) => ({
-    model: request.model,
-    messages: chatMessages(request),
-    response_format: jsonSchemaFormat("openrouter", request.form),
-    // Route only to providers that honour the schema rather than ignore it.
-    provider: { require_parameters: true },
-    max_tokens: request.form.maxTokens,
-  }),
+  body: (request) =>
+    openRouterBody({
+      model: request.model,
+      messages: chatMessages(request),
+      response_format: jsonSchemaFormat("openrouter", request.form),
+      // Route only to providers that honour the schema rather than ignore it.
+      provider: { require_parameters: true },
+      max_tokens: request.form.maxTokens,
+    }),
   reply: chatReply,
   usage: chatUsage,
 };
@@ -225,6 +237,8 @@ const anthropic: Adapter = {
       ? {
         promptTokens: input_tokens,
         completionTokens: output_tokens,
+        // No call asks Anthropic to keep its prompt, so none reads one.
+        cachedTokens: 0,
         costUsd: null,
       }
       : null;

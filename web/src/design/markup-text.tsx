@@ -84,17 +84,8 @@ function pieces(content: Inline[], cloze: (span: ClozeSpan) => ReactNode, marks:
   });
 }
 
-/**
- * [content] with each cloze box kept on one line with the non-space text it touches, as study's
- * cards draw an empty blank (#635): a browser breaks a line beside a box whatever joiner the text
- * holds there, so each word holding a box is one `whitespace-nowrap` unit, its bold and italic
- * marks kept around each piece inside it.
- */
-function joinedRuns(content: Inline[], cloze: (span: ClozeSpan) => ReactNode): ReactNode[] {
-  const out: ReactNode[] = [];
-  let word: ReactNode[] = [];
-  let boxed = false;
-  const draw = ({ marks, node }: Piece, key: number): ReactNode => (
+function draw({ marks, node }: Piece, key: number): ReactNode {
+  return (
     <Fragment key={key}>
       {marks.reduceRight<ReactNode>(
         (inner, mark) => (mark === "bold" ? <strong>{inner}</strong> : <em>{inner}</em>),
@@ -102,11 +93,23 @@ function joinedRuns(content: Inline[], cloze: (span: ClozeSpan) => ReactNode): R
       )}
     </Fragment>
   );
+}
+
+/**
+ * [content] with each cloze box kept on one line with the non-space text it touches, as study's
+ * cards draw an empty blank (#635): a browser breaks a line beside a box whatever joiner the text
+ * holds there, so each word holding a box is one `inline-block`, its bold and italic marks kept around
+ * each piece inside it, which breaks inside only where it is wider than its line.
+ */
+function joinedRuns(content: Inline[], cloze: (span: ClozeSpan) => ReactNode): ReactNode[] {
+  const out: ReactNode[] = [];
+  let word: ReactNode[] = [];
+  let boxed = false;
   const close = () => {
     if (word.length > 0) {
       out.push(
         boxed ? (
-          <span key={out.length} className="whitespace-nowrap">
+          <span key={out.length} data-joined className="inline-block max-w-full">
             {word}
           </span>
         ) : (
@@ -138,54 +141,84 @@ function filled(span: ClozeSpan): ReactNode {
   return runs(span.answer, filled);
 }
 
+/** One line of a document as it is drawn: a paragraph, or a list item after its marker. */
+type Line = { kind: "paragraph" | "item" | "subitem"; marker: string; content: Inline[] };
+
+function linesOf(document: Block[]): Line[] {
+  return document.flatMap((block): Line[] => {
+    if (block.type === "paragraph") {
+      return [{ kind: "paragraph", marker: "", content: block.content }];
+    }
+    return block.items.flatMap((item, at): Line[] => [
+      {
+        kind: "item",
+        marker: block.ordered ? `${String(at + 1)}. ` : bullet,
+        content: item.content,
+      },
+      ...item.sublists.flatMap((sub) =>
+        sub.items.map((line, lineAt): Line => ({
+          kind: "subitem",
+          marker: `  ${sub.ordered ? `${String(lineAt + 1)}. ` : nestedBullet}`,
+          content: line,
+        })),
+      ),
+    ]);
+  });
+}
+
 /**
  * A card text's [document] as the engine read it: each block on a line after the last, with no
  * space between them (ADR 0208), a list item on a line of its own after its marker, a bullet or its
  * number, and a nested item two spaces further in under a small bullet or its number. An empty paragraph is
  * an empty line. Marks are bold, italic and code; [cloze] draws each cloze span, its answer filled
- * in where it is not given, and [joined] keeps each box on one line with the text it touches. It is spans throughout, so a button can hold it, and it holds no
- * client code, so a server draws it.
+ * in where it is not given, and [joined] keeps each box on one line with the text it touches.
+ * Given [lead], it starts near its first cloze: after "…", at most [lead] words of that cloze's own
+ * line before it, and what is before them left out. It is spans throughout, so a button can hold
+ * it, and it holds no client code, so a server draws it.
  */
 export function MarkupText({
   document,
   cloze = filled,
   joined = false,
+  lead,
 }: {
   document: Block[];
   cloze?: (span: ClozeSpan) => ReactNode;
   joined?: boolean;
+  lead?: number;
 }) {
-  return document.flatMap((block, index) => {
-    if (block.type === "paragraph") {
-      return [
-        <span key={index} data-markup="paragraph" className="block min-h-lh whitespace-pre-wrap">
-          {runs(block.content, cloze, joined)}
-        </span>,
-      ];
-    }
-    const marker = (at: number) => (block.ordered ? `${String(at + 1)}. ` : bullet);
-    return block.items.flatMap((item, at) => [
-      <span
-        key={`${String(index)}-${String(at)}`}
-        data-markup="item"
-        className="block whitespace-pre-wrap"
-      >
-        {marker(at)}
-        {runs(item.content, cloze, joined)}
-      </span>,
-      ...item.sublists.flatMap((sub, subAt) =>
-        sub.items.map((line, lineAt) => (
-          <span
-            key={`${String(index)}-${String(at)}-${String(subAt)}-${String(lineAt)}`}
-            data-markup="subitem"
-            className="block whitespace-pre-wrap"
-          >
-            {"  "}
-            {sub.ordered ? `${String(lineAt + 1)}. ` : nestedBullet}
-            {runs(line, cloze, joined)}
-          </span>
-        )),
-      ),
-    ]);
-  });
+  const lines = linesOf(document);
+  const start = lead === undefined ? null : nearCloze(lines, cloze, lead);
+  return lines.slice(start?.line ?? 0).map(({ kind, marker, content }, index) => (
+    <span
+      key={index}
+      data-markup={kind}
+      className={`block whitespace-pre-wrap ${kind === "paragraph" ? "min-h-lh" : ""}`}
+    >
+      {start && index === 0 ? (
+        <>…{start.pieces.map(draw)}</>
+      ) : (
+        <>
+          {marker}
+          {runs(content, cloze, joined)}
+        </>
+      )}
+    </span>
+  ));
+}
+
+/** The first of [lines] holding a cloze, and its pieces from [lead] words before that cloze. */
+function nearCloze(
+  lines: Line[],
+  cloze: (span: ClozeSpan) => ReactNode,
+  lead: number,
+): { line: number; pieces: Piece[] } | null {
+  for (const [line, { content }] of lines.entries()) {
+    const all = pieces(content, cloze, []);
+    const box = all.findIndex((piece) => piece.kind === "box");
+    if (box < 0) continue;
+    const words = all.flatMap((piece, at) => (at < box && piece.kind === "word" ? [at] : []));
+    return { line, pieces: all.slice(lead === 0 ? box : (words.at(-lead) ?? words[0] ?? box)) };
+  }
+  return null;
 }

@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import 'mascot_play.dart';
 import 'theme.dart';
 
 part 'mascot_drawings.dart';
@@ -19,7 +21,7 @@ enum MascotExpression {
   /// Looking up, a hand at its chin: the mark itself, and a photo being read.
   thinking,
 
-  /// Eyes shut in a smile, arms up: study done, and the first deck made.
+  /// Standing with a light smile, eyes open: cards added in the chat.
   happy,
 
   /// Eyes wet, hands together: a failed photo, or a photo with no cards.
@@ -37,7 +39,7 @@ enum _Motion {
   /// Blinks, and a thinking one glances about: from 41 to 127 across.
   blink,
 
-  /// Blinks and breathes, or wobbles, or dozes: 128 across and more.
+  /// Blinks and breathes, or dozes: 128 across and more.
   full;
 
   /// What a mascot of [expression] [size] across does, or null if it holds
@@ -53,22 +55,38 @@ enum _Motion {
 /// from screen readers.
 ///
 /// It moves inside its own layer, drawn from the parts `make brand` writes
-/// (ADR 0152): at 128 and more it blinks and breathes, the happy one wobbles
-/// (ADR 0185) and the sleepy one dozes; from 41 to 127 it only blinks. At 40
+/// (ADR 0152): at 128 and more it blinks and breathes, and the sleepy one
+/// dozes; from 41 to 127 it only blinks. At 40
 /// or less, under reduce motion, and where its expression has nothing to move
 /// at its size, it is the still image.
+///
+/// One that [plays], a thinking one at 128 and more, also looks at a finger
+/// anywhere on the screen, gives under one that presses it, and answers a tap
+/// ([MascotPlay], ADR 0341). It only watches the pointers, so a tap or a drag
+/// goes to whatever is under it all the same.
 class Mascot extends StatelessWidget {
-  const Mascot({super.key, required this.expression, required this.size});
+  const Mascot({
+    super.key,
+    required this.expression,
+    required this.size,
+    this.plays = false,
+    this.still = false,
+  });
 
   final MascotExpression expression;
   final double size;
+  final bool plays;
+
+  /// Whether it never moves, whatever its size.
+  final bool still;
 
   @override
   Widget build(BuildContext context) {
     final motion = _Motion.of(expression, size);
     return ExcludeSemantics(
       child:
-          motion == null ||
+          still ||
+              motion == null ||
               !mascotsMove ||
               MediaQuery.disableAnimationsOf(context)
           ? Image.asset(
@@ -77,10 +95,14 @@ class Mascot extends StatelessWidget {
               height: size,
             )
           : _MovingMascot(
-              key: ValueKey((expression, motion)),
+              key: ValueKey((expression, motion, plays)),
               expression: expression,
               size: size,
               motion: motion,
+              plays:
+                  plays &&
+                  motion == _Motion.full &&
+                  expression == MascotExpression.thinking,
             ),
     );
   }
@@ -157,28 +179,20 @@ final class MascotPose {
   const MascotPose({
     this.width = 1,
     this.height = 1,
-    this.feet = _feet,
-    this.armsTurn = 0,
     this.zz = Offset.zero,
     this.zzOpacity = 1,
     this.eyeHeight = 1,
     this.eyesOpen = true,
     this.lid = 0,
     this.glance = Offset.zero,
+    this.play = MascotPlayPose.still,
   });
 
   /// The drawing as it stands still.
   static const still = MascotPose();
 
-  /// The drawing's scale about [feet], all but its ground.
+  /// The drawing's scale about its feet.
   final double width, height;
-
-  /// The point, in units of the 1024 drawing, the drawing scales about.
-  final Offset feet;
-
-  /// The happy mascot's left arm's turn in radians about its shoulder; the
-  /// right arm turns the other way.
-  final double armsTurn;
 
   /// The sleepy mascot's Z's: how far they have drifted, and how opaque they
   /// are.
@@ -195,19 +209,24 @@ final class MascotPose {
   /// How far the pupils have moved.
   final Offset glance;
 
+  /// What being played with adds to it.
+  final MascotPlayPose play;
+
   /// The pose of a mascot of [expression], [time] into its loop when it
-  /// moves [full]y, [since] into its [gesture], if any.
+  /// moves [full]y, [since] into its [gesture], if any, played with as [play]
+  /// says.
   factory MascotPose.at(
     MascotExpression expression, {
     required bool full,
     required Duration time,
     MascotGesture? gesture,
     Duration since = Duration.zero,
+    MascotPlayPose? play,
   }) {
     final seconds = time.inMicroseconds / Duration.microsecondsPerSecond;
-    final (width, height, feet, armsTurn, zz, zzOpacity) = full
+    final (width, height, zz, zzOpacity) = full
         ? _loop(expression, seconds)
-        : (1.0, 1.0, _feet, 0.0, Offset.zero, 1.0);
+        : (1.0, 1.0, Offset.zero, 1.0);
     final ms = since.inMicroseconds / Duration.microsecondsPerMillisecond;
     final (eyeHeight, eyesOpen, lid) = switch (gesture) {
       MascotBlink(:final hold, :final twice) => _blink(
@@ -225,14 +244,13 @@ final class MascotPose {
     return MascotPose(
       width: width,
       height: height,
-      feet: feet,
-      armsTurn: armsTurn,
       zz: zz,
       zzOpacity: zzOpacity,
       eyeHeight: eyeHeight,
       eyesOpen: eyesOpen,
       lid: lid,
       glance: glance,
+      play: play ?? MascotPlayPose.still,
     );
   }
 }
@@ -287,20 +305,6 @@ double _keyed(double at, List<(double, double)> keys, Curve curve) {
   return keys.last.$2;
 }
 
-/// The value at [at], a share of a loop, between [keys] of (share, value,
-/// curve), each eased by its own curve to the next, as CSS eases between
-/// keyframes.
-double _keyedEach(double at, List<(double, double, Curve)> keys) {
-  for (var i = 1; i < keys.length; i++) {
-    final (end, to, _) = keys[i];
-    if (at <= end) {
-      final (start, from, curve) = keys[i - 1];
-      return from + (to - from) * curve.transform((at - start) / (end - start));
-    }
-  }
-  return keys.last.$2;
-}
-
 /// A breath to [width] by [height] and back over [period] seconds.
 (double, double) _breath(
   double seconds,
@@ -318,27 +322,18 @@ double _keyedEach(double at, List<(double, double, Curve)> keys) {
 /// Where a breath scales the drawing about: under its feet.
 const _feet = Offset(512, 960);
 
-/// Where the happy drawing's wobble scales it about: under its feet, the foot
-/// of its tilted body's box in the 1024 drawing.
-const _happyFeet = Offset(502.8, 860.8);
-
-/// The happy wobble's curves, the reference's cubic-bezier()s: a settle in
-/// and out, and the spring out of the squash.
-const _settle = Cubic(0.45, 0, 0.55, 1);
-const _spring = Cubic(0.2, 0.9, 0.3, 1.25);
-const _armSpring = Cubic(0.2, 0.9, 0.3, 1.3);
-
-/// Each expression's loop [seconds] in: a breath, the happy one's wobble with
-/// its arms swinging, and the sleepy one's deeper breath with its Z's drifting
-/// up.
-(double, double, Offset, double, Offset, double) _loop(
+/// Each expression's loop [seconds] in: a breath, and the sleepy one's deeper
+/// breath with its Z's drifting up.
+(double, double, Offset, double) _loop(
   MascotExpression expression,
   double seconds,
 ) {
   switch (expression) {
-    case MascotExpression.thinking || MascotExpression.sad:
+    case MascotExpression.thinking ||
+        MascotExpression.happy ||
+        MascotExpression.sad:
       final (width, height) = _breath(seconds, 3, 1.012, 0.982);
-      return (width, height, _feet, 0, Offset.zero, 1);
+      return (width, height, Offset.zero, 1);
     case MascotExpression.sleepy:
       final (width, height) = _breath(seconds, 4.2, 1.02, 0.97);
       final at = seconds % 4.2 / 4.2;
@@ -346,39 +341,8 @@ const _armSpring = Cubic(0.2, 0.9, 0.3, 1.3);
       return (
         width,
         height,
-        _feet,
-        0,
         Offset.lerp(const Offset(-20, 30), const Offset(10, -40), drift)!,
         _keyed(at, [(0, 0), (0.3, 1), (0.7, 1), (1, 0)], Curves.easeInOut),
-      );
-    case MascotExpression.happy:
-      final at = seconds % 1.8 / 1.8;
-      double wobble(List<double> values) => _keyedEach(at, [
-        (0, values[0], _settle),
-        (0.11, values[1], _spring),
-        (0.26, values[2], _settle),
-        (0.37, values[3], _settle),
-        (0.46, values[4], _settle),
-        (0.54, values[5], _settle),
-        (0.61, 1, Curves.ease),
-        (1, 1, Curves.ease),
-      ]);
-      final degrees = _keyedEach(at, [
-        (0, 0, _settle),
-        (0.12, -10, _armSpring),
-        (0.28, 14, _settle),
-        (0.4, -4, _settle),
-        (0.52, 2, Curves.ease),
-        (0.62, 0, Curves.ease),
-        (1, 0, Curves.ease),
-      ]);
-      return (
-        wobble([1, 1.12, 0.91, 1.06, 0.97, 1.015]),
-        wobble([1, 0.85, 1.11, 0.95, 1.03, 0.99]),
-        _happyFeet,
-        degrees * math.pi / 180,
-        Offset.zero,
-        1,
       );
   }
 }
@@ -393,11 +357,13 @@ class _MovingMascot extends StatefulWidget {
     required this.expression,
     required this.size,
     required this.motion,
+    required this.plays,
   });
 
   final MascotExpression expression;
   final double size;
   final _Motion motion;
+  final bool plays;
 
   @override
   State<_MovingMascot> createState() => _MovingMascotState();
@@ -408,6 +374,7 @@ class _MovingMascotState extends State<_MovingMascot>
   late final Ticker _ticker = createTicker(_tick);
   final _pose = ValueNotifier(MascotPose.still);
   final _random = math.Random();
+  late final MascotPlay? _play = widget.plays ? MascotPlay() : null;
   Timer? _next;
   MascotGesture? _gesture;
   Duration _gestureAt = Duration.zero;
@@ -415,12 +382,18 @@ class _MovingMascotState extends State<_MovingMascot>
   var _foreground = true;
   var _enabled = true;
 
+  /// Whether nothing is open over the mascot's screen, where it plays.
+  var _current = true;
+
   bool get _full => widget.motion == _Motion.full;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (_play != null) {
+      GestureBinding.instance.pointerRouter.addGlobalRoute(_watch);
+    }
     final state = WidgetsBinding.instance.lifecycleState;
     _foreground = state == null || state == AppLifecycleState.resumed;
   }
@@ -429,6 +402,8 @@ class _MovingMascotState extends State<_MovingMascot>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _enabled = TickerMode.valuesOf(context).enabled;
+    _current = _play != null && (ModalRoute.isCurrentOf(context) ?? true);
+    if (!_current) _play?.release(tap: false);
     _run();
   }
 
@@ -438,6 +413,28 @@ class _MovingMascotState extends State<_MovingMascot>
     _run();
   }
 
+  /// Where [event] is on the drawing.
+  Offset _onDrawing(PointerEvent event) {
+    final box = context.findRenderObject()! as RenderBox;
+    return box.globalToLocal(event.position) * (1024 / widget.size);
+  }
+
+  /// Follows a finger wherever it is, and lets go when the one that pressed
+  /// lifts, wherever that is.
+  void _watch(PointerEvent event) {
+    if (!_ticker.isActive || !_current) return;
+    switch (event) {
+      case PointerDownEvent() || PointerMoveEvent() || PointerHoverEvent():
+        _play!.follow(_onDrawing(event));
+      case PointerUpEvent():
+        _play!.release();
+      case PointerCancelEvent():
+        _play!.release(tap: false);
+    }
+  }
+
+  void _press(PointerDownEvent event) => _play!.press(_onDrawing(event));
+
   /// Runs the loop and schedules the gestures, or stops both and stands still.
   void _run() {
     if (!_foreground || !_enabled) {
@@ -445,6 +442,7 @@ class _MovingMascotState extends State<_MovingMascot>
       _next?.cancel();
       _next = null;
       _gesture = null;
+      _play?.rest();
       _pose.value = MascotPose.still;
       return;
     }
@@ -460,6 +458,7 @@ class _MovingMascotState extends State<_MovingMascot>
 
   void _gestureNow() {
     _schedule();
+    if (_play?.awake ?? false) return;
     final gesture = MascotGesture.next(widget.expression, _random);
     if (gesture == null) return;
     _gesture = gesture;
@@ -472,6 +471,7 @@ class _MovingMascotState extends State<_MovingMascot>
   }
 
   void _tick(Duration elapsed) {
+    _play?.step((elapsed - _now).inMicroseconds / 1e6);
     _now = elapsed;
     final since = elapsed - _gestureAt;
     if (_gesture case final gesture? when since >= gesture.length) {
@@ -488,11 +488,15 @@ class _MovingMascotState extends State<_MovingMascot>
       time: elapsed,
       gesture: _gesture,
       since: since,
+      play: _play?.pose,
     );
   }
 
   @override
   void dispose() {
+    if (_play != null) {
+      GestureBinding.instance.pointerRouter.removeGlobalRoute(_watch);
+    }
     WidgetsBinding.instance.removeObserver(this);
     _next?.cancel();
     _ticker.dispose();
@@ -501,17 +505,33 @@ class _MovingMascotState extends State<_MovingMascot>
   }
 
   @override
-  Widget build(BuildContext context) => RepaintBoundary(
-    child: CustomPaint(
-      size: Size.square(widget.size),
-      painter: _MascotPainter(_drawings[widget.expression]!, _pose),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final drawing = RepaintBoundary(
+      child: CustomPaint(
+        size: Size.square(widget.size),
+        painter: _MascotPainter(
+          widget.plays ? _playing : _drawings[widget.expression]!,
+          _pose,
+        ),
+      ),
+    );
+    return widget.plays
+        ? Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: _press,
+            child: drawing,
+          )
+        : drawing;
+  }
 }
 
 /// What moves a shape of the drawing, as its class names it in
 /// `tools/brand/`.
-enum _Move { ground, eye, pupil, lid, arms, zz }
+enum _Move { eye, pupil, lid, zz }
+
+/// What a shape of the mascot that plays moves with: the feet stay on the
+/// ground but for a hop, and the face shifts over the body.
+enum _Part { feet, body, face }
 
 /// One shape of the drawing, as `make brand` writes it: an oval or a path of
 /// absolute M, L, H, V, C, Q and Z commands, filled, stroked or both, under
@@ -529,6 +549,8 @@ class _Shape {
     this.transform,
     this.move,
     this.eye,
+    this.part,
+    this.moods,
   });
 
   /// The path data, or the oval's centre and radii.
@@ -542,6 +564,10 @@ class _Shape {
   final String? transform;
   final _Move? move;
   final Offset? eye;
+  final _Part? part;
+
+  /// The moods it is drawn in, or null for every one.
+  final Set<MascotMood>? moods;
 }
 
 /// Each shape's path and transform, built once.
@@ -625,6 +651,11 @@ Matrix4 _matrix(String transform) {
   return matrix;
 }
 
+/// The pose a moving mascot's [painter] draws now.
+@visibleForTesting
+MascotPose mascotPoseOf(CustomPainter painter) =>
+    (painter as _MascotPainter).pose.value;
+
 /// Paints [shapes] on a 1024 square scaled to its size, posed as [pose] says.
 class _MascotPainter extends CustomPainter {
   _MascotPainter(this.shapes, this.pose) : super(repaint: pose);
@@ -632,31 +663,32 @@ class _MascotPainter extends CustomPainter {
   final List<_Shape> shapes;
   final ValueListenable<MascotPose> pose;
 
-  /// Where the happy one's left and right arm turn: 92% and 8% across each
-  /// arm's own box and 79% down it, as the web's `transform-origin`s.
-  static const _shoulders = [
-    Offset(151.258, 703.374),
-    Offset(872.742, 703.374),
-  ];
-
   @override
   void paint(Canvas canvas, Size size) {
     final now = pose.value;
-    final feet = now.feet;
-    var arm = 0;
+    final play = now.play;
     canvas
       ..save()
-      ..scale(size.width / 1024);
+      ..scale(size.width / 1024)
+      ..translate(0, play.rise);
     for (final shape in shapes) {
+      if (!(shape.moods?.contains(play.mood) ?? true)) continue;
       final (path, matrix) = _build(shape);
       var opacity = 1.0;
       canvas.save();
-      // The ground stays put while the drawing above it moves.
-      if (shape.move != _Move.ground) {
+      canvas
+        ..translate(_feet.dx, _feet.dy)
+        ..scale(now.width, now.height)
+        ..translate(-_feet.dx, -_feet.dy);
+      if (shape.part == _Part.body || shape.part == _Part.face) {
         canvas
-          ..translate(feet.dx, feet.dy)
-          ..scale(now.width, now.height)
-          ..translate(-feet.dx, -feet.dy);
+          ..translate(MascotPlay.foot.dx, MascotPlay.foot.dy)
+          ..skew(-math.tan(play.lean * math.pi / 180), 0)
+          ..scale(play.width, play.height)
+          ..translate(-MascotPlay.foot.dx, -MascotPlay.foot.dy);
+      }
+      if (shape.part == _Part.face) {
+        canvas.translate(play.face.dx, play.face.dy);
       }
       if (matrix != null) canvas.transform(matrix.storage);
       switch (shape.move) {
@@ -668,24 +700,18 @@ class _MascotPainter extends CustomPainter {
           final eye = shape.eye!;
           canvas
             ..translate(eye.dx, eye.dy)
-            ..scale(1, now.eyeHeight)
+            ..scale(play.eye, play.eye * now.eyeHeight)
             ..translate(-eye.dx, -eye.dy);
           if (shape.move == _Move.pupil) {
-            canvas.translate(now.glance.dx, now.glance.dy);
+            final look = now.glance + play.lookOf(eye);
+            canvas.translate(look.dx, look.dy);
           }
         case _Move.lid:
           opacity = now.lid;
-        case _Move.arms:
-          final shoulder = _shoulders[arm];
-          canvas
-            ..translate(shoulder.dx, shoulder.dy)
-            ..rotate(arm == 0 ? now.armsTurn : -now.armsTurn)
-            ..translate(-shoulder.dx, -shoulder.dy);
-          arm++;
         case _Move.zz:
           canvas.translate(now.zz.dx, now.zz.dy);
           opacity = now.zzOpacity;
-        case _Move.ground || null:
+        case null:
       }
       if (opacity > 0) {
         if (shape.fill case final fill?) {

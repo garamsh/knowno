@@ -49,7 +49,7 @@ begin
     json_build_object('sub', '00000000-0000-4000-8000-00000000000' || who, 'role', 'authenticated')::text,
     true);
   perform set_config('role', 'authenticated', true);
-  return query select * from public.extraction_allowance();
+  return query select a.photo_limit, a.period, a.used from public.extraction_allowance() as a;
   perform set_config('role', 'none', true);
 end;
 $$;

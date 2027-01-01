@@ -1,25 +1,9 @@
 /** The caller of the MCP server: a user whose token the project's OAuth server issued to a client. */
 
-import { SupabaseError, type UserId } from "../_shared/auth.ts";
+import { claimsOf, SupabaseError, type UserId } from "../_shared/auth.ts";
 
 /** The signed-in user and the token every read and write carries. */
 export type Caller = { readonly userId: UserId; readonly token: string };
-
-/** The claims of a JWT's payload, read without verifying it. */
-function claims(token: string): Record<string, unknown> | null {
-  const payload = token.split(".")[1];
-  if (payload === undefined) return null;
-  try {
-    const json = atob(payload.replace(/-/g, "+").replace(/_/g, "/"));
-    const bytes = Uint8Array.from(json, (char) => char.charCodeAt(0));
-    const value: unknown = JSON.parse(new TextDecoder().decode(bytes));
-    return typeof value === "object" && value !== null && !Array.isArray(value)
-      ? value as Record<string, unknown>
-      : null;
-  } catch {
-    return null;
-  }
-}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -35,7 +19,7 @@ export async function authorize(
 ): Promise<Caller | null> {
   const token = authorization?.match(/^Bearer (\S+)$/i)?.[1];
   if (token === undefined) return null;
-  const read = claims(token);
+  const read = claimsOf(token);
   if (
     read === null || typeof read.client_id !== "string" || read.client_id === ""
   ) return null;

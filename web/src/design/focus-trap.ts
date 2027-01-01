@@ -15,7 +15,8 @@ export function keepFocusInside(event: KeyboardEvent<HTMLElement>) {
   const last = controls.at(-1);
   if (!first || !last) return;
   const active = document.activeElement;
-  if (event.shiftKey && active === first) {
+  // The dialog itself holds the focus where it opened by itself.
+  if (event.shiftKey && (active === first || active === event.currentTarget)) {
     event.preventDefault();
     last.focus();
   } else if (!event.shiftKey && active === last) {

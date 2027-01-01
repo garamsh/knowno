@@ -127,6 +127,8 @@ describe("a 사진 칸", () => {
     await newCardWith("사진");
     expect(screen.getByRole("heading", { name: "사진" })).toBeInTheDocument();
     expect(screen.getByLabelText("사진 찍기")).toHaveAttribute("capture", "environment");
+    // A 칸 is white, where a white button does not show.
+    expect(screen.getByLabelText("사진 찍기").closest("label")).toHaveClass("bg-brand-tint");
     await userEvent.click(screen.getByRole("button", { name: "저장" }));
     expect(screen.getByText("사진을 골라 주세요")).toBeInTheDocument();
     expect(db.rows.cards).toEqual([]);
@@ -437,6 +439,7 @@ describe("a 소리 칸", () => {
     await newCardWith("소리");
     expect(screen.queryByRole("button", { name: "녹음하기" })).not.toBeInTheDocument();
     const input = screen.getByLabelText("파일에서 고르기");
+    expect(input.closest("label")).toHaveClass("bg-brand-tint");
     expect(input).toHaveAttribute("accept", ".m4a,.mp3,audio/mp4,audio/mpeg");
     await userEvent.upload(input, new File([mp4], "voice.m4a", { type: "audio/mp4" }));
     expect(await screen.findByRole("button", { name: "소리 듣기" })).toBeInTheDocument();

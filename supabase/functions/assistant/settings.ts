@@ -11,6 +11,7 @@ import {
   type UserId,
 } from "../_shared/auth.ts";
 import { type Keys, PROVIDERS } from "../_shared/keys.ts";
+import { NO_PROVIDER, noProviderForTerms } from "../_shared/openrouter.ts";
 import { type Answer, type Call, isRecord, refusal } from "./answer.ts";
 import {
   ADAPTERS,
@@ -36,7 +37,11 @@ export const CHECK_PROMPT = "Answer with the one word 네. Call no tool.";
 export const CHECK_TIMEOUT_MS = 30_000;
 
 /** Why a check call failed, named as extract-cards names the same failures. */
-export type CheckFailure = "key_refused" | "model_not_found" | "call_failed";
+export type CheckFailure =
+  | "key_refused"
+  | "model_not_found"
+  | typeof NO_PROVIDER
+  | "call_failed";
 
 /** How a settings request ended; the body carries the same code. */
 export type SettingsOutcome =
@@ -163,10 +168,15 @@ export async function checkCall(
     throw error;
   }
   if (!response.ok || response.body === null) {
-    const said = (await response.text().catch(() => "")).toLowerCase();
+    const text = await response.text().catch(() => "");
+    const said = text.toLowerCase();
     if (response.status === 401 || response.status === 403) {
       return "key_refused";
     }
+    if (
+      model.provider === "openrouter" &&
+      noProviderForTerms(response.status, parsedJson(text))
+    ) return NO_PROVIDER;
     if (response.status === 404) return "model_not_found";
     if (
       (response.status === 400 || response.status === 422) && /model/.test(said)
@@ -182,6 +192,15 @@ export async function checkCall(
     throw error;
   }
   return null;
+}
+
+/** [text] as JSON, or null when it is none. */
+function parsedJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -249,6 +268,7 @@ export function settingsStatus(outcome: SettingsOutcome): number {
       return 409;
     case "key_refused":
     case "model_not_found":
+    case NO_PROVIDER:
     case "call_failed":
       return 422;
   }

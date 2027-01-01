@@ -22,6 +22,9 @@ const SETTINGS =
   `alter database postgres set knowno.card_frame_dry_run = :'query';
 alter database postgres set knowno.card_frame_fixtures = :'fixtures';
 alter database postgres set knowno.study_day_fixtures = :'study_days';
+alter database postgres set knowno.study_goal_merges = :'study_goal_merges';
+alter database postgres set knowno.day_goal_merges = :'day_goal_merges';
+alter database postgres set knowno.study_streaks = :'study_streaks';
 alter database postgres set knowno.privileges = :'privileges';
 `;
 
@@ -35,7 +38,8 @@ async function main(): Promise<void> {
     await stack.start(DATABASE_ONLY);
     // `supabase test db` mounts supabase/tests/ alone, so the dry run's file reaches its test,
     // card_frame_dry_run_test.sql, the frame's fixtures card_frame_migration_test.sql, the study
-    // days' fixture study_days_fixture_test.sql and the restore's privilege list
+    // days' fixture study_days_fixture_test.sql, the goals' merges study_goals_test.sql and
+    // save_day_goals_test.sql, the streaks study_streak_test.sql and the restore's privilege list
     // privileges_test.sql, as database settings each test's session reads.
     await fed(
       "docker",
@@ -60,6 +64,18 @@ async function main(): Promise<void> {
         )}`,
         "-v",
         `study_days=${await content("supabase/fixtures/study-day/plan.json")}`,
+        "-v",
+        `study_goal_merges=${await content(
+          "supabase/fixtures/study-goals/merge.json",
+        )}`,
+        "-v",
+        `day_goal_merges=${await content(
+          "supabase/fixtures/study-goals/day-merge.json",
+        )}`,
+        "-v",
+        `study_streaks=${await content(
+          "supabase/fixtures/study-goals/streak.json",
+        )}`,
         "-v",
         `privileges=${await content("supabase/restore/privileges.sql")}`,
       ],

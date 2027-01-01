@@ -9,6 +9,7 @@ import { loadEngine } from "@/features/study";
 import {
   cardRow,
   day,
+  deckRow,
   reviewRow,
   seedDeck,
   side,
@@ -16,7 +17,7 @@ import {
   memoryRow,
   uuidOf,
 } from "@/testing/library";
-import { supabaseUrl, testUser } from "@/testing/mocks/handlers";
+import { supabaseUrl } from "@/testing/mocks/handlers";
 import { FakePostgrest } from "@/testing/mocks/postgrest";
 import { server } from "@/testing/mocks/server";
 import { setRequestCookies } from "@/testing/next-headers";
@@ -31,7 +32,6 @@ beforeAll(async () => {
   await loadEngine();
 }, 30_000);
 
-const iso = (time: number) => new Date(time).toISOString();
 const minute = 60_000;
 
 /** The current card's front, or null while none is asked. */
@@ -118,15 +118,15 @@ describe("the study page returned to", () => {
     row.front = side(text);
   }
 
-  it("shows a card edited, one added, a lower daily goal and one deleted, saved while it was away", async () => {
+  it("shows a card edited, many added and one deleted, saved while it was away", async () => {
     seedDeck(postgrest, "d1", ["apple"]);
     await show();
-    expect([front(), progress()]).toEqual(["apple", "1장 중 0장 끝냄"]);
+    expect([front(), progress()]).toEqual(["apple", "1장 중 0장"]);
 
     leave();
     edit(0, "banana");
     await show();
-    expect([front(), progress()]).toEqual(["banana", "1장 중 0장 끝냄"]);
+    expect([front(), progress()]).toEqual(["banana", "1장 중 0장"]);
 
     leave();
     postgrest.seed(
@@ -134,19 +134,13 @@ describe("the study page returned to", () => {
       ...Array.from({ length: 40 }, (_, index) => cardRow(`new${String(index)}`, "d1", "new", 0)),
     );
     await show();
-    // The default 20 minutes take 18 of the 41 new cards.
-    expect(progress()).toBe("18장 중 0장 끝냄");
-
-    leave();
-    // Five minutes take four new cards at the pace while too few answers are stored.
-    postgrest.studySettings.set(testUser.id, { daily_minutes: 5, updated_at: iso(now) });
-    await show();
-    expect(progress()).toBe("4장 중 0장 끝냄");
+    // A first day's goal is about five minutes of the 41 new cards.
+    expect(progress()).toBe("19장 중 0장");
 
     leave();
     postgrest.rows.cards = postgrest.rows.cards.slice(0, 1);
     await show();
-    expect([front(), progress()]).toEqual(["banana", "1장 중 0장 끝냄"]);
+    expect([front(), progress()]).toEqual(["banana", "1장 중 0장"]);
   });
 
   it("goes on with the session when nothing but its own answers was saved, and starts again from what is stored after an edit", async () => {
@@ -158,14 +152,14 @@ describe("the study page returned to", () => {
 
     leave();
     await show();
-    expect([front(), progress()]).toEqual([waiting, "3장 중 1장 끝냄"]);
+    expect([front(), progress()]).toEqual([waiting, "3장 중 1장"]);
     expect(within(session() as HTMLElement).getAllByRole("button")).toHaveLength(1);
 
     leave();
     for (const index of [0, 1, 2]) edit(index, "edited");
     await show();
     // The answer counts, and its card is not asked again; the session's own list starts empty.
-    expect([front(), progress()]).toEqual(["edited", "3장 중 1장 끝냄"]);
+    expect([front(), progress()]).toEqual(["edited", "3장 중 1장"]);
     expect(session()).not.toBeInTheDocument();
     await press("{ArrowRight}");
     await settled(2);
@@ -225,7 +219,7 @@ describe("the study page returned to", () => {
     });
     expect(front()).toBe(waiting);
     await show();
-    expect([front(), progress()]).toEqual(["edited", "2장 중 1장 끝냄"]);
+    expect([front(), progress()]).toEqual(["edited", "2장 중 1장"]);
     await press("{ArrowRight}");
     await settled(2);
     expect(new Set(postgrest.rows.reviews.map((row) => row.card_id)).size).toBe(2);
@@ -254,7 +248,7 @@ describe("the study page returned to", () => {
     });
     expect(front()).toBe(waiting);
     await show();
-    expect([front(), progress()]).toEqual(["edited", "2장 중 1장 끝냄"]);
+    expect([front(), progress()]).toEqual(["edited", "2장 중 1장"]);
     expect(postgrest.rows.reviews).toHaveLength(1);
   });
 
@@ -275,21 +269,54 @@ describe("the study page returned to", () => {
     expect(front()).toBe("edited");
   });
 
-  it("keeps the completion sheet when nothing was saved, and asks a card added since", async () => {
+  const reached = () => screen.getByRole("heading", { level: 2, name: "오늘 목표 달성!" });
+
+  it("keeps the reached goal's card when nothing was saved, and asks a card added since", async () => {
     seedDeck(postgrest, "d1", ["un"]);
     await show();
-    await press("{ArrowRight}");
+    // "모른다" meets the goal and leaves the card to be shown again.
+    await press("{ArrowLeft}");
     await settled(1);
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(reached()).toBeInTheDocument();
     leave();
     await show();
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(reached()).toBeInTheDocument();
 
     leave();
     postgrest.seed("cards", cardRow("added", "d1", "cherry", 0));
     await show();
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect([front(), progress()]).toEqual(["cherry", "2장 중 1장 끝냄"]);
+    expect(screen.queryByRole("heading", { name: "오늘 목표 달성!" })).not.toBeInTheDocument();
+    expect(front()).toBe("cherry");
+  });
+
+  it("starts from what is stored once it was left by 오늘은 여기까지", async () => {
+    seedDeck(postgrest, "d1", ["un"]);
+    await show();
+    // "모른다" meets the goal and leaves the card to be shown again.
+    await press("{ArrowLeft}");
+    await settled(1);
+    await userEvent.setup().click(screen.getByRole("link", { name: "오늘은 여기까지" }));
+    leave();
+    now += day;
+    await show();
+    expect(screen.queryByRole("heading", { name: "오늘 목표 달성!" })).not.toBeInTheDocument();
+    expect(front()).toBe("un");
+  });
+
+  it("asks a new day's cards on a page left with every card seen today", async () => {
+    postgrest.seed("decks", deckRow("d1", "d1"));
+    postgrest.seed("cards", { ...cardRow("seen", "d1", "tomorrow", 0) });
+    postgrest.seed("reviews", reviewRow("0192a6f0-0000-7000-8000-000000000001", "seen", now, 1000));
+    postgrest.seed(
+      "card_memories",
+      memoryRow("seen", { stability: 3, difficulty: 5, lastReview: now, due: now + day }),
+    );
+    await show();
+    expect(screen.getByRole("heading", { name: "카드를 모두 봤어요!" })).toBeInTheDocument();
+    leave();
+    now += day;
+    await show();
+    expect(front()).toBe("tomorrow");
   });
 
   it("does not ask again a card answered in another tab since", async () => {
@@ -307,6 +334,6 @@ describe("the study page returned to", () => {
     });
     await show();
     expect(front()).not.toBe(asked);
-    expect(progress()).toBe("2장 중 1장 끝냄");
+    expect(progress()).toBe("2장 중 1장");
   });
 });

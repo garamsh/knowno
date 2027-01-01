@@ -183,7 +183,7 @@ void main() {
             style: AppType.back,
           ),
         );
-        expect(hatchedBlanksUnder(find.byType(WholeCardView)), [
+        expect(markedBlanksUnder(find.byType(WholeCardView)), [
           'cat',
           'mat',
           'cat',

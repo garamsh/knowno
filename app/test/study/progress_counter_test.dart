@@ -35,6 +35,8 @@ void main() {
           overrides: [
             deckRepositoryProvider.overrideWithValue(cards),
             studyRepositoryProvider.overrideWithValue(study),
+            studyClockProvider.overrideWithValue(() => now),
+            studyZoneProvider.overrideWithValue((_) => Duration.zero),
           ],
           child: MaterialApp(
             home: ProgressCounter(
@@ -91,6 +93,33 @@ void main() {
         'the arrived cards to be counted',
         () => find
             .text('2 cards, 1 mastered, 0 learning, 1 new')
+            .evaluate()
+            .isNotEmpty,
+      );
+
+      // Counting reads no card's content, so one that cannot be decoded is
+      // counted as the rest are.
+      await tester.runAsync(
+        () => db
+            .into(db.cards)
+            .insert(
+              CardsCompanion.insert(
+                id: 'broken',
+                deckId: deck.value,
+                front: 'not json',
+                back: '[]',
+                cardKey: 'broken',
+                source: 'manual',
+                createdAt: now,
+                updatedAt: now,
+              ),
+            ),
+      );
+      await settleUntil(
+        tester,
+        'the card with unreadable content to be counted',
+        () => find
+            .text('3 cards, 1 mastered, 0 learning, 2 new')
             .evaluate()
             .isNotEmpty,
       );

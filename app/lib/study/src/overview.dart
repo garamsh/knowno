@@ -1,6 +1,5 @@
 import '../../deck/deck.dart';
 import 'model.dart';
-import 'queue.dart';
 
 /// The interval from which a reviewed card counts as mastered (익힘).
 const masteredInterval = Duration(days: 21);
@@ -28,22 +27,43 @@ CardProgress progressOf(CardState? state) => switch (state) {
   CardState() => CardProgress.learning,
 };
 
+/// The least of a cover that is painted once a card was studied, and the most
+/// before every card is mastered.
+const leastPainted = 0.08;
+const mostPainted = 0.92;
+
+/// How far a card whose stored state is [state] has come to
+/// [CardProgress.mastered], from 0 to 1: its current interval, as [progressOf]
+/// reads it, of [masteredInterval].
+double _masteredShare(CardState? state) => state == null
+    ? 0
+    : (state.due.difference(state.lastReview).inMicroseconds /
+              masteredInterval.inMicroseconds)
+          .clamp(0.0, 1.0);
+
 /// How many of a selection's cards are mastered, learning and new.
 final class DeckProgress {
   const DeckProgress({
     required this.mastered,
     required this.learning,
     required this.fresh,
+    required this.painted,
   });
 
   /// The progress of every one of [cards], from the stored [states] of those
   /// reviewed.
-  factory DeckProgress.of(Iterable<Card> cards, Map<CardId, CardState> states) {
+  factory DeckProgress.of(
+    Iterable<DatedCard> cards,
+    Map<CardId, CardState> states,
+  ) {
     var mastered = 0;
     var learning = 0;
     var fresh = 0;
+    var shares = 0.0;
     for (final card in cards) {
-      switch (progressOf(states[card.id])) {
+      final state = states[card.id];
+      shares += _masteredShare(state);
+      switch (progressOf(state)) {
         case CardProgress.mastered:
           mastered++;
         case CardProgress.learning:
@@ -52,40 +72,31 @@ final class DeckProgress {
           fresh++;
       }
     }
-    return DeckProgress(mastered: mastered, learning: learning, fresh: fresh);
+    final total = mastered + learning + fresh;
+    return DeckProgress(
+      mastered: mastered,
+      learning: learning,
+      fresh: fresh,
+      painted: switch (total) {
+        _ when fresh == total => 0,
+        _ when mastered == total => 1,
+        _ => (shares / total).clamp(leastPainted, mostPainted),
+      },
+    );
   }
 
   final int mastered;
   final int learning;
   final int fresh;
 
+  /// How much of the note's cover is painted, from 0 to 1: the mean of how far
+  /// each card has come to mastered, none for no card studied, all for every
+  /// card mastered, and else between [leastPainted] and [mostPainted]
+  /// (ADR 0325).
+  final double painted;
+
   int get total => mastered + learning + fresh;
 }
 
-/// How many study days the next review looks ahead over, today included.
+/// How many study days 홈's week holds, today included.
 const chartDays = 7;
-
-/// The first study day after [day], within [chartDays] of it, on which one of
-/// the stored [states] falls due, in the time zone [offsetAt] gives: how many
-/// days after [day] it is, and how many cards fall due in it; null when none
-/// does.
-({int after, int cards})? nextReviewOf(
-  Iterable<CardState> states,
-  StudyDay day, {
-  UtcOffsetAt offsetAt = localOffsetAt,
-}) {
-  final ends = <DateTime>[day.end];
-  while (ends.length < chartDays) {
-    ends.add(studyDayEnd(ends.last, offsetAt));
-  }
-  final counts = List.filled(chartDays, 0);
-  for (final state in states) {
-    // A card due before the day ends, today's or overdue, is on no later day.
-    final index = ends.indexWhere(state.due.isBefore);
-    if (index > 0) counts[index]++;
-  }
-  for (var after = 1; after < chartDays; after++) {
-    if (counts[after] > 0) return (after: after, cards: counts[after]);
-  }
-  return null;
-}

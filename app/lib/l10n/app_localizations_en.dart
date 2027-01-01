@@ -28,61 +28,48 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deckAppearance => 'Customize note';
 
   @override
-  String get deckAppearanceIcon => 'Icon';
+  String get changeCover => 'Change cover';
 
   @override
-  String get deckAppearanceColor => 'Color';
+  String get coversPaintAsLearned => 'It fills with colour as you learn';
 
   @override
-  String get deckAppearanceImage => 'Photo';
+  String get coverReplacesPhoto => 'Choosing a cover deletes the photo';
 
   @override
-  String get deckImageFromAlbum => 'Choose from album';
+  String get makeDeck => 'Create';
 
   @override
-  String get deckImageFromCamera => 'Take a photo';
-
-  @override
-  String get deckImageAnother => 'Another photo';
-
-  @override
-  String get deckImageRemove => 'Remove photo';
-
-  @override
-  String get deckImageUnreadable => 'Couldn\'t load the photo. Try again.';
-
-  @override
-  String deckIconName(String icon) {
-    String _temp0 = intl.Intl.selectLogic(icon, {
-      'layers': 'Cards',
-      'book': 'Book',
-      'languages': 'Languages',
-      'pencil': 'Pencil',
-      'flask': 'Flask',
-      'calculator': 'Calculator',
-      'globe': 'Globe',
-      'music': 'Music',
-      'palette': 'Palette',
-      'brain': 'Brain',
-      'code': 'Code',
-      'landmark': 'Landmark',
-      'briefcase': 'Briefcase',
-      'star': 'Star',
-      'other': 'Icon',
-    });
-    return '$_temp0';
-  }
-
-  @override
-  String deckColorName(String color) {
-    String _temp0 = intl.Intl.selectLogic(color, {
-      'blue': 'Blue',
-      'sky': 'Sky',
-      'violet': 'Peach',
-      'sand': 'Sand',
-      'amber': 'Amber',
-      'slate': 'Slate',
-      'other': 'Color',
+  String coverName(String cover) {
+    String _temp0 = intl.Intl.selectLogic(cover, {
+      'teapot': 'Teapot',
+      'daruma': 'Daruma',
+      'lantern': 'Lantern',
+      'wordCards': 'Word cards',
+      'fan': 'Fan',
+      'eraser': 'Eraser',
+      'inkstone': 'Inkstone',
+      'combPot': 'Clay pot',
+      'camel': 'Camel',
+      'lighthouse': 'Lighthouse',
+      'coinPurse': 'Coin purse',
+      'peas': 'Peas',
+      'candle': 'Candle',
+      'yoyo': 'Yo-yo',
+      'abacus': 'Abacus',
+      'mortar': 'Mortar',
+      'stamp': 'Stamp',
+      'oldMonitor': 'Old monitor',
+      'janggu': 'Janggu drum',
+      'bundle': 'Cloth bundle',
+      'answerSheet': 'Answer sheet',
+      'acorn': 'Acorn',
+      'mushroom': 'Mushroom',
+      'radish': 'Radish',
+      'shell': 'Shell',
+      'mitten': 'Mitten',
+      'snail': 'Snail',
+      'other': 'Cover',
     });
     return '$_temp0';
   }
@@ -97,10 +84,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deleteDeckBody(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Its $count cards will be deleted too.',
+      other: 'Its $countString cards will be deleted too.',
       one: 'Its 1 card will be deleted too.',
       zero: 'This note has no cards.',
     );
@@ -142,6 +133,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wholeCard => 'Card';
+
+  @override
+  String get clozeBlankEmpty => 'Fill in the blank';
 
   @override
   String get clozeBlankRequired => 'Insert at least one blank';
@@ -531,16 +525,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get close => 'Close';
 
   @override
-  String studyProgress(int answered, int total) {
-    return '$answered/$total';
-  }
-
-  @override
-  String studyProgressSemantics(int answered, int total) {
-    return 'Responded to $answered of $total cards';
-  }
-
-  @override
   String currentCardSemantics(String front) {
     return 'Front: $front';
   }
@@ -581,11 +565,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get earlierCard => 'Last card last time';
 
   @override
-  String resumeToast(int cards, int minutes) {
-    return 'Picking up · $cards left · about $minutes min';
-  }
-
-  @override
   String get studyCoachKnow => 'Swipe right if you know it';
 
   @override
@@ -607,39 +586,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get answerNotSaved =>
       'Couldn\'t save your response on this device. This card\'s schedule did not change.';
-
-  @override
-  String get settingNotSaved =>
-      'Couldn\'t save your study time on this device. Please try again.';
-
-  @override
-  String get studyComplete => 'Done for today';
-
-  @override
-  String get nothingToStudyToday => 'No cards to study today';
-
-  @override
-  String completionSummary(int cards, int minutes, int days) {
-    String _temp0 = intl.Intl.pluralLogic(
-      cards,
-      locale: localeName,
-      other: '$cards cards',
-      one: '1 card',
-    );
-    return '$_temp0 · $minutes min · $days-day streak';
-  }
-
-  @override
-  String get studyOnQuestion => 'Study some more?';
-
-  @override
-  String get studyOn => 'Keep going';
-
-  @override
-  String get noCardsLeft => 'No more cards to study';
-
-  @override
-  String get stopStudying => 'Stop';
 
   @override
   String get studyDone => 'Done';
@@ -762,25 +708,31 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String cardCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count cards',
+      other: '$countString cards',
       one: '1 card',
     );
     return '$_temp0';
   }
 
   @override
-  String todayChip(int count) {
-    return 'Today $count';
+  String todayCount(String count) {
+    return 'To review $count';
   }
 
   @override
   String get searchCards => 'Search cards';
 
   @override
-  String get noMatches => 'No card matches. Try other words.';
+  String noCardMatches(String search) {
+    return 'No card matches ‘$search’';
+  }
 
   @override
   String get saveAndNext => 'Save and next card';
@@ -817,7 +769,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deleteAccountBody =>
-      'Your notes, cards and study history are deleted from the server and this device, while notes others copied and your Google account stay.';
+      'Your notes, cards and study history are deleted from the server and this device, while notes others copied stay. The email, Google or Apple account you sign in with isn\'t affected.';
 
   @override
   String get deletingAccount => 'Deleting account';
@@ -872,11 +824,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get photoThumbnail => 'Your photo';
 
   @override
-  String get extractingTitle => 'Finding cards';
+  String get extractingTitle => 'Making your cards';
 
   @override
   String get extractingNote =>
       'Your photo is used only to make cards and isn\'t kept on the server';
+
+  @override
+  String makingShowCards(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'See $count cards now',
+      one: 'See 1 card now',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String photoCardsShared(int count, int shared) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cards',
+      one: '1 card',
+    );
+    return '$_temp0, $shared merged with another photo\'s';
+  }
 
   @override
   String readingTitle(int read, int total) {
@@ -931,14 +905,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get discardImportTitle => 'Discard the cards found?';
 
   @override
-  String discardImportBody(int count) {
+  String discardImportBody(int count, String period) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
       other: 'The $count cards found will be lost.',
       one: 'The 1 card found will be lost.',
     );
-    return '$_temp0 Reading the photos again uses today\'s photo limit again.';
+    String _temp1 = intl.Intl.selectLogic(period, {
+      'day': 'today\'s',
+      'month': 'this month\'s',
+      'other': 'your',
+    });
+    return '$_temp0 Reading the photos again uses $_temp1 photo limit again.';
   }
 
   @override
@@ -1002,7 +981,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String photoViewerTitle(int current, int total) {
-    return 'Photo $current of $total';
+    return 'Original photo $current of $total';
   }
 
   @override
@@ -1015,16 +994,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get duplicateAddNew => 'Add as new';
 
   @override
-  String get retake => 'Retake';
-
-  @override
-  String get pickAnother => 'Choose again';
+  String get pickAnother => 'Choose another photo';
 
   @override
   String get retry => 'Try again';
-
-  @override
-  String get retryFailedPhotos => 'Retry failed photos';
 
   @override
   String get extractionOffline =>
@@ -1044,12 +1017,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String dailyLimitReachedOf(int limit) {
-    return 'You\'ve used today\'s $limit photos. Try again tomorrow.';
+    String _temp0 = intl.Intl.pluralLogic(
+      limit,
+      locale: localeName,
+      other: '$limit pages',
+      one: '1 page',
+    );
+    return 'You\'ve used all $_temp0 for today.\nYou can use more tomorrow.';
   }
 
   @override
   String monthlyLimitReachedOf(int limit) {
-    return 'You\'ve used this month\'s $limit photos. Try again on the 1st of next month.';
+    String _temp0 = intl.Intl.pluralLogic(
+      limit,
+      locale: localeName,
+      other: '$limit pages',
+      one: '1 page',
+    );
+    return 'You\'ve used all $_temp0 for this month.\nYou can use more on the 1st of next month.';
   }
 
   @override
@@ -1101,35 +1086,96 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sortNewest => 'Newest';
 
   @override
-  String get sortMostCopied => 'Most copied';
+  String get sortMostUsed => 'Most used';
 
   @override
-  String publicDeckLine(String owner, int cards, int copies) {
-    String _temp0 = intl.Intl.pluralLogic(
-      cards,
-      locale: localeName,
-      other: '$cards cards',
-      one: '1 card',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      copies,
-      locale: localeName,
-      other: 'copied $copies times',
-      one: 'copied once',
-    );
-    return '$owner · $_temp0 · $_temp1';
+  String get sortTitle => 'Sort';
+
+  @override
+  String get deckSubject => 'Subject';
+
+  @override
+  String deckSubjectName(String subject) {
+    String _temp0 = intl.Intl.selectLogic(subject, {
+      'english': 'English',
+      'otherLanguage': 'Other languages',
+      'science': 'Science',
+      'historySociety': 'History and society',
+      'korean': 'Korean',
+      'other': 'Other',
+    });
+    return '$_temp0';
   }
 
   @override
-  String get noPublicDecks =>
-      'No public notes yet. Publish one of yours to be the first.';
+  String get everySubject => 'All subjects';
 
   @override
-  String get noPublicMatches => 'No notes match. Try other words.';
+  String get noDeckOfSubject => 'No notes on this subject yet';
 
   @override
-  String get browseOffline =>
-      'You\'re offline. Public notes appear once you\'re connected.';
+  String get showEverySubject => 'Show all subjects';
+
+  @override
+  String get deckSubjectMissing => 'Choose a subject';
+
+  @override
+  String get changeDeckSubject => 'Change subject';
+
+  @override
+  String get deckSubjectChanged => 'Subject changed';
+
+  @override
+  String publicDeckOwner(String name) {
+    return '$name';
+  }
+
+  @override
+  String officialDecks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count notes by knowno',
+      one: '1 note by knowno',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String publicDeckUserCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString';
+  }
+
+  @override
+  String get publicDeckInUse => 'using it';
+
+  @override
+  String publicDeckUsers(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString using it';
+  }
+
+  @override
+  String get noPublicDecks => 'No public notes yet';
+
+  @override
+  String get noPublicDecksLine => 'Publish one of yours to be the first';
+
+  @override
+  String get browseFailed => 'Couldn\'t load public notes';
+
+  @override
+  String get browseOffline => 'You\'re offline';
+
+  @override
+  String get browseOfflineLine => 'Public notes appear once you\'re connected';
 
   @override
   String get loading => 'Loading';
@@ -1161,6 +1207,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reportDeck => 'Report note';
 
   @override
+  String get reportCardMenu => 'Report a card';
+
+  @override
+  String get reportCardPick => 'Which card?';
+
+  @override
+  String get reportCardNext => 'Next';
+
+  @override
+  String get reportCardReason => 'Why are you reporting this card?';
+
+  @override
+  String get reportCardSent =>
+      'What the chosen card says is sent with your report.';
+
+  @override
   String get reportConfirm => 'Report';
 
   @override
@@ -1179,10 +1241,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reportCopyright => 'Copyright infringement';
 
   @override
+  String get reportWrong => 'Wrong content';
+
+  @override
   String get reportOther => 'Other';
 
   @override
-  String get reportSexual => 'Minors or sexual content';
+  String get reportSexual => 'Sexual content or child safety';
 
   @override
   String get reported => 'Reported. We\'ll review it.';
@@ -1247,10 +1312,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String copiedCards(String deck, int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Added $count cards to \"$deck\"',
+      other: 'Added $countString cards to \"$deck\"',
       one: 'Added 1 card to \"$deck\"',
       zero: 'No new cards for \"$deck\"',
     );
@@ -1271,6 +1340,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get displayNameLength => 'Use 2 to 20 characters';
+
+  @override
+  String get displayNameReserved =>
+      'You can\'t use this name. Enter another one.';
 
   @override
   String get deckDescription => 'Description (optional)';
@@ -1384,18 +1457,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get linkNotOpened => 'Couldn\'t open the link. Please try again.';
 
   @override
-  String appVersion(String version) {
-    return 'Version $version';
-  }
-
-  @override
-  String get todayDone => 'All done';
-
-  @override
-  String get todayStudy => 'Study';
-
-  @override
-  String get tabRecord => 'Record';
+  String get tabRecord => 'Analysis';
 
   @override
   String get tabsLabel => 'Tabs';
@@ -1404,19 +1466,53 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchDecks => 'Search notes';
 
   @override
-  String get noDeckMatches => 'No note matches. Try other words.';
+  String noDeckMatches(String search) {
+    return 'No note matches ‘$search’';
+  }
 
   @override
-  String deckMastered(int cards, int mastered) {
-    return '$mastered of $cards mastered';
+  String get searchOtherWords => 'Try other words';
+
+  @override
+  String get clearSearch => 'Clear search';
+
+  @override
+  String deckMastered(int cards, String count) {
+    final intl.NumberFormat cardsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String cardsString = cardsNumberFormat.format(cards);
+
+    return '$count of $cardsString mastered';
+  }
+
+  @override
+  String deckLearning(int cards, String count) {
+    final intl.NumberFormat cardsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String cardsString = cardsNumberFormat.format(cards);
+
+    return '$count of $cardsString in progress';
+  }
+
+  @override
+  String deckProgressCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString';
   }
 
   @override
   String deckRowCards(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count cards',
+      other: '$countString cards',
       one: '1 card',
     );
     return '$_temp0';
@@ -1458,178 +1554,286 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dayToday => 'Today';
 
   @override
-  String get dayTomorrow => 'Tomorrow';
-
-  @override
-  String nextReview(String day, int cards, int minutes) {
-    return 'Next review $day · $cards, about $minutes min';
-  }
-
-  @override
-  String get noNextReview => 'No reviews in the next 7 days';
-
-  @override
-  String get backlogTitle => 'Pick up where you left off';
-
-  @override
-  String backlogBody(int count) {
-    return '$count overdue reviews, most urgent first. New cards wait for now.';
-  }
-
-  @override
-  String get statsPeriod => 'Period';
-
-  @override
-  String get statsPeriodWeek => '7 days';
-
-  @override
-  String get statsPeriodMonth => '30 days';
-
-  @override
-  String get statsPeriodAll => 'All';
-
-  @override
-  String get retentionTitle => 'Correct in reviews';
-
-  @override
-  String retentionPercent(int percent) {
-    return '$percent%';
-  }
-
-  @override
-  String retentionBelow(int points) {
-    return '$points% below target';
-  }
-
-  @override
-  String retentionAbove(int points) {
-    return '$points% above target';
-  }
-
-  @override
-  String get retentionOnTarget => 'On target';
-
-  @override
-  String retentionTargetLine(int percent) {
-    return 'Target $percent%';
-  }
-
-  @override
-  String retentionDaysAgo(int days) {
-    return '$days days ago';
-  }
-
-  @override
-  String get statsToday => 'Today';
-
-  @override
-  String get retentionEmpty => 'No reviews in this period.';
-
-  @override
-  String retentionSemantics(int target, String days) {
-    return 'Correct in reviews, target $target%: $days';
-  }
-
-  @override
-  String retentionDay(String date, int percent) {
-    return '$date $percent%';
-  }
-
-  @override
-  String get recallTitle => 'Memory';
-
-  @override
-  String recallMean(int percent) {
-    return 'Average $percent%';
-  }
-
-  @override
-  String get recallStrong => 'Good';
-
-  @override
-  String get recallFair => 'Fair';
-
-  @override
-  String get recallFading => 'Fading soon';
-
-  @override
-  String statsCards(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count cards',
-      one: '1 card',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String recallSemantics(
-    int total,
-    int strong,
-    int fair,
-    int fading,
-    int mean,
-  ) {
-    return 'Of $total cards: good $strong, fair $fair, fading soon $fading, average $mean%';
-  }
-
-  @override
-  String get recallEmpty => 'No card reviewed yet.';
-
-  @override
-  String get masteredTitle => 'Mastered cards';
-
-  @override
-  String masteredGain(int weeks, int count) {
-    return '+$count since $weeks weeks ago';
-  }
-
-  @override
-  String masteredSemantics(String counts) {
-    return 'Mastered cards by week, from 7 weeks ago to this week: $counts';
-  }
-
-  @override
-  String get studyDaysTitle => 'Study days';
-
-  @override
-  String studyDaysStreak(int current, int best) {
-    return '$current-day streak · best $best';
-  }
-
-  @override
-  String masteredWeeksAgo(int weeks) {
-    return '$weeks weeks ago';
-  }
-
-  @override
-  String get masteredThisWeek => 'This week';
-
-  @override
-  String get studyDaysFewer => 'Fewer';
-
-  @override
-  String get studyDaysMore => 'More';
-
-  @override
-  String studyDaysSemantics(int count, String days) {
-    return 'Studied on $count days in the last 12 weeks: $days';
-  }
-
-  @override
-  String get studyDaysNone => 'No study days in the last 12 weeks';
-
-  @override
   String studyDay(String date, int count) {
     return '$date $count';
   }
 
   @override
-  String get masteredEmpty => 'No card mastered yet.';
+  String get photoBeingRead => 'Reading the photo';
 
   @override
-  String get importTitleWords => 'Words found';
+  String get photoFailed => 'Not read';
+
+  @override
+  String get sourcePhotos => 'Original photo';
+
+  @override
+  String get makingFailedTitle => 'Couldn\'t make cards';
+
+  @override
+  String get photoUnread => 'Couldn\'t read this photo';
+
+  @override
+  String get makingFailedBody => 'Please try again in a moment';
+
+  @override
+  String get nothingToLearnTitle => 'Found nothing to learn';
+
+  @override
+  String get nothingToLearnBody => 'Choose a photo with clear writing';
+
+  @override
+  String get photoTakeFailedTitle => 'Couldn\'t get a photo';
+
+  @override
+  String get photoNotCounted => 'It didn\'t use up a photo';
+
+  @override
+  String get photoCut => 'There was a lot here, so only some cards were made';
+
+  @override
+  String unreadPlaces(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'There are $count spots we couldn\'t read',
+      one: 'There is 1 spot we couldn\'t read',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get unreadNothing =>
+      'Retake it so the writing is clear,​ or write the cards yourself';
+
+  @override
+  String get unreadNothingPdf =>
+      'Choose a page with clearer writing,​ or write the cards yourself';
+
+  @override
+  String get unreadRetake => 'Retake it so the writing is clear';
+
+  @override
+  String get unreadRetakePdf => 'Choose a page with clearer writing';
+
+  @override
+  String unreadOnPhotos(String numbers) {
+    return 'Unread writing in photos: $numbers';
+  }
+
+  @override
+  String unreadOnPhotosMore(String numbers, int count) {
+    return 'Unread writing in photos: $numbers and $count more';
+  }
+
+  @override
+  String unreadOnPages(String numbers) {
+    return 'Unread writing on pages: $numbers';
+  }
+
+  @override
+  String unreadOnPagesMore(String numbers, int count) {
+    return 'Unread writing on pages: $numbers and $count more';
+  }
+
+  @override
+  String get unreadWrite => 'Type it in';
+
+  @override
+  String get unreadTitle => 'Unread spot';
+
+  @override
+  String get unreadBody => 'Makes more cards from what you type';
+
+  @override
+  String get unreadField => 'What the photo says';
+
+  @override
+  String get unreadMake => 'Make cards';
+
+  @override
+  String get refineShorter => 'Shorter';
+
+  @override
+  String get refineSplit => 'Split';
+
+  @override
+  String get refineMore => 'More';
+
+  @override
+  String get refineInWords => 'Ask';
+
+  @override
+  String get refineAskBody => 'Say what you want changed';
+
+  @override
+  String get refineAskField => 'What to change';
+
+  @override
+  String get refineAskHint => 'e.g. Add the English terms too';
+
+  @override
+  String get refineAskSend => 'Change cards';
+
+  @override
+  String get refineMoreFrom => 'Make more from';
+
+  @override
+  String get refining => 'Changing cards';
+
+  @override
+  String get refiningShorter => 'Making cards shorter';
+
+  @override
+  String get refiningSplit => 'Splitting cards';
+
+  @override
+  String get refiningMore => 'Making more cards';
+
+  @override
+  String get refineStop => 'Stop';
+
+  @override
+  String refinedShorter(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Made $count cards shorter',
+      one: 'Made 1 card shorter',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String refinedSplit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Split $count cards',
+      one: 'Split 1 card',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String refinedMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Made $count more cards',
+      one: 'Made 1 more card',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String refinedChanged(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Changed $count cards',
+      one: 'Changed 1 card',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String refinedLeftOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Left out $count cards',
+      one: 'Left out 1 card',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get refinedAsAsked => 'Changed as you asked';
+
+  @override
+  String refineOvertaken(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Kept $count cards you edited meanwhile',
+      one: 'Kept 1 card you edited meanwhile',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String refineNotDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Couldn\'t change $count cards',
+      one: 'Couldn\'t change 1 card',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get refineFailed => 'Couldn\'t change them just now';
+
+  @override
+  String get refineBusy =>
+      'The last request hasn\'t finished yet. Try again in a minute or two';
+
+  @override
+  String get refineMoreFailed => 'Couldn\'t make more just now';
+
+  @override
+  String get refineNothing => 'Nothing to change';
+
+  @override
+  String get refineNoMore => 'Found nothing more to make';
+
+  @override
+  String get refineTooLong => 'The cards are too long to change';
+
+  @override
+  String get refineSetExpired => 'These cards are too old to change';
+
+  @override
+  String get refineRateLimited => 'You have used up today\'s changes';
+
+  @override
+  String get refineUnavailable => 'Cards can\'t be changed right now';
+
+  @override
+  String get refineUsedUp => 'These cards can\'t be refined any more';
+
+  @override
+  String get refineUsedUpBody => 'Tap a card to edit it yourself';
+
+  @override
+  String importAddShort(int count) {
+    return 'Add $count';
+  }
+
+  @override
+  String get importLeftOut => 'Not added';
+
+  @override
+  String get importPutBack => 'Include';
+
+  @override
+  String get importChanged => 'Just changed';
+
+  @override
+  String get importEditHint => 'Tap to edit';
+
+  @override
+  String importTitleSoFar(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cards so far',
+      one: '1 card so far',
+    );
+    return '$_temp0';
+  }
 
   @override
   String importTitleCards(int count) {
@@ -1644,7 +1848,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String importDeck(String name) {
-    return 'Adds to the note \'$name\'';
+    return 'Adds to the note $name';
   }
 
   @override
@@ -1683,9 +1887,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importBoth => 'Both ways';
 
   @override
-  String get importBothShort => 'Both ways';
-
-  @override
   String get importFirstSense => 'First meaning only';
 
   @override
@@ -1698,12 +1899,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importShowExtras => 'Show synonyms and more';
 
   @override
-  String get importNoteForward => 'Question on the front';
-
-  @override
-  String get importNoteSwapped => 'Answer on the front';
-
-  @override
   String get importSwap => 'Swap front and back';
 
   @override
@@ -1711,16 +1906,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importKeepSection => 'Include this group';
-
-  @override
-  String importFormMenu(String topic, String form) {
-    return '$topic card form, $form';
-  }
-
-  @override
-  String importRow(String front, String back) {
-    return '$front, $back. Tap to edit';
-  }
 
   @override
   String importInclude(String front) {
@@ -1775,93 +1960,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get coachStart => 'Start';
 
   @override
-  String get dailyMinutesTitle => 'Daily study time';
-
-  @override
-  String get dailyMinutesFirstTitle => 'How many minutes a day will you study?';
-
-  @override
-  String get dailyMinutesBody =>
-      'Reviews come first, and new cards fill the time left.';
-
-  @override
-  String dailyMinutesChoice(int minutes) {
-    return '$minutes min';
-  }
-
-  @override
-  String get dailyMinutesLess => '5 minutes less';
-
-  @override
-  String get dailyMinutesMore => '5 minutes more';
-
-  @override
-  String get dailyMinutesNoTime =>
-      'Reviews fill this time, so no new card starts';
-
-  @override
-  String get dailyMinutesAllStarted => 'You\'ve started every new card';
-
-  @override
-  String get dailyMinutesSkip => 'Skip';
-
-  @override
   String get settingsStudy => 'Study';
-
-  @override
-  String studyExtra(int count) {
-    return '+$count extra';
-  }
-
-  @override
-  String studyExtraSemantics(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count more cards studied past today\'s plan',
-      one: '1 more card studied past today\'s plan',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get dailyMinutesUnit => 'min';
-
-  @override
-  String dailyMinutesNumberSemantics(int minutes) {
-    return '$minutes minutes a day, tap to type';
-  }
-
-  @override
-  String get dailyMinutesInput => 'Daily study time (minutes)';
-
-  @override
-  String get dailyMinutesOutOfRange => 'Enter 5 to 180 minutes';
-
-  @override
-  String get dailyMinutesFreshTitle => 'New cards a day';
-
-  @override
-  String dailyMinutesFreshValue(int count) {
-    return 'About $count';
-  }
-
-  @override
-  String get dailyMinutesAllTitle => 'All new cards started';
-
-  @override
-  String dailyMinutesAfterDays(int days) {
-    String _temp0 = intl.Intl.pluralLogic(
-      days,
-      locale: localeName,
-      other: 'In $days days',
-      one: 'In 1 day',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get dailyMinutesAfterToday => 'Today';
 
   @override
   String get discardCardTitle => 'Discard this card?';
@@ -1950,19 +2049,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String spreadsheetDuplicateStored(int row) {
-    return 'Row $row is already in this note';
+  String get spreadsheetDuplicateStored => 'Already in this note';
+
+  @override
+  String spreadsheetDuplicateRow(int earlier) {
+    return 'Same front as row $earlier';
   }
 
   @override
-  String spreadsheetDuplicateRow(int row, int earlier) {
-    return 'Row $row has the same front as row $earlier';
-  }
-
-  @override
-  String spreadsheetLeaveOut(int row) {
-    return 'Leave out row $row';
-  }
+  String get spreadsheetLeaveOut => 'Leave out';
 
   @override
   String get spreadsheetAddAnyway => 'Add anyway';
@@ -2001,26 +2096,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String homeCards(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count cards',
+      other: '$countString cards',
       one: '1 card',
     );
     return '$_temp0';
-  }
-
-  @override
-  String homeMinutes(int minutes) {
-    return 'About $minutes min';
-  }
-
-  @override
-  String get homeStart => 'Start';
-
-  @override
-  String studyThisDeck(int count) {
-    return 'Study this note · $count';
   }
 
   @override
@@ -2028,22 +2114,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String cardsHeading(int count) {
-    return 'Cards $count';
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Cards $countString';
   }
 
   @override
   String deckMasteredShort(int count) {
-    return '$count learned';
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString learned';
   }
 
   @override
-  String get deckNameHint => 'e.g. TOEIC words';
-
-  @override
   String get notesActions => 'Notes menu';
-
-  @override
-  String get saveAndAddCards => 'Save and add cards';
 
   @override
   String previousCardLabel(
@@ -2066,14 +2154,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tabNotes => 'Notes';
 
   @override
-  String weekDayCards(String day, int count) {
+  String weekDayMet(String day) {
+    return '$day: goal met';
+  }
+
+  @override
+  String weekDayPartly(String day, int goal, int finished) {
     String _temp0 = intl.Intl.pluralLogic(
-      count,
+      goal,
       locale: localeName,
-      other: '$count cards',
+      other: '$goal cards',
       one: '1 card',
     );
-    return '$day: $_temp0';
+    return '$day: $finished of $_temp0';
+  }
+
+  @override
+  String weekDayRest(String day) {
+    return '$day: no cards to study';
+  }
+
+  @override
+  String weekDayMissed(String day) {
+    return '$day: not studied';
   }
 
   @override
@@ -2105,6 +2208,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantName => 'Malangi';
+
+  @override
+  String get assistantPast => 'Past chat';
 
   @override
   String get assistantEmpty => 'What shall we memorise?';
@@ -2295,8 +2401,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not connect. Check the connection and try again.';
 
   @override
-  String get assistantCommitRefused =>
-      'Could not add the cards. Ask Malangi to make them again.';
+  String get assistantCommitRefused => 'Could not add the cards.';
 
   @override
   String get assistantCommitSignIn =>
@@ -2396,23 +2501,18 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String planPhotosGone(int limit) {
+    String _temp0 = intl.Intl.pluralLogic(
+      limit,
+      locale: localeName,
+      other: '$limit photos',
+      one: '1 photo',
+    );
+    return 'All $_temp0 used';
+  }
+
+  @override
   String get planNoLimit => 'No limit';
-
-  @override
-  String planRenews(DateTime date) {
-    final intl.DateFormat dateDateFormat = intl.DateFormat.yMd(localeName);
-    final String dateString = dateDateFormat.format(date);
-
-    return 'Renews $dateString';
-  }
-
-  @override
-  String planEnds(DateTime date) {
-    final intl.DateFormat dateDateFormat = intl.DateFormat.yMd(localeName);
-    final String dateString = dateDateFormat.format(date);
-
-    return 'Available until $dateString';
-  }
 
   @override
   String get planLearnPlus => 'Learn about Plus';
@@ -2437,19 +2537,40 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t restore purchases. Please try again.';
 
   @override
-  String get planLoadFailed => 'Couldn\'t load your plan. Tap to try again.';
+  String get planRefund => 'Ask for a refund';
 
   @override
-  String get plusSheetTitle => 'Plus';
+  String get planRefundRequested => 'Refund requested';
 
   @override
-  String get plusSheetBody =>
-      'Make more cards from photos and use AI connections.';
+  String get planRefundFailed =>
+      'Couldn\'t ask for a refund. Please try again.';
 
   @override
-  String plusPricePerWeek(String price) {
-    return '$price per week';
+  String get planHelpAppStore =>
+      'Cancel in Manage subscription. You can ask Apple for a refund here; Apple decides.';
+
+  @override
+  String get planHelpGooglePlay =>
+      'Cancel in Manage subscription. You may be refunded even with time left.\nFor a refund, send your order number to sauce@garam.sh. Refunds says when you can get one.';
+
+  @override
+  String get planHelpElsewhere =>
+      'Cancel or ask for a refund in the store you bought it in.';
+
+  @override
+  String get planLoadFailed => 'Could not load';
+
+  @override
+  String get plusTitle => '알아몰라 Plus';
+
+  @override
+  String plusPhotos(int count) {
+    return '$count photos a month';
   }
+
+  @override
+  String get plusMorePhotos => 'More photos';
 
   @override
   String plusPricePerMonth(String price) {
@@ -2462,27 +2583,92 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get plusAutoRenew =>
-      'The subscription renews automatically each period until you cancel it. You can cancel any time in your store\'s subscription settings.';
+  String get plusMonthly => 'Monthly';
 
   @override
-  String get plusWithdrawal =>
-      'You can\'t withdraw from the part of Plus that has already begun. Ask for a refund through the store you bought it in.';
+  String get plusYearly => 'Yearly';
 
   @override
-  String get plusSheetStart => 'Start Plus';
+  String plusWonPerMonth(int amount) {
+    final intl.NumberFormat amountNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String amountString = amountNumberFormat.format(amount);
+
+    return 'about ₩$amountString a month';
+  }
 
   @override
-  String get plusNotReady =>
-      'Purchases aren\'t ready yet. Please check back soon.';
+  String get plusRenewsMonthly => 'Renews every month, cancel any time';
+
+  @override
+  String get plusRenewsYearly => 'Renews every year, cancel any time';
+
+  @override
+  String get plusRefundTerms =>
+      'Full refund within 7 days if you made no cards from photos';
+
+  @override
+  String get plusStart => 'Start Plus';
+
+  @override
+  String get plusBuying => 'Paying';
+
+  @override
+  String get plusRefunds => 'Refunds';
+
+  @override
+  String get plusLoading => 'Loading prices';
+
+  @override
+  String get plusPlan => 'Plan';
+
+  @override
+  String get plusHeldMonthly => 'Plus monthly';
+
+  @override
+  String get plusHeldYearly => 'Plus yearly';
+
+  @override
+  String get plusNextPayment => 'Next payment';
+
+  @override
+  String plusDate(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.yMMMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return '$dateString';
+  }
+
+  @override
+  String get plusAvailable => 'Available';
+
+  @override
+  String plusEnds(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.yMMMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'Until $dateString';
+  }
+
+  @override
+  String get plusPhotosThisMonth => 'Photos this month';
+
+  @override
+  String plusPhotosUsed(int used, int limit) {
+    return '$used/$limit used';
+  }
 
   @override
   String get plusUnavailable =>
-      'You can\'t buy right now. Please try again in a moment.';
+      'You can\'t buy right now.\nPlease try again in a moment.';
 
   @override
   String get plusPending =>
       'Waiting for the payment to be approved. Your plan changes when it is.';
+
+  @override
+  String get plusOwned =>
+      'This store account already has a subscription. Restore purchases moves it to this account and turns it off on the account that had it.';
 
   @override
   String get plusFailed => 'Couldn\'t complete the payment. Please try again.';
@@ -2498,23 +2684,1160 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiSection => 'AI connection';
 
   @override
-  String get aiServerAddress => 'Server address';
+  String get aiLocked => 'Plus only';
 
   @override
-  String get aiServerCopied => 'Server address copied';
+  String get aiConnected => 'Connected AI';
 
   @override
-  String get aiLocked => 'Available with Plus';
+  String get aiListFailed => 'Couldn\'t load your connections';
 
   @override
-  String get aiClaudeHow =>
-      'Add a custom connector in connector settings, enter the server address, then sign in with 알아몰라';
+  String get aiPickClaudeNote => 'Works on Claude\'s free plan too';
 
   @override
-  String get aiChatGptHow =>
-      'Add a custom MCP server at chatgpt.com/plugins, enter the server address, then sign in with 알아몰라';
+  String get aiPickChatGptNote => 'Connect from a computer';
 
   @override
-  String get aiNote =>
-      'A connected AI can read, add, change and delete notes and cards. How many AIs you can connect and what they do depends on each service\'s plan.';
+  String get aiPlusTitle => 'Make cards with AI?';
+
+  @override
+  String get aiPlusLine => 'Available with Plus';
+
+  @override
+  String get aiPlusAction => 'See Plus';
+
+  @override
+  String aiConnectTitle(String ai) {
+    return 'Connect $ai';
+  }
+
+  @override
+  String get aiClaudeWindow => 'Claude opens a window to confirm';
+
+  @override
+  String get aiStepCheckAddress => 'Check the address and press **Continue**';
+
+  @override
+  String get aiFilledNote =>
+      'Claude notes that the address was filled in by a link';
+
+  @override
+  String get aiStepConfirmAdd => 'Press **Confirm and add**';
+
+  @override
+  String get aiStepSignIn => 'Press **Connect** and sign in to knowno';
+
+  @override
+  String get aiStepOnceMore => 'In knowno, press **Connect** once more';
+
+  @override
+  String get aiNotYet =>
+      'Not connected yet. Check that you pressed the last Connect';
+
+  @override
+  String get aiAlreadyAdded =>
+      'If you added it already, press **Connect** for 알아몰라 on Claude\'s plugins screen';
+
+  @override
+  String get aiCheck => 'Check connection';
+
+  @override
+  String get aiReopenClaude => 'Open Claude again';
+
+  @override
+  String get aiByHandLink => 'Window didn\'t open? Add it yourself';
+
+  @override
+  String get aiByHandTitle => 'Add it yourself';
+
+  @override
+  String get aiCopyStep => 'Copy the address';
+
+  @override
+  String get aiCopyAddress => 'Copy address';
+
+  @override
+  String get aiAddressCopied => 'Address copied';
+
+  @override
+  String get aiAddStep => 'Add it to Claude';
+
+  @override
+  String get aiMenuPick =>
+      'Under **Add** at the top right, choose **Add custom connector**';
+
+  @override
+  String get aiPaste =>
+      'Paste the address into **Server URL** and press **Continue**';
+
+  @override
+  String get aiWarningNote =>
+      'A connector you add yourself shows a yellow notice';
+
+  @override
+  String get aiOpenClaude => 'Open Claude';
+
+  @override
+  String get aiIfMissing => 'If you don\'t see it, add it on a computer';
+
+  @override
+  String get aiLoginStep => 'Sign in to knowno';
+
+  @override
+  String get aiLoginConnect => 'In Claude, press **Connect** and sign in';
+
+  @override
+  String get aiPictureServerUrl => 'Server URL';
+
+  @override
+  String get aiPictureContinue => 'Continue';
+
+  @override
+  String get aiPictureConnect => 'Connect';
+
+  @override
+  String get aiPictureNotConnected => 'Not connected';
+
+  @override
+  String get aiPictureAdd => 'Add';
+
+  @override
+  String get aiPictureUpload => 'Upload plugin';
+
+  @override
+  String get aiPictureCustom => 'Add custom connector';
+
+  @override
+  String get aiComputerTitle => 'Connect from a computer';
+
+  @override
+  String get aiComputerHow =>
+      'Go to this address and open AI connection in Settings';
+
+  @override
+  String get aiClaudeLinked => 'Claude is connected';
+
+  @override
+  String aiConnectedOn(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.MMMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'Connected on $dateString';
+  }
+
+  @override
+  String get aiCut => 'Disconnect';
+
+  @override
+  String aiCutNamed(String name) {
+    return 'Disconnect $name';
+  }
+
+  @override
+  String aiCutTitle(String name) {
+    return 'Disconnect $name?';
+  }
+
+  @override
+  String aiCutWhere(String name) {
+    return 'Remove knowno from $name\'s connectors too';
+  }
+
+  @override
+  String get aiCutConfirm => 'Disconnect';
+
+  @override
+  String get aiCutFailed => 'Couldn\'t disconnect. Please try again.';
+
+  @override
+  String aiSayHeader(String name) {
+    return 'Try saying this in $name';
+  }
+
+  @override
+  String get aiSayMake => 'Make cards from this';
+
+  @override
+  String get aiSayPick => 'Make cards only for what I need to memorize here';
+
+  @override
+  String aiSayAdd(String note) {
+    return 'Add cards to my $note note';
+  }
+
+  @override
+  String aiSayFix(String note) {
+    return 'Fix the mistakes in my $note note';
+  }
+
+  @override
+  String get aiCopy => 'Copy';
+
+  @override
+  String get aiCopied => 'Copied';
+
+  @override
+  String get aiMore => 'Connect more';
+
+  @override
+  String get aiClaudeConnect => 'Connect to Claude';
+
+  @override
+  String analysisSuggestStuck(String name) {
+    return 'You miss $name most often';
+  }
+
+  @override
+  String analysisSuggestBusy(String day) {
+    return 'Most cards are due on $day';
+  }
+
+  @override
+  String get analysisLearningTitle => 'Still getting to know you';
+
+  @override
+  String get analysisLearningBody =>
+      'Study more to see the notes you get stuck on';
+
+  @override
+  String get analysisStuckTitle => 'Notes you get stuck on';
+
+  @override
+  String get analysisStudy => 'Study';
+
+  @override
+  String get analysisKnownShare => 'Correct';
+
+  @override
+  String analysisPercent(int percent) {
+    return '$percent%';
+  }
+
+  @override
+  String get analysisWrongTitle => 'Cards you often miss';
+
+  @override
+  String analysisSeeAll(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'See all $countString';
+  }
+
+  @override
+  String get analysisWrongSuffix => '× missed';
+
+  @override
+  String get analysisRememberedTitle => 'Cards you remember now';
+
+  @override
+  String analysisCards(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString';
+  }
+
+  @override
+  String analysisOfReviewed(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'of $countString learned';
+  }
+
+  @override
+  String get analysisMasteredLabel => 'Mastered';
+
+  @override
+  String get analysisLearningLabel => 'Learning';
+
+  @override
+  String get analysisFreshLabel => 'New';
+
+  @override
+  String get analysisFading => 'About to be forgotten';
+
+  @override
+  String get analysisUpcomingTitle => 'Coming up';
+
+  @override
+  String get analysisTomorrow => 'Tmrw';
+
+  @override
+  String get analysisUpcomingNone => 'No cards due in the next 7 days';
+
+  @override
+  String get analysisStudiedTitle => 'Study days';
+
+  @override
+  String get analysisCalendar => 'Calendar';
+
+  @override
+  String get analysisLess => 'Less';
+
+  @override
+  String get analysisMore => 'More';
+
+  @override
+  String get analysisStreakTitle => 'In a row';
+
+  @override
+  String analysisDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String analysisBest(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return 'Longest $_temp0';
+  }
+
+  @override
+  String get analysisWeekTitle => 'This week';
+
+  @override
+  String analysisMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String analysisHours(int hours, int minutes) {
+    return '$hours h $minutes min';
+  }
+
+  @override
+  String analysisMoreThanLast(String time) {
+    return '$time more than last week';
+  }
+
+  @override
+  String analysisLessThanLast(String time) {
+    return '$time less than last week';
+  }
+
+  @override
+  String get analysisSameAsLast => 'Same as last week';
+
+  @override
+  String get analysisEmpty => 'Nothing studied yet';
+
+  @override
+  String analysisDayCards(String date, int cards) {
+    return '$date: $cards';
+  }
+
+  @override
+  String analysisStudiedSemantics(int weeks, int count) {
+    return 'Studied on $count days in the last $weeks weeks';
+  }
+
+  @override
+  String analysisDayDetail(int cards, String time) {
+    return '$cards cards · $time';
+  }
+
+  @override
+  String get analysisPreviousMonth => 'Previous month';
+
+  @override
+  String get analysisNextMonth => 'Next month';
+
+  @override
+  String get photosFrom => 'Photos';
+
+  @override
+  String gatherTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos',
+      one: '1 photo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String photosAtOnce(int count) {
+    return 'Up to $count at a time';
+  }
+
+  @override
+  String get photoOneAtOnce => '1 at a time';
+
+  @override
+  String photoTurnsLeftMonth(int count) {
+    return '$count left this month';
+  }
+
+  @override
+  String photoTurnsLeftToday(int count) {
+    return '$count left today';
+  }
+
+  @override
+  String photosLeftMonth(int count) {
+    return '$count left this month';
+  }
+
+  @override
+  String photosLeftDay(int count) {
+    return '$count left today';
+  }
+
+  @override
+  String get photoTurn => 'Rotate';
+
+  @override
+  String get photoOrder => 'Drag to reorder';
+
+  @override
+  String photoMoveBefore(int number, String particle) {
+    return 'Move photo $number earlier';
+  }
+
+  @override
+  String photoMoveAfter(int number, String particle) {
+    return 'Move photo $number later';
+  }
+
+  @override
+  String photoMoved(int place, int total) {
+    return 'Moved to $place of $total';
+  }
+
+  @override
+  String get gatherAdd => 'Add photos';
+
+  @override
+  String get makeCards => 'Make cards';
+
+  @override
+  String makeCardsOf(int count) {
+    return 'Make cards from $count photos';
+  }
+
+  @override
+  String get discardPhotosTitle => 'Discard these photos?';
+
+  @override
+  String discardPhotosBody(int count) {
+    return 'You\'ll have to choose $count photos again.';
+  }
+
+  @override
+  String get photosUsedUpMonth => 'You\'ve used this month\'s photos';
+
+  @override
+  String get photosUsedUpDay => 'You\'ve used today\'s photos';
+
+  @override
+  String get photosMoreWithPlus => 'Subscribe to Plus to use more';
+
+  @override
+  String get photosOneFree => 'The free plan takes one photo';
+
+  @override
+  String get photosSeveralPlus => 'Plus lets you choose several';
+
+  @override
+  String get photosOneOnly => 'You can choose one photo';
+
+  @override
+  String get pagesOneFree => 'The free plan takes one PDF page';
+
+  @override
+  String get pagesSeveralPlus => 'Plus lets you choose several pages';
+
+  @override
+  String get pagesOneOnly => 'You can choose one PDF page';
+
+  @override
+  String get allowanceUnread =>
+      'Couldn\'t check how many you have left. Try again.';
+
+  @override
+  String photosBackOn(DateTime day) {
+    final intl.DateFormat dayDateFormat = intl.DateFormat.MMMMd(localeName);
+    final String dayString = dayDateFormat.format(day);
+
+    return 'Available again on $dayString';
+  }
+
+  @override
+  String get photosBackTomorrow => 'Available again tomorrow';
+
+  @override
+  String get pdfFrom => 'PDF file';
+
+  @override
+  String get pagesTitle => 'Choose pages';
+
+  @override
+  String pagesOf(String name, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pages',
+      one: '1 page',
+    );
+    return '$name, $_temp0';
+  }
+
+  @override
+  String pagesAtOnce(int count) {
+    return 'Up to $count pages at a time';
+  }
+
+  @override
+  String get pagesOne => 'You can choose 1 page';
+
+  @override
+  String pagesLeftMonth(int count) {
+    return '$count pages left this month';
+  }
+
+  @override
+  String pagesLeftDay(int count) {
+    return '$count pages left today';
+  }
+
+  @override
+  String makeCardsOfPages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pages',
+      one: '1 page',
+    );
+    return 'Make cards from $_temp0';
+  }
+
+  @override
+  String pagesPreparing(int done, int total) {
+    return 'Preparing $done/$total';
+  }
+
+  @override
+  String pagesNotDrawn(String pages) {
+    return 'Couldn\'t open page $pages. Choose another page.';
+  }
+
+  @override
+  String pageNumber(int page) {
+    return 'Page $page';
+  }
+
+  @override
+  String pageView(int page) {
+    return 'View page $page full screen';
+  }
+
+  @override
+  String get sourcePdf => 'Original PDF';
+
+  @override
+  String pageViewerTitle(int page) {
+    return 'Original PDF, page $page';
+  }
+
+  @override
+  String get pdfNote =>
+      'Your file is only used to make cards and isn\'t kept on the server';
+
+  @override
+  String pagesReadingTitle(int read, int total) {
+    return '$read of $total pages read';
+  }
+
+  @override
+  String pageBeingRead(int page) {
+    return 'Reading page $page';
+  }
+
+  @override
+  String pageFailed(int page) {
+    return 'Couldn\'t read page $page';
+  }
+
+  @override
+  String pagesFailed(int count) {
+    return 'Couldn\'t read $count pages';
+  }
+
+  @override
+  String importBarReadingPdf(int read, int total) {
+    return 'Reading PDF $read/$total';
+  }
+
+  @override
+  String importBarPausedPdf(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count PDF pages',
+      one: '1 PDF page',
+    );
+    return 'Resume reading $_temp0';
+  }
+
+  @override
+  String resumePdfTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count PDF pages',
+      one: '1 PDF page',
+    );
+    return 'Resume reading $_temp0?';
+  }
+
+  @override
+  String get resumePdfBody => 'Pages already read won\'t be sent again.';
+
+  @override
+  String get pdfActions => 'PDF actions';
+
+  @override
+  String get pickAnotherPage => 'Choose another page';
+
+  @override
+  String get pickAnotherFile => 'Choose another file';
+
+  @override
+  String get nothingToLearnPdf => 'Choose a page with clear text';
+
+  @override
+  String discardPdfBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'The $count cards found will',
+      one: 'The card found will',
+    );
+    return '$_temp0 be lost. Reading again counts against your limit again.';
+  }
+
+  @override
+  String pagesLeftToday(int count) {
+    return 'You can read $count more today, so only the first $count will be read.';
+  }
+
+  @override
+  String pagesLeftThisMonth(int count) {
+    return 'You can read $count more this month, so only the first $count will be read.';
+  }
+
+  @override
+  String get pageRefused => 'This page can\'t be sent. Choose another page.';
+
+  @override
+  String get pageNotKept =>
+      'Couldn\'t keep this page on your device. Check its storage and choose it again.';
+
+  @override
+  String get pdfUnavailable =>
+      'Can\'t make cards from a PDF right now. Add them yourself or from Excel or CSV.';
+
+  @override
+  String get pdfServiceFailed =>
+      'Can\'t make cards from a PDF right now. Try again later.';
+
+  @override
+  String get refineMoreFromPage => 'Page to make more cards from';
+
+  @override
+  String get unreadFieldPdf => 'What the PDF says';
+
+  @override
+  String get pdfTooLarge => 'This file is too large';
+
+  @override
+  String pdfTooLargeFree(int size, int limit) {
+    return 'It\'s $size MB.\nThe free plan opens up to $limit MB';
+  }
+
+  @override
+  String pdfTooLargePlan(int size, int limit) {
+    return 'It\'s $size MB.\nYou can open up to $limit MB';
+  }
+
+  @override
+  String get pdfPassword => 'This PDF has a password';
+
+  @override
+  String get pdfPasswordBody => 'Choose a file without the password';
+
+  @override
+  String get pdfUnreadable => 'Couldn\'t open the file';
+
+  @override
+  String get pdfUnreadableBody => 'The file may be damaged';
+
+  @override
+  String get reread => 'Read again';
+
+  @override
+  String get rereadBody =>
+      'If the writing was misread, the photo\nis read again and its cards made anew';
+
+  @override
+  String get rereadBodyPdf =>
+      'If the writing was misread, this page\nis read again and its cards made anew';
+
+  @override
+  String get rereading => 'Reading the photo again';
+
+  @override
+  String get rereadingPdf => 'Reading the page again';
+
+  @override
+  String rereadDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Made $count cards anew',
+      one: 'Made 1 card anew',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get rereadFailed => 'Couldn\'t read it again just now';
+
+  @override
+  String get rereadNothing => 'Read it again but found no cards';
+
+  @override
+  String get rereadRefused => 'This photo can\'t be read again anymore';
+
+  @override
+  String get rereadRefusedPdf => 'This page can\'t be read again anymore';
+
+  @override
+  String get rereadUsedUpMonth => 'You have used up this month\'s rereads';
+
+  @override
+  String get rereadUsedUpDay => 'You have used up today\'s rereads';
+
+  @override
+  String noCardsFromPhotos(String numbers) {
+    return 'No cards from photos: $numbers';
+  }
+
+  @override
+  String noCardsFromPhotosMore(String numbers, int count) {
+    return 'No cards from photos: $numbers and $count more';
+  }
+
+  @override
+  String noCardsFromPages(String numbers) {
+    return 'No cards from pages: $numbers';
+  }
+
+  @override
+  String noCardsFromPagesMore(String numbers, int count) {
+    return 'No cards from pages: $numbers and $count more';
+  }
+
+  @override
+  String get rereadAlready => 'This photo was already read again';
+
+  @override
+  String get rereadAlreadyPdf => 'This page was already read again';
+
+  @override
+  String get extractionUnavailableUnwritten =>
+      'Can\'t make cards from photos right now.';
+
+  @override
+  String get pdfUnavailableUnwritten =>
+      'Can\'t make cards from a PDF right now.';
+
+  @override
+  String get studyKeepGoing => 'Keep studying';
+
+  @override
+  String get studyStopToday => 'That\'s all for today';
+
+  @override
+  String get goalReachedTitle => 'Today\'s goal met';
+
+  @override
+  String get studyMayGoOn => 'You can keep studying if you like';
+
+  @override
+  String get backlogDoneTitle => 'Overdue cards done';
+
+  @override
+  String get allSeenTitle => 'You\'ve seen every card';
+
+  @override
+  String get allSeenNoteTitle => 'You\'ve seen every card\nin this note';
+
+  @override
+  String get allSeenTomorrow => 'Your next review is tomorrow';
+
+  @override
+  String allSeenLater(DateTime day) {
+    final intl.DateFormat dayDateFormat = intl.DateFormat.MMMMd(localeName);
+    final String dayString = dayDateFormat.format(day);
+
+    return 'Your next review is $dayString';
+  }
+
+  @override
+  String studyOfGoal(int finished, int goal) {
+    return '$finished / $goal';
+  }
+
+  @override
+  String studyToday(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString today';
+  }
+
+  @override
+  String get homeGoal => 'Today\'s goal';
+
+  @override
+  String get homeStudied => 'Studied today';
+
+  @override
+  String homeAbout(int minutes) {
+    return 'About $minutes min';
+  }
+
+  @override
+  String homeFinished(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString studied';
+  }
+
+  @override
+  String homeGoalWas(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Goal $countString';
+  }
+
+  @override
+  String get homeNoReviews => 'No cards to\nreview today';
+
+  @override
+  String get homeRest => 'Resting keeps your streak';
+
+  @override
+  String get homeStudy => 'Study';
+
+  @override
+  String get accountEmail => 'Email';
+
+  @override
+  String get syncTitle => 'Sync';
+
+  @override
+  String get aboutTitle => 'About';
+
+  @override
+  String get aboutVersion => 'Version';
+
+  @override
+  String get planRowPlan => 'Plan';
+
+  @override
+  String get planPhotosMonth => 'Photos this month';
+
+  @override
+  String get planPhotosDay => 'Photos today';
+
+  @override
+  String planPhotosCount(int used, int limit) {
+    return '$used/$limit';
+  }
+
+  @override
+  String get planRenewal => 'Next renewal';
+
+  @override
+  String get planPeriod => 'Available';
+
+  @override
+  String planDate(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.yMMMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return '$dateString';
+  }
+
+  @override
+  String planUntil(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.yMMMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'Until $dateString';
+  }
+
+  @override
+  String get settingsPastConversation => 'Past chat with Mallang';
+
+  @override
+  String get examMode => 'Exam mode';
+
+  @override
+  String get examRowOff => 'Set your daily amount by a date';
+
+  @override
+  String examDaysLeft(int days) {
+    final intl.NumberFormat daysNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String daysString = daysNumberFormat.format(days);
+
+    return '$daysString days until the exam';
+  }
+
+  @override
+  String examRowOn(String date, int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$date, $countString notes';
+  }
+
+  @override
+  String get examToday => 'Today is the exam';
+
+  @override
+  String get examDate => 'Exam date';
+
+  @override
+  String examRemaining(int days) {
+    final intl.NumberFormat daysNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String daysString = daysNumberFormat.format(days);
+
+    return '$daysString days left';
+  }
+
+  @override
+  String get examNotes => 'Notes on the exam';
+
+  @override
+  String examPerDay(int cards, int minutes) {
+    final intl.NumberFormat cardsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String cardsString = cardsNumberFormat.format(cards);
+    final intl.NumberFormat minutesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String minutesString = minutesNumberFormat.format(minutes);
+
+    return 'About $cardsString cards and $minutesString min a day';
+  }
+
+  @override
+  String get examSpread => 'Spread so you remember on the day';
+
+  @override
+  String examShortPerDay(int cards) {
+    final intl.NumberFormat cardsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String cardsString = cardsNumberFormat.format(cards);
+
+    return 'At $cardsString cards a day';
+  }
+
+  @override
+  String examShortCovers(int total, int covers) {
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+    final intl.NumberFormat coversNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String coversString = coversNumberFormat.format(covers);
+
+    return 'you can see about $coversString of $totalString cards';
+  }
+
+  @override
+  String examShortForAll(int cards) {
+    final intl.NumberFormat cardsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String cardsString = cardsNumberFormat.format(cards);
+
+    return 'All of them takes about $cardsString a day';
+  }
+
+  @override
+  String get examTurnOn => 'Turn on exam mode';
+
+  @override
+  String get examTurnOff => 'Turn off exam mode';
+
+  @override
+  String get examPlusTitle => 'Study toward your exam?';
+
+  @override
+  String get examPlusLine => 'Available with a 플러스 subscription';
+
+  @override
+  String get examPreviousMonth => 'Previous month';
+
+  @override
+  String get examNextMonth => 'Next month';
+
+  @override
+  String get studyTimeTitle => 'Daily study time';
+
+  @override
+  String studyTimeHours(int hours) {
+    return '$hours h';
+  }
+
+  @override
+  String studyTimeMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get studyTimeHourUnit => 'h';
+
+  @override
+  String get studyTimeMinuteUnit => 'min';
+
+  @override
+  String get studyTimeLess => 'Less';
+
+  @override
+  String get studyTimeMore => 'More';
+
+  @override
+  String studyTimeType(String time) {
+    return '$time, type it';
+  }
+
+  @override
+  String studyTimeCards(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'About $countString cards';
+  }
+
+  @override
+  String studyTimeAllCards(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'All $countString cards for today';
+  }
+
+  @override
+  String get studyTimeTomorrow => 'A new time counts from tomorrow';
+
+  @override
+  String get studyTimeByExam => 'Set by an exam';
+
+  @override
+  String get studyTimeByTime => 'Set by time';
+
+  @override
+  String studyTimeExamCards(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'About $countString cards a day on average';
+  }
+
+  @override
+  String studyTimeExamShortCards(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString cards a day';
+  }
+
+  @override
+  String studyTimeExamDayCards(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'About $countString cards';
+  }
+
+  @override
+  String get studyTimeEndExamTitle => 'Turn exam mode off?';
+
+  @override
+  String studyTimeEndExamLine(String time) {
+    return 'Your day becomes $time';
+  }
+
+  @override
+  String get studyTimeEndExam => 'Turn off';
+
+  @override
+  String homeAboutTime(String time) {
+    return 'About $time';
+  }
+
+  @override
+  String homeStretched(String time) {
+    return 'Lots to review,​ about $time';
+  }
+
+  @override
+  String studyTimeAskUp(String time) {
+    return 'Study $time a day instead?';
+  }
+
+  @override
+  String studyTimeAskDown(String time) {
+    return 'Ease down to $time a day?';
+  }
+
+  @override
+  String studyTimeAskLine(int count) {
+    return 'About $count cards a day';
+  }
+
+  @override
+  String studyTimeChange(String time) {
+    return 'Change to $time';
+  }
+
+  @override
+  String studyTimeKeep(String time) {
+    return 'Keep $time';
+  }
 }

@@ -1,6 +1,6 @@
 # ADR 0264: Show Apple's iOS system sign-in button in the app and space the three sign-in buttons 12 apart
 
-> Status: accepted
+> Status: accepted; its email button's outline token superseded by ADR-0352
 > Date: 2026-11-21
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

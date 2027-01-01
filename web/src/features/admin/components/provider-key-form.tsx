@@ -2,11 +2,10 @@
 
 import { useActionState, useId } from "react";
 
-import { signOut, type SignOutState } from "@/features/account/actions";
-
 import type { AiFormState } from "../ai-settings";
 import { saveProviderKey } from "../save-provider-key";
 import { button, field, formInput, formLine, group } from "./admin-section";
+import { ReauthButton } from "./reauth-button";
 
 const input = `${field} ${formInput} flex-1`;
 
@@ -30,9 +29,6 @@ export function ProviderKeyForm({
   const [state, action, pending] = useActionState<AiFormState, FormData>(saveProviderKey, {
     message: null,
     reauth: false,
-  });
-  const [signedOut, signOutAction, signingOut] = useActionState<SignOutState>(signOut, {
-    error: null,
   });
   const id = useId();
   return (
@@ -72,18 +68,7 @@ export function ProviderKeyForm({
       <p role="status" className="text-caption text-muted empty:hidden">
         {state.message}
       </p>
-      {state.reauth && (
-        <button
-          type="submit"
-          formAction={signOutAction}
-          formNoValidate
-          disabled={signingOut}
-          className={`${button.secondary} self-start`}
-        >
-          다시 로그인
-        </button>
-      )}
-      <p className="text-caption text-muted empty:hidden">{signedOut.error}</p>
+      {state.reauth && <ReauthButton />}
     </form>
   );
 }

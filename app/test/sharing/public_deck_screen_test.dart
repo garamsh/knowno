@@ -3,8 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/design/app_button.dart';
 import 'package:knowno/design/app_list_row.dart';
-import 'package:knowno/design/app_raised.dart';
-import 'package:knowno/design/theme.dart';
 import 'package:knowno/sharing/sharing.dart';
 
 import 'fakes.dart';
@@ -19,7 +17,7 @@ final _spanish = publicDeck(
   ownerName: 'Dee',
   description: 'Animals',
   cards: 3,
-  copies: 2,
+  users: 12,
 );
 
 /// Spanish, with three cards, one of whose keys the user's "Mine" holds.
@@ -56,12 +54,6 @@ Future<SharingApp> _openSpanish(
 }
 
 /// Whether [text] sits in a box on the hatch.
-bool _onHatch(WidgetTester tester, Finder text) => tester
-    .widgetList<DecoratedBox>(
-      find.ancestor(of: text, matching: find.byType(DecoratedBox)),
-    )
-    .any((box) => box.decoration is HatchDecoration);
-
 void main() {
   testWidgets(
     'the preview draws a framed card as the deck screen does, split or whole',
@@ -89,15 +81,17 @@ void main() {
       );
 
       final rows = find.byType(CardBackRow);
-      // The 글 shows its back after its front, in a box on the hatch.
+      // The 글 shows its back after its front.
       expect(
         find.descendant(of: rows.first, matching: shownText('dog')),
         findsOneWidget,
       );
-      expect(_onHatch(tester, shownText('dog')), isTrue);
-      expect(_onHatch(tester, shownText('perro')), isFalse);
-      // The whole card draws its 칸 in order, its blank on the hatch.
-      expect(hatchedBlanksUnder(rows.last), ['Dog']);
+      expect(
+        tester.getTopLeft(shownText('dog')).dx,
+        greaterThan(tester.getTopRight(shownText('perro')).dx),
+      );
+      // The whole card draws its 칸 in order, its blank marked.
+      expect(markedBlanksUnder(rows.last), ['Dog']);
       double top(String text) => tester.getTopLeft(shownText(text)).dy;
       expect(top('one'), lessThan(top('two')));
       expect(top('two'), lessThan(top('A pet.')));
@@ -110,7 +104,9 @@ void main() {
     (tester) async {
       final app = await _openSpanish(tester);
 
-      expect(shownText('Dee · 3 cards · copied 2 times'), findsOneWidget);
+      for (final fact in ['Dee', '3 cards', '12 using it']) {
+        expect(shownText(fact), findsOneWidget);
+      }
       expect(shownText('Animals'), findsOneWidget);
       for (final text in ['perro', 'dog', 'gato', 'cat', 'pez', 'fish']) {
         expect(shownText(text), findsOneWidget, reason: text);
@@ -121,45 +117,29 @@ void main() {
   );
 
   testWidgets(
-    "the preview's cards are one group split by hairlines, each its front "
-    'and then its back from one left edge, as the note draws them, opening '
-    'nothing',
+    "the preview's cards are each a box of its own, its back beside its "
+    'front, as the note draws them, opening nothing',
     (tester) async {
       final handle = tester.ensureSemantics();
       final app = await _openSpanish(tester);
 
       final rows = find.byType(CardBackRow);
       expect(rows, findsNWidgets(3));
-      final group = find.byType(AppGroup);
-      expect(group, findsOneWidget);
-      expect(find.descendant(of: group, matching: rows), findsNWidgets(3));
-      // A row draws no surface of its own: the group draws one.
+      expect(find.byType(AppGroup), findsNothing);
       expect(
-        find.descendant(of: rows.first, matching: find.byType(AppRaised)),
+        find.descendant(of: rows, matching: find.byType(Divider)),
         findsNothing,
-      );
-      expect(
-        find.descendant(of: group, matching: find.byType(Divider)),
-        findsNWidgets(2),
       );
       for (final (front, back) in [
         ('perro', 'dog'),
         ('gato', 'cat'),
         ('pez', 'fish'),
       ]) {
-        final shownFront = tester.getRect(shownText(front));
-        final box = tester.getRect(
-          find
-              .ancestor(
-                of: shownText(back),
-                matching: find.byType(DecoratedBox),
-              )
-              .first,
+        expect(
+          tester.getTopLeft(shownText(back)).dx,
+          greaterThan(tester.getTopRight(shownText(front)).dx),
+          reason: back,
         );
-        expect(_onHatch(tester, shownText(back)), isTrue, reason: back);
-        // The back's box starts on the front's left edge, under it.
-        expect(box.left, shownFront.left, reason: back);
-        expect(box.top, greaterThanOrEqualTo(shownFront.bottom), reason: back);
         expect(
           tester.getSemantics(find.bySemanticsLabel('$front, back $back')),
           isSemantics(isButton: false, hasTapAction: false),
@@ -206,7 +186,7 @@ void main() {
       );
       await app.tapText('Add');
 
-      expect(find.text('Added 3 cards to "Spanish"'), findsOneWidget);
+      expect(shownText('Added 3 cards to "Spanish"'), findsOneWidget);
       expect(await app.cardsOf('Spanish'), [
         ('perro', 'dog', CardSource.copy),
         ('gato', 'cat', CardSource.copy),
@@ -262,16 +242,14 @@ void main() {
         await app.tap(find.text('Mine').last);
         expect(
           tester
-              .widget<RadioListTile<DuplicateChoice>>(
-                find.widgetWithText(RadioListTile<DuplicateChoice>, 'Skip'),
-              )
-              .value,
-          DuplicateChoice.skip,
+              .widget<AppListRow>(widgetWithShownText(AppListRow, 'Skip'))
+              .selected,
+          isTrue,
         );
         await app.tapText(option);
         await app.tapText('Add');
 
-        expect(find.textContaining('to "Mine"'), findsOneWidget);
+        expect(shownTextContaining('to "Mine"'), findsOneWidget);
         expect(await app.cardsOf('Mine'), expected);
         await app.close();
       },
@@ -318,7 +296,7 @@ void main() {
     await app.tapText('Spam');
     await app.tap(report);
 
-    expect(find.text("Reported. We'll review it."), findsOneWidget);
+    expect(shownText("Reported. We'll review it."), findsOneWidget);
     expect(app.server.reports, [(_spanish.id, ReportReason.spam)]);
     // Snack bars queue; the first leaves before the second shows.
     await tester.pump(const Duration(seconds: 5));
@@ -327,13 +305,13 @@ void main() {
     await app.deckMenu('Report note');
     await app.tapText('Other');
     await app.tap(widgetWithShownText(FilledButton, 'Report'));
-    expect(find.text("You've already reported this note."), findsOneWidget);
+    expect(shownText("You've already reported this note."), findsOneWidget);
     expect(app.server.reports, hasLength(1));
     await app.close();
   });
 
   for (final (label, reason) in [
-    ('Minors or sexual content', ReportReason.sexual),
+    ('Sexual content or child safety', ReportReason.sexual),
     ('Spam', ReportReason.spam),
   ]) {
     testWidgets('the report choice "$label" is sent as $reason', (
@@ -342,6 +320,7 @@ void main() {
       final app = await _openSpanish(tester);
 
       await app.deckMenu('Report note');
+      expect(shownText('Wrong content'), findsNothing);
       await app.tapText(label);
       await app.tap(widgetWithShownText(FilledButton, 'Report'));
 
@@ -365,9 +344,9 @@ void main() {
       expect(shownText('Block Dee?'), findsOneWidget);
       await app.tapText('Block');
 
-      expect(find.text('Blocked Dee.'), findsOneWidget);
-      expect(find.text('Spanish'), findsNothing);
-      expect(find.text('German'), findsOneWidget);
+      expect(shownText('Blocked Dee.'), findsOneWidget);
+      expect(shownText('Spanish'), findsNothing);
+      expect(shownText('German'), findsOneWidget);
       expect(app.server.blocked, {_spanish.owner});
       await app.close();
     },

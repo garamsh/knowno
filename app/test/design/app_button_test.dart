@@ -4,9 +4,11 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/design/app_button.dart';
+import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/app_raised.dart';
 import 'package:knowno/design/theme.dart';
 
+import '../find_glyph.dart';
 import '../contrast.dart';
 import 'harness.dart';
 import '../word_breaks.dart';
@@ -24,6 +26,11 @@ void main() {
     testWidgets(
       'in ${mode.name} each variant draws its fill and meets the guidelines',
       (tester) async {
+        // Room for every variant under the others.
+        tester.view
+          ..physicalSize = const Size(800, 900)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
         await pumpComponent(
           tester,
           Column(
@@ -31,10 +38,11 @@ void main() {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: AppSpace.s8,
             children: [
-              // faint and link are drawn in a line of text, tested below.
+              // faint, aside and link are drawn in a line of text, tested below.
               for (final variant in AppButtonVariant.values.where(
                 (variant) => ![
                   AppButtonVariant.faint,
+                  AppButtonVariant.aside,
                   AppButtonVariant.link,
                 ].contains(variant),
               ))
@@ -89,9 +97,10 @@ void main() {
 
   for (final MapEntry(key: mode, value: colors) in themeModes.entries) {
     testWidgets(
-      'in ${mode.name} a faint action is muted micro text on one line and a '
-      'link underlined caption at w600 in ink2, each a tap target high with no '
-      'fill, and both meet the guidelines',
+      'in ${mode.name} a faint action is small ink2 text at w600 on one line and a '
+      'link underlined caption at w600 in ink2, an aside body at w600 in ink2, '
+      'each a tap target high with no '
+      'fill, and they meet the guidelines',
       (tester) async {
         await pumpComponent(
           tester,
@@ -105,6 +114,11 @@ void main() {
                   variant: AppButtonVariant.faint,
                   onPressed: () {},
                 ),
+              ),
+              AppButton(
+                label: 'stop for today',
+                variant: AppButtonVariant.aside,
+                onPressed: () {},
               ),
               AppButton(
                 label: 'terms',
@@ -133,14 +147,20 @@ void main() {
         );
         final faint = style('show the guide again, please');
         expect(
-          (faint.color, faint.fontSize),
-          (colors.muted, AppType.micro.fontSize),
+          (faint.color, faint.fontSize, faint.fontWeight),
+          (colors.ink2, AppType.offer.fontSize, FontWeight.w600),
         );
         expect(
           size('show the guide again, please').height,
           AppSize.tapTarget,
           reason: 'one line, though it would wrap',
         );
+        final aside = style('stop for today');
+        expect(
+          (aside.color, aside.fontSize, aside.fontWeight),
+          (colors.ink2, AppType.body.fontSize, FontWeight.w600),
+        );
+        expect(size('stop for today').height, AppSize.tapTarget);
         final link = style('terms');
         expect(
           (link.color, link.fontSize, link.fontWeight, link.decoration),
@@ -167,7 +187,7 @@ void main() {
           tester,
           AppButton(
             label: 'tonal',
-            icon: Icons.add,
+            glyph: AppGlyph.plus,
             variant: AppButtonVariant.tonal,
             size: AppButtonSize.header,
             onPressed: () {},
@@ -190,16 +210,7 @@ void main() {
           colors.accent,
         );
         expect(
-          tester
-              .widget<RichText>(
-                find.descendant(
-                  of: find.byIcon(Icons.add),
-                  matching: find.byType(RichText),
-                ),
-              )
-              .text
-              .style!
-              .color,
+          IconTheme.of(tester.element(findGlyph(AppGlyph.plus))).color,
           colors.accent,
         );
         final raised = tester.widget<AppRaised>(find.byType(AppRaised));
@@ -262,6 +273,49 @@ void main() {
       expect(height('text'), AppSize.tapTarget);
     },
   );
+
+  testWidgets('a settings button is low, in the body face at w600', (
+    tester,
+  ) async {
+    await pumpComponent(
+      tester,
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (label, variant) in [
+            ('fill', AppButtonVariant.plainPrimary),
+            ('cut', AppButtonVariant.destructive),
+          ])
+            AppButton(
+              label: label,
+              variant: variant,
+              size: AppButtonSize.settings,
+              onPressed: () {},
+            ),
+        ],
+      ),
+    );
+
+    for (final label in ['fill', 'cut']) {
+      final style = tester.renderObject<RenderParagraph>(
+        find.descendant(of: shownText(label), matching: find.byType(RichText)),
+      );
+      expect(style.text.style!.fontFamily, AppType.note.fontFamily);
+      expect(style.text.style!.fontWeight, FontWeight.w600);
+    }
+    final filled = find.ancestor(
+      of: shownText('fill'),
+      matching: find.byType(FilledButton),
+    );
+    final drawn = find.descendant(of: filled, matching: find.byType(Material));
+    expect(tester.getSize(drawn).height, AppSize.tapTarget);
+    expect(
+      tester.widget<Material>(drawn).shape,
+      RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.settingsGroup),
+      ),
+    );
+  });
 
   testWidgets('a press calls back, and a disabled button cannot be pressed', (
     tester,
@@ -544,4 +598,36 @@ void main() {
       },
     );
   }
+  testWidgets(
+    'a picture icon keeps its colours, and takes the label\'s one on a '
+    'filled button and on one that cannot be pressed',
+    (tester) async {
+      await pumpComponent(
+        tester,
+        Column(
+          children: [
+            AppButton(label: 'filled', glyph: AppGlyph.photo, onPressed: () {}),
+            AppButton(
+              label: 'tonal',
+              glyph: AppGlyph.photoAdd,
+              variant: AppButtonVariant.tonal,
+              onPressed: () {},
+            ),
+            const AppButton(
+              label: 'held',
+              glyph: AppGlyph.cardAdd,
+              variant: AppButtonVariant.tonal,
+              onPressed: null,
+            ),
+          ],
+        ),
+      );
+      Color? one(AppGlyph glyph) =>
+          tester.widget<AppIcon>(findGlyph(glyph)).color;
+
+      expect(one(AppGlyph.photo), AppColors.light.onPrimary);
+      expect(one(AppGlyph.photoAdd), isNull);
+      expect(one(AppGlyph.cardAdd), AppColors.light.muted);
+    },
+  );
 }

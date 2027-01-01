@@ -1,6 +1,6 @@
 import { act, render } from "@testing-library/react";
 import { Activity } from "react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { testRouter } from "@/testing/router";
 
@@ -82,5 +82,66 @@ describe("StudyFreshness", () => {
     saved(read + 1_000);
     view.rerender(page(read));
     expect(testRouter.refresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("StudyFreshness over the start of a study day", () => {
+  const minute = 60_000;
+  // 03:00 where the tests run, an hour before a study day starts.
+  const night = new Date(2026, 9, 15, 3).getTime();
+
+  let shown: DocumentVisibilityState = "visible";
+  function setShown(state: DocumentVisibilityState) {
+    shown = state;
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+  }
+  function pass(ms: number) {
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: night });
+    shown = "visible";
+    vi.spyOn(document, "visibilityState", "get").mockImplementation(() => shown);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("reads a page left open again once the day starts, and not before", () => {
+    const view = render(page(night));
+    pass(59 * minute);
+    setShown("visible");
+    expect(testRouter.refresh).not.toHaveBeenCalled();
+    pass(minute);
+    expect(testRouter.refresh).toHaveBeenCalledTimes(1);
+    // Read in the new day, it waits for the next.
+    view.rerender(page(night + 60 * minute));
+    pass(60 * minute);
+    expect(testRouter.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads a page hidden over the start again when it is seen, not while it is hidden", () => {
+    render(page(night));
+    setShown("hidden");
+    pass(120 * minute);
+    expect(testRouter.refresh).not.toHaveBeenCalled();
+    setShown("visible");
+    expect(testRouter.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks a server whose clock is behind once a minute, not at once", () => {
+    const view = render(page(night));
+    pass(60 * minute);
+    view.rerender(page(night + 60 * minute - 1_000));
+    pass(minute / 2);
+    expect(testRouter.refresh).toHaveBeenCalledTimes(1);
+    pass(minute / 2);
+    expect(testRouter.refresh).toHaveBeenCalledTimes(2);
   });
 });

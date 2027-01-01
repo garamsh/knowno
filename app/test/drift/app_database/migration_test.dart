@@ -21,6 +21,8 @@ import 'generated/schema_v13.dart' as v13;
 import 'generated/schema_v14.dart' as v14;
 import 'generated/schema_v15.dart' as v15;
 import 'generated/schema_v16.dart' as v16;
+import 'generated/schema_v17.dart' as v17;
+import 'generated/schema_v18.dart' as v18;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -1280,5 +1282,98 @@ void main() {
             expect(await db.select(db.scheduleModels).get(), isEmpty),
       );
     });
+  });
+
+  test('the upgrade from 16 to 17 keeps the sync cursors and adds no study '
+      'goal, whose rows are then pulled from the first', () async {
+    await verifier.testWithDataIntegrity(
+      oldVersion: 16,
+      newVersion: 17,
+      createOld: v16.DatabaseAtV16.new,
+      createNew: v17.DatabaseAtV17.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, old) => batch.insert(
+        old.syncState,
+        const v16.SyncStateData(
+          id: 0,
+          owner: 'ada',
+          decksRevision: 1,
+          cardsRevision: 2,
+          reviewsRevision: 3,
+        ),
+      ),
+      validateItems: (db) async {
+        expect(await db.select(db.syncState).get(), const [
+          v17.SyncStateData(
+            id: 0,
+            owner: 'ada',
+            decksRevision: 1,
+            cardsRevision: 2,
+            reviewsRevision: 3,
+            studyGoalsRevision: 0,
+          ),
+        ]);
+        expect(await db.select(db.studyGoals).get(), isEmpty);
+      },
+    );
+  });
+
+  test('the upgrade from 17 to 18 clears the goals counted from the daily '
+      'minutes, pulls the goals from the first again and keeps the '
+      'rest', () async {
+    const at = '2027-01-04T10:00:00.000Z';
+    await verifier.testWithDataIntegrity(
+      oldVersion: 17,
+      newVersion: 18,
+      createOld: v17.DatabaseAtV17.new,
+      createNew: v18.DatabaseAtV18.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, old) => batch
+        ..insert(
+          old.syncState,
+          const v17.SyncStateData(
+            id: 0,
+            owner: 'ada',
+            decksRevision: 1,
+            cardsRevision: 2,
+            reviewsRevision: 3,
+            studyGoalsRevision: 4,
+          ),
+        )
+        ..insert(
+          old.studySettings,
+          const v17.StudySettingsData(
+            id: 0,
+            dailyMinutes: 20,
+            updatedAt: at,
+            dirty: 1,
+          ),
+        )
+        ..insert(
+          old.studyGoals,
+          const v17.StudyGoalsData(
+            day: '2027-01-04',
+            goal: 20,
+            finished: 5,
+            met: 0,
+            updatedAt: at,
+            dirty: 1,
+          ),
+        ),
+      validateItems: (db) async {
+        expect(await db.select(db.syncState).get(), const [
+          v18.SyncStateData(
+            id: 0,
+            owner: 'ada',
+            decksRevision: 1,
+            cardsRevision: 2,
+            reviewsRevision: 3,
+            studyGoalsRevision: 0,
+          ),
+        ]);
+        expect(await db.select(db.studySettings).get(), hasLength(1));
+        expect(await db.select(db.studyGoals).get(), isEmpty);
+      },
+    );
   });
 }

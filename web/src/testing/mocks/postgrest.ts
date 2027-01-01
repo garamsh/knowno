@@ -1,7 +1,16 @@
 import { http, HttpResponse } from "msw";
 
 import type { CardId } from "@/features/decks";
-import { recordDays, streak, studyDayStart } from "@/features/study";
+import {
+  dateAfter,
+  dayStates,
+  recordDays,
+  streakOf,
+  studyDateOf,
+  studyDayStart,
+  mergeDayGoals,
+  sameGoal,
+} from "@/features/study";
 import { pageSize } from "@/supabase/select-all";
 
 import { bearerUser, supabaseUrl, testUser } from "./handlers";
@@ -15,7 +24,9 @@ type Table =
   | "card_states"
   | "schedule_models"
   | "media"
-  | "profiles";
+  | "profiles"
+  | "study_goals"
+  | "study_time_choices";
 
 const tables: readonly Table[] = [
   "decks",
@@ -26,6 +37,8 @@ const tables: readonly Table[] = [
   "schedule_models",
   "media",
   "profiles",
+  "study_goals",
+  "study_time_choices",
 ];
 
 /** The columns each table's primary key holds, as server.md lists them. */
@@ -38,6 +51,8 @@ const keys: Record<Table, readonly string[]> = {
   schedule_models: ["user_id", "since"],
   media: ["user_id", "id"],
   profiles: ["user_id"],
+  study_goals: ["user_id", "day"],
+  study_time_choices: ["user_id"],
 };
 
 /** The columns a client may update in each table: every one but a review's, as server.md grants. */
@@ -50,6 +65,8 @@ const updatable: Record<Table, readonly string[] | null> = {
   schedule_models: [],
   media: [],
   profiles: ["display_name"],
+  study_goals: [],
+  study_time_choices: [],
 };
 
 /**
@@ -96,6 +113,8 @@ const columns: Record<Table, readonly string[] | null> = {
   schedule_models: ["user_id", "since", "model"],
   media: ["user_id", "id", "kind", "mime_type", "byte_size", "sha256", "created_at"],
   profiles: ["user_id", "display_name", "created_at"],
+  study_goals: ["user_id", "day", "goal", "finished", "met", "updated_at", "revision"],
+  study_time_choices: ["user_id", "minutes", "updated_at", "revision"],
 };
 
 /** PostgREST's answer to a request naming a column [table] lacks, or null when it names none. */
@@ -150,9 +169,13 @@ function passes(row: Row, column: string, filter: string): boolean {
       return list.map((item) => item.replace(/^"|"$/g, "")).includes(String(value));
     }
     case "gt":
-      return typeof value === "number" && value > Number(operand);
+      return typeof value === "number"
+        ? value > Number(operand)
+        : typeof value === "string" && Date.parse(value) > Date.parse(operand);
     case "lt":
       return typeof value === "string" && Date.parse(value) < Date.parse(operand);
+    case "lte":
+      return typeof value === "string" && Date.parse(value) <= Date.parse(operand);
     case "gte":
       return typeof value === "string" && Date.parse(value) >= Date.parse(operand);
     default:
@@ -253,6 +276,23 @@ function columnsOf(answers: Row[]): Row {
   };
 }
 
+/** One copy of a study day's goal, as `save_day_goals` takes it. */
+export type GoalCopy = {
+  day: string;
+  goal: number;
+  finished: number;
+  met: boolean;
+  updated_at: string;
+};
+
+/** The one row two copies of a day make, as the server's `save_day_goals` merges them. */
+export function mergeGoals(stored: GoalCopy, saved: GoalCopy): GoalCopy {
+  const kept = mergeDayGoals(stored, saved);
+  if (sameGoal(stored, kept)) return stored;
+  const later = Date.parse(saved.updated_at) > Date.parse(stored.updated_at) ? saved : stored;
+  return { ...stored, ...kept, updated_at: later.updated_at };
+}
+
 /** A request that waits until the test releases it. */
 type Held = { release: () => void; released: Promise<void> };
 
@@ -266,13 +306,12 @@ type Held = { release: () => void; released: Promise<void> };
  * count `Prefer: count=exact` asks for, the server's revision on every write, an upsert's
  * `resolution`, the rows a write returns under `Prefer: return=representation`, a `profiles`
  * row's `user_id` defaulting to the caller as the server's does, and the reviews' column grant. It answers `study_streak_before` from the seeded
- * reviews with the web's own `streak`, as the server counts the same days, and
+ * reviews and goals with the web's own `streakOf`, as the server counts the same days, and
  * `study_days_before` with the web's own `studyDayStart`, as the server groups the same days;
  * `study_record_days` with the web's own `recordDays`, as the server counts the same days; and
- * `study_record_memories` from the seeded decks, cards, memories and reviews, as the server joins
- * them; and `stale_card_memories` by the server's rule, a page at a time.
+ * `study_analysis_answers` with every seeded review by card, as the server groups them; and `stale_card_memories` by the server's rule, a page at a time.
  * It holds each user's `study_settings` row, which a user reads only its own of, and answers
- * `save_study_settings` as the server does: the later edit wins.
+ * `save_day_goals` by the server's merge, [mergeGoals].
  */
 export class FakePostgrest {
   readonly rows: Record<Table, Row[]> = {
@@ -284,13 +323,19 @@ export class FakePostgrest {
     schedule_models: [],
     media: [],
     profiles: [],
+    study_goals: [],
+    study_time_choices: [],
   };
   /** Each user's study settings, by user id, as `public.study_settings` holds them. */
   readonly studySettings = new Map<string, { daily_minutes: number; updated_at: string }>();
+  /** What `exam_mode_open` answers: whether exam mode and the picked study time are open. */
+  examModeOpen = false;
   /** What `my_deck_screening` answers for a deck id: its refusal layer and findings, once it is refused. */
   readonly refusals = new Map<string, { refusal: string; findings: unknown[] }>();
   /** Every request answered, as `<method> <table>`. */
   readonly requests: string[] = [];
+  /** Whether `study_days_before` counts missed cards, as a server does from ADR 0335 on. */
+  countsMisses = true;
   /** The columns each read selected, as `<table>: <select>`. */
   readonly selected: string[] = [];
   private revision = 0;
@@ -387,6 +432,10 @@ export class FakePostgrest {
       }
       return HttpResponse.json(rows);
     }),
+    http.post(`${supabaseUrl}/rest/v1/rpc/exam_mode_open`, () => {
+      this.requests.push("POST rpc/exam_mode_open");
+      return HttpResponse.json(this.examModeOpen);
+    }),
     http.post(`${supabaseUrl}/rest/v1/rpc/my_deck_screening`, async ({ request }) => {
       const user = bearerUser(request.headers.get("authorization"));
       if (!user) {
@@ -403,25 +452,22 @@ export class FakePostgrest {
         findings: deck.publication === "refused" ? (refused?.findings ?? []) : [],
       });
     }),
-    http.post(`${supabaseUrl}/rest/v1/rpc/save_study_settings`, async ({ request }) => {
+    http.post(`${supabaseUrl}/rest/v1/rpc/save_day_goals`, async ({ request }) => {
+      const refused = await this.gate("study_goals");
+      if (refused) return refused;
       const user = bearerUser(request.headers.get("authorization"));
       if (!user) {
         return HttpResponse.json({ code: "42501", message: "permission denied" }, { status: 401 });
       }
-      this.requests.push("POST rpc/save_study_settings");
-      const body = (await request.json()) as { daily_minutes: number; updated_at: string };
-      if (body.daily_minutes < 5 || body.daily_minutes > 180) {
-        return HttpResponse.json({ code: "23514", message: "check" }, { status: 400 });
+      this.requests.push("POST rpc/save_day_goals");
+      const { goals } = (await request.json()) as { goals: GoalCopy[] };
+      for (const saved of goals) {
+        const rows = this.rows.study_goals;
+        const at = rows.findIndex((row) => row.user_id === user.id && row.day === saved.day);
+        const kept = at === -1 ? saved : mergeGoals(rows[at] as GoalCopy, saved);
+        rows[at === -1 ? rows.length : at] = this.stamp({ user_id: user.id, ...kept });
       }
-      const stored = this.studySettings.get(user.id);
-      if (stored && Date.parse(stored.updated_at) >= Date.parse(body.updated_at)) {
-        return HttpResponse.json(false);
-      }
-      this.studySettings.set(user.id, {
-        daily_minutes: body.daily_minutes,
-        updated_at: body.updated_at,
-      });
-      return HttpResponse.json(true);
+      return HttpResponse.json(goals.map(({ day }) => day));
     }),
     http.post(`${supabaseUrl}/rest/v1/rpc/study_streak_before`, async ({ request }) => {
       const refused = await this.gate("reviews");
@@ -440,8 +486,20 @@ export class FakePostgrest {
         .filter((row) => row.user_id === user.id)
         .map((row) => Date.parse(String(row.reviewed_at)))
         .filter((at) => at < start);
-      // The day holding [start] has no answer here, so the count starts from the day before it.
-      return HttpResponse.json(streak(answers, start, timeZone));
+      const goals = (this.rows.study_goals as unknown as (GoalCopy & { user_id: string })[]).filter(
+        (row) => row.user_id === user.id,
+      );
+      const answered = answers.map((at) => studyDateOf(studyDayStart(at, timeZone), timeZone));
+      const yesterday = dateAfter(studyDateOf(start, timeZone), -1);
+      const first = [yesterday, ...answered, ...goals.map(({ day }) => day)].sort()[0] ?? yesterday;
+      const days = dayStates(
+        new Map(goals.map((goal) => [goal.day, goal])),
+        new Set(answered),
+        first,
+        yesterday,
+      );
+      // The day holding [start] is not counted, so the one before it is no longer today.
+      return HttpResponse.json(streakOf([...days, "missed"]));
     }),
     http.post(`${supabaseUrl}/rest/v1/rpc/study_days_before`, async ({ request }) => {
       const refused = await this.gate("reviews");
@@ -463,7 +521,9 @@ export class FakePostgrest {
           card: String(row.card_id),
           at: Date.parse(String(row.reviewed_at)),
           ms: Number(row.duration_ms),
-        }));
+          missed: row.rating === "again" ? 1 : 0,
+        }))
+        .sort((a, b) => a.at - b.at);
       const before = Date.parse(body.before);
       const totals = new Map<number, Row>();
       const reviewCards = new Map<number, Set<string>>();
@@ -477,18 +537,23 @@ export class FakePostgrest {
           first_answers: 0,
           review_card_ms: 0,
           review_cards: 0,
+          ...(this.countsMisses ? { first_misses: 0, review_misses: 0 } : {}),
         };
         const first = !live.some(({ card, at }) => card === answer.card && at < answer.at);
         const ms = Math.min(answer.ms, body.cap_ms);
         if (first) {
           total.first_ms = Number(total.first_ms) + ms;
           total.first_answers = Number(total.first_answers) + 1;
+          if (this.countsMisses) total.first_misses = Number(total.first_misses) + answer.missed;
         } else {
           total.review_ms = Number(total.review_ms) + ms;
           total.reviews = Number(total.reviews) + 1;
         }
         if (live.some(({ card, at }) => card === answer.card && at < day)) {
           const cards = reviewCards.get(day) ?? new Set();
+          if (this.countsMisses && !cards.has(answer.card)) {
+            total.review_misses = Number(total.review_misses) + answer.missed;
+          }
           reviewCards.set(day, cards.add(answer.card));
           total.review_card_ms = Number(total.review_card_ms) + ms;
           total.review_cards = cards.size;
@@ -525,35 +590,31 @@ export class FakePostgrest {
         })),
       );
     }),
-    http.post(`${supabaseUrl}/rest/v1/rpc/study_record_memories`, async ({ request }) => {
+    http.post(`${supabaseUrl}/rest/v1/rpc/study_analysis_answers`, async ({ request }) => {
       const refused = await this.gate("reviews");
       if (refused) return refused;
       const user = bearerUser(request.headers.get("authorization"));
       if (!user) {
         return HttpResponse.json({ code: "42501", message: "permission denied" }, { status: 401 });
       }
-      this.requests.push("POST rpc/study_record_memories");
-      const decks = new Set(
-        this.rows.decks
-          .filter((row) => row.user_id === user.id && row.deleted_at == null)
-          .map((row) => String(row.id)),
-      );
-      const rows = this.answered(user.id).flatMap(({ card, answers, memory }) =>
-        decks.has(String(card.deck_id))
-          ? [
-              {
-                card_id: card.id,
-                model: memory?.model ?? null,
-                stability: memory?.stability ?? null,
-                stability_fast: memory?.stability_fast ?? null,
-                difficulty: memory?.difficulty ?? null,
-                last_review: memory?.last_review ?? null,
-                due: memory?.due ?? null,
-                ...columnsOf(answers),
-              },
-            ]
-          : [],
-      );
+      this.requests.push("POST rpc/study_analysis_answers");
+      const byCard = new Map<string, Row[]>();
+      for (const row of this.rows.reviews.filter((row) => row.user_id === user.id)) {
+        const card = String(row.card_id);
+        byCard.set(card, [...(byCard.get(card) ?? []), row]);
+      }
+      const rows = [...byCard.entries()]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([card, rows]) => {
+          const answers = rows.sort(
+            (a, b) => Date.parse(String(a.reviewed_at)) - Date.parse(String(b.reviewed_at)),
+          );
+          return {
+            card_id: card,
+            ...columnsOf(answers),
+            durations: answers.map((answer) => Number(answer.duration_ms)),
+          };
+        });
       return paged(request, rows);
     }),
     http.post(`${supabaseUrl}/rest/v1/rpc/stale_card_memories`, async ({ request }) => {

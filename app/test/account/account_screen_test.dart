@@ -8,10 +8,8 @@ import 'package:knowno/account/account.dart';
 import 'package:knowno/account/src/legal.dart';
 import 'package:knowno/account/src/plan.dart';
 import 'package:knowno/design/app_button.dart';
-import 'package:knowno/design/app_choice.dart';
-import 'package:knowno/design/app_list_row.dart';
 import 'package:knowno/design/app_sheet.dart';
-import 'package:knowno/design/screen_skeleton.dart';
+import 'package:knowno/design/settings_list.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/design/theme_choice.dart';
 import 'package:knowno/l10n/app_localizations.dart';
@@ -68,14 +66,10 @@ void main() {
             locale: locale,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: const AccountScreen(
-              syncStatus: Text('sync status'),
-              studySettings: [
-                Padding(
-                  padding: EdgeInsets.all(AppSpace.s16),
-                  child: Text('study setting'),
-                ),
-              ],
+            home: AccountScreen(
+              syncSummary: const Text('sync summary'),
+              syncRow: const SettingsRow(title: 'sync row'),
+              studyRows: (_) => const [SettingsRow(title: 'study setting')],
             ),
           ),
         ),
@@ -97,6 +91,10 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Opens 계정 from the account's card.
+  Future<void> openAccount(WidgetTester tester, String email) =>
+      tapAndSettle(tester, email);
+
   testWidgets('a restored session opens signed in', (tester) async {
     await pumpScreen(
       tester,
@@ -109,7 +107,50 @@ void main() {
   });
 
   testWidgets(
-    'titled 설정, the account section comes first with the email over the sync status and sign-out, then 학습, 화면 and, last, the deletion, in Korean',
+    'titled 설정, the first page has the account, then 내 플랜 and AI 연결, then 학습, 화면 and 앱 정보, and nothing else, in Korean',
+    (tester) async {
+      await pumpScreen(
+        tester,
+        FakeAccountService(
+          const SignedIn(userId: _ada, email: 'grace@example.com'),
+        ),
+        plans: FakePlanServer(
+          const PlanStanding(plan: Plan.pro, source: PlanSource.admin),
+        ),
+        locale: const Locale('ko'),
+      );
+
+      expect(
+        tester.getSemantics(shownText('설정')).flagsCollection.isHeader,
+        isTrue,
+      );
+      double top(Finder finder) => tester.getRect(finder).top;
+      final order = [
+        shownText('설정'),
+        shownText('grace@example.com'),
+        shownText('sync summary'),
+        shownText('내 플랜'),
+        shownText('AI 연결'),
+        shownText('학습'),
+        shownText('화면'),
+        shownText('앱 정보'),
+      ];
+      for (final (index, finder) in order.indexed.skip(1)) {
+        expect(finder, findsOneWidget);
+        expect(top(order[index - 1]), lessThan(top(finder)));
+      }
+      expect(shownText('프로'), findsOneWidget);
+      expect(shownText('시스템'), findsOneWidget);
+      expect(shownText('1.0.0'), findsOneWidget);
+      // What the pages hold is not on the first one.
+      for (final words in ['로그아웃', '계정 삭제', '테마', 'study setting', '이용약관']) {
+        expect(shownText(words), findsNothing, reason: words);
+      }
+    },
+  );
+
+  testWidgets(
+    '계정 has the email and the sync row over 로그아웃 and 계정 삭제, which two taps reach, in Korean',
     (tester) async {
       await pumpScreen(
         tester,
@@ -119,67 +160,39 @@ void main() {
         locale: const Locale('ko'),
       );
 
-      expect(
-        find.descendant(
-          of: find.byType(ScreenSkeleton),
-          matching: shownText('설정'),
-        ),
-        findsOneWidget,
-      );
+      await openAccount(tester, 'grace@example.com');
+
       double top(Finder finder) => tester.getRect(finder).top;
-      final account = shownText('계정');
-      final email = shownText('grace@example.com');
-      final signOut = shownText('로그아웃');
       final order = [
-        account,
-        email,
-        shownText('sync status'),
-        signOut,
-        shownText('학습'),
-        shownText('study setting'),
-        shownText('화면'),
-        shownText('테마'),
+        shownText('계정'),
+        shownText('이메일'),
+        shownText('sync row'),
+        shownText('로그아웃'),
         shownText('계정 삭제'),
       ];
       for (final (index, finder) in order.indexed.skip(1)) {
-        expect(
-          top(order[index - 1]),
-          lessThan(top(finder)),
-          reason: '${order[index - 1]} above $finder',
-        );
+        expect(finder, findsOneWidget);
+        expect(top(order[index - 1]), lessThan(top(finder)));
       }
-      for (final label in ['계정', '학습', '화면']) {
-        expect(
-          tester.getSemantics(shownText(label)).flagsCollection.isHeader,
-          isTrue,
-          reason: label,
-        );
-      }
-      // The email and sign-out are one group; the deletion is a group alone.
-      Finder groupOf(Finder finder) =>
-          find.ancestor(of: finder, matching: find.byType(AppGroup));
-      expect(
-        tester.widget(groupOf(email)),
-        same(tester.widget(groupOf(signOut))),
-      );
-      expect(
-        tester.widget(groupOf(shownText('계정 삭제'))),
-        isNot(same(tester.widget(groupOf(signOut)))),
-      );
-      // Sign-out and deletion are their words alone.
-      for (final row in ['로그아웃', '계정 삭제']) {
-        expect(widgetWithShownText(AppListRow, row), findsOneWidget);
-        expect(
-          find.descendant(
-            of: widgetWithShownText(AppListRow, row),
-            matching: find.byType(Icon),
-          ),
-          findsNothing,
-          reason: row,
-        );
-      }
+      expect(shownText('grace@example.com'), findsOneWidget);
+      await tapAndSettle(tester, '계정 삭제');
+      expect(shownText('계정을 삭제할까요?'), findsOneWidget);
     },
   );
+
+  testWidgets('학습 opens its rows, in Korean', (tester) async {
+    await pumpScreen(
+      tester,
+      FakeAccountService(
+        const SignedIn(userId: _ada, email: 'grace@example.com'),
+      ),
+      locale: const Locale('ko'),
+    );
+
+    await tapAndSettle(tester, '학습');
+
+    expect(shownText('study setting'), findsOneWidget);
+  });
 
   testWidgets('signing out returns to the signed-out state', (tester) async {
     await pumpScreen(
@@ -188,6 +201,7 @@ void main() {
         const SignedIn(userId: _ada, email: 'ada@example.com'),
       ),
     );
+    await openAccount(tester, 'ada@example.com');
 
     await tapAndSettle(tester, 'Sign out');
 
@@ -205,6 +219,7 @@ void main() {
       ),
       data: data,
     );
+    await openAccount(tester, 'ada@example.com');
 
     await tapAndSettle(tester, 'Sign out');
 
@@ -221,6 +236,7 @@ void main() {
         const SignedIn(userId: _ada, email: 'ada@example.com'),
       );
       await pumpScreen(tester, service, data: data, locale: const Locale('ko'));
+      await openAccount(tester, 'ada@example.com');
 
       await tapAndOpen(tester, '로그아웃');
 
@@ -240,6 +256,7 @@ void main() {
       const SignedIn(userId: _ada, email: 'ada@example.com'),
     );
     await pumpScreen(tester, service, data: data);
+    await openAccount(tester, 'ada@example.com');
 
     await tapAndOpen(tester, 'Sign out');
     await tapAndSettle(tester, 'Sign out anyway');
@@ -267,8 +284,10 @@ void main() {
           data: FakeAccountData()..pushSucceeds = false,
           themeMode: mode,
         );
+
+        await openAccount(tester, 'ada@example.com');
         expect(
-          Theme.of(tester.element(shownText('Display'))).brightness.name,
+          Theme.of(tester.element(shownText('Sign out'))).brightness.name,
           mode,
         );
         await meetsGuidelines();
@@ -292,6 +311,7 @@ void main() {
       ),
       data: data,
     );
+    await openAccount(tester, 'ada@example.com');
 
     await tapAndSettle(tester, 'Sign out');
 
@@ -310,14 +330,15 @@ void main() {
     );
 
     testWidgets(
-      'is a red row below the theme with no second line, its consequence said by the confirmation alone, in Korean',
+      'is a red row under 로그아웃 with no second line, its consequence said by the confirmation alone, in Korean',
       (tester) async {
         final semantics = tester.ensureSemantics();
         await pumpScreen(tester, signedIn(), locale: const Locale('ko'));
+        await openAccount(tester, 'ada@example.com');
 
         final row = shownText('계정 삭제');
         expect(
-          tester.getRect(shownText('테마')).top,
+          tester.getRect(shownText('로그아웃')).top,
           lessThan(tester.getRect(row).top),
         );
         expect(
@@ -341,13 +362,14 @@ void main() {
       'asks first, saying what goes and what stays, with cancel above a red delete, in Korean',
       (tester) async {
         await pumpScreen(tester, signedIn(), locale: const Locale('ko'));
+        await openAccount(tester, 'ada@example.com');
 
         await tapAndSettle(tester, '계정 삭제');
 
         expect(shownText('계정을 삭제할까요?'), findsOneWidget);
         expect(
           shownText(
-            '서버와 이 기기의 노트, 카드, 학습 기록이 모두 삭제되고, 다른 사람이 가져간 노트와 Google 계정은 남아요.',
+            '서버와 이 기기의 노트, 카드, 학습 기록이 모두 삭제되고, 다른 사람이 가져간 노트는 남아요. 로그인에 쓴 이메일이나 Google·Apple 계정에는 영향이 없어요.',
           ),
           findsOneWidget,
         );
@@ -385,11 +407,7 @@ void main() {
               return true;
             },
           );
-          expect(
-            find.text('Plus'),
-            findsOneWidget,
-            reason: 'the plan was read as a store plan',
-          );
+          await openAccount(tester, 'ada@example.com');
 
           await tapAndSettle(tester, 'Delete account');
           expect(shownTextContaining(note), findsOneWidget);
@@ -411,7 +429,7 @@ void main() {
 
       testWidgets('is unchanged on an admin-given plan', (tester) async {
         await pumpScreen(tester, signedIn(), plans: FakePlanServer(adminPlan));
-        expect(find.text('Pro'), findsOneWidget);
+        await openAccount(tester, 'ada@example.com');
 
         await tapAndSettle(tester, 'Delete account');
         expect(shownTextContaining('store subscription'), findsNothing);
@@ -426,11 +444,7 @@ void main() {
 
       testWidgets('is unchanged while the plan is unknown', (tester) async {
         await pumpScreen(tester, signedIn(), plans: FakePlanServer(null));
-        expect(
-          shownTextContaining("Couldn't load your plan"),
-          findsOneWidget,
-          reason: 'the plan read failed',
-        );
+        await openAccount(tester, 'ada@example.com');
 
         await tapAndSettle(tester, 'Delete account');
         expect(shownTextContaining('store subscription'), findsNothing);
@@ -440,6 +454,7 @@ void main() {
       testWidgets('never blocks deleting', (tester) async {
         final service = signedIn();
         await pumpScreen(tester, service, plans: FakePlanServer(storePlan));
+        await openAccount(tester, 'ada@example.com');
 
         await tapAndSettle(tester, 'Delete account');
         await tapAndSettle(tester, 'Delete');
@@ -453,6 +468,7 @@ void main() {
       final service = signedIn();
       final data = FakeAccountData();
       await pumpScreen(tester, service, data: data);
+      await openAccount(tester, 'ada@example.com');
 
       await tapAndSettle(tester, 'Delete account');
       await tapAndSettle(tester, 'Cancel');
@@ -469,6 +485,7 @@ void main() {
         final service = signedIn();
         final data = FakeAccountData();
         await pumpScreen(tester, service, data: data);
+        await openAccount(tester, 'ada@example.com');
 
         await tapAndSettle(tester, 'Delete account');
         await tapAndSettle(tester, 'Delete');
@@ -486,6 +503,7 @@ void main() {
         final service = signedIn()..cancelDeletion = true;
         final data = FakeAccountData();
         await pumpScreen(tester, service, data: data);
+        await openAccount(tester, 'ada@example.com');
 
         await tapAndSettle(tester, 'Delete account');
         await tapAndSettle(tester, 'Delete');
@@ -521,6 +539,7 @@ void main() {
           final service = signedIn()..deletionFailure = failure;
           final data = FakeAccountData();
           await pumpScreen(tester, service, data: data);
+          await openAccount(tester, 'ada@example.com');
 
           await tapAndSettle(tester, 'Delete account');
           await tapAndSettle(tester, 'Delete');
@@ -540,6 +559,7 @@ void main() {
       final data = FakeAccountData()
         ..clearFailure = const AccountDataNotCleared(FormatException('disk'));
       await pumpScreen(tester, service, data: data);
+      await openAccount(tester, 'ada@example.com');
 
       await tapAndSettle(tester, 'Delete account');
       await tapAndSettle(tester, 'Delete');
@@ -558,6 +578,7 @@ void main() {
         'in the $mode theme the row and the confirmation meet the tap target and contrast guidelines',
         (tester) async {
           await pumpScreen(tester, signedIn(), themeMode: mode);
+          await openAccount(tester, 'ada@example.com');
           await expectLater(tester, meetsGuideline(textContrastGuideline));
           expectScreenTextReadable(tester);
 
@@ -572,18 +593,19 @@ void main() {
     }
   });
 
-  testWidgets('the sync status shows only while signed in', (tester) async {
+  testWidgets('the sync summary shows only while signed in', (tester) async {
     await pumpScreen(
       tester,
       FakeAccountService(
         const SignedIn(userId: _ada, email: 'ada@example.com'),
       ),
     );
-    expect(shownText('sync status'), findsOneWidget);
+    expect(shownText('sync summary'), findsOneWidget);
+    await openAccount(tester, 'ada@example.com');
 
     await tapAndSettle(tester, 'Sign out');
 
-    expect(shownText('sync status'), findsNothing);
+    expect(shownText('sync summary'), findsNothing);
   });
 
   testWidgets(
@@ -595,6 +617,7 @@ void main() {
           const SignedIn(userId: _ada, email: 'ada@example.com'),
         )..failure = const AccountOffline(FormatException('offline')),
       );
+      await openAccount(tester, 'ada@example.com');
 
       await tapAndSettle(tester, 'Sign out');
 
@@ -618,7 +641,7 @@ void main() {
   });
 
   testWidgets(
-    'the display section\'s 테마 row shows the choice and opens a sheet of system, light and dark, in Korean, applying a choice at once',
+    '화면 shows the choice, and its page chooses system, light or dark, applying a choice at once, in Korean',
     (tester) async {
       tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
       addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
@@ -629,119 +652,35 @@ void main() {
         ),
         locale: const Locale('ko'),
       );
-      Brightness brightness() =>
-          Theme.of(tester.element(shownText('화면'))).brightness;
-      Finder row(String choice) => find.ancestor(
-        of: shownText(choice),
-        matching: find.byWidgetPredicate(
-          (widget) => widget is AppListRow || widget is AppChoiceRow,
-        ),
-      );
-      expect(find.byType(SegmentedButton<ThemeMode>), findsNothing);
-      expect(
-        find.descendant(of: row('테마'), matching: shownText('시스템')),
-        findsOneWidget,
-      );
-      expect(brightness(), Brightness.light);
+      expect(shownText('시스템'), findsOneWidget);
 
-      await tapAndSettle(tester, '테마');
-      final sheet = find.byType(AppSheet);
+      await tapAndSettle(tester, '화면');
+      Brightness brightness() =>
+          Theme.of(tester.element(shownText('다크'))).brightness;
+      expect(brightness(), Brightness.light);
+      expect(shownText('테마'), findsOneWidget);
       expect(
-        find.descendant(of: sheet, matching: shownText('테마')),
-        findsOneWidget,
-      );
-      for (final choice in ['시스템', '라이트', '다크']) {
-        expect(
-          find.descendant(of: sheet, matching: shownText(choice)),
-          findsOneWidget,
-          reason: choice,
-        );
-      }
-      expect(
-        tester.getSemantics(row('시스템').last),
+        tester.getSemantics(shownText('시스템')),
         isSemantics(label: '시스템', isSelected: true, hasSelectedState: true),
       );
-      await tester.tap(find.descendant(of: sheet, matching: shownText('다크')));
-      await tester.pumpAndSettle();
 
-      expect(find.byType(AppSheet), findsNothing);
+      await tapAndSettle(tester, '다크');
+
       expect(brightness(), Brightness.dark);
       expect(
-        find.descendant(of: row('테마'), matching: shownText('다크')),
-        findsOneWidget,
+        tester.getSemantics(shownText('다크')),
+        isSemantics(label: '다크', isSelected: true, hasSelectedState: true),
       );
-
-      // Control: dismissing the sheet keeps the choice.
-      await tapAndSettle(tester, '테마');
-      await tester.tapAt(const Offset(195, 40));
-      await tester.pumpAndSettle();
-      expect(find.byType(AppSheet), findsNothing);
-      expect(brightness(), Brightness.dark);
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-    },
-  );
-
-  testWidgets(
-    'the foot is one centred line of the version and the legal links, below the deletion, with no mascot or avatar',
-    (tester) async {
-      await pumpScreen(
-        tester,
-        FakeAccountService(
-          const SignedIn(userId: _ada, email: 'grace@example.com'),
-        ),
-      );
-
-      // The foot is below the rows the screen builds first.
-      await tester.scrollUntilVisible(
-        shownText('Version 1.0.0'),
-        100,
-        scrollable: find.byType(Scrollable).first,
-      );
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      final version = tester.getRect(shownText('Version 1.0.0'));
-      for (final link in ['Terms of Service', 'Privacy Policy']) {
-        expect(
-          tester.getCenter(shownText(link)).dy,
-          moreOrLessEquals(version.center.dy, epsilon: 1),
-          reason: '$link on the version\'s line',
-        );
-      }
-      // The line's ends: the version's padding and the last link's button.
-      final line = tester
-          .getRect(
-            find
-                .ancestor(
-                  of: shownText('Version 1.0.0'),
-                  matching: find.byType(Padding),
-                )
-                .first,
-          )
-          .expandToInclude(
-            tester.getRect(
-              find.ancestor(
-                of: shownText('Privacy Policy'),
-                matching: find.byType(TextButton),
-              ),
-            ),
-          );
-      expect(
-        line.center.dx,
-        moreOrLessEquals(
-          tester.getCenter(find.byType(CustomScrollView)).dx,
-          epsilon: 1,
-        ),
-      );
-      expect(
-        version.top,
-        greaterThan(tester.getBottomLeft(shownText('Delete account')).dy),
-      );
-      // The mascot was the screen's one image.
-      expect(find.byType(Image), findsNothing);
+      // The first page's 화면 row names the choice.
+      expect(shownText('다크'), findsOneWidget);
     },
   );
 
   testWidgets(
-    "the foot's links open the terms and the privacy policy on the web outside the app",
+    '앱 정보 has the version, and its links open the terms and the privacy policy on the web outside the app',
     (tester) async {
       final opened = <Uri>[];
       await pumpScreen(
@@ -755,17 +694,11 @@ void main() {
         },
       );
 
-      // The foot is below the rows the screen builds first.
-      await tester.scrollUntilVisible(
-        shownText('Terms of Service'),
-        100,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(shownText('Terms of Service'));
-      await tester.pumpAndSettle();
-      await tester.tap(shownText('Privacy Policy'));
-      await tester.pumpAndSettle();
+      await tapAndSettle(tester, 'About');
+      expect(shownText('Version'), findsOneWidget);
+      expect(shownText('1.0.0'), findsOneWidget);
+      await tapAndSettle(tester, 'Terms of Service');
+      await tapAndSettle(tester, 'Privacy Policy');
 
       expect(opened, [
         Uri.parse('https://knowno.app/terms'),

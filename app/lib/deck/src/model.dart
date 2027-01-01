@@ -88,69 +88,6 @@ enum DeckPublication {
   }
 }
 
-/// The icons a deck's tile can hold, each stored under its [key].
-enum DeckIcon {
-  layers('layers'),
-  book('book'),
-  languages('languages'),
-  pencil('pencil'),
-  flask('flask'),
-  calculator('calculator'),
-  globe('globe'),
-  music('music'),
-  palette('palette'),
-  brain('brain'),
-  code('code'),
-  landmark('landmark'),
-  briefcase('briefcase'),
-  star('star');
-
-  const DeckIcon(this.key);
-
-  /// What the deck stores for the icon.
-  final String key;
-
-  /// The icon a deck shows while it holds none this build knows.
-  static const fallback = DeckIcon.layers;
-
-  /// The icon stored as [key]; null for none, or for a key this build does
-  /// not know, such as one a newer app wrote.
-  static DeckIcon? fromKey(String? key) {
-    for (final icon in values) {
-      if (icon.key == key) return icon;
-    }
-    return null;
-  }
-}
-
-/// The colours a deck's tile can take, each stored under its [key].
-enum DeckColor {
-  blue('blue'),
-  sky('sky'),
-  violet('violet'),
-  sand('sand'),
-  amber('amber'),
-  slate('slate');
-
-  const DeckColor(this.key);
-
-  /// What the deck stores for the colour.
-  final String key;
-
-  /// The colours a picker offers, t1 to t4. A deck that stored [sky] or
-  /// [amber], offered before, still draws it.
-  static const offered = [blue, violet, sand, slate];
-
-  /// The colour stored as [key]; null for none, or for a key this build
-  /// does not know, such as one a newer app wrote.
-  static DeckColor? fromKey(String? key) {
-    for (final color in values) {
-      if (color.key == key) return color;
-    }
-    return null;
-  }
-}
-
 /// A named collection of cards.
 final class Deck {
   const Deck({
@@ -161,7 +98,6 @@ final class Deck {
     this.visibility = const PrivateDeck(),
     this.description,
     this.icon,
-    this.color,
     this.image,
   });
 
@@ -174,16 +110,12 @@ final class Deck {
   /// What the owner wrote about the deck when publishing it, if anything.
   final String? description;
 
-  /// The icon the owner chose for the deck's tile; null while none this
-  /// build knows is chosen.
-  final DeckIcon? icon;
+  /// What the deck stores for its cover: the owner's choice or its cards'
+  /// (`coverOf`); null while neither chose.
+  final String? icon;
 
-  /// The colour the owner chose for the deck's tile; null while none this
-  /// build knows is chosen.
-  final DeckColor? color;
-
-  /// The image the owner chose for the deck's tile, drawn in place of its
-  /// icon; null while none is chosen.
+  /// The photo the owner chose before the covers, drawn in place of the
+  /// cover (ADR 0325); null for none.
   final MediaId? image;
 }
 
@@ -191,8 +123,17 @@ final class Deck {
 /// [import], and a copy of another user's public deck [copy].
 enum CardSource { manual, import, copy }
 
+/// A card without its content: what a day's count and a deck's progress are
+/// made from.
+final class DatedCard {
+  const DatedCard({required this.id, required this.createdAt});
+
+  final CardId id;
+  final DateTime createdAt;
+}
+
 /// A card inside a deck.
-final class Card {
+final class Card implements DatedCard {
   const Card({
     required this.id,
     required this.deckId,
@@ -208,12 +149,14 @@ final class Card {
     this.cells,
   });
 
+  @override
   final CardId id;
   final DeckId deckId;
   final List<Content> front;
   final List<Content> back;
   final CardKey cardKey;
   final CardSource source;
+  @override
   final DateTime createdAt;
   final DateTime updatedAt;
 

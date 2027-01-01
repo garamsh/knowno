@@ -12,6 +12,7 @@ import 'package:knowno/study/src/study_repository.dart';
 import 'package:knowno/study/src/study_time.dart';
 
 import 'fixtures.dart';
+import 'study_storage.dart';
 
 /// The new cards a study day takes in these cases, as the daily minutes would
 /// set them.
@@ -60,7 +61,7 @@ class _Decks {
     final study = StudyRepository(db, newId: _counter('review'));
     // At the pace while too few answers are stored, 5 minutes take
     // [_storedQuota] new cards a day.
-    await study.setDailyMinutes(5, at: created);
+    await storeDailyMinutes(db, 5, at: created);
     return _Decks._(cards, study, {
       for (final name in ['a', 'b', 'empty'])
         name: (await cards.createDeck(name)).id,
@@ -118,7 +119,7 @@ class _Decks {
           cardId: card.id,
           answer: Answer.know,
           reviewedAt: at,
-          duration: Duration.zero,
+          duration: const Duration(seconds: 20),
           fuzzFactor: FuzzFactor.draw(FirstDraw()),
         ),
       ],
@@ -586,103 +587,6 @@ void main() {
       );
       expect(fewer.newCardsLeft, 1);
       expect(await decks.queueIn(['a'], fewer), ['a new']);
-    });
-
-    test('the streak walks the stored answers back one study day at a time from the day before, then counts the session\'s days', () async {
-      final decks = await _Decks.open();
-      DateTime day(int date, [int hour = 12]) =>
-          DateTime.utc(2026, 10, date, hour);
-      for (final (index, at) in [day(13), day(12, 5), day(10)].indexed) {
-        await decks.firstAnswer('a', 'stored $index', at);
-      }
-      final today = studyDayStart(day(14, 20), _utc);
-
-      final before = await studyDaysBefore(
-        today,
-        decks.study.latestAnswerBefore,
-        _utc,
-      );
-
-      expect(before, 2);
-      int count(List<DateTime> answers, DateTime now) => streak(
-        answers,
-        now,
-        since: today,
-        daysBefore: before,
-        offsetAt: _utc,
-      );
-      expect(count([day(14)], day(14, 20)), 3);
-      // Today not yet studied: the run up to yesterday still stands.
-      expect(count(const [], day(14, 20)), 2);
-      // A session past 04:00 the next day counts both of its days.
-      expect(count([day(14), day(15, 5)], day(15, 6)), 4);
-      // Control: a day of the session without an answer ends the run there.
-      expect(count([day(15, 5)], day(15, 6)), 1);
-      // Control: a day with no answer before today ends the walk.
-      expect(
-        await studyDaysBefore(
-          studyDayStart(day(16), _utc),
-          decks.study.latestAnswerBefore,
-          _utc,
-        ),
-        0,
-      );
-    });
-
-    test('the walk counts 03:59 for the day before and 04:00 for its own day, in Seoul and across a change of offset', () async {
-      Future<int> daysBefore(
-        DateTime answer,
-        DateTime now,
-        UtcOffsetAt offsetAt,
-      ) async {
-        final decks = await _Decks.open();
-        await decks.firstAnswer('a', 'answered', answer);
-        return studyDaysBefore(
-          studyDayStart(now, offsetAt),
-          decks.study.latestAnswerBefore,
-          offsetAt,
-        );
-      }
-
-      // 11:00 on 15 October in Seoul; 03:59 and 04:00 that morning.
-      final seoulNow = DateTime.utc(2026, 10, 15, 2);
-      expect(
-        await daysBefore(DateTime.utc(2026, 10, 14, 18, 59), seoulNow, seoul),
-        1,
-      );
-      expect(
-        await daysBefore(DateTime.utc(2026, 10, 14, 19), seoulNow, seoul),
-        0,
-      );
-      // Clocks go back from UTC-7 to UTC-8 at 09:00 UTC on 1 November, so
-      // 31 October runs 25 hours, from 11:00 UTC to 12:00 UTC the next day.
-      Duration pacific(DateTime instant) =>
-          instant.isBefore(DateTime.utc(2026, 11, 1, 9))
-          ? const Duration(hours: -7)
-          : const Duration(hours: -8);
-      final pacificNow = DateTime.utc(2026, 11, 1, 20);
-      // 03:30 PST on 1 November, past a fixed 24 hours, is in 31 October.
-      expect(
-        await daysBefore(
-          DateTime.utc(2026, 11, 1, 11, 30),
-          pacificNow,
-          pacific,
-        ),
-        1,
-      );
-      // 04:00 PDT on 31 October starts it; 03:59 PDT is in 30 October.
-      expect(
-        await daysBefore(DateTime.utc(2026, 10, 31, 11), pacificNow, pacific),
-        1,
-      );
-      expect(
-        await daysBefore(
-          DateTime.utc(2026, 10, 31, 10, 59),
-          pacificNow,
-          pacific,
-        ),
-        0,
-      );
     });
   });
 }

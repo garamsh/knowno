@@ -11,8 +11,10 @@ import {
   spokenContent,
 } from "../card-content";
 import { documentText } from "@/design/markup-engine";
-import { MarkupRuns, MarkupText } from "@/design/markup-text";
+import { type ClozeSpan, MarkupRuns, MarkupText } from "@/design/markup-text";
+import { ListedCloze } from "./listed-cloze";
 import { PhotoFrame } from "./photo-frame";
+import { SideBySide } from "./side-by-side";
 import { SensesText } from "./side-text";
 
 /**
@@ -44,8 +46,8 @@ export function WholeCard({
  * before it drawing nothing; [revealed], every 칸 revealed, a blank filled, an added part under
  * its first part at the back's size and colour, and a back photo or sound in its place.
  * [studied], as study's cards draw it (#635): each empty blank, a table's hidden cell included, a
- * box on the hatch [blankEms] wide at its line's height whatever its answer, a filled one its
- * answer on the hatch, and each photo's box on the hatch, its answer on it once revealed.
+ * plain box [blankEms] wide at its line's height whatever its answer, a filled one its answer
+ * marked, and each photo's box filled, its answer on it once revealed (ADR 0370).
  */
 export function WholeCells({
   cells,
@@ -69,10 +71,10 @@ export function WholeCells({
 }
 
 /**
- * A card of [cells] as a note's card list draws it (#629): in a row's style, every 칸 revealed,
- * and what study hides until the reveal on the hatch: each blank, each photo's box, and each
- * added part in a hatched box. A shown part is cut at two lines and an added one at three, and a
- * table shows its first [listedRows] rows and how many it leaves.
+ * A card of [cells] as a note's card list draws it (ADR 0370): every 칸 revealed, and what study
+ * hides until the reveal marked: each blank in bold on the mark, each photo's box filled, and each
+ * added part in a [HiddenBox]. A part is cut at eight lines, a cloze's near its first blank
+ * ([ListedCloze]), and a table shows its first [listedRows] rows and how many it leaves.
  */
 export function ListedCells({ cells }: { cells: Cell[] }) {
   return <WholeParts parts={shownParts(cells, true)} revealed inRow look="listed" />;
@@ -119,17 +121,16 @@ export function faceLength(blocks: Content[]): number {
 /** The rows of a table a card list's row shows. */
 const listedRows = 3;
 
-/**
- * [children] in a box on the hatch, cut at three lines, as a card list marks a revealed part: every
- * box in `secondary` at regular weight in `ink-2`, as the phone's `HatchedBox` text (#845).
- */
-export function HatchedBox({ children }: { children: ReactNode }) {
+/** A table cell's left padding: a card list's first column starts where the row's text does. */
+function cellStart(listed: boolean, column: number): string {
+  return listed && column === 0 ? "" : "pl-2";
+}
+
+/** [children] in a plain box, cut at eight lines, as a card list marks a revealed part. */
+export function HiddenBox({ children }: { children: ReactNode }) {
   return (
-    <span
-      data-hatched
-      className="hatch block rounded-chip px-3 py-2 text-secondary font-normal text-ink-2"
-    >
-      <span className="line-clamp-3 break-keep">{children}</span>
+    <span data-hidden-box className="block rounded-chip bg-hidden px-3 py-2 text-body text-ink">
+      <span className="line-clamp-8 break-keep">{children}</span>
     </span>
   );
 }
@@ -146,15 +147,19 @@ function WholeParts({
   look?: Look;
 }) {
   const listed = look === "listed";
-  const addedStyle = inRow ? "font-normal text-ink-2" : "text-whole-added text-ink-2";
-  /** A part of a card list's row: an added one in a hatched box, a shown one cut at two lines. */
+  const addedStyle = listed
+    ? "text-body text-ink"
+    : inRow
+      ? "font-normal text-ink-2"
+      : "text-whole-added text-ink-2";
+  /** A part of a card list's row: an added one in a plain box, each cut at eight lines. */
   const listedPart = (index: number, added: boolean, children: ReactNode) =>
     added ? (
       <span key={index} aria-hidden className={addedStyle}>
-        <HatchedBox>{children}</HatchedBox>
+        <HiddenBox>{children}</HiddenBox>
       </span>
     ) : (
-      <span key={index} aria-hidden className="line-clamp-2 break-keep">
+      <span key={index} aria-hidden className="line-clamp-8 break-keep">
         {children}
       </span>
     );
@@ -165,7 +170,7 @@ function WholeParts({
         parts.map(({ block }) => block),
         revealed,
       )}
-      className={`flex w-full flex-col ${listed ? "gap-2" : "gap-3"} break-words whitespace-pre-wrap ${inRow ? "text-left text-body-strong" : "text-center"}`}
+      className={`flex w-full flex-col ${listed ? "gap-2" : "gap-3"} break-words whitespace-pre-wrap ${listed ? "text-left text-body" : inRow ? "text-left text-body-strong" : ""}`}
     >
       {parts.map(({ block, added }, index) => {
         if (listed && block.kind === "text") {
@@ -178,13 +183,16 @@ function WholeParts({
           const answers = block.boxes
             .map((box) => box.answer?.trim() ?? "")
             .filter((answer) => answer !== "");
+          const photo = <PhotoFrame image={block} revealed marked />;
           return (
-            <span key={index} aria-hidden className="flex flex-col gap-2">
-              <PhotoFrame image={block} revealed marked />
-              {answers.length > 0 && (
-                <span className={addedStyle}>
-                  <HatchedBox>{answers.join(" · ")}</HatchedBox>
-                </span>
+            <span key={index} aria-hidden className="block">
+              {answers.length > 0 ? (
+                <SideBySide
+                  front={photo}
+                  back={<span className="line-clamp-8 break-keep">{answers.join(", ")}</span>}
+                />
+              ) : (
+                photo
               )}
             </span>
           );
@@ -200,23 +208,30 @@ function WholeParts({
                 <MarkupText document={block.markup.document} />
               </span>
             );
-          case "cloze":
+          case "cloze": {
+            const blank = (span: ClozeSpan) => (
+              <Blank
+                answer={<MarkupRuns content={span.answer} />}
+                hint={span.hint}
+                revealed={revealed}
+                look={look}
+              />
+            );
+            if (listed) {
+              // Keyed by its text, so an edited one is fitted again from its start.
+              const key = `${String(index)} ${documentText(block.markup.document)}`;
+              return <ListedCloze key={key} document={block.markup.document} cloze={blank} />;
+            }
             return (
-              <span key={index} aria-hidden className={listed ? "line-clamp-2 break-keep" : ""}>
+              <span key={index} aria-hidden>
                 <MarkupText
                   document={block.markup.document}
                   joined={look === "studied" && !revealed}
-                  cloze={(span) => (
-                    <Blank
-                      answer={<MarkupRuns content={span.answer} />}
-                      hint={span.hint}
-                      revealed={revealed}
-                      look={look}
-                    />
-                  )}
+                  cloze={blank}
                 />
               </span>
             );
+          }
           case "table": {
             // A card list's row shows a table's first rows and how many it leaves.
             const rows = listed ? block.rows.slice(0, listedRows) : block.rows;
@@ -226,13 +241,13 @@ function WholeParts({
                 key={index}
                 aria-hidden
                 data-table
-                className="grid border-t border-l border-outline text-body"
+                className={`grid text-body max-[15rem]:wrap-anywhere ${listed ? "" : "border-t border-l border-outline"}`}
                 style={{ gridTemplateColumns: `repeat(${String(block.columns.length)}, auto)` }}
               >
                 {block.columns.map((cell, column) => (
                   <span
                     key={`h-${String(column)}`}
-                    className="border-r border-b border-outline bg-ground px-2 py-1 font-bold"
+                    className={`py-1 pr-2 font-bold ${cellStart(listed, column)} ${listed ? "" : "border-r border-b border-outline bg-ground"}`}
                   >
                     {cell}
                   </span>
@@ -241,11 +256,17 @@ function WholeParts({
                   cells.map((_, column) => (
                     <span
                       key={`${String(row)}-${String(column)}`}
-                      className={`border-r border-b border-outline px-2 py-1 ${column === 0 ? "font-bold" : ""}`}
+                      className={`py-1 pr-2 ${cellStart(listed, column)} ${listed ? "border-t border-hairline" : "border-r border-b border-outline"} ${column === 0 && !listed ? "font-bold" : ""}`}
                     >
                       {cellRuns(block, row, column).map((run, at) =>
                         run.blank ? (
-                          <Blank key={at} answer={run.text} revealed={revealed} look={look} />
+                          <Blank
+                            key={at}
+                            answer={run.text}
+                            revealed={revealed}
+                            look={look}
+                            strong={false}
+                          />
                         ) : (
                           <span key={at}>{run.text}</span>
                         ),
@@ -306,26 +327,28 @@ function WholeParts({
 /**
  * A blank: an empty gap of its answer's width over a muted underline, its answer not drawn, so
  * hidden content shows as nothing (ADR 0119), a [hint] drawn in it; or its answer filled on the
- * brand tint. In a card list's row it is filled on the hatch (#629). On study's cards it is a box
- * on the hatch [blankEms] wide at its line's height, its answer not in it but its hint, or its
- * answer filled on the hatch (#635).
+ * brand tint. In a card list's row it is filled on the mark, in bold where [strong]. On study's cards it is a
+ * plain box [blankEms] wide at its line's height, its answer not in it but its hint, or its answer
+ * filled on the mark (ADR 0370).
  */
 function Blank({
   answer,
   hint = null,
   revealed,
   look,
+  strong = true,
 }: {
   answer: ReactNode;
   hint?: string | null;
   revealed: boolean;
   look: Look;
+  strong?: boolean;
 }) {
   if (look === "studied" && !revealed) {
     return (
       <span
         data-blank="boxed"
-        className="hatch inline-block h-[calc(1lh-var(--spacing))] rounded-sm px-1 align-middle text-secondary text-muted"
+        className="inline-block min-h-[calc(1lh-var(--spacing))] max-w-full rounded-lg bg-hidden-box px-1 align-middle text-secondary text-ink"
         style={
           hint === null ? { width: `${String(blankEms)}em` } : { minWidth: `${String(blankEms)}em` }
         }
@@ -337,7 +360,7 @@ function Blank({
   return (
     <span
       data-blank={look === "card" ? (revealed ? "filled" : "empty") : "marked"}
-      className={`rounded-sm px-1 ${look === "card" ? (revealed ? "bg-brand-tint" : "text-transparent underline decoration-muted") : "hatch"}`}
+      className={`rounded-sm px-1 ${look === "card" ? (revealed ? "bg-brand-tint" : "text-transparent underline decoration-muted") : look === "listed" && strong ? "bg-hidden font-bold" : "bg-hidden"}`}
     >
       {!revealed && look === "card" && hint !== null ? (
         <span className="text-muted">{hint}</span>

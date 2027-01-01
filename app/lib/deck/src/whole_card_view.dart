@@ -1,5 +1,8 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart' hide Card;
 
+import '../../design/side_by_side.dart';
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
@@ -9,11 +12,13 @@ import 'card_list.dart';
 import 'card_text.dart';
 import 'content.dart';
 import 'content_view.dart';
-import 'hatched_box.dart';
+import 'hidden_box.dart';
 import 'image_block.dart';
 import 'markup.dart';
 import 'markup_span.dart';
+import 'marked_text.dart';
 import 'model.dart';
+import 'near_blank.dart';
 
 /// Whether a card of [cells] is drawn whole, each 칸 in place, rather than
 /// split: whether it holds a self-revealing 칸 (ADR 0137).
@@ -71,15 +76,16 @@ List<CardPart> partsOf(List<Cell> cells, {required bool revealed}) => [
 ///
 /// [WholeCardView.studied] draws them as study's cards and the card editor's
 /// preview do: as [WholeCardView.cells], but each empty blank, a table's
-/// hidden cell included, a box on [AppHatch] [blankEms] wide at its line's
-/// height, whatever its answer, a filled one its answer on [AppHatch], and
-/// each photo's box on [AppHatch], its answer on it once revealed (#635).
+/// hidden cell included, a box of [AppColors.hiddenBox] [blankEms] wide at its
+/// line's height, whatever its answer, and as much larger as its hint needs, a
+/// filled one its answer on [AppColors.hidden], and each photo's box so, its
+/// answer on it once revealed (ADR 0370).
 ///
 /// [WholeCardView.listed] draws them as a note's card list does: every 칸
-/// revealed, and what study hides until the reveal on [AppHatch], each blank
-/// and each photo's box, each added part in a hatched box, a shown part cut
-/// at two lines and an added one at three, and a table at its first three
-/// rows (#629).
+/// revealed, and what study hides until the reveal marked, each blank in bold
+/// on [AppColors.hidden], each added part in a [HiddenBox], each photo's box
+/// filled, a part cut at [listedLines] lines, a cloze's near its first blank,
+/// and a table at its first three rows. A photo's answers stand beside it.
 class WholeCardView extends StatelessWidget {
   const WholeCardView(
     this.blocks, {
@@ -152,7 +158,7 @@ class WholeCardView extends StatelessWidget {
         for (final block in blocks) (block: block, added: false),
       ],
     };
-    final column = Column(
+    Widget column = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: listed ? AppSpace.s8 : AppSpace.s12,
@@ -209,6 +215,10 @@ class WholeCardView extends StatelessWidget {
           },
       ],
     );
+    // What study hides, shown, on a mark rounded on every line it takes.
+    if (_look != _Look.card) {
+      column = MarkedText(color: AppColors.of(context).hidden, child: column);
+    }
     final width = this.width;
     return Semantics(
       container: true,
@@ -238,39 +248,40 @@ class WholeCardView extends StatelessWidget {
   /// list's row [AppType.secondary] in `ink2`, or, in another style such as a
   /// row's, that style at regular weight in `ink2`.
   TextStyle _addedStyle(BuildContext context) {
-    final ink2 = AppColors.of(context).ink2;
-    if (listed) return AppType.secondary.copyWith(color: ink2);
+    final colors = AppColors.of(context);
+    if (listed) return AppType.body.copyWith(color: colors.ink);
+    final ink2 = colors.ink2;
     return _inRow
         ? style.copyWith(color: ink2, fontWeight: FontWeight.w400)
         : AppType.wholeAdded.copyWith(color: ink2);
   }
 
   /// A part in a card list's row: a shown one in the title's style cut at two
-  /// lines, an [added] one in a hatched box cut at three.
+  /// lines, an [added] one in a [HiddenBox] cut the same.
   Widget _listedText(
     BuildContext context,
     InlineSpan span, {
     required bool added,
   }) => added
-      ? HatchedBox(
+      ? HiddenBox(
           child: Text.rich(
             span,
-            maxLines: 3,
+            maxLines: listedLines,
             overflow: TextOverflow.ellipsis,
             style: _addedStyle(context),
           ),
         )
       : Text.rich(
           span,
-          maxLines: 2,
+          maxLines: listedLines,
           overflow: TextOverflow.ellipsis,
           style: _titleStyle,
         );
 
   /// A photo in a card list's row: the photo [AppSize.listedPhoto] high, or
-  /// less where the row is narrower than that at its aspect ratio, each box
-  /// on [AppHatch] over what it hides, and the boxes' answers after it in a
-  /// hatched box, as a revealed part.
+  /// less where its column is narrower than that at its aspect ratio, each
+  /// box filled over what it hides, and the boxes' answers beside it, or
+  /// under it where the text size leaves no room beside (ADR 0370).
   Widget _listedImage(BuildContext context, ImageContent image) {
     final colors = AppColors.of(context);
     final answers = [
@@ -278,51 +289,59 @@ class WholeCardView extends StatelessWidget {
         if (box.answer case final answer? when answer.trim().isNotEmpty)
           keepWords(answer),
     ];
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpace.s8,
-      children: [
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final size = imageFrame(
-              image,
-              Size(constraints.maxWidth, AppSize.listedPhoto),
-            );
-            return Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: SizedBox.fromSize(
-                size: size,
-                child: Stack(
-                  children: [
-                    Positioned.fill(child: ImagePhoto(image)),
-                    for (final box in image.boxes)
-                      Positioned.fromRect(
-                        key: ValueKey(('listed box', box.id)),
-                        rect: box.rectIn(size),
-                        child: DecoratedBox(
-                          decoration: HatchDecoration(
-                            colors,
-                            borderRadius: BorderRadius.circular(AppSpace.s4),
-                          ),
+    final photo = LayoutBuilder(
+      builder: (context, constraints) {
+        final size = imageFrame(
+          image,
+          Size(constraints.maxWidth, AppSize.listedPhoto),
+        );
+        return Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppSpace.s8),
+            child: SizedBox.fromSize(
+              size: size,
+              child: Stack(
+                children: [
+                  Positioned.fill(child: ImagePhoto(image)),
+                  for (final box in image.boxes)
+                    Positioned.fromRect(
+                      key: ValueKey(('listed box', box.id)),
+                      rect: box.rectIn(size),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: colors.hiddenBox,
+                          borderRadius: BorderRadius.circular(AppSpace.s4),
                         ),
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
-            );
-          },
-        ),
-        if (answers.isNotEmpty)
-          HatchedBox(
-            child: Text(
-              answers.join(' · '),
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: _addedStyle(context),
             ),
           ),
-      ],
+        );
+      },
+    );
+    if (answers.isEmpty) return photo;
+    final text = Text(
+      answers.join(', '),
+      maxLines: listedLines,
+      overflow: TextOverflow.ellipsis,
+      style: _addedStyle(context),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) =>
+          cardLayoutOf(
+            context,
+            constraints.maxWidth + 2 * AppSpace.s16,
+          ).sideBySide
+          ? SideBySide(front: photo, back: text, line: colors.line)
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpace.s8,
+              children: [photo, text],
+            ),
     );
   }
 
@@ -333,22 +352,36 @@ class WholeCardView extends StatelessWidget {
   bool get _boxed => _look == _Look.studied && !revealed;
 
   Widget _cloze(BuildContext context, ClozeContent cloze) {
+    InlineSpan? firstBlank;
     final span = markupSpan(
       markupEngine.parse(cloze.text),
       wrap: keepWords,
       // A box keeps to the word or punctuation it touches (#635).
       joined: _boxed,
-      cloze: (run) => _blank(context, answerText(run), style, hint: run.hint),
+      cloze: (run) {
+        final blank = _blank(context, answerText(run), style, hint: run.hint);
+        firstBlank ??= blank;
+        return blank;
+      },
     );
     final width = this.width;
     final minFontSize = this.minFontSize;
     if (listed) {
-      return Text.rich(
-        span,
-        style: style,
-        textAlign: textAlign,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
+      return LayoutBuilder(
+        builder: (context, constraints) => Text.rich(
+          nearBlank(
+            span,
+            firstBlank,
+            style: DefaultTextStyle.of(context).style.merge(style),
+            width: constraints.maxWidth,
+            textScaler: MediaQuery.textScalerOf(context),
+            textDirection: Directionality.of(context),
+          ),
+          style: style,
+          textAlign: textAlign,
+          maxLines: listedLines,
+          overflow: TextOverflow.ellipsis,
+        ),
       );
     }
     if (width == null || minFontSize == null) {
@@ -368,10 +401,13 @@ class WholeCardView extends StatelessWidget {
     final colors = AppColors.of(context);
     final cell = AppType.body.copyWith(color: style.color);
     final header = cell.copyWith(fontWeight: FontWeight.w700);
-    Widget padded(Widget child) => Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpace.s8,
-        vertical: AppSpace.s4,
+    // A card list's first column starts where the rows' text does.
+    Widget padded(Widget child, {required int column}) => Padding(
+      padding: EdgeInsets.fromLTRB(
+        listed && column == 0 ? 0 : AppSpace.s8,
+        AppSpace.s4,
+        AppSpace.s8,
+        AppSpace.s4,
       ),
       child: child,
     );
@@ -380,15 +416,21 @@ class WholeCardView extends StatelessWidget {
     final cellAlign = listed ? TextAlign.start : TextAlign.center;
     // A card list's row shows a table's first rows and how many it leaves.
     final shown = listed ? table.rows.take(_listedRows).length : null;
+    // A card list's table is split by lines between its rows alone.
     final grid = Table(
-      border: TableBorder.all(color: colors.outline),
+      border: listed
+          ? TableBorder(horizontalInside: BorderSide(color: colors.hairline))
+          : TableBorder.all(color: colors.outline),
       defaultVerticalAlignment: TableCellVerticalAlignment.middle,
       children: [
         TableRow(
-          decoration: BoxDecoration(color: colors.ground),
+          decoration: listed ? null : BoxDecoration(color: colors.ground),
           children: [
-            for (final text in table.columns)
-              padded(Text(text, style: header, textAlign: cellAlign)),
+            for (final (column, text) in table.columns.indexed)
+              padded(
+                column: column,
+                Text(text, style: header, textAlign: cellAlign),
+              ),
           ],
         ),
         for (final (row, cells)
@@ -397,6 +439,7 @@ class WholeCardView extends StatelessWidget {
             children: [
               for (final (column, _) in cells.indexed)
                 padded(
+                  column: column,
                   Text.rich(
                     TextSpan(
                       children: [
@@ -405,13 +448,15 @@ class WholeCardView extends StatelessWidget {
                               ? _blank(
                                   context,
                                   run.text,
-                                  column == 0 ? header : cell,
+                                  column == 0 && !listed ? header : cell,
+                                  strong: false,
                                 )
                               : TextSpan(text: run.text),
                       ],
                     ),
-                    // Each row starts with its header.
-                    style: column == 0 ? header : cell,
+                    // Each row starts with its header; a card list's row is
+                    // plain under its head.
+                    style: column == 0 && !listed ? header : cell,
                     textAlign: cellAlign,
                   ),
                 ),
@@ -437,41 +482,53 @@ class WholeCardView extends StatelessWidget {
 
   /// A blank of [answer] in [style]: an empty gap of the answer's width over
   /// a muted underline, so hidden content shows as nothing (#454), or filled
-  /// on the brand tint; in a card list's row, filled on [AppHatch]; on
-  /// study's cards, a box on [AppHatch] [blankEms] wide at the line's
-  /// height, or filled on [AppHatch] (#635).
+  /// on the brand tint; in a card list's row, filled on
+  /// [AppColors.hidden], in bold where [strong]; on study's cards, a box of [AppColors.hiddenBox]
+  /// [blankEms] wide at the line's height, larger where its hint, never under
+  /// the caption size, needs it, or filled on [AppColors.hidden].
   InlineSpan _blank(
     BuildContext context,
     String answer,
     TextStyle style, {
     String? hint,
+    bool strong = true,
   }) {
     final colors = AppColors.of(context);
     if (_boxed) {
-      final textScaler = MediaQuery.textScalerOf(context);
-      final em = textScaler.scale(style.fontSize ?? AppType.body.fontSize!);
+      // A widget in a text is scaled with the text around it, so its sizes
+      // are given unscaled.
+      final em = style.fontSize ?? AppType.body.fontSize!;
       return WidgetSpan(
         alignment: PlaceholderAlignment.middle,
-        child: SizedBox(
-          key: const Key('hatchedBlank'),
-          width: em * blankEms,
-          height: em * (style.height ?? 1) - AppSpace.s4,
-          child: DecoratedBox(
-            decoration: HatchDecoration(
-              colors,
-              borderRadius: BorderRadius.circular(AppSpace.s4),
+        child: MediaQuery.withNoTextScaling(
+          child: ConstrainedBox(
+            key: const Key('emptyBlank'),
+            constraints: BoxConstraints(
+              minWidth: em * blankEms,
+              minHeight: em * (style.height ?? 1) - AppSpace.s4,
             ),
-            child: hint == null
-                ? null
-                : Center(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        hint,
-                        style: AppType.caption.copyWith(color: colors.ink2),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.hiddenBox,
+                borderRadius: BorderRadius.circular(AppSpace.s8),
+              ),
+              child: hint == null
+                  ? null
+                  : Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpace.s4,
+                      ),
+                      child: Center(
+                        widthFactor: 1,
+                        heightFactor: 1,
+                        child: Text(
+                          keepWords(hint),
+                          textAlign: TextAlign.center,
+                          style: AppType.caption.copyWith(color: colors.ink),
+                        ),
                       ),
                     ),
-                  ),
+            ),
           ),
         ),
       );
@@ -489,7 +546,10 @@ class WholeCardView extends StatelessWidget {
     return TextSpan(
       text: ' ${keepWords(answer)} ',
       style: _look != _Look.card
-          ? TextStyle(background: AppHatch.paint(colors))
+          ? TextStyle(
+              backgroundColor: markOf(colors.hidden),
+              fontWeight: listed && strong ? FontWeight.w700 : null,
+            )
           : revealed
           ? TextStyle(backgroundColor: colors.brandTint)
           : TextStyle(
@@ -501,8 +561,8 @@ class WholeCardView extends StatelessWidget {
   }
 
   /// A photo on study's cards: drawn whole as [ImageBlockView] draws it,
-  /// each box on [AppHatch] over what it hides, and once [revealed] its
-  /// answer on the same hatch (#635).
+  /// each box filled over what it hides, and once [revealed] its answer on
+  /// [AppColors.hidden].
   Widget _studiedImage(BuildContext context, ImageContent image) {
     final colors = AppColors.of(context);
     return LayoutBuilder(
@@ -528,8 +588,11 @@ class WholeCardView extends StatelessWidget {
                     key: ValueKey(('studied box', box.id)),
                     rect: box.rectIn(size),
                     child: DecoratedBox(
-                      decoration: HatchDecoration(
-                        colors,
+                      decoration: BoxDecoration(
+                        color:
+                            revealed && (box.answer?.trim().isNotEmpty ?? false)
+                            ? colors.hidden
+                            : colors.hiddenBox,
                         borderRadius: BorderRadius.circular(AppSpace.s4),
                       ),
                       child: switch (box.answer) {
@@ -572,9 +635,22 @@ enum _Look { card, studied, listed }
 /// whatever its answer's length (#635).
 const blankEms = 2;
 
-/// An empty blank's box as measured: [blankEms] ideographic spaces, each an
-/// em wide, joined so no line breaks inside it.
-final _boxMeasure = List.filled(blankEms, '\u3000').join('\u2060');
+/// An empty blank's box as measured: ideographic spaces, each an em wide,
+/// joined so no line breaks inside it, [blankEms] of them, or as many as hold
+/// its [hint] at the smallest size a card's text takes.
+String _boxMeasure(String? hint) =>
+    List.filled(max(blankEms, _hintEms(hint)), '\u3000').join('\u2060');
+
+int _hintEms(String? hint) {
+  if (hint == null) return 0;
+  final painter = TextPainter(
+    text: TextSpan(text: hint, style: AppType.caption),
+    textDirection: TextDirection.ltr,
+  )..layout();
+  final width = painter.width + AppSpace.s4 * 2;
+  painter.dispose();
+  return (width / AppType.cardBody.fontSize!).ceil();
+}
 
 /// How long a card of [cells] reads before the reveal, in characters: what
 /// each 칸 shows, each empty blank counted as [blankEms], its box's width
@@ -603,13 +679,13 @@ int faceLength(List<Cell> cells) => [
 String boxedText(ClozeContent cloze) => markupPlain(
   markupEngine.parse(cloze.text),
   joined: true,
-  cloze: (_) => _boxMeasure,
+  cloze: (run) => _boxMeasure(run.hint),
 );
 
 /// A whole card's 칸 as the current card and the card preview draw them: in
 /// the largest of [cardSteps] from [style] at which its text fits a box
-/// [width] wide and [height] high, start-aligned at the last, past which the
-/// face scrolls ([CardScroll], ADR 0123).
+/// [width] wide and [height] high, past the last of which the face scrolls
+/// ([CardScroll], ADR 0123), centred up to [centredLines] (ADR 0339).
 class SteppedWholeCardView extends StatelessWidget {
   const SteppedWholeCardView(
     this.cells, {
@@ -638,7 +714,7 @@ class SteppedWholeCardView extends StatelessWidget {
           _ => describeContent(l10n, [block]),
         },
     ].join(' ');
-    final stepped = steppedStyle(
+    final (style: stepped, :align) = steppedStyle(
       TextSpan(text: keepWords(plain)),
       plain,
       steps: cardSteps(style),
@@ -653,7 +729,7 @@ class SteppedWholeCardView extends StatelessWidget {
       style: stepped,
       minFontSize: stepped.fontSize,
       width: width,
-      textAlign: cardAlign(stepped),
+      textAlign: align,
     );
   }
 }

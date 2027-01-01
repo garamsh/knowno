@@ -3,12 +3,12 @@ import 'package:flutter/material.dart' hide Card;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../deck/deck.dart';
 import 'study_coach.dart';
 import '../../design/app_button.dart';
 import '../../design/app_chip.dart';
+import '../../design/app_icon.dart';
 import '../../design/theme.dart';
 import '../../l10n/app_localizations.dart';
 import 'rust/api/engine.dart';
@@ -39,6 +39,7 @@ class CurrentCard extends StatefulWidget {
     this.demo,
     this.demoProgress = 0,
     this.coach,
+    this.next = false,
   });
 
   final Card card;
@@ -54,6 +55,10 @@ class CurrentCard extends StatefulWidget {
   final Answer? demo;
   final double demoProgress;
   final Widget? coach;
+
+  /// Whether another card is left after this one, which shows its blank edge
+  /// behind it (ADR 0339).
+  final bool next;
 
   @override
   State<CurrentCard> createState() => _CurrentCardState();
@@ -157,52 +162,95 @@ class _CurrentCardState extends State<CurrentCard>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          child: Semantics(
-            container: true,
-            label: l10n.currentCardSemantics(
-              spokenCells(l10n, drawnCellsOf(widget.card), revealed: false),
-            ),
-            customSemanticsActions: {
-              CustomSemanticsAction(label: l10n.know): () =>
-                  _commit(Answer.know),
-              CustomSemanticsAction(label: l10n.dontKnow): () =>
-                  _commit(Answer.dontKnow),
-              if (_sound case final sound?)
-                CustomSemanticsAction(label: l10n.playAudio): () =>
-                    playAudio(context, sound),
-            },
-            excludeSemantics: true,
-            child: GestureDetector(
-              // The card follows the finger from where it touched down.
-              dragStartBehavior: DragStartBehavior.down,
-              onHorizontalDragStart: (_) => widget.onDragStart?.call(),
-              onHorizontalDragUpdate: _onDragUpdate,
-              onHorizontalDragEnd: _onDragEnd,
-              onHorizontalDragCancel: _springBack,
-              child: AnimatedBuilder(
-                animation: _drag,
-                builder: (context, child) => Transform.translate(
-                  offset: Offset(_drag.value, 0),
-                  child: Transform.rotate(
-                    angle: _drag.value * StudyStyle.tiltPerPixel,
-                    child: _DragFeedback(offset: _drag.value, child: child!),
-                  ),
+          // Its content says nothing of the height the card asks for.
+          child: SizedBox(
+            height: StudyStyle.currentMinHeight,
+            child: Semantics(
+              container: true,
+              label: l10n.currentCardSemantics(
+                spokenCells(l10n, drawnCellsOf(widget.card), revealed: false),
+              ),
+              customSemanticsActions: {
+                CustomSemanticsAction(label: l10n.know): () =>
+                    _commit(Answer.know),
+                CustomSemanticsAction(label: l10n.dontKnow): () =>
+                    _commit(Answer.dontKnow),
+                if (_sound case final sound?)
+                  CustomSemanticsAction(label: l10n.playAudio): () =>
+                      playAudio(context, sound),
+              },
+              excludeSemantics: true,
+              child: GestureDetector(
+                // The card follows the finger from where it touched down.
+                dragStartBehavior: DragStartBehavior.down,
+                onHorizontalDragStart: (_) => widget.onDragStart?.call(),
+                onHorizontalDragUpdate: _onDragUpdate,
+                onHorizontalDragEnd: _onDragEnd,
+                onHorizontalDragCancel: _springBack,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  fit: StackFit.expand,
+                  children: [
+                    if (widget.next)
+                      const Positioned(
+                        left: StudyStyle.nextInset,
+                        right: StudyStyle.nextInset,
+                        top: StudyStyle.nextDrop,
+                        bottom: -StudyStyle.nextDrop,
+                        child: _NextCard(key: Key('nextCard')),
+                      ),
+                    AnimatedBuilder(
+                      animation: _drag,
+                      builder: (context, child) => Transform.translate(
+                        offset: Offset(_drag.value, 0),
+                        child: Transform.rotate(
+                          angle: _drag.value * StudyStyle.tiltPerPixel,
+                          child: _DragFeedback(
+                            offset: _drag.value,
+                            child: child!,
+                          ),
+                        ),
+                      ),
+                      child: switch (widget.demo) {
+                        final answer? => _Demo(
+                          answer: answer,
+                          progress: widget.demoProgress,
+                          child: CardFace.of(widget.card),
+                        ),
+                        null => CardFace.of(widget.card),
+                      },
+                    ),
+                  ],
                 ),
-                child: switch (widget.demo) {
-                  final answer? => _Demo(
-                    answer: answer,
-                    progress: widget.demoProgress,
-                    child: CardFace.of(widget.card),
-                  ),
-                  null => CardFace.of(widget.card),
-                },
               ),
             ),
           ),
         ),
-        const SizedBox(height: StudyStyle.guideGap),
-        widget.coach ?? _GuideButton(onGuide: widget.onGuide),
+        SizedBox(
+          height: widget.coach == null
+              ? StudyStyle.guideGap
+              : StudyStyle.coachGap,
+        ),
+        widget.coach ?? GuideButton(onGuide: widget.onGuide),
       ],
+    );
+  }
+}
+
+/// The card after the current one, behind it: a blank card on its edge. What it
+/// holds is neither read nor drawn.
+class _NextCard extends StatelessWidget {
+  const _NextCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(StudyStyle.cardRadius),
+        boxShadow: StudyStyle.currentShadow(colors),
+      ),
     );
   }
 }
@@ -230,7 +278,7 @@ class _Demo extends StatelessWidget {
         1.0,
         colors.tintGreen,
         colors.onKnowTint,
-        LucideIcons.check,
+        AppGlyph.check,
         l10n.know,
         Alignment.centerLeft,
       ),
@@ -238,7 +286,7 @@ class _Demo extends StatelessWidget {
         -1.0,
         colors.tintRed,
         colors.onDontKnowTint,
-        LucideIcons.x,
+        AppGlyph.close,
         l10n.dontKnow,
         Alignment.centerRight,
       ),
@@ -265,7 +313,7 @@ class _Demo extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       spacing: AppSpace.s8,
                       children: [
-                        Icon(icon, size: AppSize.smallIcon, color: text),
+                        AppIcon(icon, size: AppSize.smallIcon, color: text),
                         Text(
                           label,
                           style: AppType.secondary.copyWith(
@@ -306,8 +354,8 @@ class _Demo extends StatelessWidget {
 }
 
 /// "안내 다시 보기", alone and centred under the card: the coach again.
-class _GuideButton extends StatelessWidget {
-  const _GuideButton({required this.onGuide});
+class GuideButton extends StatelessWidget {
+  const GuideButton({super.key, required this.onGuide});
 
   final VoidCallback onGuide;
 
@@ -317,6 +365,7 @@ class _GuideButton extends StatelessWidget {
     return Center(
       child: AppButton(
         label: l10n.studyCoachReplay,
+        glyph: AppGlyph.question,
         variant: AppButtonVariant.faint,
         onPressed: onGuide,
       ),
@@ -382,7 +431,7 @@ class _DragFeedback extends StatelessWidget {
 /// sizes at which it fits, from the one its length starts at
 /// ([StudyStyle.frontStart]), scrolling inside where it is taller than the
 /// card at the last (ADR 0123, #635); a whole card's 칸, [cells], in place,
-/// unrevealed, each blank a box on the hatch. The card editor's preview
+/// unrevealed, each blank an empty box. The card editor's preview
 /// draws it too (ADR 0168).
 class CardFace extends StatelessWidget {
   const CardFace({super.key, required this.cells, required this.front});

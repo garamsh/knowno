@@ -4,8 +4,14 @@ import '../../database/database.dart';
 import 'failure.dart';
 import 'model.dart';
 import 'rust/api/engine.dart';
-import 'rust/api/engine.dart' as engine show reshowAt, retrievability, schedule;
+import 'rust/api/engine.dart'
+    as engine
+    show repeatAt, retrievability, schedule, studyAhead;
 import 'rust/frb_generated.dart';
+
+/// A card once a study day ahead is over: its [state], whether it was [missed]
+/// at its first answer of the day, and the [answers] the day took for it.
+typedef StudiedCard = ({CardState state, bool missed, int answers});
 
 /// Schedules reviews with the Rust engine.
 ///
@@ -46,21 +52,23 @@ class Scheduler {
     ];
   }
 
-  /// When a card missed at the last of [answers] is shown again the same day:
-  /// once its recall falls to the level the engine sets. [before] is its state
-  /// before them, null for a new card, and [answers], each with its time, are
-  /// those given since, in the order given; with none, [before] holds the miss.
+  /// When a card is shown again in the study day from [dayStart], inclusive, to
+  /// [dayEnd], exclusive, after [answers], those given since [before], its state
+  /// before them, in the order given. [before] is null for a new card, and when
+  /// [answers] are every answer to the card.
   ///
-  /// Null when the account's latest of [models] is FSRS-6, which counts whole
-  /// days. The engine counts time in whole seconds, so each time is truncated.
-  /// An answer the device dated before the one ahead of it, its clock set back,
-  /// is taken at once after that one, and the wait still counts from its own
-  /// time.
-  DateTime? reshowAt(
+  /// Null when it is not shown again in the day, and when the account's latest
+  /// of [models] is FSRS-6, which counts whole days. The engine counts time in
+  /// whole seconds, so each time is truncated. An answer the device dated before
+  /// the one ahead of it, its clock set back, is taken at once after that one,
+  /// and the wait still counts from its own time.
+  DayRepeat? repeatAt(
     CardState? before,
-    List<({Answer answer, DateTime at})> answers,
-    List<ScheduleModelRow> models,
-  ) {
+    List<GivenAnswer> answers,
+    List<ScheduleModelRow> models, {
+    required DateTime dayStart,
+    required DateTime dayEnd,
+  }) {
     var last = before == null ? null : _toSeconds(before.lastReview);
     final reviews = <ReviewRecord>[];
     for (final (:answer, :at) in answers) {
@@ -68,19 +76,27 @@ class Scheduler {
       last = last == null ? seconds : max(last, seconds);
       reviews.add(ReviewRecord(answer: answer, at: last));
     }
-    final int? shown;
+    if (last == null || answers.isEmpty) return null;
+    final Repeat? repeat;
     try {
-      shown = engine.reshowAt(
+      repeat = engine.repeatAt(
         before: before == null ? null : _parts(before),
         answers: reviews,
-        model: _latest(models),
+        // The last answer counts in the day whatever its time: a session goes on
+        // in the day it opened in, and its clock may be set back.
+        dayStart: min(_toSeconds(dayStart), last),
+        dayEnd: max(_toSeconds(dayEnd), last + 1),
+        model: latestModel(models),
       );
     } on EngineError catch (cause, stackTrace) {
       Error.throwWithStackTrace(SchedulingFailure(cause), stackTrace);
     }
-    if (shown == null || last == null) return null;
-    final missed = answers.isEmpty ? last : _toSeconds(answers.last.at);
-    return _fromSeconds(missed + shown - last);
+    if (repeat == null) return null;
+    return (
+      at: _fromSeconds(_toSeconds(answers.last.at) + repeat.at - last),
+      known: repeat.known,
+      early: repeat.early,
+    );
   }
 
   /// The probability of recall at [at] of a card in [state]. The engine
@@ -96,9 +112,51 @@ class Scheduler {
     final schedule = await _refusable(
       () => engine.schedule(history: history, changes: changes),
     );
-    if (schedule == null) return null;
-    final due = _fromSeconds(schedule.due);
-    return switch (schedule.memory) {
+    return schedule == null ? null : _state(schedule.memory, schedule.due);
+  }
+
+  /// Studies [cards], each its state or null for a new one, through a study day
+  /// ahead under [model], and returns each as the day is expected to leave it,
+  /// in the order given: first answered at [at] and done [until], in the day
+  /// that ends at [dayEnd], with the share [misses] of them missed at first.
+  /// [before] is how many cards of the kind the days ahead took before.
+  Future<List<StudiedCard>> studyAhead(
+    List<CardState?> cards,
+    Model model, {
+    required DateTime at,
+    required DateTime until,
+    required DateTime dayEnd,
+    required double misses,
+    required int before,
+  }) async {
+    final studied = await _refusable(
+      () => engine.studyAhead(
+        cards: [
+          for (final state in cards) state == null ? null : _parts(state),
+        ],
+        day: DayAhead(
+          at: _toSeconds(at),
+          until: _toSeconds(until),
+          end: _toSeconds(dayEnd),
+          misses: misses,
+          before: before,
+        ),
+        model: model,
+      ),
+    );
+    return [
+      for (final card in studied)
+        (
+          state: _state(card.memory, card.due),
+          missed: card.missed,
+          answers: card.answers,
+        ),
+    ];
+  }
+
+  CardState _state(MemoryParts memory, int dueSeconds) {
+    final due = _fromSeconds(dueSeconds);
+    return switch (memory) {
       MemoryParts_Fsrs6(
         :final stability,
         :final difficulty,
@@ -165,7 +223,7 @@ Model _model(ScheduleModelRow row) => switch (row.model) {
 };
 
 /// The model the account runs now: the latest of [models], or FSRS-7 with none.
-Model _latest(List<ScheduleModelRow> models) => models.isEmpty
+Model latestModel(List<ScheduleModelRow> models) => models.isEmpty
     ? Model.fsrs7
     : _model(models.reduce((a, b) => b.since.isBefore(a.since) ? a : b));
 

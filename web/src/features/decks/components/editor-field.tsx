@@ -25,12 +25,12 @@ const chipShape =
   "pressable relative h-8 min-w-tap-target rounded-chip border px-3 text-secondary before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-[''] disabled:opacity-40";
 /** A chip's classes while it is off: outlined on the surface. */
 export const chip = `${chipShape} border-outline bg-surface`;
-/** A chip's classes while it is on: an ink outline on the brand tint. */
-export const chipOn = `${chipShape} border-ink bg-brand-tint`;
+/** A chip's classes while it is on: the accent's outline on the brand tint. */
+export const chipOn = `${chipShape} border-accent bg-brand-tint`;
 
 /**
  * A field that grows with its text and tints each of [marks] in it as a blank, as the phone's line
- * draws its blanks: the text sits in a textarea over a copy that draws the tint. An empty blank,
+ * draws its blanks, with no outline of its own but the caret (ADR 0349): the text sits in a textarea over a copy that draws the tint. An empty blank,
  * the mark of no width, is a short underline where the caret stands, which moves no text. A table's
  * [shape] "cell" takes the cell's padding in place of the field's; a field is [lines] tall at least.
  */
@@ -102,7 +102,7 @@ export function Field({
         onSelect={read}
         onKeyDown={keyDown}
         onPaste={paste}
-        className={`absolute inset-0 size-full resize-none overflow-hidden rounded-field bg-transparent ${box} placeholder:text-muted focus:outline-2 focus:-outline-offset-2 focus:outline-ink`}
+        className={`absolute inset-0 size-full resize-none overflow-hidden rounded-field bg-transparent ${box} placeholder:text-muted focus:outline-none`}
       />
     </div>
   );

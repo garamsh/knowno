@@ -4,6 +4,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/home/src/deck_screen.dart';
 
+import 'package:knowno/design/raised_icon_button.dart';
+
 import '../app_fonts.dart';
 import '../word_breaks.dart';
 import 'deck_screens.dart';
@@ -15,8 +17,8 @@ void main() {
   for (final scale in [1.0, 3.12]) {
     testWidgets(
       'on a 390 wide phone at text scale $scale, in the bundled fonts, a long '
-      'name keeps two lines under the bar, its end elided, and + 카드 추가 '
-      'keeps its words',
+      'name keeps two lines beside the back arrow, its end elided, and is read '
+      'whole',
       (tester) async {
         tester.platformDispatcher.textScaleFactorTestValue = scale;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -43,26 +45,18 @@ void main() {
         )..layout();
         addTearDown(line.dispose);
         expect(name.size.height, moreOrLessEquals(line.height * 2));
+        final title = tester.getRect(shownText(long));
         expect(
-          tester.getRect(shownText(long)).top,
-          greaterThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom),
+          title.left,
+          greaterThanOrEqualTo(tester.getRect(find.byType(BackButton)).right),
         );
-        final add = find.descendant(
-          of: find.byType(AppBar),
-          matching: shownText('카드 추가'),
+        expect(
+          title.right,
+          lessThanOrEqualTo(
+            tester.getRect(find.byType(RaisedIconButton).first).left,
+          ),
         );
-        expect(add, findsOneWidget);
-        // Its label whole, on one line.
-        final label = tester.renderObject<RenderParagraph>(
-          find.descendant(of: add, matching: find.byType(RichText)),
-        );
-        final whole = TextPainter(
-          text: label.text,
-          textDirection: TextDirection.ltr,
-          textScaler: label.textScaler,
-        )..layout();
-        addTearDown(whole.dispose);
-        expect(label.size, whole.size);
+        expect(find.bySemanticsLabel(long), findsOneWidget);
         await screens.close();
       },
     );

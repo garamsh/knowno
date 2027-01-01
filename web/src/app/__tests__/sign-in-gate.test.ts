@@ -7,13 +7,24 @@ import { NextRequest } from "next/server";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { config, proxy } from "@/proxy";
+import { adminReturnPath } from "@/supabase/admin-return";
 import { supabaseUnreachable } from "@/testing/mocks/handlers";
 import { server } from "@/testing/mocks/server";
-import { signedInCookies } from "@/testing/session";
+import { connectedProgramCookies, signedInCookies } from "@/testing/session";
 
-/** `/`, which a visitor with no session opens as the intro page, and where that page lives (ADR 0307). */
+/** `/`, which a visitor with no session opens as the intro page, and where that page lives (ADR 0383). */
 const introRoutes = ["/", "/intro"];
-const publicRoutes = ["/login", "/auth/callback", "/terms", "/privacy", "/api/health"];
+const publicRoutes = [
+  "/login",
+  "/auth/callback",
+  "/terms",
+  "/privacy",
+  "/terms/2027-01-04",
+  "/privacy/2027-01-04",
+  "/terms/2026-11-30",
+  "/privacy/2026-12-22",
+  "/api/health",
+];
 
 /** Every URL the app routes: one per page.tsx or route.ts under src/app. */
 function appRoutes(): string[] {
@@ -85,9 +96,16 @@ const isAdminRoute = (route: string) => route === "/admin" || route.startsWith("
 const adminRoutes = routes.filter(isAdminRoute);
 /**
  * Routes outside the proxy's matcher that refuse a signed-out visitor themselves: 말랑이's
- * messages and photo job polls answer 401 (`features/assistant/__tests__/assistant-server.test.ts`).
+ * messages and photo job polls answer 401 (`features/assistant/__tests__/assistant-server.test.ts`),
+ * and so do the reading of a photo and the refining of its cards
+ * (`features/decks/__tests__/photo-routes.test.ts`).
  */
-const selfGatedRoutes = ["/api/assistant", "/api/assistant/jobs/[id]"];
+const selfGatedRoutes = [
+  "/api/assistant",
+  "/api/assistant/jobs/[id]",
+  "/api/photo-cards",
+  "/api/photo-cards/refine",
+];
 const gatedRoutes = [
   ...routes.filter(
     (route) =>
@@ -136,6 +154,19 @@ describe("the sign-in gate", () => {
   it("sends a visitor whose session Supabase rejects to /login", async () => {
     const rejected = signedIn.map(({ name }) => ({ name, value: "base64-e30" }));
     expect((await visit("/", rejected)).location).toBe("http://localhost:3000/login");
+  });
+
+  it("sends a session made of a connected program's token to /login, on both hosts", async () => {
+    const connected = await connectedProgramCookies();
+    for (const route of gatedRoutes) {
+      expect((await visit(route, connected)).location, route).toBe("http://localhost:3000/login");
+    }
+    const own = new NextRequest(served).nextUrl.origin;
+    for (const path of adminPaths.filter((path) => path !== "/login")) {
+      expect((await visit(path, connected, adminHost)).location, path).toBe(`${own}/login`);
+      // Control: the user's own session opens the same page.
+      expect((await visit(path, signedIn, adminHost)).location, path).toBeNull();
+    }
   });
 
   it("keeps a signed-in visitor on the page while Supabase is unreachable", async () => {
@@ -249,6 +280,63 @@ describe("the admin host", () => {
   let signedIn: Cookie[];
   beforeAll(async () => {
     signedIn = await signedInCookies();
+  });
+
+  /** The cookie the admin's "다시 로그인" keeps its page in. */
+  const returnCookie = "knowno-admin-return";
+
+  it("opens the page an admin left to sign in again, once sign-in lands on /", async () => {
+    // As for /login below, the server's own address, which Next.js sends as a relative path.
+    const own = new NextRequest(served).nextUrl.origin;
+    for (const left of [
+      "/users/0f8fad5b-d9cb-469f-a165-70867728950e",
+      "/users?user=0f8fad5b-d9cb-469f-a165-70867728950e&sort=studied",
+      "/keys?secret=knowno_store_api_key",
+      "/reports?view=settings",
+    ]) {
+      const cookies = [...signedIn, { name: returnCookie, value: left }];
+      const { response } = await respond("/", cookies, adminHost);
+      expect(response?.headers.get("location"), left).toBe(`${own}${left}`);
+      expect(response?.cookies.get(returnCookie)?.value, left).toBe("");
+    }
+    // Signed out, it waits for the sign-in.
+    const waiting = [{ name: returnCookie, value: "/keys" }];
+    expect((await visit("/", waiting, adminHost)).location).toBe(`${own}/login`);
+    // Control: another page than / stays where it is.
+    const { response } = await respond("/plans", [...signedIn, ...waiting], adminHost);
+    expect(response?.headers.get("location")).toBeNull();
+    // The service's host does not read it.
+    expect((await visit("/", [...signedIn, ...waiting])).location).toBeNull();
+  });
+
+  it("returns to no address but the admin pages that ask for a sign-in", async () => {
+    for (const value of [
+      "https://example.com/users",
+      "//example.com/users",
+      "/\\example.com",
+      `${service}/users`,
+      `${adminHost}/users`,
+      "/oauth/consent?authorization_id=abc",
+      "/decks",
+      "/login",
+      "/admin/users",
+      "/users/../oauth/consent",
+      "/users/not-an-id",
+      "/users?user=someone@example.com",
+      "/users?q=%40",
+      "/keys?next=//example.com",
+      "/keys#x",
+      "keys",
+      `/keys?key=${"a".repeat(300)}`,
+    ]) {
+      expect(adminReturnPath(value), value).toBeNull();
+      const cookies = [...signedIn, { name: returnCookie, value }];
+      const { response } = await respond("/", cookies, adminHost);
+      expect(response?.headers.get("location"), value).toBeNull();
+    }
+    expect(adminReturnPath(undefined)).toBeNull();
+    // Control: an admin page is accepted.
+    expect(adminReturnPath("/keys")).toBe("/keys");
   });
 
   it("moves every admin route of the service's host, signed in or out, permanently to the same path there", async () => {
@@ -390,6 +478,7 @@ describe("the admin host", () => {
       "/favicon.svg",
       "/brand/knowno-happy.svg",
       "/google/g-mark-dark.png",
+      "/pdfjs/6.5.438/cmaps/KSCms-UHC-H.bcmap",
       "/manifest.webmanifest",
     ]) {
       expect((await respond(file)).matched, file).toBe(false);

@@ -9,7 +9,9 @@ The voice every string on the phone and the web is written in, the one term per 
 Every string is written as one writer would write it ([ADR 0024](../adr/0024-one-voice-and-a-sheet-action-rule.md)).
 
 - Korean, in `app/lib/l10n/app_ko.arb`, is 해요체 throughout: plain, short, and consistent in its sentence endings ("아직 노트가 없어요.", "카드 3장을 만들었어요"). No sentence ends in 합쇼체 ("…ㅂ니다", "…ㅂ니까"); `app/test/l10n/voice_test.dart` fails on one.
-- The web's intro page alone is in 합쇼체, as the owner approved it ([ADR 0307](../adr/0307-open-the-intro-page-at-the-root-to-a-visitor-with-no-session-through-the-proxy.md), [`web-intro.md`](../web-intro.md)); every screen past it is 해요체.
+- The web's intro page alone is in 합쇼체, as the owner approved it ([ADR 0383](../adr/0383-open-the-intro-page-at-the-root-to-a-visitor-with-no-session-through-the-proxy.md), [`web-intro.md`](../web-intro.md)); every screen past it is 해요체.
+- The web's terms of service and privacy policy are the exception, in 합쇼체 ([`web-legal.md`](../web-legal.md) §Documents).
+- A count of cards or of people past a thousand has a comma, "1,200장".
 - A label or a button names its action ("로그아웃", "그래도 추가").
 - English, in `app_en.arb`, matches it in tone: plain, second person, no exclamation marks.
 
@@ -33,7 +35,7 @@ One term per concept, in every string on the phone and the web (#446) ([ADR 0118
 | A card's grade, 안다 or 모른다 | 응답, answering it 응답하다; in English Response | |
 | The mark before a meaning | 라벨 (#447) | 품사, 품사 표시 |
 | The sound block | 소리 | 음성 |
-| The settings screen | 설정, its first section 계정 | 계정, as its title |
+| The settings screen | 설정, the page on the account 계정 | 계정, as its title |
 | Public decks, and copying one | 공개 노트, 가져오기 | 둘러보기 or 복사, in a sentence |
 | Counting cards and photos | 장 | 개 |
 
@@ -58,7 +60,7 @@ One sentence form per role.
 | An undo bar's message | what went, in -했어요, no period; its action "되돌리기" ([ADR 0174](../adr/0174-undo-every-delete-in-the-card-editor-focus-what-an-add-makes-and-show-what-a-refused-save-refuses.md)) | 칸을 삭제했어요 |
 | A section label | a noun | 계정 · 학습 · 화면 · 카드 |
 
-The study buttons are "시작" on 홈, "학습하기" once the day is done, "이어서 하기" on the completion sheet, and "이 노트 학습 · n장" on the deck screen ([ADR 0150](../adr/0150-open-on-a-home-of-today-on-the-hero-with-the-notes-in-a-drawer-keep-the-menu-on-a-note-and-make-a-note-on-a-full-screen.md), [ADR 0120](../adr/0120-state-today-s-progress-once-put-every-study-button-in-its-card-name-the-record-plainly-and-draw-photo-import-s-bar-checks-and-moves-as-the-other-screens-do.md)).
+The study buttons are "학습하기" on 홈, "이 노트 학습" on the deck screen and "이어서 학습하기" where a session stops to say something ([ADR 0366](../adr/0366-set-each-day-s-goal-from-the-user-s-own-amount-and-study-on-past-it-with-no-daily-minutes.md)); the web's are "시작", "학습하기" once the day is done, "이어서 학습" and "이 노트 학습 · n장" ([ADR 0150](../adr/0150-open-on-a-home-of-today-on-the-hero-with-the-notes-in-a-drawer-keep-the-menu-on-a-note-and-make-a-note-on-a-full-screen.md), [ADR 0120](../adr/0120-state-today-s-progress-once-put-every-study-button-in-its-card-name-the-record-plainly-and-draw-photo-import-s-bar-checks-and-moves-as-the-other-screens-do.md)).
 
 ## Rationale
 

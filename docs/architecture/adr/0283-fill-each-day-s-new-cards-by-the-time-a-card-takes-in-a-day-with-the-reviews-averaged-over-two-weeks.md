@@ -1,6 +1,6 @@
 # ADR 0283: Fill each day's new cards by the time a card takes in a day, with the reviews averaged over two weeks
 
-> Status: accepted
+> Status: accepted; its time of a card, the defaults of it and the time of past review cards superseded by ADR-0335; its number of new cards a day superseded by ADR-0366
 > Date: 2026-12-27
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

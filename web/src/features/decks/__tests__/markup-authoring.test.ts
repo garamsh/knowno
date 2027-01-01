@@ -91,6 +91,17 @@ describe("a 빈칸 문장 the editor saves", () => {
     expect(cellProblem({ ...draft, source: "\\{\\{c1\\:\\:a\\}\\}" })).not.toBeNull();
   });
 
+  it("says a blank with no text needs one, beside a filled blank or alone", () => {
+    const draft = (source: string): CellDraft => ({ kind: "anki", id: "c", source });
+
+    for (const empty of ["{{c1::Paris}} is {{c2::}}", "{{c1:: }}", "{{c1::::city}} is big"]) {
+      expect(cellProblem(draft(empty)), empty).toBe("빈칸에 내용을 넣어 주세요");
+      expect(builtCells([draft(empty)]).cells).toBeNull();
+    }
+    // Control: the same braces in code are text, as the engine reads them.
+    expect(cellProblem(draft("{{c1::Paris}} is `{{c2::}}`"))).toBeNull();
+  });
+
   it("opens a stored version 2 as its text", () => {
     expect(opened({ type: "cloze", v: 2, id: "c", payload: { text: "{{c2::a}}" } })).toEqual({
       kind: "anki",

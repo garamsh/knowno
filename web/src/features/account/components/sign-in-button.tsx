@@ -1,9 +1,9 @@
 "use client";
 
-import { LoaderCircle } from "lucide-react";
 import Image from "next/image";
 import { useState } from "react";
 
+import { AppIcon } from "@/design/app-icon";
 import { createClient } from "@/supabase/browser";
 
 /**
@@ -61,11 +61,7 @@ export function SignInButton() {
       >
         {state === "pending" ? (
           // Progress takes the mark's place while the browser leaves for Google.
-          <LoaderCircle
-            aria-hidden
-            className="size-google-mark shrink-0 motion-safe:animate-spin"
-            strokeWidth={2}
-          />
+          <AppIcon name="reading" className="size-google-mark shrink-0" />
         ) : (
           <>
             <GoogleMark theme="light" />

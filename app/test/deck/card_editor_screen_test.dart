@@ -304,7 +304,7 @@ void main() {
         await tapVisible(screens, find.byTooltip(ko.blockMenu(1)));
         await screens.tap(find.text(ko.deleteBlock).last);
         await tapVisible(screens, find.bySemanticsLabel(ko.addBlock));
-        await screens.tap(find.text(ko.blockSenses).last);
+        await screens.tap(shownText(ko.blockSenses).last);
         await storeLabelPresets(tester, const [
           LabelPreset('명', '명사'),
           LabelPreset('동', '동사'),
@@ -875,8 +875,17 @@ void main() {
           of: find.byType(BottomSheet),
           matching: find.byType(AppButton),
         );
-        // Control: the finder reaches the sheet's actions.
-        expect(actions, findsNWidgets(2));
+        // The existing card's is the primary, last as in every sheet.
+        expect(
+          [
+            for (final action in tester.widgetList<AppButton>(actions))
+              (action.label, action.variant),
+          ],
+          [
+            ('Add anyway', AppButtonVariant.secondary),
+            ('Open existing card', AppButtonVariant.primary),
+          ],
+        );
         expect(
           find.descendant(
             of: find.byType(BottomSheet),
@@ -945,4 +954,107 @@ void main() {
       await again.close();
     },
   );
+
+  group('a card no deck holds yet', () {
+    /// Opens the editor on [cells]; the list holds what it closes with.
+    Future<(DeckScreens, List<Object?>)> openCells(
+      WidgetTester tester,
+      List<Cell> cells,
+    ) async {
+      final screens = await DeckScreens.open(tester);
+      final closed = <Object?>[];
+      await screens.push(
+        (_) => Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => closed.add(
+              await Navigator.of(context).push(
+                MaterialPageRoute<List<Cell>>(
+                  builder: (_) => CardEditorScreen.unsaved(
+                    cells: cells,
+                    preview: studyPreview,
+                  ),
+                ),
+              ),
+            ),
+            child: const Text('edit'),
+          ),
+        ),
+      );
+      await screens.tap(find.text('edit'));
+      return (screens, closed);
+    }
+
+    testWidgets("Save closes the editor with the card's 칸 and writes nothing", (
+      tester,
+    ) async {
+      final cloze = BlankCell(
+        decodeContent(
+          jsonEncode([
+            {
+              'type': 'cloze',
+              'v': 2,
+              'payload': {'text': '물은 {{c1::반투막}}을 지난다'},
+            },
+          ]),
+        ).single,
+      );
+      final (screens, closed) = await openCells(tester, [
+        cloze,
+        const TextCell(back: '삼투압'),
+      ]);
+      expect(find.text('Edit card'), findsOneWidget);
+      expect(find.text('French'), findsNothing);
+      expect(shownText('Delete card'), findsNothing);
+      expect(shownText('Save and next card'), findsNothing);
+
+      await typeBlock(tester, '용질이 많은 쪽으로', 2);
+      await screens.tap(shownText('Save'));
+
+      expect(closed, [
+        [cloze, const TextCell(back: '용질이 많은 쪽으로')],
+      ]);
+      expect(await _stored(screens), isEmpty);
+      await screens.close();
+    });
+
+    testWidgets('it is not saved while it breaks a rule of the frame, and a '
+        'close discards the edit', (tester) async {
+      final (screens, closed) = await openCells(tester, const [
+        TextCell(front: '가', back: '나'),
+      ]);
+      await typeBlock(tester, '', 1);
+      await screens.tap(shownText('Save'));
+      expect(closed, isEmpty);
+
+      await screens.tap(find.byTooltip('Close'));
+      await screens.tap(shownText('Discard'));
+      expect(closed, [null]);
+      await screens.close();
+    });
+
+    testWidgets('it adds no photo and no sound, whose files only a saved card '
+        'keeps', (tester) async {
+      final (screens, _) = await openCells(tester, const [
+        TextCell(front: '가', back: '나'),
+      ]);
+      // A pasted image link stays the text it is.
+      await typeBlock(tester, '', 1);
+      await typeBlock(tester, '![지도](https://example.test/map.png)', 1);
+      await tester.pumpAndSettle();
+      expect(shownText('Photo'), findsNothing);
+      expect(
+        tester
+            .widgetList<EditableText>(find.byType(EditableText))
+            .map((field) => field.controller.text),
+        contains(contains('example.test/map')),
+      );
+
+      await tester.ensureVisible(find.bySemanticsLabel('Add block'));
+      await screens.tap(find.bySemanticsLabel('Add block'));
+      expect(shownText('Table'), findsOneWidget);
+      expect(shownText('Photo'), findsNothing);
+      expect(shownText('Sound'), findsNothing);
+      await screens.close();
+    });
+  });
 }

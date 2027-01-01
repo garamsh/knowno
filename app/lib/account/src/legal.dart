@@ -4,11 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../design/app_button.dart';
+import '../../design/app_notice.dart';
 import '../../design/theme.dart';
 import '../../l10n/app_localizations.dart';
 
 /// Where the terms of service are published, on the web app.
 final termsOfServiceUrl = Uri.parse('https://knowno.app/terms');
+
+/// Where the terms say how a purchase is refunded.
+final refundTermsUrl = termsOfServiceUrl.replace(fragment: 'refund');
 
 /// Where the privacy policy is published, on the web app.
 final privacyPolicyUrl = Uri.parse('https://knowno.app/privacy');
@@ -35,7 +39,7 @@ Future<void> openLegalLink(BuildContext context, WidgetRef ref, Uri uri) async {
   final l10n = AppLocalizations.of(context);
   final opened = await ref.read(linkOpenerProvider)(uri);
   if (!opened) {
-    messenger.showSnackBar(SnackBar(content: Text(l10n.linkNotOpened)));
+    messenger.showSnackBar(AppNotice(l10n.linkNotOpened));
   }
 }
 

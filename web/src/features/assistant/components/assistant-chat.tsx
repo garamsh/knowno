@@ -1,9 +1,9 @@
 "use client";
 
-import { ArrowUp, ChevronLeft, ImagePlus, Square, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Fragment,
   type MouseEvent,
   type ReactNode,
   lazy,
@@ -13,20 +13,25 @@ import {
   useState,
 } from "react";
 
+import { AppIcon } from "@/design/app-icon";
 import type { MascotExpression } from "@/design/brand";
 import { buttonClass } from "@/design/button";
 import { Confirm } from "@/design/confirm";
 import { RowMenu } from "@/design/row-menu";
+import { leaveThen } from "@/design/use-back-entry";
 import { type AssistantClient, httpAssistantClient } from "../assistant-client";
 import {
   type AssistantTurn,
+  checkedCount,
   lastMessage,
   maxMessageLength,
   scrollKey,
+  type ShownProposal,
+  showsLast,
   type Turn,
 } from "../conversation";
 import { type Allowance, leftShare, type JobProgress, type SendRefusal } from "../protocol";
-import { maxPhotos, type Status, useAssistantChat } from "../use-assistant-chat";
+import { maxPhotos, type OpenProposal, type Status, useAssistantChat } from "../use-assistant-chat";
 import { Beside, EmptyChat, Typing } from "./malangi-profile";
 import { formatNames, ProposalView } from "./proposal-view";
 
@@ -59,15 +64,23 @@ const endingNotices = {
   limit: "할 일이 많아 여기서 멈췄어요. 다시 시도해 주세요.",
 } as const;
 
-/** Whether a reply has anything to draw: a turn without it takes no part in a run (ADR 0250). */
-function drawsAnything(turn: AssistantTurn): boolean {
+/** The photo job [turn] draws: none still reading in the [past] chat, which asks after none. */
+function jobDrawn(turn: AssistantTurn, past: boolean): JobProgress | null {
+  return past && turn.job?.state === "running" ? null : turn.job;
+}
+
+/**
+ * Whether a reply has anything to draw: a turn without it takes no part in a run (ADR 0250). The
+ * [past] chat tells no ending.
+ */
+function drawsAnything(turn: AssistantTurn, past: boolean): boolean {
   return (
     turn.text !== "" ||
-    turn.job !== null ||
+    jobDrawn(turn, past) !== null ||
     turn.citations.length > 0 ||
     turn.proposals.length > 0 ||
     turn.choice !== null ||
-    (turn.ending !== null && turn.ending !== "ok")
+    (!past && turn.ending !== null && turn.ending !== "ok")
   );
 }
 
@@ -91,18 +104,23 @@ function faceOf(status: Status, last: Turn | undefined): MascotExpression {
  * as the phone's chat does; from 1024 px it sits beside the side menu (ADR 0200). [owner] is the
  * account signed in; [allowance] is the day's tokens as the page read them; [client] stands in for
  * the assistant in tests.
+ *
+ * [past], it is "지난 대화" (ADR 0313): the turns as they were, each proposal not added with its
+ * "n장 추가" under it, and "대화 지우기", which leads back to 설정; nothing in it sends a message.
  */
 export function AssistantChat({
   owner,
   allowance: readAllowance,
   client = httpAssistantClient,
+  past = false,
 }: {
   owner: string;
   allowance: Allowance | null;
   client?: AssistantClient;
+  past?: boolean;
 }) {
   const router = useRouter();
-  const chat = useAssistantChat(client, owner, readAllowance);
+  const chat = useAssistantChat(client, owner, readAllowance, past);
   const {
     hydrated,
     turns,
@@ -119,6 +137,8 @@ export function AssistantChat({
     pickFailed,
   } = chat;
   const [clearing, setClearing] = useState(false);
+  // The proposal last asked to be added in the past chat, whose failure is told by it.
+  const [adding, setAdding] = useState<string | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const following = useRef(true);
 
@@ -155,11 +175,11 @@ export function AssistantChat({
     if (element && following.current && restored.current) element.scrollTop = element.scrollHeight;
   }, [turns]);
 
-  if (!hydrated) return <ChatFrame allowance={allowance} />;
+  if (!hydrated) return <ChatFrame past={past} allowance={allowance} />;
 
   const last = lastMessage(turns);
-  const openCount = open?.count ?? 0;
   const canSend = (draft.trim() !== "" || staged.length > 0) && !busy;
+  const attachOff = busy || staged.length >= maxPhotos;
 
   // A run of 말랑이's turns shows its profile and name once, on its first item; a message the chat
   // sent itself does not end a run (ADR 0250).
@@ -168,7 +188,7 @@ export function AssistantChat({
   for (const turn of turns) {
     if (turn.role === "user" && !turn.auto) inRun = false;
     else if (turn.role === "context") inRun = false;
-    else if (turn.role === "assistant" && drawsAnything(turn)) {
+    else if (turn.role === "assistant" && drawsAnything(turn, past)) {
       if (!inRun) starts.add(turn.id);
       inRun = true;
     }
@@ -187,8 +207,15 @@ export function AssistantChat({
   const faceFor = (profile: string): MascotExpression =>
     profile === lastProfile ? face : "thinking";
 
+  // What a proposal of the past chat not yet added offers under it; null once a later turn shows it again.
+  const toAdd = (turn: AssistantTurn, shown: ShownProposal): OpenProposal | null =>
+    past && !shown.added && showsLast(turns, turn, shown.proposal.id)
+      ? { turnId: turn.id, shown, count: checkedCount(shown) }
+      : null;
+
   return (
     <ChatFrame
+      past={past}
       allowance={allowance}
       onBack={(event) => {
         // Back where the page before is this site's; the link to 홈 otherwise, or in a new tab.
@@ -224,7 +251,14 @@ export function AssistantChat({
           aria-label="대화"
           className="mx-auto flex w-full max-w-study flex-col gap-4 px-gutter py-4"
         >
-          {last === undefined && <EmptyChat face={faceFor(emptyProfile)} />}
+          {last === undefined &&
+            (past ? (
+              <li className="py-10 text-center text-body break-keep text-muted">
+                지난 대화가 없어요.
+              </li>
+            ) : (
+              <EmptyChat face={faceFor(emptyProfile)} />
+            ))}
           {turns.map((turn) =>
             turn.role === "context" ? (
               <li key={turn.id} className="text-secondary text-center break-keep text-muted">
@@ -243,7 +277,7 @@ export function AssistantChat({
                   </p>
                 </li>
               )
-            ) : !drawsAnything(turn) ? null : (
+            ) : !drawsAnything(turn, past) ? null : (
               <Beside key={turn.id} face={starts.has(turn.id) ? faceFor(turn.id) : null}>
                 <div className="flex flex-col gap-3">
                   <span className="sr-only">말랑이: </span>
@@ -274,32 +308,56 @@ export function AssistantChat({
                       ))}
                     </ul>
                   )}
-                  {turn.job && (
+                  {jobDrawn(turn, past) && turn.job && (
                     <JobLine
                       job={turn.job}
                       failure={cancelFailure}
                       onCancel={() => void chat.cancelJob()}
                     />
                   )}
-                  {turn.proposals.map((one) => (
-                    <ProposalView
-                      key={one.proposal.id}
-                      shown={one}
-                      disabled={busy || turn.ending === null}
-                      onCheck={(groupId, ids) => {
-                        chat.check(turn.id, one.proposal.id, groupId, ids);
-                      }}
-                      onRemake={(group, format) => {
-                        chat.send(
-                          `${group.title} 부분은 ${formatNames[format]} 형식으로 다시 만들어 줘`,
-                        );
-                      }}
-                    />
-                  ))}
+                  {turn.proposals.map((one) => {
+                    const left = toAdd(turn, one);
+                    const asked = adding === one.proposal.id;
+                    return (
+                      <Fragment key={one.proposal.id}>
+                        <ProposalView
+                          shown={one}
+                          disabled={busy || turn.ending === null}
+                          onCheck={
+                            past && !left
+                              ? undefined
+                              : (groupId, ids) => {
+                                  chat.check(turn.id, one.proposal.id, groupId, ids);
+                                }
+                          }
+                          onRemake={
+                            past
+                              ? undefined
+                              : (group, format) => {
+                                  chat.send(
+                                    `${group.title} 부분은 ${formatNames[format]} 형식으로 다시 만들어 줘`,
+                                  );
+                                }
+                          }
+                        />
+                        {left && (
+                          <AddCards
+                            open={left}
+                            committing={committing}
+                            failure={asked ? commitFailure : null}
+                            onAdd={() => {
+                              setAdding(one.proposal.id);
+                              void chat.commit(left);
+                            }}
+                          />
+                        )}
+                      </Fragment>
+                    );
+                  })}
                   {turn.choice && (
                     <div className="flex flex-col gap-2">
                       <p className="text-body-strong break-keep">{turn.choice.prompt}</p>
-                      {turn === last && !busy && (
+                      {turn === last && !busy && !past && (
                         <div
                           role="group"
                           aria-label={turn.choice.prompt}
@@ -321,7 +379,7 @@ export function AssistantChat({
                       )}
                     </div>
                   )}
-                  {turn.ending && turn.ending !== "ok" && (
+                  {!past && turn.ending && turn.ending !== "ok" && (
                     <div className="flex flex-col items-start gap-2">
                       <p className="text-secondary break-keep text-muted">
                         {endingNotices[turn.ending]}
@@ -403,134 +461,129 @@ export function AssistantChat({
           )}
         </ol>
       </div>
-      <div className="mx-auto flex w-full max-w-study shrink-0 flex-col gap-2 px-gutter pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        {open && !busy && (
-          <div className="flex flex-col gap-1">
-            {commitFailure && (
-              <p role="alert" className="text-secondary break-keep text-dont-know-text">
-                {commitFailure}
-              </p>
-            )}
-            <button
-              type="button"
-              disabled={openCount === 0 || committing}
-              onClick={() => {
+      {!past && (
+        <div className="mx-auto flex w-full max-w-study shrink-0 flex-col gap-2 px-gutter pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          {open && !busy && (
+            <AddCards
+              open={open}
+              committing={committing}
+              failure={commitFailure}
+              onAdd={() => {
                 void chat.commit();
               }}
-              className={buttonClass("primary", "cta")}
+            />
+          )}
+          {status.kind === "refused" && status.refusal.kind === "rate_limited" ? null : (
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void chat.submit();
+              }}
+              className="flex flex-col gap-1 rounded-field bg-surface p-1 pl-4"
             >
-              {open.shown.proposal.kind === "changes"
-                ? `${String(openCount)}장 바꾸기`
-                : `${String(openCount)}장 추가`}
-            </button>
-          </div>
-        )}
-        {status.kind === "refused" && status.refusal.kind === "rate_limited" ? null : (
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              void chat.submit();
-            }}
-            className="flex flex-col gap-1 rounded-field bg-surface p-1 pl-4"
-          >
-            {(staged.length > 0 || pickFailed) && (
-              <div className="flex flex-col gap-1 pt-2 pr-3">
-                {pickFailed && (
-                  <p role="alert" className="text-secondary break-keep text-dont-know-text">
-                    사진을 가져오지 못했어요. 다시 시도해 주세요.
-                  </p>
-                )}
-                {staged.length > 0 && (
-                  <ul
-                    aria-label={`사진 ${String(staged.length)}장`}
-                    className="flex flex-wrap gap-2"
+              {(staged.length > 0 || pickFailed) && (
+                <div className="flex flex-col gap-1 pt-2 pr-3">
+                  {pickFailed && (
+                    <p role="alert" className="text-secondary break-keep text-dont-know-text">
+                      사진을 가져오지 못했어요. 다시 시도해 주세요.
+                    </p>
+                  )}
+                  {staged.length > 0 && (
+                    <ul
+                      aria-label={`사진 ${String(staged.length)}장`}
+                      className="flex flex-wrap gap-2"
+                    >
+                      {staged.map((photo) => (
+                        <li key={photo.id} className="relative">
+                          <span
+                            aria-hidden
+                            style={{ backgroundImage: `url("${photo.url}")` }}
+                            className="block size-14 rounded-row bg-cover bg-center"
+                          />
+                          <button
+                            type="button"
+                            aria-label="사진 삭제"
+                            onClick={() => {
+                              chat.unstage(photo);
+                            }}
+                            className="pressable absolute -top-3 -right-3 flex size-tap-target items-center justify-center"
+                          >
+                            <span className="flex size-6 items-center justify-center rounded-full bg-ink text-on-ink">
+                              <AppIcon name="close" className="size-4" />
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+              <div className="flex items-end gap-2">
+                <label className="pressable flex size-tap-target shrink-0 cursor-pointer items-center justify-center rounded-button text-ink focus-within:outline-2 focus-within:outline-ink">
+                  <AppIcon name="photo-add" className="size-5" oneColour={attachOff} />
+                  <input
+                    type="file"
+                    aria-label="사진 첨부"
+                    accept="image/jpeg,image/png,image/webp"
+                    multiple
+                    disabled={attachOff}
+                    onChange={(event) => {
+                      const chosen = Array.from(event.currentTarget.files ?? []);
+                      event.currentTarget.value = "";
+                      if (chosen.length > 0) void chat.attach(chosen);
+                    }}
+                    className="sr-only"
+                  />
+                </label>
+                <label htmlFor="assistant-message" className="sr-only">
+                  말랑이에게 보낼 메시지
+                </label>
+                <textarea
+                  id="assistant-message"
+                  rows={1}
+                  value={draft}
+                  maxLength={maxMessageLength}
+                  placeholder="말랑이에게 부탁해 보세요"
+                  onChange={(event) => {
+                    chat.setDraft(event.target.value);
+                  }}
+                  onKeyDown={(event) => {
+                    // Enter sends, Shift+Enter breaks the line; a Korean syllable being composed keeps its Enter.
+                    if (
+                      event.key === "Enter" &&
+                      !event.shiftKey &&
+                      !event.nativeEvent.isComposing
+                    ) {
+                      event.preventDefault();
+                      void chat.submit();
+                    }
+                  }}
+                  className="max-h-40 min-h-tap-target flex-1 resize-none bg-transparent py-2.5 text-body outline-none placeholder:text-muted"
+                />
+                {status.kind === "streaming" ? (
+                  <button
+                    type="button"
+                    aria-label="멈추기"
+                    onClick={chat.stop}
+                    className="pressable flex size-tap-target shrink-0 items-center justify-center rounded-button bg-ink text-on-ink"
                   >
-                    {staged.map((photo) => (
-                      <li key={photo.id} className="relative">
-                        <span
-                          aria-hidden
-                          style={{ backgroundImage: `url("${photo.url}")` }}
-                          className="block size-14 rounded-row bg-cover bg-center"
-                        />
-                        <button
-                          type="button"
-                          aria-label="사진 삭제"
-                          onClick={() => {
-                            chat.unstage(photo);
-                          }}
-                          className="pressable absolute -top-3 -right-3 flex size-tap-target items-center justify-center"
-                        >
-                          <span className="flex size-6 items-center justify-center rounded-full bg-ink text-on-ink">
-                            <X aria-hidden className="size-4" />
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
+                    <AppIcon name="stop" className="size-4" />
+                  </button>
+                ) : (
+                  <button
+                    type="submit"
+                    aria-label="보내기"
+                    disabled={!canSend}
+                    className="pressable flex size-tap-target shrink-0 items-center justify-center rounded-button bg-primary text-on-primary disabled:opacity-50"
+                  >
+                    <AppIcon name="send" className="size-5" />
+                  </button>
                 )}
               </div>
-            )}
-            <div className="flex items-end gap-2">
-              <label className="pressable flex size-tap-target shrink-0 cursor-pointer items-center justify-center rounded-button text-ink focus-within:outline-2 focus-within:outline-ink">
-                <ImagePlus aria-hidden className="size-5" />
-                <input
-                  type="file"
-                  aria-label="사진 첨부"
-                  accept="image/jpeg,image/png,image/webp"
-                  multiple
-                  disabled={busy || staged.length >= maxPhotos}
-                  onChange={(event) => {
-                    const chosen = Array.from(event.currentTarget.files ?? []);
-                    event.currentTarget.value = "";
-                    if (chosen.length > 0) void chat.attach(chosen);
-                  }}
-                  className="sr-only"
-                />
-              </label>
-              <label htmlFor="assistant-message" className="sr-only">
-                말랑이에게 보낼 메시지
-              </label>
-              <textarea
-                id="assistant-message"
-                rows={1}
-                value={draft}
-                maxLength={maxMessageLength}
-                placeholder="말랑이에게 부탁해 보세요"
-                onChange={(event) => {
-                  chat.setDraft(event.target.value);
-                }}
-                onKeyDown={(event) => {
-                  // Enter sends, Shift+Enter breaks the line; a Korean syllable being composed keeps its Enter.
-                  if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-                    event.preventDefault();
-                    void chat.submit();
-                  }
-                }}
-                className="max-h-40 min-h-tap-target flex-1 resize-none bg-transparent py-2.5 text-body outline-none placeholder:text-muted"
-              />
-              {status.kind === "streaming" ? (
-                <button
-                  type="button"
-                  aria-label="멈추기"
-                  onClick={chat.stop}
-                  className="pressable flex size-tap-target shrink-0 items-center justify-center rounded-button bg-ink text-on-ink"
-                >
-                  <Square aria-hidden className="size-4" />
-                </button>
-              ) : (
-                <button
-                  type="submit"
-                  aria-label="보내기"
-                  disabled={!canSend}
-                  className="pressable flex size-tap-target shrink-0 items-center justify-center rounded-button bg-primary text-on-primary disabled:opacity-50"
-                >
-                  <ArrowUp aria-hidden className="size-5" />
-                </button>
-              )}
-            </div>
-          </form>
-        )}
-      </div>
+            </form>
+          )}
+        </div>
+      )}
       {clearing && (
         <Confirm
           title="대화를 지울까요?"
@@ -541,13 +594,24 @@ export function AssistantChat({
             setClearing(false);
           }}
           onConfirm={() => {
-            setClearing(false);
-            chat.clear();
-            try {
-              window.sessionStorage.removeItem(scrollKey);
-            } catch {
-              // Nothing kept to remove.
+            const clear = () => {
+              setClearing(false);
+              chat.clear();
+              try {
+                window.sessionStorage.removeItem(scrollKey);
+              } catch {
+                // Nothing kept to remove.
+              }
+            };
+            if (!past) {
+              clear();
+              return;
             }
+            // The dialog's history entry goes first: dropped after, it would undo the way to 설정.
+            leaveThen(() => {
+              clear();
+              router.replace("/account");
+            });
           }}
         />
       )}
@@ -555,17 +619,53 @@ export function AssistantChat({
   );
 }
 
+/** "n장 추가", or "n장 바꾸기", for the cards checked in [open], under why the last try failed. */
+function AddCards({
+  open,
+  committing,
+  failure,
+  onAdd,
+}: {
+  open: OpenProposal;
+  committing: boolean;
+  failure: string | null;
+  onAdd: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1">
+      {failure && (
+        <p role="alert" className="text-secondary break-keep text-dont-know-text">
+          {failure}
+        </p>
+      )}
+      <button
+        type="button"
+        disabled={open.count === 0 || committing}
+        onClick={onAdd}
+        className={buttonClass("primary", "cta")}
+      >
+        {open.shown.proposal.kind === "changes"
+          ? `${String(open.count)}장 바꾸기`
+          : `${String(open.count)}장 추가`}
+      </button>
+    </div>
+  );
+}
+
 /**
  * The chat's frame: below 1024 px the whole screen, from 1024 px the space beside the side menu,
  * under a bar of the way back, "말랑이" with the day's share left under it, centred, and ⋯ with
  * "대화 지우기" while [onClear] is given; the bar holds no mascot (ADR 0250).
+ * [past], the title is "지난 대화" and the way back leads to 설정.
  */
 function ChatFrame({
+  past,
   allowance,
   onBack,
   onClear,
   children,
 }: {
+  past: boolean;
   allowance: Allowance | null;
   onBack?: (event: MouseEvent<HTMLAnchorElement>) => void;
   onClear?: () => void;
@@ -576,15 +676,15 @@ function ChatFrame({
     <div className="fixed inset-x-0 top-(--photo-import-bar,0px) bottom-0 z-20 flex flex-col bg-ground pt-[env(safe-area-inset-top)] lg:left-60">
       <header className="mx-auto flex w-full max-w-study shrink-0 items-center gap-2 px-2 py-2 lg:px-gutter">
         <Link
-          href="/"
+          href={past ? "/account/study" : "/"}
           aria-label="뒤로"
           onClick={onBack}
           className="pressable flex size-tap-target shrink-0 items-center justify-center rounded-button"
         >
-          <ChevronLeft aria-hidden className="size-6" />
+          <AppIcon name="back" className="size-6" />
         </Link>
         <div className="flex min-w-0 flex-1 flex-col items-center text-center">
-          <h1 className="text-body-strong">말랑이</h1>
+          <h1 className="text-body-strong">{past ? "지난 대화" : "말랑이"}</h1>
           {share !== null && <p className="text-secondary text-muted">오늘 {share}% 남았어요</p>}
         </div>
         <RowMenu

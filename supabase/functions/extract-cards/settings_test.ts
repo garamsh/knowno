@@ -302,6 +302,23 @@ Deno.test("a plan's provider and model are saved as its draft only after a call 
   assert.deepEqual(failing.body, { error: "model_not_found" });
   assert.equal(failing.saves.length, 0, "a draft that fails is not saved");
 
+  const unmet = await post("configuration", {
+    ...body,
+    provider: "openrouter",
+    model: "vendor/model",
+  }, {
+    vault: { openrouter: VAULT_KEY },
+    provider: {
+      status: 404,
+      body: {
+        error: { message: "No endpoints found matching your data policy." },
+      },
+    },
+  });
+  assert.deepEqual(unmet.body, { error: "no_provider_for_terms" });
+  assert.equal(unmet.status, 422);
+  assert.equal(unmet.saves.length, 0);
+
   const keyless = await post("configuration", body, {});
   assert.equal(keyless.status, 409);
   assert.deepEqual(keyless.body, { error: "no_key" });

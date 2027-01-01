@@ -11,7 +11,7 @@ import {
   SignInButton,
 } from "@/features/account";
 
-import { KeptConversation } from "./_components/kept-conversation";
+import { LeftOnSignOut } from "./_components/left-on-sign-out";
 
 export const metadata: Metadata = { title: "로그인 · 알아몰라" };
 
@@ -39,7 +39,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
           <Suspense>
             <CallbackError searchParams={searchParams} />
             <DeletedNotice searchParams={searchParams} />
-            <KeptConversation searchParams={searchParams} />
+            <LeftOnSignOut searchParams={searchParams} />
           </Suspense>
         </div>
         <div className="flex flex-col text-center">
@@ -48,7 +48,9 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
           </p>
           <LegalLinks />
         </div>
-        <SellerInfo />
+      </div>
+      <div className="mx-auto w-full max-w-list px-gutter pt-10 pb-4">
+        <SellerInfo centred />
       </div>
     </main>
   );

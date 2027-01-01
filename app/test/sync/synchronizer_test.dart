@@ -10,6 +10,7 @@ import '../deck/two_sides.dart';
 import '../media/fakes.dart';
 import 'device.dart';
 import 'fake_sync_server.dart';
+import '../study/study_storage.dart';
 
 const _ada = UserId('00000000-0000-4000-8000-00000000000a');
 const _grace = UserId('00000000-0000-4000-8000-00000000000b');
@@ -19,11 +20,13 @@ List<Content> _text(String text) => [TextContent(text)];
 /// An engine that refuses every history.
 class _RefusingScheduler implements Scheduler {
   @override
-  DateTime? reshowAt(
+  DayRepeat? repeatAt(
     CardState? before,
-    List<({Answer answer, DateTime at})> answers,
-    List<ScheduleModelRow> models,
-  ) => null;
+    List<GivenAnswer> answers,
+    List<ScheduleModelRow> models, {
+    required DateTime dayStart,
+    required DateTime dayEnd,
+  }) => null;
 
   const _RefusingScheduler(this._engine);
 
@@ -630,11 +633,224 @@ void main() {
       await a.sync(_grace);
       expect(await a.deckNames(), ['Grace\'s']);
     });
+
+    test('what the device keeps beside the rows is cleared for another account and at sign-out, and not for the owner\'s own runs', () async {
+      final cleared = <UserId?>[];
+      Exception? failure;
+      final store = SyncStore(
+        a.db,
+        scheduler,
+        clock: () => a.now,
+        clearRest: ({deleted}) async {
+          cleared.add(deleted);
+          if (failure case final failure?) throw failure;
+        },
+      );
+      await store.claim(_ada);
+      await store.claim(_ada);
+      expect(cleared, isEmpty);
+
+      await store.claim(_grace);
+      expect(cleared, [null]);
+
+      // The rows go even where the rest cannot.
+      await a.deck.createDeck('Grace\'s');
+      failure = Exception('disk');
+      await expectLater(
+        store.clear(deleted: _grace),
+        throwsA(isA<SyncFailed>()),
+      );
+      expect(cleared, [null, _grace]);
+      expect(await a.deckNames(), isEmpty);
+      expect(await store.owner(), isNull);
+    });
+  });
+
+  group('study goals', () {
+    setUp(() => firstGoalDay = DateTime.utc(2026, 10));
+    tearDown(() => firstGoalDay = shippedGoalDay);
+
+    /// Stores the goal of the study day of [date] on [device].
+    Future<void> goal(
+      Device device,
+      DateTime date, {
+      required int done,
+      required int left,
+    }) => storeGoal(
+      device.db,
+      DayGoal.counted(
+        date: date,
+        goal: done + left,
+        finished: done,
+        met: left == 0,
+      ),
+      at: device.now,
+    );
+
+    /// The days [device] holds, as goal, finished and met.
+    Future<Map<String, (int, int, bool)>> goals(Device device) async => {
+      for (final row in await device.db.select(device.db.studyGoals).get())
+        row.day: (row.goal, row.finished, row.met),
+    };
+
+    /// How many of [device]'s days are waiting to be pushed.
+    Future<int> waiting(Device device) async =>
+        (await device.store.unsyncedStudyGoals()).length;
+
+    final today = DateTime.utc(2026, 10, 15);
+
+    test('a day kept on two devices keeps the goal the server took first, '
+        'and is finished on both once it is on either', () async {
+      await goal(a, today, done: 1, left: 2);
+      b.now = a.now.subtract(const Duration(minutes: 1));
+      await goal(b, today, done: 5, left: 0);
+
+      await a.sync(_ada);
+      await b.sync(_ada);
+      await a.sync(_ada);
+
+      for (final device in [a, b]) {
+        expect(await goals(device), {'2026-10-15': (3, 3, true)});
+        expect(await waiting(device), 0, reason: device.name);
+      }
+    });
+
+    test('a day partly done, and finished on a build that keeps no goal, is '
+        'met by the next sync, the next day past 07:00 too', () async {
+      final deck = await a.deck.createDeck('French');
+      final cards = [
+        for (final front in ['chat', 'chien', 'oiseau'])
+          await addCard(a, deck, front),
+      ];
+      await a.answer(cards[0].id, 'good');
+      await goal(a, today, done: 1, left: 2);
+      await a.sync(_ada);
+      await b.sync(_ada);
+
+      // [b] sends its answers alone, as an older build does.
+      Future<void> send() async =>
+          server.pushReviews(_ada, await b.store.unsyncedReviews());
+      b.now = b.now.add(const Duration(hours: 1));
+      await b.answer(cards[1].id, 'good');
+      await send();
+      a.now = a.now.add(const Duration(days: 1));
+      await a.sync(_ada);
+      // Control: one card is still left.
+      expect(await goals(a), {'2026-10-15': (3, 2, false)});
+
+      await b.answer(cards[2].id, 'good');
+      await send();
+      expect(server.studyGoals.values.single.row.met, isFalse);
+      await a.sync(_ada);
+
+      expect(await goals(a), {'2026-10-15': (3, 3, true)});
+      expect(server.studyGoals.values.single.row.met, isTrue);
+    });
+
+    test('a day reaches the server before the answers it counts', () async {
+      final deck = await a.deck.createDeck('French');
+      final card = await addCard(a, deck, 'chat');
+      await a.answer(card.id, 'good');
+      await goal(a, today, done: 1, left: 2);
+      final pushed = <String>[];
+      server.beforePush = (table) async => pushed.add(table);
+
+      await a.sync(_ada);
+
+      expect(pushed.where({'study_goals', 'reviews'}.contains), [
+        'study_goals',
+        'reviews',
+      ]);
+    });
+
+    test('a day the server leaves out holds back no other row, is sent once '
+        'a run, and is taken once it has begun', () async {
+      final deck = await a.deck.createDeck('French');
+      final card = await addCard(a, deck, 'chat');
+      await a.answer(card.id, 'good');
+      await goal(a, today, done: 1, left: 2);
+      await goal(a, DateTime.utc(2026, 10, 20), done: 1, left: 0);
+      server.lastBegunDay = '2026-10-15';
+      var pushes = 0;
+      server.beforePush = (table) async {
+        if (table == 'study_goals') pushes++;
+      };
+
+      expect(await a.synchronizer.run(_ada), isTrue);
+
+      expect(server.reviews, hasLength(1));
+      expect(server.studyGoals.keys, ['$_ada 2026-10-15']);
+      expect(pushes, 1);
+      expect(await waiting(a), 1);
+      // Nothing is left that would start another run or ask at sign-out.
+      expect(await a.store.hasUnsynced(), isFalse);
+
+      server.lastBegunDay = '2026-10-20';
+      await a.sync(_ada);
+      expect(server.studyGoals, hasLength(2));
+      expect(await waiting(a), 0);
+    });
+
+    test('a run with nothing new writes no day', () async {
+      await goal(a, today, done: 1, left: 2);
+      await a.sync(_ada);
+      await a.sync(_ada);
+      final revision = server.studyGoals.values.single.revision;
+      var writes = 0;
+      final edits = a.db
+          .tableUpdates(TableUpdateQuery.onTable(a.db.studyGoals))
+          .listen((_) => writes++);
+      addTearDown(edits.cancel);
+
+      await a.sync(_ada);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(writes, 0);
+      expect(server.studyGoals.values.single.revision, revision);
+    });
+
+    test('a day two devices finished between them is met once their answers '
+        'meet', () async {
+      final deck = await a.deck.createDeck('French');
+      final cards = [
+        for (final front in ['chat', 'chien']) await addCard(a, deck, front),
+      ];
+      await a.sync(_ada);
+      await b.sync(_ada);
+      // Each answers one of the day's two cards, offline.
+      await a.answer(cards[0].id, 'good');
+      await goal(a, today, done: 1, left: 1);
+      b.now = a.now.add(const Duration(minutes: 1));
+      await b.answer(cards[1].id, 'good');
+      await goal(b, today, done: 1, left: 1);
+
+      await a.sync(_ada);
+      b.now = b.now.add(const Duration(days: 1));
+      await b.sync(_ada);
+
+      expect((await goals(b))['2026-10-15'], (2, 2, true));
+      expect(server.studyGoals['$_ada 2026-10-15']!.row.met, isTrue);
+    });
+
+    test('another account claiming the database, or sign-out, clears the '
+        'days', () async {
+      await goal(a, today, done: 1, left: 0);
+      await a.sync(_ada);
+      server.account = _grace;
+
+      await a.sync(_grace);
+
+      expect(await goals(a), isEmpty);
+      expect(server.studyGoals.keys, ['$_ada 2026-10-15']);
+      await goal(a, today, done: 1, left: 0);
+      await a.store.clear();
+      expect(await goals(a), isEmpty);
+    });
   });
 
   group('study settings', () {
     test('the daily minutes set on one device reach the other, and the setting stays unsynced until pushed', () async {
-      await a.study.setDailyMinutes(45, at: a.now);
+      await storeDailyMinutes(a.db, 45, at: a.now);
       expect(await a.store.hasUnsynced(), isTrue);
 
       await a.sync(_ada);
@@ -650,10 +866,11 @@ void main() {
     });
 
     test('the later edit wins: a later server setting replaces an older device one, and a later unsynced device one is kept and pushed', () async {
-      await a.study.setDailyMinutes(30, at: a.now);
+      await storeDailyMinutes(a.db, 30, at: a.now);
       await a.sync(_ada);
       // B sets 10 earlier than A's 30 but has not synced: A's later one wins.
-      await b.study.setDailyMinutes(
+      await storeDailyMinutes(
+        b.db,
         10,
         at: a.now.subtract(const Duration(minutes: 1)),
       );
@@ -662,7 +879,8 @@ void main() {
       expect(server.studySettings[_ada]?.dailyMinutes, 30);
 
       // B sets 60 later than A's: B's is kept, pushed, and reaches A.
-      await b.study.setDailyMinutes(
+      await storeDailyMinutes(
+        b.db,
         60,
         at: a.now.add(const Duration(minutes: 1)),
       );
@@ -675,10 +893,11 @@ void main() {
     test(
       'a setting changed while its push is under way stays unsynced',
       () async {
-        await a.study.setDailyMinutes(30, at: a.now);
+        await storeDailyMinutes(a.db, 30, at: a.now);
         server.beforePush = (table) async {
           if (table != 'study_settings') return;
-          await a.study.setDailyMinutes(
+          await storeDailyMinutes(
+            a.db,
             45,
             at: a.now.add(const Duration(seconds: 1)),
           );
@@ -696,7 +915,7 @@ void main() {
     );
 
     test('another account claiming the database, or sign-out, clears the setting, so the next account starts at the default', () async {
-      await a.study.setDailyMinutes(45, at: a.now);
+      await storeDailyMinutes(a.db, 45, at: a.now);
       await a.sync(_ada);
       server.account = _grace;
 
@@ -704,7 +923,7 @@ void main() {
 
       expect(await a.study.dailyMinutes(), isNull);
       expect(server.studySettings[_grace], isNull);
-      await a.study.setDailyMinutes(15, at: a.now);
+      await storeDailyMinutes(a.db, 15, at: a.now);
       await a.store.clear();
       expect(await a.study.dailyMinutes(), isNull);
     });

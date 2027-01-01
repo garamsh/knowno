@@ -28,61 +28,48 @@ class AppLocalizationsKo extends AppLocalizations {
   String get deckAppearance => '노트 꾸미기';
 
   @override
-  String get deckAppearanceIcon => '아이콘';
+  String get changeCover => '표지 바꾸기';
 
   @override
-  String get deckAppearanceColor => '색';
+  String get coversPaintAsLearned => '외운 만큼 색이 칠해져요';
 
   @override
-  String get deckAppearanceImage => '사진';
+  String get coverReplacesPhoto => '표지를 고르면 지금 사진은 지워져요';
 
   @override
-  String get deckImageFromAlbum => '앨범에서 고르기';
+  String get makeDeck => '만들기';
 
   @override
-  String get deckImageFromCamera => '사진 찍기';
-
-  @override
-  String get deckImageAnother => '다른 사진';
-
-  @override
-  String get deckImageRemove => '사진 삭제';
-
-  @override
-  String get deckImageUnreadable => '사진을 불러오지 못했어요. 다시 시도해 주세요.';
-
-  @override
-  String deckIconName(String icon) {
-    String _temp0 = intl.Intl.selectLogic(icon, {
-      'layers': '카드 묶음',
-      'book': '책',
-      'languages': '언어',
-      'pencil': '연필',
-      'flask': '실험',
-      'calculator': '계산기',
-      'globe': '지구본',
-      'music': '음악',
-      'palette': '팔레트',
-      'brain': '두뇌',
-      'code': '코드',
-      'landmark': '건축물',
-      'briefcase': '서류 가방',
-      'star': '별',
-      'other': '아이콘',
-    });
-    return '$_temp0';
-  }
-
-  @override
-  String deckColorName(String color) {
-    String _temp0 = intl.Intl.selectLogic(color, {
-      'blue': '파랑',
-      'sky': '하늘',
-      'violet': '복숭아',
-      'sand': '모래',
-      'amber': '노랑',
-      'slate': '회색',
-      'other': '색',
+  String coverName(String cover) {
+    String _temp0 = intl.Intl.selectLogic(cover, {
+      'teapot': '주전자',
+      'daruma': '다루마',
+      'lantern': '홍등',
+      'wordCards': '낱말카드',
+      'fan': '부채',
+      'eraser': '지우개',
+      'inkstone': '벼루',
+      'combPot': '토기',
+      'camel': '낙타',
+      'lighthouse': '등대',
+      'coinPurse': '동전지갑',
+      'peas': '완두',
+      'candle': '양초',
+      'yoyo': '요요',
+      'abacus': '주판',
+      'mortar': '약절구',
+      'stamp': '도장',
+      'oldMonitor': '옛 모니터',
+      'janggu': '장구',
+      'bundle': '보따리',
+      'answerSheet': '답안지',
+      'acorn': '도토리',
+      'mushroom': '버섯',
+      'radish': '순무',
+      'shell': '조개',
+      'mitten': '벙어리장갑',
+      'snail': '달팽이',
+      'other': '표지',
     });
     return '$_temp0';
   }
@@ -97,10 +84,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String deleteDeckBody(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '카드 $count장도 함께 삭제돼요.',
+      other: '카드 $countString장도 함께 삭제돼요.',
       zero: '이 노트에는 카드가 없어요.',
     );
     return '$_temp0';
@@ -141,6 +132,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get wholeCard => '카드';
+
+  @override
+  String get clozeBlankEmpty => '빈칸에 내용을 넣어 주세요';
 
   @override
   String get clozeBlankRequired => '빈칸을 하나 이상 넣어 주세요';
@@ -526,16 +520,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get close => '닫기';
 
   @override
-  String studyProgress(int answered, int total) {
-    return '$answered/$total';
-  }
-
-  @override
-  String studyProgressSemantics(int answered, int total) {
-    return '$total장 중 $answered장 응답함';
-  }
-
-  @override
   String currentCardSemantics(String front) {
     return '앞면: $front';
   }
@@ -576,11 +560,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get earlierCard => '지난번 마지막 카드';
 
   @override
-  String resumeToast(int cards, int minutes) {
-    return '이어서 해요 · 남은 $cards장 · 약 $minutes분';
-  }
-
-  @override
   String get studyCoachKnow => '알면 오른쪽으로 밀어요';
 
   @override
@@ -600,32 +579,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get answerNotSaved => '응답을 기기에 저장하지 못했어요. 이 카드의 일정은 그대로예요.';
-
-  @override
-  String get settingNotSaved => '학습 시간을 기기에 저장하지 못했어요. 다시 시도해 주세요.';
-
-  @override
-  String get studyComplete => '오늘 학습을 다 했어요';
-
-  @override
-  String get nothingToStudyToday => '오늘은 학습할 카드가 없어요';
-
-  @override
-  String completionSummary(int cards, int minutes, int days) {
-    return '$cards장 · $minutes분 · $days일 연속';
-  }
-
-  @override
-  String get studyOnQuestion => '이어서 더 할까요?';
-
-  @override
-  String get studyOn => '이어서 하기';
-
-  @override
-  String get noCardsLeft => '더 학습할 카드가 없어요';
-
-  @override
-  String get stopStudying => '그만하기';
 
   @override
   String get studyDone => '완료';
@@ -740,19 +693,25 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String cardCount(int count) {
-    return '카드 $count장';
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '카드 $countString장';
   }
 
   @override
-  String todayChip(int count) {
-    return '오늘 $count';
+  String todayCount(String count) {
+    return '볼 카드 $count';
   }
 
   @override
   String get searchCards => '카드 검색';
 
   @override
-  String get noMatches => '찾는 카드가 없어요. 다른 단어로 검색해 보세요.';
+  String noCardMatches(String search) {
+    return '‘$search’ 카드가 없어요';
+  }
 
   @override
   String get saveAndNext => '저장하고 다음 카드';
@@ -788,7 +747,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get deleteAccountBody =>
-      '서버와 이 기기의 노트, 카드, 학습 기록이 모두 삭제되고, 다른 사람이 가져간 노트와 Google 계정은 남아요.';
+      '서버와 이 기기의 노트, 카드, 학습 기록이 모두 삭제되고, 다른 사람이 가져간 노트는 남아요. 로그인에 쓴 이메일이나 Google·Apple 계정에는 영향이 없어요.';
 
   @override
   String get deletingAccount => '계정 삭제 중';
@@ -839,10 +798,20 @@ class AppLocalizationsKo extends AppLocalizations {
   String get photoThumbnail => '찍은 사진';
 
   @override
-  String get extractingTitle => '카드를 찾고 있어요';
+  String get extractingTitle => '카드를 만들고 있어요';
 
   @override
   String get extractingNote => '사진은 카드를 만드는 데만 쓰고 서버에 남기지 않아요';
+
+  @override
+  String makingShowCards(int count) {
+    return '카드 $count장 먼저 보기';
+  }
+
+  @override
+  String photoCardsShared(int count, int shared) {
+    return '카드 $count장, 겹친 $shared장은 합쳤어요';
+  }
 
   @override
   String readingTitle(int read, int total) {
@@ -885,8 +854,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get discardImportTitle => '찾은 카드를 버릴까요?';
 
   @override
-  String discardImportBody(int count) {
-    return '찾은 카드 $count장이 사라져요. 다시 읽으면 오늘 사진 한도가 다시 쓰여요.';
+  String discardImportBody(int count, String period) {
+    String _temp0 = intl.Intl.selectLogic(period, {
+      'day': '오늘 ',
+      'month': '이번 달 ',
+      'other': '',
+    });
+    return '찾은 카드 $count장이 사라져요. 다시 읽으면 $_temp0사진 한도가 다시 쓰여요.';
   }
 
   @override
@@ -931,7 +905,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String photoViewerTitle(int current, int total) {
-    return '사진 $current/$total';
+    return '원본 사진 $current/$total';
   }
 
   @override
@@ -944,16 +918,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get duplicateAddNew => '새 카드로 추가';
 
   @override
-  String get retake => '다시 찍기';
-
-  @override
-  String get pickAnother => '다시 선택';
+  String get pickAnother => '다른 사진 고르기';
 
   @override
   String get retry => '다시 시도';
-
-  @override
-  String get retryFailedPhotos => '실패한 사진 다시 시도';
 
   @override
   String get extractionOffline => '인터넷에 연결되지 않았어요. 연결을 확인하고 다시 시도해 주세요.';
@@ -969,12 +937,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String dailyLimitReachedOf(int limit) {
-    return '오늘 사진으로 만들 수 있는 $limit장을 다 썼어요. 내일 다시 시도해 주세요.';
+    return '오늘 $limit장을 다 썼어요.\n내일 다시 쓸 수 있어요.';
   }
 
   @override
   String monthlyLimitReachedOf(int limit) {
-    return '이번 달 사진으로 만들 수 있는 $limit장을 다 썼어요. 다음 달 1일에 다시 시도해 주세요.';
+    return '이번 달 $limit장을 다 썼어요.\n다음 달 1일에 다시 쓸 수 있어요.';
   }
 
   @override
@@ -1021,21 +989,90 @@ class AppLocalizationsKo extends AppLocalizations {
   String get sortNewest => '최신순';
 
   @override
-  String get sortMostCopied => '가져오기 많은 순';
+  String get sortMostUsed => '많이 쓰는 순';
 
   @override
-  String publicDeckLine(String owner, int cards, int copies) {
-    return '$owner · 카드 $cards장 · 가져오기 $copies회';
+  String get sortTitle => '정렬';
+
+  @override
+  String get deckSubject => '과목';
+
+  @override
+  String deckSubjectName(String subject) {
+    String _temp0 = intl.Intl.selectLogic(subject, {
+      'english': '영어',
+      'otherLanguage': '다른 언어',
+      'science': '과학',
+      'historySociety': '역사와 사회',
+      'korean': '국어',
+      'other': '그 밖',
+    });
+    return '$_temp0';
   }
 
   @override
-  String get noPublicDecks => '아직 공개된 노트가 없어요. 내 노트를 공개해 처음으로 나눠 보세요.';
+  String get everySubject => '모든 과목';
 
   @override
-  String get noPublicMatches => '찾는 노트가 없어요. 다른 단어로 검색해 보세요.';
+  String get noDeckOfSubject => '이 과목의 노트가 아직 없어요';
 
   @override
-  String get browseOffline => '인터넷에 연결되지 않았어요. 연결되면 공개 노트를 볼 수 있어요.';
+  String get showEverySubject => '모든 과목 보기';
+
+  @override
+  String get deckSubjectMissing => '과목을 골라 주세요';
+
+  @override
+  String get changeDeckSubject => '과목 바꾸기';
+
+  @override
+  String get deckSubjectChanged => '과목을 바꿨어요';
+
+  @override
+  String publicDeckOwner(String name) {
+    return '$name 님';
+  }
+
+  @override
+  String officialDecks(int count) {
+    return '알아몰라가 만든 노트 $count개';
+  }
+
+  @override
+  String publicDeckUserCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString명';
+  }
+
+  @override
+  String get publicDeckInUse => '사용 중';
+
+  @override
+  String publicDeckUsers(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString명 사용 중';
+  }
+
+  @override
+  String get noPublicDecks => '아직 공개된 노트가 없어요';
+
+  @override
+  String get noPublicDecksLine => '내 노트를 공개해 처음으로 나눠 보세요';
+
+  @override
+  String get browseFailed => '공개 노트를 불러오지 못했어요';
+
+  @override
+  String get browseOffline => '인터넷에 연결되지 않았어요';
+
+  @override
+  String get browseOfflineLine => '연결되면 공개 노트를 볼 수 있어요';
 
   @override
   String get loading => '불러오는 중';
@@ -1064,6 +1101,21 @@ class AppLocalizationsKo extends AppLocalizations {
   String get reportDeck => '노트 신고';
 
   @override
+  String get reportCardMenu => '만든 카드 신고하기';
+
+  @override
+  String get reportCardPick => '신고할 카드';
+
+  @override
+  String get reportCardNext => '다음';
+
+  @override
+  String get reportCardReason => '신고 이유';
+
+  @override
+  String get reportCardSent => '고른 카드의 내용도 함께 보내요';
+
+  @override
   String get reportConfirm => '신고';
 
   @override
@@ -1082,10 +1134,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get reportCopyright => '저작권 침해';
 
   @override
+  String get reportWrong => '틀린 내용';
+
+  @override
   String get reportOther => '기타';
 
   @override
-  String get reportSexual => '미성년자·성적인 내용';
+  String get reportSexual => '성적인 내용, 아동 안전';
 
   @override
   String get reported => '신고했어요. 검토할게요.';
@@ -1150,10 +1205,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String copiedCards(String deck, int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '\"$deck\"에 카드 $count장을 가져왔어요',
+      other: '\"$deck\"에 카드 $countString장을 가져왔어요',
       zero: '\"$deck\"에 새로 가져온 카드가 없어요',
     );
     return '$_temp0';
@@ -1172,6 +1231,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get displayNameLength => '2~20자로 입력해 주세요';
+
+  @override
+  String get displayNameReserved => '이 이름은 쓸 수 없어요. 다른 이름을 적어 주세요.';
 
   @override
   String get deckDescription => '설명 (선택)';
@@ -1282,18 +1344,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get linkNotOpened => '링크를 열지 못했어요. 다시 시도해 주세요.';
 
   @override
-  String appVersion(String version) {
-    return '버전 $version';
-  }
-
-  @override
-  String get todayDone => '다 했어요';
-
-  @override
-  String get todayStudy => '학습하기';
-
-  @override
-  String get tabRecord => '기록';
+  String get tabRecord => '분석';
 
   @override
   String get tabsLabel => '탭';
@@ -1302,16 +1353,50 @@ class AppLocalizationsKo extends AppLocalizations {
   String get searchDecks => '노트 검색';
 
   @override
-  String get noDeckMatches => '찾는 노트가 없어요. 다른 단어로 검색해 보세요.';
+  String noDeckMatches(String search) {
+    return '‘$search’ 노트가 없어요';
+  }
 
   @override
-  String deckMastered(int cards, int mastered) {
-    return '$cards장 중 $mastered장 익힘';
+  String get searchOtherWords => '다른 낱말로 찾아 보세요';
+
+  @override
+  String get clearSearch => '검색 지우기';
+
+  @override
+  String deckMastered(int cards, String count) {
+    final intl.NumberFormat cardsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String cardsString = cardsNumberFormat.format(cards);
+
+    return '$cardsString장 중 $count 익힘';
+  }
+
+  @override
+  String deckLearning(int cards, String count) {
+    final intl.NumberFormat cardsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String cardsString = cardsNumberFormat.format(cards);
+
+    return '$cardsString장 중 $count 외우는 중';
+  }
+
+  @override
+  String deckProgressCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString장';
   }
 
   @override
   String deckRowCards(int count) {
-    return '$count장';
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString장';
   }
 
   @override
@@ -1344,172 +1429,229 @@ class AppLocalizationsKo extends AppLocalizations {
   String get dayToday => '오늘';
 
   @override
-  String get dayTomorrow => '내일';
-
-  @override
-  String nextReview(String day, int cards, int minutes) {
-    return '다음 복습은 $day · $cards장, 약 $minutes분';
-  }
-
-  @override
-  String get noNextReview => '앞으로 7일 동안 복습할 카드가 없어요';
-
-  @override
-  String get backlogTitle => '다시 시작하면 돼요';
-
-  @override
-  String backlogBody(int count) {
-    return '밀린 복습 $count장을 급한 것부터 해요. 새 카드는 잠시 쉬어요.';
-  }
-
-  @override
-  String get statsPeriod => '기간';
-
-  @override
-  String get statsPeriodWeek => '7일';
-
-  @override
-  String get statsPeriodMonth => '30일';
-
-  @override
-  String get statsPeriodAll => '전체';
-
-  @override
-  String get retentionTitle => '복습에서 맞힌 비율';
-
-  @override
-  String retentionPercent(int percent) {
-    return '$percent%';
-  }
-
-  @override
-  String retentionBelow(int points) {
-    return '목표보다 $points% 낮아요';
-  }
-
-  @override
-  String retentionAbove(int points) {
-    return '목표보다 $points% 높아요';
-  }
-
-  @override
-  String get retentionOnTarget => '목표만큼 맞혔어요';
-
-  @override
-  String retentionTargetLine(int percent) {
-    return '목표 $percent%';
-  }
-
-  @override
-  String retentionDaysAgo(int days) {
-    return '$days일 전';
-  }
-
-  @override
-  String get statsToday => '오늘';
-
-  @override
-  String get retentionEmpty => '이 기간에 복습한 카드가 없어요.';
-
-  @override
-  String retentionSemantics(int target, String days) {
-    return '복습에서 맞힌 비율, 목표 $target%: $days';
-  }
-
-  @override
-  String retentionDay(String date, int percent) {
-    return '$date $percent%';
-  }
-
-  @override
-  String get recallTitle => '기억 상태';
-
-  @override
-  String recallMean(int percent) {
-    return '평균 $percent%';
-  }
-
-  @override
-  String get recallStrong => '좋음';
-
-  @override
-  String get recallFair => '보통';
-
-  @override
-  String get recallFading => '곧 잊음';
-
-  @override
-  String statsCards(int count) {
-    return '$count장';
-  }
-
-  @override
-  String recallSemantics(
-    int total,
-    int strong,
-    int fair,
-    int fading,
-    int mean,
-  ) {
-    return '$total장 중 좋음 $strong장, 보통 $fair장, 곧 잊음 $fading장, 평균 $mean%';
-  }
-
-  @override
-  String get recallEmpty => '아직 복습한 카드가 없어요.';
-
-  @override
-  String get masteredTitle => '익힌 카드';
-
-  @override
-  String masteredGain(int weeks, int count) {
-    return '$weeks주 전보다 +$count장';
-  }
-
-  @override
-  String masteredSemantics(String counts) {
-    return '주별 익힌 카드, 7주 전부터 이번 주까지: $counts';
-  }
-
-  @override
-  String get studyDaysTitle => '학습한 날';
-
-  @override
-  String studyDaysStreak(int current, int best) {
-    return '$current일 연속 · 최고 $best일';
-  }
-
-  @override
-  String masteredWeeksAgo(int weeks) {
-    return '$weeks주 전';
-  }
-
-  @override
-  String get masteredThisWeek => '이번 주';
-
-  @override
-  String get studyDaysFewer => '적게';
-
-  @override
-  String get studyDaysMore => '많이';
-
-  @override
-  String studyDaysSemantics(int count, String days) {
-    return '최근 12주 동안 $count일 학습했어요: $days';
-  }
-
-  @override
-  String get studyDaysNone => '최근 12주 동안 학습한 날이 없어요';
-
-  @override
   String studyDay(String date, int count) {
     return '$date $count장';
   }
 
   @override
-  String get masteredEmpty => '아직 익힌 카드가 없어요.';
+  String get photoBeingRead => '사진을 읽는 중';
 
   @override
-  String get importTitleWords => '단어를 찾았어요';
+  String get photoFailed => '읽지 못함';
+
+  @override
+  String get sourcePhotos => '원본 사진';
+
+  @override
+  String get makingFailedTitle => '카드를 만들지 못했어요';
+
+  @override
+  String get photoUnread => '이 사진을 읽지 못했어요';
+
+  @override
+  String get makingFailedBody => '잠시 뒤에 다시 해 주세요';
+
+  @override
+  String get nothingToLearnTitle => '배울 내용을 찾지 못했어요';
+
+  @override
+  String get nothingToLearnBody => '글씨가 잘 보이는 사진으로 골라 주세요';
+
+  @override
+  String get photoTakeFailedTitle => '사진을 가져오지 못했어요';
+
+  @override
+  String get photoNotCounted => '횟수는 쓰지 않았어요';
+
+  @override
+  String get photoCut => '카드가 많아 일부만 만들었어요';
+
+  @override
+  String unreadPlaces(int count) {
+    return '못 읽은 글씨가 $count곳 있어요';
+  }
+
+  @override
+  String get unreadNothing => '글씨가 또렷하게 보이게 다시 찍거나​ 카드를 직접 적어 보세요';
+
+  @override
+  String get unreadNothingPdf => '글씨가 또렷하게 보이는 쪽을 고르거나​ 카드를 직접 적어 보세요';
+
+  @override
+  String get unreadRetake => '글씨가 또렷하게 보이게 다시 찍어 보세요';
+
+  @override
+  String get unreadRetakePdf => '글씨가 또렷하게 보이는 쪽을 골라 보세요';
+
+  @override
+  String unreadOnPhotos(String numbers) {
+    return '사진 $numbers에 못 읽은 글씨가 있어요';
+  }
+
+  @override
+  String unreadOnPhotosMore(String numbers, int count) {
+    return '사진 $numbers 외 $count장에 못 읽은 글씨가 있어요';
+  }
+
+  @override
+  String unreadOnPages(String numbers) {
+    return '$numbers쪽에 못 읽은 글씨가 있어요';
+  }
+
+  @override
+  String unreadOnPagesMore(String numbers, int count) {
+    return '$numbers쪽 외 $count쪽에 못 읽은 글씨가 있어요';
+  }
+
+  @override
+  String get unreadWrite => '직접 적기';
+
+  @override
+  String get unreadTitle => '못 읽은 글씨';
+
+  @override
+  String get unreadBody => '적은 내용으로 카드를 더 만들어요';
+
+  @override
+  String get unreadField => '사진에 적힌 내용';
+
+  @override
+  String get unreadMake => '카드 만들기';
+
+  @override
+  String get refineShorter => '짧게';
+
+  @override
+  String get refineSplit => '나누기';
+
+  @override
+  String get refineMore => '더 만들기';
+
+  @override
+  String get refineInWords => '직접 요청';
+
+  @override
+  String get refineAskBody => '카드에서 바꾸고 싶은 점을 적어 주세요';
+
+  @override
+  String get refineAskField => '바꾸고 싶은 점';
+
+  @override
+  String get refineAskHint => '예: 영어 용어도 같이 써 줘';
+
+  @override
+  String get refineAskSend => '카드 바꾸기';
+
+  @override
+  String get refineMoreFrom => '카드를 더 만들 사진';
+
+  @override
+  String get refining => '바꾸는 중이에요';
+
+  @override
+  String get refiningShorter => '짧게 바꾸는 중이에요';
+
+  @override
+  String get refiningSplit => '나누는 중이에요';
+
+  @override
+  String get refiningMore => '더 만드는 중이에요';
+
+  @override
+  String get refineStop => '그만하기';
+
+  @override
+  String refinedShorter(int count) {
+    return '$count장을 짧게 바꿨어요';
+  }
+
+  @override
+  String refinedSplit(int count) {
+    return '$count장을 나눴어요';
+  }
+
+  @override
+  String refinedMore(int count) {
+    return '$count장을 더 만들었어요';
+  }
+
+  @override
+  String refinedChanged(int count) {
+    return '$count장을 바꿨어요';
+  }
+
+  @override
+  String refinedLeftOut(int count) {
+    return '$count장을 뺐어요';
+  }
+
+  @override
+  String get refinedAsAsked => '요청대로 바꿨어요';
+
+  @override
+  String refineOvertaken(int count) {
+    return '그동안 직접 편집한 $count장은 그대로 뒀어요';
+  }
+
+  @override
+  String refineNotDone(int count) {
+    return '$count장은 바꾸지 못했어요';
+  }
+
+  @override
+  String get refineFailed => '지금은 바꾸지 못했어요';
+
+  @override
+  String get refineBusy => '앞에서 하던 일이 아직 끝나지 않았어요. 1~2분 뒤에 다시 시도해 주세요';
+
+  @override
+  String get refineMoreFailed => '지금은 더 만들지 못했어요';
+
+  @override
+  String get refineNothing => '바꿀 카드가 없어요';
+
+  @override
+  String get refineNoMore => '더 만들 내용을 찾지 못했어요';
+
+  @override
+  String get refineTooLong => '카드가 너무 길어 바꾸지 못했어요';
+
+  @override
+  String get refineSetExpired => '만든 지 오래된 카드라 바꿀 수 없어요';
+
+  @override
+  String get refineRateLimited => '오늘 바꿀 수 있는 만큼 다 썼어요';
+
+  @override
+  String get refineUnavailable => '지금은 카드를 바꿀 수 없어요';
+
+  @override
+  String get refineUsedUp => '이 카드들은 더 고칠 수 없어요';
+
+  @override
+  String get refineUsedUpBody => '카드를 누르면 직접 편집할 수 있어요';
+
+  @override
+  String importAddShort(int count) {
+    return '$count장 추가';
+  }
+
+  @override
+  String get importLeftOut => '추가하지 않아요';
+
+  @override
+  String get importPutBack => '넣기';
+
+  @override
+  String get importChanged => '방금 바뀐 카드';
+
+  @override
+  String get importEditHint => '눌러서 편집해요';
+
+  @override
+  String importTitleSoFar(int count) {
+    return '지금까지 카드 $count장';
+  }
 
   @override
   String importTitleCards(int count) {
@@ -1518,7 +1660,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String importDeck(String name) {
-    return '노트 \'$name\'에 추가돼요';
+    return '$name 노트에 추가돼요';
   }
 
   @override
@@ -1551,9 +1693,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get importBoth => '양쪽 방향 모두';
 
   @override
-  String get importBothShort => '양쪽 방향';
-
-  @override
   String get importFirstSense => '첫 뜻만';
 
   @override
@@ -1566,12 +1705,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get importShowExtras => '유의어 등 표시';
 
   @override
-  String get importNoteForward => '앞면에 질문';
-
-  @override
-  String get importNoteSwapped => '앞면에 답';
-
-  @override
   String get importSwap => '앞면과 뒷면 바꾸기';
 
   @override
@@ -1579,16 +1712,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get importKeepSection => '이 묶음 넣기';
-
-  @override
-  String importFormMenu(String topic, String form) {
-    return '$topic 카드 모양, $form';
-  }
-
-  @override
-  String importRow(String front, String back) {
-    return '$front, $back. 눌러서 편집해요';
-  }
 
   @override
   String importInclude(String front) {
@@ -1643,79 +1766,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get coachStart => '시작하기';
 
   @override
-  String get dailyMinutesTitle => '하루 학습 시간';
-
-  @override
-  String get dailyMinutesFirstTitle => '하루 몇 분 학습할까요?';
-
-  @override
-  String get dailyMinutesBody => '복습을 먼저 하고, 남는 시간에 새 카드를 시작해요.';
-
-  @override
-  String dailyMinutesChoice(int minutes) {
-    return '$minutes분';
-  }
-
-  @override
-  String get dailyMinutesLess => '5분 줄이기';
-
-  @override
-  String get dailyMinutesMore => '5분 늘리기';
-
-  @override
-  String get dailyMinutesNoTime => '이 시간은 복습으로 차서 새 카드는 시작하지 않아요';
-
-  @override
-  String get dailyMinutesAllStarted => '새 카드를 모두 시작했어요';
-
-  @override
-  String get dailyMinutesSkip => '건너뛰기';
-
-  @override
   String get settingsStudy => '학습';
-
-  @override
-  String studyExtra(int count) {
-    return '추가 $count장';
-  }
-
-  @override
-  String studyExtraSemantics(int count) {
-    return '오늘 계획 밖으로 $count장 더 학습함';
-  }
-
-  @override
-  String get dailyMinutesUnit => '분';
-
-  @override
-  String dailyMinutesNumberSemantics(int minutes) {
-    return '하루 $minutes분, 눌러서 직접 입력';
-  }
-
-  @override
-  String get dailyMinutesInput => '하루 학습 시간(분)';
-
-  @override
-  String get dailyMinutesOutOfRange => '5분에서 180분 사이로 입력해 주세요';
-
-  @override
-  String get dailyMinutesFreshTitle => '하루 새 카드';
-
-  @override
-  String dailyMinutesFreshValue(int count) {
-    return '약 $count장';
-  }
-
-  @override
-  String get dailyMinutesAllTitle => '새 카드 모두 시작';
-
-  @override
-  String dailyMinutesAfterDays(int days) {
-    return '$days일 뒤';
-  }
-
-  @override
-  String get dailyMinutesAfterToday => '오늘';
 
   @override
   String get discardCardTitle => '작성 중인 카드를 버릴까요?';
@@ -1804,19 +1855,15 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String spreadsheetDuplicateStored(int row) {
-    return '$row행은 이 노트에 이미 있는 카드예요';
+  String get spreadsheetDuplicateStored => '이 노트에 이미 있는 카드예요';
+
+  @override
+  String spreadsheetDuplicateRow(int earlier) {
+    return '$earlier행과 같아요';
   }
 
   @override
-  String spreadsheetDuplicateRow(int row, int earlier) {
-    return '$row행의 앞면이 $earlier행과 같아요';
-  }
-
-  @override
-  String spreadsheetLeaveOut(int row) {
-    return '$row행 빼기';
-  }
+  String get spreadsheetLeaveOut => '빼기';
 
   @override
   String get spreadsheetAddAnyway => '그래도 추가';
@@ -1851,20 +1898,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String homeCards(int count) {
-    return '$count장';
-  }
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
 
-  @override
-  String homeMinutes(int minutes) {
-    return '약 $minutes분이면 끝나요';
-  }
-
-  @override
-  String get homeStart => '시작';
-
-  @override
-  String studyThisDeck(int count) {
-    return '이 노트 학습 · $count장';
+    return '$countString장';
   }
 
   @override
@@ -1872,22 +1910,24 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String cardsHeading(int count) {
-    return '카드 $count';
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '카드 $countString';
   }
 
   @override
   String deckMasteredShort(int count) {
-    return '$count장 익힘';
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString장 익힘';
   }
 
   @override
-  String get deckNameHint => '예: 토익 단어';
-
-  @override
   String get notesActions => '노트 탭 메뉴';
-
-  @override
-  String get saveAndAddCards => '저장하고 카드 추가';
 
   @override
   String previousCardLabel(
@@ -1910,8 +1950,23 @@ class AppLocalizationsKo extends AppLocalizations {
   String get tabNotes => '노트';
 
   @override
-  String weekDayCards(String day, int count) {
-    return '$day $count장';
+  String weekDayMet(String day) {
+    return '$day, 채움';
+  }
+
+  @override
+  String weekDayPartly(String day, int goal, int finished) {
+    return '$day, $goal장 중 $finished장';
+  }
+
+  @override
+  String weekDayRest(String day) {
+    return '$day, 볼 카드 없음';
+  }
+
+  @override
+  String weekDayMissed(String day) {
+    return '$day, 안 함';
   }
 
   @override
@@ -1936,6 +1991,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get assistantName => '말랑이';
+
+  @override
+  String get assistantPast => '지난 대화';
 
   @override
   String get assistantEmpty => '무엇을 외워 볼까요?';
@@ -2081,7 +2139,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get assistantUnreachable => '연결하지 못했어요. 연결을 확인하고 다시 시도해 주세요.';
 
   @override
-  String get assistantCommitRefused => '카드를 추가하지 못했어요. 말랑이에게 다시 만들어 달라고 해 주세요.';
+  String get assistantCommitRefused => '카드를 추가하지 못했어요.';
 
   @override
   String get assistantCommitSignIn => '로그인이 끝나 카드를 추가하지 못했어요. 다시 로그인해 주세요.';
@@ -2166,23 +2224,12 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get planNoLimit => '제한 없이 쓸 수 있어요';
-
-  @override
-  String planRenews(DateTime date) {
-    final intl.DateFormat dateDateFormat = intl.DateFormat.yMd(localeName);
-    final String dateString = dateDateFormat.format(date);
-
-    return '다음 갱신 $dateString';
+  String planPhotosGone(int limit) {
+    return '사진 $limit장을 다 썼어요';
   }
 
   @override
-  String planEnds(DateTime date) {
-    final intl.DateFormat dateDateFormat = intl.DateFormat.yMd(localeName);
-    final String dateString = dateDateFormat.format(date);
-
-    return '$dateString까지 쓸 수 있어요';
-  }
+  String get planNoLimit => '제한 없음';
 
   @override
   String get planLearnPlus => '플러스 알아보기';
@@ -2206,18 +2253,38 @@ class AppLocalizationsKo extends AppLocalizations {
   String get planRestoreFailed => '구매를 복원하지 못했어요. 다시 시도해 주세요.';
 
   @override
-  String get planLoadFailed => '플랜을 불러오지 못했어요. 눌러서 다시 시도해요.';
+  String get planRefund => '환불 요청';
 
   @override
-  String get plusSheetTitle => '플러스';
+  String get planRefundRequested => '환불을 요청했어요';
 
   @override
-  String get plusSheetBody => '사진으로 더 많은 카드를 만들고, AI 연결을 쓸 수 있어요.';
+  String get planRefundFailed => '환불을 요청하지 못했어요. 다시 시도해 주세요.';
 
   @override
-  String plusPricePerWeek(String price) {
-    return '주 $price';
+  String get planHelpAppStore =>
+      '해지는 구독 관리에서 해요. 환불은 여기에서 Apple에 요청할 수 있어요. 승인은 Apple이 정해요.';
+
+  @override
+  String get planHelpGooglePlay =>
+      '해지는 구독 관리에서 해요. 기간이 남아도 환불받을 수 있어요.\n환불은 sauce@garam.sh로 주문 번호를 보내 주세요. 기준은 환불 안내에 있어요.';
+
+  @override
+  String get planHelpElsewhere => '해지와 환불은 구매한 스토어에서 할 수 있어요.';
+
+  @override
+  String get planLoadFailed => '불러오지 못함';
+
+  @override
+  String get plusTitle => '알아몰라 플러스';
+
+  @override
+  String plusPhotos(int count) {
+    return '사진 월 $count장';
   }
+
+  @override
+  String get plusMorePhotos => '사진 더 많이';
 
   @override
   String plusPricePerMonth(String price) {
@@ -2230,24 +2297,89 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get plusAutoRenew =>
-      '구독은 취소하기 전까지 매 기간 자동으로 갱신돼요. 스토어의 구독 설정에서 언제든 취소할 수 있어요.';
+  String get plusMonthly => '월간';
 
   @override
-  String get plusWithdrawal =>
-      '플러스의 이용이 시작된 부분은 청약철회를 할 수 없어요. 환불은 구매한 스토어의 절차로 요청해요.';
+  String get plusYearly => '연간';
 
   @override
-  String get plusSheetStart => '플러스 시작하기';
+  String plusWonPerMonth(int amount) {
+    final intl.NumberFormat amountNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String amountString = amountNumberFormat.format(amount);
+
+    return '한 달 약 ₩$amountString';
+  }
 
   @override
-  String get plusNotReady => '구매는 아직 준비 중이에요. 조금만 기다려 주세요.';
+  String get plusRenewsMonthly => '매달 자동 갱신, 언제든 해지';
 
   @override
-  String get plusUnavailable => '지금은 구매할 수 없어요. 잠시 후 다시 시도해 주세요.';
+  String get plusRenewsYearly => '해마다 자동 갱신, 언제든 해지';
+
+  @override
+  String get plusRefundTerms => '7일 안에 사진으로 카드를 만들지 않았으면 전액 환불';
+
+  @override
+  String get plusStart => '플러스 시작하기';
+
+  @override
+  String get plusBuying => '결제하는 중';
+
+  @override
+  String get plusRefunds => '환불 안내';
+
+  @override
+  String get plusLoading => '가격을 불러오는 중';
+
+  @override
+  String get plusPlan => '요금제';
+
+  @override
+  String get plusHeldMonthly => '플러스 월간';
+
+  @override
+  String get plusHeldYearly => '플러스 연간';
+
+  @override
+  String get plusNextPayment => '다음 결제일';
+
+  @override
+  String plusDate(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.yMMMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return '$dateString';
+  }
+
+  @override
+  String get plusAvailable => '이용 기간';
+
+  @override
+  String plusEnds(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.yMMMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return '$dateString까지';
+  }
+
+  @override
+  String get plusPhotosThisMonth => '이번 달 사진';
+
+  @override
+  String plusPhotosUsed(int used, int limit) {
+    return '$used/$limit장 사용';
+  }
+
+  @override
+  String get plusUnavailable => '지금은 구매할 수 없어요.\n잠시 후 다시 시도해 주세요.';
 
   @override
   String get plusPending => '결제 승인을 기다리고 있어요. 끝나면 플랜이 바뀌어요.';
+
+  @override
+  String get plusOwned =>
+      '이 스토어 계정에 이미 구독이 있어요. 구매 복원을 누르면 이 계정으로 옮겨지고, 쓰던 계정에서는 꺼져요.';
 
   @override
   String get plusFailed => '결제하지 못했어요. 다시 시도해 주세요.';
@@ -2262,22 +2394,1098 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiSection => 'AI 연결';
 
   @override
-  String get aiServerAddress => '서버 주소';
+  String get aiLocked => '플러스 전용';
 
   @override
-  String get aiServerCopied => '서버 주소를 복사했어요';
+  String get aiConnected => '연결한 AI';
 
   @override
-  String get aiLocked => '플러스에서 쓸 수 있어요';
+  String get aiListFailed => '연결 목록을 불러오지 못했어요';
 
   @override
-  String get aiClaudeHow => '커넥터 설정에서 커스텀 커넥터를 추가하고 서버 주소를 넣은 뒤 알아몰라로 로그인해요';
+  String get aiPickClaudeNote => 'Claude 무료 요금제로도 연결할 수 있어요';
 
   @override
-  String get aiChatGptHow =>
-      'chatgpt.com/plugins에서 커스텀 MCP 서버를 추가하고 서버 주소를 넣은 뒤 알아몰라로 로그인해요';
+  String get aiPickChatGptNote => '컴퓨터에서 연결할 수 있어요';
 
   @override
-  String get aiNote =>
-      '연결한 AI는 노트와 카드를 읽고, 추가하고, 고치고, 지울 수 있어요. 연결할 수 있는 AI의 수와 기능은 각 서비스의 요금제에 따라 달라요.';
+  String get aiPlusTitle => 'AI로 카드를 만들어 볼까요?';
+
+  @override
+  String get aiPlusLine => '플러스를 구독하면 쓸 수 있어요';
+
+  @override
+  String get aiPlusAction => '플러스 알아보기';
+
+  @override
+  String aiConnectTitle(String ai) {
+    return '$ai 연결';
+  }
+
+  @override
+  String get aiClaudeWindow => '누르면 Claude에서 확인 창이 열려요';
+
+  @override
+  String get aiStepCheckAddress => '주소를 확인하고 **계속**을 눌러요';
+
+  @override
+  String get aiFilledNote => '링크로 채운 주소라는 확인 안내가 함께 나와요';
+
+  @override
+  String get aiStepConfirmAdd => '**확인 후 추가**를 눌러요';
+
+  @override
+  String get aiStepSignIn => '**연결**을 누르고 알아몰라로 로그인해요';
+
+  @override
+  String get aiStepOnceMore => '알아몰라에서 **연결**을 한 번 더 눌러요';
+
+  @override
+  String get aiNotYet => '아직 연결되지 않았어요. 마지막 연결까지 눌렀는지 봐 주세요';
+
+  @override
+  String get aiAlreadyAdded => '이미 추가했다면 Claude의 플러그인 화면에서 알아몰라의 **연결**을 눌러요';
+
+  @override
+  String get aiCheck => '연결 확인';
+
+  @override
+  String get aiReopenClaude => 'Claude 다시 열기';
+
+  @override
+  String get aiByHandLink => '창이 안 열리면 직접 추가하기';
+
+  @override
+  String get aiByHandTitle => '직접 추가하기';
+
+  @override
+  String get aiCopyStep => '주소 복사하기';
+
+  @override
+  String get aiCopyAddress => '주소 복사';
+
+  @override
+  String get aiAddressCopied => '주소를 복사했어요';
+
+  @override
+  String get aiAddStep => 'Claude에 추가하기';
+
+  @override
+  String get aiMenuPick => '오른쪽 위 **추가**에서 **커스텀 커넥터 추가**를 골라요';
+
+  @override
+  String get aiPaste => '**서버 URL** 칸에 주소를 붙여 넣고 **계속**을 눌러요';
+
+  @override
+  String get aiWarningNote => '직접 추가하는 커넥터에는 노란 확인 안내가 나와요';
+
+  @override
+  String get aiOpenClaude => 'Claude 열기';
+
+  @override
+  String get aiIfMissing => '안 보이면 컴퓨터에서 추가해 주세요';
+
+  @override
+  String get aiLoginStep => '알아몰라로 로그인하기';
+
+  @override
+  String get aiLoginConnect => 'Claude에서 **연결**을 누르고 로그인해요';
+
+  @override
+  String get aiPictureServerUrl => '서버 URL';
+
+  @override
+  String get aiPictureContinue => '계속';
+
+  @override
+  String get aiPictureConnect => '연결';
+
+  @override
+  String get aiPictureNotConnected => '연결되지 않음';
+
+  @override
+  String get aiPictureAdd => '추가';
+
+  @override
+  String get aiPictureUpload => '플러그인 업로드';
+
+  @override
+  String get aiPictureCustom => '커스텀 커넥터 추가';
+
+  @override
+  String get aiComputerTitle => '컴퓨터에서 연결해 주세요';
+
+  @override
+  String get aiComputerHow => '아래 주소에 들어가 설정에서 AI 연결을 열어요';
+
+  @override
+  String get aiClaudeLinked => 'Claude와 연결됐어요';
+
+  @override
+  String aiConnectedOn(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.MMMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return '$dateString에 연결했어요';
+  }
+
+  @override
+  String get aiCut => '끊기';
+
+  @override
+  String aiCutNamed(String name) {
+    return '$name 연결 끊기';
+  }
+
+  @override
+  String aiCutTitle(String name) {
+    return '$name 연결을 끊을까요?';
+  }
+
+  @override
+  String aiCutWhere(String name) {
+    return '$name의 커넥터에서도 알아몰라를 지워 주세요';
+  }
+
+  @override
+  String get aiCutConfirm => '연결 끊기';
+
+  @override
+  String get aiCutFailed => '연결을 끊지 못했어요. 다시 시도해 주세요.';
+
+  @override
+  String aiSayHeader(String name) {
+    return '$name에서 이렇게 말해 보세요';
+  }
+
+  @override
+  String get aiSayMake => '이 내용으로 카드 만들어 줘';
+
+  @override
+  String get aiSayPick => '이 글에서 외울 것만 카드로 만들어 줘';
+
+  @override
+  String aiSayAdd(String note) {
+    return '$note 노트에 카드를 더해 줘';
+  }
+
+  @override
+  String aiSayFix(String note) {
+    return '$note 노트에서 틀린 곳을 고쳐 줘';
+  }
+
+  @override
+  String get aiCopy => '복사';
+
+  @override
+  String get aiCopied => '복사했어요';
+
+  @override
+  String get aiMore => '더 연결하기';
+
+  @override
+  String get aiClaudeConnect => 'Claude에 연결하기';
+
+  @override
+  String analysisSuggestStuck(String name) {
+    return '$name에서 가장 자주 틀렸어요';
+  }
+
+  @override
+  String analysisSuggestBusy(String day) {
+    return '$day에 볼 카드가 가장 많아요';
+  }
+
+  @override
+  String get analysisLearningTitle => '아직 알아 가는 중이에요';
+
+  @override
+  String get analysisLearningBody => '더 공부하면 자주 막히는 노트를 보여 드려요';
+
+  @override
+  String get analysisStuckTitle => '자주 막히는 노트';
+
+  @override
+  String get analysisStudy => '공부하기';
+
+  @override
+  String get analysisKnownShare => '맞힌 비율';
+
+  @override
+  String analysisPercent(int percent) {
+    return '$percent%';
+  }
+
+  @override
+  String get analysisWrongTitle => '자주 틀리는 카드';
+
+  @override
+  String analysisSeeAll(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString장 모두 보기';
+  }
+
+  @override
+  String get analysisWrongSuffix => '번 틀림';
+
+  @override
+  String get analysisRememberedTitle => '지금 기억하는 카드';
+
+  @override
+  String analysisCards(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString장';
+  }
+
+  @override
+  String analysisOfReviewed(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '배운 카드 $countString장 중';
+  }
+
+  @override
+  String get analysisMasteredLabel => '익힘';
+
+  @override
+  String get analysisLearningLabel => '외우는 중';
+
+  @override
+  String get analysisFreshLabel => '새 카드';
+
+  @override
+  String get analysisFading => '곧 잊을 카드';
+
+  @override
+  String get analysisUpcomingTitle => '앞으로 볼 카드';
+
+  @override
+  String get analysisTomorrow => '내일';
+
+  @override
+  String get analysisUpcomingNone => '앞으로 7일 동안 볼 카드가 없어요';
+
+  @override
+  String get analysisStudiedTitle => '공부한 날';
+
+  @override
+  String get analysisCalendar => '달력 보기';
+
+  @override
+  String get analysisLess => '적게';
+
+  @override
+  String get analysisMore => '많이';
+
+  @override
+  String get analysisStreakTitle => '이어서 공부';
+
+  @override
+  String analysisDays(int count) {
+    return '$count일';
+  }
+
+  @override
+  String analysisBest(int count) {
+    return '가장 길게 $count일';
+  }
+
+  @override
+  String get analysisWeekTitle => '이번 주 공부';
+
+  @override
+  String analysisMinutes(int minutes) {
+    return '$minutes분';
+  }
+
+  @override
+  String analysisHours(int hours, int minutes) {
+    return '$hours시간 $minutes분';
+  }
+
+  @override
+  String analysisMoreThanLast(String time) {
+    return '지난주보다 $time 더';
+  }
+
+  @override
+  String analysisLessThanLast(String time) {
+    return '지난주보다 $time 덜';
+  }
+
+  @override
+  String get analysisSameAsLast => '지난주와 같아요';
+
+  @override
+  String get analysisEmpty => '아직 공부한 기록이 없어요';
+
+  @override
+  String analysisDayCards(String date, int cards) {
+    return '$date $cards장';
+  }
+
+  @override
+  String analysisStudiedSemantics(int weeks, int count) {
+    return '최근 $weeks주 동안 $count일 공부했어요';
+  }
+
+  @override
+  String analysisDayDetail(int cards, String time) {
+    return '카드 $cards장 · $time';
+  }
+
+  @override
+  String get analysisPreviousMonth => '이전 달';
+
+  @override
+  String get analysisNextMonth => '다음 달';
+
+  @override
+  String get photosFrom => '사진';
+
+  @override
+  String gatherTitle(int count) {
+    return '사진 $count장';
+  }
+
+  @override
+  String photosAtOnce(int count) {
+    return '한 번에 $count장까지';
+  }
+
+  @override
+  String get photoOneAtOnce => '한 번에 1장';
+
+  @override
+  String photoTurnsLeftMonth(int count) {
+    return '이번 달 $count번 남았어요';
+  }
+
+  @override
+  String photoTurnsLeftToday(int count) {
+    return '오늘 $count번 남았어요';
+  }
+
+  @override
+  String photosLeftMonth(int count) {
+    return '이번 달 $count장 남았어요';
+  }
+
+  @override
+  String photosLeftDay(int count) {
+    return '오늘 $count장 남았어요';
+  }
+
+  @override
+  String get photoTurn => '돌리기';
+
+  @override
+  String get photoOrder => '끌어서 순서를 바꿀 수 있어요';
+
+  @override
+  String photoMoveBefore(int number, String particle) {
+    String _temp0 = intl.Intl.selectLogic(particle, {
+      'reul': '를',
+      'other': '을',
+    });
+    return '사진 $number$_temp0 앞으로 옮기기';
+  }
+
+  @override
+  String photoMoveAfter(int number, String particle) {
+    String _temp0 = intl.Intl.selectLogic(particle, {
+      'reul': '를',
+      'other': '을',
+    });
+    return '사진 $number$_temp0 뒤로 옮기기';
+  }
+
+  @override
+  String photoMoved(int place, int total) {
+    return '$total장 중 $place번째로 옮겼어요';
+  }
+
+  @override
+  String get gatherAdd => '사진 더하기';
+
+  @override
+  String get makeCards => '카드 만들기';
+
+  @override
+  String makeCardsOf(int count) {
+    return '$count장으로 카드 만들기';
+  }
+
+  @override
+  String get discardPhotosTitle => '고른 사진을 버릴까요?';
+
+  @override
+  String discardPhotosBody(int count) {
+    return '사진 $count장을 다시 골라야 해요';
+  }
+
+  @override
+  String get photosUsedUpMonth => '이번 달 사진을 다 썼어요';
+
+  @override
+  String get photosUsedUpDay => '오늘 사진을 다 썼어요';
+
+  @override
+  String get photosMoreWithPlus => '플러스를 구독하면 더 많이 쓸 수 있어요';
+
+  @override
+  String get photosOneFree => '무료는 사진 한 장까지예요';
+
+  @override
+  String get photosSeveralPlus => '플러스는 여러 장을 고를 수 있어요';
+
+  @override
+  String get photosOneOnly => '사진 한 장까지 고를 수 있어요';
+
+  @override
+  String get pagesOneFree => '무료는 PDF 한 쪽까지예요';
+
+  @override
+  String get pagesSeveralPlus => '플러스는 여러 쪽을 고를 수 있어요';
+
+  @override
+  String get pagesOneOnly => 'PDF 한 쪽까지 고를 수 있어요';
+
+  @override
+  String get allowanceUnread => '남은 장수를 확인하지 못했어요. 다시 시도해 주세요.';
+
+  @override
+  String photosBackOn(DateTime day) {
+    final intl.DateFormat dayDateFormat = intl.DateFormat.MMMMd(localeName);
+    final String dayString = dayDateFormat.format(day);
+
+    return '$dayString에 다시 쓸 수 있어요';
+  }
+
+  @override
+  String get photosBackTomorrow => '내일 다시 쓸 수 있어요';
+
+  @override
+  String get pdfFrom => 'PDF 파일';
+
+  @override
+  String get pagesTitle => '쪽 고르기';
+
+  @override
+  String pagesOf(String name, int count) {
+    return '$name, $count쪽';
+  }
+
+  @override
+  String pagesAtOnce(int count) {
+    return '한 번에 $count쪽까지';
+  }
+
+  @override
+  String get pagesOne => '1쪽을 고를 수 있어요';
+
+  @override
+  String pagesLeftMonth(int count) {
+    return '이번 달 $count쪽 남았어요';
+  }
+
+  @override
+  String pagesLeftDay(int count) {
+    return '오늘 $count쪽 남았어요';
+  }
+
+  @override
+  String makeCardsOfPages(int count) {
+    return '$count쪽으로 카드 만들기';
+  }
+
+  @override
+  String pagesPreparing(int done, int total) {
+    return '준비하는 중 $done/$total';
+  }
+
+  @override
+  String pagesNotDrawn(String pages) {
+    return '$pages쪽은 열 수 없어요. 다른 쪽을 골라 주세요';
+  }
+
+  @override
+  String pageNumber(int page) {
+    return '$page쪽';
+  }
+
+  @override
+  String pageView(int page) {
+    return '$page쪽 크게 보기';
+  }
+
+  @override
+  String get sourcePdf => '원본 PDF';
+
+  @override
+  String pageViewerTitle(int page) {
+    return '원본 PDF $page쪽';
+  }
+
+  @override
+  String get pdfNote => '파일은 카드를 만드는 데만 쓰고 서버에 남기지 않아요';
+
+  @override
+  String pagesReadingTitle(int read, int total) {
+    return '$total쪽 중 $read쪽 읽음';
+  }
+
+  @override
+  String pageBeingRead(int page) {
+    return '$page쪽을 읽는 중';
+  }
+
+  @override
+  String pageFailed(int page) {
+    return '$page쪽을 읽지 못했어요';
+  }
+
+  @override
+  String pagesFailed(int count) {
+    return '쪽 $count개를 읽지 못했어요';
+  }
+
+  @override
+  String importBarReadingPdf(int read, int total) {
+    return 'PDF 읽는 중 $read/$total';
+  }
+
+  @override
+  String importBarPausedPdf(int count) {
+    return '읽던 PDF $count쪽 이어서 읽기';
+  }
+
+  @override
+  String resumePdfTitle(int count) {
+    return '읽던 PDF $count쪽을 이어서 읽을까요?';
+  }
+
+  @override
+  String get resumePdfBody => '이미 읽은 쪽은 다시 보내지 않아요.';
+
+  @override
+  String get pdfActions => 'PDF 작업';
+
+  @override
+  String get pickAnotherPage => '다른 쪽 고르기';
+
+  @override
+  String get pickAnotherFile => '다른 파일 고르기';
+
+  @override
+  String get nothingToLearnPdf => '글씨가 잘 보이는 쪽으로 골라 주세요';
+
+  @override
+  String discardPdfBody(int count) {
+    return '찾은 카드 $count장이 사라져요. 다시 읽으면 한도가 다시 쓰여요.';
+  }
+
+  @override
+  String pagesLeftToday(int count) {
+    return '오늘 $count쪽 더 만들 수 있어요. 처음 $count쪽만 읽어요.';
+  }
+
+  @override
+  String pagesLeftThisMonth(int count) {
+    return '이번 달 $count쪽 더 만들 수 있어요. 처음 $count쪽만 읽어요.';
+  }
+
+  @override
+  String get pageRefused => '이 쪽은 보낼 수 없어요. 다른 쪽을 골라 주세요.';
+
+  @override
+  String get pageNotKept => '이 쪽을 기기에 보관하지 못했어요. 저장 공간을 확인하고 다시 골라 주세요.';
+
+  @override
+  String get pdfUnavailable =>
+      '지금은 PDF로 카드를 만들 수 없어요. 직접 입력이나 엑셀·CSV로 추가해 주세요.';
+
+  @override
+  String get pdfServiceFailed => '지금은 PDF로 카드를 만들 수 없어요. 잠시 후 다시 시도해 주세요.';
+
+  @override
+  String get refineMoreFromPage => '카드를 더 만들 쪽';
+
+  @override
+  String get unreadFieldPdf => 'PDF에 적힌 내용';
+
+  @override
+  String get pdfTooLarge => '파일이 너무 커요';
+
+  @override
+  String pdfTooLargeFree(int size, int limit) {
+    return '${size}MB예요.\n무료는 ${limit}MB까지 열 수 있어요';
+  }
+
+  @override
+  String pdfTooLargePlan(int size, int limit) {
+    return '${size}MB예요.\n${limit}MB까지 열 수 있어요';
+  }
+
+  @override
+  String get pdfPassword => '비밀번호가 걸린 PDF예요';
+
+  @override
+  String get pdfPasswordBody => '비밀번호를 푼 파일로 골라 주세요';
+
+  @override
+  String get pdfUnreadable => '파일을 열 수 없어요';
+
+  @override
+  String get pdfUnreadableBody => '파일이 손상됐을 수 있어요';
+
+  @override
+  String get reread => '다시 읽기';
+
+  @override
+  String get rereadBody => '글씨를 잘못 읽었다면 사진을\n다시 읽어 카드를 새로 만들어요';
+
+  @override
+  String get rereadBodyPdf => '글씨를 잘못 읽었다면 이 쪽을\n다시 읽어 카드를 새로 만들어요';
+
+  @override
+  String get rereading => '사진을 다시 읽는 중이에요';
+
+  @override
+  String get rereadingPdf => 'PDF를 다시 읽는 중이에요';
+
+  @override
+  String rereadDone(int count) {
+    return '카드 $count장을 새로 만들었어요';
+  }
+
+  @override
+  String get rereadFailed => '지금은 다시 읽지 못했어요';
+
+  @override
+  String get rereadNothing => '다시 읽었지만 카드를 찾지 못했어요';
+
+  @override
+  String get rereadRefused => '이 사진은 이제 다시 읽을 수 없어요';
+
+  @override
+  String get rereadRefusedPdf => '이 쪽은 이제 다시 읽을 수 없어요';
+
+  @override
+  String get rereadUsedUpMonth => '이번 달 다시 읽기를 다 썼어요';
+
+  @override
+  String get rereadUsedUpDay => '오늘 다시 읽기를 다 썼어요';
+
+  @override
+  String noCardsFromPhotos(String numbers) {
+    return '사진 $numbers에서 카드를 만들지 못했어요';
+  }
+
+  @override
+  String noCardsFromPhotosMore(String numbers, int count) {
+    return '사진 $numbers 외 $count장에서 카드를 만들지 못했어요';
+  }
+
+  @override
+  String noCardsFromPages(String numbers) {
+    return '$numbers쪽에서 카드를 만들지 못했어요';
+  }
+
+  @override
+  String noCardsFromPagesMore(String numbers, int count) {
+    return '$numbers쪽 외 $count쪽에서 카드를 만들지 못했어요';
+  }
+
+  @override
+  String get rereadAlready => '이 사진은 이미 다시 읽었어요';
+
+  @override
+  String get rereadAlreadyPdf => '이 쪽은 이미 다시 읽었어요';
+
+  @override
+  String get extractionUnavailableUnwritten => '지금은 사진으로 카드를 만들 수 없어요.';
+
+  @override
+  String get pdfUnavailableUnwritten => '지금은 PDF로 카드를 만들 수 없어요.';
+
+  @override
+  String get studyKeepGoing => '이어서 학습하기';
+
+  @override
+  String get studyStopToday => '오늘은 여기까지';
+
+  @override
+  String get goalReachedTitle => '오늘 목표 달성!';
+
+  @override
+  String get studyMayGoOn => '원하면 이어서 학습할 수 있어요';
+
+  @override
+  String get backlogDoneTitle => '밀린 카드 다 봤어요!';
+
+  @override
+  String get allSeenTitle => '카드를 모두 봤어요!';
+
+  @override
+  String get allSeenNoteTitle => '이 노트의 카드를\n모두 봤어요!';
+
+  @override
+  String get allSeenTomorrow => '다음 복습은 내일이에요';
+
+  @override
+  String allSeenLater(DateTime day) {
+    final intl.DateFormat dayDateFormat = intl.DateFormat.MMMMd(localeName);
+    final String dayString = dayDateFormat.format(day);
+
+    return '다음 복습은 $dayString이에요';
+  }
+
+  @override
+  String studyOfGoal(int finished, int goal) {
+    return '$finished / $goal장';
+  }
+
+  @override
+  String studyToday(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '오늘 $countString장';
+  }
+
+  @override
+  String get homeGoal => '오늘의 목표';
+
+  @override
+  String get homeStudied => '오늘 공부한 카드';
+
+  @override
+  String homeAbout(int minutes) {
+    return '약 $minutes분';
+  }
+
+  @override
+  String homeFinished(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString장 공부했어요';
+  }
+
+  @override
+  String homeGoalWas(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '목표 $countString장';
+  }
+
+  @override
+  String get homeNoReviews => '오늘은 복습할\n카드가 없어요';
+
+  @override
+  String get homeRest => '쉬어도 연속은 이어져요';
+
+  @override
+  String get homeStudy => '공부하기';
+
+  @override
+  String get accountEmail => '이메일';
+
+  @override
+  String get syncTitle => '동기화';
+
+  @override
+  String get aboutTitle => '앱 정보';
+
+  @override
+  String get aboutVersion => '버전';
+
+  @override
+  String get planRowPlan => '플랜';
+
+  @override
+  String get planPhotosMonth => '이번 달 사진';
+
+  @override
+  String get planPhotosDay => '오늘 사진';
+
+  @override
+  String planPhotosCount(int used, int limit) {
+    return '$used/$limit장';
+  }
+
+  @override
+  String get planRenewal => '다음 갱신';
+
+  @override
+  String get planPeriod => '이용 기간';
+
+  @override
+  String planDate(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.yMMMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return '$dateString';
+  }
+
+  @override
+  String planUntil(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.yMMMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return '$dateString까지';
+  }
+
+  @override
+  String get settingsPastConversation => '말랑이와 지난 대화';
+
+  @override
+  String get examMode => '시험 모드';
+
+  @override
+  String get examRowOff => '날짜에 맞춰 할 양을 정해요';
+
+  @override
+  String examDaysLeft(int days) {
+    final intl.NumberFormat daysNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String daysString = daysNumberFormat.format(days);
+
+    return '시험까지 $daysString일';
+  }
+
+  @override
+  String examRowOn(String date, int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$date, 노트 $countString개';
+  }
+
+  @override
+  String get examToday => '오늘이 시험 날이에요';
+
+  @override
+  String get examDate => '시험 날짜';
+
+  @override
+  String examRemaining(int days) {
+    final intl.NumberFormat daysNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String daysString = daysNumberFormat.format(days);
+
+    return '$daysString일 남음';
+  }
+
+  @override
+  String get examNotes => '시험에 나오는 노트';
+
+  @override
+  String examPerDay(int cards, int minutes) {
+    final intl.NumberFormat cardsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String cardsString = cardsNumberFormat.format(cards);
+    final intl.NumberFormat minutesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String minutesString = minutesNumberFormat.format(minutes);
+
+    return '하루 평균 약 $cardsString장, 약 $minutesString분';
+  }
+
+  @override
+  String get examSpread => '시험 날 기억나도록 나눴어요';
+
+  @override
+  String examShortPerDay(int cards) {
+    final intl.NumberFormat cardsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String cardsString = cardsNumberFormat.format(cards);
+
+    return '하루 $cardsString장씩 하면';
+  }
+
+  @override
+  String examShortCovers(int total, int covers) {
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+    final intl.NumberFormat coversNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String coversString = coversNumberFormat.format(covers);
+
+    return '$totalString장 중 약 $coversString장을 볼 수 있어요';
+  }
+
+  @override
+  String examShortForAll(int cards) {
+    final intl.NumberFormat cardsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String cardsString = cardsNumberFormat.format(cards);
+
+    return '모두 보려면 하루 평균 약 $cardsString장';
+  }
+
+  @override
+  String get examTurnOn => '시험 모드 켜기';
+
+  @override
+  String get examTurnOff => '시험 모드 끄기';
+
+  @override
+  String get examPlusTitle => '시험에 맞춰 공부해 볼까요?';
+
+  @override
+  String get examPlusLine => '플러스를 구독하면 쓸 수 있어요';
+
+  @override
+  String get examPreviousMonth => '이전 달';
+
+  @override
+  String get examNextMonth => '다음 달';
+
+  @override
+  String get studyTimeTitle => '하루 학습 시간';
+
+  @override
+  String studyTimeHours(int hours) {
+    return '$hours시간';
+  }
+
+  @override
+  String studyTimeMinutes(int minutes) {
+    return '$minutes분';
+  }
+
+  @override
+  String get studyTimeHourUnit => '시간';
+
+  @override
+  String get studyTimeMinuteUnit => '분';
+
+  @override
+  String get studyTimeLess => '줄이기';
+
+  @override
+  String get studyTimeMore => '늘리기';
+
+  @override
+  String studyTimeType(String time) {
+    return '$time, 직접 쓰기';
+  }
+
+  @override
+  String studyTimeCards(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '약 $countString장';
+  }
+
+  @override
+  String studyTimeAllCards(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '오늘 볼 카드 $countString장 모두';
+  }
+
+  @override
+  String get studyTimeTomorrow => '바꾼 시간은 내일부터예요';
+
+  @override
+  String get studyTimeByExam => '시험에 맞추기';
+
+  @override
+  String get studyTimeByTime => '시간으로 맞추기';
+
+  @override
+  String studyTimeExamCards(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '하루 평균 약 $countString장';
+  }
+
+  @override
+  String studyTimeExamShortCards(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '하루 $countString장씩';
+  }
+
+  @override
+  String studyTimeExamDayCards(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '약 $countString장';
+  }
+
+  @override
+  String get studyTimeEndExamTitle => '시험 모드를 끌까요?';
+
+  @override
+  String studyTimeEndExamLine(String time) {
+    return '하루 $time으로 바뀌어요';
+  }
+
+  @override
+  String get studyTimeEndExam => '끄기';
+
+  @override
+  String homeAboutTime(String time) {
+    return '약 $time';
+  }
+
+  @override
+  String homeStretched(String time) {
+    return '복습할 카드가 많아요,​ 약 $time';
+  }
+
+  @override
+  String studyTimeAskUp(String time) {
+    return '하루 $time으로 늘려 볼까요?';
+  }
+
+  @override
+  String studyTimeAskDown(String time) {
+    return '하루 $time으로 줄여 볼까요?';
+  }
+
+  @override
+  String studyTimeAskLine(int count) {
+    return '하루 약 $count장이에요';
+  }
+
+  @override
+  String studyTimeChange(String time) {
+    return '$time으로 바꾸기';
+  }
+
+  @override
+  String studyTimeKeep(String time) {
+    return '$time 그대로';
+  }
 }

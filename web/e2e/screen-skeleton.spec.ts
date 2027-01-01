@@ -37,10 +37,9 @@ const screens = [
   { name: "record", path: "/record", topLevel: true, actions: false, search: false },
   { name: "notes", path: "/decks", topLevel: true, actions: true, search: true },
   { name: "note", path: "/decks/:deck", topLevel: false, actions: true, search: true },
-  { name: "account", path: "/account", topLevel: true, actions: false, search: false },
 ];
 
-test("draws 기록, 노트, a note and 설정 in one screen skeleton: the header's title and actions, the search at its height and the body, each on the gutters and a 16 px apart", async ({
+test("draws 분석, 노트 and a note in one screen skeleton: the header's title and actions, the search at its height and the body, each on the gutters and a 16 px apart", async ({
   page,
   context,
   baseURL,
@@ -121,7 +120,7 @@ test("draws 기록, 노트, a note and 설정 in one screen skeleton: the header
       expect.soft(actions !== null, `${at}: actions`).toBe(screen.actions);
       if (!header || !body || !title) continue;
 
-      // Every slot starts on the gutter and the header and body end together.
+      // Every slot starts on the gutter, and the header and body end together.
       for (const [slot, slotBox] of [
         ["header", header],
         ["title", title],
@@ -136,6 +135,10 @@ test("draws 기록, 노트, a note and 설정 in one screen skeleton: the header
         expect.soft(search.height, `${at}: search height`).toBe(48);
       }
 
+      // The header's first line is as high on every screen, whether or not it holds a button.
+      const line = screen.topLevel ? header : await box(page, '[data-slot="header"] > div');
+      expect.soft(line?.height, `${at}: header line height`).toBe(48);
+
       // The slots follow one another 16 px apart.
       expect.soft((search ?? body).top - header.bottom, `${at}: under the header`).toBe(16);
       if (search) expect.soft(body.top - search.bottom, `${at}: under the search`).toBe(16);
@@ -148,9 +151,7 @@ test("draws 기록, 노트, a note and 설정 in one screen skeleton: the header
           .soft(Math.abs((title.top + title.bottom) / 2 - (actions.top + actions.bottom) / 2), at)
           .toBeLessThanOrEqual(1);
       } else {
-        // The actions are a bar a tap target high above the title.
-        const bar = await box(page, '[data-slot="header"] > div');
-        expect.soft(bar?.height, `${at}: bar height`).toBe(44);
+        // The actions are a bar above the title.
         expect.soft(actions.bottom <= title.top, `${at}: actions above the title`).toBe(true);
       }
     }

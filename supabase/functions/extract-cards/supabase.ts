@@ -165,6 +165,13 @@ export async function beginExtraction(
   };
 }
 
+/** What a request's model calls used, as the provider counted them; a call that reported none is 0. */
+export type Tokens = {
+  readonly input: number;
+  readonly output: number;
+  readonly cacheRead: number;
+};
+
 /** How a counted photo's model calls failed, each attempt's kind in `Finish.failures`. */
 export type AttemptFailure = "invalid_output" | "model_error" | "timeout";
 
@@ -183,8 +190,11 @@ export type Finish = {
   readonly cardsDropped: number;
   readonly failures: readonly AttemptFailure[];
   readonly truncated: boolean;
+  /** Whether the page goes on and was read no further for the month's cost (ADR 0316). */
+  readonly stopped: boolean;
   readonly continuations: number;
   readonly cursor: CursorToken | null;
+  readonly tokens: Tokens;
 };
 
 /**
@@ -216,6 +226,10 @@ export async function finishExtraction(
         truncated: finish.truncated,
         continuations: finish.continuations,
         cursor: finish.cursor,
+        input_tokens: finish.tokens.input,
+        output_tokens: finish.tokens.output,
+        cache_read_tokens: finish.tokens.cacheRead,
+        stopped: finish.stopped,
       }),
     },
   ).catch(() => null);
@@ -312,7 +326,10 @@ export type Resumed = {
   readonly continuations: number;
   readonly cardsReturned: number;
   readonly truncated: boolean;
+  /** Whether the page goes on and was read no further for the month's cost (ADR 0316). */
+  readonly stopped: boolean;
   readonly cursor: CursorToken | null;
+  readonly tokens: Tokens;
 };
 
 /**
@@ -339,6 +356,10 @@ export async function recordResumed(
         cards_returned: resumed.cardsReturned,
         truncated: resumed.truncated,
         cursor: resumed.cursor,
+        input_tokens: resumed.tokens.input,
+        output_tokens: resumed.tokens.output,
+        cache_read_tokens: resumed.tokens.cacheRead,
+        stopped: resumed.stopped,
       }),
     },
   ).catch(() => null);
@@ -457,6 +478,19 @@ function isCount(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
 
+/**
+ * Whether the user's photos are read on past their first read (ADR 0316): not once the month's cost
+ * of them has reached the plan's. An answer that is none reads on, so a fault cuts no page short.
+ */
+export async function photoReadsOn(
+  userId: UserId,
+  deps: SupabaseDeps,
+): Promise<boolean> {
+  const answer = await serviceCall("photo_read_on", { user_id: userId }, deps)
+    .catch(() => null);
+  return answer !== false;
+}
+
 /** Gives back a counted photo (ADR 0268); false when the record did not keep it. */
 export async function giveBackExtraction(
   usageId: number,
@@ -475,4 +509,189 @@ export async function giveBackExtraction(
     },
   ).catch(() => null);
   return response?.ok ?? false;
+}
+
+/**
+ * The id of the set of cards the photo of [usageId] made (ADR 0310), which a refinement of them
+ * names; null when it could not be given, which never decides the photo's answer.
+ */
+export async function openCardSet(
+  usageId: number,
+  deps: SupabaseDeps,
+): Promise<string | null> {
+  const response = await deps.fetch(`${deps.url}/rest/v1/rpc/open_card_set`, {
+    method: "POST",
+    headers: {
+      apikey: deps.serviceRoleKey,
+      Authorization: `Bearer ${deps.serviceRoleKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ usage_id: usageId }),
+  }).catch(() => null);
+  if (response === null || !response.ok) {
+    await response?.body?.cancel();
+    return null;
+  }
+  const id: unknown = await response.json().catch(() => null);
+  return typeof id === "string" ? id : null;
+}
+
+/**
+ * Keeps [mark] as the photo's of [usageId] through `public.mark_photo` (ADR 0315), which keeps
+ * none for a plan not open, answering whether the call succeeded. A photo without one cannot be read
+ * again, which never decides the photo's answer.
+ */
+export async function markPhoto(
+  usageId: number,
+  mark: Uint8Array,
+  deps: SupabaseDeps,
+): Promise<boolean> {
+  const response = await deps.fetch(`${deps.url}/rest/v1/rpc/mark_photo`, {
+    method: "POST",
+    headers: {
+      apikey: deps.serviceRoleKey,
+      Authorization: `Bearer ${deps.serviceRoleKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ usage_id: usageId, mark: bytea(mark) }),
+  }).catch(() => null);
+  await response?.body?.cancel();
+  return response?.ok ?? false;
+}
+
+/** [bytes] as Postgres reads a `bytea`. */
+function bytea(bytes: Uint8Array): string {
+  return `\\x${
+    Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")
+  }`;
+}
+
+const REREAD_REFUSALS = [
+  "not_open",
+  "set_not_found",
+  "reread_done",
+  "reread_expired",
+  "other_photo",
+  "month_limit",
+  "unavailable",
+  "busy",
+] as const;
+
+/**
+ * Whether a photo may be read again: by the model, provider and prompt that then serve it, recorded
+ * as [rereadId]; refused at a limit of its period; refused for the reason named; or nothing, when
+ * the plan has no terms or no prompt, or the model is none the function would call.
+ */
+export type RereadStart =
+  | {
+    readonly kind: "started";
+    readonly rereadId: number;
+    readonly plan: Plan;
+    readonly provider: Provider;
+    readonly model: ModelId;
+    readonly prompt: Prompt;
+  }
+  | {
+    readonly kind: "reread_limit";
+    readonly plan: Plan;
+    readonly rereadLimit: number;
+    readonly period: Period;
+  }
+  | {
+    readonly kind: (typeof REREAD_REFUSALS)[number];
+    readonly plan: Plan;
+  }
+  | { readonly kind: "not_configured" };
+
+/**
+ * Begins reading the photo of [setId] again through `public.begin_reread` (ADR 0315), [mark] being
+ * that of the photo sent.
+ */
+export async function beginReread(
+  userId: UserId,
+  setId: string,
+  mark: Uint8Array,
+  deps: SupabaseDeps,
+): Promise<RereadStart> {
+  const rows = await serviceCall("begin_reread", {
+    user_id: userId,
+    set_id: setId,
+    mark: bytea(mark),
+  }, deps);
+  if (!Array.isArray(rows)) {
+    throw new SupabaseError("begin_reread answered no rows");
+  }
+  if (rows.length === 0) return { kind: "not_configured" };
+  const row: unknown = rows[0];
+  if (typeof row !== "object" || row === null) {
+    throw new SupabaseError("begin_reread answered a row that is not one");
+  }
+  const {
+    verdict,
+    plan: planName,
+    reread_limit: rereadLimit,
+    period,
+    reread_id: rereadId,
+    provider: providerName,
+    model,
+    prompt_version_id: versionId,
+    prompt,
+  } = row as Record<string, unknown>;
+  const plan = parsePlan(planName);
+  if (plan === null) {
+    throw new SupabaseError("begin_reread answered an unknown plan");
+  }
+  const refusal = REREAD_REFUSALS.find((known) => known === verdict);
+  if (refusal !== undefined) return { kind: refusal, plan };
+  if (
+    verdict === "reread_limit" && isCount(rereadLimit) &&
+    (period === "month" || period === "day")
+  ) {
+    return { kind: verdict, plan, rereadLimit, period };
+  }
+  const provider = parseProvider(providerName);
+  if (
+    verdict !== "started" || provider === null || !isCount(rereadId) ||
+    !isCount(versionId) || typeof prompt !== "string"
+  ) {
+    throw new SupabaseError("begin_reread answered a row it should not");
+  }
+  const id = typeof model === "string" ? modelId(provider, model) : null;
+  return id === null ? { kind: "not_configured" } : {
+    kind: "started",
+    rereadId,
+    plan,
+    provider,
+    model: id,
+    prompt: { versionId, text: prompt },
+  };
+}
+
+/** How a photo read again ended: its outcome, the cards answered, and the call's tokens and time. */
+export type RereadFinish = {
+  readonly outcome: Finish["outcome"];
+  readonly cardsReturned: number;
+  readonly inputTokens: number | null;
+  readonly outputTokens: number | null;
+  readonly latencyMs: number;
+};
+
+/**
+ * Records [finish] on the read [rereadId] through `public.finish_reread`, answering how many more
+ * the user may have this month, null for no limit; or `unrecorded`, which never decides the answer.
+ */
+export async function finishReread(
+  rereadId: number,
+  finish: RereadFinish,
+  deps: SupabaseDeps,
+): Promise<number | null | "unrecorded"> {
+  const left = await serviceCall("finish_reread", {
+    reread_id: rereadId,
+    outcome: finish.outcome,
+    cards_returned: finish.cardsReturned,
+    input_tokens: finish.inputTokens,
+    output_tokens: finish.outputTokens,
+    latency_ms: Math.round(finish.latencyMs),
+  }, deps).catch(() => "unrecorded");
+  return left === null || isCount(left) ? left : "unrecorded";
 }

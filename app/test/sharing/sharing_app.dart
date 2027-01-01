@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart' hide Card;
@@ -9,9 +11,11 @@ import 'package:knowno/design/theme.dart';
 import 'package:knowno/home/home.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 import 'package:knowno/sharing/sharing.dart';
+import 'package:knowno/study/study.dart';
 
 import '../home/home_data.dart';
 import 'fakes.dart';
+import '../settle_until.dart';
 import '../study/study_storage.dart';
 import '../word_breaks.dart';
 
@@ -96,6 +100,19 @@ class SharingApp {
       ),
     );
     await tester.pumpAndSettle();
+    // 홈 reads the day with engine calls that take real time and frames; a
+    // test writing before they end would wait on the read for good.
+    if (myDecks.values.any((cards) => cards.isNotEmpty)) {
+      await settleUntil(
+        tester,
+        'the day on 홈',
+        () => find.byType(StreakDays).evaluate().isNotEmpty,
+      );
+    } else if (myDecks.isNotEmpty) {
+      // With no card 홈 shows nothing of the read: a read behind it ends
+      // once it has.
+      await app._dayRead();
+    }
     // The 노트 tab, where the user's decks are listed, once there is one.
     if (myDecks.isNotEmpty) {
       await app.tap(
@@ -106,6 +123,19 @@ class SharingApp {
       );
     }
     return app;
+  }
+
+  /// Waits for a read of the day still under way, which ends only as frames
+  /// are pumped: a read of the study store queued behind it.
+  Future<void> _dayRead() async {
+    var read = false;
+    unawaited(
+      StudyRepository(
+        db,
+        newId: () => 'read',
+      ).allStates().then((_) => read = true),
+    );
+    await settleUntil(tester, 'the day read', () => read);
   }
 
   Future<void> tap(Finder finder) async {
@@ -155,6 +185,7 @@ class SharingApp {
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
+    await _dayRead();
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
     _semantics.dispose();

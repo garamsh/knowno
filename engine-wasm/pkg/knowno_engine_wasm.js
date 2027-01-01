@@ -174,16 +174,24 @@ export function plainText(text) {
 }
 
 /**
- * Replays a history, in the order the reviews happened, into the card's state; `null` when empty.
- * @param {ReviewRecord[]} history
- * @returns {Outcome<MemoryStateParts | null>}
+ * When a card is shown again in the study day from `dayStart`, inclusive, to `dayEnd`, exclusive.
+ *
+ * `before` is its memory before `answers`, `null` for a new card or when `answers` are all its
+ * reviews; `answers` are in the order they happened and hold every answer of the day. `null` when
+ * it is not shown again in the day, and under FSRS-6, `model` being the account's latest.
+ * @param {MemoryParts | null} before
+ * @param {ReviewRecord[]} answers
+ * @param {bigint} dayStart
+ * @param {bigint} dayEnd
+ * @param {Model} model
+ * @returns {Outcome<Repeat | null>}
  */
-export function replay(history) {
+export function repeatAt(before, answers, dayStart, dayEnd, model) {
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-        const ptr0 = passArrayJsValueToWasm0(history, wasm.__wbindgen_export);
+        const ptr0 = passArrayJsValueToWasm0(answers, wasm.__wbindgen_export);
         const len0 = WASM_VECTOR_LEN;
-        wasm.replay(retptr, ptr0, len0);
+        wasm.repeatAt(retptr, isLikeNone(before) ? 0 : addHeapObject(before), ptr0, len0, dayStart, dayEnd, addHeapObject(model));
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
@@ -197,21 +205,16 @@ export function replay(history) {
 }
 
 /**
- * When a card is shown again the same day after its last answer, a miss: the first second its
- * recall is down to 0.85. `before` is its memory before `answers`, `null` for a new card, and
- * `answers` those given since, in the order they happened. `null` under FSRS-6, `model` being the
- * account's latest, and for a card with no review.
- * @param {MemoryParts | null} before
- * @param {ReviewRecord[]} answers
- * @param {Model} model
- * @returns {Outcome<bigint | null>}
+ * Replays a history, in the order the reviews happened, into the card's state; `null` when empty.
+ * @param {ReviewRecord[]} history
+ * @returns {Outcome<MemoryStateParts | null>}
  */
-export function reshowAt(before, answers, model) {
+export function replay(history) {
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-        const ptr0 = passArrayJsValueToWasm0(answers, wasm.__wbindgen_export);
+        const ptr0 = passArrayJsValueToWasm0(history, wasm.__wbindgen_export);
         const len0 = WASM_VECTOR_LEN;
-        wasm.reshowAt(retptr, isLikeNone(before) ? 0 : addHeapObject(before), ptr0, len0, addHeapObject(model));
+        wasm.replay(retptr, ptr0, len0);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
@@ -310,6 +313,29 @@ export function schedule(history, changes) {
         const ptr1 = passArrayJsValueToWasm0(changes, wasm.__wbindgen_export);
         const len1 = WASM_VECTOR_LEN;
         wasm.schedule(retptr, ptr0, len0, ptr1, len1);
+        var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+        var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+        var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+        if (r2) {
+            throw takeObject(r1);
+        }
+        return takeObject(r0);
+    } finally {
+        wasm.__wbindgen_add_to_stack_pointer(16);
+    }
+}
+
+/**
+ * Studies the cards of a `day` ahead under `model`, the account's latest, and returns each as the
+ * day is expected to leave it, in the order given.
+ * @param {DayAhead} day
+ * @param {Model} model
+ * @returns {Outcome<Studied[]>}
+ */
+export function studyAhead(day, model) {
+    try {
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+        wasm.studyAhead(retptr, addHeapObject(day), addHeapObject(model));
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);

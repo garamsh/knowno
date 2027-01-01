@@ -7,6 +7,10 @@ import 'plan.dart';
 /// §Store plans).
 const myPlanFunction = 'my_plan';
 
+/// The server function that answers what each plan lets through to whoever
+/// starts it now (`server-plans.md`).
+const planPhotoLimitsFunction = 'plan_photo_limits';
+
 /// The Edge Function route the app calls right after a purchase or restore
 /// (`payments.md`): `POST /functions/v1/store-webhook/sync`, the user's
 /// session sent by the client, no body.
@@ -15,14 +19,44 @@ const storeSyncFunction = 'store-webhook/sync';
 /// [PlanServer] over `public.my_plan()`. [call] makes the remote call and
 /// resolves to its raw answer.
 final class SupabasePlanServer implements PlanServer {
-  const SupabasePlanServer(this._call, this._syncCall);
+  const SupabasePlanServer(this._call, this._syncCall, this._limitsCall);
 
   SupabasePlanServer.of(SupabaseClient client)
     : _call = (() => client.rpc<Object?>(myPlanFunction)),
-      _syncCall = (() => client.functions.invoke(storeSyncFunction));
+      _syncCall = (() => client.functions.invoke(storeSyncFunction)),
+      _limitsCall = (() => client.rpc<Object?>(planPhotoLimitsFunction));
 
   final Future<Object?> Function() _call;
   final Future<Object?> Function() _syncCall;
+  final Future<Object?> Function() _limitsCall;
+
+  /// A server without the function or a column, a lost connection and a limit
+  /// counted by another period than the month's answer null alike.
+  @override
+  Future<PlusLimits> plusLimits() async {
+    Object? answer;
+    try {
+      answer = await _limitsCall();
+    } on Exception {
+      // Not known.
+    }
+    final plus = answer is List
+        ? answer
+              .whereType<Map<String, Object?>>()
+              .where((row) => row['plan'] == 'pro')
+              .firstOrNull
+        : null;
+    return (
+      photos: switch (plus) {
+        {'photo_limit': final int limit, 'period': 'month'} => limit,
+        _ => null,
+      },
+      pdfMegabytes: switch (plus) {
+        {'pdf_max_mb': final int most} => most,
+        _ => null,
+      },
+    );
+  }
 
   /// A `401`, `429` or `5xx` raises a `FunctionException` and a lost
   /// connection another exception; none stops the plan being read after.
@@ -89,6 +123,7 @@ final class SupabasePlanServer implements PlanServer {
       endsOn: renews ? null : date?.toLocal(),
       photosUsed: used as int?,
       photoLimit: limit as int?,
+      photosByMonth: row['period'] != 'day',
     );
   }
 }

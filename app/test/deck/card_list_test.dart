@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
+import 'package:knowno/deck/src/marked_text.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 import 'package:knowno/media/media.dart';
@@ -22,7 +23,7 @@ void main() {
 
   testWidgets(
     'a row draws a card converted from its sides: a cloze whole, its blanks '
-    "on the hatch, and a text card's back in a hatched box",
+    "marked, and a text card's back unmarked beside its front",
     (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -51,23 +52,87 @@ void main() {
         ),
       );
 
-      Iterable<HatchDecoration> hatchOver(Finder of) => tester
+      Iterable<Decoration> marksOver(Finder of) => tester
           .widgetList<DecoratedBox>(
             find.ancestor(of: of, matching: find.byType(DecoratedBox)),
           )
           .map((box) => box.decoration)
-          .whereType<HatchDecoration>();
+          .where(isHidden);
       final whole = find.byKey(const Key('whole'));
-      expect(hatchedBlanksUnder(whole), ['Paris']);
+      expect(markedBlanksUnder(whole), ['Paris']);
       expect(
         find.descendant(of: whole, matching: shownText('cat')),
         findsNothing,
       );
-      // Control: the text card keeps its back, in a box on the hatch.
+      // The text card keeps its back, with no mark: its place tells it.
       final plain = find.byKey(const Key('plain'));
-      expect(hatchedBlanksUnder(plain), isEmpty);
-      expect(hatchOver(shownText('cat')), hasLength(1));
-      expect(hatchOver(shownText('Chat')), isEmpty);
+      expect(markedBlanksUnder(plain), isEmpty);
+      expect(marksOver(shownText('cat')), isEmpty);
+      expect(
+        tester.getTopLeft(shownText('cat')).dx,
+        greaterThan(tester.getTopRight(shownText('Chat')).dx),
+      );
+    },
+  );
+
+  testWidgets(
+    'a row starts a cloze near its first blank where its lines would not '
+    'reach it, and as written where they do',
+    (tester) async {
+      Future<RichText> row(String text) async {
+        await pumpComponent(
+          tester,
+          Center(
+            child: SizedBox(
+              width: 360,
+              child: CardBackRow(front: [ClozeContent(text)], back: const []),
+            ),
+          ),
+        );
+        return tester.widget<RichText>(
+          find.descendant(
+            of: find.byType(CardBackRow),
+            matching: find.byType(RichText),
+          ),
+        );
+      }
+
+      /// Whether the blank's last character ends inside the lines shown.
+      bool shows(String answer) {
+        final text = tester.renderObject<RenderParagraph>(
+          find.descendant(
+            of: find.byType(CardBackRow),
+            matching: find.byType(RichText),
+          ),
+        );
+        final plain = text.text.toPlainText();
+        final end = plain.indexOf(answer) + answer.length;
+        final boxes = text.getBoxesForSelection(
+          TextSelection(baseOffset: end - 1, extentOffset: end),
+        );
+        return boxes.isNotEmpty && boxes.last.bottom <= text.size.height + 1;
+      }
+
+      final far = await row(
+        '${'one two three four five six seven eight nine ten ' * 6}'
+        'the {{c1::moon}} rose',
+      );
+      final plain = far.text.toPlainText().replaceAll('\u2060', '');
+      expect(far.maxLines, 8);
+      expect(plain, startsWith('…'));
+      expect(plain, endsWith('the  moon  rose'));
+      expect(markedBlanksUnder(find.byType(CardBackRow)), ['moon']);
+      expect(shows('n'), isTrue);
+
+      // Control: a blank the lines reach leaves the text as written.
+      final near = await row(
+        'one {{c1::moon}} two three four five six seven eight nine ten '
+        'eleven twelve thirteen fourteen fifteen sixteen',
+      );
+      expect(
+        near.text.toPlainText().replaceAll('\u2060', ''),
+        startsWith('one  moon  two'),
+      );
     },
   );
 
@@ -130,8 +195,8 @@ void main() {
 
   testWidgets(
     'a deck row draws a long Korean cloze sentence on a 390 wide phone cut at '
-    'two lines, inside the row and broken only between words, its blanks on '
-    'the hatch (#477, #629)',
+    'its line cap, inside the row and broken only between words, its blanks '
+    'marked (#477, #629)',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844) * 3;
       tester.view.devicePixelRatio = 3;
@@ -147,11 +212,11 @@ void main() {
               padding: const EdgeInsets.all(AppSpace.s16),
               children: [
                 CardBackRow(
-                  front: const [
+                  front: [
                     ClozeContent(
                       '3인칭 재귀칭은 높임에서 {{c1::당신}} 를 쓰고 예사에서는 '
-                      '{{c2::자기}} 를 쓰며 낮춤에서는 저를 쓰는데 이는 문장의 '
-                      '주어를 다시 가리킬 때 쓰인다',
+                      '{{c2::자기}} 를 쓰며 낮춤에서는 저를 쓰는데 '
+                      '${'이는 문장의 주어를 다시 가리킬 때 쓰인다 ' * 10}',
                     ),
                   ],
                   back: const [],
@@ -181,12 +246,12 @@ void main() {
         offset = whole.getLineBoundary(TextPosition(offset: offset)).end;
         ends.add(offset);
       }
-      // It wraps past two lines at this width, so the cut is tested.
-      expect(ends.length, greaterThan(2));
-      // The row shows its first two lines, cut with an ellipsis.
+      // It wraps past the cap at this width, so the cut is tested.
+      expect(ends.length, greaterThan(8));
+      // The row shows its first lines, cut with an ellipsis.
       expect(paragraph.didExceedMaxLines, isTrue);
       expect(paragraph.size.height, lessThan(whole.height));
-      expect(hatchedBlanksUnder(row), ['당신', '자기']);
+      expect(markedBlanksUnder(row), ['당신', '자기']);
       final text = tester.getRect(
         find.descendant(of: row, matching: find.byType(RichText)),
       );
@@ -223,7 +288,7 @@ void main() {
         'the answer', (tester) async {
       await pump(tester, CardBackRow(front: front, back: back, onOpen: () {}));
       expect(shownText('on the Seine'), findsOneWidget);
-      expect(hatchedBlanksUnder(find.byType(CardBackRow)), ['Paris']);
+      expect(markedBlanksUnder(find.byType(CardBackRow)), ['Paris']);
       expect(
         find.bySemanticsLabel(
           'The capital is blank, back The capital is Paris. on the Seine',
@@ -250,8 +315,8 @@ void main() {
     });
   });
 
-  group('a card list row shows each kind whole, what study hides on the '
-      'hatch (#629)', () {
+  group('a card list row shows each kind whole, what study hides '
+      'marked (#629)', () {
     Future<void> pumpRow(
       WidgetTester tester,
       List<Cell> cells, {
@@ -287,30 +352,53 @@ void main() {
       );
     }
 
-    /// The hatched boxes [of] sits in.
-    Iterable<HatchDecoration> hatchOver(WidgetTester tester, Finder of) =>
-        tester
-            .widgetList<DecoratedBox>(
-              find.ancestor(of: of, matching: find.byType(DecoratedBox)),
-            )
-            .map((box) => box.decoration)
-            .whereType<HatchDecoration>();
+    /// The marks [of] sits in.
+    Iterable<Decoration> marksOver(WidgetTester tester, Finder of) => tester
+        .widgetList<DecoratedBox>(
+          find.ancestor(of: of, matching: find.byType(DecoratedBox)),
+        )
+        .map((box) => box.decoration)
+        .where(isHidden);
 
     for (final MapEntry(key: themeMode, value: colors) in themeModes.entries) {
-      testWidgets('a 글 shows its front, then its back in a hatched box of '
-          "the theme's hatch, in ${themeMode.name}", (tester) async {
+      testWidgets('a 글 shows its front and its back side by side, neither '
+          'marked, both in ink, in ${themeMode.name}', (tester) async {
         await pumpRow(tester, const [
           TextCell(front: '조선의 최고 법전은?', back: '경국대전'),
         ], themeMode: themeMode);
+        final front = shownText('조선의 최고 법전은?');
         final back = shownText('경국대전');
-        expect(back, findsOneWidget);
-        expect(hatchOver(tester, back).single.colors, colors);
-        // Control: the shown part is not on the hatch.
-        expect(hatchOver(tester, shownText('조선의 최고 법전은?')), isEmpty);
+        expect(
+          tester.getTopLeft(back).dx,
+          greaterThan(tester.getTopRight(front).dx),
+        );
+        expect(marksOver(tester, back), isEmpty);
+        expect(marksOver(tester, front), isEmpty);
+        final drawn = tester.widget<RichText>(
+          find.descendant(of: back, matching: find.byType(RichText)).first,
+        );
+        expect(drawn.text.style?.color, colors.ink);
+      });
+
+      testWidgets('a blank is filled plain, in ${themeMode.name}', (
+        tester,
+      ) async {
+        await pumpRow(tester, const [
+          BlankCell(ClozeContent('The capital is {{c1::Paris}}')),
+        ], themeMode: themeMode);
+        final fills = <Color>[];
+        for (final text in tester.widgetList<RichText>(find.byType(RichText))) {
+          text.text.visitChildren((span) {
+            if (span.style?.backgroundColor case final fill?) fills.add(fill);
+            return true;
+          });
+        }
+        expect(fills, [colors.hidden.withValues(alpha: 0)]);
+        expect(find.byType(MarkedText), paints..rrect(color: colors.hidden));
       });
     }
 
-    testWidgets('a 단어 shows its word, then its meanings on the hatch', (
+    testWidgets('a 단어 shows its word, and its meanings beside it', (
       tester,
     ) async {
       await pumpRow(tester, const [
@@ -320,22 +408,28 @@ void main() {
           ask: WordAsk.term,
         ),
       ]);
-      expect(hatchOver(tester, shownText('덧없는')), hasLength(1));
-      expect(hatchOver(tester, shownText('ephemeral')), isEmpty);
+      expect(marksOver(tester, shownText('덧없는')), isEmpty);
+      expect(
+        tester.getTopLeft(shownText('덧없는')).dx,
+        greaterThan(tester.getTopRight(shownText('ephemeral')).dx),
+      );
     });
 
-    testWidgets('a 빈칸 shows its sentence with each blank filled on the '
-        'hatch, none empty', (tester) async {
+    testWidgets('a 빈칸 shows its sentence with each blank filled and marked, '
+        'none empty', (tester) async {
       await pumpRow(tester, const [
         BlankCell(ClozeContent('세종대왕은 {{c1::1443}}년에 {{c2::훈민정음}}을 창제했다.')),
       ]);
       final row = find.byType(CardBackRow);
-      expect(hatchedBlanksUnder(row), ['1443', '훈민정음']);
-      expect(blanksUnder(row), isEmpty, reason: 'no blank empty or tinted');
+      expect(markedBlanksUnder(row), ['1443', '훈민정음']);
+      expect(blanksUnder(row), {
+        '1443': true,
+        '훈민정음': true,
+      }, reason: 'none empty');
     });
 
-    testWidgets('a 표 shows its first three rows, its hidden cells on the '
-        'hatch, and how many rows it leaves', (tester) async {
+    testWidgets('a 표 shows its first three rows, its hidden cells marked, '
+        'and how many rows it leaves', (tester) async {
       await pumpRow(tester, const [
         BlankCell(
           TableContent(
@@ -357,20 +451,44 @@ void main() {
           ),
         ),
       ]);
-      expect(hatchedBlanksUnder(find.byType(CardBackRow)), [
+      expect(markedBlanksUnder(find.byType(CardBackRow)), [
         '호패법',
         '훈민정음',
         '직전법',
       ]);
       expect(find.text('2 more rows'), findsOneWidget);
       expect(find.textContaining('성종'), findsNothing);
-      // Control: a shown cell is drawn, off the hatch.
+      // Control: a shown cell is drawn.
       expect(find.textContaining('태종'), findsOneWidget);
+      // The head alone is bold, its two cells the table's first.
+      final cells = tester.widgetList<Text>(
+        find.descendant(of: find.byType(Table), matching: find.byType(Text)),
+      );
+      expect(cells.map((cell) => cell.style?.fontWeight), [
+        FontWeight.w700,
+        FontWeight.w700,
+        for (var cell = 0; cell < 6; cell++) AppType.body.fontWeight,
+      ]);
+      final spans = <TextStyle?>[];
+      for (final cell in cells) {
+        cell.textSpan?.visitChildren((span) {
+          spans.add(span.style);
+          return true;
+        });
+      }
+      expect(spans.map((style) => style?.fontWeight), everyElement(isNull));
+      // The first column starts where the line under the table does.
+      final left = tester.getTopLeft(find.text('2 more rows')).dx;
+      final table = find.byType(Table);
+      for (final first in [0, 2]) {
+        final cell = find.descendant(of: table, matching: find.byType(Text));
+        expect(tester.getTopLeft(cell.at(first)).dx, left);
+      }
     });
 
-    testWidgets('a 사진 draws its photo at the thumbnail height, each box on '
-        'the hatch over it, and its answers on the hatch under it, the row no '
-        'taller than the two', (tester) async {
+    testWidgets('a 사진 draws its photo at the thumbnail height, each box '
+        'filled over it, and its answers beside it, the row no taller than '
+        'the photo', (tester) async {
       await pumpRow(tester, const [
         BlankCell(
           ImageContent(
@@ -391,11 +509,11 @@ void main() {
             matching: find.byType(DecoratedBox),
           ),
         );
-        expect(box.decoration, isA<HatchDecoration>());
+        expect(box.decoration, predicate(isHidden));
       }
-      final answers = shownText('한양 · 개성');
+      final answers = shownText('한양, 개성');
       expect(answers, findsOneWidget);
-      expect(hatchOver(tester, answers), hasLength(1));
+      expect(marksOver(tester, answers), isEmpty);
       // The photo's frame: the thumbnail's height at the photo's 3:2.
       final frame = tester.getRect(
         find
@@ -406,28 +524,29 @@ void main() {
             .first,
       );
       expect(frame.height, AppSize.listedPhoto);
-      expect(frame.width, AppSize.listedPhoto * 3 / 2);
-      // The row holds the frame and the answers' box, and nothing taller.
-      final box = tester.getRect(
-        find.ancestor(of: answers, matching: find.byType(DecoratedBox)).first,
+      // Its corners are rounded, as the thumbnail's are.
+      final clip = find.ancestor(
+        of: find.byKey(const ValueKey(('listed box', 'a'))),
+        matching: find.byType(ClipRRect),
       );
+      expect(tester.getRect(clip.first), frame);
+      expect(
+        tester.widget<ClipRRect>(clip.first).borderRadius,
+        BorderRadius.circular(AppSpace.s8),
+      );
+      expect(frame.width, AppSize.listedPhoto * 3 / 2);
+      expect(tester.getTopLeft(answers).dx, greaterThan(frame.right));
       expect(
         tester.getSize(find.byType(CardBackRow)).height,
         // A row alone keeps the gap after it.
-        frame.height +
-            AppSpace.s8 +
-            box.height +
-            2 * AppSpace.s12 +
-            AppSpace.rowGap,
+        frame.height + 2 * AppSpace.s12 + AppSpace.s8,
       );
     });
 
-    testWidgets('a long card is cut at two lines shown and three on the '
-        'hatch, each with an ellipsis, and a tap still opens it', (
-      tester,
-    ) async {
+    testWidgets('a long card is cut at the row\'s line cap on each side, '
+        'each with an ellipsis, and a tap still opens it', (tester) async {
       var opened = 0;
-      final long = List.filled(60, '낱말').join(' ');
+      final long = List.filled(200, '낱말').join(' ');
       await pumpRow(tester, [
         TextCell(front: '앞 $long', back: '뒤 $long'),
       ], onOpen: () => opened++);
@@ -439,9 +558,9 @@ void main() {
             ),
           )
           .firstWhere((text) => text.text.toPlainText().startsWith(start));
-      for (final (start, lines) in [('앞', 2), ('뒤', 3)]) {
+      for (final start in ['앞', '뒤']) {
         final text = paragraph(start);
-        expect(text.maxLines, lines, reason: start);
+        expect(text.maxLines, 8, reason: start);
         expect(text.overflow, TextOverflow.ellipsis, reason: start);
         expect(text.didExceedMaxLines, isTrue, reason: start);
       }

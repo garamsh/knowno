@@ -1,28 +1,24 @@
+import 'dart:math' as math;
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// What [text] reads once the word joiners `keepWords` sets are left out, and
+/// the space `keepLastWords` does not break at is a space.
+String? _read(Text text) => (text.data ?? text.textSpan?.toPlainText())
+    ?.replaceAll('\u2060', '')
+    .replaceAll('\u00a0', ' ');
+
 /// The text on screen that reads [text] once the word joiners `keepWords` sets
 /// between a word's characters are left out.
-Finder shownText(String text) => find.byWidgetPredicate(
-  (widget) =>
-      widget is Text &&
-      (widget.data ?? widget.textSpan?.toPlainText())?.replaceAll(
-            '\u2060',
-            '',
-          ) ==
-          text,
-);
+Finder shownText(String text) =>
+    find.byWidgetPredicate((widget) => widget is Text && _read(widget) == text);
 
 /// The text on screen that holds [text] once the word joiners `keepWords` sets
 /// are left out.
 Finder shownTextContaining(String text) => find.byWidgetPredicate(
-  (widget) =>
-      widget is Text &&
-      ((widget.data ?? widget.textSpan?.toPlainText())
-              ?.replaceAll('\u2060', '')
-              .contains(text) ??
-          false),
+  (widget) => widget is Text && (_read(widget)?.contains(text) ?? false),
 );
 
 /// The [type] widgets holding the text on screen that reads [text], as
@@ -46,7 +42,11 @@ Finder widgetWithShownText(Type type, String text) =>
   addTearDown(lines.dispose);
   final ends = <int>[];
   for (var offset = 0; offset < plain.length;) {
-    offset = lines.getLineBoundary(TextPosition(offset: offset)).end;
+    // At a line feed the boundary ends where it starts.
+    offset = math.max(
+      offset + 1,
+      lines.getLineBoundary(TextPosition(offset: offset)).end,
+    );
     ends.add(offset);
   }
   return (ends, plain);

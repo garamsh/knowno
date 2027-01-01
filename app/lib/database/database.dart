@@ -196,6 +196,8 @@ class SyncState extends Table {
   IntColumn get decksRevision => integer()();
   IntColumn get cardsRevision => integer()();
   IntColumn get reviewsRevision => integer()();
+  IntColumn get studyGoalsRevision =>
+      integer().withDefault(const Constant(0))();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -215,6 +217,73 @@ class StudySettings extends Table {
 
   @override
   Set<Column<Object>> get primaryKey => {id};
+}
+
+/// The user's exam (ADR 0372), owned by the study domain and synced: its day
+/// and its notes. At most one row; turned off, it stays with no day and no
+/// note, so that the server learns of it.
+@DataClassName('ExamRow')
+class Exams extends Table {
+  IntColumn get id => integer().check(const CustomExpression('id = 0'))();
+
+  /// The exam's day where the user was, as `2027-01-31`; null while off.
+  TextColumn get examDate => text().nullable()();
+
+  /// The chosen notes' ids, joined by commas; empty while off.
+  TextColumn get deckIds => text()();
+  DateTimeColumn get updatedAt => dateTime().map(const StoredTime())();
+  BoolColumn get dirty => boolean().withDefault(const Constant(true))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// What exam mode was last known to need of the account, owned by the study
+/// domain and kept on this device so that the mode goes on away from the
+/// network: whether the server opened it to the account early, which a sync
+/// reads, and whether the account's plan is above Free. At most one row.
+@DataClassName('ExamAccessRow')
+class ExamAccess extends Table {
+  IntColumn get id => integer().check(const CustomExpression('id = 0'))();
+  BoolColumn get openEarly => boolean().withDefault(const Constant(false))();
+  BoolColumn get plus => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// The daily study time the user picked (ADR 0377), owned by the study domain
+/// and synced. At most one row; none while no time was picked.
+@DataClassName('StudyTimeChoiceRow')
+class StudyTimeChoices extends Table {
+  IntColumn get id => integer().check(const CustomExpression('id = 0'))();
+  IntColumn get minutes => integer().check(
+    const CustomExpression('minutes BETWEEN 10 AND 1440 AND minutes % 5 = 0'),
+  )();
+  DateTimeColumn get updatedAt => dateTime().map(const StoredTime())();
+  BoolColumn get dirty => boolean().withDefault(const Constant(true))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// What each study day asked of the user, owned by the study domain and synced
+/// (ADR 0331): how many cards the day's plan held, how many were finished, and
+/// whether the plan was finished at any time in the day. A day whose goal is 0
+/// and that is not met held no card.
+@DataClassName('StudyGoalRow')
+class StudyGoals extends Table {
+  /// The day's date where the user was, as `2027-01-04`.
+  TextColumn get day => text()();
+  IntColumn get goal => integer()();
+  IntColumn get finished =>
+      integer().check(const CustomExpression('finished BETWEEN 0 AND goal'))();
+  BoolColumn get met => boolean()();
+  DateTimeColumn get updatedAt => dateTime().map(const StoredTime())();
+  BoolColumn get dirty => boolean().withDefault(const Constant(true))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {day};
 }
 
 /// Media this device stored, owned by the media domain: each row waits for
@@ -255,6 +324,10 @@ class MediaDeletions extends Table {
     ScheduleModels,
     SyncState,
     StudySettings,
+    StudyGoals,
+    Exams,
+    ExamAccess,
+    StudyTimeChoices,
     MediaUploads,
     MediaDeletions,
   ],
@@ -263,7 +336,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 16;
+  int get schemaVersion => 20;
 
   @override
   MigrationStrategy get migration {
@@ -506,6 +579,29 @@ class AppDatabase extends _$AppDatabase {
         );
         await m.deleteTable('card_states');
         await m.alterTable(TableMigration(schema.syncState));
+      },
+      from16To17: (m, schema) async {
+        await m.createTable(schema.studyGoals);
+        await m.addColumn(
+          schema.syncState,
+          schema.syncState.studyGoalsRevision,
+        );
+      },
+      // The goals stored so far were counted from the daily minutes, and the
+      // app sets each day's now (ADR 0366). They go, and the server's are
+      // pulled from the first.
+      from17To18: (m, schema) async {
+        await m.database.customStatement('DELETE FROM study_goals');
+        await m.database.customStatement(
+          'UPDATE sync_state SET study_goals_revision = 0',
+        );
+      },
+      from18To19: (m, schema) async {
+        await m.createTable(schema.exams);
+        await m.createTable(schema.examAccess);
+      },
+      from19To20: (m, schema) async {
+        await m.createTable(schema.studyTimeChoices);
       },
     );
     return MigrationStrategy(

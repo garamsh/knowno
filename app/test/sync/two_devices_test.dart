@@ -20,6 +20,7 @@ import 'package:uuid/uuid.dart';
 import '../media/fakes.dart';
 import 'bounded_auth.dart';
 import 'device.dart';
+import '../study/study_storage.dart';
 
 /// The local Supabase stack `scripts/test-sync.ts` starts, named by the
 /// environment it runs this file in.
@@ -116,18 +117,18 @@ void main() {
     expect(cards.map((card) => plainText(card.front)), ['chat']);
   }, skip: skip);
 
-  test("a deck's appearance set on A reaches B, and a deck without one stays without", () async {
+  test("a deck's cover chosen on A reaches B, and a deck without one stays without", () async {
     final french = await a.deck.createDeck('French');
     final spanish = await a.deck.createDeck('Spanish');
-    await a.deck.setAppearance(french.id, DeckIcon.book, DeckColor.violet);
+    await a.deck.setCover(french.id, Cover.fan);
 
     await a.sync(account);
     await b.sync(account);
 
     final onB = await b.deck.getDeck(french.id);
-    expect((onB.icon, onB.color), (DeckIcon.book, DeckColor.violet));
+    expect(onB.icon, chosenCoverKey(Cover.fan));
     final plain = await b.deck.getDeck(spanish.id);
-    expect((plain.icon, plain.color), (null, null));
+    expect(plain.icon, isNull);
   }, skip: skip);
 
   test("a deck's image set on A reaches B as its media id, and so does its removal", () async {
@@ -600,8 +601,8 @@ void main() {
   test('the daily study minutes set on A reach B, the later edit wins on both, and each device reads them offline', () async {
     a.now = a.now.add(const Duration(minutes: 1));
     b.now = b.now.add(const Duration(minutes: 2));
-    await a.study.setDailyMinutes(45, at: a.now);
-    await b.study.setDailyMinutes(15, at: b.now);
+    await storeDailyMinutes(a.db, 45, at: a.now);
+    await storeDailyMinutes(b.db, 15, at: b.now);
 
     // A pushes first; B's later edit then reaches the server and wins.
     await a.sync(account);
@@ -613,7 +614,8 @@ void main() {
       expect(await device.store.hasUnsynced(), isFalse, reason: device.name);
     }
     // Control: an older edit on A, synced after, changes neither.
-    await a.study.setDailyMinutes(
+    await storeDailyMinutes(
+      a.db,
       60,
       at: b.now.subtract(const Duration(seconds: 30)),
     );
@@ -621,5 +623,30 @@ void main() {
     await b.sync(account);
     expect(await b.study.dailyMinutes(), 15);
     expect(await a.study.dailyMinutes(), 15);
+  }, skip: skip);
+
+  test("a study day's goal is left out by the server before the first day it keeps, and holds back no answer", () async {
+    firstGoalDay = DateTime.utc(2026, 10);
+    addTearDown(() => firstGoalDay = shippedGoalDay);
+    final deck = await shared();
+    final card = await addCard(a, deck, 'chat');
+    await a.answer(card.id, 'good');
+    await storeGoal(
+      a.db,
+      DayGoal.counted(
+        date: DateTime.utc(2026, 10, 15),
+        goal: 1,
+        finished: 1,
+        met: true,
+      ),
+      at: a.now,
+    );
+
+    await a.sync(account);
+    await b.sync(account);
+
+    expect(await b.stateOf(card.id), isNotNull);
+    expect(await a.store.unsyncedStudyGoals(), hasLength(1));
+    expect(await b.db.select(b.db.studyGoals).get(), isEmpty);
   }, skip: skip);
 }

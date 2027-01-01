@@ -1,0 +1,11 @@
+[
+  {"name": "a day met adds one", "days": [["met", 5]], "grass": 5},
+  {"name": "a day missed takes three, never below none", "days": [["met", 5], ["missed", 1], ["met", 1]], "grass": 3},
+  {"name": "days missed in a row take it all", "days": [["met", 5], ["missed", 4], ["met", 1]], "grass": 1},
+  {"name": "a day short of its goal takes three too", "days": [["met", 5], [0.75, 1], ["met", 1]], "grass": 3},
+  {"name": "a day that held no card changes nothing", "days": [["met", 5], ["rest", 9]], "grass": 5},
+  {"name": "it grows by sixty days at most, and goes down from there", "days": [["met", 90], ["missed", 1], ["met", 1]], "grass": 58},
+  {"name": "today, the last, takes nothing while it is not met", "days": [["met", 5], ["missed", 1]], "grass": 5},
+  {"name": "nor does today partly done", "days": [["met", 5], [0.5, 1]], "grass": 5},
+  {"name": "today met adds nothing to a full one", "days": [["met", 61]], "grass": 60}
+]

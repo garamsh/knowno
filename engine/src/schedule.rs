@@ -1,8 +1,8 @@
 //! A card's memory and due time from its whole review history, under the models its account ran.
 
 use crate::{
-    Error, FuzzFactor, MemoryState, Quantity, Review, SECONDS_PER_DAY, Timestamp, check, fsrs,
-    fsrs7, replay,
+    Error, FuzzFactor, MemoryState, Quantity, Rating, Review, SECONDS_PER_DAY, StudyDay, Timestamp,
+    check, fsrs, fsrs7, replay, review,
 };
 
 /// A version of the FSRS memory model, with its default parameters.
@@ -114,6 +114,12 @@ impl Fsrs7State {
         })
     }
 
+    /// The first whole second the recall is down to `recall`.
+    fn falls_to(&self, recall: f64) -> Timestamp {
+        let seconds = self.memory.days_to(recall) * SECONDS_PER_DAY as f64;
+        Timestamp(self.last_review.0.saturating_add(seconds.ceil() as i64))
+    }
+
     fn days_until(&self, at: Timestamp) -> Result<f64, Error> {
         Ok(at.seconds_since(self.last_review)? as f64 / SECONDS_PER_DAY as f64)
     }
@@ -139,6 +145,32 @@ impl Memory {
         }
     }
 
+    /// The memory `answer` leaves: a reviewed card's by its own model, a new card's by `model`.
+    pub(crate) fn after(
+        state: Option<&Memory>,
+        answer: Review,
+        model: Model,
+    ) -> Result<Memory, Error> {
+        let fsrs6 = |state: Option<&MemoryState>| {
+            review(state, answer.rating, answer.at, None).map(|(next, _)| Memory::Fsrs6(next))
+        };
+        match (state, model) {
+            (Some(Memory::Fsrs6(state)), _) => fsrs6(Some(state)),
+            (Some(Memory::Fsrs7(state)), _) => {
+                Fsrs7State::after(Some(state), answer).map(Memory::Fsrs7)
+            }
+            (None, Model::Fsrs6) => fsrs6(None),
+            (None, Model::Fsrs7) => Fsrs7State::after(None, answer).map(Memory::Fsrs7),
+        }
+    }
+
+    pub(crate) fn last_review(&self) -> Timestamp {
+        match self {
+            Memory::Fsrs6(state) => state.last_review,
+            Memory::Fsrs7(state) => state.last_review,
+        }
+    }
+
     /// Probability of recall at `now`: FSRS-6 counts whole elapsed days, FSRS-7 seconds.
     pub fn retrievability(&self, now: Timestamp) -> Result<f64, Error> {
         match self {
@@ -147,7 +179,7 @@ impl Memory {
         }
     }
 
-    fn due(&self, fuzz: Option<FuzzFactor>) -> Timestamp {
+    pub(crate) fn due(&self, fuzz: Option<FuzzFactor>) -> Timestamp {
         let (days, last_review) = match self {
             Memory::Fsrs6(state) => (fsrs::interval_days(state.stability), state.last_review),
             Memory::Fsrs7(state) => (fsrs::whole_days(state.memory.interval()), state.last_review),
@@ -203,27 +235,64 @@ pub fn schedule(
     }))
 }
 
-/// When a card is shown again the same day after its last answer, a miss: the first second its
-/// recall is down to 0.85, not rounded to a day.
+/// A card's next showing within the study day it was answered in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Repeat {
+    /// When it is shown again: after a miss, the first second its recall is down to 0.85; after a
+    /// pass, to the desired retention. Neither is rounded to a day.
+    pub at: Timestamp,
+    /// Whether an answer of the day passed it.
+    pub known: bool,
+    /// Whether it was answered in the day before the time an earlier pass of the day set.
+    pub early: bool,
+}
+
+/// When a card is shown again in `day`, the study day it was last answered in.
 ///
-/// `before` is the card's memory before `answers`, `None` for a new card, and `answers` those given
-/// since, in the order they happened. `None` when `model`, the account's latest, or `before` is
-/// FSRS-6's, which counts whole days, and when the card has no review.
-pub fn reshow_at(
+/// `before` is the card's memory before `answers`, `None` for a new card or when `answers` are all
+/// its reviews, and `answers` are in the order they happened. They hold every answer of the day, so
+/// the result depends on the reviews alone, whichever client computes it.
+///
+/// `None` when the card is not shown again in the day: it has no answer in it, or its last one
+/// passed it and its time comes after the day. `None` too when `model`, the account's latest, or
+/// `before` is FSRS-6's, which counts whole days.
+pub fn repeat_at(
     before: Option<&Memory>,
     answers: &[Review],
+    day: StudyDay,
     model: Model,
-) -> Result<Option<Timestamp>, Error> {
-    let before = match (model, before) {
+) -> Result<Option<Repeat>, Error> {
+    let mut state = match (model, before) {
         (Model::Fsrs6, _) | (Model::Fsrs7, Some(Memory::Fsrs6(_))) => return Ok(None),
         (Model::Fsrs7, Some(Memory::Fsrs7(state))) => Some(*state),
         (Model::Fsrs7, None) => None,
     };
-    let state = answers.iter().try_fold(before, |state, &answer| {
-        Fsrs7State::after(state.as_ref(), answer).map(Some)
-    })?;
-    Ok(state.map(|state| {
-        let seconds = state.memory.days_to(RESHOW_RECALL) * SECONDS_PER_DAY as f64;
-        Timestamp(state.last_review.0.saturating_add(seconds.ceil() as i64))
-    }))
+    let mut repeat: Option<(Rating, Repeat)> = None;
+    for &answer in answers {
+        let next = Fsrs7State::after(state.as_ref(), answer)?;
+        state = Some(next);
+        if !day.holds(answer.at) {
+            continue;
+        }
+        let passed = answer.rating != Rating::Again;
+        let recall = if passed {
+            fsrs::DESIRED_RETENTION
+        } else {
+            RESHOW_RECALL
+        };
+        let earlier = repeat;
+        repeat = Some((
+            answer.rating,
+            Repeat {
+                at: next.falls_to(recall),
+                known: passed || earlier.is_some_and(|(_, earlier)| earlier.known),
+                early: earlier.is_some_and(|(rating, earlier)| {
+                    earlier.early || (rating != Rating::Again && answer.at < earlier.at)
+                }),
+            },
+        ));
+    }
+    Ok(repeat
+        .filter(|(rating, repeat)| *rating == Rating::Again || repeat.at < day.end)
+        .map(|(_, repeat)| repeat))
 }

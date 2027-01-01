@@ -44,10 +44,13 @@ class _ProgressCounterState extends ConsumerState<ProgressCounter>
   DeckSelection get decks => widget.decks;
 
   @override
+  Future<Object?> get shown => _progress;
+
+  @override
   void read() => _progress = _readProgress();
 
   Future<DeckProgress> _readProgress() async {
-    final (cards, states) = await readCards(
+    final (cards, states) = await readDatedCards(
       widget.decks,
       ref.read(deckRepositoryProvider),
       ref.read(studyRepositoryProvider),

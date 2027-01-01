@@ -13,14 +13,17 @@ export function currentCookies(): Cookie[] {
 }
 
 /**
- * Stands in for `next/headers`' `cookies()` with the two methods the Supabase server client
- * calls; a test replaces the module with `vi.mock("next/headers", () => import(...))`.
+ * Stands in for `next/headers`' `cookies()` with the methods the Supabase server client and
+ * the sign-out actions call; a test replaces the module with `vi.mock("next/headers", () => import(...))`.
  */
 export function cookies() {
   return Promise.resolve({
     getAll: currentCookies,
     set: (name: string, value: string) => {
       jar.set(name, value);
+    },
+    delete: (name: string) => {
+      jar.delete(name);
     },
   });
 }

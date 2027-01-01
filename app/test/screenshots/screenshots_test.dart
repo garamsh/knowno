@@ -16,6 +16,7 @@ import 'package:knowno/account/account.dart';
 import 'package:knowno/assistant/assistant.dart' show assistantStorageKeys;
 import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
+import 'package:knowno/design/app_button.dart';
 import 'package:knowno/design/app_chip.dart';
 import 'package:knowno/design/app_text_field.dart';
 import 'package:knowno/design/keyboard_dismissal.dart';
@@ -37,10 +38,10 @@ import '../home/assistant_home.dart';
 import '../home/hero_states.dart';
 import '../home/home_data.dart';
 import '../photo_import/fakes.dart';
+import '../settle_until.dart';
 import '../sharing/fakes.dart';
 import '../sharing/sharing_service_test.dart' show publicCard, publicDeck;
 import '../sync/fake_sync_server.dart';
-import '../study/minutes_sheet.dart';
 import '../study/study_storage.dart';
 import '../media/fakes.dart';
 import '../word_breaks.dart';
@@ -66,10 +67,7 @@ final class _OnePick implements ImagePick {
   final PreparedImage photo;
 
   @override
-  Future<PreparedImage?> pick(
-    ImageOrigin origin, {
-    ImageShape shape = ImageShape.square,
-  }) async => photo;
+  Future<PreparedImage?> pick(ImageOrigin origin) async => photo;
 }
 
 /// Hands out [file] as the file picked.
@@ -114,12 +112,19 @@ const _uncounted = {
   'EarlierCardView',
   'PreviousCardDemo',
   'CardFace',
+  'WholeCardSides',
   'GradedCard',
   'GoogleSignInButton',
 };
 
-/// The large figures' sizes: a count's, and today's on 홈's hero.
-final _figureSizes = {AppType.figure.fontSize, AppType.heroFigure.fontSize};
+/// The large figures' sizes: a count's, today's on 홈's hero, and the words'
+/// in its place once the day is done, or a session is.
+final _figureSizes = {
+  AppType.figure.fontSize,
+  AppType.heroFigure.fontSize,
+  AppType.heroWords.fontSize,
+  AppType.heroTitle.fontSize,
+};
 
 /// Whether [element] draws text at a large figure's size: a figure's
 /// paragraph, or the field it is typed in.
@@ -207,6 +212,22 @@ List<double> _chromeSizes(WidgetTester tester) {
   return sizes.toList()..sort();
 }
 
+/// Takes photos by the sheet's [source] row, and asks for the cards of the
+/// photos gathered; the reading then goes on, so it pumps frames.
+Future<void> makeCardsFrom(WidgetTester tester, String source) async {
+  await tester.pumpAndSettle();
+  await tester.tap(shownText(source));
+  await tester.pumpAndSettle();
+  final cards = find.byWidgetPredicate(
+    (widget) => widget is AppButton && widget.size == AppButtonSize.cta,
+  );
+  if (cards.evaluate().isEmpty) return;
+  await tester.tap(cards.last);
+  for (var frame = 0; frame < 5; frame++) {
+    await tester.pump(const Duration(milliseconds: 200));
+  }
+}
+
 void main() {
   late Scheduler scheduler;
   setUpAll(() async {
@@ -286,6 +307,19 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    /// Taps [finder] into study and waits for its cards: the engine calls
+    /// that read them finish in real time.
+    Future<void> tapStudy(WidgetTester tester, Finder finder) async {
+      await tester.tap(finder);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await settleUntil(
+        tester,
+        'the study screen',
+        () => find.byType(CircularProgressIndicator).evaluate().isEmpty,
+      );
+    }
+
     /// Shows the 기록 tab once its read is done: the read awaits the
     /// engine call by call, each finishing in real time and resuming on a
     /// pump.
@@ -321,7 +355,7 @@ void main() {
       await tester.tap(shownText(ko.tabRecord));
       for (
         var tries = 0;
-        tries < 20000 && shownText(ko.retentionTitle).evaluate().isEmpty;
+        tries < 20000 && shownText(ko.analysisStudiedTitle).evaluate().isEmpty;
         tries++
       ) {
         await tester.runAsync(
@@ -329,7 +363,7 @@ void main() {
         );
         await tester.pump();
       }
-      expect(shownText(ko.retentionTitle), findsOneWidget);
+      expect(shownText(ko.analysisStudiedTitle), findsOneWidget);
       await tester.pumpAndSettle();
     }
 
@@ -348,6 +382,7 @@ void main() {
         PhotoSource? photos,
         String? heroState,
         bool invite = false,
+        bool? offered = true,
       }) async {
         // The banner is off before the app is built, the phone's size after.
         phone(tester);
@@ -364,6 +399,7 @@ void main() {
           themeMode: theme,
           locale: const Locale('ko'),
           photoSource: photos,
+          offered: offered,
         );
         phone(tester);
         if (invite) {
@@ -375,6 +411,9 @@ void main() {
             ko.assistantInvite,
           ].any((line) => shownText(line).evaluate().isNotEmpty);
           for (var i = 0; i < 40 && !shown(); i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 10)),
+            );
             await tester.pump(const Duration(milliseconds: 100));
           }
           expect(shown(), isTrue, reason: 'the bubble shows');
@@ -406,6 +445,24 @@ void main() {
           await tester.pump();
         }
       }
+
+      // The app as it is, with no chat: 홈's first run, 설정's way to the
+      // conversation kept from before, and that conversation.
+      await open(offered: null);
+      await take('22-home-first-run-no-chat');
+      await unmount(tester);
+      await open(
+        offered: null,
+        decks: ['영단어 기본'],
+        cards: 5,
+        stored: storedChatShowcase(),
+      );
+      await tap(tester, find.byTooltip(ko.accountTitle));
+      await tap(tester, shownText(ko.settingsStudy));
+      await take('23-settings-past-chat');
+      await tap(tester, shownText(ko.settingsPastConversation));
+      await take('24-past-chat');
+      await unmount(tester);
 
       // 홈: the first run's way in, and the bubble over the mascot.
       await open();
@@ -592,10 +649,9 @@ void main() {
       await tap(tester, shownText(ko.newDeckTitle));
       await tester.enterText(find.byType(EditableText), '영단어 기본');
       await tester.pumpAndSettle();
-      await tap(tester, find.bySemanticsLabel(ko.deckColorName('blue')));
       await shot(tester, '03-new-deck');
       // Saving opens the deck, empty, adding a card its one primary.
-      await tap(tester, shownText(ko.save));
+      await tap(tester, shownText(ko.makeDeck));
       await shot(tester, '04-card-list-empty');
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -604,11 +660,16 @@ void main() {
       await shot(tester, '16-today-no-cards');
       await largest(tester, '16-today-no-cards');
       await showNotes(tester);
-      await tap(tester, shownText(ko.newDeck));
-      await tester.enterText(find.byType(EditableText), '일본어 N3 한자');
+      await tap(tester, find.byTooltip(ko.newDeck));
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(NewDeckSheet),
+          matching: find.byType(EditableText),
+        ),
+        '일본어 N3 한자',
+      );
       await tester.pumpAndSettle();
-      await tap(tester, find.bySemanticsLabel(ko.deckColorName('violet')));
-      await tap(tester, shownText(ko.save));
+      await tap(tester, shownText(ko.makeDeck));
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
 
@@ -621,7 +682,7 @@ void main() {
       };
       for (final (index, MapEntry(key: front, value: back))
           in cards.entries.indexed) {
-        await tap(tester, shownText(ko.newCard));
+        await tap(tester, find.byTooltip(ko.newCard));
         if (index == 0) await shot(tester, '04b-add-card-sheet');
         await tap(tester, shownText(ko.createManually));
         await enterSides(front, back);
@@ -631,7 +692,7 @@ void main() {
         }
         await tap(tester, shownText(ko.save));
       }
-      await tap(tester, shownText(ko.newCard));
+      await tap(tester, find.byTooltip(ko.newCard));
       await tap(tester, shownText(ko.createManually));
       await enterSides('Ephemeral', '순간의');
       await tap(tester, shownText(ko.save));
@@ -665,9 +726,8 @@ void main() {
       await shot(tester, '08b-deck-menu');
       await largest(tester, '08b-deck-menu');
       await tap(tester, shownText(ko.deckAppearance));
-      await tap(tester, find.bySemanticsLabel(ko.deckIconName('languages')));
       await shot(tester, '03c-deck-appearance');
-      await tap(tester, shownText(ko.save));
+      await tap(tester, find.bySemanticsLabel(ko.coverName('snail')));
       await tap(tester, find.byTooltip(ko.deckActions));
       await tap(tester, shownText(ko.deleteDeck));
       await shot(tester, '09-delete-deck-confirm');
@@ -685,12 +745,7 @@ void main() {
       // The tabs before any study: four new cards for today.
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      // Once 홈 shows a deck with cards, the first-run step asks for the
-      // daily minutes.
       await showHome(tester);
-      await waitForPicker(tester, more: ko.dailyMinutesMore);
-      await shot(tester, '16a0-daily-minutes-first');
-      await tap(tester, shownText(ko.dailyMinutesSkip));
       await shot(tester, '16a-today');
       await showNotes(tester);
       await shot(tester, '16a2-notes');
@@ -704,6 +759,9 @@ void main() {
         tries < 20 && shownText(ko.coachNext).evaluate().isEmpty;
         tries++
       ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
         await tester.pump(const Duration(milliseconds: 100));
       }
       await tester.pump(const Duration(milliseconds: 1500));
@@ -752,32 +810,39 @@ void main() {
       // The today card once some of the day's cards are done.
       await tap(tester, find.byTooltip(ko.close));
       await untilWritten(tester);
-      await tester.binding.handlePopRoute();
+      await settleUntil(
+        tester,
+        'the screen before the session',
+        () => find.byType(StudyScreen).evaluate().isEmpty,
+      );
       await tester.pumpAndSettle();
       await showHome(tester);
       await shot(tester, '16a1-today-started');
       await showNotes(tester);
       await tap(tester, shownText('영단어 기본'));
-      // Reopened the same day: the day's last card from the earlier session,
-      // and for a moment the notice that the session goes on with the day.
-      await tap(tester, shownTextContaining(ko.studyThisDeckPlain));
+      // Reopened the same day: the day's last card from the earlier session.
+      await tapStudy(tester, shownTextContaining(ko.studyThisDeckPlain));
       await shot(tester, '13d-study-resumed');
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
       for (
         var tries = 0;
-        tries < 10 && shownText(ko.studyComplete).evaluate().isEmpty;
+        tries < 10 && shownText(ko.allSeenNoteTitle).evaluate().isEmpty;
         tries++
       ) {
         await answer(ko.know);
       }
-      // No new card is left past today's, so the sheet says so.
       await shot(tester, '15-study-complete');
       await largest(tester, '15-study-complete');
       await tap(tester, shownText(ko.studyDone));
       await untilWritten(tester);
+      await settleUntil(
+        tester,
+        'the screen before the session',
+        () => find.byType(StudyScreen).evaluate().isEmpty,
+      );
 
-      // The empty deck has nothing to study today.
+      // The empty deck has no card to study yet.
       final container = ProviderScope.containerOf(
         tester.element(find.byType(Navigator).first),
       );
@@ -792,11 +857,15 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
-      await shot(tester, '15c-study-nothing-today');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await settleUntil(
+        tester,
+        'the study screen',
+        () => find.byType(CircularProgressIndicator).evaluate().isEmpty,
+      );
+      await shot(tester, '15c-study-no-card');
       await tap(tester, find.byTooltip(ko.close));
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
 
       await shot(tester, '16-deck-list');
       await showRecord(tester);
@@ -808,61 +877,28 @@ void main() {
       // 설정, from 홈's profile button.
       await tap(tester, find.byTooltip(ko.accountTitle));
       await shot(tester, '18-account');
-      await tester.scrollUntilVisible(shownText(ko.themeTitle), 200);
-      await tap(tester, shownText(ko.themeTitle));
-      await shot(tester, '18e-theme-sheet');
-      await dismissSheet(tester);
-      // Its 하루 학습 시간 row opens the minutes picker as a screen; + moves
-      // the number and the tiles follow.
-      await tap(tester, shownText(ko.dailyMinutesTitle));
-      await waitForPicker(tester, more: ko.dailyMinutesMore);
-      await tap(tester, find.byTooltip(ko.dailyMinutesMore));
-      await shot(tester, '18c-daily-minutes-screen');
-      // The number typed in place, out of range, above the keypad's space:
-      // the test renderer draws no system keyboard, so its inset stands in.
-      await tap(
-        tester,
-        find.bySemanticsLabel(ko.dailyMinutesNumberSemantics(25)),
-      );
-      await tester.enterText(find.byType(TextField), '200');
-      tester.view.viewInsets = const FakeViewPadding(bottom: 690);
-      addTearDown(tester.view.resetViewInsets);
-      await tester.pumpAndSettle();
-      await shot(tester, '18d-daily-minutes-keypad');
-      tester.view.resetViewInsets();
-      await tester.enterText(find.byType(TextField), '');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pumpAndSettle();
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        shownText(ko.termsOfService),
-        100,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.pumpAndSettle();
-      await shot(tester, '18b-account-footer');
+      await largest(tester, '18-account');
+      // Each page a row of the first one opens.
+      for (final (row, name) in [
+        (ko.settingsStudy, '18c-settings-study'),
+        (ko.displaySection, '18e-settings-appearance'),
+        (ko.aboutTitle, '18d-settings-about'),
+      ]) {
+        await tap(tester, shownText(row));
+        await shot(tester, name);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+      }
+      // 계정, from the card at the top.
+      await tap(tester, shownText('ada@example.com'));
+      await shot(tester, '18b-settings-account');
       server.failure = const SyncOffline('no route to host');
-      await tester.scrollUntilVisible(
-        shownText(ko.signOut),
-        -100,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.ensureVisible(shownText(ko.signOut));
-      await tester.pumpAndSettle();
       await tester.tap(shownText(ko.signOut));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       await shot(tester, '19-sign-out-warning');
       await tester.tap(shownText(ko.cancel));
       await tester.pump(const Duration(seconds: 1));
-      await tester.scrollUntilVisible(
-        shownText(ko.deleteAccount),
-        100,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.ensureVisible(shownText(ko.deleteAccount));
-      await tester.pumpAndSettle();
       await tester.tap(shownText(ko.deleteAccount));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
@@ -1143,10 +1179,7 @@ void main() {
             ];
             final minutes = await setup(db, repository, decks);
             if (minutes != null) {
-              await StudyRepository(
-                db,
-                newId: () => 'setting',
-              ).setDailyMinutes(minutes, at: homeNow);
+              await storeDailyMinutes(db, minutes, at: homeNow);
             }
           });
           final storage = await openStudyStorage(tester);
@@ -1276,10 +1309,7 @@ void main() {
       await tester.runAsync(() async {
         // 32 minutes a day take 30 new cards, so of the 35 answered today
         // five are past the plan, and five more are left to study on.
-        await StudyRepository(
-          db,
-          newId: () => 'setting',
-        ).setDailyMinutes(32, at: homeNow);
+        await storeDailyMinutes(db, 32, at: homeNow);
         final deck = await repository.createDeck('영단어 기본');
         for (var i = 0; i < 40; i++) {
           final saved = await repository.addCard(
@@ -1319,18 +1349,23 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
-      // The day's plan done: its title, the cards done today and 학습하기.
-      expect(shownText(ko.todayDone), findsOneWidget);
+      // The day's goal reached: its title, the cards done today and the
+      // study button.
+      await settleUntil(
+        tester,
+        'the day on 홈',
+        () => shownText(ko.homeStudy).evaluate().isNotEmpty,
+      );
+      expect(shownText(ko.homeStudied), findsOneWidget);
       expect(shownText(ko.homeCards(35)), findsOneWidget);
-      expect(shownText(ko.todayStudy), findsOneWidget);
+      expect(shownText(ko.homeStudy), findsOneWidget);
       await shot(tester, '16i-today-done-extra');
       await tester.scrollUntilVisible(
-        shownText(ko.todayStudy),
+        shownText(ko.homeStudy),
         100,
         scrollable: find.byType(Scrollable).first,
       );
-      await tap(tester, shownText(ko.todayStudy));
+      await tapStudy(tester, shownText(ko.homeStudy));
       await shot(tester, '15d-study-extra');
       await largest(tester, '15d-study-extra');
       await unmount(tester);
@@ -1410,7 +1445,7 @@ void main() {
       await tap(tester, shownText('국어 문법'));
       await shot(tester, '31-whole-card-list');
 
-      await tap(tester, shownTextContaining(ko.studyThisDeckPlain));
+      await tapStudy(tester, shownTextContaining(ko.studyThisDeckPlain));
       await shot(tester, '32-whole-card-study');
       for (final name in [
         '32b-whole-card-answered',
@@ -1481,7 +1516,7 @@ void main() {
       await tester.pumpAndSettle();
       await showNotes(tester);
       await tap(tester, shownText('생명과학'));
-      await tap(tester, shownTextContaining(ko.studyThisDeckPlain));
+      await tapStudy(tester, shownTextContaining(ko.studyThisDeckPlain));
       await shot(tester, '34-long-study-1');
       for (final name in [
         '34b-long-study-2',
@@ -2253,14 +2288,6 @@ void main() {
       await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
       await tester.pumpAndSettle();
       await shot(tester, '16f-record-history-scrolled');
-      // The recall bands' tiles at the largest text size.
-      tester.platformDispatcher.textScaleFactorTestValue = 3.12;
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(shownText(ko.recallTitle));
-      await tester.pumpAndSettle();
-      await shot(tester, '16g-record-recall-largest-text');
-      tester.platformDispatcher.clearTextScaleFactorTestValue();
-      await tester.pumpAndSettle();
       await unmount(tester);
     });
 
@@ -2304,14 +2331,16 @@ void main() {
                     onPressed: () => importFromPhoto(
                       context,
                       imports: PhotoImports(
+                        pdfs: FakePdfSource(),
                         client: client,
                         photos: photos,
                         preferences: preferences,
                         store: MemoryImportJobStore(),
                         decks: repository,
-                      ),
+                        refiner: null,
+                        newId: () => throw UnimplementedError('not called'),
+                      )..openFor(testUser),
                       deck: deck.id,
-                      origin: PhotoOrigin.camera,
                     ),
                     child: const Text('open'),
                   ),
@@ -2326,9 +2355,7 @@ void main() {
       /// extraction.
       Future<void> shoot(Finder finder) async {
         await tester.tap(finder);
-        for (var frame = 0; frame < 5; frame++) {
-          await tester.pump(const Duration(milliseconds: 200));
-        }
+        await makeCardsFrom(tester, ko.photoCamera);
       }
 
       await shoot(shownText('open'));
@@ -2379,21 +2406,22 @@ void main() {
       ]);
       await tester.pumpAndSettle();
       await shot(tester, '22a-photo-list');
-      await tap(tester, find.bySemanticsLabel(RegExp('^최빈출 단어 카드 모양')));
+      await tap(tester, find.byTooltip(ko.importActions));
+      await tap(tester, widgetWithShownText(MenuItemButton, '최빈출 단어'));
       await shot(tester, '22b-photo-list-menu');
       await largest(tester, '22b-photo-list-menu');
       await tap(tester, widgetWithShownText(MenuItemButton, ko.importBoth));
       await tap(tester, shownText('face'));
       await shot(tester, '22c-photo-edit');
       await tap(tester, shownText(ko.editDone));
-      await tap(tester, shownText('영단어 기본'));
+      await tap(tester, shownText(ko.importDeck('영단어 기본')));
       await shot(tester, '21-photo-deck-sheet');
       await dismissSheet(tester);
 
       // The retake waits in the top bar's ⋯.
       await tap(tester, find.byTooltip(ko.importActions));
       await shot(tester, '22e-photo-list-actions');
-      await tap(tester, shownText(ko.retake));
+      await tap(tester, shownText(ko.pickAnother));
       await shot(tester, '22d-photo-discard');
       await shoot(shownText(ko.discardImport));
       client.answerCards(const [
@@ -2423,14 +2451,15 @@ void main() {
       await shot(tester, '23-photo-notes');
 
       await tap(tester, find.byTooltip(ko.importActions));
-      await tap(tester, shownText(ko.retake));
+      await tap(tester, shownText(ko.pickAnother));
       await shoot(shownText(ko.discardImport));
       client.fail(const ModelFailed());
       await tester.pumpAndSettle();
       await shot(tester, '24-photo-failure');
 
       photos.cameraFailure = const PhotoAccessDenied('denied');
-      await tap(tester, shownText(ko.retake));
+      await tap(tester, shownText(ko.imageRetake));
+      await tap(tester, shownText(ko.photoCamera));
       await shot(tester, '25-photo-refused');
 
       await unmount(tester);
@@ -2568,42 +2597,29 @@ void main() {
               locale: const Locale('ko'),
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
-              home: const NewDeckScreen(),
+              home: Scaffold(
+                body: Builder(
+                  builder: (context) => TextButton(
+                    onPressed: () => showNewDeckSheet(context),
+                    child: const Text('open'),
+                  ),
+                ),
+              ),
             ),
           ),
         );
         await tester.pumpAndSettle();
+        await tap(tester, find.text('open'));
         await shot(tester, '03d-new-deck-open$suffix');
-        if (scale > 1) {
-          await tester.drag(
-            find.byType(Scrollable).first,
-            const Offset(0, -900),
-          );
-          await tester.pumpAndSettle();
-          await shot(tester, '03d-new-deck-open$suffix-below');
-          await unmount(tester);
-          return;
-        }
         await tester.enterText(find.byType(EditableText), '화학 기초');
-        await tap(tester, find.bySemanticsLabel(ko.deckIconName('flask')));
-        await tester.ensureVisible(
-          find.bySemanticsLabel(ko.deckColorName('violet')),
-        );
-        await tester.pumpAndSettle();
-        await tap(tester, find.bySemanticsLabel(ko.deckColorName('violet')));
-        await tester.drag(find.byType(Scrollable).first, const Offset(0, 900));
-        await tester.pumpAndSettle();
-        await shot(tester, '03e-new-deck-chosen');
-        await tester.ensureVisible(shownText(ko.deckImageFromAlbum));
-        await tester.pumpAndSettle();
-        await tester.tap(shownText(ko.deckImageFromAlbum));
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)),
-        );
-        await tester.pumpAndSettle();
-        await tester.drag(find.byType(Scrollable).first, const Offset(0, 900));
-        await tester.pumpAndSettle();
-        await shot(tester, '03f-new-deck-photo');
+        await tester.pumpAndSettle(const Duration(milliseconds: 300));
+        await shot(tester, '03e-new-deck-named$suffix');
+        await tap(tester, find.bySemanticsLabel(ko.changeCover));
+        await shot(tester, '03e-new-deck-covers$suffix');
+        if (scale == 1) {
+          await tap(tester, find.bySemanticsLabel(ko.coverName('snail')));
+          await shot(tester, '03e-new-deck-chosen');
+        }
         await unmount(tester);
       });
     }
@@ -2623,7 +2639,11 @@ void main() {
         () => repository.createDeck('영단어 기본'),
       ))!;
       final client = FakeExtractionClient()
-        ..todayAllowance = (limit: 30, period: LimitPeriod.day, used: 27);
+        ..todayAllowance = const ExtractionAllowance(
+          limit: 30,
+          period: LimitPeriod.day,
+          used: 27,
+        );
       final photos = FakePhotoSource()
         ..libraryPhotos = [for (var i = 0; i < 4; i++) Future.value(testPhoto)];
       final preferences = await openPreferences(tester);
@@ -2643,14 +2663,16 @@ void main() {
                     onPressed: () => importFromPhoto(
                       context,
                       imports: PhotoImports(
+                        pdfs: FakePdfSource(),
                         client: client,
                         photos: photos,
                         preferences: preferences,
                         store: MemoryImportJobStore(),
                         decks: repository,
-                      ),
+                        refiner: null,
+                        newId: () => throw UnimplementedError('not called'),
+                      )..openFor(testUser),
                       deck: deck.id,
-                      origin: PhotoOrigin.album,
                     ),
                     child: const Text('open'),
                   ),
@@ -2669,7 +2691,7 @@ void main() {
       }
 
       await tester.tap(shownText('open'));
-      await frames();
+      await makeCardsFrom(tester, ko.photoAlbum);
       client.calls[0].answer.complete([
         word(front: 'face', meaning: '직면하다', partOfSpeech: '[동]'),
         word(front: 'include', meaning: '포함하다', partOfSpeech: '[동]'),
@@ -2678,6 +2700,9 @@ void main() {
       client.calls[1].answer.completeError(const ModelFailed());
       await frames();
       await shot(tester, '26-photo-reading');
+      await tester.tap(shownText(ko.makingShowCards(2)));
+      await frames();
+      await shot(tester, '26d-photo-reading-list');
 
       client.calls[2].answer.complete([
         word(front: 'strategy', meaning: '전략, 계획', partOfSpeech: '[명]'),
@@ -2737,13 +2762,13 @@ void main() {
       await tap(tester, shownText(ko.newDeckTitle));
       await tester.enterText(find.byType(EditableText), '영단어 기본');
       await tester.pumpAndSettle();
-      await tap(tester, shownText(ko.save));
+      await tap(tester, shownText(ko.makeDeck));
       for (final (front, back) in [
         ('ephemeral', '덧없는, 순간적인'),
         ('meticulous', '꼼꼼한, 세심한'),
         ('ubiquitous', '어디에나 있는'),
       ]) {
-        await tap(tester, shownText(ko.newCard));
+        await tap(tester, find.byTooltip(ko.newCard));
         await tap(tester, shownText(ko.createManually));
         for (final (index, text) in [front, back].indexed) {
           await tester.enterText(find.byType(EditableText).at(index), text);
@@ -2754,8 +2779,6 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await showHome(tester);
-      await waitForPicker(tester, more: ko.dailyMinutesMore);
-      await tap(tester, shownText(ko.dailyMinutesSkip));
 
       // Pumps frames past what a read changes, as the reading screen never
       // settles.
@@ -2781,7 +2804,7 @@ void main() {
       final decks = (await tester.runAsync(
         () => container.read(deckRepositoryProvider).watchDecks().first,
       ))!;
-      final job = imports.create(decks.single.id, PhotoOrigin.album);
+      final job = imports.create(testUser, decks.single.id);
       imports.attach(job);
       await job.add([for (var i = 0; i < 3; i++) () async => testPhoto]);
       await frames();
@@ -2801,6 +2824,9 @@ void main() {
         tries < 20 && shownText(ko.coachNext).evaluate().isEmpty;
         tries++
       ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
         await tester.pump(const Duration(milliseconds: 100));
       }
       await tester.tap(shownText(ko.coachNext));
@@ -2845,14 +2871,16 @@ void main() {
           onPressed: () => importFromPhoto(
             context,
             imports: PhotoImports(
+              pdfs: FakePdfSource(),
               client: client,
               photos: photos,
               preferences: preferences,
               store: MemoryImportJobStore(),
               decks: repository,
-            ),
+              refiner: null,
+              newId: () => throw UnimplementedError('not called'),
+            )..openFor(testUser),
             deck: deck.id,
-            origin: origin,
           ),
           child: Text(origin.name),
         ),
@@ -2880,7 +2908,10 @@ void main() {
         );
         client.calls.clear();
         await tester.tap(shownText(origin.name));
-        await frames();
+        await makeCardsFrom(
+          tester,
+          origin == PhotoOrigin.camera ? ko.photoCamera : ko.photoAlbum,
+        );
         // Each photo read in its turn fails as the function answers 503.
         while (client.open.isNotEmpty) {
           client.open.first.answer.completeError(const ExtractionUnavailable());
@@ -2907,7 +2938,6 @@ void main() {
           InMemorySharedPreferencesAsync.withData({
             'themeMode': mode,
             studyCoachShownKey: true,
-            dailyMinutesAskedKey: true,
           });
       final storage = (await tester.runAsync(
         () => SharedPreferencesWithCache.create(
@@ -2929,6 +2959,7 @@ void main() {
         })
         ..state = jsonEncode({
           'version': 1,
+          'owner': testUser.value,
           'target': null,
           'origin': 'album',
           'photos': [
@@ -2968,7 +2999,7 @@ void main() {
       await tap(tester, shownText(ko.newDeckTitle));
       await tester.enterText(find.byType(EditableText), '영단어 기본');
       // Saving opens the deck, which back leaves.
-      await tap(tester, shownText(ko.save));
+      await tap(tester, shownText(ko.makeDeck));
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await shot(tester, '27a-photo-bar-paused');
@@ -3020,7 +3051,8 @@ void main() {
         ownerName: '보라',
         description: '자주 쓰는 동물 이름',
         cards: 3,
-        copies: 12,
+        users: 1204,
+        subject: DeckSubject.otherLanguage,
       );
       final server = FakeSharingServer(
         decks: [
@@ -3031,7 +3063,7 @@ void main() {
             ownerName: '민준',
             owner: '00000000-0000-4000-8000-00000000000c',
             cards: 240,
-            copies: 3,
+            subject: DeckSubject.otherLanguage,
             publishedAt: DateTime.utc(2026, 10, 14),
           ),
         ],
@@ -3081,6 +3113,10 @@ void main() {
       );
       await tap(
         tester,
+        shownText(ko.deckSubjectName(DeckSubject.english.name)),
+      );
+      await tap(
+        tester,
         find.byWidgetPredicate(
           (widget) =>
               widget is Text &&
@@ -3101,6 +3137,16 @@ void main() {
       await largest(tester, '28b-notes-menu');
       await tap(tester, shownText(ko.browsePublicDecks));
       await shot(tester, '29-browse');
+      await largest(tester, '29-browse');
+      await tap(tester, shownText(ko.everySubject));
+      await shot(tester, '29a-browse-subjects');
+      await tap(
+        tester,
+        shownText(ko.deckSubjectName(DeckSubject.science.name)),
+      );
+      await shot(tester, '29b-browse-no-subject');
+      await largest(tester, '29b-browse-no-subject');
+      await tap(tester, shownText(ko.showEverySubject));
       await tap(tester, shownText('스페인어 동물'));
       await shot(tester, '30-public-deck');
       await largest(tester, '30-public-deck');

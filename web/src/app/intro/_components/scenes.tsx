@@ -90,7 +90,7 @@ const recalled = [
     y: 236,
     size: 76,
     angle: -5,
-    fill: "fill-tint-amber dark:fill-recall-fair",
+    fill: "fill-(--intro-amber)",
   },
   { word: "1446년", x: 790, y: 170, size: 86, angle: 5, fill: "fill-on-hero" },
   { word: "Gracias", x: 884, y: 372, size: 56, angle: 7, fill: "fill-tint-green dark:fill-know" },

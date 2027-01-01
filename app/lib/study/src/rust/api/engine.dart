@@ -10,7 +10,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'engine.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `fuzz`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`, `try_from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`, `try_from`
 
 /// Schedules a card from all its reviews, in the order they happened, under the models its account
 /// has run; `None` when it has none. Without a change the account runs FSRS-7.
@@ -28,17 +28,34 @@ Future<double> retrievability({
   required PlatformInt64 at,
 }) => RustLib.instance.api.crateApiEngineRetrievability(memory: memory, at: at);
 
-/// When a card is shown again the same day after its last answer, a miss: the first second its
-/// recall is down to 0.85. `before` is its memory before `answers`, `None` for a new card, and
-/// `answers` those given since, in the order they happened. `None` under FSRS-6, `model` being the
-/// account's latest, and for a card with no review. Dart calls it synchronously.
-PlatformInt64? reshowAt({
+/// When a card is shown again in the study day from `day_start`, inclusive, to `day_end`,
+/// exclusive. `before` is its memory before `answers`, `None` for a new card or when `answers` are
+/// all its reviews; `answers` are in the order they happened and hold every answer of the day.
+/// `None` when it is not shown again in the day, and under FSRS-6, `model` being the account's
+/// latest. Dart calls it synchronously.
+Repeat? repeatAt({
   MemoryParts? before,
   required List<ReviewRecord> answers,
+  required PlatformInt64 dayStart,
+  required PlatformInt64 dayEnd,
   required Model model,
-}) => RustLib.instance.api.crateApiEngineReshowAt(
+}) => RustLib.instance.api.crateApiEngineRepeatAt(
   before: before,
   answers: answers,
+  dayStart: dayStart,
+  dayEnd: dayEnd,
+  model: model,
+);
+
+/// Studies `cards` through a `day` ahead under `model`, the account's latest: each its memory, or
+/// `None` for a new card. Returns each as the day is expected to leave it, in the order given.
+Future<List<Studied>> studyAhead({
+  required List<MemoryParts?> cards,
+  required DayAhead day,
+  required Model model,
+}) => RustLib.instance.api.crateApiEngineStudyAhead(
+  cards: cards,
+  day: day,
   model: model,
 );
 
@@ -61,6 +78,51 @@ enum Answer {
 
   /// "Don't know": rated `Again`.
   dontKnow,
+}
+
+/// A study day ahead, and how its cards are expected to be answered.
+class DayAhead {
+  /// When its cards are first answered.
+  final PlatformInt64 at;
+
+  /// When its study is over.
+  final PlatformInt64 until;
+
+  /// When the next day begins.
+  final PlatformInt64 end;
+
+  /// The share of the cards missed at their first answer of the day, from 0 to 1.
+  final double misses;
+
+  /// How many cards of the kind the days ahead before this one took.
+  final int before;
+
+  const DayAhead({
+    required this.at,
+    required this.until,
+    required this.end,
+    required this.misses,
+    required this.before,
+  });
+
+  @override
+  int get hashCode =>
+      at.hashCode ^
+      until.hashCode ^
+      end.hashCode ^
+      misses.hashCode ^
+      before.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DayAhead &&
+          runtimeType == other.runtimeType &&
+          at == other.at &&
+          until == other.until &&
+          end == other.end &&
+          misses == other.misses &&
+          before == other.before;
 }
 
 @freezed
@@ -203,6 +265,32 @@ enum Quantity {
   fuzzFactor,
 }
 
+/// A card's next showing within the study day it was answered in.
+class Repeat {
+  /// When it is shown again.
+  final PlatformInt64 at;
+
+  /// Whether an answer of the day was "Know".
+  final bool known;
+
+  /// Whether it was answered in the day before the time an earlier "Know" of the day set.
+  final bool early;
+
+  const Repeat({required this.at, required this.known, required this.early});
+
+  @override
+  int get hashCode => at.hashCode ^ known.hashCode ^ early.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Repeat &&
+          runtimeType == other.runtimeType &&
+          at == other.at &&
+          known == other.known &&
+          early == other.early;
+}
+
 /// One review in a card's history.
 class ReviewRecord {
   /// The answer given.
@@ -247,16 +335,52 @@ class Schedule {
           due == other.due;
 }
 
+/// A card once a study day ahead is over.
+class Studied {
+  /// Its memory's parts.
+  final MemoryParts memory;
+
+  /// When it is next due.
+  final PlatformInt64 due;
+
+  /// Whether it was missed at its first answer of the day.
+  final bool missed;
+
+  /// How many answers the day took for it.
+  final int answers;
+
+  const Studied({
+    required this.memory,
+    required this.due,
+    required this.missed,
+    required this.answers,
+  });
+
+  @override
+  int get hashCode =>
+      memory.hashCode ^ due.hashCode ^ missed.hashCode ^ answers.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Studied &&
+          runtimeType == other.runtimeType &&
+          memory == other.memory &&
+          due == other.due &&
+          missed == other.missed &&
+          answers == other.answers;
+}
+
 /// Where a card stands in today's list.
 enum Today {
   /// Not in today's list: not due before the day ends and not answered in it.
   absent,
 
   /// Still to study today: due before the day ends and not answered in it, or answered
-  /// "Don't know" last in it.
+  /// "Don't know" every time in it.
   left,
 
-  /// Done today: answered "Know" last in it.
+  /// Done today: answered "Know" in it, whatever the answers after it.
   done,
 }
 

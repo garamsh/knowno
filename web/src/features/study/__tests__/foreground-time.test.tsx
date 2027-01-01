@@ -12,7 +12,6 @@ import { signedInCookies } from "@/testing/session";
 import { StudyScreen } from "../components/study-screen";
 import { loadEngine } from "../engine";
 import { type SessionPlan, type StudyCard, StudySession } from "../session";
-import { unknownPace } from "../study-time";
 import { textContent } from "@/testing/content";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
@@ -30,22 +29,26 @@ const card = (front: string): StudyCard => ({
 /** A session over two new cards, opened at [start]. */
 const plan: SessionPlan = {
   startedAt: start,
+  cardless: false,
   version: "v1",
   day: { start: start - day / 2, end: start + day / 2 },
   queue: { cards: [card("a"), card("b")], fresh: 0, backlog: false },
   relearn: [],
+  known: [],
+  history: {},
   model: "fsrs6",
-  resumed: false,
   earlier: null,
   more: [],
-  extra: [],
+  unsent: 0,
+  unsentDue: 0,
+  target: { cards: 9, reviews: 0, reviewsDue: 0, head: { reviews: 0, fresh: 0 } },
   before: {},
-  pace: unknownPace,
+  goalDay: null,
   today: {
     answers: [],
-    answeredAnyDeck: false,
-    streakBefore: 0,
+    met: false,
   },
+  elsewhere: 0,
 };
 
 beforeAll(loadEngine);
@@ -123,7 +126,7 @@ describe("the study screen", () => {
   }
 
   it("stops the answer clock while the page is hidden", async () => {
-    render(<StudyScreen plan={plan} loading={null} />);
+    render(<StudyScreen nextCards={vi.fn()} plan={plan} loading={null} />);
 
     vi.setSystemTime(start + 2000);
     set("hidden");

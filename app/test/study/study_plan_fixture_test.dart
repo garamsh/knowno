@@ -8,11 +8,13 @@ import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart' show CardId;
 import 'package:knowno/study/src/model.dart';
 import 'package:knowno/study/src/queue.dart';
+import 'package:knowno/study/src/scheduler.dart' show latestModel;
 import 'package:knowno/study/src/study_repository.dart';
 import 'package:knowno/study/src/study_time.dart';
 import 'package:knowno/study/src/today.dart';
 
 import 'fixtures.dart';
+import 'study_storage.dart';
 
 // The day's cards on the shared fixture, supabase/fixtures/study-day/plan.json,
 // which web/src/features/study/__tests__/study-plan-fixture.test.ts and
@@ -80,6 +82,16 @@ void main() {
               ),
             );
         await _store(db, _as<List<Object?>>(history['answers']));
+        if (history['model'] == 'fsrs6') {
+          await db
+              .into(db.scheduleModels)
+              .insert(
+                ScheduleModelsCompanion.insert(
+                  since: DateTime.utc(2026),
+                  model: 6,
+                ),
+              );
+        }
       });
       tearDown(() => db.close());
 
@@ -93,13 +105,14 @@ void main() {
               reviews: _as<int>(day['reviews']),
               firstMs: _as<int>(day['firstMs']),
               firstAnswers: _as<int>(day['firstAnswers']),
-              reviewCardMs: _as<int>(day['reviewCardMs']),
               reviewCards: _as<int>(day['reviewCards']),
+              firstMisses: _as<int>(day['firstMisses']),
+              reviewMisses: _as<int>(day['reviewMisses']),
             ),
         ]);
         final pace = _as<_Json>(history['pace']);
         expect(
-          paceOf(days),
+          paceOf(days, model: latestModel(await study.scheduleModels())),
           Pace(
             reviewMs: _as<int>(pace['reviewMs']),
             firstMs: _as<int>(pace['firstMs']),
@@ -166,7 +179,7 @@ void main() {
             ]);
           });
           final minutes = _as<int?>(day['minutes']);
-          if (minutes != null) await study.setDailyMinutes(minutes, at: before);
+          if (minutes != null) await storeDailyMinutes(db, minutes, at: before);
 
           final read = await readStudyDay(
             study,
@@ -213,6 +226,8 @@ void main() {
                   'minutes',
                   'cards',
                   'answers',
+                  // No screen tells the day after's cards by the minutes.
+                  'tomorrow',
                 }.contains(key))
                   key: value,
             },

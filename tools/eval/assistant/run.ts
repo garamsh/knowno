@@ -340,7 +340,7 @@ async function seed(one: Case, chat: Chat, supabase: EvalSupabase) {
   }
 }
 
-const won = (usd: number, krw: number) => `${(usd * krw).toFixed(2)}원`;
+export const won = (usd: number, krw: number) => `${(usd * krw).toFixed(2)}원`;
 const sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0);
 
 /** A conversation as a person reads it, with its checks and what it cost. */
@@ -468,7 +468,7 @@ export function summary(results: readonly Result[], krw: number): string {
 }
 
 /** Runs [jobs], [lanes] at once, in order. */
-async function inLanes<T, R>(
+export async function inLanes<T, R>(
   jobs: readonly T[],
   lanes: number,
   run: (job: T) => Promise<R>,
@@ -485,7 +485,7 @@ async function inLanes<T, R>(
   return results;
 }
 
-function options(args: readonly string[]): Map<string, string> {
+export function options(args: readonly string[]): Map<string, string> {
   const read = new Map<string, string>();
   for (let i = 0; i < args.length; i++) {
     const name = args[i] ?? "";
@@ -494,6 +494,50 @@ function options(args: readonly string[]): Map<string, string> {
     else read.set(name, args[++i] ?? "");
   }
   return read;
+}
+
+/** The candidates [labels] names, parted by commas, at the prices listed now, or at made up ones when [fake]. */
+export async function candidatesOf(
+  labels: string,
+  fake: boolean,
+): Promise<Candidate[]> {
+  const tags = CANDIDATES.flatMap(({ tag, reader }) =>
+    reader === undefined ? [tag] : [tag, reader.tag]
+  );
+  const list = fake
+    ? () => Promise.resolve(listed(tags))
+    : async (model: string) =>
+      await (await fetch(
+        `https://openrouter.ai/api/v1/models/${model}/endpoints`,
+      )).json();
+  return await Promise.all(
+    labels.split(",").map((label) => {
+      const known = CANDIDATES.find((one) => one.label === label);
+      if (known === undefined) {
+        throw new Error(`no candidate is named ${label}`);
+      }
+      return priced(known, list);
+    }),
+  );
+}
+
+/** The ledger kept in the file at [path], begun when there is none. */
+export function ledgerAt(path: string, capUsd: number): Ledger {
+  return new Ledger(
+    {
+      read: () => {
+        try {
+          return Deno.readTextFileSync(path);
+        } catch (error) {
+          if (error instanceof Deno.errors.NotFound) return null;
+          throw error;
+        }
+      },
+      write: (text) => Deno.writeTextFileSync(path, text),
+    },
+    capUsd,
+    () => new Date(),
+  );
 }
 
 export async function main(args: readonly string[]): Promise<void> {
@@ -527,44 +571,13 @@ export async function main(args: readonly string[]): Promise<void> {
   );
   if (chosen.length === 0) throw new Error("no case is chosen");
 
-  const tags = CANDIDATES.flatMap(({ tag, reader }) =>
-    reader === undefined ? [tag] : [tag, reader.tag]
-  );
-  const list = fake
-    ? () => Promise.resolve(listed(tags))
-    : async (model: string) =>
-      await (await fetch(
-        `https://openrouter.ai/api/v1/models/${model}/endpoints`,
-      )).json();
-  const candidates = await Promise.all(
-    need("--candidates").split(",").map((label) => {
-      const known = CANDIDATES.find((one) => one.label === label);
-      if (known === undefined) {
-        throw new Error(`no candidate is named ${label}`);
-      }
-      return priced(known, list);
-    }),
-  );
+  const candidates = await candidatesOf(need("--candidates"), fake);
   const prompts = need("--prompts").split(",").map((name) => ({
     name,
     text: promptText(name),
   }));
   const key = fake ? "fake" : Deno.readTextFileSync(need("--key-file")).trim();
-  const ledger = new Ledger(
-    {
-      read: () => {
-        try {
-          return Deno.readTextFileSync(ledgerPath);
-        } catch (error) {
-          if (error instanceof Deno.errors.NotFound) return null;
-          throw error;
-        }
-      },
-      write: (text) => Deno.writeTextFileSync(ledgerPath, text),
-    },
-    capUsd,
-    () => new Date(),
-  );
+  const ledger = ledgerAt(ledgerPath, capUsd);
   const before = ledger.spentUsd;
 
   const jobs = chosen.flatMap((entry) =>

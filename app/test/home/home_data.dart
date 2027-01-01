@@ -27,6 +27,7 @@ List<Override> homeOverrides(
   required SharedPreferencesWithCache storage,
   bool stalled = false,
   FakeAccountService? account,
+  DateTime Function()? clock,
 }) => [
   accountServiceProvider.overrideWithValue(
     account ??
@@ -43,7 +44,7 @@ List<Override> homeOverrides(
         : StudyRepository(db, newId: () => 'review${_reviews++}'),
   ),
   schedulerProvider.overrideWithValue(_UnusedScheduler()),
-  studyClockProvider.overrideWithValue(() => homeNow),
+  studyClockProvider.overrideWithValue(clock ?? () => homeNow),
   studyZoneProvider.overrideWithValue((_) => Duration.zero),
   studyRandomProvider.overrideWithValue((_) => Random(0)),
   studyStorageProvider.overrideWithValue(storage),
@@ -52,9 +53,19 @@ List<Override> homeOverrides(
 
 var _reviews = 0;
 
-/// Schedules nothing; for the 기록 tab, folds every card into no state and
-/// recalls every stored state at [homeRecall].
+/// Schedules nothing, and shows no answered card again in the day; for the
+/// 기록 tab, folds every card into no state, recalls every stored state at
+/// [homeRecall] and knows every card of the days ahead.
 class _UnusedScheduler extends Fake implements Scheduler {
+  @override
+  DayRepeat? repeatAt(
+    CardState? before,
+    List<GivenAnswer> answers,
+    List<ScheduleModelRow> models, {
+    required DateTime dayStart,
+    required DateTime dayEnd,
+  }) => null;
+
   @override
   Future<List<CardState>> history(
     List<ReviewRow> reviews,
@@ -64,24 +75,47 @@ class _UnusedScheduler extends Fake implements Scheduler {
   @override
   Future<double> retrievability(CardState state, DateTime at) async =>
       homeRecall;
+
+  /// Knows every card, to come back after a month.
+  @override
+  Future<List<StudiedCard>> studyAhead(
+    List<CardState?> cards,
+    Model model, {
+    required DateTime at,
+    required DateTime until,
+    required DateTime dayEnd,
+    required double misses,
+    required int before,
+  }) async => [
+    for (final _ in cards)
+      (
+        state: CardState(
+          stability: 30,
+          difficulty: 5,
+          lastReview: at,
+          due: at.add(const Duration(days: 30)),
+        ),
+        missed: false,
+        answers: 1,
+      ),
+  ];
 }
 
 /// The probability of recall the home screens' scheduler gives every stored
 /// state.
 const homeRecall = 0.9;
 
-/// A study repository whose first read of the stored states across every
-/// deck, the count's, for the day's new cards, never completes; later reads,
-/// a session's, do.
+/// A study repository whose first read of the decks' stored states, the
+/// count's, never completes; later reads, a session's, do.
 class _StalledCount extends StudyRepository {
   _StalledCount(super.db, {required super.newId});
 
   var _reads = 0;
 
   @override
-  Future<Map<CardId, CardState>> allStates() => _reads++ == 0
+  Future<Map<CardId, CardState>> statesIn(DeckSelection decks) => _reads++ == 0
       ? Completer<Map<CardId, CardState>>().future
-      : super.allStates();
+      : super.statesIn(decks);
 }
 
 /// Stores a reviewed state for [card] that falls due at [due], after an
@@ -93,7 +127,7 @@ Future<void> storeState(
   int days = 3,
 }) => db
     .into(db.cardMemories)
-    .insert(
+    .insertOnConflictUpdate(
       CardMemoriesCompanion.insert(
         cardId: card.value,
 
@@ -146,6 +180,14 @@ class UnreadableDecks extends DeckRepository {
       throw const StorageFailure(FormatException('unreadable'));
     }
     return super.listCards(deck);
+  }
+
+  @override
+  Future<List<DatedCard>> listDatedCards(DeckSelection decks) async {
+    if (decks.ids.any(unreadable.contains)) {
+      throw const StorageFailure(FormatException('unreadable'));
+    }
+    return super.listDatedCards(decks);
   }
 }
 

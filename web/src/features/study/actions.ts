@@ -1,2 +1,3 @@
 export { recordAnswer } from "./record-answer";
-export { saveDailyMinutes, type SaveMinutesResult } from "./save-daily-minutes";
+export { endExam, previewExam, saveExam } from "./save-exam";
+export { saveStudyTimeChoice } from "./save-study-time-choice";

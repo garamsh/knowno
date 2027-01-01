@@ -1,6 +1,8 @@
 # Supabase
 .branches
-.temp
+# The CLI's local state, but the release of Auth a local stack runs (docs/architecture/server-auth.md)
+.temp/*
+!.temp/gotrue-version
 
 # dotenvx
 .env.keys

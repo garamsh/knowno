@@ -195,7 +195,6 @@ class StudyCoach extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.circular(AppRadius.row),
-        boxShadow: AppShadow.edge(colors.edge, AppSize.edgeRow),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
@@ -210,11 +209,11 @@ class StudyCoach extends StatelessWidget {
           children: [
             Text(line, style: AppType.bodyStrong.copyWith(color: colors.ink)),
             const SizedBox(height: AppSpace.s8),
-            // In one row where they fit; stacked where a large text size
+            // In one row where they fit; wrapped where a large text size
             // leaves them no room, so nothing is cut.
-            OverflowBar(
-              alignment: MainAxisAlignment.spaceBetween,
-              overflowAlignment: OverflowBarAlignment.center,
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 AppButton(
                   label: l10n.coachPrevious,

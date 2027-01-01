@@ -46,11 +46,11 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>The camera takes photos to make cards from, to add to a card or a note, or to show Malangi.</string>
+	<string>The camera takes photos to make cards from, or to add to a card or a note.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>The microphone records a sound you add to a card.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Photos you choose from your library are used to make cards, are added to a card or a note, or are shown to Malangi.</string>
+	<string>Photos you choose from your library are used to make cards, or are added to a card or a note.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
@@ -81,13 +81,6 @@
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
-	</array>
-	<key>UISupportedInterfaceOrientations~ipad</key>
-	<array>
-		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationPortraitUpsideDown</string>
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>

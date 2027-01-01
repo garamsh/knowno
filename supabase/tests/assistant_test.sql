@@ -5,12 +5,19 @@
 -- budget set; every write recorded; configurations append-only; no client reaching the tables or
 -- the service functions; and both reverts.
 begin;
-select plan(96);
+select plan(97);
 
 -- The study record's functions run as the caller, which the checks of the assistant's functions
 -- below do not allow; assistant_study_record_test.sql tests them and their revert.
 select private.revert_assistant_study_record();
 drop function private.revert_assistant_study_record();
+-- The month's cost holds them back and gives 스페셜 a budget; ai_cost_limits_test.sql tests it and its
+-- revert.
+select private.revert_ai_cost_limits();
+drop function private.revert_ai_cost_limits();
+-- The refinements are messages of the assistant; refinements_test.sql tests them and their revert.
+select private.revert_refinements();
+drop function private.revert_refinements();
 
 delete from private.admin_audit;
 -- The card-form skills' migration gives each plan a draft sending prompt v2, which
@@ -96,7 +103,7 @@ select results_eq(
 select results_eq(
   $$select plan, daily_tokens from private.assistant_token_budgets
     order by array_position(array['free', 'pro', 'max', 'special'], plan)$$,
-  $$values ('free', 200000::bigint), ('pro', 2000000), ('max', 6000000), ('special', null)$$,
+  $$values ('free', 200000::bigint), ('pro', 2000000), ('max', 6000000), ('special', 3000000)$$,
   'the daily budgets are 200,000, 2,000,000 and 6,000,000 tokens, and none for 스페셜');
 select results_eq(
   $$select plan, daily_messages from private.assistant_limits
@@ -137,6 +144,7 @@ select results_eq(
     from pg_proc as p join pg_namespace as n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.proname ~ 'assistant' order by p.proname$$,
   $$values ('admin_activate_assistant_configuration', true), ('admin_assistant_configurations', true),
+    ('admin_assistant_cost', true),
     ('admin_assistant_prompts', true), ('admin_assistant_token_budgets', true),
     ('admin_clear_assistant_test', true), ('admin_save_assistant_prompt', true),
     ('admin_set_assistant_token_budget', true), ('assistant_allowance', true), ('assistant_effort_fits', true),
@@ -230,7 +238,7 @@ select is(pg_temp.messages('b'), 7::bigint, 'and nothing is recorded for it');
 
 select results_eq(
   $$select token_budget, allowed from pg_temp.start('a') limit 1$$,
-  $$values (null::bigint, true)$$, 'an admin, on 스페셜, has no budget');
+  $$values (null::bigint, true)$$, 'an admin, on 스페셜, is told no budget');
 select lives_ok(format($$select pg_temp.finish(%s, 'ok')$$, pg_temp.last_message('a')),
   'the admin''s message is recorded');
 insert into private.assistant_messages (user_id, plan, configuration_id, created_at, outcome,
@@ -239,8 +247,16 @@ insert into private.assistant_messages (user_id, plan, configuration_id, created
     greatest(now() - interval '1 hour', date_trunc('day', now(), 'Asia/Seoul')), 'ok', 1,
     2000000000, 2000000000, 0, 0, 1000);
 select results_eq($$select tokens_used, allowed from pg_temp.start('a')$$,
-  $$values (4000003400::bigint, true)$$,
-  'and is let through past every budget, each message charged');
+  $$values (4000003400::bigint, false)$$,
+  'and is refused past it, each message charged');
+reset role;
+select results_eq(
+  $$select admin_id, admin_email, detail ->> 'kind' from private.admin_audit
+    where action = 'safety_cap_reached'$$,
+  $$values (null::uuid, 'server', 'assistant_tokens')$$, 'and reaching the cap is recorded');
+delete from private.admin_audit where action = 'safety_cap_reached';
+delete from private.assistant_messages where input_tokens = 2000000000;
+do $$ begin perform * from pg_temp.start('a'); end $$;
 
 -- The record.
 
@@ -401,7 +417,7 @@ select is(public.admin_set_assistant_token_budget('free', 300000), 'set',
 select results_eq(
   $$select plan, daily_tokens, set_by_email from public.admin_assistant_token_budgets()$$,
   $$values ('free', 300000::bigint, 'admin@example.com'), ('pro', 2000000, null),
-    ('max', 6000000, null), ('special', null, null)$$,
+    ('max', 6000000, null), ('special', 3000000, null)$$,
   'an admin reads each plan''s budget and who set it');
 reset role;
 select results_eq($$select tokens_used, allowed from pg_temp.start('b')$$,
@@ -486,6 +502,8 @@ select results_eq(
 -- job cleanup's, the sweeper's and the photo jobs' reverts run before them
 -- (assistant_reading_model_test.sql, assistant_cache_tokens_test.sql,
 -- assistant_job_sweeper_test.sql and assistant_photo_jobs_test.sql test them).
+select private.revert_admin_costs();
+drop function private.revert_admin_costs();
 select private.revert_assistant_cached_charge();
 drop function private.revert_assistant_cached_charge();
 select private.revert_assistant_reading_model();

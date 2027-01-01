@@ -1,0 +1,256 @@
+{
+  "note": "A study day while an exam is on (ADR 0376), for the app and the web. 'cards' are the live cards of the exam's notes: one with no 'due' is not started, and 'answers' are the times of every answer to one answered in the day. The window has no study day, and the exam was saved as the day started. 'orders' are a session's cards over every deck: 'ordered' the ordinary order, its last 'fresh' the new ones, and 'chosen' those of the exam's notes.",
+  "timeZone": "Asia/Seoul",
+  "offsetHours": 9,
+  "start": "2027-01-20T04:00:00+09:00",
+  "cases": [
+    {
+      "name": "the due cards of the exam's notes, then a new one",
+      "daysLeft": 30,
+      "cards": [
+        {
+          "id": "a",
+          "lastReview": "2027-01-10T09:00:00+09:00",
+          "due": "2027-01-20T12:00:00+09:00"
+        },
+        {
+          "id": "b",
+          "lastReview": "2027-01-10T09:00:00+09:00",
+          "due": "2027-01-20T12:00:00+09:00"
+        },
+        {
+          "id": "later",
+          "lastReview": "2027-01-10T09:00:00+09:00",
+          "due": "2027-02-20T12:00:00+09:00"
+        },
+        {
+          "id": "new"
+        }
+      ],
+      "most": 100,
+      "expect": {
+        "cards": 3,
+        "reviews": 2,
+        "due": 2,
+        "head": {
+          "reviews": 2,
+          "fresh": 1
+        }
+      }
+    },
+    {
+      "name": "on the last study day, the cards due on the exam's day too",
+      "daysLeft": 1,
+      "cards": [
+        {
+          "id": "due today",
+          "lastReview": "2027-01-10T09:00:00+09:00",
+          "due": "2027-01-20T12:00:00+09:00"
+        },
+        {
+          "id": "due tomorrow",
+          "lastReview": "2027-01-10T09:00:00+09:00",
+          "due": "2027-01-21T12:00:00+09:00"
+        },
+        {
+          "id": "due later",
+          "lastReview": "2027-01-10T09:00:00+09:00",
+          "due": "2027-02-20T12:00:00+09:00"
+        },
+        {
+          "id": "new"
+        }
+      ],
+      "most": 100,
+      "expect": {
+        "cards": 3,
+        "reviews": 2,
+        "due": 2,
+        "head": {
+          "reviews": 2,
+          "fresh": 1
+        }
+      }
+    },
+    {
+      "name": "two study days before, not those",
+      "daysLeft": 2,
+      "cards": [
+        {
+          "id": "due today",
+          "lastReview": "2027-01-10T09:00:00+09:00",
+          "due": "2027-01-20T12:00:00+09:00"
+        },
+        {
+          "id": "due tomorrow",
+          "lastReview": "2027-01-10T09:00:00+09:00",
+          "due": "2027-01-21T12:00:00+09:00"
+        },
+        {
+          "id": "due later",
+          "lastReview": "2027-01-10T09:00:00+09:00",
+          "due": "2027-02-20T12:00:00+09:00"
+        },
+        {
+          "id": "new"
+        }
+      ],
+      "most": 100,
+      "expect": {
+        "cards": 2,
+        "reviews": 1,
+        "due": 1,
+        "head": {
+          "reviews": 1,
+          "fresh": 1
+        }
+      }
+    },
+    {
+      "name": "on the exam's day, the due cards alone",
+      "daysLeft": 0,
+      "cards": [
+        {
+          "id": "due today",
+          "lastReview": "2027-01-10T09:00:00+09:00",
+          "due": "2027-01-20T12:00:00+09:00"
+        },
+        {
+          "id": "due tomorrow",
+          "lastReview": "2027-01-10T09:00:00+09:00",
+          "due": "2027-01-21T12:00:00+09:00"
+        },
+        {
+          "id": "due later",
+          "lastReview": "2027-01-10T09:00:00+09:00",
+          "due": "2027-02-20T12:00:00+09:00"
+        },
+        {
+          "id": "new"
+        }
+      ],
+      "most": 100,
+      "expect": {
+        "cards": 1,
+        "reviews": 1,
+        "due": 1,
+        "head": {
+          "reviews": 1,
+          "fresh": 0
+        }
+      }
+    },
+    {
+      "name": "the answers of the day come off what is left",
+      "daysLeft": 30,
+      "cards": [
+        {
+          "id": "reviewed",
+          "lastReview": "2027-01-20T09:00:00+09:00",
+          "due": "2027-02-20T12:00:00+09:00",
+          "answers": ["2027-01-15T09:00:00+09:00", "2027-01-20T09:00:00+09:00"]
+        },
+        {
+          "id": "started",
+          "lastReview": "2027-01-20T09:00:00+09:00",
+          "due": "2027-02-20T12:00:00+09:00",
+          "answers": ["2027-01-20T09:00:00+09:00"]
+        },
+        {
+          "id": "waiting",
+          "lastReview": "2027-01-10T09:00:00+09:00",
+          "due": "2027-01-20T12:00:00+09:00"
+        },
+        {
+          "id": "new"
+        }
+      ],
+      "most": 100,
+      "expect": {
+        "cards": 3,
+        "reviews": 2,
+        "due": 2,
+        "head": {
+          "reviews": 1,
+          "fresh": 0
+        }
+      }
+    },
+    {
+      "name": "a goal kept for the day stands, filled with new cards past its reviews",
+      "daysLeft": 30,
+      "cards": [
+        {
+          "id": "a",
+          "lastReview": "2027-01-10T09:00:00+09:00",
+          "due": "2027-01-20T12:00:00+09:00"
+        },
+        {
+          "id": "b",
+          "lastReview": "2027-01-10T09:00:00+09:00",
+          "due": "2027-01-20T12:00:00+09:00"
+        },
+        {
+          "id": "new"
+        }
+      ],
+      "most": 10,
+      "expect": {
+        "cards": 5,
+        "reviews": 4,
+        "due": 2,
+        "head": {
+          "reviews": 4,
+          "fresh": 1
+        }
+      },
+      "kept": 5
+    }
+  ],
+  "orders": [
+    {
+      "name": "the exam's notes take the day's goal first",
+      "ordered": [
+        "other due",
+        "their due 1",
+        "their due 2",
+        "their due 3",
+        "other new",
+        "their new 1",
+        "their new 2"
+      ],
+      "fresh": 3,
+      "chosen": [
+        "their due 1",
+        "their due 2",
+        "their due 3",
+        "their new 1",
+        "their new 2"
+      ],
+      "head": {
+        "reviews": 2,
+        "fresh": 1
+      },
+      "expect": [
+        "their due 1",
+        "their due 2",
+        "their new 1",
+        "their due 3",
+        "other due",
+        "their new 2",
+        "other new"
+      ]
+    },
+    {
+      "name": "with the goal met, their reviews still come first",
+      "ordered": ["other due", "their due", "other new", "their new"],
+      "fresh": 2,
+      "chosen": ["their due", "their new"],
+      "head": {
+        "reviews": 0,
+        "fresh": 0
+      },
+      "expect": ["their due", "other due", "their new", "other new"]
+    }
+  ]
+}

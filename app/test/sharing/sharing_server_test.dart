@@ -73,7 +73,7 @@ void main() {
   }) async {
     final ours = {for (final user in users) user.id};
     return [
-      for (final deck in await viewer.sharing.listDecks(search, sort))
+      for (final deck in (await viewer.sharing.listDecks(search, sort)).decks)
         if (ours.contains(deck.owner)) deck,
     ];
   }
@@ -230,9 +230,13 @@ void main() {
     final after = await listOurs(
       ada,
       search: 'span',
-      sort: BrowseSort.mostCopied,
+      sort: BrowseSort.mostUsed,
     );
-    expect(after.single.copyCount, 1);
+    expect(after.single.name, 'Spanish');
+    await psql(
+      "do \$\$ begin assert (select copy_count from public.decks "
+      "where id = '${deck.id.value}') = 1; end \$\$",
+    );
 
     // The copy syncs as Ada's own cards, with their source and origin.
     await ada.sync();
@@ -243,6 +247,31 @@ void main() {
     expect(synced.map((card) => (card.source, card.originDeckId)).toSet(), {
       (CardSource.copy, deck.id),
     });
+  }, skip: skip);
+
+  test("a public deck takes a subject, which the listing keeps to, and the "
+      "owner's later sync leaves", () async {
+    final bea = await signUp('bea');
+    final ada = await signUp('ada');
+    final deck = await publish(bea, 'Spanish', ['perro'], displayName: 'Bea');
+    final server = bea.sharing.server;
+    expect(await server.subjectOf(deck.id), (subject: null));
+
+    await server.setSubject(deck.id, DeckSubject.otherLanguage);
+    await bea.device.deck.renameDeck(deck.id, 'Spanish');
+    await bea.sync();
+
+    expect(await server.subjectOf(deck.id), (
+      subject: DeckSubject.otherLanguage,
+    ));
+    Future<Iterable<DeckId>> listed(DeckSubject subject) async =>
+        (await ada.sharing.listDecks(
+          '',
+          BrowseSort.newest,
+          subject: subject,
+        )).decks.map((deck) => deck.id);
+    expect(await listed(DeckSubject.otherLanguage), contains(deck.id));
+    expect(await listed(DeckSubject.other), isNot(contains(deck.id)));
   }, skip: skip);
 
   test("sync pulls none of another user's public decks", () async {
@@ -315,8 +344,8 @@ void main() {
     final bea = await signUp('bea');
     final ada = await signUp('ada');
     final deck = await publish(bea, 'Spanish', ['perro'], displayName: 'Bea');
-    expect((await bea.sharing.displayName())?.value, 'Bea');
-    expect(await ada.sharing.displayName(), isNull);
+    expect((await bea.sharing.server.displayName())?.value, 'Bea');
+    expect(await ada.sharing.server.displayName(), isNull);
 
     await expectLater(
       SupabaseSharingServer(ada.client)
