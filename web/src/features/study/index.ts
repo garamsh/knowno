@@ -30,3 +30,14 @@ export { ExamOnArrival, ExamRow } from "./components/exam-entry";
 export type { ExamSetup } from "./components/exam-types";
 export { daysUntil, examCountdown } from "./exam-days";
 export { readStudyTimeChoice } from "./read-study-time-choice";
+export {
+  type DayTime,
+  defaultStudyMinutes,
+  maxStudyMinutes,
+  minStudyMinutes,
+  studyMinutesStep,
+  type TimeAsk,
+  type TimeBasis,
+  type TimePreview,
+  timePreviewOf,
+} from "./time-goal";

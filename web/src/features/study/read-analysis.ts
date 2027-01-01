@@ -121,6 +121,7 @@ export async function readAnalysis(): Promise<
     model: studyDay.today.model,
     now,
     timeZone,
+    studyMinutes: studyDay.today.studyTime?.chosen,
     ...(exam && {
       exam: {
         on: exam,

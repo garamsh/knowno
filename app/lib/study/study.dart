@@ -47,6 +47,17 @@ export 'src/study_goals.dart'
         storeGoal;
 export 'src/study_repository.dart' show StudyRepository;
 export 'src/study_screen.dart' show StudyScreen, openStudy;
+export 'src/time_goal.dart'
+    show
+        DayTime,
+        TimeAsk,
+        TimeBasis,
+        TimePreview,
+        defaultStudyMinutes,
+        maxStudyMinutes,
+        minStudyMinutes,
+        studyMinutesStep,
+        timePreviewOf;
 export 'src/today_overview.dart'
     show
         OverviewPending,
