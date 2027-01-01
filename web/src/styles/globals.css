@@ -446,6 +446,8 @@
   }
 }
 @custom-variant tiny (@media (max-height: 20rem));
+/* A small phone, on which 홈 would put "공부하기" under the tab bar (ADR 0379). */
+@custom-variant low (@media (max-height: 40rem));
 
 @theme inline {
   --font-sans: var(--font-pretendard), ui-sans-serif, system-ui, sans-serif;
