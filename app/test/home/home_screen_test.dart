@@ -15,6 +15,7 @@ import 'package:knowno/design/raised_icon_button.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/home/src/deck_screen.dart';
 import 'package:knowno/home/src/home_screen.dart';
+import 'package:knowno/home/src/home_scene.dart';
 import 'package:knowno/home/src/home_tab.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 import 'package:knowno/photo_import/photo_import.dart';
@@ -292,6 +293,26 @@ void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
   group('tabs', () {
+    testWidgets('a tab not shown runs no animation', (tester) async {
+      final list = await _open(tester, fresh: {'Alpha': 1});
+      addTearDown(() => homeSceneMoves = false);
+      homeSceneMoves = true;
+      // The scene reads the flag again on coming to the foreground.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(tester.hasRunningAnimations, isTrue);
+
+      for (final (tab, runs) in [('Notes', false), ('Home', true)]) {
+        await tester.tap(list.tab(tab));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 2));
+        expect(tester.hasRunningAnimations, runs, reason: tab);
+      }
+      homeSceneMoves = false;
+      await list.close();
+    });
+
     testWidgets(
       'opens on 홈 between 분석 and 노트, the bar switches tabs, back from another tab returns to 홈, and 홈\'s profile button at the top right holds the account\'s initial',
       (tester) async {
