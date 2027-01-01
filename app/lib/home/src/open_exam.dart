@@ -22,7 +22,7 @@ Future<void> openExam(
   DeckId? adding,
 }) async {
   final over = aboveMenu(context);
-  if (ref.read(planLockedProvider)) {
+  if (ref.read(paidPlanProvider) == false) {
     final l10n = AppLocalizations.of(context);
     final offer = ref.read(purchaseOfferProvider);
     final learn = await showMascotDialog(

@@ -6,10 +6,13 @@ import 'package:knowno/study/study.dart';
 /// Exam mode without its counts and writes: [exam] on, [plan] for any notes,
 /// and every write kept.
 class FakeExam extends ExamController {
-  FakeExam({this.exam, this.plan = fittingPlan});
+  FakeExam({this.exam, this.plan = fittingPlan, this.failure});
 
   final Exam? exam;
   final ExamPlan plan;
+
+  /// What every read of a plan and every write throws, while not null.
+  StudyFailure? failure;
   final saved = <Exam>[];
   var ended = 0;
   final previewed = <Exam>[];
@@ -18,16 +21,26 @@ class FakeExam extends ExamController {
   Stream<Exam?> build() => Stream.value(exam);
 
   @override
-  Future<void> saveExam(DateTime date, Set<DeckId> deckIds) async =>
-      saved.add((date: date, deckIds: deckIds));
+  Future<void> saveExam(DateTime date, Set<DeckId> deckIds) async {
+    _fail();
+    saved.add((date: date, deckIds: deckIds));
+  }
 
   @override
-  Future<void> endExam() async => ended++;
+  Future<void> endExam() async {
+    _fail();
+    ended++;
+  }
 
   @override
   Future<ExamPlan> previewExam(DateTime date, Set<DeckId> deckIds) async {
     previewed.add((date: date, deckIds: deckIds));
+    _fail();
     return plan;
+  }
+
+  void _fail() {
+    if (failure case final failure?) throw failure;
   }
 }
 
@@ -59,5 +72,5 @@ List<Override> examOverrides(
 }) => [
   examOpenProvider.overrideWithValue(open),
   examProvider.overrideWith(() => exam),
-  planLockedProvider.overrideWithValue(locked),
+  paidPlanProvider.overrideWithValue(!locked),
 ];

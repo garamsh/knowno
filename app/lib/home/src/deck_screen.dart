@@ -79,7 +79,7 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
     final examOpen = ref.watch(examOpenProvider);
     // Read before a tap asks them.
     if (examOpen) {
-      ref.watch(planLockedProvider);
+      ref.watch(paidPlanProvider);
       ref.watch(examProvider);
       ref.watch(cardCountsProvider);
     }

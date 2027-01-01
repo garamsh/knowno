@@ -63,7 +63,7 @@ class _NotesTabState extends ConsumerState<NotesTab> {
     final counts = ref.watch(cardCountsProvider).value ?? const {};
     final examOpen = ref.watch(examOpenProvider);
     // Read before a tap asks it.
-    if (examOpen) ref.watch(planLockedProvider);
+    if (examOpen) ref.watch(paidPlanProvider);
     final exam = examOpen ? ref.watch(examProvider) : null;
     final query = _search.text.trim().toLowerCase();
     final shown = [
@@ -122,7 +122,7 @@ class _NotesTabState extends ConsumerState<NotesTab> {
         // Held back until it is read, so it never says off and then on.
         if (decks.isNotEmpty && exam != null && exam.hasValue)
           SliverToBoxAdapter(
-            child: ExamRow(
+            child: ExamModeRow(
               exam: switch (exam.value) {
                 null => null,
                 (:final date, :final deckIds) => (

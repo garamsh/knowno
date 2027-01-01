@@ -31,7 +31,6 @@ export 'src/providers.dart'
 export 'src/plan_controller.dart'
     show
         paidPlanProvider,
-        planLockedProvider,
         planServerProvider,
         purchaseOfferProvider,
         purchaseStoreProvider;

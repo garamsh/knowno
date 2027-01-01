@@ -68,6 +68,10 @@ class _ExamSheetState extends State<ExamSheet> {
   Future<ExamPlan>? _plan;
   var _saving = false;
 
+  /// Why turning it on, saving it or turning it off failed; null while none
+  /// did.
+  StudyFailure? _problem;
+
   @override
   void initState() {
     super.initState();
@@ -82,17 +86,27 @@ class _ExamSheetState extends State<ExamSheet> {
     final date = _date;
     _plan = date == null || !_hasCards
         ? null
-        : widget.preview(date, {..._chosen});
+        // Its failure is the builder's to say, which listens only once built.
+        : (widget.preview(date, {..._chosen})..ignore());
   }
 
   Future<void> _finish(Future<void> Function() write) async {
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _problem = null;
+    });
     try {
       await write();
-      if (mounted) Navigator.of(context).pop();
-    } finally {
-      if (mounted) setState(() => _saving = false);
+    } on StudyFailure catch (failure) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _problem = failure;
+        });
+      }
+      return;
     }
+    if (mounted) Navigator.of(context).pop();
   }
 
   @override
@@ -103,9 +117,14 @@ class _ExamSheetState extends State<ExamSheet> {
         ? null
         : FutureBuilder<ExamPlan>(
             future: _plan,
-            builder: (context, read) => switch (read.data) {
-              final data? => _PlanWords(data),
-              null => const SizedBox.shrink(),
+            builder: (context, read) => switch ((read.data, read.error)) {
+              (final data?, _) => _PlanWords(data),
+              (_, final StudyFailure failure) => _Problem(failure),
+              (_, final error?) => Error.throwWithStackTrace(
+                error,
+                read.stackTrace ?? StackTrace.empty,
+              ),
+              _ => const SizedBox.shrink(),
             },
           );
     // It stays over the button, however many the notes, until the text is so
@@ -160,6 +179,7 @@ class _ExamSheetState extends State<ExamSheet> {
               padding: const EdgeInsets.only(bottom: AppSpace.s8),
               child: plan,
             ),
+          if (_problem case final failure?) _Problem(failure),
           AppButton(
             label: widget.on ? l10n.save : l10n.examTurnOn,
             size: AppButtonSize.cta,
@@ -270,6 +290,29 @@ class _DateRow extends StatelessWidget {
 
 /// What [plan] asks of a day, under the notes; short of time, what can be seen
 /// and what seeing all of it would take.
+/// Why a read or a write of the exam failed.
+class _Problem extends StatelessWidget {
+  const _Problem(this.failure);
+
+  final StudyFailure failure;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = describeStudyFailure(AppLocalizations.of(context), failure);
+    return Semantics(
+      liveRegion: true,
+      child: Text(
+        keepWords(text),
+        semanticsLabel: text,
+        textAlign: TextAlign.center,
+        style: AppType.caption.copyWith(
+          color: AppColors.of(context).dontKnowText,
+        ),
+      ),
+    );
+  }
+}
+
 class _PlanWords extends StatelessWidget {
   const _PlanWords(this.plan);
 

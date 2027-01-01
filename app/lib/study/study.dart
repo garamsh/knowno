@@ -10,7 +10,9 @@ export 'src/markup_engine.dart' show BridgeMarkupEngine;
 export 'src/exam_goal.dart' show ExamPlan;
 export 'src/exam_mode.dart'
     show Exam, ExamController, examOpenProvider, examProvider;
-export 'src/failure.dart' show SchedulingFailure;
+export 'src/failure.dart'
+    show SchedulingFailure, StudyFailure, StudyStorageFailure;
+export 'src/failure_message.dart' show describeStudyFailure;
 export 'src/finish_view.dart' show FinishView;
 export 'src/model.dart'
     show CardState, DayRepeat, FuzzFactor, GivenAnswer, Review;

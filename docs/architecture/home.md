@@ -24,10 +24,11 @@ The app's `home/` shell: the signed-in screens that show more than one domain or
 
 ### Exam mode
 
+- What an exam is, when one is on and what it asks of a day are `study`'s ([`study.md`](study.md), [ADR 0372](adr/0372-keep-one-exam-a-user-and-count-its-days-from-the-cards-of-the-chosen-notes-alike-on-both-clients.md)); this section is where the shell draws it.
 - Nothing of it shows while `study`'s `examOpenProvider` says it is not open: no row, no menu item, no line on 홈.
-- The 노트 tab's `ExamRow` stands over the decks, off or on, and is held back until the exam is read; with no deck there is none.
+- The 노트 tab's `ExamModeRow` stands over the decks, off or on, and is held back until the exam is read; with no deck there is none.
 - A deck screen's ⋯ leads with "시험 모드", which opens the same sheet with that deck chosen, beside those already on the exam.
-- The sheet asks for the date first, from the day after today to two years on, showing only the calendar while it does; then the decks, and what the exam asks of a day, from `examProvider`'s `previewExam`. With no card among the chosen decks there is nothing to say and the button is disabled. The plan stays over the button, and scrolls with the sheet's content once the text is too large for both.
+- The sheet asks for the date first, from the day after today to two years on, showing only the calendar while it does; then the decks, and what the exam asks of a day, from `examProvider`'s `previewExam`. With no card among the chosen decks there is nothing to say and the button is disabled. The plan stays over the button, and scrolls with the sheet's content once the text is too large for both. A read of the plan or a write that fails says why in `study`'s `describeStudyFailure`, and leaves the sheet open.
 - 홈 says the days left under the time, and on a screen shorter than `AppSize.shortScreen` on the time's line, so the study button keeps its place.
 - The counts, the reads and the writes are `study`'s ([`study.md`](study.md)); the account's plan is `account`'s `planLockedProvider`.
 

@@ -9,8 +9,8 @@ import '../../l10n/app_localizations.dart';
 /// The row over the 노트 tab's list that opens exam mode: what it does while
 /// [exam] is null, and else the days left, or that it is the exam's day, over
 /// the date and how many notes it covers.
-class ExamRow extends StatelessWidget {
-  const ExamRow({super.key, required this.exam, required this.onTap});
+class ExamModeRow extends StatelessWidget {
+  const ExamModeRow({super.key, required this.exam, required this.onTap});
 
   final ({DateTime date, int daysLeft, int notes})? exam;
   final VoidCallback onTap;
