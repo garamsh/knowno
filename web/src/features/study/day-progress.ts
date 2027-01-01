@@ -1,7 +1,7 @@
 import type { CardId } from "@/features/decks";
 
 import { dailyGoalOf, dueCountsOf, leastGoalDays } from "./daily-goal";
-import { newCards, studyDateOf, studyDayEnd } from "./queue";
+import { newCards, studyDateOf } from "./queue";
 import type { Today } from "./read-today";
 
 /** Today's goal over every deck (ADR 0366), as app/lib/study/src/day_progress.dart counts it. */
