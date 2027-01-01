@@ -33,8 +33,9 @@ class StudyRepository {
   /// waiting for that transaction.
   late final _inWrite = StudyRepository(_db, newId: _newId);
 
-  /// An event after each write to the cards, their states, the reviews or the
-  /// exam, whoever writes: a session's answer, an edit or a sync's pull.
+  /// An event after each write to the cards, their states, the reviews, the
+  /// exam or the picked study time, whoever writes: a session's answer, an
+  /// edit or a sync's pull.
   Stream<void> get changes => _db.tableUpdates(
     TableUpdateQuery.onAllTables([
       _db.cards,
@@ -42,6 +43,7 @@ class StudyRepository {
       _db.reviews,
       _db.exams,
       _db.examAccess,
+      _db.studyTimeChoices,
     ]),
   );
 

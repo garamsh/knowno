@@ -141,4 +141,12 @@ void main() {
 
     expect((day.goal, day.finished, day.time!.chosen), (20, 1, 60));
   });
+
+  test('a picked time asks for the day to be read again', () async {
+    final told = study.changes.first.timeout(const Duration(seconds: 5));
+
+    await picks(30);
+
+    await expectLater(told, completes);
+  });
 }
