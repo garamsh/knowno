@@ -154,7 +154,12 @@ class _ExamSheetState extends State<ExamSheet> {
       ),
       actions: [
         if (!_picking) ...[
-          if (plan != null && pinned) plan,
+          if (plan != null && pinned)
+            // With the actions' own gap, the space the pictures leave.
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.s8),
+              child: plan,
+            ),
           AppButton(
             label: widget.on ? l10n.save : l10n.examTurnOn,
             size: AppButtonSize.cta,

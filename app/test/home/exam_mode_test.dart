@@ -184,6 +184,22 @@ void main() {
     await _tap(tester, shownText('Alpha').last);
     expect(shownText(_ko.examPerDay(44, 9)), findsOneWidget);
     expect(shownText(_ko.examSpread), findsOneWidget);
+    // Opened again, the calendar marks the day picked, for the eye and for a
+    // screen reader.
+    final semantics = tester.ensureSemantics();
+    await _tap(tester, shownText('11월 14일 토요일'));
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('11월 14일 토요일')),
+      isSemantics(isSelected: true),
+    );
+    final mark = find.ancestor(of: _day(14), matching: find.byType(Material));
+    expect(
+      tester.widget<Material>(mark.first).color,
+      AppColors.of(tester.element(mark.first)).accent,
+    );
+    semantics.dispose();
+    await _tap(tester, _day(14));
+
     await _tap(tester, _button(_ko.examTurnOn));
     expect(exam.saved.single.date, _examDate);
     expect(exam.saved.single.deckIds, {decks['Empty'], decks['Alpha']});
