@@ -61,13 +61,16 @@ mixin _Checking<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       final now = await ref.refresh(aiConnectionsProvider.future);
       if (!mounted) return;
       final before = _before ?? const <String>{};
-      final connected = now.any(
-        (one) => one.isClaude || !before.contains(one.clientId),
-      );
+      final added = now.where((one) => !before.contains(one.clientId));
+      final made = added
+          .where((one) => one.isClaude)
+          .followedBy(now.where((one) => one.isClaude))
+          .followedBy(added)
+          .firstOrNull;
       // A page over this one is checking for itself.
       if (ModalRoute.of(context)?.isCurrent != true) return;
-      if (connected) {
-        Navigator.of(context).pop(true);
+      if (made != null) {
+        Navigator.of(context).pop(made.clientId);
       } else if (asked) {
         setState(() => missed = true);
       }
@@ -148,11 +151,11 @@ class _ClaudePageState extends ConsumerState<ClaudePage> with _Checking {
             label: l10n.aiByHandLink,
             variant: AppButtonVariant.link,
             onPressed: () async {
-              final connected = await Navigator.of(context).push(
-                MaterialPageRoute<bool>(builder: (_) => const _ByHandPage()),
+              final made = await Navigator.of(context).push(
+                MaterialPageRoute<String>(builder: (_) => const _ByHandPage()),
               );
-              if ((connected ?? false) && context.mounted) {
-                Navigator.of(context).pop(true);
+              if (made != null && context.mounted) {
+                Navigator.of(context).pop(made);
               }
             },
           ),

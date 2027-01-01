@@ -7,9 +7,9 @@ const connected = { claude: "Claude", chatgpt: "ChatGPT" } as const;
 export async function Connect({
   searchParams,
 }: {
-  searchParams: Promise<{ connected?: string | string[] }>;
+  searchParams: Promise<{ connected?: string | string[]; client?: string | string[] }>;
 }) {
-  const [{ connected: which }, plan, read] = await Promise.all([
+  const [{ connected: which, client }, plan, read] = await Promise.all([
     searchParams,
     readMyPlan(),
     readDeckList(),
@@ -18,7 +18,11 @@ export async function Connect({
     <AiConnections
       locked={mcpLocked(plan)}
       noteNames={"failure" in read ? [] : read.library.decks.map((deck) => deck.name)}
-      fresh={which === "claude" || which === "chatgpt" ? connected[which] : undefined}
+      fresh={
+        (which === "claude" || which === "chatgpt") && typeof client === "string"
+          ? { ai: connected[which], clientId: client }
+          : undefined
+      }
     />
   );
 }

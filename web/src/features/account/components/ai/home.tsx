@@ -42,7 +42,8 @@ function Pick({ ai, offer }: { ai: "Claude" | "ChatGPT"; offer: (() => void) | n
 
 /**
  * AI 연결: the AIs to connect while none is, and after that the connections, each to cut, what to
- * say in one, and the AIs not connected yet. [fresh] is the AI just connected. Where [locked],
+ * say in one, and the AIs not connected yet. [fresh] is the connection just made, said while it
+ * is listed. Where [locked],
  * choosing an AI says it takes 플러스, and what was connected before is still listed and cut.
  */
 export function AiConnections({
@@ -52,7 +53,7 @@ export function AiConnections({
 }: {
   locked: boolean;
   noteNames: string[];
-  fresh?: "Claude" | "ChatGPT";
+  fresh?: { ai: "Claude" | "ChatGPT"; clientId: string };
 }) {
   const { connections, reload } = useConnections();
   const [offering, setOffering] = useState(false);
@@ -111,12 +112,12 @@ export function AiConnections({
 
   return (
     <>
-      {fresh && connections.length > 0 && (
+      {fresh && connections.some(({ clientId }) => clientId === fresh.clientId) && (
         <div role="status" className="flex flex-col items-center gap-3 pt-2 pb-1">
           <span className="flex size-14 items-center justify-center rounded-full bg-primary text-on-primary">
             <AppIcon name="check" className="size-7" />
           </span>
-          <h2 className="text-whole-front break-keep">{words.linked(fresh)}</h2>
+          <h2 className="text-whole-front break-keep">{words.linked(fresh.ai)}</h2>
         </div>
       )}
       {one === undefined ? (
