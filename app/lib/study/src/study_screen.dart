@@ -383,6 +383,12 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
     return LayoutBuilder(
       builder: (context, constraints) {
         final heights = StudyStyle.cardHeights(constraints.maxHeight);
+        // What the two cards' places share.
+        final below =
+            constraints.maxHeight -
+            StudyStyle.topGap -
+            StudyStyle.currentBottomGap -
+            StudyStyle.cardGap;
         return Padding(
           padding: const EdgeInsets.fromLTRB(
             StudyStyle.cardMargin,
@@ -393,8 +399,9 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(
-                height: heights.previous,
+              // Gives up height where a large text size leaves what is under
+              // it too little.
+              Expanded(
                 child: AnimatedOpacity(
                   opacity: dimmed ? StudyStyle.coachDim : 1,
                   duration: StudyStyle.fadeDuration,
@@ -403,11 +410,17 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
               ),
               const SizedBox(height: StudyStyle.cardGap),
               // What the session stops to say comes in its own way.
-              Expanded(
-                child: switch (state) {
-                  SessionStudying(moment: null) => switcher(current, _emerge),
-                  _ => current,
-                },
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: below - heights.previous,
+                  maxHeight: below,
+                ),
+                child: IntrinsicHeight(
+                  child: switch (state) {
+                    SessionStudying(moment: null) => switcher(current, _emerge),
+                    _ => current,
+                  },
+                ),
               ),
             ],
           ),

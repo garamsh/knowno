@@ -21,6 +21,10 @@ abstract final class StudyStyle {
   /// above the screen's safe area.
   static const currentBottomGap = 6.0;
 
+  /// The current card's own height in what [StudyScreen]'s layout asks of it,
+  /// which it keeps as the previous card gives up height to what is under it.
+  static const currentMinHeight = 96.0;
+
   /// Space between the current card and the guide's row under it, over what
   /// shows of the next card.
   static const guideGap = 42.0;
