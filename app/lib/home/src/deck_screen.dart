@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart' hide Card;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../account/account.dart';
 import '../../deck/deck.dart';
 import '../../design/app_icon.dart';
 import '../../design/app_menu.dart';
@@ -16,6 +17,7 @@ import '../../design/word_break.dart';
 import 'above_menu.dart';
 import 'add_card_sheet.dart';
 import 'list_header.dart';
+import 'open_exam.dart';
 import '../../l10n/app_localizations.dart';
 import '../../photo_import/photo_import.dart';
 import '../../sharing/sharing.dart';
@@ -74,6 +76,13 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
     };
     final current = _stored(ref.watch(deckProvider(widget.deck.id)));
     final public = current.visibility.requested;
+    final examOpen = ref.watch(examOpenProvider);
+    // Read before a tap asks them.
+    if (examOpen) {
+      ref.watch(paidPlanProvider);
+      ref.watch(examProvider);
+      ref.watch(cardCountsProvider);
+    }
     final empty = switch (cards) {
       AsyncData(:final value) => value.isEmpty,
       _ => false,
@@ -88,6 +97,12 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
         menu: (
           tooltip: l10n.deckActions,
           items: [
+            if (examOpen)
+              MenuItemButton(
+                onPressed: () =>
+                    unawaited(openExam(context, ref, adding: widget.deck.id)),
+                child: AppMenuLabel(l10n.examMode),
+              ),
             MenuItemButton(
               onPressed: _rename,
               child: AppMenuLabel(l10n.rename),

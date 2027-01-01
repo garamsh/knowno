@@ -1,6 +1,8 @@
 import { ScreenSkeleton } from "@/design/screen-skeleton";
 import { DeckList, NotesMenu, ReadFailure, readDeckList } from "@/features/decks";
-import { deckProgress, dueCount, readToday, readyServerEngine } from "@/features/study";
+import { deckProgress, dueCount, ExamRow, readToday, readyServerEngine } from "@/features/study";
+
+import { readExamSetup } from "../../_components/read-exam-setup";
 
 /**
  * The 노트 page, read on the server, as the phone's 노트 tab (ADR 0165): "노트" with "새 노트" and its ⋯,
@@ -45,6 +47,7 @@ export async function Notes() {
     );
   }
   const { day, states, answers } = today.today;
+  const exam = await readExamSetup(today.today);
   const rows = decks.map((deck) => {
     const own = cards.filter((card) => card.deckId === deck.id);
     const { mastered, learning, painted } = deckProgress(own, states);
@@ -62,5 +65,5 @@ export async function Notes() {
       painted,
     };
   });
-  return <DeckList rows={rows} actions={actions} />;
+  return <DeckList rows={rows} actions={actions} lead={exam && <ExamRow setup={exam} />} />;
 }

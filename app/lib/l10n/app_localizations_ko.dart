@@ -3277,4 +3277,111 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get settingsPastConversation => '말랑이와 지난 대화';
+
+  @override
+  String get examMode => '시험 모드';
+
+  @override
+  String get examRowOff => '날짜에 맞춰 할 양을 정해요';
+
+  @override
+  String examDaysLeft(int days) {
+    final intl.NumberFormat daysNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String daysString = daysNumberFormat.format(days);
+
+    return '시험까지 $daysString일';
+  }
+
+  @override
+  String examRowOn(String date, int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$date, 노트 $countString개';
+  }
+
+  @override
+  String get examToday => '오늘이 시험 날이에요';
+
+  @override
+  String get examDate => '시험 날짜';
+
+  @override
+  String examRemaining(int days) {
+    final intl.NumberFormat daysNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String daysString = daysNumberFormat.format(days);
+
+    return '$daysString일 남음';
+  }
+
+  @override
+  String get examNotes => '시험에 나오는 노트';
+
+  @override
+  String examPerDay(int cards, int minutes) {
+    final intl.NumberFormat cardsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String cardsString = cardsNumberFormat.format(cards);
+    final intl.NumberFormat minutesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String minutesString = minutesNumberFormat.format(minutes);
+
+    return '하루 평균 약 $cardsString장, 약 $minutesString분';
+  }
+
+  @override
+  String get examSpread => '시험 날 기억나도록 나눴어요';
+
+  @override
+  String examShortPerDay(int cards) {
+    final intl.NumberFormat cardsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String cardsString = cardsNumberFormat.format(cards);
+
+    return '하루 $cardsString장씩 하면';
+  }
+
+  @override
+  String examShortCovers(int total, int covers) {
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+    final intl.NumberFormat coversNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String coversString = coversNumberFormat.format(covers);
+
+    return '$totalString장 중 약 $coversString장을 볼 수 있어요';
+  }
+
+  @override
+  String examShortForAll(int cards) {
+    final intl.NumberFormat cardsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String cardsString = cardsNumberFormat.format(cards);
+
+    return '모두 보려면 하루 평균 약 $cardsString장';
+  }
+
+  @override
+  String get examTurnOn => '시험 모드 켜기';
+
+  @override
+  String get examTurnOff => '시험 모드 끄기';
+
+  @override
+  String get examPlusTitle => '시험에 맞춰 공부해 볼까요?';
+
+  @override
+  String get examPlusLine => '플러스를 구독하면 쓸 수 있어요';
+
+  @override
+  String get examPreviousMonth => '이전 달';
+
+  @override
+  String get examNextMonth => '다음 달';
 }

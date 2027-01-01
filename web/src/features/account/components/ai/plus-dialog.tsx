@@ -1,11 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useId } from "react";
 
 import { Mascot } from "@/design/brand";
 import { buttonClass } from "@/design/button";
 import { RidgeGrass } from "@/design/home-grass";
+import { PlusLink } from "@/design/plus-link";
 import { useModalDialog } from "@/design/sheet";
 
 import { words } from "./words";
@@ -43,9 +43,7 @@ export function PlusDialog({ close }: { close: () => void }) {
       <div className="relative bg-[var(--home-meadow-1)] px-5 pt-11 pb-3">
         <RidgeGrass width={meadow} height={0} days={14} growing={false} />
         <div className="relative flex flex-col gap-1">
-          <Link href="/account/plan" className={`${buttonClass("primary", "cta")} w-full`}>
-            {words.plusAction}
-          </Link>
+          <PlusLink close={close} className={`${buttonClass("primary", "cta")} w-full`} />
           <button type="button" onClick={close} className={`${buttonClass("text")} w-full`}>
             {words.close}
           </button>

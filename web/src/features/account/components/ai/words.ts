@@ -32,7 +32,6 @@ export const words = {
   pickChatGpt: "컴퓨터에서 연결할 수 있어요",
   plusTitle: "AI로 카드를 만들어 볼까요?",
   plusLine: "플러스를 구독하면 쓸 수 있어요",
-  plusAction: "플러스 알아보기",
   close: "닫기",
   connectTitle: (ai: string) => `${ai} 연결`,
   claudeWindow: "누르면 Claude에서 확인 창이 열려요",

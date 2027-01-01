@@ -7,6 +7,7 @@ import { ankiNotes } from "../anki-export";
 import { decorateDeck, deleteDeck, publishDeck, renameDeck, unpublishDeck } from "../actions";
 import { type Cover, coverOf } from "../cover";
 import { type Card, type Deck, isOffered } from "../library";
+import { arriveAt } from "@/design/use-address";
 import { leaveThen } from "@/design/use-back-entry";
 import { isPolicyInEffect } from "../policy-day";
 import {
@@ -46,10 +47,13 @@ export function NoteSettings({
   displayName,
   refusal,
   cards = [],
+  examOffered = false,
 }: {
   deck: Deck;
   cardCount: number;
   cards?: Card[];
+  /** Whether 시험 모드 is open to the account, so the menu starts with it. */
+  examOffered?: boolean;
   displayName: DisplayNameRead;
   /** Why the note was refused, in one sentence, as the note page read it; none for any other note. */
   refusal?: string;
@@ -81,6 +85,17 @@ export function NoteSettings({
         label="노트 설정"
         trigger={raised}
         items={[
+          // The note page's sheet opens on it (`ExamOnArrival` of the study feature).
+          ...(examOffered
+            ? [
+                {
+                  label: "시험 모드",
+                  pick: () => {
+                    arriveAt("exam");
+                  },
+                },
+              ]
+            : []),
           {
             label: "이름 바꾸기",
             pick: () => {
