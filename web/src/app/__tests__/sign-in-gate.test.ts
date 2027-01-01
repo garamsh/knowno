@@ -10,7 +10,7 @@ import { config, proxy } from "@/proxy";
 import { adminReturnPath } from "@/supabase/admin-return";
 import { supabaseUnreachable } from "@/testing/mocks/handlers";
 import { server } from "@/testing/mocks/server";
-import { signedInCookies } from "@/testing/session";
+import { connectedProgramCookies, signedInCookies } from "@/testing/session";
 
 const publicRoutes = [
   "/login",
@@ -147,6 +147,19 @@ describe("the sign-in gate", () => {
   it("sends a visitor whose session Supabase rejects to /login", async () => {
     const rejected = signedIn.map(({ name }) => ({ name, value: "base64-e30" }));
     expect((await visit("/", rejected)).location).toBe("http://localhost:3000/login");
+  });
+
+  it("sends a session made of a connected program's token to /login, on both hosts", async () => {
+    const connected = await connectedProgramCookies();
+    for (const route of gatedRoutes) {
+      expect((await visit(route, connected)).location, route).toBe("http://localhost:3000/login");
+    }
+    const own = new NextRequest(served).nextUrl.origin;
+    for (const path of adminPaths.filter((path) => path !== "/login")) {
+      expect((await visit(path, connected, adminHost)).location, path).toBe(`${own}/login`);
+      // Control: the user's own session opens the same page.
+      expect((await visit(path, signedIn, adminHost)).location, path).toBeNull();
+    }
   });
 
   it("keeps a signed-in visitor on the page while Supabase is unreachable", async () => {
