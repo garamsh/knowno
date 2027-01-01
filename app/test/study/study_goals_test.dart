@@ -186,6 +186,67 @@ void main() {
     }
   });
 
+  group('a session that runs out of cards', () {
+    /// French's two new cards beside one of Spanish's [due] today, under a
+    /// goal of 9 stored while the day held more cards than it does now.
+    Future<(_Device, DeckSelection, DeckSelection)> shrunk() async {
+      final device = _Device();
+      final spanish = await device.deck('Spanish', 1);
+      await device.answerAll(DateTime.utc(2026, 10, 13, 9), due: _now);
+      final french = await device.deck('French', 2);
+      await storeGoal(
+        device.db,
+        DayGoal.counted(
+          date: DateTime.utc(2026, 10, 14),
+          goal: 9,
+          finished: 0,
+          met: false,
+        ),
+        at: _now,
+      );
+      return (device, french, spanish);
+    }
+
+    test('over every note meets the goal, the cards it held and has no more '
+        'counting as done', () async {
+      final (device, french, spanish) = await shrunk();
+
+      final session = await device.session(
+        DeckSelection.of([...french.ids, ...spanish.ids])!,
+      );
+      for (var i = 0; i < 3; i++) {
+        session.answer(Answer.know);
+      }
+      await session.settled;
+
+      final end = session.state as SessionAllSeen;
+      expect(end.noteOnly, isFalse);
+      expect(end.moment, SessionMoment.goalReached);
+      expect(end.progress.reached, isTrue);
+      expect((await device.days())['2026-10-14']?.$3, isTrue);
+    });
+
+    test('of one note, with another note\'s card left, does not meet the goal '
+        'and tells that note\'s next review', () async {
+      final (device, french, _) = await shrunk();
+      device.scheduler.days = 3;
+
+      final session = await device.session(french);
+      session
+        ..answer(Answer.know)
+        ..answer(Answer.know);
+      await session.settled;
+
+      final end = session.state as SessionAllSeen;
+      expect(end.noteOnly, isTrue);
+      expect(end.moment, isNull);
+      expect(end.progress.reached, isFalse);
+      expect((await device.days())['2026-10-14']?.$3, isFalse);
+      // Spanish's card, still due today, would make it tomorrow.
+      expect(await session.nextReview(), DateTime.utc(2026, 10, 17));
+    });
+  });
+
   group('a session', () {
     test('keeps the goal over every deck with each answer, met once the '
         'whole of it is done', () async {

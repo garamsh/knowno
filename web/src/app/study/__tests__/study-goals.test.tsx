@@ -314,6 +314,40 @@ describe("the days' goals", () => {
     expect(screen.getByRole("heading", { name: "1일 연속" })).toBeVisible();
   });
 
+  describe("a goal kept before its cards were deleted", () => {
+    /** Two notes of one due card each, under today's goal of nine. */
+    function seedShrunk() {
+      seedDue("fr", ["chat"]);
+      seedDue("es", ["gato"]);
+      postgrest.seed("study_goals", {
+        day: "2026-01-15",
+        goal: 9,
+        finished: 0,
+        met: false,
+        updated_at: new Date(start - hour).toISOString(),
+      });
+    }
+
+    it("is met once no card is left in any note", async () => {
+      seedShrunk();
+      await open("fr", "es");
+      await press("{ArrowRight}");
+      await press("{ArrowRight}");
+
+      expect(screen.getByRole("heading", { name: "오늘 목표 달성!" })).toBeVisible();
+      expect(days()).toEqual({ "2026-01-15": [9, 2, true] });
+    });
+
+    it("is not met while another note has a card left", async () => {
+      seedShrunk();
+      await open("fr");
+      await press("{ArrowRight}");
+
+      expect(screen.getByRole("heading", { name: "이 노트의 카드를 모두 봤어요!" })).toBeVisible();
+      expect(days()).toEqual({ "2026-01-15": [9, 1, false] });
+    });
+  });
+
   describe("not met on a past day", () => {
     /** Runs what the pages left for after their responses. */
     async function respond() {

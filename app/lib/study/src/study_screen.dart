@@ -48,10 +48,12 @@ enum _CoachStep {
   };
 }
 
-/// Opens a session over [decks] in a [StudyScreen].
-Future<void> openStudy(BuildContext context, DeckSelection decks) async {
-  await Navigator.of(context)
-      .push(MaterialPageRoute<void>(builder: (_) => StudyScreen(decks: decks)));
+/// Opens a session over [decks] in a [StudyScreen]. True where it was left
+/// from the card saying its one note ran out, so the caller shows that note.
+Future<bool> openStudy(BuildContext context, DeckSelection decks) async {
+  final noteDone = await Navigator.of(context)
+      .push(MaterialPageRoute<bool>(builder: (_) => StudyScreen(decks: decks)));
+  return noteDone ?? false;
 }
 
 /// Studies the cards of [decks] left today in one session, one card at a time,
@@ -190,7 +192,10 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
       await rereadStudy(ref.read(studyReadersProvider));
       if (!mounted) return;
     }
-    Navigator.of(context).pop();
+    Navigator.of(context).pop(switch (_session.state) {
+      SessionAllSeen(:final noteOnly) => noteOnly,
+      _ => false,
+    });
   }
 
   void _setCoach(_CoachStep? step) {
@@ -272,12 +277,13 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
             : _backlogDone(context),
       ),
       // A backlog done with no card left says no more than that.
-      SessionAllSeen(:final previous, :final moment) => (
+      SessionAllSeen(:final previous, :final moment, :final noteOnly) => (
         previous,
         _endCard(
           context,
           goal: moment == SessionMoment.goalReached,
           left: false,
+          noteOnly: noteOnly,
         ),
       ),
       SessionStudying(:final current, :final previous) => (
@@ -467,6 +473,7 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
     BuildContext context, {
     required bool goal,
     required bool left,
+    bool noteOnly = false,
   }) {
     final l10n = AppLocalizations.of(context);
     return FutureBuilder(
@@ -474,7 +481,11 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
       future: left ? null : _nextReview ??= _session.nextReview(),
       builder: (context, next) => MomentCard(
         mascot: true,
-        title: goal ? l10n.goalReachedTitle : l10n.allSeenTitle,
+        title: goal
+            ? l10n.goalReachedTitle
+            : noteOnly
+            ? l10n.allSeenNoteTitle
+            : l10n.allSeenTitle,
         line: left
             ? l10n.studyMayGoOn
             : switch (next.data) {

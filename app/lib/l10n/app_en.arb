@@ -864,6 +864,7 @@
   "studyMayGoOn": "You can keep studying if you like",
   "backlogDoneTitle": "Overdue cards done",
   "allSeenTitle": "You've seen every card",
+  "allSeenNoteTitle": "You've seen every card in this note",
   "allSeenTomorrow": "Your next review is tomorrow",
   "allSeenLater": "Your next review is {day}",
   "studyOfGoal": "{finished} / {goal}",

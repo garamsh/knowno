@@ -123,7 +123,7 @@ class _MomentCardState extends State<MomentCard>
                         keepWords(widget.line ?? ''),
                         semanticsLabel: widget.line,
                         textAlign: TextAlign.center,
-                        style: AppType.body.copyWith(color: colors.ink2),
+                        style: AppType.lead.copyWith(color: colors.ink2),
                       ),
                     ],
                   ),
@@ -142,7 +142,7 @@ class _MomentCardState extends State<MomentCard>
                 padding: const EdgeInsets.symmetric(vertical: AppSpace.s8),
                 child: AppButton(
                   label: l10n.studyStopToday,
-                  variant: AppButtonVariant.faint,
+                  variant: AppButtonVariant.aside,
                   onPressed: widget.onDone,
                 ),
               ),

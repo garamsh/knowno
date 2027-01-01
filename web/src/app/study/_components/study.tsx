@@ -102,6 +102,10 @@ export async function Study({
   );
   const lastCard = last && cards.find((card) => card.id === last.cardId);
   const queue = [...page.due, ...page.fresh];
+  const lastAnswers = new Map(answers.map(({ cardId, answer }) => [cardId, answer]));
+  const noteOnly =
+    named.length === 1 &&
+    whole.library.cards.some(({ id }) => !ids.has(id) && lastAnswers.get(id) !== "know");
   return (
     <StudyScreen
       // "이어서 학습" opens the page over other decks, a session of its own.
@@ -143,6 +147,7 @@ export async function Study({
           met: goals.kept.met,
         },
         elsewhere: new Set(answers.flatMap(({ cardId }) => (ids.has(cardId) ? [] : [cardId]))).size,
+        ...(noteOnly && { note: named[0] }),
       }}
     />
   );

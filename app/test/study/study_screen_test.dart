@@ -2092,6 +2092,32 @@ void main() {
     },
   );
 
+  testWidgets(
+    'a note that runs out with another note\'s card left says it is the '
+    'note\'s, and "Done" leaves',
+    (tester) async {
+      final study = await _open(tester, ['a'], leftElsewhere: 1);
+      await study.know();
+      await study.settle();
+
+      expect(shownText("You've seen every card in this note"), findsOneWidget);
+      expect(shownText("You've seen every card"), findsNothing);
+      expect(shownText(_goalMet), findsNothing);
+      await tester.tap(widgetWithShownText(AppButton, 'Done'));
+      await study.settle();
+      expect(find.byType(StudyScreen), findsNothing);
+
+      // Opened again, the note still has no card left, and leaving its card
+      // tells the caller to show the note.
+      final left = openStudy(study.navigator.currentContext!, study.decks);
+      await _loaded(tester);
+      await study.settle();
+      await tester.tap(widgetWithShownText(AppButton, 'Done'));
+      await study.settle();
+      expect(await left, isTrue);
+    },
+  );
+
   for (final mode in [ThemeMode.light, ThemeMode.dark]) {
     testWidgets(
       'in the ${mode.name} theme the current card, the stack and the summary meet the contrast and tap target guidelines',

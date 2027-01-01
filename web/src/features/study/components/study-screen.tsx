@@ -262,9 +262,9 @@ function Session({
     session.goOn();
     setView(session.view());
   }
-  /** Leaves for [back]: loaded anew after an answer, which a page the router kept does not show. */
+  /** Leaves for [leaveTo]: loaded anew after an answer, which a page the router kept does not show. */
   function close(event: MouseEvent<HTMLAnchorElement>) {
-    exit(event, back, session.answered ? "load" : "push");
+    exit(event, leaveTo, session.answered ? "load" : "push");
   }
   function closeHelp() {
     setHelpOpen(false);
@@ -333,6 +333,9 @@ function Session({
   /** Whether a card says the session stopped, filling the screen under the previous card. */
   const stopped = view.kind === "reached" || view.kind === "cleared" || view.kind === "allSeen";
   const newest = view.previous.at(-1);
+  /** The one note that ran out, which the screen then leaves for. */
+  const note = view.kind === "allSeen" ? view.note : undefined;
+  const leaveTo = note ? `/decks/${encodeURIComponent(note)}` : back;
   /** The card the previous card's place shows, which a click opens whole. */
   const shown = newest ?? view.earlier;
   const demo = coach === "know" || coach === "dontKnow" ? coach : null;
@@ -392,7 +395,7 @@ function Session({
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col gap-3 px-gutter pb-6">
       <StudyHeader
-        back={back}
+        back={leaveTo}
         close={close}
         closeLink={closeLink}
         view={view}
@@ -474,7 +477,16 @@ function Session({
                   <EndCard
                     // The goal's card is one card, with cards left and with none.
                     key={view.kind === "allSeen" && view.reached ? "reached" : view.kind}
-                    stop={view.kind === "allSeen" && view.reached ? "reached" : view.kind}
+                    stop={
+                      view.kind !== "allSeen"
+                        ? view.kind
+                        : view.reached
+                          ? "reached"
+                          : note
+                            ? "noteSeen"
+                            : "allSeen"
+                    }
+                    note={note}
                     left={view.kind !== "allSeen"}
                     saved={status.pending === 0}
                     keyboard={keyboard}

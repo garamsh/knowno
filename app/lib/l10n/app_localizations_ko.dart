@@ -3136,6 +3136,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get allSeenTitle => '카드를 모두 봤어요!';
 
   @override
+  String get allSeenNoteTitle => '이 노트의 카드를 모두 봤어요!';
+
+  @override
   String get allSeenTomorrow => '다음 복습은 내일이에요';
 
   @override

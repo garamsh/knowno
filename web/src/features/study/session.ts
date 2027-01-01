@@ -102,6 +102,11 @@ export type SessionPlan = {
   };
   /** The cards answered today in the decks the session leaves out. */
   elsewhere: number;
+  /**
+   * The one note of a session opened while another held a card left to take: one not answered
+   * today, or answered "모른다".
+   */
+  note?: string;
 };
 
 /** The next cards of a plan that was not sent them all, due ones first. */
@@ -158,7 +163,8 @@ export type SessionView = {
   | { kind: "reached" }
   | { kind: "cleared" }
   | { kind: "loading" }
-  | { kind: "allSeen"; reached: boolean }
+  /** `note` where only that note ran out, and the last answer did not meet the goal. */
+  | { kind: "allSeen"; reached: boolean; note?: string }
   | { kind: "empty" }
 );
 
@@ -556,6 +562,7 @@ export class StudySession {
       return { ...counts, kind: "studying", current, more };
     }
     if (this.unsent > 0) return { ...counts, kind: "loading" };
-    return { ...counts, kind: "allSeen", reached: this.notice === "reached" };
+    const reached = this.notice === "reached";
+    return { ...counts, kind: "allSeen", reached, ...(!reached && { note: this.plan.note }) };
   }
 }
