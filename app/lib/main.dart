@@ -50,6 +50,7 @@ Future<void> main() async {
         ...studyStorageKeys,
         ...deckStorageKeys,
         ...assistantStorageKeys,
+        ...goalDayStorageKeys,
       },
     ),
   );
@@ -309,6 +310,14 @@ Widget composeApp(
       themeStorageProvider.overrideWithValue(preferences),
       deckStorageProvider.overrideWithValue(preferences),
       labelOwnerProvider.overrideWith(
+        (ref) => ref.watch(
+          accountStateProvider.select(
+            (account) => account is SignedIn ? account.userId.value : null,
+          ),
+        ),
+      ),
+      goalDayStorageProvider.overrideWithValue(preferences),
+      goalDayOwnerProvider.overrideWith(
         (ref) => ref.watch(
           accountStateProvider.select(
             (account) => account is SignedIn ? account.userId.value : null,

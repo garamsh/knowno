@@ -20,6 +20,7 @@ import '../../sharing/sharing.dart';
 import '../../study/study.dart';
 import 'above_menu.dart';
 import 'exam_days.dart';
+import 'goal_day.dart';
 import 'new_deck.dart';
 import 'open_assistant.dart';
 
@@ -74,27 +75,39 @@ class HomeTab extends ConsumerWidget {
             decks: all,
             builder: (context, overview) {
               final cardless = counts.values.every((count) => count == 0);
-              return _Home(
-                face: cardless
-                    ? _cardless(context, decks)
-                    : _face(context, overview, all, exam),
-                assistant: assistant,
-                ground: switch (overview) {
-                  _ when cardless => null,
-                  TodayOverview(:final streak, :final week) => StreakDays(
-                    streak: streak,
-                    week: week,
-                  ),
-                  OverviewUnavailable(:final message) => _ProblemRow(
-                    message: message,
-                  ),
-                  OverviewPending() => null,
+              return GoalDayMotion(
+                overview: switch (overview) {
+                  TodayOverview() when !cardless => overview,
+                  _ => null,
                 },
-                grass: switch (overview) {
-                  TodayOverview(:final grass) when !cardless => grass,
-                  _ => 0,
-                },
-                onSettings: onSettings,
+                builder: (context, moving) => _Home(
+                  face: cardless
+                      ? _cardless(context, decks)
+                      : _face(context, overview, all, exam),
+                  assistant: assistant,
+                  ground: switch (overview) {
+                    _ when cardless => null,
+                    TodayOverview(:final streak, :final week) =>
+                      ListenableBuilder(
+                        listenable: moving.moves,
+                        builder: (context, _) => StreakDays(
+                          streak: streak,
+                          week: week,
+                          meeting: moving.meeting,
+                        ),
+                      ),
+                    OverviewUnavailable(:final message) => _ProblemRow(
+                      message: message,
+                    ),
+                    OverviewPending() => null,
+                  },
+                  grass: switch (overview) {
+                    TodayOverview(:final grass) when !cardless => grass,
+                    _ => 0,
+                  },
+                  growing: moving.growing,
+                  onSettings: onSettings,
+                ),
               );
             },
           ),
@@ -325,6 +338,7 @@ class _Home extends StatelessWidget {
     required this.assistant,
     this.ground,
     this.grass = 0,
+    this.growing,
     required this.onSettings,
   });
 
@@ -337,6 +351,9 @@ class _Home extends StatelessWidget {
 
   /// How many days have grown the grass on the ground.
   final int grass;
+
+  /// How far the last of [grass] has grown, while it grows.
+  final Animation<double>? growing;
   final VoidCallback onSettings;
 
   @override
@@ -347,12 +364,14 @@ class _Home extends StatelessWidget {
       face: face,
       assistant: assistant,
       grass: grass,
+      growing: growing,
       onSettings: onSettings,
     );
     // The tab bar's height, which the ground goes on behind.
     final bar = MediaQuery.paddingOf(context).bottom;
     final below = HomeGrass(
       days: grass,
+      growing: growing,
       below: bar,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
@@ -402,12 +421,14 @@ class _Sky extends StatefulWidget {
     required this.face,
     required this.assistant,
     required this.grass,
+    required this.growing,
     required this.onSettings,
   });
 
   final _Face? face;
   final _Assistant? assistant;
   final int grass;
+  final Animation<double>? growing;
   final VoidCallback onSettings;
 
   @override
@@ -462,7 +483,11 @@ class _SkyState extends State<_Sky> {
       child: Stack(
         children: [
           Positioned.fill(
-            child: HomeScene(clearance: _clearance, grass: widget.grass),
+            child: HomeScene(
+              clearance: _clearance,
+              grass: widget.grass,
+              growing: widget.growing,
+            ),
           ),
           Padding(
             padding: EdgeInsets.fromLTRB(
