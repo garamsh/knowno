@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 
+import type { DeckId } from "@/features/decks";
 import { AppIcon } from "@/design/app-icon";
 import { buttonClass } from "@/design/button";
 import { unreachableMessage } from "@/design/read-failure";
@@ -10,7 +11,8 @@ import { Sheet } from "@/design/sheet";
 
 import { daysUntil } from "../exam-days";
 import { ExamCalendar } from "./exam-calendar";
-import type { ExamPlan, ExamSetup } from "./exam-types";
+import type { ExamPlan } from "../exam-goal";
+import type { ExamSetup } from "./exam-types";
 import { format } from "./month-grid";
 
 /** How far off a new exam's date stands until one is chosen. */
@@ -34,7 +36,7 @@ export function ExamSheet({
   close,
 }: {
   setup: ExamSetup;
-  adding?: string;
+  adding?: DeckId;
   close: () => void;
 }) {
   const { today, notes, exam, preview, save, end } = setup;
@@ -43,7 +45,7 @@ export function ExamSheet({
     () => exam?.date ?? new Date(now + startingDays * day).toISOString().slice(0, 10),
   );
   const [chosen, setChosen] = useState(
-    () => new Set([...(exam?.deckIds ?? []), ...(adding === undefined ? [] : [adding])]),
+    () => new Set<string>([...(exam?.deckIds ?? []), ...(adding === undefined ? [] : [adding])]),
   );
   const [picking, setPicking] = useState(false);
   const [problem, setProblem] = useState("");
@@ -55,7 +57,7 @@ export function ExamSheet({
   const asked = `${date} ${deckIds.join(" ")}`;
   const [shown, setShown] = useState<{ asked: string; plan: ExamPlan | null } | null>(null);
   useEffect(() => {
-    const [at = "", ...ids] = asked.split(" ").filter(Boolean);
+    const [at, ...ids] = asked.split(" ").filter(Boolean) as [string, ...DeckId[]];
     if (ids.length === 0) return;
     let stale = false;
     preview(at, ids).then(

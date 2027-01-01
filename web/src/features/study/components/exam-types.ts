@@ -1,21 +1,11 @@
+import type { DeckId } from "@/features/decks";
 import type { ServerFailure } from "@/supabase/failure";
 
+import type { ExamPlan } from "../exam-goal";
+import type { Exam } from "../read-exam";
+
 /** A note as the exam sheet lists it. */
-export type ExamNote = { id: string; name: string; cards: number };
-
-/** The saved exam while it is on: its date, as `YYYY-MM-DD`, and its notes. */
-export type SavedExam = { date: string; deckIds: string[] };
-
-/** What the days until the exam ask for, as rules for the chosen date and notes come out. */
-export type ExamPlan = {
-  daysLeft: number;
-  perDay: number;
-  minutes: number;
-  covers: number;
-  total: number;
-  perDayForAll: number;
-  shortOfTime: boolean;
-};
+export type ExamNote = { id: DeckId; name: string; cards: number };
 
 export type ExamWrite = { saved: true } | { saved: false; failure: ServerFailure };
 
@@ -29,8 +19,8 @@ export type ExamSetup = {
   today: string;
   notes: ExamNote[];
   /** The exam that is on; null while none is. */
-  exam: SavedExam | null;
-  preview: (date: string, deckIds: string[]) => Promise<ExamPreview>;
-  save: (date: string, deckIds: string[]) => Promise<ExamWrite>;
+  exam: Exam | null;
+  preview: (date: string, deckIds: DeckId[]) => Promise<ExamPreview>;
+  save: (date: string, deckIds: DeckId[]) => Promise<ExamWrite>;
   end: () => Promise<ExamWrite>;
 };

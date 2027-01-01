@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import type { DeckId } from "@/features/decks";
 import { AppIcon } from "@/design/app-icon";
 import { useFragmentArrival } from "@/design/use-address";
 
@@ -12,7 +13,7 @@ import type { ExamSetup } from "./exam-types";
 import { format } from "./month-grid";
 
 /** The sheet, or for an account without 플러스 what it is shown instead. */
-function ExamOpen(props: { setup: ExamSetup; adding?: string; close: () => void }) {
+function ExamOpen(props: { setup: ExamSetup; adding?: DeckId; close: () => void }) {
   return props.setup.plus ? <ExamSheet {...props} /> : <ExamPlus close={props.close} />;
 }
 
@@ -62,7 +63,7 @@ export function ExamRow({ setup }: { setup: ExamSetup }) {
 }
 
 /** A note page's "시험 모드", which its menu asks for by `#exam`: the sheet with that note chosen. */
-export function ExamOnArrival({ setup, deckId }: { setup: ExamSetup; deckId: string }) {
+export function ExamOnArrival({ setup, deckId }: { setup: ExamSetup; deckId: DeckId }) {
   const [open, setOpen] = useState(false);
   useFragmentArrival("exam", () => {
     setOpen(true);

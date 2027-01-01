@@ -13,7 +13,7 @@ export function ExamLines({ days, children }: { days: number | null; children: R
     <div className="flex flex-col items-center short:flex-row short:flex-wrap short:justify-center short:gap-x-1">
       {children}
       <p {...sceneClear} className="text-body break-keep">
-        <span aria-hidden className="hidden short:inline">
+        <span aria-hidden className="hidden short:[p:not(:empty)+p>&]:inline">
           ·{" "}
         </span>
         {examCountdown(days)}

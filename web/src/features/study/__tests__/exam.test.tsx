@@ -1,10 +1,12 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import type { DeckId } from "@/features/decks";
 import { arriveAt } from "@/design/use-address";
 
 import { ExamOnArrival, ExamRow } from "../components/exam-entry";
-import type { ExamPlan, ExamSetup } from "../components/exam-types";
+import type { ExamSetup } from "../components/exam-types";
+import type { ExamPlan } from "../exam-goal";
 
 const enough: ExamPlan = {
   daysLeft: 30,
@@ -16,13 +18,15 @@ const enough: ExamPlan = {
   shortOfTime: false,
 };
 
+const [a, b, z] = ["a", "b", "z"] as [DeckId, DeckId, DeckId];
+
 function setupOf(over: Partial<ExamSetup> = {}) {
   return {
     plus: true,
     today: "2027-01-01",
     notes: [
-      { id: "a", name: "한국사 고대", cards: 96 },
-      { id: "b", name: "한국사 고려", cards: 112 },
+      { id: a, name: "한국사 고대", cards: 96 },
+      { id: b, name: "한국사 고려", cards: 112 },
     ],
     exam: null,
     preview: vi.fn(() => Promise.resolve({ plan: enough })),
@@ -45,19 +49,19 @@ describe("the exam row", () => {
     expect(screen.getByRole("button")).toHaveTextContent("시험 모드날짜에 맞춰 할 양을 정해요");
     unmount();
 
-    render(<ExamRow setup={setupOf({ exam: { date: "2027-01-31", deckIds: ["a", "b", "z"] } })} />);
+    render(<ExamRow setup={setupOf({ exam: { date: "2027-01-31", deckIds: [a, b, z] } })} />);
     // A note that is gone is not counted.
     expect(screen.getByRole("button")).toHaveTextContent("시험까지 30일1월 31일, 노트 2개");
   });
 
   it("says the exam is today on its day, and is off once none of its notes is left", () => {
     const { unmount } = render(
-      <ExamRow setup={setupOf({ exam: { date: "2027-01-01", deckIds: ["a"] } })} />,
+      <ExamRow setup={setupOf({ exam: { date: "2027-01-01", deckIds: [a] } })} />,
     );
     expect(screen.getByRole("button")).toHaveTextContent("오늘이 시험 날이에요");
     unmount();
 
-    render(<ExamRow setup={setupOf({ exam: { date: "2027-01-31", deckIds: ["z"] } })} />);
+    render(<ExamRow setup={setupOf({ exam: { date: "2027-01-31", deckIds: [z] } })} />);
     expect(screen.getByRole("button")).toHaveTextContent("날짜에 맞춰 할 양을 정해요");
   });
 
@@ -87,12 +91,12 @@ describe("the exam sheet", () => {
     expect(screen.queryByRole("button", { name: "시험 모드 끄기" })).toBeNull();
 
     await press(screen.getByRole("checkbox", { name: /한국사 고대 ?96장/ }));
-    expect(setup.preview).toHaveBeenLastCalledWith("2027-01-31", ["a"]);
+    expect(setup.preview).toHaveBeenLastCalledWith("2027-01-31", [a]);
     expect(screen.getByText("하루 평균 약 44장, 약 9분")).toBeInTheDocument();
     expect(screen.getByText("시험 날 기억나도록 나눴어요")).toBeInTheDocument();
 
     await press(on);
-    expect(setup.save).toHaveBeenCalledWith("2027-01-31", ["a"]);
+    expect(setup.save).toHaveBeenCalledWith("2027-01-31", [a]);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -125,7 +129,7 @@ describe("the exam sheet", () => {
   });
 
   it("opens an exam that is on with its settings, to save or turn off", async () => {
-    const setup = setupOf({ exam: { date: "2027-01-08", deckIds: ["b"] } });
+    const setup = setupOf({ exam: { date: "2027-01-08", deckIds: [b] } });
     render(<ExamRow setup={setup} />);
     await press(screen.getByRole("button"));
 
@@ -139,7 +143,7 @@ describe("the exam sheet", () => {
 
   it("stays open and says why where a save is refused", async () => {
     const setup = setupOf({
-      exam: { date: "2027-01-08", deckIds: ["b"] },
+      exam: { date: "2027-01-08", deckIds: [b] },
       save: vi.fn(() =>
         Promise.resolve({ saved: false as const, failure: "unreachable" as const }),
       ),
@@ -155,8 +159,8 @@ describe("the exam sheet", () => {
 
 describe("a note page's 시험 모드", () => {
   it("opens the exam that is on with the note added to it", async () => {
-    const setup = setupOf({ exam: { date: "2027-01-08", deckIds: ["b"] } });
-    render(<ExamOnArrival setup={setup} deckId="a" />);
+    const setup = setupOf({ exam: { date: "2027-01-08", deckIds: [b] } });
+    render(<ExamOnArrival setup={setup} deckId={a} />);
     expect(screen.queryByRole("dialog")).toBeNull();
 
     await act(async () => {

@@ -16,12 +16,16 @@ import {
   readDeckList,
 } from "@/features/decks";
 import {
+  daysUntil,
   keepGoals,
   readDayProgress,
+  readExam,
   readToday,
   readyServerEngine,
   StreakDays,
   daysNow,
+  studyDateOf,
+  studyDayStart,
   studyHref,
 } from "@/features/study";
 
@@ -29,6 +33,7 @@ import { Mascot, type MascotExpression } from "@/design/brand";
 import { buttonClass } from "@/design/button";
 
 import { EnterLink } from "./enter-link";
+import { ExamLines } from "./exam-lines";
 import { HomeGrass } from "@/design/home-grass";
 import {
   homeFrame,
@@ -56,11 +61,12 @@ import { SkyThemeColor } from "@/design/sky-theme-color";
  * side menu's lockup draws the app's name, so 홈's is read and not drawn.
  */
 export async function Today() {
-  const [read, today, initial, owner] = await Promise.all([
+  const [read, today, initial, owner, exam] = await Promise.all([
     readDeckList(),
     readToday({ streak: true, week: true }),
     readInitial(),
     readOwner(),
+    readExam(),
   ]);
   if ("failure" in read) {
     return (
@@ -137,6 +143,9 @@ export async function Today() {
       ? daysNow(today.today, new Map(), today.today.streakBefore, progress)
       : reads.kept.days;
   const reached = goal > 0 && finished >= goal;
+  const { readAt, timeZone } = today.today;
+  const examDays =
+    exam && daysUntil(studyDateOf(studyDayStart(readAt, timeZone), timeZone), exam.date);
 
   return (
     <Home
@@ -148,7 +157,7 @@ export async function Today() {
         reached || (goal === 0 && finished > 0) ? (
           <>
             <Figure label="오늘 공부한 카드">{finished}장</Figure>
-            {reached && <Line>목표 {goal}장</Line>}
+            <ExamLines days={examDays}>{reached && <Line>목표 {goal}장</Line>}</ExamLines>
           </>
         ) : goal === 0 ? (
           <>
@@ -156,17 +165,21 @@ export async function Today() {
               오늘은 복습할 <br />
               카드가 없어요
             </Title>
-            <Line>쉬어도 연속은 이어져요</Line>
+            <ExamLines days={examDays}>
+              <Line>쉬어도 연속은 이어져요</Line>
+            </ExamLines>
           </>
         ) : (
           <>
             <Figure label="오늘의 목표">{goal}장</Figure>
             {/* Its line's place is kept where the time cannot be told. */}
-            <Line id="hero-time">
-              {finished > 0
-                ? `${String(finished)}장 공부했어요`
-                : minutes !== null && `약 ${String(minutes)}분`}
-            </Line>
+            <ExamLines days={examDays}>
+              <Line id="hero-time">
+                {finished > 0
+                  ? `${String(finished)}장 공부했어요`
+                  : minutes !== null && `약 ${String(minutes)}분`}
+              </Line>
+            </ExamLines>
           </>
         )
       }
