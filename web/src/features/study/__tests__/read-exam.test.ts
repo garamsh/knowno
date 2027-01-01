@@ -36,7 +36,13 @@ function serve({
     http.post(`${supabaseUrl}/rest/v1/rpc/exam_mode_open`, () => HttpResponse.json(open)),
     myPlan(plan),
     http.get(`${supabaseUrl}/rest/v1/exams`, () =>
-      HttpResponse.json([{ exam_date: date, deck_ids: date ? [note, deleted] : [] }]),
+      HttpResponse.json([
+        {
+          exam_date: date,
+          deck_ids: date ? [note, deleted] : [],
+          updated_at: "2026-01-10T12:00:00+00:00",
+        },
+      ]),
     ),
     http.get(`${supabaseUrl}/rest/v1/decks`, () => HttpResponse.json(live.map((id) => ({ id })))),
   );

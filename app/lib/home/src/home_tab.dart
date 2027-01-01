@@ -176,6 +176,7 @@ class HomeTab extends ConsumerWidget {
           head: _,
           met: _,
           minutes: _,
+          time: _,
         ),
       ) =>
         _Face(
@@ -196,6 +197,7 @@ class HomeTab extends ConsumerWidget {
           head: _,
           met: _,
           minutes: _,
+          time: _,
         )
             when finished >= goal =>
           count(
@@ -212,6 +214,7 @@ class HomeTab extends ConsumerWidget {
           head: _,
           met: _,
           :final minutes,
+          time: _,
         ) =>
           count(
             goal,
@@ -227,6 +230,7 @@ class HomeTab extends ConsumerWidget {
           head: _,
           met: _,
           minutes: _,
+          time: _,
         ) =>
           count(
             goal,

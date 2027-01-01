@@ -22,9 +22,21 @@ export type { CardsPage } from "./session";
 export { studyDecks, studyHref, studyReturn } from "./study-address";
 export { parseTimeZone, timeZoneCookie, timeZoneScript } from "./time-zone";
 export { currentHeight, previousHeight } from "./components/card-height";
-export { type Exam, readExam, readExamOpen } from "./read-exam";
+export { type Exam, readExam, readExamOpen, readExamToday } from "./read-exam";
+export { examOrderOf } from "./exam-today";
 export type { ExamPlan } from "./exam-goal";
 export { ExamOnArrival, ExamRow } from "./components/exam-entry";
 export type { ExamSetup } from "./components/exam-types";
 export { daysUntil, examCountdown } from "./exam-days";
 export { readStudyTimeChoice } from "./read-study-time-choice";
+export {
+  type DayTime,
+  defaultStudyMinutes,
+  maxStudyMinutes,
+  minStudyMinutes,
+  studyMinutesStep,
+  type TimeAsk,
+  type TimeBasis,
+  type TimePreview,
+  timePreviewOf,
+} from "./time-goal";
