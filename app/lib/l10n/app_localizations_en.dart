@@ -3469,4 +3469,111 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsPastConversation => 'Past chat with Mallang';
+
+  @override
+  String get examMode => 'Exam mode';
+
+  @override
+  String get examRowOff => 'Set your daily amount by a date';
+
+  @override
+  String examDaysLeft(int days) {
+    final intl.NumberFormat daysNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String daysString = daysNumberFormat.format(days);
+
+    return '$daysString days until the exam';
+  }
+
+  @override
+  String examRowOn(String date, int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$date, $countString notes';
+  }
+
+  @override
+  String get examToday => 'Today is the exam';
+
+  @override
+  String get examDate => 'Exam date';
+
+  @override
+  String examRemaining(int days) {
+    final intl.NumberFormat daysNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String daysString = daysNumberFormat.format(days);
+
+    return '$daysString days left';
+  }
+
+  @override
+  String get examNotes => 'Notes on the exam';
+
+  @override
+  String examPerDay(int cards, int minutes) {
+    final intl.NumberFormat cardsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String cardsString = cardsNumberFormat.format(cards);
+    final intl.NumberFormat minutesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String minutesString = minutesNumberFormat.format(minutes);
+
+    return 'About $cardsString cards and $minutesString min a day';
+  }
+
+  @override
+  String get examSpread => 'Spread so you remember on the day';
+
+  @override
+  String examShortPerDay(int cards) {
+    final intl.NumberFormat cardsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String cardsString = cardsNumberFormat.format(cards);
+
+    return 'At $cardsString cards a day';
+  }
+
+  @override
+  String examShortCovers(int total, int covers) {
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+    final intl.NumberFormat coversNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String coversString = coversNumberFormat.format(covers);
+
+    return 'you can see about $coversString of $totalString cards';
+  }
+
+  @override
+  String examShortForAll(int cards) {
+    final intl.NumberFormat cardsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String cardsString = cardsNumberFormat.format(cards);
+
+    return 'All of them takes about $cardsString a day';
+  }
+
+  @override
+  String get examTurnOn => 'Turn on exam mode';
+
+  @override
+  String get examTurnOff => 'Turn off exam mode';
+
+  @override
+  String get examPlusTitle => 'Study toward your exam?';
+
+  @override
+  String get examPlusLine => 'Available with a 플러스 subscription';
+
+  @override
+  String get examPreviousMonth => 'Previous month';
+
+  @override
+  String get examNextMonth => 'Next month';
 }

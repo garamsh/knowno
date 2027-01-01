@@ -19,6 +19,7 @@ import '../../l10n/app_localizations.dart';
 import '../../sharing/sharing.dart';
 import '../../study/study.dart';
 import 'above_menu.dart';
+import 'exam_days.dart';
 import 'new_deck.dart';
 import 'open_assistant.dart';
 
@@ -50,6 +51,17 @@ class HomeTab extends ConsumerWidget {
             onOpen: () => unawaited(openAssistant(context)),
             ready: ref.watch(assistantReadyCardsProvider),
           );
+    final on = ref.watch(examOpenProvider)
+        ? ref.watch(examProvider).value
+        : null;
+    final exam = on == null
+        ? null
+        : switch (examDaysLeft(on.date, examToday(ref))) {
+            > 0 && final days => AppLocalizations.of(
+              context,
+            ).examDaysLeft(days),
+            _ => AppLocalizations.of(context).examToday,
+          };
     return switch ((ref.watch(decksProvider), ref.watch(cardCountsProvider))) {
       (AsyncData(value: final decks), AsyncData(value: final counts)) =>
         switch (DeckSelection.of([for (final deck in decks) deck.id])) {
@@ -65,7 +77,7 @@ class HomeTab extends ConsumerWidget {
               return _Home(
                 face: cardless
                     ? _cardless(context, decks)
-                    : _face(context, overview, all),
+                    : _face(context, overview, all, exam),
                 assistant: assistant,
                 ground: switch (overview) {
                   _ when cardless => null,
@@ -133,6 +145,7 @@ class HomeTab extends ConsumerWidget {
     BuildContext context,
     TodayOverviewRead overview,
     DeckSelection all,
+    String? exam,
   ) {
     final l10n = AppLocalizations.of(context);
     final actions = [
@@ -150,6 +163,7 @@ class HomeTab extends ConsumerWidget {
           invite: l10n.assistantInviteCards,
           titleStyle: AppType.heroFigure,
           line: line,
+          exam: exam,
           actions: actions,
         );
     return switch (overview) {
@@ -169,6 +183,7 @@ class HomeTab extends ConsumerWidget {
           title: l10n.homeNoReviews,
           invite: l10n.assistantInviteDone,
           line: l10n.homeRest,
+          exam: exam,
           actions: actions,
         ),
       // The line keeps its place where it says nothing.
@@ -266,6 +281,7 @@ final class _Face {
     this.invite,
     this.titleStyle = AppType.title,
     this.line,
+    this.exam,
     required this.actions,
   });
 
@@ -275,6 +291,10 @@ final class _Face {
   final String? invite;
   final TextStyle titleStyle;
   final String? line;
+
+  /// How far off the exam is, under [line], or on it on a short screen; null
+  /// with no exam on.
+  final String? exam;
   final List<Widget> actions;
 }
 
@@ -411,7 +431,14 @@ class _SkyState extends State<_Sky> {
     final _Sky(:face, :assistant, :onSettings) = widget;
     final eyebrow = face?.eyebrow;
     final title = face?.title;
-    final line = face?.line;
+    var line = face?.line;
+    var exam = face?.exam;
+    // A short screen has no room for a line of its own over the button.
+    if (exam != null &&
+        MediaQuery.sizeOf(context).height < AppSize.shortScreen) {
+      line = line == null || line.trim().isEmpty ? exam : '$line · $exam';
+      exam = null;
+    }
     final mascot = _clear(
       Mascot(
         plays: true,
@@ -470,6 +497,7 @@ class _SkyState extends State<_Sky> {
                         if (title != null)
                           words(title, face!.titleStyle, header: true),
                         if (line != null) words(line, AppType.bodyStrong),
+                        if (exam != null) words(exam, AppType.body),
                       ],
                     ),
                   ),

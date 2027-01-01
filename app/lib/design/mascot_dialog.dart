@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../../design/app_button.dart';
-import '../../design/mascot.dart';
-import '../../design/theme.dart';
-import '../../design/word_break.dart';
-import '../../l10n/app_localizations.dart';
+import 'app_button.dart';
+import 'mascot.dart';
+import 'theme.dart';
+import 'word_break.dart';
+import '../l10n/app_localizations.dart';
 import 'card_meadow.dart';
 
 /// Opens over the current screen or sheet the card on which the mascot says

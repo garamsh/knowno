@@ -15,10 +15,22 @@ The app's `home/` shell: the signed-in screens that show more than one domain or
   - `new_deck.dart` — `openNewDeck`, which opens `deck`'s 새 노트 and then the deck it made on the 노트 tab;
   - `list_header.dart` — the header form the 노트 tab and the deck screen share, drawn in `app/lib/design/`'s `ScreenSkeleton`: `ListHeaderActions`, the screen's own action, its icon alone, and its ⋯; the always-shown search under it is `app/lib/design/`'s `AppSearchField`;
   - `add_card_sheet.dart` — "카드 추가"'s sheet of ways to add a card;
+  - `open_exam.dart` — `openExam`, which opens exam mode's sheet over the menu, or, for an account without 플러스, `design/`'s `showMascotDialog` with the way to 플러스;
+  - `exam_row.dart`, `exam_sheet.dart` and `exam_dates.dart` — the 노트 tab's exam row, the sheet, and the month of days it picks the date from; `exam_days.dart`, the study day it is and the days left to the exam;
   - `above_menu.dart` — `aboveMenu`, the context whose navigator shows a screen or sheet over the menu, and `RaisedIconButton`, the top bars' buttons of an icon alone, 48 square on the `field` radius;
   - `open_assistant.dart` — `openAssistant`, which opens `assistant`'s chat over the menu, and gives it the callback that opens a note it added: a sync, then `DeckScreen`, over the chat;
   - `past_conversation.dart` — `PastConversationRow`, 학습's way to the conversation the device keeps;
 - The composition site passes `HomeScreen` to `account`'s `AccountGate` as the screen it opens while an account is signed in ([`account.md`](account.md)). Nothing else imports `home/`.
+
+### Exam mode
+
+- What an exam is, when one is on and what it asks of a day are `study`'s ([`study.md`](study.md), [ADR 0372](adr/0372-keep-one-exam-a-user-and-count-its-days-from-the-cards-of-the-chosen-notes-alike-on-both-clients.md)); this section is where the shell draws it.
+- Nothing of it shows while `study`'s `examOpenProvider` says it is not open: no row, no menu item, no line on 홈.
+- The 노트 tab's `ExamModeRow` stands over the decks, off or on, and is held back until the exam is read; with no deck there is none.
+- A deck screen's ⋯ leads with "시험 모드", which opens the same sheet with that deck chosen, beside those already on the exam.
+- The sheet asks for the date first, from the day after today to two years on, showing only the calendar while it does; then the decks, and what the exam asks of a day, from `examProvider`'s `previewExam`. With no card among the chosen decks there is nothing to say and the button is disabled. The plan stays over the button, and scrolls with the sheet's content once the text is too large for both. A read of the plan or a write that fails says why in `study`'s `describeStudyFailure`, and leaves the sheet open.
+- 홈 says the days left under the time, and on a screen shorter than `AppSize.shortScreen` on the time's line, so the study button keeps its place.
+- The counts, the reads and the writes are `study`'s ([`study.md`](study.md)); the account's plan is `account`'s `planLockedProvider`.
 
 ### Composition
 
@@ -95,6 +107,7 @@ The app's `home/` shell: the signed-in screens that show more than one domain or
 - The sharing tests drive the 노트 tab and the deck screen through `app/test/sharing/sharing_app.dart` the same way, the browse screen from the 노트 tab's ⋯ ([`sharing.md`](sharing.md)).
 - `app/test/home/deck_screen_title_test.dart` lays the deck screen out in the bundled fonts on a 390 wide phone, in Korean, at text scale 1.0 and 3.12: a long name in two lines beside the back button, ending before the buttons, and read whole; and at 3.12 "영단어 기본" wrapping only at its space.
 - `app/test/home/rows_read_test.dart` counts the rows the local database hands the app over four notes of 530 cards, half of them studied: at most 6 a card on starting, 4 for each of its own cards on opening a note, and 3 a card on going back to the 노트 tab. Rows and not time, so the result is the same on every machine; a read added on purpose raises its limit.
+- `app/test/home/exam_mode_test.dart` drives exam mode over a stand-in for its counts and writes: nothing of it while it is not open or with no deck, the sheet turning it on, saving and turning it off, the deck menu choosing its deck, the popup without 플러스, 홈's line on a tall and a short screen, and the calendar read and picked by keyboard. `home_fit_test.dart` lays 홈 out with an exam on too.
 - `app/test/home/home_fit_test.dart` lays 홈 out in the bundled fonts on phones 667, 844 and 932 high with their insets, at text scale 1.0 and 3.12, today with 481 cards over four notes on a 19-day streak, in a backlog, done, at rest, with no card and before the first note (`app/test/home/hero_states.dart`): the sky from the screen's top, the mascot at 140 under the sky's words, over the streak and the action, overlapping neither; at text scale 1.0 nothing to scroll, the sky about 58% of the screen and the action's edge whole above the tab bar; at 3.12 the page scrolling, and the action, scrolled to, whole with its edge.
 - `app/test/design/home_scene_test.dart` places the scene on each sky of `supabase/fixtures/home-scene/layout.json`, which the web's `home-scene-layout.test.ts` reads too, and drives it: moving, and still under reduce motion, while not shown and out of the foreground; a cloud left out while words reach it; and nothing for a screen reader.
 - `app/test/design/home_grass_test.dart` places the grass on each ground of `supabase/fixtures/home-scene/grass.json`, which the web's `home-grass-layout.test.ts` reads too, sizes each plant by its `grass-sizes.json`, and draws it: the plain ground at no day, the meadow at sixty, no plant under a word marked with `OffGrass`, the last day growing from the grass of the day before, and the hill in the meadow's colour.

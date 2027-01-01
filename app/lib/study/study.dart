@@ -10,7 +10,9 @@ export 'src/markup_engine.dart' show BridgeMarkupEngine;
 export 'src/exam_goal.dart' show ExamPlan;
 export 'src/exam_mode.dart'
     show Exam, ExamController, examOpenProvider, examProvider;
-export 'src/failure.dart' show SchedulingFailure;
+export 'src/failure.dart'
+    show SchedulingFailure, StudyFailure, StudyStorageFailure;
+export 'src/failure_message.dart' show describeStudyFailure;
 export 'src/finish_view.dart' show FinishView;
 export 'src/model.dart'
     show CardState, DayRepeat, FuzzFactor, GivenAnswer, Review;
@@ -28,7 +30,7 @@ export 'src/providers.dart'
 export 'src/overview.dart' show DeckProgress;
 export 'src/progress_counter.dart' show ProgressBuilder, ProgressCounter;
 export 'src/rust/api/engine.dart' show Answer, Model;
-export 'src/queue.dart' show localOffsetAt;
+export 'src/queue.dart' show localOffsetAt, studyDateOf, studyDayStart;
 export 'src/scheduler.dart' show Scheduler, StudiedCard;
 export 'src/streak_days.dart' show DayPainter, StreakDays;
 export 'src/study_days.dart'
