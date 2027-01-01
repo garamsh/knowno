@@ -13,6 +13,9 @@ const stepEvery = 130;
 
 const quick = [10, 30, 60, 120];
 
+/** The large figures of the time, smaller on the narrowest phones, where − and + need the room. */
+const figureSize = "text-hero-words leading-14 max-[22.5rem]:text-previous-front";
+
 /** What the two typed fields hold. */
 export type Typed = { hours: string; minutes: string };
 
@@ -146,16 +149,16 @@ export function TimePicker({
   // Its width is read in the large figures' size, so larger text gives − and + their own row.
   return (
     <div className="@container text-figure">
-      <div className="flex flex-col gap-4 rounded-row bg-surface p-3.5 text-body">
+      <div className="flex flex-col gap-4 rounded-row bg-surface p-3.5 font-sans text-body max-[22.5rem]:gap-2.5 max-[22.5rem]:px-2.5 max-[22.5rem]:pt-3 max-[22.5rem]:pb-2.5">
         <div
           onKeyDown={onArrow}
-          className="flex flex-wrap items-center justify-between gap-x-1 gap-y-3"
+          className="flex flex-wrap items-center justify-between gap-x-1 gap-y-2.5"
         >
           {stepButton(-1)}
           <div className="order-2 flex min-w-0 flex-1 justify-center @max-[6.8em]:-order-1 @max-[6.8em]:basis-full">
             {typed ? (
               <div
-                className="flex items-baseline gap-2 font-display text-headline text-ink max-[22.5rem]:gap-1"
+                className="flex items-baseline gap-2 font-display text-headline text-ink max-[22.5rem]:gap-1 max-[22.5rem]:text-(length:--text-label)"
                 onKeyDown={(event) => {
                   if (event.key === "Escape") {
                     // Not the sheet's Escape, which would close it.
@@ -188,16 +191,16 @@ export function TimePicker({
                 onClick={() => {
                   type({ hours: String(hours), minutes: String(rest) });
                 }}
-                className="flex min-h-14 w-full cursor-pointer items-baseline justify-center gap-2 rounded-chip pt-1 font-display text-headline whitespace-nowrap text-ink tabular-nums focus-visible:outline-2 focus-visible:outline-ink max-[22.5rem]:gap-1"
+                className="flex min-h-14 w-full cursor-pointer items-baseline justify-center gap-2 rounded-chip pt-1 font-display text-headline whitespace-nowrap text-ink tabular-nums focus-visible:outline-2 focus-visible:outline-ink max-[22.5rem]:gap-1.5 max-[22.5rem]:text-(length:--text-label)"
               >
                 {hours > 0 && (
-                  <span>
-                    <span className="text-figure">{hours}</span>시간
+                  <span className="flex items-baseline gap-0.5">
+                    <span className={figureSize}>{hours}</span>시간
                   </span>
                 )}
                 {(rest > 0 || hours === 0) && (
-                  <span>
-                    <span className="text-figure">{rest}</span>분
+                  <span className="flex items-baseline gap-0.5">
+                    <span className={figureSize}>{rest}</span>분
                   </span>
                 )}
               </button>
@@ -205,7 +208,7 @@ export function TimePicker({
           </div>
           {stepButton(1)}
         </div>
-        <div className="grid grid-cols-4 gap-2 @max-[5.5em]:grid-cols-2">
+        <div className="grid grid-cols-4 gap-2 max-[22.5rem]:gap-1.5 @max-[5.5em]:grid-cols-2">
           {quick.map((time) => (
             <button
               key={time}

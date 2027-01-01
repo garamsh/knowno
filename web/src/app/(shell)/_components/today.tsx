@@ -192,11 +192,16 @@ export async function Today() {
             {/* Its line's place is kept where the time cannot be told. */}
             <ExamLines days={examDays}>
               <Line id="hero-time">
-                {finished > 0
-                  ? `${String(finished)}장 공부했어요`
-                  : time?.stretched && about
-                    ? `복습할 카드가 많아요, ${about}`
-                    : about}
+                {finished > 0 ? (
+                  `${String(finished)}장 공부했어요`
+                ) : time?.stretched && about ? (
+                  // Where it takes two lines, it breaks after the comma.
+                  <>
+                    복습할 카드가 많아요, <span className="whitespace-nowrap">{about}</span>
+                  </>
+                ) : (
+                  about
+                )}
               </Line>
             </ExamLines>
           </>

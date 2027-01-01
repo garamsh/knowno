@@ -90,6 +90,7 @@ export function StudyTimeAsk({
       title={`하루 ${time}으로 ${way === "up" ? "늘려" : "줄여"} 볼까요?`}
       description={`하루 약 ${String(cards)}장이에요`}
       busy={pending}
+      quiet
       close={close}
     >
       <div className="mt-4 flex flex-col gap-2">

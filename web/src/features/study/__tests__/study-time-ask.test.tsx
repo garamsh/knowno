@@ -51,6 +51,14 @@ describe("the one-time question of the day's time", () => {
     other.remove();
   });
 
+  it("takes the focus itself, as it opened by itself, and keeps Tab inside from there", () => {
+    ask("one", "up");
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveFocus();
+    fireEvent.keyDown(dialog, { key: "Tab", shiftKey: true });
+    expect(screen.getByRole("button", { name: "20분 그대로" })).toHaveFocus();
+  });
+
   it("saves the time offered, or leaves the one kept", async () => {
     ask("one", "up");
     await act(async () => {

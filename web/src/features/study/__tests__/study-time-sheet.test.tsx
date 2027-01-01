@@ -179,7 +179,11 @@ describe("the study time sheet", () => {
     await press(button("시간으로 맞추기"));
     const question = screen.getByRole("dialog", { name: "시험 모드를 끌까요?" });
     expect(question).toHaveAccessibleDescription("하루 10분으로 바뀌어요");
+    // The question stands in the sheet's place, and 취소 brings the sheet back.
+    const sheet = screen.getByText("하루 학습 시간").closest("dialog");
+    expect(sheet).toHaveClass("invisible");
     await press(button("취소"));
+    expect(sheet).not.toHaveClass("invisible");
     expect(exam.end).not.toHaveBeenCalled();
 
     await press(button("시간으로 맞추기"));

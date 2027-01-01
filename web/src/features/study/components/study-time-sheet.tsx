@@ -74,74 +74,80 @@ export function StudyTimeSheet({
   );
 
   return (
-    <Sheet title="하루 학습 시간" close={close} busy={pending}>
-      <div className="flex flex-col gap-3.5 pt-1 pb-1">
-        {exam.exam ? (
-          <>
-            <ExamSummary setup={exam} />
-            <Row
-              onClick={() => {
-                setProblem("");
-                setAsking(true);
-              }}
-            >
-              시간으로 맞추기
-            </Row>
-          </>
-        ) : (
-          <>
-            <TimePicker
-              minutes={picked}
-              typed={typed}
-              pick={(next) => {
-                setPicked(next);
-                setTyped(null);
-              }}
-              type={setTyped}
-              disabled={pending}
-            />
-            <div className="text-center break-keep">
-              <p className="text-headline text-ink tabular-nums">{count}</p>
-              {started && <p className="text-body text-muted">바꾼 시간은 내일부터예요</p>}
-            </div>
-            <p aria-live="polite" className="sr-only">
-              {`${studyMinutesWords(shown)}, ${count}`}
-            </p>
-            <Row
-              onClick={() => {
-                setOpened(true);
-              }}
-            >
-              시험에 맞추기
-            </Row>
-            {alert}
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => {
-                write(() => save(shown), close);
-              }}
-              className={`${buttonClass("primary", "cta")} mb-1 w-full`}
-            >
-              저장
-            </button>
-          </>
+    <>
+      <Sheet title="하루 학습 시간" close={close} busy={pending} compact covered={asking}>
+        <div className="flex flex-col gap-3.5 pt-1 pb-1 low:gap-2.5">
+          {exam.exam ? (
+            <>
+              <ExamSummary setup={exam} />
+              <Row
+                onClick={() => {
+                  setProblem("");
+                  setAsking(true);
+                }}
+              >
+                시간으로 맞추기
+              </Row>
+            </>
+          ) : (
+            <>
+              <TimePicker
+                minutes={picked}
+                typed={typed}
+                pick={(next) => {
+                  setPicked(next);
+                  setTyped(null);
+                }}
+                type={setTyped}
+                disabled={pending}
+              />
+              <div className="text-center break-keep low:-mt-0.5">
+                <p className="text-(length:--text-headline) leading-7 font-extrabold text-ink tabular-nums">
+                  {count}
+                </p>
+                {started && <p className="text-body text-muted">바꾼 시간은 내일부터예요</p>}
+              </div>
+              <p aria-live="polite" className="sr-only">
+                {`${studyMinutesWords(shown)}, ${count}`}
+              </p>
+              <Row
+                onClick={() => {
+                  setOpened(true);
+                }}
+              >
+                시험에 맞추기
+              </Row>
+              {alert}
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => {
+                  write(() => save(shown), close);
+                }}
+                className={`${buttonClass("primary", "cta")} mb-1 w-full low:min-h-14.5`}
+              >
+                저장
+              </button>
+            </>
+          )}
+        </div>
+        {opened && (
+          <ExamOpen
+            setup={exam}
+            close={() => {
+              setOpened(false);
+            }}
+          />
         )}
-      </div>
-      {opened && (
-        <ExamOpen
-          setup={exam}
-          close={() => {
-            setOpened(false);
-          }}
-        />
-      )}
+      </Sheet>
+      {/* Beside the sheet, which is out of sight while this asks, and back once it is cancelled. */}
       {asking && (
         <Confirm
           title="시험 모드를 끌까요?"
           consequence={`하루 ${studyMinutesWords(minutes)}으로 바뀌어요`}
           confirmLabel="끄기"
           destructive={false}
+          larger
           pending={pending}
           onConfirm={() => {
             write(exam.end, () => {
@@ -155,7 +161,7 @@ export function StudyTimeSheet({
           {alert}
         </Confirm>
       )}
-    </Sheet>
+    </>
   );
 }
 
@@ -166,7 +172,7 @@ function Row({ onClick, children }: { onClick: () => void; children: ReactNode }
       type="button"
       aria-haspopup="dialog"
       onClick={onClick}
-      className="pressable flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-row bg-surface px-4 text-left text-body break-keep text-ink [--edge:0px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+      className="pressable flex min-h-14 w-full low:min-h-12.5 cursor-pointer items-center gap-3 rounded-row bg-surface px-4 text-left text-body break-keep text-ink [--edge:0px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
     >
       <span className="flex-1">{children}</span>
       <AppIcon name="chevron-right" className="size-4 shrink-0 text-muted" />
