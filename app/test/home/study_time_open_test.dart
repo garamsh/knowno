@@ -1,0 +1,192 @@
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:knowno/database/database.dart';
+import 'package:knowno/deck/deck.dart';
+import 'package:knowno/design/app_button.dart';
+import 'package:knowno/design/theme.dart';
+import 'package:knowno/home/src/exam_sheet.dart';
+import 'package:knowno/home/src/open_study_time.dart';
+import 'package:knowno/home/src/study_time_ask.dart';
+import 'package:knowno/home/src/study_time_sheet.dart';
+import 'package:knowno/l10n/app_localizations.dart';
+import 'package:knowno/study/study.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../study/study_storage.dart';
+import '../word_breaks.dart';
+import 'exam_data.dart';
+import 'home_data.dart';
+
+final _ko = lookupAppLocalizations(const Locale('ko'));
+
+const TimeBasis _basis = (
+  due: (today: 20, overdue: 0, week: 40),
+  unstarted: 500,
+  pace: Pace(reviewMs: 8000, firstMs: 20000),
+);
+
+DayTime _time({int chosen = 10, TimeAsk? ask}) =>
+    (chosen: chosen, stretched: false, basis: _basis, ask: ask);
+
+const DayProgress _today = (
+  goal: 40,
+  finished: 0,
+  due: 20,
+  reviews: 20,
+  head: (reviews: 0, fresh: 0),
+  met: false,
+  minutes: 10,
+  time: null,
+);
+
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 10; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  await tester.pumpAndSettle();
+}
+
+Finder _button(String label) => find.byWidgetPredicate(
+  (widget) => widget is AppButton && widget.label == label,
+);
+
+Future<void> _tap(WidgetTester tester, Finder finder) async {
+  await tester.tap(finder);
+  await _settle(tester);
+}
+
+void main() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+
+  late AppDatabase db;
+  late SharedPreferencesWithCache storage;
+
+  /// A screen that asks about [time] and opens the study time's sheet.
+  Future<void> pump(
+    WidgetTester tester,
+    DayTime? time, {
+    FakeExam? exam,
+  }) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          deckRepositoryProvider.overrideWithValue(
+            DeckRepository(db, clock: () => homeNow, newId: () => 'id'),
+          ),
+          ...homeOverrides(db, storage: storage),
+          ...examOverrides(exam ?? FakeExam()),
+        ],
+        child: MaterialApp(
+          theme: lightTheme,
+          locale: const Locale('ko'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Consumer(
+            builder: (context, ref, _) {
+              ref.watch(examProvider);
+              return Scaffold(
+                body: StudyTimeAsking(
+                  time: time,
+                  child: TextButton(
+                    onPressed: () => openStudyTime(context, ref, _today, time!),
+                    child: const Text('open'),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await _settle(tester);
+  }
+
+  Future<void> start(WidgetTester tester) async {
+    db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    storage = await openStudyStorage(tester);
+  }
+
+  Future<int?> picked(WidgetTester tester) => tester.runAsync<int?>(
+    () => StudyRepository(db, newId: () => 'r').studyTimeChoice(),
+  );
+
+  testWidgets('a longer time is asked about once and taken by its button', (
+    tester,
+  ) async {
+    await start(tester);
+    final time = _time(ask: (up: true, minutes: 20));
+    await pump(tester, time);
+    expect(shownText(_ko.studyTimeAskUp('20분')), findsOneWidget);
+    expect(
+      shownText(_ko.studyTimeAskLine(timePreviewOf(20, _basis).cards)),
+      findsOneWidget,
+    );
+    await _tap(tester, _button(_ko.studyTimeChange('20분')));
+    expect(await picked(tester), 20);
+    expect(find.byType(StudyTimeAskSheet), findsNothing);
+
+    await pump(tester, time);
+    expect(find.byType(StudyTimeAskSheet), findsNothing);
+  });
+
+  testWidgets('kept, it is not asked again, and a shorter one is asked about '
+      'apart from it', (tester) async {
+    await start(tester);
+    await pump(tester, _time(chosen: 20, ask: (up: true, minutes: 30)));
+    await _tap(tester, _button(_ko.studyTimeKeep('20분')));
+    expect(await picked(tester), isNull);
+    await pump(tester, _time(chosen: 20, ask: (up: true, minutes: 30)));
+    expect(find.byType(StudyTimeAskSheet), findsNothing);
+    await pump(tester, _time(chosen: 20, ask: (up: false, minutes: 10)));
+    expect(shownText(_ko.studyTimeAskDown('10분')), findsOneWidget);
+  });
+
+  testWidgets('one account being asked leaves another to be', (tester) async {
+    await start(tester);
+    await keepTimeAsked(storage, 'someone else', up: true);
+    await pump(tester, _time(ask: (up: true, minutes: 20)));
+    expect(find.byType(StudyTimeAskSheet), findsOneWidget);
+    expect(timeAsked(storage, 'someone else', up: true), isTrue);
+  });
+
+  testWidgets('nothing is asked over something open', (tester) async {
+    await start(tester);
+    await pump(tester, _time());
+    await _tap(tester, find.text('open'));
+    expect(find.byType(StudyTimeSheet), findsOneWidget);
+    expect(find.byType(StudyTimeAskSheet), findsNothing);
+  });
+
+  testWidgets('the sheet saves what is picked and opens on it again', (
+    tester,
+  ) async {
+    await start(tester);
+    await pump(tester, _time());
+    await _tap(tester, find.text('open'));
+    await _tap(tester, find.text('30분'));
+    await _tap(tester, _button(_ko.save));
+    expect(await picked(tester), 30);
+    await _tap(tester, find.text('open'));
+    expect(
+      find.text(_ko.studyTimeCards(timePreviewOf(30, _basis).cards)),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('its exam row opens the exam sheet', (tester) async {
+    await start(tester);
+    await pump(tester, _time());
+    await _tap(tester, find.text('open'));
+    await _tap(tester, shownText(_ko.studyTimeByExam));
+    expect(find.byType(StudyTimeSheet), findsNothing);
+    expect(find.byType(ExamSheet), findsOneWidget);
+  });
+}

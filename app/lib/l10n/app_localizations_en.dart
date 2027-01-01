@@ -3653,4 +3653,39 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get studyTimeEndExam => 'Turn off';
+
+  @override
+  String homeAboutTime(String time) {
+    return 'About $time';
+  }
+
+  @override
+  String homeStretched(String time) {
+    return 'Lots to review, about $time';
+  }
+
+  @override
+  String studyTimeAskUp(String time) {
+    return 'Study $time a day instead?';
+  }
+
+  @override
+  String studyTimeAskDown(String time) {
+    return 'Ease down to $time a day?';
+  }
+
+  @override
+  String studyTimeAskLine(int count) {
+    return 'About $count cards a day';
+  }
+
+  @override
+  String studyTimeChange(String time) {
+    return 'Change to $time';
+  }
+
+  @override
+  String studyTimeKeep(String time) {
+    return 'Keep $time';
+  }
 }

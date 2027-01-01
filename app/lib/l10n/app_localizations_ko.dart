@@ -3308,4 +3308,39 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get studyTimeEndExam => '끄기';
+
+  @override
+  String homeAboutTime(String time) {
+    return '약 $time';
+  }
+
+  @override
+  String homeStretched(String time) {
+    return '복습할 카드가 많아요, 약 $time';
+  }
+
+  @override
+  String studyTimeAskUp(String time) {
+    return '하루 $time으로 늘려 볼까요?';
+  }
+
+  @override
+  String studyTimeAskDown(String time) {
+    return '하루 $time으로 줄여 볼까요?';
+  }
+
+  @override
+  String studyTimeAskLine(int count) {
+    return '하루 약 $count장이에요';
+  }
+
+  @override
+  String studyTimeChange(String time) {
+    return '$time으로 바꾸기';
+  }
+
+  @override
+  String studyTimeKeep(String time) {
+    return '$time 그대로';
+  }
 }

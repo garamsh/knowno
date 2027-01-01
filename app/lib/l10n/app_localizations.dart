@@ -5297,6 +5297,48 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'끄기'**
   String get studyTimeEndExam;
+
+  /// 홈's line under today's count before the first answer, for a picked study time.
+  ///
+  /// In ko, this message translates to:
+  /// **'약 {time}'**
+  String homeAboutTime(String time);
+
+  /// The same line on a day the reviews make longer than the picked time.
+  ///
+  /// In ko, this message translates to:
+  /// **'복습할 카드가 많아요, 약 {time}'**
+  String homeStretched(String time);
+
+  /// The title of the sheet asking once for a longer daily time.
+  ///
+  /// In ko, this message translates to:
+  /// **'하루 {time}으로 늘려 볼까요?'**
+  String studyTimeAskUp(String time);
+
+  /// The title of the sheet asking once for a shorter daily time.
+  ///
+  /// In ko, this message translates to:
+  /// **'하루 {time}으로 줄여 볼까요?'**
+  String studyTimeAskDown(String time);
+
+  /// What the asked time holds.
+  ///
+  /// In ko, this message translates to:
+  /// **'하루 약 {count}장이에요'**
+  String studyTimeAskLine(int count);
+
+  /// The button taking the asked time.
+  ///
+  /// In ko, this message translates to:
+  /// **'{time}으로 바꾸기'**
+  String studyTimeChange(String time);
+
+  /// The button keeping the time as it is.
+  ///
+  /// In ko, this message translates to:
+  /// **'{time} 그대로'**
+  String studyTimeKeep(String time);
 }
 
 class _AppLocalizationsDelegate

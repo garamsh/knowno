@@ -898,5 +898,19 @@
   "studyTimeEndExamLine": "Your day becomes {time}",
   "@studyTimeEndExamLine": {"description": "What turning exam mode off leaves.", "placeholders": {"time": {"type": "String"}}},
   "studyTimeEndExam": "Turn off",
-  "@studyTimeEndExam": {"description": "Turns exam mode off."}
+  "@studyTimeEndExam": {"description": "Turns exam mode off."},
+  "homeAboutTime": "About {time}",
+  "@homeAboutTime": {"description": "홈's line under today's count before the first answer, for a picked study time.", "placeholders": {"time": {"type": "String"}}},
+  "homeStretched": "Lots to review, about {time}",
+  "@homeStretched": {"description": "The same line on a day the reviews make longer than the picked time.", "placeholders": {"time": {"type": "String"}}},
+  "studyTimeAskUp": "Study {time} a day instead?",
+  "@studyTimeAskUp": {"description": "The title of the sheet asking once for a longer daily time.", "placeholders": {"time": {"type": "String"}}},
+  "studyTimeAskDown": "Ease down to {time} a day?",
+  "@studyTimeAskDown": {"description": "The title of the sheet asking once for a shorter daily time.", "placeholders": {"time": {"type": "String"}}},
+  "studyTimeAskLine": "About {count} cards a day",
+  "@studyTimeAskLine": {"description": "What the asked time holds.", "placeholders": {"count": {"type": "int"}}},
+  "studyTimeChange": "Change to {time}",
+  "@studyTimeChange": {"description": "The button taking the asked time.", "placeholders": {"time": {"type": "String"}}},
+  "studyTimeKeep": "Keep {time}",
+  "@studyTimeKeep": {"description": "The button keeping the time as it is.", "placeholders": {"time": {"type": "String"}}}
 }

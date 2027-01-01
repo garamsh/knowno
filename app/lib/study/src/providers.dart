@@ -57,7 +57,15 @@ final studyStorageProvider = Provider<SharedPreferencesWithCache>(
 );
 
 /// The keys [studyStorageProvider] must be opened to cache.
-const studyStorageKeys = {studyCoachShownKey, autoplayAudioKey};
+const studyStorageKeys = {
+  studyCoachShownKey,
+  autoplayAudioKey,
+  studyTimeAskedKey,
+};
+
+/// Which of the app's asks to change the picked study time each account has
+/// been shown on this device.
+const studyTimeAskedKey = 'studyTimeAsked';
 
 /// Set once the study screen's coach has shown on this device.
 const studyCoachShownKey = 'studyCoachShown';
