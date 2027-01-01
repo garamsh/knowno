@@ -368,7 +368,7 @@ export const TOOLS = [
     name: "list_decks",
     title: "List decks",
     description:
-      "Lists the signed-in user's knowno flashcard decks, oldest first, each with its id, name and number of cards. Call it first to find the deck_id the other tools take.",
+      "Lists the signed-in user's 알아몰라 flashcard decks, oldest first, each with its id, name and number of cards. Call it first to find the deck_id the other tools take.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -650,7 +650,7 @@ export const TOOLS = [
     },
     annotations: {
       readOnlyHint: false,
-      destructiveHint: false,
+      destructiveHint: true,
       openWorldHint: false,
     },
   },
@@ -716,7 +716,7 @@ export const TOOLS = [
     },
     annotations: {
       readOnlyHint: false,
-      destructiveHint: false,
+      destructiveHint: true,
       idempotentHint: true,
       openWorldHint: false,
     },

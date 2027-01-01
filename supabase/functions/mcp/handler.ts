@@ -65,7 +65,7 @@ export type HandlerDeps = ToolDeps & {
 };
 
 const INSTRUCTIONS =
-  "knowno is a flashcard app. These tools read, add, change and delete the signed-in user's decks and cards. Find a deck's id with list_decks, read a deck with list_cards, find cards with search_cards, make a deck with create_deck and add cards with add_cards, choosing each card's form: text, senses, cloze, table or a photo. The resource knowno://guide/card-forms indexes the forms and links each one's guide; read a form's guide before making cards of it. To change a card, read it and send its blocks back changed with update_cards; prefer that to deleting a card and adding a new one, which loses its study history. Rename a deck with update_deck. Before delete_cards or delete_deck, confirm with the user what will be deleted: a deleted card or deck leaves every device. Changes reach the user's phone and the web at their next sync.";
+  "알아몰라 is a flashcard app. These tools read, add, change and delete the signed-in user's decks and cards. Find a deck's id with list_decks, read a deck with list_cards, find cards with search_cards, make a deck with create_deck and add cards with add_cards, choosing each card's form: text, senses, cloze, table or a photo. The resource knowno://guide/card-forms indexes the forms and links each one's guide; read a form's guide before making cards of it. To change a card, read it and send its blocks back changed with update_cards; prefer that to deleting a card and adding a new one, which loses its study history. Rename a deck with update_deck. Before delete_cards or delete_deck, confirm with the user what will be deleted: a deleted card or deck leaves every device. Changes reach the user's phone and the web at their next sync.";
 
 type Exchange = {
   response: Response;
@@ -154,7 +154,7 @@ async function handle(request: Request, deps: HandlerDeps): Promise<Exchange> {
         authorization_servers: [`${config.projectOrigin}/auth/v1`],
         scopes_supported: [SCOPE],
         bearer_methods_supported: ["header"],
-        resource_name: "knowno",
+        resource_name: "알아몰라",
       }),
       entry: { ...empty, outcome: "metadata" },
     };
@@ -329,7 +329,7 @@ async function handle(request: Request, deps: HandlerDeps): Promise<Exchange> {
           tools: { listChanged: false },
           resources: { listChanged: false },
         },
-        serverInfo: { name: "knowno", title: "knowno", version: "1" },
+        serverInfo: { name: "knowno", title: "알아몰라", version: "1" },
         instructions: INSTRUCTIONS,
       });
     }
