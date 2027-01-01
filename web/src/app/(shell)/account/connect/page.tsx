@@ -8,11 +8,15 @@ import { Connect } from "./connect";
 
 export const metadata: Metadata = { title: "AI 연결 · 알아몰라" };
 
-export default function ConnectPage() {
+export default function ConnectPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ connected?: string | string[] }>;
+}) {
   return (
     <SettingsPage title="AI 연결">
-      <Suspense fallback={<ProfileSkeleton rows={[3]} />}>
-        <Connect />
+      <Suspense fallback={<ProfileSkeleton rows={[2]} />}>
+        <Connect searchParams={searchParams} />
       </Suspense>
     </SettingsPage>
   );

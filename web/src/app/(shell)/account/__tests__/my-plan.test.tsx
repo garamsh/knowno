@@ -1,6 +1,8 @@
-import { screen, within } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
+import { supabaseUrl } from "@/testing/mocks/handlers";
 import { FakePostgrest } from "@/testing/mocks/postgrest";
 import { myPlan, planRow } from "@/testing/mocks/my-plan";
 import { server } from "@/testing/mocks/server";
@@ -14,7 +16,6 @@ import { Plan } from "../plan/plan";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
 
-const lock = "플러스에서 쓸 수 있어요";
 const failed = "서버에 연결할 수 없어요. 연결을 확인하고 다시 시도해 주세요.";
 const buy = "플러스는 알아몰라 앱의 내 플랜에서 시작할 수 있어요.";
 const managed = "구독은 구매한 스토어에서 관리해요.";
@@ -31,7 +32,6 @@ async function page(
 }
 
 const plan = () => within(screen.getByRole("region", { name: "내 플랜" }));
-const connection = () => within(screen.getByRole("region", { name: "AI 연결" }));
 const row = (title: string) => plan().getByText(title).closest("p");
 
 describe("내 플랜's row on 설정", () => {
@@ -57,11 +57,11 @@ describe("내 플랜's row on 설정", () => {
     );
   });
 
-  it("marks AI 연결 as 플러스's on 무료, and sends it to 내 플랜", async () => {
+  it("marks AI 연결 as 플러스's on 무료, and still opens it, where a connection is cut", async () => {
     await page(Profile, "free");
     expect(screen.getByRole("link", { name: /^AI 연결\s*플러스 전용$/ })).toHaveAttribute(
       "href",
-      "/account/plan",
+      "/account/connect",
     );
   });
 });
@@ -118,19 +118,28 @@ describe("the 내 플랜 page", () => {
 });
 
 describe("the AI 연결 page", () => {
-  it("shows MCP locked on 무료 in one line, without the server address", async () => {
-    await page(Connect, "free");
-    expect(connection().getByText(lock)).toBeVisible();
-    expect(connection().queryByText("서버 주소")).not.toBeInTheDocument();
-    expect(screen.queryByText(/functions\/v1\/mcp/)).not.toBeInTheDocument();
+  const open = (kind: Parameters<typeof planRow>[0] | null) => {
+    server.use(http.get(`${supabaseUrl}/auth/v1/user/oauth/grants`, () => HttpResponse.json([])));
+    return page(async () => {
+      for (const { name, value } of await signedInCookies()) document.cookie = `${name}=${value}`;
+      return Connect({ searchParams: Promise.resolve({}) });
+    }, kind);
+  };
+  const claude = () => screen.findByText("Claude 무료 요금제로도 연결할 수 있어요");
+
+  it("keeps an AI's page from 무료, and says why", async () => {
+    await open("free");
+
+    expect((await claude()).closest("a")).toBeNull();
+    expect((await claude()).closest("button")).not.toBeNull();
   });
 
-  it("shows the address to a paid user, a 무제한 user, an admin, and while the plan is unknown", async () => {
+  it("opens it to a paid user, a 무제한 user, an admin, and while the plan is unknown", async () => {
     for (const kind of ["plus-store", "unlimited", "admin", null] as const) {
-      document.body.innerHTML = "";
-      await page(Connect, kind);
-      expect(connection().getByText("서버 주소")).toBeVisible();
-      expect(screen.queryByText(lock)).not.toBeInTheDocument();
+      cleanup();
+      await open(kind);
+
+      expect((await claude()).closest("a")).toHaveAttribute("href", "/account/connect/claude");
     }
   });
 });

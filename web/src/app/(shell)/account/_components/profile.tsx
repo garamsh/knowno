@@ -46,7 +46,7 @@ export async function Profile() {
               value={plan === null ? "불러오지 못함" : planName(plan)}
             />
             <SettingsLink
-              href={locked ? "/account/plan" : "/account/connect"}
+              href="/account/connect"
               icon="plug"
               title="AI 연결"
               value={locked ? "플러스 전용" : undefined}

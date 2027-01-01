@@ -2394,35 +2394,197 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiSection => 'AI 연결';
 
   @override
-  String get aiServerAddress => '서버 주소';
-
-  @override
-  String get aiServerCopied => '서버 주소를 복사했어요';
-
-  @override
   String get aiLocked => '플러스 전용';
 
   @override
+  String get aiConnected => '연결한 AI';
+
+  @override
+  String get aiListFailed => '연결 목록을 불러오지 못했어요';
+
+  @override
+  String get aiPickClaudeNote => 'Claude 무료 요금제로도 연결할 수 있어요';
+
+  @override
+  String get aiPickChatGptNote => '컴퓨터에서 연결할 수 있어요';
+
+  @override
+  String get aiPlusTitle => 'AI로 카드를 만들어 볼까요?';
+
+  @override
+  String get aiPlusLine => '플러스를 구독하면 쓸 수 있어요';
+
+  @override
+  String get aiPlusAction => '플러스 알아보기';
+
+  @override
+  String aiConnectTitle(String ai) {
+    return '$ai 연결';
+  }
+
+  @override
+  String get aiClaudeWindow => '누르면 Claude에서 확인 창이 열려요';
+
+  @override
+  String get aiStepCheckAddress => '주소를 확인하고 **계속**을 눌러요';
+
+  @override
+  String get aiFilledNote => '링크로 채운 주소라는 확인 안내가 함께 나와요';
+
+  @override
+  String get aiStepConfirmAdd => '**확인 후 추가**를 눌러요';
+
+  @override
+  String get aiStepSignIn => '**연결**을 누르고 알아몰라로 로그인해요';
+
+  @override
+  String get aiStepOnceMore => '알아몰라에서 **연결**을 한 번 더 눌러요';
+
+  @override
+  String get aiNotYet => '아직 연결되지 않았어요. 마지막 연결까지 눌렀는지 봐 주세요';
+
+  @override
+  String get aiAlreadyAdded => '이미 추가했다면 Claude의 플러그인 화면에서 알아몰라의 **연결**을 눌러요';
+
+  @override
+  String get aiCheck => '연결 확인';
+
+  @override
+  String get aiReopenClaude => 'Claude 다시 열기';
+
+  @override
+  String get aiByHandLink => '창이 안 열리면 직접 추가하기';
+
+  @override
+  String get aiByHandTitle => '직접 추가하기';
+
+  @override
+  String get aiCopyStep => '주소 복사하기';
+
+  @override
+  String get aiCopyAddress => '주소 복사';
+
+  @override
+  String get aiAddressCopied => '주소를 복사했어요';
+
+  @override
+  String get aiAddStep => 'Claude에 추가하기';
+
+  @override
+  String get aiMenuPick => '오른쪽 위 **추가**에서 **커스텀 커넥터 추가**를 골라요';
+
+  @override
+  String get aiPaste => '**서버 URL** 칸에 주소를 붙여 넣고 **계속**을 눌러요';
+
+  @override
+  String get aiWarningNote => '직접 추가하는 커넥터에는 노란 확인 안내가 나와요';
+
+  @override
+  String get aiOpenClaude => 'Claude 열기';
+
+  @override
+  String get aiIfMissing => '안 보이면 컴퓨터에서 추가해 주세요';
+
+  @override
+  String get aiLoginStep => '알아몰라로 로그인하기';
+
+  @override
+  String get aiLoginConnect => 'Claude에서 **연결**을 누르고 로그인해요';
+
+  @override
+  String get aiPictureServerUrl => '서버 URL';
+
+  @override
+  String get aiPictureContinue => '계속';
+
+  @override
+  String get aiPictureConnect => '연결';
+
+  @override
+  String get aiPictureNotConnected => '연결되지 않음';
+
+  @override
+  String get aiPictureAdd => '추가';
+
+  @override
+  String get aiPictureUpload => '플러그인 업로드';
+
+  @override
+  String get aiPictureCustom => '커스텀 커넥터 추가';
+
+  @override
+  String get aiComputerTitle => '컴퓨터에서 연결해 주세요';
+
+  @override
+  String get aiComputerHow => '아래 주소에 들어가 설정에서 AI 연결을 열어요';
+
+  @override
+  String get aiClaudeLinked => 'Claude와 연결됐어요';
+
+  @override
+  String aiConnectedOn(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.MMMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return '$dateString에 연결했어요';
+  }
+
+  @override
+  String get aiCut => '끊기';
+
+  @override
+  String aiCutNamed(String name) {
+    return '$name 연결 끊기';
+  }
+
+  @override
+  String aiCutTitle(String name) {
+    return '$name 연결을 끊을까요?';
+  }
+
+  @override
+  String aiCutWhere(String name) {
+    return '$name의 커넥터에서도 알아몰라를 지워 주세요';
+  }
+
+  @override
+  String get aiCutConfirm => '연결 끊기';
+
+  @override
+  String get aiCutFailed => '연결을 끊지 못했어요. 다시 시도해 주세요.';
+
+  @override
+  String aiSayHeader(String name) {
+    return '$name에서 이렇게 말해 보세요';
+  }
+
+  @override
+  String get aiSayMake => '이 내용으로 카드 만들어 줘';
+
+  @override
+  String get aiSayPick => '이 글에서 외울 것만 카드로 만들어 줘';
+
+  @override
+  String aiSayAdd(String note) {
+    return '$note 노트에 카드를 더해 줘';
+  }
+
+  @override
+  String aiSayFix(String note) {
+    return '$note 노트에서 틀린 곳을 고쳐 줘';
+  }
+
+  @override
+  String get aiCopy => '복사';
+
+  @override
+  String get aiCopied => '복사했어요';
+
+  @override
+  String get aiMore => '더 연결하기';
+
+  @override
   String get aiClaudeConnect => 'Claude에 연결하기';
-
-  @override
-  String get aiClaudeConfirm =>
-      '확인 창에서 계속, 확인 후 추가를 차례로 눌러요. 그다음 연결을 누르고 알아몰라로 로그인해요.';
-
-  @override
-  String get aiClaudeByHand => '직접 추가하려면';
-
-  @override
-  String get aiClaudeHow =>
-      'claude.ai/customize/connectors를 열고 오른쪽 위 추가에서 커스텀 커넥터 추가를 골라요.\n서버 URL 칸에 서버 주소를 붙여 넣고 계속을 눌러요.\n직접 추가하는 커넥터에는 확인 안내가 나와요.\n확인 후 추가를 눌러요.\n추가한 뒤 연결을 누르고 알아몰라로 로그인해요.';
-
-  @override
-  String get aiChatGptHow =>
-      '컴퓨터에서만 연결할 수 있어요.\nchatgpt.com/plugins의 더하기에서 Add custom MCP server를 골라요.\n이름을 적고 Server URL 칸에 서버 주소를 붙여 넣은 뒤, 확인란에 체크하고 Create as a plugin을 눌러요.\nContinue to 알아몰라를 누르고 로그인해요.\n알아몰라에서 연결을 눌러요.';
-
-  @override
-  String get aiNote =>
-      '연결한 AI는 노트와 카드를 읽고, 추가하고, 고치고, 지울 수 있어요. 연결할 수 있는 AI의 수와 기능은 각 서비스의 요금제에 따라 달라요.';
 
   @override
   String analysisSuggestStuck(String name) {
@@ -3083,12 +3245,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
     return '$dateString까지';
   }
-
-  @override
-  String get aiClaudeTitle => 'Claude에 연결하는 방법';
-
-  @override
-  String get aiChatGptTitle => 'ChatGPT에 연결하는 방법';
 
   @override
   String get settingsPastConversation => '말랑이와 지난 대화';

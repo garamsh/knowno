@@ -5,97 +5,424 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../design/app_button.dart';
 import '../../design/app_icon.dart';
 import '../../design/app_notice.dart';
+import '../../design/app_sheet.dart';
+import '../../design/mascot_dialog.dart';
 import '../../design/settings_list.dart';
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
-import 'legal.dart';
+import 'ai_claude_page.dart';
+import 'ai_connections.dart';
 import 'plan_controller.dart';
-
-/// The `mcp` Edge Function on the project's custom domain, which Claude and
-/// ChatGPT connect to.
-const mcpServerUrl = 'https://api.knowno.app/functions/v1/mcp';
-
-/// The name Claude's add-connector window is filled in with.
-const mcpConnectorName = '알아몰라';
-
-/// Claude's add-connector window, filled in with the name and [mcpServerUrl].
-final claudeConnectUrl = Uri.parse(
-  'https://claude.ai/customize/connectors?modal=add-custom-connector'
-  '&connectorName=${Uri.encodeComponent(mcpConnectorName)}'
-  '&connectorUrl=${Uri.encodeComponent(mcpServerUrl)}',
-);
 
 /// Whether the plan read is one without the AI connection: the free plan with
 /// nothing granting more. A plan not known locks nothing.
 bool _locked(PlanView plan) => plan is PlanKnown && plan.standing.canBuy;
 
-/// Whether 설정 has its "AI 연결" row: not where the connection is locked and
-/// the build cannot sell.
-bool aiConnectionShown(WidgetRef ref) =>
-    !_locked(ref.watch(planProvider)) ||
-    ref.watch(purchaseOfferProvider) != null;
+/// Whether 설정 has its "AI 연결" row: not where the connection is locked, the
+/// build cannot sell and the account has no connection left to cut. A list that
+/// cannot be read keeps the row, whose page says so.
+bool aiConnectionShown(WidgetRef ref) {
+  if (!_locked(ref.watch(planProvider))) return true;
+  if (ref.watch(purchaseOfferProvider) != null) return true;
+  final connections = ref.watch(aiConnectionsProvider);
+  return connections.hasError || (connections.value?.isNotEmpty ?? false);
+}
 
-/// "AI 연결" on 설정's first page: locked on the free plan, where it opens the
-/// Plus page. A paid plan, an admin and a 무제한 holder get the connection's
-/// page, and so does an account whose plan is not known.
+/// "AI 연결" on 설정's first page.
 class AiConnectionRow extends ConsumerWidget {
   const AiConnectionRow({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final locked = _locked(ref.watch(planProvider));
-    final offer = ref.watch(purchaseOfferProvider);
     return SettingsRow(
       icon: AppGlyph.plug,
       title: l10n.aiSection,
-      value: locked ? l10n.aiLocked : null,
+      value: _locked(ref.watch(planProvider)) ? l10n.aiLocked : null,
       trailing: const SettingsChevron(),
-      onTap: locked
-          ? () => offer?.call(context)
-          : () => _push(context, const AiConnectionPage()),
+      onTap: () => Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => const AiConnectionPage())),
     );
   }
 }
 
-void _push(BuildContext context, Widget page) =>
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
-
-/// The MCP server's address, which a tap copies, how to add it in Claude and
-/// in ChatGPT, and what a connection may do.
-class AiConnectionPage extends StatelessWidget {
+/// The AIs to connect while none is, and after that the connections, each to
+/// cut, what to say in one, and the AIs not connected yet. Choosing an AI on a
+/// locked plan says it takes 플러스.
+class AiConnectionPage extends ConsumerStatefulWidget {
   const AiConnectionPage({super.key});
+
+  @override
+  ConsumerState<AiConnectionPage> createState() => _AiConnectionPageState();
+}
+
+class _AiConnectionPageState extends ConsumerState<AiConnectionPage> {
+  /// Whether a connection was made from this page just now.
+  var _fresh = false;
+
+  /// The clients being cut.
+  final _cutting = <String>{};
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    Widget how(String title, Widget page) => SettingsRow(
-      title: title,
-      trailing: const SettingsChevron(),
-      onTap: () => _push(context, page),
-    );
+    final connections = ref.watch(aiConnectionsProvider);
+    final locked = _locked(ref.watch(planProvider));
     return SettingsPage(
       title: l10n.aiSection,
+      children: connections.when(
+        skipLoadingOnRefresh: true,
+        loading: () => [
+          SettingsGroup(
+            children: [
+              SettingsRow(
+                title: l10n.aiConnected,
+                trailing: SettingsProgress(l10n.aiConnected),
+              ),
+            ],
+          ),
+        ],
+        error: (_, _) => [
+          SettingsGroup(
+            children: [
+              SettingsRow(
+                title: l10n.aiListFailed,
+                subtitle: l10n.retry,
+                onTap: () => ref.invalidate(aiConnectionsProvider),
+              ),
+            ],
+          ),
+        ],
+        data: (connections) => connections.isEmpty
+            ? [
+                SettingsGroup(
+                  children: [
+                    _claudeRow(l10n, locked),
+                    _chatGptRow(l10n, locked),
+                  ],
+                ),
+              ]
+            : _linked(l10n, connections, locked),
+      ),
+    );
+  }
+
+  List<Widget> _linked(
+    AppLocalizations l10n,
+    List<AiConnection> connections,
+    bool locked,
+  ) {
+    final more = [
+      if (!connections.any((one) => one.isClaude)) _claudeRow(l10n, locked),
+      if (!connections.any((one) => one.isChatGpt)) _chatGptRow(l10n, locked),
+    ];
+    final notes = ref.watch(aiNoteNamesProvider);
+    final sayings = notes.isEmpty
+        ? [l10n.aiSayMake, l10n.aiSayPick]
+        : [
+            l10n.aiSayMake,
+            l10n.aiSayAdd(notes.first),
+            l10n.aiSayFix(notes.elementAtOrNull(1) ?? notes.first),
+          ];
+    return [
+      if (_fresh) const _Fresh(),
+      SettingsGroup(
+        children: [
+          for (final one in connections)
+            _Connection(
+              one,
+              cutting: _cutting.contains(one.clientId),
+              onCut: () => _cut(one),
+            ),
+        ],
+      ),
+      if (!locked)
+        SettingsGroup(
+          header: l10n.aiSayHeader(connections.first.name),
+          children: [
+            for (final words in sayings)
+              SettingsRow(
+                title: words,
+                trailing: Builder(
+                  builder: (context) => Semantics(
+                    label: l10n.aiCopy,
+                    child: AppIcon(
+                      AppGlyph.copy,
+                      color: AppColors.of(context).muted,
+                    ),
+                  ),
+                ),
+                onTap: () => _copy(words),
+              ),
+          ],
+        ),
+      if (more.isNotEmpty) SettingsGroup(header: l10n.aiMore, children: more),
+    ];
+  }
+
+  Widget _claudeRow(AppLocalizations l10n, bool locked) => SettingsRow(
+    title: 'Claude',
+    subtitle: l10n.aiPickClaudeNote,
+    trailing: const SettingsChevron(),
+    onTap: locked ? _offerPlus : _openClaude,
+  );
+
+  Widget _chatGptRow(AppLocalizations l10n, bool locked) => SettingsRow(
+    title: 'ChatGPT',
+    subtitle: l10n.aiPickChatGptNote,
+    trailing: const SettingsChevron(),
+    onTap: locked
+        ? _offerPlus
+        : () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const _ComputerPage()),
+          ),
+  );
+
+  Future<void> _openClaude() async {
+    setState(() => _fresh = false);
+    final connected = await Navigator.of(context)
+        .push(MaterialPageRoute<bool>(builder: (_) => const ClaudePage()));
+    if (!mounted) return;
+    ref.invalidate(aiConnectionsProvider);
+    setState(() => _fresh = connected ?? false);
+  }
+
+  Future<void> _offerPlus() async {
+    final l10n = AppLocalizations.of(context);
+    final offer = ref.read(purchaseOfferProvider);
+    final asked = await showMascotDialog(
+      context,
+      title: l10n.aiPlusTitle,
+      line: l10n.aiPlusLine,
+      action: offer == null ? null : l10n.aiPlusAction,
+    );
+    if (asked && mounted) await offer?.call(context);
+  }
+
+  Future<void> _copy(String words) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final copied = AppLocalizations.of(context).aiCopied;
+    await Clipboard.setData(ClipboardData(text: words));
+    messenger.showSnackBar(AppNotice(copied));
+  }
+
+  Future<void> _cut(AiConnection one) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showAppConfirm(
+      context,
+      title: l10n.aiCutTitle(one.name),
+      consequence: l10n.aiCutWhere(one.name),
+      confirmLabel: l10n.aiCutConfirm,
+    );
+    if (!confirmed || !mounted) return;
+    setState(() {
+      _fresh = false;
+      _cutting.add(one.clientId);
+    });
+    try {
+      await ref.read(aiConnectionsServerProvider).revoke(one.clientId);
+      if (mounted) ref.invalidate(aiConnectionsProvider);
+    } on Exception {
+      messenger.showSnackBar(AppNotice(l10n.aiCutFailed));
+    } finally {
+      if (mounted) setState(() => _cutting.remove(one.clientId));
+    }
+  }
+}
+
+/// That a connection was just made, said as it comes.
+class _Fresh extends StatelessWidget {
+  const _Fresh();
+
+  static const _mark = 56.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final words = AppLocalizations.of(context).aiClaudeLinked;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.s16,
+        AppSpace.s8,
+        AppSpace.s16,
+        AppSpace.s24,
+      ),
+      child: Column(
+        spacing: AppSpace.s12,
+        children: [
+          Container(
+            width: _mark,
+            height: _mark,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: colors.primary,
+              shape: BoxShape.circle,
+            ),
+            child: AppIcon(
+              AppGlyph.check,
+              size: AppSpace.s28,
+              color: colors.onPrimary,
+            ),
+          ),
+          Semantics(
+            header: true,
+            liveRegion: true,
+            child: Text(
+              keepWords(words),
+              semanticsLabel: words,
+              textAlign: TextAlign.center,
+              style: AppType.wholeFront.copyWith(color: colors.ink),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A connection: its name, the day it was made and "끊기".
+class _Connection extends StatelessWidget {
+  const _Connection(this.one, {required this.cutting, required this.onCut});
+
+  final AiConnection one;
+  final bool cutting;
+  final VoidCallback onCut;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = AppColors.of(context);
+    final since = l10n.aiConnectedOn(one.grantedAt);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.s16,
+        AppSpace.s12,
+        AppSpace.s4,
+        AppSpace.s12,
+      ),
+      // "끊기" goes under the name and day where one line does not hold both.
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AppSpace.s8,
+          children: [
+            MergeSemantics(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    keepWords(one.name),
+                    semanticsLabel: one.name,
+                    style: AppType.settingsRow.copyWith(color: colors.ink),
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: AppSpace.s4,
+                    children: [
+                      AppIcon(
+                        AppGlyph.check,
+                        size: AppSize.settingsChevron,
+                        color: colors.know,
+                      ),
+                      Flexible(
+                        child: Text(
+                          keepWords(since),
+                          semanticsLabel: since,
+                          style: AppType.settingsNote.copyWith(
+                            color: colors.know,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            if (cutting)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.s12),
+                child: SettingsProgress(l10n.aiCutConfirm),
+              )
+            else
+              Semantics(
+                container: true,
+                button: true,
+                label: l10n.aiCutNamed(one.name),
+                onTap: onCut,
+                excludeSemantics: true,
+                child: AppButton(
+                  label: l10n.aiCut,
+                  variant: AppButtonVariant.destructive,
+                  size: AppButtonSize.settings,
+                  onPressed: onCut,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// ChatGPT is connected from a computer: the address to open there.
+class _ComputerPage extends StatelessWidget {
+  const _ComputerPage();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final shown = webAppUrl.substring('https://'.length);
+    return SettingsPage(
+      title: l10n.aiConnectTitle('ChatGPT'),
       children: [
         SettingsGroup(
-          note: l10n.aiNote,
           children: [
-            SettingsRow(
-              title: l10n.aiServerAddress,
-              subtitle: mcpServerUrl,
-              trailing: Builder(
-                builder: (context) =>
-                    AppIcon(AppGlyph.copy, color: AppColors.of(context).muted),
-              ),
-              onTap: () => _copy(context, l10n),
-            ),
-            how(l10n.aiClaudeTitle, const _ClaudePage()),
-            how(
-              l10n.aiChatGptTitle,
-              _HowPage(
-                title: l10n.aiChatGptTitle,
-                children: [_Words(l10n.aiChatGptHow)],
+            Padding(
+              padding: const EdgeInsets.all(AppSpace.s16),
+              child: Builder(
+                builder: (context) {
+                  final colors = AppColors.of(context);
+                  Widget text(String words, TextStyle style, Color color) =>
+                      Text(
+                        keepWords(words),
+                        semanticsLabel: words,
+                        style: style.copyWith(color: color),
+                      );
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: text(
+                          l10n.aiComputerTitle,
+                          AppType.bodyStrong,
+                          colors.ink,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpace.s4),
+                      text(
+                        l10n.aiComputerHow,
+                        AppType.settingsNote,
+                        colors.muted,
+                      ),
+                      const SizedBox(height: AppSpace.s12),
+                      AiAddress(shown),
+                      const SizedBox(height: AppSpace.s16),
+                      AppButton(
+                        label: l10n.aiCopyAddress,
+                        variant: AppButtonVariant.plainPrimary,
+                        size: AppButtonSize.settings,
+                        onPressed: () => copyAddress(context, webAppUrl),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ],
@@ -103,80 +430,4 @@ class AiConnectionPage extends StatelessWidget {
       ],
     );
   }
-
-  Future<void> _copy(BuildContext context, AppLocalizations l10n) async {
-    final messenger = ScaffoldMessenger.of(context);
-    await Clipboard.setData(ClipboardData(text: mcpServerUrl));
-    messenger.showSnackBar(AppNotice(l10n.aiServerCopied));
-  }
-}
-
-/// How to add the server in Claude: a button that opens its add-connector
-/// window filled in, and under it the steps to add it by hand.
-class _ClaudePage extends ConsumerWidget {
-  const _ClaudePage();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    return _HowPage(
-      title: l10n.aiClaudeTitle,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpace.s16,
-            AppSpace.s16,
-            AppSpace.s16,
-            0,
-          ),
-          child: AppButton(
-            label: l10n.aiClaudeConnect,
-            onPressed: () => openLegalLink(context, ref, claudeConnectUrl),
-          ),
-        ),
-        _Words(l10n.aiClaudeConfirm),
-        _Words('${l10n.aiClaudeByHand}\n${l10n.aiClaudeHow}'),
-      ],
-    );
-  }
-}
-
-/// One AI's page: [children] in one group.
-class _HowPage extends StatelessWidget {
-  const _HowPage({required this.title, required this.children});
-
-  final String title;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => SettingsPage(
-    title: title,
-    children: [
-      SettingsGroup(
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: children,
-          ),
-        ],
-      ),
-    ],
-  );
-}
-
-/// Sentences of how to add the server, a line each.
-class _Words extends StatelessWidget {
-  const _Words(this.words);
-
-  final String words;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(AppSpace.s16),
-    child: Text(
-      keepWords(words),
-      semanticsLabel: words,
-      style: AppType.settingsRow.copyWith(color: AppColors.of(context).ink),
-    ),
-  );
 }

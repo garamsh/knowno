@@ -4008,59 +4008,353 @@ abstract class AppLocalizations {
   /// **'AI 연결'**
   String get aiSection;
 
-  /// Row of the AI connection group: the MCP server's address.
-  ///
-  /// In ko, this message translates to:
-  /// **'서버 주소'**
-  String get aiServerAddress;
-
-  /// Snack bar after the address was copied.
-  ///
-  /// In ko, this message translates to:
-  /// **'서버 주소를 복사했어요'**
-  String get aiServerCopied;
-
   /// The AI connection group's one row on the free plan; a tap opens the Plus page.
   ///
   /// In ko, this message translates to:
   /// **'플러스 전용'**
   String get aiLocked;
 
+  /// What the connections' list is called while it is read.
+  ///
+  /// In ko, this message translates to:
+  /// **'연결한 AI'**
+  String get aiConnected;
+
+  /// The connections could not be read; a tap reads them again.
+  ///
+  /// In ko, this message translates to:
+  /// **'연결 목록을 불러오지 못했어요'**
+  String get aiListFailed;
+
+  /// Under Claude where an AI is chosen.
+  ///
+  /// In ko, this message translates to:
+  /// **'Claude 무료 요금제로도 연결할 수 있어요'**
+  String get aiPickClaudeNote;
+
+  /// Under ChatGPT where an AI is chosen.
+  ///
+  /// In ko, this message translates to:
+  /// **'컴퓨터에서 연결할 수 있어요'**
+  String get aiPickChatGptNote;
+
+  /// The card shown to a free account that chooses an AI.
+  ///
+  /// In ko, this message translates to:
+  /// **'AI로 카드를 만들어 볼까요?'**
+  String get aiPlusTitle;
+
+  /// Under that title.
+  ///
+  /// In ko, this message translates to:
+  /// **'플러스를 구독하면 쓸 수 있어요'**
+  String get aiPlusLine;
+
+  /// The button on that card that opens the Plus page.
+  ///
+  /// In ko, this message translates to:
+  /// **'플러스 알아보기'**
+  String get aiPlusAction;
+
+  /// Title of one AI's page.
+  ///
+  /// In ko, this message translates to:
+  /// **'{ai} 연결'**
+  String aiConnectTitle(String ai);
+
+  /// Over the things to press in Claude's window.
+  ///
+  /// In ko, this message translates to:
+  /// **'누르면 Claude에서 확인 창이 열려요'**
+  String get aiClaudeWindow;
+
+  /// A step; what is between ** is Claude's button, in bold.
+  ///
+  /// In ko, this message translates to:
+  /// **'주소를 확인하고 **계속**을 눌러요'**
+  String get aiStepCheckAddress;
+
+  /// Under the drawing of the filled-in window.
+  ///
+  /// In ko, this message translates to:
+  /// **'링크로 채운 주소라는 확인 안내가 함께 나와요'**
+  String get aiFilledNote;
+
+  /// A step in Claude; ** marks bold.
+  ///
+  /// In ko, this message translates to:
+  /// **'**확인 후 추가**를 눌러요'**
+  String get aiStepConfirmAdd;
+
+  /// A step in Claude; ** marks bold.
+  ///
+  /// In ko, this message translates to:
+  /// **'**연결**을 누르고 알아몰라로 로그인해요'**
+  String get aiStepSignIn;
+
+  /// A step on knowno's consent screen; ** marks bold.
+  ///
+  /// In ko, this message translates to:
+  /// **'알아몰라에서 **연결**을 한 번 더 눌러요'**
+  String get aiStepOnceMore;
+
+  /// After a check that found no connection.
+  ///
+  /// In ko, this message translates to:
+  /// **'아직 연결되지 않았어요. 마지막 연결까지 눌렀는지 봐 주세요'**
+  String get aiNotYet;
+
+  /// Under aiNotYet: Claude refuses to add what it already holds.
+  ///
+  /// In ko, this message translates to:
+  /// **'이미 추가했다면 Claude의 플러그인 화면에서 알아몰라의 **연결**을 눌러요'**
+  String get aiAlreadyAdded;
+
+  /// Reads the connections again.
+  ///
+  /// In ko, this message translates to:
+  /// **'연결 확인'**
+  String get aiCheck;
+
+  /// Opens the filled-in window again.
+  ///
+  /// In ko, this message translates to:
+  /// **'Claude 다시 열기'**
+  String get aiReopenClaude;
+
+  /// Link to the steps by hand.
+  ///
+  /// In ko, this message translates to:
+  /// **'창이 안 열리면 직접 추가하기'**
+  String get aiByHandLink;
+
+  /// Title of the steps by hand.
+  ///
+  /// In ko, this message translates to:
+  /// **'직접 추가하기'**
+  String get aiByHandTitle;
+
+  /// First step by hand.
+  ///
+  /// In ko, this message translates to:
+  /// **'주소 복사하기'**
+  String get aiCopyStep;
+
+  /// Button that copies an address.
+  ///
+  /// In ko, this message translates to:
+  /// **'주소 복사'**
+  String get aiCopyAddress;
+
+  /// Snack bar after an address was copied.
+  ///
+  /// In ko, this message translates to:
+  /// **'주소를 복사했어요'**
+  String get aiAddressCopied;
+
+  /// Second step by hand.
+  ///
+  /// In ko, this message translates to:
+  /// **'Claude에 추가하기'**
+  String get aiAddStep;
+
+  /// ** marks Claude's words, in bold.
+  ///
+  /// In ko, this message translates to:
+  /// **'오른쪽 위 **추가**에서 **커스텀 커넥터 추가**를 골라요'**
+  String get aiMenuPick;
+
+  /// ** marks Claude's words, in bold.
+  ///
+  /// In ko, this message translates to:
+  /// **'**서버 URL** 칸에 주소를 붙여 넣고 **계속**을 눌러요'**
+  String get aiPaste;
+
+  /// Under the drawing of the window opened by hand.
+  ///
+  /// In ko, this message translates to:
+  /// **'직접 추가하는 커넥터에는 노란 확인 안내가 나와요'**
+  String get aiWarningNote;
+
+  /// Opens Claude's connectors.
+  ///
+  /// In ko, this message translates to:
+  /// **'Claude 열기'**
+  String get aiOpenClaude;
+
+  /// Under that button on a phone.
+  ///
+  /// In ko, this message translates to:
+  /// **'안 보이면 컴퓨터에서 추가해 주세요'**
+  String get aiIfMissing;
+
+  /// Third step by hand.
+  ///
+  /// In ko, this message translates to:
+  /// **'알아몰라로 로그인하기'**
+  String get aiLoginStep;
+
+  /// ** marks bold.
+  ///
+  /// In ko, this message translates to:
+  /// **'Claude에서 **연결**을 누르고 로그인해요'**
+  String get aiLoginConnect;
+
+  /// Claude's field label, in a drawing.
+  ///
+  /// In ko, this message translates to:
+  /// **'서버 URL'**
+  String get aiPictureServerUrl;
+
+  /// Claude's button, in a drawing.
+  ///
+  /// In ko, this message translates to:
+  /// **'계속'**
+  String get aiPictureContinue;
+
+  /// Claude's button, in a drawing.
+  ///
+  /// In ko, this message translates to:
+  /// **'연결'**
+  String get aiPictureConnect;
+
+  /// Claude's words, in a drawing.
+  ///
+  /// In ko, this message translates to:
+  /// **'연결되지 않음'**
+  String get aiPictureNotConnected;
+
+  /// Claude's button, in a drawing.
+  ///
+  /// In ko, this message translates to:
+  /// **'추가'**
+  String get aiPictureAdd;
+
+  /// Claude's menu entry, in a drawing.
+  ///
+  /// In ko, this message translates to:
+  /// **'플러그인 업로드'**
+  String get aiPictureUpload;
+
+  /// Claude's menu entry, in a drawing.
+  ///
+  /// In ko, this message translates to:
+  /// **'커스텀 커넥터 추가'**
+  String get aiPictureCustom;
+
+  /// ChatGPT's page on a phone.
+  ///
+  /// In ko, this message translates to:
+  /// **'컴퓨터에서 연결해 주세요'**
+  String get aiComputerTitle;
+
+  /// Under that title.
+  ///
+  /// In ko, this message translates to:
+  /// **'아래 주소에 들어가 설정에서 AI 연결을 열어요'**
+  String get aiComputerHow;
+
+  /// Said once Claude's connection is found.
+  ///
+  /// In ko, this message translates to:
+  /// **'Claude와 연결됐어요'**
+  String get aiClaudeLinked;
+
+  /// Under a connection's name.
+  ///
+  /// In ko, this message translates to:
+  /// **'{date}에 연결했어요'**
+  String aiConnectedOn(DateTime date);
+
+  /// Button at the end of a connection.
+  ///
+  /// In ko, this message translates to:
+  /// **'끊기'**
+  String get aiCut;
+
+  /// What a screen reader calls that button.
+  ///
+  /// In ko, this message translates to:
+  /// **'{name} 연결 끊기'**
+  String aiCutNamed(String name);
+
+  /// Title of the sheet asking before a connection is cut.
+  ///
+  /// In ko, this message translates to:
+  /// **'{name} 연결을 끊을까요?'**
+  String aiCutTitle(String name);
+
+  /// Body of that sheet.
+  ///
+  /// In ko, this message translates to:
+  /// **'{name}의 커넥터에서도 알아몰라를 지워 주세요'**
+  String aiCutWhere(String name);
+
+  /// The sheet's destructive button.
+  ///
+  /// In ko, this message translates to:
+  /// **'연결 끊기'**
+  String get aiCutConfirm;
+
+  /// Snack bar where cutting failed.
+  ///
+  /// In ko, this message translates to:
+  /// **'연결을 끊지 못했어요. 다시 시도해 주세요.'**
+  String get aiCutFailed;
+
+  /// Over the things to say.
+  ///
+  /// In ko, this message translates to:
+  /// **'{name}에서 이렇게 말해 보세요'**
+  String aiSayHeader(String name);
+
+  /// A thing to say to the AI.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 내용으로 카드 만들어 줘'**
+  String get aiSayMake;
+
+  /// A thing to say, with no notes yet.
+  ///
+  /// In ko, this message translates to:
+  /// **'이 글에서 외울 것만 카드로 만들어 줘'**
+  String get aiSayPick;
+
+  /// A thing to say, about one of the user's notes.
+  ///
+  /// In ko, this message translates to:
+  /// **'{note} 노트에 카드를 더해 줘'**
+  String aiSayAdd(String note);
+
+  /// A thing to say, about one of the user's notes.
+  ///
+  /// In ko, this message translates to:
+  /// **'{note} 노트에서 틀린 곳을 고쳐 줘'**
+  String aiSayFix(String note);
+
+  /// What a screen reader says of the mark that copies.
+  ///
+  /// In ko, this message translates to:
+  /// **'복사'**
+  String get aiCopy;
+
+  /// Snack bar after a thing to say was copied.
+  ///
+  /// In ko, this message translates to:
+  /// **'복사했어요'**
+  String get aiCopied;
+
+  /// Over the AIs not connected yet.
+  ///
+  /// In ko, this message translates to:
+  /// **'더 연결하기'**
+  String get aiMore;
+
   /// The button that opens Claude's add-connector window.
   ///
   /// In ko, this message translates to:
   /// **'Claude에 연결하기'**
   String get aiClaudeConnect;
-
-  /// Under that button: what to do in the window.
-  ///
-  /// In ko, this message translates to:
-  /// **'확인 창에서 계속, 확인 후 추가를 차례로 눌러요. 그다음 연결을 누르고 알아몰라로 로그인해요.'**
-  String get aiClaudeConfirm;
-
-  /// Heading of the steps to add the server by hand.
-  ///
-  /// In ko, this message translates to:
-  /// **'직접 추가하려면'**
-  String get aiClaudeByHand;
-
-  /// How to add the server in Claude.
-  ///
-  /// In ko, this message translates to:
-  /// **'claude.ai/customize/connectors를 열고 오른쪽 위 추가에서 커스텀 커넥터 추가를 골라요.\n서버 URL 칸에 서버 주소를 붙여 넣고 계속을 눌러요.\n직접 추가하는 커넥터에는 확인 안내가 나와요.\n확인 후 추가를 눌러요.\n추가한 뒤 연결을 누르고 알아몰라로 로그인해요.'**
-  String get aiClaudeHow;
-
-  /// How to add the server in ChatGPT.
-  ///
-  /// In ko, this message translates to:
-  /// **'컴퓨터에서만 연결할 수 있어요.\nchatgpt.com/plugins의 더하기에서 Add custom MCP server를 골라요.\n이름을 적고 Server URL 칸에 서버 주소를 붙여 넣은 뒤, 확인란에 체크하고 Create as a plugin을 눌러요.\nContinue to 알아몰라를 누르고 로그인해요.\n알아몰라에서 연결을 눌러요.'**
-  String get aiChatGptHow;
-
-  /// Note under the AI connection group.
-  ///
-  /// In ko, this message translates to:
-  /// **'연결한 AI는 노트와 카드를 읽고, 추가하고, 고치고, 지울 수 있어요. 연결할 수 있는 AI의 수와 기능은 각 서비스의 요금제에 따라 달라요.'**
-  String get aiNote;
 
   /// The analysis screen.
   ///
@@ -5039,18 +5333,6 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'{date}까지'**
   String planUntil(DateTime date);
-
-  /// AI 연결's row, and the title of the page it opens.
-  ///
-  /// In ko, this message translates to:
-  /// **'Claude에 연결하는 방법'**
-  String get aiClaudeTitle;
-
-  /// AI 연결's row, and the title of the page it opens.
-  ///
-  /// In ko, this message translates to:
-  /// **'ChatGPT에 연결하는 방법'**
-  String get aiChatGptTitle;
 
   /// 학습's row that opens the conversation kept from before.
   ///
