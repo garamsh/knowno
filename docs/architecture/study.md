@@ -28,7 +28,8 @@ The `study` domain: studying one or more decks, scheduling their cards for revie
 ### Picked study time
 
 - `StudyRepository.studyTimeChoice` gives the daily study minutes the user picked, null while none is, and `saveStudyTimeChoice` stores a pick ([ADR 0377](adr/0377-keep-the-daily-study-time-a-user-picks-in-its-own-table-apart-from-the-study-settings-older-builds-write.md)). They are apart from `dailyMinutes`.
-- Neither the day's goal nor a screen reads them yet.
+- The day's goal does not read them yet; the shell's sheet does ([`home.md`](home.md)).
+- `time_asked.dart`'s `timeAsked` and `keepTimeAsked` keep, on the device and for each account, which change of the time was asked about.
 
 ### Exam mode
 

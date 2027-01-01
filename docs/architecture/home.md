@@ -17,6 +17,7 @@ The app's `home/` shell: the signed-in screens that show more than one domain or
   - `add_card_sheet.dart` — "카드 추가"'s sheet of ways to add a card;
   - `open_exam.dart` — `openExam`, which opens exam mode's sheet over the menu, or, for an account without 플러스, `design/`'s `showMascotDialog` with the way to 플러스;
   - `exam_row.dart`, `exam_sheet.dart` and `exam_dates.dart` — the 노트 tab's exam row, the sheet, and the month of days it picks the date from; `exam_days.dart`, the study day it is and the days left to the exam;
+  - `goal_chip.dart`, `open_study_time.dart`, `study_time_sheet.dart`, `study_time_steps.dart`, `study_time_ask.dart` and `study_time_row.dart` — the daily study time's chip on 홈, its sheet and the stops of − and +, the ask to change it, and 학습's row;
   - `above_menu.dart` — `aboveMenu`, the context whose navigator shows a screen or sheet over the menu, and `RaisedIconButton`, the top bars' buttons of an icon alone, 48 square on the `field` radius;
   - `open_assistant.dart` — `openAssistant`, which opens `assistant`'s chat over the menu, and gives it the callback that opens a note it added: a sync, then `DeckScreen`, over the chat;
   - `past_conversation.dart` — `PastConversationRow`, 학습's way to the conversation the device keeps;
@@ -31,6 +32,16 @@ The app's `home/` shell: the signed-in screens that show more than one domain or
 - The sheet asks for the date first, from the day after today to two years on, showing only the calendar while it does; then the decks, and what the exam asks of a day, from `examProvider`'s `previewExam`. With no card among the chosen decks there is nothing to say and the button is disabled. The plan stays over the button, and scrolls with the sheet's content once the text is too large for both. A read of the plan or a write that fails says why in `study`'s `describeStudyFailure`, and leaves the sheet open.
 - 홈 says the days left under the time, and on a screen shorter than `AppSize.shortScreen` on the time's line, so the study button keeps its place.
 - The counts, the reads and the writes are `study`'s ([`study.md`](study.md)); the account's plan is `account`'s `planLockedProvider`.
+
+### Daily study time
+
+- What the time is, what a day of it holds and when a change is proposed are `study`'s ([`study.md`](study.md), [ADR 0377](adr/0377-keep-the-daily-study-time-a-user-picks-in-its-own-table-apart-from-the-study-settings-older-builds-write.md)); this section is where the shell draws it.
+- Nothing of it shows while the day's progress holds no `DayTime`, which is so for an account exam mode is not open to.
+- Where it holds one, 홈's "오늘의 목표" before the goal is reached is a chip that opens the sheet, and 설정 > 학습 has the row "하루 학습 시간" over it.
+- The line under the goal says "약 " and the time in hours and minutes. On a day the reviews make longer than the picked time, before the first answer, it says there are many to review, broken after the comma where it takes two lines.
+- The sheet holds the time between − and +, which step by 5 minutes up to an hour, by 30 up to three and by an hour beyond, and go on while held; the quick times; and the time typed in place of the large figure, taken to the nearest stop. Under them are what a day of the time holds, from `timePreviewOf`, and on a day already answered that the time counts from tomorrow. Only "저장" stores it, and a save that fails says why and keeps what was picked. "시험에 맞추기" closes the sheet for the exam mode's, opened as the 노트 tab opens it.
+- While an exam is on the sheet says the days left and the exam's cards a day in the time's place, with no "저장". "시간으로 맞추기" asks once, in the same sheet, whether to turn exam mode off.
+- A proposed change is asked in a sheet over 홈 alone, and not over another sheet or screen. Showing it counts as asking: the device keeps, for each account, that it asked for a longer time and for a shorter one apart.
 
 ### Composition
 
@@ -108,6 +119,8 @@ The app's `home/` shell: the signed-in screens that show more than one domain or
 - The sharing tests drive the 노트 tab and the deck screen through `app/test/sharing/sharing_app.dart` the same way, the browse screen from the 노트 tab's ⋯ ([`sharing.md`](sharing.md)).
 - `app/test/home/deck_screen_title_test.dart` lays the deck screen out in the bundled fonts on a 390 wide phone, in Korean, at text scale 1.0 and 3.12: a long name in two lines beside the back button, ending before the buttons, and read whole; and at 3.12 "영단어 기본" wrapping only at its space.
 - `app/test/home/rows_read_test.dart` counts the rows the local database hands the app over four notes of 530 cards, half of them studied: at most 6 a card on starting, 4 for each of its own cards on opening a note, and 3 a card on going back to the 노트 tab. Rows and not time, so the result is the same on every machine; a read added on purpose raises its limit.
+- `app/test/home/study_time_sheet_test.dart` drives the sheet: the steps, the quick times, typing, what a day holds, a save and one that fails, the exam in the time's place, the keyboard, and its layout on small screens and at large text.
+- `app/test/home/study_time_open_test.dart` drives the sheet and the ask over the real stored choice: asked once for each way and each account, not over an open sheet, and nothing on 홈 where exam mode is not open.
 - `app/test/home/goal_day_test.dart` steps 홈 through a day first seen met, from where it was last shown, and checks that nothing moves a second time, under reduce motion, for a day not met or gone by, while 홈 is not seen, and that one account's record is not another's.
 - `app/test/home/exam_mode_test.dart` drives exam mode over a stand-in for its counts and writes: nothing of it while it is not open or with no deck, the sheet turning it on, saving and turning it off, the deck menu choosing its deck, the popup without 플러스, 홈's line on a tall and a short screen, and the calendar read and picked by keyboard. `home_fit_test.dart` lays 홈 out with an exam on too.
 - `app/test/home/home_fit_test.dart` lays 홈 out in the bundled fonts on phones 568, 640, 667, 844 and 932 high with their insets, at text scale 1.0 and 3.12, today with 481 cards over four notes on a 19-day streak, in a backlog, done, at rest, with no card and before the first note (`app/test/home/hero_states.dart`): the sky from the screen's top, the mascot under the sky's words, at 68 up to 640 high and 140 above, over the streak and the action, overlapping neither; at text scale 1.0 nothing to scroll, the sky about 58% of the screen and the action's edge whole above the tab bar; at 3.12 the page scrolling, and the action, scrolled to, whole with its edge.
