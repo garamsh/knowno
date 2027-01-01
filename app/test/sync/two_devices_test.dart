@@ -9,6 +9,7 @@ import 'dart:io';
 import 'package:drift/drift.dart' show Value;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:knowno/account/account.dart';
 import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
@@ -29,6 +30,24 @@ const _keyVariable = 'KNOWNO_SYNC_TEST_KEY';
 const _dbVariable = 'KNOWNO_SYNC_TEST_DB_CONTAINER';
 
 List<Content> _text(String text) => [TextContent(text)];
+
+/// Runs [beforePost] ahead of each POST the client sends, with the table or
+/// function it names: every row a sync run pushes goes in one.
+class _Interleaved extends http.BaseClient {
+  final _inner = http.Client();
+  Future<void> Function(String table)? beforePost;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    if (request.method == 'POST') {
+      await beforePost?.call(request.url.pathSegments.last);
+    }
+    return _inner.send(request);
+  }
+
+  @override
+  void close() => _inner.close();
+}
 
 void main() {
   final url = Platform.environment[_urlVariable];
@@ -92,6 +111,43 @@ void main() {
     await a.sync(account);
     await b.sync(account);
     return deck;
+  }
+
+  /// Runs [sql] in the stack's database as its owner, and returns its output.
+  Future<String> psql(String sql) async {
+    final result = await Process.run('docker', [
+      'exec',
+      db!,
+      'psql',
+      '-U',
+      'postgres',
+      '-d',
+      'postgres',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-Atc',
+      sql,
+    ]);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    return (result.stdout as String).trim();
+  }
+
+  /// A third device on the account, whose requests pass through [requests].
+  Future<Device> phoneThrough(_Interleaved requests) async {
+    final client = SupabaseClient(
+      url!,
+      key!,
+      authOptions: const AuthClientOptions(authFlowType: AuthFlowType.implicit),
+      httpClient: requests,
+    );
+    clients.add(client);
+    await client.auth.signInWithPassword(
+      email: email,
+      password: 'two-devices-password',
+    );
+    final phone = Device('phone', SupabaseSyncServer(client), scheduler);
+    addTearDown(phone.close);
+    return phone;
   }
 
   Future<Card> addCard(Device device, Deck deck, String front) async {
@@ -225,6 +281,90 @@ void main() {
     expect(await a.deckNames(), isEmpty);
     expect(await b.deckNames(), isEmpty);
   }, skip: skip);
+
+  for (final target in ['card', 'deck']) {
+    test('a $target deleted on another device between a run\'s pull and its '
+        'push stays deleted', () async {
+      final deck = await shared();
+      final gone = await addCard(a, deck, 'chat');
+      await a.sync(account);
+      final between = _Interleaved();
+      final phone = await phoneThrough(between);
+      await phone.sync(account);
+      phone.now = phone.now.add(const Duration(minutes: 2));
+      await phone.deck.renameDeck(deck.id, 'Edited on the phone');
+      await phone.deck.editCard(
+        gone,
+        front: _text('edited on the phone'),
+        back: _text('back'),
+        allowDuplicate: true,
+      );
+      // A card of another note in the same request, which the server takes.
+      final other = await phone.deck.createDeck('German');
+      await addCard(phone, other, 'Katze');
+      await phone.answer(gone.id, 'good');
+
+      var deleted = false;
+      between.beforePost = (table) async {
+        if (deleted || (table != 'decks' && table != 'cards')) return;
+        a.now = a.now.add(const Duration(minutes: 1));
+        if (target == 'card') {
+          await a.deck.deleteCard(gone.id);
+        } else {
+          await a.deck.deleteDeck(deck.id);
+        }
+        await a.sync(account);
+        deleted = true;
+      };
+      expect(await phone.synchronizer.run(account), isTrue);
+      expect(deleted, isTrue);
+      expect(await phone.store.unsyncedDecks(), isEmpty);
+      expect(await phone.store.unsyncedCards(), isEmpty);
+      expect(await phone.store.unsyncedReviews(), isEmpty);
+      expect(
+        await psql(
+          'select deleted_at is not null from public.cards '
+          "where id = '${gone.id.value}'",
+        ),
+        't',
+      );
+      expect(
+        await psql(
+          'select deleted_at is not null from public.decks '
+          "where id = '${deck.id.value}'",
+        ),
+        target == 'deck' ? 't' : 'f',
+      );
+      expect(
+        await psql(
+          'select count(*) from public.reviews '
+          "where card_id = '${gone.id.value}'",
+        ),
+        '1',
+      );
+
+      await phone.sync(account);
+      await a.sync(account);
+      for (final device in [a, phone]) {
+        final names = await device.deckNames();
+        if (target == 'deck') {
+          expect(names, ['German'], reason: device.name);
+        } else {
+          expect(
+            await device.deck.listCards(deck.id),
+            isEmpty,
+            reason: device.name,
+          );
+        }
+        expect(
+          (await device.deck.listCards(other.id))
+              .map((c) => plainText(c.front)),
+          ['Katze'],
+          reason: device.name,
+        );
+      }
+    }, skip: skip);
+  }
 
   test('reviews made offline on both converge, with each card state the '
       'engine fold of the union', () async {
@@ -365,25 +505,6 @@ void main() {
       );
     }
   }, skip: skip);
-
-  /// Runs [sql] in the stack's database as its owner, and returns its output.
-  Future<String> psql(String sql) async {
-    final result = await Process.run('docker', [
-      'exec',
-      db!,
-      'psql',
-      '-U',
-      'postgres',
-      '-d',
-      'postgres',
-      '-v',
-      'ON_ERROR_STOP=1',
-      '-Atc',
-      sql,
-    ]);
-    expect(result.exitCode, 0, reason: '${result.stderr}');
-    return (result.stdout as String).trim();
-  }
 
   test('the model the server moves the account to, and back, reaches both '
       'devices, which hold and push the same memories under it and keep '
