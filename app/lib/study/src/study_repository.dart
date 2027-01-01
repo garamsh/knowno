@@ -350,6 +350,29 @@ class StudyRepository {
     return row?.dailyMinutes;
   });
 
+  /// The daily study minutes the user picked, on any device; null while none
+  /// was picked. Apart from [dailyMinutes], which older builds set.
+  Future<int?> studyTimeChoice() => _read(() async {
+    final row = await _db.select(_db.studyTimeChoices).getSingleOrNull();
+    return row?.minutes;
+  });
+
+  /// Stores [minutes] as the picked daily study time, picked [at], for sync to
+  /// push. A failed write throws [StudyStorageFailure].
+  Future<void> saveStudyTimeChoice(int minutes, {required DateTime at}) =>
+      _read(
+        () => _db
+            .into(_db.studyTimeChoices)
+            .insertOnConflictUpdate(
+              StudyTimeChoiceRow(
+                id: 0,
+                minutes: minutes,
+                updatedAt: at,
+                dirty: true,
+              ),
+            ),
+      );
+
   /// Settles the study days before the one holding [now] ([settlePastGoals]),
   /// ahead of the day's first answer, which changes what they are counted from.
   Future<void> settleGoals(DateTime now, UtcOffsetAt offsetAt) =>

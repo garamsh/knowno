@@ -203,6 +203,7 @@ Widget composeApp(
         database.cardMemories,
         database.studySettings,
         database.exams,
+        database.studyTimeChoices,
         database.mediaUploads,
         database.mediaDeletions,
       ]),

@@ -45,6 +45,10 @@ The web's `study` feature: 홈, the study page and its session, the 분석 page,
 - Each queue constant in `queue.ts` equals `app/lib/study/src/queue.dart`'s of the same name, and `studyDayStartHour` equals the hour `public.study_day_start_hour()` returns in the latest migration defining it ([`server-study.md`](server-study.md)).
 - `web/src/features/study/stats.ts` and `study-time.ts` give the figures of the phone's `app/test/study/stats_test.dart` and `study_time_test.dart` on the same fixed histories, but for the mastered gain, which the web counts from four weeks back and the phone, since [ADR 0120](adr/0120-state-today-s-progress-once-put-every-study-button-in-its-card-name-the-record-plainly-and-draw-photo-import-s-bar-checks-and-moves-as-the-other-screens-do.md), from the chart's first week, until a web follow-up.
 
+### Picked study time
+
+- `readStudyTimeChoice` reads the daily study minutes the user picked, and `saveStudyTimeChoice` is the feature's action that stores a pick ([ADR 0377](adr/0377-keep-the-daily-study-time-a-user-picks-in-its-own-table-apart-from-the-study-settings-older-builds-write.md)). No page calls them yet.
+
 ### Exam
 
 - `readExam` and `readExamOpen` read the exam that is on and whether the mode is open; `saveExam`, `endExam` and `previewExam` are the feature's actions ([ADR 0372](adr/0372-keep-one-exam-a-user-and-count-its-days-from-the-cards-of-the-chosen-notes-alike-on-both-clients.md)). The plan comes from `account`'s `readMyPlan`.
