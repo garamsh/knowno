@@ -80,7 +80,9 @@ test("keeps 공부하기 whole above the tab bar on a small phone, with an exam'
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto("/");
   const start = page.getByRole("link", { name: "공부하기", exact: true });
-  const mascot = page.locator(".size-mascot-hero").filter({ visible: true });
+  // The drawing that moves: the still image the server draws is replaced by it once the page sees
+  // the mascot on screen, and one measured as it is replaced has no box.
+  const mascot = page.locator("svg.size-mascot-hero[data-motion]").filter({ visible: true });
   const tabs = page.getByRole("navigation", { name: "주 메뉴" }).filter({ visible: true });
   await expect(page.getByText(/시험까지 \d+일/)).toBeVisible();
 
