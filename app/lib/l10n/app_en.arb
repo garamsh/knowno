@@ -684,6 +684,7 @@
   "aiStepSignIn": "Press **Connect** and sign in to knowno",
   "aiStepOnceMore": "In knowno, press **Connect** once more",
   "aiNotYet": "Not connected yet. Check that you pressed the last Connect",
+  "aiAlreadyAdded": "If you added it already, press **Connect** for 알아몰라 on Claude's plugins screen",
   "aiCheck": "Check connection",
   "aiReopenClaude": "Open Claude again",
   "aiByHandLink": "Window didn't open? Add it yourself",

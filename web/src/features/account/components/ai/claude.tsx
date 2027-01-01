@@ -52,7 +52,7 @@ export function ClaudeConnect() {
             <Say>{words.onceMore}</Say>
           </Step>
         </ol>
-        {missed && <NotYet />}
+        {missed && <NotYet more={words.alreadyAdded} />}
         {opened ? (
           <>
             <button type="button" onClick={check} className={actClass}>
@@ -148,7 +148,7 @@ export function ClaudeByHand() {
             <SignInPicture />
           </div>
           <Say>{words.onceMore}</Say>
-          {missed && <NotYet />}
+          {missed && <NotYet more={words.alreadyAdded} />}
           <button type="button" onClick={check} className={`${actClass} mt-2`}>
             {words.check}
           </button>

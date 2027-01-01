@@ -14,11 +14,12 @@ const grantsUrl = `${supabaseUrl}/auth/v1/user/oauth/grants`;
 const serverUrl = "https://api.knowno.app/functions/v1/mcp";
 const listFailed = "연결 목록을 불러오지 못했어요";
 const notYet = "아직 연결되지 않았어요. 마지막 연결까지 눌렀는지 봐 주세요";
+const alreadyAdded = /이미 추가했다면 Claude의 플러그인 화면에서/;
 
 /** What the sign-in server lists and cuts: [names] in order, their ids `client-1` and on. */
 function grants(...names: string[]) {
   const held = names.map((name, index) => ({ id: `client-${String(index + 1)}`, name }));
-  const state = { held, down: false, cutDown: false };
+  const state = { held, down: false, cutDown: false, grantedAt: "2026-12-30T03:00:00Z" };
   server.use(
     http.get(grantsUrl, () =>
       state.down
@@ -27,7 +28,7 @@ function grants(...names: string[]) {
             state.held.map(({ id, name }) => ({
               client: { id, name, uri: "" },
               scopes: ["email"],
-              granted_at: "2026-12-30T03:00:00Z",
+              granted_at: state.grantedAt,
             })),
           ),
     ),
@@ -231,6 +232,24 @@ describe("connecting Claude", () => {
     expect(testRouter.replace).not.toHaveBeenCalled();
   });
 
+  it("counts a connection left from before only once granted again, saying what to try", async () => {
+    const state = grants("Claude");
+    const user = userEvent.setup();
+    await render(() => <ClaudeConnect />, {});
+    await user.click(link("Claude에 연결하기"));
+    expect(screen.queryByText(alreadyAdded)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "연결 확인" }));
+
+    expect(await screen.findByText(alreadyAdded)).toBeVisible();
+    expect(testRouter.replace).not.toHaveBeenCalled();
+    state.grantedAt = "2027-01-01T03:00:00Z";
+    await user.click(screen.getByRole("button", { name: "연결 확인" }));
+    await waitFor(() => {
+      expect(testRouter.replace).toHaveBeenCalledWith("/account/connect?connected=claude");
+    });
+  });
+
   it("adds by hand a step at a time, copying the whole address first", async () => {
     grants();
     const user = userEvent.setup();
@@ -273,6 +292,9 @@ describe("connecting ChatGPT", () => {
     const open = await screen.findByRole("link", { name: "ChatGPT 열기" });
     expect(open).toHaveAttribute("href", "https://chatgpt.com/plugins");
     await user.click(open);
+    await user.click(screen.getByRole("button", { name: "연결 확인" }));
+    expect(await screen.findByText(notYet)).toBeVisible();
+    expect(screen.queryByText(alreadyAdded)).not.toBeInTheDocument();
     state.held = [{ id: "client-1", name: "ChatGPT" }];
     await user.click(screen.getByRole("button", { name: "연결 확인" }));
 

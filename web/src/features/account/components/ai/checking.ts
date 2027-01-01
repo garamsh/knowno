@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import { isChatGpt, isClaude, useConnections } from "./grants";
+import { type Connection, isChatGpt, isClaude, readConnections, useConnections } from "./grants";
 import { words } from "./words";
 
 /**
@@ -13,8 +13,8 @@ import { words } from "./words";
 export function useChecking(ai: "Claude" | "ChatGPT", say: (words: string) => void) {
   const { connections, reload } = useConnections();
   const router = useRouter();
-  /** The clients connected before the AI was opened, or null until it is. */
-  const before = useRef<ReadonlySet<string> | null>(null);
+  /** What was connected before the AI was opened, null where the list could not be read then. */
+  const before = useRef<Promise<Connection[] | null>>(null);
   const [opened, setOpened] = useState(false);
   const [missed, setMissed] = useState(false);
 
@@ -25,9 +25,16 @@ export function useChecking(ai: "Claude" | "ChatGPT", say: (words: string) => vo
       say(words.listFailed);
       return;
     }
-    const known = before.current;
+    const known = await before.current;
     const its = ai === "Claude" ? isClaude : isChatGpt;
-    if (now.some((one) => its(one) || (known !== null && !known.has(one.clientId)))) {
+    // One that was there before counts only once it is granted again: removed in the AI alone, it
+    // stays in the list. With nothing to compare, the name alone counts.
+    const fresh = (one: Connection) => {
+      if (!known) return its(one);
+      const old = known.find(({ clientId }) => clientId === one.clientId);
+      return !old || Date.parse(one.grantedAt) > Date.parse(old.grantedAt);
+    };
+    if (now.some(fresh)) {
       router.replace(`/account/connect?connected=${ai.toLowerCase()}`);
     } else if (asked) {
       setMissed(true);
@@ -55,7 +62,7 @@ export function useChecking(ai: "Claude" | "ChatGPT", say: (words: string) => vo
     missed,
     /** Notes what is connected as the AI is opened. */
     open: () => {
-      if (connections) before.current ??= new Set(connections.map((one) => one.clientId));
+      before.current ??= connections ? Promise.resolve(connections) : readConnections();
       setOpened(true);
       setMissed(false);
     },

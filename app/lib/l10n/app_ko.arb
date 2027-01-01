@@ -1439,6 +1439,8 @@
   "@aiStepOnceMore": {"description": "A step on knowno's consent screen; ** marks bold."},
   "aiNotYet": "아직 연결되지 않았어요. 마지막 연결까지 눌렀는지 봐 주세요",
   "@aiNotYet": {"description": "After a check that found no connection."},
+  "aiAlreadyAdded": "이미 추가했다면 Claude의 플러그인 화면에서 알아몰라의 **연결**을 눌러요",
+  "@aiAlreadyAdded": {"description": "Under aiNotYet: Claude refuses to add what it already holds."},
   "aiCheck": "연결 확인",
   "@aiCheck": {"description": "Reads the connections again."},
   "aiReopenClaude": "Claude 다시 열기",

@@ -4110,6 +4110,12 @@ abstract class AppLocalizations {
   /// **'아직 연결되지 않았어요. 마지막 연결까지 눌렀는지 봐 주세요'**
   String get aiNotYet;
 
+  /// Under aiNotYet: Claude refuses to add what it already holds.
+  ///
+  /// In ko, this message translates to:
+  /// **'이미 추가했다면 Claude의 플러그인 화면에서 알아몰라의 **연결**을 눌러요'**
+  String get aiAlreadyAdded;
+
   /// Reads the connections again.
   ///
   /// In ko, this message translates to:

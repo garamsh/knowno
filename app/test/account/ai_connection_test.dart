@@ -165,9 +165,11 @@ void main() {
       await tap(tester, 'Claude에 연결하기');
       await comeBack(tester);
       expect(shownText(_notYet), findsNothing);
+      expect(shownTextContaining('이미 추가했다면'), findsNothing);
 
       await tap(tester, '연결 확인');
       expect(shownText(_notYet), findsOneWidget);
+      expect(shownTextContaining('이미 추가했다면'), findsOneWidget);
       expect(shownText('Claude와 연결됐어요'), findsNothing);
     },
   );

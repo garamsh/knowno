@@ -125,7 +125,7 @@ class _ClaudePageState extends ConsumerState<ClaudePage> with _Checking {
                   if (note != null) _Note(note),
                 ],
               ),
-            if (missed) _Missed(l10n.aiNotYet),
+            if (missed) const _Missed(),
             const SizedBox(height: AppSpace.s16),
             AppButton(
               label: opened ? l10n.aiCheck : l10n.aiClaudeConnect,
@@ -255,7 +255,7 @@ class _ByHandPageState extends ConsumerState<_ByHandPage> with _Checking {
               const SignInPicture(),
               const SizedBox(height: AppSpace.s16),
               _Words(l10n.aiStepOnceMore),
-              if (missed) _Missed(l10n.aiNotYet),
+              if (missed) const _Missed(),
               const SizedBox(height: AppSpace.s16),
               AppButton(
                 label: l10n.aiCheck,
@@ -458,13 +458,12 @@ class _Note extends StatelessWidget {
 
 /// That the check found no connection, said as it comes.
 class _Missed extends StatelessWidget {
-  const _Missed(this.words);
-
-  final String words;
+  const _Missed();
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
+    final l10n = AppLocalizations.of(context);
     return Container(
       margin: const EdgeInsets.only(top: AppSpace.s16),
       padding: const EdgeInsets.all(AppSpace.s12),
@@ -474,10 +473,13 @@ class _Missed extends StatelessWidget {
       ),
       child: Semantics(
         liveRegion: true,
-        child: Text(
-          keepWords(words),
-          semanticsLabel: words,
-          style: AppType.settingsNote.copyWith(color: colors.ink),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpace.s8,
+          children: [
+            _Words(l10n.aiNotYet, style: AppType.settingsNote),
+            _Words(l10n.aiAlreadyAdded, style: AppType.settingsNote),
+          ],
         ),
       ),
     );

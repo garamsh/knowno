@@ -42,6 +42,7 @@ export const words = {
   onceMore: "알아몰라에서 **연결**을 한 번 더 눌러요",
   connectClaude: "Claude에 연결하기",
   notYet: "아직 연결되지 않았어요. 마지막 연결까지 눌렀는지 봐 주세요",
+  alreadyAdded: "이미 추가했다면 Claude의 플러그인 화면에서 알아몰라의 **연결**을 눌러요",
   check: "연결 확인",
   reopenClaude: "Claude 다시 열기",
   byHandLink: "창이 안 열리면 직접 추가하기",

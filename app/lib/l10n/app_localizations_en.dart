@@ -2739,6 +2739,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Not connected yet. Check that you pressed the last Connect';
 
   @override
+  String get aiAlreadyAdded =>
+      'If you added it already, press **Connect** for 알아몰라 on Claude\'s plugins screen';
+
+  @override
   String get aiCheck => 'Check connection';
 
   @override

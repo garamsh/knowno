@@ -33,15 +33,20 @@ export function Address({ shown }: { shown: string }) {
   );
 }
 
-/** That a check found no connection. */
-export function NotYet() {
+/** That a check found no connection, and under it what [more] there is to try. */
+export function NotYet({ more }: { more?: string }) {
   return (
-    <p
+    <div
       role="status"
-      className="rounded-settings-group bg-ground px-3 py-2.5 text-settings-note break-keep"
+      className="flex flex-col gap-2 rounded-settings-group bg-ground px-3 py-2.5 text-settings-note break-keep"
     >
-      {words.notYet}
-    </p>
+      <p>{words.notYet}</p>
+      {more && (
+        <p>
+          <Marked words={more} />
+        </p>
+      )}
+    </div>
   );
 }
 
