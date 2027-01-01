@@ -4,7 +4,8 @@
  * surface beside it, the tonal action beside a list's title or on a white surface, the surface and
  * the tint with no edge where the screen's one raised button is another (`flatTonal` inside a
  * panel), red text, the red fill as the last step of a destructive action, a quiet action in text,
- * and one in the accent beside what it acts on (`accentText`).
+ * one in the accent beside what it acts on (`accentText`), and the quiet way out under a stop card's
+ * primary button (`aside`).
  */
 export type ButtonVariant =
   | "primary"
@@ -16,16 +17,18 @@ export type ButtonVariant =
   | "destructive"
   | "destructiveFinal"
   | "text"
-  | "accentText";
+  | "accentText"
+  | "aside";
 
 /**
  * A button's size, as the phone's `AppButtonSize`: `cta` for the actions at the foot of a screen
  * or a sheet and `regular` elsewhere, in the `button` type, and `header`, a tap target high in the
  * `label` type, for the action beside a title or in a row. `flat` and `panel` are the flat
  * variants': the body's type on a screen, and `note` in a panel; `row` is `panel` close at the
- * sides, for several short ones in a line.
+ * sides, for several short ones in a line. `aside` is `regular`'s height in the body's type at
+ * semibold, the phone's `AppButtonVariant.aside`.
  */
-export type ButtonSize = "regular" | "cta" | "header" | "flat" | "panel" | "row";
+export type ButtonSize = "regular" | "cta" | "header" | "flat" | "panel" | "row" | "aside";
 
 /** What takes the edge its fill and radius would give a button (`globals.css`), pressed too. */
 const noEdge = "[--edge-colour:transparent] [--edge:0px]";
@@ -42,10 +45,11 @@ const fills: Record<ButtonVariant, string> = {
   destructiveFinal: "bg-dont-know-text text-on-dont-know-text outline-ink",
   text: "text-ink outline-ink",
   accentText: "text-accent outline-ink",
+  aside: "text-ink-2 outline-ink",
 };
 
 /** A filled button's padding across; a text button keeps its words close to its tap target. */
-const unfilled = new Set<ButtonVariant>(["destructive", "text", "accentText"]);
+const unfilled = new Set<ButtonVariant>(["destructive", "text", "accentText", "aside"]);
 
 /** Jua sits high in its line: the padding down that leaves as much above a label as under it. */
 const levelJua = "pt-3 pb-1.5";
@@ -57,6 +61,7 @@ const sizes: Record<ButtonSize, string> = {
   flat: "min-h-flat-button text-body font-semibold",
   panel: "min-h-tap-target text-note font-semibold",
   row: "min-h-tap-target text-note font-semibold whitespace-nowrap",
+  aside: "min-h-button text-body font-semibold",
 };
 
 /**

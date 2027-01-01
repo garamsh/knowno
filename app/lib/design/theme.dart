@@ -350,6 +350,14 @@ abstract final class AppType {
     fontWeight: FontWeight.w700,
   );
 
+  /// The line under a study stop card's title: 17/25, medium.
+  static const lead = TextStyle(
+    fontFamily: appFontFamily,
+    fontSize: 17,
+    height: 25 / 17,
+    fontWeight: FontWeight.w500,
+  );
+
   /// A quiet label we write, such as a tab's or a chart's heading: 16/24,
   /// Jua.
   static const label = TextStyle(

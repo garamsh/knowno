@@ -2092,6 +2092,32 @@ void main() {
     },
   );
 
+  testWidgets(
+    'a note that runs out with another note\'s card left says it is the '
+    'note\'s, and "Done" leaves',
+    (tester) async {
+      final study = await _open(tester, ['a'], leftElsewhere: 1);
+      await study.know();
+      await study.settle();
+
+      expect(shownText("You've seen every card\nin this note"), findsOneWidget);
+      expect(shownText("You've seen every card"), findsNothing);
+      expect(shownText(_goalMet), findsNothing);
+      await tester.tap(widgetWithShownText(AppButton, 'Done'));
+      await study.settle();
+      expect(find.byType(StudyScreen), findsNothing);
+
+      // Opened again, the note still has no card left, and leaving its card
+      // tells the caller to show the note.
+      final left = openStudy(study.navigator.currentContext!, study.decks);
+      await _loaded(tester);
+      await study.settle();
+      await tester.tap(widgetWithShownText(AppButton, 'Done'));
+      await study.settle();
+      expect(await left, isTrue);
+    },
+  );
+
   for (final mode in [ThemeMode.light, ThemeMode.dark]) {
     testWidgets(
       'in the ${mode.name} theme the current card, the stack and the summary meet the contrast and tap target guidelines',
@@ -3264,6 +3290,50 @@ void main() {
   // take, stay for every test after them.
   group('with the app\'s fonts', () {
     setUpAll(loadAppFonts);
+
+    for (final textScale in [1.0, 2.0]) {
+      testWidgets(
+        'on a small phone at text scale $textScale the note\'s end keeps room '
+        'around its words and shows the card above it',
+        (tester) async {
+          final study = await _open(
+            tester,
+            ['a'],
+            leftElsewhere: 1,
+            size: const Size(320, 568),
+            textScale: textScale,
+            locale: const Locale('ko'),
+          );
+          await study.know();
+          await study.settle();
+
+          final title = tester.getRect(shownText('이 노트의 카드를\n모두 봤어요!'));
+          final card = tester.getRect(
+            find.descendant(
+              of: find.byType(MomentCard),
+              matching: find.byType(SlideTransition),
+            ),
+          );
+          final line = tester.getRect(shownTextContaining('다음 복습은'));
+          final done = tester.getRect(widgetWithShownText(AppButton, '완료'));
+          expect(title.top - card.top, greaterThanOrEqualTo(20));
+          expect(done.top - line.bottom, greaterThanOrEqualTo(20));
+          final above = tester.getRect(find.byType(PreviousCardView));
+          expect(above.height, greaterThanOrEqualTo(48));
+          final word = tester.getRect(
+            find
+                .descendant(
+                  of: find.byType(PreviousCardView),
+                  matching: shownTextContaining('a'),
+                )
+                .first,
+          );
+          expect(word.top, greaterThanOrEqualTo(above.top));
+          expect(word.bottom, lessThanOrEqualTo(above.bottom));
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
 
     for (final height in [640.0, 711.0]) {
       testWidgets(

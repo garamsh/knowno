@@ -59,6 +59,11 @@ enum AppButtonVariant {
   /// height.
   faint,
 
+  /// The quiet way out under a stop card's primary button, such as "오늘은
+  /// 여기까지": [AppColors.ink2] words in [AppType.body] at w600, on one line,
+  /// ellipsized.
+  aside,
+
   /// A link to a document outside the app, such as the terms of service:
   /// underlined [AppType.caption] at w600 in [AppColors.ink2], inset
   /// [AppSpace.s4] at its sides so it sits in a line of text.
@@ -160,6 +165,7 @@ class AppButton extends StatelessWidget {
         AppButtonVariant.text ||
             AppButtonVariant.accentText ||
             AppButtonVariant.faint ||
+            AppButtonVariant.aside ||
             AppButtonVariant.link ||
             AppButtonVariant.onward ||
             AppButtonVariant.destructive,
@@ -198,6 +204,10 @@ class AppButton extends StatelessWidget {
       ),
       (AppButtonVariant.accentText, _) => (small, EdgeInsets.zero),
       (AppButtonVariant.faint, _) => (AppType.offer, null),
+      (AppButtonVariant.aside, _) => (
+        AppType.body.copyWith(fontWeight: FontWeight.w600),
+        null,
+      ),
       (AppButtonVariant.onward, _) => (AppType.label, EdgeInsets.zero),
       (AppButtonVariant.link, _) => (
         AppType.caption.copyWith(
@@ -226,6 +236,7 @@ class AppButton extends StatelessWidget {
       AppButtonVariant.accentText => (colors.surface, colors.accent),
       AppButtonVariant.destructive => (colors.surface, colors.dontKnowText),
       AppButtonVariant.faint => (colors.surface, colors.muted),
+      AppButtonVariant.aside ||
       AppButtonVariant.link => (colors.surface, colors.ink2),
       AppButtonVariant.onward => (colors.surface, colors.accent),
     };
@@ -251,6 +262,7 @@ class AppButton extends StatelessWidget {
       AppButtonVariant.text ||
       AppButtonVariant.accentText ||
       AppButtonVariant.faint ||
+      AppButtonVariant.aside ||
       AppButtonVariant.link ||
       AppButtonVariant.onward ||
       AppButtonVariant.destructive => true,
@@ -282,8 +294,9 @@ class AppButton extends StatelessWidget {
               ),
             ),
           };
-    // A faint button's row keeps one tap target's height.
-    final oneLine = variant == AppButtonVariant.faint;
+    // A faint or aside button's row keeps one tap target's height.
+    final oneLine =
+        variant == AppButtonVariant.faint || variant == AppButtonVariant.aside;
     final text = Text(
       keepWords(label),
       semanticsLabel: label,
@@ -388,6 +401,7 @@ class AppButton extends StatelessWidget {
         AppButtonVariant.text ||
         AppButtonVariant.accentText ||
         AppButtonVariant.faint ||
+        AppButtonVariant.aside ||
         AppButtonVariant.link ||
         AppButtonVariant.onward => TextButton(
           style: TextButton.styleFrom(

@@ -48,10 +48,12 @@ enum _CoachStep {
   };
 }
 
-/// Opens a session over [decks] in a [StudyScreen].
-Future<void> openStudy(BuildContext context, DeckSelection decks) async {
-  await Navigator.of(context)
-      .push(MaterialPageRoute<void>(builder: (_) => StudyScreen(decks: decks)));
+/// Opens a session over [decks] in a [StudyScreen]. True where it was left
+/// from the card saying its one note ran out, so the caller shows that note.
+Future<bool> openStudy(BuildContext context, DeckSelection decks) async {
+  final noteDone = await Navigator.of(context)
+      .push(MaterialPageRoute<bool>(builder: (_) => StudyScreen(decks: decks)));
+  return noteDone ?? false;
 }
 
 /// Studies the cards of [decks] left today in one session, one card at a time,
@@ -190,7 +192,10 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
       await rereadStudy(ref.read(studyReadersProvider));
       if (!mounted) return;
     }
-    Navigator.of(context).pop();
+    Navigator.of(context).pop(switch (_session.state) {
+      SessionAllSeen(:final noteOnly) => noteOnly,
+      _ => false,
+    });
   }
 
   void _setCoach(_CoachStep? step) {
@@ -272,12 +277,13 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
             : _backlogDone(context),
       ),
       // A backlog done with no card left says no more than that.
-      SessionAllSeen(:final previous, :final moment) => (
+      SessionAllSeen(:final previous, :final moment, :final noteOnly) => (
         previous,
         _endCard(
           context,
           goal: moment == SessionMoment.goalReached,
           left: false,
+          noteOnly: noteOnly,
         ),
       ),
       SessionStudying(:final current, :final previous) => (
@@ -381,6 +387,20 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
     // While the coach shows the current card's answers, what is above it
     // steps back.
     final dimmed = _coach == _CoachStep.know || _coach == _CoachStep.dontKnow;
+    // The note's own end has a taller title: on a small screen the card above
+    // it keeps room for a line of its word, and the screen scrolls where both
+    // do not fit.
+    final keptAbove =
+        state is SessionAllSeen &&
+            state.noteOnly &&
+            state.moment != SessionMoment.goalReached &&
+            MediaQuery.sizeOf(context).height < StudyStyle.momentSmallScreen
+        ? MediaQuery.textScalerOf(context).scale(
+                StudyStyle.previousFront.fontSize! *
+                    StudyStyle.previousFront.height!,
+              ) +
+              StudyStyle.cardPadding * 2
+        : null;
     return LayoutBuilder(
       builder: (context, constraints) {
         final heights = StudyStyle.cardHeights(constraints.maxHeight);
@@ -390,7 +410,7 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
             StudyStyle.topGap -
             StudyStyle.currentBottomGap -
             StudyStyle.cardGap;
-        return Padding(
+        final places = Padding(
           padding: const EdgeInsets.fromLTRB(
             StudyStyle.cardMargin,
             StudyStyle.topGap,
@@ -403,10 +423,14 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
               // Gives up height where a large text size leaves what is under
               // it too little.
               Expanded(
-                child: AnimatedOpacity(
-                  opacity: dimmed ? StudyStyle.coachDim : 1,
-                  duration: StudyStyle.fadeDuration,
-                  child: switcher(above, _rise),
+                // Tight, so that the card above is not measured.
+                child: SizedBox(
+                  height: keptAbove,
+                  child: AnimatedOpacity(
+                    opacity: dimmed ? StudyStyle.coachDim : 1,
+                    duration: StudyStyle.fadeDuration,
+                    child: switcher(above, _rise),
+                  ),
                 ),
               ),
               const SizedBox(height: StudyStyle.cardGap),
@@ -424,6 +448,13 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
                 ),
               ),
             ],
+          ),
+        );
+        if (keptAbove == null) return places;
+        return SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: IntrinsicHeight(child: places),
           ),
         );
       },
@@ -467,6 +498,7 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
     BuildContext context, {
     required bool goal,
     required bool left,
+    bool noteOnly = false,
   }) {
     final l10n = AppLocalizations.of(context);
     return FutureBuilder(
@@ -474,7 +506,11 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
       future: left ? null : _nextReview ??= _session.nextReview(),
       builder: (context, next) => MomentCard(
         mascot: true,
-        title: goal ? l10n.goalReachedTitle : l10n.allSeenTitle,
+        title: goal
+            ? l10n.goalReachedTitle
+            : noteOnly
+            ? l10n.allSeenNoteTitle
+            : l10n.allSeenTitle,
         line: left
             ? l10n.studyMayGoOn
             : switch (next.data) {

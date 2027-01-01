@@ -3488,6 +3488,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get allSeenTitle => 'You\'ve seen every card';
 
   @override
+  String get allSeenNoteTitle => 'You\'ve seen every card\nin this note';
+
+  @override
   String get allSeenTomorrow => 'Your next review is tomorrow';
 
   @override

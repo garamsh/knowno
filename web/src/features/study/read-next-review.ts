@@ -1,17 +1,21 @@
 "use server";
 
+import { type CardId, parseDeckId, readLibrary } from "@/features/decks";
+
 import { nextReviewOf } from "./overview";
 import { readToday } from "./read-today";
 
 /**
- * When the next review falls due, as a sentence's words name its day: "내일", a weekday within a
+ * When the next review falls due, of [note]'s cards where it is given, as a sentence's words name its day: "내일", a weekday within a
  * week, or the date; null where no card waits for a later day or it cannot be read.
  */
-export async function readNextReview(): Promise<string | null> {
-  const read = await readToday();
-  if ("failure" in read) return null;
+export async function readNextReview(note?: string): Promise<string | null> {
+  const id = note === undefined ? null : parseDeckId(note);
+  const [read, library] = await Promise.all([readToday(), id && readLibrary([id])]);
+  if ("failure" in read || (library && "failure" in library)) return null;
   const { states, day, timeZone } = read.today;
-  const stored = Object.values(states).flatMap((state) => (state ? [state] : []));
+  const ids = library ? library.library.cards.map((card) => card.id) : Object.keys(states);
+  const stored = ids.flatMap((card) => states[card as CardId] ?? []);
   const next = nextReviewOf(stored, day, timeZone);
   if (!next) return null;
   if (next.after === 1) return "내일";

@@ -85,7 +85,12 @@ final class SessionStudying extends SessionState {
 
 /// No card of the session's decks is left to take.
 final class SessionAllSeen extends SessionState {
-  const SessionAllSeen(this.previous, this.progress, {this.moment});
+  const SessionAllSeen(
+    this.previous,
+    this.progress, {
+    required this.noteOnly,
+    this.moment,
+  });
 
   /// Every answer given in the session, oldest first.
   final List<PreviousCard> previous;
@@ -93,6 +98,10 @@ final class SessionAllSeen extends SessionState {
 
   /// As [SessionStudying.moment], where the last card's answer made one.
   final SessionMoment? moment;
+
+  /// Whether only the session's one note ran out, another holding a card left
+  /// to take today, and the day's goal was not reached by the last answer.
+  final bool noteOnly;
 }
 
 /// The day's last answer to a card of the session's decks, given before the
@@ -173,7 +182,7 @@ final class _Answered {
 /// it still run.
 class StudySession extends ChangeNotifier {
   StudySession({
-    required DeckSelection decks,
+    required this._decks,
     required DeckRepository cards,
     required this._repository,
     required this._scheduler,
@@ -182,8 +191,10 @@ class StudySession extends ChangeNotifier {
     required this._onFailure,
     this._offsetAt = localOffsetAt,
   }) : _cards = cards {
-    _load(decks, cards);
+    _load(_decks, cards);
   }
+
+  final DeckSelection _decks;
 
   final DeckRepository _cards;
   final StudyRepository _repository;
@@ -198,6 +209,12 @@ class StudySession extends ChangeNotifier {
 
   /// Whether the decks held no card when the session opened.
   bool _cardless = false;
+
+  /// Whether the session is over one note while another held a card left to
+  /// take as it opened: one not answered in the day, or answered "Don't know".
+  bool _leftElsewhere = false;
+
+  bool get _noteOnly => _leftElsewhere && _moment != SessionMoment.goalReached;
 
   /// The card on screen, then the cards still to show.
   final _queue = <Card>[];
@@ -273,7 +290,12 @@ class StudySession extends ChangeNotifier {
     ];
     final progress = SessionProgress(_finished, _goal);
     if (_queue.isEmpty) {
-      return SessionAllSeen(previous, progress, moment: _moment);
+      return SessionAllSeen(
+        previous,
+        progress,
+        noteOnly: _noteOnly,
+        moment: _moment,
+      );
     }
     return SessionStudying(
       _queue.first,
@@ -312,11 +334,19 @@ class StudySession extends ChangeNotifier {
 
   /// The calendar date the next review is due on, the day after the session's
   /// at the earliest, once every answer is stored; null where no card has one.
+  /// Where only the session's note ran out, it is the next review of that note.
   ///
   /// A failed read throws the `StudyFailure` that reports it.
   Future<DateTime?> nextReview() async {
     await settled;
-    final states = await _repository.allStates();
+    var states = await _repository.allStates();
+    if (_noteOnly) {
+      final own = (await _repository.liveCards(_decks.ids)).toSet();
+      states = {
+        for (final MapEntry(:key, :value) in states.entries)
+          if (own.contains(key)) key: value,
+      };
+    }
     DateTime? first;
     for (final CardState(:due) in states.values) {
       final at = due.isBefore(_day.end) ? _day.end : due;
@@ -542,6 +572,17 @@ class StudySession extends ChangeNotifier {
       // A card answered and since deleted still counts, as [readDayProgress]
       // counts it.
       _answeredInDay = {for (final stored in storedSince) stored.card};
+      if (decks.ids.length == 1) {
+        final others = {...?(await cards.everyDeck())?.ids}
+            .difference(decks.ids.toSet());
+        final last = {
+          for (final stored in storedSince) stored.card: stored.answer,
+        };
+        _leftElsewhere =
+            others.isNotEmpty &&
+            (await _repository.liveCards(others))
+                .any((card) => last[card] != Answer.know);
+      }
       _reviewsDue = progress.due > 0;
       _before.addAll(states);
       _history = await _repository.answersTo([

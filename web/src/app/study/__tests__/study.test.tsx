@@ -914,19 +914,32 @@ describe("the study page", () => {
       },
     );
 
-    it("says every card of a note was seen, with the day of the next review, and 완료, focused, leaves", async () => {
+    it("says a note's cards were all seen where another note has one left, with the note's next review, and 완료, focused, goes to the note", async () => {
       seedDeck(postgrest, "d1", ["un"]);
       seedDeck(postgrest, "d2", ["eins", "zwei"]);
+      // "eins" is new and left for today; "zwei" comes back tomorrow, sooner than this note's card.
+      const tomorrow = { stability: 1, difficulty: 5, lastReview: start - day, due: start + day };
+      postgrest.seed("card_memories", memoryRow("d2-1", tomorrow));
+      postgrest.seed("reviews", reviewRow("r-zwei", "d2-1", start - day, 1_000));
       await open("d1");
       await userEvent.setup().keyboard("{ArrowRight}");
 
-      expect(screen.getByRole("heading", { name: "카드를 모두 봤어요!" })).toBeVisible();
+      const title = screen.getByRole("heading", { name: "이 노트의 카드를 모두 봤어요!" });
+      expect(title).toBeVisible();
+      // Its two lines, read as the one sentence.
+      expect([...title.querySelectorAll("span > span")].map((part) => part.textContent)).toEqual([
+        "이 노트의 카드를",
+        "모두 봤어요!",
+      ]);
       // Read once the answer is saved.
-      expect(await screen.findByText(/^다음 복습은 .+이에요$/)).toBeVisible();
+      const line = await screen.findByText(/^다음 복습은 .+이에요$/);
+      expect(line).not.toHaveTextContent("내일");
+      // A card is left elsewhere, so the day's goal is not met.
+      expect(screen.queryByRole("heading", { name: "오늘 목표 달성!" })).toBeNull();
       const done = screen.getByRole("button", { name: "완료" });
       expect(done).toHaveFocus();
       await userEvent.setup().click(done);
-      await leftFor("/");
+      await leftFor(`/decks/${uuidOf("d1")}`);
     });
 
     it("shows one card where the answer that meets the goal leaves none, and changes it with the last answer", async () => {

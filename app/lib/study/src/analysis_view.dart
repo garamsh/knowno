@@ -73,7 +73,8 @@ class _AnalysisViewState extends ConsumerState<AnalysisView> with StudyRereads {
     final due = await readDueCount(DeckSelection(deck.id), ref);
     if (!mounted) return;
     if (due > 0) {
-      await openStudy(context, DeckSelection(deck.id));
+      final noteDone = await openStudy(context, DeckSelection(deck.id));
+      if (noteDone && mounted) widget.onOpenDeck(deck);
     } else {
       widget.onOpenDeck(deck);
     }

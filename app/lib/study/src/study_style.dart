@@ -200,6 +200,15 @@ abstract final class StudyStyle {
   /// The screen height under which the moment takes its small sizes.
   static const momentSmallScreen = 700.0;
 
+  /// What a title written on two lines is drawn at, of its style's size, where
+  /// the screen is small, and where its text is large too: either keeps the
+  /// longer line within the card of the narrowest screen.
+  static const momentTwoLineScale = 0.8;
+  static const momentTwoLineScaleLarge = 0.7;
+
+  /// The room kept above such a title and under the words below it there.
+  static const momentTwoLineRoom = AppSpace.s20;
+
   /// The mascot's size, its top from the card's, and the room above the card,
   /// for the screen, a small one and a large text size.
   static const momentMascot = (148.0, -86.0, 72.0);

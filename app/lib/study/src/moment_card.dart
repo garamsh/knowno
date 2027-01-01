@@ -82,6 +82,16 @@ class _MomentCardState extends State<MomentCard>
       _ => StudyStyle.momentMascot,
     };
     final goOn = widget.onGoOn;
+    // A title on two lines, on a small screen: at a scale of its own, which the
+    // text size does not raise, with room kept around it and its line.
+    final tight = small && widget.title.contains('\n');
+    final titleScaler = tight
+        ? TextScaler.linear(
+            large
+                ? StudyStyle.momentTwoLineScaleLarge
+                : StudyStyle.momentTwoLineScale,
+          )
+        : null;
     final card = DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surface,
@@ -97,6 +107,11 @@ class _MomentCardState extends State<MomentCard>
               child: Center(
                 // Scrolls where a large text size leaves too little room.
                 child: SingleChildScrollView(
+                  padding: tight
+                      ? const EdgeInsets.symmetric(
+                          vertical: StudyStyle.momentTwoLineRoom,
+                        )
+                      : null,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     spacing: AppSpace.s8,
@@ -108,9 +123,12 @@ class _MomentCardState extends State<MomentCard>
                           fit: BoxFit.scaleDown,
                           child: Text(
                             widget.title,
-                            // One line in the height the card asks for, as it
-                            // is drawn.
+                            // The lines the title is written in, and no more,
+                            // in the height the card asks for.
                             softWrap: false,
+                            textAlign: TextAlign.center,
+                            semanticsLabel: widget.title.replaceAll('\n', ' '),
+                            textScaler: titleScaler,
                             style:
                                 (widget.mascot
                                         ? AppType.heroTitle
@@ -123,7 +141,7 @@ class _MomentCardState extends State<MomentCard>
                         keepWords(widget.line ?? ''),
                         semanticsLabel: widget.line,
                         textAlign: TextAlign.center,
-                        style: AppType.body.copyWith(color: colors.ink2),
+                        style: AppType.lead.copyWith(color: colors.ink2),
                       ),
                     ],
                   ),
@@ -142,7 +160,7 @@ class _MomentCardState extends State<MomentCard>
                 padding: const EdgeInsets.symmetric(vertical: AppSpace.s8),
                 child: AppButton(
                   label: l10n.studyStopToday,
-                  variant: AppButtonVariant.faint,
+                  variant: AppButtonVariant.aside,
                   onPressed: widget.onDone,
                 ),
               ),

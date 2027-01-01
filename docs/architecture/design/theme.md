@@ -87,6 +87,7 @@ The colours are cobalt ([ADR 0147](../adr/0147-draw-both-clients-in-cobalt-with-
 | caption | 13 / 18 / 400 | a row's second line, a note, an error |
 | section | 13 / 18 / 600 | a section label, a field's label, a chip |
 | micro | 13 / 18 / 400 | a small note: the tab bar's labels, the day bars' figures and labels, a chart's scale |
+| lead | 17 / 25 / 500 | the line under the title of study's stop card |
 | offer | 14 / 20 / 600 | an action offered in passing: study's "안내 다시 보기" |
 | count | 16 / 20 / 500, tabular digits | study's count beside its bar, the cards done at 800 |
 | front | 42 / 50 / 800, −0.6 | a study card's front, in Pretendard |
