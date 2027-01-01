@@ -90,6 +90,10 @@ Future<void> main() async {
         final client? => SupabasePlanServer.of(client),
         null => null,
       },
+      aiConnections: switch (account.client) {
+        final client? => SupabaseAiConnectionsServer.of(client),
+        null => null,
+      },
       purchases: connectPurchases(accountDefines()),
       refiner: switch (account.client) {
         final client? => HttpRefineClient(
@@ -132,7 +136,7 @@ Future<void> main() async {
 /// absence hides the past conversation too, and are kept in [preferences] until
 /// the account signs out. Cards a photo import made are refined through
 /// [refiner], whose absence offers no refining. The plan is read from [plans],
-/// and 플러스 is bought through [purchases]; without them the app reads no plan
+/// the AI connections from [aiConnections], and 플러스 is bought through [purchases]; without them the app reads no plan
 /// and says purchases are not ready. Sync starts at once, and starts no run by
 /// itself while [serverWait] is above zero.
 Widget composeApp(
@@ -152,6 +156,7 @@ Widget composeApp(
   AssistantClient? assistant,
   RefineClient? refiner,
   PlanServer? plans,
+  AiConnectionsServer? aiConnections,
   PurchaseStore? purchases,
 }) {
   final database = AppDatabase(executor);
@@ -270,6 +275,15 @@ Widget composeApp(
       accountServiceProvider.overrideWithValue(account),
       planServerProvider.overrideWithValue(
         plans ?? const UnavailablePlanServer(),
+      ),
+      aiConnectionsServerProvider.overrideWithValue(
+        aiConnections ?? const UnavailableAiConnectionsServer(),
+      ),
+      aiNoteNamesProvider.overrideWith(
+        (ref) => [
+          for (final deck in ref.watch(decksProvider).value ?? const <Deck>[])
+            deck.name,
+        ],
       ),
       purchaseStoreProvider.overrideWithValue(
         purchases ?? const UnavailablePurchaseStore(),

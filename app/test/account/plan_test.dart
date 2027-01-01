@@ -4,7 +4,6 @@ import 'dart:ui' show CheckedState;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/account/account.dart';
@@ -26,6 +25,7 @@ import '../app_fonts.dart';
 import '../contrast.dart';
 import '../word_breaks.dart';
 import 'fake_account_data.dart';
+import 'fake_ai_connections.dart';
 import 'fake_account_service.dart';
 import 'fake_plan.dart';
 
@@ -54,8 +54,6 @@ final _plusEnding = PlanStanding(
   photoLimit: 100,
 );
 
-const _mcpServer = 'https://api.knowno.app/functions/v1/mcp';
-
 const _admin = PlanStanding(plan: Plan.pro, source: PlanSource.admin);
 const _unlimited = PlanStanding(plan: Plan.free, source: PlanSource.unlimited);
 
@@ -63,6 +61,7 @@ void main() {
   late FakeAccountService service;
   late FakePlanServer plans;
   late FakePurchaseStore store;
+  late FakeAiConnections ai;
   late List<Uri> opened;
 
   Future<void> pumpScreen(
@@ -93,6 +92,7 @@ void main() {
     plans = FakePlanServer(standing);
     store = FakePurchaseStore(ready: sells);
     opened = [];
+    ai = FakeAiConnections();
     arrange?.call();
     await tester.pumpWidget(
       ProviderScope(
@@ -103,6 +103,7 @@ void main() {
           appVersionProvider.overrideWithValue('1.0.0'),
           accountDataProvider.overrideWithValue(FakeAccountData()),
           planServerProvider.overrideWithValue(plans),
+          aiConnectionsServerProvider.overrideWithValue(ai),
           purchaseStoreProvider.overrideWithValue(store),
           planClockProvider.overrideWithValue(
             clock ?? () => now ?? DateTime(2026, 12, 1),
@@ -972,7 +973,7 @@ void main() {
     expect(shownText('Restore purchases'), findsOneWidget);
     await back(tester);
     await openAi(tester);
-    expect(shownText(_mcpServer), findsOneWidget);
+    expect(shownText('Claude'), findsOneWidget);
   });
 
   testWidgets('with no store key a plan held without buying keeps AI 연결', (
@@ -984,7 +985,7 @@ void main() {
 
       expect(lock(), findsNothing, reason: '$standing');
       await openAi(tester);
-      expect(shownText(_mcpServer), findsOneWidget, reason: '$standing');
+      expect(shownText('Claude'), findsOneWidget, reason: '$standing');
     }
   });
 
@@ -1109,8 +1110,8 @@ void main() {
         expect(shownText('Restore purchases'), findsNothing);
         await back(tester);
         await openAi(tester);
-        expect(shownText(_mcpServer), findsOneWidget);
-        await tapAndSettle(tester, shownText('How to connect Claude'));
+        expect(shownText('Claude'), findsOneWidget);
+        await tapAndSettle(tester, shownText('Claude'));
         expect(find.byType(PlusPage), findsNothing);
         expect(
           ProviderScope.containerOf(
@@ -1123,75 +1124,41 @@ void main() {
   }
 
   testWidgets(
-    'on the free plan AI 연결 is one locked row that opens the Plus page, with no address and no way to connect',
+    'on the free plan AI 연결 is a locked row, and choosing an AI says it takes Plus and opens the Plus page when asked',
     (tester) async {
       await pumpScreen(tester);
 
-      expect(shownText('AI connection'), findsOneWidget);
       expect(lock(), findsOneWidget);
-      for (final open in [_mcpServer, 'Server address']) {
-        expect(shownText(open), findsNothing, reason: open);
-      }
-      expect(
-        shownTextContaining('can read, add, change and delete'),
-        findsNothing,
-      );
       await openAi(tester);
+      for (final name in ['Claude', 'ChatGPT']) {
+        await tapAndSettle(tester, shownText(name));
+        expect(shownText('Available with Plus'), findsOneWidget, reason: name);
+        await tapAndSettle(tester, shownText('Close'));
+        expect(shownText('Available with Plus'), findsNothing, reason: name);
+      }
+      expect(find.byType(PlusPage), findsNothing);
+      await tapAndSettle(tester, shownText('Claude'));
+      await tapAndSettle(tester, shownText('See Plus'));
       expect(find.byType(PlusPage), findsOneWidget);
     },
   );
 
   testWidgets(
-    'for a paid user AI 연결 is open, with the address, how to add Claude and ChatGPT and what a connection may do, and no tap opens the page',
+    'with no store key a lapsed account with a connection keeps AI 연결, sees it and is offered nothing',
     (tester) async {
-      await pumpScreen(tester, standing: _plus);
+      await pumpScreen(
+        tester,
+        sells: false,
+        arrange: () => ai.connections = [connection('c1', 'Claude')],
+      );
 
-      expect(shownText('AI connection'), findsOneWidget);
       await openAi(tester);
-      expect(shownText(_mcpServer), findsOneWidget);
-      expect(
-        shownTextContaining('can read, add, change and delete'),
-        findsOneWidget,
-      );
-      for (final (ai, how) in [
-        ('Claude', 'Add custom connector'),
-        ('ChatGPT', 'chatgpt.com/plugins'),
-      ]) {
-        await tapAndSettle(tester, shownText('How to connect $ai'));
-        expect(find.byType(PlusPage), findsNothing);
-        expect(shownTextContaining(how), findsOneWidget);
-        if (ai == 'Claude') {
-          await tapAndSettle(tester, shownText('Connect to Claude'));
-          expect(opened, [
-            Uri.parse(
-              'https://claude.ai/customize/connectors?modal=add-custom-connector'
-              '&connectorName=%EC%95%8C%EC%95%84%EB%AA%B0%EB%9D%BC'
-              '&connectorUrl=https%3A%2F%2Fapi.knowno.app%2Ffunctions%2Fv1%2Fmcp',
-            ),
-          ]);
-        }
-        await back(tester);
-      }
-
-      String? copied;
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        (call) async {
-          if (call.method == 'Clipboard.setData') {
-            copied = (call.arguments as Map)['text'] as String;
-          }
-          return null;
-        },
-      );
-      addTearDown(
-        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          SystemChannels.platform,
-          null,
-        ),
-      );
-      await tapAndSettle(tester, shownText(_mcpServer));
-      expect(copied, _mcpServer);
-      expect(shownText('Server address copied'), findsOneWidget);
+      expect(shownText('Claude'), findsOneWidget);
+      expect(shownText('Disconnect'), findsOneWidget);
+      expect(shownTextContaining('Try saying this'), findsNothing);
+      await tapAndSettle(tester, shownText('ChatGPT'));
+      expect(shownText('Available with Plus'), findsOneWidget);
+      expect(shownText('See Plus'), findsNothing);
     },
   );
 

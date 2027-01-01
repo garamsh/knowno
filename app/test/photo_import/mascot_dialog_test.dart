@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/design/app_button.dart';
 import 'package:knowno/design/mascot.dart';
-import 'package:knowno/photo_import/src/mascot_dialog.dart';
+import 'package:knowno/design/mascot_dialog.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 

@@ -2687,35 +2687,200 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiSection => 'AI connection';
 
   @override
-  String get aiServerAddress => 'Server address';
-
-  @override
-  String get aiServerCopied => 'Server address copied';
-
-  @override
   String get aiLocked => 'Plus only';
 
   @override
+  String get aiConnected => 'Connected AI';
+
+  @override
+  String get aiListFailed => 'Couldn\'t load your connections';
+
+  @override
+  String get aiPickClaudeNote => 'Works on Claude\'s free plan too';
+
+  @override
+  String get aiPickChatGptNote => 'Connect from a computer';
+
+  @override
+  String get aiPlusTitle => 'Make cards with AI?';
+
+  @override
+  String get aiPlusLine => 'Available with Plus';
+
+  @override
+  String get aiPlusAction => 'See Plus';
+
+  @override
+  String aiConnectTitle(String ai) {
+    return 'Connect $ai';
+  }
+
+  @override
+  String get aiClaudeWindow => 'Claude opens a window to confirm';
+
+  @override
+  String get aiStepCheckAddress => 'Check the address and press **Continue**';
+
+  @override
+  String get aiFilledNote =>
+      'Claude notes that the address was filled in by a link';
+
+  @override
+  String get aiStepConfirmAdd => 'Press **Confirm and add**';
+
+  @override
+  String get aiStepSignIn => 'Press **Connect** and sign in to knowno';
+
+  @override
+  String get aiStepOnceMore => 'In knowno, press **Connect** once more';
+
+  @override
+  String get aiNotYet =>
+      'Not connected yet. Check that you pressed the last Connect';
+
+  @override
+  String get aiCheck => 'Check connection';
+
+  @override
+  String get aiReopenClaude => 'Open Claude again';
+
+  @override
+  String get aiByHandLink => 'Window didn\'t open? Add it yourself';
+
+  @override
+  String get aiByHandTitle => 'Add it yourself';
+
+  @override
+  String get aiCopyStep => 'Copy the address';
+
+  @override
+  String get aiCopyAddress => 'Copy address';
+
+  @override
+  String get aiAddressCopied => 'Address copied';
+
+  @override
+  String get aiAddStep => 'Add it to Claude';
+
+  @override
+  String get aiMenuPick =>
+      'Under **Add** at the top right, choose **Add custom connector**';
+
+  @override
+  String get aiPaste =>
+      'Paste the address into **Server URL** and press **Continue**';
+
+  @override
+  String get aiWarningNote =>
+      'A connector you add yourself shows a yellow notice';
+
+  @override
+  String get aiOpenClaude => 'Open Claude';
+
+  @override
+  String get aiIfMissing => 'If you don\'t see it, add it on a computer';
+
+  @override
+  String get aiLoginStep => 'Sign in to knowno';
+
+  @override
+  String get aiLoginConnect => 'In Claude, press **Connect** and sign in';
+
+  @override
+  String get aiPictureServerUrl => 'Server URL';
+
+  @override
+  String get aiPictureContinue => 'Continue';
+
+  @override
+  String get aiPictureConnect => 'Connect';
+
+  @override
+  String get aiPictureNotConnected => 'Not connected';
+
+  @override
+  String get aiPictureAdd => 'Add';
+
+  @override
+  String get aiPictureUpload => 'Upload plugin';
+
+  @override
+  String get aiPictureCustom => 'Add custom connector';
+
+  @override
+  String get aiComputerTitle => 'Connect from a computer';
+
+  @override
+  String get aiComputerHow =>
+      'Go to this address and open AI connection in Settings';
+
+  @override
+  String get aiClaudeLinked => 'Claude is connected';
+
+  @override
+  String aiConnectedOn(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.MMMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'Connected on $dateString';
+  }
+
+  @override
+  String get aiCut => 'Disconnect';
+
+  @override
+  String aiCutNamed(String name) {
+    return 'Disconnect $name';
+  }
+
+  @override
+  String aiCutTitle(String name) {
+    return 'Disconnect $name?';
+  }
+
+  @override
+  String aiCutWhere(String name) {
+    return 'Remove knowno from $name\'s connectors too';
+  }
+
+  @override
+  String get aiCutConfirm => 'Disconnect';
+
+  @override
+  String get aiCutFailed => 'Couldn\'t disconnect. Please try again.';
+
+  @override
+  String aiSayHeader(String name) {
+    return 'Try saying this in $name';
+  }
+
+  @override
+  String get aiSayMake => 'Make cards from this';
+
+  @override
+  String get aiSayPick => 'Make cards only for what I need to memorize here';
+
+  @override
+  String aiSayAdd(String note) {
+    return 'Add cards to my $note note';
+  }
+
+  @override
+  String aiSayFix(String note) {
+    return 'Fix the mistakes in my $note note';
+  }
+
+  @override
+  String get aiCopy => 'Copy';
+
+  @override
+  String get aiCopied => 'Copied';
+
+  @override
+  String get aiMore => 'Connect more';
+
+  @override
   String get aiClaudeConnect => 'Connect to Claude';
-
-  @override
-  String get aiClaudeConfirm =>
-      'In the window that opens, press Continue and then the button that confirms and adds it. Then press Connect and sign in with 알아몰라.';
-
-  @override
-  String get aiClaudeByHand => 'To add it yourself';
-
-  @override
-  String get aiClaudeHow =>
-      'Open claude.ai/customize/connectors and choose Add custom connector from Add at the top right.\nPaste the server address into the server URL field and press Continue.\nA connector you add yourself comes with a notice to confirm.\nPress the button that confirms and adds it.\nAfter adding it, press Connect and sign in with 알아몰라.';
-
-  @override
-  String get aiChatGptHow =>
-      'You can connect only from a computer.\nAt chatgpt.com/plugins, choose Add custom MCP server from the plus button.\nEnter a name, paste the server address into the Server URL field, tick the checkbox and press Create as a plugin.\nPress Continue to 알아몰라 and sign in.\nThen press 연결 on 알아몰라.';
-
-  @override
-  String get aiNote =>
-      'A connected AI can read, add, change and delete notes and cards. How many AIs you can connect and what they do depends on each service\'s plan.';
 
   @override
   String analysisSuggestStuck(String name) {
@@ -3460,12 +3625,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
     return 'Until $dateString';
   }
-
-  @override
-  String get aiClaudeTitle => 'How to connect Claude';
-
-  @override
-  String get aiChatGptTitle => 'How to connect ChatGPT';
 
   @override
   String get settingsPastConversation => 'Past chat with Mallang';
