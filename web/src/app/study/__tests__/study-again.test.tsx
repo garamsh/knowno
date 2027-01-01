@@ -274,7 +274,8 @@ describe("the study page returned to", () => {
   it("keeps the reached goal's card when nothing was saved, and asks a card added since", async () => {
     seedDeck(postgrest, "d1", ["un"]);
     await show();
-    await press("{ArrowRight}");
+    // "모른다" meets the goal and leaves the card to be shown again.
+    await press("{ArrowLeft}");
     await settled(1);
     expect(reached()).toBeInTheDocument();
     leave();
@@ -323,7 +324,8 @@ describe("the study page returned to", () => {
   it("starts from what is stored once it was left by 오늘은 여기까지", async () => {
     seedDeck(postgrest, "d1", ["un"]);
     await show();
-    await press("{ArrowRight}");
+    // "모른다" meets the goal and leaves the card to be shown again.
+    await press("{ArrowLeft}");
     await settled(1);
     await userEvent.setup().click(screen.getByRole("link", { name: "오늘은 여기까지" }));
     leave();

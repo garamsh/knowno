@@ -156,7 +156,8 @@ export type SessionFinish = {
 /**
  * What the screen shows: the current card; `reached`, once, as the session's answers meet today's
  * goal; `cleared`, once, as a backlogged day's due cards are all answered; `loading` while the
- * next cards are yet to be sent; `allSeen` once no card is left to study; what the session
+ * next cards are yet to be sent; `allSeen` once no card is left to study, with `reached` where the
+ * answer that left none also met today's goal; what the session
  * studied once it is ended; or nothing, for decks with no card.
  */
 export type SessionView = {
@@ -180,7 +181,7 @@ export type SessionView = {
   | { kind: "reached" }
   | { kind: "cleared" }
   | { kind: "loading" }
-  | { kind: "allSeen" }
+  | { kind: "allSeen"; reached: boolean }
   | { kind: "complete"; finish: SessionFinish }
   | { kind: "empty" }
 );
@@ -510,7 +511,8 @@ export class StudySession {
 
   /** Moves [card] to where its answers now leave it, after a toggle of its last one to [answer] when [isLast]. */
   private toggleQueued(card: StudyCard, answer: Answer, isLast: boolean, now: number): void {
-    if (this.queue[0]?.id === card.id) return;
+    // Under a stop's card the next one is not on screen yet, so it moves as any other.
+    if (!this.notice && this.queue[0]?.id === card.id) return;
     if (!isLast) {
       if (this.waiting.remove(card.id)) this.putBack(card);
       return;
@@ -603,8 +605,9 @@ export class StudySession {
     };
     if (this.ended) return { ...counts, kind: "complete", finish: this.finish() };
     if (this.plan.cardless) return { ...counts, kind: "empty" };
-    if (this.notice) return { ...counts, kind: this.notice };
     const current = this.queue[0];
+    // A stop goes on to a card; with none left to go on to, it is the session's end.
+    if (this.notice && (current || this.unsent > 0)) return { ...counts, kind: this.notice };
     if (current) {
       // A card missed waits apart from the queue, and comes once no other is left.
       const more =
@@ -612,6 +615,7 @@ export class StudySession {
         [...places].some(([id, place]) => place !== "done" && id !== current.id);
       return { ...counts, kind: "studying", current, more };
     }
-    return { ...counts, kind: this.unsent > 0 ? "loading" : "allSeen" };
+    if (this.unsent > 0) return { ...counts, kind: "loading" };
+    return { ...counts, kind: "allSeen", reached: this.notice === "reached" };
   }
 }

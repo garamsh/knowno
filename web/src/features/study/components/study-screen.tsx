@@ -30,7 +30,7 @@ import { AnswerList } from "./answer-list";
 import { CardDetail } from "./card-detail";
 import { coachedHeight, currentHeight, previousHeight } from "./card-height";
 import { CurrentCard } from "./current-card";
-import { AllSeenCard, StopCard } from "./end-card";
+import { EndCard } from "./end-card";
 import { FinishView } from "./finish-view";
 import { GradedCard } from "./graded-card";
 import { Hint } from "./key-hint";
@@ -59,7 +59,7 @@ function touchFirst(): boolean {
  * answer buttons under them where the page is used by a pointer. A click on the previous card
  * opens it whole; a touch swipe on it, Z or "마지막 응답 바꾸기" changes its answer. On a wide screen this session's answers are
  * listed beside, each a button that changes it. Today's goal met, a backlog cleared and no card
- * left each stop the session with a card in the current one's place (`StopCard`, `AllSeenCard`);
+ * left each stop the session with a card in the current one's place (`EndCard`);
  * ending it shows the finished screen (`FinishView`). Cards the page was not sent come from
  * [nextCards] before the queue runs out. Every action
  * shows at once; its write runs behind it, and a write that fails is shown with a retry while
@@ -490,20 +490,20 @@ function Session({
                   )}
                 </div>
                 {current}
-                {(view.kind === "reached" || view.kind === "cleared") && (
-                  <StopCard
-                    key={view.kind}
-                    stop={view.kind}
+                {(view.kind === "reached" ||
+                  view.kind === "cleared" ||
+                  view.kind === "allSeen") && (
+                  <EndCard
+                    // The goal's card is one card, with cards left and with none.
+                    key={view.kind === "allSeen" && view.reached ? "reached" : view.kind}
+                    stop={view.kind === "allSeen" && view.reached ? "reached" : view.kind}
+                    left={view.kind !== "allSeen"}
+                    saved={status.pending === 0}
                     goOn={goOn}
                     enough={(event) => {
                       if (!opensElsewhere(event)) leftAt.current = latest.startedAt;
                       exit(event, "/");
                     }}
-                  />
-                )}
-                {view.kind === "allSeen" && (
-                  <AllSeenCard
-                    saved={status.pending === 0}
                     done={() => {
                       leave();
                     }}
