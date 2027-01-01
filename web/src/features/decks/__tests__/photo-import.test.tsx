@@ -9,7 +9,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from "vitest";
 import { addByHand } from "@/testing/add-by-hand";
 import { cardRow, deckRow, uuidOf } from "@/testing/library";
 import { otherUser, supabaseUrl } from "@/testing/mocks/handlers";
@@ -209,8 +209,7 @@ describe("a photo with writing not read", () => {
   });
 
   it("names the photo in one line over several, which opens its group and goes to it", async () => {
-    const scrolled = vi.fn();
-    Element.prototype.scrollIntoView = scrolled;
+    const scrolled = watchScrolling();
     await two({ body: { cards: [river], unread } });
     const group = screen.getByRole("button", { name: /^사진 2, 카드/u });
     await userEvent.click(group);
@@ -329,6 +328,15 @@ function answerByPhoto() {
 const cardOf = (front: string): Answer => ({ body: { cards: [{ ...card, front }] } });
 const heading = (name: string | RegExp) => screen.findByRole("heading", { name });
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
+/** Stands in for the scrolling jsdom does not have, until the test ends however it ends. */
+function watchScrolling() {
+  const scrolled = vi.fn();
+  Element.prototype.scrollIntoView = scrolled;
+  onTestFinished(() => {
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+  });
+  return scrolled;
+}
 /** The button that edits the card asking [front]. */
 const cardButton = (front: string) =>
   screen.getByRole("button", { name: new RegExp(`^${front}, .*편집$`, "su") });
@@ -2329,15 +2337,16 @@ describe("a photo read again", () => {
     expect(screen.getByText("이 사진은 이미 다시 읽었어요")).toBeInTheDocument();
   });
   it("brings the first of the new cards into sight", async () => {
-    const scrolled = vi.fn();
-    Element.prototype.scrollIntoView = scrolled;
+    const scrolled = watchScrolling();
     allowRereading({});
     rereadWith({ unread }, { body: { cards: [card], set_id: set, unread: [] } });
     await choose(1);
     await userEvent.click(await screen.findByRole("button", { name: "다시 읽기" }));
     await heading("카드를 새로 만들었어요");
-    expect(scrolled).toHaveBeenCalledOnce();
-    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    // The list scrolls in an effect, which can run after the heading shows.
+    await waitFor(() => {
+      expect(scrolled).toHaveBeenCalledOnce();
+    });
   });
   it("keeps every card and lets go of the list on an error nobody foresaw", async () => {
     allowRereading({});
