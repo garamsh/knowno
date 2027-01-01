@@ -63,7 +63,7 @@ void main() {
     });
     expect((plan.daysLeft, plan.total), (40, 0));
 
-    final closed = containerOf(study, DateTime.utc(2027, 1, 5), paid: true);
+    final closed = containerOf(study, DateTime.utc(2027, 1, 3, 9), paid: true);
     expect(closed.read(examOpenProvider), isFalse);
     expect(await closed.read(examProvider.future), isNull);
 

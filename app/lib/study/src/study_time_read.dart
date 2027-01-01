@@ -11,7 +11,7 @@ import 'time_goal.dart';
 
 /// The date after which a user who picked no time has their days counted for an
 /// ask.
-final _unpickedSince = DateTime.utc(2027, 1, 11);
+final _unpickedSince = DateTime.utc(2027, 1, 4);
 
 /// How many of the days studied an ask reads at most.
 const _askDays = 14;

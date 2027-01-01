@@ -21,7 +21,7 @@ The study functions the database serves: each user's study settings, picked stud
 
 - `public.exams` holds one row a user: `user_id`, the key, deleted with its account; `exam_date`, null where exam mode is off; `deck_ids`, empty then and otherwise 1 to 200 notes; `updated_at`; and a server-set `revision` ([ADR 0372](adr/0372-keep-one-exam-a-user-and-count-its-days-from-the-cards-of-the-chosen-notes-alike-on-both-clients.md)).
 - Row-level security lets a user select its own row alone. `public.save_exam(exam_date, deck_ids, updated_at)`, `security definer`, executable by `authenticated` and not `anon`, is its only write: the later edit wins, and it refuses a suspended account, a closed mode, another's note, a date outside its bounds and, turning it on, a Free plan.
-- `public.exam_mode_open()` answers whether the mode is open to the caller; `private.exam_mode_early` names the accounts it opens to early.
+- `public.exam_mode_open()` answers whether the mode is open to the caller: to every account from 2027-01-04 00:00 in Korea ([ADR 0386](adr/0386-open-exam-mode-and-the-daily-study-time-on-2027-01-04.md)); `private.exam_mode_early` names the accounts it opens to before then. Migration `20270102010000_open_exam_mode_from_0104.sql` sets that day.
 - Migration `20261227200000_exams.sql` creates them and changes no row.
 
 ### Study goals

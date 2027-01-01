@@ -8,6 +8,7 @@ import 'package:knowno/study/src/exam_mode.dart' show examModeOpensAt;
 import 'package:knowno/study/src/scheduler.dart';
 import 'package:knowno/study/src/study_goals.dart';
 import 'package:knowno/study/src/study_repository.dart';
+import 'package:knowno/study/src/study_time_read.dart';
 import 'package:knowno/study/src/time_goal.dart';
 
 /// The day counted from the picked study time (ADR 0381), and everyone it is
@@ -120,6 +121,23 @@ void main() {
       expect(picked.goal, unpicked.goal);
     },
   );
+
+  test('it opens on 2027-01-04 in Korea, and counts the days after it for a '
+      'user who picked no time', () async {
+    final opens = DateTime.utc(2027, 1, 3, 15);
+    expect(
+      await readStudyTime(
+        study,
+        opens.subtract(const Duration(seconds: 1)),
+        _utc,
+      ),
+      isNull,
+    );
+
+    final read = await readStudyTime(study, opens, _utc);
+
+    expect(read?.since, DateTime.utc(2027, 1, 4));
+  });
 
   test('from the day it opens every user is counted from the time', () async {
     final opened = await progress(examModeOpensAt);

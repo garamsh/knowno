@@ -1,6 +1,6 @@
 # ADR 0372: Keep one exam a user and count its days from the cards of the chosen notes alike on both clients
 
-> Status: accepted
+> Status: accepted; its opening to every account on 2027-01-11 superseded by ADR-0386
 > Date: 2027-01-01
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

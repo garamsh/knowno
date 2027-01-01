@@ -1,6 +1,6 @@
 # ADR 0381: Count a day's goal from the picked study time once it opens
 
-> Status: accepted
+> Status: accepted; its opening on 2027-01-11 and the counting after that day with no pick superseded by ADR-0386
 > Date: 2027-01-01
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.
