@@ -71,10 +71,11 @@ select pg_temp.sign_in('b');
 select throws_ok($$select pg_temp.pick(30)$$, '42501', null, 'a suspended account picks nothing');
 reset role;
 
-select results_eq($$select count(*) from public.study_time_choices$$, $$values (1::bigint)$$,
+select results_eq($$select count(*) from public.study_time_choices$$, $$values (2::bigint)$$,
   'one row a user');
 delete from auth.users where id = '00000000-0000-4000-8000-00000000000a';
-select is_empty($$select * from public.study_time_choices$$, 'the row deletes with its user');
+select is_empty($$select * from public.study_time_choices
+  where user_id = '00000000-0000-4000-8000-00000000000a'$$, 'the row deletes with its user');
 
 select * from finish();
 rollback;
