@@ -7,6 +7,9 @@ export 'src/autoplay.dart' show AutoplayAudioRow;
 export 'src/card_preview_screen.dart' show CardPreviewScreen;
 export 'src/card_memory.dart' show storeMemory;
 export 'src/markup_engine.dart' show BridgeMarkupEngine;
+export 'src/exam_goal.dart' show ExamPlan;
+export 'src/exam_mode.dart'
+    show Exam, ExamController, examOpenProvider, examProvider;
 export 'src/failure.dart' show SchedulingFailure;
 export 'src/finish_view.dart' show FinishView;
 export 'src/model.dart'
