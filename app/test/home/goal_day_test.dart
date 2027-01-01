@@ -21,6 +21,7 @@ TodayOverview _overview(DayState state, {DateTime? date, bool grew = true}) =>
         head: (reviews: 0, fresh: 0),
         met: state is DayMet,
         minutes: null,
+        time: null,
       ),
       streak: 4,
       week: [(date: date ?? _today, state: state)],
