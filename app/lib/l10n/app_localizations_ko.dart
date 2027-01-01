@@ -581,9 +581,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get answerNotSaved => '응답을 기기에 저장하지 못했어요. 이 카드의 일정은 그대로예요.';
 
   @override
-  String get finishGrew => '오늘만큼 풀이 자랐어요';
-
-  @override
   String get studyDone => '완료';
 
   @override
@@ -3038,35 +3035,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get homeStudy => '공부하기';
-
-  @override
-  String finishStudied(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    return '$countString장\n공부했어요';
-  }
-
-  @override
-  String finishStudiedMet(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    return '$countString장\n공부했어요!';
-  }
-
-  @override
-  String finishTime(int minutes) {
-    String _temp0 = intl.Intl.pluralLogic(
-      minutes,
-      locale: localeName,
-      other: '$minutes분 걸렸어요',
-      zero: '1분도 안 걸렸어요',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get accountEmail => '이메일';

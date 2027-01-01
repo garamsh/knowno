@@ -292,7 +292,6 @@ void main() {
     expect(_progress(again).finished, goal + 1);
     again.answer(_know);
     expect(_momentOf(again), isNull);
-    expect(again.finish().met, isTrue);
   });
 
   test(
@@ -372,15 +371,6 @@ void main() {
       expect(session.state, isA<SessionAllSeen>());
     },
   );
-
-  test('a session tells the cards it answered, each once', () async {
-    final deck = await _Deck.open(_names(3));
-    final session = await deck.session();
-    session.answer(_dontKnow);
-    expect(session.answered, isTrue);
-    _answerAll(session);
-    expect(session.finish().cards, 3);
-  });
 
   test('the next review is the first day after the session\'s with a card due, from 04:00', () async {
     final deck = await _Deck.open(['a', 'b']);

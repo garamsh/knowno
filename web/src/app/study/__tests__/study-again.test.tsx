@@ -289,38 +289,6 @@ describe("the study page returned to", () => {
     expect(front()).toBe("cherry");
   });
 
-  /** Answers the cards from the session's [first] to its [last]. */
-  async function study(first: number, last: number) {
-    for (let count = first; count <= last; count += 1) {
-      await press("{ArrowRight}");
-      await settled(count);
-    }
-  }
-
-  const words = Array.from({ length: 6 }, (_, index) => `w${String(index)}`);
-  const finished = () => screen.findByRole("heading", { level: 1, name: "4장 공부했어요!" });
-
-  it.each([
-    ["the same day", 0],
-    ["the next day", day],
-  ])("asks the cards left once it is left finished and opened again %s", async (_, after) => {
-    seedDeck(postgrest, "d1", words);
-    await show();
-    await study(1, 4);
-    await press("{Escape}");
-    await finished();
-    // Read again while the user looks at it, it stays.
-    await show();
-    await finished();
-
-    leave();
-    now += after;
-    await show();
-    expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
-    expect(front()).toMatch(/^w[0-5]$/);
-    expect(session()).not.toBeInTheDocument();
-  });
-
   it("starts from what is stored once it was left by 오늘은 여기까지", async () => {
     seedDeck(postgrest, "d1", ["un"]);
     await show();

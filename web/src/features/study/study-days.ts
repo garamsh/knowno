@@ -24,9 +24,6 @@ export type CountedDays = {
   grew: boolean;
 };
 
-/** [CountedDays], and the cards today has left over every deck, with the whole minutes they take. */
-export type CountedToday = CountedDays & { left: { cards: number; minutes: number } };
-
 /** How the day with the stored [goal], or none, stands, [answered] or not. */
 export function dayStateOf(goal: DayGoal | undefined, answered: boolean): DayState {
   if (goal?.met) return "met";

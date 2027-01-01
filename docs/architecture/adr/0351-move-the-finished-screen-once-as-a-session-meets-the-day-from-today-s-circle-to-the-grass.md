@@ -1,6 +1,6 @@
 # ADR 0351: Move the finished screen once as a session meets the day, from today's circle to the grass
 
-> Status: accepted
+> Status: superseded by [ADR 0378](0378-leave-a-session-at-once-with-no-finished-screen-and-show-the-place-gone-back-to-only-with-the-answers-given.md)
 > Date: 2026-12-28
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

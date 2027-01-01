@@ -321,20 +321,16 @@ test("a signed-in user studies two cards, and the server holds their reviews and
   await expect(front).toHaveText(second);
 
   await page.keyboard.press("ArrowRight");
-  // The goal is met, and with no card left to study one card says both; the finished screen then
-  // tells the day's two cards, their minutes and the streak.
+  // The goal is met, and with no card left to study one card says both.
   await expect(page.getByRole("heading", { name: "오늘 목표 달성!" })).toBeVisible();
   await expect(page.getByRole("button", { name: "이어서 학습하기", exact: true })).toHaveCount(0);
   await expect(front).toHaveCount(0);
   await shot(page, "05d-study-all-seen");
+  // 완료 returns to the deck page the session was opened from.
   await page.getByRole("button", { name: "완료", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "2장 공부했어요!" })).toBeVisible();
-  await expect(page.getByText(/^(1분도 안|\d+분) 걸렸어요$/)).toBeVisible();
-  await expect(page.getByRole("heading", { name: "1일 연속" })).toBeVisible();
-  await shot(page, "06-study-complete");
-  await atDoubleZoom(page, "06-study-complete");
+  await expect(page).toHaveURL(`${baseURL}/decks/${deckId}`);
 
-  // The writes ran after the screen changed; each memory is written after its review.
+  // Each memory is written after its review.
   await expect
     .poll(async () => (await phone.from("card_memories").select("card_id")).data?.length)
     .toBe(2);
@@ -359,12 +355,6 @@ test("a signed-in user studies two cards, and the server holds their reviews and
     // A new card answered 안다 is next due days from now, as the engine schedules it.
     expect(Date.parse(String(state.due))).toBeGreaterThan(Date.now() + 86_400_000);
   }
-
-  await expect(page.getByRole("link", { name: "완료", exact: true })).toBeFocused();
-
-  // 완료 returns to the deck page the session was opened from.
-  await page.getByRole("link", { name: "완료", exact: true }).click();
-  await expect(page).toHaveURL(`${baseURL}/decks/${deckId}`);
 
   // A deck whose one card is due next week, and was not answered today, shows it early.
   const laterDeck = randomUUID();
@@ -1012,7 +1002,7 @@ test("a card holding a line with no space in it stays inside the screen, its mar
       ],
       back: [],
     },
-    // Left for last: the finished screen takes the last answered card's place.
+    // Left unanswered: the session's end card would take the last answered card's place.
     {
       front: [{ type: "text", v: 3, payload: { text: "마지막" } }],
       back: [{ type: "text", v: 3, payload: { text: "끝" } }],
@@ -1502,8 +1492,9 @@ test.describe("in UTC, where a study day runs from 04:00 to 04:00 UTC", () => {
       () => page.keyboard.press("ArrowRight"),
       async () => (await reached.count()) > 0,
     );
-    // Esc ends the session, and its finished screen tells the streak.
+    // Esc leaves for 홈, which tells the streak.
     await page.keyboard.press("Escape");
+    await expect(page).toHaveURL("/");
     await expect(page.getByRole("heading", { name: "3일 연속" })).toBeVisible();
   });
 });

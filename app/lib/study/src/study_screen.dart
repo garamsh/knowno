@@ -15,7 +15,6 @@ import 'autoplay.dart';
 import 'current_card.dart';
 import 'failure.dart';
 import 'failure_message.dart';
-import 'finish_view.dart';
 import 'moment_card.dart';
 import 'providers.dart';
 import 'queue.dart' show studyDateOf, studyDayStart;
@@ -24,6 +23,7 @@ import 'previous_placeholder.dart';
 import 'rust/api/engine.dart';
 import 'session.dart';
 import 'stop_sound.dart';
+import 'study_rereads.dart';
 import 'study_style.dart';
 
 /// The study coach's steps: answering "Know", answering "Don't know", and
@@ -56,7 +56,8 @@ Future<void> openStudy(BuildContext context, DeckSelection decks) async {
 
 /// Studies the cards of [decks] left today in one session, one card at a time,
 /// answered by swiping, below the card answered just before it, for as long as
-/// the user goes on; leaving shows what the session finished ([FinishView]).
+/// the user goes on; leaving goes back to the screen before it, once that shows
+/// the answers given here (ADR 0378).
 ///
 /// Reaching the day's goal, finishing a backlog and running out of cards each
 /// say so in the next card's place ([MomentCard]), below the card just
@@ -88,8 +89,8 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
   /// is no longer started on its own.
   var _studied = false;
 
-  /// What the session finished, once the user leaves it.
-  var _left = false;
+  /// Whether the session is being left.
+  var _leaving = false;
 
   /// When the next review is due, read once no card is left.
   Future<DateTime?>? _nextReview;
@@ -179,15 +180,17 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
     }
   }
 
-  /// Leaves the session: what it finished where it has an answer to tell of,
-  /// and otherwise the screen before it.
-  void _leave() {
+  /// Leaves the session for the screen before it. With an answer given, that
+  /// screen reads the day again first, which waits for the answers' writes.
+  Future<void> _leave() async {
+    if (_leaving) return;
+    stopSound(_providers);
     if (_session.answered) {
-      stopSound(_providers);
-      setState(() => _left = true);
-    } else {
-      Navigator.of(context).pop();
+      setState(() => _leaving = true);
+      await rereadStudy(ref.read(studyReadersProvider));
+      if (!mounted) return;
     }
+    Navigator.of(context).pop();
   }
 
   void _setCoach(_CoachStep? step) {
@@ -214,33 +217,31 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
       listenable: _session,
       builder: (context, _) {
         final state = _session.state;
-        if (_left) {
-          return FinishView(
-            finish: _session.finish(),
-            onDone: () => Navigator.of(context).pop(),
-          );
-        }
         return PopScope(
-          // Back with an answer given shows what the session finished first.
+          // Back with an answer given waits as the other ways out do.
           canPop: !_session.answered,
           onPopInvokedWithResult: (popped, _) {
             if (!popped) _leave();
           },
-          child: Scaffold(
-            body: SafeArea(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _TopBar(
-                    progress: switch (state) {
-                      SessionStudying(:final progress) => progress,
-                      SessionAllSeen(:final progress) => progress,
-                      _ => null,
-                    },
-                    onClose: _leave,
-                  ),
-                  Expanded(child: _body(context, state)),
-                ],
+          // Nothing is opened or answered on a screen being left.
+          child: AbsorbPointer(
+            absorbing: _leaving,
+            child: Scaffold(
+              body: SafeArea(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _TopBar(
+                      progress: switch (state) {
+                        SessionStudying(:final progress) => progress,
+                        SessionAllSeen(:final progress) => progress,
+                        _ => null,
+                      },
+                      onClose: _leave,
+                    ),
+                    Expanded(child: _body(context, state)),
+                  ],
+                ),
               ),
             ),
           ),
@@ -442,8 +443,7 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
             title: l10n.backlogDoneTitle,
             line: l10n.studyMayGoOn,
             onGoOn: _session.goOn,
-            // "오늘은 여기까지" goes without the finished screen.
-            onDone: () => Navigator.of(context).pop(),
+            onDone: _leave,
           ),
         ),
         const SizedBox(height: StudyStyle.guideGap),
@@ -483,8 +483,7 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
                 final day => l10n.allSeenLater(day),
               },
         onGoOn: left ? _session.goOn : null,
-        // "오늘은 여기까지" goes without the finished screen.
-        onDone: left ? () => Navigator.of(context).pop() : _leave,
+        onDone: _leave,
       ),
     );
   }

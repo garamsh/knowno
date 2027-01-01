@@ -588,9 +588,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t save your response on this device. This card\'s schedule did not change.';
 
   @override
-  String get finishGrew => 'The grass grew a little today';
-
-  @override
   String get studyDone => 'Done';
 
   @override
@@ -3383,35 +3380,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeStudy => 'Study';
-
-  @override
-  String finishStudied(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    return '$countString cards\nstudied';
-  }
-
-  @override
-  String finishStudiedMet(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    return '$countString cards\nstudied';
-  }
-
-  @override
-  String finishTime(int minutes) {
-    String _temp0 = intl.Intl.pluralLogic(
-      minutes,
-      locale: localeName,
-      other: '$minutes min',
-      zero: 'Under a minute',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get accountEmail => 'Email';

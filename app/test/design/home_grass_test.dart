@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/design/home_grass.dart';
-import 'package:knowno/design/home_scene.dart';
+import 'package:knowno/home/src/home_scene.dart';
 import 'package:knowno/design/theme.dart';
 
 Rect _rect(List<Object?> sides) {

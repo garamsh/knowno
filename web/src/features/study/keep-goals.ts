@@ -16,7 +16,6 @@ import { readExamToday } from "./read-exam";
 import { readStreakBefore, readTimeZone, readToday, type Today } from "./read-today";
 import {
   type CountedDays,
-  type CountedToday,
   dateAfter,
   dayStateOf,
   grassBefore,
@@ -34,8 +33,6 @@ import {
   restDay,
   sameGoal,
 } from "./study-goals";
-import { sessionMinutes } from "./study-time";
-import { countDay, dayPlanOf } from "./today-list";
 
 /** What the goals kept say of the days up to today. */
 export type KeptDays = {
@@ -263,25 +260,21 @@ export async function keepsToday(): Promise<boolean> {
 
 /**
  * Keeps today's goal as the answers stored now leave it, for an answer given after the day its
- * session opened in or one that came with no goal. Returns the streak, its week and what today
- * has left then, or why it could not.
+ * session opened in or one that came with no goal. Returns why it could not, or nothing.
  */
-export async function keepToday(): Promise<{ days: CountedToday } | { failure: LibraryFailure }> {
+export async function keepToday(): Promise<LibraryFailure | undefined> {
   const [whole, today, engine] = await Promise.all([
     readDeckList(),
     readToday({ streak: true, week: true }),
     readyServerEngine(),
   ]);
-  if ("failure" in whole) return whole;
-  if ("failure" in today) return today;
-  if ("failure" in engine) return engine;
-  const { answers, states, day, load } = today.today;
-  const { cards } = whole.library;
-  const plan = dayPlanOf(cards, states, day, answers);
+  if ("failure" in whole) return whole.failure;
+  if ("failure" in today) return today.failure;
+  if ("failure" in engine) return engine.failure;
   const exam = await readExamToday(today.today);
-  const kept = await keepGoals(today.today, readDayProgress(today.today, cards, exam));
-  if ("failure" in kept) return kept;
-  const { review, fresh } = countDay(plan, states);
-  const left = { cards: review + fresh, minutes: sessionMinutes(review, fresh, load.pace) };
-  return { days: { ...kept.kept.days, left } };
+  const kept = await keepGoals(
+    today.today,
+    readDayProgress(today.today, whole.library.cards, exam),
+  );
+  if ("failure" in kept) return kept.failure;
 }

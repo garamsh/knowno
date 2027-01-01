@@ -189,28 +189,23 @@ describe("the days' goals", () => {
     await press("{ArrowRight}");
   }
 
-  /** The finished screen shows a streak of [streak] and, day by day, the week 홈 shows, over its grass. */
-  async function matchesHome(streak: number) {
-    const shown = () => within(screen.getByRole("region", { name: `${String(streak)}일 연속` }));
-    const week = await waitFor(() => shown().getByRole("img").getAttribute("aria-label"));
-    // No grass draws nothing.
-    const grass = () => document.querySelector("[data-grass]")?.getAttribute("data-grass") ?? "0";
-    // Each of the days in a row met grew it.
-    expect(grass()).toBe(String(streak));
+  /** 홈, rendered once the session is left, shows a streak of [streak] and its grass. */
+  async function homeShows(streak: number) {
     cleanup();
     await render(Today, {});
-    expect(shown().getByRole("img")).toHaveAccessibleName(week ?? "");
-    expect(grass()).toBe(String(streak));
+    expect(screen.getByRole("region", { name: `${String(streak)}일 연속` })).toBeVisible();
+    // No grass draws nothing; each of the days in a row met grew it.
+    const grass = document.querySelector("[data-grass]")?.getAttribute("data-grass") ?? "0";
+    expect(grass).toBe(String(streak));
   }
 
   it("are finished up to 06:59 by a session open since the day before", async () => {
     await finish(3 * hour - minute);
-    await end();
     // The same answer finishes the 16th too.
     await waitFor(() => {
       expect(days()).toEqual({ "2026-01-15": [2, 2, true], "2026-01-16": [1, 1, true] });
     });
-    await matchesHome(2);
+    await homeShows(2);
   });
 
   it.each([
@@ -221,8 +216,7 @@ describe("the days' goals", () => {
     await waitFor(() => {
       expect(days()).toEqual({ "2026-01-15": [2, 1, false], "2026-01-16": [1, 1, true] });
     });
-    await end();
-    await matchesHome(1);
+    await homeShows(1);
   });
 
   it("count an answer given too late over every deck of its own day", async () => {
@@ -233,7 +227,7 @@ describe("the days' goals", () => {
     await waitFor(() => {
       expect(days()).toMatchObject({ "2026-01-15": [2, 1, false], "2026-01-16": [2, 1, false] });
     });
-    await matchesHome(0);
+    await homeShows(0);
   });
 
   it("stay as finished as they were when an answer is changed after them", async () => {
@@ -529,12 +523,21 @@ describe("the days' goals", () => {
     await open("fr");
     await press("{ArrowRight}");
     // The session's cards are done, and the day's are not.
-    await end();
-    expect(await screen.findByRole("heading", { name: "0일 연속" })).toBeVisible();
+    await waitFor(() => {
+      expect(postgrest.rows.reviews).toHaveLength(1);
+    });
+    cleanup();
+    await render(Today, {});
+    expect(screen.getByRole("heading", { name: "0일 연속" })).toBeVisible();
+    cleanup();
     await open("es");
     await press("{ArrowRight}");
-    await end();
-    expect(await screen.findByRole("heading", { name: "1일 연속" })).toBeVisible();
+    await waitFor(() => {
+      expect(days()).toEqual({ "2026-01-15": [2, 2, true] });
+    });
+    cleanup();
+    await render(Today, {});
+    expect(screen.getByRole("heading", { name: "1일 연속" })).toBeVisible();
   });
 
   describe("today's progress", () => {

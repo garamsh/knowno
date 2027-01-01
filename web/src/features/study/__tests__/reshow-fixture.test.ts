@@ -106,10 +106,6 @@ describe("a card shown again in its day", () => {
         today: {
           answers: today,
           met: false,
-          streakBefore: 0,
-          weekBefore: [],
-          grassBefore: 0,
-          date: 0,
         },
         elsewhere: 0,
       },

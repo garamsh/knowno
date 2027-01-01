@@ -12,7 +12,7 @@ export { readyServerEngine } from "./engine-server";
 export { readToday } from "./read-today";
 export { type DayProgress, readDayProgress } from "./day-progress";
 export { daysNow, keepGoals } from "./keep-goals";
-export { dateAfter, type DayState, dayStates, grassBefore, streakOf } from "./study-days";
+export { dateAfter, type DayState, dayStates, streakOf } from "./study-days";
 export { type DayGoal, firstGoalDay, mergeDayGoals, sameGoal } from "./study-goals";
 export { dayPlanOf, leftOf } from "./today-list";
 export { dueCount } from "./study-order";

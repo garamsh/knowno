@@ -90,6 +90,9 @@ class _TodayCounterState extends ConsumerState<TodayCounter> with StudyRereads {
   DeckSelection get decks => widget.decks;
 
   @override
+  Future<Object?> get shown => _count;
+
+  @override
   void read() => _count = _readCount();
 
   Future<TodayCounted> _readCount() async =>

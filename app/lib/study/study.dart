@@ -13,7 +13,6 @@ export 'src/exam_mode.dart'
 export 'src/failure.dart'
     show SchedulingFailure, StudyFailure, StudyStorageFailure;
 export 'src/failure_message.dart' show describeStudyFailure;
-export 'src/finish_view.dart' show FinishView;
 export 'src/model.dart'
     show CardState, DayRepeat, FuzzFactor, GivenAnswer, Review;
 export 'src/providers.dart'
