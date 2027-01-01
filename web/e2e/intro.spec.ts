@@ -128,7 +128,7 @@ test.describe("without JavaScript", () => {
   test("the page reads whole and leads to /login", async ({ page }) => {
     await page.goto("/");
     await expect(introHeading(page)).toBeVisible();
-    await expect(page.getByText("한 달 1장까지 무료", { exact: true })).toBeVisible();
+    await expect(page.getByText("매달 무료로 써 보기", { exact: true })).toBeVisible();
     await page.getByRole("link", { name: "로그인", exact: true }).click();
     await expect(page).toHaveURL(/\/login$/);
   });

@@ -7,7 +7,7 @@ The page `knowno.app` shows a visitor with no session: what it says, how it is d
 ### What it says
 
 - It introduces the service in one page: the headline with "무료로 시작하기", two features each beside its picture (cards from a photo, the review days), what is free, and a last "무료로 시작하기". Both and "로그인" open `/login`.
-- What is free is stated as two rows: 카드 만들기와 복습 "무료" and 사진으로 카드 만들기 "한 달 1장까지 무료". The photo row states 무료's monthly limit ([`server-plans.md`](server-plans.md)) and changes with it.
+- What is free is stated as two rows: 카드 만들기와 복습 "무료" and 사진으로 카드 만들기 "매달 무료로 써 보기". The photo row says a free use returns every month and names no count, so a change to 무료's monthly limit ([`server-plans.md`](server-plans.md)) leaves it true while the limit stays above none.
 - It offers no paid plan and no trial.
 - It ends with the `legal` feature's links and `SellerInfo`, as the sign-in page does ([`web-legal.md`](web-legal.md)).
 - Its sentences are in 합쇼체, the one exception to [`design/copy.md`](design/copy.md) §Voice.

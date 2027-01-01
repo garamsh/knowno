@@ -61,7 +61,7 @@ const features: readonly { heading: string; text: string; scene: ReactNode }[] =
 
 const prices = [
   ["카드 만들기와 복습", "무료"],
-  ["사진으로 카드 만들기", "한 달 1장까지 무료"],
+  ["사진으로 카드 만들기", "매달 무료로 써 보기"],
 ] as const;
 
 /** The drawing's button, amber on the hero with no edge under it, where the shared one is white on an edge (ADR 0383). */

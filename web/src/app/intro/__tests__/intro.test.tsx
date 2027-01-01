@@ -35,7 +35,7 @@ describe("the intro page", () => {
 
     const price = (what: string) => screen.getByText(what).nextElementSibling?.textContent;
     expect(price("카드 만들기와 복습")).toBe("무료");
-    expect(price("사진으로 카드 만들기")).toBe("한 달 1장까지 무료");
+    expect(price("사진으로 카드 만들기")).toBe("매달 무료로 써 보기");
   });
 
   it("names every picture for a screen reader, and ends with the legal links and the seller's details", async () => {
