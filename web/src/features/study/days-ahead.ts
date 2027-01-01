@@ -124,7 +124,7 @@ export function daysAhead({
     cards.flatMap(({ id, memory }) => (memory.lastReview >= toSeconds(start) ? [id] : [])),
   );
   const missed = cards.filter(({ id }) => left.has(id) && answered.has(id));
-  const reviewed = Object.values(before).filter((state) => state && state.due < end).length;
+  const reviewed = Object.keys(before).length;
   let news = unstarted;
   const today = goalOf(start, answered, before, unstarted + startedToday);
   const freshToday = Math.max(0, today.fresh - startedToday);

@@ -127,7 +127,6 @@ Future<List<int>> daysAhead(
       if (!state.lastReview.isBefore(start)) id,
   };
   final waiting = dueBy(end).where((id) => !answered.contains(id));
-  final reviewed = before.values.where((state) => state.due.isBefore(end));
   var news = unstarted;
   final today = goalOf(start, answered, before, unstarted + startedToday);
   final freshToday = max(0, today.fresh - startedToday);
@@ -136,7 +135,7 @@ Future<List<int>> daysAhead(
     [
       for (final id in left)
         if (answered.contains(id)) id,
-      ...waiting.take(max(0, today.reviews - reviewed.length)),
+      ...waiting.take(max(0, today.reviews - before.length)),
     ],
     fresh: freshToday,
     at: now,

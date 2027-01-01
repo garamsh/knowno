@@ -51,8 +51,7 @@ export function readDayProgress(
     kept: stored?.goal,
   });
   const finished = answered.size;
-  const end = studyDayEnd(day.start, timeZone);
-  const reviewed = Object.values(starting).filter((state) => state && state.due < end).length;
+  const reviewed = Object.keys(starting).length;
   return {
     goal: cards,
     finished,

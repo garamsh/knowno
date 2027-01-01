@@ -50,8 +50,9 @@ const mostNewShare = 15;
 
 /**
  * The [DueCounts] of the study day starting at [start] in [timeZone], from the [states] of the live
- * cards: a card [answered] in it counts by its state [before] the day, and not at all without one,
- * as a card started in it.
+ * cards: a card [answered] in it is one of the day's reviews where it has a state [before] the day,
+ * which tells whether it was overdue or of the week, and not at all without one, as a card started
+ * in it.
  */
 export function dueCountsOf(
   states: Partial<Record<CardId, { due: number }>>,
@@ -72,11 +73,12 @@ export function dueCountsOf(
   for (let day = 1; day < 7; day += 1) weekEnd = studyDayEnd(weekEnd, timeZone);
   const counts = { today: 0, overdue: 0, week: 0 };
   const unanswered = Object.entries(states).filter(([card]) => !answered.has(card as CardId));
-  for (const [, state] of [...unanswered, ...Object.entries(before)]) {
-    if (!state) continue;
-    if (state.due < end) counts.today += 1;
-    if (state.due < start) counts.overdue += 1;
-    else if (state.due < weekEnd) counts.week += 1;
+  const earlier = Object.values(before).filter((state) => state !== undefined);
+  counts.today = earlier.length;
+  for (const [, state] of unanswered) if (state && state.due < end) counts.today += 1;
+  for (const { due } of [...unanswered.flatMap(([, state]) => state ?? []), ...earlier]) {
+    if (due < start) counts.overdue += 1;
+    else if (due < weekEnd) counts.week += 1;
   }
   return counts;
 }

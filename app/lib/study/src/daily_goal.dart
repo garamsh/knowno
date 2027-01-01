@@ -39,8 +39,9 @@ const _leastNewShare = 5;
 const _mostNewShare = 15;
 
 /// The [DueCounts] of the study day starting at [start], from the [states] of
-/// the live cards: a card [answered] in it counts by its state [before] the
-/// day, and not at all without one, as a card started in it.
+/// the live cards: a card [answered] in it is one of the day's reviews where it
+/// has a state [before] the day, which tells whether it was overdue or of the
+/// week, and not at all without one, as a card started in it.
 DueCounts dueCountsOf(
   Map<CardId, CardState> states, {
   required DateTime start,
@@ -53,13 +54,14 @@ DueCounts dueCountsOf(
   for (var day = 1; day < 7; day++) {
     weekEnd = studyDayEnd(weekEnd, offsetAt);
   }
-  var (today, overdue, week) = (0, 0, 0);
-  for (final CardState(:due) in [
+  final unanswered = [
     for (final MapEntry(key: card, value: state) in states.entries)
       if (!answered.contains(card)) state,
-    ...before.values,
-  ]) {
-    if (due.isBefore(end)) today++;
+  ];
+  final today =
+      before.length + unanswered.where((s) => s.due.isBefore(end)).length;
+  var (overdue, week) = (0, 0);
+  for (final CardState(:due) in [...unanswered, ...before.values]) {
     if (due.isBefore(start)) {
       overdue++;
     } else if (due.isBefore(weekEnd)) {

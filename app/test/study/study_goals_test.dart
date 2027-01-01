@@ -54,10 +54,7 @@ class _Scheduler extends Fake implements Scheduler {
       stability: 1,
       difficulty: 5,
       lastReview: last.reviewedAt,
-      // An answer the setup stored keeps the day its card was stored due.
-      due: last.reviewedAt.add(
-        Duration(days: last.id.startsWith('stored') ? 1 : days),
-      ),
+      due: last.reviewedAt.add(Duration(days: days)),
     );
   }
 }

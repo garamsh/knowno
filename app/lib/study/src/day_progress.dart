@@ -82,15 +82,13 @@ Future<DayProgress> readDayProgress(
     },
   );
   final finished = answered.length;
-  final end = studyDayEnd(start, offsetAt);
-  final reviewed = before.values.where((state) => state.due.isBefore(end));
   return (
     goal: goal.cards,
     finished: finished,
     due: due.today,
     reviews: goal.reviews,
     head: (
-      reviews: max(0, goal.reviews - reviewed.length),
+      reviews: max(0, goal.reviews - before.length),
       fresh: max(0, goal.cards - goal.reviews - started),
     ),
     met:

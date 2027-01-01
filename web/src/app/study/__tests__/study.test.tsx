@@ -798,8 +798,7 @@ describe("the study page", () => {
       postgrest.seed(
         "reviews",
         { ...reviewRow("r-today", "trois", start - hour, 90_000), rating: "again" },
-        // Missed yesterday, and so due as today started.
-        { ...reviewRow("r-yesterday", "trois", start - day, 1_000), rating: "again" },
+        reviewRow("r-yesterday", "trois", start - day, 1_000),
       );
     }
 
