@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import 'study_repository.dart';
 
-/// Calls [onChange] once the cards, their states and the reviews have stopped
+/// Calls [onChange] once what [StudyRepository.changes] tells of has stopped
 /// changing for [quiet], so a sync applying a page of rows after another
 /// asks for one read and not one a row. [cancel] ends it, and a call it has
 /// scheduled.

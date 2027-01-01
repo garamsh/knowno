@@ -39,6 +39,7 @@ final class TodayOverview extends TodayOverviewRead {
     required this.streak,
     required this.week,
     required this.grass,
+    required this.grew,
   });
 
   final DayProgress progress;
@@ -50,6 +51,9 @@ final class TodayOverview extends TodayOverviewRead {
 
   /// How many days have grown the grass, today's included once it is met.
   final int grass;
+
+  /// Whether today added a day to [grass].
+  final bool grew;
 }
 
 /// Builds what the caller shows of a [TodayOverviewRead].
@@ -140,13 +144,13 @@ class _TodayOverviewReaderState extends ConsumerState<TodayOverviewReader>
       progress,
       keepsGoal(date) ? states.last : const DayRest(),
     );
+    final before = await readGrassBefore(repository, start, offsetAt: zone);
+    final grass = grassWith(before, state);
     return TodayOverview(
       progress: progress,
       streak: streakOf(states),
-      grass: grassWith(
-        await readGrassBefore(repository, start, offsetAt: zone),
-        state,
-      ),
+      grass: grass,
+      grew: grass > before,
       week: [
         for (final (index, day) in week.indexed)
           (

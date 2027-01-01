@@ -1,6 +1,6 @@
 # ADR 0193: Make 홈 one screen of sky over ground, with the mascot on a hill, the streak's days and one action
 
-> Status: accepted; its dots and its streak count in `accent` superseded by ADR-0340
+> Status: accepted; its dots and its streak count in `accent` superseded by ADR-0340; its mascot at one size on every screen superseded by ADR-0379
 > Date: 2026-11-04
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

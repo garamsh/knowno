@@ -99,6 +99,9 @@ class _UnreadableStates implements StudyRepository {
   Future<int?> studyTimeChoice() => throw UnimplementedError();
 
   @override
+  Future<DateTime?> studyTimeChosenAt() => throw UnimplementedError();
+
+  @override
   Future<void> saveStudyTimeChoice(int minutes, {required DateTime at}) =>
       throw UnimplementedError();
 

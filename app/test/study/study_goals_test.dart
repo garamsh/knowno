@@ -709,6 +709,7 @@ void main() {
         due: 0,
         reviews: 0,
         head: (reviews: 0, fresh: 0),
+        time: null,
       ));
       await storeGoal(
         none.db,

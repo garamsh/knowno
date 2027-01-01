@@ -18,15 +18,19 @@ import {
 } from "@/features/decks";
 import {
   daysUntil,
+  GoalDay,
+  GoalGrass,
+  GoalScene,
+  GoalStreak,
   keepGoals,
   readDayProgress,
   readExam,
   readExamToday,
   readToday,
   readyServerEngine,
-  StreakDays,
   daysNow,
   studyDateOf,
+  studyDayEnd,
   studyDayStart,
   studyHref,
   studyMinutesWords,
@@ -40,7 +44,6 @@ import { buttonClass } from "@/design/button";
 
 import { EnterLink } from "./enter-link";
 import { ExamLines } from "./exam-lines";
-import { HomeGrass } from "@/design/home-grass";
 import {
   homeFrame,
   homeGrass,
@@ -51,7 +54,6 @@ import {
   homeSky,
   homeWords,
 } from "@/design/home-frame";
-import { HomeScene } from "@/design/home-scene";
 import { sceneClear } from "@/design/home-scene-clear";
 import { ProfileButton, readInitial } from "./profile-button";
 import { studyTimeOf } from "./read-study-time";
@@ -146,12 +148,12 @@ export async function Today() {
   const { goal, finished, minutes } = progress;
   const reads = await keepGoals(today.today, progress);
   // A goal not kept now is kept by the next page that reads the day.
-  const { streak, week, grass } =
+  const { streak, week, grass, grew } =
     "failure" in reads
       ? daysNow(today.today, new Map(), today.today.streakBefore, progress)
       : reads.kept.days;
   const reached = goal > 0 && finished >= goal;
-  const { readAt, timeZone } = today.today;
+  const { day, readAt, timeZone } = today.today;
   const examDays =
     exam && daysUntil(studyDateOf(studyDayStart(readAt, timeZone), timeZone), exam.date);
 
@@ -163,68 +165,70 @@ export async function Today() {
     : minutes !== null && `약 ${String(minutes)}분`;
 
   return (
-    <Home
-      initial={initial}
-      owner={owner}
-      mascot={goal === 0 && finished === 0 ? "sleepy" : reached ? "happy" : "thinking"}
-      line={reached ? "done" : "cards"}
-      words={
-        reached || (goal === 0 && finished > 0) ? (
+    <GoalDay owner={owner} today={week.at(-1)} end={studyDayEnd(day.start, timeZone)} grew={grew}>
+      <Home
+        initial={initial}
+        owner={owner}
+        mascot={goal === 0 && finished === 0 ? "sleepy" : reached ? "happy" : "thinking"}
+        line={reached ? "done" : "cards"}
+        words={
+          reached || (goal === 0 && finished > 0) ? (
+            <>
+              <Figure label="오늘 공부한 카드">{finished}장</Figure>
+              <ExamLines days={examDays}>{reached && <Line>목표 {goal}장</Line>}</ExamLines>
+            </>
+          ) : goal === 0 ? (
+            <>
+              <Title>
+                오늘은 복습할 <br />
+                카드가 없어요
+              </Title>
+              <ExamLines days={examDays}>
+                <Line>쉬어도 연속은 이어져요</Line>
+              </ExamLines>
+            </>
+          ) : (
+            <>
+              <Figure label="오늘의 목표" opener={studyTime && <StudyTimeGoal time={studyTime} />}>
+                {goal}장
+              </Figure>
+              {/* Its line's place is kept where the time cannot be told. */}
+              <ExamLines days={examDays}>
+                <Line id="hero-time">
+                  {finished > 0 ? (
+                    `${String(finished)}장 공부했어요`
+                  ) : time?.stretched && about ? (
+                    // Where it takes two lines, it breaks after the comma.
+                    <>
+                      복습할 카드가 많아요, <span className="whitespace-nowrap">{about}</span>
+                    </>
+                  ) : (
+                    about
+                  )}
+                </Line>
+              </ExamLines>
+            </>
+          )
+        }
+        ground={<GoalStreak streak={streak} week={week} />}
+        grass={grass}
+        actions={
           <>
-            <Figure label="오늘 공부한 카드">{finished}장</Figure>
-            <ExamLines days={examDays}>{reached && <Line>목표 {goal}장</Line>}</ExamLines>
+            <EnterLink href={href} label="공부하기" />
+            {time?.ask && owner !== null && (
+              <StudyTimeAsk
+                owner={owner}
+                way={time.ask.way}
+                current={time.chosen}
+                minutes={time.ask.minutes}
+                cards={timePreviewOf(time.ask.minutes, time.basis).cards}
+                save={saveStudyTimeChoice}
+              />
+            )}
           </>
-        ) : goal === 0 ? (
-          <>
-            <Title>
-              오늘은 복습할 <br />
-              카드가 없어요
-            </Title>
-            <ExamLines days={examDays}>
-              <Line>쉬어도 연속은 이어져요</Line>
-            </ExamLines>
-          </>
-        ) : (
-          <>
-            <Figure label="오늘의 목표" opener={studyTime && <StudyTimeGoal time={studyTime} />}>
-              {goal}장
-            </Figure>
-            {/* Its line's place is kept where the time cannot be told. */}
-            <ExamLines days={examDays}>
-              <Line id="hero-time">
-                {finished > 0 ? (
-                  `${String(finished)}장 공부했어요`
-                ) : time?.stretched && about ? (
-                  // Where it takes two lines, it breaks after the comma.
-                  <>
-                    복습할 카드가 많아요, <span className="whitespace-nowrap">{about}</span>
-                  </>
-                ) : (
-                  about
-                )}
-              </Line>
-            </ExamLines>
-          </>
-        )
-      }
-      ground={<StreakDays streak={streak} week={week} />}
-      grass={grass}
-      actions={
-        <>
-          <EnterLink href={href} label="공부하기" />
-          {time?.ask && owner !== null && (
-            <StudyTimeAsk
-              owner={owner}
-              way={time.ask.way}
-              current={time.chosen}
-              minutes={time.ask.minutes}
-              cards={timePreviewOf(time.ask.minutes, time.basis).cards}
-              save={saveStudyTimeChoice}
-            />
-          )}
-        </>
-      }
-    />
+        }
+      />
+    </GoalDay>
   );
 }
 
@@ -320,7 +324,7 @@ function Home({
     <div className={homeFrame}>
       <SkyThemeColor />
       <section aria-labelledby="hero-title" className={homeSky}>
-        <HomeScene grass={grass} />
+        <GoalScene grass={grass} />
         <div className="flex items-center justify-between gap-3 lg:sr-only">
           <h1 {...sceneClear} className="text-title">
             알아몰라
@@ -355,7 +359,7 @@ function Home({
         </div>
       </section>
       <div className={homeGroundRoom}>
-        <HomeGrass days={grass} className={homeGrass} />
+        <GoalGrass days={grass} className={homeGrass} />
         <div className={homeGround}>
           <div className="flex flex-1 items-center justify-center">{ground}</div>
           {actions}

@@ -1,6 +1,16 @@
 {
-  "note": "The reviews the seven study days after today are expected to hold, for the app and the web. Times are Asia/Seoul, or in the case's 'timeZone', whose 'offsets' give the hours from UTC from each instant on. 'days' are the study days of the window before today and 'cards' the live cards reviewed, a group of either standing for 'count' alike. A card's memory is the slow and the fast stability and the difficulty, no fast one in FSRS-6; 'left' marks those today still holds, 'reviewed' is how many of those answered today were reviews due as it started, and 'unstarted', none where absent, how many cards were never answered. Where 'exam' is given an exam is on (ADR 0376): 'daysLeft' and 'savedDaysLeft' count its study days, the groups marked 'exam' are its notes' reviewed cards, 'unstarted' theirs never answered, and 'head' what its goal of today still holds.",
+  "note": "The reviews the seven study days after today are expected to hold, for the app and the web. Times are Asia/Seoul, or in the case's 'timeZone', whose 'offsets' give the hours from UTC from each instant on. 'days' are the study days of the window before today and 'cards' the live cards reviewed, a group of either standing for 'count' alike. A card's memory is the slow and the fast stability and the difficulty, no fast one in FSRS-6; 'left' marks those today still holds, 'reviewed' is how many of those answered today were reviews due as it started, and 'unstarted', none where absent, how many cards were never answered. Where 'exam' is given an exam is on (ADR 0376): 'daysLeft' and 'savedDaysLeft' count its study days, the groups marked 'exam' are its notes' reviewed cards, 'unstarted' theirs never answered, and 'head' what its goal of today still holds. 'studyMinutes' is the picked study time each day is counted from (ADR 0381), where given.",
   "cases": [
+    {
+      "name": "a picked time starts the new cards the time holds",
+      "now": "2027-01-20T20:00:00+09:00",
+      "studyMinutes": 30,
+      "days": [],
+      "cards": [],
+      "reviewed": 0,
+      "unstarted": 1000,
+      "expect": [119, 122, 122, 127, 137, 148, 152]
+    },
     {
       "name": "no card",
       "now": "2027-01-20T20:00:00+09:00",
