@@ -4,7 +4,7 @@ The web's `decks` feature: the deck list, a deck's page, the first run with no d
 
 ## Current decisions
 
-Exam mode's row over the notes and its item first in a note's menu are `study`'s, handed to the pages by the route ([`web-study.md`](web-study.md) §Exam).
+Exam mode's item first in a note's menu is `study`'s, handed to the page by the route ([`web-study.md`](web-study.md) §Exam).
 
 ### Reads
 

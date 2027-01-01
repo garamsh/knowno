@@ -14,7 +14,7 @@ test.skip(
   "needs a throwaway local Supabase stack, which sets E2E_SUPABASE_URL, E2E_SUPABASE_KEY and E2E_DB_CONTAINER",
 );
 
-/** Signs a fresh account up into [context], on Plus and with exam mode open, with [notes]. */
+/** Signs a fresh account up into [context], on Plus and with exam mode open, with [notes] of one card. */
 async function signUp(context: BrowserContext, baseURL: string, notes: string[]) {
   if (!url || !key) throw new Error("skipped without local stack");
   const jar = new Map<string, string>();
@@ -38,18 +38,33 @@ async function signUp(context: BrowserContext, baseURL: string, notes: string[])
   const db = createClient(url, key, { auth: { persistSession: false } });
   await db.auth.signInWithPassword({ email, password });
   const time = new Date().toISOString();
-  const inserted = await db.from("decks").insert(
-    notes.map((name) => ({
+  const decks = notes.map((name) => ({
+    id: randomUUID(),
+    user_id: userId,
+    name,
+    color: "blue",
+    visibility: "private",
+    created_at: time,
+    updated_at: time,
+  }));
+  expect((await db.from("decks").insert(decks)).error).toBeNull();
+  // A card in each: with none, 홈 has no "오늘의 목표" to open the study time's sheet from.
+  const cards = await db.from("cards").insert(
+    decks.map(({ id, name }) => ({
       id: randomUUID(),
+      deck_id: id,
       user_id: userId,
-      name,
-      color: "blue",
-      visibility: "private",
+      front: [{ type: "text", v: 3, id: "f", payload: { front: name, back: name } }],
+      back: [],
+      card_key: name,
+      source: "manual",
+      template: "free",
+      template_version: 2,
       created_at: time,
       updated_at: time,
     })),
   );
-  expect(inserted.error).toBeNull();
+  expect(cards.error).toBeNull();
 }
 
 // A narrow phone, and a phone with large text, drawn as the browser zoomed in.
@@ -67,8 +82,10 @@ for (const { name, width, height } of screens) {
     if (!baseURL) throw new Error("E2E_BASE_URL names the server");
     await signUp(context, baseURL, ["하나", "둘", "셋", "넷", "다섯"]);
     await page.setViewportSize({ width, height });
-    await page.goto("/decks");
-    await page.getByRole("button", { name: /시험 모드/ }).click();
+    await page.goto("/");
+    await page.getByRole("button", { name: "오늘의 목표" }).click();
+    const studyTime = page.getByRole("dialog", { name: "하루 학습 시간" });
+    await studyTime.getByRole("button", { name: /^시험 모드/ }).click();
     const sheet = page.getByRole("dialog", { name: "시험 모드" });
     const turnOn = sheet.getByRole("button", { name: "시험 모드 켜기" });
     await expect(turnOn).not.toBeInViewport({ ratio: 1 });
