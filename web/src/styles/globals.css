@@ -446,8 +446,9 @@
   }
 }
 @custom-variant tiny (@media (max-height: 20rem));
-/* A small phone, on which 홈 would put "공부하기" under the tab bar (ADR 0379). */
-@custom-variant low (@media (max-height: 40rem));
+/* A small phone, on which 홈 would put "공부하기" under the tab bar (ADR 0379). A window narrower
+   than any phone is a zoomed one, where 홈 scrolls whatever its spacing and keeps the whole one. */
+@custom-variant low (@media (max-height: 40rem) and (min-width: 320px));
 
 @theme inline {
   --font-sans: var(--font-pretendard), ui-sans-serif, system-ui, sans-serif;
@@ -862,35 +863,40 @@
 
 /* Today met as a session finishes (ADR 0351), as the phone draws it: its circle fills for 500 ms,
    its check comes over it for 200 ms with the new count, the grass grows from the day before's for
-   800 ms, and then the lines under them show. Under reduce motion all are as they end. */
+   800 ms, and then the lines under them show. 홈 plays it too, after --met-lead (ADR 0380). Under
+   reduce motion all are as they end. */
 .met-count-before {
   opacity: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
   .met-fill {
-    animation: met-fill 500ms ease-in-out;
+    animation: met-fill 500ms ease-in-out var(--met-lead, 0ms) backwards;
   }
   .met-check {
-    animation: met-hidden 200ms linear 500ms backwards;
+    animation: met-hidden 200ms linear calc(500ms + var(--met-lead, 0ms)) backwards;
   }
   .met-line {
-    animation: met-hidden 200ms linear 1500ms backwards;
+    animation: met-hidden 200ms linear calc(1500ms + var(--met-lead, 0ms)) backwards;
   }
   .grass-grows {
-    animation: grass-grows 800ms ease-in-out 700ms backwards;
+    animation: grass-grows 800ms ease-in-out calc(700ms + var(--met-lead, 0ms)) backwards;
   }
   .grass-shade-grows {
-    animation: grass-shade-grows 800ms ease-in-out 700ms backwards;
+    animation: grass-shade-grows 800ms ease-in-out calc(700ms + var(--met-lead, 0ms)) backwards;
   }
   .met-count {
-    animation: met-hidden 500ms step-end;
+    animation: met-hidden 500ms step-end var(--met-lead, 0ms) backwards;
   }
   .met-count-before {
-    animation: met-shown 500ms step-end;
+    animation: met-shown 500ms step-end var(--met-lead, 0ms) backwards;
   }
   .met-name {
-    animation: met-name 500ms step-end;
+    animation: met-name 500ms step-end var(--met-lead, 0ms) backwards;
   }
+}
+/* A served 홈 about to move keeps its streak back until it can draw its start; 3 s at most. */
+[data-goal-hold] [aria-labelledby="streak-title"] {
+  animation: met-hidden 3s step-end;
 }
 @keyframes met-fill {
   from {

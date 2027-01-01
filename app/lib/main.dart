@@ -329,6 +329,13 @@ Widget composeApp(
           ),
         ),
       ),
+      goalDayOwnerProvider.overrideWith(
+        (ref) => ref.watch(
+          accountStateProvider.select(
+            (account) => account is SignedIn ? account.userId.value : null,
+          ),
+        ),
+      ),
       assistantClientProvider.overrideWithValue(assistant),
       assistantStorageProvider.overrideWithValue(preferences),
       assistantPhotoSourceProvider.overrideWithValue(const DevicePhotoSource()),
