@@ -2696,12 +2696,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiLocked => 'Plus only';
 
   @override
+  String get aiClaudeConnect => 'Connect to Claude';
+
+  @override
+  String get aiClaudeConfirm =>
+      'In the window that opens, press Continue and then the button that confirms and adds it. Then press Connect and sign in with 알아몰라.';
+
+  @override
+  String get aiClaudeByHand => 'To add it yourself';
+
+  @override
   String get aiClaudeHow =>
-      'Add a custom connector in connector settings, enter the server address, then sign in with 알아몰라';
+      'Open claude.ai/customize/connectors and choose Add custom connector from Add at the top right.\nPaste the server address into the server URL field and press Continue.\nA connector you add yourself comes with a notice to confirm.\nPress the button that confirms and adds it.\nAfter adding it, press Connect and sign in with 알아몰라.';
 
   @override
   String get aiChatGptHow =>
-      'Add a custom MCP server at chatgpt.com/plugins, enter the server address, then sign in with 알아몰라';
+      'You can connect only from a computer.\nAt chatgpt.com/plugins, choose Add custom MCP server from the plus button.\nEnter a name, paste the server address into the Server URL field, tick the checkbox and press Create as a plugin.\nPress Continue to 알아몰라 and sign in.\nThen press 연결 on 알아몰라.';
 
   @override
   String get aiNote =>
