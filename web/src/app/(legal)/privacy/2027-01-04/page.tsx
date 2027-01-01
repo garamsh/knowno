@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { LegalDocument, type LegalSection } from "@/features/legal";
 
@@ -417,8 +418,11 @@ const sections: readonly LegalSection[] = [
       <>
         <p>이 개인정보 처리방침은 2027년 1월 4일부터 시행해요.</p>
         <p>
-          2027년 1월 4일 전까지는 2026년 12월 22일부터 시행한 글이 적용돼요. 그 글에서 바뀌는 점은
-          다음과 같아요.
+          2027년 1월 4일 전까지는{" "}
+          <Link href="/privacy/2026-12-22" className="underline">
+            2026년 12월 22일부터 시행한 글
+          </Link>
+          이 적용돼요. 그 글에서 바뀌는 점은 다음과 같아요.
         </p>
         <ul>
           <li>
