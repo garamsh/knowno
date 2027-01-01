@@ -3,7 +3,17 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { type ExamCard, type ExamDay, examGoalOf, type ExamPlan, examPlanOf } from "../exam-goal";
+import type { CardId } from "@/features/decks";
+
+import { examCardsOf } from "../exam-cards";
+import {
+  type ExamCard,
+  type ExamCards,
+  type ExamDay,
+  examGoalOf,
+  type ExamPlan,
+  examPlanOf,
+} from "../exam-goal";
 import type { StudyDayTotal } from "../study-time";
 import type { Model } from "../waiting-cards";
 
@@ -23,9 +33,18 @@ type Fixture = {
     plan: ExamPlan;
     day: ExamDay;
   }[];
+  counts: {
+    name: string;
+    timeZone: string;
+    start: string;
+    cards: string[];
+    states: [string, string, string][];
+    history: Record<string, string[]>;
+    expect: ExamCards;
+  }[];
 };
 
-const { cases } = JSON.parse(
+const { cases, counts } = JSON.parse(
   readFileSync(
     path.join(import.meta.dirname, "../../../../../supabase/fixtures/study-day/exam.json"),
     "utf8",
@@ -44,5 +63,30 @@ describe("an exam", () => {
     const { daysLeft, savedDaysLeft, model } = spec;
     expect(examPlanOf(days, { daysLeft, cards, model })).toEqual(spec.plan);
     expect(examGoalOf(days, { daysLeft, savedDaysLeft, cards, model })).toEqual(spec.day);
+  });
+});
+
+describe("the cards an exam counts", () => {
+  it.each(counts)("$name", (spec) => {
+    const states = Object.fromEntries(
+      spec.states.map(([id, last, due]) => [
+        id,
+        { lastReview: Date.parse(last), due: Date.parse(due) },
+      ]),
+    );
+    const history = Object.fromEntries(
+      Object.entries(spec.history).map(([id, times]) => [
+        id,
+        times.map((at) => ({ answer: "know" as const, at: Date.parse(at) })),
+      ]),
+    );
+    expect(
+      examCardsOf(spec.cards as CardId[], {
+        states,
+        history,
+        start: Date.parse(spec.start),
+        timeZone: spec.timeZone,
+      }),
+    ).toEqual(spec.expect);
   });
 });

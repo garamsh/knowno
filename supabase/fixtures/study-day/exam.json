@@ -1,5 +1,5 @@
 {
-  "note": "What an exam asks of the days until it (ADR 0372), for the app and the web. 'days' are the study days of the window before today, a run of equal days written once after its length. 'started' are the reviewed cards of the chosen notes, a group standing for 'count' alike: 'dueIn' the study days until due, below zero when overdue, and 'interval' those from the last review to the due day.",
+  "note": "What an exam asks of the days until it (ADR 0372), for the app and the web. 'days' are the study days of the window before today, a run of equal days written once after its length. 'started' are the reviewed cards of the chosen notes, a group standing for 'count' alike: 'dueIn' the study days until due, below zero when overdue, and 'interval' those from the last review to the due day. 'counts' are the cards an exam reads as a study day started: 'states' each reviewed card's [id, last review, due], 'history' the times of every answer to each card answered in the day.",
   "cases": [
     {
       "name": "new cards alone, with no study to tell the user's time",
@@ -18,7 +18,10 @@
         "perDayForAll": 46,
         "shortOfTime": false
       },
-      "day": { "reviews": 0, "fresh": 17 }
+      "day": {
+        "reviews": 0,
+        "fresh": 17
+      }
     },
     {
       "name": "short of time, so as many as are suggested",
@@ -37,7 +40,10 @@
         "perDayForAll": 188,
         "shortOfTime": true
       },
-      "day": { "reviews": 0, "fresh": 89 }
+      "day": {
+        "reviews": 0,
+        "fresh": 89
+      }
     },
     {
       "name": "fewer than seven study days give the least time",
@@ -69,7 +75,10 @@
         "perDayForAll": 350,
         "shortOfTime": true
       },
-      "day": { "reviews": 0, "fresh": 92 }
+      "day": {
+        "reviews": 0,
+        "fresh": 92
+      }
     },
     {
       "name": "twice the usual time once there are seven study days",
@@ -101,7 +110,10 @@
         "perDayForAll": 350,
         "shortOfTime": true
       },
-      "day": { "reviews": 0, "fresh": 125 }
+      "day": {
+        "reviews": 0,
+        "fresh": 125
+      }
     },
     {
       "name": "twice the usual time, up to an hour",
@@ -133,7 +145,10 @@
         "perDayForAll": 350,
         "shortOfTime": true
       },
-      "day": { "reviews": 0, "fresh": 125 }
+      "day": {
+        "reviews": 0,
+        "fresh": 125
+      }
     },
     {
       "name": "the usual time past an hour",
@@ -165,7 +180,10 @@
         "perDayForAll": 350,
         "shortOfTime": false
       },
-      "day": { "reviews": 0, "fresh": 125 }
+      "day": {
+        "reviews": 0,
+        "fresh": 125
+      }
     },
     {
       "name": "started cards counted where they fall due before the exam",
@@ -175,10 +193,26 @@
       "days": [],
       "unstarted": 0,
       "started": [
-        { "count": 40, "dueIn": 2, "interval": 3 },
-        { "count": 30, "dueIn": 19, "interval": 30 },
-        { "count": 50, "dueIn": 20, "interval": 40 },
-        { "count": 10, "dueIn": 60, "interval": 90 }
+        {
+          "count": 40,
+          "dueIn": 2,
+          "interval": 3
+        },
+        {
+          "count": 30,
+          "dueIn": 19,
+          "interval": 30
+        },
+        {
+          "count": 50,
+          "dueIn": 20,
+          "interval": 40
+        },
+        {
+          "count": 10,
+          "dueIn": 60,
+          "interval": 90
+        }
       ],
       "plan": {
         "daysLeft": 20,
@@ -189,7 +223,10 @@
         "perDayForAll": 8,
         "shortOfTime": false
       },
-      "day": { "reviews": 0, "fresh": 0 }
+      "day": {
+        "reviews": 0,
+        "fresh": 0
+      }
     },
     {
       "name": "a pile of overdue reviews spread over five days",
@@ -199,8 +236,16 @@
       "days": [],
       "unstarted": 0,
       "started": [
-        { "count": 300, "dueIn": -8, "interval": 4 },
-        { "count": 20, "dueIn": 0, "interval": 10 }
+        {
+          "count": 300,
+          "dueIn": -8,
+          "interval": 4
+        },
+        {
+          "count": 20,
+          "dueIn": 0,
+          "interval": 10
+        }
       ],
       "plan": {
         "daysLeft": 30,
@@ -211,7 +256,10 @@
         "perDayForAll": 36,
         "shortOfTime": false
       },
-      "day": { "reviews": 89, "fresh": 0 }
+      "day": {
+        "reviews": 89,
+        "fresh": 0
+      }
     },
     {
       "name": "a pile spread over two days near the exam",
@@ -221,8 +269,16 @@
       "days": [],
       "unstarted": 0,
       "started": [
-        { "count": 300, "dueIn": -8, "interval": 4 },
-        { "count": 20, "dueIn": 0, "interval": 10 }
+        {
+          "count": 300,
+          "dueIn": -8,
+          "interval": 4
+        },
+        {
+          "count": 20,
+          "dueIn": 0,
+          "interval": 10
+        }
       ],
       "plan": {
         "daysLeft": 6,
@@ -233,7 +289,10 @@
         "perDayForAll": 96,
         "shortOfTime": true
       },
-      "day": { "reviews": 170, "fresh": 0 }
+      "day": {
+        "reviews": 170,
+        "fresh": 0
+      }
     },
     {
       "name": "the cards newly due today are never held back",
@@ -243,8 +302,16 @@
       "days": [],
       "unstarted": 0,
       "started": [
-        { "count": 200, "dueIn": 0, "interval": 10 },
-        { "count": 100, "dueIn": -3, "interval": 4 }
+        {
+          "count": 200,
+          "dueIn": 0,
+          "interval": 10
+        },
+        {
+          "count": 100,
+          "dueIn": -3,
+          "interval": 4
+        }
       ],
       "plan": {
         "daysLeft": 30,
@@ -255,7 +322,10 @@
         "perDayForAll": 30,
         "shortOfTime": false
       },
-      "day": { "reviews": 220, "fresh": 0 }
+      "day": {
+        "reviews": 220,
+        "fresh": 0
+      }
     },
     {
       "name": "new cards fill only what reviews leave",
@@ -264,7 +334,13 @@
       "savedDaysLeft": 30,
       "days": [],
       "unstarted": 300,
-      "started": [{ "count": 80, "dueIn": 0, "interval": 6 }],
+      "started": [
+        {
+          "count": 80,
+          "dueIn": 0,
+          "interval": 6
+        }
+      ],
       "plan": {
         "daysLeft": 30,
         "perDay": 44,
@@ -274,7 +350,10 @@
         "perDayForAll": 44,
         "shortOfTime": false
       },
-      "day": { "reviews": 80, "fresh": 9 }
+      "day": {
+        "reviews": 80,
+        "fresh": 9
+      }
     },
     {
       "name": "the last days take no new card",
@@ -283,7 +362,13 @@
       "savedDaysLeft": 30,
       "days": [],
       "unstarted": 100,
-      "started": [{ "count": 20, "dueIn": 0, "interval": 6 }],
+      "started": [
+        {
+          "count": 20,
+          "dueIn": 0,
+          "interval": 6
+        }
+      ],
       "plan": {
         "daysLeft": 6,
         "perDay": 37,
@@ -293,7 +378,10 @@
         "perDayForAll": 37,
         "shortOfTime": false
       },
-      "day": { "reviews": 20, "fresh": 0 }
+      "day": {
+        "reviews": 20,
+        "fresh": 0
+      }
     },
     {
       "name": "the last day before them takes its share",
@@ -312,7 +400,10 @@
         "perDayForAll": 29,
         "shortOfTime": false
       },
-      "day": { "reviews": 0, "fresh": 89 }
+      "day": {
+        "reviews": 0,
+        "fresh": 89
+      }
     },
     {
       "name": "an exam saved under ten days before keeps one day for reviews",
@@ -331,7 +422,10 @@
         "perDayForAll": 28,
         "shortOfTime": false
       },
-      "day": { "reviews": 0, "fresh": 40 }
+      "day": {
+        "reviews": 0,
+        "fresh": 40
+      }
     },
     {
       "name": "an exam saved a day before keeps no day for reviews",
@@ -350,7 +444,10 @@
         "perDayForAll": 55,
         "shortOfTime": false
       },
-      "day": { "reviews": 0, "fresh": 40 }
+      "day": {
+        "reviews": 0,
+        "fresh": 40
+      }
     },
     {
       "name": "the last study day takes the cards due on the exam's day too",
@@ -360,9 +457,21 @@
       "days": [],
       "unstarted": 0,
       "started": [
-        { "count": 5, "dueIn": 0, "interval": 4 },
-        { "count": 7, "dueIn": 1, "interval": 4 },
-        { "count": 9, "dueIn": 2, "interval": 4 }
+        {
+          "count": 5,
+          "dueIn": 0,
+          "interval": 4
+        },
+        {
+          "count": 7,
+          "dueIn": 1,
+          "interval": 4
+        },
+        {
+          "count": 9,
+          "dueIn": 2,
+          "interval": 4
+        }
       ],
       "plan": {
         "daysLeft": 1,
@@ -373,7 +482,10 @@
         "perDayForAll": 13,
         "shortOfTime": false
       },
-      "day": { "reviews": 12, "fresh": 0 }
+      "day": {
+        "reviews": 12,
+        "fresh": 0
+      }
     },
     {
       "name": "the exam's day takes the due reviews alone",
@@ -383,9 +495,21 @@
       "days": [],
       "unstarted": 12,
       "started": [
-        { "count": 5, "dueIn": -1, "interval": 4 },
-        { "count": 7, "dueIn": 0, "interval": 4 },
-        { "count": 9, "dueIn": 1, "interval": 4 }
+        {
+          "count": 5,
+          "dueIn": -1,
+          "interval": 4
+        },
+        {
+          "count": 7,
+          "dueIn": 0,
+          "interval": 4
+        },
+        {
+          "count": 9,
+          "dueIn": 1,
+          "interval": 4
+        }
       ],
       "plan": {
         "daysLeft": 0,
@@ -396,7 +520,103 @@
         "perDayForAll": 12,
         "shortOfTime": false
       },
-      "day": { "reviews": 12, "fresh": 0 }
+      "day": {
+        "reviews": 12,
+        "fresh": 0
+      }
+    }
+  ],
+  "counts": [
+    {
+      "name": "a card never answered is new",
+      "timeZone": "Asia/Seoul",
+      "start": "2027-01-20T04:00:00+09:00",
+      "cards": ["a"],
+      "states": [],
+      "history": {},
+      "expect": {
+        "unstarted": 1,
+        "started": []
+      }
+    },
+    {
+      "name": "a reviewed card by its study days to the due day and from its last review",
+      "timeZone": "Asia/Seoul",
+      "start": "2027-01-20T04:00:00+09:00",
+      "cards": ["a", "b"],
+      "states": [
+        ["a", "2027-01-10T22:00:00+09:00", "2027-01-25T22:00:00+09:00"],
+        ["b", "2027-01-10T03:00:00+09:00", "2027-01-18T03:00:00+09:00"]
+      ],
+      "history": {},
+      "expect": {
+        "unstarted": 0,
+        "started": [
+          {
+            "dueIn": 5,
+            "interval": 15
+          },
+          {
+            "dueIn": -3,
+            "interval": 8
+          }
+        ]
+      }
+    },
+    {
+      "name": "a card answered today that had an answer before is due today",
+      "timeZone": "Asia/Seoul",
+      "start": "2027-01-20T04:00:00+09:00",
+      "cards": ["a"],
+      "states": [
+        ["a", "2027-01-20T10:00:00+09:00", "2027-02-20T10:00:00+09:00"]
+      ],
+      "history": {
+        "a": [
+          "2027-01-01T10:00:00+09:00",
+          "2027-01-14T10:00:00+09:00",
+          "2027-01-20T10:00:00+09:00"
+        ]
+      },
+      "expect": {
+        "unstarted": 0,
+        "started": [
+          {
+            "dueIn": 0,
+            "interval": 6
+          }
+        ]
+      }
+    },
+    {
+      "name": "a card first answered today is still new",
+      "timeZone": "Asia/Seoul",
+      "start": "2027-01-20T04:00:00+09:00",
+      "cards": ["a"],
+      "states": [
+        ["a", "2027-01-20T10:00:00+09:00", "2027-01-23T10:00:00+09:00"]
+      ],
+      "history": {
+        "a": ["2027-01-20T10:00:00+09:00"]
+      },
+      "expect": {
+        "unstarted": 1,
+        "started": []
+      }
+    },
+    {
+      "name": "only the chosen notes' cards count",
+      "timeZone": "Asia/Seoul",
+      "start": "2027-01-20T04:00:00+09:00",
+      "cards": [],
+      "states": [
+        ["z", "2027-01-10T22:00:00+09:00", "2027-01-25T22:00:00+09:00"]
+      ],
+      "history": {},
+      "expect": {
+        "unstarted": 0,
+        "started": []
+      }
     }
   ]
 }
