@@ -1,4 +1,5 @@
 import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FakePostgrest } from "@/testing/mocks/postgrest";
@@ -66,21 +67,54 @@ describe("설정", () => {
   });
 
   it("states the MCP server's address and how to add it in Claude and in ChatGPT under AI 연결", async () => {
-    await render(AiConnection, {});
+    await render(() => <AiConnection />, {});
 
     const section = within(screen.getByRole("region", { name: "AI 연결" }));
     expect(section.getByText("서버 주소").nextElementSibling).toHaveTextContent(
       /^https:\/\/api\.knowno\.app\/functions\/v1\/mcp$/,
     );
-    expect(section.getByText("Claude에 연결하는 방법").nextElementSibling).toHaveTextContent(
-      "커넥터 설정에서 커스텀 커넥터를 추가하고 서버 주소를 넣은 뒤 알아몰라로 로그인해요",
+    const claude = section.getByText("Claude에 연결하는 방법").closest("details");
+    expect(claude).toHaveTextContent(
+      "확인 창에서 계속, 확인 후 추가를 차례로 눌러요. 그다음 연결을 누르고 알아몰라로 로그인해요.",
     );
+    expect(claude).toHaveTextContent(
+      "직접 추가하려면 claude.ai/customize/connectors를 열고 오른쪽 위 추가에서 커스텀 커넥터 추가를 골라요. 서버 URL 칸에 서버 주소를 붙여 넣고 계속을 눌러요. 직접 추가하는 커넥터에는 확인 안내가 나와요. 확인 후 추가를 눌러요. 추가한 뒤 연결을 누르고 알아몰라로 로그인해요.",
+    );
+    const connect = claude?.querySelector("a");
+    expect(connect).toHaveTextContent("Claude에 연결하기");
+    expect(connect).toHaveAttribute(
+      "href",
+      "https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=%EC%95%8C%EC%95%84%EB%AA%B0%EB%9D%BC&connectorUrl=https%3A%2F%2Fapi.knowno.app%2Ffunctions%2Fv1%2Fmcp",
+    );
+    expect(connect).toHaveAttribute("target", "_blank");
     expect(section.getByText("ChatGPT에 연결하는 방법").nextElementSibling).toHaveTextContent(
-      "chatgpt.com/plugins에서 커스텀 MCP 서버를 추가하고 서버 주소를 넣은 뒤 알아몰라로 로그인해요",
+      "컴퓨터에서만 연결할 수 있어요. chatgpt.com/plugins의 더하기에서 Add custom MCP server를 골라요. 이름을 적고 Server URL 칸에 서버 주소를 붙여 넣은 뒤, 확인란에 체크하고 Create as a plugin을 눌러요. Continue to 알아몰라를 누르고 로그인해요. 알아몰라에서 연결을 눌러요.",
     );
     expect(
       section.getByText(/노트와 카드를 읽고, 추가하고, 고치고, 지울 수 있어요\./),
     ).toBeVisible();
+  });
+
+  it("copies the whole server address at a press of its row and says so", async () => {
+    const user = userEvent.setup();
+    await render(() => <AiConnection />, {});
+
+    await user.click(screen.getByRole("button", { name: /서버 주소/ }));
+
+    expect(await navigator.clipboard.readText()).toBe("https://api.knowno.app/functions/v1/mcp");
+    expect(screen.getByRole("status")).toHaveTextContent("서버 주소를 복사했어요");
+  });
+
+  it("says the address was not copied where the browser refuses", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new DOMException("denied"));
+    await render(() => <AiConnection />, {});
+
+    await user.click(screen.getByRole("button", { name: /서버 주소/ }));
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "서버 주소를 복사하지 못했어요. 다시 시도해 주세요.",
+    );
   });
 
   it("offers the three themes under 테마 on 화면", async () => {
