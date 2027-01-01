@@ -599,7 +599,9 @@ class StudySession extends ChangeNotifier {
   /// Moves [card] to where its answers now leave it, after a toggle to [answer]
   /// of its last one when [isLast].
   void _toggleQueued(Card card, Answer answer, bool isLast) {
-    if (_queue.firstOrNull?.id == card.id) return;
+    // Under a moment's card the next one is not on screen yet, so it moves as
+    // any other.
+    if (_moment == null && _queue.firstOrNull?.id == card.id) return;
     if (!isLast) {
       if (_waiting.remove(card.id)) _putBack(card);
       return;
