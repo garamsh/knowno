@@ -4,14 +4,11 @@ import { useId } from "react";
 
 import { Mascot } from "@/design/brand";
 import { buttonClass } from "@/design/button";
-import { RidgeGrass } from "@/design/home-grass";
+import { HomeGrass } from "@/design/home-grass";
 import { PlusLink } from "@/design/plus-link";
 import { useModalDialog } from "@/design/sheet";
 
 import { words } from "./words";
-
-/** The meadow's width on a screen 390 px wide; a narrower card cuts it at its sides. */
-const meadow = 334;
 
 /**
  * The card on which the mascot says that AI 연결 takes 플러스, as the phone's `showMascotDialog`.
@@ -38,11 +35,12 @@ export function PlusDialog({ close }: { close: () => void }) {
       <Mascot
         expression="happy"
         still
-        className="mx-auto -mb-3 block size-28 [@media(max-height:32rem)]:hidden"
+        className="relative z-10 mx-auto -mb-3 block size-28 [@media(max-height:32rem)]:hidden"
       />
-      <div className="relative bg-[var(--home-meadow-1)] px-5 pt-11 pb-3">
-        <RidgeGrass width={meadow} height={0} days={14} growing={false} />
-        <div className="relative flex flex-col gap-1">
+      {/* The meadow of 홈's ground, under the mascot's feet and the actions, as 시험 모드's card. */}
+      <div className="relative isolate px-5 pt-4 pb-3">
+        <HomeGrass days={14} className="inset-x-0 bottom-0" />
+        <div data-grass-clear className="flex flex-col gap-1">
           <PlusLink close={close} className={`${buttonClass("primary", "cta")} w-full`} />
           <button type="button" onClick={close} className={`${buttonClass("text")} w-full`}>
             {words.close}

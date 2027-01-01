@@ -130,6 +130,7 @@ class _ClaudePageState extends ConsumerState<ClaudePage> with _Checking {
             AppButton(
               label: opened ? l10n.aiCheck : l10n.aiClaudeConnect,
               variant: AppButtonVariant.plainPrimary,
+              size: AppButtonSize.settings,
               onPressed: opened
                   ? () => check(asked: true)
                   : () => openClaude(claudeConnectUrl),
@@ -222,6 +223,7 @@ class _ByHandPageState extends ConsumerState<_ByHandPage> with _Checking {
               AppButton(
                 label: l10n.aiCopyAddress,
                 variant: AppButtonVariant.plainPrimary,
+                size: AppButtonSize.settings,
                 onPressed: () async {
                   await copyAddress(context, mcpServerUrl);
                   if (mounted) setState(() => _now = 2);
@@ -242,6 +244,7 @@ class _ByHandPageState extends ConsumerState<_ByHandPage> with _Checking {
               AppButton(
                 label: l10n.aiOpenClaude,
                 variant: AppButtonVariant.plainPrimary,
+                size: AppButtonSize.settings,
                 onPressed: () async {
                   await openClaude(claudeConnectorsUrl);
                   if (mounted) setState(() => _now = 3);
@@ -260,6 +263,7 @@ class _ByHandPageState extends ConsumerState<_ByHandPage> with _Checking {
               AppButton(
                 label: l10n.aiCheck,
                 variant: AppButtonVariant.plainPrimary,
+                size: AppButtonSize.settings,
                 onPressed: () => check(asked: true),
               ),
             ]),

@@ -25,7 +25,7 @@ function Picture({ children }: { children: ReactNode }) {
 const ring = "ring-2 ring-primary ring-offset-2 ring-offset-ground";
 
 const Press = ({ children }: { children: ReactNode }) => (
-  <span className={`self-end rounded-field bg-ink px-3 py-1.5 font-medium text-surface ${ring}`}>
+  <span className={`self-end rounded-lg bg-ink px-3 py-1.5 font-medium text-surface ${ring}`}>
     {children}
   </span>
 );
@@ -33,7 +33,7 @@ const Press = ({ children }: { children: ReactNode }) => (
 const Field = ({ label, children }: { label: string; children: ReactNode }) => (
   <span className="flex flex-col gap-1">
     <span className="text-muted">{label}</span>
-    <span className="truncate rounded-field border border-hairline bg-surface px-2.5 py-1.5">
+    <span className="truncate rounded-lg border border-hairline bg-surface px-2.5 py-1.5">
       {children}
     </span>
   </span>
@@ -51,7 +51,7 @@ export const AddressPicture = () => (
 
 export const SignInPicture = () => (
   <Picture>
-    <span className="flex flex-wrap items-center justify-between gap-2 rounded-field bg-surface px-3 py-2.5">
+    <span className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface px-3 py-2.5">
       <span className="flex flex-col">
         <span className="font-medium">{CONNECTOR_NAME}</span>
         <span className="text-muted">연결되지 않음</span>
@@ -74,7 +74,7 @@ export const MenuPicture = ({
     <Press>{add}</Press>
     <span className="flex flex-col gap-0.5 self-end rounded-settings-group bg-surface p-1.5">
       {other !== undefined && <span className="px-2.5 py-1 text-muted">{other}</span>}
-      <span className="rounded-field px-2.5 py-1 font-medium ring-2 ring-primary">{pick}</span>
+      <span className="rounded-lg px-2.5 py-1 font-medium ring-2 ring-primary">{pick}</span>
     </span>
   </Picture>
 );
@@ -83,7 +83,7 @@ export const MenuPicture = ({
 export const PastePicture = () => (
   <Picture>
     <Field label="서버 URL">{shown}</Field>
-    <span className="h-6 rounded-field bg-tint-amber" />
+    <span className="h-6 rounded-lg bg-tint-amber" />
     <Press>계속</Press>
   </Picture>
 );
@@ -98,7 +98,7 @@ export const ChatGptFieldsPicture = () => (
 export const ChatGptCreatePicture = () => (
   <Picture>
     <span className="flex items-center gap-2">
-      <span className="flex size-5 shrink-0 items-center justify-center rounded-field bg-ink text-surface">
+      <span className="flex size-5 shrink-0 items-center justify-center rounded bg-ink text-surface">
         <AppIcon name="check" className="size-3" />
       </span>
       I understand and want to continue

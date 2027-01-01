@@ -81,6 +81,11 @@ enum AppButtonSize {
   /// [AppSize.tapTarget], in [AppType.label], for the action beside a
   /// screen's title.
   header,
+
+  /// [AppSize.tapTarget], in [AppType.note] at w600, for an action in a group
+  /// of a page 설정 opens: a filled one has the group's
+  /// [AppRadius.settingsGroup] corners.
+  settings,
 }
 
 /// The app's button. A filled one sits on its edge and, pressed, moves down
@@ -140,6 +145,7 @@ class AppButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final height = switch ((variant, size)) {
+      (_, AppButtonSize.settings) => AppSize.tapTarget,
       (
         AppButtonVariant.flat ||
             AppButtonVariant.plainPrimary ||
@@ -172,6 +178,10 @@ class AppButton extends StatelessWidget {
     final (textStyle, padding) = switch ((variant, size)) {
       (_, AppButtonSize.header) => (
         AppType.label,
+        const EdgeInsets.symmetric(horizontal: AppSpace.s16),
+      ),
+      (_, AppButtonSize.settings) => (
+        small,
         const EdgeInsets.symmetric(horizontal: AppSpace.s16),
       ),
       (AppButtonVariant.flat, _) => (
@@ -343,11 +353,15 @@ class AppButton extends StatelessWidget {
             minimumSize: minimumSize,
             textStyle: textStyle,
             padding: padding,
-            shape: variant == AppButtonVariant.flatTonal
-                ? RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.chip),
-                  )
-                : null,
+            shape: switch ((variant, size)) {
+              (_, AppButtonSize.settings) => RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.settingsGroup),
+              ),
+              (AppButtonVariant.flatTonal, _) => RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.chip),
+              ),
+              _ => null,
+            },
             backgroundColor: fill,
             foregroundColor: onFill,
             disabledBackgroundColor: waiting?.$1 ?? colors.brandTint,

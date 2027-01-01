@@ -11,7 +11,7 @@ export const isClaude = ({ name }: Connection) => name.toLowerCase().includes("c
 export const isChatGpt = ({ name }: Connection) => name.toLowerCase().includes("chatgpt");
 
 /** The account's OAuth grants as the sign-in server lists them, or null where it does not. */
-export async function readConnections(): Promise<Connection[] | null> {
+async function readConnections(): Promise<Connection[] | null> {
   try {
     const { data, error } = await createClient().auth.oauth.listGrants();
     if (error) return null;

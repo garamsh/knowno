@@ -274,7 +274,7 @@ class _Fresh extends StatelessWidget {
               keepWords(words),
               semanticsLabel: words,
               textAlign: TextAlign.center,
-              style: AppType.headline.copyWith(color: colors.ink),
+              style: AppType.wholeFront.copyWith(color: colors.ink),
             ),
           ),
         ],
@@ -359,6 +359,7 @@ class _Connection extends StatelessWidget {
                 child: AppButton(
                   label: l10n.aiCut,
                   variant: AppButtonVariant.destructive,
+                  size: AppButtonSize.settings,
                   onPressed: onCut,
                 ),
               ),
@@ -416,6 +417,7 @@ class _ComputerPage extends StatelessWidget {
                       AppButton(
                         label: l10n.aiCopyAddress,
                         variant: AppButtonVariant.plainPrimary,
+                        size: AppButtonSize.settings,
                         onPressed: () => copyAddress(context, webAppUrl),
                       ),
                     ],

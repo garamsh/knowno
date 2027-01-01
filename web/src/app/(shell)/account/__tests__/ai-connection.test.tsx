@@ -19,7 +19,7 @@ const alreadyAdded = /이미 추가했다면 Claude의 플러그인 화면에서
 /** What the sign-in server lists and cuts: [names] in order, their ids `client-1` and on. */
 function grants(...names: string[]) {
   const held = names.map((name, index) => ({ id: `client-${String(index + 1)}`, name }));
-  const state = { held, down: false, cutDown: false, grantedAt: "2026-12-30T03:00:00Z" };
+  const state = { held, down: false, cutDown: false };
   server.use(
     http.get(grantsUrl, () =>
       state.down
@@ -28,7 +28,7 @@ function grants(...names: string[]) {
             state.held.map(({ id, name }) => ({
               client: { id, name, uri: "" },
               scopes: ["email"],
-              granted_at: state.grantedAt,
+              granted_at: "2026-12-30T03:00:00Z",
             })),
           ),
     ),
@@ -232,8 +232,8 @@ describe("connecting Claude", () => {
     expect(testRouter.replace).not.toHaveBeenCalled();
   });
 
-  it("counts a connection left from before only once granted again, saying what to try", async () => {
-    const state = grants("Claude");
+  it("says what to try where the added one was not connected", async () => {
+    grants();
     const user = userEvent.setup();
     await render(() => <ClaudeConnect />, {});
     await user.click(link("Claude에 연결하기"));
@@ -242,12 +242,31 @@ describe("connecting Claude", () => {
     await user.click(screen.getByRole("button", { name: "연결 확인" }));
 
     expect(await screen.findByText(alreadyAdded)).toBeVisible();
-    expect(testRouter.replace).not.toHaveBeenCalled();
-    state.grantedAt = "2027-01-01T03:00:00Z";
-    await user.click(screen.getByRole("button", { name: "연결 확인" }));
+  });
+
+  it.each([
+    ["the filled-in page", "Claude", () => <ClaudeConnect />],
+    ["the by-hand page", "Claude", () => <ClaudeByHand />],
+    ["ChatGPT's page", "ChatGPT", () => <ChatGptConnect />],
+  ])("sends %s to the list where %s is connected already", async (_, name, page) => {
+    grants(name);
+    await render(page, {});
+
     await waitFor(() => {
-      expect(testRouter.replace).toHaveBeenCalledWith("/account/connect?connected=claude");
+      expect(testRouter.replace).toHaveBeenCalledWith("/account/connect");
     });
+  });
+
+  it("stays on the page where only another is connected", async () => {
+    grants("Other App");
+    const user = userEvent.setup();
+    await render(() => <ClaudeConnect />, {});
+    await user.click(link("Claude에 연결하기"));
+
+    await user.click(screen.getByRole("button", { name: "연결 확인" }));
+
+    expect(await screen.findByText(notYet)).toBeVisible();
+    expect(testRouter.replace).not.toHaveBeenCalled();
   });
 
   it("adds by hand a step at a time, copying the whole address first", async () => {

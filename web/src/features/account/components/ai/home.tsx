@@ -116,7 +116,7 @@ export function AiConnections({
           <span className="flex size-14 items-center justify-center rounded-full bg-primary text-on-primary">
             <AppIcon name="check" className="size-7" />
           </span>
-          <h2 className="text-title break-keep">{words.linked(fresh)}</h2>
+          <h2 className="text-whole-front break-keep">{words.linked(fresh)}</h2>
         </div>
       )}
       {one === undefined ? (
