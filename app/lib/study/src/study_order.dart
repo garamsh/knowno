@@ -41,6 +41,30 @@ List<C> goalOrder<C>(
   ];
 }
 
+/// [goalOrder] while an exam is on, over every deck (ADR 0376): of the notes
+/// [chosen] takes, the reviews the day's goal still holds and the new cards it
+/// still holds, then their other reviews, the other notes' reviews, their other
+/// new cards and the other notes' new cards.
+List<C> examOrder<C>(
+  List<C> ordered, {
+  required int fresh,
+  required ({int reviews, int fresh}) head,
+  required bool Function(C card) chosen,
+}) {
+  final reviews = ordered.sublist(0, ordered.length - fresh);
+  final news = ordered.sublist(ordered.length - fresh);
+  final theirs = reviews.where(chosen).toList();
+  final theirNew = news.where(chosen).toList();
+  return [
+    ...theirs.take(head.reviews),
+    ...theirNew.take(head.fresh),
+    ...theirs.skip(head.reviews),
+    ...reviews.where((card) => !chosen(card)),
+    ...theirNew.skip(head.fresh),
+    ...news.where((card) => !chosen(card)),
+  ];
+}
+
 /// The cards of [cards] to study ahead once those of [studyOrder] are done: the
 /// least likely to be recalled now first, a tie going to the lower card id. Only
 /// a card with a probability in [recalls] and not [answered] in the day is taken,

@@ -5,6 +5,7 @@ import '../../database/database.dart'
 import '../../deck/deck.dart'
     show CardId, DatedCard, DeckRepository, DeckSelection;
 import 'daily_goal.dart';
+import 'exam_today.dart';
 import 'failure.dart';
 import 'model.dart' show CardState;
 import 'queue.dart';
@@ -12,13 +13,14 @@ import 'scheduler.dart' show Scheduler, latestModel;
 import 'study_goals.dart';
 import 'study_repository.dart';
 import 'study_time.dart';
+import 'time_goal.dart';
 
 /// Today's goal over every deck (ADR 0366): how many cards it holds; how many
 /// distinct cards were answered today, past the goal too; how many reviews the
 /// day had due as it started, and those of them the goal holds; the reviews and
 /// new cards the goal still holds, which a session takes first; whether the day
-/// is met; and the whole minutes the goal takes, null where too few answers tell
-/// them.
+/// is met; the whole minutes the goal takes, null where too few answers tell
+/// them; and the picked study time, where today is counted from it (ADR 0381).
 typedef DayProgress = ({
   int goal,
   int finished,
@@ -27,13 +29,15 @@ typedef DayProgress = ({
   ({int reviews, int fresh}) head,
   bool met,
   int? minutes,
+  DayTime? time,
 });
 
 /// The [DayProgress] of the study day holding [now], from what is stored,
 /// writing nothing.
 ///
 /// A goal stored for the day stands. Until one is, it is counted from the day
-/// as it stood when it started, so answering does not move it.
+/// as it stood when it started, so answering does not move it. While an exam is
+/// on, it is counted from its notes' cards ([examDayOf]).
 ///
 /// A failed read throws the `DeckFailure` or `StudyFailure` that reports it.
 Future<DayProgress> readDayProgress(
@@ -70,31 +74,64 @@ Future<DayProgress> readDayProgress(
     offsetAt: offsetAt,
   );
   final started = answered.length - before.length;
-  final goal = dailyGoalOf(
-    await readStudyDays(repository, start, offsetAt),
-    due: due,
-    unstarted: newCards(cards, states).length + started,
-    reachedAll: _reachedAll(goals.values, before: day),
-    model: latestModel(await repository.scheduleModels()),
-    kept: switch (stored) {
-      StudyGoalRow(:final goal) when goal > 0 => goal,
-      _ => null,
-    },
-  );
+  final days = await readStudyDays(repository, start, offsetAt);
+  final unstarted = newCards(cards, states).length + started;
+  final model = latestModel(await repository.scheduleModels());
+  final kept = switch (stored) {
+    StudyGoalRow(:final goal) when goal > 0 => goal,
+    _ => null,
+  };
+  final exam = await readExamToday(repository, now, offsetAt);
+  final DailyGoal goal;
+  final int goalDue;
+  final ({int reviews, int fresh}) head;
+  if (exam == null) {
+    goal = dailyGoalOf(
+      days,
+      due: due,
+      unstarted: unstarted,
+      reachedAll: _reachedAll(goals.values, before: day),
+      model: model,
+      kept: kept,
+    );
+    goalDue = due.today;
+    head = (
+      reviews: max(0, goal.reviews - before.length),
+      fresh: max(0, goal.cards - goal.reviews - started),
+    );
+  } else {
+    final counted = examDayOf(
+      exam,
+      chosen: await repository.liveCards(exam.deckIds),
+      states: states,
+      answered: answered,
+      answeredBefore: await repository.latestAnswersBefore(
+        answered.toList(),
+        start,
+      ),
+      start: start,
+      days: days,
+      model: model,
+      kept: kept,
+      most: due.today + unstarted,
+      offsetAt: offsetAt,
+    );
+    goal = counted.goal;
+    goalDue = counted.due;
+    head = counted.head;
+  }
   final finished = answered.length;
   return (
     goal: goal.cards,
     finished: finished,
-    due: due.today,
+    due: goalDue,
     reviews: goal.reviews,
-    head: (
-      reviews: max(0, goal.reviews - before.length),
-      fresh: max(0, goal.cards - goal.reviews - started),
-    ),
+    head: head,
     met:
         (stored?.met ?? false) ||
         finished > 0 && (!goal.reviewsDue || finished >= goal.cards),
     minutes: goal.minutes,
+    time: null,
   );
 }
 

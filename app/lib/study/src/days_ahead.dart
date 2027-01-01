@@ -3,6 +3,9 @@ import 'dart:math';
 import '../../deck/deck.dart' show CardId;
 import 'daily_goal.dart';
 import 'day_progress.dart' show statesBefore;
+import 'exam_cards.dart';
+import 'exam_today.dart';
+import 'exam_goal.dart';
 import 'model.dart';
 import 'queue.dart';
 import 'rust/api/engine.dart' show Model;
@@ -18,6 +21,20 @@ const upcomingDays = 7;
 /// middle of the day.
 const _studiedAfter = Duration(hours: 12);
 
+/// The exam that is on as [daysAhead] reads it: the live reviewed cards of its
+/// notes, how many of theirs are not started, and what its goal of today still
+/// holds of its reviews and new cards.
+typedef ExamAhead = ({
+  ExamToday on,
+  Set<CardId> cards,
+  int unstarted,
+  ({int reviews, int fresh}) head,
+});
+
+/// A card started has no id to be told by, so the order it was started in
+/// stands for one.
+CardId _newId(int order) => CardId('new ${'$order'.padLeft(6, '0')}');
+
 /// The cards each of the [upcomingDays] study days after today is expected to
 /// hold, tomorrow's first, across every deck (ADR 0366, ADR 0371).
 ///
@@ -29,6 +46,10 @@ const _studiedAfter = Duration(hours: 12);
 /// cards up to its goal. A card answered comes back when the engine schedules
 /// it, the user missing the share of reviews they have missed until now. No card
 /// is added.
+///
+/// While [exam] is on, today and each day before the exam's take the exam's goal
+/// over the cards of its notes alone ([examGoalOf]), and the exam's day their due
+/// ones (ADR 0376).
 ///
 /// [states] are the states of the live cards reviewed, [left] those of them
 /// today has left ([dueCards]), [before] the state each of those answered today
@@ -46,6 +67,7 @@ Future<List<int>> daysAhead(
   required Model model,
   required DateTime now,
   UtcOffsetAt offsetAt = localOffsetAt,
+  ExamAhead? exam,
 }) async {
   final misses = habitsOf(days).reviewMisses;
   final pace = paceOf(days, model: model);
@@ -116,8 +138,26 @@ Future<List<int>> daysAhead(
     for (final card in after.skip(cards.length)) {
       // A card started has no id to be told by, so the order it was started in
       // stands for one.
-      current[CardId('new ${'${++begun}'.padLeft(6, '0')}')] = card.state;
+      current[_newId(++begun)] = card.state;
     }
+  }
+
+  final theirs = {...?exam?.cards};
+  var theirNews = exam?.unstarted ?? 0;
+
+  /// Studies as `study` does, the new cards started being of the exam's notes.
+  Future<void> studyExam(
+    List<CardId> cards, {
+    required int fresh,
+    required DateTime at,
+    required DateTime end,
+  }) async {
+    final first = begun;
+    await study(cards, fresh: fresh, at: at, end: end);
+    for (var order = first + 1; order <= begun; order++) {
+      theirs.add(_newId(order));
+    }
+    theirNews -= fresh;
   }
 
   var start = studyDayStart(now, offsetAt);
@@ -126,25 +166,75 @@ Future<List<int>> daysAhead(
     for (final MapEntry(key: id, value: state) in states.entries)
       if (!state.lastReview.isBefore(start)) id,
   };
-  final waiting = dueBy(end).where((id) => !answered.contains(id));
+  final waiting = dueBy(end).where((id) => !answered.contains(id)).toList();
   var news = unstarted;
-  final today = goalOf(start, answered, before, unstarted + startedToday);
-  final freshToday = max(0, today.fresh - startedToday);
-  news -= freshToday;
-  await study(
-    [
-      for (final id in left)
-        if (answered.contains(id)) id,
-      ...waiting.take(max(0, today.reviews - before.length)),
-    ],
-    fresh: freshToday,
-    at: now,
-    end: end,
-  );
+
+  /// The cards of the exam's notes due before the exam, [daysLeft] study days
+  /// before it, in the day that ends at [end].
+  Iterable<CardId> dueOfExam(int daysLeft, DateTime end) =>
+      dueBy(daysLeft == 1 ? studyDayEnd(end, offsetAt) : end)
+          .where(theirs.contains);
+
+  final left0 = [
+    for (final id in left)
+      if (answered.contains(id)) id,
+  ];
+  if (exam != null) {
+    final due = dueOfExam(
+      exam.on.daysLeft,
+      end,
+    ).where((id) => !answered.contains(id)).take(exam.head.reviews).toList();
+    news -= exam.head.fresh;
+    await studyExam(
+      [...left0, ...due],
+      fresh: exam.head.fresh,
+      at: now,
+      end: end,
+    );
+  } else {
+    final today = goalOf(start, answered, before, unstarted + startedToday);
+    final freshToday = max(0, today.fresh - startedToday);
+    news -= freshToday;
+    await study(
+      [...left0, ...waiting.take(max(0, today.reviews - before.length))],
+      fresh: freshToday,
+      at: now,
+      end: end,
+    );
+  }
   final counts = <int>[];
   while (counts.length < upcomingDays) {
     start = end;
     end = studyDayEnd(start, offsetAt);
+    final daysLeft = exam == null ? -1 : exam.on.daysLeft - counts.length - 1;
+    if (exam != null && daysLeft >= 0) {
+      final cards = examCardsOf(
+        current.keys.where(theirs.contains),
+        states: current,
+        answeredToday: const {},
+        answeredBefore: const {},
+        start: start,
+        offsetAt: offsetAt,
+      );
+      final goal = examGoalOf(
+        days,
+        daysLeft: daysLeft,
+        savedDaysLeft: exam.on.savedDaysLeft,
+        savedDays: exam.on.savedDays,
+        cards: (unstarted: theirNews, started: cards.started),
+        model: model,
+      );
+      final taken = dueOfExam(daysLeft, end).take(goal.reviews).toList();
+      news -= goal.fresh;
+      counts.add(taken.length + goal.fresh);
+      await studyExam(
+        taken,
+        fresh: goal.fresh,
+        at: start.add(_studiedAfter),
+        end: end,
+      );
+      continue;
+    }
     final goal = goalOf(start, const {}, const {}, news);
     final cards = dueBy(end).take(goal.reviews).toList();
     news -= goal.fresh;
@@ -171,6 +261,7 @@ Future<List<int>> readDaysAhead(
   required int unstarted,
   required DateTime now,
   UtcOffsetAt offsetAt = localOffsetAt,
+  ExamAhead? exam,
 }) async {
   final start = studyDayStart(now, offsetAt);
   final answers = [
@@ -206,5 +297,6 @@ Future<List<int>> readDaysAhead(
     model: latestModel(await repository.scheduleModels()),
     now: now,
     offsetAt: offsetAt,
+    exam: exam,
   );
 }

@@ -63,6 +63,14 @@ abstract interface class SyncServer {
   /// absent; the later edit wins, as a review's rating does.
   Future<void> pushStudySettings(UserId owner, StudySettingsRow row);
 
+  /// [owner]'s picked study time, or null while [owner] has picked none.
+  Future<StudyTimeChoiceRow?> pullStudyTimeChoice(UserId owner);
+
+  /// Stores [row] as [owner]'s picked study time where the server's is older or
+  /// absent; the later pick wins. A pick the server does not allow, such as one
+  /// made before it opens to the account, is refused as [SyncRefused].
+  Future<void> pushStudyTimeChoice(UserId owner, StudyTimeChoiceRow row);
+
   /// Whether exam mode is open to [owner].
   Future<bool> examModeOpen(UserId owner);
 

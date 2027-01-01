@@ -252,6 +252,21 @@ class ExamAccess extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// The daily study time the user picked (ADR 0377), owned by the study domain
+/// and synced. At most one row; none while no time was picked.
+@DataClassName('StudyTimeChoiceRow')
+class StudyTimeChoices extends Table {
+  IntColumn get id => integer().check(const CustomExpression('id = 0'))();
+  IntColumn get minutes => integer().check(
+    const CustomExpression('minutes BETWEEN 10 AND 1440 AND minutes % 5 = 0'),
+  )();
+  DateTimeColumn get updatedAt => dateTime().map(const StoredTime())();
+  BoolColumn get dirty => boolean().withDefault(const Constant(true))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 /// What each study day asked of the user, owned by the study domain and synced
 /// (ADR 0331): how many cards the day's plan held, how many were finished, and
 /// whether the plan was finished at any time in the day. A day whose goal is 0
@@ -312,6 +327,7 @@ class MediaDeletions extends Table {
     StudyGoals,
     Exams,
     ExamAccess,
+    StudyTimeChoices,
     MediaUploads,
     MediaDeletions,
   ],
@@ -320,7 +336,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 19;
+  int get schemaVersion => 20;
 
   @override
   MigrationStrategy get migration {
@@ -583,6 +599,9 @@ class AppDatabase extends _$AppDatabase {
       from18To19: (m, schema) async {
         await m.createTable(schema.exams);
         await m.createTable(schema.examAccess);
+      },
+      from19To20: (m, schema) async {
+        await m.createTable(schema.studyTimeChoices);
       },
     );
     return MigrationStrategy(

@@ -4672,6 +4672,307 @@ class ExamAccessCompanion extends UpdateCompanion<ExamAccessRow> {
   }
 }
 
+class $StudyTimeChoicesTable extends StudyTimeChoices
+    with TableInfo<$StudyTimeChoicesTable, StudyTimeChoiceRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $StudyTimeChoicesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    check: () => const CustomExpression('id = 0'),
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _minutesMeta = const VerificationMeta(
+    'minutes',
+  );
+  @override
+  late final GeneratedColumn<int> minutes = GeneratedColumn<int>(
+    'minutes',
+    aliasedName,
+    false,
+    check: () => const CustomExpression(
+      'minutes BETWEEN 10 AND 1440 AND minutes % 5 = 0',
+    ),
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, DateTime> updatedAt =
+      GeneratedColumn<DateTime>(
+        'updated_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($StudyTimeChoicesTable.$converterupdatedAt);
+  static const VerificationMeta _dirtyMeta = const VerificationMeta('dirty');
+  @override
+  late final GeneratedColumn<bool> dirty = GeneratedColumn<bool>(
+    'dirty',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("dirty" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, minutes, updatedAt, dirty];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'study_time_choices';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<StudyTimeChoiceRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('minutes')) {
+      context.handle(
+        _minutesMeta,
+        minutes.isAcceptableOrUnknown(data['minutes']!, _minutesMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_minutesMeta);
+    }
+    if (data.containsKey('dirty')) {
+      context.handle(
+        _dirtyMeta,
+        dirty.isAcceptableOrUnknown(data['dirty']!, _dirtyMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  StudyTimeChoiceRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return StudyTimeChoiceRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      minutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}minutes'],
+      )!,
+      updatedAt: $StudyTimeChoicesTable.$converterupdatedAt.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime,
+          data['${effectivePrefix}updated_at'],
+        )!,
+      ),
+      dirty: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}dirty'],
+      )!,
+    );
+  }
+
+  @override
+  $StudyTimeChoicesTable createAlias(String alias) {
+    return $StudyTimeChoicesTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<DateTime, DateTime> $converterupdatedAt =
+      const StoredTime();
+}
+
+class StudyTimeChoiceRow extends DataClass
+    implements Insertable<StudyTimeChoiceRow> {
+  final int id;
+  final int minutes;
+  final DateTime updatedAt;
+  final bool dirty;
+  const StudyTimeChoiceRow({
+    required this.id,
+    required this.minutes,
+    required this.updatedAt,
+    required this.dirty,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['minutes'] = Variable<int>(minutes);
+    {
+      map['updated_at'] = Variable<DateTime>(
+        $StudyTimeChoicesTable.$converterupdatedAt.toSql(updatedAt),
+      );
+    }
+    map['dirty'] = Variable<bool>(dirty);
+    return map;
+  }
+
+  StudyTimeChoicesCompanion toCompanion(bool nullToAbsent) {
+    return StudyTimeChoicesCompanion(
+      id: Value(id),
+      minutes: Value(minutes),
+      updatedAt: Value(updatedAt),
+      dirty: Value(dirty),
+    );
+  }
+
+  factory StudyTimeChoiceRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return StudyTimeChoiceRow(
+      id: serializer.fromJson<int>(json['id']),
+      minutes: serializer.fromJson<int>(json['minutes']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      dirty: serializer.fromJson<bool>(json['dirty']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'minutes': serializer.toJson<int>(minutes),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'dirty': serializer.toJson<bool>(dirty),
+    };
+  }
+
+  StudyTimeChoiceRow copyWith({
+    int? id,
+    int? minutes,
+    DateTime? updatedAt,
+    bool? dirty,
+  }) => StudyTimeChoiceRow(
+    id: id ?? this.id,
+    minutes: minutes ?? this.minutes,
+    updatedAt: updatedAt ?? this.updatedAt,
+    dirty: dirty ?? this.dirty,
+  );
+  StudyTimeChoiceRow copyWithCompanion(StudyTimeChoicesCompanion data) {
+    return StudyTimeChoiceRow(
+      id: data.id.present ? data.id.value : this.id,
+      minutes: data.minutes.present ? data.minutes.value : this.minutes,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      dirty: data.dirty.present ? data.dirty.value : this.dirty,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StudyTimeChoiceRow(')
+          ..write('id: $id, ')
+          ..write('minutes: $minutes, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('dirty: $dirty')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, minutes, updatedAt, dirty);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is StudyTimeChoiceRow &&
+          other.id == this.id &&
+          other.minutes == this.minutes &&
+          other.updatedAt == this.updatedAt &&
+          other.dirty == this.dirty);
+}
+
+class StudyTimeChoicesCompanion extends UpdateCompanion<StudyTimeChoiceRow> {
+  final Value<int> id;
+  final Value<int> minutes;
+  final Value<DateTime> updatedAt;
+  final Value<bool> dirty;
+  const StudyTimeChoicesCompanion({
+    this.id = const Value.absent(),
+    this.minutes = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.dirty = const Value.absent(),
+  });
+  StudyTimeChoicesCompanion.insert({
+    this.id = const Value.absent(),
+    required int minutes,
+    required DateTime updatedAt,
+    this.dirty = const Value.absent(),
+  }) : minutes = Value(minutes),
+       updatedAt = Value(updatedAt);
+  static Insertable<StudyTimeChoiceRow> custom({
+    Expression<int>? id,
+    Expression<int>? minutes,
+    Expression<DateTime>? updatedAt,
+    Expression<bool>? dirty,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (minutes != null) 'minutes': minutes,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (dirty != null) 'dirty': dirty,
+    });
+  }
+
+  StudyTimeChoicesCompanion copyWith({
+    Value<int>? id,
+    Value<int>? minutes,
+    Value<DateTime>? updatedAt,
+    Value<bool>? dirty,
+  }) {
+    return StudyTimeChoicesCompanion(
+      id: id ?? this.id,
+      minutes: minutes ?? this.minutes,
+      updatedAt: updatedAt ?? this.updatedAt,
+      dirty: dirty ?? this.dirty,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (minutes.present) {
+      map['minutes'] = Variable<int>(minutes.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(
+        $StudyTimeChoicesTable.$converterupdatedAt.toSql(updatedAt.value),
+      );
+    }
+    if (dirty.present) {
+      map['dirty'] = Variable<bool>(dirty.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StudyTimeChoicesCompanion(')
+          ..write('id: $id, ')
+          ..write('minutes: $minutes, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('dirty: $dirty')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $MediaUploadsTable extends MediaUploads
     with TableInfo<$MediaUploadsTable, MediaUploadRow> {
   @override
@@ -5249,6 +5550,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $StudyGoalsTable studyGoals = $StudyGoalsTable(this);
   late final $ExamsTable exams = $ExamsTable(this);
   late final $ExamAccessTable examAccess = $ExamAccessTable(this);
+  late final $StudyTimeChoicesTable studyTimeChoices = $StudyTimeChoicesTable(
+    this,
+  );
   late final $MediaUploadsTable mediaUploads = $MediaUploadsTable(this);
   late final $MediaDeletionsTable mediaDeletions = $MediaDeletionsTable(this);
   late final Index decksUnsynced = Index(
@@ -5298,6 +5602,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     studyGoals,
     exams,
     examAccess,
+    studyTimeChoices,
     mediaUploads,
     mediaDeletions,
     decksUnsynced,
@@ -8423,6 +8728,203 @@ typedef $$ExamAccessTableProcessedTableManager =
       ExamAccessRow,
       PrefetchHooks Function()
     >;
+typedef $$StudyTimeChoicesTableCreateCompanionBuilder =
+    StudyTimeChoicesCompanion Function({
+      Value<int> id,
+      required int minutes,
+      required DateTime updatedAt,
+      Value<bool> dirty,
+    });
+typedef $$StudyTimeChoicesTableUpdateCompanionBuilder =
+    StudyTimeChoicesCompanion Function({
+      Value<int> id,
+      Value<int> minutes,
+      Value<DateTime> updatedAt,
+      Value<bool> dirty,
+    });
+
+class $$StudyTimeChoicesTableFilterComposer
+    extends Composer<_$AppDatabase, $StudyTimeChoicesTable> {
+  $$StudyTimeChoicesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get minutes => $composableBuilder(
+    column: $table.minutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<DateTime, DateTime, DateTime> get updatedAt =>
+      $composableBuilder(
+        column: $table.updatedAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<bool> get dirty => $composableBuilder(
+    column: $table.dirty,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$StudyTimeChoicesTableOrderingComposer
+    extends Composer<_$AppDatabase, $StudyTimeChoicesTable> {
+  $$StudyTimeChoicesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get minutes => $composableBuilder(
+    column: $table.minutes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get dirty => $composableBuilder(
+    column: $table.dirty,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$StudyTimeChoicesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $StudyTimeChoicesTable> {
+  $$StudyTimeChoicesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get minutes =>
+      $composableBuilder(column: $table.minutes, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime, DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get dirty =>
+      $composableBuilder(column: $table.dirty, builder: (column) => column);
+}
+
+class $$StudyTimeChoicesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $StudyTimeChoicesTable,
+          StudyTimeChoiceRow,
+          $$StudyTimeChoicesTableFilterComposer,
+          $$StudyTimeChoicesTableOrderingComposer,
+          $$StudyTimeChoicesTableAnnotationComposer,
+          $$StudyTimeChoicesTableCreateCompanionBuilder,
+          $$StudyTimeChoicesTableUpdateCompanionBuilder,
+          (
+            StudyTimeChoiceRow,
+            BaseReferences<
+              _$AppDatabase,
+              $StudyTimeChoicesTable,
+              StudyTimeChoiceRow
+            >,
+          ),
+          StudyTimeChoiceRow,
+          PrefetchHooks Function()
+        > {
+  $$StudyTimeChoicesTableTableManager(
+    _$AppDatabase db,
+    $StudyTimeChoicesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$StudyTimeChoicesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$StudyTimeChoicesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$StudyTimeChoicesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> minutes = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<bool> dirty = const Value.absent(),
+              }) => StudyTimeChoicesCompanion(
+                id: id,
+                minutes: minutes,
+                updatedAt: updatedAt,
+                dirty: dirty,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int minutes,
+                required DateTime updatedAt,
+                Value<bool> dirty = const Value.absent(),
+              }) => StudyTimeChoicesCompanion.insert(
+                id: id,
+                minutes: minutes,
+                updatedAt: updatedAt,
+                dirty: dirty,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$StudyTimeChoicesTable, StudyTimeChoiceRow>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $StudyTimeChoicesTable,
+                    StudyTimeChoiceRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$StudyTimeChoicesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $StudyTimeChoicesTable,
+      StudyTimeChoiceRow,
+      $$StudyTimeChoicesTableFilterComposer,
+      $$StudyTimeChoicesTableOrderingComposer,
+      $$StudyTimeChoicesTableAnnotationComposer,
+      $$StudyTimeChoicesTableCreateCompanionBuilder,
+      $$StudyTimeChoicesTableUpdateCompanionBuilder,
+      (
+        StudyTimeChoiceRow,
+        BaseReferences<
+          _$AppDatabase,
+          $StudyTimeChoicesTable,
+          StudyTimeChoiceRow
+        >,
+      ),
+      StudyTimeChoiceRow,
+      PrefetchHooks Function()
+    >;
 typedef $$MediaUploadsTableCreateCompanionBuilder =
     MediaUploadsCompanion Function({
       required String id,
@@ -8801,6 +9303,8 @@ class $AppDatabaseManager {
       $$ExamsTableTableManager(_db, _db.exams);
   $$ExamAccessTableTableManager get examAccess =>
       $$ExamAccessTableTableManager(_db, _db.examAccess);
+  $$StudyTimeChoicesTableTableManager get studyTimeChoices =>
+      $$StudyTimeChoicesTableTableManager(_db, _db.studyTimeChoices);
   $$MediaUploadsTableTableManager get mediaUploads =>
       $$MediaUploadsTableTableManager(_db, _db.mediaUploads);
   $$MediaDeletionsTableTableManager get mediaDeletions =>

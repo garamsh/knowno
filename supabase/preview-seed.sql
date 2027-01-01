@@ -34,6 +34,10 @@ insert into public.exams (user_id, exam_date, deck_ids, updated_at) values
 
 insert into private.exam_mode_early (user_id) values ('5eed0000-0000-4000-8000-0000000000a1');
 
+-- A picked study time; the other account has picked none.
+insert into public.study_time_choices (user_id, minutes, updated_at) values
+  ('5eed0000-0000-4000-8000-0000000000a1', 30, now() - interval '2 days');
+
 insert into public.media (user_id, id, kind, mime_type, byte_size, sha256) values
   ('5eed0000-0000-4000-8000-0000000000a2', '5eed0000-0000-4000-8000-0000000000e1', 'image', 'image/jpeg', 182344,
    repeat('a1', 32)),

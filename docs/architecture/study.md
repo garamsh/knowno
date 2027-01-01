@@ -25,11 +25,16 @@ The `study` domain: studying one or more decks, scheduling their cards for revie
   - the pace is the time one card is expected to take in a day, a review card, one answered before the day, and a new card on its first day apart: the answers it brings, by the share of the kind the user misses at its first and by how the day shows a card again, at the user's time of an answer. Each share and time is the user's own with the default counted as `paceMinimum` (20) answers more: `defaultAnswerMs` (10 s), `defaultNewMissPercent` (24) and `defaultReviewMissPercent` (10) ([ADR 0335](adr/0335-count-the-time-a-card-takes-in-a-day-from-the-user-s-miss-rate-and-the-day-s-repeats.md));
   - `readStudyDay` gives the day with its load, the cards started in it and its minutes.
 
+### Picked study time
+
+- `StudyRepository.studyTimeChoice` gives the daily study minutes the user picked, null while none is, and `saveStudyTimeChoice` stores a pick ([ADR 0377](adr/0377-keep-the-daily-study-time-a-user-picks-in-its-own-table-apart-from-the-study-settings-older-builds-write.md)). They are apart from `dailyMinutes`.
+- Neither the day's goal nor a screen reads them yet.
+
 ### Exam mode
 
 - `examProvider` gives the exam that is on, and saves, ends and previews one; `examOpenProvider` says whether the mode is open ([ADR 0372](adr/0372-keep-one-exam-a-user-and-count-its-days-from-the-cards-of-the-chosen-notes-alike-on-both-clients.md)). The plan is `account`'s `paidPlanProvider`, the one it last said kept while the server says none.
-- `exam_goal.dart` counts a plan and a day's goal, and `exam_cards.dart` the chosen notes' cards as the day started, as the web does on the shared fixture.
-- Neither the day's goal nor a screen reads them yet.
+- `exam_goal.dart` counts a plan and a day's goal, and `exam_cards.dart` the chosen notes' cards as the day started, as the web does on the shared fixture. Short of time, a day starts only the new cards there is room for, at the size said as the exam was saved ([ADR 0376](adr/0376-count-an-exam-s-day-from-its-notes-and-start-only-the-new-cards-it-has-room-for.md)).
+- While an exam is on (`readExamToday`), `examDayOf` (`exam_today.dart`) counts the day's goal from the exam's notes alone in place of `dailyGoalOf`, `examOrder` orders a session over every note, and `daysAhead` takes the notes' cards alone up to the exam's day, as the web does on the shared fixtures `exam-today.json` and `ahead.json` ([ADR 0376](adr/0376-count-an-exam-s-day-from-its-notes-and-start-only-the-new-cards-it-has-room-for.md)).
 
 ### The autoplay setting and the queue
 

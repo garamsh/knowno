@@ -27,7 +27,14 @@ type Case = {
     last: string;
     due: string;
     left?: boolean;
+    exam?: boolean;
   }[];
+  exam?: {
+    daysLeft: number;
+    savedDaysLeft: number;
+    unstarted: number;
+    head: { reviews: number; fresh: number };
+  };
   expect: number[];
 };
 
@@ -45,10 +52,12 @@ beforeAll(async () => {
 describe("the cards of the days ahead, from the fixture the app is tested on", () => {
   it.each(cases)("$name", (spec) => {
     const left = new Set<CardId>();
+    const theirs = new Set<CardId>();
     const cards = spec.cards.flatMap((group, index) =>
       Array.from({ length: group.count }, (_, n): AheadCard => {
         const id = `${String(index)}-${String(n).padStart(3, "0")}` as CardId;
         if (group.left) left.add(id);
+        if (group.exam) theirs.add(id);
         const [stability, stabilityFast, difficulty] = group.memory;
         const lastReview = BigInt(Date.parse(group.last) / 1000);
         return {
@@ -81,6 +90,17 @@ describe("the cards of the days ahead, from the fixture the app is tested on", (
         model: spec.model ?? "fsrs7",
         now: Date.parse(spec.now),
         timeZone,
+        exam: spec.exam && {
+          on: {
+            deckIds: [],
+            daysLeft: spec.exam.daysLeft,
+            savedDaysLeft: spec.exam.savedDaysLeft,
+            savedDays: [],
+          },
+          cards: theirs,
+          unstarted: spec.exam.unstarted,
+          head: spec.exam.head,
+        },
       }),
     ).toEqual(spec.expect);
   });

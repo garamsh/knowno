@@ -1,8 +1,10 @@
 "use server";
 
-import { parseDeckId, readLibrary } from "@/features/decks";
+import { parseDeckId, readDeckList, readLibrary } from "@/features/decks";
 import {
   type CardsPage,
+  examOrderOf,
+  readExamToday,
   readToday,
   readyServerEngine,
   statesOf,
@@ -25,7 +27,16 @@ export async function readMoreCards(named: string[], held: string[]): Promise<Ca
     readyServerEngine(),
   ]);
   if ("failure" in read || "failure" in today || "failure" in engine) return null;
-  const { states, day, answers, readAt } = today.today;
+  const { states, day, answers, readAt, timeZone } = today.today;
+  const exam = await readExamToday(today.today);
+  let ordering = null;
+  if (exam) {
+    const whole = await readDeckList();
+    if ("failure" in whole) return null;
+    if (whole.library.decks.every(({ id }) => decks.includes(id))) {
+      ordering = examOrderOf(exam, day.end, timeZone);
+    }
+  }
   const page = upcomingPage(
     studyCards(read.library.cards),
     states,
@@ -33,6 +44,8 @@ export async function readMoreCards(named: string[], held: string[]): Promise<Ca
     answers,
     readAt,
     new Set(held),
+    0,
+    ordering,
   );
   const rest = [...page.fresh, ...page.early];
   return {

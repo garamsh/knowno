@@ -122,7 +122,6 @@ ExamPlan examPlanOf(
   }
 
   final suggested = _suggestedCards(days, cardMs);
-  final newAnswers = examNewCardAnswers(daysLeft);
   final need = _needPerDay(cards, daysLeft);
   final short = need > suggested;
   final perDayForAll = need.ceil();
@@ -132,7 +131,8 @@ ExamPlan examPlanOf(
     perDay: perDay,
     minutes: minutesOf(perDay),
     covers: short
-        ? min(total, (suggested * daysLeft / newAnswers * 0.9).floor())
+        ? cards.started.length +
+              _startable(cards, 0.88 * suggested * daysLeft, daysLeft)
         : total,
     total: total,
     perDayForAll: perDayForAll,
@@ -140,27 +140,39 @@ ExamPlan examPlanOf(
   );
 }
 
+/// The reviews of [cards] due in the study day [daysLeft] study days before an
+/// exam: on the last one, those due on the exam's day too.
+int examDueCount(ExamCards cards, int daysLeft) {
+  final last = daysLeft == 1 ? 1 : 0;
+  return cards.started.where((card) => card.dueIn <= last).length;
+}
+
 /// The cards of the study day [daysLeft] study days before an exam last saved
 /// [savedDaysLeft] days before it, over [cards], for a user who studied [days],
-/// scheduled by [model].
+/// and [savedDays] before the day it was saved, scheduled by [model].
 ExamDay examGoalOf(
   List<StudyDayTotal> days, {
   required int daysLeft,
   required int savedDaysLeft,
+  required List<StudyDayTotal> savedDays,
   required ExamCards cards,
   required Model model,
 }) {
-  // On the last study day the cards due on the exam's day are taken too.
-  final last = daysLeft == 1 ? 1 : 0;
-  final due = cards.started.where((card) => card.dueIn <= last).length;
+  final due = examDueCount(cards, daysLeft);
   if (daysLeft <= 0) return (reviews: due, fresh: 0);
 
-  final pace = paceOf(days, model: model);
-  final suggested = _suggestedCards(days, (pace.reviewMs + pace.firstMs) ~/ 2);
+  int suggestedBy(List<StudyDayTotal> studied) {
+    final pace = paceOf(studied, model: model);
+    return _suggestedCards(studied, (pace.reviewMs + pace.firstMs) ~/ 2);
+  }
+
   final need = _needPerDay(cards, daysLeft);
-  final ceiling = need > suggested
-      ? suggested
-      : max(suggested, (1.5 * need).ceil());
+  // Short of time, the day holds what the plan said as it was saved: the usual
+  // time grows as the exam's days are studied, and would raise what is
+  // suggested with it.
+  final said = suggestedBy(savedDays);
+  final short = need > said;
+  final ceiling = short ? said : max(suggestedBy(days), (1.5 * need).ceil());
 
   var reviews = due;
   if (due > ceiling) {
@@ -173,8 +185,14 @@ ExamDay examGoalOf(
   final reviewOnly = savedDaysLeft < 10
       ? max(0, min(1, savedDaysLeft - 1))
       : (savedDaysLeft / 5).round().clamp(3, 28);
+  // Short of time, only the new cards there is time for are shared out, counted
+  // again each day over the whole of what is suggested: `covers` says 0.88
+  // of that, which is what is seen.
+  final toStart = short
+      ? _startable(cards, (said * daysLeft).toDouble(), daysLeft)
+      : cards.unstarted;
   final share = daysLeft > reviewOnly
-      ? (cards.unstarted / (daysLeft - reviewOnly)).ceil()
+      ? (toStart / (daysLeft - reviewOnly)).ceil()
       : 0;
   return (reviews: reviews, fresh: min(share, max(0, ceiling - reviews)));
 }
@@ -193,15 +211,31 @@ int _suggestedCards(List<StudyDayTotal> days, int cardMs) {
   return max(1, time ~/ cardMs);
 }
 
-/// The answers a day it takes to see every card of [cards] in [daysLeft] study
-/// days, at least one left.
-double _needPerDay(ExamCards cards, int daysLeft) {
+/// The answers the [started] cards take in the [daysLeft] study days left.
+double _answersOfStarted(List<ExamCard> started, int daysLeft) {
   final last = daysLeft == 1 ? 1 : 0;
-  var answers = cards.unstarted * examNewCardAnswers(daysLeft);
-  for (final card in cards.started) {
+  var answers = 0.0;
+  for (final card in started) {
     if (card.dueIn < daysLeft + last) {
       answers += _startedAnswers(card, daysLeft);
     }
   }
-  return answers / daysLeft;
+  return answers;
+}
+
+/// The answers a day it takes to see every card of [cards] in [daysLeft] study
+/// days, at least one left.
+double _needPerDay(ExamCards cards, int daysLeft) =>
+    (cards.unstarted * examNewCardAnswers(daysLeft) +
+        _answersOfStarted(cards.started, daysLeft)) /
+    daysLeft;
+
+/// The new cards of [cards] that [answers] answers in the [daysLeft] study days
+/// left have room to start, beside those the started ones take.
+int _startable(ExamCards cards, double answers, int daysLeft) {
+  final room = answers - _answersOfStarted(cards.started, daysLeft);
+  return min(
+    cards.unstarted,
+    (max(0.0, room) / examNewCardAnswers(daysLeft)).floor(),
+  );
 }

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { Card, CardId } from "@/features/decks";
 
 import type { Answer, AnswerWrite, SessionReview } from "./answer-write";
-import { goalOrder } from "./study-order";
+import { examOrder, goalOrder } from "./study-order";
 import { type CardStates, orderQueue, reinsert, type SelectedQueue } from "./queue";
 import { type Random, seededRandom } from "./random";
 import {
@@ -99,6 +99,8 @@ export type SessionPlan = {
     reviewsDue: number;
     head: { reviews: number; fresh: number };
   };
+  /** The notes of the exam that orders the session, absent where none does (`examOrder`). */
+  examDecks?: readonly string[];
   /** The date whose goal the session's answers keep, or null on a day whose goal is not kept. */
   goalDay: string | null;
   today: {
@@ -255,10 +257,18 @@ export class StudySession {
     this.random = seededRandom(plan.startedAt);
     const ordered = orderQueue(plan.queue, this.random);
     const { head } = plan.target;
-    this.queue = [...goalOrder(ordered, plan.queue.fresh, head), ...plan.more];
+    const { examDecks } = plan;
+    const chosen = (card: StudyCard) => !examDecks || examDecks.includes(card.deckId);
+    this.queue = [
+      ...(examDecks
+        ? examOrder(ordered, plan.queue.fresh, head, chosen)
+        : goalOrder(ordered, plan.queue.fresh, head)),
+      ...plan.more,
+    ];
     const due = ordered.length - plan.queue.fresh;
-    this.share = new Set(ordered.slice(due, due + head.fresh).map(({ id }) => id));
-    this.reviewsAhead = Math.max(0, head.reviews - due);
+    const news = ordered.slice(due).filter(chosen);
+    this.share = new Set(news.slice(0, head.fresh).map(({ id }) => id));
+    this.reviewsAhead = Math.max(0, head.reviews - ordered.slice(0, due).filter(chosen).length);
     this.states = { ...plan.before };
     this.unsent = plan.unsent;
     this.unsentDue = plan.unsentDue;
