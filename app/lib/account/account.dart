@@ -29,4 +29,8 @@ export 'src/revenuecat_store.dart' show connectPurchases;
 export 'src/providers.dart'
     show accountServiceProvider, accountStateProvider, appVersionProvider;
 export 'src/plan_controller.dart'
-    show planServerProvider, purchaseOfferProvider, purchaseStoreProvider;
+    show
+        paidPlanProvider,
+        planServerProvider,
+        purchaseOfferProvider,
+        purchaseStoreProvider;

@@ -2,7 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:knowno/deck/deck.dart' show CardId;
+import 'package:knowno/study/src/exam_cards.dart';
 import 'package:knowno/study/src/exam_goal.dart';
+import 'package:knowno/study/src/model.dart';
+import 'package:knowno/study/src/queue.dart' show studyDayStart;
 import 'package:knowno/study/src/rust/api/engine.dart' show Model;
 import 'package:knowno/study/src/study_time.dart';
 
@@ -85,6 +89,59 @@ void main() {
           model: model,
         );
         expect({'reviews': day.reviews, 'fresh': day.fresh}, spec['day']);
+      });
+    }
+  });
+
+  group('the cards an exam counts:', () {
+    for (final spec in _as<List<Object?>>(fixture['counts']).map(_as<_Json>)) {
+      test(_as<String>(spec['name']), () {
+        // The fixture's one zone keeps the same offset all year.
+        expect(spec['timeZone'], 'Asia/Seoul');
+        Duration seoul(DateTime _) => const Duration(hours: 9);
+        DateTime at(Object? text) => DateTime.parse(_as<String>(text));
+        final start = studyDayStart(at(spec['start']), seoul);
+        final states = <CardId, CardState>{};
+        for (final [id, last, due] in _as<List<Object?>>(
+          spec['states'],
+        ).map(_as<List<Object?>>)) {
+          states[CardId(_as<String>(id))] = CardState(
+            lastReview: at(last),
+            due: at(due),
+            stability: 1,
+            difficulty: 1,
+          );
+        }
+        final history = {
+          for (final MapEntry(:key, :value) in _as<_Json>(
+            spec['history'],
+          ).entries)
+            CardId(key): _as<List<Object?>>(value).map(at).toList(),
+        };
+        final before = {
+          for (final MapEntry(:key, :value) in history.entries)
+            if (value.where((time) => time.isBefore(start)).toList()
+                case final earlier when earlier.isNotEmpty)
+              key: earlier.reduce((a, b) => a.isAfter(b) ? a : b),
+        };
+
+        final cards = examCardsOf(
+          [for (final id in _as<List<Object?>>(spec['cards'])) CardId('$id')],
+          states: states,
+          answeredToday: {
+            for (final MapEntry(:key, :value) in history.entries)
+              if (value.any((time) => !time.isBefore(start))) key,
+          },
+          answeredBefore: before,
+          start: start,
+          offsetAt: seoul,
+        );
+        final expected = _as<_Json>(spec['expect']);
+        expect(cards.unstarted, expected['unstarted']);
+        expect([
+          for (final card in cards.started)
+            {'dueIn': card.dueIn, 'interval': card.interval},
+        ], expected['started']);
       });
     }
   });

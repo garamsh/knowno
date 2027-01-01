@@ -98,6 +98,31 @@ class _InstantScheduler implements Scheduler {
 /// Reads no state and never finishes a write.
 class _StalledRepository implements StudyRepository {
   @override
+  Stream<void> get examChanges => throw UnimplementedError();
+
+  @override
+  Future<({ExamRow? row, bool openEarly, bool plus})> exam() =>
+      throw UnimplementedError();
+
+  @override
+  Future<Set<DeckId>> liveDecks(Set<DeckId> decks) =>
+      throw UnimplementedError();
+
+  @override
+  Future<List<CardId>> liveCards(Set<DeckId> decks) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> saveExam(
+    String? date,
+    Set<DeckId> decks, {
+    required DateTime at,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<void> saveExamPlus(bool plus) => throw UnimplementedError();
+
+  @override
   Stream<void> get changes => const Stream.empty();
 
   @override

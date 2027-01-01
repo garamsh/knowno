@@ -60,6 +60,15 @@ final planProvider = NotifierProvider<PlanController, PlanView>(
   PlanController.new,
 );
 
+/// Whether the account's plan is above Free; null while the server has not
+/// said.
+final paidPlanProvider = Provider<bool?>(
+  (ref) => switch (ref.watch(planProvider)) {
+    PlanKnown(:final standing) => !standing.canBuy,
+    PlanLoading() || PlanUnknown() => null,
+  },
+);
+
 class PlanController extends Notifier<PlanView> {
   UserId? _user;
   var _epoch = 0;
