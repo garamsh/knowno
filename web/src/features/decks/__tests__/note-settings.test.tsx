@@ -439,3 +439,32 @@ describe("노트 설정", () => {
     expect(screen.queryByRole("menuitem", { name: "Anki로 내보내기" })).not.toBeInTheDocument();
   });
 });
+
+describe("노트 설정 while 시험 모드 is open", () => {
+  it("starts with 시험 모드, which asks the page for its sheet, and has no such item otherwise", async () => {
+    const menu = async (examOffered: boolean) => {
+      const view = await render(
+        () => (
+          <NoteSettings
+            deck={french}
+            cardCount={0}
+            displayName={{ name: null }}
+            examOffered={examOffered}
+          />
+        ),
+        {},
+      );
+      fireEvent.click(screen.getByRole("button", { name: "노트 설정" }));
+      return view;
+    };
+    const closed = await menu(false);
+    expect(screen.queryByRole("menuitem", { name: "시험 모드" })).toBeNull();
+    closed.unmount();
+
+    await menu(true);
+    expect(screen.getAllByRole("menuitem")[0]).toHaveAccessibleName("시험 모드");
+    fireEvent.click(screen.getByRole("menuitem", { name: "시험 모드" }));
+    expect(window.location.hash).toBe("#exam");
+    window.history.replaceState(null, "", window.location.pathname);
+  });
+});

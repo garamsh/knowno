@@ -128,3 +128,13 @@ describe("the paint of the note opened last", () => {
     expect(spreads("French")).toBe(false);
   });
 });
+
+describe("what stands over the notes", () => {
+  it("is drawn over the list, and not where there is no note", () => {
+    const lead = <button type="button">lead</button>;
+    const { rerender } = render(<DeckList rows={[]} lead={lead} />);
+    expect(screen.queryByRole("button", { name: "lead" })).toBeNull();
+    rerender(<DeckList rows={[rowOf("French")]} lead={lead} />);
+    expect(screen.getByRole("button", { name: "lead" })).toBeInTheDocument();
+  });
+});
