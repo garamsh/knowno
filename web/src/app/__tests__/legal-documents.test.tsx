@@ -640,6 +640,27 @@ describe("the privacy policy, on the records kept after the account is deleted",
   });
 });
 
+describe("the privacy policy, on the daily study time", () => {
+  it("says the chosen time is stored, sets today's goal and is listed as a change", async () => {
+    await render(PrivacyPage, {});
+
+    const region = (name: string) => within(screen.getByRole("region", { name }));
+    expect(
+      region("수집하는 개인정보 항목과 수집 방법").getByText(
+        "하루 학습 시간: 하루 학습 시간을 고르면 그 시간입니다.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      region("개인정보의 이용 목적").getByText("고른 하루 학습 시간으로 오늘의 목표를 계산합니다."),
+    ).toBeInTheDocument();
+    expect(
+      region("시행일과 변경").getByText(
+        "하루 학습 시간을 고르면 그 시간을 저장하고, 오늘의 목표를 계산하는 데 쓴다는 것을 더했습니다.",
+      ),
+    ).toBeInTheDocument();
+  });
+});
+
 describe("the privacy policy, on exam mode and the records of an admin account", () => {
   it("says what exam mode stores and computes, and that an admin's records outlive the account", async () => {
     await render(PrivacyPage, {});
@@ -658,27 +679,6 @@ describe("the privacy policy, on exam mode and the records of an admin account",
     expect(
       retention.getByText(
         "관리자 계정으로 한 일의 기록은 누가 무엇을 바꿨는지 확인하려고 그 계정을 삭제해도 보관합니다.",
-      ),
-    ).toBeInTheDocument();
-  });
-});
-
-describe("the privacy policy, on the daily study time", () => {
-  it("says the chosen time is stored, sets today's goal and is listed as a change", async () => {
-    await render(PrivacyPage, {});
-
-    const region = (name: string) => within(screen.getByRole("region", { name }));
-    expect(
-      region("수집하는 개인정보 항목과 수집 방법").getByText(
-        "하루 학습 시간: 하루 학습 시간을 고르면 그 시간입니다.",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      region("개인정보의 이용 목적").getByText("고른 하루 학습 시간으로 오늘의 목표를 계산합니다."),
-    ).toBeInTheDocument();
-    expect(
-      region("시행일과 변경").getByText(
-        "하루 학습 시간을 고르면 그 시간을 저장하고, 오늘의 목표를 계산하는 데 쓴다는 것을 더했습니다.",
       ),
     ).toBeInTheDocument();
   });
