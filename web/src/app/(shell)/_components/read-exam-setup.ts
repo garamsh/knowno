@@ -24,8 +24,6 @@ export async function readExamSetup({
   const [read, exam, plan] = await Promise.all([readDeckList(), readExam(), readMyPlan()]);
   if ("failure" in read) return null;
   const { decks, cards } = read.library;
-  // An exam whose notes are all gone is off, and one counts the notes still there.
-  const chosen = exam?.deckIds.filter((id) => decks.some((deck) => deck.id === id)) ?? [];
   return {
     // The accounts 플러스 opens MCP to are the ones it opens 시험 모드 to.
     plus: !mcpLocked(plan),
@@ -35,7 +33,7 @@ export async function readExamSetup({
       name: deck.name,
       cards: cards.filter((card) => card.deckId === deck.id).length,
     })),
-    exam: exam && chosen.length > 0 ? { ...exam, deckIds: chosen } : null,
+    exam,
     preview: previewExam,
     save: saveExam,
     end: endExam,
