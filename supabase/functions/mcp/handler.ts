@@ -13,6 +13,7 @@ import {
   type CardForms,
   FORMS,
   formUri,
+  GUIDE_TOOL,
   GUIDE_URI,
   type Skills,
 } from "../_shared/card_forms.ts";
@@ -65,7 +66,7 @@ export type HandlerDeps = ToolDeps & {
 };
 
 const INSTRUCTIONS =
-  "알아몰라 is a flashcard app. These tools read, add, change and delete the signed-in user's decks and cards. Find a deck's id with list_decks, read a deck with list_cards, find cards with search_cards, make a deck with create_deck and add cards with add_cards, choosing each card's form: text, senses, cloze, table or a photo. The resource knowno://guide/card-forms indexes the forms and links each one's guide; read a form's guide before making cards of it. To change a card, read it and send its blocks back changed with update_cards; prefer that to deleting a card and adding a new one, which loses its study history. Rename a deck with update_deck. Before delete_cards or delete_deck, confirm with the user what will be deleted: a deleted card or deck leaves every device. Changes reach the user's phone and the web at their next sync.";
+  "알아몰라 is a flashcard app. These tools read, add, change and delete the signed-in user's decks and cards. Find a deck's id with list_decks, read a deck with list_cards, find cards with search_cards, make a deck with create_deck and add cards with add_cards, choosing each card's form: text, senses, cloze, table or a photo. read_card_guide lists the forms, and given a form answers its guide; read a form's guide before making cards of it. To change a card, read it and send its blocks back changed with update_cards; prefer that to deleting a card and adding a new one, which loses its study history. Rename a deck with update_deck. Before delete_cards or delete_deck, confirm with the user what will be deleted: a deleted card or deck leaves every device. Changes reach the user's phone and the web at their next sync. When you speak Korean, call a deck 노트 and a card 카드.";
 
 type Exchange = {
   response: Response;
@@ -101,6 +102,60 @@ const guideIndex = (skills: Skills) =>
     (form) => ` Guide: ${formUri(form)}`,
     "Read a form's guide, at its uri above, before making cards of that form.",
   );
+
+/** The tools as `tools/list` returns them: the shared ones and the card guide (ADR 0373). */
+const LISTED_TOOLS = [
+  ...TOOLS,
+  {
+    name: GUIDE_TOOL,
+    title: "카드 만드는 법 보기",
+    description:
+      "Explains the forms a card can take. Without form, lists each one and when it fits; with form, answers that form's guide: its rules, a good and a bad example, and its edge cases. Call it before add_cards.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        form: {
+          type: "string",
+          enum: FORMS,
+          description: "The form whose guide to read; leave out for the list.",
+        },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  },
+];
+
+/** What `read_card_guide` answers: the index or a form's guide, or why [args] name neither. */
+async function readGuide(
+  args: unknown,
+  read: () => Promise<Skills>,
+): Promise<{ text: string; refused: boolean }> {
+  const input = args ?? {};
+  const named = typeof input === "object" && !Array.isArray(input)
+    ? (input as { form?: unknown }).form
+    : input;
+  const form = FORMS.find((known) => known === named);
+  if (named !== undefined && named !== null && form === undefined) {
+    return {
+      text: `form must be one of ${
+        FORMS.join(", ")
+      }, or left out for the list.`,
+      refused: true,
+    };
+  }
+  const skills = await read();
+  return {
+    text: form === undefined
+      ? cardFormIndex(
+        skills,
+        () => "",
+        `Read a form's guide with ${GUIDE_TOOL}, giving it as form, before making cards of that form.`,
+      )
+      : skills[form].text,
+    refused: false,
+  };
+}
 
 function rpcError(id: unknown, code: number, message: string) {
   return { jsonrpc: "2.0", id: id ?? null, error: { code, message } };
@@ -336,7 +391,7 @@ async function handle(request: Request, deps: HandlerDeps): Promise<Exchange> {
     case "ping":
       return answer({});
     case "tools/list":
-      return answer({ tools: TOOLS });
+      return answer({ tools: LISTED_TOOLS });
     case "resources/list":
       return answer({ resources: RESOURCES });
     case "resources/read": {
@@ -397,7 +452,28 @@ async function handle(request: Request, deps: HandlerDeps): Promise<Exchange> {
             name,
           );
         }
-        result = await callTool(name, params.arguments, store, deps);
+        if (name === GUIDE_TOOL) {
+          const guide = await readGuide(
+            params.arguments,
+            () => deps.skills.read(store),
+          );
+          return answer(
+            {
+              content: [{ type: "text", text: guide.text }],
+              ...(guide.refused && { isError: true }),
+            },
+            guide.refused ? "tool_refused" : "answered",
+            name,
+          );
+        }
+        result = LISTED_TOOLS.some((tool) => tool.name === name)
+          ? await callTool(name, params.arguments, store, deps)
+          : {
+            kind: "refused" as const,
+            message: `There is no tool named ${name}. The tools are ${
+              LISTED_TOOLS.map((tool) => tool.name).join(", ")
+            }.`,
+          };
       } catch (error) {
         if (error instanceof SupabaseError) {
           return answer(
