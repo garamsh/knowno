@@ -237,4 +237,52 @@ void main() {
       await tester.pump(const Duration(seconds: 10));
     },
   );
+
+  testWidgets('홈 counts today from the stored time and reads it again once the '
+      'sheet saves another', (tester) async {
+    await start(tester);
+    final now = DateTime.utc(2027, 2, 1, 12);
+    final repository = DeckRepository(
+      db,
+      clock: () => now,
+      newId: () => 'id${_ids++}',
+    );
+    await tester.runAsync(() async {
+      final deck = (await repository.createDeck('영어')).id;
+      for (var i = 0; i < 200; i++) {
+        await repository.addCard(
+          deck,
+          front: [TextContent('a$i')],
+          back: [TextContent('b$i')],
+        );
+      }
+    });
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          deckRepositoryProvider.overrideWithValue(repository),
+          ...homeOverrides(db, storage: storage, clock: () => now),
+          ...examOverrides(FakeExam()),
+        ],
+        child: MaterialApp(
+          theme: lightTheme,
+          locale: const Locale('ko'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const HomeScreen(),
+        ),
+      ),
+    );
+    await _settle(tester);
+    final before = tester.widget<GoalChip>(find.byType(GoalChip));
+    expect(shownText(_ko.homeAboutTime('10분')), findsOneWidget);
+    await _tap(tester, find.byWidget(before));
+    await _tap(tester, shownText(studyTimeWords(_ko, 30)));
+    await _tap(tester, _button(_ko.save));
+    expect(find.byType(StudyTimeSheet), findsNothing);
+    expect(await picked(tester), 30);
+    expect(shownText(_ko.homeAboutTime('30분')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
+  });
 }
