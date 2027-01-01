@@ -19,6 +19,8 @@ const publicRoutes = [
   "/privacy",
   "/terms/2027-01-04",
   "/privacy/2027-01-04",
+  "/terms/2026-11-30",
+  "/privacy/2026-12-22",
   "/api/health",
 ];
 

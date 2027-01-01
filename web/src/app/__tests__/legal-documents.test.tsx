@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import path from "node:path";
 
 import { cleanup, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -6,8 +8,10 @@ import { describe, expect, it } from "vitest";
 import { render } from "@/testing/render";
 import { typeSizesOf } from "@/testing/type-sizes";
 
+import DecemberPrivacyPage from "../(legal)/privacy/2026-12-22/page";
 import PublishedPrivacyPage from "../(legal)/privacy/2027-01-04/page";
 import PrivacyPage from "../(legal)/privacy/page";
+import NovemberTermsPage from "../(legal)/terms/2026-11-30/page";
 import PublishedTermsPage from "../(legal)/terms/2027-01-04/page";
 import TermsPage from "../(legal)/terms/page";
 
@@ -721,5 +725,85 @@ describe.each([
 
     const text = screen.getByRole("main").textContent.replace(/\s+/g, " ");
     expect(createHash("sha256").update(text).digest("hex")).toBe(digest);
+  });
+});
+
+describe.each([
+  {
+    name: "the privacy policy",
+    current: PrivacyPage,
+    published: PublishedPrivacyPage,
+    past: DecemberPrivacyPage,
+    path: "/privacy",
+    date: "2026-12-22",
+    words: "2026년 12월 22일부터 시행한 글",
+    period: "이전 글입니다. 2026년 12월 22일부터 2027년 1월 3일까지 적용됩니다.",
+    digest: "903b6a11ee9519a0afbfa07a99fbe0aee1145ffb9156104e52f5289571f6e255",
+  },
+  {
+    name: "the terms of service",
+    current: TermsPage,
+    published: PublishedTermsPage,
+    past: NovemberTermsPage,
+    path: "/terms",
+    date: "2026-11-30",
+    words: "2026년 11월 30일부터 시행한 글",
+    period: "이전 글입니다. 2026년 11월 30일부터 2027년 1월 3일까지 적용됩니다.",
+    digest: "20f9db0a2cadd814ac2fd5c4f2234e24ea07a488ae44509f1e287719f0dff70b",
+  },
+])("$name, on the text before 2027-01-04", (document) => {
+  const { current, published, past, path: latest, date, words, period, digest } = document;
+
+  it("is linked from the words that name it, on the latest text and on that of 2027-01-04", async () => {
+    for (const page of [current, published]) {
+      await render(page, {});
+
+      expect(screen.getByRole("link", { name: words })).toHaveAttribute(
+        "href",
+        `${latest}/${date}`,
+      );
+      expect(screen.getByRole("main").textContent.replace(/\s+/g, " ")).toMatch(
+        new RegExp(`(전에는|전까지는) ${words}`),
+      );
+      cleanup();
+    }
+  });
+
+  it("says first when it applied, links the latest text, and is kept word for word", async () => {
+    await render(past, {});
+
+    const main = screen.getByRole("main");
+    expect(main).toHaveTextContent(period);
+    expect(screen.getByRole("link", { name: "최신 글 보기" })).toHaveAttribute("href", latest);
+    const text = main.textContent.replace(/\s+/g, " ");
+    expect(createHash("sha256").update(text).digest("hex")).toBe(digest);
+  });
+});
+
+describe("the legal documents, on the earlier texts they name", () => {
+  it.each([
+    { path: "privacy", pages: [PrivacyPage, PublishedPrivacyPage, DecemberPrivacyPage] },
+    { path: "terms", pages: [TermsPage, PublishedTermsPage, NovemberTermsPage] },
+  ])("keep a page at /$path/<date> for every past effective date", async ({ path: doc, pages }) => {
+    const named = new Set<string>();
+    for (const page of pages) {
+      await render(page, {});
+      const text = screen.getByRole("main").textContent;
+      for (const [, year, month, day] of text.matchAll(
+        /(\d{4})년 (\d{1,2})월 (\d{1,2})일부터 시행(?:한|하는) 글/g,
+      )) {
+        named.add(
+          `${year ?? ""}-${(month ?? "").padStart(2, "0")}-${(day ?? "").padStart(2, "0")}`,
+        );
+      }
+      cleanup();
+    }
+
+    // Control: the pattern finds the dates the documents name.
+    expect(named.size).toBeGreaterThan(1);
+    for (const date of named) {
+      const page = path.join(import.meta.dirname, "..", "(legal)", doc, date, "page.tsx");
+      expect(existsSync(page), `${doc}/${date}`).toBe(true);
+    }
   });
 });
