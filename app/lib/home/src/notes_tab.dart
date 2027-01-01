@@ -122,16 +122,19 @@ class _NotesTabState extends ConsumerState<NotesTab> {
         // Held back until it is read, so it never says off and then on.
         if (decks.isNotEmpty && exam != null && exam.hasValue)
           SliverToBoxAdapter(
-            child: ExamModeRow(
-              exam: switch (exam.value) {
-                null => null,
-                (:final date, :final deckIds) => (
-                  date: date,
-                  daysLeft: examDaysLeft(date, examToday(ref)),
-                  notes: deckIds.length,
-                ),
-              },
-              onTap: () => unawaited(openExam(context, ref)),
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.rowGap),
+              child: ExamModeRow(
+                exam: switch (exam.value) {
+                  null => null,
+                  (:final date, :final deckIds) => (
+                    date: date,
+                    daysLeft: examDaysLeft(date, examToday(ref)),
+                    notes: deckIds.length,
+                  ),
+                },
+                onTap: () => unawaited(openExam(context, ref)),
+              ),
             ),
           ),
         SliverList.list(

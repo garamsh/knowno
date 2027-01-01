@@ -12,6 +12,7 @@ import '../../design/theme.dart';
 import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
 import '../../study/study.dart';
+import 'exam_row.dart';
 import 'study_time_steps.dart';
 
 /// The most the sheet's title and buttons grow with the text size, and its
@@ -233,9 +234,8 @@ class _StudyTimeSheetState extends State<StudyTimeSheet> {
                   compact: compact,
                 ),
                 _Holds(preview: _preview, startedToday: widget.startedToday),
-                _Row(
-                  label: l10n.studyTimeByExam,
-                  compact: compact,
+                ExamModeRow(
+                  exam: null,
                   onTap: () => Navigator.of(context).pop(StudyTimeNext.exam),
                 ),
                 ?problem,

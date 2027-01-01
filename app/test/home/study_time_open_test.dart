@@ -8,6 +8,7 @@ import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/design/app_button.dart';
 import 'package:knowno/design/theme.dart';
+import 'package:knowno/home/src/exam_row.dart';
 import 'package:knowno/home/src/exam_sheet.dart';
 import 'package:knowno/home/src/goal_chip.dart';
 import 'package:knowno/home/src/home_screen.dart';
@@ -209,7 +210,7 @@ void main() {
     await start(tester);
     await pump(tester, _time());
     await _tap(tester, find.text('open'));
-    await _tap(tester, shownText(_ko.studyTimeByExam));
+    await _tap(tester, find.byType(ExamModeRow));
     expect(find.byType(StudyTimeSheet), findsNothing);
     expect(find.byType(ExamSheet), findsOneWidget);
   });

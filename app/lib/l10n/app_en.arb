@@ -931,8 +931,6 @@
   "@studyTimeAllCards": {"description": "In place of the count once the time holds every card.", "placeholders": {"count": {"type": "int", "format": "decimalPattern"}}},
   "studyTimeTomorrow": "A new time counts from tomorrow",
   "@studyTimeTomorrow": {"description": "Where the day already holds an answer."},
-  "studyTimeByExam": "Set by an exam",
-  "@studyTimeByExam": {"description": "The row that opens exam mode."},
   "studyTimeByTime": "Set by time",
   "@studyTimeByTime": {"description": "The row that turns exam mode off for a time."},
   "studyTimeExamCards": "About {count} cards a day on average",

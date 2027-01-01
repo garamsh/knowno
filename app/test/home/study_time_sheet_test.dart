@@ -5,6 +5,7 @@ import 'package:knowno/design/app_button.dart';
 import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/app_sheet.dart';
 import 'package:knowno/design/theme.dart';
+import 'package:knowno/home/src/exam_row.dart';
 import 'package:knowno/home/src/study_time_sheet.dart';
 import 'package:knowno/home/src/study_time_steps.dart';
 import 'package:knowno/l10n/app_localizations.dart';
@@ -232,9 +233,11 @@ void main() {
     expect(find.byType(StudyTimeSheet), findsNothing);
   });
 
-  testWidgets('시험에 맞추기 closes the sheet for the exam sheet', (tester) async {
+  testWidgets('the 시험 모드 row closes the sheet for the exam sheet', (
+    tester,
+  ) async {
     final calls = await _open(tester);
-    await _tap(tester, shownText(_ko.studyTimeByExam));
+    await _tap(tester, find.byType(ExamModeRow));
     expect(calls.next, StudyTimeNext.exam);
     expect(calls.saved, isEmpty);
   });

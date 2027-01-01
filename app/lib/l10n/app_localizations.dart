@@ -5526,12 +5526,6 @@ abstract class AppLocalizations {
   /// **'바꾼 시간은 내일부터예요'**
   String get studyTimeTomorrow;
 
-  /// The row that opens exam mode.
-  ///
-  /// In ko, this message translates to:
-  /// **'시험에 맞추기'**
-  String get studyTimeByExam;
-
   /// The row that turns exam mode off for a time.
   ///
   /// In ko, this message translates to:

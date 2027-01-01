@@ -12,7 +12,7 @@ import { daysUntil, examCountdown } from "../exam-days";
 import type { ExamPlan } from "../exam-goal";
 import { studyMinutesWords } from "../study-minutes";
 import type { TimePreview } from "../time-goal";
-import { ExamOpen } from "./exam-entry";
+import { ExamLine, ExamOpen } from "./exam-entry";
 import type { ExamSetup } from "./exam-types";
 import { TimePicker, type Typed, typedMinutes } from "./time-picker";
 
@@ -116,13 +116,11 @@ export function StudyTimeSheet({
               <p aria-live="polite" className="sr-only">
                 {`${studyMinutesWords(shown)}, ${count ?? ""}`}
               </p>
-              <Row
+              <ExamLine
                 onClick={() => {
                   setOpened(true);
                 }}
-              >
-                시험에 맞추기
-              </Row>
+              />
               {alert}
               <button
                 type="button"

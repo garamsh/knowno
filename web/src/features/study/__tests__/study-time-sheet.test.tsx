@@ -155,13 +155,13 @@ describe("the study time sheet", () => {
 
   it("opens the note list's 시험 모드 screen, and what 플러스 opens without it", async () => {
     open();
-    await press(button("시험에 맞추기"));
+    await press(button(/^시험 모드/));
     expect(screen.getByRole("dialog", { name: "시험 모드" })).toBeInTheDocument();
   });
 
   it("shows an account without 플러스 what 플러스 opens", async () => {
     open({ exam: setupOf({ plus: false }) });
-    await press(button("시험에 맞추기"));
+    await press(button(/^시험 모드/));
     expect(screen.getByRole("dialog", { name: "시험에 맞춰 공부해 볼까요?" })).toBeInTheDocument();
   });
 
