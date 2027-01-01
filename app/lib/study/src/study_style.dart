@@ -202,9 +202,9 @@ abstract final class StudyStyle {
 
   /// The mascot's size, its top from the card's, and the room above the card,
   /// for the screen, a small one and a large text size.
-  static const momentMascot = (148.0, -86.0, 92.0);
-  static const momentMascotSmall = (112.0, -65.0, 70.0);
-  static const momentMascotLarge = (120.0, -70.0, 76.0);
+  static const momentMascot = (148.0, -86.0, 72.0);
+  static const momentMascotSmall = (112.0, -65.0, 50.0);
+  static const momentMascotLarge = (120.0, -70.0, 56.0);
 
   /// The edge of a card that is pressed or swiped.
   static List<BoxShadow> currentShadow(AppColors colors) =>
