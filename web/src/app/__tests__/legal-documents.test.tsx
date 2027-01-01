@@ -688,6 +688,24 @@ describe("the privacy policy, on exam mode and the records of an admin account",
   });
 });
 
+describe("the privacy policy, on a service the user connects", () => {
+  it("excepts it from providing nothing to third parties, and states what it may do and receive", async () => {
+    await render(PrivacyPage, {});
+
+    const sharing = within(screen.getByRole("region", { name: "개인정보의 제3자 제공" }));
+    expect(
+      sharing.getByText(
+        "알아몰라는 이용자가 직접 연결한 서비스를 빼고는 개인정보를 제3자에게 제공하지 않습니다.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      sharing.getByText(
+        "AI 연결에서 Claude나 ChatGPT 같은 서비스를 연결하면 그 서비스가 이용자의 노트와 카드를 읽고, 추가하고, 고치고, 지울 수 있고 이메일 주소와 계정 식별자를 받을 수 있습니다. 학습 기록은 보내지 않습니다. 이것은 이용자가 직접 고른 연결이고, 연결한 서비스가 받은 내용은 그 서비스의 처리방침에 따라 처리됩니다. 연결은 언제든 끊을 수 있습니다.",
+      ),
+    ).toBeInTheDocument();
+  });
+});
+
 describe.each([
   {
     name: "the terms of service",
@@ -720,6 +738,7 @@ describe.each([
       "시험 모드를 켜면 시험 날짜와 고른 노트를 저장하고, 하루에 공부할 양을 계산하는 데 쓴다는 것을 더했습니다.",
       "하루 학습 시간을 고르면 그 시간을 저장하고, 오늘의 목표를 계산하는 데 쓴다는 것을 더했습니다.",
       "관리자 계정으로 한 일의 기록은 그 계정을 삭제해도 보관한다는 것을 더했습니다.",
+      "AI 연결을 쓸 때 연결한 서비스가 받는 것을 더했습니다.",
       "글 전체의 말투를 격식 있는 말투로 바꿨습니다. 말투만 바꾼 곳은 뜻이 같습니다.",
     ],
     digest: "72418ca1d4f85bf06b02cba8d71747b5cbe1aa466645e475cf16b5791034ca9d",
